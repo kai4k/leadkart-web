@@ -1,25 +1,44 @@
 <script lang="ts">
 	/**
-	 * Topbar (Domiex): sidebar toggle, the brand where the sidebar does not carry it, the search
-	 * trigger, then the mode switch, the theme-settings button and the user menu. No heading and no
-	 * breadcrumb (the page's PageHeader owns both) and no notifications (nothing feeds them).
-	 * Placement is `styles/theme/layouts.css` (`[data-shell='topbar']`); this file is the look: the bar
-	 * material (`material-bar`: glass over the scrolling page, opaque under Solid / the OS settings), in
-	 * semantic tokens only. In the `pattern` nav type layouts.css re-declares the tokens it reads.
+	 * Topbar: the floating glass capsule (spec 6.2). Left to right: the sidebar toggle (until the sidebar
+	 * goes, Task 17), the brand pebble, the breadcrumb pill (`Home > app > the page's crumbs`, from the app
+	 * catalogue), the search trough (opens the palette, Ctrl/Cmd+K), New (filled, tonal once the page has
+	 * its own filled action; its menu is the creates the viewer may use, and it is absent when there are
+	 * none), the bell slot, the mode and theme-settings buttons (until the settings panel, Task 17) and the
+	 * user pill. The bar is a size container (`@container/bar`): below 1000 px of its own width the
+	 * breadcrumb gives up its words (kept for assistive tech), below 700 px the search gives up its
+	 * placeholder. Placement is `styles/theme/layouts.css` (`[data-shell='topbar']`); this file is the look:
+	 * the bar material (`material-bar`: glass over the scrolling page, opaque under Solid / the OS
+	 * settings), in semantic tokens only.
 	 */
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
-	import { Command, Moon, Search, Settings, Sun, Icon } from '#lib/icons/index.ts';
-	import { BrandMark, Button, Sidebar } from '#lib/components/ui/index.ts';
+	import { page } from '$app/state';
+	import {
+		ChevronRight,
+		Command,
+		Moon,
+		Plus,
+		Search,
+		Settings,
+		Sun,
+		Icon
+	} from '#lib/icons/index.ts';
+	import { AppPebble, Button, Dropdown, Sidebar } from '#lib/components/ui/index.ts';
 	import { getPreferences } from '#lib/features/preferences/index.ts';
+	import { APPS, appForPath, meetsAccess, visibleApps } from '#lib/config/nav.ts';
+	import { APP_ICONS } from '#lib/config/nav-icons.ts';
+	import BellButton from './BellButton.svelte';
 	import UserMenu from './UserMenu.svelte';
 	import { quickModeTarget } from './mode-toggle.ts';
+	import { getShellContext } from './shell-context.svelte.ts';
 	import { CommandPalette } from '#lib/features/search/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
 
 	let { onOpenCustomizer }: { onOpenCustomizer?: () => void } = $props();
 
 	const prefs = getPreferences();
+	const shell = getShellContext();
 
 	// The palette is for every signed-in user (pages from the nav config); operators
 	// additionally get tenant / people search inside it.
@@ -42,67 +61,152 @@
 		else onOpenCustomizer?.();
 	}
 
-	const iconButton = 'size-9 rounded-full pointer-coarse:size-11';
+	// where you are: the app that owns this page; Home itself shows no further steps
+	const app = $derived(appForPath(page.url.pathname));
+	const inApp = $derived(app !== null && app.key !== 'home');
+	const lastIsApp = $derived(shell.crumbs.length === 0);
+	const homeLabel = APPS.find((a) => a.key === 'home')?.label ?? '';
+
+	// New: the create entries of the apps the viewer may open, each one only if its own rule allows it
+	const creates = $derived(
+		visibleApps(session.capabilities, session.inTenantContext).flatMap((a) =>
+			(a.create ?? [])
+				.filter((c) => meetsAccess(session.capabilities, c, session.inTenantContext))
+				.map((c) => ({ ...c, app: a.key }))
+		)
+	);
+
+	// the crumb text is the first thing to go when the bar narrows; `sr-only` keeps it for assistive tech
+	const crumbText = '@max-[999px]/bar:sr-only @max-[999px]/bar:focus-within:not-sr-only';
+	const crumbItem =
+		'inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-sm font-semibold focus-visible:ring-ring outline-none focus-visible:ring-2';
+	const iconButton = 'size-11 rounded-full';
 </script>
 
 <svelte:window onkeydown={onKeydown} />
 
 <header
 	data-shell="topbar"
-	class="material-bar text-foreground flex items-center justify-between gap-3 px-5"
+	class="@container/bar material-bar text-foreground flex items-center gap-1 px-2 @min-[560px]/bar:gap-2"
 >
-	<div class="flex min-w-0 items-center gap-2">
-		<!-- The brand: here for vertical, boxed and horizontal; modern and semibox show it in the sidebar. -->
-		<a
-			href={resolve('dashboard')}
-			aria-label={$_('shell.brandHome')}
-			class="focus-visible:ring-ring flex shrink-0 items-center rounded-md outline-none focus-visible:ring-2 [:root[data-layout=modern]_&]:lg:hidden [:root[data-layout=semibox]_&]:lg:hidden"
-		>
-			<BrandMark wordmark decorative class="max-sm:[&>svg:last-child]:hidden" />
-		</a>
-		<Sidebar.Trigger class="{iconButton} [:root[data-layout=horizontal]_&]:lg:hidden" />
-		{#if canSearch}
-			<button
-				type="button"
-				class="bg-muted text-muted-foreground focus-visible:ring-ring ms-2 hidden h-9 w-72 items-center gap-2 rounded-full px-3 text-sm outline-none focus-visible:ring-2 md:inline-flex"
-				aria-label={$_('shell.searchLabel')}
-				title={$_('shell.searchTitle')}
-				onclick={() => (paletteOpen = true)}
-			>
-				<Icon icon={Search} size="sm" />
-				<span class="flex-1 text-start">{$_('shell.searchPlaceholder')}</span>
-				<kbd
-					class="border-border text-muted-foreground inline-flex items-center gap-0.5 rounded-sm border px-1.5 font-mono text-xs"
-				>
-					<Icon icon={Command} size="xs" />K
-				</kbd>
-			</button>
-		{/if}
-	</div>
+	<Sidebar.Trigger class="{iconButton} [:root[data-layout=horizontal]_&]:lg:hidden" />
+	<a
+		href={resolve('dashboard')}
+		aria-label={$_('shell.brandHome')}
+		class="focus-visible:ring-ring flex shrink-0 items-center rounded-full outline-none focus-visible:ring-2 @max-[559px]/bar:hidden"
+	>
+		<AppPebble size="sm" />
+	</a>
 
-	<div class="flex items-center gap-2">
-		<Button
-			variant="ghost"
-			size="icon"
-			class={iconButton}
-			aria-label={$_('shell.toggleMode')}
-			onclick={toggleMode}
+	<nav
+		aria-label={$_('shell.crumbLabel')}
+		class="material-clay-sm flex h-11 flex-none items-center gap-0.5 rounded-full ps-1 pe-2 @max-[559px]/bar:hidden"
+	>
+		{#if inApp && app}
+			<a href={resolve('dashboard')} class="{crumbItem} text-primary-text hover:bg-primary-soft">
+				<Icon icon={APP_ICONS.home} size="sm" />
+				<span data-crumb-text class={crumbText}>{homeLabel}</span>
+			</a>
+			<Icon icon={ChevronRight} size="sm" class="text-muted-foreground rtl:rotate-180" />
+			<span class="{crumbItem} gap-1.5" aria-current={lastIsApp ? 'page' : undefined}>
+				<Icon icon={APP_ICONS[app.key]} size="sm" />
+				<span data-crumb-text class={crumbText}>{app.label}</span>
+			</span>
+			{#each shell.crumbs as crumb, i (i)}
+				<span data-crumb-text class="{crumbText} inline-flex items-center gap-0.5">
+					<Icon icon={ChevronRight} size="sm" class="text-muted-foreground rtl:rotate-180" />
+					{#if crumb.href && i < shell.crumbs.length - 1}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the page resolved it when it set the crumb -->
+						<a href={crumb.href} class="{crumbItem} text-primary-text hover:bg-primary-soft"
+							>{crumb.label}</a
+						>
+					{:else}
+						<span
+							class={crumbItem}
+							aria-current={i === shell.crumbs.length - 1 ? 'page' : undefined}>{crumb.label}</span
+						>
+					{/if}
+				</span>
+			{/each}
+		{:else}
+			<span class={crumbItem} aria-current="page">
+				<Icon icon={APP_ICONS.home} size="sm" />
+				<span data-crumb-text class={crumbText}>{homeLabel}</span>
+			</span>
+		{/if}
+	</nav>
+
+	{#if canSearch}
+		<button
+			type="button"
+			class="material-trough text-muted-foreground focus-visible:ring-ring mx-auto flex h-11 min-w-11 flex-[0_1_21rem] items-center gap-2 rounded-full ps-3 pe-2 text-sm outline-none focus-visible:ring-2"
+			aria-label={$_('shell.searchLabel')}
+			title={$_('shell.searchTitle')}
+			onclick={() => (paletteOpen = true)}
 		>
-			<!-- CSS picks the icon (the mode is an <html> attribute): right at first paint, no JS -->
-			<Icon icon={Moon} size="md" class="dark:hidden" />
-			<Icon icon={Sun} size="md" class="hidden dark:block" />
-		</Button>
-		<Button
-			variant="ghost"
-			size="icon"
-			class={iconButton}
-			aria-label={$_('shell.openCustomizer')}
-			onclick={() => onOpenCustomizer?.()}
-		>
-			<Icon icon={Settings} size="md" />
-		</Button>
-		<UserMenu />
-	</div>
+			<Icon icon={Search} size="sm" class="shrink-0" />
+			<span class="min-w-0 flex-1 truncate text-start @max-[699px]/bar:hidden"
+				>{$_('shell.searchPlaceholder')}</span
+			>
+			<kbd
+				class="border-border text-muted-foreground inline-flex items-center gap-0.5 rounded-sm border px-1.5 font-mono text-xs @max-[699px]/bar:hidden"
+			>
+				<Icon icon={Command} size="xs" />K
+			</kbd>
+		</button>
+	{:else}
+		<span class="mx-auto"></span>
+	{/if}
+
+	{#if creates.length > 0}
+		<Dropdown.Root>
+			<Dropdown.Trigger
+				variant={shell.hasPrimaryAction ? 'tonal' : 'primary'}
+				size="md"
+				class="ps-4 @max-[699px]/bar:size-11 @max-[699px]/bar:px-0"
+			>
+				<Icon icon={Plus} size="sm" />
+				<span class="@max-[699px]/bar:sr-only">{$_('shell.new')}</span>
+			</Dropdown.Trigger>
+			<Dropdown.Menu align="end" class="material-glass w-56">
+				{#each creates as c (c.href)}
+					<Dropdown.Item>
+						{#snippet child({ props })}
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the catalogue's own resolved href -->
+							<a {...props} href={c.href}>
+								<AppPebble app={c.app} icon={APP_ICONS[c.app]} size="xs" />
+								{c.label}
+							</a>
+						{/snippet}
+					</Dropdown.Item>
+				{/each}
+			</Dropdown.Menu>
+		</Dropdown.Root>
+	{/if}
+
+	<BellButton count={0} urgent={false} class="@max-[559px]/bar:hidden" />
+
+	<Button
+		variant="ghost"
+		size="icon"
+		class="{iconButton} @max-[559px]/bar:hidden"
+		aria-label={$_('shell.toggleMode')}
+		onclick={toggleMode}
+	>
+		<!-- CSS picks the icon (the mode is an <html> attribute): right at first paint, no JS -->
+		<Icon icon={Moon} size="md" class="dark:hidden" />
+		<Icon icon={Sun} size="md" class="hidden dark:block" />
+	</Button>
+	<Button
+		variant="ghost"
+		size="icon"
+		class={iconButton}
+		aria-label={$_('shell.openCustomizer')}
+		onclick={() => onOpenCustomizer?.()}
+	>
+		<Icon icon={Settings} size="md" />
+	</Button>
+	<UserMenu />
 </header>
 
 <CommandPalette bind:open={paletteOpen} onOpenChange={(o) => (paletteOpen = o)} />

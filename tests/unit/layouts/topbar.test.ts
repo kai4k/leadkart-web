@@ -1,0 +1,209 @@
+/**
+ * The glass top bar: breadcrumb pill (Home > app > crumbs), search trough that opens the palette,
+ * brand New (primary, tonal once the page has its own filled action; its menu lists only the creates
+ * the caller may use), the bell slot and the user pill. Mounted on the contexts AppShell gives it.
+ */
+import { flushSync, mount, tick, unmount } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installMatchMedia } from '../helpers/match-media.ts';
+import { caps, OWNER, SALES_EXECUTIVE } from '../../support/go-personas.ts';
+import type { Capabilities } from '#lib/features/auth/capabilities.ts';
+import { createShellContext } from '#lib/layouts/shell-context.svelte.ts';
+
+const pageUrl = vi.hoisted(() => ({ value: new URL('http://localhost/dashboard') }));
+vi.mock('$app/state', () => ({
+	page: {
+		data: {},
+		get url() {
+			return pageUrl.value;
+		}
+	}
+}));
+vi.mock('$app/navigation', () => ({
+	beforeNavigate: vi.fn(),
+	goto: vi.fn(),
+	invalidate: vi.fn()
+}));
+const sessionState = vi.hoisted(() => ({
+	capabilities: null as unknown,
+	inTenantContext: false,
+	isAuthenticated: true,
+	principal: { email: 'asha.rao@acme.test' },
+	canAny: () => false,
+	can: () => false,
+	logout: vi.fn()
+}));
+vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	session: sessionState
+}));
+vi.mock('#lib/features/search/queries.ts', () => ({
+	omniSearchQuery: () => ({ data: undefined, isPending: false })
+}));
+vi.mock('#lib/features/operator/index.ts', () => ({
+	enterScopeMutation: () => ({ mutate: vi.fn() })
+}));
+
+import TopbarHost from '../stubs/TopbarHost.svelte';
+
+// New role is the one create the catalogue has today: only a holder of platform.roles.manage may use it
+const CAN_CREATE_ROLE = caps(['platform.roles.manage']);
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+
+async function render(
+	opts: { path?: string; caps?: Capabilities; shell?: ReturnType<typeof createShellContext> } = {}
+) {
+	pageUrl.value = new URL(`http://localhost${opts.path ?? '/dashboard'}`);
+	sessionState.capabilities = opts.caps ?? OWNER;
+	const shell = opts.shell ?? createShellContext();
+	component = mount(TopbarHost, { target, props: { shell } });
+	flushSync();
+	await tick();
+	return shell;
+}
+
+beforeEach(() => {
+	installMatchMedia(1280);
+	Element.prototype.scrollIntoView = vi.fn();
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target.remove();
+	document.body.innerHTML = '';
+	vi.restoreAllMocks();
+});
+
+const newButton = () =>
+	[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'New')!;
+
+describe('New', () => {
+	it('is primary by default and tonal once the page carries its own primary action', async () => {
+		const shell = await render({ caps: CAN_CREATE_ROLE });
+		expect(newButton().classList.contains('bg-primary')).toBe(true);
+		expect(newButton().classList.contains('bg-primary-tonal')).toBe(false);
+		shell.setPrimaryAction(true);
+		flushSync();
+		expect(newButton().classList.contains('bg-primary-tonal')).toBe(true);
+		expect(newButton().classList.contains('bg-primary')).toBe(false);
+	});
+
+	it('is hidden when the viewer may create nothing', async () => {
+		await render({ caps: SALES_EXECUTIVE });
+		expect(newButton()).toBeUndefined();
+	});
+
+	it('lists only the creates the viewer may use', async () => {
+		// an owner holds no platform authority, so "New role" (platform.roles.manage) is not offered
+		await render({ caps: OWNER });
+		expect(newButton()).toBeUndefined();
+		unmountAndReset();
+		await render({ caps: CAN_CREATE_ROLE, path: '/settings/roles' });
+		const trigger = newButton();
+		expect(trigger).toBeDefined();
+		trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await new Promise((r) => setTimeout(r, 30));
+		flushSync();
+		const items = [...document.querySelectorAll('[role="menuitem"]')].map((i) =>
+			i.textContent?.trim()
+		);
+		expect(items).toEqual(['New role']);
+	});
+});
+
+function unmountAndReset() {
+	if (component) unmount(component);
+	component = undefined;
+	target.innerHTML = '';
+}
+
+describe('the breadcrumb', () => {
+	const crumb = () => target.querySelector<HTMLElement>('nav[aria-label="You are here"]')!;
+
+	const words = () =>
+		[...crumb().querySelectorAll('[data-crumb-text]')].map((e) => e.textContent?.trim());
+
+	it('reads "Home > Team" on /settings/roles', async () => {
+		await render({ path: '/settings/roles' });
+		expect(words()).toEqual(['Home', 'Team']);
+		const here = crumb().querySelector('[aria-current="page"]')!;
+		expect(here.textContent?.trim()).toBe('Team');
+		expect(crumb().querySelector('a[href$="dashboard"]')).not.toBeNull();
+	});
+
+	it('is just "Home" (not a link) on the dashboard', async () => {
+		await render({ path: '/dashboard' });
+		expect(words()).toEqual(['Home']);
+		expect(crumb().querySelector('a')).toBeNull();
+		expect(crumb().querySelector('[aria-current="page"]')).not.toBeNull();
+	});
+
+	it('appends the crumbs a page set', async () => {
+		const shell = createShellContext();
+		shell.setCrumbs([{ label: 'Sales exec' }]);
+		await render({ path: '/settings/roles', shell });
+		expect(words()).toEqual(['Home', 'Team', 'Sales exec']);
+		expect(crumb().querySelector('[aria-current="page"]')!.textContent?.trim()).toBe('Sales exec');
+	});
+
+	it('hides its text below 1000px of bar width but keeps it in the accessible name', async () => {
+		const shell = createShellContext();
+		shell.setCrumbs([{ label: 'Sales exec' }]);
+		await render({ path: '/settings/roles', shell });
+		const texts = [...crumb().querySelectorAll('[data-crumb-text]')];
+		expect(texts).toHaveLength(3);
+		for (const t of texts) {
+			// visually hidden by the container query on the bar; never display:none / aria-hidden
+			expect(t.className).toContain('@max-[999px]/bar:sr-only');
+			expect(t.getAttribute('aria-hidden')).toBeNull();
+		}
+		expect(target.querySelector('header')!.className).toContain('@container/bar');
+		expect(crumb().textContent).toContain('Team');
+	});
+});
+
+describe('search, bell and user', () => {
+	it('the search trough opens the command palette (click and Ctrl+K)', async () => {
+		await render();
+		const trough = target.querySelector<HTMLButtonElement>('button[aria-label*="Search"]')!;
+		expect(trough).not.toBeNull();
+		expect(document.querySelector('[role="dialog"]')).toBeNull();
+		trough.click();
+		await new Promise((r) => setTimeout(r, 30));
+		flushSync();
+		expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+	});
+
+	it('Ctrl+K opens the palette', async () => {
+		await render();
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+		await new Promise((r) => setTimeout(r, 30));
+		flushSync();
+		expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+	});
+
+	it('the bell is named, and shows no badge when the count is 0', async () => {
+		await render();
+		const bell = target.querySelector<HTMLElement>('[data-slot="bell"]')!;
+		expect(bell.getAttribute('aria-label') ?? bell.textContent).toContain('Notifications');
+		expect(target.querySelector('[data-slot="badge"]')).toBeNull();
+	});
+
+	it('the user pill carries the name and is a labelled menu trigger', async () => {
+		await render();
+		const trigger = target.querySelector<HTMLElement>('[aria-label="User menu"]')!;
+		expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+		expect(trigger.textContent).toContain('Asha');
+	});
+
+	it('every icon-only control has an accessible name', async () => {
+		await render();
+		for (const b of target.querySelectorAll('button, a')) {
+			const name = b.getAttribute('aria-label') || b.textContent?.trim();
+			expect(name, b.outerHTML.slice(0, 120)).toBeTruthy();
+		}
+	});
+});

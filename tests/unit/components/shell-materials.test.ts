@@ -18,12 +18,12 @@ describe('the shell on materials', () => {
 		expect(classes(header)).not.toContain('bg-card');
 		expect(classes(header)).not.toContain('border-b');
 		expect(s).toContain("aria-label={$_('shell.searchLabel')}");
-		// the search trigger is the control fill, a capsule, with no border of its own
+		// the search trigger is a trough (the field material), a capsule, with no border of its own
 		const search =
 			/<button[^>]*shell\.searchLabel|<button[\s\S]*?aria-label=\{\$_\('shell\.searchLabel'\)\}/.exec(
 				s
 			)![0];
-		expect(classes(search)).toContain('bg-muted');
+		expect(classes(search)).toContain('material-trough');
 		expect(classes(search)).toContain('rounded-full');
 		expect(classes(search)).not.toContain('border');
 	});

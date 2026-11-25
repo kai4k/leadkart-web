@@ -25,7 +25,8 @@
 	--shell-sidebar-w: var(--sidebar-width);
 
 	/* bars */
-	--shell-topbar-height: 4.6875rem;
+	/* the top bar is the floating capsule of the Pebble World shell: `--shell-bar` tall, inset by the shell pad */
+	--shell-topbar-height: var(--shell-bar);
 	--shell-footer-height: 3.5rem;
 	--shell-hnav-height: calc(var(--shell-topbar-height) * 0.9);
 
@@ -48,12 +49,15 @@
 	--shell-topbar-top: var(--shell-gap);
 	--shell-topbar-start: var(--shell-gap);
 	--shell-topbar-end: var(--shell-gap);
-	--shell-topbar-inset: 0rem;
+	--shell-topbar-inset: var(--shell-pad);
 	--shell-content-start: 0rem;
 	--shell-content-end: 0rem;
 
-	/* page */
-	--shell-page-pad-top: calc(var(--shell-topbar-height) * 1.2);
+	/* page: below the floating bar (its inset on both sides) and one gutter more */
+	--shell-page-pad-top: calc(
+		var(--shell-topbar-top) + var(--shell-topbar-height) + 2 * var(--shell-topbar-inset) +
+			var(--shell-gut)
+	);
 	/* what the page starts below: the topbar clearance, or just a gap when a context banner sits there */
 	--shell-main-pad-top: var(--shell-page-pad-top);
 
@@ -105,7 +109,6 @@
 	--shell-sidebar-top: var(--shell-gap);
 	--shell-sidebar-bottom: var(--shell-gap);
 	--shell-sidebar-start: var(--shell-gap);
-	--shell-page-pad-top: calc(var(--shell-topbar-height) * 1.3);
 }
 :root[data-layout='semibox'][data-content-width='fluid'] {
 	--shell-page-pad-x: var(--spacing-3);
@@ -164,7 +167,6 @@
 	/* nav types (not in horizontal, where the nav bar is the second row) */
 	:root[data-nav-type='boxed']:not([data-layout='horizontal']) {
 		--shell-topbar-inset: var(--spacing-3);
-		--shell-page-pad-top: calc(var(--shell-topbar-height) * 1.3);
 	}
 }
 
@@ -204,7 +206,8 @@
 	);
 	block-size: var(--shell-topbar-height);
 	z-index: var(--z-sticky);
-	border-radius: var(--shell-radius);
+	/* a capsule: half its own height */
+	border-radius: calc(var(--shell-topbar-height) / 2);
 }
 :root[data-layout='semibox'] [data-shell='topbar'],
 :root[data-nav-type='boxed']:not([data-layout='horizontal']) [data-shell='topbar'] {

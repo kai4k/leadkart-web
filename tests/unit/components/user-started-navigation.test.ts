@@ -53,7 +53,7 @@ vi.mock('$app/state', () => ({
 }));
 vi.mock('#lib/config/nav.ts', () => ({ visibleNav: () => [] }));
 
-import UserMenu from '#lib/layouts/UserMenu.svelte';
+import UserMenu from '../stubs/UserMenuHost.svelte';
 import TenantContextBanner from '#lib/layouts/TenantContextBanner.svelte';
 import CommandPalette from '#lib/features/search/components/CommandPalette.svelte';
 import { releaseLeaveGuards } from '#lib/hooks/use-leave-guard.svelte.ts';
