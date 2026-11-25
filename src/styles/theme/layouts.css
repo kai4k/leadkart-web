@@ -484,7 +484,8 @@
 :root [data-shell='dock']:is(:hover, :has(:focus-visible), :has([aria-pressed='true'])) {
 	transform: none;
 }
-/* kept up by its handle: it no longer slides over the content, so the content gives it its full room */
+/* kept up by its handle: it no longer slides over the content, so the content gives it its full room.
+   Same specificity (0,3,0) as the tuck rule above, so it wins by SOURCE ORDER: keep it after the tuck block. */
 [data-shell='desk']:has([data-dock-handle][aria-pressed='true']) > * {
 	--shell-dock-band: var(--shell-dock-band-full);
 	--shell-dock-lead: var(--shell-dock-lead-full);
@@ -493,10 +494,15 @@
 /* THE one placement of the screen inside the desk (the reference's `.app`): its box ENDS where the dock's
    band begins and STARTS after the rail, so nothing is under the dock at any scroll position and a focused
    control at the end of the screen is never covered (WCAG 2.4.11). Bottom, side, auto-hide and tuck all
-   arrive through the two band tokens. The screen scrolls inside this box. */
+   arrive through the two band tokens. The screen scrolls inside this box. The gutter is PADDING inside the
+   scroller (the outer insets shrink by the same amount, so the screen sits where it always did): a focus
+   ring or a clay shadow at the screen's edge is inside the scroller's clip, and `scroll-padding` brings a
+   focused control fully into view with its ring. */
 [data-shell='desk'] > [data-shell='screen'] {
 	position: absolute;
-	inset-block: var(--shell-pad) var(--shell-dock-band);
-	inset-inline: var(--shell-dock-lead) var(--shell-pad);
+	inset-block: 0 calc(var(--shell-dock-band) - var(--shell-pad));
+	inset-inline: calc(var(--shell-dock-lead) - var(--shell-pad)) 0;
+	padding: var(--shell-pad);
+	scroll-padding: var(--shell-pad);
 	overflow: auto;
 }

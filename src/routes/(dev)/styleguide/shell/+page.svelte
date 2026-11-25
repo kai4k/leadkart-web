@@ -69,5 +69,6 @@
 		<!-- the last control of the screen: focusing it at the end of the scroll must leave it uncovered -->
 		<Button variant="secondary" class="my-4" data-testid="last-control">Last control</Button>
 	</main>
-	<Dock {apps} {current} {counts} href={hrefOf} />
+	<!-- no session on a dev page: the fixture names its own landing pages -->
+	<Dock {apps} {current} {counts} caps={null} inTenantContext={false} href={hrefOf} />
 </div>

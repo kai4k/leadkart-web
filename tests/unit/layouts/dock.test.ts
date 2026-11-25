@@ -22,7 +22,7 @@ let component: ReturnType<typeof mount> | undefined;
 async function render(props: Partial<Parameters<typeof Dock>[1]> = {}) {
 	component = mount(Dock, {
 		target,
-		props: { apps: SIX, current: 'home', counts: {}, ...props }
+		props: { apps: SIX, current: 'home', counts: {}, caps: null, inTenantContext: false, ...props }
 	});
 	flushSync();
 	await tick();

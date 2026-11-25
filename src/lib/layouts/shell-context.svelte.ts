@@ -1,5 +1,5 @@
 import { createContext } from 'svelte';
-import { beforeNavigate } from '$app/navigation';
+import { onNavigate } from '$app/navigation';
 
 /** One step of the breadcrumb after the app: a label, and where it goes when it is not the current page. */
 export interface Crumb {
@@ -44,13 +44,15 @@ export function createShellContext(): ShellContext {
 }
 
 /**
- * AppShell outlives every client navigation, so what one page told it must not reach the next: when
- * the route changes (not a query change on the same page), the context goes back to "said nothing"
- * BEFORE the next page mounts and sets its own. Call during component init.
+ * AppShell outlives every client navigation, so what one page told it must not reach the next. The
+ * context goes back to "said nothing" when the ROUTE changes, in `onNavigate`: it runs only after every
+ * `beforeNavigate` passed (a leave guard that declines keeps the page, and its crumbs, on screen) and
+ * before the new page renders and sets its own. A same-route navigation (`/x/a` -> `/x/b`, a query
+ * change) reuses the page component, which owns its own updates, so nothing is wiped. Call during init.
  */
 export function resetShellOnNavigate(shell: ShellContext): void {
-	beforeNavigate(({ from, to }) => {
-		if (to && from && to.url.pathname !== from.url.pathname) shell.reset();
+	onNavigate(({ from, to }) => {
+		if (from && to && from.route.id !== to.route.id) shell.reset();
 	});
 }
 

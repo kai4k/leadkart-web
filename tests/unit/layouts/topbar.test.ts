@@ -168,9 +168,12 @@ describe('the breadcrumb', () => {
 		expect(team!.getAttribute('href')).toMatch(/^\/settings\/(users|roles)$/);
 	});
 
-	it('the Home step is a house; the Team step has its own glyph', async () => {
+	it('the Home step is a house (not the brand mark or a grid); the Team step has its own glyph', async () => {
 		await render({ path: '/settings/roles' });
-		expect(crumb().querySelector('a[href$="dashboard"] svg')).not.toBeNull();
+		const home = crumb().querySelector('a[href$="dashboard"] svg')!;
+		expect(home.getAttribute('class')).toContain('lucide-house');
+		const team = crumb().querySelector('[aria-current="page"] svg')!;
+		expect(team.getAttribute('class')).toContain('lucide-user-cog');
 	});
 
 	it('hides its text below 1000px of bar width but keeps it in the accessible name', async () => {
@@ -221,6 +224,21 @@ describe('search, bell and user', () => {
 		const trigger = target.querySelector<HTMLElement>('[aria-label="User menu"]')!;
 		expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
 		expect(trigger.textContent).toContain('Asha');
+	});
+
+	it('each radio group of the user menu is named by its own heading', async () => {
+		await render();
+		const trigger = target.querySelector<HTMLElement>('[aria-label="User menu"]')!;
+		trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await new Promise((r) => setTimeout(r, 30));
+		flushSync();
+		const groups = [
+			...document.querySelectorAll('[role="group"][data-slot="dropdown-menu-radio-group"]')
+		];
+		const names = groups.map((g) =>
+			document.getElementById(g.getAttribute('aria-labelledby') ?? '')?.textContent?.trim()
+		);
+		expect(names).toEqual(['Colour palette', 'Dock position']);
 	});
 
 	it('every icon-only control has an accessible name', async () => {

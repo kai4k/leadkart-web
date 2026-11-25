@@ -4,17 +4,21 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-type NavHandler = (n: { from: { url: URL } | null; to: { url: URL } | null }) => void;
-const nav = vi.hoisted(() => ({ handler: null as unknown }));
+type Place = { route: { id: string | null } };
+type NavHandler = (n: { from: Place | null; to: Place | null }) => void;
+const nav = vi.hoisted(() => ({ handler: null as unknown, beforeNavigate: vi.fn() }));
 vi.mock('$app/navigation', () => ({
-	beforeNavigate: (fn: unknown) => {
+	// onNavigate runs only after every beforeNavigate passed: the mock stands for "the navigation went through"
+	onNavigate: (fn: unknown) => {
 		nav.handler = fn;
-	}
+	},
+	beforeNavigate: nav.beforeNavigate
 }));
 
 import { createShellContext, resetShellOnNavigate } from '#lib/layouts/shell-context.svelte.ts';
 
-const at = (path: string) => ({ url: new URL(`http://localhost${path}`) });
+const at = (id: string): Place => ({ route: { id } });
+/** a navigation that went through (no leave guard declined it) */
 const navigate = (from: string, to: string) =>
 	(nav.handler as NavHandler)({ from: at(from), to: at(to) });
 
@@ -50,16 +54,35 @@ describe('createShellContext', () => {
 		expect(shell.crumbs).toEqual([]);
 	});
 
-	it('nothing leaks to the next page: a route change resets, a query change on the same page does not', () => {
+	it('(c) a real route change resets: nothing leaks to the next page', () => {
 		const shell = createShellContext();
 		resetShellOnNavigate(shell);
 		shell.setPrimaryAction(true);
 		shell.setCrumbs([{ label: 'Sales exec' }]);
-		navigate('/settings/roles', '/settings/roles');
-		expect(shell.crumbs).toHaveLength(1);
-		navigate('/settings/roles', '/settings/roles/new');
+		navigate('/(app)/settings/roles', '/(app)/settings/roles/new');
 		expect(shell.hasPrimaryAction).toBe(false);
 		expect(shell.crumbs).toEqual([]);
+	});
+
+	it('(b) a same-route navigation (param or query change) does not wipe what the reused page set', () => {
+		const shell = createShellContext();
+		resetShellOnNavigate(shell);
+		shell.setPrimaryAction(true);
+		shell.setCrumbs([{ label: 'Sales exec' }]);
+		navigate('/(app)/settings/roles/[id]', '/(app)/settings/roles/[id]');
+		expect(shell.hasPrimaryAction).toBe(true);
+		expect(shell.crumbs).toHaveLength(1);
+	});
+
+	it('(a) a cancelled navigation (a leave guard declines) keeps the page that stays: it listens in onNavigate, never beforeNavigate', () => {
+		const shell = createShellContext();
+		resetShellOnNavigate(shell);
+		shell.setPrimaryAction(true);
+		shell.setCrumbs([{ label: 'Sales exec' }]);
+		// a declined navigation never reaches onNavigate, so the handler is simply not called
+		expect(nav.beforeNavigate).not.toHaveBeenCalled();
+		expect(shell.hasPrimaryAction).toBe(true);
+		expect(shell.crumbs).toHaveLength(1);
 	});
 
 	it('two shells do not share state', () => {

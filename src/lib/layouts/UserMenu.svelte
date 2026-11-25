@@ -79,30 +79,26 @@
 		</Dropdown.Item>
 
 		<Dropdown.Separator />
-		<!-- a Group + GroupHeading names the radio group for assistive tech (a bare Label does not) -->
-		<Dropdown.Group>
+		<!-- the GroupHeading INSIDE the RadioGroup names that radio group for assistive tech (a bare Label does not) -->
+		<Dropdown.RadioGroup
+			value={prefs.palette}
+			onValueChange={(v) => prefs.set({ palette: v as Preferences['palette'] })}
+		>
 			<Dropdown.GroupHeading>{$_('customizer.palette.title')}</Dropdown.GroupHeading>
-			<Dropdown.RadioGroup
-				value={prefs.palette}
-				onValueChange={(v) => prefs.set({ palette: v as Preferences['palette'] })}
-			>
-				{#each PALETTES as p (p.value)}
-					<Dropdown.RadioItem value={p.value}>{$_(p.label)}</Dropdown.RadioItem>
-				{/each}
-			</Dropdown.RadioGroup>
-		</Dropdown.Group>
+			{#each PALETTES as p (p.value)}
+				<Dropdown.RadioItem value={p.value}>{$_(p.label)}</Dropdown.RadioItem>
+			{/each}
+		</Dropdown.RadioGroup>
 
-		<Dropdown.Group>
+		<Dropdown.RadioGroup
+			value={prefs.dock}
+			onValueChange={(v) => prefs.set({ dock: v as Preferences['dock'] })}
+		>
 			<Dropdown.GroupHeading>{$_('customizer.dock.title')}</Dropdown.GroupHeading>
-			<Dropdown.RadioGroup
-				value={prefs.dock}
-				onValueChange={(v) => prefs.set({ dock: v as Preferences['dock'] })}
-			>
-				{#each DOCKS as d (d.value)}
-					<Dropdown.RadioItem value={d.value}>{$_(d.label)}</Dropdown.RadioItem>
-				{/each}
-			</Dropdown.RadioGroup>
-		</Dropdown.Group>
+			{#each DOCKS as d (d.value)}
+				<Dropdown.RadioItem value={d.value}>{$_(d.label)}</Dropdown.RadioItem>
+			{/each}
+		</Dropdown.RadioGroup>
 
 		<Dropdown.Separator />
 		<Dropdown.Item variant="danger" onSelect={handleSignOut}>

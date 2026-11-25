@@ -36,15 +36,15 @@
 		current,
 		counts = {},
 		caps,
-		inTenantContext = false,
+		inTenantContext,
 		href: hrefOverride
 	}: {
 		apps: readonly App[];
 		current: AppKey | null;
 		counts?: Counts;
-		/** the viewer: an app opens on the first page they can open (`appHref`) */
-		caps?: Capabilities | null;
-		inTenantContext?: boolean;
+		/** the viewer: an app opens on the first page they can open (`appHref`). Required: a host cannot forget it. */
+		caps: Capabilities | null | undefined;
+		inTenantContext: boolean;
 		/** where opening an app lands, when the host knows better than the catalogue */
 		href?: (app: App) => ResolvedPathname;
 	} = $props();
