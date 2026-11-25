@@ -186,6 +186,13 @@ The fallbacks extend to clay:
 - `Dock` is glass.
 - `[data-shell=screen]` is the one scroller. It holds the banners, then `main#main-content` with the page, then the footer, and is clipped between the bar's band and the dock's band. Nothing ever sits under the bar or the dock.
 
+**Screen fit (owner rule, 2026-11-26; applies to the shell, to every auth page in `AuthShell`, and to every page built on the system).** Verbatim: "Make the pages responsive and try to adapt to the screen size. If screens are smaller then the scroller makes sense. But if the resolution is higher then it should not try to adjust rather it should fit nicely. We will provide the support till FHD only. Rest can scroll."
+
+- One fluid layout. No code per screen, resolution or scaling: scaling only changes the CSS viewport, which the code never knows about. Layout decisions use width classes (container queries and the existing breakpoints); spacing and type come from `clamp()` tokens that follow the available block size (`--space-fit-*` in `tokens.css`).
+- The promise: **no document scroll at any viewport from 1280 x 585 up.** Nothing is hidden or collapsed to win height; if a page does not fit, its vertical rhythm is wrong.
+- Below that, scroll is fine, with no sideways scroll, nothing clipped and every control reachable.
+- `FIT_SCREENS` in `tests/e2e/helpers/screens.ts` (1280 x 585, 1536 x 730, 1920 x 945, 2048 x 1010, 2560 x 1305) are test samples of the promise, not design targets. Every page's fit test reuses them.
+
 ### 6.2 Top bar (left to right)
 
 1. **Brand tile:** the logo pebble.

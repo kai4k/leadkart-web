@@ -126,6 +126,18 @@
 	--space-fluid-lg: clamp(1.5rem, 1rem + 2.5vw, 2.5rem);
 	--space-fluid-xl: clamp(2rem, 1.25rem + 3.75vw, 4rem);
 
+	/* ═══ FIT SPACING — vertical rhythm that follows the available BLOCK size
+	 * A frame that has to fit the screen (the auth pages: no document scroll from 1280 x 585 up) takes its gaps,
+	 * paddings, mark size and headline size from these. They shrink as the viewport gets shorter and stop at
+	 * their ceiling on a tall one, so one layout fits every height with nothing hidden. Width never enters. */
+	--space-fit-xs: clamp(0.25rem, 0.8dvh, 0.5rem);
+	--space-fit-sm: clamp(0.5rem, 1.4dvh, 0.875rem);
+	--space-fit-md: clamp(0.75rem, 2.2dvh, 1.5rem);
+	--space-fit-lg: clamp(1rem, 3.6dvh, 2.5rem);
+	--size-fit-mark: clamp(3rem, 8.5dvh, 5rem);
+	--size-fit-chip: clamp(2rem, 4.5dvh, 2.25rem);
+	--text-fit-headline: clamp(1.5rem, 4.4dvh, 2.25rem);
+
 	/* ═══ BORDER WIDTH — explicit named tokens ═════════════════════ */
 	--border-thin: 1px;
 	--border-medium: 2px;

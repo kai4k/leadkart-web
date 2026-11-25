@@ -18,29 +18,31 @@
 	] as const;
 </script>
 
-<div class="flex min-h-full flex-col justify-center gap-6">
+<div class="flex min-h-full flex-col justify-center gap-(--space-fit-md)">
 	<div class="flex items-center gap-4">
-		<BrandIcon class="size-20 shrink-0" />
-		<BrandWordmark decorative class="text-foreground h-8" />
+		<BrandIcon class="size-(--size-fit-mark) shrink-0" />
+		<BrandWordmark decorative class="text-foreground h-[calc(var(--size-fit-mark)*0.4)]" />
 	</div>
 
-	<div class="bg-card border-border rounded-2xl border px-7 py-6 shadow-sm">
-		<p class="text-primary-text text-4xl leading-tight font-bold tracking-tight">
+	<div class="bg-card border-border rounded-2xl border px-7 py-(--space-fit-md) shadow-sm">
+		<p
+			class="text-primary-text text-(length:--text-fit-headline) leading-tight font-bold tracking-tight"
+		>
 			{$_('auth.brand.headline')}
 		</p>
 	</div>
 
-	<div class="bg-card border-border rounded-xl border px-5 py-4 shadow-sm">
+	<div class="bg-card border-border rounded-xl border px-5 py-(--space-fit-sm) shadow-sm">
 		<p class="text-muted-foreground text-base">{$_('auth.brand.tagline')}</p>
 	</div>
 
-	<ul class="m-0 flex list-none flex-col gap-3.5 p-0">
+	<ul class="m-0 flex list-none flex-col gap-(--space-fit-sm) p-0">
 		{#each FEATURES as feature (feature.key)}
 			<li
-				class="bg-card border-border flex items-center gap-3.5 rounded-full border py-2.5 ps-4 pe-3 shadow-sm"
+				class="bg-card border-border flex items-center gap-3.5 rounded-full border py-(--space-fit-xs) ps-4 pe-3 shadow-sm"
 			>
 				<span
-					class="bg-primary-soft text-primary-text inline-flex size-9 shrink-0 items-center justify-center rounded-lg"
+					class="bg-primary-soft text-primary-text inline-flex size-(--size-fit-chip) shrink-0 items-center justify-center rounded-lg"
 				>
 					<Icon icon={feature.icon} size="md" />
 				</span>
@@ -49,7 +51,7 @@
 		{/each}
 	</ul>
 
-	<p class="text-muted-foreground mt-4 text-xs">
+	<p class="text-muted-foreground mt-(--space-fit-sm) text-xs">
 		{$_('shell.footer.copyright', { values: { year } })}
 	</p>
 </div>

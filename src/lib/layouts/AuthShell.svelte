@@ -34,7 +34,7 @@
 
 		<aside
 			aria-label={$_('common.brandName')}
-			class="hidden p-[clamp(2.5rem,5vw,4rem)] lg:flex lg:flex-col lg:justify-center"
+			class="hidden px-[clamp(2.5rem,5vw,4rem)] py-(--space-fit-lg) lg:flex lg:flex-col lg:justify-center"
 		>
 			<div class="mx-auto w-full max-w-[clamp(20rem,32vw,36rem)]">
 				<AuthBrandPanel />
@@ -44,7 +44,7 @@
 		<main
 			id="main-content"
 			tabindex="-1"
-			class="flex items-center justify-center p-[clamp(1.5rem,4vw,3rem)] outline-none"
+			class="flex items-center justify-center px-[clamp(1.5rem,4vw,3rem)] py-(--space-fit-lg) outline-none"
 		>
 			<div class="w-full max-w-[min(28rem,100%)]">
 				{@render children()}
