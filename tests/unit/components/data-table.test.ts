@@ -82,7 +82,9 @@ describe('DataTable core', () => {
 		expect(thead.className).not.toMatch(/material-/);
 		expect(thead.className).not.toMatch(/backdrop-/);
 		const wrapper = thead.closest('[data-slot="data-table-scroll"]')!;
-		expect(wrapper.className).not.toMatch(/material-|backdrop-/);
+		// the table sits on the solid sheet: never glass, never a backdrop
+		expect(wrapper.className).toContain('material-sheet');
+		expect(wrapper.className).not.toMatch(/material-(bar|glass|milk)|backdrop-/);
 	});
 
 	it('client sorting cycles ascending, descending, then none, with aria-sort on the header', () => {

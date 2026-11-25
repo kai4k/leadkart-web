@@ -53,12 +53,13 @@
 	 * marker, action buttons, and a "Clear selection" link on the
 	 * right.
 	 *
-	 * The bar is a floating toolbar on the bar material (`material-bar`, a capsule): glass over the rows that scroll
-	 * under it, opaque under Solid.
+	 * On desktop the bar is a solid clay capsule that sticks to the bottom of the list. Glass is only the top bar, the
+	 * dock and the overlays (spec 4.3), so nothing filtered sits inside the scrolling screen and the bar adds no
+	 * blur layer however many rows scroll under it.
 	 *
 	 * On the phone shell it takes the tab bar's place instead (the shell's bottom slot): while rows are selected
-	 * it claims the slot and the tab bar draws this same content in its own capsule, so the bottom edge holds one
-	 * bar and one glass layer, and nothing filtered sits inside the scrolling screen. Everywhere else (and outside
+	 * it claims the slot and the tab bar draws this same content in its own glass capsule, so the bottom edge holds
+	 * one bar and one glass layer. Everywhere else (and outside
 	 * the shell) it stays where the list put it.
 	 *
 	 * `role="status"` + `aria-live="polite"` so screen readers
@@ -215,8 +216,9 @@
 
 {#if selection.count > 0 && !inSlot}
 	<div
+		data-slot="bulk-bar"
 		class={cn(
-			'material-bar rounded-full sticky bottom-4 z-10 mx-auto w-full max-w-3xl',
+			'material-clay sticky bottom-4 z-10 mx-auto w-full max-w-3xl rounded-full',
 			'cluster cluster-spread items-center gap-4 px-4 py-3',
 			className
 		)}

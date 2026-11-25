@@ -31,7 +31,8 @@
 		initialVisibility,
 		toTableColumns
 	} from './columns.ts';
-	import type { DataTableProps, SortState } from './types.ts';
+	import { getPreferencesIfSet } from '#lib/features/preferences/index.ts';
+	import type { DataTableProps, Density, SortState } from './types.ts';
 
 	let {
 		columns,
@@ -48,11 +49,17 @@
 		footer,
 		empty,
 		stickyHeader = true,
-		density = 'default',
+		density: densityProp,
 		virtualizeAbove = 100,
 		nav,
 		caption
 	}: DataTableProps<T> = $props();
+
+	// Row density follows the Look and feel setting; a page that passes `density` decides for itself.
+	const preferences = getPreferencesIfSet();
+	const density = $derived<Density>(
+		densityProp ?? (preferences?.density === 'compact' ? 'compact' : 'default')
+	);
 
 	// ---- state the table owns: client sorting, the client page, column visibility ----
 	function initialClientSort(): SortState {
@@ -283,7 +290,7 @@
 />
 
 {#snippet tableSkeleton()}
-	<div class="border-border bg-card overflow-hidden rounded-xl border">
+	<div class="material-sheet rounded-sheet overflow-hidden">
 		<Table.Root>
 			<Table.Header>
 				<Table.Row class="hover:bg-transparent">
@@ -336,13 +343,14 @@
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<div
 			data-slot="data-table-scroll"
+			data-density={density}
 			role="region"
 			aria-label={caption ?? noun}
 			tabindex="0"
 			bind:this={scroller}
 			{@attach win.attach}
 			{@attach watchWidth}
-			class="border-border bg-card focus-visible:ring-ring max-h-(--data-table-max-height) overflow-auto rounded-xl border [overflow-anchor:none] outline-none focus-visible:ring-2 print:max-h-none print:overflow-visible [&_[data-slot=table-container]]:overflow-visible"
+			class="material-sheet rounded-sheet focus-visible:ring-ring max-h-(--data-table-max-height) overflow-auto [overflow-anchor:none] outline-none focus-visible:ring-2 print:max-h-none print:overflow-visible [&_[data-slot=table-container]]:overflow-visible"
 		>
 			<!-- Locked widths come from the first window: a longer value further down is clipped, never drawn over the next column. -->
 			<Table.Root

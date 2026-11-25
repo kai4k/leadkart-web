@@ -9,7 +9,7 @@ import { glass, leads, milk, opaque, overlay, paint, setPrefs } from './helpers/
  * spec cannot pass with the feature broken: a cascade mistake (a layered `!important` losing to an unlayered one,
  * a utility that compiles to nothing) shows up here as a wrong `backdrop-filter` or a wrong alpha.
  *
- * Glass: topbar, dock, bulk bar and auth card have a real backdrop filter and a translucent fill. Milk
+ * Glass: topbar, dock and auth card have a real backdrop filter and a translucent fill. Milk
  * (dialog, sheet, menu, toast) is near-opaque and has NO filter. Solid, the OS Reduce Transparency setting and
  * forced colours: no filter and an opaque fill on both. A stacked modal is opaque. The tenant banner is opaque in
  * every case. The user menu's items all carry an icon. The solid materials (clay, trough, ...) keep a visible
@@ -18,9 +18,10 @@ import { glass, leads, milk, opaque, overlay, paint, setPrefs } from './helpers/
 
 const SURFACES = {
 	topbar: '[data-shell="topbar"]',
-	dock: '[data-shell="dock"] nav',
-	bulkBar: '.material-bar:has([role="status"])'
+	dock: '[data-shell="dock"] nav'
 };
+/** The desktop bulk bar is solid clay in every state: glass is the bar, the dock and the overlays. */
+const BULK_BAR = '[data-slot="bulk-bar"]';
 
 async function openBulk(page: Page) {
 	await page.getByLabel('Select Lead A').check();
@@ -45,6 +46,7 @@ async function everySurface(
 	await openBulk(page);
 	for (const [name, sel] of Object.entries(SURFACES))
 		expectation(await paint(page.locator(sel)), `${label} ${name}`);
+	opaque(await paint(page.locator(BULK_BAR)), `${label} bulk bar`);
 	for (const kind of ['menu', 'dialog', 'look'] as const) {
 		const loc = await overlay(page, kind);
 		await page.waitForTimeout(300); // the open animation settles
@@ -62,7 +64,7 @@ test.describe('materials: computed styles on the built app', () => {
 	});
 
 	for (const mode of ['light', 'dark']) {
-		test(`Glass (${mode}): topbar, dock, bulk bar and the command palette are blurred and translucent; the Look and feel dialog and the menu are milk (no blur)`, async ({
+		test(`Glass (${mode}): topbar, dock and the command palette are blurred and translucent; the bulk bar is solid clay; the Look and feel dialog and the menu are milk (no blur)`, async ({
 			page
 		}) => {
 			await leads(page, { mode });
