@@ -59,15 +59,16 @@
 	<!-- the screen scrolls inside the desk; a scroll region must be reachable by keyboard -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<main data-shell="screen" data-screen={current} tabindex="0" aria-label={label}>
-		<h1 class="text-xl font-semibold">{label}</h1>
-		<Input aria-label="Typing test" class="my-4 max-w-xs" />
+		<!-- the first control sits flush at the screen's top, start and end edges: the ring there must not be clipped -->
+		<Input aria-label="Typing test" class="w-full" />
+		<h1 class="my-4 text-xl font-semibold">{label}</h1>
 		<ul class="stack stack-tight">
 			{#each { length: rows } as _row, i (i)}
 				<li class="material-clay-sm rounded-lg px-4 py-3 text-sm">{label} row {i + 1}</li>
 			{/each}
 		</ul>
 		<!-- the last control of the screen: focusing it at the end of the scroll must leave it uncovered -->
-		<Button variant="secondary" class="my-4" data-testid="last-control">Last control</Button>
+		<Button variant="secondary" class="mt-4 w-full" data-testid="last-control">Last control</Button>
 	</main>
 	<!-- no session on a dev page: the fixture names its own landing pages -->
 	<Dock {apps} {current} {counts} caps={null} inTenantContext={false} href={hrefOf} />

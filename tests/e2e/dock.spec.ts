@@ -37,17 +37,6 @@ const box = async (l: Locator): Promise<Box> => {
 	return b;
 };
 
-/** The box of what the screen shows: its own box minus its padding (the gutter lives inside the scroller). */
-const contentBox = (l: Locator): Promise<Box> =>
-	l.evaluate((e) => {
-		const r = e.getBoundingClientRect();
-		const s = getComputedStyle(e);
-		const [t, rt, b, lf] = ['Top', 'Right', 'Bottom', 'Left'].map((k) =>
-			parseFloat(s.getPropertyValue(`padding-${k.toLowerCase()}`))
-		);
-		return { x: r.x + lf!, y: r.y + t!, width: r.width - lf! - rt!, height: r.height - t! - b! };
-	});
-
 /** Tab until focus is inside the dock (and keyboard-visible); at most 20 presses. */
 async function tabIntoDock(page: Page) {
 	for (let i = 0; i < 20; i++) {
@@ -138,7 +127,8 @@ test.describe('dock', () => {
 			page
 		}) => {
 			await open(page, '?app=leads', { prefs: { dock: position } });
-			const screen = await contentBox(page.locator('[data-shell="screen"]'));
+			// the BORDER box: the scroller clips there, and scrolled rows paint into its padding
+			const screen = await box(page.locator('[data-shell="screen"]'));
 			const nav = await box(dockNav(page));
 			if (position === 'bottom') expect(screen.y + screen.height).toBeLessThanOrEqual(nav.y + 0.5);
 			else expect(screen.x).toBeGreaterThanOrEqual(nav.x + nav.width - 0.5);
@@ -159,10 +149,11 @@ test.describe('dock', () => {
 		}) => {
 			await open(page, '?app=leads', { prefs: { dock: position } });
 			const screen = page.locator('[data-shell="screen"]');
-			for (const control of [
-				page.getByRole('textbox', { name: 'Typing test' }),
-				page.getByTestId('last-control')
-			]) {
+			// the first control is flush at the top, start and end edges; the last at the start, end and bottom
+			for (const [control, flush] of [
+				[page.getByRole('textbox', { name: 'Typing test' }), ['top', 'start', 'end']],
+				[page.getByTestId('last-control'), ['start', 'end', 'bottom']]
+			] as const) {
 				await control.focus();
 				await page.waitForTimeout(300);
 				const m = await control.evaluate((el) => {
@@ -184,10 +175,12 @@ test.describe('dock', () => {
 						bottom: s.top + sc.clientTop + sc.clientHeight - (r.bottom + grow)
 					};
 				});
-				expect(m.top, 'top edge').toBeGreaterThanOrEqual(-0.5);
-				expect(m.start, 'start edge').toBeGreaterThanOrEqual(-0.5);
-				expect(m.end, 'end edge').toBeGreaterThanOrEqual(-0.5);
-				expect(m.bottom, 'bottom edge').toBeGreaterThanOrEqual(-0.5);
+				for (const edge of ['top', 'start', 'end', 'bottom'] as const) {
+					expect(m[edge], `${edge} edge: the ring is inside the clip`).toBeGreaterThanOrEqual(-0.5);
+					// the edge is really exercised: the control sits within its gutter of that edge (gutter <= 18 px)
+					if ((flush as readonly string[]).includes(edge))
+						expect(m[edge] + m.grow, `${edge} edge is flush`).toBeLessThanOrEqual(20);
+				}
 			}
 			await expect(screen).toBeVisible();
 		});
@@ -208,12 +201,12 @@ test.describe('dock', () => {
 			const handle = page.getByRole('button', { name: 'Keep the dock in view' });
 			await page.mouse.move(5, 5);
 			await page.waitForTimeout(400);
-			const small = await contentBox(screen);
+			const small = await box(screen);
 			await handle.click();
 			await page.mouse.move(5, 5);
 			await expect(handle).toHaveAttribute('aria-pressed', 'true');
 			await page.waitForTimeout(500);
-			const pinned = await contentBox(screen);
+			const pinned = await box(screen);
 			const nav = await box(dockNav(page));
 			// hidden: the band is only the handle's; pinned: the screen ends above the dock itself
 			expect(pinned.height).toBeLessThan(small.height);

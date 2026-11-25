@@ -84,7 +84,8 @@
 	/* one dock pebble, and the band the dock keeps for itself (pebble + its label row + the gutter): content
 	   never sits under it */
 	--shell-dock-pebble: clamp(2rem, 5.6cqh, 2.875rem);
-	--shell-dock-band-full: calc(var(--shell-dock-pebble) + 2.3125rem + 1.75 * var(--shell-gut-v));
+	/* from the desk's end edge to the dock's top edge (its gutter + its height); the screen's own padding is the gap above */
+	--shell-dock-band-full: calc(var(--shell-dock-pebble) + 2.5rem + var(--shell-gut-v));
 	--shell-dock-band: var(--shell-dock-band-full);
 
 	/* the customizer sheet (Domiex modal-xl) */
@@ -331,7 +332,7 @@
  * `cqw` / `cqh` resolve inside the `desk` size container (`[data-shell='desk']`: the shell's fixed full-viewport
  * layer), like every other `--shell-*` size. */
 :root {
-	--shell-dock-lead-full: var(--shell-pad);
+	--shell-dock-lead-full: 0rem;
 	--shell-dock-lead: var(--shell-dock-lead-full);
 	/* the bottom dock: centred, one row, its handle above it */
 	--dock-start: 0rem;
@@ -361,8 +362,8 @@
 /* the side dock: a slim named rail at the start edge, below the bar */
 :root[data-dock='side'] {
 	--shell-dock-pebble: clamp(1.625rem, 4.9cqh, 2.25rem);
-	--shell-dock-band-full: var(--shell-pad);
-	--shell-dock-lead-full: calc(var(--shell-pad) + var(--shell-rail) + var(--shell-gut));
+	--shell-dock-band-full: 0rem;
+	--shell-dock-lead-full: calc(var(--shell-pad) + var(--shell-rail));
 	--dock-start: var(--shell-pad);
 	--dock-end: auto;
 	--dock-margin-inline: 0rem;
@@ -491,17 +492,19 @@
 	--shell-dock-lead: var(--shell-dock-lead-full);
 }
 
-/* THE one placement of the screen inside the desk (the reference's `.app`): its box ENDS where the dock's
-   band begins and STARTS after the rail, so nothing is under the dock at any scroll position and a focused
-   control at the end of the screen is never covered (WCAG 2.4.11). Bottom, side, auto-hide and tuck all
-   arrive through the two band tokens. The screen scrolls inside this box. The gutter is PADDING inside the
-   scroller (the outer insets shrink by the same amount, so the screen sits where it always did): a focus
-   ring or a clay shadow at the screen's edge is inside the scroller's clip, and `scroll-padding` brings a
-   focused control fully into view with its ring. */
+/* THE one placement of the screen inside the desk (the reference's `.app`). The scroller's CLIP edge (its
+   padding box: `overflow:auto` clips there and scrolled content paints into the padding) sits exactly at the
+   dock's edge: it ENDS at `--shell-dock-band` and STARTS at `--shell-dock-lead`, so nothing, no row and no
+   padding, scrolls under the glass dock, and a focused control at the end is never covered (WCAG 2.4.11).
+   The two tokens are the room the dock claims from the desk's edge, 0 on an edge it does not use (bottom,
+   side, auto-hide and tuck all arrive through them). The gutter is PADDING inside the scroller, so a focus
+   ring or a clay shadow at the screen's edge is inside the clip, and `scroll-padding` brings a focused
+   control fully into view with its ring. Task 18: the bar's band goes on `inset-block-start` the same way
+   (the clip at the bar's end, never `bar - pad`). */
 [data-shell='desk'] > [data-shell='screen'] {
 	position: absolute;
-	inset-block: 0 calc(var(--shell-dock-band) - var(--shell-pad));
-	inset-inline: calc(var(--shell-dock-lead) - var(--shell-pad)) 0;
+	inset-block: 0 var(--shell-dock-band);
+	inset-inline: var(--shell-dock-lead) 0;
 	padding: var(--shell-pad);
 	scroll-padding: var(--shell-pad);
 	overflow: auto;
