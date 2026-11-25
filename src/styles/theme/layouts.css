@@ -194,9 +194,13 @@
 	padding: var(--dock-padding);
 	border-radius: var(--dock-radius);
 	overflow: var(--dock-overflow);
+}
+/* a bar that scrolls inside itself when its names no longer fit, with no scrollbar drawn: the dock, and the tab
+   bar on a desk under 360 px (every name stays whole; the page never scrolls sideways) */
+[data-scroll-inside] {
 	scrollbar-width: none;
 }
-[data-dock-items]::-webkit-scrollbar {
+[data-scroll-inside]::-webkit-scrollbar {
 	display: none;
 }
 /* the side rail runs the room it has below the bar */
@@ -299,7 +303,16 @@
  *   --tabbar-band  from the desk's end edge to the tab bar's top edge (its safe-area gutter + its height) */
 :root {
 	--tabbar-pebble: clamp(1.625rem, 3.4cqh, 1.875rem);
-	--tabbar-h: calc(var(--tabbar-pebble) + 2.5rem);
+	/* the capsule's height is its cell: the bar's own padding, a cell's border, padding, pebble, gap and label line.
+	   TabBar reads these same tokens, so the band and the bar cannot disagree and nothing here is a bare length */
+	--tabbar-pad: 0.5rem;
+	--tabbar-cell-pad: 0.25rem;
+	--tabbar-cell-gap: 0.25rem;
+	--tabbar-label-line: var(--text-xs);
+	--tabbar-h: calc(
+		2 * var(--tabbar-pad) + 2 * var(--border-thin) + 2 * var(--tabbar-cell-pad) +
+			var(--tabbar-pebble) + var(--tabbar-cell-gap) + var(--tabbar-label-line)
+	);
 	--tabbar-bottom: max(var(--shell-gut-v), var(--safe-bottom));
 	--tabbar-band: calc(var(--tabbar-h) + var(--tabbar-bottom));
 }

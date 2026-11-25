@@ -1,6 +1,12 @@
 import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
-import { countFilteredLayers, hasFixedDescendant, leads, setPrefs } from './helpers/materials';
+import {
+	countFilteredLayers,
+	hasFixedDescendant,
+	leads,
+	liveFilteredLayers,
+	setPrefs
+} from './helpers/materials';
 
 /**
  * The layer budget (plan section 5), a HARD gate: elements with a computed `backdrop-filter` are counted in each state
@@ -157,27 +163,15 @@ test.describe('filtered-layer budget, coarse pointer 390 x 844', () => {
 		await resetMock();
 	});
 
-	/** The rendered filtered layers: the hidden dock stays in the DOM (`display: none`) and is not one. */
-	async function rendered(page: Page) {
-		return page.evaluate(() =>
-			[...document.querySelectorAll('*')]
-				.filter((el) => {
-					const cs = getComputedStyle(el);
-					const f = cs.backdropFilter || '';
-					return f && f !== 'none' && el.getClientRects().length > 0;
-				})
-				.map((el) => el.getAttribute('data-shell') ?? el.getAttribute('data-slot') ?? el.tagName)
-		);
-	}
-
 	test('phone tabs at rest: the topbar and the tab bar, with the smaller blur', async ({
 		page
 	}) => {
 		await openLeadsAt(page, true);
 		const c = await countFilteredLayers(page);
 		await note(page, 'touch rest', c);
+		expect(c.total).toBeLessThanOrEqual(4);
 		expect(c.overScroll).toBeLessThanOrEqual(2);
-		expect((await rendered(page)).sort()).toEqual(['tabbar', 'topbar']);
+		expect((await liveFilteredLayers(page)).sort()).toEqual(['tabbar', 'topbar']);
 		const blur = await page
 			.locator('[data-shell="topbar"]')
 			.evaluate((el) => getComputedStyle(el).backdropFilter);
@@ -199,7 +193,7 @@ test.describe('filtered-layer budget, coarse pointer 390 x 844', () => {
 		await note(page, 'touch selecting', c);
 		expect(c.overScroll).toBeLessThanOrEqual(2);
 		expect(c.total).toBeLessThanOrEqual(4);
-		expect((await rendered(page)).sort()).toEqual(['tabbar', 'topbar']);
+		expect((await liveFilteredLayers(page)).sort()).toEqual(['tabbar', 'topbar']);
 		await expect(page.locator('[data-shell="tabbar"][data-occupant="bulk"]')).toBeVisible();
 	});
 

@@ -15,8 +15,9 @@
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { ChevronRight, Command, Plus, Search, Icon } from '#lib/icons/index.ts';
-	import { AppPebble, Dropdown } from '#lib/components/ui/index.ts';
+	import { ChevronRight, Command, Search, Icon } from '#lib/icons/index.ts';
+	import { AppPebble } from '#lib/components/ui/index.ts';
+	import NewMenu from './NewMenu.svelte';
 	import { APPS, appForPath, appHref, visibleCreates } from '#lib/config/nav.ts';
 	import { APP_ICONS, HOME_CRUMB_ICON } from '#lib/config/nav-icons.ts';
 	import BellButton from './BellButton.svelte';
@@ -152,31 +153,7 @@
 		<span class="mx-auto"></span>
 	{/if}
 
-	{#if creates.length > 0}
-		<Dropdown.Root>
-			<Dropdown.Trigger
-				variant={shell.hasPrimaryAction ? 'tonal' : 'primary'}
-				size="md"
-				class="phone:hidden ps-4 @max-[699px]/bar:size-11 @max-[699px]/bar:px-0"
-			>
-				<Icon icon={Plus} size="sm" />
-				<span class="@max-[699px]/bar:sr-only">{$_('shell.new')}</span>
-			</Dropdown.Trigger>
-			<Dropdown.Menu align="end" class="material-glass w-56">
-				{#each creates as c (c.href)}
-					<Dropdown.Item>
-						{#snippet child({ props })}
-							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the catalogue's own resolved href -->
-							<a {...props} href={c.href}>
-								<AppPebble app={c.app} icon={APP_ICONS[c.app]} size="xs" />
-								{c.label}
-							</a>
-						{/snippet}
-					</Dropdown.Item>
-				{/each}
-			</Dropdown.Menu>
-		</Dropdown.Root>
-	{/if}
+	<NewMenu {creates} form="bar" />
 
 	<BellButton count={0} urgent={false} />
 

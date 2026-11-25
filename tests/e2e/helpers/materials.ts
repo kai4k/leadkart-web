@@ -76,6 +76,27 @@ export async function countFilteredLayers(page: Page): Promise<{
 }
 
 /**
+ * The LIVE filtered layers: elements with a backdrop filter that are really rendered, named by `data-slot`,
+ * `data-shell` or tag. A hidden element (the dock on a phone is `display: none` and stays in the page) makes no
+ * layer and costs nothing, so it is not counted. The phone specs assert exact names with this.
+ */
+export async function liveFilteredLayers(page: Page): Promise<string[]> {
+	return page.evaluate(() =>
+		[...document.querySelectorAll('*')]
+			.filter((el) => {
+				const cs = getComputedStyle(el);
+				const f =
+					cs.backdropFilter || (cs as unknown as Record<string, string>).webkitBackdropFilter;
+				return !!f && f !== 'none' && el.getClientRects().length > 0;
+			})
+			.map(
+				(el) =>
+					el.getAttribute('data-slot') ?? el.getAttribute('data-shell') ?? el.tagName.toLowerCase()
+			)
+	);
+}
+
+/**
  * Material elements that contain a `position: fixed` descendant (Filter Effects 2 section 2: a backdrop filter makes
  * the element the containing block of fixed descendants, so a fixed child would stop being fixed to the viewport).
  * Returns a description of each offender; the budget asserts it is empty.

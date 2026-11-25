@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { _ } from 'svelte-i18n';
 	import { Card } from '#lib/components/ui/index.ts';
 	import { TenantProfileForm } from '#lib/features/tenant/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
@@ -14,7 +15,7 @@
 	const shell = getShellContext();
 	$effect(() => {
 		shell.setPrimaryAction(session.can(TENANT_SECTION_PERMISSION.profile));
-		shell.setCrumbs([{ label: 'Profile' }]);
+		shell.setCrumbs([{ label: $_('pages.tenant.tabs.profile') }]);
 	});
 </script>
 

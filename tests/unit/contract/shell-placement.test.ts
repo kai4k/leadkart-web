@@ -66,6 +66,44 @@ describe('layouts.css: one structure, one placement', () => {
 		expect(code).toMatch(/block-size:\s*var\(--dock-block-size\)/);
 	});
 
+	it("the tab bar's height is derived from its cell's own tokens: no hand-added length, and the bar reads the same tokens", () => {
+		const tabH = /--tabbar-h:\s*calc\(([^;]*)\);/.exec(code)![1];
+		for (const part of [
+			'--tabbar-pad',
+			'--tabbar-cell-pad',
+			'--tabbar-cell-gap',
+			'--tabbar-label-line',
+			'--tabbar-pebble'
+		])
+			expect(tabH, part).toContain(`var(${part})`);
+		expect(tabH).not.toMatch(/\d+(\.\d+)?(rem|px)/);
+		expect(code).toMatch(/--tabbar-band:\s*calc\(var\(--tabbar-h\) \+ var\(--tabbar-bottom\)\)/);
+		const bar = readFileSync('src/lib/layouts/TabBar.svelte', 'utf8');
+		for (const use of ['gap-(--tabbar-cell-gap)', 'py-(--tabbar-cell-pad)', 'py-(--tabbar-pad)'])
+			expect(bar, use).toContain(use);
+		expect(bar).not.toMatch(/'flex min-w-max[^']*min-h-/); // a cell has no height of its own
+	});
+
+	it('New and the account entries are each defined once (the bars, the user menu and the More sheet share them)', () => {
+		const read = (f: string) => readFileSync(`src/lib/layouts/${f}.svelte`, 'utf8');
+		for (const bar of ['Topbar', 'TabBar']) {
+			expect(read(bar), bar).toContain('<NewMenu');
+			expect(read(bar), `${bar} has no create menu of its own`).not.toContain('Dropdown.Root');
+		}
+		for (const f of ['UserMenu', 'TabBar'])
+			expect(read(f), f).toContain("from './account-entries.ts'");
+		expect(read('UserMenu')).not.toContain('settings/account/security');
+		expect(read('TabBar')).not.toContain('settings/account/security');
+	});
+
+	it('the phone is one container query on the desk, never a viewport media query', () => {
+		const app = readFileSync('src/app.css', 'utf8');
+		const phone = /@custom-variant phone \{([\s\S]*?)\n\}/.exec(app)![1];
+		expect(phone).toContain('@container desk (max-width: 640px)');
+		expect(phone).toContain('@container desk (max-width: 760px)');
+		expect(phone).not.toMatch(/@media \((min|max)-width/);
+	});
+
 	it("a pinned dock keeps the handle's room inside the band (a control at the end is never covered)", () => {
 		expect(code).toMatch(
 			/--shell-dock-band-pinned:\s*calc\(var\(--shell-dock-band-full\) \+ var\(--dock-handle-h\) \+ var\(--shell-gut-v\)\)/

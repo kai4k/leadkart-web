@@ -183,10 +183,12 @@ test.describe('the phone: the tab bar replaces the dock', () => {
 		await expect(tabbarOf(page).getByRole('button', { name: 'New' })).toBeVisible();
 	});
 
-	test('tab labels are never cut: every name shows whole (390 and 360)', async ({ page }) => {
+	test('tab labels are never cut: every name shows whole (390, 360 and 320; under 360 the bar scrolls inside itself)', async ({
+		page
+	}) => {
 		await signInForShell(page);
 		await visit(page, '/dashboard');
-		for (const width of [390, 360]) {
+		for (const width of [390, 360, 320]) {
 			await page.setViewportSize({ width, height: 780 });
 			await page.waitForTimeout(150);
 			const cut = await tabbarOf(page).evaluate((bar) =>
@@ -210,10 +212,25 @@ test.describe('the phone: the tab bar replaces the dock', () => {
 			// and the whole bar fits the screen
 			const b = await box(tabbarOf(page));
 			expect(b.right).toBeLessThanOrEqual(width);
+			const inner = await tabbarOf(page).evaluate((el) => {
+				const nav = el.querySelector('nav')!;
+				return {
+					over: nav.scrollWidth - nav.clientWidth,
+					overflowX: getComputedStyle(nav).overflowX,
+					scrollbar: getComputedStyle(nav).scrollbarWidth
+				};
+			});
+			// 360 and up it fits; under 360 it scrolls inside itself (the dock's pattern), with no scrollbar drawn,
+			// and the page never scrolls sideways
+			if (width >= 360) expect(inner.over, `${width}: fits`).toBeLessThanOrEqual(0);
+			else expect(inner.over, `${width}: scrolls inside itself`).toBeGreaterThan(0);
+			expect(inner.overflowX).toBe('auto');
+			expect(inner.scrollbar).toBe('none');
 			expect(
-				await tabbarOf(page).evaluate(
-					(el) => el.querySelector('nav')!.scrollWidth - el.querySelector('nav')!.clientWidth
-				)
+				await page.evaluate(
+					() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+				),
+				`${width}: the page does not scroll sideways`
 			).toBeLessThanOrEqual(0);
 		}
 	});

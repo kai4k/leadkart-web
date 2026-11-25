@@ -27,6 +27,7 @@
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import { cn } from '#lib/utils/cn.ts';
 	import { dockChord, inOverlay, isTypingTarget, nextIndex, ROVING_KEYS } from './dock-keys.ts';
+	import { FORCED_CURRENT_CUE } from './current-cue.ts';
 	import ShortcutSheet from './ShortcutSheet.svelte';
 
 	type Counts = Partial<Record<AppKey, { n: number; urgent: boolean }>>;
@@ -144,6 +145,7 @@
 	<nav
 		bind:this={nav}
 		data-dock-items
+		data-scroll-inside
 		tabindex="-1"
 		aria-label={$_('shell.dock.apps')}
 		class="material-bar flex"
@@ -164,7 +166,8 @@
 				class={cn(
 					'group relative flex w-(--dock-item-w) min-w-0 min-h-(--dock-item-h) flex-none flex-col items-center justify-center gap-(--dock-item-gap) rounded-(--dock-item-radius) border border-transparent p-(--dock-item-pd) outline-none',
 					'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-					'aria-[current=page]:material-trough'
+					'aria-[current=page]:material-trough',
+					FORCED_CURRENT_CUE
 				)}
 			>
 				<AppPebble

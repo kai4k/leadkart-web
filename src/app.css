@@ -14,16 +14,18 @@
 	}
 }
 
-/* The phone shell (spec 6.4): 640 px of desk width or less, or a coarse pointer up to 760 px. The desk is the
- * fixed full-viewport layer, so its width is the viewport's: a media query says the same thing as the desk
- * container and works for parts that are not inside it. ONE definition: `phone:hidden` in a component and
- * `@apply phone:…` in styles/theme/layouts.css both read it. */
+/* The phone shell (spec 6.4, a breakpoint is a container query): 640 px of `desk` container width or less, or a
+ * coarse pointer up to 760 px. The desk is the shell's fixed full-viewport container (layouts.css), and every part
+ * that reads this (the top bar, the dock, the tab bar, the bulk-action bar, the screen) is inside it. ONE
+ * definition: `phone:hidden` in a component and `@apply phone:…` in styles/theme/layouts.css both read it. */
 @custom-variant phone {
-	@media (max-width: 640px) {
+	@container desk (max-width: 640px) {
 		@slot;
 	}
-	@media (pointer: coarse) and (max-width: 760px) {
-		@slot;
+	@media (pointer: coarse) {
+		@container desk (max-width: 760px) {
+			@slot;
+		}
 	}
 }
 

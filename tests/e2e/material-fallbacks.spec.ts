@@ -97,25 +97,68 @@ test.describe('glass degrades to opaque', () => {
 		expect(border).toBe('1px solid');
 	});
 
-	test('3b. forced colours: the current dock app still has a visible edge (a trough keeps its 1px border) and aria-current', async ({
+	/**
+	 * Under forced colours the trough's fill and shadow are flattened and every border is one system colour, so the
+	 * CURRENT app has to be told apart by something that survives: an inset `Highlight` outline (current-cue.ts).
+	 * Asserted against a non-current item, so it fails the moment the rule is gone.
+	 */
+	const currentCue = (el: Element) => {
+		const cs = getComputedStyle(el);
+		const r = el.getBoundingClientRect();
+		return {
+			style: cs.outlineStyle,
+			width: parseFloat(cs.outlineWidth),
+			colour: cs.outlineColor,
+			size: `${r.width}x${r.height}`
+		};
+	};
+
+	test('3b. forced colours: the current dock app is told apart by a Highlight outline that the other apps do not have', async ({
 		page
 	}) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await leads(page, {});
 		await page.emulateMedia({ forcedColors: 'active' });
+		const items = page.locator('[data-shell="dock"] a[data-app]');
 		const active = page.locator('[data-shell="dock"] a[aria-current="page"]');
 		await expect(active).toHaveCount(1);
-		await expect(active).toBeVisible();
-		const edge = await active.evaluate((el) => {
-			const cs = getComputedStyle(el);
-			return { width: cs.borderTopWidth, style: cs.borderTopStyle, colour: cs.borderTopColor };
+		const other = items.filter({ hasNot: page.locator('[aria-current="page"]') }).first();
+		const cue = await active.evaluate(currentCue);
+		const rest = await other.evaluate(currentCue);
+		expect(cue.style).toBe('solid');
+		expect(cue.width).toBeGreaterThanOrEqual(2);
+		expect(cue.colour, 'the cue is Highlight').toBe(await highlight(page));
+		expect(rest.style, 'a non-current app has no outline').toBe('none');
+		// the item does not change size to show it: the dock keeps one shape
+		expect(cue.size).toBe(rest.size);
+	});
+
+	test.describe('on a phone', () => {
+		test.skip(({ browserName }) => browserName === 'firefox', 'Firefox has no isMobile option');
+		test('3d. forced colours: the current tab (and More, while it holds the current app) wears the Highlight outline', async ({
+			browser
+		}) => {
+			const context = await browser.newContext({
+				viewport: { width: 390, height: 844 },
+				hasTouch: true,
+				isMobile: true,
+				forcedColors: 'active'
+			});
+			const page = await context.newPage();
+			await leads(page, {});
+			await page.setViewportSize({ width: 390, height: 844 });
+			const bar = page.locator('[data-shell="tabbar"]');
+			const active = bar.locator('a[aria-current="page"]');
+			await expect(active).toHaveCount(1);
+			const other = bar.locator('a[data-app]:not([aria-current])').first();
+			const cue = await active.evaluate(currentCue);
+			const rest = await other.evaluate(currentCue);
+			expect(cue.style).toBe('solid');
+			expect(cue.width).toBeGreaterThanOrEqual(2);
+			expect(cue.colour).toBe(await highlight(page));
+			expect(rest.style).toBe('none');
+			await context.close();
 		});
-		expect(edge.style).toBe('solid');
-		expect(parseFloat(edge.width)).toBeGreaterThanOrEqual(1);
-		// forced colours turn the edge into a system colour: it is not transparent
-		expect(edge.colour, 'the edge is a system colour').not.toBe('rgba(0, 0, 0, 0)');
-		// and a pebble with the app's own colour is replaced by the system's, so it stays drawn
-		expect(await highlight(page)).toBeTruthy();
 	});
 
 	test('3c. forced colours: the dock bar and the top bar are drawn with a CanvasText edge', async ({

@@ -2,7 +2,7 @@ import type { Locator } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
-import { countFilteredLayers, setPrefs } from './helpers/materials';
+import { countFilteredLayers, liveFilteredLayers, setPrefs } from './helpers/materials';
 import { settleForScan } from './helpers/settle';
 
 /**
@@ -294,25 +294,9 @@ test.describe('the bulk bar takes the tab bar’s place', () => {
 		page
 	}) => {
 		await open(page, '?bar=1&app=orders');
-		// LIVE layers: an element with a backdrop filter that is really rendered. The dock stays in the page on a phone
-		// (`display: none`, so no layer is ever made for it); counting it would count nothing a phone pays for.
-		const live = (p: Page) =>
-			p.evaluate(() =>
-				[...document.querySelectorAll('*')]
-					.filter((e) => {
-						const cs = getComputedStyle(e);
-						const f =
-							cs.backdropFilter || (cs as unknown as Record<string, string>).webkitBackdropFilter;
-						return !!f && f !== 'none' && e.getClientRects().length > 0;
-					})
-					.map(
-						(e) =>
-							e.getAttribute('data-slot') ?? e.getAttribute('data-shell') ?? e.tagName.toLowerCase()
-					)
-			);
 		const expectBudget = async (label: string) => {
 			await page.waitForTimeout(300);
-			const names = await live(page);
+			const names = await liveFilteredLayers(page);
 			const c = await countFilteredLayers(page);
 			test.info().annotations.push({
 				type: 'layers',

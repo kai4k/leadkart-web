@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { LogOut, Palette, User, Icon } from '#lib/icons/index.ts';
-	import { resolve } from '$app/paths';
+	import { Icon } from '#lib/icons/index.ts';
 	import { Avatar, Dropdown } from '#lib/components/ui/index.ts';
 	import { initials } from '#lib/utils/person-name.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { getPreferences, type Preferences } from '#lib/features/preferences/index.ts';
 	import { getShellContext } from './shell-context.svelte.ts';
-	import { signOut } from './sign-out.ts';
+	import { ACCOUNT_ENTRIES } from './account-entries.ts';
 
 	/**
 	 * UserMenu: the user pill (monogram + first name) and its menu. Composes the `Dropdown` primitive
@@ -63,9 +62,9 @@
 		<!-- a real link: open-in-new-tab works, and the leave guard sees a `link` navigation -->
 		<Dropdown.Item>
 			{#snippet child({ props })}
-				<a {...props} href={resolve('settings/account/security')}>
-					<Icon icon={User} size="sm" />
-					{$_('shell.userMenu.account')}
+				<a {...props} href={ACCOUNT_ENTRIES.account.href()}>
+					<Icon icon={ACCOUNT_ENTRIES.account.icon} size="sm" />
+					{$_(ACCOUNT_ENTRIES.account.labelKey)}
 				</a>
 			{/snippet}
 		</Dropdown.Item>
@@ -92,15 +91,15 @@
 			{/each}
 		</Dropdown.RadioGroup>
 
-		<Dropdown.Item onSelect={() => shell.setLookAndFeelOpen(true, pill)}>
-			<Icon icon={Palette} size="sm" />
-			{$_('shell.userMenu.lookAndFeel')}
+		<Dropdown.Item onSelect={() => ACCOUNT_ENTRIES.lookAndFeel.run(shell, pill)}>
+			<Icon icon={ACCOUNT_ENTRIES.lookAndFeel.icon} size="sm" />
+			{$_(ACCOUNT_ENTRIES.lookAndFeel.labelKey)}
 		</Dropdown.Item>
 
 		<Dropdown.Separator />
-		<Dropdown.Item variant="danger" onSelect={signOut}>
-			<Icon icon={LogOut} size="sm" />
-			{$_('shell.userMenu.signOut')}
+		<Dropdown.Item variant="danger" onSelect={() => ACCOUNT_ENTRIES.signOut.run(shell, pill)}>
+			<Icon icon={ACCOUNT_ENTRIES.signOut.icon} size="sm" />
+			{$_(ACCOUNT_ENTRIES.signOut.labelKey)}
 		</Dropdown.Item>
 	</Dropdown.Menu>
 </Dropdown.Root>

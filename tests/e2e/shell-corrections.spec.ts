@@ -104,6 +104,25 @@ test.describe('a. the current dock app', () => {
 			});
 });
 
+/**
+ * DESIGN QUESTION (T15's look, not changed here): the shape cue of the current app, the trough against the bar it
+ * sits on (WCAG 1.4.11 asks 3:1 for a state cue), is measured at 1.15:1 (light) and 1.13:1 (dark), Solid, bottom
+ * and side dock alike. The label is 16:1 and the aria-current / forced-colours cues are in place, so the app is
+ * still told apart, but the trough alone is a faint cue. Un-fixme once the trough token is darkened or an edge
+ * is added.
+ */
+test.fixme('a2. the current dock app: trough on the bar is 1.15:1 light / 1.13:1 dark, needs 3:1', async ({
+	page
+}) => {
+	await dashboard(page, { dock: 'bottom', mode: 'light' });
+	const m = await page.locator('[data-shell="dock"] a[aria-current="page"]').evaluate((el) => ({
+		bar: getComputedStyle(el.closest('nav')!).backgroundColor,
+		trough: getComputedStyle(el).backgroundColor
+	}));
+	const shape = ratio(await luminance(page, m.bar, m.trough), await luminance(page, m.bar));
+	expect(shape, 'trough on the bar').toBeGreaterThanOrEqual(3);
+});
+
 test.describe('c. the Add member sheet close button', () => {
 	test('sits at the header inline-end corner, is at least 24 x 24 and shows a focus ring', async ({
 		page

@@ -181,10 +181,10 @@ The fallbacks extend to clay:
 
 `AppShell` keeps its `children` and `banner` interface. Inside it:
 
-- `[data-shell=root]` is a `desk` size container with the palette wallpaper.
+- `[data-shell=desk]` is the fixed full-viewport layer: the `desk` size container, with the palette wallpaper.
 - `Topbar` is a floating glass capsule.
 - `Dock` is glass.
-- `[data-shell=content]` holds banners, then `main#main-content`, then the page, between the bar's band and the dock's band. Nothing ever sits under the dock.
+- `[data-shell=screen]` is the one scroller. It holds the banners, then `main#main-content` with the page, then the footer, and is clipped between the bar's band and the dock's band. Nothing ever sits under the bar or the dock.
 
 ### 6.2 Top bar (left to right)
 
@@ -228,7 +228,7 @@ Below 1000 px container width the bar gives up words before wrapping: crumb text
   - A large centre **+** (New).
   - **More** opens a sheet with the rest.
 - **Top bar:** title + search + bell.
-- Safe areas come from `env(safe-area-inset-*)`. Bottom sheets use vaul-svelte.
+- Safe areas come from `env(safe-area-inset-*)`. Bottom sheets are the repo's milk `Sheet` primitive (side `bottom`; vaul-svelte is banned in this repo).
 - **Selection:** while rows are selected, the bulk-action bar takes the tab bar's place, as the iOS selection toolbar does. So a phone has at most two glass layers.
 
 ### 6.5 The app catalogue (single source of truth)
