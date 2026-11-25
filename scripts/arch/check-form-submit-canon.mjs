@@ -24,7 +24,7 @@
  * Exit code: 0 on clean, 1 on any submit button without a canonical wrapper.
  */
 import { readFileSync, globSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -119,42 +119,51 @@ function hasCanonicalWrapper(src, submitIndex, submitTag) {
 	return false;
 }
 
-// Only scan files that contain a <form. Saves time over scanning all
-// .svelte files.
-const files = globSync('src/**/*.svelte', { cwd: ROOT });
+/** The submit buttons of one file's source that have no canonical wrapper: `{ line }` each (exported for the gate's own test). */
+export function violationsIn(src) {
+	if (!src.includes('<form')) return [];
+	return findSubmitButtons(src)
+		.filter((submit) => !hasCanonicalWrapper(src, submit.index, submit.tag))
+		.map((submit) => ({ line: submit.line }));
+}
 
-const violations = [];
-let formsScanned = 0;
+function main() {
+	// Only scan files that contain a <form. Saves time over scanning all
+	// .svelte files.
+	const files = globSync('src/**/*.svelte', { cwd: ROOT });
 
-for (const rel of files) {
-	const abs = join(ROOT, rel);
-	const src = readFileSync(abs, 'utf8');
-	if (!src.includes('<form')) continue;
-	const submits = findSubmitButtons(src);
-	if (submits.length === 0) continue;
-	formsScanned += 1;
-	for (const submit of submits) {
-		if (!hasCanonicalWrapper(src, submit.index, submit.tag)) {
-			violations.push({
-				file: rel.replaceAll('\\', '/'),
-				line: submit.line
-			});
-		}
+	const violations = [];
+	let formsScanned = 0;
+
+	for (const rel of files) {
+		const abs = join(ROOT, rel);
+		const src = readFileSync(abs, 'utf8');
+		if (!src.includes('<form')) continue;
+		if (findSubmitButtons(src).length === 0) continue;
+		formsScanned += 1;
+		for (const v of violationsIn(src))
+			violations.push({ file: rel.replaceAll('\\', '/'), line: v.line });
 	}
+	report(violations, formsScanned);
 }
 
-if (violations.length === 0) {
-	console.log(
-		`✓ check-form-submit-canon: ${formsScanned} form(s) scanned, all submit buttons wrapped in .form-footer or sm:justify-end.`
+function report(violations, formsScanned) {
+	if (violations.length === 0) {
+		console.log(
+			`✓ check-form-submit-canon: ${formsScanned} form(s) scanned, all submit buttons wrapped in .form-footer or sm:justify-end.`
+		);
+		process.exit(0);
+	}
+
+	console.error(
+		`✗ check-form-submit-canon: ${violations.length} submit button(s) without canonical wrapper:\n`
 	);
-	process.exit(0);
+	for (const v of violations) console.error(`  ${v.file}:${v.line}`);
+	console.error(
+		'\nFix: wrap the submit button in `<ActionFooter>…</ActionFooter>` (or `<div class="form-footer">`). The class is defined in src/styles/layout.css and provides the canon footer layout (mobile-stacked → desktop right-aligned). The transitional pattern `class="flex flex-col gap-2 sm:flex-row sm:justify-end"` is also accepted during Session 0→3 migration window.'
+	);
+	process.exit(1);
 }
 
-console.error(
-	`✗ check-form-submit-canon: ${violations.length} submit button(s) without canonical wrapper:\n`
-);
-for (const v of violations) console.error(`  ${v.file}:${v.line}`);
-console.error(
-	'\nFix: wrap the submit button in `<div class="form-footer">…</div>`. The class is defined in src/styles/layout.css and provides the canon footer layout (mobile-stacked → desktop right-aligned). The transitional pattern `class="flex flex-col gap-2 sm:flex-row sm:justify-end"` is also accepted during Session 0→3 migration window.'
-);
-process.exit(1);
+// run as the arch gate (`node scripts/arch/check-form-submit-canon.mjs`), not when a test imports it
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) main();

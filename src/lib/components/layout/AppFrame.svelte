@@ -6,15 +6,17 @@
 	 *
 	 *   >= 1100 px   three panes, side by side (nav | list | detail)
 	 *   >= 760 px    two panes (list | detail); the nav is a row above them (`SectionNav` is segmented there)
-	 *   below 760    one pane: the list, or the detail while `detailOpen` is true, with a back control
+	 *   below 760    one pane: the list; while `detailOpen` is true the record opens as the milk `Sheet` over it
+	 *                (bottom side; its close button and Escape clear `detailOpen`; focus returns to the opener)
+	 *
+	 * The frame does not touch the URL: the caller owns `detailOpen`, in one pane exactly as in two.
 	 *
 	 * The grid is one fluid layout with no per-screen code. Each pane scrolls inside itself, never the frame, and
 	 * nothing scrolls sideways (`min-w-0` panes). A region that is not given is not rendered and takes no room.
 	 */
 	import type { Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
-	import { Button } from '#lib/components/ui/button/index.ts';
-	import { ArrowLeft, Icon } from '#lib/icons/index.ts';
+	import * as Sheet from '#lib/components/ui/sheet/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
 
 	type Props = {
@@ -22,7 +24,7 @@
 		list: Snippet;
 		detail?: Snippet;
 		footer?: Snippet;
-		/** one-pane mode: show the detail instead of the list (the back control clears it) */
+		/** one-pane mode: the record is open in the sheet (closing the sheet clears it) */
 		detailOpen?: boolean;
 		class?: string;
 	};
@@ -37,6 +39,22 @@
 
 	// the detail only takes the screen when there is one to show
 	const showDetail = $derived(detail !== undefined && detailOpen);
+
+	// One pane is a container query in CSS (below 760 px), and the Sheet is a JavaScript surface, so the frame
+	// measures itself with the same number. An unmeasured frame (width 0, the server render) is not one pane.
+	const ONE_PANE_BELOW = 760;
+	let frame = $state<HTMLElement | null>(null);
+	let width = $state(0);
+	const onePane = $derived(width > 0 && width < ONE_PANE_BELOW);
+	$effect(() => {
+		const el = frame;
+		if (!el) return;
+		const read = () => (width = el.clientWidth);
+		read();
+		const observer = new ResizeObserver(read);
+		observer.observe(el);
+		return () => observer.disconnect();
+	});
 	const panes = $derived(1 + (nav ? 1 : 0) + (detail ? 1 : 0));
 
 	const pane = 'min-h-0 min-w-0 overflow-y-auto';
@@ -44,6 +62,7 @@
 </script>
 
 <div
+	bind:this={frame}
 	data-slot="app-frame"
 	class={cn(
 		'@container/app-frame material-sheet rounded-sheet size-full min-h-0 overflow-hidden',
@@ -67,8 +86,7 @@
 				data-region="nav"
 				class={cn(
 					pane,
-					'border-border col-span-full row-start-1 border-b p-3 @min-[1100px]/app-frame:col-span-1 @min-[1100px]/app-frame:border-e @min-[1100px]/app-frame:border-b-0',
-					showDetail && onePaneHidden
+					'border-border col-span-full row-start-1 border-b p-3 @min-[1100px]/app-frame:col-span-1 @min-[1100px]/app-frame:border-e @min-[1100px]/app-frame:border-b-0'
 				)}
 			>
 				{@render nav()}
@@ -79,26 +97,17 @@
 			class={cn(
 				pane,
 				'border-border row-start-2 @min-[1100px]/app-frame:row-start-1',
-				detail && '@min-[760px]/app-frame:border-e',
-				showDetail && onePaneHidden
+				detail && '@min-[760px]/app-frame:border-e'
 			)}
 		>
 			{@render list()}
 		</div>
-		{#if detail}
+		{#if detail && !onePane}
+			<!-- before the frame is measured (the server render) the one-pane CSS keeps it out of sight -->
 			<div
 				data-region="detail"
-				class={cn(
-					pane,
-					'row-start-2 @min-[1100px]/app-frame:row-start-1',
-					!showDetail && onePaneHidden
-				)}
+				class={cn(pane, 'row-start-2 @min-[1100px]/app-frame:row-start-1', onePaneHidden)}
 			>
-				<div class="p-3 @min-[760px]/app-frame:hidden">
-					<Button variant="ghost" size="sm" onclick={() => (detailOpen = false)}>
-						<Icon icon={ArrowLeft} size="sm" class="rtl:rotate-180" />{$_('common.back')}
-					</Button>
-				</div>
 				{@render detail()}
 			</div>
 		{/if}
@@ -112,3 +121,12 @@
 		{/if}
 	</div>
 </div>
+
+{#if detail && onePane}
+	<!-- one pane: the record opens as the milk Sheet over the list (focus returns to the row that opened it) -->
+	<Sheet.Root bind:open={() => showDetail, (next) => (detailOpen = next)}>
+		<Sheet.Content side="bottom" title={$_('common.details')} titleHidden class="max-h-[90dvh]">
+			<Sheet.Body>{@render detail()}</Sheet.Body>
+		</Sheet.Content>
+	</Sheet.Root>
+{/if}

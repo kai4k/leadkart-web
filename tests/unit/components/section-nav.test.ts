@@ -72,10 +72,76 @@ describe('SectionNav', () => {
 		expect(counts[0]!.closest('a')!.getAttribute('href')).toBe('/settings/tenant/activity');
 	});
 
-	it('is a wrapping segmented row, and a vertical list when the app frame has three panes', () => {
+	it('is a vertical list when the app frame has three panes', () => {
 		render();
+		expect(document.querySelector('ul')!.className).toContain('@min-[1100px]/app-frame:flex-col');
+	});
+});
+
+describe('SectionNav: narrow', () => {
+	const many = [
+		{ href: '/s/one', label: 'One' },
+		{ href: '/s/two', label: 'Two' },
+		{ href: '/s/three', label: 'Three' },
+		{ href: '/s/four', label: 'Four' },
+		{ href: '/s/five', label: 'Five' }
+	];
+	const renderMany = (items: typeof many, path = '/s/two') => {
+		pageUrl.value = new URL(`http://localhost${path}`);
+		component = mount(SectionNav, { target, props: { items, label: 'Sections' } as never });
+		flushSync();
+	};
+	const trigger = () => document.querySelector<HTMLButtonElement>('[data-section-nav-trigger]');
+
+	it('is its own size container, so it reads its own width', () => {
+		render();
+		expect(document.querySelector('nav')!.classList.contains('@container/section-nav')).toBe(true);
+	});
+
+	it('four items or fewer: a segmented control that never wraps, labels truncating, no popover', () => {
+		renderMany(many.slice(0, 4));
 		const list = document.querySelector('ul')!;
-		expect(list.classList.contains('flex-wrap')).toBe(true);
-		expect(list.className).toContain('@min-[1100px]/app-frame:flex-col');
+		expect(list.classList.contains('flex-nowrap')).toBe(true);
+		expect(list.classList.contains('flex-wrap')).toBe(false);
+		expect(list.classList.contains('hidden')).toBe(false);
+		expect(trigger()).toBeNull();
+		expect(document.querySelectorAll('li > a span.truncate')).toHaveLength(4);
+	});
+
+	it('the default (three items) never wraps either', () => {
+		render();
+		expect(document.querySelector('ul')!.classList.contains('flex-wrap')).toBe(false);
+	});
+
+	it('more than four: a popover trigger names the current item and shows below 640 px of nav width', () => {
+		renderMany(many);
+		expect(trigger()!.textContent).toContain('Two');
+		expect(trigger()!.className).toContain('@min-[640px]/section-nav:hidden');
+		expect(trigger()!.getAttribute('aria-label') ?? trigger()!.textContent).toBeTruthy();
+	});
+
+	it('more than four: the segmented list shows from 640 px of nav width, and as the vertical list in a 3-pane frame', () => {
+		renderMany(many);
+		const list = document.querySelector('ul')!;
+		expect(list.classList.contains('hidden')).toBe(true);
+		expect(list.className).toContain('@min-[640px]/section-nav:flex');
+		expect(list.className).toContain('@min-[1100px]/app-frame:flex');
+		expect(list.classList.contains('flex-wrap')).toBe(false);
+	});
+
+	it('more than four: the trigger is hidden in a 3-pane frame, where the list is vertical', () => {
+		renderMany(many);
+		expect(trigger()!.className).toContain('@min-[1100px]/app-frame:hidden');
+	});
+
+	it('opening the popover lists every item as a link, the current one aria-current="page"', async () => {
+		renderMany(many);
+		trigger()!.click();
+		flushSync();
+		await new Promise((r) => setTimeout(r, 50));
+		const content = document.querySelector('[data-slot="popover-content"]')!;
+		const links = [...content.querySelectorAll('a')];
+		expect(links.map((a) => a.getAttribute('href'))).toEqual(many.map((i) => i.href));
+		expect(content.querySelector('[aria-current="page"]')!.textContent?.trim()).toBe('Two');
 	});
 });

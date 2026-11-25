@@ -5,7 +5,8 @@
 	 *
 	 *   ?section=frame|widgets   which pattern (default frame)
 	 *   ?width=<px>              the box's own width (default: the page's); the steps follow the BOX, not the viewport
-	 *   ?detail=open             one-pane mode starts on the detail
+	 *   ?detail=open             one-pane mode starts with the record open (the sheet)
+	 *   ?views=<n>               how many section-nav items (3 to 6; more than 4 collapse to a popover when narrow)
 	 */
 	import { page } from '$app/state';
 	import { ListRow, LinkedRecords, WidgetGrid } from '#lib/components/data/index.ts';
@@ -19,11 +20,15 @@
 	const section = $derived(page.url.searchParams.get('section') ?? 'frame');
 	let detailOpen = $state(page.url.searchParams.get('detail') === 'open');
 
-	const views = [
+	const allViews = [
 		{ href: '/styleguide/layout?view=all', label: 'All orders', count: 24 },
 		{ href: '/styleguide/layout?view=open', label: 'Open', count: 7 },
-		{ href: '/styleguide/layout?view=done', label: 'Done' }
+		{ href: '/styleguide/layout?view=done', label: 'Done' },
+		{ href: '/styleguide/layout?view=held', label: 'On hold' },
+		{ href: '/styleguide/layout?view=returned', label: 'Returned' },
+		{ href: '/styleguide/layout?view=cancelled', label: 'Cancelled' }
 	];
+	const views = $derived(allViews.slice(0, Number(page.url.searchParams.get('views')) || 3));
 	const rows = [
 		{
 			id: 1,

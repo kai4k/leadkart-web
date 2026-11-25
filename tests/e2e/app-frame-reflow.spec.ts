@@ -63,7 +63,6 @@ test.describe('AppFrame follows its own width', () => {
 		expect(list!.x).toBeLessThan(detail!.x);
 		expect(Math.abs(nav!.y - list!.y)).toBeLessThanOrEqual(LAYOUT_UNIT);
 		expect(Math.abs(list!.y - detail!.y)).toBeLessThanOrEqual(LAYOUT_UNIT);
-		await expect(page.getByRole('button', { name: 'Back' })).toBeHidden();
 		await expectNoSidewaysScroll(page, '1200');
 	});
 
@@ -75,22 +74,56 @@ test.describe('AppFrame follows its own width', () => {
 		expect(nav.y + nav.height).toBeLessThanOrEqual(list.y + LAYOUT_UNIT);
 		expect(list.x).toBeLessThan(detail.x);
 		expect(Math.abs(list.y - detail.y)).toBeLessThanOrEqual(LAYOUT_UNIT);
-		await expect(page.getByRole('button', { name: 'Back' })).toBeHidden();
 		await expectNoSidewaysScroll(page, '800');
 	});
 
-	test('500 px: one pane, the list; the detail replaces it and Back returns', async ({ page }) => {
+	test('500 px: one pane, the list; the record opens as a sheet, Escape closes it and focus returns', async ({
+		page
+	}) => {
 		await open(page, '?width=500');
+		const sheet = page.locator('[data-slot="sheet-content"]');
+		const opener = page.getByRole('button', { name: 'Open order' });
 		await expect(region(page, 'list')).toBeVisible();
-		await expect(region(page, 'detail')).toBeHidden();
-		await page.getByRole('button', { name: 'Open order' }).click();
+		await expect(region(page, 'detail')).toHaveCount(0);
+		await expect(sheet).toHaveCount(0);
+		await opener.click();
+		await expect(sheet).toBeVisible();
+		await expect(sheet).toContainText('Order detail');
+		await expect(sheet).toHaveAttribute('data-side', 'bottom');
+		// the sheet sits inside the viewport, at the bottom edge
+		const s = await box(sheet);
+		const vh = page.viewportSize()!.height;
+		expect(s.y + s.height).toBeLessThanOrEqual(vh + LAYOUT_UNIT);
+		await page.keyboard.press('Escape');
+		await expect(sheet).toHaveCount(0);
+		await expect(opener).toBeFocused();
+		// the same frame in two panes shows the detail beside the list and never a sheet
+		await open(page, '?width=800');
 		await expect(region(page, 'detail')).toBeVisible();
-		await expect(region(page, 'list')).toBeHidden();
-		await expect(region(page, 'nav')).toBeHidden();
-		await page.getByRole('button', { name: 'Back' }).click();
+		await page.getByRole('button', { name: 'Open order' }).click();
+		await expect(sheet).toHaveCount(0);
+		await expectNoSidewaysScroll(page, '800');
+	});
+
+	test('500 px: ?detail=open starts with the sheet open, its close button closes it', async ({
+		page
+	}) => {
+		await open(page, '?width=500&detail=open');
+		const sheet = page.locator('[data-slot="sheet-content"]');
+		await expect(sheet).toBeVisible();
+		await sheet.getByRole('button', { name: 'Close' }).click();
+		await expect(sheet).toHaveCount(0);
 		await expect(region(page, 'list')).toBeVisible();
-		await expect(region(page, 'detail')).toBeHidden();
-		await expectNoSidewaysScroll(page, '500');
+	});
+
+	test('widening the frame from one pane to two swaps the sheet for the pane', async ({ page }) => {
+		await open(page, '?width=500&detail=open', { width: 1920, height: 945 });
+		await expect(page.locator('[data-slot="sheet-content"]')).toBeVisible();
+		await page
+			.getByTestId('box')
+			.evaluate((el) => ((el as HTMLElement).style.inlineSize = '900px'));
+		await expect(page.locator('[data-slot="sheet-content"]')).toHaveCount(0);
+		await expect(region(page, 'detail')).toBeVisible();
 	});
 
 	test('the footer stays at the bottom of the frame and never overlaps a pane', async ({
@@ -100,6 +133,55 @@ test.describe('AppFrame follows its own width', () => {
 		const footer = await box(region(page, 'footer'));
 		const list = await box(region(page, 'list'));
 		expect(list.y + list.height).toBeLessThanOrEqual(footer.y + LAYOUT_UNIT);
+	});
+});
+
+test.describe('SectionNav never wraps: segmented when it fits, a popover when it does not', () => {
+	const nav = (page: Page) => page.getByRole('navigation', { name: 'Order views' });
+	const trigger = (page: Page) => page.locator('[data-section-nav-trigger]');
+
+	test('three items at 360: a segmented row on a single line, labels truncating', async ({
+		page
+	}) => {
+		await open(page, '?width=320&views=3', { width: 360, height: 780 });
+		const links = nav(page).locator('ul > li > a');
+		await expect(links).toHaveCount(3);
+		const tops = await links.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+		expect(new Set(tops.map((t) => Math.round(t))).size, 'one line').toBe(1);
+		await expect(trigger(page)).toHaveCount(0);
+		await expectNoSidewaysScroll(page, 'segmented 320');
+	});
+
+	test('six items at 500 px: a popover trigger naming the current item, the list opens on click', async ({
+		page
+	}) => {
+		await open(page, '?width=500&views=6');
+		await expect(trigger(page)).toBeVisible();
+		await expect(nav(page).locator('ul').first()).toBeHidden();
+		await trigger(page).click();
+		const menu = page.locator('[data-slot="popover-content"]');
+		await expect(menu.getByRole('link')).toHaveCount(6);
+		await page.keyboard.press('Escape');
+		await expect(menu).toHaveCount(0);
+		await expect(trigger(page)).toBeFocused();
+	});
+
+	test('six items at 800 px: the segmented row on one line, no trigger', async ({ page }) => {
+		await open(page, '?width=800&views=6');
+		await expect(trigger(page)).toBeHidden();
+		const links = nav(page).locator('ul > li > a');
+		await expect(links.first()).toBeVisible();
+		const tops = await links.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+		expect(new Set(tops.map((t) => Math.round(t))).size, 'one line').toBe(1);
+	});
+
+	test('six items at 1200 px: a vertical list, no trigger', async ({ page }) => {
+		await open(page, '?width=1200&views=6');
+		await expect(trigger(page)).toBeHidden();
+		const tops = await nav(page)
+			.locator('ul > li > a')
+			.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+		expect(new Set(tops.map((t) => Math.round(t))).size, 'one row each').toBe(6);
 	});
 });
 
