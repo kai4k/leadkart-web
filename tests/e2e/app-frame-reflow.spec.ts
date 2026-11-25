@@ -1,0 +1,304 @@
+import type { Locator } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
+import { FIT_SCREENS } from './helpers/screens';
+import { LAYOUT_UNIT } from './helpers/shell';
+
+/**
+ * The layout patterns on the catalogue fixture `/styleguide/layout` (Pebble World, spec 7.2 and 9 "Reflow"):
+ *
+ *  - `AppFrame` follows ITS OWN width (a size container named `app-frame`), not the viewport's: three panes in a
+ *    box of 1200 px, two at 800, one at 500, on the same wide viewport;
+ *  - in one pane the detail replaces the list and a back control returns to it;
+ *  - `WidgetGrid` has 12 columns from 1100 px of its own width, 6 from 760 and 1 below, and a card's span is
+ *    clamped to the columns that exist (8 of 12 becomes 6 of 6, then the full width);
+ *  - `ListRow` keeps its title and its amount visible at 320 px;
+ *  - no sideways scroll at 360 and at 1280 x 720 at 200% zoom, and no document scroll on the fit screens.
+ *
+ * "200% zoom" is what a browser at 200% shows: half the CSS pixels, twice the device pixels (1280 x 720 becomes
+ * a 640 x 360 viewport at a device scale factor of 2).
+ *
+ * The fixture takes `?section=frame|widgets`, `?width=<px>` (the box's own width) and `?detail=open`.
+ */
+
+type Box = { x: number; y: number; width: number; height: number };
+const box = async (l: Locator): Promise<Box> => {
+	const b = await l.boundingBox();
+	if (!b) throw new Error('not rendered');
+	return b;
+};
+
+async function open(page: Page, query: string, size = { width: 1536, height: 730 }) {
+	await page.setViewportSize(size);
+	await page.goto(`/styleguide/layout${query}`);
+	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+}
+
+const region = (page: Page, name: string) => page.locator(`[data-region="${name}"]`);
+
+/** No horizontal scroll anywhere: the document, the body and the frame. */
+async function expectNoSidewaysScroll(page: Page, label: string) {
+	const over = await page.evaluate(() => {
+		const frame = document.querySelector('[data-slot="app-frame"], [data-slot="widget-grid"]')!;
+		return {
+			doc: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+			body: document.body.scrollWidth - document.documentElement.clientWidth,
+			frame: frame.scrollWidth - frame.clientWidth
+		};
+	});
+	expect(over.doc, `${label}: document`).toBeLessThanOrEqual(0);
+	expect(over.body, `${label}: body`).toBeLessThanOrEqual(0);
+	expect(over.frame, `${label}: frame`).toBeLessThanOrEqual(0);
+}
+
+test.describe('AppFrame follows its own width', () => {
+	test('1200 px: three panes side by side, nav then list then detail', async ({ page }) => {
+		await open(page, '?width=1200');
+		const [nav, list, detail] = await Promise.all(
+			['nav', 'list', 'detail'].map(async (n) => {
+				await expect(region(page, n)).toBeVisible();
+				return box(region(page, n));
+			})
+		);
+		expect(nav!.x).toBeLessThan(list!.x);
+		expect(list!.x).toBeLessThan(detail!.x);
+		expect(Math.abs(nav!.y - list!.y)).toBeLessThanOrEqual(LAYOUT_UNIT);
+		expect(Math.abs(list!.y - detail!.y)).toBeLessThanOrEqual(LAYOUT_UNIT);
+		await expectNoSidewaysScroll(page, '1200');
+	});
+
+	test('800 px: two panes, the nav a row above them', async ({ page }) => {
+		await open(page, '?width=800');
+		const nav = await box(region(page, 'nav'));
+		const list = await box(region(page, 'list'));
+		const detail = await box(region(page, 'detail'));
+		expect(nav.y + nav.height).toBeLessThanOrEqual(list.y + LAYOUT_UNIT);
+		expect(list.x).toBeLessThan(detail.x);
+		expect(Math.abs(list.y - detail.y)).toBeLessThanOrEqual(LAYOUT_UNIT);
+		await expectNoSidewaysScroll(page, '800');
+	});
+
+	test('500 px: one pane, the list; the record opens as a sheet, Escape closes it and focus returns', async ({
+		page
+	}) => {
+		await open(page, '?width=500');
+		const sheet = page.locator('[data-slot="sheet-content"]');
+		const opener = page.getByRole('button', { name: 'Open order' });
+		await expect(region(page, 'list')).toBeVisible();
+		await expect(region(page, 'detail')).toHaveCount(0);
+		await expect(sheet).toHaveCount(0);
+		await opener.click();
+		await expect(sheet).toBeVisible();
+		await expect(sheet).toContainText('Order detail');
+		await expect(sheet).toHaveAttribute('data-side', 'bottom');
+		// the sheet sits inside the viewport, at the bottom edge
+		const s = await box(sheet);
+		const vh = page.viewportSize()!.height;
+		expect(s.y + s.height).toBeLessThanOrEqual(vh + LAYOUT_UNIT);
+		await page.keyboard.press('Escape');
+		await expect(sheet).toHaveCount(0);
+		await expect(opener).toBeFocused();
+		// the same frame in two panes shows the detail beside the list and never a sheet
+		await open(page, '?width=800');
+		await expect(region(page, 'detail')).toBeVisible();
+		await page.getByRole('button', { name: 'Open order' }).click();
+		await expect(sheet).toHaveCount(0);
+		await expectNoSidewaysScroll(page, '800');
+	});
+
+	test('500 px: ?detail=open starts with the sheet open, its close button closes it', async ({
+		page
+	}) => {
+		await open(page, '?width=500&detail=open');
+		const sheet = page.locator('[data-slot="sheet-content"]');
+		await expect(sheet).toBeVisible();
+		await sheet.getByRole('button', { name: 'Close' }).click();
+		await expect(sheet).toHaveCount(0);
+		await expect(region(page, 'list')).toBeVisible();
+	});
+
+	test('widening the frame from one pane to two swaps the sheet for the pane', async ({ page }) => {
+		await open(page, '?width=500&detail=open', { width: 1920, height: 945 });
+		await expect(page.locator('[data-slot="sheet-content"]')).toBeVisible();
+		await page
+			.getByTestId('box')
+			.evaluate((el) => ((el as HTMLElement).style.inlineSize = '900px'));
+		await expect(page.locator('[data-slot="sheet-content"]')).toHaveCount(0);
+		await expect(region(page, 'detail')).toBeVisible();
+	});
+
+	test('the footer stays at the bottom of the frame and never overlaps a pane', async ({
+		page
+	}) => {
+		await open(page, '?width=1200');
+		const footer = await box(region(page, 'footer'));
+		const list = await box(region(page, 'list'));
+		expect(list.y + list.height).toBeLessThanOrEqual(footer.y + LAYOUT_UNIT);
+	});
+});
+
+test.describe('SectionNav never wraps: segmented when it fits, a popover when it does not', () => {
+	const nav = (page: Page) => page.getByRole('navigation', { name: 'Order views' });
+	const trigger = (page: Page) => page.locator('[data-section-nav-trigger]');
+
+	test('three items at 360: a segmented row on a single line, labels truncating', async ({
+		page
+	}) => {
+		await open(page, '?width=320&views=3', { width: 360, height: 780 });
+		const links = nav(page).locator('ul > li > a');
+		await expect(links).toHaveCount(3);
+		const tops = await links.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+		expect(new Set(tops.map((t) => Math.round(t))).size, 'one line').toBe(1);
+		await expect(trigger(page)).toHaveCount(0);
+		await expectNoSidewaysScroll(page, 'segmented 320');
+	});
+
+	test('six items at 500 px: a popover trigger naming the current item, the list opens on click', async ({
+		page
+	}) => {
+		await open(page, '?width=500&views=6');
+		await expect(trigger(page)).toBeVisible();
+		await expect(nav(page).locator('ul').first()).toBeHidden();
+		await trigger(page).click();
+		const menu = page.locator('[data-slot="popover-content"]');
+		await expect(menu.getByRole('link')).toHaveCount(6);
+		await page.keyboard.press('Escape');
+		await expect(menu).toHaveCount(0);
+		await expect(trigger(page)).toBeFocused();
+	});
+
+	test('six items at 800 px: the segmented row on one line, no trigger', async ({ page }) => {
+		await open(page, '?width=800&views=6');
+		await expect(trigger(page)).toBeHidden();
+		const links = nav(page).locator('ul > li > a');
+		await expect(links.first()).toBeVisible();
+		const tops = await links.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+		expect(new Set(tops.map((t) => Math.round(t))).size, 'one line').toBe(1);
+	});
+
+	test('six items at 1200 px: a vertical list, no trigger', async ({ page }) => {
+		await open(page, '?width=1200&views=6');
+		await expect(trigger(page)).toBeHidden();
+		const tops = await nav(page)
+			.locator('ul > li > a')
+			.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+		expect(new Set(tops.map((t) => Math.round(t))).size, 'one row each').toBe(6);
+	});
+});
+
+test.describe('the steps follow the container, not the viewport', () => {
+	test('a 500 px box on a wide viewport is one pane; the same box at 1200 px is three', async ({
+		page
+	}) => {
+		await open(page, '?width=500', { width: 1920, height: 945 });
+		await expect(region(page, 'detail')).toBeHidden();
+		await open(page, '?width=1200', { width: 1920, height: 945 });
+		await expect(region(page, 'detail')).toBeVisible();
+	});
+});
+
+test.describe('WidgetGrid spans clamp to the columns it has', () => {
+	const cards = (page: Page) => ({
+		wide: page.getByTestId('wide-card'),
+		narrow: page.getByTestId('narrow-card'),
+		full: page.getByTestId('full-card')
+	});
+
+	test('1200 px: 12 columns, 8 and 4 share a row, the full card is below', async ({ page }) => {
+		await open(page, '?section=widgets&width=1200');
+		const { wide, narrow, full } = cards(page);
+		const [w, n, f] = [await box(wide), await box(narrow), await box(full)];
+		expect(Math.abs(w.y - n.y)).toBeLessThanOrEqual(LAYOUT_UNIT);
+		expect(w.width).toBeGreaterThan(n.width);
+		expect(w.width).toBeLessThan(f.width);
+		expect(f.y).toBeGreaterThan(w.y);
+		// 8 + 4 fill the row: the two cards and the gap are the full card's width
+		expect(Math.abs(w.width + n.width + (n.x - (w.x + w.width)) - f.width)).toBeLessThanOrEqual(1);
+	});
+
+	test('800 px: 6 columns, a span of 8 becomes the whole row', async ({ page }) => {
+		await open(page, '?section=widgets&width=800');
+		const { wide, narrow, full } = cards(page);
+		const [w, n, f] = [await box(wide), await box(narrow), await box(full)];
+		expect(Math.abs(w.width - f.width)).toBeLessThanOrEqual(LAYOUT_UNIT);
+		// a span of 4 of 6 sits on a row of its own, narrower than the row
+		expect(n.y).toBeGreaterThan(w.y);
+		expect(n.width).toBeLessThan(f.width);
+	});
+
+	test('500 px: one column, every card the full width, stacked', async ({ page }) => {
+		await open(page, '?section=widgets&width=500');
+		const { wide, narrow, full } = cards(page);
+		const [w, n, f] = [await box(wide), await box(narrow), await box(full)];
+		expect(Math.abs(w.width - f.width)).toBeLessThanOrEqual(LAYOUT_UNIT);
+		expect(Math.abs(n.width - f.width)).toBeLessThanOrEqual(LAYOUT_UNIT);
+		expect(n.y).toBeGreaterThan(w.y);
+		expect(f.y).toBeGreaterThan(n.y);
+		await expectNoSidewaysScroll(page, 'widgets 500');
+	});
+});
+
+test.describe('ListRow keeps its title and amount at 320 px', () => {
+	test('both are visible, on screen, and neither is cut to nothing', async ({ page }) => {
+		await open(page, '?width=320', { width: 360, height: 780 });
+		const row = page.locator('[data-slot="list-row"]').first();
+		await expect(row).toBeVisible();
+		const rowBox = await box(row);
+		for (const part of ['title', 'amount']) {
+			const el = row.locator(`[data-part="${part}"]`);
+			await expect(el).toBeVisible();
+			const b = await box(el);
+			expect(b.width, `${part} has width`).toBeGreaterThan(0);
+			expect(b.x, `${part} starts inside the row`).toBeGreaterThanOrEqual(rowBox.x);
+			expect(b.x + b.width, `${part} ends inside the row`).toBeLessThanOrEqual(
+				rowBox.x + rowBox.width + LAYOUT_UNIT
+			);
+		}
+		// the amount is whole: nothing of it is clipped
+		const clipped = await row
+			.locator('[data-part="amount"]')
+			.evaluate((el) => el.scrollWidth - el.clientWidth);
+		expect(clipped).toBeLessThanOrEqual(0);
+		// the title shows at least a few characters of its own text
+		const titleWidth = (await box(row.locator('[data-part="title"]'))).width;
+		expect(titleWidth).toBeGreaterThan(40);
+	});
+});
+
+const REFLOW = [
+	{ name: '360 x 780', width: 360, height: 780, scale: 1 },
+	{ name: '1280 x 720 at 200% zoom', width: 640, height: 360, scale: 2 }
+] as const;
+for (const size of REFLOW) {
+	test.describe(`reflow at ${size.name}`, () => {
+		test.use({
+			viewport: { width: size.width, height: size.height },
+			deviceScaleFactor: size.scale
+		});
+
+		for (const section of ['frame', 'widgets'])
+			test(`${section}: no sideways scroll, names and amounts visible`, async ({ page }) => {
+				await page.goto(`/styleguide/layout?section=${section}`);
+				await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+				await expectNoSidewaysScroll(page, `${section} ${size.name}`);
+				if (section === 'frame') {
+					const row = page.locator('[data-slot="list-row"]').first();
+					await expect(row.locator('[data-part="title"]')).toBeVisible();
+					await expect(row.locator('[data-part="amount"]')).toBeVisible();
+				}
+			});
+	});
+}
+
+test.describe('screen fit: no document scroll from 1280 x 585 up', () => {
+	for (const screen of FIT_SCREENS)
+		for (const section of ['frame', 'widgets'])
+			test(`${section} at ${screen.name}`, async ({ page }) => {
+				await open(page, `?section=${section}`, screen);
+				const over = await page.evaluate(() => ({
+					x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+					y: document.documentElement.scrollHeight - document.documentElement.clientHeight
+				}));
+				expect(over.x).toBeLessThanOrEqual(0);
+				expect(over.y).toBeLessThanOrEqual(0);
+			});
+});

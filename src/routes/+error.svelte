@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { _ } from 'svelte-i18n';
 	import { Button } from '#lib/components/ui/index.ts';
+	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import RouteError, { routeErrorTitleKey } from '#lib/components/feedback/RouteError.svelte';
 	import { session } from '#lib/features/auth/index.ts';
 
@@ -36,9 +37,9 @@
 	{#if showSignOut}
 		<form method="POST" action="/auth/logout" onsubmit={signOut}>
 			<input type="hidden" name="csrf" value={csrfToken} />
-			<div class="form-footer">
+			<ActionFooter>
 				<Button type="submit" variant="secondary" size="sm">{$_('shell.userMenu.signOut')}</Button>
-			</div>
+			</ActionFooter>
 		</form>
 	{/if}
 </main>

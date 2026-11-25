@@ -39,22 +39,38 @@
 <script lang="ts">
 	import type { HTMLAttributes } from 'svelte/elements';
 	import { cn, type WithElementRef } from '#lib/utils/cn.ts';
-	type Props = WithElementRef<HTMLAttributes<HTMLDivElement>> & CardVariants;
+	type Props = WithElementRef<HTMLAttributes<HTMLDivElement>> &
+		CardVariants & {
+			/** columns this card takes on a `WidgetGrid` (1 to 12); clamped to the columns the grid has */
+			span?: number;
+		};
 	let {
 		ref = $bindable(null),
 		padding = 'md',
 		surface = 'clay',
 		interactive = false,
+		span,
+		style,
 		class: className,
 		children,
 		...rest
 	}: Props = $props();
+
+	// 1 to 12; the grid clamps it again to the columns it has at its own width (WidgetGrid)
+	const spanCols = $derived(
+		span === undefined ? undefined : Math.min(12, Math.max(1, Math.round(span)))
+	);
 </script>
 
 <div
 	bind:this={ref}
 	data-slot="card"
-	class={cn(cardVariants({ padding, surface, interactive }), className)}
+	class={cn(
+		cardVariants({ padding, surface, interactive }),
+		spanCols !== undefined && '[grid-column:span_min(var(--span),var(--cols,12))]',
+		className
+	)}
+	style={spanCols === undefined ? style : `--span: ${spanCols};${style ?? ''}`}
 	{...rest}
 >
 	{@render children?.()}

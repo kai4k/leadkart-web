@@ -29,6 +29,7 @@
 	import { fieldText, readFailure } from '#lib/utils/form-failure.ts';
 	import { fieldMessageText } from '#lib/utils/field-error-copy.ts';
 	import FormOutcome from './FormOutcome.svelte';
+	import ActionFooter from './ActionFooter.svelte';
 	import ScopeContextField from './ScopeContextField.svelte';
 
 	/**
@@ -331,7 +332,7 @@
 		error={banner}
 		success={successMessage === undefined ? undefined : result?.success ? successMessage : null}
 	/>
-	<div class="form-footer">
+	<ActionFooter>
 		{#if allowed}
 			{@render secondary?.()}
 			<Button
@@ -344,5 +345,5 @@
 		{:else if disallowedReason}
 			<p id="{id}-readonly" class="caption text-muted-foreground">{disallowedReason}</p>
 		{/if}
-	</div>
+	</ActionFooter>
 </form>

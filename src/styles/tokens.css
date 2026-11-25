@@ -251,6 +251,10 @@
 	--page-width-lg: 64rem;
 	--page-width-xl: 80rem;
 	--page-width-2xl: 96rem;
+
+	/* ═══ APP FRAME ═════════════════════════════════════════════
+	 * The section-nav pane of an AppFrame at three panes (container 1100 px and up). */
+	--app-frame-nav-width: 14rem;
 }
 
 /* ═══════════════════════════════════════════════════════════════════

@@ -122,7 +122,7 @@ describe('ActionForm: the footer', () => {
 	it('allowed: a submit button labelled by the caller inside the form footer', async () => {
 		await render();
 		expect(submitBtn()?.textContent?.trim()).toBe('Save changes');
-		expect(submitBtn()!.closest('.form-footer')).not.toBeNull();
+		expect(submitBtn()!.closest('[data-slot="action-footer"]')).not.toBeNull();
 	});
 
 	it('scoped carries the context field', async () => {
