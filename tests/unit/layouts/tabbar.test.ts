@@ -1,0 +1,336 @@
+/**
+ * The phone tab bar: the top four apps by `phonePriority` around a centre New, More only when there are more
+ * than four apps, the same create list as the top bar's New, and the bulk bar taking the bar's place while rows
+ * are selected. Its look (phone-only, safe areas, label size, blur budget) is tests/e2e/tabbar.spec.ts.
+ */
+import { flushSync, mount, tick, unmount } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ResolvedPathname } from '$app/types';
+import { APPS, appHref, visibleApps, visibleCreates, type AppKey } from '#lib/config/nav.ts';
+import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
+import { createShellBottomSlot } from '#lib/layouts/shell-bottom-slot.svelte.ts';
+import { createShellContext } from '#lib/layouts/shell-context.svelte.ts';
+import { tabLayout } from '#lib/layouts/tab-bar.ts';
+import { caps, NEW_TENANT_ADMIN, OWNER, persona } from '../../support/go-personas.ts';
+import type { Capabilities } from '#lib/features/auth/capabilities.ts';
+import TabBarHost from '../stubs/TabBarHost.svelte';
+
+const pick = (...keys: AppKey[]) => keys.map((k) => APPS.find((a) => a.key === k)!);
+const ALL = APPS;
+const CAN_CREATE = caps(['platform.roles.manage']);
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+
+function render(
+	opts: {
+		apps?: ReturnType<typeof pick>;
+		current?: AppKey | null;
+		caps?: Capabilities | null;
+		selection?: ReturnType<typeof createBulkSelection<{ id: string }>>;
+		slot?: ReturnType<typeof createShellBottomSlot>;
+		shell?: ReturnType<typeof createShellContext>;
+	} = {}
+) {
+	const slot = opts.slot ?? createShellBottomSlot();
+	const shell = opts.shell ?? createShellContext();
+	component = mount(TabBarHost, {
+		target,
+		props: {
+			slot,
+			shell,
+			selection: opts.selection,
+			apps: opts.apps ?? ALL,
+			current: opts.current === undefined ? 'home' : opts.current,
+			caps: opts.caps === undefined ? CAN_CREATE : opts.caps,
+			inTenantContext: false
+		}
+	});
+	flushSync();
+	return { slot, shell };
+}
+
+const bar = () => target.querySelector<HTMLElement>('[data-shell="tabbar"]')!;
+const tabs = () => [...bar().querySelectorAll<HTMLAnchorElement>('nav a[data-app]')];
+const keys = () => tabs().map((a) => a.getAttribute('data-app'));
+const newButton = () => bar().querySelector<HTMLButtonElement>('button[aria-label="New"]');
+const moreButton = () => bar().querySelector<HTMLButtonElement>('button[data-more]');
+
+beforeEach(() => {
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	document.body.innerHTML = '';
+	vi.restoreAllMocks();
+});
+
+describe('tabLayout', () => {
+	it('takes the top four by phonePriority, not by catalogue order', () => {
+		const { tabs: top, more } = tabLayout(ALL);
+		// home 100, leads 90, orders 80, companies 70 | stock 60, team 50, settings 40, people 30
+		expect(top.map((a) => a.key)).toEqual(['home', 'leads', 'orders', 'companies']);
+		expect(more.map((a) => a.key)).toEqual(['stock', 'team', 'settings', 'people']);
+	});
+
+	it('splits the tabs evenly around New, and has nothing behind More up to four apps', () => {
+		const two = tabLayout(pick('home', 'settings'));
+		expect([two.before.length, two.after.length, two.more.length]).toEqual([1, 1, 0]);
+		const four = tabLayout(pick('home', 'leads', 'orders', 'stock'));
+		expect([four.before.length, four.after.length, four.more.length]).toEqual([2, 2, 0]);
+		const three = tabLayout(pick('home', 'leads', 'settings'));
+		expect([three.before.length, three.after.length]).toEqual([2, 1]);
+	});
+
+	it('is the same for the same viewer however the catalogue is ordered', () => {
+		const shuffled = [...ALL].reverse();
+		expect(tabLayout(shuffled).tabs.map((a) => a.key)).toEqual(
+			tabLayout(ALL).tabs.map((a) => a.key)
+		);
+	});
+});
+
+describe('the tabs', () => {
+	it('a viewer with two apps gets two tabs and New, and no More', () => {
+		render({ apps: pick('home', 'settings') });
+		expect(keys()).toEqual(['home', 'settings']);
+		expect(newButton()).not.toBeNull();
+		expect(moreButton()).toBeNull();
+	});
+
+	it('a viewer with eight apps gets four tabs, New and More', () => {
+		render();
+		expect(keys()).toEqual(['home', 'leads', 'orders', 'companies']);
+		expect(newButton()).not.toBeNull();
+		expect(moreButton()).not.toBeNull();
+	});
+
+	it('exactly four apps: four tabs, no More', () => {
+		render({ apps: pick('home', 'leads', 'orders', 'stock') });
+		expect(tabs()).toHaveLength(4);
+		expect(moreButton()).toBeNull();
+	});
+
+	it('New sits in the middle of the tabs', () => {
+		render();
+		const row = [...bar().querySelectorAll('nav > a, nav > button')];
+		const at = row.findIndex((e) => e.getAttribute('aria-label') === 'New');
+		expect(at).toBe(2);
+	});
+
+	it('every tab is named by its app and carries a visible label', () => {
+		render();
+		expect(tabs().map((a) => a.getAttribute('aria-label'))).toEqual([
+			'Home',
+			'Leads',
+			'Orders',
+			'Companies'
+		]);
+		for (const a of tabs()) {
+			const label = a.querySelector(':scope > span:not([data-app-pebble])')!;
+			expect(label.textContent?.trim()).toBe(a.getAttribute('aria-label'));
+			// text-xs is 12px: nothing a person reads is smaller
+			expect(label.classList.contains('text-xs')).toBe(true);
+		}
+	});
+
+	it('marks the current app, and More when the current app is behind it', () => {
+		render({ current: 'orders' });
+		expect(
+			tabs()
+				.filter((a) => a.getAttribute('aria-current') === 'page')
+				.map((a) => a.getAttribute('data-app'))
+		).toEqual(['orders']);
+		expect(moreButton()!.getAttribute('data-on')).toBe('false');
+		unmount(component!);
+		component = undefined;
+		target.innerHTML = '';
+		render({ current: 'stock' });
+		expect(moreButton()!.getAttribute('data-on')).toBe('true');
+		expect(tabs().some((a) => a.hasAttribute('aria-current'))).toBe(false);
+	});
+
+	it('a tab opens the app on the first page this viewer can open (appHref), not on a page they are refused', () => {
+		const member = persona({});
+		const apps = visibleApps(member, false);
+		render({ apps, caps: member });
+		const settings = apps.find((a) => a.key === 'settings')!;
+		const link = bar().querySelector<HTMLAnchorElement>('a[data-app="settings"]')!;
+		expect(link.getAttribute('href')).toBe(appHref(settings, member, false));
+		// a member's Settings is never Tenant Settings
+		expect(link.getAttribute('href')).not.toBe('/settings/tenant');
+	});
+
+	it('a href override wins (a host that knows better)', () => {
+		component = mount(TabBarHost, {
+			target,
+			props: {
+				slot: createShellBottomSlot(),
+				shell: createShellContext(),
+				apps: pick('home', 'settings'),
+				current: 'home',
+				caps: null,
+				inTenantContext: false,
+				href: (app: { key: string }) => `/x?app=${app.key}` as ResolvedPathname
+			}
+		});
+		flushSync();
+		expect(tabs().map((a) => a.getAttribute('href'))).toEqual(['/x?app=home', '/x?app=settings']);
+	});
+});
+
+describe('New', () => {
+	it('is the top bar’s create list: the same function, so the same entries', async () => {
+		render({ caps: CAN_CREATE });
+		newButton()!.click();
+		flushSync();
+		await tick();
+		const entries = [...document.body.querySelectorAll('[data-slot="dropdown-menu-content"] a')];
+		expect(entries.map((e) => e.textContent?.trim())).toEqual(
+			visibleCreates(CAN_CREATE, false).map((c) => c.label)
+		);
+		expect(entries.map((e) => e.getAttribute('href'))).toEqual(
+			visibleCreates(CAN_CREATE, false).map((c) => c.href)
+		);
+	});
+
+	it('a viewer who may create nothing gets no New: four tabs, no centre button', () => {
+		const nothing = caps(['identity.users.read']);
+		expect(visibleCreates(nothing, false)).toEqual([]);
+		render({ caps: nothing });
+		expect(newButton()).toBeNull();
+		expect(tabs()).toHaveLength(4);
+	});
+
+	it('no capabilities, no New', () => {
+		render({ caps: null });
+		expect(newButton()).toBeNull();
+	});
+
+	it('is filled, and tonal once the page has a main action of its own', () => {
+		const shell = createShellContext();
+		render({ shell });
+		const filled = newButton()!.className;
+		shell.setPrimaryAction(true);
+		flushSync();
+		expect(newButton()!.className).not.toBe(filled);
+	});
+
+	it('its menu is milk, never glass: a phone keeps at most two blurred layers', async () => {
+		render();
+		newButton()!.click();
+		flushSync();
+		await tick();
+		const menu = document.body.querySelector('[data-slot="dropdown-menu-content"]')!;
+		expect(menu.classList.contains('material-milk')).toBe(true);
+		expect(menu.classList.contains('material-glass')).toBe(false);
+	});
+
+	it('uses a real owner’s caps the way the top bar does', () => {
+		for (const who of [OWNER, NEW_TENANT_ADMIN]) {
+			render({ apps: visibleApps(who, false), caps: who });
+			const wants = visibleCreates(who, false).length > 0;
+			expect(newButton() !== null).toBe(wants);
+			unmount(component!);
+			component = undefined;
+			target.innerHTML = '';
+		}
+	});
+});
+
+describe('More', () => {
+	it('opens a sheet with the apps that have no tab, each opening its app', async () => {
+		render({ current: 'stock' });
+		moreButton()!.click();
+		flushSync();
+		await tick();
+		const sheet = document.body.querySelector('[data-slot="sheet-content"]')!;
+		expect(sheet).not.toBeNull();
+		const links = [...sheet.querySelectorAll<HTMLAnchorElement>('a[data-app]')];
+		expect(links.map((a) => a.getAttribute('data-app'))).toEqual([
+			'stock',
+			'team',
+			'settings',
+			'people'
+		]);
+		expect(links[0]!.getAttribute('aria-current')).toBe('page');
+		for (const a of links) {
+			const app = APPS.find((x) => x.key === a.getAttribute('data-app'))!;
+			expect(a.getAttribute('href')).toBe(appHref(app, CAN_CREATE, false));
+		}
+		// milk, not glass
+		expect(sheet.classList.contains('material-milk')).toBe(true);
+	});
+});
+
+describe('the bulk bar takes the tab bar’s place', () => {
+	function withSelection(phone: boolean) {
+		const selection = createBulkSelection<{ id: string }>();
+		const slot = createShellBottomSlot();
+		// jsdom has no layout: the tab bar learns it is on screen (the phone shell) from its client rects
+		vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(() =>
+			phone ? ([{}] as unknown as DOMRectList) : ([] as unknown as DOMRectList)
+		);
+		render({ selection, slot });
+		expect(slot.phone).toBe(phone);
+		return { selection, slot };
+	}
+	const text = () => target.textContent ?? '';
+
+	it('on a phone, selecting rows swaps the tabs for the bulk bar in the same capsule', () => {
+		const { selection, slot } = withSelection(true);
+		expect(tabs()).toHaveLength(4);
+		expect(bar().getAttribute('data-occupant')).toBe('tabs');
+
+		selection.toggle('a');
+		selection.toggle('b');
+		flushSync();
+		expect(slot.occupant).toBe('bulk');
+		expect(bar().getAttribute('data-occupant')).toBe('bulk');
+		expect(bar().textContent).toContain('2 selected');
+		expect(bar().textContent).toContain('Archive');
+		expect(tabs()).toHaveLength(0);
+		expect(newButton()).toBeNull();
+		// ONE bulk bar: not also in place, where a second bar would be a second blurred layer
+		expect(text().match(/2 selected/g)).toHaveLength(1);
+		expect(target.querySelectorAll('.material-bar')).toHaveLength(1);
+	});
+
+	it('clearing the selection gives the tabs back', () => {
+		const { selection, slot } = withSelection(true);
+		selection.toggle('a');
+		flushSync();
+		expect(bar().getAttribute('data-occupant')).toBe('bulk');
+		selection.clear();
+		flushSync();
+		expect(slot.occupant).toBe('tabs');
+		expect(bar().getAttribute('data-occupant')).toBe('tabs');
+		expect(tabs()).toHaveLength(4);
+		expect(text()).not.toContain('selected');
+	});
+
+	it('the Clear selection button in the slot empties the selection', () => {
+		const { selection } = withSelection(true);
+		selection.toggle('a');
+		flushSync();
+		const clear = [...bar().querySelectorAll('button')].find((b) =>
+			/clear/i.test(b.textContent ?? '')
+		)!;
+		clear.click();
+		flushSync();
+		expect(selection.count).toBe(0);
+		expect(tabs()).toHaveLength(4);
+	});
+
+	it('off the phone shell the bulk bar stays where the list put it and the tabs stay', () => {
+		const { selection, slot } = withSelection(false);
+		selection.toggle('a');
+		flushSync();
+		expect(slot.occupant).toBe('tabs');
+		expect(bar().getAttribute('data-occupant')).toBe('tabs');
+		expect(bar().textContent).not.toContain('selected');
+		expect(text()).toContain('1');
+		expect(text()).toContain('selected');
+	});
+});

@@ -409,6 +409,8 @@
 	flex-direction: column;
 	z-index: var(--z-sticky);
 	transition: transform 0.28s var(--ease-out);
+	/* a phone has the tab bar instead, whatever the dock setting says (the tab bar is the dock's phone form) */
+	@apply phone:hidden;
 }
 [data-dock-items] {
 	flex: 0 1 auto;
@@ -508,4 +510,39 @@
 	padding: var(--shell-pad);
 	scroll-padding: var(--shell-pad);
 	overflow: auto;
+	/* a phone on its side: the notch's room is padding too, so nothing is clipped at the edge */
+	@apply phone:ps-[max(var(--shell-pad),var(--safe-left))] phone:pe-[max(var(--shell-pad),var(--safe-right))] phone:scroll-ps-[max(var(--shell-pad),var(--safe-left))] phone:scroll-pe-[max(var(--shell-pad),var(--safe-right))];
+}
+
+/* ── THE PHONE SHELL ──────────────────────────────────────────────────────────
+ * Same desk, a different bottom occupant (spec 6.4): the dock gives way to the tab bar, and the tab bar claims
+ * its room through the SAME two tokens the dock uses, so the screen's one placement rule above needs no phone
+ * branch. `phone` is the one condition (src/app.css). The bulk-action bar takes the tab bar's place while rows
+ * are selected, so what sits at the bottom edge is always one capsule of `--tabbar-h`.
+ *   --tabbar-band  from the desk's end edge to the tab bar's top edge (its safe-area gutter + its height) */
+:root {
+	--tabbar-pebble: clamp(1.625rem, 3.4cqh, 1.875rem);
+	--tabbar-h: calc(var(--tabbar-pebble) + 2.5rem);
+	--tabbar-bottom: max(var(--shell-gut-v), var(--safe-bottom));
+	--tabbar-band: calc(var(--tabbar-h) + var(--tabbar-bottom));
+}
+/* `:root:root` matches the specificity of the dock's tuck and auto-hide rules, which this comes after and beats */
+:root:root [data-shell='desk'] > * {
+	@apply phone:[--shell-dock-band:var(--tabbar-band)] phone:[--shell-dock-lead:0rem];
+}
+/* the tab bar is placed here and nowhere else (its look is its own) */
+[data-shell='tabbar'] {
+	display: none;
+	position: absolute;
+	inset-inline: max(var(--shell-pad), var(--safe-left)) max(var(--shell-pad), var(--safe-right));
+	inset-block-end: var(--tabbar-bottom);
+	block-size: var(--tabbar-h);
+	z-index: var(--z-sticky);
+	border-radius: calc(var(--tabbar-h) * 0.4);
+	@apply phone:flex phone:items-center;
+}
+/* the bulk bar's own count, actions and clear, in the same capsule */
+[data-shell='tabbar'][data-occupant='bulk'] {
+	gap: 0.5rem;
+	padding-inline: 0.75rem;
 }

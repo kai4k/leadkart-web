@@ -26,6 +26,7 @@
 		resetShellOnNavigate,
 		setShellContext
 	} from './shell-context.svelte.ts';
+	import { createShellBottomSlot, setShellBottomSlot } from './shell-bottom-slot.svelte.ts';
 	import { Sidebar as SidebarBlock } from '#lib/components/ui/index.ts';
 	import { getPreferences } from '#lib/features/preferences/index.ts';
 	import { createIsMobile } from '#lib/hooks/is-mobile.svelte.ts';
@@ -38,6 +39,8 @@
 	const shellContext = createShellContext();
 	setShellContext(shellContext);
 	resetShellOnNavigate(shellContext);
+	// the phone's one bottom place: the tab bar, or the bulk-action bar while rows are selected (Task 18 mounts the tab bar)
+	setShellBottomSlot(createShellBottomSlot());
 	const horizontal = $derived(prefs.layout === 'horizontal');
 	let customizerOpen = $state(false);
 

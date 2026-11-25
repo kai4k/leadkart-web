@@ -14,6 +14,19 @@
 	}
 }
 
+/* The phone shell (spec 6.4): 640 px of desk width or less, or a coarse pointer up to 760 px. The desk is the
+ * fixed full-viewport layer, so its width is the viewport's: a media query says the same thing as the desk
+ * container and works for parts that are not inside it. ONE definition: `phone:hidden` in a component and
+ * `@apply phone:…` in styles/theme/layouts.css both read it. */
+@custom-variant phone {
+	@media (max-width: 640px) {
+		@slot;
+	}
+	@media (pointer: coarse) and (max-width: 760px) {
+		@slot;
+	}
+}
+
 /* State variants the shadcn-svelte output is written against (copied from the CLI's own
  * shadcn-svelte/tailwind.css; bits-ui sets data-state, newer primitives set data-open etc.).
  * Without them `data-open:animate-in` and friends compile to nothing. */

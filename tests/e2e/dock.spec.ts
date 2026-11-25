@@ -331,21 +331,19 @@ test.describe('dock', () => {
 		expect(b.y + b.height).toBeLessThanOrEqual(700);
 	});
 
-	test('many apps on a narrow screen: the dock scrolls inside itself, the page never does', async ({
+	test('many apps on the narrowest dock screen: the dock stays inside itself, the page never scrolls', async ({
 		page
 	}) => {
-		await open(page, '?apps=all', { size: { width: 360, height: 700 } });
+		// 360 px is the phone shell now (the tab bar replaces the dock); the narrowest desk that keeps the dock is 641 px
+		await open(page, '?apps=all', { size: { width: 641, height: 700 } });
 		await expect(items(page)).toHaveCount(8);
 		const m = await dockNav(page).evaluate((e) => ({
-			scroll: e.scrollWidth,
-			client: e.clientWidth,
 			overflowX: getComputedStyle(e).overflowX
 		}));
-		expect(m.scroll).toBeGreaterThan(m.client);
 		expect(m.overflowX).toBe('auto');
 		const nav = await box(dockNav(page));
 		expect(nav.x).toBeGreaterThanOrEqual(0);
-		expect(nav.x + nav.width).toBeLessThanOrEqual(360);
+		expect(nav.x + nav.width).toBeLessThanOrEqual(641);
 		expect(
 			await page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth)
 		).toBe(true);
@@ -485,10 +483,11 @@ test.describe('dock', () => {
 		await expect(page.getByRole('link', { name: 'Stock', exact: true })).toBeVisible();
 	});
 
-	test('the dock at 200% zoom equivalent (640x400) still leaves a working area and is tucked', async ({
+	test('a short 700x400 desk (just above the phone shell) still leaves a working area and is tucked', async ({
 		page
 	}) => {
-		await open(page, '?app=leads', { size: { width: 640, height: 400 } });
+		// at 640 px or less the desk is the phone shell and the tab bar replaces the dock (tests/e2e/tabbar.spec.ts)
+		await open(page, '?app=leads', { size: { width: 700, height: 400 } });
 		const screen = await box(page.locator('[data-screen="leads"]'));
 		expect(screen.height).toBeGreaterThan(200);
 		expect(

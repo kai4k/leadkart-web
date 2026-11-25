@@ -130,6 +130,42 @@ function unmountAndReset() {
 	target.innerHTML = '';
 }
 
+describe('the phone bar', () => {
+	// `phone:` only shows on a phone (CSS, tests/e2e/tabbar.spec.ts); the bar always carries the page's title
+	const title = () => target.querySelector<HTMLElement>('[data-phone-title]')!;
+
+	it('names the page: Home on the dashboard, the app inside one, the last crumb when a page sets them', async () => {
+		await render({ path: '/dashboard' });
+		expect(title().textContent?.trim()).toBe('Home');
+		unmount(component!);
+		component = undefined;
+		await render({ path: '/settings/roles' });
+		expect(title().textContent?.trim()).toBe('Team');
+		unmount(component!);
+		component = undefined;
+		const shell = createShellContext();
+		shell.setCrumbs([{ label: 'Sales exec' }]);
+		await render({ path: '/settings/roles', shell });
+		expect(title().textContent?.trim()).toBe('Sales exec');
+	});
+
+	it('hides everything the phone does not show with the one phone condition', async () => {
+		await render({ path: '/settings/roles', caps: CAN_CREATE_ROLE });
+		const gone = [
+			target.querySelector('nav[aria-label="You are here"]'),
+			target.querySelector('a[aria-label="LeadKart home"]'),
+			target.querySelector('button[aria-label="Switch between light and dark mode"]')
+		];
+		for (const el of gone) expect(el!.className).toContain('phone:hidden');
+		// New is the tab bar's on a phone
+		expect(newButton()!.className).toContain('phone:hidden');
+		// the bell stays
+		expect(target.querySelector('button[aria-label^="Notifications"]')!.className).not.toContain(
+			'phone:hidden'
+		);
+	});
+});
+
 describe('the breadcrumb', () => {
 	const crumb = () => target.querySelector<HTMLElement>('nav[aria-label="You are here"]')!;
 

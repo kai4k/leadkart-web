@@ -43,6 +43,7 @@
 	import { _ } from 'svelte-i18n';
 	import { Button, ConfirmDialog, Dropdown } from '#lib/components/ui/index.ts';
 	import { Icon, ChevronDown } from '#lib/icons/index.ts';
+	import { getShellBottomSlot } from '#lib/layouts/shell-bottom-slot.svelte.ts';
 	import { cn } from '#lib/utils/cn.ts';
 
 	/**
@@ -54,6 +55,11 @@
 	 *
 	 * The bar is a floating toolbar on the bar material (`material-bar`, a capsule): glass over the rows that scroll
 	 * under it, opaque under Solid.
+	 *
+	 * On the phone shell it takes the tab bar's place instead (the shell's bottom slot): while rows are selected
+	 * it claims the slot and the tab bar draws this same content in its own capsule, so the bottom edge holds one
+	 * bar and one glass layer, and nothing filtered sits inside the scrolling screen. Everywhere else (and outside
+	 * the shell) it stays where the list put it.
 	 *
 	 * `role="status"` + `aria-live="polite"` so screen readers
 	 * announce the selection count as it changes.
@@ -69,6 +75,14 @@
 
 	let pendingConfirm: BulkAction | null = $state(null);
 	let runningId: string | null = $state(null);
+
+	// on a phone the bar is drawn by the tab bar, in its place
+	const slot = getShellBottomSlot();
+	const inSlot = $derived(selection.count > 0 && Boolean(slot?.phone));
+	$effect(() => {
+		if (!inSlot || !slot) return;
+		return slot.claim('bulk', bar);
+	});
 
 	// Validate at construction time — a misconfigured action should be
 	// surfaced early in dev (silent in prod via dead-code elimination).
@@ -146,7 +160,60 @@
 	}
 </script>
 
-{#if selection.count > 0}
+{#snippet bar()}
+	<p class="label text-foreground whitespace-nowrap" role="status" aria-live="polite">
+		<span class="font-semibold">{selection.count}</span> selected
+	</p>
+
+	<div
+		class="cluster cluster-tight phone:min-w-0 phone:flex-1 phone:flex-nowrap phone:overflow-x-auto phone:py-1"
+	>
+		{#each actions as action (action.id)}
+			{#if action.subActions && action.subActions.length > 0}
+				<Dropdown.Root>
+					<Dropdown.Trigger
+						size="sm"
+						variant={action.variant === 'danger' ? 'destructive' : 'secondary'}
+						loading={runningId === action.id}
+						disabled={action.disabled || runningId !== null}
+					>
+						{#if action.icon}
+							<Icon icon={action.icon} size="sm" />
+						{/if}
+						{action.label}
+						<Icon icon={ChevronDown} size="xs" />
+					</Dropdown.Trigger>
+					<Dropdown.Menu align="end">
+						{#each action.subActions as sub (sub.id)}
+							<Dropdown.Item onSelect={() => runSubAction(action.id, sub)}>
+								{sub.label}
+							</Dropdown.Item>
+						{/each}
+					</Dropdown.Menu>
+				</Dropdown.Root>
+			{:else}
+				<Button
+					size="sm"
+					variant={action.variant === 'danger' ? 'destructive' : 'secondary'}
+					loading={runningId === action.id}
+					disabled={action.disabled || runningId !== null}
+					onclick={() => runAction(action)}
+				>
+					{#if action.icon}
+						<Icon icon={action.icon} size="sm" />
+					{/if}
+					{action.label}
+				</Button>
+			{/if}
+		{/each}
+	</div>
+
+	<Button variant="ghost" size="sm" class="flex-none" onclick={() => selection.clear()}>
+		{$_('dataList.clearSelection')}
+	</Button>
+{/snippet}
+
+{#if selection.count > 0 && !inSlot}
 	<div
 		class={cn(
 			'material-bar rounded-full sticky bottom-4 z-10 mx-auto w-full max-w-3xl',
@@ -154,54 +221,7 @@
 			className
 		)}
 	>
-		<p class="label text-foreground" role="status" aria-live="polite">
-			<span class="font-semibold">{selection.count}</span> selected
-		</p>
-
-		<div class="cluster cluster-tight">
-			{#each actions as action (action.id)}
-				{#if action.subActions && action.subActions.length > 0}
-					<Dropdown.Root>
-						<Dropdown.Trigger
-							size="sm"
-							variant={action.variant === 'danger' ? 'destructive' : 'secondary'}
-							loading={runningId === action.id}
-							disabled={action.disabled || runningId !== null}
-						>
-							{#if action.icon}
-								<Icon icon={action.icon} size="sm" />
-							{/if}
-							{action.label}
-							<Icon icon={ChevronDown} size="xs" />
-						</Dropdown.Trigger>
-						<Dropdown.Menu align="end">
-							{#each action.subActions as sub (sub.id)}
-								<Dropdown.Item onSelect={() => runSubAction(action.id, sub)}>
-									{sub.label}
-								</Dropdown.Item>
-							{/each}
-						</Dropdown.Menu>
-					</Dropdown.Root>
-				{:else}
-					<Button
-						size="sm"
-						variant={action.variant === 'danger' ? 'destructive' : 'secondary'}
-						loading={runningId === action.id}
-						disabled={action.disabled || runningId !== null}
-						onclick={() => runAction(action)}
-					>
-						{#if action.icon}
-							<Icon icon={action.icon} size="sm" />
-						{/if}
-						{action.label}
-					</Button>
-				{/if}
-			{/each}
-		</div>
-
-		<Button variant="ghost" size="sm" onclick={() => selection.clear()}>
-			{$_('dataList.clearSelection')}
-		</Button>
+		{@render bar()}
 	</div>
 {/if}
 

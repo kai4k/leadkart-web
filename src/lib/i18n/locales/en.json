@@ -257,6 +257,10 @@
 			"withCount": "{app}, {count}",
 			"withUrgentCount": "{app}, {count}, urgent"
 		},
+		"tabs": {
+			"more": "More",
+			"moreTitle": "More apps"
+		},
 		"shortcuts": {
 			"title": "Keyboard shortcuts",
 			"goTo": "Go to an app",

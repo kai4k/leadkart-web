@@ -7,7 +7,9 @@
 	 * none), the bell slot, the mode and theme-settings buttons (until the settings panel, Task 17) and the
 	 * user pill. The bar is a size container (`@container/bar`): below 1000 px of its own width the
 	 * breadcrumb gives up its words (kept for assistive tech), below 700 px the search gives up its
-	 * placeholder. Placement is `styles/theme/layouts.css` (`[data-shell='topbar']`); this file is the look:
+	 * placeholder. On a phone (`phone:`, src/app.css) the bar is the page's title, search and the bell; New is the
+	 * tab bar's (the sidebar toggle and the theme-settings button stay until Tasks 17 and 18 retire them).
+	 * Placement is `styles/theme/layouts.css` (`[data-shell='topbar']`); this file is the look:
 	 * the bar material (`material-bar`: glass over the scrolling page, opaque under Solid / the OS
 	 * settings), in semantic tokens only.
 	 */
@@ -71,6 +73,9 @@
 	const creates = $derived(visibleCreates(session.capabilities, session.inTenantContext));
 
 	// the crumb text is the first thing to go when the bar narrows; `sr-only` keeps it for assistive tech
+	// the phone bar names the page: the last crumb, else the app, else Home
+	const phoneTitle = $derived(shell.crumbs.at(-1)?.label ?? (inApp && app ? app.label : homeLabel));
+
 	const crumbText = '@max-[999px]/bar:sr-only @max-[999px]/bar:focus-within:not-sr-only';
 	const crumbItem =
 		'inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-sm font-semibold focus-visible:ring-ring outline-none focus-visible:ring-2';
@@ -87,14 +92,22 @@
 	<a
 		href={resolve('dashboard')}
 		aria-label={$_('shell.brandHome')}
-		class="focus-visible:ring-ring flex shrink-0 items-center rounded-full outline-none focus-visible:ring-2 @max-[559px]/bar:hidden"
+		class="focus-visible:ring-ring phone:hidden flex shrink-0 items-center rounded-full outline-none focus-visible:ring-2"
 	>
 		<AppPebble size="sm" />
 	</a>
 
+	<!-- the phone's bar: the page's title where the pebble and the crumb were -->
+	<p
+		data-phone-title
+		class="hidden phone:block min-w-0 flex-1 truncate ps-1 text-base font-semibold"
+	>
+		{phoneTitle}
+	</p>
+
 	<nav
 		aria-label={$_('shell.crumbLabel')}
-		class="material-clay-sm flex h-11 flex-none items-center gap-0.5 rounded-full ps-1 pe-2 @max-[559px]/bar:hidden"
+		class="material-clay-sm phone:hidden flex h-11 flex-none items-center gap-0.5 rounded-full ps-1 pe-2"
 	>
 		{#if inApp && app}
 			<a href={resolve('dashboard')} class="{crumbItem} text-primary-text hover:bg-primary-soft">
@@ -144,7 +157,7 @@
 	{#if canSearch}
 		<button
 			type="button"
-			class="material-trough text-muted-foreground focus-visible:ring-ring mx-auto flex h-11 min-w-11 flex-[0_1_21rem] items-center gap-2 rounded-full ps-3 pe-2 text-sm outline-none focus-visible:ring-2"
+			class="material-trough text-muted-foreground focus-visible:ring-ring phone:mx-0 phone:w-11 phone:flex-none phone:justify-center phone:p-0 mx-auto flex h-11 min-w-11 flex-[0_1_21rem] items-center gap-2 rounded-full ps-3 pe-2 text-sm outline-none focus-visible:ring-2"
 			aria-label={$_('shell.searchLabel')}
 			title={$_('shell.searchTitle')}
 			onclick={() => (paletteOpen = true)}
@@ -168,7 +181,7 @@
 			<Dropdown.Trigger
 				variant={shell.hasPrimaryAction ? 'tonal' : 'primary'}
 				size="md"
-				class="ps-4 @max-[699px]/bar:size-11 @max-[699px]/bar:px-0"
+				class="phone:hidden ps-4 @max-[699px]/bar:size-11 @max-[699px]/bar:px-0"
 			>
 				<Icon icon={Plus} size="sm" />
 				<span class="@max-[699px]/bar:sr-only">{$_('shell.new')}</span>
@@ -189,12 +202,12 @@
 		</Dropdown.Root>
 	{/if}
 
-	<BellButton count={0} urgent={false} class="@max-[559px]/bar:hidden" />
+	<BellButton count={0} urgent={false} />
 
 	<Button
 		variant="ghost"
 		size="icon"
-		class="{iconButton} @max-[559px]/bar:hidden"
+		class="{iconButton} phone:hidden"
 		aria-label={$_('shell.toggleMode')}
 		onclick={toggleMode}
 	>
