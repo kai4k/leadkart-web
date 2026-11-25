@@ -22,16 +22,20 @@ const h = vi.hoisted(() => ({
 	// what `GET /v1/users/{id}` answers for the overrides panel (undefined = still loading)
 	detail: undefined as unknown,
 	detailError: false,
+	// a detail the test can change AFTER mount (the refetch landing): reactive, wins over `detail` once set
+	live: undefined as unknown as { v: unknown },
 	refetch: undefined as unknown as () => unknown
 }));
-vi.mock('@tanstack/svelte-query', async (importOriginal) =>
-	(await import('../helpers/real-mutations.svelte.ts')).withRealMutations(
+vi.mock('@tanstack/svelte-query', async (importOriginal) => {
+	const { reactiveProps } = await import('../helpers/reactive-props.svelte.ts');
+	h.live = reactiveProps<{ v: unknown }>({ v: undefined });
+	return (await import('../helpers/real-mutations.svelte.ts')).withRealMutations(
 		await importOriginal(),
 		() => h.qc,
 		{
 			createQuery: () => ({
 				get data() {
-					return h.detail;
+					return h.live.v ?? h.detail;
 				},
 				get isPending() {
 					return h.detail === undefined && !h.detailError;
@@ -44,8 +48,8 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 			})
 		},
 		{ swallowRejections: true }
-	)
-);
+	);
+});
 vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), invalidate: vi.fn() }));
 vi.mock('#lib/api/capabilities-refresh.ts', () => ({ refreshCapabilities: vi.fn() }));
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.fn() }));
@@ -135,6 +139,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	h.refetch = vi.fn();
 	h.detail = undefined;
+	h.live.v = undefined;
 	h.detailError = false;
 	h.caps = { is_platform: false };
 	h.inTenantContext = false;
@@ -645,6 +650,35 @@ describe('RoleAssignmentDrawer', () => {
 		open();
 		press('Assign').click();
 		await vi.waitFor(() => expect(gw.assignRole).toHaveBeenCalledWith('m1', { role_id: 'r3' }));
+	});
+
+	// F1: the list page opens the sheet on the row it was clicked on (a snapshot). The change must show
+	// without closing: the sheet follows the member's detail read, which the mutation refreshes.
+	it('Assign then Revoke: the sheet follows the refreshed member, not the row it opened with', async () => {
+		gw.assignRole.mockResolvedValue(undefined);
+		gw.revokeRole.mockResolvedValue(undefined);
+		const before = person(1, { role_ids: ['r1'] });
+		h.detail = before; // the detail read the sheet opens on
+		vi.spyOn(h.qc, 'invalidateQueries').mockImplementation(() => {
+			// what the refetch after the invalidation lands: Go applied the change
+			h.live.v = { ...before, role_ids: ['r1', 'r3'] };
+			return Promise.resolve();
+		});
+		open(before);
+		expect(list('Assigned roles')).toHaveLength(1);
+
+		press('Assign').click();
+		await vi.waitFor(() => expect(list('Assigned roles')).toHaveLength(2));
+		expect(list('Assigned roles').join()).toContain('Support');
+		expect(list('Available roles')).toHaveLength(1);
+
+		vi.mocked(h.qc.invalidateQueries).mockImplementation(() => {
+			h.live.v = { ...before, role_ids: [] };
+			return Promise.resolve();
+		});
+		press('Revoke').click();
+		await vi.waitFor(() => expect(gw.revokeRole).toHaveBeenCalled());
+		await vi.waitFor(() => expect(document.body.textContent).toContain('No roles assigned.'));
 	});
 
 	it('Revoke sends the role; the system default role is Protected, with no button', async () => {
