@@ -19,13 +19,13 @@ import SectionNav from '#lib/layouts/SectionNav.svelte';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-const tabs = [
+const items = [
 	{ href: '/settings/tenant/profile', label: 'Profile', icon: Building2 },
 	{ href: '/settings/tenant/settings', label: 'Settings' },
-	{ href: '/settings/tenant/activity', label: 'Activity' }
+	{ href: '/settings/tenant/activity', label: 'Activity', count: 3 }
 ];
 const render = () => {
-	component = mount(SectionNav, { target, props: { tabs, label: 'Tenant sections' } as never });
+	component = mount(SectionNav, { target, props: { items, label: 'Tenant sections' } as never });
 	flushSync();
 };
 
@@ -47,7 +47,7 @@ describe('SectionNav', () => {
 		expect(nav).toHaveLength(1);
 		expect(nav[0]!.getAttribute('aria-label')).toBe('Tenant sections');
 		const links = [...nav[0]!.querySelectorAll('a')];
-		expect(links.map((a) => a.getAttribute('href'))).toEqual(tabs.map((t) => t.href));
+		expect(links.map((a) => a.getAttribute('href'))).toEqual(items.map((t) => t.href));
 		expect(nav[0]!.querySelector('button')).toBeNull();
 	});
 
@@ -62,6 +62,20 @@ describe('SectionNav', () => {
 	it('follows the route, a child path keeps its tab current', () => {
 		pageUrl.value = new URL('http://localhost/settings/tenant/activity/2026');
 		render();
-		expect(document.querySelector('[aria-current="page"]')!.textContent?.trim()).toBe('Activity');
+		expect(document.querySelector('[aria-current="page"]')!.textContent?.trim()).toBe('Activity 3');
+	});
+
+	it('shows a count as a neutral number beside the label, and none when there is no count', () => {
+		render();
+		const counts = [...document.querySelectorAll('[data-count]')];
+		expect(counts.map((c) => c.textContent?.trim())).toEqual(['3']);
+		expect(counts[0]!.closest('a')!.getAttribute('href')).toBe('/settings/tenant/activity');
+	});
+
+	it('is a wrapping segmented row, and a vertical list when the app frame has three panes', () => {
+		render();
+		const list = document.querySelector('ul')!;
+		expect(list.classList.contains('flex-wrap')).toBe(true);
+		expect(list.className).toContain('@min-[1100px]/app-frame:flex-col');
 	});
 });

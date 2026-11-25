@@ -37,7 +37,7 @@
 		{/snippet}
 	</PageHeader>
 
-	<SectionNav {tabs} label={$_('pages.scope.sections')} />
+	<SectionNav items={tabs} label={$_('pages.scope.sections')} />
 
 	<NestedPageHeaders>
 		{@render children()}

@@ -56,7 +56,7 @@
 			<Badge variant={badge.variant}>{badge.label}</Badge>
 		{/snippet}
 	</PageHeader>
-	<SectionNav {tabs} label={$_('pages.tenant.sections')} />
+	<SectionNav items={tabs} label={$_('pages.tenant.sections')} />
 
 	<NestedPageHeaders>
 		{@render children()}

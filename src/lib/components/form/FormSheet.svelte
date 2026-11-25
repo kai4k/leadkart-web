@@ -3,6 +3,7 @@
 	import * as Sheet from '#lib/components/ui/sheet/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
+	import ActionFooter from './ActionFooter.svelte';
 	import FormSurfaceForm from './FormSurfaceForm.svelte';
 	import {
 		createFormSurface,
@@ -79,16 +80,18 @@
 		</Sheet.Body>
 		{#if !(done && surface.result)}
 			<Sheet.Footer class="flex-row justify-end border-t border-border">
-				<Sheet.Close>
-					{#snippet child({ props })}
-						<Button {...props} variant="secondary" disabled={form.isSubmitting}
-							>{$_('common.cancel')}</Button
-						>
-					{/snippet}
-				</Sheet.Close>
-				<Button type="submit" form={formId} variant={submitVariant} loading={form.isSubmitting}
-					>{submitLabel}</Button
-				>
+				<ActionFooter class="w-full flex-row">
+					<Sheet.Close>
+						{#snippet child({ props })}
+							<Button {...props} variant="secondary" disabled={form.isSubmitting}
+								>{$_('common.cancel')}</Button
+							>
+						{/snippet}
+					</Sheet.Close>
+					<Button type="submit" form={formId} variant={submitVariant} loading={form.isSubmitting}
+						>{submitLabel}</Button
+					>
+				</ActionFooter>
 			</Sheet.Footer>
 		{/if}
 	</Sheet.Content>

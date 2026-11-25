@@ -94,6 +94,9 @@
 			flex-direction: row;
 			justify-content: flex-end;
 		}
+		.form-footer[data-align='between'] {
+			justify-content: space-between;
+		}
 	}
 
 	/* ═══ Visually hidden — screen-reader only ═══ */

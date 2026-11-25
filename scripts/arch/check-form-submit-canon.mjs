@@ -38,7 +38,8 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 //                                   Single-action surfaces intentionally
 //                                   render a full-width button — that IS
 //                                   the canon for narrow card forms.
-//   4. `<Drawer.Footer>` / `<Dialog.Footer>` — primitive slots already
+//   4. `<ActionFooter>`           — the canon component (renders `.form-footer`).
+//      `<Drawer.Footer>` / `<Dialog.Footer>` — primitive slots already
 //                                   bake in `justify-end` + border-top.
 //                                   Buttons inside these slots are
 //                                   correctly right-aligned without an
@@ -48,7 +49,13 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 // explicit `<FormFooter>` primitive call. Today, the four-pattern
 // allowance reflects the in-flight migration.
 const CLASS_WRAPPERS = ['form-footer', 'sm:justify-end'];
-const SLOT_WRAPPERS = ['<Drawer.Footer', '<Dialog.Footer', '<DrawerFooter', '<DialogFooter'];
+const SLOT_WRAPPERS = [
+	'<ActionFooter',
+	'<Drawer.Footer',
+	'<Dialog.Footer',
+	'<DrawerFooter',
+	'<DialogFooter'
+];
 
 // Submit-button patterns. Match Svelte template `<Button>` (primitive)
 // AND raw HTML `<button>`. Heuristic: looking for `type="submit"` near

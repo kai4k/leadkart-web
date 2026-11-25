@@ -3,6 +3,7 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
+	import ActionFooter from './ActionFooter.svelte';
 	import FormSurfaceForm from './FormSurfaceForm.svelte';
 	import {
 		createFormSurface,
@@ -76,16 +77,18 @@
 		</Dialog.Body>
 		{#if !(done && surface.result)}
 			<Dialog.Footer class="border-t border-border">
-				<Dialog.Close>
-					{#snippet child({ props })}
-						<Button {...props} variant="secondary" disabled={form.isSubmitting}
-							>{$_('common.cancel')}</Button
-						>
-					{/snippet}
-				</Dialog.Close>
-				<Button type="submit" form={formId} variant={submitVariant} loading={form.isSubmitting}
-					>{submitLabel}</Button
-				>
+				<ActionFooter class="w-full flex-col-reverse">
+					<Dialog.Close>
+						{#snippet child({ props })}
+							<Button {...props} variant="secondary" disabled={form.isSubmitting}
+								>{$_('common.cancel')}</Button
+							>
+						{/snippet}
+					</Dialog.Close>
+					<Button type="submit" form={formId} variant={submitVariant} loading={form.isSubmitting}
+						>{submitLabel}</Button
+					>
+				</ActionFooter>
 			</Dialog.Footer>
 		{/if}
 	</Dialog.Content>

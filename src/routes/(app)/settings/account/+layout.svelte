@@ -48,7 +48,7 @@
 		description={profileData?.email}
 		{crumbs}
 	/>
-	<SectionNav {tabs} label={$_('pages.account.sections')} />
+	<SectionNav items={tabs} label={$_('pages.account.sections')} />
 
 	<QueryState query={profileQuery} noun="account settings">
 		{#snippet skeleton()}

@@ -1,0 +1,96 @@
+<script lang="ts">
+	/**
+	 * The layout-pattern fixture: the real AppFrame, SectionNav, ListRow, ActionFooter, WidgetGrid and widget
+	 * cards in a box of a chosen width, where the container-query step-downs are measured without a session.
+	 *
+	 *   ?section=frame|widgets   which pattern (default frame)
+	 *   ?width=<px>              the box's own width (default: the page's); the steps follow the BOX, not the viewport
+	 *   ?detail=open             one-pane mode starts on the detail
+	 */
+	import { page } from '$app/state';
+	import { ListRow, LinkedRecords, WidgetGrid } from '#lib/components/data/index.ts';
+	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import AppFrame from '#lib/components/layout/AppFrame.svelte';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import SectionNav from '#lib/layouts/SectionNav.svelte';
+
+	const width = $derived(Number(page.url.searchParams.get('width')) || undefined);
+	const section = $derived(page.url.searchParams.get('section') ?? 'frame');
+	let detailOpen = $state(page.url.searchParams.get('detail') === 'open');
+
+	const views = [
+		{ href: '/styleguide/layout?view=all', label: 'All orders', count: 24 },
+		{ href: '/styleguide/layout?view=open', label: 'Open', count: 7 },
+		{ href: '/styleguide/layout?view=done', label: 'Done' }
+	];
+	const rows = [
+		{
+			id: 1,
+			title: 'Sharma Medical Hall and Sons Distributors',
+			sub: 'Order 1042',
+			amount: '₹ 1,24,000.00'
+		},
+		{ id: 2, title: 'Gupta Pharma', sub: 'Order 1041', amount: '₹ 8,250.00' },
+		{ id: 3, title: 'Verma Chemists', sub: 'Order 1040', amount: '₹ 640.00' }
+	];
+	const related = [
+		{
+			href: '/styleguide/layout?related=lead',
+			label: 'Lead: Sharma Medical Hall',
+			app: 'leads' as const
+		},
+		{ href: '/styleguide/layout?related=stock', label: 'Stock reservation', app: 'stock' as const }
+	];
+</script>
+
+<main class="p-4">
+	<h1 class="sr-only">Layout patterns</h1>
+	<div data-testid="box" style:inline-size={width ? `${width}px` : undefined}>
+		{#if section === 'widgets'}
+			<WidgetGrid>
+				<Card.Root span={8} data-testid="wide-card">
+					<Card.Header app="orders">
+						<Card.Title>Open orders</Card.Title>
+						{#snippet action()}<Button variant="ghost" size="sm">View all</Button>{/snippet}
+					</Card.Header>
+					<Card.Content>Seven open orders</Card.Content>
+				</Card.Root>
+				<Card.Root span={4} data-testid="narrow-card">
+					<Card.Header app="leads"><Card.Title>New leads</Card.Title></Card.Header>
+					<Card.Content>Three new leads</Card.Content>
+				</Card.Root>
+				<Card.Root span={12} data-testid="full-card">
+					<Card.Header app="stock"><Card.Title>Stock</Card.Title></Card.Header>
+					<Card.Content><LinkedRecords label="Related" items={related} /></Card.Content>
+				</Card.Root>
+			</WidgetGrid>
+		{:else}
+			<div class="h-[28rem]">
+				<AppFrame bind:detailOpen>
+					{#snippet nav()}<SectionNav items={views} label="Order views" />{/snippet}
+					{#snippet list()}
+						{#each rows as row (row.id)}
+							<ListRow href="/styleguide/layout?order={row.id}">
+								{#snippet title()}{row.title}{/snippet}
+								{#snippet sub()}{row.sub}{/snippet}
+								{#snippet meta()}2 h ago{/snippet}
+								{#snippet amount()}{row.amount}{/snippet}
+							</ListRow>
+						{/each}
+						<Button variant="secondary" size="sm" onclick={() => (detailOpen = true)}>
+							Open order
+						</Button>
+					{/snippet}
+					{#snippet detail()}<p class="p-4">Order detail</p>{/snippet}
+					{#snippet footer()}
+						<ActionFooter align="between">
+							<Button variant="secondary">Cancel order</Button>
+							<Button>Dispatch</Button>
+						</ActionFooter>
+					{/snippet}
+				</AppFrame>
+			</div>
+		{/if}
+	</div>
+</main>

@@ -138,6 +138,13 @@ describe.each(['sheet', 'dialog'] as const)('Form surface: %s', (surface) => {
 		);
 	});
 
+	it('(f2) the footer buttons are laid out by the one ActionFooter', () => {
+		const submitBtn = document.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+		const actions = submitBtn.closest('[data-slot="action-footer"]');
+		expect(actions).not.toBeNull();
+		expect(document.querySelector(`[data-slot="${surface}-footer"]`)!.contains(actions)).toBe(true);
+	});
+
 	it('the content is the milk material and nothing inside it is another material (no glass on glass)', () => {
 		const content = document.querySelector(`[data-slot="${surface}-content"]`)!;
 		expect(content.classList.contains('material-milk')).toBe(true);
