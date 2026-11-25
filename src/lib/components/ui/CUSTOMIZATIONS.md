@@ -179,6 +179,12 @@ rounded-lg px-2.5 py-1`, both branches.
 - `tabs-list` variants are `segmented` (default: tray, capsule; the active trigger is `material-clay-sm`) and `line`; `default` is retired.
   `toggle` gains `segmented`; a `toggle-group variant="segmented"` is the tray.
 
+- `calendar-day` / `range-calendar-day`: capsule days; selected and range ends are `bg-primary` with `--shadow-clay-sm`; today is a
+  `ring-primary-indicator` (3:1); focus is `ring-focus`. `range-calendar-cell`: the range runs on `bg-primary-soft`.
+  `date-field-segment`: `focus:bg-primary-soft` plus a `ring-focus` ring.
+- `switch`: track `h-6 w-11` (sm `h-5 w-9`), thumb `size-5` (sm `size-4`), rest `translate-x-0.5`, end `translate-x-full`: 2px clear on every side
+  inside the 1px border (it was 0.2px). Pinned in `tests/unit/components/calendar-materials.test.ts`.
+
 ## Calendar family (Task 7)
 
 Regenerated: `calendar`, `range-calendar` (same CLI run; `@internationalized/date` is already a

@@ -41,7 +41,7 @@
 		data-segment={part}
 		{value}
 		class={cn(
-			'inline-block min-h-6 min-w-6 rounded-sm bg-transparent p-0 text-center tabular-nums outline-none placeholder:text-muted-foreground focus:bg-accent focus:text-accent-foreground',
+			'inline-block min-h-6 min-w-6 rounded-sm bg-transparent p-0 text-center tabular-nums outline-none placeholder:text-muted-foreground focus:bg-primary-soft focus:text-foreground focus-visible:ring-2 focus-visible:ring-focus',
 			part === 'year' ? 'w-[5ch]' : 'w-[3ch]',
 			className
 		)}

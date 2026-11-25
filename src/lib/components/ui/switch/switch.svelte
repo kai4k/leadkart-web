@@ -19,7 +19,7 @@
 	data-slot="switch"
 	data-size={size}
 	class={cn(
-		'material-trough border-field data-checked:bg-primary-indicator data-checked:border-primary-indicator focus-visible:border-focus focus-visible:ring-focus aria-invalid:border-destructive shrink-0 rounded-full focus-visible:ring-3 group-has-[:focus-visible]/field-label:ring-0 data-[size=default]:h-[18.4px] data-[size=default]:w-[32px] data-[size=sm]:h-[14px] data-[size=sm]:w-[24px] peer group/switch relative inline-flex items-center transition-all outline-none after:absolute after:-inset-x-3 after:-inset-y-2 data-disabled:cursor-not-allowed data-disabled:opacity-50 disabled:cursor-not-allowed disabled:opacity-50',
+		'material-trough border-field data-checked:bg-primary-indicator data-checked:border-primary-indicator focus-visible:border-focus focus-visible:ring-focus aria-invalid:border-destructive shrink-0 rounded-full focus-visible:ring-3 group-has-[:focus-visible]/field-label:ring-0 data-[size=default]:h-6 data-[size=default]:w-11 data-[size=sm]:h-5 data-[size=sm]:w-9 peer group/switch relative inline-flex items-center transition-all outline-none after:absolute after:-inset-x-3 after:-inset-y-2 data-disabled:cursor-not-allowed data-disabled:opacity-50 disabled:cursor-not-allowed disabled:opacity-50',
 		className
 	)}
 	{...restProps}
@@ -27,8 +27,9 @@
 	<SwitchPrimitive.Thumb
 		data-slot="switch-thumb"
 		class={cn(
-			'material-clay-sm data-checked:bg-primary-indicator-foreground rounded-full group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 group-data-[size=default]/switch:data-checked:translate-x-[calc(100%_-_2px)] group-data-[size=sm]/switch:data-checked:translate-x-[calc(100%_-_2px)] group-data-[size=default]/switch:data-unchecked:translate-x-0 group-data-[size=sm]/switch:data-unchecked:translate-x-0 pointer-events-none block ring-0 transition-transform',
-			'rtl:data-[state=checked]:translate-x-[calc(-100%)]'
+			'material-clay-sm data-checked:bg-primary-indicator-foreground rounded-full group-data-[size=default]/switch:size-5 group-data-[size=sm]/switch:size-4 data-checked:translate-x-full data-unchecked:translate-x-0.5 pointer-events-none block ring-0 transition-transform',
+			// the thumb clears the track by 2px at rest and at the end (the border is 1px); mirrored in RTL
+			'rtl:data-checked:-translate-x-full rtl:data-unchecked:-translate-x-0.5'
 		)}
 	/>
 </SwitchPrimitive.Root>
