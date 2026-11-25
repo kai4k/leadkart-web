@@ -22,6 +22,7 @@
 	import Dock from './Dock.svelte';
 	import TabBar from './TabBar.svelte';
 	import PageContainer from './PageContainer.svelte';
+	import PreferencesSync from './PreferencesSync.svelte';
 	import Footer from './Footer.svelte';
 	import {
 		createShellContext,
@@ -119,6 +120,7 @@
 		<Dock {apps} {current} caps={session.capabilities} inTenantContext={session.inTenantContext} />
 	{/if}
 	<TabBar {apps} {current} caps={session.capabilities} inTenantContext={session.inTenantContext} />
+	<PreferencesSync />
 </div>
 
 {#if LookCmp}

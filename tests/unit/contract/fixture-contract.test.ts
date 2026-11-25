@@ -63,7 +63,12 @@ describe('validateFixture', () => {
 		const f = fx({ method: 'GET', path: '/api/v1/crm/not-a-go-route', status: 200, body: {} });
 		expect(validateFixture(f)).toBeNull();
 		expect(validateFixture(f, { strict: true })).toContain('not a route');
-		const orders = fx({ method: 'GET', path: '/api/v1/orders/orders', status: 200, body: {} });
+		const orders = fx({
+			method: 'GET',
+			path: '/api/v1/orders/not-a-go-route',
+			status: 200,
+			body: {}
+		});
 		expect(validateFixture(orders)).toBeNull();
 		expect(validateFixture(orders, { strict: true })).toContain('not a route');
 	});
