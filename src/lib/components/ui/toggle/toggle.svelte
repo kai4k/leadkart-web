@@ -7,7 +7,10 @@
 			variants: {
 				variant: {
 					default: 'bg-transparent',
-					outline: 'border-input hover:bg-muted border bg-transparent'
+					outline: 'border-field hover:bg-muted border bg-transparent',
+					// inside a tray (toggle-group variant="segmented"): the pressed item is the clay thumb
+					segmented:
+						'rounded-full bg-transparent data-[state=on]:material-clay-sm data-[state=on]:text-foreground'
 				},
 				size: {
 					default:

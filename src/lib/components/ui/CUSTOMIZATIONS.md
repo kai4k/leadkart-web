@@ -169,6 +169,16 @@ rounded-lg px-2.5 py-1`, both branches.
   They wrap `Field.Field` > `Field.Label` + control + `Field.Description` + `Field.Error`; ids come from
   `$props.id()`. The hint and the error are both shown and both in `aria-describedby`.
 
+### Pebble World fields and choice controls (hand edits)
+
+- `field/field-surface.ts` (`fieldSurface`) is the one text-field look: `material-trough border-field`, `focus-visible:ring-focus`,
+  `aria-invalid:border-destructive`. `input`, `textarea`, `select/select-trigger` and `form/field-control.ts` read it.
+  `command-input` wraps its row in the same trough. `dark:bg-input-fill` is gone (the trough has its own dark fill).
+- `checkbox`, `radio-group-item`, `switch`: trough + `border-field`; checked is `primary-indicator`; the switch thumb is `material-clay-sm`.
+  `slider`: trough track, clay thumb.
+- `tabs-list` variants are `segmented` (default: tray, capsule; the active trigger is `material-clay-sm`) and `line`; `default` is retired.
+  `toggle` gains `segmented`; a `toggle-group variant="segmented"` is the tray.
+
 ## Calendar family (Task 7)
 
 Regenerated: `calendar`, `range-calendar` (same CLI run; `@internationalized/date` is already a

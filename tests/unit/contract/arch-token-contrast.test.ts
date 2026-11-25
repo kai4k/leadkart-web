@@ -161,6 +161,8 @@ describe('check-token-contrast: the Pebble World role pairs', () => {
 		expect(min('primary-tonal-foreground', 'primary-tonal')).toBe(4.5);
 		expect(min('field-border', 'card')).toBe(3);
 		expect(min('field-border', 'muted')).toBe(3);
+		// a switch's off track is a trough edged by the field border: 3:1 against the card it sits on and against its own fill
+		expect(min('field-border', 'trough')).toBe(3);
 		expect(min('meter-track', 'primary-indicator')).toBe(3);
 		expect(min('focus-ring', 'background')).toBe(3);
 		expect(min('focus-ring', 'card')).toBe(3);

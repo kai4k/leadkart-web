@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { cn, type WithElementRef } from '#lib/utils/cn.ts';
+	import { fieldSurface } from '#lib/components/ui/field/field-surface.ts';
 	import type { HTMLInputAttributes, HTMLInputTypeAttribute } from 'svelte/elements';
+
+	const inputClass =
+		'h-10 px-4 py-2 text-base md:text-sm w-full min-w-0 file:h-6 file:text-sm file:font-medium file:inline-flex file:border-0 file:bg-transparent file:text-foreground';
 
 	type InputType = Exclude<HTMLInputTypeAttribute, 'file'>;
 
@@ -24,10 +28,7 @@
 	<input
 		bind:this={ref}
 		data-slot={dataSlot}
-		class={cn(
-			'dark:bg-input-fill border-input focus-visible:border-ring focus-visible:ring-ring   aria-invalid:border-destructive  disabled:bg-muted dark:disabled:bg-muted h-10 rounded-md border bg-transparent px-4 py-2 text-base transition-colors file:h-6 file:text-sm file:font-medium focus-visible:ring-3  md:text-sm w-full min-w-0 outline-none file:inline-flex file:border-0 file:bg-transparent file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
-			className
-		)}
+		class={cn(fieldSurface, inputClass, className)}
 		type="file"
 		bind:files
 		bind:value
@@ -37,10 +38,7 @@
 	<input
 		bind:this={ref}
 		data-slot={dataSlot}
-		class={cn(
-			'dark:bg-input-fill border-input focus-visible:border-ring focus-visible:ring-ring   aria-invalid:border-destructive  disabled:bg-muted dark:disabled:bg-muted h-10 rounded-md border bg-transparent px-4 py-2 text-base transition-colors file:h-6 file:text-sm file:font-medium focus-visible:ring-3  md:text-sm w-full min-w-0 outline-none file:inline-flex file:border-0 file:bg-transparent file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
-			className
-		)}
+		class={cn(fieldSurface, inputClass, className)}
 		{type}
 		bind:value
 		{...restProps}

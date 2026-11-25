@@ -28,6 +28,7 @@
 			variant: ctx.variant || variant,
 			size: ctx.size || size
 		}),
+		'group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=segmented]:rounded-full',
 		className
 	)}
 	{value}

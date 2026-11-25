@@ -35,7 +35,8 @@ describe('shape language', () => {
 		expect(readFileSync('src/lib/components/data/BulkActionBar.svelte', 'utf8')).toContain(
 			'rounded-full'
 		);
-		expect(readFileSync('src/lib/components/ui/input/input.svelte', 'utf8')).toContain(
+		// the input's shape lives in the one field surface (ui/field/field-surface.ts)
+		expect(readFileSync('src/lib/components/ui/field/field-surface.ts', 'utf8')).toContain(
 			'rounded-md'
 		);
 	});
