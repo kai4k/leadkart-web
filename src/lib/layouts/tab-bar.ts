@@ -1,7 +1,7 @@
 import type { App } from '#lib/config/nav.ts';
 
 /** How many apps the phone tab bar names; the rest wait behind More. */
-export const PHONE_TABS = 4;
+const PHONE_TABS = 4;
 
 export interface TabLayout {
 	/** The apps with a tab of their own, most used first (`phonePriority`). */
@@ -9,7 +9,7 @@ export interface TabLayout {
 	/** Left of New and right of New (New sits in the middle of the tabs). */
 	before: App[];
 	after: App[];
-	/** The apps behind More; empty up to four apps, so a small viewer never sees an empty More. */
+	/** The apps behind More (the sheet also holds the account); empty up to four apps. */
 	more: App[];
 }
 

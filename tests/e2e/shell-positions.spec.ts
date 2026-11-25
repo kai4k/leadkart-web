@@ -6,6 +6,7 @@ import {
 	barOf,
 	box,
 	dockOf,
+	LAYOUT_UNIT,
 	ROUTES,
 	screenOf,
 	signInForShell,
@@ -76,7 +77,8 @@ test.describe('dock positions', () => {
 			const nav = dockOf(page);
 			const hidden = await box(nav);
 			// off the screen's edge (the handle stays)
-			if (dock === 'bottom') expect(hidden.y).toBeGreaterThanOrEqual(800);
+			// (the slide ends on a sub-pixel in Firefox: one pixel, as dock.spec allows)
+			if (dock === 'bottom') expect(hidden.y).toBeGreaterThanOrEqual(799);
 			else expect(hidden.right).toBeLessThanOrEqual(1);
 			// Tab reaches the dock and it slides into view
 			for (let i = 0; i < 30; i++) {
@@ -369,7 +371,7 @@ test.describe('a LeadKart operator inside a company', () => {
 		await enterAcme(page, {}, 700, 800);
 		const screen = await box(screenOf(page));
 		const nav = await box(dockOf(page));
-		expect(screen.bottom).toBeLessThanOrEqual(nav.y);
+		expect(screen.bottom).toBeLessThanOrEqual(nav.y + LAYOUT_UNIT);
 	});
 });
 

@@ -1,79 +1,27 @@
 /* ─────────────────────────────────────────────────────────────────────
- * SHELL GEOMETRY — the one source of every dimension of the app shell.
+ * SHELL GEOMETRY: the one source of every dimension of the app shell (Pebble World, spec 6).
  *
- * `<html data-layout data-sidebar data-content-width data-nav-type>` are written at SSR from the
- * `lk_ui` cookie (no flash, no runtime style injection, CSP unchanged); this file turns them into
- * the `--shell-*` variables the shell reads (AppShell, Sidebar, Topbar, Footer, PageContainer).
- * Selectors on the sidebar size are always `:root[data-sidebar='…']`: the shadcn sidebar elements
- * carry their own `data-sidebar` attributes, and a bare `[data-sidebar=…]` would match them.
+ * The shell has ONE structure: a `desk` (the fixed full-viewport layer), a glass top bar, a dock (or the
+ * phone's tab bar) and the screen that scrolls between them. The look settings that reach this file are
+ * `<html data-dock>` and `<html data-dock-autohide>` (written at SSR from the `lk_ui` cookie, so no flash and
+ * no runtime style injection), and nothing else: which app is open never does.
  *
- * Values are Domiex's (plugins/layouts/*.js, css/components/theme.css): topbar 4.6875rem, footer
- * 3.5rem, sidebar large 15rem / medium 10rem / small 4.6875rem, page padding 1.25rem (7rem at xl),
- * semibox gap 0.75rem with 0.375rem radius, boxed margin 2rem. Never flip a token with a nested
- * `color-scheme` here: only geometry lives in this file.
- *
- * Below `lg` (64rem) the sidebar is a sheet: nothing sits beside the page and the sidebar, nav-type
- * and boxed geometry are ignored (semibox keeps its gap, as before).
+ * Every size is a clamp() of the `desk` size container (`cqw` / `cqh` resolve where a token is READ, inside
+ * the desk), so the bar, the rail and the dock scale with the room they have, never with the window. Never
+ * flip a token with a nested `color-scheme` here: only geometry lives in this file.
  * ───────────────────────────────────────────────────────────────────── */
 
 :root {
-	/* sidebar */
-	--sidebar-width: 15rem;
-	--sidebar-width-icon: 4.6875rem;
-	--sidebar-width-mobile: 18rem;
-	/* the width the sidebar occupies now (large, medium or icon-only) */
-	--shell-sidebar-w: var(--sidebar-width);
-
-	/* bars */
-	/* the top bar is the floating capsule of the Pebble World shell: `--shell-bar` tall, inset by the shell pad */
-	--shell-topbar-height: var(--shell-bar);
 	--shell-footer-height: 3.5rem;
-	--shell-hnav-height: calc(var(--shell-topbar-height) * 0.9);
 
 	/* the tallest a DataTable grows before it scrolls inside itself (its header stays pinned) */
 	--data-table-max-height: 70vh;
 
-	/* panes */
-	--shell-gap: 0rem;
-	--shell-radius: 0rem;
-	--shell-boxed-margin: 0rem;
-	--shell-boxed-canvas: transparent;
+	/* the page inside the screen: the screen carries the gutter, so a page adds none of its own; the width cap is
+	   the page's own (`PageContainer`, `Footer`) */
+	--shell-content-max: var(--page-width-2xl);
 
-	/* sidebar / topbar placement (below lg: no sidebar beside the page) */
-	/* below the topbar, and below its inset (nav type `boxed`) on both sides */
-	--shell-sidebar-top: calc(
-		var(--shell-topbar-top) + var(--shell-topbar-height) + 2 * var(--shell-topbar-inset)
-	);
-	--shell-sidebar-bottom: 0rem;
-	--shell-sidebar-start: 0rem;
-	--shell-topbar-top: var(--shell-gap);
-	--shell-topbar-start: var(--shell-gap);
-	--shell-topbar-end: var(--shell-gap);
-	--shell-topbar-inset: var(--shell-pad);
-	--shell-content-start: 0rem;
-	--shell-content-end: 0rem;
-
-	/* page: below the floating bar (its inset on both sides) and one gutter more */
-	--shell-page-pad-top: calc(
-		var(--shell-topbar-top) + var(--shell-topbar-height) + 2 * var(--shell-topbar-inset) +
-			var(--shell-gut)
-	);
-	/* what the page starts below: the topbar clearance, or just a gap when a context banner sits there */
-	--shell-main-pad-top: var(--shell-page-pad-top);
-
-	/* the context banners: where they start in the flow (from the top of the content column) and
-	   where they stick (from the top of the viewport) */
-	--shell-banner-flow: calc(
-		var(--shell-topbar-top) + var(--shell-topbar-height) + 2 * var(--shell-topbar-inset)
-	);
-	--shell-banner-stick: var(--shell-banner-flow);
-	--shell-page-pad-x: var(--spacing-5);
-	--shell-content-max: none;
-
-	/* PEBBLE WORLD geometry (reference 20-shell.css `--world-*`): every size of the OS shell is a clamp() of the
-	   `desk` size container, so the bar, the rail and the dock scale with the room they have and never with the
-	   window. `cqw` / `cqh` resolve where the token is READ (inside the desk), not here. Nothing reads these
-	   until the shell tasks; they are declared first so the shell is built from tokens only. */
+	/* PEBBLE WORLD geometry (reference 20-shell.css `--world-*`). */
 	--shell-pad: clamp(0.5rem, 1.2cqw, 1.125rem);
 	--shell-gut: clamp(0.5rem, 1.1cqw, 1rem);
 	/* the vertical gutter: the horizontal one, squeezed on a short desk so the dock keeps its band */
@@ -81,244 +29,32 @@
 	/* the top bar's height; the rail is the side dock's width */
 	--shell-bar: clamp(2.75rem, 7.4cqh, 3.5rem);
 	--shell-rail: clamp(3.75rem, 5.6cqw, 4.625rem);
-	/* one dock pebble, and the band the dock keeps for itself (pebble + its label row + the gutter): content
-	   never sits under it */
+	/* from the desk's start edge to the top bar's bottom edge (its inset, or a notch's room, then its height):
+	   the screen's clip starts here and the side dock sits below it */
+	--shell-bar-band: calc(max(var(--shell-pad), var(--safe-top)) + var(--shell-bar));
+	/* one dock pebble */
 	--shell-dock-pebble: clamp(2rem, 5.6cqh, 2.875rem);
-	/* from the desk's end edge to the dock's top edge (its gutter + its height); the screen's own padding is the gap above */
-	--shell-dock-band-full: calc(var(--shell-dock-pebble) + 2.5rem + var(--shell-gut-v));
-	--shell-dock-band: var(--shell-dock-band-full);
-
-	/* the customizer sheet (Domiex modal-xl) */
-	--customizer-width: 52rem;
-}
-
-:root[data-sidebar='medium'] {
-	--sidebar-width: 10rem;
-}
-:root[data-sidebar='small'] {
-	--shell-sidebar-w: var(--sidebar-width-icon);
-}
-
-/* ── content width ───────────────────────────────────────────────────────────── */
-:root[data-content-width='default'] {
-	--shell-content-max: var(--page-width-2xl);
-}
-
-/* ── semibox: floating bordered panes with a gap, at every width ─────────────── */
-:root[data-layout='semibox'] {
-	--shell-gap: 0.75rem;
-	--shell-radius: 0.375rem;
-	--shell-sidebar-top: var(--shell-gap);
-	--shell-sidebar-bottom: var(--shell-gap);
-	--shell-sidebar-start: var(--shell-gap);
-}
-:root[data-layout='semibox'][data-content-width='fluid'] {
-	--shell-page-pad-x: var(--spacing-3);
-}
-
-@media (min-width: 64rem) {
-	:root {
-		--shell-content-start: var(--shell-sidebar-w);
-		--shell-topbar-start: 0rem;
-		--shell-topbar-end: 0rem;
-		--shell-topbar-top: 0rem;
-	}
-
-	/* modern: the sidebar runs the full height; the topbar starts beside it */
-	:root[data-layout='modern'] {
-		--shell-sidebar-top: 0rem;
-		--shell-topbar-start: var(--shell-sidebar-w);
-	}
-
-	/* semibox */
-	:root[data-layout='semibox'] {
-		--shell-topbar-top: var(--shell-gap);
-		--shell-topbar-end: var(--shell-gap);
-		--shell-topbar-start: calc(var(--shell-sidebar-w) + 2 * var(--shell-gap));
-		--shell-content-start: calc(var(--shell-sidebar-w) + var(--shell-gap));
-	}
-	:root[data-layout='semibox'][data-content-width='fluid'] {
-		--shell-page-pad-x: var(--spacing-3);
-	}
-
-	/* boxed: the app sits inside a margin on a primary canvas */
-	:root[data-layout='boxed'] {
-		--shell-boxed-margin: var(--spacing-8);
-		--shell-boxed-canvas: var(--primary-500);
-		--shell-radius: 0.375rem;
-		--shell-sidebar-start: var(--shell-boxed-margin);
-		--shell-topbar-top: var(--shell-boxed-margin);
-		--shell-topbar-start: var(--shell-boxed-margin);
-		--shell-topbar-end: var(--shell-boxed-margin);
-		--shell-content-start: calc(var(--shell-boxed-margin) + var(--shell-sidebar-w));
-		--shell-content-end: var(--shell-boxed-margin);
-		/* the content panel itself starts at the margin, level with the topbar */
-		--shell-banner-flow: calc(var(--shell-topbar-height) + 2 * var(--shell-topbar-inset));
-	}
-
-	/* horizontal: a nav bar under the topbar instead of a sidebar */
-	:root[data-layout='horizontal'] {
-		--shell-content-start: 0rem;
-		--shell-page-pad-top: calc(var(--shell-topbar-height) * 2.1);
-		--shell-banner-flow: calc(
-			var(--shell-topbar-top) + var(--shell-topbar-height) + var(--shell-hnav-height)
-		);
-		--shell-banner-stick: var(--shell-banner-flow);
-	}
-
-	/* nav types (not in horizontal, where the nav bar is the second row) */
-	:root[data-nav-type='boxed']:not([data-layout='horizontal']) {
-		--shell-topbar-inset: var(--spacing-3);
-	}
-}
-
-/* page padding widens at xl unless the content is fluid (Domiex: px-5 xl:px-28) */
-@media (min-width: 80rem) {
-	:root[data-content-width='default'] {
-		--shell-page-pad-x: 7rem;
-	}
-	:root[data-layout='semibox'][data-content-width='default'] {
-		--shell-page-pad-x: 7rem;
-	}
-}
-
-/* the page canvas of the boxed layout (lg and up) */
-@media (min-width: 64rem) {
-	:root[data-layout='boxed'] body {
-		background: var(--shell-boxed-canvas);
-	}
 }
 
 /* ── the shell's parts ───────────────────────────────────────────────────────── */
 
-/* the topbar is placed here and nowhere else (its look is its own) */
+/* the topbar is placed here and nowhere else (its look is its own): a capsule floating in the desk's inset */
 [data-shell='topbar'] {
-	position: fixed;
-	inset-block-start: max(
-		calc(var(--shell-topbar-top) + var(--shell-topbar-inset)),
-		var(--safe-top)
-	);
-	inset-inline-start: max(
-		calc(var(--shell-topbar-start) + var(--shell-topbar-inset)),
-		var(--safe-left)
-	);
-	inset-inline-end: max(
-		calc(var(--shell-topbar-end) + var(--shell-topbar-inset)),
-		var(--safe-right)
-	);
-	block-size: var(--shell-topbar-height);
+	position: absolute;
+	inset-block-start: max(var(--shell-pad), var(--safe-top));
+	inset-inline: max(var(--shell-pad), var(--safe-left)) max(var(--shell-pad), var(--safe-right));
+	block-size: var(--shell-bar);
 	z-index: var(--z-sticky);
 	/* a capsule: half its own height */
-	border-radius: calc(var(--shell-topbar-height) / 2);
-}
-:root[data-layout='semibox'] [data-shell='topbar'],
-:root[data-nav-type='boxed']:not([data-layout='horizontal']) [data-shell='topbar'] {
-	/* no border: the bar material's own edge (box-shadow) is the outline */
-	border-radius: var(--shell-radius);
-}
-/* horizontal: the topbar and the nav bar under it are ONE scroll edge effect (GD14): the topbar drops its
-   outer edge (the 1px ring of the material box-shadow) and the nav bar carries it */
-:root[data-layout='horizontal'] [data-shell='topbar'] {
-	box-shadow:
-		inset 0 1px 0 0 var(--material-highlight),
-		var(--material-bar-shadow);
-}
-:root[data-nav-type='boxed']:not([data-layout='horizontal']) {
-	--shell-radius: 0.375rem;
-}
-:root[data-nav-type='floating']:not([data-layout='horizontal']) [data-shell='topbar'] {
-	position: absolute;
-}
-/* an absolute topbar is placed from the shell root, which the boxed layout has already moved down by
-   the margin (the content panel's top margin collapses through it): do not add the margin twice */
-@media (min-width: 64rem) {
-	:root[data-layout='boxed'][data-nav-type='floating'] [data-shell='topbar'] {
-		inset-block-start: var(--shell-topbar-inset);
-	}
+	border-radius: calc(var(--shell-bar) / 2);
 }
 
-/* the page: offset by the sidebar, on its own panel in the boxed layout */
-[data-shell='content'] {
-	position: relative;
-	z-index: 1;
-	display: flex;
-	flex-direction: column;
-	min-block-size: 100dvh;
-}
-@media (min-width: 64rem) {
-	[data-shell='content'] {
-		margin-inline-start: var(--shell-content-start);
-		margin-inline-end: var(--shell-content-end);
-	}
-	:root[data-layout='boxed'] [data-shell='content'] {
-		margin-block-start: var(--shell-boxed-margin);
-		min-block-size: calc(100dvh - var(--shell-boxed-margin));
-		background: var(--background);
-		border-start-end-radius: var(--shell-radius);
-	}
-}
-
-/* the horizontal nav bar sits under the topbar (lg and up) */
-[data-shell='hnav'] {
-	position: fixed;
-	inset-block-start: calc(var(--shell-topbar-height) + var(--shell-topbar-top));
-	inset-inline: 0;
-	block-size: var(--shell-hnav-height);
-	z-index: var(--z-sticky);
-}
-
-/* pattern nav type: the topbar itself is a primary band with a dot overlay. The fill is the topbar's own
-   (opaque, so it stays readable over the page however far it has scrolled), and the tokens its
-   content reads are re-declared on the topbar only: text and icons are the primary's foreground,
-   the search fill and hover are `primary-hover` (all opaque, all in the contrast gate). */
-:root[data-nav-type='pattern']:not([data-layout='horizontal']) [data-shell='topbar'] {
-	--foreground: var(--primary-foreground);
-	--muted-foreground: var(--primary-foreground);
-	--accent-foreground: var(--primary-foreground);
-	--muted: var(--primary-hover);
-	--accent: var(--primary-hover);
-	--border: var(--primary-hover);
-	--ring: var(--primary-foreground);
-	/* the logo is one colour on the band: its frame and capsule would vanish into the primary */
-	--brand-frame: var(--primary-foreground);
-	--brand-capsule: var(--primary-foreground);
-	/* the tokens a material bar re-declares (utilities.css) that the band must not leak: it is opaque, so the
-	   third text level, the indicator and the field fill read the band too */
-	--subtle-foreground: var(--primary-foreground);
-	--primary-indicator: var(--primary-foreground);
-	--input-fill: var(--primary-hover);
-	background-color: var(--primary);
-	background-image: radial-gradient(
-		color-mix(in oklch, var(--primary-foreground) 25%, transparent) 1px,
-		transparent 1px
-	);
-	background-size: 1rem 1rem;
-	border-color: var(--primary);
-	color: var(--primary-foreground);
-	/* GD8: an opaque band. When the topbar takes `material-bar` this rule wins the fill, and these two
-	   keep the material's filter and shadow from leaking into it */
-	-webkit-backdrop-filter: none;
-	backdrop-filter: none;
-	box-shadow: none;
-}
-
-/* the context banners (tenant context, impersonation): first in the content column, below the
-   topbar (and the horizontal nav bar), stuck there while the page scrolls. The margin and the
-   shorter page padding apply only while a banner is there. */
+/* the context banners (acting in a tenant, impersonating): first in the screen, stuck to the top of its clip
+   while the page scrolls (the clip is the bar's bottom edge); never hidden. They read committed page data. */
 [data-shell='banners'] {
 	position: sticky;
-	inset-block-start: var(--shell-banner-stick);
+	inset-block-start: 0;
 	z-index: 1;
-}
-[data-shell='banners']:has([data-shell='banner']) {
-	margin-block-start: var(--shell-banner-flow);
-}
-[data-shell='content']:has([data-shell='banner']) {
-	--shell-main-pad-top: var(--spacing-5);
-}
-/* a floating topbar scrolls away with the page: the banner then sticks to the top edge */
-:root[data-nav-type='floating']:not([data-layout='horizontal']) {
-	--shell-banner-stick: var(--safe-top, 0px);
 }
 
 /* ── THE DOCK ─────────────────────────────────────────────────────────────────
@@ -329,11 +65,10 @@
  * clear band read these and nothing else, so there is one component and one rule set.
  *   --shell-dock-band  the room the dock keeps at the end of the desk (content never sits under it)
  *   --shell-dock-lead  the room the side dock keeps at the start (the rail)
- * `cqw` / `cqh` resolve inside the `desk` size container (`[data-shell='desk']`: the shell's fixed full-viewport
- * layer), like every other `--shell-*` size. */
+ * Both are DERIVED from the dock's own dimensions below (pebble, label line, paddings, gutter): the dock's
+ * height is one token, `--dock-h`, which sizes the bottom dock's bar AND is the band the screen leaves for it,
+ * so the two cannot disagree at any size or zoom. */
 :root {
-	--shell-dock-lead-full: 0rem;
-	--shell-dock-lead: var(--shell-dock-lead-full);
 	/* the bottom dock: centred, one row, its handle above it */
 	--dock-start: 0rem;
 	--dock-end: 0rem;
@@ -344,16 +79,41 @@
 	--dock-hide: translateY(calc(100% + var(--shell-gut-v)));
 	--dock-direction: row;
 	--dock-overflow: auto hidden;
-	--dock-padding: 0.375rem 0.5rem 0.25rem;
+	--dock-bar-pad-top: 0.375rem;
+	--dock-bar-pad-bottom: 0.25rem;
+	--dock-bar-pad-inline: 0.5rem;
+	--dock-padding: var(--dock-bar-pad-top) var(--dock-bar-pad-inline) var(--dock-bar-pad-bottom);
 	--dock-radius: calc(min(var(--shell-dock-pebble) * 0.45, 1.125rem) + 0.375rem);
 	--dock-item-radius: min(calc(var(--shell-dock-pebble) * 0.45), 1.125rem);
 	--dock-item-w: clamp(3.375rem, 8.4cqw, 4.5rem);
 	--dock-item-h: 0rem;
 	--dock-item-gap: 0.25rem;
-	--dock-item-pd: 0.3125rem 0 0.25rem;
+	--dock-item-pad-top: 0.3125rem;
+	--dock-item-pad-bottom: 0.25rem;
+	--dock-item-pd: var(--dock-item-pad-top) 0 var(--dock-item-pad-bottom);
+	/* the name under a pebble: one line (it never wraps), at the dock's own line height */
+	--dock-label-line: calc(1.1 * var(--text-xs));
 	--dock-handle-w: 3rem;
 	--dock-handle-h: 1.125rem;
 	--dock-handle-rotate: 0deg;
+	/* the bottom dock's height: bar padding, an item (border, padding, pebble, gap, label) */
+	--dock-h: calc(
+		var(--dock-bar-pad-top) + var(--dock-bar-pad-bottom) + 2 * var(--border-thin) +
+			var(--dock-item-pad-top) + var(--dock-item-pad-bottom) + var(--shell-dock-pebble) +
+			var(--dock-item-gap) + var(--dock-label-line)
+	);
+	--dock-block-size: var(--dock-h);
+
+	/* from the desk's end edge to the dock's top edge (its gutter + its height) */
+	--shell-dock-band-full: calc(var(--dock-h) + var(--shell-gut-v));
+	--shell-dock-lead-full: 0rem;
+	/* kept up by its handle: the handle sits above the dock (a gutter, its height, a gutter) inside the band */
+	--shell-dock-band-pinned: calc(
+		var(--shell-dock-band-full) + var(--dock-handle-h) + var(--shell-gut-v)
+	);
+	--shell-dock-lead-pinned: 0rem;
+	--shell-dock-band: var(--shell-dock-band-full);
+	--shell-dock-lead: var(--shell-dock-lead-full);
 }
 /* auto-hide: the content keeps only the handle's room, and the dock overlays it when it slides in */
 :root[data-dock-autohide='on']:not([data-dock='side']) {
@@ -363,11 +123,15 @@
 :root[data-dock='side'] {
 	--shell-dock-pebble: clamp(1.625rem, 4.9cqh, 2.25rem);
 	--shell-dock-band-full: 0rem;
+	--shell-dock-band-pinned: 0rem;
 	--shell-dock-lead-full: calc(var(--shell-pad) + var(--shell-rail));
+	--shell-dock-lead-pinned: calc(
+		var(--shell-dock-lead-full) + var(--shell-gut) + var(--dock-handle-w)
+	);
 	--dock-start: var(--shell-pad);
 	--dock-end: auto;
 	--dock-margin-inline: 0rem;
-	--dock-top: calc(var(--shell-bar) + var(--shell-pad) + var(--shell-gut-v));
+	--dock-top: calc(var(--shell-bar-band) + var(--shell-gut-v));
 	--dock-bottom: var(--shell-pad);
 	--dock-inline-size: var(--shell-rail);
 	--dock-hide: translateX(calc(-100% - var(--shell-pad)));
@@ -381,6 +145,8 @@
 	--dock-handle-w: 1.125rem;
 	--dock-handle-h: 3rem;
 	--dock-handle-rotate: 90deg;
+	/* the rail runs the room it has below the bar */
+	--dock-block-size: auto;
 }
 :root[dir='rtl'][data-dock='side'] {
 	--dock-hide: translateX(calc(100% + var(--shell-pad)));
@@ -390,11 +156,16 @@
 	--shell-dock-lead: calc(var(--dock-handle-w) + 2 * var(--shell-gut));
 }
 
-/* the shell's fixed full-viewport layer: the size container every `cqw` / `cqh` token resolves against */
+/* the shell's fixed full-viewport layer: the size container every `cqw` / `cqh` token resolves against,
+   and the palette's wallpaper behind everything */
 [data-shell='desk'] {
 	position: fixed;
 	inset: 0;
 	container: desk / size;
+	background:
+		radial-gradient(54% 60% at 0% 0%, var(--wall-2), transparent 70%),
+		radial-gradient(54% 60% at 100% 100%, var(--wall-3), transparent 70%),
+		linear-gradient(180deg, var(--wall-1), var(--wall-2));
 }
 
 /* the dock is placed here and nowhere else: a wrapper holding the handle and the glass bar (`nav`) */
@@ -414,6 +185,8 @@
 }
 [data-dock-items] {
 	flex: 0 1 auto;
+	box-sizing: border-box;
+	block-size: var(--dock-block-size);
 	min-block-size: 0;
 	flex-direction: var(--dock-direction);
 	align-items: stretch;
@@ -487,26 +260,30 @@
 :root [data-shell='dock']:is(:hover, :has(:focus-visible), :has([aria-pressed='true'])) {
 	transform: none;
 }
-/* kept up by its handle: it no longer slides over the content, so the content gives it its full room.
-   Same specificity (0,3,0) as the tuck rule above, so it wins by SOURCE ORDER: keep it after the tuck block. */
+/* kept up by its handle: it no longer slides over the content, so the content gives it its full room AND the
+   handle's (the handle sits above the dock, or beside the rail, inside the band: a control at the screen's end
+   is never covered, ring included). Same specificity (0,3,0) as the tuck rule above, so it wins by SOURCE ORDER:
+   keep it after the tuck block. */
 [data-shell='desk']:has([data-dock-handle][aria-pressed='true']) > * {
-	--shell-dock-band: var(--shell-dock-band-full);
-	--shell-dock-lead: var(--shell-dock-lead-full);
+	--shell-dock-band: var(--shell-dock-band-pinned);
+	--shell-dock-lead: var(--shell-dock-lead-pinned);
 }
 
 /* THE one placement of the screen inside the desk (the reference's `.app`). The scroller's CLIP edge (its
    padding box: `overflow:auto` clips there and scrolled content paints into the padding) sits exactly at the
-   dock's edge: it ENDS at `--shell-dock-band` and STARTS at `--shell-dock-lead`, so nothing, no row and no
-   padding, scrolls under the glass dock, and a focused control at the end is never covered (WCAG 2.4.11).
-   The two tokens are the room the dock claims from the desk's edge, 0 on an edge it does not use (bottom,
+   edge of what is beside it: it STARTS at the top bar's bottom edge (`--shell-bar-band`), ENDS at
+   `--shell-dock-band` and starts inline at `--shell-dock-lead`, so nothing, no row and no padding, scrolls
+   under the glass bar or dock, and a focused control at an edge is never covered (WCAG 2.4.11).
+   The dock tokens are the room the dock claims from the desk's edge, 0 on an edge it does not use (bottom,
    side, auto-hide and tuck all arrive through them). The gutter is PADDING inside the scroller, so a focus
    ring or a clay shadow at the screen's edge is inside the clip, and `scroll-padding` brings a focused
-   control fully into view with its ring. Task 18: the bar's band goes on `inset-block-start` the same way
-   (the clip at the bar's end, never `bar - pad`). */
+   control fully into view with its ring. The banners, the page and the footer are its children, in a column. */
 [data-shell='desk'] > [data-shell='screen'] {
 	position: absolute;
-	inset-block: 0 var(--shell-dock-band);
+	inset-block: var(--shell-bar-band) var(--shell-dock-band);
 	inset-inline: var(--shell-dock-lead) 0;
+	display: flex;
+	flex-direction: column;
 	padding: var(--shell-pad);
 	scroll-padding: var(--shell-pad);
 	overflow: auto;

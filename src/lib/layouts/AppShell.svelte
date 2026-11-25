@@ -1,98 +1,130 @@
 <script lang="ts">
 	/**
-	 * AppShell: one shell for every layout. The preferences are `<html data-*>` attributes written at
-	 * SSR; `styles/theme/layouts.css` turns them into geometry, so a change never re-renders a
-	 * component. The one structural branch is `layout=horizontal`, which swaps the sidebar for the
-	 * horizontal nav (below `lg` the sidebar's sheet is the navigation in every layout).
+	 * AppShell: the Pebble World desk (spec 6.1). One structure for everyone; the only look settings that
+	 * reach it are `<html data-dock>` and `data-dock-autohide` (written at SSR; `styles/theme/layouts.css`
+	 * turns them into geometry, so a change never re-renders a component).
 	 *
-	 *   Sidebar.Provider    the shadcn sidebar block's state, controlled by the `sidebar` preference
-	 *     Sidebar | HorizontalNav
-	 *     Topbar            placed by layouts.css
-	 *     content column    offset by `--shell-content-start`
-	 *       banners         tenant context + impersonation, sticky under the topbar
+	 *   [data-shell=desk]      the fixed full-viewport layer: the palette wallpaper, and the `desk` size
+	 *                          container every size of the shell is a clamp() of
+	 *     Topbar               the glass capsule
+	 *     [data-shell=screen]  the one scroller, clipped at the bar's bottom edge and the dock's top edge
+	 *       banners            tenant context + impersonation, stuck to the top of the clip
 	 *       main#main-content > PageContainer > page
-	 *       Footer          at the end of the column, not fixed
+	 *       Footer             at the end of the column, not fixed
+	 *     Dock                 glass, bottom or side; the phone has TabBar instead (one occupant, CSS decides)
+	 *     TabBar
+	 *   Look and feel          a milk dialog, loaded when first asked for (user menu / More sheet)
 	 */
 	import type { Component, Snippet } from 'svelte';
+	import { page } from '$app/state';
 	import Topbar from './Topbar.svelte';
 	import TenantContextBanner from './TenantContextBanner.svelte';
-	import Sidebar from './Sidebar.svelte';
-	import HorizontalNav from './HorizontalNav.svelte';
+	import Dock from './Dock.svelte';
+	import TabBar from './TabBar.svelte';
 	import PageContainer from './PageContainer.svelte';
 	import Footer from './Footer.svelte';
-	import { createSidebarSizing } from './sidebar-sizing.ts';
 	import {
 		createShellContext,
 		resetShellOnNavigate,
 		setShellContext
 	} from './shell-context.svelte.ts';
 	import { createShellBottomSlot, setShellBottomSlot } from './shell-bottom-slot.svelte.ts';
-	import { Sidebar as SidebarBlock } from '#lib/components/ui/index.ts';
-	import { getPreferences } from '#lib/features/preferences/index.ts';
-	import { createIsMobile } from '#lib/hooks/is-mobile.svelte.ts';
+	import { appForPath, visibleApps } from '#lib/config/nav.ts';
+	import { session } from '#lib/features/auth/index.ts';
 
 	let { children, banner }: { children: Snippet; banner?: Snippet } = $props();
-	const prefs = getPreferences();
-	const isMobile = createIsMobile();
-	const sizing = createSidebarSizing(prefs);
+
 	// what a page tells the top bar (its own filled action, its crumbs)
 	const shellContext = createShellContext();
 	setShellContext(shellContext);
 	resetShellOnNavigate(shellContext);
-	// the phone's one bottom place: the tab bar, or the bulk-action bar while rows are selected (Task 18 mounts the tab bar)
+	// the phone's one bottom place: the tab bar, or the bulk-action bar while rows are selected
 	setShellBottomSlot(createShellBottomSlot());
-	const horizontal = $derived(prefs.layout === 'horizontal');
-	let customizerOpen = $state(false);
 
-	// The customizer is opened on demand (the average session hits it ~0 times). Its sheet and the
-	// tiles' CSS load on the first click; focus returns to the Topbar button when it closes.
-	let CustomizerCmp = $state<Component<{
+	// the apps this viewer may open, in the catalogue's order; the dock never reads which one is current to
+	// decide anything but the highlight
+	const apps = $derived(visibleApps(session.capabilities, session.inTenantContext));
+	const current = $derived(appForPath(page.url.pathname)?.key ?? null);
+
+	// The screen is the one scroller. A scrolling region must be reachable by keyboard (WCAG 2.1.1), and a
+	// page whose content already has controls reaches it through them; one with none (a dashboard of
+	// numbers) does not. So the screen takes a tab stop only while it actually scrolls, and a person
+	// who has no controls to Tab to can still focus it and use the arrow keys. It watches itself and
+	// its children (the page, the banners, the footer): the content grows without the screen resizing.
+	let screen = $state<HTMLElement | null>(null);
+	let scrolls = $state(false);
+	$effect(() => {
+		const el = screen;
+		if (!el || typeof ResizeObserver === 'undefined') return;
+		const measure = () => {
+			scrolls = el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth;
+		};
+		const resize = new ResizeObserver(measure);
+		const watch = () => {
+			resize.disconnect();
+			resize.observe(el);
+			for (const child of el.children) resize.observe(child);
+			measure();
+		};
+		const children = new MutationObserver(watch);
+		children.observe(el, { childList: true });
+		watch();
+		return () => {
+			resize.disconnect();
+			children.disconnect();
+		};
+	});
+
+	// The Look and feel dialog is opened on demand (most sessions never open it): its code and the tiles' CSS
+	// load on the first ask; focus returns to what opened it when it closes.
+	let LookCmp = $state<Component<{
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
+		returnFocusTo: HTMLElement | null;
 	}> | null>(null);
-
-	async function openCustomizer(): Promise<void> {
-		if (!CustomizerCmp) {
-			const mod = await import('./ThemeCustomizer.svelte');
-			CustomizerCmp = mod.default as unknown as Component<{
-				open: boolean;
-				onOpenChange: (open: boolean) => void;
-			}>;
-		}
-		customizerOpen = true;
-	}
+	$effect(() => {
+		if (!shellContext.lookAndFeelOpen || LookCmp) return;
+		void import('./LookAndFeel.svelte').then((mod) => {
+			LookCmp = mod.default as unknown as typeof LookCmp;
+		});
+	});
 </script>
 
-<SidebarBlock.Provider
-	open={sizing.open}
-	onOpenChange={sizing.setOpen}
-	shortcutEnabled={!horizontal || isMobile.current}
-	class="block min-h-dvh"
->
-	<div data-shell="root" class="relative min-h-dvh">
-		{#if horizontal}<HorizontalNav />{/if}
-		<!-- Horizontal on a phone: the same sheet as every other layout. -->
-		{#if !horizontal || isMobile.current}<Sidebar />{/if}
+<div data-shell="desk">
+	<Topbar />
 
-		<Topbar onOpenCustomizer={() => void openCustomizer()} />
-
-		<div data-shell="content">
-			<!-- The context banners (acting in a tenant, impersonating): under the topbar, not scrolled
-			     away, never hidden by a layout; they read committed page data. layouts.css places them. -->
-			<div data-shell="banners">
-				<TenantContextBanner />
-				{@render banner?.()}
-			</div>
-			<main id="main-content" class="flex-1 pt-(--shell-main-pad-top) outline-none" tabindex="-1">
-				<PageContainer>
-					{@render children()}
-				</PageContainer>
-			</main>
-			<Footer />
+	<!-- a scroll region is keyboard-reachable while it scrolls (see `scrolls`); the ring is inside its clip -->
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+	<div
+		bind:this={screen}
+		data-shell="screen"
+		tabindex={scrolls ? 0 : undefined}
+		class="focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset"
+	>
+		<!-- The context banners (acting in a tenant, impersonating): the first thing in the screen, not scrolled
+		     away, never hidden; they read committed page data. layouts.css places them. -->
+		<div data-shell="banners">
+			<TenantContextBanner />
+			{@render banner?.()}
 		</div>
-
-		{#if CustomizerCmp}
-			<CustomizerCmp bind:open={customizerOpen} onOpenChange={(o) => (customizerOpen = o)} />
-		{/if}
+		<main id="main-content" class="flex-1 outline-none" tabindex="-1">
+			<PageContainer>
+				{@render children()}
+			</PageContainer>
+		</main>
+		<Footer />
 	</div>
-</SidebarBlock.Provider>
+
+	{#if apps.length > 0}
+		<Dock {apps} {current} caps={session.capabilities} inTenantContext={session.inTenantContext} />
+	{/if}
+	<TabBar {apps} {current} caps={session.capabilities} inTenantContext={session.inTenantContext} />
+</div>
+
+{#if LookCmp}
+	<LookCmp
+		open={shellContext.lookAndFeelOpen}
+		onOpenChange={(o) => shellContext.setLookAndFeelOpen(o)}
+		returnFocusTo={shellContext.lookAndFeelReturn}
+	/>
+{/if}

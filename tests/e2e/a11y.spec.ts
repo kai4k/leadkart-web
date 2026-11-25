@@ -8,10 +8,9 @@ import { settleForScan } from './helpers/settle';
 /**
  * Automated WCAG 2.2 AA gate via Deque axe-core.
  *
- * Strategy: scope to <main> on signed-in routes so the AppShell sidebar's
- * pre-existing `--color-fg-subtle` contrast issue on section titles doesn't
- * leak into per-feature suites. That issue is tracked separately and affects
- * every signed-in route; scoping isolates per-route regressions.
+ * Strategy: scope to <main> on signed-in routes so the page's findings are
+ * not mixed with the shell's; the shell itself (top bar, dock, tab bar) has
+ * its own scans below, in both dock positions and on a phone.
  *
  * Pass = zero serious/critical violations. Moderate + minor surface as
  * warnings in the report but don't fail CI (they require human review).
@@ -74,6 +73,24 @@ test.describe('A11y — WCAG 2.2 AA via axe-core', () => {
 		await page.goto('/styleguide/shell?app=leads&counts=1');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		await expectNoSeriousOrCriticalViolations(page);
+	});
+
+	test('the real shell (top bar, dock, tab bar, banners) has no critical or serious violations, both dock positions and a phone', async ({
+		page
+	}) => {
+		for (const [dock, size] of [
+			['bottom', { width: 1280, height: 800 }],
+			['side', { width: 1280, height: 800 }],
+			['bottom', { width: 390, height: 844 }]
+		] as const) {
+			// a fresh sign-in each time: the cookies of the last one would skip the form
+			await page.context().clearCookies();
+			await setPrefs(page, { dock });
+			await page.setViewportSize(size);
+			await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
+			await expect(page.locator('html')).toHaveAttribute('data-dock', dock);
+			await expectNoSeriousOrCriticalViolations(page);
+		}
 	});
 
 	test('dashboard (tenant-admin) has no critical or serious violations', async ({ page }) => {

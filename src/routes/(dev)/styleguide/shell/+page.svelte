@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
-	 * The shell fixture: the real Dock on the real `desk` layer, with fake screens. AppShell mounts the dock
-	 * for the product (Task 18); until then this is where its one-shape rule is exercised, in both positions.
+	 * The shell fixture: the real Dock on the real `desk` layer, with fake screens, where the dock's one-shape
+	 * rule and the placement of the screen are exercised in both positions without a session. The product's
+	 * AppShell mounts the same parts.
 	 *
 	 *   ?app=<key>             the current app (its fake screen: Home is short, the rest are long)
 	 *   ?apps=few|six|all      who is looking: 2 apps (a new member), 6 (the default), or all 8
@@ -18,7 +19,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { ResolvedPathname } from '$app/types';
-	import { Button, Sidebar } from '#lib/components/ui/index.ts';
+	import { Button } from '#lib/components/ui/index.ts';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
 	import { BulkActionBar } from '#lib/components/data/index.ts';
@@ -36,7 +37,7 @@
 
 	// the top bar's search palette reads through a query client (the (app) layout's own helper)
 	const client = renderQueryClient();
-	// what AppShell gives the dock, the tab bar and the top bar (Task 18 mounts them there)
+	// what AppShell gives the dock, the tab bar and the top bar
 	setShellContext(createShellContext());
 	setShellBottomSlot(createShellBottomSlot());
 	// a viewer who may create one thing (New role), so the tab bar has its centre New
@@ -107,9 +108,7 @@
 {#snippet topbar()}
 	{#if params.get('bar') === '1'}
 		<QueryClientProvider {client}>
-			<Sidebar.Provider>
-				<Topbar />
-			</Sidebar.Provider>
+			<Topbar />
 		</QueryClientProvider>
 	{/if}
 {/snippet}
@@ -118,13 +117,7 @@
 	{@render topbar()}
 	<!-- the screen scrolls inside the desk; a scroll region must be reachable by keyboard -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<main
-		data-shell="screen"
-		data-screen={current}
-		tabindex="0"
-		aria-label={label}
-		style={params.get('bar') === '1' ? 'padding-block-start: var(--shell-page-pad-top)' : undefined}
-	>
+	<main data-shell="screen" data-screen={current} tabindex="0" aria-label={label}>
 		<!-- the first control sits flush at the screen's top, start and end edges: the ring there must not be clipped -->
 		<Input aria-label="Typing test" class="w-full" />
 		<h1 class="my-4 text-xl font-semibold">{label}</h1>

@@ -9,7 +9,7 @@ import { settleForScan } from './helpers/settle';
  * The phone tab bar on the shell fixture `/styleguide/shell` (AppShell mounts it in Task 18).
  *
  * The phone shell is the SAME desk with a different bottom occupant: the dock gives way to the tab bar (the four
- * apps this viewer uses most around a centre New, and More only with more than four apps), the bar claims its
+ * apps this viewer uses most around a centre New, then More: the rest of the apps and the account), the bar claims its
  * room through the dock's own band token (so the screen needs no phone rule of its own), and the bulk-action
  * bar takes the bar's place while rows are selected. At most two blurred layers on a phone: the top bar and
  * the tab bar (or the bulk bar in its place); every sheet and menu is milk.
@@ -70,11 +70,19 @@ test.describe('the phone tab bar', () => {
 		expect(nw.x + nw.width).toBeLessThanOrEqual(t3.x + 1);
 	});
 
-	test('a viewer with two apps gets two tabs and New, and no More', async ({ page }) => {
+	test('a viewer with two apps gets two tabs, New and a More that holds only the account', async ({
+		page
+	}) => {
 		await open(page, '?apps=few');
 		expect(await keys(page)).toEqual(['home', 'settings']);
 		await expect(newButton(page)).toBeVisible();
-		await expect(moreButton(page)).toHaveCount(0);
+		// More is never empty: Account, Look and feel and Sign out are two taps away on every phone
+		await moreButton(page).click();
+		const sheet = page.locator('[data-slot="sheet-content"]');
+		await expect(sheet.locator('a[data-app]')).toHaveCount(0);
+		await expect(sheet.getByRole('link')).toHaveText(['Account & Security']);
+		await expect(sheet.getByRole('button', { name: 'Look and feel…' })).toBeVisible();
+		await expect(sheet.getByRole('button', { name: 'Sign out' })).toBeVisible();
 	});
 
 	test('a viewer who may create nothing gets no New', async ({ page }) => {
@@ -89,7 +97,13 @@ test.describe('the phone tab bar', () => {
 		await moreButton(page).click();
 		const sheet = page.locator('[data-slot="sheet-content"]');
 		await expect(sheet).toBeVisible();
-		await expect(sheet.getByRole('link')).toHaveText(['Stock', 'Team', 'Settings', 'People']);
+		await expect(sheet.getByRole('link')).toHaveText([
+			'Stock',
+			'Team',
+			'Settings',
+			'People',
+			'Account & Security'
+		]);
 		// a sheet is milk, never glass
 		await expect(sheet).toHaveCSS('backdrop-filter', 'none');
 	});

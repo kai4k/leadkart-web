@@ -1,0 +1,101 @@
+/**
+ * The shell has ONE placement of the screen and ONE derivation of the dock's band (Pebble World, spec 6.1 and
+ * Task 18): read from the sources, so a second rule or a hand-added number cannot creep back in.
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const css = readFileSync('src/styles/theme/layouts.css', 'utf8');
+const appShell = readFileSync('src/lib/layouts/AppShell.svelte', 'utf8');
+const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '');
+// whitespace-insensitive: prettier wraps a long calc() over lines
+const code = stripComments(css).replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+
+describe('layouts.css: one structure, one placement', () => {
+	it('keeps none of the retired layout axes or the sidebar geometry', () => {
+		for (const gone of [
+			'data-layout',
+			'data-nav-type',
+			'data-content-width',
+			'data-sidebar',
+			"[data-shell='content']",
+			"[data-shell='hnav']",
+			'--shell-sidebar',
+			'--sidebar-width',
+			'--shell-content-start',
+			'--shell-topbar-inset',
+			'--customizer-width'
+		])
+			expect(code, gone).not.toContain(gone);
+	});
+
+	it('places the screen once: the bar band is its inset-block-start, the dock band its inset-block-end', () => {
+		const rules = code.match(/\[data-shell='desk'\] > \[data-shell='screen'\]\s*\{[^}]*\}/g) ?? [];
+		expect(rules).toHaveLength(1);
+		expect(rules[0]).toMatch(/inset-block:\s*var\(--shell-bar-band\)\s+var\(--shell-dock-band\)/);
+		expect(rules[0]).toMatch(/inset-inline:\s*var\(--shell-dock-lead\)\s+0/);
+		// the one rule is the only place that mentions the screen
+		expect(code.match(/data-shell='screen'/g)).toHaveLength(1);
+	});
+
+	it('the top bar band is the bar plus its inset (or the notch), and the side dock sits below it', () => {
+		expect(code).toMatch(
+			/--shell-bar-band:\s*calc\(max\(var\(--shell-pad\), var\(--safe-top\)\) \+ var\(--shell-bar\)\)/
+		);
+		expect(code).toMatch(/--dock-top:\s*calc\(var\(--shell-bar-band\)/);
+	});
+
+	it("the bottom dock's band is derived from the dock's own tokens: no hand-added length", () => {
+		expect(code).toMatch(
+			/--shell-dock-band-full:\s*calc\(var\(--dock-h\) \+ var\(--shell-gut-v\)\)/
+		);
+		const dockH = /--dock-h:\s*calc\(([^;]*)\);/.exec(code)![1];
+		for (const part of [
+			'--dock-bar-pad-top',
+			'--dock-bar-pad-bottom',
+			'--dock-item-pad-top',
+			'--dock-item-pad-bottom',
+			'--shell-dock-pebble',
+			'--dock-item-gap',
+			'--dock-label-line'
+		])
+			expect(dockH, part).toContain(`var(${part})`);
+		expect(dockH).not.toMatch(/\d+(\.\d+)?rem/);
+		// and the bar itself is that tall, so band and bar cannot drift apart
+		expect(code).toMatch(/--dock-block-size:\s*var\(--dock-h\)/);
+		expect(code).toMatch(/block-size:\s*var\(--dock-block-size\)/);
+	});
+
+	it("a pinned dock keeps the handle's room inside the band (a control at the end is never covered)", () => {
+		expect(code).toMatch(
+			/--shell-dock-band-pinned:\s*calc\(var\(--shell-dock-band-full\) \+ var\(--dock-handle-h\) \+ var\(--shell-gut-v\)\)/
+		);
+		expect(code).toMatch(
+			/--shell-dock-lead-pinned:\s*calc\(var\(--shell-dock-lead-full\) \+ var\(--shell-gut\) \+ var\(--dock-handle-w\)\)/
+		);
+		expect(code).toMatch(
+			/\[data-dock-handle\]\[aria-pressed='true'\]\) > \*\s*\{\s*--shell-dock-band:\s*var\(--shell-dock-band-pinned\);\s*--shell-dock-lead:\s*var\(--shell-dock-lead-pinned\)/
+		);
+	});
+});
+
+describe('AppShell', () => {
+	it('keeps exactly its children + banner interface', () => {
+		expect(appShell).toContain('let { children, banner }: { children: Snippet; banner?: Snippet }');
+	});
+
+	it('is the desk: bar, the one screen (banners, main, footer), dock and tab bar, with no sidebar', () => {
+		for (const part of [
+			'data-shell="desk"',
+			'<Topbar />',
+			'data-shell="screen"',
+			'data-shell="banners"',
+			'id="main-content"',
+			'<Footer />',
+			'<Dock',
+			'<TabBar'
+		])
+			expect(appShell, part).toContain(part);
+		expect(appShell).not.toMatch(/Sidebar|HorizontalNav|ThemeCustomizer|data-shell="content"/);
+	});
+});

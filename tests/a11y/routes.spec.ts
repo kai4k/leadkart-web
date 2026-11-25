@@ -16,13 +16,13 @@ import { settleForScan } from '../e2e/helpers/settle';
  *     reviewer adjusts copy/colour judgement-call)
  *
  * Scope:
- *   axe runs against the `<main>` landmark on signed-in routes so the
- *   AppShell sidebar's known `--color-fg-subtle` contrast on section
- *   titles doesn't dominate every route's report. That issue is tracked
- *   separately and would mask per-feature regressions otherwise.
+ *   axe runs against the `<main>` landmark on signed-in routes so a
+ *   page's findings are not mixed with the shell's; the shell chrome (the
+ *   top bar and the dock) is scanned as itself by `shell chrome` below,
+ *   in both dock positions (see SCHEMES).
  *
  *   Public routes (signin / forgot / reset / etc.) check the entire body
- *   because there's no sidebar to scope around.
+ *   because there's no shell to scope around.
  *
  * Coverage:
  *   - 5 unauthenticated routes
@@ -63,18 +63,13 @@ const b64url = (s: string) =>
 		.replaceAll('+', '-')
 		.replaceAll('/', '_')
 		.replace(/=+$/, '');
-const uiCookie = (mode: string, palette: string, transparency: string) =>
+const uiCookie = (mode: string, palette: string, transparency: string, dock: string) =>
 	b64url(
 		JSON.stringify({
 			v: 2,
-			layout: 'vertical',
-			navType: 'default',
-			contentWidth: 'default',
-			sidebar: 'large',
 			mode,
 			palette,
-			sidebarColors: 'light',
-			dock: 'bottom',
+			dock,
 			autoHideDock: 'off',
 			density: 'comfortable',
 			transparency
@@ -84,12 +79,22 @@ const uiCookie = (mode: string, palette: string, transparency: string) =>
 // reduced transparency and increased contrast too (the same opaque tokens). Forced colours REPLACES the tokens with system
 // colours, so Solid says nothing about it and axe is not run under it (contrast is the user agent's there);
 // material-fallbacks.spec.ts asserts forced colours on computed styles instead (a 1px solid border, an opaque fill).
+// The dock is the shell's one layout choice (spec 5): every route is scanned with the dock at the bottom (every
+// scheme but one) and on the side (`side dock`, light and dark), so both positions are clean on every route.
 const SCHEMES = [
-	{ name: 'light', mode: 'light', palette: 'iris', transparency: 'glass' },
-	{ name: 'dark', mode: 'dark', palette: 'iris', transparency: 'glass' },
-	{ name: 'emerald palette', mode: 'light', palette: 'emerald', transparency: 'glass' },
-	{ name: 'light solid', mode: 'light', palette: 'iris', transparency: 'off' },
-	{ name: 'dark solid', mode: 'dark', palette: 'iris', transparency: 'off' }
+	{ name: 'light', mode: 'light', palette: 'iris', transparency: 'glass', dock: 'bottom' },
+	{ name: 'dark', mode: 'dark', palette: 'iris', transparency: 'glass', dock: 'bottom' },
+	{
+		name: 'emerald palette',
+		mode: 'light',
+		palette: 'emerald',
+		transparency: 'glass',
+		dock: 'bottom'
+	},
+	{ name: 'light solid', mode: 'light', palette: 'iris', transparency: 'off', dock: 'bottom' },
+	{ name: 'dark solid', mode: 'dark', palette: 'iris', transparency: 'off', dock: 'bottom' },
+	{ name: 'side dock', mode: 'light', palette: 'iris', transparency: 'glass', dock: 'side' },
+	{ name: 'side dock dark', mode: 'dark', palette: 'coral', transparency: 'glass', dock: 'side' }
 ] as const;
 
 for (const scheme of SCHEMES) {
@@ -98,7 +103,7 @@ for (const scheme of SCHEMES) {
 			await context.addCookies([
 				{
 					name: 'lk_ui',
-					value: uiCookie(scheme.mode, scheme.palette, scheme.transparency),
+					value: uiCookie(scheme.mode, scheme.palette, scheme.transparency, scheme.dock),
 					url: 'http://localhost:4173'
 				}
 			]);
@@ -196,6 +201,22 @@ function defineRoutes() {
 			});
 			await page.goto('/dashboard');
 			await expectClean(page, 'main');
+		});
+
+		// the chrome the dock and the bar make (the routes above are scoped to <main>): the bar, the dock and the
+		// tab bar are scanned as themselves, in whichever dock position this scheme has
+		test('shell chrome: the top bar and the dock (or the tab bar on a phone)', async ({ page }) => {
+			await signInAsTier(page, { tier: 'platform-super', is_super_user: true });
+			await page.goto('/dashboard');
+			await settleForScan(page);
+			await expect(page.locator('[data-shell="dock"] nav')).toBeVisible();
+			for (const scope of ['[data-shell="topbar"]', '[data-shell="dock"]']) {
+				const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).include(scope).analyze();
+				const blocking = results.violations.filter(
+					(v) => v.impact && BLOCKING_IMPACTS.has(v.impact)
+				);
+				expect(blocking, `${scope}: ${JSON.stringify(blocking, null, 2)}`).toEqual([]);
+			}
 		});
 	});
 

@@ -1,7 +1,7 @@
 /**
- * The phone tab bar: the top four apps by `phonePriority` around a centre New, More only when there are more
- * than four apps, the same create list as the top bar's New, and the bulk bar taking the bar's place while rows
- * are selected. Its look (phone-only, safe areas, label size, blur budget) is tests/e2e/tabbar.spec.ts.
+ * The phone tab bar: the top four apps by `phonePriority` around a centre New, then More (the apps beyond four
+ * and the account: Account, Look and feel, Sign out), the same create list as the top bar's New, names that are
+ * never cut, and the bulk bar taking the bar's place while rows are selected. Its look (phone-only, safe areas, label size, blur budget) is tests/e2e/tabbar.spec.ts.
  */
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +13,15 @@ import { createShellContext } from '#lib/layouts/shell-context.svelte.ts';
 import { tabLayout } from '#lib/layouts/tab-bar.ts';
 import { caps, NEW_TENANT_ADMIN, OWNER, persona } from '../../support/go-personas.ts';
 import type { Capabilities } from '#lib/features/auth/capabilities.ts';
+import { signOut } from '#lib/layouts/sign-out.ts';
 import TabBarHost from '../stubs/TabBarHost.svelte';
+
+vi.mock('#lib/layouts/sign-out.ts', () => ({ signOut: vi.fn() }));
+// the More sheet names the signed-in person; the real session reads the router's page state
+vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	session: { principal: { email: 'asha@acme.test' } }
+}));
 
 const pick = (...keys: AppKey[]) => keys.map((k) => APPS.find((a) => a.key === k)!);
 const ALL = APPS;
@@ -92,11 +100,18 @@ describe('tabLayout', () => {
 });
 
 describe('the tabs', () => {
-	it('a viewer with two apps gets two tabs and New, and no More', () => {
+	it('a viewer with two apps gets two tabs, New and a More that is never empty (it holds the account)', async () => {
 		render({ apps: pick('home', 'settings') });
 		expect(keys()).toEqual(['home', 'settings']);
 		expect(newButton()).not.toBeNull();
-		expect(moreButton()).toBeNull();
+		expect(moreButton()).not.toBeNull();
+		moreButton()!.click();
+		flushSync();
+		await tick();
+		const sheet = document.body.querySelector('[data-slot="sheet-content"]')!;
+		// no more apps to list, but Account, Look and feel and Sign out are there
+		expect(sheet.querySelectorAll('a[data-app]')).toHaveLength(0);
+		expect(sheet.textContent).toContain('Sign out');
 	});
 
 	it('a viewer with eight apps gets four tabs, New and More', () => {
@@ -106,10 +121,11 @@ describe('the tabs', () => {
 		expect(moreButton()).not.toBeNull();
 	});
 
-	it('exactly four apps: four tabs, no More', () => {
+	it('exactly four apps: four tabs, and More only for the account', () => {
 		render({ apps: pick('home', 'leads', 'orders', 'stock') });
 		expect(tabs()).toHaveLength(4);
-		expect(moreButton()).toBeNull();
+		expect(tabLayout(pick('home', 'leads', 'orders', 'stock')).more).toEqual([]);
+		expect(moreButton()).not.toBeNull();
 	});
 
 	it('New sits in the middle of the tabs', () => {
@@ -132,7 +148,14 @@ describe('the tabs', () => {
 			expect(label.textContent?.trim()).toBe(a.getAttribute('aria-label'));
 			// text-xs is 12px: nothing a person reads is smaller
 			expect(label.classList.contains('text-xs')).toBe(true);
+			// a name is never cut ("Companies" at 360 px): no ellipsis, no wrapping, and the cell is as wide as its name
+			expect(label.classList.contains('truncate')).toBe(false);
+			expect(label.classList.contains('whitespace-nowrap')).toBe(true);
+			expect(a.classList.contains('min-w-max')).toBe(true);
 		}
+		const more = moreButton()!;
+		expect(more.classList.contains('min-w-max')).toBe(true);
+		expect(more.querySelector('span:last-child')!.classList.contains('truncate')).toBe(false);
 	});
 
 	it('marks the current app, and More when the current app is behind it', () => {
@@ -261,6 +284,37 @@ describe('More', () => {
 		}
 		// milk, not glass
 		expect(sheet.classList.contains('material-milk')).toBe(true);
+	});
+
+	it('holds the account: Account, Look and feel and Sign out, each one tap from the sheet', async () => {
+		const { shell } = render({ apps: pick('home', 'settings') });
+		moreButton()!.click();
+		flushSync();
+		await tick();
+		const sheet = document.body.querySelector('[data-slot="sheet-content"]')!;
+		const row = (text: string) =>
+			[...sheet.querySelectorAll<HTMLElement>('a, button')].find((e) =>
+				e.textContent?.includes(text)
+			)!;
+		expect(row('Account').getAttribute('href')).toBe('settings/account/security');
+		// Look and feel asks the shell for its dialog and closes the sheet
+		expect(shell.lookAndFeelOpen).toBe(false);
+		row('Look and feel').click();
+		flushSync();
+		await tick();
+		expect(shell.lookAndFeelOpen).toBe(true);
+		const left = document.body.querySelector('[data-slot="sheet-content"]');
+		expect(left === null || left.getAttribute('data-state') === 'closed').toBe(true);
+		// Sign out runs the one sign-out flow (the user menu's)
+		moreButton()!.click();
+		flushSync();
+		await tick();
+		const again = document.body.querySelector('[data-slot="sheet-content"]')!;
+		[...again.querySelectorAll<HTMLElement>('button')]
+			.find((e) => e.textContent?.includes('Sign out'))!
+			.click();
+		flushSync();
+		expect(signOut).toHaveBeenCalledTimes(1);
 	});
 });
 

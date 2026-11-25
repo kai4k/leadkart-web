@@ -173,7 +173,7 @@
 					class="size-(--shell-dock-pebble) transition-transform duration-200 group-hover:-translate-y-0.5 group-active:scale-95"
 				/>
 				<span
-					class="max-w-full truncate text-xs leading-[1.1] font-semibold text-muted-foreground group-aria-[current=page]:text-foreground"
+					class="max-w-full truncate text-xs leading-(--dock-label-line) font-semibold text-muted-foreground group-aria-[current=page]:text-foreground"
 					>{app.label}</span
 				>
 				{#if count}

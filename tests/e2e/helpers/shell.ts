@@ -10,6 +10,14 @@ import { setPrefs } from './materials';
  * (border boxes, no tolerance).
  */
 
+/**
+ * The engines' own layout unit: Chromium and WebKit snap boxes to 1/64 px (0.0156), Firefox to 1/60 px (0.0167,
+ * reported with float32 noise). Two boxes the shell places edge to edge (the screen's clip and the bar or dock
+ * beside it) can differ by that much and no more: 0.02 px covers one unit in every engine; everything else in
+ * the shell specs is compared exactly.
+ */
+export const LAYOUT_UNIT = 0.02;
+
 export type Box = {
 	x: number;
 	y: number;
