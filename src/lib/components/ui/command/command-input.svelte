@@ -17,7 +17,7 @@
 
 <div
 	data-slot="command-input-wrapper"
-	class="border-border flex h-10 items-center gap-2 border-b px-3"
+	class="material-trough border-field m-2 flex h-10 items-center gap-2 rounded-md px-3 focus-within:border-focus focus-within:ring-3 focus-within:ring-focus"
 >
 	<Search class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
 	<CommandPrimitive.Input
