@@ -28,6 +28,8 @@ const config: KnipConfig = {
 		'scripts/**/*.{ts,js,mjs,cjs}',
 		// Tests
 		'tests/e2e/**/*.spec.ts',
+		'tests/live/**/*.spec.ts',
+		'tests/live/global-setup.ts',
 		'tests/unit/**/*.test.ts',
 		// Feature + component barrels — public API surface; their exports
 		// count as "used" even when no in-repo consumer references them
@@ -51,6 +53,9 @@ const config: KnipConfig = {
 		'src/lib/features/preferences/api.ts'
 	],
 	// Kit 3 virtual modules ($app/*) have no file on disk. ($service-worker is removed in Kit 3 and banned by eslint.)
+	// The live config throws without LK_LIVE_* (by design) and knip imports every Playwright config it finds
+	// (also the one `test:live` names): the plugin is off, the spec entries above say what the suites run.
+	playwright: false,
 	ignoreUnresolved: [/^\$app\//],
 	ignoreDependencies: [
 		// Tailwind 4 — consumed via `@import 'tailwindcss'` in app.css

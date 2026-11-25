@@ -18,6 +18,8 @@ dist
 
 # Test artefacts
 test-results
+# the live suite's saved sign-in (cookies of the bootstrap Super Admin)
+tests/live/.auth
 playwright-report
 playwright/.cache
 coverage

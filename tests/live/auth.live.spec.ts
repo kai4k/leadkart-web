@@ -1,0 +1,116 @@
+import type { Page } from '@playwright/test';
+import { expectCookiesGone } from '../e2e/helpers/cookies.ts';
+import {
+	LIVE_USER_PASSWORD,
+	expect,
+	expectClean,
+	liveCredentials,
+	liveEmail,
+	signIn,
+	test
+} from './helpers.ts';
+import { addMember, asSuperAdminInCompany, deactivateMember, hydrated } from './flows.ts';
+
+/**
+ * Sign-in, sign-out and the wrong-password paths against the real Go. The bootstrap Super Admin only ever signs in
+ * with its right password here; every wrong password goes to a member the suite created (and deactivates at the end).
+ */
+const victim = { email: liveEmail('lockout'), first: 'Live', last: 'Lockout' };
+
+// Go: MaxFailedLogins = 10 consecutive failures in a 15 minute window lock the person for 15 minutes
+// (leadkart-go internal/identity/domain/person/person.go).
+const MAX_FAILED_LOGINS = 10;
+
+test.describe.configure({ mode: 'serial' });
+test.use({ storageState: { cookies: [], origins: [] } });
+
+test.beforeAll(async ({ browser, baseURL }) => {
+	await asSuperAdminInCompany(browser, baseURL!, (page) =>
+		addMember(page, { ...victim, password: LIVE_USER_PASSWORD })
+	);
+});
+
+test.afterAll(async ({ browser, baseURL }) => {
+	await asSuperAdminInCompany(browser, baseURL!, (page) =>
+		deactivateMember(page, victim.email).catch(() => undefined)
+	);
+});
+
+/** Fill the form and send it; resolves with the status the sign-in form action answered (401 wrong, 423 locked). */
+async function submitSignIn(page: Page, email: string, password: string): Promise<number> {
+	await page.getByRole('textbox', { name: /email/i }).fill(email);
+	await page.getByRole('textbox', { name: /password/i }).fill(password);
+	const answered = page.waitForResponse(
+		(r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/signin'
+	);
+	await page.getByRole('button', { name: /sign in/i }).click();
+	return (await answered).status();
+}
+const submitWrongPassword = (page: Page, email: string) =>
+	submitSignIn(page, email, 'Definitely-Not-The-Password-1!');
+
+test('sign in, sign out: the cookies go and a protected route sends you back to sign-in', async ({
+	page,
+	context,
+	diag
+}) => {
+	const { email, password } = liveCredentials();
+	await signIn(page, email, password);
+	await page.waitForURL(/\/dashboard$/);
+	await hydrated(page);
+	expect((await context.cookies()).map((c) => c.name)).toEqual(
+		expect.arrayContaining(['lk_access', 'lk_refresh', 'lk_csrf'])
+	);
+
+	await page.getByRole('button', { name: 'User menu' }).click();
+	await page.getByRole('menuitem', { name: /sign out/i }).click();
+	await page.waitForURL(/\/signin/);
+	await expectCookiesGone(context, ['lk_access', 'lk_refresh', 'lk_csrf']);
+
+	await page.goto('/dashboard');
+	await page.waitForURL(/\/signin/);
+	await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible();
+	expectClean(diag);
+});
+
+test('a wrong password shows the inline error and no server error', async ({ page, diag }) => {
+	await page.goto('/signin');
+	await hydrated(page);
+	expect(await submitWrongPassword(page, victim.email)).toBe(401);
+	await expect(page.getByText('Email or password is incorrect.')).toBeVisible();
+	await expect(page).toHaveURL(/\/signin/);
+	// the 401 is Go's answer to the sign-in form action (a page request, not an /api one), not a failure
+	expectClean(diag);
+});
+
+test('too many wrong passwords lock the member, and say so', async ({ page, diag }) => {
+	await page.goto('/signin');
+	await hydrated(page);
+	const locked = page.getByText(/Account locked after too many failed attempts\. Try again in/);
+	const wrong = page.getByText('Email or password is incorrect.');
+	// the attempt above already counted as the first failure (it ran in this same run, same member)
+	let attempts = 1;
+	for (; attempts <= MAX_FAILED_LOGINS + 2; attempts++) {
+		const status = await submitWrongPassword(page, victim.email);
+		if (status === 423) break;
+		expect(status).toBe(401);
+		await expect(wrong).toBeVisible();
+		await expect(page.getByRole('button', { name: /sign in/i })).toBeEnabled();
+	}
+	await expect(locked).toBeVisible();
+	test.info().annotations.push({ type: 'locked-after-attempts', description: String(attempts) });
+	// Go gives no remaining-tries count: the form says "incorrect" until the lock, then the lock line with its wait
+	// (one wrong password was already counted by the test before this one)
+	expect(attempts + 1).toBeLessThanOrEqual(MAX_FAILED_LOGINS);
+	await expect(locked).toContainText(/\d+ seconds?/);
+	// while the wait runs the form cannot be sent again
+	await expect(page.getByRole('button', { name: /sign in/i })).toBeDisabled();
+
+	// a reload frees the button, but Go still refuses the RIGHT password until the lock ends: 423 again, no session
+	await page.reload();
+	await hydrated(page);
+	expect(await submitSignIn(page, victim.email, LIVE_USER_PASSWORD)).toBe(423);
+	await expect(locked).toBeVisible();
+	await expect(page).toHaveURL(/\/signin/);
+	expectClean(diag);
+});
