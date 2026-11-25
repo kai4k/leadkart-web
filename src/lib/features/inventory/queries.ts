@@ -5,7 +5,7 @@
  *   - Product list uses createInfiniteQuery — cursor-based per ADR 0038.
  *   - Detail, batches, computed-prices use createQuery.
  *   - Movements history uses createInfiniteQuery.
- *   - Reference data (categories, types, gst-defaults) has long staleTime
+ *   - Reference data (categories, the company's GST rates) has long staleTime
  *     — these change rarely and many components query them.
  *   - adjustStockMutation is OPTIMISTIC: bumps the product's
  *     total_quantity_available immediately, rollback on error.
@@ -50,8 +50,7 @@ const inventoryKeys = {
 		[...inventoryKeys.all, 'computed-prices', productId] as const,
 
 	categories: () => [...inventoryKeys.all, 'categories'] as const,
-	types: () => [...inventoryKeys.all, 'types'] as const,
-	gstDefaults: () => [...inventoryKeys.all, 'gst-defaults'] as const
+	gstRates: () => [...inventoryKeys.all, 'gst-rates'] as const
 };
 
 const PRODUCT_PAGE_SIZE = 50;
@@ -288,18 +287,11 @@ export function categoriesQuery() {
 	}));
 }
 
-export function typesQuery() {
+/** The company's own GST rates: the product form's rate picker reads these (ids go out as `gst_rate_id`). */
+export function gstRatesQuery() {
 	return createQuery(() => ({
-		queryKey: inventoryKeys.types(),
-		queryFn: () => api.listTypes(),
-		staleTime: REFERENCE_STALE_MS
-	}));
-}
-
-export function gstDefaultsQuery() {
-	return createQuery(() => ({
-		queryKey: inventoryKeys.gstDefaults(),
-		queryFn: () => api.getGstDefaults(),
+		queryKey: inventoryKeys.gstRates(),
+		queryFn: () => api.listGstRates(),
 		staleTime: REFERENCE_STALE_MS
 	}));
 }

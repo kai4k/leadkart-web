@@ -52,7 +52,9 @@
 			{/if}
 			<div class="cluster cluster-tight pt-2">
 				<Badge variant="info">{product.product_category}</Badge>
-				<Badge variant="neutral">{product.product_type}</Badge>
+				{#if product.product_type}
+					<Badge variant="neutral">{product.product_type}</Badge>
+				{/if}
 				<span data-testid="drug-schedule-pill">
 					<Badge variant={sched.variant}>{sched.label}</Badge>
 				</span>

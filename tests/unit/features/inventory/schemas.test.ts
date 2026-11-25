@@ -11,7 +11,7 @@ import {
 	createBatchRequestSchema,
 	createMovementRequestSchema,
 	writeOffBatchRequestSchema,
-	gstDefaultsResponseSchema,
+	listGstRatesResponseSchema,
 	computedPricesResponseSchema
 } from '#lib/features/inventory/schemas.ts';
 
@@ -77,7 +77,6 @@ describe('createProductRequestSchema', () => {
 	const valid = {
 		brand_name: 'Crocin',
 		product_category: 'Pain relief',
-		product_type: 'Tablet',
 		drug_schedule: 'otc' as const,
 		units_per_pack: 10,
 		mrp: 50,
@@ -262,12 +261,22 @@ describe('stockMovementDtoSchema', () => {
 	});
 });
 
-describe('gstDefaultsResponseSchema', () => {
-	it('parses a defaults map', () => {
-		const out = gstDefaultsResponseSchema.parse({
-			defaults: { 'Pain relief': 12, Ortho: 18 }
+describe('listGstRatesResponseSchema', () => {
+	it("parses the company's rate list", () => {
+		const out = listGstRatesResponseSchema.parse({
+			policy_version: 2,
+			items: [
+				{
+					id: 'r1',
+					rate_bps: 1200,
+					label: '12%',
+					confirmed_by: 'Asha',
+					confirmed_on: '2026-04-01',
+					active: true
+				}
+			]
 		});
-		expect(out.defaults['Pain relief']).toBe(12);
+		expect(out.items[0]!.rate_bps).toBe(1200);
 	});
 });
 
