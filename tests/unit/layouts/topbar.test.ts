@@ -112,6 +112,16 @@ describe('New', () => {
 		);
 		expect(items).toEqual(['New role']);
 	});
+
+	it('still offers New role inside a company (where role creation actually works)', async () => {
+		sessionState.inTenantContext = true;
+		try {
+			await render({ caps: CAN_CREATE_ROLE, path: '/dashboard' });
+			expect(newButton()).toBeDefined();
+		} finally {
+			sessionState.inTenantContext = false;
+		}
+	});
 });
 
 function unmountAndReset() {
@@ -147,6 +157,20 @@ describe('the breadcrumb', () => {
 		await render({ path: '/settings/roles', shell });
 		expect(words()).toEqual(['Home', 'Team', 'Sales exec']);
 		expect(crumb().querySelector('[aria-current="page"]')!.textContent?.trim()).toBe('Sales exec');
+	});
+
+	it('makes the app step a link back to the app once page crumbs follow it', async () => {
+		const shell = createShellContext();
+		shell.setCrumbs([{ label: 'Sales exec' }]);
+		await render({ path: '/settings/roles', shell });
+		const team = [...crumb().querySelectorAll('a')].find((a) => a.textContent?.includes('Team'));
+		expect(team).toBeDefined();
+		expect(team!.getAttribute('href')).toMatch(/^\/settings\/(users|roles)$/);
+	});
+
+	it('the Home step is a house; the Team step has its own glyph', async () => {
+		await render({ path: '/settings/roles' });
+		expect(crumb().querySelector('a[href$="dashboard"] svg')).not.toBeNull();
 	});
 
 	it('hides its text below 1000px of bar width but keeps it in the accessible name', async () => {

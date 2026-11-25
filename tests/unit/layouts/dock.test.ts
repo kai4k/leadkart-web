@@ -6,6 +6,7 @@
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APPS, type AppKey } from '#lib/config/nav.ts';
+import { caps } from '../../support/go-personas.ts';
 
 const nav = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto: nav.goto }));
@@ -182,6 +183,30 @@ describe('g chords', () => {
 		press('g', {}, input);
 		press('t', {}, input);
 		expect(nav.goto).not.toHaveBeenCalled();
+	});
+
+	it('is ignored inside an open dialog or menu (the keys belong to it)', async () => {
+		await render();
+		for (const role of ['dialog', 'menu', 'listbox']) {
+			const box = document.body.appendChild(document.createElement('div'));
+			box.setAttribute('role', role);
+			const inner = box.appendChild(document.createElement('button'));
+			inner.focus();
+			press('g', {}, inner);
+			press('t', {}, inner);
+			press('?', { shiftKey: true }, inner);
+		}
+		await new Promise((r) => setTimeout(r, 30));
+		expect(nav.goto).not.toHaveBeenCalled();
+		expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+	});
+
+	it('goes where THIS viewer can open: a roles-only admin gets Roles for Team', async () => {
+		await render({ caps: caps(['identity.roles.view']) });
+		press('g');
+		press('t');
+		expect(nav.goto.mock.calls[0]?.[0]).toBe('/settings/roles');
+		expect(items()[4]?.getAttribute('href')).toBe('/settings/roles');
 	});
 
 	it('forgets the g after a different key', async () => {

@@ -8,8 +8,10 @@ import {
 	APPS,
 	NAV_ROUTES,
 	appForPath,
+	appHref,
 	appSections,
 	visibleApps,
+	visibleCreates,
 	type NavRouteKey
 } from '#lib/config/nav.ts';
 import { APP_ICONS } from '#lib/config/nav-icons.ts';
@@ -55,16 +57,22 @@ describe('visibleApps', () => {
 	});
 
 	it('LeadKart staff at home see Companies (and People with the platform users permission)', () => {
-		expect(keys(OPERATOR_ONE_PERMISSION)).toEqual(['home', 'settings', 'companies']);
+		expect(keys(OPERATOR_ONE_PERMISSION)).toEqual(['home', 'companies', 'settings']);
 		expect(keys(SUPER_USER)).toContain('companies');
 		expect(keys(SUPER_USER)).toContain('people');
 	});
 
-	it('LeadKart staff inside a company: Companies + the both-context apps; never Team or Settings', () => {
+	it('LeadKart staff inside a company: Home, Leads, Orders, Stock, Companies (spec 6.5); never Team, People or Settings', () => {
 		const inside = keys(SUPER_USER, true);
-		expect(inside).toEqual(['home', 'leads', 'orders', 'stock', 'companies', 'people']);
-		expect(inside).not.toContain('team');
-		expect(inside).not.toContain('settings');
+		expect(inside).toEqual(['home', 'leads', 'orders', 'stock', 'companies']);
+		for (const gone of ['team', 'people', 'settings']) expect(inside).not.toContain(gone);
+	});
+
+	it('Settings is last in every dock', () => {
+		for (const c of [caps([]), OWNER, SALES_EXECUTIVE, OPERATOR_ONE_PERMISSION, SUPER_USER]) {
+			const k = keys(c);
+			expect(k[k.length - 1], k.join(',')).toBe('settings');
+		}
 	});
 
 	it('a staff member without the super flag inside a company keeps Home and Companies only', () => {
@@ -134,6 +142,40 @@ describe('appSections', () => {
 	});
 });
 
+describe('appHref: where opening an app lands for this viewer', () => {
+	const app = (k: string) => APPS.find((a) => a.key === k)!;
+
+	it("a member's Settings is a page they can open, never Tenant Settings", () => {
+		const href = appHref(app('settings'), caps([]), false);
+		expect(href).not.toBe('/settings/tenant');
+		expect(['/permission-requests', '/settings/account']).toContain(href);
+	});
+	it('an owner lands on Tenant Settings', () => {
+		expect(appHref(app('settings'), OWNER, false)).toBe('/settings/tenant');
+	});
+	it("a roles-only admin's Team is Roles, not Users", () => {
+		expect(appHref(app('team'), caps([P.identityRolesView]), false)).toBe('/settings/roles');
+	});
+	it("a users-only operator's People is the persons list", () => {
+		expect(appHref(app('people'), caps([P.platformUsersView]), false)).toBe('/operator/persons');
+	});
+	it('without capabilities it falls back to the first route', () => {
+		expect(appHref(app('leads'))).toBe(NAV_ROUTES.leads.href);
+	});
+});
+
+describe('visibleCreates', () => {
+	const ROLE = caps(['platform.roles.manage']);
+	it('New role is offered at home and inside a company to a holder of platform.roles.manage', () => {
+		expect(visibleCreates(ROLE, false).map((c) => c.label)).toEqual(['New role']);
+		expect(visibleCreates(ROLE, true).map((c) => c.label)).toEqual(['New role']);
+	});
+	it('nothing without the permission', () => {
+		expect(visibleCreates(OWNER, false)).toEqual([]);
+		expect(visibleCreates(null, true)).toEqual([]);
+	});
+});
+
 describe('catalogue integrity', () => {
 	it('every route key exists, belongs to at most one app, and every non-guard route has an app', () => {
 		const seen = new Map<NavRouteKey, string>();
@@ -145,10 +187,13 @@ describe('catalogue integrity', () => {
 			}
 		for (const k of Object.keys(NAV_ROUTES)) expect(seen.has(k as NavRouteKey), k).toBe(true);
 	});
-	it('phone priorities are distinct and every app has an icon', () => {
+	it('phone priorities are distinct and every app has an icon, except Home (its pebble is the LeadKart mark)', () => {
 		const p = APPS.map((a) => a.phonePriority);
 		expect(new Set(p).size).toBe(p.length);
-		for (const a of APPS) expect(APP_ICONS[a.key], a.key).toBeDefined();
+		for (const a of APPS) {
+			if (a.key === 'home') expect(APP_ICONS.home).toBeUndefined();
+			else expect(APP_ICONS[a.key], a.key).toBeDefined();
+		}
 	});
 	it('creates exist as routes today: New role reads the roleNew rule', () => {
 		const team = APPS.find((a) => a.key === 'team')!;

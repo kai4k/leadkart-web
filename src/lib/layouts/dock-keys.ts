@@ -58,6 +58,16 @@ export const ROVING_KEYS: readonly string[] = [
 	'End'
 ];
 
+/** True inside an open modal, menu or list box, whose keys are its own (a `g h` there must not navigate behind it). */
+export function inOverlay(el: EventTarget | null): boolean {
+	return (
+		el instanceof Element &&
+		el.closest(
+			'[aria-modal="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
+		) !== null
+	);
+}
+
 /** True when keys go into text: a field, a select or editable content. Shortcuts stay out of its way. */
 export function isTypingTarget(el: EventTarget | null): boolean {
 	if (!(el instanceof HTMLElement)) return false;

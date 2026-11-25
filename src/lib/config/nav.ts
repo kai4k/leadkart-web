@@ -228,7 +228,10 @@ const SECTIONS: ReadonlyArray<{ id: NavSectionId; title?: string }> = [
 ];
 
 /** THE context rule: does this entry exist in the caller's current context? (guards, sidebar and form actions) */
-export function contextMatches(route: NavRoute, inTenantContext: boolean): boolean {
+export function contextMatches(
+	route: { readonly context: NavContext },
+	inTenantContext: boolean
+): boolean {
 	return route.context === 'both' || (route.context === 'scope') === inTenantContext;
 }
 
@@ -320,6 +323,8 @@ export interface AppLink {
 	readonly label: string;
 	readonly href: ResolvedPathname;
 	readonly access: AccessRule;
+	/** Where the entry exists when that differs from its app (New role works inside a company, Team does not). */
+	readonly context?: NavContext;
 }
 export interface App {
 	readonly key: AppKey;
@@ -372,16 +377,10 @@ export const APPS: readonly App[] = [
 			{
 				label: 'New role',
 				href: NAV_ROUTES.roleNew.href,
-				access: NAV_ROUTES.roleNew.access
+				access: NAV_ROUTES.roleNew.access,
+				context: NAV_ROUTES.roleNew.context
 			}
 		]
-	},
-	{
-		key: 'settings',
-		label: 'Settings',
-		context: 'own',
-		routes: ['tenantSettings', 'permissionRequests', 'account'],
-		phonePriority: 40
 	},
 	{
 		key: 'companies',
@@ -398,15 +397,40 @@ export const APPS: readonly App[] = [
 		],
 		phonePriority: 70
 	},
-	{ key: 'people', label: 'People', context: 'both', routes: ['persons'], phonePriority: 30 }
+	// own: inside a company the dock is Home, Companies, Leads, Orders, Stock (spec 6.5), not People
+	{ key: 'people', label: 'People', context: 'own', routes: ['persons'], phonePriority: 30 },
+	// Settings is last in every dock: the rule before it separates "the work" from "me and my account"
+	{
+		key: 'settings',
+		label: 'Settings',
+		context: 'own',
+		routes: ['tenantSettings', 'permissionRequests', 'account'],
+		phonePriority: 40
+	}
 ];
 
 /** The apps the caller may open in their current context, in catalogue order. */
 export function visibleApps(caps: Caps, inTenantContext = false): App[] {
 	return APPS.filter(
 		(a) =>
-			(a.context === 'both' || (a.context === 'scope') === inTenantContext) &&
+			contextMatches(a, inTenantContext) &&
 			a.routes.some((k) => canSee(caps, NAV_ROUTES[k], inTenantContext))
+	);
+}
+
+/** The creates the caller may use now (the top bar's New menu): each by its own context and access rule. */
+export function visibleCreates(
+	caps: Caps,
+	inTenantContext = false
+): Array<AppLink & { app: AppKey }> {
+	return APPS.flatMap((a) =>
+		(a.create ?? [])
+			.filter(
+				(c) =>
+					contextMatches({ context: c.context ?? a.context }, inTenantContext) &&
+					meetsAccess(caps, c, inTenantContext)
+			)
+			.map((c) => ({ ...c, app: a.key }))
 	);
 }
 
@@ -416,9 +440,16 @@ export function appForPath(pathname: string): App | null {
 	return (key && APPS.find((a) => a.routes.includes(key))) || null;
 }
 
-/** Where opening the app lands: its first route (the dock, the tab bar and the `g` chords all use this). */
-export function appHref(app: App): ResolvedPathname {
-	return NAV_ROUTES[app.routes[0] as NavRouteKey].href;
+/**
+ * Where opening the app lands (the dock, the tab bar and the `g` chords): the first section this caller
+ * can actually open, so nobody is bounced by a guard (a member's Settings is Permission requests, not
+ * Tenant Settings). Without capabilities, the app's first route.
+ */
+export function appHref(app: App, caps?: Caps, inTenantContext = false): ResolvedPathname {
+	return (
+		appSections(app, caps, inTenantContext)[0]?.href ??
+		NAV_ROUTES[app.routes[0] as NavRouteKey].href
+	);
 }
 
 /** An app's section nav for the caller: its visible, listed routes, then its filtered links. */

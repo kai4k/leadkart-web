@@ -13,6 +13,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { ResolvedPathname } from '$app/types';
+	import { Button } from '#lib/components/ui/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
 	import { APPS, type AppKey } from '#lib/config/nav.ts';
 	import Dock from '#lib/layouts/Dock.svelte';
@@ -57,12 +58,7 @@
 <div data-shell="desk">
 	<!-- the screen scrolls inside the desk; a scroll region must be reachable by keyboard -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<main
-		data-screen={current}
-		tabindex="0"
-		aria-label={label}
-		class="absolute inset-0 overflow-auto pt-(--shell-pad) pe-(--shell-pad) pb-(--shell-dock-band) ps-(--shell-dock-lead)"
-	>
+	<main data-shell="screen" data-screen={current} tabindex="0" aria-label={label}>
 		<h1 class="text-xl font-semibold">{label}</h1>
 		<Input aria-label="Typing test" class="my-4 max-w-xs" />
 		<ul class="stack stack-tight">
@@ -70,6 +66,8 @@
 				<li class="material-clay-sm rounded-lg px-4 py-3 text-sm">{label} row {i + 1}</li>
 			{/each}
 		</ul>
+		<!-- the last control of the screen: focusing it at the end of the scroll must leave it uncovered -->
+		<Button variant="secondary" class="my-4" data-testid="last-control">Last control</Button>
 	</main>
 	<Dock {apps} {current} {counts} href={hrefOf} />
 </div>

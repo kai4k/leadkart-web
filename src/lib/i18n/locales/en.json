@@ -263,6 +263,8 @@
 			"anywhere": "Anywhere",
 			"search": "Search",
 			"help": "Show these shortcuts",
+			"dockMove": "Move along the dock",
+			"dockEnds": "First or last app in the dock",
 			"then": "then"
 		},
 		"new": "New",
@@ -271,7 +273,6 @@
 		"notificationsUrgent": "Notifications, {count} new, some urgent",
 		"userMenu": {
 			"label": "User menu",
-			"quickSettings": "Quick settings",
 			"signedInAs": "Signed in as",
 			"account": "Account & Security",
 			"signOut": "Sign out"

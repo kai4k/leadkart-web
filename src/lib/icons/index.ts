@@ -56,6 +56,7 @@ export {
 	EyeOff,
 	FileText,
 	Filter,
+	House,
 	type LucideIcon,
 	Inbox,
 	Info,
@@ -101,6 +102,7 @@ export {
 	UserMinus,
 	UserPlus,
 	Users,
+	UsersRound,
 	X,
 	XCircle
 } from '@lucide/svelte';

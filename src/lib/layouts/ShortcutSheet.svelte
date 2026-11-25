@@ -17,6 +17,9 @@
 			return key ? [{ app, key }] : [];
 		})
 	);
+	// the search shortcut is Cmd on a Mac, Ctrl elsewhere (the sheet only renders in the browser, when opened)
+	const mod =
+		typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.userAgent) ? '⌘' : 'Ctrl';
 	const KEY =
 		'material-clay-sm inline-grid min-w-6 place-items-center rounded-md px-1.5 text-xs font-semibold';
 </script>
@@ -51,7 +54,21 @@
 					<li class="flex items-center justify-between gap-4 text-sm">
 						<span>{$_('shell.shortcuts.search')}</span>
 						<span class="inline-flex items-center gap-1">
-							<kbd class={KEY}>Ctrl</kbd><kbd class={KEY}>K</kbd>
+							<kbd class={KEY}>{mod}</kbd><kbd class={KEY}>K</kbd>
+						</span>
+					</li>
+					<li class="flex items-center justify-between gap-4 text-sm">
+						<span>{$_('shell.shortcuts.dockMove')}</span>
+						<span class="inline-flex items-center gap-1">
+							<kbd class={KEY}>←</kbd><kbd class={KEY}>→</kbd><kbd class={KEY}>↑</kbd><kbd
+								class={KEY}>↓</kbd
+							>
+						</span>
+					</li>
+					<li class="flex items-center justify-between gap-4 text-sm">
+						<span>{$_('shell.shortcuts.dockEnds')}</span>
+						<span class="inline-flex items-center gap-1">
+							<kbd class={KEY}>Home</kbd><kbd class={KEY}>End</kbd>
 						</span>
 					</li>
 					<li class="flex items-center justify-between gap-4 text-sm">

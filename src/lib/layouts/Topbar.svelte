@@ -26,8 +26,8 @@
 	} from '#lib/icons/index.ts';
 	import { AppPebble, Button, Dropdown, Sidebar } from '#lib/components/ui/index.ts';
 	import { getPreferences } from '#lib/features/preferences/index.ts';
-	import { APPS, appForPath, meetsAccess, visibleApps } from '#lib/config/nav.ts';
-	import { APP_ICONS } from '#lib/config/nav-icons.ts';
+	import { APPS, appForPath, appHref, visibleCreates } from '#lib/config/nav.ts';
+	import { APP_ICONS, HOME_CRUMB_ICON } from '#lib/config/nav-icons.ts';
 	import BellButton from './BellButton.svelte';
 	import UserMenu from './UserMenu.svelte';
 	import { quickModeTarget } from './mode-toggle.ts';
@@ -68,13 +68,7 @@
 	const homeLabel = APPS.find((a) => a.key === 'home')?.label ?? '';
 
 	// New: the create entries of the apps the viewer may open, each one only if its own rule allows it
-	const creates = $derived(
-		visibleApps(session.capabilities, session.inTenantContext).flatMap((a) =>
-			(a.create ?? [])
-				.filter((c) => meetsAccess(session.capabilities, c, session.inTenantContext))
-				.map((c) => ({ ...c, app: a.key }))
-		)
-	);
+	const creates = $derived(visibleCreates(session.capabilities, session.inTenantContext));
 
 	// the crumb text is the first thing to go when the bar narrows; `sr-only` keeps it for assistive tech
 	const crumbText = '@max-[999px]/bar:sr-only @max-[999px]/bar:focus-within:not-sr-only';
@@ -104,14 +98,25 @@
 	>
 		{#if inApp && app}
 			<a href={resolve('dashboard')} class="{crumbItem} text-primary-text hover:bg-primary-soft">
-				<Icon icon={APP_ICONS.home} size="sm" />
+				<Icon icon={HOME_CRUMB_ICON} size="sm" />
 				<span data-crumb-text class={crumbText}>{homeLabel}</span>
 			</a>
 			<Icon icon={ChevronRight} size="sm" class="text-muted-foreground rtl:rotate-180" />
-			<span class="{crumbItem} gap-1.5" aria-current={lastIsApp ? 'page' : undefined}>
-				<Icon icon={APP_ICONS[app.key]} size="sm" />
-				<span data-crumb-text class={crumbText}>{app.label}</span>
-			</span>
+			{#if lastIsApp}
+				<span class="{crumbItem} gap-1.5" aria-current="page">
+					<Icon icon={APP_ICONS[app.key]} size="sm" />
+					<span data-crumb-text class={crumbText}>{app.label}</span>
+				</span>
+			{:else}
+				<!-- page crumbs follow: the app is a step back, not the current page -->
+				<a
+					href={appHref(app, session.capabilities, session.inTenantContext)}
+					class="{crumbItem} text-primary-text hover:bg-primary-soft gap-1.5"
+				>
+					<Icon icon={APP_ICONS[app.key]} size="sm" />
+					<span data-crumb-text class={crumbText}>{app.label}</span>
+				</a>
+			{/if}
 			{#each shell.crumbs as crumb, i (i)}
 				<span data-crumb-text class="{crumbText} inline-flex items-center gap-0.5">
 					<Icon icon={ChevronRight} size="sm" class="text-muted-foreground rtl:rotate-180" />
@@ -130,7 +135,7 @@
 			{/each}
 		{:else}
 			<span class={crumbItem} aria-current="page">
-				<Icon icon={APP_ICONS.home} size="sm" />
+				<Icon icon={HOME_CRUMB_ICON} size="sm" />
 				<span data-crumb-text class={crumbText}>{homeLabel}</span>
 			</span>
 		{/if}

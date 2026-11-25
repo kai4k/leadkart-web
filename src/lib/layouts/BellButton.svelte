@@ -48,7 +48,8 @@
 			<Popover.Trigger data-slot="bell" aria-label={label} class={classes}>
 				{@render face()}
 			</Popover.Trigger>
-			<Popover.Content align="end" class="w-80">
+			<!-- the bell's body is one of the three overlay glasses (spec 6.2) -->
+			<Popover.Content align="end" class="material-glass w-80">
 				{@render children()}
 			</Popover.Content>
 		</Popover.Root>

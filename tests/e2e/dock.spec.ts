@@ -46,15 +46,35 @@ async function tabIntoDock(page: Page) {
 	throw new Error('Tab never reached the dock');
 }
 
-/** The dock's whole shape: its box and every item's box. Sub-pixel differences count. */
+/**
+ * The dock's whole shape: its box, and for every item its box and computed width, its pebble's box and
+ * transform, its label's box, visibility and opacity. Sub-pixel differences count. The pointer is parked
+ * away from the dock first (a hovered pebble lifts, which is not a shape) and the transitions settled.
+ */
 async function shape(page: Page) {
+	await page.mouse.move(700, 300);
+	await page.waitForTimeout(350);
 	const nav = await box(dockNav(page));
-	const widths = await items(page).evaluateAll((els) =>
-		els.map((e) => {
-			const r = e.getBoundingClientRect();
-			return { w: r.width, h: r.height, cw: getComputedStyle(e).width };
-		})
-	);
+	const widths = await items(page).evaluateAll((els) => {
+		const rect = (e: Element | null) => {
+			const r = e?.getBoundingClientRect();
+			return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null;
+		};
+		return els.map((e) => {
+			const pebble = e.querySelector('[data-app-pebble]');
+			const label = e.querySelector('span:not([data-app-pebble]):not([data-slot])');
+			const ls = label ? getComputedStyle(label) : null;
+			return {
+				item: rect(e),
+				cw: getComputedStyle(e).width,
+				pebble: rect(pebble),
+				pebbleTransform: pebble ? getComputedStyle(pebble).transform : null,
+				label: rect(label),
+				labelVisibility: ls?.visibility,
+				labelOpacity: ls?.opacity
+			};
+		});
+	});
 	return { nav, widths };
 }
 
@@ -67,28 +87,60 @@ test.describe('dock', () => {
 		test(`${position}: the dock keeps one shape on every screen (the owner's rule)`, async ({
 			page
 		}) => {
-			await open(page, '?app=home', { prefs: { dock: position } });
+			await open(page, '?app=home&apps=all', { prefs: { dock: position } });
 			await expect(page.locator('[data-screen="home"]')).toBeVisible();
-			const home = await shape(page);
-			expect(home.widths.length).toBe(6);
+			const baseline = await shape(page);
+			expect(baseline.widths.length).toBe(8);
+			// every item is as wide as every other
+			expect(new Set(baseline.widths.map((w) => w.cw)).size).toBe(1);
 
-			// a different app, with a very different (long, scrolling) screen
-			await items(page).filter({ hasText: 'Leads' }).click();
-			await expect(page.locator('[data-screen="leads"]')).toBeVisible();
-			await expect(items(page).nth(1)).toHaveAttribute('aria-current', 'page');
-			const leads = await shape(page);
+			// open EVERY app in turn (a very different, long scrolling screen for all but Home), and scroll it
+			const everyApp = [
+				'leads',
+				'orders',
+				'stock',
+				'team',
+				'companies',
+				'people',
+				'settings',
+				'home'
+			];
+			for (const key of everyApp) {
+				await dockNav(page).locator(`a[data-app="${key}"]`).click();
+				await expect(page.locator(`[data-screen="${key}"]`)).toBeVisible();
+				await expect(dockNav(page).locator(`a[data-app="${key}"]`)).toHaveAttribute(
+					'aria-current',
+					'page'
+				);
+				const opened = await shape(page);
+				expect(opened.nav, `${key}: dock box`).toEqual(baseline.nav);
+				expect(opened.widths, `${key}: items, pebbles, labels`).toEqual(baseline.widths);
 
-			// scrolled to the end of the long screen
-			await page.mouse.wheel(0, 5000);
-			await page.waitForTimeout(200);
-			const scrolled = await shape(page);
+				await page.locator('[data-shell="screen"]').evaluate((e) => e.scrollTo(0, e.scrollHeight));
+				const scrolled = await shape(page);
+				expect(scrolled.nav, `${key}: dock box, scrolled`).toEqual(baseline.nav);
+				expect(scrolled.widths, `${key}: items, scrolled`).toEqual(baseline.widths);
+			}
+		});
 
-			expect(leads.nav).toEqual(home.nav);
-			expect(leads.widths).toEqual(home.widths);
-			expect(scrolled.nav).toEqual(home.nav);
-			expect(scrolled.widths).toEqual(home.widths);
-			// and every item is as wide as every other
-			expect(new Set(home.widths.map((w) => w.cw)).size).toBe(1);
+		test(`${position}: nothing sits under the dock (the screen ends at its band) and the last control is never covered`, async ({
+			page
+		}) => {
+			await open(page, '?app=leads', { prefs: { dock: position } });
+			const screen = await box(page.locator('[data-shell="screen"]'));
+			const nav = await box(dockNav(page));
+			if (position === 'bottom') expect(screen.y + screen.height).toBeLessThanOrEqual(nav.y + 0.5);
+			else expect(screen.x).toBeGreaterThanOrEqual(nav.x + nav.width - 0.5);
+
+			const last = page.getByTestId('last-control');
+			await last.focus();
+			await page.waitForTimeout(400);
+			const covered = await last.evaluate((el) => {
+				const r = el.getBoundingClientRect();
+				const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+				return !hit || !(hit === el || el.contains(hit));
+			});
+			expect(covered).toBe(false);
 		});
 	}
 

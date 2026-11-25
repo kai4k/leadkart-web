@@ -9,9 +9,9 @@ import {
 	Building2,
 	Coins,
 	FileText,
+	House,
 	Inbox,
 	LayoutDashboard,
-	Search,
 	Settings,
 	ShieldCheck,
 	ShoppingCart,
@@ -19,13 +19,17 @@ import {
 	Truck,
 	UserCog,
 	Users,
+	UsersRound,
 	type LucideIcon
 } from '#lib/icons/index.ts';
 import type { AppKey, NavRouteKey } from './nav.ts';
 
-/** The dock / tab bar glyph of each app (the future apps already have one, so they cost no edit here). */
-export const APP_ICONS: Record<AppKey, LucideIcon> = {
-	home: LayoutDashboard,
+/**
+ * The dock / tab bar glyph of each app (the future apps already have one, so they cost no edit here).
+ * Home has none on purpose: its pebble is the LeadKart mark, which `AppPebble` draws when no icon is
+ * given (the dock, the tab bar and the New menu); the crumb's Home step uses a house (`HOME_CRUMB_ICON`).
+ */
+export const APP_ICONS: Partial<Record<AppKey, LucideIcon>> = {
 	leads: Users,
 	orders: ShoppingCart,
 	stock: Boxes,
@@ -35,13 +39,16 @@ export const APP_ICONS: Record<AppKey, LucideIcon> = {
 	team: UserCog,
 	settings: Settings,
 	companies: Building2,
-	people: Search
+	people: UsersRound
 };
+
+/** The Home step of the breadcrumb: a house, not the brand mark. */
+export const HOME_CRUMB_ICON: LucideIcon = House;
 
 export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	dashboard: LayoutDashboard,
 	tenants: Building2,
-	persons: Search,
+	persons: UsersRound,
 	scope: Building2,
 	scopeProfile: Building2,
 	scopeMembers: Users,

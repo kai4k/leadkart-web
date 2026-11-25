@@ -21,7 +21,11 @@
 	import PageContainer from './PageContainer.svelte';
 	import Footer from './Footer.svelte';
 	import { createSidebarSizing } from './sidebar-sizing.ts';
-	import { createShellContext, setShellContext } from './shell-context.svelte.ts';
+	import {
+		createShellContext,
+		resetShellOnNavigate,
+		setShellContext
+	} from './shell-context.svelte.ts';
 	import { Sidebar as SidebarBlock } from '#lib/components/ui/index.ts';
 	import { getPreferences } from '#lib/features/preferences/index.ts';
 	import { createIsMobile } from '#lib/hooks/is-mobile.svelte.ts';
@@ -31,7 +35,9 @@
 	const isMobile = createIsMobile();
 	const sizing = createSidebarSizing(prefs);
 	// what a page tells the top bar (its own filled action, its crumbs)
-	setShellContext(createShellContext());
+	const shellContext = createShellContext();
+	setShellContext(shellContext);
+	resetShellOnNavigate(shellContext);
 	const horizontal = $derived(prefs.layout === 'horizontal');
 	let customizerOpen = $state(false);
 

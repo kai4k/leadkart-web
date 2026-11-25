@@ -23,9 +23,10 @@
 	import { AppPebble, Badge } from '#lib/components/ui/index.ts';
 	import { ChevronUp, Icon } from '#lib/icons/index.ts';
 	import { appHref, type App, type AppKey } from '#lib/config/nav.ts';
+	import type { Capabilities } from '#lib/features/auth/capabilities.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import { cn } from '#lib/utils/cn.ts';
-	import { dockChord, isTypingTarget, nextIndex, ROVING_KEYS } from './dock-keys.ts';
+	import { dockChord, inOverlay, isTypingTarget, nextIndex, ROVING_KEYS } from './dock-keys.ts';
 	import ShortcutSheet from './ShortcutSheet.svelte';
 
 	type Counts = Partial<Record<AppKey, { n: number; urgent: boolean }>>;
@@ -34,14 +35,21 @@
 		apps,
 		current,
 		counts = {},
-		href = appHref
+		caps,
+		inTenantContext = false,
+		href: hrefOverride
 	}: {
 		apps: readonly App[];
 		current: AppKey | null;
 		counts?: Counts;
-		/** where opening an app lands (default: its first route) */
+		/** the viewer: an app opens on the first page they can open (`appHref`) */
+		caps?: Capabilities | null;
+		inTenantContext?: boolean;
+		/** where opening an app lands, when the host knows better than the catalogue */
 		href?: (app: App) => ResolvedPathname;
 	} = $props();
+	const href = (app: App): ResolvedPathname =>
+		hrefOverride ? hrefOverride(app) : appHref(app, caps, inTenantContext);
 
 	/** how long after `g` the next key still counts as the chord's second key */
 	const CHORD_MS = 1500;
@@ -95,6 +103,8 @@
 	function onWindowKeydown(e: KeyboardEvent) {
 		if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target))
 			return;
+		// never behind an open modal, menu or list: the keys belong to it
+		if (inOverlay(e.target) || inOverlay(document.activeElement)) return;
 		if (e.key === '?') {
 			e.preventDefault();
 			sheetOpen = true;
@@ -107,6 +117,7 @@
 			const app = key ? apps.find((a) => a.key === key) : undefined;
 			if (app) {
 				e.preventDefault();
+				// not-a-guard: the chord opens an app already in the dock; the landing page is picked, not refused
 				void goto(href(app));
 			}
 			return;
