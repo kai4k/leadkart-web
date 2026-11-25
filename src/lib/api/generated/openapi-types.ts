@@ -545,6 +545,95 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/auth/me/preferences': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * The signed-in person's look (palette, mode, dock, density, transparency)
+		 * @description Needs only a signed-in session: the person is the token's subject, so no permission is
+		 *     involved and no other person's look can be named. The look belongs to the PERSON, not to a
+		 *     company: it is the same in every company they act in. A person who never saved one gets the
+		 *     defaults (`iris`, `light`, `bottom`, `auto_hide_dock` false, `comfortable`, `glass`).
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The saved look, or the defaults */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['PreferencesDto'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		/**
+		 * Save the signed-in person's look (full replace)
+		 * @description Replaces the whole look and answers the stored resource (200, ADR 0038). Every key is
+		 *     required (a missing or mistyped key is 400 `invalid_body` naming the field). A value outside
+		 *     its list is 422 `validation_failed` with `errors.<field>: ["not_in_list"]` (an empty one is
+		 *     `required`) for every refused field, and nothing is written. The row is created on the first
+		 *     save and updated after; it is never deleted.
+		 */
+		put: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['PreferencesDto'];
+				};
+			};
+			responses: {
+				/** @description The stored look */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['PreferencesDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				/** @description `validation_failed` with the refused fields in `errors` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/auth/me/activity': {
 		parameters: {
 			query?: never;
@@ -10799,7 +10888,102 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		get?: never;
+		/**
+		 * List the company's quotations, newest first (cursor-paginated)
+		 * @description Requires `orders.quotations.read` (the same permission as the single read). Lists only the
+		 *     caller's company; an operator acting in a company through `X-Tenant-Id` lists that company.
+		 *
+		 *     Ordered by the placed instant (`created_at`) descending, then id. Filters (all optional):
+		 *     `status` (`draft`, `approved`, `rejected`; anything else is 400 `invalid_status_filter`),
+		 *     `customer_lead_id` (a UUID; 400 `invalid_customer_lead_id`), `placed_from` and `placed_to`
+		 *     (UTC dates, `YYYY-MM-DD`, each inclusive of its day; 400 `invalid_placed_from`,
+		 *     `invalid_placed_to`, or `invalid_placed_range` when from is after to). A bad `cursor` is
+		 *     400 `invalid_cursor`. Each item is the same shape as `GET /orders/quotations/{quotationId}`.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+					status?: 'draft' | 'approved' | 'rejected';
+					customer_lead_id?: string;
+					placed_from?: string;
+					placed_to?: string;
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description Quotations page */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListQuotationsResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
 		put?: never;
 		/**
 		 * Create a draft quotation
@@ -11392,6 +11576,127 @@ export interface paths {
 				500: components['responses']['InternalServerError'];
 			};
 		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/orders': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List the company's orders, newest first (cursor-paginated)
+		 * @description Requires `orders.orders.read` (the same permission as the single read). Lists only the
+		 *     caller's company; an operator acting in a company through `X-Tenant-Id` lists that company.
+		 *
+		 *     Ordered by the placed instant (`created_at`) descending, then id. Filters (all optional):
+		 *     `status` (an order state; anything else is 400 `invalid_status_filter`), `customer_lead_id`
+		 *     (a UUID; 400 `invalid_customer_lead_id`), `placed_from` and `placed_to` (UTC dates,
+		 *     `YYYY-MM-DD`, each inclusive of its day; 400 `invalid_placed_from`, `invalid_placed_to`, or
+		 *     `invalid_placed_range` when from is after to). A bad `cursor` is 400 `invalid_cursor`. Each
+		 *     item is the same shape as `GET /orders/orders/{orderId}`.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+					status?:
+						| 'quotation_draft'
+						| 'quotation_approved'
+						| 'token_paid'
+						| 'confirmed'
+						| 'packed'
+						| 'invoiced'
+						| 'dispatched'
+						| 'delivered'
+						| 'complete'
+						| 'cancelled';
+					customer_lead_id?: string;
+					placed_from?: string;
+					placed_to?: string;
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description Orders page */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListOrdersResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -15178,6 +15483,22 @@ export interface components {
 		ConfirmEmailChangeRequest: {
 			token: string;
 		};
+		PreferencesDto: {
+			/** @enum {string} */
+			palette: 'iris' | 'ocean' | 'coral' | 'emerald';
+			/** @enum {string} */
+			mode: 'light' | 'dark' | 'auto';
+			/** @enum {string} */
+			dock: 'bottom' | 'side';
+			auto_hide_dock: boolean;
+			/** @enum {string} */
+			density: 'comfortable' | 'compact';
+			/**
+			 * @description glass is see-through, reduced is "Tinted", off is "Solid".
+			 * @enum {string}
+			 */
+			transparency: 'glass' | 'reduced' | 'off';
+		};
 		CapabilitiesDto: {
 			/** Format: uuid */
 			person_id: string;
@@ -16584,6 +16905,18 @@ export interface components {
 		ApproveQuotationResponse: {
 			/** Format: uuid */
 			order_id: string;
+		};
+		ListQuotationsResponse: {
+			items: components['schemas']['QuotationDto'][];
+			has_more: boolean;
+			/** @description Present when has_more is true; pass it back as `cursor`. */
+			next_cursor?: string;
+		};
+		ListOrdersResponse: {
+			items: components['schemas']['OrderDto'][];
+			has_more: boolean;
+			/** @description Present when has_more is true; pass it back as `cursor`. */
+			next_cursor?: string;
 		};
 		QuotationDto: {
 			/** Format: uuid */

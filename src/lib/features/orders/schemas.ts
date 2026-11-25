@@ -171,15 +171,92 @@ export const orderDtoSchema = z.object({
 });
 export type OrderDto = z.output<typeof orderDtoSchema>;
 
-// ── List envelope ────────────────────────────────────────────────────
+// ── Lists: Go's keyset pages (GET /orders/orders, GET /orders/quotations) ──
+// Go's own shapes (internal/orders/ports/dto.go), not the detail DTO above: money in paise,
+// `state` not `status`, no number or customer name. Newest first, a fixed order.
+
+/** An order's state as Go names it (the `status` filter takes the same words). */
+export const orderStateSchema = z.enum([
+	'quotation_draft',
+	'quotation_approved',
+	'token_paid',
+	'confirmed',
+	'packed',
+	'invoiced',
+	'dispatched',
+	'delivered',
+	'complete',
+	'cancelled'
+]);
+export type OrderState = z.output<typeof orderStateSchema>;
+
+/** A quotation's state as Go names it. */
+export const quotationStateSchema = z.enum(['draft', 'approved', 'rejected']);
+export type QuotationState = z.output<typeof quotationStateSchema>;
+
+const lineItemSchema = z.object({
+	product_id: z.string(),
+	sku: z.string(),
+	description: z.string().optional(),
+	quantity: z.number().int(),
+	unit_mrp_paise: z.number().int().optional(),
+	unit_sale_paise: z.number().int(),
+	gst_rate_bps: z.number().int()
+});
+export type LineItem = z.output<typeof lineItemSchema>;
+
+/** Go leaves a timestamp out until it happens. */
+const stamp = z.string().nullish();
+
+export const orderListItemSchema = z.object({
+	id: z.string(),
+	tenant_id: z.string(),
+	approved_quotation_id: z.string(),
+	customer_lead_id: z.string(),
+	state: orderStateSchema,
+	items: z.array(lineItemSchema),
+	subtotal_paise: z.number().int(),
+	tax_paise: z.number().int(),
+	grand_total_paise: z.number().int(),
+	invoice_id: z.string().optional(),
+	consignment_note_id: z.string().optional(),
+	confirmed_at: stamp,
+	packed_at: stamp,
+	invoiced_at: stamp,
+	dispatched_at: stamp,
+	delivered_at: stamp,
+	completed_at: stamp,
+	cancelled_at: stamp,
+	cancellation_reason: z.string().optional(),
+	created_at: z.string()
+});
+export type OrderListItem = z.output<typeof orderListItemSchema>;
+
+export const quotationListItemSchema = z.object({
+	id: z.string(),
+	tenant_id: z.string(),
+	customer_lead_id: z.string(),
+	state: quotationStateSchema,
+	revision_number: z.number().int(),
+	items: z.array(lineItemSchema),
+	rejection_reason: z.string().optional(),
+	created_at: z.string()
+});
+export type QuotationListItem = z.output<typeof quotationListItemSchema>;
 
 export const listOrdersResponseSchema = z.object({
-	items: z.array(orderDtoSchema),
+	items: z.array(orderListItemSchema),
 	has_more: z.boolean(),
-	next_cursor: z.string().optional().nullable(),
-	total_count: z.number().int().optional().nullable()
+	next_cursor: z.string().optional().nullable()
 });
 export type ListOrdersResponse = z.output<typeof listOrdersResponseSchema>;
+
+export const listQuotationsResponseSchema = z.object({
+	items: z.array(quotationListItemSchema),
+	has_more: z.boolean(),
+	next_cursor: z.string().optional().nullable()
+});
+export type ListQuotationsResponse = z.output<typeof listQuotationsResponseSchema>;
 
 export const listRevisionsResponseSchema = z.object({
 	items: z.array(quotationRevisionDtoSchema),

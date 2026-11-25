@@ -8,7 +8,8 @@
  * function per backend endpoint so callers compose intent, not URLs.
  */
 import { seg } from '#lib/utils/path-segment.ts';
-import { apiLegacy, parseResponse } from '#lib/api/client.ts';
+import { api, apiLegacy, parseResponse } from '#lib/api/client.ts';
+import { cursorQuery, type CursorParams } from '#lib/api/pagination.ts';
 import {
 	bulkOrderActionResultSchema,
 	cancelOrderRequestSchema,
@@ -17,6 +18,7 @@ import {
 	listCreditNotesResponseSchema,
 	listOrdersResponseSchema,
 	listPaymentsResponseSchema,
+	listQuotationsResponseSchema,
 	listRevisionsResponseSchema,
 	orderDtoSchema,
 	paymentDtoSchema,
@@ -31,12 +33,14 @@ import {
 	type ListCreditNotesResponse,
 	type ListOrdersResponse,
 	type ListPaymentsResponse,
+	type ListQuotationsResponse,
 	type ListRevisionsResponse,
 	type MarkDeliveredRequest,
 	type MarkPackedRequest,
 	type OrderDto,
-	type OrderStatus,
+	type OrderState,
 	type PaymentDto,
+	type QuotationState,
 	type RecordPaymentRequest,
 	type ReviseQuotationRequest,
 	type UpdateOrderRequest
@@ -44,40 +48,37 @@ import {
 
 // ── List ─────────────────────────────────────────────────────────────
 
-export interface ListOrdersParams {
-	cursor?: string;
-	limit?: number;
-	q?: string;
-	status?: OrderStatus[];
+/** What Go filters both lists by (always newest first; no search, no sort, no totals). Dates are `YYYY-MM-DD`. */
+interface ListFilters extends CursorParams {
 	customer_lead_id?: string;
 	placed_from?: string;
 	placed_to?: string;
-	total_min?: number;
-	total_max?: number;
-	sort?: string;
+}
+export interface ListOrdersParams extends ListFilters {
+	status?: OrderState;
+}
+export interface ListQuotationsParams extends ListFilters {
+	status?: QuotationState;
 }
 
-function buildListQuery(params: ListOrdersParams = {}): string {
-	const qs = new URLSearchParams();
-	if (params.cursor) qs.set('cursor', params.cursor);
-	if (params.limit != null) qs.set('limit', String(params.limit));
-	if (params.q) qs.set('q', params.q);
-	if (params.status?.length) {
-		for (const s of params.status) qs.append('status', s);
-	}
-	if (params.customer_lead_id) qs.set('customer_lead_id', params.customer_lead_id);
-	if (params.placed_from) qs.set('placed_from', params.placed_from);
-	if (params.placed_to) qs.set('placed_to', params.placed_to);
-	if (params.total_min != null) qs.set('total_min', String(params.total_min));
-	if (params.total_max != null) qs.set('total_max', String(params.total_max));
-	if (params.sort) qs.set('sort', params.sort);
-	const q = qs.toString();
-	return q ? `/v1/orders?${q}` : '/v1/orders';
+export function listOrders(
+	params: ListOrdersParams = {},
+	signal?: AbortSignal
+): Promise<ListOrdersResponse> {
+	return api.get('/v1/orders/orders', listOrdersResponseSchema, {
+		query: { ...params, ...cursorQuery(params) },
+		signal
+	});
 }
 
-export async function listOrders(params?: ListOrdersParams): Promise<ListOrdersResponse> {
-	const raw = await apiLegacy.get<unknown>(buildListQuery(params));
-	return parseResponse(listOrdersResponseSchema, raw);
+export function listQuotations(
+	params: ListQuotationsParams = {},
+	signal?: AbortSignal
+): Promise<ListQuotationsResponse> {
+	return api.get('/v1/orders/quotations', listQuotationsResponseSchema, {
+		query: { ...params, ...cursorQuery(params) },
+		signal
+	});
 }
 
 // ── Detail + sub-resources ───────────────────────────────────────────

@@ -1,5 +1,5 @@
 /**
- * The web follows the Go API as pinned in `src/lib/api/generated/SOURCE.json` (leadkart-go 329583e6,BFF_API_CHANGES.md):
+ * The web follows the Go API as pinned in `src/lib/api/generated/SOURCE.json` (leadkart-go 24e33c58, BFF_API_CHANGES.md):
  * one named test per row the web acts on at the feature layer.
  */
 import { readFileSync } from 'node:fs';
@@ -96,8 +96,8 @@ describe('row 54: the company name comes from the server', () => {
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records leadkart-go 329583e6 (G2p)', () => {
+	it('SOURCE.json records leadkart-go 24e33c58 (G1: order lists, per-person preferences)', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
-		expect(pin.commit.startsWith('329583e6')).toBe(true);
+		expect(pin.commit.startsWith('24e33c58')).toBe(true);
 	});
 });

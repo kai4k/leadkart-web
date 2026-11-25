@@ -29,7 +29,7 @@ const KNOWN_DEBT: ReadonlyArray<{ pattern: RegExp; task: string }> = [
 		task: 'Tasks 20-23 (orders: credit note detail)'
 	},
 	// The rest of the web's orders surface (one pin per path: a NEW unknown orders path must fail here).
-	{ pattern: /^\/api\/v1\/orders$/, task: 'Tasks 20-23 (orders: list, create)' },
+	{ pattern: /^\/api\/v1\/orders$/, task: 'Tasks 20-23 (orders: create)' },
 	{ pattern: /^\/api\/v1\/orders\/\{\}$/, task: 'Tasks 20-23 (orders: detail, update, delete)' },
 	{ pattern: /^\/api\/v1\/orders\/\{\}\/revise$/, task: 'Tasks 20-23 (orders: revise)' },
 	{
@@ -63,12 +63,6 @@ const KNOWN_DEBT: ReadonlyArray<{ pattern: RegExp; task: string }> = [
 	{
 		pattern: /^\/api\/v1\/inventory\/products\/\{\}\/movements(\?.*)?$/,
 		task: 'Tasks 24-26 (inventory: stock movements)'
-	},
-	{ pattern: /^\/api\/v1\/inventory\/categories$/, task: 'Tasks 24-26 (inventory: categories)' },
-	{ pattern: /^\/api\/v1\/inventory\/types$/, task: 'Tasks 24-26 (inventory: types)' },
-	{
-		pattern: /^\/api\/v1\/inventory\/gst-defaults$/,
-		task: 'Tasks 24-26 (inventory: GST defaults)'
 	},
 	{
 		pattern: /^\/api\/v1\/inventory\/products\/\{\}\/computed-prices$/,

@@ -18,11 +18,7 @@
 		createUrlFilters,
 		type SavedView
 	} from '#lib/hooks/index.ts';
-	import {
-		productsInfiniteQuery,
-		categoriesQuery,
-		typesQuery
-	} from '#lib/features/inventory/queries.ts';
+	import { productsInfiniteQuery, categoriesQuery } from '#lib/features/inventory/queries.ts';
 	import {
 		activeBadge,
 		drugScheduleBadge,
@@ -55,7 +51,6 @@
 	const filters = createUrlFilters<ProductFilters>({
 		q: { type: 'string', label: 'Search' },
 		product_category: { type: 'string[]', label: 'Category' },
-		product_type: { type: 'string[]', label: 'Type' },
 		drug_schedule: { type: 'string[]', label: 'Schedule' },
 		low_stock: { type: 'string', label: 'Low stock' },
 		expiring_within_days: { type: 'string', label: 'Expiring within' }
@@ -85,12 +80,9 @@
 		filters
 	);
 
-	// ── Reference data (categories + types for filter dropdowns) ──────
+	// ── Reference data (categories for the filter dropdown) ───────────
 	const categoriesQ = categoriesQuery();
-	const typesQ = typesQuery();
-	const filterFields = $derived(
-		buildProductFilterConfig(categoriesQ.data?.items ?? [], typesQ.data?.items ?? [])
-	);
+	const filterFields = $derived(buildProductFilterConfig(categoriesQ.data?.items ?? []));
 
 	// ── Map URL filters → API params ─────────────────────────────────
 	function isDrugSchedule(v: string): v is DrugSchedule {
@@ -105,7 +97,6 @@
 			product_category: (f.product_category ?? []).length
 				? (f.product_category as string[])
 				: undefined,
-			product_type: (f.product_type ?? []).length ? (f.product_type as string[]) : undefined,
 			drug_schedule: sched.length ? sched : undefined,
 			low_stock: f.low_stock === 'true' ? true : undefined,
 			expiring_within_days: Number.isFinite(exp) ? exp : undefined,

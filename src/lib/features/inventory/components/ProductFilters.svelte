@@ -6,17 +6,13 @@
 	export type ProductFilters = {
 		q?: string;
 		product_category?: string[];
-		product_type?: string[];
 		drug_schedule?: string[];
 		low_stock?: string;
 		expiring_within_days?: string;
 		[key: string]: UrlFilterValue;
 	};
 
-	export function buildProductFilterConfig(
-		categories: string[],
-		types: string[]
-	): FilterBarField[] {
+	export function buildProductFilterConfig(categories: string[]): FilterBarField[] {
 		return [
 			{
 				key: 'q',
@@ -29,12 +25,6 @@
 				label: 'Category',
 				type: 'multi-select',
 				options: categories.map((c) => ({ value: c, label: c }))
-			},
-			{
-				key: 'product_type',
-				label: 'Type',
-				type: 'multi-select',
-				options: types.map((t) => ({ value: t, label: t }))
 			},
 			{
 				key: 'drug_schedule',

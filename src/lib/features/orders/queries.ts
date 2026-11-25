@@ -31,7 +31,7 @@ import type {
 	RecordPaymentRequest,
 	ReviseQuotationRequest
 } from './schemas';
-import type { ListOrdersParams } from './api';
+import type { ListOrdersParams, ListQuotationsParams } from './api';
 
 // ── Query keys ───────────────────────────────────────────────────────
 
@@ -39,6 +39,8 @@ const ordersKeys = {
 	all: ['orders'] as const,
 	lists: () => [...ordersKeys.all, 'list'] as const,
 	list: (params: ListOrdersParams) => [...ordersKeys.lists(), params] as const,
+	quotationList: (params: ListQuotationsParams) =>
+		[...ordersKeys.all, 'quotation-list', params] as const,
 	detail: (id: string) => [...ordersKeys.all, 'detail', id] as const,
 	revisions: (id: string) => [...ordersKeys.all, 'revisions', id] as const,
 	payments: (id: string) => [...ordersKeys.all, 'payments', id] as const,
@@ -55,6 +57,19 @@ export function ordersInfiniteQuery(getParams: () => ListOrdersParams) {
 			queryKey: ordersKeys.list(params),
 			queryFn: async ({ pageParam }: { pageParam: string | undefined }) =>
 				api.listOrders({ ...params, cursor: pageParam }),
+			initialPageParam: undefined as string | undefined,
+			getNextPageParam: nextPageParam
+		};
+	});
+}
+
+export function quotationsInfiniteQuery(getParams: () => ListQuotationsParams) {
+	return createInfiniteQuery(() => {
+		const params = getParams();
+		return {
+			queryKey: ordersKeys.quotationList(params),
+			queryFn: async ({ pageParam }: { pageParam: string | undefined }) =>
+				api.listQuotations({ ...params, cursor: pageParam }),
 			initialPageParam: undefined as string | undefined,
 			getNextPageParam: nextPageParam
 		};

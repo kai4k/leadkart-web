@@ -9,11 +9,7 @@
 		RadioItem
 	} from '#lib/components/form/index.ts';
 	import { useForm } from '#lib/hooks/use-form.svelte.ts';
-	import {
-		categoriesQuery,
-		typesQuery,
-		updateProductMutation
-	} from '#lib/features/inventory/queries.ts';
+	import { categoriesQuery, updateProductMutation } from '#lib/features/inventory/queries.ts';
 	import {
 		createProductRequestSchema,
 		type ProductDto,
@@ -45,7 +41,6 @@
 		manufacturer_name: string;
 		manufacturing_license_no: string;
 		product_category: string;
-		product_type: string;
 		drug_schedule: ProductDto['drug_schedule'];
 		pack_size: string;
 		pack_type: string;
@@ -68,7 +63,6 @@
 				manufacturer_name: '',
 				manufacturing_license_no: '',
 				product_category: '',
-				product_type: '',
 				drug_schedule: 'otc',
 				pack_size: '',
 				pack_type: '',
@@ -88,7 +82,6 @@
 			manufacturer_name: p.manufacturer_name ?? '',
 			manufacturing_license_no: p.manufacturing_license_no ?? '',
 			product_category: p.product_category,
-			product_type: p.product_type,
 			drug_schedule: p.drug_schedule,
 			pack_size: p.pack_size ?? '',
 			pack_type: p.pack_type ?? '',
@@ -116,11 +109,9 @@
 	});
 
 	const categoriesQ = categoriesQuery();
-	const typesQ = typesQuery();
 	const categoryOptions = $derived(
 		(categoriesQ.data?.items ?? []).map((c) => ({ value: c, label: c }))
 	);
-	const typeOptions = $derived((typesQ.data?.items ?? []).map((t) => ({ value: t, label: t })));
 
 	async function onSubmit(e: SubmitEvent) {
 		if (!product) return;
@@ -179,14 +170,6 @@
 						onValueChange={(v) => (form.values.product_category = v)}
 						placeholder="Pick a therapeutic area"
 						error={form.errors.product_category}
-					/>
-					<Combobox
-						label="Product type"
-						options={typeOptions}
-						value={form.values.product_type || null}
-						onValueChange={(v) => (form.values.product_type = v)}
-						placeholder="Pick a physical form"
-						error={form.errors.product_type}
 					/>
 					<RadioGroup
 						label="Drug schedule"

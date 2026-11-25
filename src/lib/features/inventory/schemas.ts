@@ -70,7 +70,8 @@ export const productDtoSchema = z.object({
 
 	// Classification
 	product_category: z.string(),
-	product_type: z.string(),
+	// Go has no product types: kept optional only so a response that still carries one parses.
+	product_type: z.string().optional(),
 	drug_schedule: drugScheduleSchema,
 
 	// Commercial
@@ -175,7 +176,6 @@ export const createProductRequestSchema = z
 		manufacturing_license_no: z.string().max(100).optional(),
 
 		product_category: z.string().min(1, 'form.required').max(100),
-		product_type: z.string().min(1, 'form.required').max(100),
 		drug_schedule: drugScheduleSchema,
 
 		pack_size: z.string().max(50).optional(),
@@ -242,15 +242,32 @@ export type CreateMovementRequest = z.output<typeof createMovementRequestSchema>
 
 // ── Reference data ───────────────────────────────────────────────────
 
-export const referenceListResponseSchema = z.object({
-	items: z.array(z.string())
+/** Go's `GET /inventory/product-categories`: `{ items: [{ category }] }`. */
+export const productCategoriesResponseSchema = z.object({
+	items: z.array(z.object({ category: z.string() }))
 });
-export type ReferenceListResponse = z.output<typeof referenceListResponseSchema>;
 
-export const gstDefaultsResponseSchema = z.object({
-	defaults: z.record(z.string(), z.number().min(0).max(100))
+/** What the forms and filters read: the category names. The gateway maps the wire shape to this. */
+export interface ReferenceListResponse {
+	items: string[];
+}
+
+/** One entry of the company's own GST list (`GET /company/gst-rates`); a product sends the entry's `id` as `gst_rate_id`. */
+export const gstRateSchema = z.object({
+	id: z.string(),
+	rate_bps: z.number().int().min(0).max(10000),
+	label: z.string(),
+	confirmed_by: z.string(),
+	confirmed_on: z.string(),
+	active: z.boolean()
 });
-export type GstDefaultsResponse = z.output<typeof gstDefaultsResponseSchema>;
+export type GstRate = z.output<typeof gstRateSchema>;
+
+export const listGstRatesResponseSchema = z.object({
+	policy_version: z.number().int(),
+	items: z.array(gstRateSchema)
+});
+export type ListGstRatesResponse = z.output<typeof listGstRatesResponseSchema>;
 
 export const computedPricesResponseSchema = z.object({
 	purchase_rate_with_gst: z.number().min(0),

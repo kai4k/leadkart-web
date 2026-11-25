@@ -85,6 +85,16 @@ export const CapabilitiesDto = z
 		impersonation: ImpersonationContextDto.optional()
 	})
 	.passthrough();
+export const PreferencesDto = z
+	.object({
+		palette: z.enum(['iris', 'ocean', 'coral', 'emerald']),
+		mode: z.enum(['light', 'dark', 'auto']),
+		dock: z.enum(['bottom', 'side']),
+		auto_hide_dock: z.boolean(),
+		density: z.enum(['comfortable', 'compact']),
+		transparency: z.enum(['glass', 'reduced', 'off'])
+	})
+	.passthrough();
 export const AuditEventDto = z
 	.object({
 		id: z.string().uuid(),
@@ -975,6 +985,13 @@ export const QuotationDto = z
 		created_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
+export const ListQuotationsResponse = z
+	.object({
+		items: z.array(QuotationDto),
+		has_more: z.boolean(),
+		next_cursor: z.string().optional()
+	})
+	.passthrough();
 export const ReviseQuotationRequest = z
 	.object({ items: z.array(OrderLineItemDto), note: z.string().optional() })
 	.passthrough();
@@ -1014,6 +1031,9 @@ export const OrderDto = z
 		cancellation_reason: z.string().optional(),
 		created_at: z.string().datetime({ offset: true })
 	})
+	.passthrough();
+export const ListOrdersResponse = z
+	.object({ items: z.array(OrderDto), has_more: z.boolean(), next_cursor: z.string().optional() })
 	.passthrough();
 export const RecordTokenPaymentRequest = z
 	.object({
@@ -1339,6 +1359,7 @@ export const schemas = {
 	PasswordRulesDto,
 	ImpersonationContextDto,
 	CapabilitiesDto,
+	PreferencesDto,
 	AuditEventDto,
 	ListAuditEventsResponse,
 	SessionDto,
@@ -1455,10 +1476,12 @@ export const schemas = {
 	CreateQuotationRequest,
 	CreateQuotationResponse,
 	QuotationDto,
+	ListQuotationsResponse,
 	ReviseQuotationRequest,
 	ApproveQuotationResponse,
 	RejectQuotationRequest,
 	OrderDto,
+	ListOrdersResponse,
 	RecordTokenPaymentRequest,
 	PackOrderRequest,
 	InvoiceDto,
@@ -1841,6 +1864,98 @@ request-password-reset, reset-password, confirm-email-change and tenant registra
 carry their own tighter per-client limit. change-password is limited per PERSON (5 per
 minute, burst 5, whichever address the requests come from).
 `,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/auth/me/preferences',
+		alias: 'getApiv1authmepreferences',
+		description: `Needs only a signed-in session: the person is the token&#x27;s subject, so no permission is
+involved and no other person&#x27;s look can be named. The look belongs to the PERSON, not to a
+company: it is the same in every company they act in. A person who never saved one gets the
+defaults (&#x60;iris&#x60;, &#x60;light&#x60;, &#x60;bottom&#x60;, &#x60;auto_hide_dock&#x60; false, &#x60;comfortable&#x60;, &#x60;glass&#x60;).
+`,
+		requestFormat: 'json',
+		response: PreferencesDto,
+		errors: [
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'put',
+		path: '/api/v1/auth/me/preferences',
+		alias: 'putApiv1authmepreferences',
+		description: `Replaces the whole look and answers the stored resource (200, ADR 0038). Every key is
+required (a missing or mistyped key is 400 &#x60;invalid_body&#x60; naming the field). A value outside
+its list is 422 &#x60;validation_failed&#x60; with &#x60;errors.&lt;field&gt;: [&quot;not_in_list&quot;]&#x60; (an empty one is
+&#x60;required&#x60;) for every refused field, and nothing is written. The row is created on the first
+save and updated after; it is never deleted.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: PreferencesDto
+			}
+		],
+		response: PreferencesDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;validation_failed&#x60; with the refused fields in &#x60;errors&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
 				schema: ErrorResponse
 			}
 		]
@@ -6056,6 +6171,118 @@ minute, burst 5, whichever address the requests come from).
 	},
 	{
 		method: 'get',
+		path: '/api/v1/orders/orders',
+		alias: 'getApiv1ordersorders',
+		description: `Requires &#x60;orders.orders.read&#x60; (the same permission as the single read). Lists only the
+caller&#x27;s company; an operator acting in a company through &#x60;X-Tenant-Id&#x60; lists that company.
+
+Ordered by the placed instant (&#x60;created_at&#x60;) descending, then id. Filters (all optional):
+&#x60;status&#x60; (an order state; anything else is 400 &#x60;invalid_status_filter&#x60;), &#x60;customer_lead_id&#x60;
+(a UUID; 400 &#x60;invalid_customer_lead_id&#x60;), &#x60;placed_from&#x60; and &#x60;placed_to&#x60; (UTC dates,
+&#x60;YYYY-MM-DD&#x60;, each inclusive of its day; 400 &#x60;invalid_placed_from&#x60;, &#x60;invalid_placed_to&#x60;, or
+&#x60;invalid_placed_range&#x60; when from is after to). A bad &#x60;cursor&#x60; is 400 &#x60;invalid_cursor&#x60;. Each
+item is the same shape as &#x60;GET /orders/orders/{orderId}&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z
+					.enum([
+						'quotation_draft',
+						'quotation_approved',
+						'token_paid',
+						'confirmed',
+						'packed',
+						'invoiced',
+						'dispatched',
+						'delivered',
+						'complete',
+						'cancelled'
+					])
+					.optional()
+			},
+			{
+				name: 'customer_lead_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'placed_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'placed_to',
+				type: 'Query',
+				schema: z.string().optional()
+			}
+		],
+		response: ListOrdersResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
 		path: '/api/v1/orders/orders/:orderId',
 		alias: 'getApiv1ordersordersOrderId',
 		requestFormat: 'json',
@@ -7028,6 +7255,105 @@ exempt: the path is authoritative there, with or without the header.
 			{
 				status: 422,
 				description: `&#x60;note_invalid_characters&#x60;, &#x60;sku_invalid_characters&#x60;, &#x60;description_invalid_characters&#x60; — the note, or an item&#x27;s SKU or description, holds the NUL character (U+0000; it used to be a 500); otherwise validation (&#x60;validation_failed&#x60;). Nothing is written.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/quotations',
+		alias: 'getApiv1ordersquotations',
+		description: `Requires &#x60;orders.quotations.read&#x60; (the same permission as the single read). Lists only the
+caller&#x27;s company; an operator acting in a company through &#x60;X-Tenant-Id&#x60; lists that company.
+
+Ordered by the placed instant (&#x60;created_at&#x60;) descending, then id. Filters (all optional):
+&#x60;status&#x60; (&#x60;draft&#x60;, &#x60;approved&#x60;, &#x60;rejected&#x60;; anything else is 400 &#x60;invalid_status_filter&#x60;),
+&#x60;customer_lead_id&#x60; (a UUID; 400 &#x60;invalid_customer_lead_id&#x60;), &#x60;placed_from&#x60; and &#x60;placed_to&#x60;
+(UTC dates, &#x60;YYYY-MM-DD&#x60;, each inclusive of its day; 400 &#x60;invalid_placed_from&#x60;,
+&#x60;invalid_placed_to&#x60;, or &#x60;invalid_placed_range&#x60; when from is after to). A bad &#x60;cursor&#x60; is
+400 &#x60;invalid_cursor&#x60;. Each item is the same shape as &#x60;GET /orders/quotations/{quotationId}&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z.enum(['draft', 'approved', 'rejected']).optional()
+			},
+			{
+				name: 'customer_lead_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'placed_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'placed_to',
+				type: 'Query',
+				schema: z.string().optional()
+			}
+		],
+		response: ListQuotationsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
 				schema: ErrorResponse
 			},
 			{

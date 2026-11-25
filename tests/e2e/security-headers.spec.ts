@@ -207,15 +207,13 @@ test.describe('security headers + CSP', () => {
 					created_at: '2026-05-24T10:00:00Z'
 				}
 			},
-			{ method: 'GET', path: '/api/v1/orders', status: 200, body: EMPTY_PAGE },
+			{ method: 'GET', path: '/api/v1/orders/orders', status: 200, body: EMPTY_PAGE },
 			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_PAGE },
-			{ method: 'GET', path: '/api/v1/inventory/categories', status: 200, body: { items: [] } },
-			{ method: 'GET', path: '/api/v1/inventory/types', status: 200, body: { items: [] } },
 			{
 				method: 'GET',
-				path: '/api/v1/inventory/gst-defaults',
+				path: '/api/v1/inventory/product-categories',
 				status: 200,
-				body: { defaults: {} }
+				body: { items: [] }
 			},
 			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
 			{ method: 'GET', path: `/api/v1/roles/${ROLE.id}`, status: 200, body: ROLE },

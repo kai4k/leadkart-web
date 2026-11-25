@@ -9,12 +9,7 @@
 		RadioItem
 	} from '#lib/components/form/index.ts';
 	import { useForm } from '#lib/hooks/use-form.svelte.ts';
-	import {
-		categoriesQuery,
-		createProductMutation,
-		gstDefaultsQuery,
-		typesQuery
-	} from '#lib/features/inventory/queries.ts';
+	import { categoriesQuery, createProductMutation } from '#lib/features/inventory/queries.ts';
 	import {
 		createProductRequestSchema,
 		type CreateProductRequest,
@@ -26,14 +21,14 @@
 	/**
 	 * CreateProductDrawer — long pharma product form. Sections:
 	 *   1. Identity (brand, generic, composition, manufacturer)
-	 *   2. Classification (category, type, drug schedule) — picks first
-	 *      because GST defaults flow off category
+	 *   2. Classification (category, drug schedule)
 	 *   3. Pack (size, type, units per pack)
 	 *   4. Commercial (MRP, purchase rate, sale rate, GST%, HSN code)
 	 *   5. Regulatory (storage, shelf-life)
 	 *
-	 * On product_category change: fetch GST default → auto-populate
-	 * gst_percentage with "Use category default (X%)" hint.
+	 * Go has no product types and no category GST defaults: a product takes its rate from the
+	 * company's own list (`gstRatesQuery`, sent as `gst_rate_id`). Turning the GST% field into that
+	 * picker is the inventory page rebuild, not this form.
 	 */
 
 	type Props = { open: boolean; onOpenChange: (open: boolean) => void };
@@ -50,7 +45,6 @@
 		manufacturer_name: '',
 		manufacturing_license_no: '',
 		product_category: '',
-		product_type: '',
 		drug_schedule: 'otc' as DrugSchedule,
 		pack_size: '',
 		pack_type: '',
@@ -71,43 +65,17 @@
 
 	// ── Reference data ────────────────────────────────────────────────
 	const categoriesQ = categoriesQuery();
-	const typesQ = typesQuery();
-	const gstDefaultsQ = gstDefaultsQuery();
 
 	const categoryOptions = $derived(
 		(categoriesQ.data?.items ?? []).map((c) => ({ value: c, label: c }))
 	);
-	const typeOptions = $derived((typesQ.data?.items ?? []).map((t) => ({ value: t, label: t })));
-
-	const categoryGstDefault = $derived.by(() => {
-		const cat = form.values.product_category;
-		if (!cat) return null;
-		return gstDefaultsQ.data?.defaults[cat] ?? null;
-	});
-
-	// On category change, auto-populate GST if it's still at the default.
-	let gstAutoFilled = $state(false);
-	$effect(() => {
-		if (categoryGstDefault != null && !gstAutoFilled) {
-			form.values.gst_percentage = categoryGstDefault;
-			gstAutoFilled = true;
-		}
-	});
 
 	function onCategoryChange(value: string) {
 		form.values.product_category = value;
-		gstAutoFilled = false; // re-arm so the effect fires again
-	}
-
-	function onTypeChange(value: string) {
-		form.values.product_type = value;
 	}
 
 	$effect(() => {
-		if (!open) {
-			form.reset();
-			gstAutoFilled = false;
-		}
+		if (!open) form.reset();
 	});
 
 	async function onSubmit(e: SubmitEvent) {
@@ -168,16 +136,6 @@
 						placeholder="Pick a therapeutic area"
 						error={form.errors.product_category}
 						emptyState="No categories yet — type to add"
-						required
-					/>
-					<Combobox
-						label="Product type"
-						options={typeOptions}
-						value={form.values.product_type || null}
-						onValueChange={onTypeChange}
-						placeholder="Pick a physical form"
-						error={form.errors.product_type}
-						emptyState="No types yet — type to add"
 						required
 					/>
 					<RadioGroup
@@ -304,9 +262,6 @@
 							step={0.5}
 							precision={2}
 							suffix="%"
-							hint={categoryGstDefault != null
-								? `Category default: ${categoryGstDefault}%`
-								: undefined}
 							error={form.errors.gst_percentage}
 						/>
 						<TextField

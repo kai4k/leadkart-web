@@ -10,16 +10,16 @@
  * `/api/...` directly (BFF still injects cookies + CSRF transparently).
  */
 import { seg } from '#lib/utils/path-segment.ts';
-import { apiLegacy, parseResponse } from '#lib/api/client.ts';
+import { api, apiLegacy, parseResponse } from '#lib/api/client.ts';
 import {
 	batchDtoSchema,
 	computedPricesResponseSchema,
-	gstDefaultsResponseSchema,
 	listBatchesResponseSchema,
+	listGstRatesResponseSchema,
 	listProductsResponseSchema,
 	listStockMovementsResponseSchema,
+	productCategoriesResponseSchema,
 	productDtoSchema,
-	referenceListResponseSchema,
 	stockMovementDtoSchema,
 	type BatchDto,
 	type ComputedPricesResponse,
@@ -27,8 +27,8 @@ import {
 	type CreateMovementRequest,
 	type CreateProductRequest,
 	type DrugSchedule,
-	type GstDefaultsResponse,
 	type ListBatchesResponse,
+	type ListGstRatesResponse,
 	type ListProductsResponse,
 	type ListStockMovementsResponse,
 	type ProductDto,
@@ -52,7 +52,6 @@ export interface ListProductsParams {
 	limit?: number;
 	q?: string;
 	product_category?: string[];
-	product_type?: string[];
 	drug_schedule?: DrugSchedule[];
 	low_stock?: boolean;
 	expiring_within_days?: number;
@@ -65,7 +64,6 @@ function buildProductListQuery(params: ListProductsParams = {}): string {
 	if (params.limit != null) qs.set('limit', String(params.limit));
 	if (params.q) qs.set('q', params.q);
 	for (const c of params.product_category ?? []) qs.append('product_category', c);
-	for (const t of params.product_type ?? []) qs.append('product_type', t);
 	for (const d of params.drug_schedule ?? []) qs.append('drug_schedule', d);
 	if (params.low_stock != null) qs.set('low_stock', String(params.low_stock));
 	if (params.expiring_within_days != null)
@@ -187,19 +185,18 @@ export async function createMovement(
 
 // ── Reference data ───────────────────────────────────────────────────
 
+/** Go answers `{ items: [{ category }] }`; the forms want the names. */
 export async function listCategories(): Promise<ReferenceListResponse> {
-	const raw = await apiLegacy.get<unknown>('/v1/inventory/categories');
-	return parseResponse(referenceListResponseSchema, raw);
+	const out = await api.get('/v1/inventory/product-categories', productCategoriesResponseSchema);
+	return { items: out.items.map((c) => c.category) };
 }
 
-export async function listTypes(): Promise<ReferenceListResponse> {
-	const raw = await apiLegacy.get<unknown>('/v1/inventory/types');
-	return parseResponse(referenceListResponseSchema, raw);
-}
-
-export async function getGstDefaults(): Promise<GstDefaultsResponse> {
-	const raw = await apiLegacy.get<unknown>('/v1/inventory/gst-defaults');
-	return parseResponse(gstDefaultsResponseSchema, raw);
+/**
+ * The company's own GST rates (active ones): what a product's rate is picked from. Go has no
+ * category-to-rate defaults and no product types; a product takes the picked entry's `id` as `gst_rate_id`.
+ */
+export function listGstRates(): Promise<ListGstRatesResponse> {
+	return api.get('/v1/company/gst-rates', listGstRatesResponseSchema, { query: { active: true } });
 }
 
 export async function getComputedPrices(productId: string): Promise<ComputedPricesResponse> {

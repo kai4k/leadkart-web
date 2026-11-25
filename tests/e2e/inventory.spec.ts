@@ -119,23 +119,19 @@ const productExpiring = makeProduct({
 	earliest_expiry_at: SOON.toISOString()
 });
 
+// Go's `GET /inventory/product-categories`: `{ items: [{ category }] }`. Go has no product types
+// and no category GST defaults, so there is nothing more to register.
 const REF_CATEGORIES = {
-	items: ['Pain relief', 'Ortho', 'Gynaecology', 'Diabetic']
-};
-const REF_TYPES = { items: ['Tablet', 'Capsule', 'Syrup'] };
-const REF_GST_DEFAULTS = {
-	defaults: { 'Pain relief': 12, Ortho: 18, Gynaecology: 12, Diabetic: 5 }
+	items: ['Pain relief', 'Ortho', 'Gynaecology', 'Diabetic'].map((category) => ({ category }))
 };
 
 function registerReferenceData() {
 	return registerMocks([
-		{ method: 'GET', path: '/api/v1/inventory/categories', status: 200, body: REF_CATEGORIES },
-		{ method: 'GET', path: '/api/v1/inventory/types', status: 200, body: REF_TYPES },
 		{
 			method: 'GET',
-			path: '/api/v1/inventory/gst-defaults',
+			path: '/api/v1/inventory/product-categories',
 			status: 200,
-			body: REF_GST_DEFAULTS
+			body: REF_CATEGORIES
 		}
 	]);
 }
