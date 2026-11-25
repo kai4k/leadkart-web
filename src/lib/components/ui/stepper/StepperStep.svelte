@@ -5,12 +5,15 @@
 <script lang="ts">
 	import { Check, AlertTriangle } from '#lib/icons/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
+	import { getStepperContext } from './stepper-context.ts';
 
 	type Props = {
 		index: number;
 		label: string;
 		state: StepperState;
 		optional?: boolean;
+		/** Stones with an `onselect` on the root: the key the root's `onselect` is called with. */
+		stepKey?: string;
 		/** Whether this step is the last — suppresses the connector line. */
 		last?: boolean;
 		class?: string;
@@ -21,11 +24,34 @@
 		label,
 		state,
 		optional = false,
+		stepKey,
 		last = false,
 		class: className = ''
 	}: Props = $props();
 
+	const ctx = getStepperContext();
+	const stones = $derived(ctx.variant === 'stones');
+	const select = $derived(stones && stepKey !== undefined ? ctx.onselect : undefined);
+
+	// the clay body of a stone: the shadow is the token, not a re-drawn one (a `material-*` utility would also
+	// set a fill that fights the state colour)
+	const STONE =
+		'border-(--solid-edge) shadow-(--shadow-clay-sm) motion-safe:transition-transform motion-safe:duration-(--duration-fast)';
+
 	const indicatorClass = $derived.by(() => {
+		if (stones) {
+			switch (state) {
+				case 'complete':
+					return `${STONE} bg-success text-success-foreground`;
+				case 'current':
+					return `${STONE} bg-primary text-primary-foreground`;
+				case 'error':
+					return `${STONE} bg-destructive text-destructive-foreground`;
+				case 'pending':
+				default:
+					return `${STONE} bg-card text-muted-foreground`;
+			}
+		}
 		switch (state) {
 			case 'complete':
 				return 'bg-primary text-primary-foreground border-primary-indicator';
@@ -55,29 +81,18 @@
 
 	const connectorClass = $derived.by(() => {
 		// Connector segment painted to the right of this step; shows progress.
-		if (state === 'complete') return 'bg-primary-indicator';
+		if (state === 'complete') return stones ? 'bg-success-indicator' : 'bg-primary-indicator';
 		return 'bg-border';
 	});
 </script>
 
-<li
-	class={cn('relative flex flex-1 flex-col items-center', className)}
-	aria-current={state === 'current' ? 'step' : undefined}
->
-	{#if !last}
-		<span
-			class={cn(
-				'absolute top-4 right-[calc(-50%+1rem)] left-[calc(50%+1rem)] h-0.5',
-				connectorClass
-			)}
-			aria-hidden="true"
-		></span>
-	{/if}
-
+{#snippet face()}
 	<span
 		class={cn(
-			'relative z-[1] inline-flex h-8 w-8 items-center justify-center rounded-full border-2',
+			'relative z-[1] inline-flex h-8 w-8 items-center justify-center rounded-full',
+			stones ? 'border' : 'border-2',
 			'caption font-semibold tabular-nums',
+			select && 'motion-safe:group-hover/stone:-translate-y-(--lift)',
 			indicatorClass
 		)}
 	>
@@ -96,4 +111,31 @@
 			<span class="caption text-subtle-foreground">Optional</span>
 		{/if}
 	</div>
+{/snippet}
+
+<li
+	class={cn('relative flex flex-1 flex-col items-center', className)}
+	aria-current={state === 'current' ? 'step' : undefined}
+>
+	{#if !last}
+		<span
+			class={cn(
+				'absolute top-4 right-[calc(-50%+1rem)] left-[calc(50%+1rem)] h-0.5',
+				connectorClass
+			)}
+			aria-hidden="true"
+		></span>
+	{/if}
+
+	{#if select && stepKey !== undefined}
+		<button
+			type="button"
+			class="group/stone focus-visible:ring-ring flex max-w-full flex-col items-center rounded-control outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+			onclick={() => select(stepKey)}
+		>
+			{@render face()}
+		</button>
+	{:else}
+		{@render face()}
+	{/if}
 </li>

@@ -109,12 +109,12 @@
 	aria-label={ariaLabel}
 	aria-grabbed={isDragging ? 'true' : undefined}
 	class={cn(
-		'bg-card border-border rounded-lg border p-3 shadow-xs',
+		'material-clay-sm rounded-control p-3',
 		'transition-shadow',
 		'hover:ring-input hover:ring-1',
 		'focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none',
 		draggable && 'cursor-grab active:cursor-grabbing',
-		isDragging && 'bg-muted ring-primary-indicator shadow-md ring-2',
+		isDragging && 'ring-primary-indicator ring-2',
 		className
 	)}
 	ondragstart={onDragStart}

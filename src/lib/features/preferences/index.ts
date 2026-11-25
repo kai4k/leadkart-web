@@ -17,5 +17,5 @@ export {
 } from './codec';
 export { cookieStorage, noopStorage, type PreferencesStorage } from './storage';
 export { createPreferences, type PreferencesStore } from './store.svelte';
-export { getPreferences, setPreferences } from './context';
+export { getPreferences, getPreferencesIfSet, setPreferences } from './context';
 export { removeLegacyThemeKeys } from './legacy';

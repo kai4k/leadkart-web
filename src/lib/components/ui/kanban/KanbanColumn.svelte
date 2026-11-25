@@ -90,9 +90,10 @@
 	data-kanban-column={id}
 	data-drag-over={isDragOver ? 'true' : undefined}
 	class={cn(
-		'flex w-72 min-w-72 flex-col gap-2 rounded-xl p-2 transition-colors',
+		'material-tray rounded-card flex w-72 min-w-72 flex-col gap-2 p-2 transition-colors',
 		'snap-start',
-		isDragOver ? 'bg-primary-soft' : 'bg-muted',
+		// the tray's fill is a utility of its own: the drop highlight has to out-rank it
+		'data-[drag-over=true]:bg-primary-soft!',
 		className
 	)}
 	role="listitem"

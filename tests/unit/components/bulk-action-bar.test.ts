@@ -36,6 +36,16 @@ function render(onClick = vi.fn()) {
 	return { selection, onClick };
 }
 
+describe('BulkActionBar: material', () => {
+	it('is a solid clay capsule on desktop, never glass (glass is the bar, the dock and overlays)', () => {
+		render();
+		const bar = document.querySelector<HTMLElement>('[data-slot="bulk-bar"]');
+		expect(bar).not.toBeNull();
+		expect(bar?.classList.contains('material-clay')).toBe(true);
+		expect(bar?.className).not.toMatch(/material-(bar|glass)/);
+	});
+});
+
 describe('BulkActionBar: the confirm dialog belongs to the selection', () => {
 	it('closes when the selection is emptied under it, so Confirm cannot send nothing', async () => {
 		const { selection, onClick } = render();
