@@ -1,0 +1,183 @@
+<script lang="ts">
+	/**
+	 * The dock: every app the viewer may open, a pebble and its name. Like an OS dock or a tab bar it has
+	 * ONE shape on every screen: opening an app moves the highlight and nothing else. This component never
+	 * reads which app is current to decide size, place or visibility; it only marks it.
+	 *
+	 * One component for both positions. `<html data-dock="bottom|side">`, `data-dock-autohide` and the
+	 * container height (under 560 px the bottom dock tucks) change the `--dock-*` tokens in
+	 * `styles/theme/layouts.css`, which also places the dock (`[data-shell='dock']`); this file is the
+	 * look (glass bar, pebbles, a trough under the current app) and the keyboard:
+	 *
+	 *   Tab        one stop (the current app), then the arrow keys, Home and End move along the dock
+	 *   g, then    h Home, l Leads, o Orders, s Stock, t Team, `,` Settings, c Companies, p People
+	 *              (only apps in the dock; never while typing)
+	 *   ?          the shortcut sheet
+	 *
+	 * Counts are neutral (`count`), red only for `urgent` (overdue or at risk); the number is in the
+	 * accessible name ("Orders, 7"). A count of 0 or none shows no badge.
+	 */
+	import { _ } from 'svelte-i18n';
+	import { goto } from '$app/navigation';
+	import type { ResolvedPathname } from '$app/types';
+	import { AppPebble, Badge } from '#lib/components/ui/index.ts';
+	import { ChevronUp, Icon } from '#lib/icons/index.ts';
+	import { appHref, type App, type AppKey } from '#lib/config/nav.ts';
+	import { APP_ICONS } from '#lib/config/nav-icons.ts';
+	import { cn } from '#lib/utils/cn.ts';
+	import { dockChord, isTypingTarget, nextIndex, ROVING_KEYS } from './dock-keys.ts';
+	import ShortcutSheet from './ShortcutSheet.svelte';
+
+	type Counts = Partial<Record<AppKey, { n: number; urgent: boolean }>>;
+
+	let {
+		apps,
+		current,
+		counts = {},
+		href = appHref
+	}: {
+		apps: readonly App[];
+		current: AppKey | null;
+		counts?: Counts;
+		/** where opening an app lands (default: its first route) */
+		href?: (app: App) => ResolvedPathname;
+	} = $props();
+
+	/** how long after `g` the next key still counts as the chord's second key */
+	const CHORD_MS = 1500;
+
+	let nav = $state<HTMLElement | null>(null);
+	let sheetOpen = $state(false);
+	let pinned = $state(false);
+	let lastFocused = $state<number | null>(null);
+	let chordAt = 0;
+
+	const currentIndex = $derived(
+		Math.max(
+			0,
+			apps.findIndex((a) => a.key === current)
+		)
+	);
+	// the one tab stop: where focus last was inside the dock, else the current app
+	const stop = $derived(Math.min(lastFocused ?? currentIndex, Math.max(0, apps.length - 1)));
+	const settingsAt = $derived(apps.findIndex((a) => a.key === 'settings'));
+
+	function countOf(app: App) {
+		const c = counts[app.key];
+		return c && c.n > 0 ? c : null;
+	}
+	function nameOf(app: App): string {
+		const c = countOf(app);
+		if (!c) return app.label;
+		return $_(c.urgent ? 'shell.dock.withUrgentCount' : 'shell.dock.withCount', {
+			values: { app: app.label, count: c.n }
+		});
+	}
+
+	function onNavKeydown(e: KeyboardEvent) {
+		if (!ROVING_KEYS.includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+		const links = [...(nav?.querySelectorAll<HTMLElement>('a[data-app]') ?? [])];
+		const at = links.indexOf(e.target as HTMLElement);
+		if (at < 0) return;
+		// the dock runs along whichever axis the tokens give it
+		const vertical = nav ? getComputedStyle(nav).flexDirection === 'column' : false;
+		const to = nextIndex(
+			at,
+			e.key as Parameters<typeof nextIndex>[1],
+			links.length,
+			vertical ? 'vertical' : 'horizontal'
+		);
+		e.preventDefault();
+		if (to !== at) links[to]?.focus();
+	}
+
+	/** `g` then a letter opens an app; `?` opens the sheet. Both stay out of the way of typing. */
+	function onWindowKeydown(e: KeyboardEvent) {
+		if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target))
+			return;
+		if (e.key === '?') {
+			e.preventDefault();
+			sheetOpen = true;
+			return;
+		}
+		const waiting = chordAt > 0 && Date.now() - chordAt < CHORD_MS;
+		chordAt = 0;
+		if (waiting) {
+			const key = dockChord(e.key);
+			const app = key ? apps.find((a) => a.key === key) : undefined;
+			if (app) {
+				e.preventDefault();
+				void goto(href(app));
+			}
+			return;
+		}
+		if (e.key === 'g' && !e.shiftKey) chordAt = Date.now();
+	}
+</script>
+
+<svelte:window onkeydown={onWindowKeydown} />
+
+<div data-shell="dock">
+	<!-- shown only while the dock can slide away (auto-hide, or a very short screen): keeps it in view -->
+	<button
+		type="button"
+		data-dock-handle
+		class="material-clay-sm"
+		aria-pressed={pinned}
+		aria-label={$_('shell.dock.keepInView')}
+		onclick={() => (pinned = !pinned)}
+	>
+		<Icon icon={ChevronUp} size="sm" />
+	</button>
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions (the arrow keys of the links inside it bubble here) -->
+	<nav
+		bind:this={nav}
+		data-dock-items
+		tabindex="-1"
+		aria-label={$_('shell.dock.apps')}
+		class="material-bar flex"
+		onkeydown={onNavKeydown}
+	>
+		{#each apps as app, i (app.key)}
+			{@const count = countOf(app)}
+			{#if i === settingsAt && i > 0}
+				<span aria-hidden="true" class="mx-2 my-1 flex-[0_0_1px] self-stretch bg-border"></span>
+			{/if}
+			<a
+				href={href(app)}
+				data-app={app.key}
+				aria-label={nameOf(app)}
+				aria-current={app.key === current ? 'page' : undefined}
+				tabindex={i === stop ? 0 : -1}
+				onfocus={() => (lastFocused = i)}
+				class={cn(
+					'group relative flex w-(--dock-item-w) min-w-0 min-h-(--dock-item-h) flex-none flex-col items-center justify-center gap-(--dock-item-gap) rounded-(--dock-item-radius) border border-transparent p-(--dock-item-pd) outline-none',
+					'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+					'aria-[current=page]:material-trough'
+				)}
+			>
+				<AppPebble
+					app={app.key}
+					icon={APP_ICONS[app.key]}
+					class="size-(--shell-dock-pebble) transition-transform duration-200 group-hover:-translate-y-0.5 group-active:scale-95"
+				/>
+				<span
+					class="max-w-full truncate text-xs leading-[1.1] font-semibold text-muted-foreground group-aria-[current=page]:text-foreground"
+					>{app.label}</span
+				>
+				{#if count}
+					<Badge
+						variant={count.urgent ? 'count-urgent' : 'count'}
+						size="sm"
+						aria-hidden="true"
+						class="pointer-events-none absolute top-0 end-[calc(50%-var(--shell-dock-pebble)/2-0.375rem)]"
+					>
+						{count.n > 99 ? '99+' : count.n}
+					</Badge>
+				{/if}
+			</a>
+		{/each}
+	</nav>
+</div>
+
+<ShortcutSheet bind:open={sheetOpen} {apps} />

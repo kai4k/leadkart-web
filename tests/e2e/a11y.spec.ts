@@ -2,6 +2,7 @@ import { test, expect, type Page } from './helpers/test';
 import AxeBuilder from '@axe-core/playwright';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock } from './helpers/mock';
+import { setPrefs } from './helpers/materials';
 import { settleForScan } from './helpers/settle';
 
 /**
@@ -53,6 +54,25 @@ test.describe('A11y — WCAG 2.2 AA via axe-core', () => {
 	test('design-system styleguide has no critical or serious violations', async ({ page }) => {
 		await page.goto('/styleguide');
 		await expect(page.getByRole('heading', { level: 1, name: /design system/i })).toBeVisible();
+		await expectNoSeriousOrCriticalViolations(page);
+	});
+
+	test('the dock fixture (bottom, side, tucked) has no critical or serious violations', async ({
+		page
+	}) => {
+		for (const [query, size] of [
+			['?app=orders&counts=1&apps=all', { width: 1280, height: 800 }],
+			['?app=orders&counts=1&apps=all', { width: 1280, height: 480 }]
+		] as const) {
+			await page.setViewportSize(size);
+			await page.goto(`/styleguide/shell${query}`);
+			await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+			await expectNoSeriousOrCriticalViolations(page);
+		}
+		await setPrefs(page, { dock: 'side' });
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto('/styleguide/shell?app=leads&counts=1');
+		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		await expectNoSeriousOrCriticalViolations(page);
 	});
 

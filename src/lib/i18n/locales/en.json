@@ -251,6 +251,20 @@
 		"searchLabel": "Search (Cmd+K)",
 		"searchTitle": "Search · Cmd+K",
 		"crumbLabel": "You are here",
+		"dock": {
+			"apps": "Apps",
+			"keepInView": "Keep the dock in view",
+			"withCount": "{app}, {count}",
+			"withUrgentCount": "{app}, {count}, urgent"
+		},
+		"shortcuts": {
+			"title": "Keyboard shortcuts",
+			"goTo": "Go to an app",
+			"anywhere": "Anywhere",
+			"search": "Search",
+			"help": "Show these shortcuts",
+			"then": "then"
+		},
 		"new": "New",
 		"notifications": "Notifications",
 		"notificationsNew": "Notifications, {count} new",

@@ -318,3 +318,167 @@
 :root[data-nav-type='floating']:not([data-layout='horizontal']) {
 	--shell-banner-stick: var(--safe-top, 0px);
 }
+
+/* ── THE DOCK ─────────────────────────────────────────────────────────────────
+ * One dock, one shape, on every screen (spec 6.3): which app is open never reaches this file. Three
+ * things change it and nothing else: `<html data-dock="bottom|side">` (a person's choice), `data-dock-autohide`
+ * (slides it away until pointed at, Tabbed to or kept), and a `desk` container under 560 px tall (the bottom
+ * dock tucks, a phone on its side or heavy zoom). They change TOKENS: the Dock, its handle and the content's
+ * clear band read these and nothing else, so there is one component and one rule set.
+ *   --shell-dock-band  the room the dock keeps at the end of the desk (content never sits under it)
+ *   --shell-dock-lead  the room the side dock keeps at the start (the rail)
+ * `cqw` / `cqh` resolve inside the `desk` size container (`[data-shell='desk']`: the shell's fixed full-viewport
+ * layer), like every other `--shell-*` size. */
+:root {
+	--shell-dock-lead: var(--shell-pad);
+	/* the bottom dock: centred, one row, its handle above it */
+	--dock-start: 0rem;
+	--dock-end: 0rem;
+	--dock-margin-inline: auto;
+	--dock-top: auto;
+	--dock-bottom: var(--shell-gut-v);
+	--dock-inline-size: max-content;
+	--dock-hide: translateY(calc(100% + var(--shell-gut-v)));
+	--dock-direction: row;
+	--dock-overflow: auto hidden;
+	--dock-padding: 0.375rem 0.5rem 0.25rem;
+	--dock-radius: calc(min(var(--shell-dock-pebble) * 0.45, 1.125rem) + 0.375rem);
+	--dock-item-radius: min(calc(var(--shell-dock-pebble) * 0.45), 1.125rem);
+	--dock-item-w: clamp(3.375rem, 8.4cqw, 4.5rem);
+	--dock-item-h: 0rem;
+	--dock-item-gap: 0.25rem;
+	--dock-item-pd: 0.3125rem 0 0.25rem;
+	--dock-handle-w: 3rem;
+	--dock-handle-h: 1.125rem;
+	--dock-handle-rotate: 0deg;
+}
+/* auto-hide: the content keeps only the handle's room, and the dock overlays it when it slides in */
+:root[data-dock-autohide='on']:not([data-dock='side']) {
+	--shell-dock-band: calc(var(--dock-handle-h) + 2 * var(--shell-gut-v));
+}
+/* the side dock: a slim named rail at the start edge, below the bar */
+:root[data-dock='side'] {
+	--shell-dock-pebble: clamp(1.625rem, 4.9cqh, 2.25rem);
+	--shell-dock-band: var(--shell-pad);
+	--shell-dock-lead: calc(var(--shell-pad) + var(--shell-rail) + var(--shell-gut));
+	--dock-start: var(--shell-pad);
+	--dock-end: auto;
+	--dock-margin-inline: 0rem;
+	--dock-top: calc(var(--shell-bar) + var(--shell-pad) + var(--shell-gut-v));
+	--dock-bottom: var(--shell-pad);
+	--dock-inline-size: var(--shell-rail);
+	--dock-hide: translateX(calc(-100% - var(--shell-pad)));
+	--dock-direction: column;
+	--dock-overflow: hidden auto;
+	--dock-padding: 0.3125rem 0.125rem;
+	--dock-item-w: auto;
+	--dock-item-h: 2.75rem;
+	--dock-item-gap: 0.125rem;
+	--dock-item-pd: clamp(0.125rem, 0.5cqh, 0.375rem) 0 clamp(0.0625rem, 0.4cqh, 0.3125rem);
+	--dock-handle-w: 1.125rem;
+	--dock-handle-h: 3rem;
+	--dock-handle-rotate: 90deg;
+}
+:root[dir='rtl'][data-dock='side'] {
+	--dock-hide: translateX(calc(100% + var(--shell-pad)));
+	--dock-handle-rotate: -90deg;
+}
+:root[data-dock='side'][data-dock-autohide='on'] {
+	--shell-dock-lead: calc(var(--dock-handle-w) + 2 * var(--shell-gut));
+}
+
+/* the shell's fixed full-viewport layer: the size container every `cqw` / `cqh` token resolves against */
+[data-shell='desk'] {
+	position: fixed;
+	inset: 0;
+	container: desk / size;
+}
+
+/* the dock is placed here and nowhere else: a wrapper holding the handle and the glass bar (`nav`) */
+[data-shell='dock'] {
+	position: absolute;
+	inset-inline: var(--dock-start) var(--dock-end);
+	inset-block: var(--dock-top) var(--dock-bottom);
+	margin-inline: var(--dock-margin-inline);
+	inline-size: var(--dock-inline-size);
+	max-inline-size: calc(100% - 2 * var(--shell-pad));
+	display: flex;
+	flex-direction: column;
+	z-index: var(--z-sticky);
+	transition: transform 0.28s var(--ease-out);
+}
+[data-dock-items] {
+	flex: 0 1 auto;
+	min-block-size: 0;
+	flex-direction: var(--dock-direction);
+	align-items: stretch;
+	gap: 0.125rem;
+	padding: var(--dock-padding);
+	border-radius: var(--dock-radius);
+	overflow: var(--dock-overflow);
+	scrollbar-width: none;
+}
+[data-dock-items]::-webkit-scrollbar {
+	display: none;
+}
+/* the side rail runs the room it has below the bar */
+:root[data-dock='side'] [data-dock-items] {
+	flex-basis: 100%;
+}
+
+/* the handle: shown only while the dock can slide away; presses keep it in view */
+[data-dock-handle] {
+	display: none;
+	position: absolute;
+	inset-inline: 0;
+	inset-block-end: 100%;
+	margin-inline: auto;
+	margin-block-end: var(--shell-gut-v);
+	inline-size: var(--dock-handle-w);
+	block-size: var(--dock-handle-h);
+	place-items: center;
+	border-radius: 9999px;
+	cursor: pointer;
+}
+:root[data-dock='side'] [data-dock-handle] {
+	inset-inline: 100% auto;
+	inset-block: 50% auto;
+	margin-inline: var(--shell-gut) 0;
+	margin-block: calc(var(--dock-handle-h) / -2) 0;
+}
+/* a hit area of at least 24 px around the small pill */
+[data-dock-handle]::before {
+	content: '';
+	position: absolute;
+	inset: -0.375rem;
+}
+[data-dock-handle] > svg {
+	rotate: var(--dock-handle-rotate);
+	transition: rotate 0.2s var(--ease-out);
+}
+[data-dock-handle][aria-pressed='true'] > svg {
+	rotate: calc(var(--dock-handle-rotate) + 180deg);
+}
+:root[data-dock-autohide='on'] [data-dock-handle] {
+	display: grid;
+}
+
+/* it slides away (auto-hide on; or a short desk, bottom dock only) and comes back when pointed at,
+   Tabbed to, or kept by the handle. Which app is open is not an input: same slide on every screen. */
+:root[data-dock-autohide='on'] [data-shell='dock'] {
+	transform: var(--dock-hide);
+}
+@container desk (max-height: 559px) {
+	:root:not([data-dock='side']) [data-shell='desk'] > * {
+		--shell-dock-band: calc(var(--dock-handle-h) + 2 * var(--shell-gut-v));
+	}
+	:root:not([data-dock='side']) [data-shell='dock'] {
+		transform: var(--dock-hide);
+	}
+	:root:not([data-dock='side']) [data-dock-handle] {
+		display: grid;
+	}
+}
+:root [data-shell='dock']:is(:hover, :has(:focus-visible), :has([aria-pressed='true'])) {
+	transform: none;
+}

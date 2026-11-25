@@ -1,0 +1,218 @@
+/**
+ * The dock: one link per app it is given (in order), the current app marked, counts in the accessible
+ * name, one tab stop with arrow-key roving, `g` chords for the apps the viewer can open, `?` for the
+ * shortcut sheet. Its look (position, shape, tuck) is tokens and is covered by tests/e2e/dock.spec.ts.
+ */
+import { flushSync, mount, tick, unmount } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { APPS, type AppKey } from '#lib/config/nav.ts';
+
+const nav = vi.hoisted(() => ({ goto: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: nav.goto }));
+
+import Dock from '#lib/layouts/Dock.svelte';
+
+const pick = (...keys: AppKey[]) => keys.map((k) => APPS.find((a) => a.key === k)!);
+const SIX = pick('home', 'leads', 'orders', 'stock', 'team', 'settings');
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+
+async function render(props: Partial<Parameters<typeof Dock>[1]> = {}) {
+	component = mount(Dock, {
+		target,
+		props: { apps: SIX, current: 'home', counts: {}, ...props }
+	});
+	flushSync();
+	await tick();
+}
+
+const items = () => [...target.querySelectorAll<HTMLAnchorElement>('a[data-app]')];
+const press = (key: string, init: KeyboardEventInit = {}, on: EventTarget = document.body) =>
+	on.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...init }));
+
+beforeEach(() => {
+	nav.goto.mockReset();
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	document.body.innerHTML = '';
+});
+
+describe('items', () => {
+	it('renders one link per app, in order, named by the app', async () => {
+		await render();
+		expect(items().map((a) => a.getAttribute('data-app'))).toEqual([
+			'home',
+			'leads',
+			'orders',
+			'stock',
+			'team',
+			'settings'
+		]);
+		expect(items().map((a) => a.getAttribute('aria-label'))).toEqual([
+			'Home',
+			'Leads',
+			'Orders',
+			'Stock',
+			'Team',
+			'Settings'
+		]);
+	});
+
+	it('is a labelled navigation landmark', async () => {
+		await render();
+		const nav = target.querySelector('nav')!;
+		expect(nav.getAttribute('aria-label')).toBe('Apps');
+		expect(nav.classList.contains('material-bar')).toBe(true);
+	});
+
+	it('marks only the current app', async () => {
+		await render({ current: 'orders' });
+		expect(items().filter((a) => a.getAttribute('aria-current') === 'page')).toHaveLength(1);
+		expect(items()[2]?.getAttribute('aria-current')).toBe('page');
+	});
+
+	it('marks none while the current app is not in the dock', async () => {
+		await render({ current: null });
+		expect(items().some((a) => a.hasAttribute('aria-current'))).toBe(false);
+	});
+
+	it('shows two apps for a viewer with two (a new member)', async () => {
+		await render({ apps: pick('home', 'settings') });
+		expect(items()).toHaveLength(2);
+	});
+});
+
+describe('counts', () => {
+	it('puts the count in the accessible name', async () => {
+		await render({ counts: { orders: { n: 7, urgent: false } } });
+		expect(items()[2]?.getAttribute('aria-label')).toBe('Orders, 7');
+		expect(items()[2]?.querySelector('[data-slot="badge"]')?.textContent).toContain('7');
+	});
+
+	it('says an urgent count is urgent, in words', async () => {
+		await render({ counts: { leads: { n: 3, urgent: true } } });
+		expect(items()[1]?.getAttribute('aria-label')).toBe('Leads, 3, urgent');
+		expect(items()[1]?.querySelector('[data-slot="badge"]')?.textContent).toContain('3');
+	});
+
+	it('shows no badge for zero or no count', async () => {
+		await render({ counts: { orders: { n: 0, urgent: false } } });
+		expect(target.querySelector('[data-slot="badge"]')).toBeNull();
+		expect(items()[2]?.getAttribute('aria-label')).toBe('Orders');
+	});
+
+	it('caps a big count at 99+', async () => {
+		await render({ counts: { orders: { n: 250, urgent: false } } });
+		expect(items()[2]?.querySelector('[data-slot="badge"]')?.textContent).toContain('99+');
+	});
+});
+
+describe('roving focus', () => {
+	it('has one tab stop: the current app', async () => {
+		await render({ current: 'orders' });
+		expect(items().map((a) => a.tabIndex)).toEqual([-1, -1, 0, -1, -1, -1]);
+	});
+
+	it('falls back to the first app when none is current', async () => {
+		await render({ current: null });
+		expect(items().map((a) => a.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
+	});
+
+	it('moves with the arrow keys, Home and End, and the tab stop follows', async () => {
+		await render({ current: 'home' });
+		items()[0]!.focus();
+		press('ArrowRight', {}, document.activeElement!);
+		flushSync();
+		expect(document.activeElement).toBe(items()[1]);
+		expect(items()[1]!.tabIndex).toBe(0);
+		expect(items()[0]!.tabIndex).toBe(-1);
+		press('End', {}, document.activeElement!);
+		expect(document.activeElement).toBe(items()[5]);
+		press('ArrowRight', {}, document.activeElement!);
+		expect(document.activeElement).toBe(items()[0]);
+		press('ArrowLeft', {}, document.activeElement!);
+		expect(document.activeElement).toBe(items()[5]);
+		press('Home', {}, document.activeElement!);
+		expect(document.activeElement).toBe(items()[0]);
+	});
+
+	it('uses up and down when the dock runs vertically (flex column)', async () => {
+		await render();
+		target.querySelector<HTMLElement>('nav')!.style.flexDirection = 'column';
+		items()[0]!.focus();
+		press('ArrowRight', {}, document.activeElement!);
+		expect(document.activeElement).toBe(items()[0]);
+		press('ArrowDown', {}, document.activeElement!);
+		expect(document.activeElement).toBe(items()[1]);
+	});
+});
+
+describe('g chords', () => {
+	it('g then t goes to Team when Team is in the dock', async () => {
+		await render();
+		press('g');
+		press('t');
+		expect(nav.goto).toHaveBeenCalledTimes(1);
+		expect(nav.goto.mock.calls[0]?.[0]).toBe('/settings/users');
+	});
+
+	it('does nothing for an app the viewer cannot open', async () => {
+		await render({ apps: pick('home', 'settings') });
+		press('g');
+		press('t');
+		expect(nav.goto).not.toHaveBeenCalled();
+	});
+
+	it('does nothing without the g first, or after a modifier', async () => {
+		await render();
+		press('t');
+		press('g', { ctrlKey: true });
+		press('t');
+		expect(nav.goto).not.toHaveBeenCalled();
+	});
+
+	it('is ignored while typing in a field', async () => {
+		await render();
+		const input = document.body.appendChild(document.createElement('input'));
+		input.focus();
+		press('g', {}, input);
+		press('t', {}, input);
+		expect(nav.goto).not.toHaveBeenCalled();
+	});
+
+	it('forgets the g after a different key', async () => {
+		await render();
+		press('g');
+		press('x');
+		press('t');
+		expect(nav.goto).not.toHaveBeenCalled();
+	});
+});
+
+describe('shortcut sheet', () => {
+	it('? opens it, named, listing the chords of the apps in the dock only', async () => {
+		await render({ apps: pick('home', 'leads', 'settings') });
+		expect(document.querySelector('[role="dialog"]')).toBeNull();
+		press('?', { shiftKey: true });
+		await new Promise((r) => setTimeout(r, 30));
+		flushSync();
+		const dialog = document.querySelector('[role="dialog"]')!;
+		expect(dialog).not.toBeNull();
+		expect(dialog.textContent).toContain('Keyboard shortcuts');
+		expect(dialog.textContent).toContain('Leads');
+		expect(dialog.textContent).not.toContain('Team');
+	});
+
+	it('does not open while typing', async () => {
+		await render();
+		const input = document.body.appendChild(document.createElement('input'));
+		input.focus();
+		press('?', { shiftKey: true }, input);
+		await new Promise((r) => setTimeout(r, 30));
+		expect(document.querySelector('[role="dialog"]')).toBeNull();
+	});
+});

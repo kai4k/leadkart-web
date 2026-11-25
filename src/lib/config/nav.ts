@@ -416,6 +416,11 @@ export function appForPath(pathname: string): App | null {
 	return (key && APPS.find((a) => a.routes.includes(key))) || null;
 }
 
+/** Where opening the app lands: its first route (the dock, the tab bar and the `g` chords all use this). */
+export function appHref(app: App): ResolvedPathname {
+	return NAV_ROUTES[app.routes[0] as NavRouteKey].href;
+}
+
 /** An app's section nav for the caller: its visible, listed routes, then its filtered links. */
 export function appSections(
 	app: App,

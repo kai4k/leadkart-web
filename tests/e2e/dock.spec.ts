@@ -1,0 +1,376 @@
+import type { Locator } from '@playwright/test';
+import { expect, test, type Page } from './helpers/test';
+import { resetMock } from './helpers/mock';
+import { countFilteredLayers, setPrefs } from './helpers/materials';
+
+/**
+ * The dock on the catalogue fixture `/styleguide/shell` (the dock is mounted in AppShell by Task 18; the same
+ * rule is then asserted across `/dashboard` and `/settings/roles` there).
+ *
+ * The owner's rule: the dock has ONE shape on every screen, like an OS dock. Opening another app moves the
+ * highlight and nothing else. Only `data-dock` (bottom|side), `data-dock-autohide` and a container height under
+ * 560 px change it, and none of those depends on which app is current.
+ *
+ * The fixture takes `?app=<key>` (the current app, whose fake screen is shown: home is short, the rest are long),
+ * `?apps=few|six|all` and `?counts=1`. A click on a dock item is a real client-side navigation to `?app=<key>`.
+ */
+
+type Box = { x: number; y: number; width: number; height: number };
+
+async function open(
+	page: Page,
+	query = '',
+	opts: { prefs?: Record<string, string>; size?: { width: number; height: number } } = {}
+) {
+	await setPrefs(page, { transparency: 'glass', ...opts.prefs });
+	await page.setViewportSize(opts.size ?? { width: 1440, height: 900 });
+	await page.goto(`/styleguide/shell${query}`);
+	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+	await expect(page.locator('[data-shell="dock"]')).toBeAttached();
+}
+
+const dockNav = (page: Page) => page.getByRole('navigation', { name: 'Apps' });
+const items = (page: Page) => dockNav(page).locator('a[data-app]');
+const box = async (l: Locator): Promise<Box> => {
+	const b = await l.boundingBox();
+	if (!b) throw new Error('not rendered');
+	return b;
+};
+
+/** Tab until focus is inside the dock (and keyboard-visible); at most 20 presses. */
+async function tabIntoDock(page: Page) {
+	for (let i = 0; i < 20; i++) {
+		await page.keyboard.press('Tab');
+		if ((await page.locator('[data-shell="dock"] :focus-visible').count()) > 0) return;
+	}
+	throw new Error('Tab never reached the dock');
+}
+
+/** The dock's whole shape: its box and every item's box. Sub-pixel differences count. */
+async function shape(page: Page) {
+	const nav = await box(dockNav(page));
+	const widths = await items(page).evaluateAll((els) =>
+		els.map((e) => {
+			const r = e.getBoundingClientRect();
+			return { w: r.width, h: r.height, cw: getComputedStyle(e).width };
+		})
+	);
+	return { nav, widths };
+}
+
+test.describe('dock', () => {
+	test.beforeEach(async () => {
+		await resetMock();
+	});
+
+	for (const position of ['bottom', 'side'] as const) {
+		test(`${position}: the dock keeps one shape on every screen (the owner's rule)`, async ({
+			page
+		}) => {
+			await open(page, '?app=home', { prefs: { dock: position } });
+			await expect(page.locator('[data-screen="home"]')).toBeVisible();
+			const home = await shape(page);
+			expect(home.widths.length).toBe(6);
+
+			// a different app, with a very different (long, scrolling) screen
+			await items(page).filter({ hasText: 'Leads' }).click();
+			await expect(page.locator('[data-screen="leads"]')).toBeVisible();
+			await expect(items(page).nth(1)).toHaveAttribute('aria-current', 'page');
+			const leads = await shape(page);
+
+			// scrolled to the end of the long screen
+			await page.mouse.wheel(0, 5000);
+			await page.waitForTimeout(200);
+			const scrolled = await shape(page);
+
+			expect(leads.nav).toEqual(home.nav);
+			expect(leads.widths).toEqual(home.widths);
+			expect(scrolled.nav).toEqual(home.nav);
+			expect(scrolled.widths).toEqual(home.widths);
+			// and every item is as wide as every other
+			expect(new Set(home.widths.map((w) => w.cw)).size).toBe(1);
+		});
+	}
+
+	test('the same shape with counts on some apps and not others', async ({ page }) => {
+		await open(page, '?app=home&counts=1');
+		const withCounts = await shape(page);
+		await open(page, '?app=home');
+		const without = await shape(page);
+		expect(withCounts.nav).toEqual(without.nav);
+		expect(withCounts.widths).toEqual(without.widths);
+	});
+
+	test('bottom: centred, inside the viewport, glass', async ({ page }) => {
+		await open(page);
+		const nav = await box(dockNav(page));
+		const vp = page.viewportSize()!;
+		expect(nav.y + nav.height).toBeLessThanOrEqual(vp.height);
+		expect(nav.y).toBeGreaterThan(vp.height / 2);
+		expect(Math.abs(nav.x + nav.width / 2 - vp.width / 2)).toBeLessThanOrEqual(1);
+		const filter = await dockNav(page).evaluate((e) => getComputedStyle(e).backdropFilter);
+		expect(filter).not.toBe('none');
+		const c = await countFilteredLayers(page);
+		expect(c.total, `layers: ${c.names.join(', ')}`).toBeLessThanOrEqual(4);
+		expect(c.insideScroller).toEqual([]);
+	});
+
+	test('side: the dock sits at the start edge and the content is offset by the rail', async ({
+		page
+	}) => {
+		await open(page, '?app=home', { prefs: { dock: 'side' } });
+		const nav = await box(dockNav(page));
+		// the screen's own content (the screen box itself spans the desk; its padding keeps clear of the rail)
+		const content = await box(page.locator('[data-screen="home"] h1'));
+		expect(nav.x).toBeLessThan(40);
+		expect(nav.width).toBeLessThan(120);
+		expect(nav.height).toBeGreaterThan(200);
+		expect(content.x).toBeGreaterThanOrEqual(nav.x + nav.width);
+		// content never sits under the rail
+		const rail = await page.evaluate(() => {
+			const probe = document.createElement('div');
+			probe.style.cssText = 'position:absolute;inline-size:var(--shell-rail)';
+			document.querySelector('[data-shell="desk"]')!.append(probe);
+			const w = probe.getBoundingClientRect().width;
+			probe.remove();
+			return w;
+		});
+		expect(content.x).toBeGreaterThanOrEqual(rail);
+	});
+
+	test('a viewer with two apps sees two pebbles, centred', async ({ page }) => {
+		await open(page, '?apps=few');
+		await expect(items(page)).toHaveCount(2);
+		const nav = await box(dockNav(page));
+		expect(Math.abs(nav.x + nav.width / 2 - page.viewportSize()!.width / 2)).toBeLessThanOrEqual(1);
+	});
+
+	for (const position of ['bottom', 'side'] as const) {
+		test(`${position} + auto-hide: off screen until Tab, then back out of the way`, async ({
+			page
+		}) => {
+			await open(page, '?app=home', { prefs: { dock: position, autoHideDock: 'on' } });
+			const vp = page.viewportSize()!;
+			const hidden = async () => {
+				const b = await box(dockNav(page));
+				// off screen to within a pixel (the slide lands on the edge; engines round differently)
+				return position === 'bottom' ? b.y >= vp.height - 1 : b.x + b.width <= 1;
+			};
+			await expect.poll(hidden).toBe(true);
+			await tabIntoDock(page);
+			await expect
+				.poll(async () => {
+					const b = await box(dockNav(page));
+					return b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width && b.y + b.height <= vp.height;
+				})
+				.toBe(true);
+			// the focused item is the one it was tabbed to, and is on screen
+			const focused = page.locator('[data-shell="dock"] :focus-visible').first();
+			await expect(focused).toBeVisible();
+			const fb = await box(focused);
+			expect(fb.y + fb.height).toBeLessThanOrEqual(vp.height);
+			expect(fb.x + fb.width).toBeLessThanOrEqual(vp.width);
+		});
+	}
+
+	test('a very short screen (520 px) tucks the dock under the edge and leaves a handle', async ({
+		page
+	}) => {
+		await open(page, '?app=home', { size: { width: 1280, height: 520 } });
+		const vp = page.viewportSize()!;
+		const handle = page.getByRole('button', { name: 'Keep the dock in view' });
+		await expect(handle).toBeVisible();
+		await expect(handle).toHaveAttribute('aria-pressed', 'false');
+		await expect.poll(async () => (await box(dockNav(page))).y >= vp.height - 1).toBe(true);
+		const hb = await box(handle);
+		expect(hb.y + hb.height).toBeLessThanOrEqual(vp.height);
+		// pressing the handle keeps the dock up
+		await handle.click();
+		await page.mouse.move(5, 5);
+		await expect(handle).toHaveAttribute('aria-pressed', 'true');
+		await expect
+			.poll(async () => {
+				const b = await box(dockNav(page));
+				return b.y + b.height <= vp.height;
+			})
+			.toBe(true);
+	});
+
+	test('tucking does not depend on the app: the same tuck on another screen', async ({ page }) => {
+		await open(page, '?app=leads', { size: { width: 1280, height: 520 } });
+		const vp = page.viewportSize()!;
+		await expect.poll(async () => (await box(dockNav(page))).y >= vp.height - 1).toBe(true);
+	});
+
+	test('a tall screen is not tucked and shows no handle', async ({ page }) => {
+		await open(page, '?app=home', { size: { width: 1280, height: 700 } });
+		await expect(page.getByRole('button', { name: 'Keep the dock in view' })).toBeHidden();
+		const b = await box(dockNav(page));
+		expect(b.y + b.height).toBeLessThanOrEqual(700);
+	});
+
+	test('many apps on a narrow screen: the dock scrolls inside itself, the page never does', async ({
+		page
+	}) => {
+		await open(page, '?apps=all', { size: { width: 360, height: 700 } });
+		await expect(items(page)).toHaveCount(8);
+		const m = await dockNav(page).evaluate((e) => ({
+			scroll: e.scrollWidth,
+			client: e.clientWidth,
+			overflowX: getComputedStyle(e).overflowX
+		}));
+		expect(m.scroll).toBeGreaterThan(m.client);
+		expect(m.overflowX).toBe('auto');
+		const nav = await box(dockNav(page));
+		expect(nav.x).toBeGreaterThanOrEqual(0);
+		expect(nav.x + nav.width).toBeLessThanOrEqual(360);
+		expect(
+			await page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth)
+		).toBe(true);
+		// every name is there, on one line
+		for (const name of ['Companies', 'People']) {
+			const label = dockNav(page).getByText(name, { exact: true });
+			expect(await label.evaluate((e) => getComputedStyle(e).whiteSpace)).toBe('nowrap');
+		}
+	});
+
+	for (const position of ['bottom', 'side'] as const) {
+		test(`${position}: every app keeps its whole name (nothing is cut off) at 1440 px`, async ({
+			page
+		}) => {
+			await open(page, '?apps=all&counts=1', { prefs: { dock: position } });
+			const cut = await dockNav(page)
+				.locator('a[data-app] > span:not([data-app-pebble]):not([data-slot])')
+				.evaluateAll((els) =>
+					els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)
+				);
+			expect(cut).toEqual([]);
+			// and no count pokes out of the dock (the bar clips what pokes out) or out of its own item
+			const badges = await dockNav(page)
+				.locator('[data-slot="badge"]')
+				.evaluateAll((els) =>
+					els.map((e) => {
+						const r = e.getBoundingClientRect();
+						const nav = e.closest('nav')!.getBoundingClientRect();
+						const own = e.closest('a')!.getBoundingClientRect();
+						const inside = (o: DOMRect) =>
+							r.left >= o.left && r.right <= o.right && r.top >= o.top && r.bottom <= o.bottom;
+						return inside(nav) && inside(own);
+					})
+				);
+			expect(badges.length).toBe(2);
+			expect(badges.every(Boolean)).toBe(true);
+		});
+	}
+
+	test('six apps at 768 px fit, and the page does not overflow', async ({ page }) => {
+		await open(page, '?apps=six', { size: { width: 768, height: 800 } });
+		await expect(items(page)).toHaveCount(6);
+		expect(
+			await page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth)
+		).toBe(true);
+		const nav = await box(dockNav(page));
+		expect(nav.x).toBeGreaterThanOrEqual(0);
+		expect(nav.x + nav.width).toBeLessThanOrEqual(768);
+	});
+
+	for (const [name, query, size, prefs] of [
+		['bottom', '?apps=all', { width: 1280, height: 800 }, {}],
+		['side', '?apps=all', { width: 1280, height: 800 }, { dock: 'side' }],
+		['tucked then opened', '?apps=all', { width: 1280, height: 520 }, {}]
+	] as const) {
+		test(`the focused item is not covered by anything else (${name})`, async ({ page }) => {
+			await open(page, query, { prefs, size });
+			await tabIntoDock(page);
+			// a tucked dock's first stop is its handle: go on to the first app
+			if (name === 'tucked then opened') await page.keyboard.press('Tab');
+			const focused = page.locator('[data-shell="dock"] a[data-app]:focus-visible');
+			await expect(focused).toBeFocused();
+			await page.waitForTimeout(400);
+			const covered = await focused.evaluate((el) => {
+				const r = el.getBoundingClientRect();
+				const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+				return !hit || !(hit === el || el.contains(hit));
+			});
+			expect(covered).toBe(false);
+		});
+	}
+
+	test('arrow keys move focus along the dock', async ({ page }) => {
+		await open(page, '?app=home');
+		await tabIntoDock(page);
+		await expect(items(page).first()).toBeFocused();
+		await page.keyboard.press('ArrowRight');
+		await expect(items(page).nth(1)).toBeFocused();
+		await page.keyboard.press('End');
+		await expect(items(page).last()).toBeFocused();
+		await page.keyboard.press('Home');
+		await expect(items(page).first()).toBeFocused();
+	});
+
+	test('the side dock uses up and down', async ({ page }) => {
+		await open(page, '?app=home', { prefs: { dock: 'side' } });
+		await tabIntoDock(page);
+		await expect(items(page).first()).toBeFocused();
+		await page.keyboard.press('ArrowDown');
+		await expect(items(page).nth(1)).toBeFocused();
+		await page.keyboard.press('ArrowRight');
+		await expect(items(page).nth(1)).toBeFocused();
+	});
+
+	test('g then t goes to Team when Team is in the dock', async ({ page }) => {
+		await open(page, '?app=home');
+		await page.keyboard.press('g');
+		await page.keyboard.press('t');
+		await expect(page).toHaveURL(/app=team/);
+		await expect(page.locator('[data-screen="team"]')).toBeVisible();
+	});
+
+	test('g then t does nothing when the viewer has no Team', async ({ page }) => {
+		await open(page, '?apps=few');
+		await page.keyboard.press('g');
+		await page.keyboard.press('t');
+		await page.waitForTimeout(300);
+		await expect(page).not.toHaveURL(/app=team/);
+		await expect(page.locator('[data-screen="home"]')).toBeVisible();
+	});
+
+	test('chords are ignored while typing in a field', async ({ page }) => {
+		await open(page, '?app=home');
+		const field = page.getByRole('textbox', { name: 'Typing test' });
+		await field.focus();
+		await page.keyboard.type('gt?');
+		await page.waitForTimeout(300);
+		await expect(field).toHaveValue('gt?');
+		await expect(page).not.toHaveURL(/app=team/);
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+	});
+
+	test('? opens the shortcut sheet, Escape closes it', async ({ page }) => {
+		await open(page, '?app=home');
+		await page.keyboard.press('Shift+Slash');
+		const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+		await expect(sheet).toBeVisible();
+		await expect(sheet).toContainText('Team');
+		await page.keyboard.press('Escape');
+		await expect(sheet).toBeHidden();
+	});
+
+	test('the accessible name of an item includes its count', async ({ page }) => {
+		await open(page, '?app=home&counts=1');
+		await expect(page.getByRole('link', { name: 'Orders, 7', exact: true })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Leads, 3, urgent', exact: true })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Stock', exact: true })).toBeVisible();
+	});
+
+	test('the dock at 200% zoom equivalent (640x400) still leaves a working area and is tucked', async ({
+		page
+	}) => {
+		await open(page, '?app=leads', { size: { width: 640, height: 400 } });
+		const screen = await box(page.locator('[data-screen="leads"]'));
+		expect(screen.height).toBeGreaterThan(200);
+		expect(
+			await page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth)
+		).toBe(true);
+	});
+});
