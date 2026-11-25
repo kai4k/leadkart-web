@@ -33,6 +33,7 @@
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --passWithNoTests --coverage --project server --project client",
 		"test:e2e": "playwright test --project=chromium --project=firefox --project=webkit",
+		"test:live": "playwright test -c playwright.live.config.ts",
 		"openapi:codegen": "node scripts/openapi-codegen.mjs",
 		"openapi:check": "node scripts/openapi-codegen.mjs --check",
 		"brand:icons": "node scripts/brand/generate-icons.mjs",

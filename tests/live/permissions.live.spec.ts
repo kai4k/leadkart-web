@@ -1,0 +1,93 @@
+import {
+	LIVE_USER_CHOSEN_PASSWORD,
+	LIVE_USER_PASSWORD,
+	expect,
+	expectClean,
+	liveEmail,
+	liveName,
+	signIn,
+	test
+} from './helpers.ts';
+import {
+	addMember,
+	asSuperAdminInCompany,
+	changeMemberRole,
+	createRole,
+	deactivateMember,
+	deactivateRole,
+	dockApps,
+	dockNav,
+	firstSignIn,
+	hydrated,
+	setRolePermissions
+} from './flows.ts';
+
+/**
+ * A member with the smallest useful role signs in for the first time (Go flags the initial password, so the app
+ * makes them choose one) and sees only what the role allows. The role, `crm.leads.read` alone, and the member are
+ * made by the Super Admin through the UI in Acme Pharma and are only ever deactivated.
+ */
+test.describe.configure({ mode: 'serial' });
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const role = liveName('viewer-role');
+const member = { email: liveEmail('viewer'), first: 'Live', last: 'Viewer' };
+
+test.beforeAll(async ({ browser, baseURL }) => {
+	await asSuperAdminInCompany(browser, baseURL!, async (page) => {
+		await createRole(page, role, 50);
+		await setRolePermissions(page, ['crm.leads.read']);
+		await addMember(page, { ...member, password: LIVE_USER_PASSWORD });
+		const sheet = await changeMemberRole(page, member.email, role, 'Assign');
+		await expect(page.getByText('Role assigned')).toBeVisible();
+		await sheet.getByRole('button', { name: 'Done' }).click();
+	});
+});
+
+test.afterAll(async ({ browser, baseURL }) => {
+	await asSuperAdminInCompany(browser, baseURL!, async (page) => {
+		// a role somebody still holds cannot be deactivated: let go of it first
+		const sheet = await changeMemberRole(page, member.email, role, 'Revoke').catch(() => null);
+		if (sheet) await sheet.getByRole('button', { name: 'Done' }).click();
+		await deactivateRole(page, role).catch(() => undefined);
+		await deactivateMember(page, member.email).catch(() => undefined);
+	});
+});
+
+test('the first sign-in sets a new password; the dock then shows only what the role allows', async ({
+	page,
+	diag
+}) => {
+	await firstSignIn(page, member.email, LIVE_USER_PASSWORD, LIVE_USER_CHOSEN_PASSWORD);
+	await page.waitForURL(/\/dashboard$/);
+	await hydrated(page);
+
+	// Home and Settings are everyone's; Leads is what crm.leads.read adds. Nothing else.
+	expect(await dockApps(page)).toEqual(['home', 'leads', 'settings']);
+
+	// what the role allows opens
+	await dockNav(page).getByRole('link', { name: 'Leads' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeVisible();
+	expectClean(diag);
+});
+
+test('a route the role does not allow sends the member home, with no crash', async ({
+	page,
+	diag
+}) => {
+	await signIn(page, member.email, LIVE_USER_CHOSEN_PASSWORD);
+	await page.waitForURL(/\/dashboard$/);
+
+	// typed into the address bar: the app's guard answers with the redirect it defines (303 to the dashboard)
+	for (const forbidden of ['/settings/users', '/settings/roles', '/operator/tenants', '/orders']) {
+		await page.goto(forbidden);
+		await page.waitForURL(/\/dashboard$/);
+		await hydrated(page);
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	}
+	// and a route that does not exist at all is the app's own 404 page, not a crash
+	const missing = await page.goto('/this-route-does-not-exist');
+	expect(missing?.status()).toBe(404);
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	expectClean(diag);
+});

@@ -1,0 +1,162 @@
+import {
+	LIVE_USER_CHOSEN_PASSWORD,
+	LIVE_USER_PASSWORD,
+	SUPERADMIN_STATE,
+	expect,
+	expectClean,
+	liveEmail,
+	liveName,
+	test
+} from './helpers.ts';
+import {
+	addMember,
+	asSuperAdminInCompany,
+	signedOut,
+	changeMemberRole,
+	createRole,
+	deactivateMember,
+	deactivateRole,
+	enterCompany,
+	findRoleLink,
+	firstSignIn,
+	hydrated,
+	openMemberRoles,
+	setRolePermissions
+} from './flows.ts';
+
+/**
+ * The whole role life as LeadKart's Super Admin, inside Acme Pharma: create, edit, list, assign, refuse
+ * deactivation while held, unassign, deactivate. Roles are only ever deactivated ("Delete" on screen is
+ * `POST /v1/roles/{id}/deactivate`); the members are deactivated at the end. Serial: each step builds on the last.
+ */
+test.use({ storageState: SUPERADMIN_STATE });
+test.describe.configure({ mode: 'serial' });
+
+const roleName = liveName('role');
+const renamed = liveName('role-renamed');
+const holder = { email: liveEmail('holder'), first: 'Live', last: 'Holder' };
+const tenantAdmin = { email: liveEmail('tenant-admin'), first: 'Live', last: 'TenantAdmin' };
+
+test('create a role, edit its name and permissions, see it in the list', async ({ page, diag }) => {
+	await enterCompany(page);
+	await createRole(page, roleName, 50);
+
+	await page.getByRole('textbox', { name: 'Name' }).fill(renamed);
+	await page.getByRole('button', { name: 'Save properties' }).click();
+	await expect(page.getByText('Saved.')).toBeVisible();
+	await setRolePermissions(page, ['crm.leads.read']);
+
+	// a reload shows what Go kept
+	await page.reload();
+	await hydrated(page);
+	await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(renamed);
+	await expect(page.getByRole('checkbox', { name: 'crm.leads.read', exact: true })).toBeChecked();
+
+	expect(await findRoleLink(page, renamed), 'the renamed role is in the list').not.toBeNull();
+	expect(await findRoleLink(page, roleName), 'the old name is gone').toBeNull();
+	expectClean(diag);
+});
+
+test('assign the role to a member', async ({ page, diag }) => {
+	await enterCompany(page);
+	await addMember(page, { ...holder, password: LIVE_USER_PASSWORD });
+	const sheet = await changeMemberRole(page, holder.email, renamed, 'Assign');
+	await expect(page.getByText('Role assigned')).toBeVisible();
+	await sheet.getByRole('button', { name: 'Done' }).click();
+
+	// reopened from the refreshed row, the sheet lists it as assigned
+	const reopened = await openMemberRoles(page, holder.email);
+	await expect(reopened.getByRole('list', { name: 'Assigned roles' })).toContainText(renamed);
+	expectClean(diag);
+});
+
+test('deactivating a role someone holds is refused, with the reason on screen', async ({
+	page,
+	diag
+}) => {
+	await enterCompany(page);
+	await deactivateRole(page, renamed);
+	const dialog = page.getByRole('alertdialog');
+	await expect(dialog).toContainText('People still hold this role');
+	await expect(dialog).toContainText('1 person holds this role');
+	expect(diag.api4xx).toEqual([expect.stringContaining('POST /api/v1/roles/')]);
+	expect(diag.api4xx[0]).toMatch(/-> 409$/);
+	expectClean(diag, { allow4xx: ['POST /api/v1/roles/'] });
+	// the role is still in the list
+	await page.keyboard.press('Escape');
+	expect(await findRoleLink(page, renamed)).not.toBeNull();
+});
+
+// F1 (docs: task-live-report.md): the roles sheet keeps the row it was opened with, so after Revoke it still lists
+// the role as assigned until it is reopened. Go revoked it (204); the web shows the old state.
+test('unassign the role: the sheet shows it gone', async ({ page, diag }) => {
+	test.fail(
+		true,
+		'F1: RoleAssignmentDrawer renders a snapshot of the member; it is not refreshed after Revoke'
+	);
+	await enterCompany(page);
+	const sheet = await changeMemberRole(page, holder.email, renamed, 'Revoke');
+	await expect(page.getByText('Role revoked')).toBeVisible();
+	await expect(sheet.getByRole('list', { name: 'Assigned roles' })).toHaveCount(0);
+	expectClean(diag);
+});
+
+test('with nobody holding it the role deactivates and leaves the active list', async ({
+	page,
+	diag
+}) => {
+	await enterCompany(page);
+	// the previous step revoked it in Go whatever the sheet showed: reopened, nothing is assigned
+	const sheet = await openMemberRoles(page, holder.email);
+	await expect(sheet.getByText('No roles assigned.')).toBeVisible();
+	await sheet.getByRole('button', { name: 'Done' }).click();
+
+	await deactivateRole(page, renamed);
+	await expect(page.getByRole('alertdialog')).toBeHidden();
+	expect(await findRoleLink(page, renamed), 'gone from the active list').toBeNull();
+	expectClean(diag);
+});
+
+test('only LeadKart staff create roles: a company administrator is not offered Create role', async ({
+	page,
+	browser,
+	baseURL,
+	diag
+}) => {
+	await enterCompany(page);
+	await addMember(page, { ...tenantAdmin, password: LIVE_USER_PASSWORD });
+	const sheet = await changeMemberRole(page, tenantAdmin.email, 'Administrator', 'Assign');
+	await expect(page.getByText('Role assigned')).toBeVisible();
+	await sheet.getByRole('button', { name: 'Done' }).click();
+	expectClean(diag);
+
+	const context = await signedOut(browser, baseURL!);
+	try {
+		const admin = await context.newPage();
+		await firstSignIn(admin, tenantAdmin.email, LIVE_USER_PASSWORD, LIVE_USER_CHOSEN_PASSWORD);
+		await admin.goto('/settings/roles');
+		await hydrated(admin);
+		await expect(admin.getByRole('heading', { level: 1, name: 'Roles' })).toBeVisible();
+		await expect(admin.getByRole('link', { name: 'Company Owner' })).toBeVisible();
+		await expect(admin.getByRole('link', { name: 'Create role' })).toHaveCount(0);
+		await expect(admin.getByRole('button', { name: 'Create role' })).toHaveCount(0);
+
+		// typed into the address bar the form is refused too, not shown
+		await admin.goto('/settings/roles/new');
+		await expect(admin.getByRole('button', { name: 'Create role' })).toHaveCount(0);
+	} finally {
+		await context.close();
+	}
+});
+
+test.afterAll(async ({ browser, baseURL }) => {
+	// Nothing is ever deleted: the suite's members are made inactive, and a role the run left held or active too.
+	await asSuperAdminInCompany(browser, baseURL!, async (page) => {
+		for (const m of [holder, tenantAdmin]) {
+			await deactivateMember(page, m.email).catch(() => undefined);
+		}
+		for (const name of [renamed, roleName]) {
+			if (await findRoleLink(page, name)) await deactivateRole(page, name).catch(() => undefined);
+		}
+	});
+});

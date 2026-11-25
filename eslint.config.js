@@ -379,6 +379,7 @@ export default ts.config(
 			'**/*.test.{ts,js}',
 			'**/*.spec.{ts,js}',
 			'tests/e2e/**/*.{ts,js}',
+			'tests/live/**/*.{ts,js}',
 			'tests/unit/**/*.{ts,js}'
 		],
 		rules: {
