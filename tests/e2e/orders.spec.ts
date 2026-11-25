@@ -89,6 +89,37 @@ function makeOrder(over: Record<string, unknown> = {}) {
 	};
 }
 
+/**
+ * One row of Go's order list (`GET /api/v1/orders/orders`, internal/orders/ports/dto.go): `state` not
+ * `status`, money in paise, no order number and no customer name. The list shows the id's first eight
+ * characters as the reference.
+ */
+function makeListOrder(id: string, over: Record<string, unknown> = {}) {
+	return {
+		id,
+		tenant_id: TEST_TENANT_ID,
+		approved_quotation_id: PRODUCT_ID,
+		customer_lead_id: LEAD_ID,
+		state: 'quotation_draft',
+		items: [
+			{
+				product_id: PRODUCT_ID,
+				sku: 'PARA-500',
+				quantity: 10,
+				unit_sale_paise: 2500,
+				gst_rate_bps: 1200
+			}
+		],
+		subtotal_paise: 25000,
+		tax_paise: 3000,
+		grand_total_paise: 28000,
+		created_at: '2026-05-23T10:00:00Z',
+		...over
+	};
+}
+const LIST_A = 'a1b2c3d4-0000-4000-8000-000000000001';
+const LIST_B = 'e5f6a7b8-0000-4000-8000-000000000002';
+
 function makeInvoice(over: Record<string, unknown> = {}) {
 	return {
 		id: INVOICE_ID,
@@ -115,7 +146,7 @@ test.describe('Orders — discovery', () => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
 		await registerMock({
 			method: 'GET',
-			path: '/api/v1/orders',
+			path: '/api/v1/orders/orders',
 			status: 200,
 			body: { items: [], has_more: false }
 		});
@@ -139,31 +170,32 @@ test.describe('Orders — list + filter', () => {
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
 		const orders = [
-			makeOrder({
-				id: ORDER_DRAFT,
-				order_number: 'ORD-1',
-				status: 'quotation_draft'
-			}),
-			makeOrder({
-				id: ORDER_APPROVED,
-				order_number: 'ORD-2',
-				status: 'quotation_approved'
-			})
+			makeListOrder(LIST_A, { state: 'quotation_draft' }),
+			makeListOrder(LIST_B, { state: 'quotation_approved' })
 		];
 		await registerMocks([
 			{
 				method: 'GET',
-				path: '/api/v1/orders',
+				path: '/api/v1/orders/orders',
 				status: 200,
 				body: { items: orders, has_more: false }
 			}
 		]);
 		await page.goto('/orders');
-		await expect(page.getByText('ORD-1')).toBeVisible();
-		await expect(page.getByText('ORD-2')).toBeVisible();
+		await expect(page.getByText('#a1b2c3d4')).toBeVisible();
+		await expect(page.getByText('#e5f6a7b8')).toBeVisible();
+		await expect(page.getByText('₹280.00').first()).toBeVisible();
 
 		await page.getByRole('button', { name: /awaiting payment/i }).click();
 		await page.waitForURL(/[?&]status=quotation_approved/);
+		// Go filters by one state: the list is asked with it
+		await expect
+			.poll(async () =>
+				(await listMockCalls()).some(
+					(c) => c.path === '/api/v1/orders/orders' && c.query.includes('status=quotation_approved')
+				)
+			)
+			.toBe(true);
 	});
 });
 
@@ -175,7 +207,7 @@ test.describe('Orders — filters in a hand-edited URL', () => {
 	});
 
 	const ordersCalls = async () =>
-		(await listMockCalls()).filter((c) => c.method === 'GET' && c.path === '/api/v1/orders');
+		(await listMockCalls()).filter((c) => c.method === 'GET' && c.path === '/api/v1/orders/orders');
 
 	for (const bad of ['notadate', '2026-13-45', '2026-02-30', '20260101']) {
 		test(`?placed_from=${bad} is no date: the list and the filter bar render, and Go is not asked for it`, async ({
@@ -184,12 +216,12 @@ test.describe('Orders — filters in a hand-edited URL', () => {
 			await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
 			await registerMock({
 				method: 'GET',
-				path: '/api/v1/orders',
+				path: '/api/v1/orders/orders',
 				status: 200,
-				body: { items: [makeOrder({ id: ORDER_DRAFT, order_number: 'ORD-1' })], has_more: false }
+				body: { items: [makeListOrder(LIST_A)], has_more: false }
 			});
 			await page.goto(`/orders?placed_from=${bad}&placed_to=2026-01-31`);
-			await expect(page.getByText('ORD-1')).toBeVisible();
+			await expect(page.getByText('#a1b2c3d4')).toBeVisible();
 			await page.getByRole('button', { name: 'Show filters' }).click();
 			// the bar is there (not the 500 page), with the end date and an empty start
 			await expect(page.getByRole('group', { name: 'Placed, end date' })).toBeVisible();
@@ -209,12 +241,12 @@ test.describe('Orders — filters in a hand-edited URL', () => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
 		await registerMock({
 			method: 'GET',
-			path: '/api/v1/orders',
+			path: '/api/v1/orders/orders',
 			status: 200,
-			body: { items: [makeOrder({ id: ORDER_DRAFT, order_number: 'ORD-1' })], has_more: false }
+			body: { items: [makeListOrder(LIST_A)], has_more: false }
 		});
 		await page.goto('/orders?status=bogus');
-		await expect(page.getByText('ORD-1')).toBeVisible();
+		await expect(page.getByText('#a1b2c3d4')).toBeVisible();
 		await page.getByRole('button', { name: 'Show filters' }).click();
 		await expect(page.locator('#filterbar-status')).toHaveText('Any');
 		for (const call of await ordersCalls()) expect(call.query).not.toContain('bogus');
@@ -224,12 +256,12 @@ test.describe('Orders — filters in a hand-edited URL', () => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
 		await registerMock({
 			method: 'GET',
-			path: '/api/v1/orders',
+			path: '/api/v1/orders/orders',
 			status: 200,
-			body: { items: [makeOrder({ id: ORDER_DRAFT, order_number: 'ORD-1' })], has_more: false }
+			body: { items: [makeListOrder(LIST_A)], has_more: false }
 		});
 		await page.goto('/orders');
-		await expect(page.getByText('ORD-1')).toBeVisible();
+		await expect(page.getByText('#a1b2c3d4')).toBeVisible();
 		await page.getByRole('button', { name: 'Show filters' }).click();
 		const before = (await ordersCalls()).length;
 		await page.getByRole('button', { name: 'Open calendar, Placed' }).click();
@@ -239,7 +271,7 @@ test.describe('Orders — filters in a hand-edited URL', () => {
 		expect(new URL(page.url()).searchParams.has('placed_from')).toBe(false);
 		await days.getByText('14', { exact: true }).click();
 		await page.waitForURL(/placed_from=\d{4}-\d{2}-10.*placed_to=\d{4}-\d{2}-14/);
-		await expect(page.getByText('ORD-1')).toBeVisible();
+		await expect(page.getByText('#a1b2c3d4')).toBeVisible();
 		// one new list request, and it carries both ends
 		const after = (await ordersCalls()).slice(before);
 		expect(after.map((c) => /placed_from=.*placed_to=/.test(c.query))).toEqual([true]);
@@ -712,9 +744,12 @@ test.describe('Orders — detail page', () => {
 		await registerMocks([
 			{
 				method: 'GET',
-				path: '/api/v1/orders',
+				path: '/api/v1/orders/orders',
 				status: 200,
-				body: { items: [orderA, orderB], has_more: false }
+				body: {
+					items: [makeListOrder(ORDER_DRAFT), makeListOrder(ORDER_DRAFT_2)],
+					has_more: false
+				}
 			},
 			{
 				method: 'POST',
@@ -733,7 +768,8 @@ test.describe('Orders — detail page', () => {
 		await page.goto(`/orders/${ORDER_DRAFT}`);
 		await expect(page.getByTestId('order-number')).toContainText('ORD-A');
 		await page.getByRole('link', { name: /back to orders/i }).click();
-		await page.getByText('ORD-B').click();
+		// the list's second row (both ids start 00000000: the reference is the id's first eight characters)
+		await page.getByText('#00000000').nth(1).click();
 		await expect(page.getByTestId('order-number')).toContainText('ORD-B');
 		// Client-side hop B -> A (same route, only [id] changes).
 		await page.evaluate((href) => {
@@ -776,12 +812,12 @@ test.describe('Orders — bulk', () => {
 
 	test('select drafts → Delete drafts → POST bulk-action → toast', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const a = makeOrder({ id: ORDER_DRAFT, order_number: 'ORD-A', status: 'quotation_draft' });
-		const b = makeOrder({ id: ORDER_DRAFT_2, order_number: 'ORD-B', status: 'quotation_draft' });
+		const a = makeListOrder(LIST_A);
+		const b = makeListOrder(LIST_B);
 		await registerMocks([
 			{
 				method: 'GET',
-				path: '/api/v1/orders',
+				path: '/api/v1/orders/orders',
 				status: 200,
 				body: { items: [a, b], has_more: false }
 			},
@@ -794,7 +830,7 @@ test.describe('Orders — bulk', () => {
 		]);
 
 		await page.goto('/orders');
-		await expect(page.getByText('ORD-A')).toBeVisible();
+		await expect(page.getByText('#a1b2c3d4')).toBeVisible();
 		// The selection bar shows up only once at least one row is selected;
 		// row checkboxes are part of the foundation DataTable's optional
 		// selection column. Since the new DataTable doesn't render row

@@ -32,6 +32,7 @@ import {
 	type Permission
 } from './fake-jwt';
 import { registerMocks } from './mock';
+import { preferencesMocks } from './preferences-mock';
 import { effectivePermissions, tierOfRank } from '../../support/go-personas';
 
 export interface SignInOpts {
@@ -112,6 +113,8 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 			body: fakeLoginResponse(claimOverrides)
 		},
 		{ method: 'GET', path: '/api/v1/auth/me/capabilities', status: 200, body: capabilities },
+		// the signed-in shell reads (and, on a panel change, saves) the person's look
+		...(await preferencesMocks(page)),
 		{ method: 'GET', path: `/api/v1/users/${membershipId}`, status: 200, body: user },
 		{ method: 'GET', path: '/api/v1/auth/sessions', status: 200, body: { sessions: [session] } },
 		{ method: 'GET', path: `/api/v1/tenants/${tenantId}`, status: 200, body: tenant },

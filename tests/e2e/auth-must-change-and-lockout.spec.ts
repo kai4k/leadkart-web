@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { expectCookiesGone } from './helpers/cookies';
 import { listMockCalls, resetMock, registerMocks } from './helpers/mock';
+import { savedLookMocks } from './helpers/preferences-mock';
 import {
 	fakeAccessToken,
 	fakeRefreshToken,
@@ -29,6 +30,7 @@ const baseLoginBody = {
 };
 
 const baseAuthMocks = [
+	...savedLookMocks(),
 	{
 		method: 'GET' as const,
 		path: '/api/v1/auth/me/capabilities',

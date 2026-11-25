@@ -433,9 +433,9 @@ function defineRoutes() {
 			await registerMocks([
 				{
 					method: 'GET',
-					path: '/api/v1/orders',
+					path: '/api/v1/orders/orders',
 					status: 200,
-					body: { orders: [], next_cursor: null }
+					body: { items: [], has_more: false }
 				}
 			]);
 			await page.goto('/orders');
