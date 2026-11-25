@@ -2,7 +2,11 @@
 	import { Button, Badge, Alert } from '#lib/components/ui/index.ts';
 	import * as Sheet from '#lib/components/ui/sheet/index.ts';
 	import { Icon, Plus, X } from '#lib/icons/index.ts';
-	import { assignRoleMutation, revokeRoleMutation } from '#lib/features/users/queries.ts';
+	import {
+		assignRoleMutation,
+		revokeRoleMutation,
+		userDetailQuery
+	} from '#lib/features/users/queries.ts';
 	import type { UserDto, RoleDto } from '#lib/features/users/types.ts';
 	import { canRevokeRole } from '#lib/features/users/view-models.ts';
 	import { displayName } from '#lib/features/auth/index.ts';
@@ -71,9 +75,15 @@
 				: undefined
 	);
 
-	const assignedRoles = $derived(user ? roleList.filter((r) => user.role_ids.includes(r.id)) : []);
+	// `user` is what the sheet was opened on (a list row: a snapshot). The member's detail read is the live
+	// copy: both mutations refresh it, so the lists below follow Assign / Revoke without a reopen.
+	const detail = userDetailQuery(() => (open && user ? user.membership_id : ''));
+	const member = $derived(detail.data ?? user);
+	const assignedRoles = $derived(
+		member ? roleList.filter((r) => member.role_ids.includes(r.id)) : []
+	);
 	const availableRoles = $derived(
-		user ? roleList.filter((r) => !user.role_ids.includes(r.id)) : []
+		member ? roleList.filter((r) => !member.role_ids.includes(r.id)) : []
 	);
 </script>
 
