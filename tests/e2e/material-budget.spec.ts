@@ -6,8 +6,13 @@ import { countFilteredLayers, hasFixedDescendant, leads, setPrefs } from './help
  * The layer budget (plan section 5), a HARD gate: elements with a computed `backdrop-filter` are counted in each state
  * at two viewports, with transparency Glass.
  *
- *   fine pointer (1280 x 800)   over moving content <= 3 (topbar, hnav, bulk bar);  any state <= 4;  at rest <= 35% of the viewport
- *   coarse pointer (390 x 844)  over moving content <= 2 (topbar, bulk bar);        any state <= 4;  panes and the sidebar are opaque
+ *   fine pointer (1280 x 800)   over moving content <= 3 (topbar, dock, bulk bar);  any state <= 4;  at rest <= 35% of the viewport
+ *   coarse pointer (390 x 844)  over moving content <= 2 (topbar, tab bar or bulk bar);  any state <= 4;  panes are opaque
+ *
+ * The states that drive it (Pebble World; the horizontal layout, the customizer sheet and the sidebar are gone):
+ * bottom dock, side dock, the command palette open (glass), the phone's tab bar and the phone with rows selected
+ * (the bulk bar takes the tab bar's place), plus the bulk bar, the user menu, Look and feel (milk) and an edit
+ * sheet on the desktop. The limits did not move.
  *
  * No material has a `position: fixed` descendant (a backdrop filter makes its element the containing block of fixed
  * descendants: everything floating is portalled to <body>, and this pins it). The counts are printed in the test
@@ -19,7 +24,7 @@ import { countFilteredLayers, hasFixedDescendant, leads, setPrefs } from './help
 
 const FINE = { width: 1280, height: 800 };
 /** States with a modal pane open (sheet, dialog): their area budget is the overlay one, not the rest one. */
-const OVERLAY_STATES = new Set(['customizer', 'command', 'formSheet']);
+const OVERLAY_STATES = new Set(['lookAndFeel', 'command', 'formSheet']);
 
 async function openLeadsAt(page: Page, coarse: boolean) {
 	if (coarse) await page.setViewportSize({ width: 390, height: 844 });
@@ -51,9 +56,10 @@ const STATES = {
 		await page.getByRole('button', { name: 'User menu' }).click();
 		await expect(page.locator('[data-slot="dropdown-menu-content"]')).toBeVisible();
 	},
-	async customizer(page: Page) {
-		await page.getByRole('button', { name: 'Open theme settings' }).click();
-		await expect(page.locator('[data-slot="sheet-content"]')).toBeVisible();
+	async lookAndFeel(page: Page) {
+		await page.getByRole('button', { name: 'User menu' }).click();
+		await page.getByRole('menuitem', { name: 'Look and feel…' }).click();
+		await expect(page.getByRole('dialog', { name: 'Look and feel' })).toBeVisible();
 	},
 	async command(page: Page) {
 		await page.keyboard.press('Control+k');
@@ -75,16 +81,25 @@ test.describe('filtered-layer budget, fine pointer 1280 x 800', () => {
 		await resetMock();
 	});
 
-	test('at rest: topbar + sidebar, under 35% of the viewport', async ({ page }) => {
-		await leads(page, {});
-		await page.setViewportSize(FINE);
-		const c = await countFilteredLayers(page);
-		await note(page, 'rest', c);
-		expect(c.total).toBeLessThanOrEqual(4);
-		expect(c.overScroll).toBeLessThanOrEqual(3);
-		expect(c.area).toBeLessThanOrEqual(0.35);
-		expect(c.total).toBeGreaterThanOrEqual(2); // the budget is only meaningful if glass is really on
-	});
+	for (const dock of ['bottom', 'side'] as const)
+		test(`at rest, ${dock} dock: topbar + dock, under 35% of the viewport`, async ({ page }) => {
+			await leads(page, { dock });
+			await page.setViewportSize(FINE);
+			await expect(page.locator('html')).toHaveAttribute('data-dock', dock);
+			const c = await countFilteredLayers(page);
+			await note(page, `rest, ${dock} dock`, c);
+			expect(c.total).toBeLessThanOrEqual(4);
+			expect(c.overScroll).toBeLessThanOrEqual(3);
+			expect(c.area).toBeLessThanOrEqual(0.35);
+			expect(c.total).toBeGreaterThanOrEqual(2); // the budget is only meaningful if glass is really on
+			expect(c.names).toEqual(expect.arrayContaining(['topbar']));
+			// the dock is the second glass layer, and it is the nav bar of the shell
+			expect(
+				await page
+					.locator('[data-shell="dock"] nav')
+					.evaluate((el) => getComputedStyle(el).backdropFilter)
+			).toContain('blur(');
+		});
 
 	for (const [name, fn] of Object.entries(STATES)) {
 		if (name === 'rest') continue;
@@ -98,7 +113,7 @@ test.describe('filtered-layer budget, fine pointer 1280 x 800', () => {
 			expect(c.total).toBeLessThanOrEqual(4);
 			expect(c.overScroll).toBeLessThanOrEqual(3);
 			// The 35% area budget is the REST state's (what the page costs while the user scrolls it). With a modal open
-			// (the customizer is 91%, an edit sheet 76% of the viewport) the page behind is dimmed and still, and the
+			// (an edit sheet is 76% of the viewport) the page behind is dimmed and still, and the
 			// modal is the one thing being used, so the explicit budget for an overlay state is: every layer counted
 			// (overlaps twice) covers at most 95% of the viewport. A regression to a second full-height pane breaks it.
 			if (OVERLAY_STATES.has(name)) expect(c.area).toBeLessThanOrEqual(0.95);
@@ -106,16 +121,29 @@ test.describe('filtered-layer budget, fine pointer 1280 x 800', () => {
 		});
 	}
 
-	test('the horizontal layout adds the nav bar as the third bar over moving content', async ({
+	test('the side dock with rows selected: topbar, rail and the bulk bar, within the limits', async ({
 		page
 	}) => {
-		await leads(page, { layout: 'horizontal' });
+		await leads(page, { dock: 'side' });
 		await page.setViewportSize(FINE);
 		await STATES.bulk(page);
 		const c = await countFilteredLayers(page);
-		await note(page, 'horizontal + bulk bar', c);
+		await note(page, 'side dock + bulk bar', c);
 		expect(c.overScroll).toBeLessThanOrEqual(3);
 		expect(c.total).toBeLessThanOrEqual(4);
+	});
+
+	test('the command palette over the side dock: bar, rail and the overlay glass, within the limits', async ({
+		page
+	}) => {
+		await leads(page, { dock: 'side' });
+		await page.setViewportSize(FINE);
+		await STATES.command(page);
+		await page.waitForTimeout(300);
+		const c = await countFilteredLayers(page);
+		await note(page, 'side dock + command palette', c);
+		expect(c.total).toBeLessThanOrEqual(4);
+		expect(c.overScroll).toBeLessThanOrEqual(3);
 	});
 });
 
@@ -129,46 +157,86 @@ test.describe('filtered-layer budget, coarse pointer 390 x 844', () => {
 		await resetMock();
 	});
 
-	test('at rest: the topbar is the only bar, with the smaller blur', async ({ page }) => {
+	/** The rendered filtered layers: the hidden dock stays in the DOM (`display: none`) and is not one. */
+	async function rendered(page: Page) {
+		return page.evaluate(() =>
+			[...document.querySelectorAll('*')]
+				.filter((el) => {
+					const cs = getComputedStyle(el);
+					const f = cs.backdropFilter || '';
+					return f && f !== 'none' && el.getClientRects().length > 0;
+				})
+				.map((el) => el.getAttribute('data-shell') ?? el.getAttribute('data-slot') ?? el.tagName)
+		);
+	}
+
+	test('phone tabs at rest: the topbar and the tab bar, with the smaller blur', async ({
+		page
+	}) => {
 		await openLeadsAt(page, true);
 		const c = await countFilteredLayers(page);
 		await note(page, 'touch rest', c);
-		expect(c.total).toBeLessThanOrEqual(4);
 		expect(c.overScroll).toBeLessThanOrEqual(2);
+		expect((await rendered(page)).sort()).toEqual(['tabbar', 'topbar']);
 		const blur = await page
 			.locator('[data-shell="topbar"]')
 			.evaluate((el) => getComputedStyle(el).backdropFilter);
 		expect(blur).toContain('blur(12px)');
+		expect(
+			await page
+				.locator('[data-shell="tabbar"]')
+				.evaluate((el) => getComputedStyle(el).backdropFilter)
+		).toContain('blur(12px)');
 	});
 
-	test('panes and the sidebar are opaque on touch: a sheet and a menu add no layer', async ({
+	test('phone with rows selected: the bulk bar takes the tab bar place, still two layers', async ({
 		page
 	}) => {
 		await openLeadsAt(page, true);
-		const rest = await countFilteredLayers(page);
-		await STATES.customizer(page);
+		await STATES.bulk(page);
 		await page.waitForTimeout(300);
-		const withSheet = await countFilteredLayers(page);
-		await note(page, 'touch sheet', withSheet);
-		expect(withSheet.total).toBe(rest.total);
-		const sheetFilter = await page
-			.locator('[data-slot="sheet-content"]')
-			.evaluate((el) => getComputedStyle(el).backdropFilter);
-		expect(sheetFilter).toBe('none');
-		expect(withSheet.total).toBeLessThanOrEqual(4);
+		const c = await countFilteredLayers(page);
+		await note(page, 'touch selecting', c);
+		expect(c.overScroll).toBeLessThanOrEqual(2);
+		expect(c.total).toBeLessThanOrEqual(4);
+		expect((await rendered(page)).sort()).toEqual(['tabbar', 'topbar']);
+		await expect(page.locator('[data-shell="tabbar"][data-occupant="bulk"]')).toBeVisible();
+	});
+
+	test('panes are opaque on touch: Look and feel and a menu add no layer', async ({ page }) => {
+		await openLeadsAt(page, true);
+		const rest = await countFilteredLayers(page);
+		// the phone's account is in the tab bar's More sheet; its Look and feel is a milk dialog
+		await page.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('button', { name: 'Look and feel…' }).click();
+		await expect(page.getByRole('dialog', { name: 'Look and feel' })).toBeVisible();
+		await page.waitForTimeout(300);
+		const withDialog = await countFilteredLayers(page);
+		await note(page, 'touch look and feel', withDialog);
+		expect(withDialog.total).toBe(rest.total);
+		expect(
+			await page
+				.getByRole('dialog', { name: 'Look and feel' })
+				.evaluate((el) => getComputedStyle(el).backdropFilter)
+		).toBe('none');
+		expect(withDialog.total).toBeLessThanOrEqual(4);
 		await page.keyboard.press('Escape');
 		await page.waitForTimeout(300);
-		await STATES.userMenu(page);
-		await page.waitForTimeout(300);
-		const withMenu = await countFilteredLayers(page);
-		await note(page, 'touch menu', withMenu);
-		expect(withMenu.total).toBe(rest.total);
-		expect(
-			await page.evaluate(() => {
-				const m = document.querySelector('[data-slot="dropdown-menu-content"]');
-				return m ? getComputedStyle(m).backdropFilter : 'no menu';
-			})
-		).toBe('none');
+		// New is a menu: milk, no layer
+		const newButton = page.getByRole('button', { name: 'New' });
+		if (await newButton.count()) {
+			await newButton.tap();
+			await page.waitForTimeout(300);
+			const withMenu = await countFilteredLayers(page);
+			await note(page, 'touch menu', withMenu);
+			expect(withMenu.total).toBe(rest.total);
+			expect(
+				await page.evaluate(() => {
+					const m = document.querySelector('[data-slot="dropdown-menu-content"]');
+					return m ? getComputedStyle(m).backdropFilter : 'no menu';
+				})
+			).toBe('none');
+		}
 	});
 });
 

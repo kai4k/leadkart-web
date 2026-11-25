@@ -54,6 +54,18 @@ describe('createShellContext', () => {
 		expect(shell.crumbs).toEqual([]);
 	});
 
+	it('the Look and feel dialog belongs to the shell: it starts closed and a route change leaves it alone', () => {
+		const shell = createShellContext();
+		resetShellOnNavigate(shell);
+		expect(shell.lookAndFeelOpen).toBe(false);
+		shell.setLookAndFeelOpen(true);
+		shell.reset();
+		navigate('/(app)/settings/roles', '/(app)/settings/roles/new');
+		expect(shell.lookAndFeelOpen).toBe(true);
+		shell.setLookAndFeelOpen(false);
+		expect(shell.lookAndFeelOpen).toBe(false);
+	});
+
 	it('(c) a real route change resets: nothing leaks to the next page', () => {
 		const shell = createShellContext();
 		resetShellOnNavigate(shell);

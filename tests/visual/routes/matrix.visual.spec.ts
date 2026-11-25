@@ -7,14 +7,14 @@ import { fakeUserDto } from '../../e2e/helpers/fake-jwt';
 /**
  * Visual regression: the pairwise preference matrix (plan Task 30, spec section 8).
  *
- * Every route's light and dark shots live in the route specs. Here the customiser axes are covered
+ * Every route's light and dark shots live in the route specs. Here the Look and feel axes are covered
  * pairwise, not as a cross product: one shot per non-default value of an axis, on the anchor routes
  * (`/dashboard`, `/settings/users`, `/settings/users/[id]`) until the leads rebuild moves them to the
  * leads list and detail.
  *
- *   structural axes (layout, navType, contentWidth, sidebar, the two mode values) : all 3 anchors
- *   colours, sidebar colours, dark palette, transparency (reduced, off)            : /dashboard only
- *   forced colours and reduced transparency (media emulation)                      : /dashboard only
+ *   structural axes (dock, hide the dock, density, mode auto)  : all 3 anchors
+ *   palette, transparency (reduced, off)                       : /dashboard only
+ *   forced colours and reduced transparency (media emulation)  : /dashboard only
  *
  * The preference cookie makes the SERVER write the axes onto <html>, as for a returning visitor. Desktop
  * only (1280x800): the viewport axis is covered by the route specs.
@@ -79,7 +79,8 @@ const others = <K extends keyof Preferences>(key: K, skip: string[] = []) =>
 test.describe('@visual matrix: structural axes on the anchor routes', () => {
 	test.use({ viewport: { width: 1280, height: 800 } });
 
-	const STRUCTURAL = ['layout', 'navType', 'contentWidth', 'sidebar'] as const;
+	// the shell's structure is the dock now: where it sits, whether it hides, how tight the rows are
+	const STRUCTURAL = ['dock', 'autoHideDock', 'density'] as const;
 
 	for (const anchor of ANCHORS) {
 		for (const axis of STRUCTURAL) {
@@ -103,11 +104,6 @@ test.describe('@visual matrix: colour axes on /dashboard', () => {
 	for (const value of others('palette')) {
 		test(`palette ${value}`, async ({ page }) => {
 			await shoot(page, DASHBOARD, { palette: value }, `dashboard-palette-${value}`);
-		});
-	}
-	for (const value of others('sidebarColors')) {
-		test(`sidebar colors ${value}`, async ({ page }) => {
-			await shoot(page, DASHBOARD, { sidebarColors: value }, `dashboard-sidebar-colors-${value}`);
 		});
 	}
 	for (const value of others('transparency')) {

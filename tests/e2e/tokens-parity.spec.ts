@@ -43,19 +43,7 @@ const b64url = (s: string) =>
 		.replaceAll('/', '_')
 		.replace(/=+$/, '');
 
-const withMode = (mode: string) =>
-	b64url(
-		JSON.stringify({
-			v: 2,
-			layout: 'vertical',
-			navType: 'default',
-			contentWidth: 'default',
-			sidebar: 'large',
-			mode,
-			palette: 'iris',
-			sidebarColors: 'light'
-		})
-	);
+const withMode = (mode: string) => b64url(JSON.stringify({ v: 2, mode, palette: 'iris' }));
 
 async function setMode(page: Page, mode: string): Promise<void> {
 	await page

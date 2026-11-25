@@ -1,23 +1,26 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { LogOut, User, Icon } from '#lib/icons/index.ts';
-	import { goto } from '$app/navigation';
+	import { LogOut, Palette, User, Icon } from '#lib/icons/index.ts';
 	import { resolve } from '$app/paths';
 	import { Avatar, Dropdown } from '#lib/components/ui/index.ts';
 	import { initials } from '#lib/utils/person-name.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { getPreferences, type Preferences } from '#lib/features/preferences/index.ts';
-	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
+	import { getShellContext } from './shell-context.svelte.ts';
+	import { signOut } from './sign-out.ts';
 
 	/**
 	 * UserMenu: the user pill (monogram + first name) and its menu. Composes the `Dropdown` primitive
 	 * (bits-ui DropdownMenu): focus management, outside-click, Escape, portal and ARIA menu semantics
 	 * come from it; this file owns the content and the pill look. The quick settings are the two most
-	 * changed preferences, palette and dock position, bound to the preferences store; the rest of
-	 * "look and feel" arrives with the settings panel (Task 17), so no placeholder entry yet.
+	 * changed preferences, palette and dock position, bound to the preferences store; "Look and feel..."
+	 * opens the full panel (a dialog AppShell mounts, asked for through the shell context).
 	 */
 
 	const prefs = getPreferences();
+	const shell = getShellContext();
+	// the pill gets focus back when the Look and feel dialog closes (the menu item that opened it is gone by then)
+	let pill = $state<HTMLElement | null>(null);
 
 	// the labels are the customizer's own, so the two places never disagree
 	const PALETTES = [
@@ -30,18 +33,6 @@
 		{ value: 'bottom', label: 'customizer.dock.bottom' },
 		{ value: 'side', label: 'customizer.dock.side' }
 	] as const;
-
-	async function handleSignOut() {
-		// unsaved input is asked about ONCE, before the request; declining changes nothing. After a yes the sign-out
-		// releases every guard itself (it is never blocked again), and a security reset never asks (confirmLeave is silent).
-		if (!confirmLeave()) return;
-		try {
-			await session.logout();
-		} catch {
-			/* ignore — BFF clears cookies regardless; navigate anyway */
-			await goto(resolve('signin'));
-		}
-	}
 
 	/** The email's local part: "ravi.kumar@acme.test" -> "ravi.kumar". */
 	const local = $derived(session.principal?.email?.split('@')[0] ?? '');
@@ -56,6 +47,7 @@
 
 <Dropdown.Root>
 	<Dropdown.Trigger
+		bind:ref={pill}
 		class="material-clay-sm text-foreground focus-visible:ring-ring inline-flex h-11 items-center gap-2 rounded-full ps-1 pe-1 text-sm font-semibold outline-none focus-visible:ring-2 @min-[1000px]/bar:pe-4"
 		aria-label={$_('shell.userMenu.label')}
 	>
@@ -100,8 +92,13 @@
 			{/each}
 		</Dropdown.RadioGroup>
 
+		<Dropdown.Item onSelect={() => shell.setLookAndFeelOpen(true, pill)}>
+			<Icon icon={Palette} size="sm" />
+			{$_('shell.userMenu.lookAndFeel')}
+		</Dropdown.Item>
+
 		<Dropdown.Separator />
-		<Dropdown.Item variant="danger" onSelect={handleSignOut}>
+		<Dropdown.Item variant="danger" onSelect={signOut}>
 			<Icon icon={LogOut} size="sm" />
 			{$_('shell.userMenu.signOut')}
 		</Dropdown.Item>

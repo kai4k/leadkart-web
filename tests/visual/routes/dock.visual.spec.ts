@@ -6,13 +6,16 @@ import { registerMocks } from '../../e2e/helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from '../../e2e/helpers/fake-jwt';
 
 /**
- * Visual regression: the navigation chrome (plan Task 30, "nav not screenshot-checked").
+ * Visual regression: the navigation chrome of the Pebble World shell (successor of nav.visual.spec.ts, whose
+ * sidebar sizes, horizontal nav and mobile sheet are gone).
  *
- *   sidebar large / medium / small, horizontal nav with a section open, the mobile sheet open at 390px,
- *   and the tenant-context banner an operator sees inside a company.
+ *   the bottom dock and the side dock (a tenant admin, a short list of apps), both with a long, dense screen
+ *   behind them; the bottom dock hidden by auto-hide with its handle; a short desk (1093 x 614); 200% zoom of
+ *   1280 x 720 (640 x 360 at a scale factor of 2); the phone's tab bar and its More sheet; and the tenant-context
+ *   banner (with the dock a LeadKart operator has inside a company).
  *
- * Viewport shots (not full page): the chrome is fixed to the viewport, and the glass layers are judged
- * over what scrolls behind them.
+ * Viewport shots (not full page): the chrome is fixed to the viewport, and the glass layers are judged over the
+ * wallpaper and over what scrolls beside them.
  */
 
 const ADMIN = {
@@ -45,31 +48,47 @@ async function shoot(page: Page, name: string) {
 	await expect(page).toHaveScreenshot(`${name}.png`, { ...SNAPSHOT_OPTIONS });
 }
 
-test.describe('@visual nav', () => {
-	for (const sidebar of ['large', 'medium', 'small'] as const) {
-		test(`sidebar ${sidebar}`, async ({ page }) => {
-			await open(page, { sidebar }, 1280);
-			await shoot(page, `nav-sidebar-${sidebar}`);
+test.describe('@visual dock', () => {
+	for (const dock of ['bottom', 'side'] as const) {
+		test(`${dock} dock`, async ({ page }) => {
+			await open(page, { dock }, 1280);
+			await shoot(page, `dock-${dock}`);
 		});
 	}
 
-	test('horizontal nav with a section open', async ({ page }) => {
-		await open(page, { layout: 'horizontal' }, 1280);
-		await page
-			.getByRole('navigation', { name: 'Main navigation' })
-			.locator('[data-slot="dropdown-menu-trigger"]')
-			.first()
-			.click();
-		await expect(page.getByRole('menu')).toBeVisible();
-		await shoot(page, 'nav-horizontal-section-open');
+	test('bottom dock hidden by auto-hide (the handle shows)', async ({ page }) => {
+		await open(page, { autoHideDock: 'on' }, 1280);
+		await shoot(page, 'dock-bottom-hidden');
 	});
 
-	test('mobile sheet open (390px)', async ({ page }) => {
+	test('side dock hidden by auto-hide (the handle shows)', async ({ page }) => {
+		await open(page, { dock: 'side', autoHideDock: 'on' }, 1280);
+		await shoot(page, 'dock-side-hidden');
+	});
+
+	test('a short desk (1093 x 614)', async ({ page }) => {
+		await open(page, {}, 1093, 614);
+		await shoot(page, 'dock-short-desk');
+	});
+
+	test.describe('200% zoom of 1280 x 720', () => {
+		test.use({ deviceScaleFactor: 2 });
+		test('the phone shell on a short desk (640 x 360 at a scale factor of 2)', async ({ page }) => {
+			await open(page, {}, 640, 360);
+			await shoot(page, 'dock-zoom-200');
+		});
+	});
+
+	test('phone tab bar (390 x 844)', async ({ page }) => {
 		await open(page, {}, 390, 844);
-		await page.getByRole('button', { name: 'Toggle sidebar' }).click();
-		const dialog = page.getByRole('dialog', { name: 'Navigation' });
-		await expect(dialog).toBeVisible();
-		await shoot(page, 'nav-mobile-sheet-open');
+		await shoot(page, 'tabbar-phone');
+	});
+
+	test('phone tab bar with the More sheet open (390 x 844)', async ({ page }) => {
+		await open(page, {}, 390, 844);
+		await page.getByRole('button', { name: 'More' }).click();
+		await expect(page.getByRole('dialog', { name: 'More apps' })).toBeVisible();
+		await shoot(page, 'tabbar-phone-more-open');
 	});
 
 	test('tenant-context banner', async ({ page }) => {
@@ -101,6 +120,6 @@ test.describe('@visual nav', () => {
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.waitForLoadState('networkidle');
 		await expect(page.getByRole('region', { name: 'Tenant context' })).toBeVisible();
-		await shoot(page, 'nav-tenant-context-banner');
+		await shoot(page, 'dock-tenant-context-banner');
 	});
 });

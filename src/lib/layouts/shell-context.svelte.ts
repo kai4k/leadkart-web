@@ -2,7 +2,7 @@ import { createContext } from 'svelte';
 import { onNavigate } from '$app/navigation';
 
 /** One step of the breadcrumb after the app: a label, and where it goes when it is not the current page. */
-export interface Crumb {
+interface Crumb {
 	label: string;
 	href?: string;
 }
@@ -18,12 +18,33 @@ export interface ShellContext {
 	setCrumbs(crumbs: Crumb[]): void;
 	/** Back to a page that said nothing: no crumbs, no filled action of its own. */
 	reset(): void;
+	/**
+	 * The Look and feel dialog, opened from the user menu and from the phone's More sheet and mounted once
+	 * by AppShell. It belongs to the shell, not to a page, so `reset()` leaves it alone.
+	 */
+	readonly lookAndFeelOpen: boolean;
+	/** Where focus goes when it closes: the control that asked (the menu item that did is gone by then). */
+	readonly lookAndFeelReturn: HTMLElement | null;
+	setLookAndFeelOpen(open: boolean, returnTo?: HTMLElement | null): void;
 }
 
 export function createShellContext(): ShellContext {
 	let hasPrimaryAction = $state(false);
 	let crumbs = $state<Crumb[]>([]);
+	let lookAndFeelOpen = $state(false);
+	let lookAndFeelReturn = $state.raw<HTMLElement | null>(null);
 	return {
+		get lookAndFeelOpen() {
+			return lookAndFeelOpen;
+		},
+		get lookAndFeelReturn() {
+			return lookAndFeelReturn;
+		},
+		setLookAndFeelOpen(open, returnTo) {
+			lookAndFeelOpen = open;
+			// closing keeps the target: the dialog reads it as it hands focus back
+			if (open) lookAndFeelReturn = returnTo ?? null;
+		},
 		get hasPrimaryAction() {
 			return hasPrimaryAction;
 		},

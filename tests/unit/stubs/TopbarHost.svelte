@@ -1,6 +1,5 @@
 <script lang="ts">
-	/** The top bar on the contexts AppShell gives it: sidebar provider, preferences, shell context. */
-	import { Sidebar as Block } from '#lib/components/ui/index.ts';
+	/** The top bar on the contexts AppShell gives it: preferences (the user menu) and the shell context. */
 	import Topbar from '#lib/layouts/Topbar.svelte';
 	import {
 		createPreferences,
@@ -18,6 +17,4 @@
 	setShellContext(shell);
 </script>
 
-<Block.Provider>
-	<Topbar />
-</Block.Provider>
+<Topbar />

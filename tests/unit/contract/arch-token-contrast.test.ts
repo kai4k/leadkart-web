@@ -12,21 +12,19 @@ import {
 	UNGATED_THEME_FILES
 } from '../../../scripts/arch/check-token-contrast.mjs';
 
-// the real gate resolves 120 combinations x every pair and layer: slow on a loaded runner
+// the real gate resolves 24 combinations x every pair and layer: slow on a loaded runner
 vi.setConfig({ testTimeout: 30_000 });
 
 /** Self-test of the contrast gate: tiny fixtures, then the real token files. */
 const ONE = {
 	palette: ['iris'],
-	mode: ['light'],
-	sidebarColors: ['light']
+	mode: ['light']
 };
 const ratioOf = (css: string, p: object, mode = 'light') => {
 	const { rules } = parseRules(css, 'fixture.css');
 	const props = propertiesFor(rules, {
 		palette: 'iris',
-		mode,
-		sidebarColors: 'light'
+		mode
 	});
 	return pairRatio(p as never, props, mode) as number;
 };
@@ -98,9 +96,9 @@ describe('check-token-contrast: the real tokens', () => {
 	it('passes every pair in every combination', () => {
 		const { problems, combinations, checked, pairs } = check();
 		expect(problems).toEqual([]);
-		expect(combinations).toBe(
-			AXES.palette.length * AXES.mode.length * AXES.sidebarColors.length * AXES.transparency.length
-		);
+		expect(combinations).toBe(AXES.palette.length * AXES.mode.length * AXES.transparency.length);
+		// 4 palettes x light/dark x glass/reduced/off; the retired sidebar-colour axis is not in it
+		expect(Object.keys(AXES)).toEqual(['palette', 'mode', 'transparency']);
 		expect(checked).toBe(pairs * combinations);
 	});
 	it('covers the pairs the primitives rely on', () => {
@@ -192,10 +190,10 @@ describe('check-token-contrast: the Pebble World role pairs', () => {
 describe('check-token-contrast: scoped re-declarations (layouts.css)', () => {
 	const BASE = ':root { --card: #fff; --fg: #000; --band: #bfdbfe; --on-band: #1e3a8a; }';
 	const SCOPED_OK = `${BASE}
-		:root[data-nav-type='pattern'] [data-shell='topbar'] { --fg: var(--on-band); }`;
+		:root[data-band='on'] [data-shell='topbar'] { --fg: var(--on-band); }`;
 	const SCOPED_BAD = `${BASE}
-		:root[data-nav-type='pattern'] [data-shell='topbar'] { --fg: #93c5fd; }`;
-	const scope = { selector: "[data-shell='topbar']", attrs: { 'data-nav-type': 'pattern' } };
+		:root[data-band='on'] [data-shell='topbar'] { --fg: #93c5fd; }`;
+	const scope = { selector: "[data-shell='topbar']", attrs: { 'data-band': 'on' } };
 	const scopedPair = pair({ fg: 'fg', bg: 'band', scope });
 
 	it('collects a scoped rule only when the selector is a descendant re-declaration', () => {
@@ -211,8 +209,7 @@ describe('check-token-contrast: scoped re-declarations (layouts.css)', () => {
 		const { rules } = parseRules(SCOPED_OK, 'layouts.css', { lenient: true });
 		const combo = {
 			palette: 'iris',
-			mode: 'light',
-			sidebarColors: 'light'
+			mode: 'light'
 		};
 		expect(propertiesFor(rules, combo).get('--fg')).toBe('#000');
 		expect(propertiesFor(rules, combo, scope).get('--fg')).toBe('var(--on-band)');
@@ -256,8 +253,9 @@ describe('check-token-contrast: scoped re-declarations (layouts.css)', () => {
 		expect(themeFiles()).not.toContain('src/styles/theme/materials-fallbacks.css');
 	});
 
-	it('the real pattern-topbar pairs are in the gate', () => {
-		expect(PAIRS.filter((p: { scope?: unknown }) => p.scope).length).toBeGreaterThanOrEqual(6);
+	it('the pattern-topbar pairs retired with the navigation-style axis: no real pair is scoped, and no logo pair is on a sidebar', () => {
+		expect(PAIRS.filter((p: { scope?: unknown }) => p.scope)).toEqual([]);
+		expect(PAIRS.filter((p: { fg: string }) => p.fg.startsWith('sidebar-brand'))).toEqual([]);
 	});
 });
 

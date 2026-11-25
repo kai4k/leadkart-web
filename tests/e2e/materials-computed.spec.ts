@@ -9,7 +9,7 @@ import { glass, leads, milk, opaque, overlay, paint, setPrefs } from './helpers/
  * spec cannot pass with the feature broken: a cascade mistake (a layered `!important` losing to an unlayered one,
  * a utility that compiles to nothing) shows up here as a wrong `backdrop-filter` or a wrong alpha.
  *
- * Glass: topbar, sidebar, bulk bar and auth card have a real backdrop filter and a translucent fill. Milk
+ * Glass: topbar, dock, bulk bar and auth card have a real backdrop filter and a translucent fill. Milk
  * (dialog, sheet, menu, toast) is near-opaque and has NO filter. Solid, the OS Reduce Transparency setting and
  * forced colours: no filter and an opaque fill on both. A stacked modal is opaque. The tenant banner is opaque in
  * every case. The user menu's items all carry an icon. The solid materials (clay, trough, ...) keep a visible
@@ -18,7 +18,7 @@ import { glass, leads, milk, opaque, overlay, paint, setPrefs } from './helpers/
 
 const SURFACES = {
 	topbar: '[data-shell="topbar"]',
-	sidebar: '[data-slot="sidebar-inner"]',
+	dock: '[data-shell="dock"] nav',
 	bulkBar: '.material-bar:has([role="status"])'
 };
 
@@ -45,7 +45,7 @@ async function everySurface(
 	await openBulk(page);
 	for (const [name, sel] of Object.entries(SURFACES))
 		expectation(await paint(page.locator(sel)), `${label} ${name}`);
-	for (const kind of ['menu', 'dialog', 'sheet'] as const) {
+	for (const kind of ['menu', 'dialog', 'look'] as const) {
 		const loc = await overlay(page, kind);
 		await page.waitForTimeout(300); // the open animation settles
 		(kind === 'dialog' ? paletteExpectation : overlayExpectation)(
@@ -62,7 +62,7 @@ test.describe('materials: computed styles on the built app', () => {
 	});
 
 	for (const mode of ['light', 'dark']) {
-		test(`Glass (${mode}): topbar, sidebar, bulk bar and the command palette are blurred and translucent; sheet and menu are milk (no blur)`, async ({
+		test(`Glass (${mode}): topbar, dock, bulk bar and the command palette are blurred and translucent; the Look and feel dialog and the menu are milk (no blur)`, async ({
 			page
 		}) => {
 			await leads(page, { mode });
@@ -337,26 +337,43 @@ test.describe('materials: computed styles on the built app', () => {
 		});
 	});
 
-	test('the active nav item is a visible capsule, also while hovered', async ({ page }) => {
+	test('the current dock app is a visible trough, also while hovered', async ({ page }) => {
 		await leads(page, {});
-		const active = page.locator('[data-slot="sidebar-inner"] a[aria-current="page"]').first();
+		const active = page.locator('[data-shell="dock"] a[aria-current="page"]');
+		await expect(active).toHaveCount(1);
 		const bg = () => active.evaluate((a) => getComputedStyle(a).backgroundColor);
 		expect(await bg()).not.toBe('rgba(0, 0, 0, 0)');
 		await active.hover();
 		expect(await bg()).not.toBe('rgba(0, 0, 0, 0)');
-		expect(await active.evaluate((a) => getComputedStyle(a).borderRadius)).toBe('9999px');
+		expect(
+			parseFloat(await active.evaluate((a) => getComputedStyle(a).borderRadius))
+		).toBeGreaterThan(8);
 	});
 
-	test('the user menu: every item carries an icon (all or none per group)', async ({ page }) => {
+	test('the user menu: every action carries an icon, and each radio group marks its one choice', async ({
+		page
+	}) => {
 		await leads(page, {});
 		const menu = await overlay(page, 'menu');
-		const items = menu.locator(
-			'[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]'
-		);
-		const count = await items.count();
-		expect(count).toBeGreaterThan(0);
+		// the actions (Account, Look and feel, Sign out): all carry an icon
+		const actions = menu.locator('[role="menuitem"], [role="menuitemcheckbox"]');
+		const count = await actions.count();
+		expect(count).toBeGreaterThanOrEqual(3);
 		for (let i = 0; i < count; i++)
-			await expect(items.nth(i).locator('svg').first(), `menu item ${i}`).toBeAttached();
+			await expect(actions.nth(i).locator('svg').first(), `menu action ${i}`).toBeAttached();
+		// a radio group (palette, dock) shows its check on the one item that is chosen: none of the others carry one
+		const groups = menu.locator('[role="group"][data-slot="dropdown-menu-radio-group"]');
+		expect(await groups.count()).toBe(2);
+		for (let g = 0; g < 2; g++) {
+			const radios = groups.nth(g).locator('[role="menuitemradio"]');
+			const marked = await radios.evaluateAll(
+				(els) =>
+					els.filter(
+						(e) => e.querySelector('svg') !== null && e.getAttribute('aria-checked') === 'true'
+					).length
+			);
+			expect(marked, `radio group ${g}: one choice is marked`).toBe(1);
+		}
 	});
 });
 

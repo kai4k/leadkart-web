@@ -4,12 +4,11 @@
 
 	export const brandMarkVariants = cva('inline-flex shrink-0 items-center gap-2 select-none', {
 		variants: {
-			/** where the mark sits: the sidebar has its own logo tokens (dark in either mode); a pebble paints the L light and the K a light tint of its second piece */
+			/** where the mark sits: a pebble paints the L light and the K a light tint of its second piece */
 			tone: {
 				// --brand-frame is the palette's --primary and --brand-capsule its --brand-2 (semantic.css), re-declared by the
 				// material bar and the pattern band, so the gated logo pairs cover the mark as drawn
 				surface: '[--m1:var(--brand-frame)] [--m2:var(--brand-capsule)]',
-				sidebar: '[--m1:var(--sidebar-brand-frame)] [--m2:var(--sidebar-brand-capsule)]',
 				pebble: '[--m1:var(--app-glyph)] [--m2:var(--brand-pebble-capsule)]'
 			}
 		},
@@ -39,8 +38,8 @@
 	 * `small` (a 16-unit grid, 32 px and under); the size picks one, `drawing` overrides it.
 	 *
 	 * The colours are tokens, so the mark follows the chosen palette: the L fills `--m1` (the
-	 * palette's `--primary`), the K fills `--m2` (`--brand-2`). The sidebar has its own pair
-	 * (tone="sidebar"), a pebble its own (tone="pebble"). `mono` paints both in the surrounding text
+	 * palette's `--primary`), the K fills `--m2` (`--brand-2`). A pebble has its own pair
+	 * (tone="pebble"). `mono` paints both in the surrounding text
 	 * colour (currentColor).
 	 *
 	 * `decorative` hides it from assistive technology (a neighbouring label already names the brand,

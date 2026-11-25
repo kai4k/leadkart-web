@@ -1,7 +1,7 @@
 import { getContext, setContext, untrack, type Snippet } from 'svelte';
 
 /** Who holds the shell's bottom slot (the phone tab bar's place): the tabs, or the bulk-action bar. */
-export type SlotOccupant = 'tabs' | 'bulk';
+type SlotOccupant = 'tabs' | 'bulk';
 
 /**
  * The one place at the bottom of a phone screen. The tab bar lives there; while rows are selected the

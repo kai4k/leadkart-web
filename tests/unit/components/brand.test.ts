@@ -85,9 +85,8 @@ describe('BrandMark', () => {
 		expect(k.getAttribute('class')).toContain('fill-(--m2)');
 		expect(surface.innerHTML).not.toContain('stroke');
 
-		const sidebar = render(BrandMark, { tone: 'sidebar' }).querySelector('[data-brand-mark]')!;
-		expect(sidebar.className).toContain('[--m1:var(--sidebar-brand-frame)]');
-		expect(sidebar.className).toContain('[--m2:var(--sidebar-brand-capsule)]');
+		// the sidebar's own logo pair is retired with the sidebar: two tones only
+		expect(semantic).not.toContain('--sidebar-brand-');
 	});
 
 	it('mono paints both pieces in currentColor', () => {

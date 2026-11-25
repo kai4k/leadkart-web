@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './helpers/test';
+import { expect, test } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 
@@ -76,36 +76,36 @@ test.describe('brand wiring', () => {
 			expect((await page.request.get(icon.src)).status(), icon.src).toBe(200);
 	});
 
-	test('the in-app mark follows the primary colour chosen in the customizer', async ({ page }) => {
+	test('the in-app mark (the brand pebble in the top bar) follows the palette chosen in Look and feel', async ({
+		page
+	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
 		await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
-		const lFill = (p: Page) =>
-			p
-				.locator('header [data-brand-mark] svg path')
-				.first()
-				.evaluate((el) => getComputedStyle(el).fill);
-		const kFill = (p: Page) =>
-			p
-				.locator('header [data-brand-mark] svg path')
+		const mark = page.locator('header [data-brand-mark]');
+		// the pebble is the palette's colour with a white L and a lighter K: the pebble's own fill moves with the palette
+		const pebble = page.locator('header [data-app-pebble]').first();
+		const fill = () => pebble.evaluate((el) => getComputedStyle(el).backgroundImage);
+		const kFill = () =>
+			mark
+				.locator('svg path')
 				.nth(1)
 				.evaluate((el) => getComputedStyle(el).fill);
-		const before = await lFill(page);
+		const before = await fill();
 		expect(before).not.toBe('none');
-		// the K is a second tone, not the L colour again, and it follows the palette too
-		const capsuleBefore = await kFill(page);
+		// the K is a second tone, not the L's white again
+		const capsuleBefore = await kFill();
 		expect(capsuleBefore).not.toBe('none');
-		expect(capsuleBefore).not.toBe(before);
+		expect(capsuleBefore).not.toBe(
+			await mark
+				.locator('svg path')
+				.first()
+				.evaluate((el) => getComputedStyle(el).fill)
+		);
 
-		await page.getByRole('button', { name: 'Open theme settings' }).click();
-		await page
-			.getByRole('radiogroup', { name: 'Colour palette' })
-			.getByRole('radio', { name: 'Ocean' })
-			.click();
+		await page.getByRole('button', { name: 'User menu' }).click();
+		await page.getByRole('menuitemradio', { name: 'Ocean' }).click();
 		await expect(page.locator('html')).toHaveAttribute('data-palette', 'ocean');
-		const after = await lFill(page);
-		expect(after).not.toBe(before);
-		const capsuleAfter = await kFill(page);
-		expect(capsuleAfter).not.toBe(after);
-		expect(capsuleAfter).not.toBe(capsuleBefore);
+		await expect.poll(fill).not.toBe(before);
+		await expect.poll(kFill).not.toBe(capsuleBefore);
 	});
 });

@@ -22,7 +22,7 @@ import {
 	corners
 } from '../../../scripts/arch/lib/material-bound.mjs';
 
-// the real gate resolves 120 combinations x every pair and layer: slow on a loaded runner
+// the real gate resolves 24 combinations x every pair and layer: slow on a loaded runner
 vi.setConfig({ testTimeout: 30_000 });
 
 describe('check-token-contrast: the legibility bound of a material (plan G3)', () => {
@@ -137,9 +137,7 @@ describe('check-token-contrast: the legibility bound of a material (plan G3)', (
 	it('the transparency axis is part of the gate: glass, reduced and off, every combination', () => {
 		expect(AXES.transparency).toEqual(['glass', 'reduced', 'off']);
 		const r = check() as { combinations: number; materialChecks: number; problems: string[] };
-		expect(r.combinations).toBe(
-			AXES.palette.length * AXES.mode.length * AXES.sidebarColors.length * 3
-		);
+		expect(r.combinations).toBe(AXES.palette.length * AXES.mode.length * 3);
 		// never vacuous: at least two backdrop corners for every layer in every combination
 		expect(r.materialChecks).toBeGreaterThanOrEqual(r.combinations * MATERIAL_LAYERS.length * 2);
 	});

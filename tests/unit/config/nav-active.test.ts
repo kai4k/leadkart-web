@@ -1,6 +1,6 @@
 /**
- * `isNavActive`: the one active-entry matcher the sidebar, the horizontal nav and the operator
- * scope tabs share. Exact match or a `${href}/` prefix, never a bare string prefix.
+ * `isNavActive`: the one active-entry matcher the section tabs share. Exact match or a `${href}/`
+ * prefix, never a bare string prefix.
  */
 import { describe, expect, it } from 'vitest';
 import { isNavActive } from '#lib/config/nav.ts';

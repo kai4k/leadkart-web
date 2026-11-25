@@ -154,7 +154,8 @@ describe('the phone bar', () => {
 		const gone = [
 			target.querySelector('nav[aria-label="You are here"]'),
 			target.querySelector('a[aria-label="LeadKart home"]'),
-			target.querySelector('button[aria-label="Switch between light and dark mode"]')
+			// the user pill's wrapper: the account lives in the tab bar's More sheet on a phone
+			target.querySelector('button[aria-label="User menu"]')!.parentElement
 		];
 		for (const el of gone) expect(el!.className).toContain('phone:hidden');
 		// New is the tab bar's on a phone
@@ -275,6 +276,32 @@ describe('search, bell and user', () => {
 			document.getElementById(g.getAttribute('aria-labelledby') ?? '')?.textContent?.trim()
 		);
 		expect(names).toEqual(['Colour palette', 'Dock position']);
+	});
+
+	it('the sidebar toggle, the mode button and the theme-settings button are gone (the user menu holds them)', async () => {
+		await render();
+		for (const name of [
+			'Toggle sidebar',
+			'Switch between light and dark mode',
+			'Open theme settings'
+		])
+			expect(target.querySelector(`[aria-label="${name}"]`), name).toBeNull();
+	});
+
+	it('"Look and feel…" is in the user menu and asks the shell for the dialog', async () => {
+		const shell = await render();
+		const trigger = target.querySelector<HTMLElement>('[aria-label="User menu"]')!;
+		trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await new Promise((r) => setTimeout(r, 30));
+		flushSync();
+		const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) =>
+			e.textContent?.includes('Look and feel')
+		);
+		expect(item, 'a Look and feel entry').toBeTruthy();
+		expect(shell.lookAndFeelOpen).toBe(false);
+		item!.click();
+		flushSync();
+		expect(shell.lookAndFeelOpen).toBe(true);
 	});
 
 	it('every icon-only control has an accessible name', async () => {

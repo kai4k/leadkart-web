@@ -134,7 +134,6 @@
 		"loading": "Loading…",
 		"cancel": "Cancel",
 		"save": "Save",
-		"navigation": "Navigation",
 		"close": "Close",
 		"brandName": "LeadKart",
 		"skipToContent": "Skip to main content",
@@ -242,11 +241,7 @@
 		}
 	},
 	"shell": {
-		"toggleSidebar": "Toggle sidebar",
-		"mainNavigation": "Main navigation",
 		"brandHome": "LeadKart home",
-		"toggleMode": "Switch between light and dark mode",
-		"openCustomizer": "Open theme settings",
 		"searchPlaceholder": "Search…",
 		"searchLabel": "Search (Cmd+K)",
 		"searchTitle": "Search · Cmd+K",
@@ -279,6 +274,7 @@
 			"label": "User menu",
 			"signedInAs": "Signed in as",
 			"account": "Account & Security",
+			"lookAndFeel": "Look and feel…",
 			"signOut": "Sign out"
 		},
 		"tenantContext": {
@@ -757,37 +753,9 @@
 		}
 	},
 	"customizer": {
-		"title": "Customize",
-		"description": "Colours and layout. Changes apply at once and are remembered on this device.",
+		"title": "Look and feel",
+		"description": "Colours, dock and density. Changes apply at once and are remembered on this device.",
 		"reset": "Reset to defaults",
-		"narrowHint": "Modern and Semibox are available on larger screens.",
-		"layout": {
-			"title": "Layout",
-			"vertical": "Vertical",
-			"horizontal": "Horizontal",
-			"modern": "Modern",
-			"boxed": "Boxed",
-			"semibox": "Semibox"
-		},
-		"navType": {
-			"title": "Navigation style",
-			"default": "Default",
-			"floating": "Floating",
-			"boxed": "Boxed",
-			"pattern": "Pattern"
-		},
-		"contentWidth": {
-			"title": "Content width",
-			"default": "Boxed",
-			"fluid": "Fluid"
-		},
-		"sidebar": {
-			"title": "Sidebar size",
-			"hint": "Ctrl or Cmd + B collapses and expands the sidebar. It does not apply in the horizontal layout.",
-			"large": "Large",
-			"medium": "Medium",
-			"small": "Small (icons)"
-		},
 		"mode": {
 			"title": "Mode",
 			"light": "Light",
@@ -800,14 +768,6 @@
 			"glass": "Glass",
 			"reduced": "Tinted",
 			"off": "Solid"
-		},
-		"sidebarColors": {
-			"title": "Sidebar colour",
-			"light": "Light",
-			"dark": "Dark",
-			"brand": "Brand",
-			"purple": "Purple",
-			"sky": "Sky"
 		},
 		"palette": {
 			"title": "Colour palette",

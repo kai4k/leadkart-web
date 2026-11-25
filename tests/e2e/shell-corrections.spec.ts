@@ -7,8 +7,7 @@ import { setPrefs } from './helpers/materials';
 /**
  * Shell corrections, asserted on the built app's computed styles and DOM (not on the tokens):
  *
- *   a  the active nav item carries a 3px inline-start indicator bar at 3:1, expanded and collapsed, in every sidebar
- *      colour; its icon and label are the accent text, inactive icons are muted
+ *   a  the current dock app is a trough (shape), named by aria-current, and its label is 4.5:1 on it
  *   c  the legacy Drawer's close button sits at the header's inline-end corner, 24 x 24 at least, with a focus ring
  *   d  avatar initials are not clipped; the command palette input names its listbox
  */
@@ -52,66 +51,57 @@ async function dashboard(page: Page, extra: Record<string, string>) {
 }
 
 /**
- * The selected item is marked by SHAPE (a 3px inline-start bar, 16px tall, at 3:1 on the chip and on the sidebar) as well
- * as tint, in the expanded AND the collapsed sidebar, and the active icon and label are the accent text while inactive
- * icons are muted (fix round F, I1). Solid, so the sidebar and chip composites are exact; the gate proves the glass cases.
+ * The current app in the dock is marked by SHAPE (a trough: a sunken, bordered pill under the pebble) as well as by
+ * name (`aria-current="page"`) and by text colour (the label is the foreground, the others are muted), in both dock
+ * positions and both modes. Solid, so the dock and trough composites are exact; the gate proves the glass cases.
+ * (Successor of the sidebar's indicator-bar test: the bar and the chip are gone with the sidebar.)
  */
-test.describe('a. the active nav item', () => {
-	for (const sidebarColors of ['light', 'dark', 'brand', 'purple', 'sky'])
+test.describe('a. the current dock app', () => {
+	for (const dock of ['bottom', 'side'])
 		for (const mode of ['light', 'dark'])
-			for (const sidebar of ['large', 'small'])
-				test(`${sidebarColors} sidebar, ${mode} page, ${sidebar === 'small' ? 'collapsed' : 'expanded'}: indicator bar, accent icon, aria-current`, async ({
-					page
-				}) => {
-					await dashboard(page, { sidebarColors, mode, sidebar });
-					const link = page.locator('a[aria-current="page"]').first();
-					await expect(link).toHaveAttribute('aria-current', 'page');
-					const m = await link.evaluate((el) => {
-						const btn = (el.closest('[data-active]') ?? el) as HTMLElement;
-						const bar = getComputedStyle(btn, '::before');
-						const cs = getComputedStyle(btn);
-						const root = getComputedStyle(document.documentElement);
-						const icons = [
-							...(btn.closest('[data-slot="sidebar-content"]') ?? document).querySelectorAll(
-								'a svg'
-							)
-						];
-						const activeIcon = btn.querySelector('svg');
-						const inactiveIcon = icons.find((i) => !btn.contains(i));
-						return {
-							content: bar.content,
-							w: bar.width,
-							h: bar.height,
-							barColour: bar.backgroundColor,
-							chip: cs.backgroundColor,
-							weight: cs.fontWeight,
-							sidebar: root.getPropertyValue('--sidebar').trim(),
-							activeIcon: activeIcon ? getComputedStyle(activeIcon).color : '',
-							activeLabel: cs.color,
-							inactiveIcon: inactiveIcon ? getComputedStyle(inactiveIcon).color : ''
-						};
-					});
-					expect(m.content).not.toBe('none');
-					expect(m.w).toBe('3px');
-					expect(m.h).toBe('16px');
-					const lSide = await luminance(page, m.sidebar);
-					const lChip = await luminance(page, m.sidebar, m.chip);
-					const lBar = await luminance(page, m.barColour);
-					test.info().annotations.push({
-						type: 'ratio',
-						description: `${sidebarColors}/${mode}/${sidebar}: bar on sidebar ${ratio(lBar, lSide).toFixed(2)}, bar on chip ${ratio(lBar, lChip).toFixed(2)}, chip on sidebar ${ratio(lChip, lSide).toFixed(2)}`
-					});
-					expect(ratio(lBar, lSide), 'bar on the sidebar').toBeGreaterThanOrEqual(3);
-					expect(ratio(lBar, lChip), 'bar on the chip').toBeGreaterThanOrEqual(3);
-					// the active icon is the accent text; an inactive icon is a different (muted) colour
-					expect(m.activeIcon).toBe(m.activeLabel);
-					expect(m.inactiveIcon).not.toBe(m.activeIcon);
-					if (sidebar === 'large') expect(Number(m.weight)).toBeGreaterThanOrEqual(500);
-					if (sidebar === 'large')
-						expect(
-							ratio(await luminance(page, m.sidebar, m.chip, m.activeLabel), lChip)
-						).toBeGreaterThanOrEqual(4.5);
+			test(`${dock} dock, ${mode} page: a trough, the foreground label, aria-current`, async ({
+				page
+			}) => {
+				await dashboard(page, { dock, mode });
+				const link = page.locator('[data-shell="dock"] a[aria-current="page"]');
+				await expect(link).toHaveCount(1);
+				await expect(link).toHaveAttribute('aria-current', 'page');
+				const m = await link.evaluate((el) => {
+					const cs = getComputedStyle(el);
+					// the app's name: the item's own span (not the pebble, not a count badge)
+					const label = el.querySelector(':scope > span:not([data-app-pebble]):not([data-slot])')!;
+					const other = [...document.querySelectorAll('[data-shell="dock"] a[data-app]')].find(
+						(a) => a !== el
+					)!;
+					const otherLabel = other.querySelector(
+						':scope > span:not([data-app-pebble]):not([data-slot])'
+					)!;
+					return {
+						bar: getComputedStyle(el.closest('nav')!).backgroundColor,
+						trough: cs.backgroundColor,
+						edge: `${cs.borderTopWidth} ${cs.borderTopStyle}`,
+						label: getComputedStyle(label).color,
+						otherLabel: getComputedStyle(otherLabel).color,
+						otherTrough: getComputedStyle(other).backgroundColor
+					};
 				});
+				// the shape: a filled, bordered trough that the other apps do not have
+				expect(m.trough).not.toBe('rgba(0, 0, 0, 0)');
+				expect(m.otherTrough).toBe('rgba(0, 0, 0, 0)');
+				expect(m.edge).toBe('1px solid');
+				// the text: the current label is a different (stronger) colour than a muted one, at 4.5:1 on the trough
+				expect(m.label).not.toBe(m.otherLabel);
+				// Solid: the bar is opaque, the trough is painted over it (it may carry its own alpha)
+				const ratioText = ratio(
+					await luminance(page, m.bar, m.trough),
+					await luminance(page, m.label)
+				);
+				test.info().annotations.push({
+					type: 'ratio',
+					description: `${dock}/${mode}: label on trough ${ratioText.toFixed(2)}`
+				});
+				expect(ratioText, 'label on the trough').toBeGreaterThanOrEqual(4.5);
+			});
 });
 
 test.describe('c. the Add member sheet close button', () => {

@@ -7,9 +7,9 @@ import { TEST_TENANT_ID } from './helpers/fake-jwt';
  * Tier-aware shell smoke tests + auth negative paths.
  *
  *   Positive:
- *     Platform tier  → Dashboard, Tenants, Account
- *     Tenant admin   → Dashboard, Tenant Settings, Team, Roles, Account
- *     Tenant user    → Dashboard, Account
+ *     Platform tier  → Dashboard; the dock has every app (Companies, People ...), Account in the user menu
+ *     Tenant admin   → Dashboard; Team and Settings in the dock, no Companies
+ *     Tenant user    → Dashboard; Home and Settings only
  *   Negative:
  *     Invalid credentials surface a form error, no navigation
  *     Capabilities 500 redirects back to /signin (auth guard bails safe)
@@ -42,12 +42,17 @@ test.describe('Role-aware shell — happy paths', () => {
 		await expect(page.getByText('SuperAdmin', { exact: false })).toBeVisible();
 		await expect(page.getByText('Tenants total')).toBeVisible();
 
-		const sidebar = page.getByRole('navigation', { name: 'Main navigation' });
-		await expect(sidebar.getByRole('link', { name: 'Tenants' })).toBeVisible();
-		await expect(sidebar.getByRole('link', { name: 'Account' })).toBeVisible();
-		// Go gives a platform super user every catalogue name, identity.tenants.view included, so the
-		// operator's own (platform) tenant page is listed too (the old persona held only platform names).
-		await expect(sidebar.getByRole('link', { name: 'Tenant Settings' })).toBeVisible();
+		// the dock (the apps the viewer may open): Go gives a platform super user every catalogue name, so
+		// every app is there, Settings last
+		const dock = page.getByRole('navigation', { name: 'Apps' });
+		await expect(dock.getByRole('link', { name: 'Companies' })).toBeVisible();
+		await expect(dock.getByRole('link', { name: 'People' })).toBeVisible();
+		await expect(dock.getByRole('link', { name: 'Settings' })).toBeVisible();
+		await expect(dock.getByRole('link')).toHaveCount(8);
+		expect(await dock.getByRole('link').last().getAttribute('data-app')).toBe('settings');
+		// Account is in the user menu now
+		await page.getByRole('button', { name: 'User menu' }).click();
+		await expect(page.getByRole('menuitem', { name: 'Account & Security' })).toBeVisible();
 	});
 
 	test('Tenant Admin sees Tenant Dashboard + admin nav', async ({ page }) => {
@@ -55,11 +60,11 @@ test.describe('Role-aware shell — happy paths', () => {
 
 		await expect(page.getByRole('heading', { level: 1, name: 'Tenant Dashboard' })).toBeVisible();
 
-		const sidebar = page.getByRole('navigation', { name: 'Main navigation' });
-		await expect(sidebar.getByRole('link', { name: 'Tenant Settings' })).toBeVisible();
-		await expect(sidebar.getByRole('link', { name: 'Team' })).toBeVisible();
-		await expect(sidebar.getByRole('link', { name: 'Roles' })).toBeVisible();
-		await expect(sidebar.getByRole('link', { name: 'Tenants' })).toHaveCount(0);
+		const dock = page.getByRole('navigation', { name: 'Apps' });
+		await expect(dock.getByRole('link', { name: 'Settings' })).toBeVisible();
+		await expect(dock.getByRole('link', { name: 'Team' })).toBeVisible();
+		await expect(dock.getByRole('link', { name: 'Companies' })).toHaveCount(0);
+		await expect(dock.getByRole('link', { name: 'People' })).toHaveCount(0);
 	});
 
 	test('Tenant User sees My Dashboard + minimal nav', async ({ page }) => {
@@ -67,16 +72,21 @@ test.describe('Role-aware shell — happy paths', () => {
 
 		await expect(page.getByRole('heading', { level: 1, name: 'My Dashboard' })).toBeVisible();
 
-		const sidebar = page.getByRole('navigation', { name: 'Main navigation' });
-		await expect(sidebar.getByRole('link', { name: 'Account' })).toBeVisible();
-		await expect(sidebar.getByRole('link', { name: 'Tenant Settings' })).toHaveCount(0);
-		await expect(sidebar.getByRole('link', { name: 'Tenants' })).toHaveCount(0);
+		// a new member: Home and Settings, two pebbles, nothing else
+		const dock = page.getByRole('navigation', { name: 'Apps' });
+		await expect(dock.getByRole('link')).toHaveCount(2);
+		await expect(dock.getByRole('link', { name: 'Home' })).toBeVisible();
+		await expect(dock.getByRole('link', { name: 'Settings' })).toBeVisible();
+		await expect(dock.getByRole('link', { name: 'Team' })).toHaveCount(0);
+		await expect(dock.getByRole('link', { name: 'Companies' })).toHaveCount(0);
+		await page.getByRole('button', { name: 'User menu' }).click();
+		await expect(page.getByRole('menuitem', { name: 'Account & Security' })).toBeVisible();
 	});
 
-	test('First-paint capabilities: no skeleton, nav renders immediately', async ({ page }) => {
+	test('First-paint capabilities: no skeleton, the dock renders immediately', async ({ page }) => {
 		await signInAsTier(page, { tier: 'platform-super' });
-		const sidebar = page.getByRole('navigation', { name: 'Main navigation' });
-		await expect(sidebar.getByRole('link', { name: 'Tenants' })).toBeVisible({ timeout: 100 });
+		const dock = page.getByRole('navigation', { name: 'Apps' });
+		await expect(dock.getByRole('link', { name: 'Companies' })).toBeVisible({ timeout: 100 });
 	});
 
 	test('No tenant identifier in user-facing URL after sign-in', async ({ page }) => {

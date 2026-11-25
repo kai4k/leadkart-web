@@ -113,8 +113,6 @@
 		"--sidebar-accent": "color(srgb 0.251058 0.202139 0.636639 / 0.12)",
 		"--sidebar-accent-foreground": "oklab(0.410328 0.0321937 -0.167494)",
 		"--sidebar-border": "oklch(0.928 0.006 264.531)",
-		"--sidebar-brand-capsule": "oklch(0.6227 0.1133 209.08)",
-		"--sidebar-brand-frame": "oklch(0.5004 0.208 280.88)",
 		"--sidebar-foreground": "oklch(0.42 0.02 250)",
 		"--sidebar-icon": "oklch(0.42 0.02 250)",
 		"--sidebar-indicator": "oklab(0.410328 0.0321937 -0.167494)",

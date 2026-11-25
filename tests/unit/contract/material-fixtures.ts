@@ -8,8 +8,7 @@ import {
 export const pair = (over: object = {}) => ({ fg: 'fg', bg: 'bg', min: 4.5, label: 'p', ...over });
 
 export const FIXED_AXES = {
-	palette: ['iris'],
-	sidebarColors: ['light']
+	palette: ['iris']
 };
 export const base = (
 	extra = '',
@@ -42,6 +41,5 @@ export const propsFor = (css: string, transparency: string, mode = 'light') =>
 	propertiesFor(parseRules(css, 'f.css').rules, {
 		palette: 'iris',
 		mode,
-		sidebarColors: 'light',
 		transparency
 	});

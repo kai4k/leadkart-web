@@ -22,7 +22,7 @@ import {
 } from '../../../scripts/arch/lib/material-bound.mjs';
 import { base, gate, layer, pair, propsFor } from './material-fixtures.ts';
 
-// the real gate resolves 120 combinations x every pair and layer: slow on a loaded runner
+// the real gate resolves 24 combinations x every pair and layer: slow on a loaded runner
 vi.setConfig({ testTimeout: 30_000 });
 
 type Corner = { side: string; color: { r: number; g: number; b: number } };
@@ -280,31 +280,17 @@ describe('fix round D: the utilities and the gate describe the same surfaces (it
 		}
 	});
 
-	it('the pattern topbar scope gates the tokens a material bar would otherwise leak into the band (pattern topbar)', () => {
-		const scoped = (PAIRS as Array<{ fg: string; bg: string; scope?: unknown }>).filter(
-			(p) => p.scope
-		);
-		for (const [fg, bg] of [
-			['subtle-foreground', 'primary'],
-			['primary-indicator', 'primary'],
-			['foreground', 'input-fill']
-		])
-			expect(
-				scoped.some((p) => p.fg === fg && p.bg === bg),
-				`${fg} on ${bg}`
-			).toBe(true);
+	it('the pattern topbar band is retired with the navigation-style axis: no scoped pair, no band rule, the bar is one glass capsule', () => {
+		// successor of "the pattern topbar scope gates the tokens a material bar would otherwise leak into the band"
+		const scoped = (PAIRS as Array<{ scope?: unknown }>).filter((p) => p.scope);
+		expect(scoped).toEqual([]);
 		const layouts = readFileSync('src/styles/theme/layouts.css', 'utf8');
-		const band = /\[data-shell='topbar'\] \{([^}]*)\}/.exec(
-			layouts.slice(layouts.indexOf("[data-nav-type='pattern']"))
-		)![1];
-		for (const d of [
-			'backdrop-filter: none',
-			'box-shadow: none',
-			'--subtle-foreground',
-			'--primary-indicator',
-			'--input-fill'
-		])
-			expect(band, d).toContain(d);
+		expect(layouts).not.toContain('data-nav-type');
+		expect(layouts).not.toContain('--primary-foreground');
+		const bar = /\[data-shell='topbar'\] \{([^}]*)\}/.exec(layouts)![1];
+		// placement only: the bar's look (glass) is the `material-bar` utility, never re-declared here
+		expect(bar).not.toContain('background');
+		expect(bar).not.toContain('backdrop-filter');
 	});
 });
 
@@ -330,8 +316,7 @@ describe('fix round D (GD21): the logo keeps its own colours, with its own floor
 			layers: MATERIAL_LAYERS as never,
 			axes: {
 				...AXES,
-				palette: ['iris'],
-				sidebarColors: ['light']
+				palette: ['iris']
 			} as never
 		}).problems as string[];
 

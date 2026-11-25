@@ -213,13 +213,3 @@
 	--neutral-default-900: oklch(20.8% 0.042 265.755);
 	--neutral-default-950: oklch(12.9% 0.042 264.695);
 }
-
-/* What each SIDEBAR colour looks like, independent of the selected one: the customizer's swatches
-   and semantic.css's dark / purple / sky sidebar blocks read these (one value, two uses). Removed
-   with the sidebar. */
-:root {
-	--swatch-sidebar-light: oklch(1 0 0);
-	--swatch-sidebar-dark: oklch(0.278 0.033 256.848);
-	--swatch-sidebar-purple: oklch(0.291 0.149 302.717);
-	--swatch-sidebar-sky: oklch(0.391 0.09 240.876);
-}

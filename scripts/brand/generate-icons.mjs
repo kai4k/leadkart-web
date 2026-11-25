@@ -42,7 +42,7 @@ export function readTokens(root = REPO) {
 		});
 		all = all.concat(rules.map((r, i) => ({ ...r, order: all.length + i })));
 	}
-	const combo = { palette: 'iris', mode: 'light', sidebarColors: 'light', transparency: 'glass' };
+	const combo = { palette: 'iris', mode: 'light', transparency: 'glass' };
 	const props = propertiesFor(all, combo);
 	const color = (name) => resolveColor(name, props, 'light');
 	const hex = (c) => formatHex(clampRgb(c)).toUpperCase();

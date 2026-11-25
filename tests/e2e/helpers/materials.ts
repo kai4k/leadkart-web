@@ -28,13 +28,16 @@ export async function countFilteredLayers(page: Page): Promise<{
 		}
 		const vw = window.innerWidth;
 		const vh = window.innerHeight;
+		// The shell's screen IS the page's scroller (the desk is fixed, so the document never scrolls): it plays the
+		// part the viewport used to, and is not a "scroll container inside the page" in the sense of the budget.
 		const scrollers = [...document.querySelectorAll('*')].filter((e) => {
 			const cs = getComputedStyle(e);
 			return (
 				/(auto|scroll)/.test(cs.overflowY) &&
 				e.scrollHeight > e.clientHeight + 1 &&
 				e !== document.body &&
-				e !== document.documentElement
+				e !== document.documentElement &&
+				e.getAttribute('data-shell') !== 'screen'
 			);
 		});
 		const overlap = (a: DOMRect, b: DOMRect) =>
@@ -55,7 +58,11 @@ export async function countFilteredLayers(page: Page): Promise<{
 			const overAScroller = scrollers.some(
 				(sc) => !sc.contains(el) && overlap(r, sc.getBoundingClientRect()) > 0
 			);
-			if (pos === 'fixed' || pos === 'sticky' || overAScroller) overScroll++;
+			// the shell's furniture (the bar, the dock, the tab bar) is absolute inside the fixed desk: it is what
+			// `fixed` was before, and it frames the moving screen, so it counts as over moving content
+			const furniture =
+				el.closest('[data-shell="topbar"], [data-shell="dock"], [data-shell="tabbar"]') !== null;
+			if (pos === 'fixed' || pos === 'sticky' || furniture || overAScroller) overScroll++;
 			if (scrollers.some((sc) => sc.contains(el))) insideScroller.push(name(el));
 		}
 		return {
@@ -103,13 +110,8 @@ export const prefs = (extra: Record<string, string>) =>
 	b64url(
 		JSON.stringify({
 			v: 2,
-			layout: 'vertical',
-			navType: 'default',
-			contentWidth: 'default',
-			sidebar: 'large',
 			mode: 'light',
 			palette: 'iris',
-			sidebarColors: 'light',
 			dock: 'bottom',
 			autoHideDock: 'off',
 			density: 'comfortable',
@@ -213,8 +215,11 @@ export const opaque = (p: Paint, what: string) => {
 	expect(p.alpha, `${what} fill alpha`).toBe(1);
 };
 
-/** Opens the user menu, the command palette (a dialog) or the customizer (a sheet) and returns its content. */
-export async function overlay(page: Page, kind: 'menu' | 'dialog' | 'sheet') {
+/**
+ * Opens the user menu, the command palette (a dialog) or the Look and feel panel (a milk dialog, from the user
+ * menu) and returns its content.
+ */
+export async function overlay(page: Page, kind: 'menu' | 'dialog' | 'look') {
 	if (kind === 'menu') {
 		await page.getByRole('button', { name: 'User menu' }).click();
 		const m = page.locator('[data-slot="dropdown-menu-content"]');
@@ -227,8 +232,13 @@ export async function overlay(page: Page, kind: 'menu' | 'dialog' | 'sheet') {
 		await expect(d).toBeVisible();
 		return d;
 	}
-	await page.getByRole('button', { name: 'Open theme settings' }).click();
-	const s = page.locator('[data-slot="sheet-content"]');
-	await expect(s).toBeVisible();
-	return s;
+	await openLookAndFeel(page);
+	return page.getByRole('dialog', { name: 'Look and feel' });
+}
+
+/** The user menu's "Look and feel…" entry (the phone's is in the tab bar's More sheet). */
+export async function openLookAndFeel(page: Page) {
+	await page.getByRole('button', { name: 'User menu' }).click();
+	await page.getByRole('menuitem', { name: 'Look and feel…' }).click();
+	await expect(page.getByRole('dialog', { name: 'Look and feel' })).toBeVisible();
 }

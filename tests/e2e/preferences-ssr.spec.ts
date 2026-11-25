@@ -1,6 +1,7 @@
 import { expect, test } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { openLookAndFeel } from './helpers/materials';
 
 /**
  * Display preferences live in the `lk_ui` cookie and are written onto <html> by the server, so the
@@ -14,16 +15,11 @@ const b64url = (s: string) =>
 		.replaceAll('/', '_')
 		.replace(/=+$/, '');
 
-const SEMIBOX_DARK = b64url(
+const SIDE_DARK = b64url(
 	JSON.stringify({
 		v: 2,
-		layout: 'semibox',
-		navType: 'default',
-		contentWidth: 'default',
-		sidebar: 'large',
 		mode: 'dark',
 		palette: 'coral',
-		sidebarColors: 'light',
 		dock: 'side',
 		autoHideDock: 'on',
 		density: 'compact'
@@ -42,10 +38,9 @@ test.describe('preferences at SSR', () => {
 	test('the cookie is rendered onto <html> in the raw response', async ({ page }) => {
 		await page
 			.context()
-			.addCookies([{ name: 'lk_ui', value: SEMIBOX_DARK, url: 'http://localhost:4173' }]);
+			.addCookies([{ name: 'lk_ui', value: SIDE_DARK, url: 'http://localhost:4173' }]);
 		const res = await page.request.get('/signin');
 		const tag = htmlTag(await res.text());
-		expect(tag).toContain('data-layout="semibox"');
 		expect(tag).toContain('data-mode="dark"');
 		expect(tag).toContain('data-palette="coral"');
 		expect(tag).toContain('data-dock="side"');
@@ -55,6 +50,9 @@ test.describe('preferences at SSR', () => {
 		expect(tag).toContain('data-transparency="glass"');
 		expect(tag).not.toContain('data-colors');
 		expect(tag).not.toContain('data-dark-palette');
+		// the five Domiex layout axes are gone: nothing for them reaches <html>
+		for (const gone of ['data-layout', 'data-nav-type', 'data-content-width', 'data-sidebar'])
+			expect(tag, gone).not.toContain(gone);
 	});
 
 	test('no cookie renders the Pebble World defaults: palette iris, dock bottom', async ({
@@ -69,7 +67,8 @@ test.describe('preferences at SSR', () => {
 
 	for (const [name, stale] of [
 		['a v1 cookie', { v: 1, layout: 'horizontal', colors: 'teal', mode: 'dark' }],
-		['a removed layout value', { v: 2, layout: 'sideways', mode: 'dark' }],
+		['a removed layout axis', { v: 2, layout: 'sideways', navType: 'pattern', mode: 'dark' }],
+		['a removed sidebar axis', { v: 2, sidebar: 'small', sidebarColors: 'sky', mode: 'dark' }],
 		['a removed colour axis value', { v: 2, colors: 'teal', palette: 'teal', mode: 'dark' }],
 		['the removed black-white mode', { v: 2, mode: 'black-white', palette: 'ocean' }]
 	] as const) {
@@ -92,16 +91,15 @@ test.describe('preferences at SSR', () => {
 			const palette = 'palette' in kept && kept.palette === 'ocean' ? 'ocean' : 'iris';
 			expect(tag).toContain(`data-mode="${mode}"`);
 			expect(tag).toContain(`data-palette="${palette}"`);
-			expect(tag).toContain('data-layout="vertical"');
+			expect(tag).toContain('data-dock="bottom"');
+			expect(tag).not.toContain('data-layout');
 			expect(tag).not.toContain('data-colors');
 			expect(tag).not.toContain('black-white');
 		});
 	}
 
 	test('transparency "off" in the cookie is rendered onto <html>', async ({ page }) => {
-		const off = b64url(
-			JSON.stringify({ v: 2, layout: 'vertical', mode: 'light', transparency: 'off' })
-		);
+		const off = b64url(JSON.stringify({ v: 2, mode: 'light', transparency: 'off' }));
 		await page.context().addCookies([{ name: 'lk_ui', value: off, url: 'http://localhost:4173' }]);
 		const tag = htmlTag(await (await page.request.get('/signin')).text());
 		expect(tag).toContain('data-transparency="off"');
@@ -130,7 +128,7 @@ test.describe('preferences at SSR', () => {
 		]);
 		const body = await (await page.request.get('/signin')).text();
 		const tag = htmlTag(body);
-		expect(tag).toContain('data-layout="vertical"');
+		expect(tag).toContain('data-dock="bottom"');
 		expect(tag).toContain('data-mode="light"');
 		expect(body).not.toContain('alert(1)');
 	});
@@ -148,18 +146,18 @@ test.describe('preferences at SSR', () => {
 		}
 	});
 
-	test('picking Fluid in the customiser is rendered by the server on the next request', async ({
+	test('picking Compact in Look and feel is rendered by the server on the next request', async ({
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
 		await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
-		await page.getByRole('button', { name: 'Open theme settings' }).click();
+		await openLookAndFeel(page);
 		await page
-			.getByRole('radiogroup', { name: 'Content width' })
-			.getByRole('radio', { name: 'Fluid' })
+			.getByRole('radiogroup', { name: 'Density' })
+			.getByRole('radio', { name: 'Compact' })
 			.click();
 		const body = await (await page.request.get('/dashboard')).text();
-		expect(htmlTag(body)).toContain('data-content-width="fluid"');
+		expect(htmlTag(body)).toContain('data-density="compact"');
 	});
 });
 
@@ -179,7 +177,7 @@ test.describe('color-scheme opt-out', () => {
 		['dark', 'dark']
 	] as const) {
 		test(`mode=${mode} computes color-scheme "${expected}"`, async ({ page }) => {
-			const cookie = b64url(JSON.stringify({ v: 2, layout: 'vertical', mode }));
+			const cookie = b64url(JSON.stringify({ v: 2, mode }));
 			await page
 				.context()
 				.addCookies([{ name: 'lk_ui', value: cookie, url: 'http://localhost:4173' }]);

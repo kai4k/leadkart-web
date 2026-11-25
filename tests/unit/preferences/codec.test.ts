@@ -16,13 +16,8 @@ describe('preferences codec', () => {
 	});
 	it('round-trips every axis', () => {
 		const p = {
-			layout: 'semibox',
-			navType: 'floating',
-			contentWidth: 'fluid',
-			sidebar: 'small',
 			mode: 'dark',
 			palette: 'emerald',
-			sidebarColors: 'sky',
 			dock: 'side',
 			autoHideDock: 'on',
 			density: 'compact',
@@ -30,23 +25,37 @@ describe('preferences codec', () => {
 		} as const;
 		expect(decodePreferences(encodePreferences(p))).toEqual(p);
 	});
-	it('stays under 340 bytes for the longest values, well inside the 400-character decode cap', () => {
+	it('stays under 240 bytes for the longest values, well inside the 400-character decode cap', () => {
 		const p = {
-			layout: 'horizontal',
-			navType: 'floating',
-			contentWidth: 'default',
-			sidebar: 'medium',
 			mode: 'auto',
 			palette: 'emerald',
-			sidebarColors: 'purple',
 			dock: 'bottom',
 			autoHideDock: 'off',
 			density: 'comfortable',
 			transparency: 'reduced'
 		} as const;
-		// 11 axes (the five layout axes leave with the sidebar); the decoder rejects anything over 400
-		expect(`lk_ui=${encodePreferences(p)}`.length).toBeLessThanOrEqual(340);
+		// 6 axes (the five Domiex layout axes are gone); the decoder rejects anything over 400
+		expect(`lk_ui=${encodePreferences(p)}`.length).toBeLessThanOrEqual(240);
 		expect(encodePreferences(p).length).toBeLessThan(400);
+	});
+	it('a stale v2 cookie carrying removed axes decodes the six axes and writes no removed attribute', () => {
+		const stale = v2({
+			layout: 'horizontal',
+			navType: 'pattern',
+			contentWidth: 'fluid',
+			sidebar: 'small',
+			sidebarColors: 'sky',
+			colors: 'teal',
+			mode: 'black-white',
+			palette: 'coral',
+			dock: 'side'
+		});
+		const decoded = decodePreferences(stale);
+		expect(decoded).toEqual({ ...DEFAULT_PREFERENCES, palette: 'coral', dock: 'side' });
+		expect(Object.keys(decoded).sort()).toEqual(Object.keys(DEFAULT_PREFERENCES).sort());
+		const attrs = htmlAttributes(decoded);
+		for (const gone of ['data-layout', 'data-nav-type', 'data-content-width', 'data-sidebar'])
+			expect(attrs).not.toContain(gone);
 	});
 	it('decodes a v1 cookie to defaults', () => {
 		const v1 = b64(JSON.stringify({ v: 1, colors: 'teal', mode: 'dark' }));
@@ -92,8 +101,7 @@ describe('preferences codec', () => {
 	it('htmlAttributes writes data-palette, data-dock, data-dock-autohide, data-density and no data-colors/data-dark-palette', () => {
 		const attrs = htmlAttributes(DEFAULT_PREFERENCES);
 		expect(attrs).toBe(
-			'data-layout="vertical" data-nav-type="default" data-content-width="default" data-sidebar="large" ' +
-				'data-mode="light" data-palette="iris" data-sidebar-colors="light" data-dock="bottom" ' +
+			'data-palette="iris" data-mode="light" data-dock="bottom" ' +
 				'data-dock-autohide="off" data-density="comfortable" data-transparency="glass"'
 		);
 		expect(attrs).not.toContain('data-colors');
@@ -111,13 +119,13 @@ describe('preferences codec', () => {
 	});
 	it('a v2 cookie written before a field existed decodes that field to its default', () => {
 		const old = v2({
-			layout: 'semibox',
+			dock: 'side',
 			mode: 'dark',
 			palette: 'coral'
 		});
 		expect(decodePreferences(old)).toEqual({
 			...DEFAULT_PREFERENCES,
-			layout: 'semibox',
+			dock: 'side',
 			mode: 'dark',
 			palette: 'coral'
 		});
@@ -146,13 +154,8 @@ describe('preferences codec', () => {
 		const hostile = ['"><script>alert(1)</script>', 'a b', "x' onload='1", '\u0000', 'DARK '];
 		for (const h of hostile) {
 			const raw = v2({
-				layout: h,
-				navType: h,
-				contentWidth: h,
-				sidebar: h,
 				mode: h,
 				palette: h,
-				sidebarColors: h,
 				dock: h,
 				autoHideDock: h,
 				density: h,
@@ -162,7 +165,7 @@ describe('preferences codec', () => {
 			expect(decoded).toEqual(DEFAULT_PREFERENCES);
 			const attrs = htmlAttributes(decoded);
 			expect(attrs).not.toMatch(/[<>']/);
-			expect(attrs.match(/="/g)).toHaveLength(11);
+			expect(attrs.match(/="/g)).toHaveLength(6);
 		}
 	});
 });

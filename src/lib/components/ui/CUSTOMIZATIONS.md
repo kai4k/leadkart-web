@@ -62,8 +62,6 @@ bottom-right`, `richColors`, `closeButton`, token classes only; icons via `#lib/
   `ring-foreground/10` is `ring-border`; the dropdown's destructive hover is `bg-destructive-soft`.
 - Duplicate imports from one module are merged (eslint `no-duplicate-imports`).
 
-- `sidebar/context.svelte.ts` + `sidebar-provider.svelte`: `shortcutEnabled` (false in the horizontal layout), and Ctrl/Cmd+B is ignored when typed into a field or while a dialog/sheet is open. The mobile query is `width < 64rem` (rem, like the CSS).
-
 ## Not generated (LeadKart composites, plan L16)
 
 `AuthCard`, `AppPebble` (the one app pebble: an app's icon or the brand mark on `material-pebble`), `BrandMark` (the LK "Two Cuts" monogram drawn inline: L = `--primary`, K = `--brand-2`; optional outlined `BrandWordmark` beside it), `BrandIcon` (the brand `AppPebble` with the mark), `ConfirmDialog`, `CopyButton`, `DescriptionList`, `EmptyState`, `StatCard`,
@@ -192,35 +190,11 @@ Other: opaque hover `bg-accent`. Contrast pairs the cells rely on are in `check-
 `primary-foreground` on `primary` (selected, range ends), `accent-foreground` on `accent` (today),
 `muted-foreground` on `popover` and `accent` (weekday heads, outside days).
 
-## sidebar (Task 10)
+## sidebar (retired)
 
-Regenerated from the same CLI run (`add sidebar`; it also brings `hooks/is-mobile`, whose registry
-dependencies tooltip, skeleton, separator, button, input and sheet are ours already and were not
-copied). `tailwind-variants` in `sidebar-menu-button` became `cva` (normaliser), icons go through
-`#lib/icons`. Hand edits on top of the normaliser output:
-
-- `context.svelte.ts`: `class SidebarState` is the factory `createSidebarState(props)` (getters over
-  local `$state` / `$derived`; `check-no-class-stores`). It also closes the mobile sheet when the
-  viewport grows past `lg` (the effect the old AppShell had), so the sheet does not reopen on the way back.
-- `hooks/is-mobile.svelte.ts`: `class IsMobile` is `createIsMobile(breakpoint = 1024)`, `lg` not `md`.
-- `constants.ts`: the widths and the `sidebar_state` cookie constants are gone (widths are
-  `styles/theme/layouts.css`; the open state is the `sidebar` preference in `lk_ui`).
-- `sidebar-provider.svelte`: no `document.cookie` write, no inline `--sidebar-width*` style;
-  `open` / `onOpenChange` are controlled by AppShell (`open = prefs.sidebar !== 'small'`).
-- `sidebar.svelte`: every `md:` is `lg:`; no in-flow gap element (the page is offset by
-  `--shell-content-start`); the fixed container is `top-[max(var(--shell-sidebar-top),var(--safe-top))]
-bottom-(--shell-sidebar-bottom) start-(--shell-sidebar-start)` at `z-(--z-sticky)`; the border (and
-  the semibox radius) sit on the inner pane; the mobile Sheet is named (`common.navigation`, hidden
-  title), keeps the Sheet's visible, named Close (touch users have no Escape; fix round B), starts below
-  `--safe-top` (`pt-(--safe-top)`) and has `--sidebar-width-mobile` width.
-- `sidebar-menu-button.svelte`: the tooltip's `side` is `inlineEndSide()` (`utils/direction.ts`: right in
-  LTR, left in RTL; bits-ui's side is physical). The tooltip exists only while the sidebar is icon-only and not in the
-  sheet. A tooltip that stays open on a focused expanded item is a dismissible layer and took the first
-  Escape away from the sheet.
-- `sidebar-trigger.svelte`: `aria-expanded`, localised name (`shell.toggleSidebar`, prop `label`),
-  icon from `#lib/icons`.
-- `sidebar-rail.svelte` deleted (the toggle is the one control; a drag rail has no preference to write).
-- Everything else is unchanged. Call sites override the item look through `class` (NavItem).
+The shadcn sidebar block (`ui/sidebar`, its `hooks/is-mobile`, the `sidebar` and `sidebarColors`
+preferences) was deleted with the Pebble World shell: the dock and the phone tab bar are the navigation
+(`layouts/Dock.svelte`, `layouts/TabBar.svelte`). Nothing in the app imports it any more.
 
 ## bits-ui boundary
 
@@ -246,7 +220,7 @@ components, features, layouts and routes compose these files. The form Combobox 
 `radio-group/radio-group-tile.svelte` is a LeadKart addition: the same bits-ui `RadioGroup.Item` (roving
 focus, `aria-checked`, Space/Enter) rendered as a whole tile (a preview plus its label) instead of a
 circle. It carries only the layout and the focus ring; the checked look is the caller's
-(`group-aria-checked/tile:`), because the tile's content decides it. Used by the ThemeCustomizer
+(`group-aria-checked/tile:`), because the tile's content decides it. Used by the Look and feel panel
 (`layouts/CustomizerTile.svelte`); the regenerated circle `Item` is unchanged.
 
 ## Primary roles (plan G1)
@@ -286,9 +260,7 @@ Hand edit, recorded: `sonner/sonner.svelte`. The neutral toast is `not-data-[typ
 
 ## Shell on materials (plan G6)
 
-Hand edit, recorded: `sidebar/sidebar.svelte`. The desktop `[data-slot=sidebar-inner]` and the mobile `Sheet.Content` are `material-sidebar` (the sidebar colour as glass; five sidebar colours are five tinted glasses). The inner element lost `bg-sidebar` and its `border-e` / `border-s` / semibox `border` classes (the material's edge replaces them); the floating variant keeps its radius. The mobile sheet's `material-sidebar` replaces the `material-milk` the sheet content carries (`cn()` treats the material utilities as one class group). `collapsible="none"` keeps its opaque `bg-sidebar`.
-
-`sidebar/sidebar-menu-button.svelte` is unchanged: the active and hover fill is already the opaque `sidebar-accent` with `sidebar-accent-foreground` and `font-medium`.
+(The `sidebar/sidebar.svelte` hand edit recorded here went with the sidebar block; the `material-sidebar` utilities stay in `utilities.css` until the materials are next audited.)
 
 ## Shape language (plan G7)
 

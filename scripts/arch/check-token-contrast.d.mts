@@ -12,7 +12,6 @@ export interface Pair {
 export interface Axes {
 	palette: string[];
 	mode: string[];
-	sidebarColors: string[];
 	transparency?: string[];
 }
 export interface Rule {
@@ -59,7 +58,6 @@ export function checkCss(
 ): CheckResult;
 export function check(): CheckResult;
 export function themeFiles(root?: string): string[];
-export const PATTERN_TOPBAR: { selector: string; attrs: Record<string, string> };
 export const UNGATED_THEME_FILES: string[];
 export interface MaterialLayer {
 	layer: string;

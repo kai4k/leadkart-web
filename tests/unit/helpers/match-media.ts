@@ -1,7 +1,7 @@
 /**
  * A controllable `window.matchMedia` for jsdom (which has none): `setViewportWidth(px)` flips every
  * `(min-width)` / `(max-width)` query and dispatches a real `change` event on the ones that flipped.
- * Svelte's `MediaQuery` (the sidebar's `createIsMobile`) listens to exactly that.
+ * Svelte's `MediaQuery` listens to exactly that.
  */
 interface Query {
 	text: string;

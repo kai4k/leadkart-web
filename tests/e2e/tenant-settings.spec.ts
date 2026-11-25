@@ -140,7 +140,7 @@ test.describe('Tenant settings — negative', () => {
 	});
 });
 
-// Note: /settings/tenant has no page-level tier guard — the Sidebar
-// only surfaces the link to tenant-admin tier. Pages enforce at action
+// Note: /settings/tenant has no page-level tier guard — the Dock
+// only surfaces the Settings app to tenant-admin tier. Pages enforce at action
 // time (PATCH would 403 from Go). This matches the FAANG canon noted
 // in nav.ts and ADR 0036 — nav is the shell, not a permission audit.

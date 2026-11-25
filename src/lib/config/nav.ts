@@ -255,7 +255,7 @@ export function canSee(caps: Caps, route: NavRoute, inTenantContext = false): bo
 	return contextMatches(route, inTenantContext) && meetsAccess(caps, route, inTenantContext);
 }
 
-export interface VisibleNavItem {
+interface VisibleNavItem {
 	key: NavRouteKey;
 	href: ResolvedPathname;
 	label: string;
@@ -279,18 +279,8 @@ export function visibleNav(caps: Caps, inTenantContext = false): VisibleNavSecti
 }
 
 /**
- * The navigation the SHELL renders (the sidebar and the horizontal nav both call this, so they cannot
- * disagree): everything the caller may see, except the operator scope tree, which the scope layout
- * shows as its own tabs (listing it here too would duplicate every link).
- */
-export function shellNav(caps: Caps, inTenantContext = false): VisibleNavSection[] {
-	return visibleNav(caps, inTenantContext).filter((s) => s.id !== 'tenantContext');
-}
-
-/**
  * Is `href` the current page or an ancestor of it? An exact match or a `${href}/` prefix, so `/leads`
- * is active for `/leads/1` but not for `/leads-archive` (the one matcher the sidebar, the horizontal
- * nav and the operator scope tabs share).
+ * is active for `/leads/1` but not for `/leads-archive` (the one matcher the section tabs use).
  */
 export function isNavActive(pathname: string, href: string): boolean {
 	return pathname === href || pathname.startsWith(`${href}/`);

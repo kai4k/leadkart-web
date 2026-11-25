@@ -3,7 +3,7 @@
  * Token contrast gate.
  *
  * Resolves the semantic tokens in src/styles/theme/{palettes,semantic}.css for EVERY combination
- * of palette (4) x mode (light, dark) x sidebar colours (5) x transparency (3) = 120, and checks
+ * of palette (4) x mode (light, dark) x transparency (3) = 24, and checks
  * WCAG 2.2 AA contrast on the pairs the UI promises: 4.5:1 for text, 3:1 for UI boundaries and
  * focus rings.
  *
@@ -49,18 +49,10 @@ export function themeFiles(root = ROOT) {
  */
 export const UNGATED_THEME_FILES = ['src/styles/theme/materials-fallbacks.css'];
 
-/** The pattern topbar re-declares tokens on the topbar (layouts.css); its pairs resolve inside that scope. */
-export const PATTERN_TOPBAR = {
-	selector: "[data-shell='topbar']",
-	attrs: { 'data-nav-type': 'pattern' }
-};
-
 export const AXES = {
 	palette: ['iris', 'ocean', 'coral', 'emerald'],
 	// `auto` is light or dark by the OS, so it is covered by those two
 	mode: ['light', 'dark'],
-	// removed with the sidebar (the OS shell has none)
-	sidebarColors: ['light', 'dark', 'brand', 'purple', 'sky'],
 	// the Transparency preference: `glass` is the default (no attribute rule), `reduced` and `off` re-declare
 	// the material fills in materials.css
 	transparency: ['glass', 'reduced', 'off']
@@ -68,7 +60,6 @@ export const AXES = {
 const ATTRIBUTE_FOR = {
 	palette: 'data-palette',
 	mode: 'data-mode',
-	sidebarColors: 'data-sidebar-colors',
 	transparency: 'data-transparency'
 };
 
@@ -85,7 +76,7 @@ const UI = 3;
  * The active nav item's tinted capsule is a SUPPORTING cue (the 3px inline-start indicator bar is the shape cue, gated as a
  * 3:1 mark). The capsule is translucent, so it is gated where it is painted: against each sidebar layer's glass composite,
  * over every backdrop, never token against token. A tint carries no information alone, so the floor is not a control
- * boundary's 3:1: CHIP_FLOOR is the smallest value that is plainly visible on every sidebar colour (light and sky included).
+ * boundary's 3:1: CHIP_FLOOR is the smallest value that is plainly visible on the (light) sidebar token.
  */
 const CHIP_FLOOR = 1.1;
 const LOGO_CAPSULE = 1.6;
@@ -178,9 +169,6 @@ const RAW_PAIRS = [
 	['sidebar-indicator', 'sidebar-accent', UI, { over: 'sidebar', note: 'indicator on the chip' }],
 	['sidebar-ring', 'sidebar', UI],
 	['sidebar-icon', 'sidebar', UI, { note: 'nav icons (accent on the light sidebar)' }],
-	['sidebar-brand-frame', 'sidebar', UI, { note: 'logo frame on the sidebar' }],
-	['sidebar-brand-capsule', 'sidebar', LOGO_CAPSULE, { note: 'logo accent on the sidebar' }],
-	['sidebar-brand-capsule', 'sidebar-brand-frame', LOGO_TWO_TONE, { note: 'logo: two tones' }],
 	// fix round A: the indicators and fills the review found ungated. `note` names the use; several
 	// of these re-check a value another pair already covers, on purpose, so the use is on record.
 	['ring', 'popover', UI, { note: 'highlighted list item bar' }],
@@ -195,45 +183,9 @@ const RAW_PAIRS = [
 	...STATUS.map((s) => ['foreground', `${s}-soft`, TEXT, { note: 'toast text' }]),
 	['foreground', 'destructive-soft', TEXT, { note: 'toast text' }],
 	// Tasks 12-14: the topbar, the context banners and the pages' headers. Most re-check a pair above on
-	// purpose, so each use is on record; the pattern topbar's fills are opaque tokens (never a mix with
-	// transparent) so they resolve here: `--muted`/`--accent`/`--border` are `primary-hover` on that
-	// topbar, its text and focus ring are `primary-foreground`, painted on the `primary` band.
+	// purpose, so each use is on record.
 	['foreground', 'warning-soft', TEXT, { note: 'tenant context banner text' }],
 	['foreground', 'destructive-soft', TEXT, { note: 'impersonation banner text' }],
-	['primary-foreground', 'primary', TEXT, { note: 'pattern topbar: text and icons on the band' }],
-	['primary-foreground', 'primary-hover', TEXT, { note: 'pattern topbar: search fill, hover' }],
-	['primary-foreground', 'primary', UI, { note: 'pattern topbar: focus ring on the band' }],
-	// the same topbar through its OWN scoped re-declarations (layouts.css): what the topbar's
-	// `text-foreground`, `text-muted-foreground`, `bg-muted`, `bg-accent` and `ring` resolve to there
-	['foreground', 'primary', TEXT, { scope: PATTERN_TOPBAR, note: 'band text' }],
-	['muted-foreground', 'primary', TEXT, { scope: PATTERN_TOPBAR, note: 'band muted text' }],
-	['foreground', 'muted', TEXT, { scope: PATTERN_TOPBAR, note: 'search fill' }],
-	['muted-foreground', 'muted', TEXT, { scope: PATTERN_TOPBAR, note: 'search placeholder' }],
-	['accent-foreground', 'accent', TEXT, { scope: PATTERN_TOPBAR, note: 'hover chip' }],
-	['ring', 'primary', UI, { scope: PATTERN_TOPBAR, note: 'focus ring' }],
-	['brand-frame', 'primary', UI, { scope: PATTERN_TOPBAR, note: 'logo frame on the band' }],
-	// the band is one-colour by design (a monochrome logo on a brand fill): the capsule floor against the band
-	// holds, the two-tone floor does not apply there (decision GD21, named)
-	[
-		'brand-capsule',
-		'primary',
-		LOGO_CAPSULE,
-		{ scope: PATTERN_TOPBAR, note: 'logo accent on the band' }
-	],
-	// the tokens a material bar would leak into the opaque band are re-declared for it (layouts.css)
-	[
-		'subtle-foreground',
-		'primary',
-		TEXT,
-		{ scope: PATTERN_TOPBAR, note: 'tertiary text on the band' }
-	],
-	[
-		'primary-indicator',
-		'primary',
-		UI,
-		{ scope: PATTERN_TOPBAR, note: 'indicator mark on the band' }
-	],
-	['foreground', 'input-fill', TEXT, { scope: PATTERN_TOPBAR, note: 'field fill on the band' }],
 	// the auth frame, the page header and the section nav (Tasks 13-14): their text/surface pairs, on record
 	['foreground', 'background', TEXT, { note: 'auth frame, page title' }],
 	['primary-text', 'card', TEXT, { note: 'auth brand headline' }],
@@ -317,7 +269,7 @@ export const PAIRS = RAW_PAIRS.map(([fg, bg, min, opts = {}]) => ({
 	bg,
 	min,
 	...opts,
-	label: `${fg} on ${bg}${opts.scope ? ' (pattern topbar scope)' : ''}${opts.over && opts.over !== 'card' ? ` (over ${opts.over})` : ''}${opts.alpha ? ` @${opts.alpha}` : ''}${opts.note ? ` [${opts.note}]` : ''}`
+	label: `${fg} on ${bg}${opts.scope ? ' (scoped)' : ''}${opts.over && opts.over !== 'card' ? ` (over ${opts.over})` : ''}${opts.alpha ? ` @${opts.alpha}` : ''}${opts.note ? ` [${opts.note}]` : ''}`
 }));
 
 const toRgb = converter('rgb');
@@ -629,9 +581,7 @@ const SIDEBAR = {
 		'sidebar-ring',
 		'sidebar-icon',
 		'sidebar-indicator',
-		{ token: 'sidebar-accent', min: CHIP_FLOOR, base: 'sidebar-accent-foreground' },
-		{ token: 'sidebar-brand-frame', min: UI },
-		{ token: 'sidebar-brand-capsule', min: LOGO_CAPSULE }
+		{ token: 'sidebar-accent', min: CHIP_FLOOR, base: 'sidebar-accent-foreground' }
 	],
 	onControl: [
 		{
@@ -922,32 +872,31 @@ export function checkCss(files, { pairs = PAIRS, axes = AXES, layers = [] } = {}
 	let materialChecks = 0;
 	for (const palette of axes.palette)
 		for (const mode of axes.mode)
-			for (const sidebarColors of axes.sidebarColors)
-				for (const transparency of axes.transparency ?? ['glass']) {
-					combinations++;
-					const combo = { palette, mode, sidebarColors, transparency };
-					const props = propertiesFor(all, combo);
-					const label = `${palette}/${mode}/${sidebarColors}/${transparency}`;
-					for (const pair of pairs) {
-						try {
-							const r = pairRatio(
-								pair,
-								pair.scope ? propertiesFor(all, combo, pair.scope) : props,
-								mode
-							);
-							checked++;
-							if (r < pair.min)
-								problems.push(`${label} · ${pair.label} · ${r.toFixed(2)} < ${pair.min}`);
-						} catch (e) {
-							problems.push(`${label} · ${pair.label} · ${e.message}`);
-						}
-					}
-					if (layers.length > 0) {
-						const m = checkMaterials(props, mode, label, transparency, layers);
-						materialChecks += m.results.length;
-						problems.push(...m.problems);
+			for (const transparency of axes.transparency ?? ['glass']) {
+				combinations++;
+				const combo = { palette, mode, transparency };
+				const props = propertiesFor(all, combo);
+				const label = `${palette}/${mode}/${transparency}`;
+				for (const pair of pairs) {
+					try {
+						const r = pairRatio(
+							pair,
+							pair.scope ? propertiesFor(all, combo, pair.scope) : props,
+							mode
+						);
+						checked++;
+						if (r < pair.min)
+							problems.push(`${label} · ${pair.label} · ${r.toFixed(2)} < ${pair.min}`);
+					} catch (e) {
+						problems.push(`${label} · ${pair.label} · ${e.message}`);
 					}
 				}
+				if (layers.length > 0) {
+					const m = checkMaterials(props, mode, label, transparency, layers);
+					materialChecks += m.results.length;
+					problems.push(...m.problems);
+				}
+			}
 	// never pass vacuously
 	if (pairs.length === 0 || combinations === 0)
 		problems.push('no pairs or no combinations checked');
@@ -1006,30 +955,19 @@ export function needsReport() {
 	// worst ratio per layer/token over every combination (the margin at the chosen alpha)
 	const worst = new Map();
 	for (const palette of AXES.palette)
-		for (const mode of AXES.mode)
-			for (const sidebarColors of AXES.sidebarColors) {
-				const props = propertiesFor(all, {
-					palette,
-					mode,
-					sidebarColors,
-					transparency: 'glass'
-				});
-				const { results } = checkMaterials(props, mode, '', 'glass');
-				for (const r of results) {
-					const k = `${mode}|${r.layer}|${r.token}`;
-					worst.set(k, Math.min(worst.get(k) ?? Infinity, r.ratio));
-				}
+		for (const mode of AXES.mode) {
+			const props = propertiesFor(all, { palette, mode, transparency: 'glass' });
+			const { results } = checkMaterials(props, mode, '', 'glass');
+			for (const r of results) {
+				const k = `${mode}|${r.layer}|${r.token}`;
+				worst.set(k, Math.min(worst.get(k) ?? Infinity, r.ratio));
 			}
+		}
 	for (const mode of ['light', 'dark']) {
-		const combo = {
-			palette: 'iris',
-			mode,
-			sidebarColors: 'light',
-			transparency: 'glass'
-		};
+		const combo = { palette: 'iris', mode, transparency: 'glass' };
 		const props = propertiesFor(all, combo);
 		const resolve = makeResolver(props, mode);
-		lines.push(`\n== iris / ${mode} / light sidebar / glass ==`);
+		lines.push(`\n== iris / ${mode} / glass ==`);
 		for (const layer of MATERIAL_LAYERS) {
 			const alpha = fillAlpha(resolve, layer.fill);
 			const sat = numberToken(props, layer.saturate);

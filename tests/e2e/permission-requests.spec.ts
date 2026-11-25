@@ -7,7 +7,7 @@ import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
  * Permission-elevation requests (ADR 0055 / Wave 9.1e).
  *
  *   Discovery:
- *     Nav link from tenant-admin sidebar → /permission-requests
+ *     Command palette → /permission-requests
  *   Positive:
  *     Empty inbox renders
  *     List renders submitted requests
@@ -48,7 +48,9 @@ test.describe('Permission requests — discovery', () => {
 		await resetMock();
 	});
 
-	test('nav link from tenant-admin sidebar reaches /permission-requests', async ({ page }) => {
+	test('the command palette (Ctrl+K) reaches /permission-requests for a tenant admin', async ({
+		page
+	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
 		await registerMock({
 			method: 'GET',
@@ -57,8 +59,13 @@ test.describe('Permission requests — discovery', () => {
 			body: { requests: [], has_more: false }
 		});
 
-		const sidebar = page.getByRole('navigation', { name: 'Main navigation' });
-		await sidebar.getByRole('link', { name: /permission requests/i }).click();
+		// the dock lists apps, not pages: the palette is the way to a page the dock does not name
+		await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
+		await page.keyboard.press('Control+k');
+		await page
+			.getByRole('dialog')
+			.getByRole('option', { name: /permission requests/i })
+			.click();
 		await page.waitForURL(/\/permission-requests$/);
 		await expect(
 			page.locator('#main-content').getByRole('heading', {

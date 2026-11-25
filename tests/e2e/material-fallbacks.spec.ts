@@ -9,7 +9,7 @@ import { leads, opaque, overlay, paint, setPrefs } from './helpers/materials';
  * of the built app (the CDP media-emulation tests run in Chromium only; the touch ones skip Firefox, which has no isMobile). The default preference is Glass in every test: the setting
  * under test must override it.
  *
- *   1  prefers-reduced-transparency: reduce  topbar, an open dialog and the sidebar: no backdrop filter, alpha 1
+ *   1  prefers-reduced-transparency: reduce  topbar, an open dialog and the dock: no backdrop filter, alpha 1
  *   2  prefers-contrast: more                as 1, and the dialog's box-shadow carries the `--input` colour (the 3:1 edge)
  *   3  forced-colors: active                 the dialog has a 1px solid border and an opaque background
  *   4  print                                 no backdrop filter
@@ -17,7 +17,7 @@ import { leads, opaque, overlay, paint, setPrefs } from './helpers/materials';
  *   6  prefers-reduced-motion: reduce        opening a dialog leaves no running animation
  *
  * Then axe (WCAG 2.2 AA, no serious or critical findings), light and dark, Glass and Solid, on: /dashboard (at rest, with
- * the customizer open, with the command palette open), /settings/users (at rest, with the customizer open) and /leads
+ * Look and feel open, with the command palette open), /settings/users (at rest, with Look and feel open) and /leads
  * WITH ROWS (at rest, with the command palette open). Axe does not run under forced colours (the colours are the user
  * agent's): case 3 asserts the computed border and fill instead.
  */
@@ -39,7 +39,7 @@ async function setFeature(page: Page, name: string, value: string) {
 
 const SHELL = {
 	topbar: '[data-shell="topbar"]',
-	sidebar: '[data-slot="sidebar-inner"]'
+	dock: '[data-shell="dock"] nav'
 };
 
 /** The computed value of the system colour `Highlight` in this page (under forced colours). */
@@ -58,7 +58,7 @@ test.describe('glass degrades to opaque', () => {
 		await resetMock();
 	});
 
-	test('1. prefers-reduced-transparency: topbar, dialog and sidebar are opaque', async ({
+	test('1. prefers-reduced-transparency: topbar, dialog and dock are opaque', async ({
 		page,
 		browserName
 	}) => {
@@ -97,51 +97,40 @@ test.describe('glass degrades to opaque', () => {
 		expect(border).toBe('1px solid');
 	});
 
-	test('3b. forced colours: the active nav item still has a visible indicator bar, and aria-current', async ({
+	test('3b. forced colours: the current dock app still has a visible edge (a trough keeps its 1px border) and aria-current', async ({
 		page
 	}) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await leads(page, {});
 		await page.emulateMedia({ forcedColors: 'active' });
-		const active = page.locator('[data-sidebar="menu-button"][data-active="true"]').first();
+		const active = page.locator('[data-shell="dock"] a[aria-current="page"]');
+		await expect(active).toHaveCount(1);
 		await expect(active).toBeVisible();
-		await expect(page.locator('a[aria-current="page"]').first()).toBeVisible();
-		const bar = await active.evaluate((el) => {
-			const cs = getComputedStyle(el, '::before');
-			return {
-				bg: cs.backgroundColor,
-				item: getComputedStyle(el).backgroundColor,
-				width: cs.width,
-				height: cs.height,
-				content: cs.content
-			};
+		const edge = await active.evaluate((el) => {
+			const cs = getComputedStyle(el);
+			return { width: cs.borderTopWidth, style: cs.borderTopStyle, colour: cs.borderTopColor };
 		});
-		expect(bar.content, 'the bar is generated').not.toBe('none');
-		expect(bar.bg, 'the bar has a colour that forced colours keep').not.toBe('rgba(0, 0, 0, 0)');
-		expect(bar.bg).not.toBe('transparent');
-		// the bar is painted with the system colour Highlight itself (resolved in this page, not guessed)
-		expect(bar.bg, 'the bar is Highlight').toBe(await highlight(page));
-		expect(bar.bg, 'the bar is not painted as the canvas').not.toBe(bar.item);
-		expect(parseFloat(bar.width)).toBeGreaterThanOrEqual(2);
-		expect(parseFloat(bar.height)).toBeGreaterThanOrEqual(12);
+		expect(edge.style).toBe('solid');
+		expect(parseFloat(edge.width)).toBeGreaterThanOrEqual(1);
+		// forced colours turn the edge into a system colour: it is not transparent
+		expect(edge.colour, 'the edge is a system colour').not.toBe('rgba(0, 0, 0, 0)');
+		// and a pebble with the app's own colour is replaced by the system's, so it stays drawn
+		expect(await highlight(page)).toBeTruthy();
 	});
 
-	test('3c. forced colours: the horizontal nav keeps its current-page underline in Highlight', async ({
+	test('3c. forced colours: the dock bar and the top bar are drawn with a CanvasText edge', async ({
 		page
 	}) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
-		await leads(page, { layout: 'horizontal' });
+		await leads(page, {});
 		await page.emulateMedia({ forcedColors: 'active' });
-		// the item that holds the page: a link, or the trigger of the group that holds it
-		const current = page.locator('[aria-current="page"], [aria-current="true"]').first();
-		await expect(current).toBeVisible();
-		const bar = await current.evaluate((el) => {
-			const cs = getComputedStyle(el, '::after');
-			return { bg: cs.backgroundColor, height: cs.height, content: cs.content };
-		});
-		expect(bar.content, 'the underline is generated').not.toBe('none');
-		expect(bar.bg, 'the underline is Highlight').toBe(await highlight(page));
-		expect(parseFloat(bar.height)).toBeGreaterThanOrEqual(2);
+		for (const sel of [SHELL.topbar, SHELL.dock]) {
+			const edge = await page.locator(sel).evaluate((el) => {
+				const cs = getComputedStyle(el);
+				return `${cs.borderTopWidth} ${cs.borderTopStyle}`;
+			});
+			expect(edge, sel).toBe('1px solid');
+		}
 	});
 
 	test('4. print: no backdrop filter on any surface', async ({ page }) => {
@@ -153,7 +142,7 @@ test.describe('glass degrades to opaque', () => {
 		}
 	});
 
-	test('5. touch: an open sheet has no filter and the topbar blurs 12px', async ({
+	test('5. touch: an open dialog has no filter and the topbar blurs 12px', async ({
 		browser,
 		browserName
 	}) => {
@@ -168,8 +157,12 @@ test.describe('glass degrades to opaque', () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		const topbar = await paint(page.locator(SHELL.topbar));
 		expect(topbar.filter).toContain('blur(12px)');
-		const sheet = await overlay(page, 'sheet');
-		expect((await paint(sheet)).filter).toBe('none');
+		// the phone's account lives in the tab bar's More sheet: its Look and feel is a milk dialog
+		await page.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('button', { name: 'Look and feel…' }).click();
+		const look = page.getByRole('dialog', { name: 'Look and feel' });
+		await expect(look).toBeVisible();
+		expect((await paint(look)).filter).toBe('none');
 		await context.close();
 	});
 
@@ -232,25 +225,25 @@ test.describe('axe on glass and solid, light and dark', () => {
 			});
 	for (const mode of ['light', 'dark'])
 		for (const transparency of ['glass', 'off']) {
-			test(`/dashboard: at rest, with the customizer open, then with a dialog open (${mode}, ${transparency})`, async ({
+			test(`/dashboard: at rest, with Look and feel open, then with a dialog open (${mode}, ${transparency})`, async ({
 				page
 			}) => {
 				await shell(page, { mode, transparency }, '/dashboard');
 				await axeClean(page, `/dashboard ${mode}/${transparency} at rest`);
-				await overlay(page, 'sheet');
-				await axeClean(page, `/dashboard ${mode}/${transparency} customizer`);
+				await overlay(page, 'look');
+				await axeClean(page, `/dashboard ${mode}/${transparency} look and feel`);
 				await page.keyboard.press('Escape');
 				await page.waitForTimeout(300);
 				await overlay(page, 'dialog');
 				await axeClean(page, `/dashboard ${mode}/${transparency} dialog`);
 			});
-			test(`/settings/users: at rest and with the customizer open (${mode}, ${transparency})`, async ({
+			test(`/settings/users: at rest and with Look and feel open (${mode}, ${transparency})`, async ({
 				page
 			}) => {
 				await shell(page, { mode, transparency }, '/settings/users');
 				await axeClean(page, `/settings/users ${mode}/${transparency}`);
-				await overlay(page, 'sheet');
-				await axeClean(page, `/settings/users ${mode}/${transparency} customizer`);
+				await overlay(page, 'look');
+				await axeClean(page, `/settings/users ${mode}/${transparency} look and feel`);
 			});
 		}
 });

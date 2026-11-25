@@ -1,8 +1,7 @@
 /**
  * G6: the shell is on materials, and what must stay opaque stays opaque (GD12). Read from the sources so the
- * classes are pinned without mounting the whole shell: the topbar and the bulk bar are the bar material, the
- * horizontal nav is the sidebar colour on a bar, the sidebar (desktop and the mobile sheet) is the sidebar
- * material, the auth card is glass; the context banners, the sticky table header and the tooltip take none.
+ * classes are pinned without mounting the whole shell: the topbar, the dock, the tab bar and the bulk bar are
+ * the bar material, the auth card is glass; the context banners, the sticky table header and the tooltip take none.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -28,28 +27,28 @@ describe('the shell on materials', () => {
 		expect(classes(search)).not.toContain('border');
 	});
 
-	it('the horizontal nav is the sidebar colour on a bar (GD17)', () => {
-		const s = src('src/lib/layouts/HorizontalNav.svelte');
-		const nav = /<nav[\s\S]*?>/.exec(s)![0];
-		expect(classes(nav)).toContain('material-sidebar-bar');
+	it('the dock and the phone tab bar are the bar material (glass), with no fill or border of their own (successor of the horizontal nav and sidebar material tests)', () => {
+		const dock = src('src/lib/layouts/Dock.svelte');
+		const nav = /<nav[\s\S]*?>/.exec(dock)![0];
+		expect(classes(nav)).toContain('material-bar');
+		expect(classes(nav)).not.toContain('bg-card');
 		expect(classes(nav)).not.toContain('bg-sidebar');
 		expect(classes(nav)).not.toContain('border-b');
-		expect(s).toContain('aria-[current]:after:bg-sidebar-indicator');
+		// the handle is clay (not a second blurred layer)
+		expect(dock).toMatch(/data-dock-handle\s+class="material-clay-sm"/);
+		const tabs = /<div[\s\S]*?data-shell="tabbar"[\s\S]*?>/.exec(
+			src('src/lib/layouts/TabBar.svelte')
+		)![0];
+		expect(classes(tabs)).toContain('material-bar');
+		// the pebbles carry the app colour, never a sidebar token
+		expect(dock).not.toMatch(/sidebar/);
 	});
 
-	it('the sidebar (desktop inner and the mobile sheet) is material-sidebar, without its own border or fill', () => {
-		const s = src('src/lib/components/ui/sidebar/sidebar.svelte');
-		const inner = /data-slot="sidebar-inner"[\s\S]*?class="([^"]*)"/.exec(s)![1];
-		expect(classes(inner)).toContain('material-sidebar');
-		expect(classes(inner)).not.toContain('bg-sidebar');
-		expect(inner).not.toMatch(/border-sidebar-border|group-data-\[side=left\]:border-e/);
-		expect(s).toMatch(/'material-sidebar p-0 text-sidebar-foreground/);
-	});
-
-	it('the nav icons use the sidebar icon token', () => {
-		expect(src('src/lib/layouts/NavItem.svelte')).toMatch(
-			/<NavIcon\s+class=\{active \? 'text-sidebar-accent-foreground' : 'text-sidebar-icon'\}/
-		);
+	it('the sidebar and the horizontal nav are gone: nothing in the shell reads the sidebar tokens or the material', () => {
+		for (const gone of ['Sidebar', 'HorizontalNav', 'NavItem'])
+			expect(() => src(`src/lib/layouts/${gone}.svelte`), gone).toThrow();
+		for (const f of ['AppShell', 'Topbar', 'Dock', 'TabBar', 'UserMenu', 'LookAndFeel'])
+			expect(src(`src/lib/layouts/${f}.svelte`), f).not.toMatch(/material-sidebar|bg-sidebar/);
 	});
 
 	it('the bulk bar is a floating capsule on the bar material and the auth card is glass', () => {

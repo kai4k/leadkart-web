@@ -1,78 +1,17 @@
 import { expect, test, type Page } from './helpers/test';
-import { signInAsTier } from './helpers/sign-in';
-import { resetMock, registerMocks } from './helpers/mock';
-import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
+import { resetMock } from './helpers/mock';
+import { enterAcme } from './helpers/enter-scope';
 
 /**
  * An operator acting inside a company sees the "Tenant context" banner with the Exit control on every
- * shell variant: it names the company, is not covered by the topbar or the sidebar, Tab reaches Exit,
- * and Exit from any page lands on /operator/tenants with no banner left. The variant is set through
- * the `lk_ui` cookie, so the server writes it onto <html>.
+ * shell variant: it names the company, is not covered by the top bar, the dock or the tab bar, Tab reaches
+ * Exit, and Exit from any page lands on /operator/tenants with no banner left. The variant is set through
+ * the `lk_ui` cookie (dock position, auto-hide), so the server writes it onto <html>.
  */
-
-const ACME = fakeTenantDto({
-	id: '00000000-0000-4000-8000-0000000000a1',
-	slug: 'acme-pharma',
-	display_name: 'Acme Pharma',
-	legal_name: 'Acme Pharma Pvt Ltd'
-});
-
-const b64url = (s: string) =>
-	Buffer.from(s, 'utf8')
-		.toString('base64')
-		.replaceAll('+', '-')
-		.replaceAll('/', '_')
-		.replace(/=+$/, '');
-
-const prefs = (extra: Record<string, string>) =>
-	b64url(
-		JSON.stringify({
-			v: 2,
-			layout: 'vertical',
-			navType: 'default',
-			contentWidth: 'default',
-			sidebar: 'large',
-			mode: 'light',
-			palette: 'iris',
-			sidebarColors: 'light',
-			...extra
-		})
-	);
-
-async function enterAcme(page: Page, extra: Record<string, string>, width: number) {
-	await page.setViewportSize({ width, height: 800 });
-	await page
-		.context()
-		.addCookies([{ name: 'lk_ui', value: prefs(extra), url: 'http://localhost:4173' }]);
-	await signInAsTier(page, {
-		tier: 'platform-super',
-		permissions: ['platform.tenants.view', 'platform.tenants.manage'],
-		is_super_user: true,
-		tenant_id: TEST_TENANT_ID,
-		tenant_slug: TEST_TENANT_SLUG
-	});
-	await registerMocks([
-		{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [ACME] } },
-		{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
-		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },
-		{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
-		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
-		{
-			method: 'GET',
-			path: `/api/v1/tenants/${ACME.id}/audit/events`,
-			status: 200,
-			body: { events: [], has_more: false }
-		}
-	]);
-	await page.goto('/operator/tenants');
-	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-	await page.getByText('Acme Pharma').first().click();
-	await page.waitForURL(/\/operator\/scope\/profile$/);
-}
 
 const region = (page: Page) => page.getByRole('region', { name: 'Tenant context' });
 
-/** The banner is in view, named, and neither under the topbar nor beside-and-under the sidebar. */
+/** The banner is in view, named, and neither under the top bar nor under the dock. */
 async function expectPlaced(page: Page) {
 	// the page keeps exactly one <h1> under the layout's header (the Team list is an h2 here)
 	await expect(page.locator('h1')).toHaveCount(1);
@@ -81,15 +20,16 @@ async function expectPlaced(page: Page) {
 	await expect(banner).toContainText('Acme Pharma');
 	const b = (await banner.boundingBox())!;
 	const t = (await page.locator('[data-shell="topbar"]').boundingBox())!;
-	const overlapsTopbar =
-		b.x < t.x + t.width && b.x + b.width > t.x && b.y < t.y + t.height - 1 && b.y + b.height > t.y;
-	expect(overlapsTopbar, 'the banner must not sit under the topbar').toBe(false);
-	const h = page.locator('[data-shell="hnav"]');
-	if (await h.isVisible()) {
-		const n = (await h.boundingBox())!;
-		expect(b.y, 'the banner must not sit under the nav bar').toBeGreaterThanOrEqual(
-			n.y + n.height - 1
-		);
+	expect(b.y, 'the banner must not sit under the topbar').toBeGreaterThanOrEqual(t.y + t.height);
+	for (const part of ['dock', 'tabbar']) {
+		const el = page
+			.locator(`[data-shell="${part}"] ${part === 'dock' ? 'nav' : ''}`.trim())
+			.first();
+		if (!(await el.isVisible())) continue;
+		const d = (await el.boundingBox())!;
+		const overlaps =
+			b.x < d.x + d.width && b.x + b.width > d.x && b.y < d.y + d.height && b.y + b.height > d.y;
+		expect(overlaps, `the banner must not sit under the ${part}`).toBe(false);
 	}
 	const exit = banner.getByRole('button', { name: 'Exit context' });
 	await expect(exit).toBeVisible();
@@ -113,37 +53,16 @@ async function tabToExit(page: Page) {
 	throw new Error('Tab never reached the Exit control');
 }
 
-const LAYOUTS = ['vertical', 'horizontal', 'modern', 'boxed', 'semibox'];
-const NAV_TYPES = ['default', 'floating', 'boxed', 'pattern'];
-
 const VARIANTS: Array<{ name: string; extra: Record<string, string>; width: number }> = [
-	// every layout x nav type at desktop width (plan review focus 4)
-	...LAYOUTS.flatMap((layout) =>
-		NAV_TYPES.map((navType) => ({
-			name: `${layout} / nav ${navType}`,
-			extra: { layout, navType },
-			width: 1280
-		}))
-	),
-	{ name: 'vertical, small sidebar', extra: { sidebar: 'small' }, width: 1280 },
-	{
-		name: 'horizontal, small sidebar',
-		extra: { layout: 'horizontal', sidebar: 'small' },
-		width: 1280
-	},
-	{ name: 'vertical, medium sidebar', extra: { sidebar: 'medium' }, width: 1280 },
-	{
-		name: 'vertical, dark, brand sidebar',
-		extra: { mode: 'dark', sidebarColors: 'brand' },
-		width: 1280
-	},
+	// every dock position x auto-hide at desktop width (plan review focus 4)
+	{ name: 'bottom dock', extra: { dock: 'bottom' }, width: 1280 },
+	{ name: 'side dock', extra: { dock: 'side' }, width: 1280 },
+	{ name: 'bottom dock, hidden', extra: { dock: 'bottom', autoHideDock: 'on' }, width: 1280 },
+	{ name: 'side dock, hidden', extra: { dock: 'side', autoHideDock: 'on' }, width: 1280 },
+	{ name: 'compact density, dark', extra: { mode: 'dark', density: 'compact' }, width: 1280 },
+	{ name: 'a short screen (1093 x 614)', extra: {}, width: 1093 },
 	{ name: 'mobile 390', extra: {}, width: 390 },
-	{ name: 'mobile 390, horizontal', extra: { layout: 'horizontal' }, width: 390 },
-	{
-		name: 'mobile 390, semibox + pattern',
-		extra: { layout: 'semibox', navType: 'pattern' },
-		width: 390
-	}
+	{ name: 'mobile 390, side dock setting', extra: { dock: 'side' }, width: 390 }
 ];
 
 test.describe('tenant context banner on every shell variant', () => {
@@ -158,7 +77,7 @@ test.describe('tenant context banner on every shell variant', () => {
 			test(`${v.name} (transparency ${transparency}): named, placed, reachable by Tab; Exit lands on the tenants list`, async ({
 				page
 			}) => {
-				await enterAcme(page, { ...v.extra, transparency }, v.width);
+				await enterAcme(page, { ...v.extra, transparency }, v.width, v.width === 1093 ? 614 : 800);
 				await expectPlaced(page);
 				expect(
 					await page
@@ -187,19 +106,25 @@ test.describe('tenant context banner on every shell variant', () => {
 		await tabToExit(page);
 	});
 
-	test('the banner stays under the topbar while the page scrolls', async ({ page }) => {
+	test('the banner stays at the top of the screen, under the bar, while the page scrolls', async ({
+		page
+	}) => {
 		await enterAcme(page, {}, 1280);
 		await page.evaluate(() => {
 			const filler = document.createElement('div');
 			filler.style.height = '3000px';
 			document.querySelector('#main-content')!.append(filler);
 		});
-		await page.evaluate(() => window.scrollTo(0, 1500));
-		await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+		const screen = page.locator('[data-shell="screen"]');
+		await screen.evaluate((el) => el.scrollTo(0, 1500));
+		await expect.poll(() => screen.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
 		await expectPlaced(page);
 		const b = (await region(page).boundingBox())!;
+		const s = (await screen.boundingBox())!;
 		const t = (await page.locator('[data-shell="topbar"]').boundingBox())!;
-		expect(Math.round(b.y)).toBe(Math.round(t.y + t.height));
+		// stuck inside the clip (never above its edge, which is the bar's bottom edge) within one gutter of it
+		expect(b.y).toBeGreaterThanOrEqual(t.y + t.height);
+		expect(b.y - s.y).toBeLessThanOrEqual(24);
 	});
 
 	test('with no context there is no banner', async ({ page }) => {

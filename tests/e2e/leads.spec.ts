@@ -13,7 +13,7 @@ const en = JSON.parse(
  * CRM Leads e2e — /leads
  *
  *   Discovery:
- *     Nav link from tenant-admin sidebar → /leads
+ *     Dock app (tenant admin) → /leads
  *   List views:
  *     Kanban default → 6 BRD columns visible
  *     Kanban drag (keyboard) → PATCH + toast
@@ -104,7 +104,7 @@ test.describe('CRM Leads — discovery', () => {
 		await resetMock();
 	});
 
-	test('nav link from tenant-admin sidebar reaches /leads', async ({ page }) => {
+	test('the Leads dock app of a tenant admin reaches /leads', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
 		await registerMock({
 			method: 'GET',
@@ -112,8 +112,8 @@ test.describe('CRM Leads — discovery', () => {
 			status: 200,
 			body: { items: [], has_more: false }
 		});
-		const sidebar = page.getByRole('navigation', { name: 'Main navigation' });
-		await sidebar.getByRole('link', { name: /leads/i }).click();
+		const dock = page.getByRole('navigation', { name: 'Apps' });
+		await dock.getByRole('link', { name: 'Leads' }).click();
 		await page.waitForURL(/\/leads$/);
 		await expect(
 			page.locator('#main-content').getByRole('heading', { level: 1, name: 'Leads' })

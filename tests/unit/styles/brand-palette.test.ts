@@ -137,8 +137,9 @@ describe('the logo follows the palette', () => {
 		expect(SEMANTIC).toContain('--brand-capsule-bar-light: var(--brand-2-600);');
 	});
 
-	it('dark sidebars use the dark frame, not primary-200', () => {
-		expect(SEMANTIC).not.toContain('--sidebar-brand-frame: var(--primary-200);');
+	it('the sidebar logo tokens are retired with the sidebar (the dock shows the mark through the pebble)', () => {
+		expect(SEMANTIC).not.toContain('--sidebar-brand-');
+		expect(SEMANTIC).not.toContain('data-sidebar-colors');
 	});
 
 	it('the page colour wash is three tokens with dark steps in dark mode', () => {
