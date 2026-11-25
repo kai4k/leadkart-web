@@ -7,6 +7,7 @@ import {
 	Activity,
 	Boxes,
 	Building2,
+	Coins,
 	FileText,
 	Inbox,
 	LayoutDashboard,
@@ -14,11 +15,28 @@ import {
 	Settings,
 	ShieldCheck,
 	ShoppingCart,
+	TrendingUp,
+	Truck,
 	UserCog,
 	Users,
 	type LucideIcon
 } from '#lib/icons/index.ts';
-import type { NavRouteKey } from './nav.ts';
+import type { AppKey, NavRouteKey } from './nav.ts';
+
+/** The dock / tab bar glyph of each app (the future apps already have one, so they cost no edit here). */
+export const APP_ICONS: Record<AppKey, LucideIcon> = {
+	home: LayoutDashboard,
+	leads: Users,
+	orders: ShoppingCart,
+	stock: Boxes,
+	dispatch: Truck,
+	payments: Coins,
+	reports: TrendingUp,
+	team: UserCog,
+	settings: Settings,
+	companies: Building2,
+	people: Search
+};
 
 export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	dashboard: LayoutDashboard,

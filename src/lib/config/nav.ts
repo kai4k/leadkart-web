@@ -237,7 +237,11 @@ export function contextMatches(route: NavRoute, inTenantContext: boolean): boole
  * permission rule behind `canSee`; also what decides "may this caller act in a tenant context" (the
  * `scope` entry: the endpoint that enters one and the layout that drops one the caller can no longer hold).
  */
-export function meetsAccess(caps: Caps, route: NavRoute, inTenantContext = false): boolean {
+export function meetsAccess(
+	caps: Caps,
+	route: { readonly access: AccessRule },
+	inTenantContext = false
+): boolean {
 	if (!caps) return false;
 	return route.access.kind === 'authenticated'
 		? true
@@ -291,13 +295,136 @@ export function isNavActive(pathname: string, href: string): boolean {
 
 /** The nav route guarding `pathname` (longest href prefix), or null. */
 export function routeForPath(pathname: string): NavRoute | null {
-	let best: NavRoute | null = null;
-	for (const r of Object.values(NAV_ROUTES) as NavRoute[]) {
+	return matchRoute(pathname)?.[1] ?? null;
+}
+
+function matchRoute(pathname: string): [NavRouteKey, NavRoute] | null {
+	let best: [NavRouteKey, NavRoute] | null = null;
+	for (const entry of Object.entries(NAV_ROUTES) as Array<[NavRouteKey, NavRoute]>) {
+		const r = entry[1];
 		if (
 			(pathname === r.href || pathname.startsWith(`${r.href}/`)) &&
-			(!best || r.href.length > best.href.length)
+			(!best || r.href.length > best[1].href.length)
 		)
-			best = r;
+			best = entry;
 	}
 	return best;
+}
+
+/**
+ * The app catalogue: what the dock, the phone tab bar and the breadcrumbs list. Built FROM
+ * `NAV_ROUTES` (an app names route keys; it is visible when any of them `canSee`), so access
+ * rules live in one place. Icons live in `nav-icons.ts` (`APP_ICONS`), keeping this module pure.
+ */
+export interface AppLink {
+	readonly label: string;
+	readonly href: ResolvedPathname;
+	readonly access: AccessRule;
+}
+export interface App {
+	readonly key: AppKey;
+	readonly label: string;
+	/** Where the app exists: 'own' apps vanish while an operator acts inside another company. */
+	readonly context: NavContext;
+	/** Every route key the app owns (its section views; hidden ones guard a sub-tree). */
+	readonly routes: readonly NavRouteKey[];
+	/** Higher = earlier in the phone tab bar (the top four show). */
+	readonly phonePriority: number;
+	/** Section entries that are not a route of their own (a filtered view of a route owned elsewhere). */
+	readonly links?: readonly AppLink[];
+	/** Creates that exist as routes today; each reads that route's access rule. */
+	readonly create?: readonly AppLink[];
+	/** Badge source. No app has one yet. */
+	readonly count?: () => Promise<{ n: number; urgent: boolean } | null>;
+}
+
+export const APPS: readonly App[] = [
+	{
+		key: 'home',
+		label: 'Home',
+		context: 'both',
+		routes: ['dashboard'],
+		phonePriority: 100
+	},
+	{ key: 'leads', label: 'Leads', context: 'both', routes: ['leads'], phonePriority: 90 },
+	{
+		key: 'orders',
+		label: 'Orders',
+		context: 'both',
+		routes: ['orders', 'quotations'],
+		phonePriority: 80
+	},
+	{ key: 'stock', label: 'Stock', context: 'both', routes: ['inventory'], phonePriority: 60 },
+	{
+		key: 'team',
+		label: 'Team',
+		context: 'own',
+		routes: ['team', 'roles', 'roleNew'],
+		phonePriority: 50,
+		links: [
+			{
+				label: 'To approve',
+				href: NAV_ROUTES.permissionRequests.href,
+				access: anyOf(P.identityRolesApprove)
+			}
+		],
+		create: [
+			{
+				label: 'New role',
+				href: NAV_ROUTES.roleNew.href,
+				access: NAV_ROUTES.roleNew.access
+			}
+		]
+	},
+	{
+		key: 'settings',
+		label: 'Settings',
+		context: 'own',
+		routes: ['tenantSettings', 'permissionRequests', 'account'],
+		phonePriority: 40
+	},
+	{
+		key: 'companies',
+		label: 'Companies',
+		context: 'both',
+		routes: [
+			'tenants',
+			'scope',
+			'scopeProfile',
+			'scopeMembers',
+			'scopeRoles',
+			'scopeActivity',
+			'scopeSettings'
+		],
+		phonePriority: 70
+	},
+	{ key: 'people', label: 'People', context: 'both', routes: ['persons'], phonePriority: 30 }
+];
+
+/** The apps the caller may open in their current context, in catalogue order. */
+export function visibleApps(caps: Caps, inTenantContext = false): App[] {
+	return APPS.filter(
+		(a) =>
+			(a.context === 'both' || (a.context === 'scope') === inTenantContext) &&
+			a.routes.some((k) => canSee(caps, NAV_ROUTES[k], inTenantContext))
+	);
+}
+
+/** The app owning `pathname` (via the longest-prefix nav route), or null. */
+export function appForPath(pathname: string): App | null {
+	const key = matchRoute(pathname)?.[0];
+	return (key && APPS.find((a) => a.routes.includes(key))) || null;
+}
+
+/** An app's section nav for the caller: its visible, listed routes, then its filtered links. */
+export function appSections(
+	app: App,
+	caps: Caps,
+	inTenantContext = false
+): Array<{ label: string; href: ResolvedPathname }> {
+	const routes = app.routes
+		.map((k) => NAV_ROUTES[k] as NavRoute)
+		.filter((r) => !r.hidden && canSee(caps, r, inTenantContext));
+	const links = (app.links ?? []).filter((l) => meetsAccess(caps, l, inTenantContext));
+	return [...routes, ...links].map(({ label, href }) => ({ label, href }));
 }
