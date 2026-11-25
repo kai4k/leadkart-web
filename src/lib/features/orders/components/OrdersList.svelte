@@ -8,7 +8,7 @@
 		type FilterBarField,
 		type BulkAction
 	} from '#lib/components/data/index.ts';
-	import { DataTable, EmptyState, type DataTableColumn } from '#lib/components/ui/index.ts';
+	import { Badge, DataTable, EmptyState, type DataTableColumn } from '#lib/components/ui/index.ts';
 	import { Plus, ShoppingCart, Trash2, X } from '#lib/icons/index.ts';
 	import type { Component } from 'svelte';
 	import {
@@ -19,14 +19,13 @@
 	} from '#lib/hooks/index.ts';
 	import { ordersInfiniteQuery, bulkOrderActionMutation } from '#lib/features/orders/queries.ts';
 	import {
-		formatMoney,
-		lineItemsLabel,
+		orderListBadge,
+		orderListRow,
 		shortDate,
-		statusBadge
+		type OrderListRow
 	} from '#lib/features/orders/view-models.ts';
 	import { orderFilterFields, type OrderListFilters } from './OrderFilters.svelte';
-	import OrderStatusBadge from './OrderStatusBadge.svelte';
-	import type { OrderDto } from '#lib/features/orders/schemas.ts';
+	import type { OrderState } from '#lib/features/orders/schemas.ts';
 	import { getListErrorMessage } from '#lib/api/error-messages.ts';
 	import { stoppedEarly } from '#lib/api/pagination.ts';
 
@@ -34,74 +33,56 @@
 	// a status that is no status and a date that is no date (a hand-edited link) are read as absent
 	const urlFilters = createUrlFilters<OrderListFilters>(
 		{
-			q: { type: 'string', label: 'Search' },
-			status: { type: 'string[]', label: 'Status' },
+			status: { type: 'string', label: 'Status' },
 			customer_lead_id: { type: 'string', label: 'Customer' },
 			placed_from: { type: 'string', label: 'Placed from' },
-			placed_to: { type: 'string', label: 'Placed to' },
-			total_min: { type: 'string', label: 'Min total' },
-			total_max: { type: 'string', label: 'Max total' },
-			sort: { type: 'string', label: 'Sort' }
+			placed_to: { type: 'string', label: 'Placed to' }
 		},
 		{ accept: filterAccept(orderFilterFields) }
 	);
 
+	// Go filters by ONE state, so each view is one state (or none).
 	const savedViews = createSavedViews<OrderListFilters>(
 		[
-			{ id: 'all', label: 'All', filters: { status: [] } },
-			{
-				id: 'open_quotations',
-				label: 'Open quotations',
-				filters: { status: ['quotation_draft', 'quotation_revised', 'quotation_approved'] }
-			},
+			{ id: 'all', label: 'All', filters: { status: undefined } },
 			{
 				id: 'awaiting_payment',
 				label: 'Awaiting payment',
-				filters: { status: ['quotation_approved'] }
+				filters: { status: 'quotation_approved' }
 			},
-			{
-				id: 'in_fulfillment',
-				label: 'In fulfillment',
-				filters: { status: ['confirmed', 'packed', 'invoice_generated'] }
-			},
-			{ id: 'shipped', label: 'Shipped', filters: { status: ['dispatched'] } },
-			{ id: 'delivered', label: 'Delivered', filters: { status: ['delivered', 'complete'] } },
-			{ id: 'cancelled', label: 'Cancelled', filters: { status: ['cancelled'] } }
+			{ id: 'confirmed', label: 'Confirmed', filters: { status: 'confirmed' } },
+			{ id: 'shipped', label: 'Shipped', filters: { status: 'dispatched' } },
+			{ id: 'delivered', label: 'Delivered', filters: { status: 'delivered' } },
+			{ id: 'cancelled', label: 'Cancelled', filters: { status: 'cancelled' } }
 		],
 		urlFilters
 	);
 
-	// cleared when the search or filters change: a bulk action must not reach rows that are no longer shown.
-	// Sorting keeps it: the same rows in another order.
-	const selection = createBulkSelection<OrderDto>(() => filtersScopeKey(urlFilters.filters));
+	// cleared when the filters change: a bulk action must not reach rows that are no longer shown.
+	const selection = createBulkSelection<OrderListRow>(() => filtersScopeKey(urlFilters.filters));
 
 	// ── Query ────────────────────────────────────────────────────────
 	const listQuery = ordersInfiniteQuery(() => {
 		const f = urlFilters.filters;
 		return {
-			q: typeof f.q === 'string' && f.q ? f.q : undefined,
-			status:
-				Array.isArray(f.status) && f.status.length ? (f.status as OrderDto['status'][]) : undefined,
+			status: typeof f.status === 'string' && f.status ? (f.status as OrderState) : undefined,
 			customer_lead_id:
 				typeof f.customer_lead_id === 'string' && f.customer_lead_id
 					? f.customer_lead_id
 					: undefined,
 			placed_from: typeof f.placed_from === 'string' && f.placed_from ? f.placed_from : undefined,
-			placed_to: typeof f.placed_to === 'string' && f.placed_to ? f.placed_to : undefined,
-			total_min: typeof f.total_min === 'string' && f.total_min ? Number(f.total_min) : undefined,
-			total_max: typeof f.total_max === 'string' && f.total_max ? Number(f.total_max) : undefined,
-			sort: typeof f.sort === 'string' && f.sort ? f.sort : 'placed_at:desc'
+			placed_to: typeof f.placed_to === 'string' && f.placed_to ? f.placed_to : undefined
 		};
 	});
 
-	const orders: OrderDto[] = $derived(
-		listQuery.data ? listQuery.data.pages.flatMap((p) => p.items) : []
+	const orders: OrderListRow[] = $derived(
+		listQuery.data ? listQuery.data.pages.flatMap((p) => p.items.map(orderListRow)) : []
 	);
 	const tableState = $derived(
 		listQuery.isPending ? 'loading' : listQuery.isError ? 'error' : 'ready'
 	);
 
-	function openDetail(o: OrderDto) {
+	function openDetail(o: OrderListRow) {
 		if (confirmLeave()) goto(resolve('/(app)/orders/[id]', { id: o.id }));
 	}
 
@@ -149,64 +130,31 @@
 	];
 
 	// ── Table columns ────────────────────────────────────────────────
-	const columns: DataTableColumn<OrderDto>[] = [
+	// Go's list is always newest first, so no column sorts.
+	const columns: DataTableColumn<OrderListRow>[] = [
 		{
 			id: 'select',
 			header: '',
 			class: 'w-10',
-			selectLabel: (o) => `Select ${o.order_number}`
+			selectLabel: (o) => `Select ${o.ref}`
 		},
-
-		{
-			id: 'order_number',
-			header: 'Order #',
-			accessor: 'order_number',
-			sortBy: 'order_number'
-		},
-
+		{ id: 'order_number', header: 'Order', accessor: 'ref' },
 		{
 			id: 'placed_at',
 			header: 'Created',
-			accessor: (r) => shortDate(r.created_at),
-			sortBy: 'created_at',
+			accessor: (r) => shortDate(r.createdAt),
 			hideBelow: 'md'
 		},
-		{
-			id: 'customer',
-			header: 'Customer',
-			accessor: 'customer_name'
-		},
-		{
-			id: 'items',
-			header: 'Items',
-			accessor: (r) => lineItemsLabel(r.current_items),
-			hideBelow: 'lg'
-		},
-		{
-			id: 'total',
-			header: 'Total',
-			accessor: (r) => formatMoney(r.current_total, r.currency),
-			sortBy: 'current_total',
-			class: 'text-end tabular-nums'
-		},
+		{ id: 'customer', header: 'Customer', accessor: 'customerRef' },
+		{ id: 'items', header: 'Items', accessor: 'itemsLabel', hideBelow: 'lg' },
+		{ id: 'total', header: 'Total', accessor: 'total', class: 'text-end tabular-nums' },
 		{
 			id: 'status',
 			header: 'Status',
-			accessor: (r) => statusBadge(r.status).label,
+			accessor: (r) => orderListBadge(r.state).label,
 			cell: statusCell
 		}
 	];
-
-	const sort = $derived.by<{ column: string; order: 'asc' | 'desc' } | null>(() => {
-		const raw = typeof urlFilters.filters.sort === 'string' ? urlFilters.filters.sort : '';
-		if (!raw) return { column: 'created_at', order: 'desc' };
-		const [col, ord] = raw.split(':');
-		return { column: col ?? 'created_at', order: ord === 'asc' ? 'asc' : 'desc' };
-	});
-
-	function onSortChange(column: string, order: 'asc' | 'desc') {
-		urlFilters.setFilter('sort', `${column}:${order}`);
-	}
 
 	// ── Filter config ────────────────────────────────────────────────
 	const filterConfig: FilterBarField[] = orderFilterFields;
@@ -223,8 +171,8 @@
 	  - useBulkSelection for the bulk-action bar
 -->
 
-{#snippet statusCell(row: OrderDto)}
-	<OrderStatusBadge status={row.status} />
+{#snippet statusCell(row: OrderListRow)}
+	<Badge variant={orderListBadge(row.state).variant}>{orderListBadge(row.state).label}</Badge>
 {/snippet}
 
 {#snippet emptyState()}
@@ -263,13 +211,11 @@
 	<DataTable.Root
 		{columns}
 		rows={orders}
-		rowKey={(r: OrderDto) => r.id}
+		rowKey={(r: OrderListRow) => r.id}
 		state={orders.length === 0 && tableState === 'ready' ? 'empty' : tableState}
 		error={listErrorCopy}
 		onRowClick={openDetail}
 		{selection}
-		{sort}
-		{onSortChange}
 		{emptyState}
 	/>
 </ResourceListPage>

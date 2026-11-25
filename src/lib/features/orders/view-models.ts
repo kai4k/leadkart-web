@@ -7,7 +7,7 @@
  * predicates, money formatting, totals computation, and the
  * price-band check derived from a batch's `sale_rate`.
  */
-import type { CreateOrderItem, OrderDto, OrderItemDto, OrderStatus } from './schemas';
+import type { CreateOrderItem, OrderDto, OrderListItem, OrderState, OrderStatus } from './schemas';
 
 // ── Status badge mapping ─────────────────────────────────────────────
 
@@ -34,6 +34,58 @@ const STATUS_BADGES: Record<OrderStatus, StatusBadge> = {
 
 export function statusBadge(status: OrderStatus): StatusBadge {
 	return STATUS_BADGES[status] ?? { label: status, variant: 'neutral' };
+}
+
+// ── The list (Go's keyset page: states, paise) ───────────────────────
+
+const ORDER_STATE_BADGES: Record<OrderState, StatusBadge> = {
+	quotation_draft: { label: 'Draft quotation', variant: 'neutral' },
+	quotation_approved: { label: 'Approved', variant: 'info' },
+	token_paid: { label: 'Token received', variant: 'info' },
+	confirmed: { label: 'Confirmed', variant: 'brand' },
+	packed: { label: 'Packed', variant: 'brand' },
+	invoiced: { label: 'Invoiced', variant: 'brand' },
+	dispatched: { label: 'Dispatched', variant: 'brand' },
+	delivered: { label: 'Delivered', variant: 'success' },
+	complete: { label: 'Complete', variant: 'success' },
+	cancelled: { label: 'Cancelled', variant: 'danger' }
+};
+
+export function orderListBadge(state: OrderState): StatusBadge {
+	return ORDER_STATE_BADGES[state];
+}
+
+/** The `status` filter's choices: Go filters by one state, so this is a single select. */
+export const ORDER_STATE_OPTIONS: ReadonlyArray<{ value: OrderState; label: string }> = (
+	Object.keys(ORDER_STATE_BADGES) as OrderState[]
+).map((value) => ({ value, label: ORDER_STATE_BADGES[value].label }));
+
+export interface OrderListRow {
+	id: string;
+	/** Go sends no order number yet: the first eight characters of the id stand in. */
+	ref: string;
+	createdAt: string;
+	/** The customer is a lead id; its name is another module's data. */
+	customerRef: string;
+	itemsLabel: string;
+	total: string;
+	state: OrderState;
+}
+
+export function formatPaise(paise: number): string {
+	return formatMoney(paise / 100);
+}
+
+export function orderListRow(o: OrderListItem): OrderListRow {
+	return {
+		id: o.id,
+		ref: `#${o.id.slice(0, 8)}`,
+		createdAt: o.created_at,
+		customerRef: o.customer_lead_id.slice(0, 8),
+		itemsLabel: lineItemsLabel(o.items),
+		total: formatPaise(o.grand_total_paise),
+		state: o.state
+	};
 }
 
 // ── Order state machine ──────────────────────────────────────────────
@@ -341,7 +393,7 @@ export function checkPriceBand(
 
 // ── Misc helpers ─────────────────────────────────────────────────────
 
-export function lineItemsLabel(items: ReadonlyArray<OrderItemDto>): string {
+export function lineItemsLabel(items: ReadonlyArray<unknown>): string {
 	const count = items.length;
 	if (count === 0) return 'No items';
 	if (count === 1) return '1 item';
