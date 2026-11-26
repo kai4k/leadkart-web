@@ -110,10 +110,7 @@ describe('check-token-contrast: the real tokens', () => {
 			'primary-foreground on primary-hover',
 			'destructive-foreground on destructive-hover',
 			'ring on muted',
-			'input on muted',
-			'sidebar-ring on sidebar',
-			'sidebar-muted-foreground on sidebar',
-			'sidebar-accent-foreground on sidebar-accent (over sidebar)'
+			'input on muted'
 		])
 			expect(labels).toContain(needed);
 	});
@@ -257,9 +254,8 @@ describe('check-token-contrast: scoped re-declarations (layouts.css)', () => {
 		expect(themeFiles()).not.toContain('src/styles/theme/materials-fallbacks.css');
 	});
 
-	it('the pattern-topbar pairs retired with the navigation-style axis: no real pair is scoped, and no logo pair is on a sidebar', () => {
+	it('the pattern-topbar pairs retired with the navigation-style axis: no real pair is scoped', () => {
 		expect(PAIRS.filter((p: { scope?: unknown }) => p.scope)).toEqual([]);
-		expect(PAIRS.filter((p: { fg: string }) => p.fg.startsWith('sidebar-brand'))).toEqual([]);
 	});
 });
 
@@ -288,8 +284,7 @@ describe('check-token-contrast: primary roles (plan G1)', () => {
 			'primary-text on primary-soft',
 			'primary-indicator on muted',
 			'primary-indicator-foreground on primary-indicator',
-			'background on primary-indicator',
-			'sidebar-icon on sidebar'
+			'background on primary-indicator'
 		])
 			expect(
 				labels.some((l: string) => l.startsWith(needle)),

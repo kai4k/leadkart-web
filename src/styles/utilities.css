@@ -153,14 +153,12 @@
 
 /* ═══ Materials (plan G2): the ONE source of glass ═════════════════════════════════════════════
  * No component and no SVG draws glass; a surface says `material-bar`, `material-glass`, `material-milk`,
- * `material-sidebar` or `material-sidebar-bar` (and the solid `material-sheet|clay|clay-sm|pebble|tray|trough` further down).
+ * (and the solid `material-sheet|clay|clay-sm|pebble|tray|trough` further down).
  * Fill, filter, edge and shadow come from theme/materials.css (gated, with its
  * opaque fallbacks). The scoped re-declarations make everything INSIDE the material read the
  * tokens readable on the material (the way the pattern topbar re-declares tokens in layouts.css): on a
  * bar or a milk surface the third text level collapses into the muted one, the ring is the readable one, and
- * `bg-muted` / `bg-accent` become the translucent control fills; on a SIDEBAR material they are the sidebar's
- * own tokens (the sidebar colour axis is independent of the page mode, so the neutral material values
- * would be invisible on a dark, brand, purple or sky sidebar). Every re-declared token appears in the
+ * `bg-muted` / `bg-accent` become the translucent control fills. Every re-declared token appears in the
  * gate's layer for that utility (tests/unit/contract/arch-token-contrast-materials.test.ts proves it).
  * A material is never nested in another: the last rule of this file makes the inner one opaque. */
 /* PRIVATE (never written in a component): what bar, glass and milk share, the seven re-declarations and the forced-colours
@@ -213,47 +211,6 @@
 		inset 0 1px 0 0 var(--material-highlight),
 		0 0 0 1px var(--material-edge),
 		var(--material-glass-shadow);
-}
-@utility material-sidebar {
-	background-color: var(--material-sidebar-fill);
-	-webkit-backdrop-filter: var(--material-glass-filter);
-	backdrop-filter: var(--material-glass-filter);
-	box-shadow:
-		inset 0 1px 0 0 var(--material-highlight),
-		0 0 0 1px var(--material-edge),
-		var(--material-glass-shadow);
-	--muted-foreground: var(--sidebar-muted-foreground);
-	--subtle-foreground: var(--sidebar-muted-foreground);
-	--ring: var(--sidebar-ring);
-	--muted: var(--sidebar-accent);
-	--accent: var(--sidebar-accent);
-	--accent-foreground: var(--sidebar-accent-foreground);
-	--primary-text: var(--sidebar-accent-foreground);
-	@media (forced-colors: active) {
-		/* stylelint-disable-next-line no-invalid-position-declaration -- a nested @media inside @utility is valid (Tailwind 4) */
-		border: 1px solid CanvasText;
-	}
-}
-/* the horizontal nav (GD17): the sidebar colour as a bar, so it follows the sidebar colour axis */
-@utility material-sidebar-bar {
-	background-color: var(--material-sidebar-fill);
-	-webkit-backdrop-filter: var(--material-bar-filter);
-	backdrop-filter: var(--material-bar-filter);
-	box-shadow:
-		inset 0 1px 0 0 var(--material-highlight),
-		0 0 0 1px var(--material-edge),
-		var(--material-bar-shadow);
-	--muted-foreground: var(--sidebar-muted-foreground);
-	--subtle-foreground: var(--sidebar-muted-foreground);
-	--ring: var(--sidebar-ring);
-	--muted: var(--sidebar-accent);
-	--accent: var(--sidebar-accent);
-	--accent-foreground: var(--sidebar-accent-foreground);
-	--primary-text: var(--sidebar-accent-foreground);
-	@media (forced-colors: active) {
-		/* stylelint-disable-next-line no-invalid-position-declaration -- a nested @media inside @utility is valid (Tailwind 4) */
-		border: 1px solid CanvasText;
-	}
 }
 
 /* The solid materials (spec 4.3): sheet, clay, clay-sm, pebble, tray, trough. Each is opaque, draws its depth
@@ -308,23 +265,16 @@
 
 /* No glass on glass, structurally: a glass element INSIDE another glass element is OPAQUE and has no filter (the
  * `off` look), and each falls back to ITS OWN opaque surface (the values its transparency-off fallback uses): a
- * nested sidebar material would otherwise show light sidebar text on a light popover. Milk never blurs, so it
+ * nested glass would otherwise show its own light text on a light popover. Milk never blurs, so it
  * is neither an outer nor an inner case. The control fills inside stay translucent over that opaque fill,
  * which is the easy case of the gate (a layer at alpha 1). */
-:is(.material-bar, .material-glass, .material-sidebar, .material-sidebar-bar) .material-bar {
+:is(.material-bar, .material-glass) .material-bar {
 	background-color: var(--card);
 	-webkit-backdrop-filter: none;
 	backdrop-filter: none;
 }
-:is(.material-bar, .material-glass, .material-sidebar, .material-sidebar-bar) .material-glass {
+:is(.material-bar, .material-glass) .material-glass {
 	background-color: var(--popover);
-	-webkit-backdrop-filter: none;
-	backdrop-filter: none;
-}
-:is(.material-bar, .material-glass, .material-sidebar, .material-sidebar-bar) .material-sidebar,
-:is(.material-bar, .material-glass, .material-sidebar, .material-sidebar-bar)
-	.material-sidebar-bar {
-	background-color: var(--sidebar);
 	-webkit-backdrop-filter: none;
 	backdrop-filter: none;
 }

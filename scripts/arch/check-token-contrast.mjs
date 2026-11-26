@@ -70,15 +70,8 @@ const UI = 3;
  * has its own floors. The FRAME (the L-cart, the part that identifies the mark) meets 3:1 on every surface it
  * sits on (UI). The CAPSULE is an accent inside the logo: LOGO_CAPSULE on the surface, and LOGO_TWO_TONE against
  * the frame, so the mark reads as two tones. Only where a logo is drawn: a card (RouteError), primary-soft (the
- * auth mobile row), the sidebar layers, the topbar layer, and the pattern band.
+ * auth mobile row), the topbar layer, and the pattern band.
  */
-/**
- * The active nav item's tinted capsule is a SUPPORTING cue (the 3px inline-start indicator bar is the shape cue, gated as a
- * 3:1 mark). The capsule is translucent, so it is gated where it is painted: against each sidebar layer's glass composite,
- * over every backdrop, never token against token. A tint carries no information alone, so the floor is not a control
- * boundary's 3:1: CHIP_FLOOR is the smallest value that is plainly visible on the (light) sidebar token.
- */
-const CHIP_FLOOR = 1.1;
 const LOGO_CAPSULE = 1.6;
 const LOGO_TWO_TONE = 1.5;
 const STATUS = ['success', 'warning', 'info'];
@@ -156,19 +149,6 @@ const RAW_PAIRS = [
 	['brand-pebble-capsule', 'app-home', LOGO_CAPSULE, { note: 'logo accent on the pebble' }],
 	['app-glyph', 'brand-pebble-capsule', LOGO_TWO_TONE, { note: 'logo: two tones on the pebble' }],
 	['brand-capsule-bar', 'brand-frame-bar', LOGO_TWO_TONE, { note: 'logo: two tones on the bar' }],
-	// sidebar
-	['sidebar-foreground', 'sidebar', TEXT],
-	['sidebar-muted-foreground', 'sidebar', TEXT],
-	['sidebar-accent-foreground', 'sidebar', TEXT],
-	// the active-link tint is `color-mix(accent-fg 10%, transparent)`: composited over the sidebar
-	['sidebar-accent-foreground', 'sidebar-accent', TEXT, { over: 'sidebar' }],
-	['sidebar-primary-foreground', 'sidebar-primary', TEXT],
-	// the active item's indicator bar: a mark on the sidebar and on its own chip (the chip itself is gated on the glass
-	// composites in the sidebar layers: a translucent tint has no meaning against the opaque token)
-	['sidebar-indicator', 'sidebar', UI, { note: 'active item indicator bar' }],
-	['sidebar-indicator', 'sidebar-accent', UI, { over: 'sidebar', note: 'indicator on the chip' }],
-	['sidebar-ring', 'sidebar', UI],
-	['sidebar-icon', 'sidebar', UI, { note: 'nav icons (accent on the light sidebar)' }],
 	// fix round A: the indicators and fills the review found ungated. `note` names the use; several
 	// of these re-check a value another pair already covers, on purpose, so the use is on record.
 	['ring', 'popover', UI, { note: 'highlighted list item bar' }],
@@ -532,35 +512,6 @@ const TOPBAR = {
 	]
 };
 /**
- * The horizontal nav (GD17): a bar-recipe filter over the SIDEBAR colour (`material-sidebar-bar`), so its
- * text and marks are the sidebar's, per sidebar colour. The sidebar colour axis is independent of the page mode.
- */
-const SIDEBAR_BAR = {
-	fill: 'material-sidebar-fill',
-	surface: 'sidebar',
-	saturate: 'material-bar-saturate',
-	contrast: 'material-bar-contrast',
-	backdrops: BAR_BACKDROPS,
-	text: ['sidebar-foreground', 'sidebar-muted-foreground', 'sidebar-accent-foreground'],
-	marks: [
-		'sidebar-ring',
-		'sidebar-icon',
-		'sidebar-indicator',
-		{ token: 'sidebar-accent', min: CHIP_FLOOR, base: 'sidebar-accent-foreground' }
-	],
-	onControl: [
-		{
-			control: 'sidebar-accent',
-			text: [
-				'sidebar-accent-foreground',
-				'sidebar-foreground',
-				'sidebar-muted-foreground',
-				'sidebar-indicator'
-			]
-		}
-	]
-};
-/**
  * Milk (popovers, menus, dialogs, sheets, toasts): near-opaque and never blurred. `solid` exempts the layer from the
  * "is it glass" alpha limit and holds it to the opposite: its filter tokens must be 1 (no compression is relied on).
  */
@@ -577,30 +528,6 @@ const GLASS = {
 	surface: 'popover',
 	saturate: 'material-glass-saturate',
 	contrast: 'material-glass-contrast'
-};
-const SIDEBAR = {
-	fill: 'material-sidebar-fill',
-	surface: 'sidebar',
-	saturate: 'material-glass-saturate',
-	contrast: 'material-glass-contrast',
-	text: ['sidebar-foreground', 'sidebar-muted-foreground', 'sidebar-accent-foreground'],
-	marks: [
-		'sidebar-ring',
-		'sidebar-icon',
-		'sidebar-indicator',
-		{ token: 'sidebar-accent', min: CHIP_FLOOR, base: 'sidebar-accent-foreground' }
-	],
-	onControl: [
-		{
-			control: 'sidebar-accent',
-			text: [
-				'sidebar-accent-foreground',
-				'sidebar-foreground',
-				'sidebar-muted-foreground',
-				'sidebar-indicator'
-			]
-		}
-	]
 };
 const OVERLAY_TEXT = [
 	'foreground',
@@ -633,14 +560,7 @@ const OVERLAY_CONTROLS = [
 /** @type {MaterialLayer[]} */
 export const MATERIAL_LAYERS = [
 	{ layer: 'topbar', ...TOPBAR },
-	{ layer: 'hnav', ...SIDEBAR_BAR },
 	{ layer: 'bulk-bar', ...BAR },
-	{
-		layer: 'sidebar-desktop',
-		...SIDEBAR,
-		backdrops: ['background', 'primary-100', 'primary-200', 'primary-soft', 'primary-500']
-	},
-	{ layer: 'sidebar-mobile', ...SIDEBAR, backdrops: ['#000', '#fff'], under: 'scrim' },
 	{
 		layer: 'overlay',
 		...MILK,
