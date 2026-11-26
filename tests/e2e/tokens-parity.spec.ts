@@ -17,7 +17,7 @@ test.skip(
 interface Measured {
 	body: { backgroundColor: string; color: string };
 	button: { backgroundColor: string; color: string; borderRadius: string };
-	card: { backgroundColor: string; borderColor: string; borderRadius: string };
+	card: { backgroundColor: string; borderColor: string; borderWidth: string; borderRadius: string };
 }
 
 async function measure(page: Page): Promise<Measured> {
@@ -31,7 +31,7 @@ async function measure(page: Page): Promise<Measured> {
 		return {
 			body: pick(document.body, ['backgroundColor', 'color']),
 			button: pick(document.querySelector('button'), ['backgroundColor', 'color', 'borderRadius']),
-			card: pick(card, ['backgroundColor', 'borderColor', 'borderRadius'])
+			card: pick(card, ['backgroundColor', 'borderColor', 'borderWidth', 'borderRadius'])
 		} as Measured;
 	});
 }
@@ -67,6 +67,7 @@ const EXPECTED: Record<string, Measured> = {
 			// the card is clay (Task 7): the card fill, a transparent solid edge, --radius-card (1.25rem)
 			backgroundColor: 'oklch(1 0 0)',
 			borderColor: 'rgba(0, 0, 0, 0)',
+			borderWidth: '1px', // spec section 4: every clay element keeps a transparent 1 px border
 			borderRadius: '20px'
 		}
 	},
@@ -85,6 +86,7 @@ const EXPECTED: Record<string, Measured> = {
 			// ... its fill is the pane material (popover at 84%): the card is glass in every motion setting (GD22)
 			backgroundColor: 'color(srgb 0.99987 1.00005 1.00007 / 0.84)',
 			borderColor: 'oklch(0.92 0.01 268)',
+			borderWidth: '0px', // glass draws its edge as a ring shadow (materials.css), not a border
 			borderRadius: '16px'
 		}
 	}
