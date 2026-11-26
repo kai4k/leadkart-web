@@ -128,6 +128,13 @@ describe('users gateway', () => {
 		expect(res.members[0]).toMatchObject({ display_name: 'Asha Verma', designation: 'Sales' });
 	});
 
+	it("asks Go's `for=tasks` picker for a task's owner (the request C-1 is served as `for`, not `purpose`)", async () => {
+		const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json({ members: [] })));
+		vi.stubGlobal('fetch', fetchMock);
+		await searchMembers('asha', undefined, 'task');
+		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/users/search?q=asha&limit=20&for=tasks');
+	});
+
 	// ADR 0074: every member write answers the member as GET returns it, or 204 when the caller cannot read it
 	describe.each([
 		['deactivateUser', () => deactivateUser('m1', { reason: 'left' })],

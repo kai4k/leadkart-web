@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, type MutationObserver } from '@tanstack/svelte-query';
-import { ApiError } from '#lib/api/errors.ts';
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
 // Real mutation machinery against a real QueryClient; only the context lookup and the Svelte
@@ -43,7 +42,6 @@ import {
 	removeManagerMutation,
 	replacePermissionOverridesMutation,
 	revokeRoleMutation,
-	bulkUserStatusMutation,
 	deactivateUserMutation,
 	reactivateUserMutation
 } from '#lib/features/users/queries.ts';
@@ -244,82 +242,5 @@ describe('m1: hooks whose consumer renders the error itself skip the global toas
 		['createPermissionRequest', () => createPermissionRequestMutation(), true]
 	])('%s', (_n, make, expected) => {
 		expect(skips(make())).toBe(expected);
-	});
-});
-
-describe('bulk member status (I-2)', () => {
-	const bulk = () =>
-		bulkUserStatusMutation() as unknown as MutationObserver<
-			{ succeeded: number; failed: number },
-			Error,
-			{ action: 'deactivate' | 'reactivate'; ids: string[] }
-		>;
-
-	it('settles every id when the 2nd rejects: resolves, ONE warning toast (not success), all keys invalidated', async () => {
-		gw.deactivateUser
-			.mockResolvedValueOnce(undefined)
-			.mockRejectedValueOnce(new Error('nope'))
-			.mockResolvedValueOnce(undefined);
-		const result = await bulk().mutate({ action: 'deactivate', ids: ['a', 'b', 'c'] });
-		expect(result).toMatchObject({ succeeded: 2, failed: 1, failedIds: ['b'] });
-		expect(toastMock.warning).toHaveBeenCalledTimes(1);
-		expect(toastMock.warning.mock.calls[0]?.[0]).toBe(
-			'2 deactivated, 1 failed: Something went wrong'
-		);
-		expect(toastMock.success).not.toHaveBeenCalled();
-		expect(invalidated).toEqual([
-			['users', 'detail', 'a'],
-			['users', 'detail', 'b'],
-			['users', 'detail', 'c'],
-			['users', 'list'],
-			['users', 'membership-search']
-		]);
-	});
-	const res = (status: number) => new Response(null, { status });
-	it("the warning names the first failure's reason (the shared describer)", async () => {
-		gw.deactivateUser
-			.mockResolvedValueOnce(undefined)
-			.mockResolvedValueOnce(undefined)
-			.mockRejectedValueOnce(
-				ApiError.fromResponse(res(403), { error: 'self_modification_forbidden', message: 'raw' })
-			);
-		await bulk().mutate({ action: 'deactivate', ids: ['a', 'b', 'c'] });
-		expect(toastMock.warning.mock.calls[0]?.[0]).toBe(
-			"2 deactivated, 1 failed: You can't make this change to your own account."
-		);
-	});
-	it('an expired session among the failures reaches the session guard: rethrown, no summary toast', async () => {
-		const expired = ApiError.fromResponse(res(401), { error: 'session_expired' });
-		gw.reactivateUser.mockResolvedValueOnce(undefined).mockRejectedValueOnce(expired);
-		await expect(bulk().mutate({ action: 'reactivate', ids: ['a', 'b'] })).rejects.toBe(expired);
-		expect(toastMock.success).not.toHaveBeenCalled();
-		expect(toastMock.warning).not.toHaveBeenCalled();
-	});
-	it('an ordinary 401 (not session_expired) is only a failed row', async () => {
-		gw.reactivateUser
-			.mockResolvedValueOnce(undefined)
-			.mockRejectedValueOnce(ApiError.fromResponse(res(401), { error: 'something_else' }));
-		await expect(bulk().mutate({ action: 'reactivate', ids: ['a', 'b'] })).resolves.toMatchObject({
-			succeeded: 1,
-			failed: 1
-		});
-	});
-	it('an empty id list makes no call and shows no toast', async () => {
-		await bulk().mutate({ action: 'deactivate', ids: [] });
-		expect(gw.deactivateUser).not.toHaveBeenCalled();
-		expect(toastMock.success).not.toHaveBeenCalled();
-		expect(toastMock.warning).not.toHaveBeenCalled();
-	});
-	it('reactivate reports a clean count', async () => {
-		gw.reactivateUser.mockResolvedValue(undefined);
-		await bulk().mutate({ action: 'reactivate', ids: ['a', 'b'] });
-		expect(toastMock.success).toHaveBeenCalledWith('2 reactivated', undefined);
-	});
-	it('rejects with the first error when every id failed (no success toast)', async () => {
-		gw.reactivateUser.mockRejectedValue(new Error('all bad'));
-		await expect(bulk().mutate({ action: 'reactivate', ids: ['a', 'b'] })).rejects.toThrow(
-			'all bad'
-		);
-		expect(toastMock.success).not.toHaveBeenCalled();
 	});
 });

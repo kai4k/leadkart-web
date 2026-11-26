@@ -6,24 +6,6 @@ import type { MemberName, ReportingChange } from './schemas';
 import { displayName } from '#lib/utils/person-name.ts';
 import { transferSummary, type TransferSummary } from '#lib/utils/transfer-summary.ts';
 
-/** The members who report directly to `user` in this roster (any status). */
-export function directReportsOf(user: UserDto, roster: ReadonlyArray<UserDto>): UserDto[] {
-	return roster.filter((u) => u.reports_to === user.membership_id);
-}
-
-/**
- * The members still waiting under a leaver, by that leaver: the answer of `GET /users?manager=inactive` grouped by
- * `reports_to`. Go decides who has left; the web never guesses it from a roster.
- */
-export function reportsByManager(stuck: ReadonlyArray<UserDto>): Map<string, UserDto[]> {
-	const out = new Map<string, UserDto[]>();
-	for (const u of stuck) {
-		if (!u.reports_to) continue;
-		out.set(u.reports_to, [...(out.get(u.reports_to) ?? []), u]);
-	}
-	return out;
-}
-
 /** The ids in Go's `manager=inactive` answer, built once so a row's flag is a lookup, not a scan. */
 export function stuckIdsOf(stuck: ReadonlyArray<UserDto>): Set<string> {
 	return new Set(stuck.map((u) => u.membership_id));

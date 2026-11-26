@@ -45,6 +45,7 @@ export { default as IdentityCell } from './IdentityCell.svelte';
 export { default as IdChip } from './IdChip.svelte';
 export { default as BackLink } from './BackLink.svelte';
 export { default as ListRow } from './ListRow.svelte';
+export { default as ListPane } from './ListPane.svelte';
 export { default as WidgetGrid } from './WidgetGrid.svelte';
 export { default as LinkedRecords } from './LinkedRecords.svelte';
 export { default as RowActionsMenu } from './RowActionsMenu.svelte';

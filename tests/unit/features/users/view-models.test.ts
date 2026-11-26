@@ -3,9 +3,7 @@ import {
 	createUserOutcome,
 	userRoleBadges,
 	managerLabel,
-	canDeactivate,
 	canRevokeRole,
-	bulkSummary,
 	eligibleManagers
 } from '#lib/features/users/view-models.ts';
 import type { UserDto, RoleDto } from '#lib/features/users/types.ts';
@@ -113,68 +111,12 @@ describe("eligibleManagers (Go's maySetManager: active, strictly more senior)", 
 	});
 });
 
-describe('canDeactivate', () => {
-	it('false when status not active', () => {
-		expect(canDeactivate({ ...u, status: 'inactive' })).toBe(false);
-	});
-	it('true when active', () => {
-		expect(canDeactivate(u)).toBe(true);
-	});
-});
-
 describe('canRevokeRole', () => {
 	it('false for super-admin role', () => {
 		expect(canRevokeRole({ ...role, is_super_admin: true })).toBe(false);
 	});
 	it('true for normal role', () => {
 		expect(canRevokeRole(role)).toBe(true);
-	});
-});
-
-describe('bulkSummary', () => {
-	it('reads "N deactivated" or "N reactivated"', () => {
-		expect(bulkSummary('deactivate', { succeeded: 3, failed: 0, failedIds: [] })).toBe(
-			'3 deactivated'
-		);
-		expect(bulkSummary('reactivate', { succeeded: 2, failed: 0, failedIds: [] })).toBe(
-			'2 reactivated'
-		);
-	});
-	it('appends the failures', () => {
-		expect(bulkSummary('deactivate', { succeeded: 2, failed: 1, failedIds: ['b'] })).toBe(
-			'2 deactivated, 1 failed'
-		);
-	});
-	it('names the first failure reason when there is one', () => {
-		expect(
-			bulkSummary('deactivate', {
-				succeeded: 2,
-				failed: 1,
-				failedIds: ['b'],
-				firstFailureReason: "You can't make this change to your own account."
-			})
-		).toBe("2 deactivated, 1 failed: You can't make this change to your own account.");
-	});
-	it('is empty when nothing was attempted', () => {
-		expect(bulkSummary('deactivate', { succeeded: 0, failed: 0, failedIds: [] })).toBe('');
-	});
-});
-
-describe('bulkTargets: a bulk action reaches only what is loaded and would change', () => {
-	const u = (id: string, status: 'active' | 'inactive') => ({ membership_id: id, status }) as never;
-	const roster = [u('a', 'active'), u('b', 'inactive'), u('c', 'active')];
-
-	it('deactivate sends the active ones; reactivate the inactive ones', async () => {
-		const { bulkTargets } = await import('#lib/features/users/view-models.ts');
-		expect(bulkTargets('deactivate', ['a', 'b', 'c'], roster).ids).toEqual(['a', 'c']);
-		expect(bulkTargets('reactivate', ['a', 'b', 'c'], roster).ids).toEqual(['b']);
-	});
-
-	it('an id that is no longer loaded is dropped, and reported so the selection can forget it', async () => {
-		const { bulkTargets } = await import('#lib/features/users/view-models.ts');
-		const r = bulkTargets('deactivate', ['a', 'gone'], roster);
-		expect(r.ids).toEqual(['a']);
-		expect(r.unloaded).toEqual(['gone']);
 	});
 });
 

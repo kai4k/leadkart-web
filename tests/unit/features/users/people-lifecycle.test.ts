@@ -15,7 +15,6 @@ import {
 	attributionName,
 	historyEntries,
 	memberFilterOptions,
-	reportsByManager,
 	reportsToInactiveManagerIn,
 	stuckIdsOf
 } from '#lib/features/users/view-models-lifecycle.ts';
@@ -68,18 +67,9 @@ describe('GET /users filters', () => {
 });
 
 describe('stuck reports (the leaver screen)', () => {
-	const leaver = member(1, { status: 'inactive' });
 	const a = member(2, { reports_to: U(1) });
 	const b = member(3, { reports_to: U(1) });
 	const c = member(4, { reports_to: U(7) });
-
-	it('groups the members that report to a leaver by that leaver', () => {
-		const map = reportsByManager([a, b, c] as never[]);
-		expect(map.get(U(1))?.map((m) => m.membership_id)).toEqual([U(2), U(3)]);
-		expect(map.get(U(7))).toHaveLength(1);
-		expect(map.get(U(99))).toBeUndefined();
-		void leaver;
-	});
 
 	it('the flag is membership of the manager=inactive answer, not a guess from a roster', () => {
 		const stuck = stuckIdsOf([a, b] as never[]);

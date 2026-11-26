@@ -40,7 +40,6 @@ import type {
 
 /** Which members `GET /v1/users` lists: Go's `?status=` (active is its default). */
 export type UserStatusFilter = 'active' | 'inactive' | 'all';
-export const USER_STATUS_FILTERS: readonly UserStatusFilter[] = ['active', 'inactive', 'all'];
 /** The whole tenant's member counts by status, sent with the first page whatever `status` is. */
 export interface UserStatusCounts {
 	active: number;
@@ -89,9 +88,15 @@ async function readUsersPage(
 export async function listUsersPage(
 	p: CursorParams,
 	signal?: AbortSignal,
-	status: UserStatusFilter = 'active'
+	status: UserStatusFilter = 'active',
+	filters: UserFilters = {}
 ): Promise<Page<UserDto>> {
-	return (await readUsersPage(p, status, signal)).page;
+	return (await readUsersPage(p, status, signal, filters)).page;
+}
+
+/** The whole company's active / inactive counts: the first page of the directory, cut to one row. */
+export async function getUserStatusCounts(signal?: AbortSignal): Promise<UserStatusCounts | null> {
+	return (await readUsersPage({ page_size: 1 }, 'active', signal)).counts ?? null;
 }
 
 /**
@@ -277,8 +282,8 @@ export function searchMembers(
 	purpose: MemberSearchPurpose = 'lead'
 ): Promise<SearchMembersResponseDto> {
 	return api.get('/v1/users/search', searchMembersResponseSchema, {
-		// TODO(go-contract: C-1): `purpose=task` is drafted, not served yet; the lead search sends nothing extra.
-		query: { q: q.trim(), limit: 20, ...(purpose === 'task' ? { purpose } : {}) },
+		// Go's `for=tasks` (4o): the permission and the scope of the task module; the lead search sends nothing extra.
+		query: { q: q.trim(), limit: 20, for: purpose === 'task' ? 'tasks' : undefined },
 		signal
 	});
 }
