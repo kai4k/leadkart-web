@@ -248,8 +248,29 @@ test.describe('Orders — filters in a hand-edited URL', () => {
 		await page.goto('/orders?status=bogus');
 		await expect(page.getByText('#a1b2c3d4')).toBeVisible();
 		await page.getByRole('button', { name: 'Show filters' }).click();
-		await expect(page.locator('#filterbar-status')).toHaveText('Any');
+		// a `select` field is the native Select (no `filterbar-*` id): found by its label, value '' = none chosen
+		await expect(page.getByLabel('Status', { exact: true })).toHaveValue('');
 		for (const call of await ordersCalls()) expect(call.query).not.toContain('bogus');
+	});
+
+	test('a customer that is no uuid and an inverted placed range are left out: the list still loads', async ({
+		page
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
+		await registerMock({
+			method: 'GET',
+			path: '/api/v1/orders/orders',
+			status: 200,
+			body: { items: [makeListOrder(LIST_A)], has_more: false }
+		});
+		await page.goto(
+			'/orders?customer_lead_id=not-a-lead&placed_from=2026-12-01&placed_to=2026-11-01'
+		);
+		await expect(page.getByText('#a1b2c3d4')).toBeVisible();
+		for (const call of await ordersCalls()) {
+			expect(call.query).not.toContain('customer_lead_id');
+			expect(call.query).not.toContain('placed_');
+		}
 	});
 
 	test('a range picked in the calendar is one navigation with both dates', async ({ page }) => {
