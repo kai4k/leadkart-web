@@ -244,6 +244,17 @@ export function fakeUserDto(overrides?: Partial<UserDto>): UserDto {
 }
 
 /**
+ * `POST /v1/users` 201 for a caller who can read users (ADR 0074): the full member as GET returns it, plus
+ * `person_existed`. (A caller who cannot read users gets `{ id }` instead; build that inline.)
+ */
+export function fakeCreateUserResponse(
+	overrides?: Partial<UserDto>,
+	personExisted = false
+): UserDto & { person_existed: boolean } {
+	return { ...fakeUserDto(overrides), person_existed: personExisted };
+}
+
+/**
  * Canonical SessionDto matching sessionDtoSchema.
  */
 export interface SessionDto {

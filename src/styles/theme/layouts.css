@@ -77,6 +77,8 @@
 	--dock-bottom: var(--shell-gut-v);
 	--dock-inline-size: max-content;
 	--dock-hide: translateY(calc(100% + var(--shell-gut-v)));
+	/* how long a pointer must rest on the hidden dock (its handle) before it slides in */
+	--dock-reveal-delay: 0.15s;
 	--dock-direction: row;
 	--dock-overflow: auto hidden;
 	--dock-bar-pad-top: 0.375rem;
@@ -263,6 +265,12 @@
 }
 :root [data-shell='dock']:is(:hover, :has(:focus-visible), :has([aria-pressed='true'])) {
 	transform: none;
+}
+/* Pointed at, the dock waits a beat before it comes up (Tab and the handle's press bring it at once). The handle
+   rides up with the dock, so a pointer that arrives on it and presses straight away would otherwise press a dock
+   item that slid under it: the press must land on the handle, and a pointer only sweeping the edge reveals nothing. */
+:root [data-shell='dock']:hover:not(:has(:focus-visible, [aria-pressed='true'])) {
+	transition-delay: var(--dock-reveal-delay);
 }
 /* kept up by its handle: it no longer slides over the content, so the content gives it its full room AND the
    handle's (the handle sits above the dock, or beside the rail, inside the band: a control at the screen's end

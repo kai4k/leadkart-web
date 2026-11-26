@@ -102,30 +102,33 @@ export function refreshTokens(
 /**
  * Refresh tokens of sessions that just ended, by hash (never the token), for a minute. A request that
  * still holds one must not bring the session back (from the 10 s result cache, or from a refresh
- * Go answered after the end) nor replace the end's notice with its own. Per process, bounded: the
- * oldest entry goes first once the cap is reached.
+ * Go answered after the end) nor replace the end's notice with its own: it repeats the end's notice
+ * (kept with the entry), because the answer that carries it to the browser may be another one than
+ * the end's own (the browser follows a navigation's redirect and drops the response of a cancelled
+ * fetch). Per process, bounded: the oldest entry goes first once the cap is reached.
  */
 const ENDED_MS = 60_000;
 const ENDED_MAX = 1_000;
-const ended = new Map<string, number>();
+const ended = new Map<string, { until: number; notice: SigninNotice }>();
 
 const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex');
 
-function rememberEnded(token: string): void {
+function rememberEnded(token: string, notice: SigninNotice): void {
 	const now = Date.now();
-	for (const [key, until] of ended) {
-		if (until > now) break; // insertion order is expiry order: the rest is alive
+	for (const [key, entry] of ended) {
+		if (entry.until > now) break; // insertion order is expiry order: the rest is alive
 		ended.delete(key);
 	}
 	const key = hashOf(token);
 	ended.delete(key);
 	while (ended.size >= ENDED_MAX) ended.delete(ended.keys().next().value as string);
-	ended.set(key, now + ENDED_MS);
+	ended.set(key, { until: now + ENDED_MS, notice });
 }
 
-function hasEnded(token: string): boolean {
-	const until = ended.get(hashOf(token));
-	return until !== undefined && until > Date.now();
+/** The notice of the end that holds this token, or undefined when the session has not ended. */
+function endedNotice(token: string): SigninNotice | undefined {
+	const entry = ended.get(hashOf(token));
+	return entry !== undefined && entry.until > Date.now() ? entry.notice : undefined;
 }
 
 /** Start a session from a login response. The one place login cookies are written. */
@@ -143,7 +146,7 @@ export function establishSession(cookies: Cookies, tokens: TokenPair): void {
  */
 export function endSession(cookies: Cookies, notice: SigninNotice): void {
 	const current = cookies.get(REFRESH_COOKIE);
-	if (current) rememberEnded(current);
+	if (current) rememberEnded(current, notice);
 	clearAuthCookies(cookies);
 	clearOperatorScope(cookies);
 	setSigninNotice(cookies, notice);
@@ -181,19 +184,22 @@ export async function refreshSession(
 	const refresh = cookies.get(REFRESH_COOKIE);
 	if (!refresh) return { ok: false, reason: 'none' };
 
-	// A session that ended stays ended: the cookies go, no notice is set (the end set its own), and
-	// nothing from Go is written, checked before the call and again once its answer is in.
-	const stayEnded = (): SessionRefresh => {
+	// A session that ended stays ended: the cookies go, the notice is the end's own (never this request's
+	// own reading of Go's answer), and nothing from Go is written, checked before the call and again once
+	// its answer is in.
+	const stayEnded = (notice: SigninNotice): SessionRefresh => {
 		clearAuthCookies(cookies);
 		clearOperatorScope(cookies);
+		setSigninNotice(cookies, notice);
 		return { ok: false, reason: 'rejected' };
 	};
-	if (hasEnded(refresh)) return stayEnded();
+	const before = endedNotice(refresh);
+	if (before) return stayEnded(before);
 
 	const result = await refreshTokens(refresh, fetchFn);
-	if (hasEnded(refresh) || (result.ok && hasEnded(result.tokens.refresh_token))) {
-		return stayEnded();
-	}
+	const after =
+		endedNotice(refresh) ?? (result.ok ? endedNotice(result.tokens.refresh_token) : undefined);
+	if (after) return stayEnded(after);
 	if (result.ok) {
 		setAuthCookies(cookies, result.tokens.access_token, result.tokens.refresh_token, {
 			keepCsrf: true

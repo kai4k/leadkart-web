@@ -214,6 +214,51 @@ test.describe('dock', () => {
 		});
 	}
 
+	for (const [name, prefs, height] of [
+		['auto-hide', { autoHideDock: 'on' }, 800],
+		['tucked', {}, 520]
+	] as const) {
+		test(`${name}: the handle stays under the pointer while the dock comes up (a press on arrival is a press on the handle)`, async ({
+			page
+		}) => {
+			await open(page, '?app=leads', { prefs, size: { width: 1280, height } });
+			const handle = page.getByRole('button', { name: 'Keep the dock in view' });
+			await page.mouse.move(5, 5);
+			await page.waitForTimeout(400);
+			const b = await box(handle);
+			const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+			await page.mouse.move(x, y);
+			// what is under the pointer on each of the next frames for 100 ms: the dock slides up on hover, and a handle that
+			// rides up with it leaves a dock item under a pointer that is about to press (it opened an app instead of pinning)
+			const hits = await page.evaluate(
+				([px, py]) =>
+					new Promise<string[]>((done) => {
+						const seen: string[] = [];
+						const t0 = performance.now();
+						const tick = () => {
+							const el = document.elementFromPoint(px, py);
+							const at = Math.round(performance.now() - t0);
+							seen.push(
+								`${el?.closest('[data-dock-handle]') ? 'handle' : (el?.tagName ?? 'none')}@${at}`
+							);
+							if (at < 100) requestAnimationFrame(tick);
+							else done(seen);
+						};
+						tick();
+					}),
+				[x, y]
+			);
+			// only the frames inside the reveal delay (0.15 s): an idle engine may paint its next frame after the dock is up
+			const early = hits.filter((h) => Number(h.split('@')[1]) < 100);
+			expect(early.length).toBeGreaterThan(0);
+			expect(early).toEqual(early.map((h) => `handle@${h.split('@')[1]}`));
+			// pointed at for a moment: the dock does come up
+			await expect
+				.poll(async () => (await box(dockNav(page))).y + (await box(dockNav(page))).height)
+				.toBeLessThanOrEqual(height);
+		});
+	}
+
 	test('the same shape with counts on some apps and not others', async ({ page }) => {
 		await open(page, '?app=home&counts=1');
 		const withCounts = await shape(page);

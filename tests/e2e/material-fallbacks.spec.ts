@@ -214,6 +214,15 @@ test.describe('glass degrades to opaque', () => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await overlay(page, 'dialog');
 		await page.waitForTimeout(400);
+		// Two frames first: under reduced motion the dialog's own transitions last 0.01 ms (base.css), but an idle WebKit
+		// paints no frame, so its timeline never ticks and a 0.01 ms transition (the palette's selected row recolouring
+		// its icon) stays "running" until one does. A real animation outlives any frame and still fails this.
+		await page.evaluate(
+			() =>
+				new Promise<void>((done) =>
+					requestAnimationFrame(() => requestAnimationFrame(() => done()))
+				)
+		);
 		expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 	});
 });
