@@ -164,6 +164,8 @@ describe('check-token-contrast: the Pebble World role pairs', () => {
 		// a switch's off track is a trough edged by the field border: 3:1 against the card it sits on and against its own fill
 		expect(min('field-border', 'trough')).toBe(3);
 		expect(min('meter-track', 'primary-indicator')).toBe(3);
+		// the meter fill is the app colour inside an app scope: every app colour holds 3:1 on the track
+		for (const app of ['home', 'companies']) expect(min(`app-${app}`, 'meter-track')).toBe(3);
 		expect(min('focus-ring', 'background')).toBe(3);
 		expect(min('focus-ring', 'card')).toBe(3);
 		expect(min('badge-count-foreground', 'badge-count')).toBe(4.5);

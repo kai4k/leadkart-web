@@ -230,6 +230,13 @@ const RAW_PAIRS = [
 	['primary-tonal-foreground', 'primary-tonal', TEXT, { note: 'soft brand button' }],
 	...['card', 'muted'].map((s) => ['field-border', s, UI, { note: 'field border' }]),
 	['meter-track', 'primary-indicator', UI, { note: 'meter: track against fill' }],
+	// inside an app scope the meter fill is the app colour (`--app-accent`), so each app colour is gated too
+	...APPS.map((a) => [
+		`app-${a}`,
+		'meter-track',
+		UI,
+		{ note: 'meter: app-coloured fill on the track' }
+	]),
 	// the ring sits on the page, a card, the wallpaper (a focusable pebble), and a tray or trough (a focused field)
 	...['background', 'card', 'wall-1', 'wall-2', 'wall-3', 'tray', 'trough'].map((s) => [
 		'focus-ring',
