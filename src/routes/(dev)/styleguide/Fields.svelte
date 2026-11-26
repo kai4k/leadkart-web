@@ -23,6 +23,7 @@
 	} from '#lib/components/form/index.ts';
 	import * as Field from '#lib/components/ui/field/index.ts';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
+	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.ts';
 
 	const states = ['normal', 'invalid', 'disabled'] as const;
 	type State = (typeof states)[number];
@@ -53,6 +54,7 @@
 	let switches = $state({ normal: true, disabled: true });
 	let radios = $state({ normal: 'email', invalid: '', disabled: 'email' });
 	let checks = $state({ normal: true, invalid: false, disabled: true });
+	let segment = $state('week');
 	let combos = $state<Record<State, string | null>>({
 		normal: 'ravi',
 		invalid: null,
@@ -199,6 +201,19 @@
 			</RadioGroup>
 		{/each}
 	</div>
+
+	{@render row('Segmented', 'The tray and the clay thumb (ui/segmented), here on a toggle group.')}
+	<ToggleGroup.Root
+		type="single"
+		variant="segmented"
+		bind:value={segment}
+		aria-label="Segmented demo"
+		data-testid="segmented-demo"
+	>
+		<ToggleGroup.Item value="day">Day</ToggleGroup.Item>
+		<ToggleGroup.Item value="week">Week</ToggleGroup.Item>
+		<ToggleGroup.Item value="month">Month</ToggleGroup.Item>
+	</ToggleGroup.Root>
 
 	{@render row('Checkbox', 'Composed from ui/checkbox and the field anatomy.')}
 	<div class="grid gap-6 md:grid-cols-3">

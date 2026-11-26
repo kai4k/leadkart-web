@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import { cva, type VariantProps } from 'class-variance-authority';
+	import { segmentedTrack } from '#lib/components/ui/segmented/segmented.ts';
 
 	export const tabsListVariants = cva(
 		'group/tabs-list inline-flex w-fit items-center justify-center text-muted-foreground group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col',
@@ -7,7 +8,7 @@
 			variants: {
 				variant: {
 					// the tray; the active trigger is the clay thumb (tabs-trigger)
-					segmented: 'material-tray rounded-full p-1 group-data-horizontal/tabs:h-10',
+					segmented: `${segmentedTrack} group-data-horizontal/tabs:h-10`,
 					line: 'gap-1 rounded-none bg-transparent p-[3px] group-data-horizontal/tabs:h-8'
 				}
 			},

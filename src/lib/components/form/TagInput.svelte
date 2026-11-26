@@ -26,6 +26,7 @@
 	import { Badge } from '#lib/components/ui/badge/index.ts';
 	import * as Field from '#lib/components/ui/field/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
+	import { fieldFrame } from '#lib/components/ui/field/field-surface.ts';
 	import { cn } from '#lib/utils/cn.ts';
 
 	type Props = {
@@ -212,12 +213,15 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
 			class={cn(
-				'flex min-h-10 w-full flex-wrap items-center gap-2 rounded-md border border-input bg-transparent px-2 py-1 text-start transition-colors dark:bg-input-fill',
-				'focus-within:border-ring focus-within:ring-3 focus-within:ring-ring',
-				(error || localError) && 'border-destructive',
+				fieldFrame,
+				'flex min-h-10 w-full flex-wrap items-center gap-2 px-2 py-1 text-start',
+				// a variant, not a plain `border-destructive`: the trough's border shorthand comes after it in the stylesheet
+				'data-invalid:border-destructive',
 				// Not `opacity-50`: it drops the chips' text below AA, which axe cannot excuse inside a div.
-				disabled && 'cursor-not-allowed bg-muted'
+				// `!`: the trough's own fill comes after a plain `bg-*` in the stylesheet.
+				disabled && 'cursor-not-allowed bg-muted!'
 			)}
+			data-invalid={error || localError ? '' : undefined}
 			onclick={() => inputEl?.focus()}
 		>
 			{#each value as tag, i (tag)}
@@ -252,7 +256,7 @@
 				data-unreadable={localError && inputText.trim() !== '' ? 'true' : undefined}
 				aria-invalid={error || localError ? 'true' : undefined}
 				aria-describedby={describedBy}
-				class="h-auto min-w-24 flex-1 rounded-none border-0 bg-transparent px-1 py-0.5 shadow-none focus-visible:ring-0 dark:bg-transparent"
+				class="h-auto min-w-24 flex-1 rounded-none border-0! bg-transparent! px-1 py-0.5 shadow-none! focus-visible:ring-0"
 				placeholder={value.length === 0 ? placeholder : ''}
 				{disabled}
 				bind:value={inputText}

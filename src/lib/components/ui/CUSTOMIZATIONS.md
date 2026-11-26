@@ -171,19 +171,23 @@ rounded-lg px-2.5 py-1`, both branches.
 
 ### Pebble World fields and choice controls (hand edits)
 
-- `field/field-surface.ts` (`fieldSurface`) is the one text-field look: `material-trough border-field`, `focus-visible:ring-focus`,
-  `aria-invalid:border-destructive`. `input`, `textarea`, `select/select-trigger` and `form/field-control.ts` read it.
-  `command-input` wraps its row in the same trough. `dark:bg-input-fill` is gone (the trough has its own dark fill).
-- `checkbox`, `radio-group-item`, `switch`: trough + `border-field`; checked is `primary-indicator`; the switch thumb is `material-clay-sm`.
-  `slider`: trough track, clay thumb.
-- `tabs-list` variants are `segmented` (default: tray, capsule; the active trigger is `material-clay-sm`) and `line`; `default` is retired.
-  `toggle` gains `segmented`; a `toggle-group variant="segmented"` is the tray.
+- `field/field-surface.ts` is the one text-field look: `material-trough`, `focus-visible:ring-focus`,
+  `aria-invalid:border-destructive`. There is NO `border-field` class on a trough (its `border` shorthand comes later in the
+  stylesheet and resets it; the trough draws the field edge itself). `fieldSurface` is for an element that IS the field (`input`,
+  `textarea`, `select/select-trigger`, `form/field-control.ts`: the Select / Combobox / DatePicker / FilterBar triggers).
+  `fieldFrame` is its wrapper twin (focus read from the child with `has-[:focus-visible]`): the `TagInput` frame, the
+  `command-input` row and the four calendar caption selects. `dark:bg-input-fill` is gone (the trough has its own dark fill).
+- `checkbox`, `radio-group-item`, `switch`: trough; checked is `primary-indicator` with `data-checked:shadow-none` (no grey inner line
+  under the brand fill); the switch thumb is `material-clay-sm`. `slider`: trough track, clay thumb.
+- `segmented/segmented.ts` is the one segmented control (tray + clay thumb): `tabs-list` (variant `segmented`, default; the other is
+  `line`), `toggle-group variant="segmented"` and `layouts/SectionNav` all read it. A `bg-*` never sits beside the thumb: `toggle`
+  keeps its pressed and hover fills in the `default` and `outline` variants only.
 
 - `calendar-day` / `range-calendar-day`: capsule days; selected and range ends are `bg-primary` with `--shadow-clay-sm`; today is a
   `ring-primary-indicator` (3:1); focus is `ring-focus`. `range-calendar-cell`: the range runs on `bg-primary-soft`.
   `date-field-segment`: `focus:bg-primary-soft` plus a `ring-focus` ring.
-- `switch`: track `h-6 w-11` (sm `h-5 w-9`), thumb `size-5` (sm `size-4`), rest `translate-x-0.5`, end `translate-x-full`: 2px clear on every side
-  inside the 1px border (it was 0.2px). Pinned in `tests/unit/components/calendar-materials.test.ts`.
+- `switch`: track `h-6 w-11` (sm `h-5 w-9`), thumb `size-5` (sm `size-4`), rest `translate-x-0.5`, end `translate-x-full`: 2px clear inline and 1px
+  block, inside the 1px border (it was 0.2px). Rest and end positions are pinned in `tests/unit/components/calendar-materials.test.ts`.
 
 ## Calendar family (Task 7)
 

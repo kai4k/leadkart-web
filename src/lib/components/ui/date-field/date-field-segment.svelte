@@ -32,6 +32,8 @@
 		aria-hidden="true">{@render children?.()}</span
 	>
 {:else}
+	<!-- `focus:bg-primary-soft` (not `focus-visible:`) is deliberate: the soft fill marks the ACTIVE segment, which
+	     pointer users need as much as keyboard users. The ring stays `focus-visible:`. -->
 	<input
 		type="text"
 		inputmode="numeric"

@@ -339,6 +339,79 @@ test.describe('materials: computed styles on the built app', () => {
 		});
 	});
 
+	// The fields and the segmented control, read from COMPUTED styles on the styleguide (fix wave A). The first class-string tests
+	// passed while the cascade defeated them: `border-field` lost to the trough's `border` shorthand and `bg-muted` out-ordered the
+	// clay thumb. These cannot pass with either defect.
+	test.describe('fields and the segmented control: computed styles on /styleguide', () => {
+		async function guide(page: Page) {
+			await setPrefs(page, {});
+			await page.setViewportSize({ width: 1280, height: 800 });
+			await page.goto('/styleguide');
+			await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+		}
+		/** a token (`--trough`) as the browser computes it, so it can be compared with a computed colour */
+		const resolved = (page: Page, token: string) =>
+			page.evaluate((t) => {
+				const probe = document.createElement('div');
+				probe.style.backgroundColor = `var(${t})`;
+				document.body.append(probe);
+				const colour = getComputedStyle(probe).backgroundColor;
+				probe.remove();
+				return colour;
+			}, token);
+		const bg = (loc: ReturnType<Page['locator']>) =>
+			loc.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+		test('a text input is a trough: its fill is --trough and its shadow is inset', async ({
+			page
+		}) => {
+			await guide(page);
+			const input = page.locator('[data-slot="input"]').first();
+			expect(await bg(input)).toBe(await resolved(page, '--trough'));
+			expect(await input.evaluate((el) => getComputedStyle(el).boxShadow)).toContain('inset');
+		});
+
+		test('the pressed item of the segmented toggle is the clay thumb (--card), not the grey pressed fill', async ({
+			page
+		}) => {
+			await guide(page);
+			const on = page.getByTestId('segmented-demo').locator('[data-state="on"]');
+			await expect(on).toHaveCount(1);
+			expect(await bg(on)).toBe(await resolved(page, '--card'));
+			const off = page.getByTestId('segmented-demo').locator('[data-state="off"]').first();
+			expect(await bg(off)).toBe('rgba(0, 0, 0, 0)');
+		});
+
+		test('the active tab is the clay thumb (--card)', async ({ page }) => {
+			await guide(page);
+			const active = page.locator('[data-slot="tabs-trigger"][data-state="active"]').first();
+			expect(await bg(active)).toBe(await resolved(page, '--card'));
+		});
+
+		test('a checked checkbox is filled with --primary-indicator and carries no trough inset edge', async ({
+			page
+		}) => {
+			await guide(page);
+			const box = page.locator('#check-normal');
+			await expect(box).toHaveAttribute('data-state', 'checked');
+			expect(await bg(box)).toBe(await resolved(page, '--primary-indicator'));
+			expect(await box.evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none');
+		});
+
+		test('a field wrapper (TagInput) draws the focus ring on its frame when its input is focused', async ({
+			page
+		}) => {
+			await guide(page);
+			const input = page.locator('[role="combobox"][data-slot="input"]').first();
+			const frame = input.locator('xpath=..');
+			await expect(frame).toBeVisible();
+			const shadow = () => frame.evaluate((el) => getComputedStyle(el).boxShadow);
+			const rest = await shadow();
+			await input.focus();
+			expect(await shadow(), 'ring on the frame once the input is focused').not.toBe(rest);
+		});
+	});
+
 	test('the current dock app is a visible trough, also while hovered', async ({ page }) => {
 		await leads(page, {});
 		const active = page.locator('[data-shell="dock"] a[aria-current="page"]');

@@ -2,21 +2,29 @@
 	/**
 	 * SectionNav: the sub-views of a section (account settings, tenant settings, an app's views). Plain links
 	 * in a named `<nav>`; the current page is `aria-current="page"` (the one matcher `isNavActive`, so a child
-	 * path keeps its item). An item's `count` is a neutral number, never a colour. It never wraps. The nav is a
-	 * size container (`section-nav`) and reads its OWN width:
+	 * path keeps its item). An item's `count` is a neutral number, never a colour. It never wraps, and a name is
+	 * never cut: the row scrolls inside itself like the dock and the tab bar (`data-scroll-inside`) and keeps the
+	 * current item in view. The nav is a size container (`section-nav`) and reads its OWN width:
 	 *
-	 *   four items or fewer   a segmented control (a recessed trough, the current item raised on clay); labels
-	 *                         truncate rather than wrap
+	 *   four items or fewer   the segmented control (`ui/segmented`: a tray, the current item raised on clay)
 	 *   more than four        below 640 px a popover menu whose trigger names the current item; from 640 px
 	 *                         the same segmented control
-	 *   in a 3-pane AppFrame  (container `app-frame`, 1100 px and up) a vertical list, whatever the count
+	 *   in a 3-pane AppFrame  (container `app-frame`, 1100 px and up) a vertical list, whatever the count;
+	 *                         a long name wraps
 	 *
 	 * The segmented control is made of links, not tabs: the items are routes (WAI-ARIA: tabs linked to URLs
 	 * use `<nav>`), so the tabs primitive, which switches panels in place, does not apply.
 	 */
 	import { page } from '$app/state';
+	import { _ } from 'svelte-i18n';
 	import { Icon, ChevronDown } from '#lib/icons/index.ts';
 	import * as Popover from '#lib/components/ui/popover/index.ts';
+	import {
+		segmentedTrack,
+		segmentedItem,
+		segmentedItemOn
+	} from '#lib/components/ui/segmented/segmented.ts';
+	import { fieldControlClass } from '#lib/components/form/field-control.ts';
 	import { isNavActive } from '#lib/config/nav.ts';
 	import { cn } from '#lib/utils/cn.ts';
 
@@ -35,17 +43,36 @@
 	const collapses = $derived(items.length > MAX_SEGMENTED);
 	const current = $derived(items.find((item) => isNavActive(page.url.pathname, item.href)));
 	let open = $state(false);
+	let row = $state<HTMLUListElement>();
+
+	// the row scrolls inside itself when its names do not fit: keep the current item in view
+	$effect(() => {
+		void current;
+		const el = row?.querySelector<HTMLElement>('[aria-current="page"]');
+		if (!row || !el || row.scrollWidth <= row.clientWidth) return;
+		// (jsdom has no scrollIntoView)
+		if (typeof el.scrollIntoView === 'function') {
+			el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		}
+	});
 
 	const link =
-		'focus-visible:ring-ring rounded-control inline-flex w-full items-center gap-1.5 px-3 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2';
+		'inline-flex w-full items-center gap-1.5 px-3 py-1.5 text-sm font-medium justify-center @min-[1100px]/app-frame:justify-start @min-[1100px]/app-frame:rounded-control';
+	const linkState = (active: boolean) =>
+		cn(segmentedItem, link, active ? segmentedItemOn : 'hover:bg-muted');
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- hrefs come from the nav config or the section layout, already resolved -->
-{#snippet row(item: Item)}
+{#snippet entry(item: Item, wraps: boolean)}
 	{#if item.icon}<Icon icon={item.icon} size="xs" />{/if}
-	<span class="min-w-0 flex-1 truncate">{item.label}</span>
+	<span class={wraps ? 'min-w-0' : 'whitespace-nowrap @min-[1100px]/app-frame:whitespace-normal'}
+		>{item.label}</span
+	>
 	{#if item.count !== undefined}
-		<span data-count class="text-muted-foreground text-xs tabular-nums">{item.count}</span>
+		<span data-count aria-hidden="true" class="text-muted-foreground text-xs tabular-nums"
+			>{item.count}</span
+		>
+		<span class="sr-only">{$_('common.itemCount', { values: { count: item.count } })}</span>
 	{/if}
 {/snippet}
 
@@ -54,9 +81,13 @@
 		<Popover.Root bind:open>
 			<Popover.Trigger
 				data-section-nav-trigger
-				class="material-trough rounded-control text-foreground focus-visible:ring-ring flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-sm font-medium outline-none focus-visible:ring-2 @min-[640px]/section-nav:hidden @min-[1100px]/app-frame:hidden"
+				aria-label={current ? `${label}: ${current.label}` : label}
+				class={cn(
+					fieldControlClass,
+					'justify-between gap-2 text-start font-medium @min-[640px]/section-nav:hidden @min-[1100px]/app-frame:hidden'
+				)}
 			>
-				<span class="min-w-0 truncate">{current?.label ?? label}</span>
+				<span class="min-w-0">{current?.label ?? label}</span>
 				<Icon icon={ChevronDown} size="sm" class="text-muted-foreground shrink-0" />
 			</Popover.Trigger>
 			<Popover.Content
@@ -72,14 +103,9 @@
 								href={item.href}
 								aria-current={active ? 'page' : undefined}
 								onclick={() => (open = false)}
-								class={cn(
-									link,
-									active
-										? 'material-clay-sm text-foreground'
-										: 'text-muted-foreground hover:bg-muted hover:text-foreground'
-								)}
+								class={cn(linkState(active), 'justify-start rounded-[var(--radius-control)]')}
 							>
-								{@render row(item)}
+								{@render entry(item, true)}
 							</a>
 						</li>
 					{/each}
@@ -88,25 +114,19 @@
 		</Popover.Root>
 	{/if}
 	<ul
+		bind:this={row}
+		data-scroll-inside
 		class={cn(
-			'material-trough rounded-control m-0 flex list-none flex-nowrap items-center gap-1 p-1 @min-[1100px]/app-frame:flex-col @min-[1100px]/app-frame:items-stretch',
+			segmentedTrack,
+			'm-0 w-full list-none flex-nowrap overflow-x-auto @min-[1100px]/app-frame:flex-col @min-[1100px]/app-frame:items-stretch @min-[1100px]/app-frame:overflow-visible @min-[1100px]/app-frame:rounded-control',
 			collapses && 'hidden @min-[640px]/section-nav:flex @min-[1100px]/app-frame:flex'
 		)}
 	>
 		{#each items as item (item.href)}
 			{@const active = item === current}
-			<li class="min-w-0 flex-1 @min-[1100px]/app-frame:flex-none">
-				<a
-					href={item.href}
-					aria-current={active ? 'page' : undefined}
-					class={cn(
-						link,
-						active
-							? 'material-clay-sm text-foreground'
-							: 'text-muted-foreground hover:bg-muted hover:text-foreground'
-					)}
-				>
-					{@render row(item)}
+			<li class="shrink-0 grow @min-[1100px]/app-frame:grow-0">
+				<a href={item.href} aria-current={active ? 'page' : undefined} class={linkState(active)}>
+					{@render entry(item, false)}
 				</a>
 			</li>
 		{/each}

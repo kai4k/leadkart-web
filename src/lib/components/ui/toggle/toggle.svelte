@@ -1,16 +1,19 @@
 <script lang="ts" module>
 	import { cva, type VariantProps } from 'class-variance-authority';
+	import { segmentedItem, segmentedOnWhen } from '#lib/components/ui/segmented/segmented.ts';
 
 	export const toggleVariants = cva(
-		"hover:text-foreground aria-pressed:bg-muted focus-visible:border-ring focus-visible:ring-ring   aria-invalid:border-destructive data-[state=on]:bg-muted gap-1 rounded-lg text-sm font-medium transition-all [&_svg:not([class*='size-'])]:size-4 group/toggle inline-flex items-center justify-center whitespace-nowrap outline-none hover:bg-muted focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+		"hover:text-foreground focus-visible:border-ring focus-visible:ring-ring aria-invalid:border-destructive gap-1 rounded-lg text-sm font-medium transition-all [&_svg:not([class*='size-'])]:size-4 group/toggle inline-flex items-center justify-center whitespace-nowrap outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 		{
 			variants: {
 				variant: {
-					default: 'bg-transparent',
-					outline: 'border-field hover:bg-muted border bg-transparent',
+					// the pressed and hover fills live HERE, not in the base: a `bg-muted` rule beside the segmented thumb's
+					// clay would win on source order and turn the thumb grey (I-F1)
+					default: 'bg-transparent hover:bg-muted aria-pressed:bg-muted data-[state=on]:bg-muted',
+					outline:
+						'border-field border bg-transparent hover:bg-muted aria-pressed:bg-muted data-[state=on]:bg-muted',
 					// inside a tray (toggle-group variant="segmented"): the pressed item is the clay thumb
-					segmented:
-						'rounded-full bg-transparent data-[state=on]:material-clay-sm data-[state=on]:text-foreground'
+					segmented: `${segmentedItem} ${segmentedOnWhen.toggle} bg-transparent`
 				},
 				size: {
 					default:
