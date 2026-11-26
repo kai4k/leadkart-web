@@ -4,6 +4,7 @@ import {
 	fakeAccessToken,
 	fakeLoginResponse,
 	fakeRefreshToken,
+	fakeUserDto,
 	TEST_MEMBERSHIP_ID
 } from './helpers/fake-jwt';
 import { listMockCalls, registerMock, resetMock } from './helpers/mock';
@@ -210,7 +211,8 @@ test.describe('session refresh', () => {
 		await registerMock({
 			method: 'PATCH',
 			path: `/api/v1/users/${TEST_MEMBERSHIP_ID}/profile`,
-			status: 204
+			status: 200,
+			body: fakeUserDto({ membership_id: TEST_MEMBERSHIP_ID })
 		});
 		await page.goto('/settings/account/profile');
 		await page.getByLabel(/designation/i).fill('Regional Manager');
@@ -247,7 +249,13 @@ test.describe('session refresh', () => {
 		await signInAsTier(page, { tier: 'tenant-user' });
 		await registerRefresh();
 		const profilePath = `/api/v1/users/${TEST_MEMBERSHIP_ID}/profile`;
-		await registerMock({ method: 'PATCH', path: profilePath, status: 204 });
+		// Go answers the saved member as GET returns it
+		await registerMock({
+			method: 'PATCH',
+			path: profilePath,
+			status: 200,
+			body: fakeUserDto({ membership_id: TEST_MEMBERSHIP_ID })
+		});
 		await registerMock({
 			method: 'PATCH',
 			path: profilePath,

@@ -11,18 +11,26 @@ const h = vi.hoisted(() => ({
 	state: { isPending: false, isError: false, error: null as unknown }
 }));
 vi.mock('#lib/features/users/queries.ts', () => ({
-	reportingHistoryQuery: () => ({
-		get data() {
-			return h.history;
+	reportingHistoryList: () => ({
+		get items() {
+			return (h.history as { items: unknown[] } | undefined)?.items ?? [];
 		},
-		get isPending() {
-			return h.state.isPending;
+		get state() {
+			const n = ((h.history as { items: unknown[] } | undefined)?.items ?? []).length;
+			return h.state.isPending
+				? 'pending'
+				: h.state.isError
+					? 'error'
+					: n === 0
+						? 'empty'
+						: 'ready';
 		},
-		get isError() {
-			return h.state.isError;
-		},
-		get error() {
-			return h.state.error;
+		hasNextPage: false,
+		isFetchingNextPage: false,
+		truncated: false,
+		sentinelRef: null,
+		get query() {
+			return { error: h.state.error };
 		}
 	}),
 	memberNamesQuery: () => ({

@@ -4,6 +4,7 @@ import { signInAsTier, type SignInOpts } from '../e2e/helpers/sign-in';
 import { resetMock, registerMocks } from '../e2e/helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';
 import { settleForScan } from '../e2e/helpers/settle';
+import { stockProduct } from '../e2e/helpers/stock-fixtures';
 
 /**
  * Layer C of Session 0 — strict WCAG 2.2 AA enforcement on EVERY route.
@@ -533,12 +534,40 @@ function defineRoutes() {
 			await registerMocks([
 				{
 					method: 'GET',
-					path: '/api/v1/inventory/products', // unvalidated until Tasks 24-26
+					path: '/api/v1/inventory/products',
 					status: 200,
-					body: { products: [], next_cursor: null }
+					body: { items: [], has_more: false }
 				}
 			]);
 			await page.goto('/inventory');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('inventory — a medicine open beside the list', async ({ page }) => {
+			const STOCK_PRODUCT = stockProduct(1);
+			await signInAsTier(page, TENANT_CRM);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/inventory/products',
+					status: 200,
+					body: { items: [STOCK_PRODUCT], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/inventory/products/${STOCK_PRODUCT.id}`,
+					status: 200,
+					body: STOCK_PRODUCT
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/inventory/products/${STOCK_PRODUCT.id}/fefo-batches`,
+					status: 200,
+					body: { items: [] }
+				}
+			]);
+			await page.goto(`/inventory/medicines/${STOCK_PRODUCT.id}`);
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

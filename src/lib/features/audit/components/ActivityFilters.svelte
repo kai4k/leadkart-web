@@ -14,8 +14,10 @@
 		range: DayRange;
 		onActorChange: (actor: string) => void;
 		onRangeChange: (range: DayRange) => void;
+		/** The "Who did it" list was reached (focus or pointer): the page loads the roster only now. */
+		onActorsNeeded?: () => void;
 	};
-	let { actors, actor, range, onActorChange, onRangeChange }: Props = $props();
+	let { actors, actor, range, onActorChange, onRangeChange, onActorsNeeded }: Props = $props();
 </script>
 
 <div class="cluster" data-testid="activity-filters">
@@ -24,6 +26,8 @@
 		placeholder="Everyone"
 		options={actors}
 		value={actor}
+		onfocus={onActorsNeeded}
+		onpointerdown={onActorsNeeded}
 		onchange={(e) => onActorChange(e.currentTarget.value)}
 	/>
 	<DateRangePicker label="When" valueString={range} onValueStringChange={onRangeChange} />

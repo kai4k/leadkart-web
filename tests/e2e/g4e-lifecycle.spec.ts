@@ -72,10 +72,8 @@ test.describe('G4e: a leaver’s tasks', () => {
 				path: '/api/v1/tasks/work-items',
 				status: 200,
 				body: {
-					items: [
-						task(1, { lead_id: U(70) }),
-						task(2, { state: 'completed', title: 'Already done task' })
-					],
+					// what Go answers to `open=true`: the finished tasks never reach the page
+					items: [task(1, { lead_id: U(70) })],
 					has_more: false
 				}
 			},
@@ -105,7 +103,9 @@ test.describe('G4e: a leaver’s tasks', () => {
 		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await expect(page.getByText('Call back clinic 1')).toBeVisible();
-		await expect(page.getByText('Already done task')).toHaveCount(0);
+		// the web asks Go for the open ones (it does not page full lists and filter them away)
+		const listed = (await listMockCalls()).find((c) => c.path === '/api/v1/tasks/work-items');
+		expect(new URLSearchParams(listed!.query).get('open')).toBe('true');
 		await expect(page.getByRole('link', { name: 'Open lead' })).toHaveAttribute(
 			'href',
 			`/leads/${U(70)}`

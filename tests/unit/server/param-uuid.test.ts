@@ -52,3 +52,33 @@ describe('the order and lead routes', () => {
 		expect((view('admin') as { issues?: unknown }).issues).toBeDefined();
 	});
 });
+
+describe('the stock routes', () => {
+	// a list name is a matcher of its own, never an `[id]`: a non-UUID id cannot reach Go as a product id
+	it('take a UUID id, and a view name only from the view matcher', () => {
+		const route = (...name: string[]) =>
+			resolve(import.meta.dirname, '../../../src/routes/(app)/inventory', ...name);
+		expect(existsSync(route('[view=stockview]/[[id=uuid]]/+page.svelte'))).toBe(true);
+		expect(existsSync(route('[id=uuid]/+page.ts'))).toBe(true);
+		expect(existsSync(route('[id]'))).toBe(false);
+		const view = (v: string) => params.stockview['~standard'].validate(v) as { issues?: unknown };
+		for (const ok of ['medicines', 'low', 'expiring', 'inactive'])
+			expect(view(ok).issues, ok).toBeUndefined();
+		for (const bad of ['all', '', '0b2f6c1e-5d3a-4f7b-9c1d-2e8a7b6c5d4f', '../x'])
+			expect(view(bad).issues, bad).toBeDefined();
+	});
+});
+
+describe('the permission request routes', () => {
+	it('take a UUID id, and a box name only from the box matcher', () => {
+		const route = (...name: string[]) =>
+			resolve(import.meta.dirname, '../../../src/routes/(app)/permission-requests', ...name);
+		expect(existsSync(route('[box=requestbox]/[[id=uuid]]/+page.svelte'))).toBe(true);
+		expect(existsSync(route('[id=uuid]/+page.ts'))).toBe(true);
+		expect(existsSync(route('[id]'))).toBe(false);
+		const box = (v: string) => params.requestbox['~standard'].validate(v) as { issues?: unknown };
+		for (const ok of ['mine', 'queue']) expect(box(ok).issues, ok).toBeUndefined();
+		for (const bad of ['all', '', '0b2f6c1e-5d3a-4f7b-9c1d-2e8a7b6c5d4f'])
+			expect(box(bad).issues, bad).toBeDefined();
+	});
+});

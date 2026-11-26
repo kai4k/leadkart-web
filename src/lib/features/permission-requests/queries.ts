@@ -33,7 +33,7 @@ const decisionCache = {
 };
 
 /** Every page of the caller's requests, loaded as the list scrolls; `getRole` is read reactively. */
-export function permissionRequestsInfiniteQuery(
+export function permissionRequestsList(
 	getRole: () => ListRole = () => 'requester'
 ): InfiniteList<PermissionRequestDto> {
 	return createInfiniteList<PermissionRequestDto>({

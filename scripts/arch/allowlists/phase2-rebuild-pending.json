@@ -1,42 +1,15 @@
 {
-	"rawElements": [
-		"src/lib/features/inventory/components/AddBatchDrawer.svelte",
-		"src/lib/features/inventory/components/AdjustStockDialog.svelte",
-		"src/lib/features/inventory/components/BatchesList.svelte",
-		"src/lib/features/inventory/components/WriteOffBatchDialog.svelte"
-	],
-	"drawer": [
-		"src/lib/components/data/BulkUploadDrawer.svelte",
-		"src/lib/features/inventory/components/AddBatchDrawer.svelte",
-		"src/lib/features/inventory/components/CreateProductDrawer.svelte",
-		"src/lib/features/inventory/components/EditProductDrawer.svelte"
-	],
-	"legacyDataTable": ["src/lib/features/inventory/components/ProductsList.svelte"],
+	"rawElements": [],
+	"drawer": ["src/lib/components/data/BulkUploadDrawer.svelte"],
+	"legacyDataTable": [],
 	"counts": {
-		"rawElements": {
-			"src/lib/features/inventory/components/AddBatchDrawer.svelte": 2,
-			"src/lib/features/inventory/components/AdjustStockDialog.svelte": 2,
-			"src/lib/features/inventory/components/BatchesList.svelte": 1,
-			"src/lib/features/inventory/components/WriteOffBatchDialog.svelte": 1
-		},
+		"rawElements": {},
 		"drawer": {
-			"src/lib/components/data/BulkUploadDrawer.svelte": 1,
-			"src/lib/features/inventory/components/AddBatchDrawer.svelte": 1,
-			"src/lib/features/inventory/components/CreateProductDrawer.svelte": 1,
-			"src/lib/features/inventory/components/EditProductDrawer.svelte": 1
+			"src/lib/components/data/BulkUploadDrawer.svelte": 1
 		},
-		"legacyDataTable": {
-			"src/lib/features/inventory/components/ProductsList.svelte": 2
-		}
+		"legacyDataTable": {}
 	},
 	"notes": {
-		"src/lib/components/data/BulkUploadDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/AddBatchDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/AdjustStockDialog.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/BatchesList.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/CreateProductDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/EditProductDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/ProductsList.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/WriteOffBatchDialog.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)"
+		"src/lib/components/data/BulkUploadDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)"
 	}
 }

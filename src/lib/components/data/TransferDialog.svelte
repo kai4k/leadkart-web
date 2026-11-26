@@ -7,9 +7,10 @@
 		TextareaField,
 		type ComboboxOption
 	} from '#lib/components/form/index.ts';
-	import { Alert, Button } from '#lib/components/ui/index.ts';
+	import { Alert } from '#lib/components/ui/index.ts';
 	import { reasonField } from '#lib/api/request-schema.ts';
 	import type { TransferSummary } from '#lib/utils/transfer-summary.ts';
+	import TransferResult from './TransferResult.svelte';
 
 	/**
 	 * TransferDialog: hand work (leads, tasks) to a new owner with a reason. ONE dialog for every bulk transfer: the
@@ -65,7 +66,7 @@
 >
 	{#snippet fields(form)}
 		<Combobox
-			label="New owner"
+			label={$_('common.transfer.newOwner')}
 			name="to"
 			placeholder={$_('common.typeAName')}
 			options={picker.options}
@@ -76,32 +77,20 @@
 			emptyState={picker.emptyState}
 			required
 			error={form.errors.to}
-			hint="Only members you can assign to are listed."
+			hint={$_('common.transfer.ownerHint')}
 		/>
 		<TextareaField
-			label="Reason (required, audited)"
+			label={$_('common.transfer.reason')}
 			name="reason"
 			bind:value={form.values.reason}
 			error={form.errors.reason}
 			required
 		/>
 		{#if picker.failed}
-			<Alert variant="destructive">The search could not be completed. Try again.</Alert>
+			<Alert variant="destructive">{$_('common.transfer.searchFailed')}</Alert>
 		{/if}
 	{/snippet}
 	{#snippet done(summary: TransferSummary)}
-		<Alert variant={summary.variant}>
-			{summary.message}.
-			{#if summary.skipped.length > 0}
-				<ul class="mt-2 list-disc ps-5">
-					{#each summary.skipped as s, i (i)}
-						<li>{s.name}: {s.why}</li>
-					{/each}
-				</ul>
-			{/if}
-		</Alert>
-		<div class="cluster mt-4">
-			<Button onclick={() => onOpenChange(false)}>Done</Button>
-		</div>
+		<TransferResult {summary} onDone={() => onOpenChange(false)} />
 	{/snippet}
 </FormDialog>

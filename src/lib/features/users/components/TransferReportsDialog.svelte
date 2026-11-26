@@ -2,11 +2,12 @@
 	import { z } from 'zod';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { FormDialog, Select, TextareaField } from '#lib/components/form/index.ts';
-	import { Alert, Button } from '#lib/components/ui/index.ts';
+	import TransferResult from '#lib/components/data/TransferResult.svelte';
 	import { reasonField } from '#lib/api/request-schema.ts';
 	import { displayName } from '#lib/features/auth/index.ts';
+	import type { TransferSummary } from '#lib/utils/transfer-summary.ts';
 	import { directReportsQuery, transferReportsMutation } from '../queries';
-	import { transferSummary, transferTargets, type TransferSummary } from '../view-models-lifecycle';
+	import { reportsTransferSummary, transferTargets } from '../view-models-lifecycle';
 	import type { UserDto } from '../types';
 
 	/**
@@ -54,7 +55,7 @@
 			managerId: values.manager || undefined,
 			reason: values.reason
 		});
-		return transferSummary(result, [...reports, ...roster]);
+		return reportsTransferSummary(result, [...reports, ...roster]);
 	}
 
 	const count = $derived(
@@ -102,18 +103,6 @@
 		/>
 	{/snippet}
 	{#snippet done(summary: TransferSummary)}
-		<Alert variant={summary.variant}>
-			{summary.message}.
-			{#if summary.skipped.length > 0}
-				<ul class="mt-2 list-disc ps-5">
-					{#each summary.skipped as s (s.name)}
-						<li>{s.name}: {s.why}</li>
-					{/each}
-				</ul>
-			{/if}
-		</Alert>
-		<div class="cluster mt-4">
-			<Button onclick={() => onOpenChange(false)}>Done</Button>
-		</div>
+		<TransferResult {summary} onDone={() => onOpenChange(false)} />
 	{/snippet}
 </FormDialog>

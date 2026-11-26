@@ -73,7 +73,9 @@ export function createQueryClient(): QueryClient {
 			// A write answering 404 means the record left this person's view (ADR 0076 W1-W3: outside the
 			// scope is the same answer as unknown, writes included): re-read what is on screen, so a detail shows
 			// its not-found state and a list drops the row. The error line itself still follows.
-			if (error instanceof NotFoundError) void client.invalidateQueries({ refetchType: 'active' });
+			// `tenant_not_found` (entering a company that does not exist) is about no record on screen: no re-read.
+			if (error instanceof NotFoundError && error.code !== 'tenant_not_found')
+				void client.invalidateQueries({ refetchType: 'active' });
 			// Inline errors: the observing component shows it (see the header).
 			if (mutation.meta?.skipErrorToast === true && observers.has(mutation)) return;
 			toast.error(describeError(error));

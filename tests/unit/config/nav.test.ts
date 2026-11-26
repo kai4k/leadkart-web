@@ -40,6 +40,7 @@ const OWN_ALL_TENANT_PAGES = [
 	'/leads',
 	'/orders',
 	'/inventory',
+	'/dispatch',
 	'/permission-requests',
 	'/settings/account'
 ];
@@ -137,6 +138,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/leads',
 				'/orders',
 				'/inventory',
+				'/dispatch',
 				'/permission-requests',
 				'/settings/account'
 			],

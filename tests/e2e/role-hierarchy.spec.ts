@@ -127,7 +127,9 @@ test.describe('Role hierarchy editor', () => {
 			{
 				method: 'PATCH',
 				path: `/api/v1/roles/${CHILD_ROLE.id}/parent`,
-				status: 204
+				// Go answers the updated role as GET returns it
+				status: 200,
+				body: { ...CHILD_ROLE, parent_role_id: PARENT_ROLE.id }
 			}
 		]);
 		await page.goto(`/settings/roles/${CHILD_ROLE.id}`);
@@ -157,7 +159,9 @@ test.describe('Role hierarchy editor', () => {
 			{
 				method: 'PATCH',
 				path: `/api/v1/roles/${CHILD_ROLE.id}/parent`,
-				status: 204
+				// Go answers the updated role as GET returns it
+				status: 200,
+				body: { ...CHILD_ROLE, parent_role_id: PARENT_ROLE.id }
 			}
 		]);
 		// A success Alert is role=status since 5b23601 (only destructive and warning are role=alert).

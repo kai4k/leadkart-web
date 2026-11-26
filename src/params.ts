@@ -11,5 +11,10 @@ export const params = defineParams({
 	leadview: (param: string) =>
 		['all', 'mine', 'unassigned', 'handover'].includes(param) ? param : undefined,
 	/** The two lists of the Orders app: `/orders/orders` and `/orders/quotations`. */
-	orderkind: (param: string) => (['orders', 'quotations'].includes(param) ? param : undefined)
+	orderkind: (param: string) => (['orders', 'quotations'].includes(param) ? param : undefined),
+	/** The views of the Stock app (`/inventory/low`): a section of its nav, so the open product keeps its view in the path. */
+	stockview: (param: string) =>
+		['medicines', 'low', 'expiring', 'inactive'].includes(param) ? param : undefined,
+	/** The two boxes of the Permission requests app: `/permission-requests/mine` and `/permission-requests/queue`. */
+	requestbox: (param: string) => (['mine', 'queue'].includes(param) ? param : undefined)
 });

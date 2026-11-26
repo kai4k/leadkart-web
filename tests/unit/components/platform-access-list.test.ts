@@ -83,17 +83,16 @@ describe('PlatformAccessList', () => {
 		expect(text()).toContain('No platform access yet');
 	});
 
-	it('the Write chip narrows the loaded rows to writes', () => {
+	it('offers no kind chips: Go has no kind filter, and a client filter over the loaded pages would say "nothing matches" while later pages match', () => {
 		h.items = [row('a1', 'read', 'looking'), row('a2', 'write', 'fixing a typo')];
 		render();
+		const buttons = [...target.querySelectorAll<HTMLElement>('button')].map((b) =>
+			b.textContent?.trim()
+		);
+		expect(buttons).not.toContain('Write');
+		expect(buttons).not.toContain('Read');
 		expect(text()).toContain('looking');
-		const write = [...target.querySelectorAll<HTMLElement>('button')].find(
-			(b) => b.textContent?.trim() === 'Write'
-		)!;
-		write.click();
-		flushSync();
 		expect(text()).toContain('fixing a typo');
-		expect(text()).not.toContain('looking');
 	});
 
 	it('the company filter is sent to the query, not applied to the loaded rows', () => {

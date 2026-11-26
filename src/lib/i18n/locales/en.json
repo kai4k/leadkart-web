@@ -158,6 +158,17 @@
 	"common": {
 		"loading": "Loading…",
 		"typeAName": "Type a name…",
+		"transfer": {
+			"newOwner": "New owner",
+			"ownerHint": "Only members you can assign to are listed.",
+			"reason": "Reason (required, audited)",
+			"searchFailed": "The search could not be completed. Try again.",
+			"done": "Done",
+			"waiting": "Waiting on a new owner",
+			"reassignSelected": "Reassign selected ({count})",
+			"reassignAll": "Reassign all",
+			"submit": "Reassign"
+		},
 		"cancel": "Cancel",
 		"save": "Save",
 		"close": "Close",
@@ -368,6 +379,7 @@
 			"leads": "Leads",
 			"orders": "Orders",
 			"inventory": "Inventory",
+			"dispatch": "Dispatch",
 			"permissionRequests": "Permission requests",
 			"account": "Account",
 			"scope": "Tenant context",
@@ -430,6 +442,9 @@
 			"already_exists": "This already exists.",
 			"insufficient_stock": "There is not enough stock for this change.",
 			"batch_expired": "This batch has expired, so stock can't be added to it.",
+			"product_inactive": "This medicine is inactive. Make it active again to add a batch.",
+			"insufficient_quarantined": "That is more than the stock held back on this batch.",
+			"invalid_movement_type": "That kind of stock change isn't available.",
 			"product_has_live_stock": "This product still has stock, so it can't be removed.",
 			"order_not_invoiced": "This order has no invoice yet, so it can't be dispatched.",
 			"order_not_dispatchable": "This order can't be dispatched in its current state. It may be cancelled or already dispatched.",
@@ -493,11 +508,12 @@
 			"slugLength": "Use between 3 and 63 characters.",
 			"durationOutOfRange": "Enter a whole number of days from 1 to 90.",
 			"nameMismatch": "The name doesn't match.",
-			"hsnInvalid": "Enter a 4 to 8 digit HSN code.",
+			"hsnInvalid": "Enter a 4, 6 or 8 digit HSN code.",
 			"wholeNumber": "Enter a whole number.",
 			"atLeastOne": "Enter 1 or more.",
 			"notZero": "Enter a number other than zero.",
 			"notNegative": "Enter 0 or more.",
+			"expiryMonthInvalid": "Enter the printed month as MM/YYYY, for example 09/2027.",
 			"amountPositive": "Enter an amount greater than 0.",
 			"expiryAfterManufacture": "The expiry date must be after the manufacture date.",
 			"mobileInvalid": "Enter +91 followed by a 10-digit mobile number starting 6 to 9.",
@@ -877,6 +893,13 @@
 		"permissionRequest": {
 			"title": "Permission request"
 		},
+		"dispatch": {
+			"title": "Dispatch",
+			"description": "Consignment notes: pack to dispatch to delivery."
+		},
+		"consignmentNote": {
+			"title": "Consignment note"
+		},
 		"tenants": {
 			"title": "Tenants",
 			"description": "Operator-side tenant management.",
@@ -1023,6 +1046,12 @@
 			"forbidden": "You don't have permission to deactivate users.",
 			"notFound": "This user is no longer available.",
 			"conflict": "This user is already deactivated."
+		},
+		"markFailed": {
+			"failed": "Could not mark this consignment as failed. Please try again.",
+			"forbidden": "You don't have permission to update this consignment note.",
+			"notFound": "This consignment note isn't in your view any more.",
+			"conflict": "This consignment note has already moved on. Refresh to see where it is."
 		},
 		"cancelReminder": {
 			"failed": "Could not cancel this reminder. Please try again.",

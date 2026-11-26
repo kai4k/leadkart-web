@@ -9,7 +9,8 @@
 	import { openTasksList, tasksSummaryQuery } from '../queries';
 	import { tasksWaiting } from '../view-models';
 	import type { WorkItem } from '../schemas';
-	import TasksHandoverDialog from './TasksHandoverDialog.svelte';
+	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
+	import { taskHandover } from '../config';
 	import TaskHistoryDialog from './TaskHistoryDialog.svelte';
 
 	/**
@@ -68,12 +69,13 @@
 	mayAssign={session.canAny(...ACTION.taskReassign)}
 >
 	{#snippet dialog({ open, onOpenChange, ids })}
-		<TasksHandoverDialog
+		<HandoverDialog
 			{open}
 			{onOpenChange}
+			config={taskHandover}
 			fromMembershipId={membershipId}
 			fromName={name}
-			taskIds={ids}
+			{ids}
 			rows={list.items}
 		/>
 	{/snippet}

@@ -88,6 +88,9 @@ const CODES = [
 	'product_sku_taken_by_inactive',
 	'insufficient_stock',
 	'batch_expired',
+	'product_inactive',
+	'insufficient_quarantined',
+	'invalid_movement_type',
 	'product_has_live_stock',
 	// Dispatch gate (orders/ports/errcodes.go, dispatch/ports/errcodes.go; Go ADR 0072)
 	'order_not_invoiced',

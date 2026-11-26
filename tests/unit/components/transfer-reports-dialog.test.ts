@@ -163,7 +163,7 @@ describe('TransferReportsDialog', () => {
 		type(reason(), 'Left');
 		submit();
 		await vi.waitFor(() =>
-			expect(document.body.textContent).toContain('1 report moved, 1 could not be moved')
+			expect(document.body.textContent).toContain('1 report moved, 1 skipped')
 		);
 		expect(document.body.textContent).toContain('Sana Test');
 		expect(document.body.textContent).toContain('not more senior');

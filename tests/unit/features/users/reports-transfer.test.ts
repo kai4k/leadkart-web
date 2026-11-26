@@ -9,7 +9,8 @@ import { transferReportsRequestSchema } from '#lib/features/users/schemas.ts';
 import {
 	directReportsOf,
 	reportsToInactiveManagerIn,
-	transferSummary,
+	reportsTransferSummary,
+	stuckIdsOf,
 	transferTargets
 } from '#lib/features/users/view-models-lifecycle.ts';
 import type { UserDto } from '#lib/features/users/types.ts';
@@ -85,7 +86,7 @@ describe('view model', () => {
 	});
 
 	it('flags exactly the members Go lists under manager=inactive (no guess from a roster)', () => {
-		const stuck = [roster[2]!];
+		const stuck = stuckIdsOf([roster[2]!]);
 		expect(reportsToInactiveManagerIn(roster[2]!, stuck)).toBe(true);
 		expect(reportsToInactiveManagerIn(roster[1]!, stuck)).toBe(false);
 		expect(reportsToInactiveManagerIn(roster[4]!, stuck)).toBe(false);
@@ -101,15 +102,15 @@ describe('view model', () => {
 	});
 
 	it('a clean transfer is a success; skipped reports are named and warn', () => {
-		const clean = transferSummary({ moved: ['r1', 'r2'], skipped: [] }, roster);
+		const clean = reportsTransferSummary({ moved: ['r1', 'r2'], skipped: [] }, roster);
 		expect(clean.variant).toBe('success');
 		expect(clean.message).toBe('2 reports moved');
-		const partial = transferSummary(
+		const partial = reportsTransferSummary(
 			{ moved: ['r1'], skipped: [{ user_id: 'r2', code: 'insufficient_rank' }] },
 			roster
 		);
 		expect(partial.variant).toBe('warning');
-		expect(partial.message).toBe('1 report moved, 1 could not be moved');
+		expect(partial.message).toBe('1 report moved, 1 skipped');
 		expect(partial.skipped).toEqual([
 			{
 				name: 'R2 Test',

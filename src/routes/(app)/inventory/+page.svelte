@@ -1,7 +1,1 @@
-<script lang="ts">
-	import { ProductsList } from '#lib/features/inventory/index.ts';
-</script>
-
-<svelte:head><title>Inventory · LeadKart</title></svelte:head>
-
-<ProductsList />
+<!-- /inventory is a redirect to the medicines list (see +page.ts) -->

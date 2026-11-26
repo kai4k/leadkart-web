@@ -8,8 +8,13 @@
 		PERMISSION_REQUEST_MAX_DAYS
 	} from '#lib/features/permission-requests/schemas.ts';
 
-	type Props = { open: boolean; onOpenChange: (open: boolean) => void };
-	let { open = $bindable(false), onOpenChange }: Props = $props();
+	type Props = {
+		open: boolean;
+		onOpenChange: (open: boolean) => void;
+		/** called with the new request's id (Go's 201), so the page can open it; not called on a 204 */
+		onCreated?: (requestId: string) => void;
+	};
+	let { open = $bindable(false), onOpenChange, onCreated }: Props = $props();
 
 	const mutation = createPermissionRequestMutation();
 	// The component outlives the surface: detach the observer(s) when it opens or closes, so a late failure toasts.
@@ -24,7 +29,10 @@
 	submitLabel="Submit request"
 	schema={createPermissionRequestSchema}
 	initial={() => ({ permission: '', duration_days: 30, reason: '' })}
-	onSubmit={async (values) => void (await mutation.mutateAsync(values))}
+	onSubmit={async (values) => {
+		const made = await mutation.mutateAsync(values);
+		if (made) onCreated?.(made.request_id);
+	}}
 	formId="create-permission-request-form"
 	validateOn="blur"
 >

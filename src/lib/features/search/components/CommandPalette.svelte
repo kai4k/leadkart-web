@@ -145,4 +145,7 @@
 	</Command.List>
 </Command.Dialog>
 
-<EnterScopeDialog entry={enter} />
+{#if canSearchDirectory}
+	<!-- only an operator with a directory to search can enter a company: nobody else mounts the dialog -->
+	<EnterScopeDialog entry={enter} />
+{/if}

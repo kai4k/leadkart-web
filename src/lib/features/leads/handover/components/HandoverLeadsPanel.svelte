@@ -7,7 +7,8 @@
 	import { handoverLeadsInfiniteQuery, handoverSummaryQuery } from '../queries';
 	import { handoverWaiting } from '../view-models';
 	import type { HandoverLead } from '../schemas';
-	import HandoverDialog from './HandoverDialog.svelte';
+	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
+	import { leadHandover } from '../config';
 
 	/**
 	 * HandoverLeadsPanel: a leaver's leads (ADR 0076 L3-L6), with what is waiting (by stage, pending reminders).
@@ -57,9 +58,10 @@
 		<HandoverDialog
 			{open}
 			{onOpenChange}
+			config={leadHandover}
 			fromMembershipId={membershipId}
 			fromName={name}
-			leadIds={ids}
+			{ids}
 			rows={list.items}
 		/>
 	{/snippet}

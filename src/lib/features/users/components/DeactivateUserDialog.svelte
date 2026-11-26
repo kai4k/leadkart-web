@@ -1,5 +1,6 @@
 <!-- src/lib/features/users/components/DeactivateUserDialog.svelte -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import { deactivateUserMutation } from '#lib/features/users/queries.ts';
@@ -24,19 +25,31 @@
 	// The component outlives the surface: detach the observer(s) when it opens or closes, so a late failure toasts.
 	useResetOnChange(() => open, mutation);
 
+	// the member just deactivated, until the dialog has closed and the next surface may open
+	let deactivated: UserDto | null = null;
+
 	async function onConfirm(reason: string) {
 		if (!user) return;
-		const deactivated = user;
-		await mutation.mutateAsync({ id: deactivated.membership_id, reason });
-		// after this dialog has closed (its close runs when this function returns), so the next surface opens
-		// into a settled page and focus does not fight the one being restored
-		setTimeout(() => onDeactivated?.(deactivated), 0);
+		const member = user;
+		await mutation.mutateAsync({ id: member.membership_id, reason });
+		deactivated = member;
+	}
+
+	// The next surface opens only once this dialog's close has been applied to the DOM (`tick`), so it opens into a
+	// settled page and focus does not fight the one being restored: no timer, no guess about when that is.
+	async function handleOpenChange(next: boolean) {
+		onOpenChange(next);
+		if (next || !deactivated) return;
+		const member = deactivated;
+		deactivated = null;
+		await tick();
+		onDeactivated?.(member);
 	}
 </script>
 
 <ReasonConfirmDialog
 	bind:open
-	{onOpenChange}
+	onOpenChange={handleOpenChange}
 	title="Deactivate {user ? displayName(user) : 'user'}"
 	description="Deactivated members can't sign in until reactivated. All open sessions are revoked. Deactivated members are not shown in the team list."
 	confirmLabel="Deactivate"

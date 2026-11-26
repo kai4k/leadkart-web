@@ -1,0 +1,144 @@
+<script lang="ts" module>
+	/**
+	 * The fields a medicine's form shares, create and edit. Exported as a snippet (it holds no state of its own), so each
+	 * sheet renders it inside its own form and the form owns the values. `fixed` is the edit mode: the SKU, dosage form,
+	 * pack size and HSN code are fixed once a medicine exists (Go's `UpdateProductRequest` has none of them), so they are
+	 * shown, not asked for.
+	 */
+	import {
+		NumberInput,
+		Select,
+		TextareaField,
+		TextField,
+		type SelectOption
+	} from '#lib/components/form/index.ts';
+	import { DescriptionList } from '#lib/components/ui/index.ts';
+	import type { FieldErrors } from '#lib/hooks/use-form.svelte.ts';
+	import type { ScheduleClasses, UpdateProductForm } from '../schemas';
+
+	export type ProductFieldRefs = {
+		gstRates: readonly SelectOption[];
+		categories: readonly SelectOption[];
+		schedule: ScheduleClasses | undefined;
+	};
+	/** What the shared fields read and write: a form whose values include the update form's. */
+	export type ProductFormLike = { values: UpdateProductForm; errors: FieldErrors };
+
+	export { productFields };
+</script>
+
+{#snippet productFields(
+	form: ProductFormLike,
+	refs: ProductFieldRefs,
+	fixed?: { sku: string; dosage_form: string; pack_size: string; hsn_code: string }
+)}
+	<TextField
+		label="Medicine name"
+		name="name"
+		bind:value={form.values.name}
+		error={form.errors.name}
+		maxlength={200}
+		required
+	/>
+	{#if fixed}
+		<DescriptionList
+			items={[
+				{ label: 'SKU', value: fixed.sku, mono: true },
+				{ label: 'HSN code', value: fixed.hsn_code, mono: true },
+				{ label: 'Dosage form', value: fixed.dosage_form },
+				{ label: 'Pack size', value: fixed.pack_size }
+			]}
+		/>
+	{/if}
+	<Select
+		label="GST rate"
+		name="gst_rate_id"
+		bind:value={form.values.gst_rate_id}
+		options={refs.gstRates}
+		placeholder="Pick one of your company's rates"
+		hint="The rates your company confirmed. A new one is added in settings."
+		error={form.errors.gst_rate_id}
+		required
+	/>
+	<TextField
+		label="Manufacturer"
+		name="manufacturer"
+		bind:value={form.values.manufacturer}
+		error={form.errors.manufacturer}
+		maxlength={200}
+	/>
+	<TextField
+		label="Generic name"
+		name="generic_name"
+		bind:value={form.values.generic_name}
+		error={form.errors.generic_name}
+		maxlength={200}
+	/>
+	<TextareaField
+		label="Composition"
+		name="composition"
+		bind:value={form.values.composition}
+		error={form.errors.composition}
+		maxlength={1000}
+		rows={2}
+	/>
+	<TextField
+		label="Storage"
+		name="storage_condition"
+		bind:value={form.values.storage_condition}
+		error={form.errors.storage_condition}
+		maxlength={200}
+		placeholder="Store below 25 C, away from light"
+	/>
+	<Select
+		label="Category"
+		name="product_category"
+		bind:value={form.values.product_category}
+		options={refs.categories}
+		placeholder="Not given"
+		error={form.errors.product_category}
+	/>
+	{#if refs.schedule && refs.schedule.mode !== 'off'}
+		<Select
+			label="Drug schedule"
+			name="drug_schedule"
+			bind:value={form.values.drug_schedule}
+			options={refs.schedule.items.map((c) => ({ value: c.id, label: c.label }))}
+			placeholder={refs.schedule.mode === 'required' ? 'Pick one' : 'Not given'}
+			error={form.errors.drug_schedule}
+			required={refs.schedule.mode === 'required'}
+		/>
+	{/if}
+	<NumberInput
+		label="Sale rate per pack"
+		name="default_sale_rupees"
+		prefix="₹"
+		min={0}
+		precision={2}
+		hint="Offered when this medicine is quoted. Optional."
+		bind:value={
+			() => form.values.default_sale_rupees ?? null,
+			(v) => (form.values.default_sale_rupees = v ?? undefined)
+		}
+		error={form.errors.default_sale_rupees}
+	/>
+	<NumberInput
+		label="Reorder level"
+		name="reorder_level"
+		min={0}
+		hint="The stock below which this medicine is flagged as running low. 0 never flags it."
+		bind:value={() => form.values.reorder_level, (v) => (form.values.reorder_level = v ?? 0)}
+		error={form.errors.reorder_level}
+	/>
+	<NumberInput
+		label="Expiry alert (days)"
+		name="expiry_alert_threshold_days"
+		min={0}
+		hint="Flag a batch this many days before its last sale day."
+		bind:value={
+			() => form.values.expiry_alert_threshold_days,
+			(v) => (form.values.expiry_alert_threshold_days = v ?? 0)
+		}
+		error={form.errors.expiry_alert_threshold_days}
+	/>
+{/snippet}

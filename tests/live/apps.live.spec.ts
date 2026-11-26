@@ -33,7 +33,7 @@ const APPS: readonly AppUnderTest[] = [
 	},
 	{ key: 'leads', label: 'Leads', href: '/leads', h1: 'Leads' },
 	{ key: 'orders', label: 'Orders', href: '/orders', h1: 'Orders' },
-	{ key: 'stock', label: 'Stock', href: '/inventory', h1: 'Inventory' },
+	{ key: 'stock', label: 'Stock', href: '/inventory', h1: 'Stock' },
 	{ key: 'team', label: 'Team', href: '/settings/users', h1: 'Team' },
 	{ key: 'companies', label: 'Companies', href: '/operator/tenants', h1: 'Tenants' },
 	{ key: 'people', label: 'People', href: '/operator/persons', h1: 'Platform users' },

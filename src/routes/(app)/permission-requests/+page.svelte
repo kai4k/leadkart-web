@@ -1,7 +1,1 @@
-<script lang="ts">
-	import { PermissionRequestsList } from '#lib/features/permission-requests/index.ts';
-</script>
-
-<svelte:head><title>Permission requests · LeadKart</title></svelte:head>
-
-<PermissionRequestsList />
+<!-- /permission-requests is a redirect to the box of my own requests (see +page.ts) -->

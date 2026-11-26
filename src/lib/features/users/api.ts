@@ -214,14 +214,20 @@ export async function getMemberNames(
 	signal?: AbortSignal
 ): Promise<Map<string, MemberName>> {
 	const unique = [...new Set(ids)];
+	const chunks: string[][] = [];
+	for (let i = 0; i < unique.length; i += MAX_NAME_IDS)
+		chunks.push(unique.slice(i, i + MAX_NAME_IDS));
+	// the chunks are independent reads: ask for them together, not one after another
+	const answers = await Promise.all(
+		chunks.map((chunk) =>
+			api.get('/v1/users/names', memberNamesResponseSchema, {
+				query: { ids: chunk.join(',') },
+				signal
+			})
+		)
+	);
 	const out = new Map<string, MemberName>();
-	for (let i = 0; i < unique.length; i += MAX_NAME_IDS) {
-		const res = await api.get('/v1/users/names', memberNamesResponseSchema, {
-			query: { ids: unique.slice(i, i + MAX_NAME_IDS).join(',') },
-			signal
-		});
-		for (const n of res.names) out.set(n.id, n);
-	}
+	for (const res of answers) for (const n of res.names) out.set(n.id, n);
 	return out;
 }
 
@@ -258,9 +264,21 @@ export function memberSearchReady(q: string): boolean {
 	const n = [...q.trim()].length;
 	return n >= MEMBER_SEARCH_MIN && n <= MEMBER_SEARCH_MAX;
 }
-export function searchMembers(q: string, signal?: AbortSignal): Promise<SearchMembersResponseDto> {
+
+/**
+ * Who the picker is for: a LEAD's owner (Go's default, gated by `crm.leads.assign`) or a TASK's owner (gated by
+ * `tasks.work_items.reassign`, bounded by the tasks scope: an own-scope reassigner may only target themself).
+ */
+export type MemberSearchPurpose = 'lead' | 'task';
+
+export function searchMembers(
+	q: string,
+	signal?: AbortSignal,
+	purpose: MemberSearchPurpose = 'lead'
+): Promise<SearchMembersResponseDto> {
 	return api.get('/v1/users/search', searchMembersResponseSchema, {
-		query: { q: q.trim(), limit: 20 },
+		// TODO(go-contract: C-1): `purpose=task` is drafted, not served yet; the lead search sends nothing extra.
+		query: { q: q.trim(), limit: 20, ...(purpose === 'task' ? { purpose } : {}) },
 		signal
 	});
 }

@@ -45,13 +45,44 @@ function add<Skip>(
 	};
 }
 
-/** Named records, one call per 500. A call that fails stops the rest and is thrown; earlier batches stay done. */
+/** How many records earlier batches moved before an error was thrown (the error object itself stays untouched). */
+const movedBefore = new WeakMap<object, number>();
+
+/** Records that were already moved when `error` stopped a transfer (0 when none, or when it is not a transfer error). */
+export function movedBeforeError(error: unknown): number {
+	return typeof error === 'object' && error !== null ? (movedBefore.get(error) ?? 0) : 0;
+}
+
+/** For a mutation's `invalidateOnError`: re-read `keys` only when an earlier batch really moved something. */
+export function invalidateIfMoved<K>(
+	keys: readonly K[]
+): (vars: unknown, error: Error) => readonly K[] {
+	return (_vars, error) => (movedBeforeError(error) > 0 ? keys : []);
+}
+
+/** Rethrows `error`, remembering what the batches before it moved. */
+function failAfter(error: unknown, total: { assigned: number }): never {
+	if (typeof error === 'object' && error !== null && total.assigned > 0)
+		movedBefore.set(error, total.assigned);
+	throw error;
+}
+
+/**
+ * Named records, one call per 500. A call that fails stops the rest and is thrown; earlier batches stay done, and
+ * `movedBeforeError` says how many they moved.
+ */
 export async function transferNamed<Skip>(
 	send: (ids: string[]) => Promise<BulkTransferResult<Skip>>,
 	ids: readonly string[]
 ): Promise<BulkTransferResult<Skip>> {
 	let total = empty<Skip>();
-	for (const chunk of idChunks(ids)) total = add(total, await send(chunk));
+	for (const chunk of idChunks(ids)) {
+		try {
+			total = add(total, await send(chunk));
+		} catch (error) {
+			failAfter(error, total);
+		}
+	}
 	return total;
 }
 
@@ -65,7 +96,12 @@ export async function transferAll<Skip>(
 ): Promise<BulkTransferResult<Skip>> {
 	let total = empty<Skip>();
 	for (let i = 0; i < MAX_BATCHES; i += 1) {
-		const batch = await send();
+		let batch: BulkTransferResult<Skip>;
+		try {
+			batch = await send();
+		} catch (error) {
+			failAfter(error, total);
+		}
 		total = add(total, batch);
 		if (batch.remaining === 0 || batch.assigned === 0) break;
 	}

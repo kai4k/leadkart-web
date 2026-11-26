@@ -88,7 +88,7 @@ export const UNVALIDATED_PATHS: readonly RegExp[] = [
 	/^\/api\/v1\/crm\//, // leads: Tasks 16-19
 	/^\/api\/v1\/orders(\/|$)/, // orders: Tasks 20-23
 	/^\/api\/v1\/dispatch\//, // dispatch: Tasks 20-23
-	/^\/api\/v1\/inventory\//, // inventory: Tasks 24-26
+	/^\/api\/v1\/inventory\/products\/[^/]+\/movements$/, // the product-wide ledger, C-5 (not served yet)
 	/^\/api\/v1\/platform\/persons$/, // operator people email lookup: Task 28
 	/^\/api\/v1\/home\/summary$/ // Home summary: drafted contract request A-1 (contract-requests.md); leaves when Go ships it
 ];
@@ -205,8 +205,9 @@ function successError(e: GeneratedEndpoint, f: MockFixture): string | null {
 	const documented = documentedSuccess(e);
 	if (e.method !== 'get' && !isBodyless(schema)) {
 		// ADR 0074: a mutation answers the resource as GET returns it, or 204 with nothing when the caller
-		// cannot read it; a create may answer 201 `{ id }` instead.
-		if (f.status === 204)
+		// cannot read it; a create may answer 201 `{ id }` instead. Each only where Go documents that answer
+		// for THIS route: a 204 Go does not send is not a fixture the web may be proven against.
+		if (f.status === 204 && documented.includes(204))
 			return f.body === undefined
 				? null
 				: 'the Go route answers 204 (no body) but the fixture has a body';

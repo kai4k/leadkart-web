@@ -42,8 +42,6 @@
 		() => true,
 		() => 'all'
 	);
-	// who reports to this member, any status (Go's `reports_to`): the "Move reports" gate for a leaver
-	const reportsQuery = directReportsQuery(() => membershipId);
 	const rolesQuery = rolesListQuery();
 
 	const user = $derived(userQuery.data ?? null);
@@ -64,6 +62,11 @@
 
 	const reactivate = reactivateUserMutation();
 	const may = createMemberPermissions();
+	// who reports to this member, any status (Go's `reports_to`): only the "Move reports" gate of a LEAVER needs it,
+	// so an active member (or a caller who may not move reports) never pages the list
+	const reportsQuery = directReportsQuery(() =>
+		user?.status === 'inactive' && may.update ? membershipId : undefined
+	);
 
 	/** The member's menu: icons on every item, the destructive one last. */
 	function memberActions(member: NonNullable<typeof user>): RowAction[] {
