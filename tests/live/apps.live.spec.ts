@@ -131,9 +131,10 @@ for (const app of APPS) {
 }
 
 // F2: there is no quotations page yet. The order detail route only takes a UUID (`[id=uuid]`), so `/orders/quotations`
-// matches no route at all: the app's own 404 page answers, and "quotations" never reaches Go as an order id. Pinned as
-// it is today, with no call to Go at all.
-test('Orders > Quotations: today it is the app 404 page (not an order id), no call to Go, no crash', async ({
+// matches no detail route: the `(app)/[...missing]` catch-all answers 404 inside the app shell, and "quotations" never
+// reaches Go as an order id. Pinned as it is today. The shell now loads as on any signed-in page, so the page may make
+// its own calls; none of them may name "quotations".
+test('Orders > Quotations: today it is the app 404 page (not an order id), no order call for it, no crash', async ({
 	page,
 	diag
 }) => {
@@ -145,7 +146,7 @@ test('Orders > Quotations: today it is the app 404 page (not an order id), no ca
 	expect(response?.status()).toBe(404);
 	await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
 	await page.waitForLoadState('networkidle');
-	expect(apiCalls).toEqual([]);
+	expect(apiCalls.filter((url) => url.includes('quotations'))).toEqual([]);
 	expectClean(diag);
 	expect(diag.api4xx).toEqual([]);
 });
