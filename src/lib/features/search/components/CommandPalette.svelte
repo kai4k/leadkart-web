@@ -3,10 +3,8 @@
 	import { resolve } from '$app/paths';
 	import { Building2, User, Icon } from '#lib/icons/index.ts';
 	import { omniSearchQuery } from '#lib/features/search/queries.ts';
-	import { EnterScopeDialog } from '#lib/features/operator/index.ts';
-	import { createDialogState } from '#lib/hooks/use-dialog-state.svelte.ts';
+	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
 	import { visibleNav } from '#lib/config/nav.ts';
 	import { NAV_ICONS } from '#lib/config/nav-icons.ts';
 	import type { SearchPersonHit, SearchTenantHit } from '#lib/features/search/schemas.ts';
@@ -52,13 +50,12 @@
 		if (!open) q = '';
 	});
 
-	// The one enter flow (same as the tenants-list row click): the reason dialog (ADR 0076 P3), then cookie,
-	// cache, layout reload, navigate. The palette closes and the dialog (outside it) takes over.
-	const enterDialog = createDialogState<SearchTenantHit>();
+	// The one entry (same as the tenants-list row click): unsaved input asked about, the reason dialog (ADR 0076 P3),
+	// then cookie, cache, layout reload, navigate. Once it has started the palette closes and the entry (outside it)
+	// takes over.
+	const enter = createEnterScope();
 	function enterTenantScope(tenant: SearchTenantHit) {
-		if (!confirmLeave()) return; // entering a company moves the page: unsaved input is asked about first
-		onOpenChange(false);
-		enterDialog.show(tenant);
+		if (enter.start(tenant)) onOpenChange(false);
 	}
 </script>
 
@@ -148,8 +145,4 @@
 	</Command.List>
 </Command.Dialog>
 
-<EnterScopeDialog
-	bind:open={enterDialog.open}
-	tenant={enterDialog.target}
-	onOpenChange={enterDialog.onOpenChange}
-/>
+<EnterScopeDialog entry={enter} />

@@ -14,6 +14,8 @@
  *   GET  /_mock/unregistered                                   calls no fixture answered (404 mock_not_registered)
  *
  * Path matching: exact, then longest-prefix-with-trailing-* wildcard.
+ * Go's own gate that runs before every handler is modelled where a spec must be able to fail on it: the operator
+ * reason on the `/tenants/{tenantId}/...` path door (`pathDoorRefusal`).
  * Per-test isolation: every test calls /_mock/reset in beforeEach.
  */
 
@@ -63,6 +65,38 @@ function findFixture(method, pathname, searchParams) {
 		.filter(({ prefix }) => pathname.startsWith(prefix))
 		.sort((a, b) => b.prefix.length - a.prefix.length);
 	return wildcards[0]?.f ?? null;
+}
+
+/** `/api/v1/tenants/{tenantId}` and everything under it: Go's path-tenant routes (profile, lifecycle, audit, ...). */
+const PATH_TENANT =
+	/^\/api\/v1\/tenants\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|$)/i;
+
+/** The claims of the request's Bearer token (the e2e tokens are unsigned and decodable), or null. */
+function bearerClaims(authorization) {
+	const payload = /^Bearer [^.]+\.([^.]+)\./.exec(authorization ?? '')?.[1];
+	if (!payload) return null;
+	try {
+		return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Go's "path door" (authn/tenant_scope.go `pathTenantAccess`, BFF_API_CHANGES 4m): a platform operator whose URL
+ * names a company other than their own needs `X-Tenant-Scope-Reason`, decided before the route's handler (so before
+ * any fixture). The company's own people, and the operator in their own company, pass. "Operator" here is the
+ * e2e token's `is_platform` without an impersonation `act` (Go also asks for the `platform` slug, which the e2e
+ * personas do not carry). Returns the refusal, or null.
+ */
+function pathDoorRefusal(pathname, headers) {
+	const pathTenant = PATH_TENANT.exec(pathname)?.[1];
+	if (!pathTenant) return null;
+	const claims = bearerClaims(headers.authorization);
+	if (claims?.is_platform !== true || claims.act) return null;
+	if (String(claims.tenant_id).toLowerCase() === pathTenant.toLowerCase()) return null;
+	if (String(headers['x-tenant-scope-reason'] ?? '').trim() !== '') return null;
+	return { error: 'tenant_scope_reason_required', message: 'X-Tenant-Scope-Reason is required' };
 }
 
 function readBody(req) {
@@ -125,6 +159,13 @@ const server = http.createServer(async (req, res) => {
 		'x-forwarded-for': req.headers['x-forwarded-for'] ?? null,
 		at: Date.now()
 	});
+
+	const refused = pathDoorRefusal(pathname, req.headers);
+	if (refused) {
+		res.writeHead(400, { 'content-type': 'application/json' });
+		res.end(JSON.stringify(refused));
+		return;
+	}
 
 	const fixture = findFixture(method, pathname, url.searchParams);
 	if (!fixture) {

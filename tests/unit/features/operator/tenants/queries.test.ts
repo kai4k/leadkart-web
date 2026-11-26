@@ -61,47 +61,29 @@ describe('tenant mutations', () => {
 		// No query reads a tenant's detail key (the scope tree gets its tenant from a server load), so nothing is
 		// written or invalidated there: only the lists are re-read, and the answer is not cached under a dead key.
 		it('the tenant it answers is not cached under a detail key nobody reads; the lists are re-read', async () => {
-			window.history.pushState({}, '', '/operator/tenants');
 			gw.suspendTenant.mockResolvedValue({ id: 't1', status: 'suspended' });
 			await suspend().mutate({ id: 't1', reason: 'x' });
 			expect(h.qc.getQueryData(['tenants', 'detail', 't1'])).toBeUndefined();
 			expect(invalidated).toEqual([['tenants', 'list']]);
 		});
 		it('a 204 (null) re-reads the lists only', async () => {
-			window.history.pushState({}, '', '/operator/tenants');
 			gw.suspendTenant.mockResolvedValue(null);
 			await suspend().mutate({ id: 't1', reason: 'x' });
 			expect(invalidated).toEqual([['tenants', 'list']]);
 		});
-		it('inside the scope tree the server-loaded tenant is refreshed', async () => {
-			window.history.pushState({}, '', '/operator/scope/settings');
-			await suspend().mutate({ id: 't1', reason: 'x' });
-			expect(nav.refreshAll).toHaveBeenCalledTimes(1);
-		});
-		it('outside the scope tree nothing is refreshed', async () => {
-			window.history.pushState({}, '', '/operator/tenants');
-			await suspend().mutate({ id: 't1', reason: 'x' });
-			const activate = activateTenantMutation() as unknown as MutationObserver<void, Error, string>;
-			await activate.mutate('t1');
-			expect(nav.refreshAll).not.toHaveBeenCalled();
-		});
 
+		// Made inside the company's scope only (path-door-callers.test.ts): its tenant is a server load to refresh.
 		it.each([
+			[
+				'suspend',
+				(vars: never) => (suspendTenantMutation() as never as Run).mutate(vars),
+				{ id: 't1', reason: 'x' }
+			],
 			['activate', (vars: never) => (activateTenantMutation() as never as Run).mutate(vars), 't1']
-		])(
-			'%s refreshes the server-loaded tenant inside the scope tree only',
-			async (_n, run, vars) => {
-				window.history.pushState({}, '', '/operator/tenants');
-				await run(vars as never);
-				expect(nav.refreshAll).not.toHaveBeenCalled();
-				window.history.pushState({}, '', '/operator/scope/profile');
-				await run(vars as never);
-				expect(nav.refreshAll).toHaveBeenCalledTimes(1);
-				expect(invalidated).toEqual([
-					['tenants', 'list'],
-					['tenants', 'list']
-				]);
-			}
-		);
+		])('%s refreshes the scope tree’s server-loaded tenant', async (_n, run, vars) => {
+			await run(vars as never);
+			expect(nav.refreshAll).toHaveBeenCalledTimes(1);
+			expect(invalidated).toEqual([['tenants', 'list']]);
+		});
 	});
 });

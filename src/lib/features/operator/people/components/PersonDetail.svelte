@@ -1,11 +1,10 @@
 <script lang="ts">
 	import { createDialogState } from '#lib/hooks/index.ts';
-	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { Alert, Badge, Button, Card, CopyButton, Skeleton } from '#lib/components/ui/index.ts';
 	import { IdChip, IdentityCell, type DataTableColumn } from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
-	import { EnterScopeDialog, type EnterScopeTarget } from '#lib/features/operator/scope/index.ts';
+	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/scope/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { ArrowRight, Pause, Play, Icon } from '#lib/icons/index.ts';
 	import { tenantsListQuery } from '../../tenants';
@@ -51,21 +50,14 @@
 
 	const canManage = $derived(session.can(P.platformUsersManage));
 
-	const enterDialog = createDialogState<EnterScopeTarget>();
+	/**
+	 * Open a tenant the person belongs to: the one entry (ADR 0076 P3: a reason first, except for the operator's
+	 * own company). The slug and the reason go to the scope POST, never into the URL bar.
+	 */
+	const enter = createEnterScope();
 
 	function liftSuspension(id: string) {
 		liftMutation.mutate(id);
-	}
-	/**
-	 * Open a tenant the person belongs to: the reason dialog first (ADR 0076 P3). The tenant's slug and the
-	 * reason go to the scope POST (the BFF resolves the slug and signs both into the scope cookie), never
-	 * into the URL bar.
-	 */
-	function openTenant(tenant: TenantSummary) {
-		// a scope change resets everything mounted: unsaved work is asked about first
-		if (!confirmLeave()) return;
-		// not-a-guard: opens a tenant from a membership row; capabilities only hide manage actions
-		enterDialog.show(tenant);
 	}
 
 	const membershipColumns: DataTableColumn<UserDto>[] = [
@@ -117,7 +109,9 @@
 		<Button
 			variant="ghost"
 			size="sm"
-			onclick={() => openTenant(t)}
+			loading={enter.entering?.slug === t.slug}
+			focusableWhileLoading
+			onclick={() => enter.start(t)}
 			aria-label={`Open tenant ${t.display_name}`}
 		>
 			<Icon icon={ArrowRight} size="sm" />
@@ -240,8 +234,4 @@
 	person={suspendDialog.target}
 	onOpenChange={suspendDialog.onOpenChange}
 />
-<EnterScopeDialog
-	bind:open={enterDialog.open}
-	tenant={enterDialog.target}
-	onOpenChange={enterDialog.onOpenChange}
-/>
+<EnterScopeDialog entry={enter} />

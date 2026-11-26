@@ -41,8 +41,11 @@ vi.mock('#lib/features/search/queries.ts', () => ({
 	omniSearchQuery: () => ({ data: undefined, isPending: false })
 }));
 vi.mock('#lib/features/operator/index.ts', async () => ({
-	EnterScopeDialog: (await import('../stubs/EnterScopeDialogStub.svelte')).default
+	EnterScopeDialog: (await import('../stubs/EnterScopeDialogStub.svelte')).default,
+	createEnterScope: (await import('#lib/features/operator/scope/enter-scope.svelte.ts'))
+		.createEnterScope
 }));
+vi.mock('#lib/features/operator/scope/queries.ts', () => import('../stubs/scope-queries-stub.ts'));
 
 import TopbarHost from '../stubs/TopbarHost.svelte';
 

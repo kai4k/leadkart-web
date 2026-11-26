@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
-	import { Building2, Eye, Pause, Play, Plus, Shield, Icon } from '#lib/icons/index.ts';
+	import { Building2, Eye, Plus, Settings, Shield, Icon } from '#lib/icons/index.ts';
 	import {
 		ResourceListPage,
 		RowActionsMenu,
@@ -10,14 +10,12 @@
 		type RowAction
 	} from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
-	import { activateTenantMutation, tenantsListQuery } from '../queries';
+	import { tenantsListQuery } from '../queries';
 	import { canActivate, canSuspend } from '../view-models';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { EnterScopeDialog } from '#lib/features/operator/scope/index.ts';
-	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
+	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/scope/index.ts';
 	import CreateTenantDrawer from './CreateTenantDrawer.svelte';
-	import SuspendDialog from './SuspendDialog.svelte';
 	import { ImpersonateModal, impersonation } from '../../impersonation';
 	import type { TenantDto } from '../types';
 	import {
@@ -37,10 +35,13 @@
 	const SEARCH_MAX = 100;
 
 	const createDialog = createDialogState();
-	const suspendDialog = createDialogState<TenantDto>();
 	const impersonateDialog = createDialogState<TenantDto>();
-	/** The tenant being entered: the reason dialog (ADR 0076 P3) is open for it. */
-	const enterDialog = createDialogState<TenantDto>();
+	/**
+	 * Opening a tenant: the one entry (ADR 0076 P3: a reason first, except for the operator's own company). The BFF
+	 * resolves the slug server-side and signs the tenant and the reason into the lk_op_tenant httpOnly cookie; the
+	 * page then goes to the slug-agnostic scope tree: the URL never reveals which tenant, or why.
+	 */
+	const enter = createEnterScope();
 
 	const urlFilters = createUrlFilters<{
 		status: string | undefined;
@@ -74,7 +75,6 @@
 	const canManage = $derived(maySuspend || mayActivate);
 
 	const query = tenantsListQuery();
-	const activateMutation = activateTenantMutation();
 
 	const filtered = $derived.by(() => {
 		const all = query.data?.tenants ?? [];
@@ -120,36 +120,23 @@
 		{ id: 'legal', header: 'Legal name', accessor: (t) => t.legal_name, hideBelow: 'lg' }
 	];
 
-	/** The tenant's lifecycle menu: suspend and activate. */
-	function lifecycleActions(tenant: TenantDto): RowAction[] {
-		const list: RowAction[] = [];
-		if (maySuspend && canSuspend(tenant))
-			list.push({
-				id: 'suspend',
-				label: 'Suspend',
-				icon: Pause,
-				onSelect: () => suspendDialog.show(tenant)
-			});
-		if (mayActivate && canActivate(tenant))
-			list.push({
-				id: 'activate',
-				label: 'Activate',
-				icon: Play,
-				onSelect: () => activateMutation.mutate(tenant.id)
-			});
-		return list;
-	}
-
 	/**
-	 * Enter tenant context: the reason dialog first (ADR 0076 P3). It POSTs the slug and the reason to the
-	 * BFF, which resolves the slug server-side and signs the tenant and the reason into the lk_op_tenant
-	 * httpOnly cookie. Then the previous scope's cache is dropped and the page goes to
-	 * /operator/scope/profile: the URL never reveals which tenant the operator is acting on, or why.
+	 * The tenant's lifecycle menu. Suspend and activate are calls into the company (`/tenants/{id}/...`), and Go asks
+	 * LeadKart staff for their reason there too (ADR 0076 P3, BFF_API_CHANGES 4m), which the BFF sends only from the
+	 * scope cookie. So the action enters the company (the reason dialog) and opens its settings, where the lifecycle
+	 * panel acts inside the scope; nothing writes into a company from outside one.
 	 */
-	function enterScope(tenant: TenantDto) {
-		// a scope change resets everything mounted: unsaved work is asked about first (the palette does the same)
-		if (!confirmLeave()) return;
-		enterDialog.show(tenant);
+	function lifecycleActions(tenant: TenantDto): RowAction[] {
+		const changeable = (maySuspend && canSuspend(tenant)) || (mayActivate && canActivate(tenant));
+		if (!changeable) return [];
+		return [
+			{
+				id: 'lifecycle',
+				label: 'Manage lifecycle',
+				icon: Settings,
+				onSelect: () => enter.start(tenant, 'operator/scope/settings')
+			}
+		];
 	}
 </script>
 
@@ -159,7 +146,13 @@
 			<Icon icon={Shield} size="sm" class="text-primary-text" />
 		{/if}
 		<!-- The row is not clickable; its name is the control that opens the tenant. -->
-		<Button variant="link" class="h-auto p-0 font-medium" onclick={() => enterScope(tenant)}>
+		<Button
+			variant="link"
+			class="h-auto p-0 font-medium"
+			loading={enter.entering?.slug === tenant.slug}
+			focusableWhileLoading
+			onclick={() => enter.start(tenant)}
+		>
 			{tenant.display_name}
 		</Button>
 		{#if isPlatformTenant(tenant)}
@@ -258,18 +251,9 @@
 </ResourceListPage>
 
 <CreateTenantDrawer bind:open={createDialog.open} onOpenChange={createDialog.onOpenChange} />
-<SuspendDialog
-	bind:open={suspendDialog.open}
-	tenant={suspendDialog.target}
-	onOpenChange={suspendDialog.onOpenChange}
-/>
 <ImpersonateModal
 	bind:open={impersonateDialog.open}
 	tenant={impersonateDialog.target}
 	onOpenChange={impersonateDialog.onOpenChange}
 />
-<EnterScopeDialog
-	bind:open={enterDialog.open}
-	tenant={enterDialog.target}
-	onOpenChange={enterDialog.onOpenChange}
-/>
+<EnterScopeDialog entry={enter} />

@@ -2,7 +2,12 @@ import { expect, test, type Page } from './helpers/test';
 import AxeBuilder from '@axe-core/playwright';
 import { signInAsTier } from './helpers/sign-in';
 import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
-import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
+import {
+	fakeAccessToken,
+	fakeTenantDto,
+	TEST_TENANT_ID,
+	TEST_TENANT_SLUG
+} from './helpers/fake-jwt';
 import { E2E_SCOPE_REASON, giveScopeReason } from './helpers/enter-scope';
 
 /**
@@ -16,6 +21,8 @@ import { E2E_SCOPE_REASON, giveScopeReason } from './helpers/enter-scope';
  *   - the BFF refuses an entry without a usable reason (400, no cookie), and CSRF still comes first
  *   - the operator's own company (Go asks no reason there) enters with the slug alone and sends no reason
  *     header; "own" is decided by the BFF from the caller's tenant id, never from the request
+ *   - Go asks the reason on the `/tenants/{id}/...` path door too (modelled by the mock): the list's lifecycle
+ *     action enters the company first, and Suspend in its settings carries the reason
  *   - the dialog has no serious / critical a11y violations
  */
 
@@ -297,6 +304,53 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 			return r.status;
 		});
 		expect(status).toBe(403);
+	});
+
+	// Go asks for the reason on the `/tenants/{id}/...` path door too (BFF_API_CHANGES 4m; the mock models it): the
+	// list's lifecycle action enters the company first, so suspend runs inside the scope and carries the reason.
+	test('lifecycle from the list: the reason, then the company’s settings, where Suspend carries the reason', async ({
+		page
+	}) => {
+		await operator(page);
+		const suspendPath = `/api/v1/tenants/${ACME.id}/suspend`;
+		await registerMocks([
+			{ method: 'POST', path: suspendPath, status: 200, body: { ...ACME, status: 'suspended' } }
+		]);
+		await page.getByRole('button', { name: 'Actions for Acme Pharma' }).click();
+		await page.getByRole('menuitem', { name: 'Manage lifecycle' }).click();
+		await giveScopeReason(page);
+		await page.waitForURL(/\/operator\/scope\/settings$/);
+		expect(new URL(page.url()).search).toBe('');
+
+		await page.getByRole('button', { name: 'Suspend', exact: true }).click();
+		const dialog = page.getByRole('dialog', { name: 'Suspend Acme Pharma' });
+		await dialog.getByLabel(/^Reason/).fill('Unpaid invoices');
+		await dialog.getByRole('button', { name: 'Suspend tenant' }).click();
+		await expect(page.getByText('Tenant suspended').first()).toBeVisible();
+
+		const suspends = (await listMockCalls()).filter(
+			(c) => c.method === 'POST' && c.path === suspendPath
+		);
+		expect(suspends).toHaveLength(1);
+		expect(suspends[0]?.['x-tenant-id']).toBe(ACME.id);
+		expect(suspends[0]?.['x-tenant-scope-reason']).toBe(E2E_SCOPE_REASON);
+	});
+
+	test('the path door is modelled: an operator call into another company without a reason is refused (400)', async () => {
+		const activate = `${process.env.MOCK_BASE ?? 'http://localhost:9999'}/api/v1/tenants/${ACME.id}/activate`;
+		const operatorToken = fakeAccessToken({ is_platform: true });
+		const call = (headers: Record<string, string>) =>
+			fetch(activate, {
+				method: 'POST',
+				headers: { authorization: `Bearer ${operatorToken}`, ...headers }
+			});
+		await registerMocks([
+			{ method: 'POST', path: `/api/v1/tenants/${ACME.id}/activate`, status: 200, body: ACME }
+		]);
+		const refused = await call({});
+		expect(refused.status).toBe(400);
+		expect(await refused.json()).toMatchObject({ error: 'tenant_scope_reason_required' });
+		expect((await call({ 'x-tenant-scope-reason': 'Customer support request' })).status).toBe(200);
 	});
 
 	test('the reason dialog has no serious or critical a11y violations', async ({ page }) => {

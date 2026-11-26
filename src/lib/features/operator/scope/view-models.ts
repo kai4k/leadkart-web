@@ -32,6 +32,12 @@ export interface EnterScopeTarget {
 }
 
 /**
+ * Where an entry lands in the scope tree: the profile, or the settings (the lifecycle actions: every operator
+ * call into a company runs inside its scope, so Go receives the reason; ADR 0076 P3, review G4 I-1).
+ */
+export type ScopeLanding = 'operator/scope/profile' | 'operator/scope/settings';
+
+/**
  * Is `target` the company the operator belongs to (their capabilities' `tenant_slug`)? Unknown means no.
  * Go asks for a reason only for a company that is not the operator's own, so the dialog asks nothing there and
  * sends the slug alone. This only chooses what to ASK: the BFF decides "own" again itself, by tenant id, and

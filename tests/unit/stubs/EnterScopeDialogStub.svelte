@@ -1,12 +1,11 @@
 <script lang="ts">
-	/** Stands in for the operator's EnterScopeDialog: shows which company it was opened for, nothing else. */
-	let {
-		open = $bindable(false),
-		tenant = null
-	}: {
-		open?: boolean;
-		tenant?: { slug: string; display_name: string } | null;
-	} = $props();
+	/** Stands in for the operator's EnterScopeDialog: shows which company its entry asks about, nothing else. */
+	import type { EnterScope } from '#lib/features/operator/scope/index.ts';
+
+	let { entry }: { entry: Pick<EnterScope, 'dialog'> } = $props();
 </script>
 
-{#if open}<div data-testid="enter-scope-dialog" data-slug={tenant?.slug}></div>{/if}
+{#if entry.dialog.open}<div
+		data-testid="enter-scope-dialog"
+		data-slug={entry.dialog.target?.company.slug}
+	></div>{/if}

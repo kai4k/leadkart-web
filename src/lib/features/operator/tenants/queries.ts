@@ -7,8 +7,10 @@
  *   - No optimistic rollback dance — invalidate + refetch is simpler
  *     and the network round-trip is fast enough to skip.
  *   - Toasts in the mutation hook, not the calling component.
- *   - Lifecycle calls answer 204; inside the scope tree the layout's tenant comes
- *     from a server load, so the lifecycle helper also runs `refreshAll()` there.
+ *   - Lifecycle calls (suspend, activate) are made inside the company's scope only: Go asks
+ *     LeadKart staff for their reason on `/tenants/{id}/...` too, and the BFF sends it from the
+ *     scope cookie (ADR 0076 P3; tests/unit/contract/path-door-callers.test.ts pins the callers).
+ *     The scope tree's tenant comes from a server load, so they also run `refreshAll()`.
  *
  * Active-tenant resolution is now server-side: the /operator/scope/*
  * layout reads the lk_op_tenant cookie and fetches the canonical
@@ -19,7 +21,6 @@ import type { OneShot } from '#lib/utils/one-shot.ts';
 import { createQuery } from '@tanstack/svelte-query';
 import { refreshAll } from '$app/navigation';
 import { createResourceMutation } from '#lib/api/mutations.ts';
-import { isOperatorScopePath } from '#lib/api/scope-header.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
 import type { RegisterTenantRequest, TenantDto } from './types';
@@ -48,8 +49,8 @@ export function registerTenantMutation() {
 }
 
 /**
- * Shared by the four lifecycle hooks: invalidate the tenants tree and, inside the operator
- * scope tree (where the tenant comes from a server load), reload that server data.
+ * Shared by the lifecycle hooks, which the operator scope tree alone uses: invalidate the tenants
+ * list and reload the tree's server data (its tenant comes from a server load).
  */
 function lifecycleMutation<TVars extends { id: string } | string>(
 	fn: (vars: TVars) => Promise<TenantDto | null>,
@@ -63,7 +64,7 @@ function lifecycleMutation<TVars extends { id: string } | string>(
 		invalidate: () => [tenantsKeys.list()],
 		successToast,
 		inlineErrors,
-		onSuccess: () => (isOperatorScopePath(window.location.pathname) ? refreshAll() : undefined)
+		onSuccess: () => refreshAll()
 	});
 }
 

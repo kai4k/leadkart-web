@@ -11,14 +11,16 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { changeScopeContext } from '#lib/api/operator-scope.ts';
 import * as api from './api';
+import type { ScopeLanding } from './view-models';
 
-/** Enter with the reason the operator gave (EnterScopeDialog asks for it); the URL carries neither. */
+/** Enter with the reason the operator gave (EnterScopeDialog asks for it), then land; the URL carries neither. */
 export async function enterTenantContext(
 	qc: QueryClient,
-	req: api.EnterScopeRequest
+	req: api.EnterScopeRequest,
+	landing: ScopeLanding
 ): Promise<void> {
 	await changeScopeContext(qc, () => api.enterScope(req));
-	await goto(resolve('operator/scope/profile'));
+	await goto(resolve(landing));
 }
 
 export async function exitTenantContext(qc: QueryClient): Promise<void> {
