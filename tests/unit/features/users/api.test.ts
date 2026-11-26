@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SchemaError } from '#lib/api/errors.ts';
 import {
+	assignManager,
+	assignRole,
 	createUser,
 	deactivateUser,
 	listAllUsers,
 	reactivateUser,
+	removeManager,
 	replacePermissionOverrides,
+	revokeRole,
 	searchMembers
 } from '#lib/features/users/api.ts';
 
@@ -123,13 +128,31 @@ describe('users gateway', () => {
 		expect(res.members[0]).toMatchObject({ display_name: 'Asha Verma', designation: 'Sales' });
 	});
 
-	it('deactivateUser and reactivateUser resolve on 204', async () => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn().mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })))
-		);
-		await expect(deactivateUser('m1', { reason: 'left' })).resolves.toBeUndefined();
-		await expect(reactivateUser('m1')).resolves.toBeUndefined();
+	// ADR 0074: every member write answers the member as GET returns it, or 204 when the caller cannot read it
+	describe.each([
+		['deactivateUser', () => deactivateUser('m1', { reason: 'left' })],
+		['reactivateUser', () => reactivateUser('m1')],
+		['assignRole', () => assignRole('m1', { role_id: uuid(7) })],
+		['revokeRole', () => revokeRole('m1', uuid(7))],
+		[
+			'replacePermissionOverrides',
+			() => replacePermissionOverrides('m1', { overrides_version: 'v1', granted: [], revoked: [] })
+		],
+		['assignManager', () => assignManager('m1', { manager_id: uuid(8) })],
+		['removeManager', () => removeManager('m1')]
+	])('%s', (_name, call) => {
+		it('200: the member, parsed', async () => {
+			vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(user(5))));
+			await expect(call()).resolves.toMatchObject({ membership_id: uuid(5), designation: '' });
+		});
+		it('204: null, not a SchemaError (the write committed)', async () => {
+			vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+			await expect(call()).resolves.toBeNull();
+		});
+		it('a body that is not a member is a SchemaError', async () => {
+			vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ membership_id: 5 })));
+			await expect(call()).rejects.toBeInstanceOf(SchemaError);
+		});
 	});
 
 	it('a 403 from a mutation surfaces code and message, not a schema failure', async () => {
@@ -154,7 +177,9 @@ describe('users gateway', () => {
 
 describe('full-replace bodies (Go answers 400 invalid_body when a field is missing or null)', () => {
 	const sent = () => {
-		const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json({})));
+		const fetchMock = vi
+			.fn()
+			.mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })));
 		vi.stubGlobal('fetch', fetchMock);
 		return () => JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as unknown;
 	};

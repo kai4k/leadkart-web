@@ -1,7 +1,7 @@
 /**
  * Gateway layer for tenant user management. Tenant scope is the caller's
- * JWT tenant_id — no tenant_id parameter on any call. Go answers every
- * mutation here with 204 (or 201 + ids for create), so mutations return void.
+ * JWT tenant_id — no tenant_id parameter on any call. Every mutation answers the member as GET returns
+ * it, or 204 when the caller cannot read it (ADR 0074): the gateway returns the member or `null`.
  */
 import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';
@@ -98,41 +98,56 @@ export function createUser(req: CreateUserRequest): Promise<CreateUserResponse |
 	return api.postResource('/v1/users', req, createUserResponseSchema);
 }
 
-export async function deactivateUser(
+/**
+ * Every member write below answers the member as GET returns it (ADR 0074), or `null`: 204, the caller
+ * cannot read the member (the write committed; the caller re-reads).
+ */
+export function deactivateUser(
 	membershipId: string,
 	body: DeactivateUserRequest
-): Promise<void> {
-	await api.post(`/v1/users/${seg(membershipId)}/deactivate`, body);
+): Promise<UserDto | null> {
+	return api.postResource(`/v1/users/${seg(membershipId)}/deactivate`, body, userDtoSchema);
 }
 
-export async function reactivateUser(membershipId: string): Promise<void> {
-	await api.post(`/v1/users/${seg(membershipId)}/reactivate`);
+export function reactivateUser(membershipId: string): Promise<UserDto | null> {
+	return api.postResource(`/v1/users/${seg(membershipId)}/reactivate`, {}, userDtoSchema);
 }
 
-export async function assignRole(membershipId: string, body: AssignUserRoleRequest): Promise<void> {
-	await api.post(`/v1/users/${seg(membershipId)}/roles`, body);
+export function assignRole(
+	membershipId: string,
+	body: AssignUserRoleRequest
+): Promise<UserDto | null> {
+	return api.postResource(`/v1/users/${seg(membershipId)}/roles`, body, userDtoSchema);
 }
 
-export async function revokeRole(membershipId: string, roleId: string): Promise<void> {
-	await api.delete(`/v1/users/${seg(membershipId)}/roles/${seg(roleId)}`);
+export function revokeRole(membershipId: string, roleId: string): Promise<UserDto | null> {
+	return api.deleteResource(
+		`/v1/users/${seg(membershipId)}/roles/${seg(roleId)}`,
+		undefined,
+		userDtoSchema
+	);
 }
 
-export async function replacePermissionOverrides(
+export function replacePermissionOverrides(
 	membershipId: string,
 	body: ReplacePermissionOverridesRequest
-): Promise<void> {
-	await api.patch(`/v1/users/${seg(membershipId)}/permission-overrides`, body);
+): Promise<UserDto | null> {
+	return api.patchResource(
+		`/v1/users/${seg(membershipId)}/permission-overrides`,
+		body,
+		userDtoSchema
+	);
 }
 
-export async function assignManager(
+export function assignManager(
 	membershipId: string,
 	body: AssignManagerRequest
-): Promise<void> {
-	await api.put(`/v1/users/${seg(membershipId)}/manager`, body);
+): Promise<UserDto | null> {
+	return api.putResource(`/v1/users/${seg(membershipId)}/manager`, body, userDtoSchema);
 }
 
-export async function removeManager(membershipId: string): Promise<void> {
-	await api.delete(`/v1/users/${seg(membershipId)}/manager`);
+export function removeManager(membershipId: string): Promise<UserDto | null> {
+	return api.deleteResource(`/v1/users/${seg(membershipId)}/manager`, undefined, userDtoSchema);
 }
 
 /**
