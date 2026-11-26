@@ -11,6 +11,9 @@ export const queryRoots = {
 	tenants: ['tenants'],
 	crmLeads: ['crm-leads'],
 	tasks: ['tasks'],
+	dispatch: ['dispatch'],
+	/** An order's stage follows its consignment note (packed, dispatched, delivered). */
+	orders: ['orders'],
 	permissionRequests: ['permission-requests'],
 	mySessions: ['me', 'sessions']
 } as const;

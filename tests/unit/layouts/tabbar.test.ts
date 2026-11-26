@@ -79,9 +79,9 @@ afterEach(() => {
 describe('tabLayout', () => {
 	it('takes the top four by phonePriority, not by catalogue order', () => {
 		const { tabs: top, more } = tabLayout(ALL);
-		// home 100, leads 90, orders 80, companies 70 | stock 60, team 50, settings 40, people 30
+		// home 100, leads 90, orders 80, companies 70 | stock 60, dispatch 55, team 50, settings 40, people 30
 		expect(top.map((a) => a.key)).toEqual(['home', 'leads', 'orders', 'companies']);
-		expect(more.map((a) => a.key)).toEqual(['stock', 'team', 'settings', 'people']);
+		expect(more.map((a) => a.key)).toEqual(['stock', 'dispatch', 'team', 'settings', 'people']);
 	});
 
 	it('splits the tabs evenly around New, and has nothing behind More up to four apps', () => {
@@ -275,6 +275,7 @@ describe('More', () => {
 		const links = [...sheet.querySelectorAll<HTMLAnchorElement>('a[data-app]')];
 		expect(links.map((a) => a.getAttribute('data-app'))).toEqual([
 			'stock',
+			'dispatch',
 			'team',
 			'settings',
 			'people'

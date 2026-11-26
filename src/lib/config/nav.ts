@@ -207,6 +207,16 @@ export const NAV_ROUTES = {
 		context: 'both',
 		access: anyOf(P.inventoryCatalogRead, P.inventoryCatalogManage)
 	},
+	// Go: GET /dispatch/consignment-notes/{id} needs dispatch.consignment_notes.read|manage; the orders scope
+	// (read_team / read_all) narrows WHICH notes (ADR 0076 N-9). Dispatch and accounts roles hold read_all.
+	// Own company only: an operator inside a company has Home, Leads, Orders, Stock and Companies (spec 6.5).
+	dispatch: {
+		href: '/dispatch',
+		label: 'Dispatch',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.dispatchRead, P.dispatchManage)
+	},
 
 	// Go answers tenant_scope_not_supported on every /permission-requests route in tenant context.
 	// Submitting needs identity.meta.request_permission_elevation (gated on the button, ACTION.requestSubmit).
@@ -361,6 +371,7 @@ export const APPS: readonly App[] = [
 		phonePriority: 80
 	},
 	{ key: 'stock', label: 'Stock', context: 'both', routes: ['inventory'], phonePriority: 60 },
+	{ key: 'dispatch', label: 'Dispatch', context: 'own', routes: ['dispatch'], phonePriority: 55 },
 	{
 		key: 'team',
 		label: 'Team',

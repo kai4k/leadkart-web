@@ -41,10 +41,19 @@ describe('visibleApps', () => {
 			'leads',
 			'orders',
 			'stock',
+			'dispatch',
 			'team',
 			'settings'
 		]);
-		expect(keys(OWNER)).toEqual(['home', 'leads', 'orders', 'stock', 'team', 'settings']);
+		expect(keys(OWNER)).toEqual([
+			'home',
+			'leads',
+			'orders',
+			'stock',
+			'dispatch',
+			'team',
+			'settings'
+		]);
 	});
 
 	it('a sales executive sees Home, Leads, Orders, Settings (no stock, no team)', () => {

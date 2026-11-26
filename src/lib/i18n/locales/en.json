@@ -354,6 +354,7 @@
 			"leads": "Leads",
 			"orders": "Orders",
 			"inventory": "Inventory",
+			"dispatch": "Dispatch",
 			"permissionRequests": "Permission requests",
 			"account": "Account",
 			"scope": "Tenant context",
@@ -706,6 +707,13 @@
 		"permissionRequest": {
 			"title": "Permission request"
 		},
+		"dispatch": {
+			"title": "Dispatch",
+			"description": "Consignment notes: pack to dispatch to delivery."
+		},
+		"consignmentNote": {
+			"title": "Consignment note"
+		},
 		"tenants": {
 			"title": "Tenants",
 			"description": "Operator-side tenant management.",
@@ -852,6 +860,12 @@
 			"forbidden": "You don't have permission to deactivate users.",
 			"notFound": "This user is no longer available.",
 			"conflict": "This user is already deactivated."
+		},
+		"markFailed": {
+			"failed": "Could not mark this consignment as failed. Please try again.",
+			"forbidden": "You don't have permission to update this consignment note.",
+			"notFound": "This consignment note isn't in your view any more.",
+			"conflict": "This consignment note has already moved on. Refresh to see where it is."
 		},
 		"cancelReminder": {
 			"failed": "Could not cancel this reminder. Please try again.",
