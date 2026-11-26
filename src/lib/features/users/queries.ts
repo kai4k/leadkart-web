@@ -97,7 +97,7 @@ export function userDetailQuery(getId: () => string) {
 /**
  * The live copy of the member a sheet was opened on. The sheet's `user` is a snapshot (a list row); this
  * reads the member's detail while the sheet is open, and every mutation here refreshes that detail, so
- * the sheet follows them without a reopen. Read fresh on each open (`refetchOnMount: 'always'`): a cached
+ * the sheet follows them without a reopen. Read fresh on each open (`staleTime: 0`; the sheets stay mounted, so opening changes the key and is no mount): a cached
  * detail older than the row the sheet opened on must not win. `member` is the detail, and the row until
  * the read lands.
  */
@@ -109,7 +109,8 @@ export function memberDetailWhileOpen<Row extends { membership_id: string }>(
 		const row = getRow();
 		return {
 			...userDetailOptions(isOpen() && row ? row.membership_id : ''),
-			refetchOnMount: 'always' as const
+			// a key change is not a mount, so only a zero stale time re-reads on open
+			staleTime: 0
 		};
 	});
 	return {

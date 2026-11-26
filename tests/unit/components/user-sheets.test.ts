@@ -348,7 +348,7 @@ describe('PermissionOverridesPanel', () => {
 		expect(h.queryOptions.at(-1)!()).toMatchObject({
 			queryKey: usersKeys.detail('m1'),
 			enabled: true,
-			refetchOnMount: 'always'
+			staleTime: 0
 		});
 	});
 
@@ -661,8 +661,31 @@ describe('RoleAssignmentDrawer', () => {
 		expect(options).toMatchObject({
 			queryKey: usersKeys.detail('m1'),
 			enabled: true,
-			refetchOnMount: 'always'
+			staleTime: 0
 		});
+	});
+
+	it('a detail cached seconds ago is read again when the sheet opens, so a fresher row is never shadowed', async () => {
+		const { QueryObserver } = await import('@tanstack/svelte-query');
+		const { createQueryClient } = await import('#lib/api/query-client.ts');
+		const client = createQueryClient();
+		client.setQueryData(usersKeys.detail('m1'), { membership_id: 'm1', stale: 'cached' });
+		open();
+		const queryFn = vi.fn(() => Promise.resolve({ membership_id: 'm1', stale: 'fresh' }));
+		const opened = { ...h.queryOptions.at(-1)!(), queryFn };
+		// the sheets are always mounted: the observer lives on while closed (key detail(''), disabled), and opening
+		// only changes its key. That is the path `refetchOnMount` never sees.
+		const observer = new QueryObserver(client, {
+			...opened,
+			queryKey: usersKeys.detail(''),
+			enabled: false
+		});
+		const unsubscribe = observer.subscribe(() => {});
+		expect(queryFn).not.toHaveBeenCalled();
+		observer.setOptions(opened);
+		await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(1));
+		unsubscribe();
+		client.clear();
 	});
 
 	it('reads nothing while the sheet is closed', () => {
