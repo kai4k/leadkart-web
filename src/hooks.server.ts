@@ -15,6 +15,7 @@ import { htmlShellHandle } from '#lib/server/html-shell.ts';
 import { refreshSession } from '#lib/server/auth-refresh.ts';
 import { isProd, validateConfig } from '#lib/server/config.ts';
 import { ACCESS_COOKIE, REFRESH_COOKIE } from '#lib/server/cookies.ts';
+import { probeNotFoundHandle } from '#lib/server/probe-paths.ts';
 import { applySecurityHeaders } from '#lib/server/security-headers.ts';
 
 // Runs once at server start (never during `vite build`).
@@ -60,5 +61,11 @@ const sessionRefresh: Handle = async ({ event, resolve }) => {
 const securityHeadersHandle: Handle = async ({ event, resolve }) =>
 	applySecurityHeaders(await resolve(event), isProd());
 
-// Headers handle first so it wraps (and stamps) every response, including redirects.
-export const handle: Handle = sequence(securityHeadersHandle, htmlShellHandle, sessionRefresh);
+// Headers handle first so it wraps (and stamps) every response, including redirects. A probe path (a file no page
+// owns, `/.well-known/`) is a plain 404 next, before a session refresh, the (app) layout's Go call or a render.
+export const handle: Handle = sequence(
+	securityHeadersHandle,
+	probeNotFoundHandle,
+	htmlShellHandle,
+	sessionRefresh
+);
