@@ -11,7 +11,7 @@
  *
  * Single page title for now — multi-segment breadcrumb is deferred
  * (Linear / Vercel both ship single titles on dashboard surfaces; the
- * sidebar already shows the user's location in the nav tree).
+ * dock already shows the user's location in the nav).
  */
 
 import type { ResolvedPathname } from '$app/types';

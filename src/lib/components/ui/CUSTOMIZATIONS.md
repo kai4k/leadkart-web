@@ -276,11 +276,11 @@ The primary colour has three roles and the normaliser (`scripts/shadcn/normalize
 
 Hand edit, recorded: `sonner/sonner.svelte`. The neutral toast is `not-data-[type]:material-milk!` (sonner paints its own background unlayered, so the material needs `!`; a typed toast has `data-type` and keeps its soft status fill). `--normal-bg` is no longer set; `--normal-border` is transparent (the material draws the edge).
 
-`cn()` treats the eleven material utilities (bar, glass, milk, sidebar, sidebar-bar, sheet, clay, clay-sm, pebble, tray, trough) as one class group that conflicts with `bg-*`, so a caller's `class` cannot leave two backgrounds on one element. Tests: `tests/unit/components/material-surfaces.test.ts`, `tests/unit/utils/cn.test.ts`, `tests/unit/scripts/shadcn-normalize.test.ts`.
+`cn()` treats the nine material utilities (bar, glass, milk, sheet, clay, clay-sm, pebble, tray, trough) as one class group that conflicts with `bg-*`, so a caller's `class` cannot leave two backgrounds on one element. Tests: `tests/unit/components/material-surfaces.test.ts`, `tests/unit/utils/cn.test.ts`, `tests/unit/scripts/shadcn-normalize.test.ts`.
 
 ## Shell on materials (plan G6)
 
-(The `sidebar/sidebar.svelte` hand edit recorded here went with the sidebar block; the `material-sidebar` utilities stay in `utilities.css` until the materials are next audited.)
+(The `sidebar/sidebar.svelte` hand edit recorded here went with the sidebar block, and the sidebar's material utilities went with it.)
 
 ## Shape language (plan G7)
 

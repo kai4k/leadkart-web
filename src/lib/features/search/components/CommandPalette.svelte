@@ -14,7 +14,7 @@
 	/**
 	 * CommandPalette — Cmd/Ctrl+K palette (Linear / Vercel canon) for every
 	 * signed-in user. Its "Pages" group is the nav config (`config/nav.ts`)
-	 * filtered by what the caller may see — the same list as the sidebar.
+	 * filtered by what the caller may see — the same list as the dock.
 	 * Operators who hold platform.users.view OR platform.tenants.view also get
 	 * the `/v1/search` tenants / people groups (pg_trgm fanout); for everyone
 	 * else that endpoint is never called.

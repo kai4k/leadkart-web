@@ -19,7 +19,7 @@ export function pathForRouteId(routeId: string): string {
 /**
  * THE server route guard rule: the page's entry in `nav.ts` (longest prefix, so a
  * detail or nested page resolves to its parent) decides, with the request's
- * capabilities and tenant-context flag, exactly as it decides what the sidebar
+ * capabilities and tenant-context flag, exactly as it decides what the dock
  * shows. A page with no entry is a 404 (the route-walk unit test keeps that from
  * shipping): the guard never fails open.
  */

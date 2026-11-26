@@ -1,6 +1,6 @@
 /**
- * THE route / permission config. The sidebar, the page titles, the command
- * palette's "Pages" group, the operator scope tabs, Phase 2's horizontal nav and
+ * THE route / permission config. The dock and the tab bar, the page titles, the command
+ * palette's "Pages" group, the operator scope tabs and
  * the server route guards all read this table; there is no second list of
  * routes or of who may see them.
  *
@@ -238,7 +238,7 @@ const SECTIONS: ReadonlyArray<{ id: NavSectionId; title?: string }> = [
 	{ id: 'account', title: 'Account' }
 ];
 
-/** THE context rule: does this entry exist in the caller's current context? (guards, sidebar and form actions) */
+/** THE context rule: does this entry exist in the caller's current context? (guards, the dock and form actions) */
 export function contextMatches(
 	route: { readonly context: NavContext },
 	inTenantContext: boolean
