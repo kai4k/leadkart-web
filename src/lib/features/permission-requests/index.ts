@@ -1,9 +1,8 @@
 /**
- * Permission requests feature barrel — workflow for tenant admins to
- * request additional capabilities; operators approve/deny.
+ * Permission requests feature barrel — workflow for members to ask for a time-bound permission and for the people
+ * above them (or an operator) to decide. The route imports the app component.
  */
 export * from './api';
 export * from './schemas';
 export * from './view-models';
-export { default as PermissionRequestsList } from './components/PermissionRequestsList.svelte';
-export { default as PermissionRequestDetail } from './components/PermissionRequestDetail.svelte';
+export { default as PermissionRequestsApp } from './components/PermissionRequestsApp.svelte';

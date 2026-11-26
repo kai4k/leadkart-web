@@ -44,6 +44,20 @@ describe('the stock routes', () => {
 	});
 });
 
+describe('the permission request routes', () => {
+	it('take a UUID id, and a box name only from the box matcher', () => {
+		const route = (...name: string[]) =>
+			resolve(import.meta.dirname, '../../../src/routes/(app)/permission-requests', ...name);
+		expect(existsSync(route('[box=requestbox]/[[id=uuid]]/+page.svelte'))).toBe(true);
+		expect(existsSync(route('[id=uuid]/+page.ts'))).toBe(true);
+		expect(existsSync(route('[id]'))).toBe(false);
+		const box = (v: string) => params.requestbox['~standard'].validate(v) as { issues?: unknown };
+		for (const ok of ['mine', 'queue']) expect(box(ok).issues, ok).toBeUndefined();
+		for (const bad of ['all', '', '0b2f6c1e-5d3a-4f7b-9c1d-2e8a7b6c5d4f'])
+			expect(box(bad).issues, bad).toBeDefined();
+	});
+});
+
 describe('the order detail route', () => {
 	// A non-UUID id (/orders/quotations) must never reach Go: the matcher leaves it to the app's not-found page.
 	it('takes only a UUID id', () => {

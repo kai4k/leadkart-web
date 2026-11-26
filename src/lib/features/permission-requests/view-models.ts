@@ -11,6 +11,34 @@ export const permissionRequestState = defineStatusMap<PermissionRequestState>({
 	cancelled: { label: 'Cancelled', variant: 'neutral' }
 });
 
+/** The two boxes of the app, by the name in its path: the caller's own history, and the queue waiting on their decision. */
+export const PERMISSION_REQUEST_BOXES = {
+	mine: { label: 'My requests', role: 'requester' },
+	queue: { label: 'Awaiting my decision', role: 'approver' }
+} as const satisfies Record<string, { label: string; role: 'requester' | 'approver' }>;
+export type PermissionRequestBox = keyof typeof PERMISSION_REQUEST_BOXES;
+
+export interface PermissionRequestRowVm {
+	id: string;
+	permission: string;
+	reason: string;
+	duration: string;
+	stateLabel: string;
+	stateVariant: 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'brand';
+}
+
+export function permissionRequestRow(req: PermissionRequestDto): PermissionRequestRowVm {
+	const state = permissionRequestState(req.state);
+	return {
+		id: req.id,
+		permission: req.permission,
+		reason: req.reason,
+		duration: daysOrIndefinite(req.duration_days),
+		stateLabel: state.label,
+		stateVariant: state.variant
+	};
+}
+
 /** Caller can cancel only their own pending requests. */
 export function canCancel(req: PermissionRequestDto, callerMembershipId: string): boolean {
 	return req.state === 'pending' && req.requester_membership_id === callerMembershipId;

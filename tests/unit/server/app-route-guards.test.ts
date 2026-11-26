@@ -192,7 +192,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/orders',
 				'/orders/[id=uuid]',
 				'/permission-requests',
-				'/permission-requests/[id]',
+				'/permission-requests/[box=requestbox]/[[id=uuid]]',
+				'/permission-requests/[id=uuid]',
 				...ACCOUNT
 			].sort()
 		);
@@ -207,7 +208,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/orders',
 				'/orders/[id=uuid]',
 				'/permission-requests',
-				'/permission-requests/[id]',
+				'/permission-requests/[box=requestbox]/[[id=uuid]]',
+				'/permission-requests/[id=uuid]',
 				'/settings/roles',
 				'/settings/roles/[id]',
 				'/settings/tenant',
@@ -241,7 +243,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/tenant/statutory',
 				'/operator/tenants',
 				'/permission-requests',
-				'/permission-requests/[id]',
+				'/permission-requests/[box=requestbox]/[[id=uuid]]',
+				'/permission-requests/[id=uuid]',
 				...ACCOUNT
 			].sort()
 		);
@@ -284,7 +287,13 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 
 	it('a caller with no permissions reaches the dashboard, permission requests (open to every member) and the account pages', async () => {
 		expect(await allowedIds(caps([]), false)).toEqual(
-			['/dashboard', '/permission-requests', '/permission-requests/[id]', ...ACCOUNT].sort()
+			[
+				'/dashboard',
+				'/permission-requests',
+				'/permission-requests/[box=requestbox]/[[id=uuid]]',
+				'/permission-requests/[id=uuid]',
+				...ACCOUNT
+			].sort()
 		);
 	});
 });

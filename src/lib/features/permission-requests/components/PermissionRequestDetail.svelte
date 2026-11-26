@@ -1,237 +1,203 @@
 <script lang="ts">
-	import { _ } from 'svelte-i18n';
-	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import {
-		Alert,
-		Badge,
-		Button,
-		Card,
-		DescriptionList,
-		type DescriptionItem
-	} from '#lib/components/ui/index.ts';
-	import { QueryState } from '#lib/components/feedback/index.ts';
-	import { BackLink, IdChip } from '#lib/components/data/index.ts';
-	import { TextareaField } from '#lib/components/form/index.ts';
-	import { ValidationError, describeError } from '#lib/api/errors.ts';
-	import { codeCopy } from '#lib/api/code-copy.ts';
-	import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
+	/**
+	 * One permission request, in the detail pane: what was asked for, why, and how it was decided. The decisions
+	 * OFFERED come from Go's answers only (`decisionControls`): Go shows the detail to the requester or to someone who
+	 * may deny it, and `can_approve` rides on the approver queue's copy. The browser holds no permission or rank rule.
+	 * Approve takes an optional note, Deny a required reason; Go's refusal of either is said on the field it names.
+	 */
+	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import { FormDialog, TextareaField } from '#lib/components/form/index.ts';
+	import { Badge, Button, ConfirmDialog, DescriptionList } from '#lib/components/ui/index.ts';
+	import { createDialogState } from '#lib/hooks/index.ts';
+	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { session } from '#lib/features/auth/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
-	import { CheckCircle2, XCircle, Icon } from '#lib/icons/index.ts';
 	import {
-		permissionRequestDetailQuery,
-		permissionRequestQueueItemQuery,
 		approvePermissionRequestMutation,
+		cancelPermissionRequestMutation,
 		denyPermissionRequestMutation,
-		cancelPermissionRequestMutation
-	} from '#lib/features/permission-requests/queries.ts';
+		permissionRequestDetailQuery,
+		permissionRequestQueueItemQuery
+	} from '../queries';
 	import {
-		permissionRequestState,
+		approvePermissionRequestSchema,
+		denyPermissionRequestSchema,
+		type PermissionRequestDto
+	} from '../schemas';
+	import {
 		canCancel,
 		canDecide,
+		daysOrIndefinite,
 		decisionControls,
-		daysOrIndefinite
-	} from '#lib/features/permission-requests/view-models.ts';
-	import { session } from '#lib/features/auth/index.ts';
-	import { resolve } from '$app/paths';
-	import type { PermissionRequestDto } from '#lib/features/permission-requests/schemas.ts';
+		permissionRequestState
+	} from '../view-models';
 
-	type Props = { id: string };
-	let { id }: Props = $props();
+	let { id }: { id: string } = $props();
 
 	const callerMembershipId = $derived(session.principal?.membershipId ?? '');
 
 	const query = permissionRequestDetailQuery(() => id);
-	// Go shows this detail only to the requester or to someone who may deny it, so a pending request
-	// someone else submitted may be denied as soon as it loads. Approving is what needs the queue:
-	// `can_approve` (whether approving it as asked would pass) is sent only there. The browser holds
-	// no permission or rank rule for either.
+	// Approving is what needs the queue: `can_approve` (whether approving it as asked would pass) is sent only there.
 	const queueItem = permissionRequestQueueItemQuery(
 		() => id,
 		() => query.data !== undefined && canDecide(query.data, callerMembershipId)
 	);
 
-	const approveMutation = approvePermissionRequestMutation();
-	const denyMutation = denyPermissionRequestMutation();
-	const cancelMutation = cancelPermissionRequestMutation();
+	const approve = approvePermissionRequestMutation();
+	const deny = denyPermissionRequestMutation();
+	const cancel = cancelPermissionRequestMutation();
+	const approveDialog = createDialogState();
+	const denyDialog = createDialogState();
+	const cancelDialog = createDialogState();
+	// the component outlives each surface: detach an observer when its dialog opens or closes
+	useResetOnChange(() => approveDialog.open, approve);
+	useResetOnChange(() => denyDialog.open, deny);
 
-	let approveReason = $state('');
-	let denyReason = $state('');
-	let denyError: string | null = $state(null);
-
-	/**
-	 * A refused decision: Go answers `permission_request_invalid` with `errors.decision_reason`. That goes on the textarea
-	 * the user submitted; anything else is one banner line (never "Check the highlighted fields" with nothing highlighted).
-	 */
-	function decisionFailure(err: unknown): { field: string | null; banner: string | null } {
-		if (!err) return { field: null, banner: null };
-		if (err instanceof ValidationError) {
-			if (err.fields.decision_reason)
-				return { field: fieldErrorCopy(err.fields.decision_reason), banner: null };
-			return { field: null, banner: codeCopy(err.code) ?? $_('auth.errors.validation') };
+	// a failure is reported by the global mutation handler (a toast); the dialog just stays open
+	async function confirmCancel() {
+		try {
+			await cancel.mutateAsync(id);
+			cancelDialog.onOpenChange(false);
+		} catch {
+			/* reported */
 		}
-		return {
-			field: null,
-			banner: describeError(err, {
-				status: {
-					403: "You don't have permission to decide this request.",
-					404: "This request doesn't exist or you don't have access.",
-					409: 'This request has already been decided or withdrawn.'
-				}
-			})
-		};
-	}
-	const approveFailure = $derived(decisionFailure(approveMutation.error));
-	const denyFailure = $derived(decisionFailure(denyMutation.error));
-
-	function approve() {
-		approveMutation.mutate({ id, decision_reason: approveReason || undefined });
-	}
-	function deny() {
-		if (denyReason.trim().length === 0) {
-			denyError = 'Reason is required';
-			return;
-		}
-		denyError = null;
-		denyMutation.mutate({ id, decision_reason: denyReason });
-	}
-	function cancel() {
-		cancelMutation.mutate(id);
 	}
 
-	function detailItems(req: PermissionRequestDto): DescriptionItem[] {
-		const items: DescriptionItem[] = [
+	function facts(req: PermissionRequestDto) {
+		return [
 			{ label: 'Permission', value: req.permission, mono: true },
 			{ label: 'Duration', value: daysOrIndefinite(req.duration_days) },
-			{ label: 'Reason', value: req.reason, span: 2, multiline: true },
-			{ label: 'Submitted', value: formatDateTime(req.created_at) }
-		];
-		if (req.decided_at) items.push({ label: 'Decided', value: formatDateTime(req.decided_at) });
-		if (req.decision_reason) {
-			items.push({
+			{ label: 'Reason', value: req.reason, span: 2 as const, multiline: true },
+			{ label: 'Submitted', value: formatDateTime(req.created_at) },
+			{ label: 'Decided', value: req.decided_at ? formatDateTime(req.decided_at) : null },
+			{
 				label: 'Decision reason',
 				value: req.decision_reason,
-				span: 2,
+				span: 2 as const,
 				multiline: true
-			});
-		}
-		if (req.expires_at)
-			items.push({ label: 'Grant expires', value: formatDateTime(req.expires_at) });
-		return items;
+			},
+			{ label: 'Grant expires', value: req.expires_at ? formatDateTime(req.expires_at) : null }
+		].filter((f) => f.value);
 	}
 
-	const isMutating = $derived(
-		approveMutation.isPending || denyMutation.isPending || cancelMutation.isPending
-	);
+	const errorLines = {
+		403: "You don't have permission to decide this request.",
+		404: "This request doesn't exist or you don't have access.",
+		409: 'This request has already been decided or withdrawn.'
+	};
 </script>
 
-<div class="stack stack-relaxed">
-	<!-- outside the query branch: the loading and error states have their h1 too -->
-	<PageHeader title={$_('pages.permissionRequest.title')}>
-		{#snippet leading()}
-			<BackLink href={resolve('permission-requests')} label="Back to requests" />
-		{/snippet}
-		{#snippet meta()}
-			{#if query.data}
-				{@const badge = permissionRequestState(query.data.state)}
-				<Badge variant={badge.variant} size="sm">{badge.label}</Badge>
-			{/if}
-		{/snippet}
-	</PageHeader>
+<QueryState
+	{query}
+	noun="permission request"
+	notFound="This request doesn't exist or you don't have access."
+>
+	{#snippet children(req)}
+		{@const state = permissionRequestState(req.state)}
+		{@const decision = decisionControls(req, callerMembershipId, queueItem.data)}
+		{@const mayCancel = canCancel(req, callerMembershipId)}
+		<div class="flex min-h-full flex-col" data-testid="permission-request-detail">
+			<div class="flex flex-1 flex-col gap-4 p-4">
+				<header class="flex items-start gap-3">
+					<div class="min-w-0 flex-1">
+						<h2 class="h5 truncate font-mono">{req.permission}</h2>
+						<p class="text-muted-foreground text-meta">
+							Asked for {daysOrIndefinite(req.duration_days)}
+						</p>
+					</div>
+					<Badge variant={state.variant}>{state.label}</Badge>
+				</header>
+				<DescriptionList items={facts(req)} />
+			</div>
 
-	<QueryState
-		{query}
-		noun="permission request"
-		notFound="This request doesn't exist or you don't have access."
-	>
-		{#snippet children(req)}
-			<header class="stack stack-tight">
-				<IdChip value={req.id} label="request ID" />
-			</header>
-
-			<Card.Root>
-				<Card.Header>
-					<Card.Title>Details</Card.Title>
-				</Card.Header>
-				<Card.Content>
-					<DescriptionList items={detailItems(req)} />
-				</Card.Content>
-			</Card.Root>
-
-			{@const decision = decisionControls(req, callerMembershipId, queueItem.data)}
-			{#if decision.canDeny}
-				<Card.Root>
-					<Card.Header>
-						<Card.Title>Decision</Card.Title>
-						<Card.Description
-							>{#if decision.canApprove}Approve grants the permission for {daysOrIndefinite(
-									req.duration_days
-								)}.
-							{/if}Deny requires a reason.</Card.Description
-						>
-					</Card.Header>
-					<Card.Content class="stack stack-relaxed">
-						{#if decision.canApprove}
-							<TextareaField
-								label="Approval note (optional)"
-								name="approval_note"
-								singleLine
-								bind:value={approveReason}
-								maxlength={1024}
-								rows={2}
-								error={approveFailure.field}
-							/>
-							{#if approveFailure.banner}<Alert variant="destructive">{approveFailure.banner}</Alert
-								>{/if}
-							<div class="cluster">
-								<Button onclick={approve} loading={approveMutation.isPending} disabled={isMutating}>
-									<Icon icon={CheckCircle2} size="sm" /> Approve
-								</Button>
-							</div>
-							<hr class="border-border-subtle" />
+			{#if decision.canDeny || mayCancel}
+				<div class="bg-card border-border sticky bottom-0 border-t px-4 py-3">
+					<ActionFooter align="between" stack="none">
+						{#if mayCancel}
+							<Button variant="ghost" onclick={() => cancelDialog.show()}>Cancel request</Button>
+							<span></span>
+						{:else}
+							<Button variant="destructive" onclick={() => denyDialog.show()}>Deny</Button>
+							{#if decision.canApprove}
+								<Button onclick={() => approveDialog.show()}>Approve</Button>
+							{/if}
 						{/if}
-						<TextareaField
-							label="Deny reason (required)"
-							name="deny_reason"
-							singleLine
-							bind:value={denyReason}
-							maxlength={1024}
-							rows={2}
-							required
-							error={denyError ?? denyFailure.field}
-						/>
-						{#if denyFailure.banner}<Alert variant="destructive">{denyFailure.banner}</Alert>{/if}
-						<div class="cluster">
-							<Button
-								variant="destructive"
-								onclick={deny}
-								loading={denyMutation.isPending}
-								disabled={isMutating}
-							>
-								<Icon icon={XCircle} size="sm" /> Deny
-							</Button>
-						</div>
-					</Card.Content>
-				</Card.Root>
+					</ActionFooter>
+				</div>
 			{/if}
+		</div>
 
-			{#if canCancel(req, callerMembershipId)}
-				<Card.Root>
-					<Card.Header>
-						<Card.Title>Cancel</Card.Title>
-						<Card.Description>You can cancel your own pending request anytime.</Card.Description>
-					</Card.Header>
-					<Card.Content>
-						<Button
-							variant="ghost"
-							onclick={cancel}
-							loading={cancelMutation.isPending}
-							disabled={isMutating}
-						>
-							Cancel request
-						</Button>
-					</Card.Content>
-				</Card.Root>
-			{/if}
-		{/snippet}
-	</QueryState>
-</div>
+		<FormDialog
+			bind:open={approveDialog.open}
+			onOpenChange={approveDialog.onOpenChange}
+			title="Approve this request"
+			description="It grants {req.permission} for {daysOrIndefinite(req.duration_days)}."
+			submitLabel="Approve"
+			schema={approvePermissionRequestSchema}
+			initial={() => ({ decision_reason: '' })}
+			onSubmit={async (values) => {
+				await approve.mutateAsync({
+					id,
+					decision_reason: values.decision_reason?.trim() || undefined
+				});
+			}}
+			formId="permission-request-approve-form"
+			{errorLines}
+		>
+			{#snippet fields(form)}
+				<TextareaField
+					label="Approval note (optional)"
+					name="decision_reason"
+					singleLine
+					rows={2}
+					maxlength={1024}
+					bind:value={
+						() => form.values.decision_reason ?? '', (v) => (form.values.decision_reason = v)
+					}
+					error={form.errors.decision_reason}
+				/>
+			{/snippet}
+		</FormDialog>
+
+		<FormDialog
+			bind:open={denyDialog.open}
+			onOpenChange={denyDialog.onOpenChange}
+			title="Deny this request"
+			description="The requester is told why."
+			submitLabel="Deny"
+			submitVariant="destructive"
+			schema={denyPermissionRequestSchema}
+			initial={() => ({ decision_reason: '' })}
+			onSubmit={async (values) => {
+				await deny.mutateAsync({ id, decision_reason: values.decision_reason.trim() });
+			}}
+			formId="permission-request-deny-form"
+			{errorLines}
+		>
+			{#snippet fields(form)}
+				<TextareaField
+					label="Reason (required)"
+					name="decision_reason"
+					singleLine
+					rows={2}
+					maxlength={1024}
+					bind:value={form.values.decision_reason}
+					error={form.errors.decision_reason}
+					required
+				/>
+			{/snippet}
+		</FormDialog>
+
+		<ConfirmDialog
+			bind:open={cancelDialog.open}
+			onOpenChange={cancelDialog.onOpenChange}
+			title="Cancel this request?"
+			description="It is withdrawn and cannot be decided any more. You can ask again."
+			confirmLabel="Cancel request"
+			variant="warning"
+			loading={cancel.isPending}
+			onConfirm={confirmCancel}
+		/>
+	{/snippet}
+</QueryState>

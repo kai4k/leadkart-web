@@ -23,7 +23,7 @@ vi.mock('#lib/features/permission-requests/api', () => gw);
 
 import {
 	permissionRequestDetailQuery,
-	permissionRequestsInfiniteQuery
+	permissionRequestsList
 } from '#lib/features/permission-requests/queries.ts';
 
 beforeEach(() => vi.clearAllMocks());
@@ -40,10 +40,10 @@ describe('permissionRequestDetailQuery reads its id through a getter (one observ
 	});
 });
 
-describe('permissionRequestsInfiniteQuery (m10: every page is reachable)', () => {
+describe('permissionRequestsList (m10: every page is reachable)', () => {
 	it('keys on the role getter and threads the cursor to the gateway', async () => {
 		let role: 'requester' | 'approver' = 'requester';
-		permissionRequestsInfiniteQuery(() => role);
+		permissionRequestsList(() => role);
 		const key = h.list!.queryKey as () => unknown[];
 		expect(key()).toEqual(['permission-requests', 'list', 'requester']);
 		role = 'approver';

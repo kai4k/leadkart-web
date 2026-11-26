@@ -1,6 +1,9 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './helpers/test';
 import { resetMock, registerMock, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { settleForScan } from './helpers/settle';
+import { FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 
 /**
@@ -66,7 +69,7 @@ test.describe('Permission requests — discovery', () => {
 			.getByRole('dialog')
 			.getByRole('option', { name: /permission requests/i })
 			.click();
-		await page.waitForURL(/\/permission-requests$/);
+		await page.waitForURL(/\/permission-requests\/mine$/);
 		await expect(
 			page.locator('#main-content').getByRole('heading', {
 				level: 1,
@@ -123,7 +126,8 @@ test.describe('Permission requests — requester flow', () => {
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		await expect(page.getByText('identity.users.create')).toBeVisible();
 		await page.getByText('identity.users.create').click();
-		await page.waitForURL(new RegExp(`/permission-requests/${r.id}$`));
+		await page.waitForURL(new RegExp(`/permission-requests/mine/${r.id}$`));
+		await expect(page.getByTestId('permission-request-detail')).toBeVisible();
 	});
 
 	test('create happy path: 201 → drawer closes + toast', async ({ page }) => {
@@ -205,7 +209,7 @@ test.describe('Permission requests — approver flow', () => {
 			status: 200,
 			body: { requests: [otherUserReq], has_more: false }
 		});
-		await page.goto('/permission-requests?role=approver');
+		await page.goto('/permission-requests/queue');
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		await expect(page.getByText('identity.users.create')).toBeVisible();
@@ -238,18 +242,25 @@ test.describe('Permission requests — approver flow', () => {
 				body: { ...otherUserReq, state: 'approved' }
 			}
 		]);
-		await page.goto(`/permission-requests/${otherUserReq.id}`);
+		await page.goto(`/permission-requests/queue/${otherUserReq.id}`);
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		// Wait for capabilities + detail to load — Approve only appears once
 		// callerMembershipId is populated AND query.data is in.
-		await expect(page.getByRole('heading', { name: 'Permission request' })).toBeVisible();
-		await expect(page.getByRole('button', { name: /^approve$/i })).toBeVisible({
+		const detail = page.getByTestId('permission-request-detail');
+		await expect(detail).toBeVisible();
+		await expect(detail.getByRole('button', { name: /^approve$/i })).toBeVisible({
 			timeout: 5000
 		});
-		await expect(page.getByRole('button', { name: /^deny$/i })).toBeVisible();
-		await page.getByRole('button', { name: /^approve$/i }).click();
+		await expect(detail.getByRole('button', { name: /^deny$/i })).toBeVisible();
+		await detail.getByRole('button', { name: /^approve$/i }).click();
+		// Approve asks for an optional note first, then Go answers the request (written into the page)
+		await page
+			.getByRole('dialog', { name: 'Approve this request' })
+			.getByRole('button', { name: /^approve$/i })
+			.click();
 		await expect(page.getByText(/request approved/i)).toBeVisible({ timeout: 5000 });
+		await expect(detail.getByText('Approved')).toBeVisible();
 	});
 
 	test('Go says the caller may deny but not approve: only Deny is offered', async ({ page }) => {
@@ -264,7 +275,7 @@ test.describe('Permission requests — approver flow', () => {
 				body: { requests: [{ ...req, can_approve: false }], has_more: false }
 			}
 		]);
-		await page.goto(`/permission-requests/${req.id}`);
+		await page.goto(`/permission-requests/queue/${req.id}`);
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		await expect(page.getByRole('button', { name: /^deny$/i })).toBeVisible({ timeout: 5000 });
@@ -285,10 +296,10 @@ test.describe('Permission requests — approver flow', () => {
 				body: { requests: [], has_more: false }
 			}
 		]);
-		await page.goto(`/permission-requests/${req.id}`);
+		await page.goto(`/permission-requests/queue/${req.id}`);
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await expect(page.getByRole('heading', { name: 'Permission request' })).toBeVisible();
+		await expect(page.getByTestId('permission-request-detail')).toBeVisible();
 		await expect(page.getByRole('button', { name: /^deny$/i })).toBeVisible();
 		// can_approve is sent only by the queue, and the queue does not list it: no Approve.
 		await expect(page.getByRole('button', { name: /^approve$/i })).toHaveCount(0);
@@ -311,14 +322,128 @@ test.describe('Permission requests — approver flow', () => {
 				body: { ...myReq, state: 'cancelled' }
 			}
 		]);
-		await page.goto(`/permission-requests/${myReq.id}`);
+		await page.goto(`/permission-requests/mine/${myReq.id}`);
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await expect(page.getByRole('heading', { name: 'Permission request' })).toBeVisible();
-		await expect(page.getByRole('button', { name: /cancel request/i })).toBeVisible({
+		const detail = page.getByTestId('permission-request-detail');
+		await expect(detail).toBeVisible();
+		await expect(detail.getByRole('button', { name: /cancel request/i })).toBeVisible({
 			timeout: 5000
 		});
 		// Approve/Deny hidden for the requester's own request
-		await expect(page.getByRole('button', { name: /^approve$/i })).toHaveCount(0);
+		await expect(detail.getByRole('button', { name: /^approve$/i })).toHaveCount(0);
+		await expect(detail.getByRole('button', { name: /^deny$/i })).toHaveCount(0);
+		// cancelling asks first, then Go answers the cancelled request
+		await detail.getByRole('button', { name: /cancel request/i }).click();
+		await page
+			.getByRole('alertdialog')
+			.getByRole('button', { name: /cancel request/i })
+			.click();
+		await expect(detail.getByText('Cancelled')).toBeVisible();
 	});
+
+	test('deny needs a reason; Go refusal of it is said on the reason field', async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
+		const req = makeRequest({ requester_membership_id: ANOTHER_MEMBERSHIP, id: REQUEST_ID_ALT });
+		await registerMocks([
+			{ method: 'GET', path: `/api/v1/permission-requests/${req.id}`, status: 200, body: req },
+			{
+				method: 'GET',
+				path: '/api/v1/permission-requests',
+				status: 200,
+				body: { requests: [], has_more: false }
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/permission-requests/${req.id}/deny`,
+				status: 422,
+				body: {
+					type: 'https://leadkart.api/errors/permission_request_invalid',
+					title: 'Unprocessable Entity',
+					status: 422,
+					error: 'permission_request_invalid',
+					errors: { decision_reason: ['invalid_characters'] }
+				}
+			}
+		]);
+		await page.goto(`/permission-requests/queue/${req.id}`);
+		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+		await page
+			.getByTestId('permission-request-detail')
+			.getByRole('button', { name: /^deny$/i })
+			.click();
+		const dialog = page.getByRole('dialog', { name: 'Deny this request' });
+		await dialog.getByRole('button', { name: /^deny$/i }).click();
+		await expect(dialog.getByText(/required/i)).toBeVisible(); // no POST without a reason
+		await dialog.getByLabel('Reason (required)').fill('Ask your manager first');
+		await dialog.getByRole('button', { name: /^deny$/i }).click();
+		await expect(
+			dialog.getByText('Remove line breaks, tabs and invisible characters.')
+		).toBeVisible();
+	});
+});
+
+test.describe('Permission requests — accessibility and fit', () => {
+	test('the box with a request open has no critical or serious violations', async ({ page }) => {
+		await resetMock();
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
+		const r = makeRequest();
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/permission-requests',
+				status: 200,
+				body: { requests: [r], has_more: false }
+			},
+			{ method: 'GET', path: `/api/v1/permission-requests/${r.id}`, status: 200, body: r }
+		]);
+		await page.goto(`/permission-requests/mine/${r.id}`);
+		await expect(page.getByTestId('permission-request-detail')).toBeVisible();
+		await settleForScan(page);
+		const results = await new AxeBuilder({ page })
+			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+			.analyze();
+		const blocking = results.violations.filter(
+			(v) => v.impact === 'critical' || v.impact === 'serious'
+		);
+		expect(blocking.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+	});
+
+	for (const screen of FIT_SCREENS) {
+		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
+			await resetMock();
+			await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
+			const requests = Array.from({ length: 30 }, (_, i) =>
+				makeRequest({ id: `00000000-0000-4000-8000-0000000002${String(i).padStart(2, '0')}` })
+			);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/permission-requests',
+					status: 200,
+					body: { requests, has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/permission-requests/${requests[0].id}`,
+					status: 200,
+					body: requests[0]
+				}
+			]);
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await page.goto(`/permission-requests/mine/${requests[0].id}`);
+			await expect(page.getByTestId('permission-request-detail')).toBeVisible();
+			const m = await page.evaluate(() => {
+				const s = document.querySelector('[data-shell="screen"]')!;
+				return {
+					scroll: s.scrollHeight,
+					client: s.clientHeight,
+					inline: s.scrollWidth - s.clientWidth
+				};
+			});
+			expect(m.scroll, 'screen scrollHeight').toBeLessThanOrEqual(m.client);
+			expect(m.inline, 'no sideways scroll').toBeLessThanOrEqual(0);
+		});
+	}
 });

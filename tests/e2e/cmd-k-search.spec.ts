@@ -50,7 +50,7 @@ test.describe('Cmd+K search palette — visibility gate', () => {
 		await expect(dialog.getByRole('option', { name: 'Permission requests' })).toBeVisible();
 		await expect(dialog.getByRole('option', { name: 'Leads' })).toHaveCount(0);
 		await dialog.getByRole('option', { name: 'Permission requests' }).click();
-		await expect(page).toHaveURL(/\/permission-requests$/);
+		await expect(page).toHaveURL(/\/permission-requests\/mine$/);
 	});
 });
 
