@@ -229,12 +229,10 @@ test.describe('the form footers stack by their data-stack rule', () => {
 		await page.getByRole('button', { name: 'Open form dialog' }).click();
 		const dialog = page.locator('[data-slot="dialog-content"]');
 		await expect(dialog).toBeVisible();
-		const frame = await dialog
-			.locator('.form-footer-frame')
-			.evaluate((el) => ({
-				width: el.getBoundingClientRect().width,
-				type: getComputedStyle(el).containerType
-			}));
+		const frame = await dialog.locator('.form-footer-frame').evaluate((el) => ({
+			width: el.getBoundingClientRect().width,
+			type: getComputedStyle(el).containerType
+		}));
 		expect(frame.type).toBe('inline-size');
 		const rem = parseFloat(
 			await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)
