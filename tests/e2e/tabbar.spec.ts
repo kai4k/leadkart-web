@@ -127,6 +127,47 @@ test.describe('the phone tab bar', () => {
 		await expect(menu).toHaveCSS('backdrop-filter', 'none');
 	});
 
+	for (const size of [PHONE, SMALL, { width: 360, height: 568 }, { width: 320, height: 480 }])
+		test(`the raised New button keeps its whole focus ring inside the area that is not clipped at ${size.width} x ${size.height}`, async ({
+			page
+		}) => {
+			await open(page, '', size);
+			// a keyboard focus (Tab from the page start reaches the bar's controls in order) so :focus-visible applies
+			await page.keyboard.press('Tab');
+			await newButton(page).focus();
+			await expect(newButton(page)).toBeFocused();
+			const geometry = await newButton(page).evaluate((el) => {
+				const rect = (n: Element) => {
+					const r = n.getBoundingClientRect();
+					return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+				};
+				// the farthest reach of the ring: the largest spread among the box-shadows that draw it
+				const reach = Math.max(
+					0,
+					...[...getComputedStyle(el).boxShadow.matchAll(/(-?[\d.]+)px/g)]
+						.map((m) => Number(m[1]))
+						.filter((_, i) => i % 4 === 3)
+				);
+				// every ancestor up to the tab bar that clips its overflow: the ring must fit inside the tightest one
+				const clips: Array<ReturnType<typeof rect>> = [];
+				for (let n = el.parentElement; n; n = n.parentElement) {
+					const o = getComputedStyle(n);
+					if (o.overflowY !== 'visible') {
+						const r = n.getBoundingClientRect();
+						const pad = Number.parseFloat(o.borderTopWidth);
+						clips.push({ top: r.top + pad, bottom: r.bottom - pad, left: r.left, right: r.right });
+					}
+					if (n.matches('[data-shell="tabbar"]')) break;
+				}
+				return { button: rect(el), reach, clips };
+			});
+			expect(geometry.reach, 'a visible focus ring').toBeGreaterThan(0);
+			for (const clip of geometry.clips) {
+				expect(geometry.button.top - geometry.reach).toBeGreaterThanOrEqual(clip.top - 0.01);
+				expect(geometry.button.bottom + geometry.reach).toBeLessThanOrEqual(clip.bottom + 0.01);
+			}
+		});
+
 	test('labels are 12px or more, every target is 44px or more', async ({ page }) => {
 		await open(page);
 		const sizes = await tabbar(page).evaluate((bar) =>
