@@ -526,15 +526,20 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 		// Without following the redirect: the answer that ends the session carries the cookie.
 		const resp = await page.request.get('/dashboard', { maxRedirects: 0 });
 		expect(resp.headers().location).toBe('/signin?next=%2Fdashboard');
+		// SameSite is read from the Set-Cookie header the server sent, the contract: Playwright's WebKit (Windows,
+		// over http) reports a Lax cookie as None in its jar, so the jar cannot tell the attribute.
+		const header = resp
+			.headersArray()
+			.filter((h) => h.name.toLowerCase() === 'set-cookie')
+			.map((h) => h.value)
+			.find((v) => v.startsWith('lk_signin_notice='));
+		expect(header).toMatch(/;\s*SameSite=Lax(;|$)/i);
+		expect(header).toMatch(/;\s*Path=\/signin(;|$)/i);
+		expect(header).toMatch(/;\s*HttpOnly(;|$)/i);
 		const notice = (await context.cookies('http://localhost:4173/signin')).find(
 			(c) => c.name === 'lk_signin_notice'
 		);
-		expect(notice).toMatchObject({
-			value: 'tenant_suspended',
-			path: '/signin',
-			httpOnly: true,
-			sameSite: 'Lax'
-		});
+		expect(notice).toMatchObject({ value: 'tenant_suspended', path: '/signin', httpOnly: true });
 		expect(notice!.expires - Date.now() / 1000).toBeGreaterThan(100);
 		expect(notice!.expires - Date.now() / 1000).toBeLessThanOrEqual(120);
 		// not sent anywhere but the sign-in page
