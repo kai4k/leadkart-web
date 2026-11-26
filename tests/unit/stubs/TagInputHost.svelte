@@ -7,6 +7,7 @@
 		placeholder,
 		hint,
 		error,
+		disabled = false,
 		validate = false
 	}: {
 		label: string;
@@ -14,6 +15,7 @@
 		placeholder?: string;
 		hint?: string;
 		error?: string | null;
+		disabled?: boolean;
 		validate?: boolean;
 	} = $props();
 
@@ -27,6 +29,7 @@
 	{placeholder}
 	{hint}
 	{error}
+	{disabled}
 	bind:value
 	validateTag={validate ? (t) => (t.includes(' ') ? 'No spaces' : null) : undefined}
 />

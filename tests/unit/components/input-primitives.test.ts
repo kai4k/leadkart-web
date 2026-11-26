@@ -3,6 +3,7 @@ import { flushSync, mount, unmount, type Component } from 'svelte';
 import NumberHost from '../stubs/NumberHost.svelte';
 import TagFormHost from '../stubs/TagFormHost.svelte';
 import SelectHost from '../stubs/SelectHost.svelte';
+import Input from '#lib/components/ui/input/input.svelte';
 import TextField from '#lib/components/form/TextField.svelte';
 import PasswordField from '#lib/components/form/PasswordField.svelte';
 import FileDropZone from '#lib/components/form/FileDropZone.svelte';
@@ -180,6 +181,13 @@ describe('TagInput never loses what was typed', () => {
 		expect(tagInput().value).toBe('');
 		type(tagInput(), 'vip');
 		expect(tagInput().value).toBe('vip');
+	});
+
+	it('a bare Input leaves the field look to its wrapper', () => {
+		render(Input, { bare: true });
+		const cls = (target.querySelector('input')!.getAttribute('class') ?? '').split(/\s+/);
+		expect(cls).not.toContain('material-trough');
+		expect(cls).toContain('outline-none');
 	});
 
 	it('a separator in the middle of typing keeps the text after it', () => {

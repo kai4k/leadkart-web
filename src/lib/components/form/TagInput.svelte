@@ -215,13 +215,11 @@
 			class={cn(
 				fieldFrame,
 				'flex min-h-10 w-full flex-wrap items-center gap-2 px-2 py-1 text-start',
-				// a variant, not a plain `border-destructive`: the trough's border shorthand comes after it in the stylesheet
-				'data-invalid:border-destructive',
 				// Not `opacity-50`: it drops the chips' text below AA, which axe cannot excuse inside a div.
-				// `!`: the trough's own fill comes after a plain `bg-*` in the stylesheet.
-				disabled && 'cursor-not-allowed bg-muted!'
+				// The trough's fill is `var(--trough)` and comes after a plain `bg-*` in the stylesheet, so a disabled frame
+				// re-points the material variable (as Kanban does with `--tray`) instead of fighting it with `!`.
+				disabled && 'cursor-not-allowed [--trough:var(--muted)]'
 			)}
-			data-invalid={error || localError ? '' : undefined}
 			onclick={() => inputEl?.focus()}
 		>
 			{#each value as tag, i (tag)}
@@ -244,6 +242,7 @@
 
 			<Input
 				bind:ref={inputEl}
+				bare
 				id={fieldId}
 				{name}
 				type="text"
@@ -256,7 +255,7 @@
 				data-unreadable={localError && inputText.trim() !== '' ? 'true' : undefined}
 				aria-invalid={error || localError ? 'true' : undefined}
 				aria-describedby={describedBy}
-				class="h-auto min-w-24 flex-1 rounded-none border-0! bg-transparent! px-1 py-0.5 shadow-none! focus-visible:ring-0"
+				class="h-auto min-w-24 flex-1 rounded-none px-1 py-0.5"
 				placeholder={value.length === 0 ? placeholder : ''}
 				{disabled}
 				bind:value={inputText}
