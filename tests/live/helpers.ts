@@ -4,7 +4,13 @@
  */
 import { expect, test as base, type Page, type Response } from '@playwright/test';
 import { resolve } from 'node:path';
-import { classifyResponse, unexpected, type Allowed4xx, type Diagnostics } from './diagnostics.ts';
+import {
+	classifyResponse,
+	clientAddress,
+	unexpected,
+	type Allowed4xx,
+	type Diagnostics
+} from './diagnostics.ts';
 
 /** Where global setup keeps the bootstrap Super Admin's cookies (gitignored). */
 export const SUPERADMIN_STATE = resolve(import.meta.dirname, '.auth', 'superadmin.json');
@@ -18,6 +24,11 @@ export function liveCredentials(): { email: string; password: string } {
 }
 
 export { cleanup, liveEmail, liveName, runId } from './diagnostics.ts';
+
+/** The headers of a browser context of its own: a client address no other test (or person) shares. */
+export const ownClient = (): { 'x-forwarded-for': string } => ({
+	'x-forwarded-for': clientAddress()
+});
 
 /** The password the suite gives users it creates (meets Go's policy; never a real one). */
 export const LIVE_USER_PASSWORD = 'Live!Suite-2026-Pw-9x';
@@ -50,6 +61,11 @@ export function expectClean(d: Diagnostics, opts: { allow4xx?: readonly Allowed4
 }
 
 export const test = base.extend<{ diag: Diagnostics }>({
+	// every test's browser is its own client for Go's per-address rate limit
+	// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a function uses from its first parameter
+	extraHTTPHeaders: async ({}, use) => {
+		await use(ownClient());
+	},
 	diag: [
 		async ({ page }, use) => {
 			const d: Diagnostics = { consoleErrors: [], pageErrors: [], api4xx: [], api5xx: [] };
