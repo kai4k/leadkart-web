@@ -130,18 +130,22 @@ for (const app of APPS) {
 	}
 }
 
-// F2: there is no quotations page yet. `/orders/quotations` resolves to /orders/[id] with id "quotations", which asks
-// Go for that order: Go now answers 200 with the quotations LIST, the detail page's schema refuses that body, and the
-// page shows "Order not found" with no heading. Go is not the gap any more: the page is. Pinned as it is today, with
-// no 4xx at all.
-test('Orders > Quotations: today it is "Order not found" (the list body is not an order), no 4xx, no crash', async ({
+// F2: there is no quotations page yet. The order detail route only takes a UUID (`[id=uuid]`), so `/orders/quotations`
+// matches no route at all: the app's own 404 page answers, and "quotations" never reaches Go as an order id. Pinned as
+// it is today, with no call to Go at all.
+test('Orders > Quotations: today it is the app 404 page (not an order id), no call to Go, no crash', async ({
 	page,
 	diag
 }) => {
-	await page.goto(QUOTATIONS.href);
-	await hydrated(page);
-	await expect(page.getByRole('alert')).toContainText('Order not found');
+	const apiCalls: string[] = [];
+	page.on('request', (r) => {
+		if (new URL(r.url()).pathname.startsWith('/api/')) apiCalls.push(r.url());
+	});
+	const response = await page.goto(QUOTATIONS.href);
+	expect(response?.status()).toBe(404);
+	await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
 	await page.waitForLoadState('networkidle');
+	expect(apiCalls).toEqual([]);
 	expectClean(diag);
 	expect(diag.api4xx).toEqual([]);
 });
@@ -152,10 +156,11 @@ test('Orders > Quotations: a page of its own (expected to fail until the quotati
 }) => {
 	test.fail(
 		true,
-		'F2: page pending. /orders/quotations still resolves to /orders/[id] and shows "Order not found" with no heading'
+		'F2: page pending. /orders/quotations matches no route and answers the app 404 page, not a quotations page'
 	);
 	await page.goto(QUOTATIONS.href);
 	await hydrated(page);
+	await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Page not found');
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	await page.waitForLoadState('networkidle');
 	expectClean(diag);

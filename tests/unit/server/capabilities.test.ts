@@ -20,6 +20,21 @@ describe('loadCapabilities failures', () => {
 		goFetch.mockRejectedValueOnce(new TypeError('fetch failed'));
 		await expect(loadCapabilities({} as never)).rejects.toMatchObject({ status: 503 });
 	});
+
+	// Go's per-client rate limit (429) or a Go fault (5xx) says nothing about the session: bouncing to /signin
+	// would end a good session on a busy moment. They are "try again", the same as an unreachable Go.
+	it.each([429, 500, 502, 503])(
+		'answers 503, not a sign-in bounce, when Go says %i',
+		async (status) => {
+			goFetch.mockResolvedValueOnce({ ok: false, status });
+			await expect(loadCapabilities({} as never)).rejects.toMatchObject({ status: 503 });
+		}
+	);
+
+	it.each([401, 403])('still means "no usable capabilities" when Go says %i', async (status) => {
+		goFetch.mockResolvedValueOnce({ ok: false, status });
+		await expect(loadCapabilities({} as never)).resolves.toBeNull();
+	});
 });
 
 describe('loadCapabilities contract mismatch', () => {

@@ -70,7 +70,7 @@
 	);
 
 	function openDetail(o: OrderListRow) {
-		if (confirmLeave()) goto(resolve('/(app)/orders/[id]', { id: o.id }));
+		if (confirmLeave()) goto(resolve('/(app)/orders/[id=uuid]', { id: o.id }));
 	}
 
 	// ── Bulk actions ─────────────────────────────────────────────────

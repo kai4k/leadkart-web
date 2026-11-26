@@ -1,7 +1,7 @@
 import { chromium, type FullConfig } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { SUPERADMIN_STATE, liveCredentials, runId, signIn } from './helpers.ts';
+import { SUPERADMIN_STATE, liveCredentials, ownClient, runId, signIn } from './helpers.ts';
 
 /**
  * Before any live spec: prove the real Go stack is up (fail fast with how to start it), then sign in once as the
@@ -39,7 +39,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
 	const baseURL = config.projects[0]!.use.baseURL!;
 	const browser = await chromium.launch();
 	try {
-		const context = await browser.newContext({ baseURL });
+		const context = await browser.newContext({ baseURL, extraHTTPHeaders: ownClient() });
 		const page = await context.newPage();
 		await signIn(page, email, password);
 		mkdirSync(dirname(SUPERADMIN_STATE), { recursive: true });

@@ -16,7 +16,8 @@ const UNREADABLE = 'The service answered in a way this app cannot read. Please t
 
 /**
  * Capabilities of the signed-in caller, or `null` when Go answered without
- * usable ones (401 after refresh, non-2xx, empty body). Throws 502 when Go answered 2xx with a
+ * usable ones (401 after refresh, other 4xx, empty body). Throws 503 when Go answered 429 or 5xx (the session
+ * is fine, Go is busy or faulty). Throws 502 when Go answered 2xx with a
  * body that does not match the contract (signing in again would not help), 504 when
  * Go is too slow and 503 when it is unreachable: the session is fine, so
  * callers must not bounce the user to /signin.
@@ -31,6 +32,9 @@ export async function loadCapabilities(cookies: Cookies): Promise<Capabilities |
 			requireAuth: false,
 			scoped: false
 		});
+		// 429 (Go's per-client rate limit) and 5xx say nothing about the session: "try again", never a sign-in bounce.
+		if (resp.status === 429 || resp.status >= 500)
+			throw error(503, 'Service temporarily unavailable');
 		body = resp.ok ? await readGoJson<unknown>(resp) : null;
 	} catch (err) {
 		if (isRedirect(err) || isHttpError(err)) throw err;

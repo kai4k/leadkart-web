@@ -3,9 +3,11 @@
  * which console lines are noise, and the names of the records a run creates. Written because the allow-list matched by
  * substring, so one entry admitted every 4xx under a prefix.
  */
+import { isIP } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	classifyResponse,
+	clientAddress,
 	cleanup,
 	consoleErrorsThatCount,
 	liveEmail,
@@ -143,6 +145,21 @@ describe('cleanup', () => {
 		expect(String(warn.mock.calls[0]![0])).toContain('member live-x@leadkart.local');
 		expect(String(warn.mock.calls[0]![0])).toContain('page closed');
 		warn.mockRestore();
+	});
+});
+
+describe('client addresses', () => {
+	// Go rate-limits every API call per client address (10 a second, burst 60). One address for the whole suite
+	// is one bucket the suite itself empties (and so does anyone else on the same Go): each test is its own client.
+	it('every call gives a new, valid, private IPv4 address', () => {
+		const seen = new Set<string>();
+		for (let i = 0; i < 2000; i++) {
+			const address = clientAddress();
+			expect(isIP(address)).toBe(4);
+			expect(address.startsWith('10.')).toBe(true);
+			seen.add(address);
+		}
+		expect(seen.size).toBe(2000);
 	});
 });
 

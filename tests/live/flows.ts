@@ -10,7 +10,7 @@ import {
 	type Locator,
 	type Page
 } from '@playwright/test';
-import { SUPERADMIN_STATE, signIn } from './helpers.ts';
+import { SUPERADMIN_STATE, ownClient, signIn } from './helpers.ts';
 
 /** The company the suite acts in: it is not LeadKart's own `platform` tenant, whose settings the suite never touches. */
 export const COMPANY = 'Acme Pharma';
@@ -37,7 +37,11 @@ export async function asSuperAdminInCompany(
 	baseURL: string,
 	fn: (page: Page) => Promise<void>
 ): Promise<void> {
-	const context = await browser.newContext({ baseURL, storageState: SUPERADMIN_STATE });
+	const context = await browser.newContext({
+		baseURL,
+		storageState: SUPERADMIN_STATE,
+		extraHTTPHeaders: ownClient()
+	});
 	try {
 		const page = await context.newPage();
 		await enterCompany(page);
@@ -49,7 +53,11 @@ export async function asSuperAdminInCompany(
 
 /** A context with no cookies at all: someone who has not signed in. */
 export function signedOut(browser: Browser, baseURL: string): Promise<BrowserContext> {
-	return browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+	return browser.newContext({
+		baseURL,
+		storageState: { cookies: [], origins: [] },
+		extraHTTPHeaders: ownClient()
+	});
 }
 
 /** Companies, pick `name`: the BFF sets the scope cookie and lands on the scope's profile. */

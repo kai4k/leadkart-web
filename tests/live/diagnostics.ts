@@ -86,7 +86,21 @@ export function runId(): string {
 	return process.env.LK_LIVE_RUN_ID;
 }
 
-/** A record name of this run: `live-<yyyymmddHHMMss>-<what>`. */
+const addressBase = Math.floor(Math.random() * 256);
+let addressCount = 0;
+
+/**
+ * A client address of its own, for one test's browser (sent as `X-Forwarded-For`; the live web server reads it, see
+ * playwright.live.config.ts). Go rate-limits every API call per client address, 10 a second with a burst of 60: with
+ * the whole suite on one address (the BFF's own) the suite empties that one bucket itself, and shares it with anyone
+ * else using the same Go. Real people each have an address; so does each test. Private range, never routed.
+ */
+export function clientAddress(): string {
+	addressCount++;
+	return `10.${addressBase}.${(addressCount >> 8) & 255}.${addressCount & 255}`;
+}
+
+/** A record name of this run:`live-<yyyymmddHHMMss>-<what>`. */
 export const liveName = (what: string): string => `${runId()}-${what}`;
 
 /** An email for a suite-created user. Unique per run and per `what`; the domain Go's dev data uses. */
