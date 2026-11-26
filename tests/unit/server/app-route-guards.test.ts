@@ -34,7 +34,9 @@ const PAGE_FILES = ['+page.svelte', '+page.ts', '+page.server.ts'];
  */
 const PINNED_EXCEPTIONS: Record<string, string> = {
 	'/(app)/must-change-password':
-		'The (app) layout sends every user with the forced-change flag here; it has no permission and no nav entry.'
+		'The (app) layout sends every user with the forced-change flag here; it has no permission and no nav entry.',
+	'/(app)/[...missing]':
+		'The signed-in catch-all: its only load throws 404 (rendered by (app)/+error.svelte inside the shell). It shows nothing and calls nothing, so it has no permission and no nav entry; it is still behind the (app) layout (signed in, forced change).'
 };
 
 function walk(dir: string): string[] {
@@ -233,6 +235,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/tenant/statutory',
 				'/settings/users',
 				'/settings/users/[id]',
+				// a leaver's leads (ADR 0076 L3): the member's page tree, read with crm.leads.read
+				'/settings/users/[id]/handover',
 				'/settings/users/hierarchy',
 				...ACCOUNT
 			].sort()
