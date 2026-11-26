@@ -21,7 +21,7 @@
 <div class="flex min-h-full flex-col justify-center gap-(--space-fit-md)">
 	<div class="flex items-center gap-4">
 		<BrandIcon class="size-(--size-fit-mark) shrink-0" />
-		<BrandWordmark decorative class="text-foreground h-[calc(var(--size-fit-mark)*0.4)]" />
+		<BrandWordmark decorative class="text-foreground h-(--size-fit-wordmark)" />
 	</div>
 
 	<div class="bg-card border-border rounded-2xl border px-7 py-(--space-fit-md) shadow-sm">

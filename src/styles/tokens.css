@@ -134,13 +134,16 @@
 	 * A frame that has to fit the screen (the auth pages: no document scroll from 1280 x 585 up) takes its gaps,
 	 * paddings, mark size and headline size from these. They shrink as the viewport gets shorter and stop at
 	 * their ceiling on a tall one, so one layout fits every height with nothing hidden. Width never enters. */
-	--space-fit-xs: clamp(0.25rem, 0.8dvh, 0.5rem);
-	--space-fit-sm: clamp(0.5rem, 1.4dvh, 0.875rem);
-	--space-fit-md: clamp(0.75rem, 2.2dvh, 1.5rem);
-	--space-fit-lg: clamp(1rem, 3.6dvh, 2.5rem);
-	--size-fit-mark: clamp(3rem, 8.5dvh, 5rem);
-	--size-fit-chip: clamp(2rem, 4.5dvh, 2.25rem);
-	--text-fit-headline: clamp(1.5rem, 4.4dvh, 2.25rem);
+	/* `svh`, the small viewport: a phone's URL bar collapsing does not re-lay-out the page while it scrolls, and on a
+	   desktop svh is dvh, so the fit promise is unchanged. */
+	--space-fit-xs: clamp(0.25rem, 0.8svh, 0.5rem);
+	--space-fit-sm: clamp(0.5rem, 1.4svh, 0.875rem);
+	--space-fit-md: clamp(0.75rem, 2.2svh, 1.5rem);
+	--space-fit-lg: clamp(1rem, 3.6svh, 2.5rem);
+	--size-fit-mark: clamp(3rem, 8.5svh, 5rem);
+	--size-fit-wordmark: calc(var(--size-fit-mark) * 0.4);
+	--size-fit-chip: clamp(2rem, 4.5svh, 2.25rem);
+	--text-fit-headline: clamp(1.5rem, 4.4svh, 2.25rem);
 
 	/* ═══ BORDER WIDTH — explicit named tokens ═════════════════════ */
 	--border-thin: 1px;

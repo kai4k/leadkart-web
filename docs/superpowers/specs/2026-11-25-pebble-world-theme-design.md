@@ -143,8 +143,9 @@ The fallbacks extend to clay:
 
 - **Radius (concentric):** shell capsules are pills, sheet 24, card 20, control pill or 14, pebble a squircle at ~28%. Tokens `--radius-{sheet,card,control,pebble}`, each a clamp() where the reference uses one.
 - **Space:** the existing 4 px scale plus fluid `--space-fluid-*`. Shell geometry becomes `--shell-*` tokens in `theme/layouts.css`, using clamp() with `cqw`/`cqh` against a `desk` size container, as in reference `20-shell.css`. That covers bar height, pads, gutter, rail width and dock sizes.
-- **Density:** `data-density=compact` tightens row heights and paddings through tokens only.
-- **Type:** the existing fluid scale. Nothing a person reads is under 12 px; secondary lines are 13 px.
+- **Density:** `data-density=compact` tightens row heights and paddings through tokens only (`--density-row`, `--density-pad`, `--density-cell-py`). `<html data-density>` is the preference; a component that takes a density prop puts `data-density` on its own root, which re-scopes the same tokens below it. A component never reads the preferences store for density.
+- **Type:** the existing fluid scale. Nothing a person reads is under 12 px; secondary lines are 13 px (`--text-meta`).
+- **Screen fit (auth pages):** every page in `AuthShell` follows the Screen fit rule in section 6.1: it fits with no document scroll from 1280 x 585 up, through the `--space-fit-*` / `--size-fit-*` tokens (block-size clamps on `svh`), and scrolls below that.
 - **Motion:**
   - press squish (scale .96, `--duration-fast`);
   - 2 px hover lift;
