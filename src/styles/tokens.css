@@ -262,6 +262,9 @@
 	/* ═══ APP FRAME ═════════════════════════════════════════════
 	 * The section-nav pane of an AppFrame at three panes (container 1100 px and up). */
 	--app-frame-nav-width: 14rem;
+	/* the least a page that is ONE AppFrame (`data-app-fit`, theme/layouts.css) is given: the screen is taller than
+	   this from 1280 x 585 up, so the frame fills it and nothing scrolls but its panes; shorter, the screen scrolls */
+	--app-fit-min-block: 22rem;
 }
 
 /* ═══════════════════════════════════════════════════════════════════

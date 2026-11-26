@@ -1,12 +1,8 @@
 /**
  * Downloads through the API client: the Blob carries the type the CALLER expects (never the
- * response's), the deadline bounds the headers and not the body, and the CSV export saves through
- * the one download helper.
+ * response's), and the deadline bounds the headers and not the body.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const downloaded = vi.hoisted(() => vi.fn());
-vi.mock('#lib/utils/download.ts', () => ({ CSV_TYPE: 'text/csv', downloadBlob: downloaded }));
 
 import {
 	api,
@@ -15,7 +11,6 @@ import {
 	DOWNLOAD_MAX_DURATION_MS
 } from '#lib/api/client.ts';
 import { DownloadTooLargeError, DownloadTooLongError, TimeoutError } from '#lib/api/errors.ts';
-import { exportLeads } from '#lib/features/leads/api.ts';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -218,28 +213,5 @@ describe('api.getBlob: caps on the whole body', () => {
 		vi.stubGlobal('fetch', () => answer('text/csv', '0123456789'));
 		const blob = await api.getBlob('/v1/x/export', 'text/csv', { maxDownloadBytes: 10 });
 		expect(blob.size).toBe(10);
-	});
-});
-
-describe('the CSV exports', () => {
-	it('exportLeads downloads leads.csv through the one helper, typed text/csv', async () => {
-		vi.stubGlobal('fetch', () => answer('text/html'));
-		await exportLeads({ q: 'asha' });
-		expect(downloaded).toHaveBeenCalledTimes(1);
-		const [blob, name] = downloaded.mock.calls[0] as [Blob, string];
-		expect([blob.type, name]).toEqual(['text/csv', 'leads.csv']);
-	});
-
-	it('exportLeads re-types an octet-stream answer as text/csv', async () => {
-		vi.stubGlobal('fetch', () => answer('application/octet-stream'));
-		await exportLeads();
-		const [blob, name] = downloaded.mock.calls[0] as [Blob, string];
-		expect([blob.type, name]).toEqual(['text/csv', 'leads.csv']);
-	});
-
-	it('a failed export downloads nothing', async () => {
-		vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}', { status: 403 })));
-		await expect(exportLeads()).rejects.toBeDefined();
-		expect(downloaded).not.toHaveBeenCalled();
 	});
 });

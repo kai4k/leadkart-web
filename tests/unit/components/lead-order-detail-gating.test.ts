@@ -1,0 +1,243 @@
+/**
+ * The lead and the order show the actions the caller's permissions allow (Go's route gates) and the ones the
+ * record's state allows: a person who may only read sees none; a converted lead has no "Log call" but can still
+ * change hands (Go allows /assign in every stage); an order offers ONE next step per state.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+const held = vi.hoisted(() => ({ set: new Set<string>() }));
+vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	session: {
+		canAny: (...p: string[]) => p.some((x) => held.set.has(x)),
+		can: (x: string) => held.set.has(x),
+		principal: { membershipId: 'me' }
+	}
+}));
+
+const mutation = vi.hoisted(() => () => ({
+	isPending: false,
+	isError: false,
+	mutate: () => {},
+	mutateAsync: async () => {},
+	reset: () => {}
+}));
+const query = vi.hoisted(() => (data: unknown) => () => ({
+	isPending: false,
+	isError: false,
+	error: null,
+	data,
+	refetch: () => {}
+}));
+const emptyList = vi.hoisted(() => () => ({
+	items: [],
+	state: 'empty',
+	hasNextPage: false,
+	isFetchingNextPage: false,
+	truncated: false,
+	query: { error: null },
+	sentinelRef: null,
+	rootRef: null
+}));
+const state = vi.hoisted(() => ({
+	lead: {} as Record<string, unknown>,
+	order: {} as Record<string, unknown>
+}));
+
+vi.mock('#lib/features/leads/queries.ts', () => ({
+	leadDetailQuery: () => query(state.lead)(),
+	leadList: emptyList,
+	changeStageMutation: mutation,
+	changeTemperatureMutation: mutation,
+	convertLeadMutation: mutation,
+	loseLeadMutation: mutation,
+	reminderMutation: mutation,
+	logCallMutation: mutation,
+	reassignLeadMutation: mutation,
+	createReminderMutation: mutation,
+	createLeadMutation: mutation,
+	updateLeadMutation: mutation
+}));
+vi.mock('#lib/features/orders/queries.ts', () => ({
+	orderQuery: () => query(state.order)(),
+	paymentsQuery: () => query([])(),
+	invoiceQuery: () => query(null)(),
+	creditNotesQuery: () => query([])(),
+	confirmOrderMutation: mutation,
+	completeOrderMutation: mutation,
+	generateInvoiceMutation: mutation,
+	cancelOrderMutation: mutation,
+	recordPaymentMutation: mutation,
+	recordTokenPaymentMutation: mutation,
+	packOrderMutation: mutation,
+	mintCreditNoteMutation: mutation
+}));
+vi.mock('#lib/features/users/index.ts', () => ({
+	memberNamesQuery: () => query(new Map())(),
+	attributionName: (_m: Map<string, unknown>, id: string) => id,
+	createMemberPicker: () => ({
+		options: [],
+		loading: false,
+		failed: false,
+		emptyState: '',
+		setQuery: () => {}
+	})
+}));
+vi.mock('#lib/features/leads/index.ts', () => ({
+	createLeadPicker: () => ({
+		options: [],
+		loading: false,
+		failed: false,
+		emptyState: '',
+		setQuery: () => {}
+	})
+}));
+
+import LeadDetail from '#lib/features/leads/components/LeadDetail.svelte';
+import OrderDetail from '#lib/features/orders/components/OrderDetail.svelte';
+import { P } from '#lib/features/auth/permissions.ts';
+
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+
+beforeEach(() => {
+	held.set = new Set();
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target.remove();
+});
+
+const buttons = () =>
+	[...target.querySelectorAll('button')].map((b) => b.textContent?.trim() ?? '');
+const has = (re: RegExp) => buttons().some((b) => re.test(b));
+
+describe('the lead', () => {
+	const lead = (stage: string, over: Record<string, unknown> = {}) => ({
+		id: U(1),
+		tenant_id: U(2),
+		stage,
+		temperature: 'warm',
+		contact_name: 'Mahesh Agarwal',
+		phone_e164: '+919876543210',
+		has_drug_licence: true,
+		has_gst: true,
+		gst_verified: false,
+		created_at: '2026-11-20T10:00:00Z',
+		...over
+	});
+	const render = (l: Record<string, unknown>) => {
+		state.lead = l;
+		component = mount(LeadDetail as never, { target, props: { id: U(1) } });
+		flushSync();
+	};
+
+	it('a reader sees the lead and none of its actions', () => {
+		held.set = new Set([P.crmLeadsRead]);
+		render(lead('contacted'));
+		expect(target.textContent).toContain('Mahesh Agarwal');
+		expect(has(/Log call|Mark lost|Edit|Reassign|Assign/)).toBe(false);
+	});
+
+	it('manage gives Log call, Mark lost and Edit; assign alone gives Reassign', () => {
+		held.set = new Set([P.crmLeadsManage]);
+		render(lead('contacted', { assignee_membership_id: U(7) }));
+		expect(has(/^Log call$/)).toBe(true);
+		expect(has(/Mark lost/)).toBe(true);
+		expect(has(/^Edit$/)).toBe(true);
+		expect(has(/Reassign/)).toBe(false);
+		unmount(component!);
+		held.set = new Set([P.crmLeadsAssign]);
+		render(lead('contacted', { assignee_membership_id: U(7) }));
+		expect(has(/Reassign/)).toBe(true);
+		expect(has(/Log call|Mark lost/)).toBe(false);
+	});
+
+	it('a converted lead has no call or lose action, but can still change hands', () => {
+		held.set = new Set([P.crmLeadsManage, P.crmLeadsAssign]);
+		render(lead('converted', { assignee_membership_id: U(7) }));
+		expect(has(/^Log call$|Mark lost/)).toBe(false);
+		expect(has(/Reassign/)).toBe(true);
+	});
+
+	it('an unassigned lead says so and offers Assign', () => {
+		held.set = new Set([P.crmLeadsAssign]);
+		render(lead('new'));
+		expect(target.textContent).toContain('Unassigned');
+		expect(has(/^Assign$/)).toBe(true);
+	});
+});
+
+describe('the order', () => {
+	const order = (st: string) => ({
+		id: U(10),
+		tenant_id: U(2),
+		approved_quotation_id: U(3),
+		customer_lead_id: U(4),
+		state: st,
+		items: [
+			{
+				product_id: U(50),
+				sku: 'AMX-500',
+				quantity: 10,
+				unit_sale_paise: 12_500,
+				gst_rate_bps: 1200
+			}
+		],
+		subtotal_paise: 125_000,
+		tax_paise: 15_000,
+		grand_total_paise: 140_000,
+		created_at: '2026-11-24T10:00:00Z'
+	});
+	const render = (st: string) => {
+		state.order = order(st);
+		component = mount(OrderDetail as never, { target, props: { id: U(10) } });
+		flushSync();
+	};
+
+	it('a reader sees the order and no action', () => {
+		held.set = new Set([P.ordersOrdersRead]);
+		render('confirmed');
+		expect(has(/Pack order|Cancel order/)).toBe(false);
+	});
+
+	it('offers one next step per state, for the right permission', () => {
+		held.set = new Set([P.ordersOrdersManage, P.ordersPaymentsRecord]);
+		for (const [st, label] of [
+			['quotation_approved', /Record token payment/],
+			['token_paid', /Confirm order/],
+			['confirmed', /Pack order/],
+			['packed', /Generate invoice/],
+			['delivered', /Complete order/]
+		] as const) {
+			render(st);
+			expect(has(label), st).toBe(true);
+			unmount(component!);
+			component = undefined;
+		}
+	});
+
+	it('the token needs payments.record; the rest needs orders.manage', () => {
+		held.set = new Set([P.ordersOrdersManage]);
+		render('quotation_approved');
+		expect(has(/Record token payment/)).toBe(false);
+		unmount(component!);
+		held.set = new Set([P.ordersPaymentsRecord]);
+		render('confirmed');
+		expect(has(/Pack order/)).toBe(false);
+	});
+
+	it('an invoiced order leaves dispatch to the Dispatch app, and a finished one cannot be cancelled', () => {
+		held.set = new Set([P.ordersOrdersManage, P.ordersPaymentsRecord]);
+		render('invoiced');
+		expect(has(/Pack|Confirm|Complete|Generate|Record token/)).toBe(false);
+		expect(has(/Cancel order/)).toBe(true);
+		unmount(component!);
+		render('complete');
+		expect(has(/Cancel order/)).toBe(false);
+	});
+});

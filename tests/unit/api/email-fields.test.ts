@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formEmailField, lookupEmailField } from '#lib/api/request-schema.ts';
 import { loginRequestSchema } from '#lib/features/auth/schemas.ts';
-import { updateLeadSchema } from '#lib/features/leads/schemas.ts';
 import { registerTenantRequestSchema } from '#lib/features/operator/tenants/schemas.ts';
 import { createUserRequestSchema } from '#lib/features/users/schemas.ts';
 
@@ -45,13 +44,12 @@ describe('every form schema uses the shared email rule', () => {
 		admin_last_name: 'B'
 	};
 
-	it.each(GO_ACCEPTS)('%s passes login, create user, register tenant, lead update', (email) => {
+	it.each(GO_ACCEPTS)('%s passes login, create user, register tenant', (email) => {
 		expect(loginRequestSchema.safeParse({ email, password: 'x' }).success).toBe(true);
 		expect(createUserRequestSchema.safeParse({ ...user, email }).success).toBe(true);
 		expect(registerTenantRequestSchema.safeParse({ ...tenant, admin_email: email }).success).toBe(
 			true
 		);
-		expect(updateLeadSchema.safeParse({ email }).success).toBe(true);
 	});
 
 	it('trims padded input in every one', () => {
@@ -60,7 +58,6 @@ describe('every form schema uses the shared email rule', () => {
 		expect(
 			registerTenantRequestSchema.parse({ ...tenant, admin_email: ' a@b.co ' }).admin_email
 		).toBe('a@b.co');
-		expect(updateLeadSchema.parse({ email: ' a@b.co ' }).email).toBe('a@b.co');
 	});
 
 	it('rejects an empty or malformed address (sign-in only needs non-empty)', () => {
@@ -69,8 +66,6 @@ describe('every form schema uses the shared email rule', () => {
 		expect(registerTenantRequestSchema.safeParse({ ...tenant, admin_email: '' }).success).toBe(
 			false
 		);
-		expect(updateLeadSchema.safeParse({ email: 'nope' }).success).toBe(false);
-		expect(updateLeadSchema.safeParse({ email: '' }).success).toBe(true);
 	});
 
 	it('sign-in does not reveal more than Go: a malformed address is sent, not rejected', () => {

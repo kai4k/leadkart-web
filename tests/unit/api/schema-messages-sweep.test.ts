@@ -13,13 +13,12 @@ import {
 } from '#lib/features/permission-requests/schemas.ts';
 import { reassignLeadSchema, updateLeadSchema } from '#lib/features/leads/schemas.ts';
 import {
-	bulkOrderActionRequestSchema,
-	cancelOrderRequestSchema,
-	createQuotationRequestSchema,
-	dispatchRequestSchema,
-	markPackedRequestSchema,
-	recordPaymentRequestSchema,
-	reviseQuotationRequestSchema
+	createQuotationSchema,
+	creditNoteFormSchema,
+	packOrderSchema,
+	reasonSchema,
+	recordPaymentSchema,
+	reviseQuotationSchema
 } from '#lib/features/orders/schemas.ts';
 import {
 	createBatchRequestSchema,
@@ -47,7 +46,7 @@ import { fieldMessageText, isCopyKey } from '#lib/utils/field-error-copy.ts';
  * default ("Too small: expected string to have >=12 characters") must never be shown.
  */
 const long = (n: number) => 'x'.repeat(n);
-const line = { product_id: '', batch_id: '', quantity: 0, unit_price: -1 };
+const line = { product_id: '', sku: '', quantity: 0, unit_sale_rupees: -1, gst_rate_bps: -1 };
 const cases: [string, z.ZodType, Record<string, unknown>[]][] = [
 	[
 		'createRole',
@@ -159,37 +158,33 @@ const cases: [string, z.ZodType, Record<string, unknown>[]][] = [
 	[
 		'updateLead',
 		updateLeadSchema,
-		[
-			{ gst_number: 'nope', pan_number: 'nope', notes: long(5000), email: 'x' },
-			{ gst_number: '', pan_number: '' }
-		]
+		[{ contact_name: '', phone_e164: 'nope', pincode: 'nope' }, { city: long(500) }]
 	],
 	[
 		'reassignLead',
 		reassignLeadSchema,
-		[{ to_membership_id: '' }, { to_membership_id: 'a', reason: long(600) }]
+		[{ assignee_membership_id: '' }, { assignee_membership_id: 'a', reason: long(600) }]
 	],
 	[
 		'createQuotation',
-		createQuotationRequestSchema,
+		createQuotationSchema,
 		[
 			{ customer_lead_id: '', items: [] },
-			{ customer_lead_id: 'x', items: [line] }
+			{ customer_lead_id: 'x', items: [line], note: long(2000) }
 		]
 	],
-	['reviseQuotation', reviseQuotationRequestSchema, [{ items: [] }, { items: [line] }]],
-	['markPacked', markPackedRequestSchema, [{ box_count: 0 }, { box_count: 1.5 }]],
-	['dispatch', dispatchRequestSchema, [{ carrier: '' }, { notes: long(2000) }]],
-	['cancelOrder', cancelOrderRequestSchema, [{ reason: '' }, { reason: long(2000) }]],
+	['reviseQuotation', reviseQuotationSchema, [{ items: [] }, { items: [line] }]],
+	['packOrder', packOrderSchema, [{ carrier_name: '', box_count: 0, weight_kg: 0 }]],
+	['cancelOrder', reasonSchema, [{ reason: '' }, { reason: long(2000) }]],
 	[
 		'recordPayment',
-		recordPaymentRequestSchema,
+		recordPaymentSchema,
 		[
-			{ kind: 'token', amount: 0, method: 'cash' },
-			{ kind: 'nope', amount: -5, method: 'nope', reference: long(300) }
+			{ method: 'cash', amount_rupees: 0 },
+			{ method: 'nope', amount_rupees: -5, external_reference: long(300) }
 		]
 	],
-	['bulkOrderAction', bulkOrderActionRequestSchema, [{ ids: [], action: 'cancel' }]],
+	['creditNote', creditNoteFormSchema, [{ reason: '', amount_rupees: 0 }]],
 	[
 		'createProduct',
 		createProductRequestSchema,

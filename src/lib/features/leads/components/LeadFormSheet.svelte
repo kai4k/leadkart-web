@@ -1,0 +1,135 @@
+<script lang="ts">
+	/**
+	 * Add or edit a lead's contact and profile. One form, two modes: `lead` set = edit that lead.
+	 * TODO(go-contract: LB-3, LB-4): Go has no create or edit for a lead yet; both are drafted in contract-requests.md.
+	 * Stage, temperature and owner are not here: each has its own control on the lead.
+	 */
+	import { FormSheet, Select, TextField } from '#lib/components/form/index.ts';
+	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { createLeadMutation, updateLeadMutation } from '../queries';
+	import { createLeadSchema, type CrmLeadDto } from '../schemas';
+
+	type Props = {
+		open: boolean;
+		onOpenChange: (open: boolean) => void;
+		/** the lead being edited; absent = a new lead */
+		lead?: CrmLeadDto;
+		/** called with the new lead's id, so the page can open it */
+		onCreated?: (id: string) => void;
+	};
+	let { open = $bindable(false), onOpenChange, lead, onCreated }: Props = $props();
+
+	const create = createLeadMutation();
+	const update = updateLeadMutation();
+	useResetOnChange(() => open, create, update);
+
+	const businessTypes = [
+		{ value: '', label: 'Not given' },
+		{ value: 'PCD', label: 'PCD' },
+		{ value: 'ThirdParty', label: 'Third-party' }
+	];
+	const medicineSystems = [
+		{ value: '', label: 'Not given' },
+		{ value: 'Allopathic', label: 'Allopathic' },
+		{ value: 'Ayurvedic', label: 'Ayurvedic' }
+	];
+
+	async function onSubmit(values: Parameters<typeof create.mutateAsync>[0]) {
+		if (lead) {
+			await update.mutateAsync({ id: lead.id, req: values });
+			return;
+		}
+		const made = await create.mutateAsync(values);
+		onCreated?.(made.id);
+	}
+</script>
+
+<FormSheet
+	bind:open
+	{onOpenChange}
+	title={lead ? 'Edit lead' : 'Add lead'}
+	description={lead
+		? 'Change how this lead is reached and what they deal in.'
+		: 'A lead you found yourself. It starts in New, with nobody holding it unless you assign it.'}
+	submitLabel={lead ? 'Save changes' : 'Add lead'}
+	schema={createLeadSchema}
+	initial={() => ({
+		contact_name: lead?.contact_name ?? '',
+		phone_e164: lead?.phone_e164 ?? '',
+		city: lead?.city ?? '',
+		district: lead?.district ?? '',
+		state: lead?.state ?? '',
+		pincode: lead?.pincode ?? '',
+		business_type: lead?.business_type ?? '',
+		medicine_system: lead?.medicine_system ?? ''
+	})}
+	{onSubmit}
+	formId="lead-form"
+	validateOn="blur"
+>
+	{#snippet fields(form)}
+		<TextField
+			label="Contact name"
+			name="contact_name"
+			bind:value={form.values.contact_name}
+			required
+			maxlength={200}
+			error={form.errors.contact_name}
+		/>
+		<TextField
+			label="Mobile"
+			name="phone_e164"
+			format="phone"
+			bind:value={form.values.phone_e164}
+			required
+			error={form.errors.phone_e164}
+		/>
+		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+			<TextField
+				label="City"
+				name="city"
+				bind:value={form.values.city}
+				maxlength={120}
+				error={form.errors.city}
+			/>
+			<TextField
+				label="District"
+				name="district"
+				bind:value={form.values.district}
+				maxlength={120}
+				error={form.errors.district}
+			/>
+			<TextField
+				label="State"
+				name="state"
+				bind:value={form.values.state}
+				maxlength={120}
+				error={form.errors.state}
+			/>
+			<TextField
+				label="PIN code"
+				name="pincode"
+				format="pincode"
+				bind:value={form.values.pincode}
+				required
+				error={form.errors.pincode}
+			/>
+		</div>
+		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+			<Select
+				label="Business type"
+				name="business_type"
+				bind:value={form.values.business_type as string}
+				options={businessTypes}
+				error={form.errors.business_type}
+			/>
+			<Select
+				label="Medicine system"
+				name="medicine_system"
+				bind:value={form.values.medicine_system as string}
+				options={medicineSystems}
+				error={form.errors.medicine_system}
+			/>
+		</div>
+	{/snippet}
+</FormSheet>

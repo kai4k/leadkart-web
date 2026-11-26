@@ -451,12 +451,64 @@ function defineRoutes() {
 			await registerMocks([
 				{
 					method: 'GET',
-					path: '/api/v1/crm/leads', // unvalidated until Tasks 16-19
+					path: '/api/v1/crm/leads',
 					status: 200,
-					body: { leads: [], next_cursor: null }
+					body: { items: [], has_more: false }
 				}
 			]);
 			await page.goto('/leads');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('leads — with a lead open', async ({ page }) => {
+			const id = '00000000-0000-4000-8000-0000000007aa';
+			const lead = {
+				id,
+				tenant_id: TEST_TENANT_ID,
+				stage: 'contacted',
+				temperature: 'warm',
+				contact_name: 'Mahesh Agarwal',
+				phone_e164: '+919876543210',
+				city: 'Indore',
+				pincode: '452001',
+				has_drug_licence: true,
+				has_gst: true,
+				gst_verified: false,
+				created_at: '2026-11-20T10:00:00Z'
+			};
+			await signInAsTier(page, TENANT_CRM);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/crm/leads',
+					status: 200,
+					body: { items: [lead], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/crm/leads/${id}`, status: 200, body: lead },
+				{
+					method: 'GET',
+					path: `/api/v1/crm/leads/${id}/calls`,
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto(`/leads/all/${id}`);
+			await expect(page.getByTestId('lead-detail')).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
+		test('quotations — empty', async ({ page }) => {
+			await signInAsTier(page, TENANT_CRM);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/quotations',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto('/orders/quotations');
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

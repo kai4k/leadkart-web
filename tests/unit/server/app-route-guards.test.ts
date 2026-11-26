@@ -188,9 +188,10 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 			[
 				'/home',
 				'/leads',
-				'/leads/[id]',
+				'/leads/[id=uuid]',
+				'/leads/[view=leadview]/[[id=uuid]]',
 				'/orders',
-				'/orders/[id=uuid]',
+				'/orders/[kind=orderkind]/[[id=uuid]]',
 				'/permission-requests',
 				'/permission-requests/[id]',
 				...ACCOUNT
@@ -203,9 +204,10 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 			[
 				'/home',
 				'/leads',
-				'/leads/[id]',
+				'/leads/[id=uuid]',
+				'/leads/[view=leadview]/[[id=uuid]]',
 				'/orders',
-				'/orders/[id=uuid]',
+				'/orders/[kind=orderkind]/[[id=uuid]]',
 				'/permission-requests',
 				'/permission-requests/[id]',
 				'/settings/roles',

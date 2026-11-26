@@ -1,274 +1,234 @@
-/**
- * Pure view-model tests for the CRM Leads feature.
- */
 import { describe, expect, it } from 'vitest';
+import type { CrmLeadDto, ReminderDto } from '#lib/features/leads/schemas.ts';
 import {
 	callEntry,
-	myReminderRows,
-	STAGE_META,
-	STAGE_OPTIONS,
-	TEMPERATURE_META,
-	TEMPERATURE_OPTIONS,
-	stageMeta,
-	temperatureMeta,
-	BUSINESS_TYPE_LABEL,
-	MEDICINE_SYSTEM_LABEL,
-	ORDER_VALUE_BAND_LABEL,
-	BUY_TIMELINE_LABEL,
-	CALL_OUTCOME_LABEL,
-	REMINDER_KIND_LABEL,
+	leadListParams,
+	leadRow,
+	leadViews,
 	locationLabel,
-	isStale,
-	groupByStage
+	myReminderRows,
+	phoneLabel,
+	REMINDER_TIMES,
+	reminderDueAt,
+	reminderRow,
+	stageStones,
+	stageTargets,
+	stageVariant
 } from '#lib/features/leads/view-models.ts';
-import type { CrmLeadDto } from '#lib/features/leads/schemas.ts';
 
-const LEAD_ID = '00000000-0000-4000-8000-000000000001';
-const TENANT_ID = '00000000-0000-4000-8000-0000000000aa';
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-function makeLead(over: Partial<CrmLeadDto> = {}): CrmLeadDto {
+function lead(over: Partial<CrmLeadDto> = {}): CrmLeadDto {
 	return {
-		id: LEAD_ID,
-		tenant_id: TENANT_ID,
-		platform_lead_id: '00000000-0000-4000-8000-0000000000cc',
-		purchased_at: '2026-05-01T10:00:00Z',
-		contact_name: 'Mahesh Pharma',
-		mobile_number: '+919876543210',
-		address: { pin_code: '400001', city: 'Mumbai', district: 'Mumbai', state: 'Maharashtra' },
+		id: U(1),
+		tenant_id: U(2),
+		stage: 'contacted',
+		temperature: 'warm',
+		contact_name: 'Mahesh Agarwal',
+		phone_e164: '+919876543210',
+		city: 'Indore',
+		state: 'Madhya Pradesh',
+		pincode: '452001',
 		has_drug_licence: true,
 		has_gst: true,
-		gst_verified: true,
-		has_pan: true,
-		business_type: 'pcd',
-		medicine_system: 'allopathic',
-		product_ranges: [],
-		dosage_forms: [],
-		order_value_band: 'below_5000',
-		buy_timeline: 'within_month',
-		stage: 'new',
-		temperature: 'warm',
-		assignee_membership_id: '00000000-0000-4000-8000-0000000000bb',
-		created_at: '2026-05-01T10:00:00Z',
-		updated_at: '2026-05-01T10:00:00Z',
+		gst_verified: false,
+		created_at: '2026-11-20T10:00:00Z',
 		...over
-	} as CrmLeadDto;
+	};
 }
 
-describe('stage / temperature meta', () => {
-	it('stageMeta maps every value', () => {
-		for (const m of STAGE_META) {
-			expect(stageMeta(m.value).label).toBe(m.label);
-			expect(stageMeta(m.value).variant).toBeTruthy();
-		}
-	});
-
-	it('temperatureMeta maps every value', () => {
-		for (const m of TEMPERATURE_META) {
-			expect(temperatureMeta(m.value).label).toBe(m.label);
-		}
-	});
-
-	it('STAGE_OPTIONS covers all 6 BRD stages in order', () => {
-		expect(STAGE_OPTIONS.map((o) => o.value)).toEqual([
-			'new',
-			'contacted',
-			'interested',
-			'negotiation',
-			'converted',
-			'lost'
+describe('stage stones', () => {
+	it('marks the stages before the current one done and the later ones pending', () => {
+		const stones = stageStones('interested');
+		expect(stones.map((s) => [s.key, s.state])).toEqual([
+			['new', 'complete'],
+			['contacted', 'complete'],
+			['interested', 'current'],
+			['negotiation', 'pending'],
+			['converted', 'pending']
 		]);
 	});
 
-	it('TEMPERATURE_OPTIONS covers all 4 BRD temperatures', () => {
-		expect(TEMPERATURE_OPTIONS.map((o) => o.value)).toEqual(['hot', 'warm', 'cold', 'dead']);
+	it('shows a converted lead as every stone done', () => {
+		expect(stageStones('converted').every((s) => s.state === 'complete')).toBe(true);
 	});
 
-	it('converted is a success variant', () => {
-		expect(stageMeta('converted').variant).toBe('success');
-	});
-
-	it('lost is a danger variant', () => {
-		expect(stageMeta('lost').variant).toBe('danger');
+	it('shows a lost lead as the stage it was never won from: nothing done, a Lost stone in error', () => {
+		const stones = stageStones('lost');
+		expect(stones.at(-1)).toMatchObject({ key: 'lost', state: 'error' });
+		expect(stones.slice(0, -1).every((s) => s.state === 'pending')).toBe(true);
 	});
 });
 
-describe('enum labels', () => {
-	it('business types are covered', () => {
-		expect(BUSINESS_TYPE_LABEL.pcd).toBe('PCD');
-		expect(BUSINESS_TYPE_LABEL.third_party).toBe('Third-party');
+describe('where a stage can go', () => {
+	it('offers the other open stages and never the current one', () => {
+		expect(stageTargets('contacted')).toEqual(['new', 'interested', 'negotiation']);
 	});
 
-	it('medicine systems are covered', () => {
-		expect(MEDICINE_SYSTEM_LABEL.allopathic).toBe('Allopathic');
-		expect(MEDICINE_SYSTEM_LABEL.ayurvedic).toBe('Ayurvedic');
+	it('offers nothing for a converted or a lost lead (they are terminal)', () => {
+		expect(stageTargets('converted')).toEqual([]);
+		expect(stageTargets('lost')).toEqual([]);
 	});
 
-	it('order value bands all map', () => {
-		expect(ORDER_VALUE_BAND_LABEL.below_5000).toContain('5,000');
-		expect(ORDER_VALUE_BAND_LABEL.above_50000).toContain('50,000');
+	it('colours stages by outcome: won is success, lost is danger', () => {
+		expect(stageVariant('converted')).toBe('success');
+		expect(stageVariant('lost')).toBe('danger');
+	});
+});
+
+describe('display helpers', () => {
+	it('puts city and state before the PIN, and falls back to the PIN alone', () => {
+		expect(locationLabel(lead())).toBe('Indore, Madhya Pradesh · 452001');
+		expect(locationLabel(lead({ city: undefined, state: undefined }))).toBe('452001');
+		expect(locationLabel(lead({ city: undefined, state: undefined, pincode: undefined }))).toBe('');
 	});
 
-	it('buy timelines all map', () => {
-		expect(BUY_TIMELINE_LABEL.within_week).toContain('week');
-		expect(BUY_TIMELINE_LABEL.within_month).toContain('month');
+	it('writes an Indian mobile in groups, and leaves anything else as given', () => {
+		expect(phoneLabel('+919876543210')).toBe('+91 98765 43210');
+		expect(phoneLabel('+14155550123')).toBe('+14155550123');
+	});
+});
+
+describe('a list row', () => {
+	it('names the owner, or says the lead is unassigned', () => {
+		const names = new Map([[U(7), 'Neha Verma']]);
+		const nameOf = (id: string) => names.get(id) ?? 'Someone';
+		expect(leadRow(lead({ assignee_membership_id: U(7) }), nameOf).owner).toBe('Neha Verma');
+		expect(leadRow(lead(), nameOf).owner).toBe('Unassigned');
 	});
 
-	it('call outcomes all map', () => {
-		expect(CALL_OUTCOME_LABEL.connected).toBe('Connected');
-		// Go's outcomes (LogCallRequest.outcome), none of the retired ones
-		expect(CALL_OUTCOME_LABEL.callback_requested).toBe('Callback requested');
-		expect(Object.keys(CALL_OUTCOME_LABEL).sort()).toEqual(
-			[
-				'busy',
-				'callback_requested',
-				'connected',
-				'converted',
-				'interested',
-				'no_answer',
-				'not_interested',
-				'other',
-				'wrong_number'
-			].sort()
+	it('carries the stage label and its colour for the row pill', () => {
+		expect(leadRow(lead({ stage: 'negotiation' }), () => '')).toMatchObject({
+			title: 'Mahesh Agarwal',
+			stageLabel: 'Negotiation'
+		});
+	});
+});
+
+describe('the views of the section nav', () => {
+	const none = { readUnassigned: false, readTeamOrAll: false };
+
+	it('gives everyone All and Mine', () => {
+		expect(leadViews(none).map((v) => v.id)).toEqual(['all', 'mine']);
+	});
+
+	it('adds the pool for a holder of read_unassigned, and the handover queue for a team or company reader', () => {
+		expect(leadViews({ ...none, readUnassigned: true }).map((v) => v.id)).toContain('unassigned');
+		expect(leadViews({ ...none, readTeamOrAll: true }).map((v) => v.id)).toContain('handover');
+		expect(leadViews(none).map((v) => v.id)).not.toContain('handover');
+		expect(leadViews(none).map((v) => v.id)).not.toContain('unassigned');
+	});
+});
+
+describe('the list query', () => {
+	const me = U(9);
+
+	it('maps each view to Go filters: mine is my assignee, the queue is assignee_status=inactive', () => {
+		expect(leadListParams('mine', {}, me)).toEqual({ assignee: me });
+		expect(leadListParams('handover', {}, me)).toEqual({ assignee_status: 'inactive' });
+		expect(leadListParams('unassigned', {}, me)).toEqual({ unassigned: true });
+		expect(leadListParams('all', {}, me)).toEqual({});
+	});
+
+	it('adds the filters on top, a typed name as Go`s name, and drops empties', () => {
+		expect(
+			leadListParams('all', { stage: 'new', q: ' mahesh ', city: '', assignee: U(4) }, me)
+		).toEqual({ stage: 'new', name: 'mahesh', assignee: U(4) });
+	});
+
+	it('keeps the view when it names an owner: "mine" wins over an assignee filter', () => {
+		expect(leadListParams('mine', { assignee: U(4) }, me).assignee).toBe(me);
+	});
+
+	it('ignores a stage or temperature that is no stage or temperature (a hand-edited link)', () => {
+		expect(leadListParams('all', { stage: 'bogus', temperature: 'tepid' }, me)).toEqual({});
+	});
+});
+
+describe('setting a reminder', () => {
+	it('offers half-hour slots from 8:00 am to 7:30 pm, written the way people say them', () => {
+		expect(REMINDER_TIMES[0]).toEqual({ value: '08:00', label: '8:00 am' });
+		expect(REMINDER_TIMES.find((t) => t.value === '12:30')?.label).toBe('12:30 pm');
+		expect(REMINDER_TIMES.at(-1)).toEqual({ value: '19:30', label: '7:30 pm' });
+	});
+
+	it('turns the picked date and time into the instant Go stores', () => {
+		expect(reminderDueAt('2026-11-28', '09:30')).toBe(new Date(2026, 10, 28, 9, 30).toISOString());
+	});
+});
+
+describe('calls and reminders', () => {
+	it('shows a call with its outcome, notes and who logged it', () => {
+		const entry = callEntry(
+			{
+				id: U(5),
+				lead_id: U(1),
+				outcome: 'callback_requested',
+				notes: 'Call after 6 pm',
+				logged_by_membership_id: U(7),
+				logged_at: '2026-11-25T10:00:00Z'
+			},
+			() => 'Neha Verma'
+		);
+		expect(entry.title).toBe('Callback requested');
+		expect(entry.lines).toContain('By Neha Verma');
+		expect(entry.accent).toBe('info');
+	});
+
+	const reminder = (over: Partial<ReminderDto> = {}): ReminderDto => ({
+		id: U(20),
+		tenant_id: U(2),
+		lead_id: U(1),
+		assigned_to_membership_id: U(7),
+		type: 'callback',
+		state: 'pending',
+		due_at: '2026-11-27T09:00:00Z',
+		created_at: '2026-11-26T09:00:00Z',
+		...over
+	});
+	const now = new Date('2026-11-26T12:00:00Z');
+
+	it('flags a pending reminder as overdue only when it is past due', () => {
+		expect(reminderRow(reminder(), (id) => id, now).overdue).toBe(false);
+		expect(reminderRow(reminder({ due_at: '2026-11-25T09:00:00Z' }), (id) => id, now).overdue).toBe(
+			true
 		);
 	});
 
-	it("reminder types map (Go's callback, mature_lead, manual)", () => {
-		expect(REMINDER_KIND_LABEL.callback).toBe('Callback');
-		expect(REMINDER_KIND_LABEL.mature_lead).toBe('Mature lead');
-	});
-});
-
-describe('locationLabel', () => {
-	it('uses City, State · PIN when complete', () => {
-		const lead = makeLead();
-		expect(locationLabel(lead)).toBe('Mumbai, Maharashtra · 400001');
-	});
-
-	it('falls back to PIN when city + state are blank', () => {
-		const lead = makeLead({
-			address: { pin_code: '110001', city: '', district: '', state: '' }
-		});
-		expect(locationLabel(lead)).toBe('110001');
-	});
-});
-
-describe('isStale', () => {
-	const NOW = new Date('2026-06-01T00:00:00Z');
-
-	it('returns true when last_contacted_at is over 7 days old and stage is open', () => {
-		const lead = makeLead({
-			stage: 'contacted',
-			last_contacted_at: '2026-05-20T00:00:00Z'
-		});
-		expect(isStale(lead, NOW)).toBe(true);
-	});
-
-	it('returns false when stage is converted/lost regardless of contact age', () => {
-		const lead = makeLead({
-			stage: 'converted',
-			last_contacted_at: '2026-01-01T00:00:00Z'
-		});
-		expect(isStale(lead, NOW)).toBe(false);
-	});
-
-	it('falls back to created_at when last_contacted_at is null', () => {
-		const lead = makeLead({
-			stage: 'new',
-			last_contacted_at: null,
-			created_at: '2026-05-20T00:00:00Z'
-		});
-		expect(isStale(lead, NOW)).toBe(true);
-	});
-
-	it('returns false when contact is recent', () => {
-		const lead = makeLead({
-			stage: 'contacted',
-			last_contacted_at: '2026-05-31T00:00:00Z'
-		});
-		expect(isStale(lead, NOW)).toBe(false);
-	});
-});
-
-describe('groupByStage', () => {
-	it('returns 6 columns in BRD order', () => {
-		const cols = groupByStage([]);
-		expect(cols.map((c) => c.id)).toEqual([
-			'new',
-			'contacted',
-			'interested',
-			'negotiation',
-			'converted',
-			'lost'
-		]);
-	});
-
-	it('counts per stage', () => {
-		const leads = [
-			makeLead({ id: 'a', stage: 'new' }),
-			makeLead({ id: 'b', stage: 'new' }),
-			makeLead({ id: 'c', stage: 'converted' })
-		];
-		const cols = groupByStage(leads);
-		expect(cols.find((c) => c.id === 'new')?.count).toBe(2);
-		expect(cols.find((c) => c.id === 'converted')?.count).toBe(1);
-		expect(cols.find((c) => c.id === 'lost')?.count).toBe(0);
-	});
-});
-
-describe('myReminderRows', () => {
-	const r = (id: string, due: string, over: Record<string, unknown> = {}) =>
-		({
-			id,
-			lead_id: `lead-${id}`,
-			type: 'callback',
-			state: 'pending',
-			due_at: due,
-			assigned_to_membership_id: 'm1',
-			...over
-		}) as never;
-	const now = new Date('2026-11-26T10:00:00Z');
-
-	it('puts the soonest first, flags overdue, and says when it is mine only by custody', () => {
-		const rows = myReminderRows(
-			[
-				r('b', '2026-11-27T10:00:00Z'),
-				r('a', '2026-11-25T10:00:00Z', {
-					responsible_membership_id: 'm1',
-					assigned_to_membership_id: 'gone'
-				})
-			],
-			'm1',
+	it('says how a closed reminder ended: sent, or cancelled with its reason', () => {
+		const sent = reminderRow(
+			reminder({ state: 'sent', sent_at: '2026-11-27T09:05:00Z' }),
+			(id) => id,
 			now
 		);
-		expect(rows.map((x) => x.id)).toEqual(['a', 'b']);
-		expect(rows[0]).toMatchObject({ overdue: true, standingIn: true, kind: 'Callback' });
-		expect(rows[1]).toMatchObject({ overdue: false, standingIn: false });
-	});
-});
-
-describe('callEntry', () => {
-	const call = {
-		id: 'c1',
-		lead_id: 'l1',
-		outcome: 'callback_requested',
-		notes: 'Ring after lunch',
-		logged_by_membership_id: 'm1',
-		logged_at: '2026-11-20T10:00:00Z',
-		callback_window_start_at: '2099-01-01T10:00:00Z'
-	};
-
-	it('titles the outcome, keeps the notes, the callback and who logged it', () => {
-		const e = callEntry(call, () => 'Asha');
-		expect(e.title).toBe('Callback requested');
-		expect(e.accent).toBe('info');
-		expect(e.lines[0]).toBe('Ring after lunch');
-		expect(e.lines[1]).toMatch(/^Callback /);
-		expect(e.lines.at(-1)).toBe('By Asha');
-	});
-
-	it('an outcome the table does not know still reads, never blank', () => {
-		expect(callEntry({ ...call, outcome: 'new_outcome', notes: undefined }, () => 'A').title).toBe(
-			'new_outcome'
+		expect(sent).toMatchObject({ closed: true, overdue: false, outcome: 'Sent' });
+		const cancelled = reminderRow(
+			reminder({
+				state: 'cancelled',
+				cancelled_at: '2026-11-26T10:00:00Z',
+				cancel_reason: 'Spoke today'
+			}),
+			(id) => id,
+			now
 		);
+		expect(cancelled.outcome).toBe('Cancelled · Spoke today');
+	});
+
+	it('lists my reminders soonest first and notes the ones I hold for a leaver', () => {
+		const rows = myReminderRows(
+			[
+				reminder({ id: U(21), due_at: '2026-11-28T09:00:00Z' }),
+				reminder({
+					id: U(22),
+					due_at: '2026-11-26T09:00:00Z',
+					assigned_to_membership_id: U(8),
+					responsible_membership_id: U(7)
+				})
+			],
+			U(7),
+			now
+		);
+		expect(rows.map((r) => r.id)).toEqual([U(22), U(21)]);
+		expect(rows[0]).toMatchObject({ standingIn: true, overdue: true });
 	});
 });

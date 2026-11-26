@@ -6,5 +6,10 @@ import { isUuid } from '#lib/utils/uuid.ts';
  * detail route, so it never reaches Go as an id and the app's not-found page answers it.
  */
 export const params = defineParams({
-	uuid: (param: string) => (isUuid(param) ? param : undefined)
+	uuid: (param: string) => (isUuid(param) ? param : undefined),
+	/** The views of the Leads app (`/leads/mine`): a section of its nav, so the open lead keeps its view in the path. */
+	leadview: (param: string) =>
+		['all', 'mine', 'unassigned', 'handover'].includes(param) ? param : undefined,
+	/** The two lists of the Orders app: `/orders/orders` and `/orders/quotations`. */
+	orderkind: (param: string) => (['orders', 'quotations'].includes(param) ? param : undefined)
 });

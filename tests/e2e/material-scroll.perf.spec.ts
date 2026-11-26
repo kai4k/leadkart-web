@@ -59,7 +59,7 @@ async function leadsPage(page: Page, transparency: string) {
 	await setPrefs(page, { transparency });
 	await signInAsTier(page, {
 		tier: 'tenant-admin',
-		permissions: ['tenant.admin', 'crm.leads.view']
+		permissions: ['tenant.admin', 'crm.leads.read']
 	});
 	const items = Array.from({ length: 300 }, (_, i) =>
 		LEAD(`00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, `Lead ${i + 1}`)
@@ -71,9 +71,9 @@ async function leadsPage(page: Page, transparency: string) {
 		body: { items, has_more: false }
 	});
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/leads?view=table');
+	await page.goto('/leads/all');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-	await expect(page.getByTestId('leads-table')).toBeVisible();
+	await expect(page.getByTestId('leads-list')).toBeVisible();
 }
 
 const note = (label: string, f: Frames) =>

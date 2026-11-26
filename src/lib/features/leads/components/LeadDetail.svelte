@@ -1,0 +1,267 @@
+<script lang="ts">
+	/**
+	 * One lead, in the detail pane: who and where, the stage stones (a person who may manage the lead presses a stone
+	 * to move it), the owner and temperature, the facts Go holds, the records linked to it and the tabs of what has
+	 * happened. The footer carries the lead's actions; the one primary is "Log call".
+	 */
+	import { resolve } from '$app/paths';
+	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
+	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
+	import { Select } from '#lib/components/form/index.ts';
+	import {
+		Badge,
+		Button,
+		ConfirmDialog,
+		DescriptionList,
+		Stepper,
+		type DescriptionItem
+	} from '#lib/components/ui/index.ts';
+	import { Edit, Icon, Phone, UserCheck } from '#lib/icons/index.ts';
+	import { ACTION, P, session } from '#lib/features/auth/index.ts';
+	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
+
+	import { formatDateTime } from '#lib/utils/format.ts';
+	import {
+		changeStageMutation,
+		changeTemperatureMutation,
+		convertLeadMutation,
+		leadDetailQuery,
+		loseLeadMutation
+	} from '../queries';
+	import type { CrmLeadDto, LeadTemperature } from '../schemas';
+	import {
+		BUSINESS_TYPE_LABEL,
+		BUY_TIMELINE_LABEL,
+		isTerminal,
+		locationLabel,
+		MEDICINE_SYSTEM_LABEL,
+		ORDER_VALUE_LABEL,
+		phoneLabel,
+		stageStones,
+		STAGE_LABEL,
+		stageTargets,
+		stageVariant,
+		TEMPERATURE_LABEL,
+		TEMPERATURES
+	} from '../view-models';
+	import LeadActivity from './LeadActivity.svelte';
+	import LeadFormSheet from './LeadFormSheet.svelte';
+	import LogCallDialog from './LogCallDialog.svelte';
+	import ReassignDialog from './ReassignDialog.svelte';
+	import ReminderDialog from './ReminderDialog.svelte';
+
+	let { id }: { id: string } = $props();
+
+	const detail = leadDetailQuery(() => id);
+	const owner = memberNamesQuery(() =>
+		detail.data?.assignee_membership_id ? [detail.data.assignee_membership_id] : []
+	);
+
+	const canManage = $derived(session.canAny(...ACTION.leadManage));
+	const canAssign = $derived(session.canAny(...ACTION.leadAssign));
+	const canSeeOrders = $derived(session.canAny(P.ordersOrdersRead));
+	const canSeeQuotations = $derived(session.canAny(P.ordersQuotationsRead));
+
+	const stage = changeStageMutation();
+	const temperature = changeTemperatureMutation();
+	const convert = convertLeadMutation();
+	const lose = loseLeadMutation();
+
+	let logCall = $state(false);
+	let reminder = $state(false);
+	let reassign = $state(false);
+	let edit = $state(false);
+	let losing = $state(false);
+	let converting = $state(false);
+
+	/** A stone pressed: an open stage moves the lead, the last stone wins it (after a confirmation). */
+	function pick(lead: CrmLeadDto, key: string) {
+		if (key === 'converted') converting = true;
+		else if ((stageTargets(lead.stage) as string[]).includes(key))
+			stage.mutate({ id: lead.id, req: { new_stage: key as 'new' } });
+	}
+
+	function facts(lead: CrmLeadDto): DescriptionItem[] {
+		const yes = (v: boolean) => (v ? 'Yes' : 'No');
+		return [
+			{ label: 'Mobile', value: phoneLabel(lead.phone_e164) },
+			{ label: 'Place', value: locationLabel(lead) },
+			{ label: 'District', value: lead.district },
+			{ label: 'Business', value: BUSINESS_TYPE_LABEL[lead.business_type ?? ''] },
+			{ label: 'Medicine system', value: MEDICINE_SYSTEM_LABEL[lead.medicine_system ?? ''] },
+			{ label: 'Expected order', value: ORDER_VALUE_LABEL[lead.order_value ?? ''] },
+			{ label: 'Wants to buy', value: BUY_TIMELINE_LABEL[lead.buy_timeline ?? ''] },
+			{ label: 'Drug licence', value: yes(lead.has_drug_licence) },
+			{ label: 'GST', value: lead.has_gst ? (lead.gst_verified ? 'Yes, verified' : 'Yes') : 'No' },
+			{ label: 'Products', value: lead.product_ranges?.join(', ') },
+			{ label: 'Dosage forms', value: lead.dosage_forms?.join(', ') },
+			{ label: 'Added', value: formatDateTime(lead.created_at) },
+			...(lead.converted_at ? [{ label: 'Won', value: formatDateTime(lead.converted_at) }] : []),
+			...(lead.lost_at
+				? [
+						{ label: 'Lost', value: formatDateTime(lead.lost_at) },
+						{ label: 'Why', value: lead.lost_reason, span: 2 as const, multiline: true }
+					]
+				: [])
+		];
+	}
+
+	function related(lead: CrmLeadDto) {
+		const q = `?customer_lead_id=${encodeURIComponent(lead.id)}`;
+		return [
+			...(canSeeOrders
+				? [
+						{
+							href: `${resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', { kind: 'orders' })}${q}`,
+							label: `Orders of ${lead.contact_name}`,
+							app: 'orders' as const
+						}
+					]
+				: []),
+			...(canSeeQuotations
+				? [
+						{
+							href: `${resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', { kind: 'quotations' })}${q}`,
+							label: `Quotations of ${lead.contact_name}`,
+							app: 'orders' as const
+						}
+					]
+				: [])
+		];
+	}
+
+	const refused = {
+		failed: 'The lead could not be updated. Try again.',
+		forbidden: 'You cannot change this lead.',
+		notFound: 'This lead is no longer available to you.'
+	};
+</script>
+
+<QueryState query={detail} noun="lead" notFound="This lead is no longer available to you.">
+	{#snippet children(lead)}
+		<div class="flex min-h-full flex-col" data-testid="lead-detail">
+			<div class="flex flex-1 flex-col gap-4 p-4">
+				<header class="flex items-start gap-3">
+					<div class="min-w-0 flex-1">
+						<h2 class="h5 truncate" data-testid="lead-name">{lead.contact_name}</h2>
+						<p class="text-muted-foreground text-meta">
+							{phoneLabel(lead.phone_e164)}{locationLabel(lead) ? ` · ${locationLabel(lead)}` : ''}
+						</p>
+					</div>
+					<Badge variant={stageVariant(lead.stage)}>{STAGE_LABEL[lead.stage]}</Badge>
+					{#if canManage}
+						<Button variant="ghost" size="sm" onclick={() => (edit = true)}>
+							<Icon icon={Edit} size="xs" /> Edit
+						</Button>
+					{/if}
+				</header>
+
+				<Stepper.Root
+					variant="stones"
+					ariaLabel="Lead stage"
+					onselect={canManage && !isTerminal(lead.stage) ? (key) => pick(lead, key) : undefined}
+				>
+					{#each stageStones(lead.stage) as stone, i (stone.key)}
+						<Stepper.Step
+							index={i + 1}
+							label={stone.label}
+							state={stone.state}
+							stepKey={stone.key}
+							last={i === stageStones(lead.stage).length - 1}
+						/>
+					{/each}
+				</Stepper.Root>
+
+				<div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+					<div class="flex items-end gap-2">
+						<div class="min-w-0 flex-1">
+							<p class="caption text-muted-foreground">Owner</p>
+							<p class="truncate text-sm font-medium" data-testid="lead-owner">
+								{lead.assignee_membership_id
+									? attributionName(owner.data ?? new Map(), lead.assignee_membership_id)
+									: 'Unassigned'}
+							</p>
+						</div>
+						{#if canAssign}
+							<Button variant="secondary" size="sm" onclick={() => (reassign = true)}>
+								<Icon icon={UserCheck} size="xs" />
+								{lead.assignee_membership_id ? 'Reassign' : 'Assign'}
+							</Button>
+						{/if}
+					</div>
+					{#if canManage && !isTerminal(lead.stage)}
+						<Select
+							label="Temperature"
+							value={lead.temperature}
+							options={TEMPERATURES.map((t) => ({ value: t, label: TEMPERATURE_LABEL[t] }))}
+							disabled={temperature.isPending}
+							onchange={(e) =>
+								temperature.mutate({
+									id: lead.id,
+									temperature: e.currentTarget.value as LeadTemperature
+								})}
+						/>
+					{:else}
+						<div>
+							<p class="caption text-muted-foreground">Temperature</p>
+							<p class="text-sm font-medium">{TEMPERATURE_LABEL[lead.temperature]}</p>
+						</div>
+					{/if}
+				</div>
+
+				<DescriptionList items={facts(lead)} />
+				<LinkedRecords label="Related records" items={related(lead)} />
+
+				<LeadActivity
+					leadId={lead.id}
+					{canManage}
+					canLogCall={canManage && !isTerminal(lead.stage)}
+					onLogCall={() => (logCall = true)}
+					onSetReminder={() => (reminder = true)}
+				/>
+			</div>
+
+			{#if canManage && !isTerminal(lead.stage)}
+				<div class="bg-card border-border sticky bottom-0 border-t px-4 py-3">
+					<ActionFooter align="between" stack="none">
+						<Button variant="ghost" onclick={() => (losing = true)}>Mark lost</Button>
+						<Button onclick={() => (logCall = true)}>
+							<Icon icon={Phone} size="sm" /> Log call
+						</Button>
+					</ActionFooter>
+				</div>
+			{/if}
+		</div>
+
+		<LogCallDialog leadId={lead.id} bind:open={logCall} onOpenChange={(o) => (logCall = o)} />
+		<ReminderDialog leadId={lead.id} bind:open={reminder} onOpenChange={(o) => (reminder = o)} />
+		<ReassignDialog leadId={lead.id} bind:open={reassign} onOpenChange={(o) => (reassign = o)} />
+		<LeadFormSheet {lead} bind:open={edit} onOpenChange={(o) => (edit = o)} />
+		<ReasonConfirmDialog
+			bind:open={losing}
+			onOpenChange={(o) => (losing = o)}
+			title="Mark {lead.contact_name} as lost"
+			description="The lead leaves the pipeline. It stays on record and can still be reassigned."
+			confirmLabel="Mark lost"
+			variant="danger"
+			reasonLabel="Why was it lost?"
+			messages={refused}
+			onConfirm={async (reason) => {
+				await lose.mutateAsync({ id: lead.id, req: { reason } });
+			}}
+		/>
+		<ConfirmDialog
+			bind:open={converting}
+			title="Convert {lead.contact_name}"
+			description="The lead is won. Quote it from Orders next."
+			confirmLabel="Convert"
+			loading={convert.isPending}
+			onConfirm={async () => {
+				await convert.mutateAsync({ id: lead.id });
+				converting = false;
+			}}
+		/>
+	{/snippet}
+</QueryState>
