@@ -26,6 +26,7 @@ import {
 import {
 	formEmailField,
 	newPasswordField,
+	optionalReasonField,
 	personNameField,
 	reasonField
 } from '#lib/api/request-schema.ts';
@@ -51,7 +52,10 @@ export const createUserRequestSchema = CreateUserRequest.extend({
 	email: formEmailField,
 	first_name: personNameField,
 	last_name: personNameField,
-	password: newPasswordField
+	password: newPasswordField,
+	// "Reports to" (ADR 0076 G4d): the form's empty choice is no manager, never an invalid id
+	manager_id: z.union([z.literal('').transform(() => undefined), z.string().uuid()]).optional(),
+	manager_reason: optionalReasonField.transform((text) => text || undefined).optional()
 }).strict();
 
 /** A creator who may not read users (`identity.users.view`) gets 201 with only the membership id. */

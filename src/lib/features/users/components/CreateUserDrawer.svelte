@@ -7,8 +7,15 @@
 	import type { z } from 'zod';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
-	import { FormSheet, TextField, PasswordField } from '#lib/components/form/index.ts';
-	import { createUserMutation } from '#lib/features/users/queries.ts';
+	import {
+		FormSheet,
+		Select,
+		TextareaField,
+		TextField,
+		PasswordField
+	} from '#lib/components/form/index.ts';
+	import { displayName } from '#lib/features/auth/view-models.ts';
+	import { createUserMutation, usersListQuery } from '#lib/features/users/queries.ts';
 	import { createUserRequestSchema } from '#lib/features/users/schemas.ts';
 	import { createUserOutcome } from '#lib/features/users/view-models.ts';
 
@@ -29,6 +36,9 @@
 	type Added = ReturnType<typeof createUserOutcome>;
 
 	const mutation = createUserMutation();
+	// Who the new member may report to: the active members. Go decides rank and depth (`manager_not_eligible`).
+	const rosterQuery = usersListQuery(() => open);
+	const managers = $derived(rosterQuery.data ?? []);
 	// the policy of the company the person is added to: the scoped company's (an operator in a tenant scope), else the
 	// caller's own, both as the server provides them
 	const hint = $derived(
@@ -49,7 +59,14 @@
 	description="Sends a sign-in to the email below. Roles can be assigned after creation."
 	submitLabel="Create user"
 	schema={createUserRequestSchema}
-	initial={() => ({ email: '', password: '', first_name: '', last_name: '' })}
+	initial={() => ({
+		email: '',
+		password: '',
+		first_name: '',
+		last_name: '',
+		manager_id: '',
+		manager_reason: ''
+	})}
 	{onSubmit}
 	closeOnSuccess={false}
 	{done}
@@ -93,6 +110,26 @@
 		<p class="caption text-muted-foreground">
 			The user will be prompted to change this on first sign-in.
 		</p>
+		<!-- ADR 0076 G4d: placed under that manager by the rules of "Reports to"; a refusal adds nobody -->
+		<Select
+			label="Reports to (optional)"
+			name="manager_id"
+			bind:value={form.values.manager_id}
+			error={form.errors.manager_id}
+			options={[
+				{ value: '', label: '— No manager —' },
+				...managers.map((m) => ({ value: m.membership_id, label: displayName(m) }))
+			]}
+		/>
+		{#if form.values.manager_id}
+			<TextareaField
+				label="Reason (optional, kept in the member's reporting history)"
+				name="manager_reason"
+				bind:value={form.values.manager_reason}
+				error={form.errors.manager_reason}
+				maxlength={500}
+			/>
+		{/if}
 	{/snippet}
 </FormSheet>
 

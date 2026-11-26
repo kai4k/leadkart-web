@@ -47,6 +47,9 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 		isPending: false,
 		isError: false
 	}),
+	directReportsQuery: () => ({ data: [], isPending: false }),
+	reportingHistoryQuery: () => ({ data: { items: [], has_more: false }, isPending: false }),
+	memberNamesQuery: () => ({ data: undefined }),
 	reactivateUserMutation: () => ({ mutate: vi.fn() }),
 	removeManagerMutation: () => ({ mutate: vi.fn(), isPending: false })
 }));

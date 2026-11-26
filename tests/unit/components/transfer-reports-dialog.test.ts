@@ -7,11 +7,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import type { QueryClient } from '@tanstack/svelte-query';
 
-const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
+const h = vi.hoisted(() => ({
+	qc: undefined as unknown as QueryClient,
+	/** What `GET /users?reports_to=` answers: the leaver's direct reports, any status. */
+	reports: [] as unknown[]
+}));
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 	(await import('../helpers/real-mutations.svelte.ts')).withRealMutations(
 		await importOriginal(),
-		() => h.qc
+		() => h.qc,
+		{
+			createQuery: (options: () => { queryKey: readonly unknown[] }) => ({
+				get data() {
+					return options().queryKey[3] && 'reports_to' in (options().queryKey[3] as object)
+						? h.reports
+						: undefined;
+				},
+				isPending: false
+			})
+		}
 	)
 );
 vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), invalidate: vi.fn() }));
@@ -64,6 +78,7 @@ const onOpenChange = vi.fn();
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	h.reports = [R1, R2];
 	h.qc = createQueryClient();
 	vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
 	target = document.body.appendChild(document.createElement('div'));

@@ -19,6 +19,7 @@
 	} from '#lib/icons/index.ts';
 	import {
 		usersListQuery,
+		leaverReportsQuery,
 		usersStatusCountsQuery,
 		reactivateUserMutation,
 		bulkUserStatusMutation
@@ -28,7 +29,8 @@
 	import { userRoleBadges, canDeactivate, bulkTargets } from '#lib/features/users/view-models.ts';
 	import {
 		directReportsOf,
-		reportsToInactiveManager
+		reportsByManager,
+		reportsToInactiveManagerIn
 	} from '#lib/features/users/view-models-lifecycle.ts';
 	import { displayName, userStatus } from '#lib/features/auth/index.ts';
 	import type { UserDto } from '#lib/features/users/types.ts';
@@ -128,6 +130,8 @@
 	const countsQuery = usersStatusCountsQuery(() => statusFilter);
 	// the manager picker offers ACTIVE members whatever the list shows (the same cache entry while Active is shown)
 	const rosterQuery = usersListQuery();
+	// who still reports to a leaver (Go's `manager=inactive`): the "Manager inactive" flag and the "Move reports" counts
+	const stuckQuery = leaverReportsQuery();
 	const rolesQuery = rolesListQuery();
 	const reactivate = reactivateUserMutation();
 	const bulkStatus = bulkUserStatusMutation();
@@ -186,6 +190,8 @@
 	const userList = $derived(listQuery.data ?? []);
 	const roleList = $derived(rolesQuery.data?.roles ?? []);
 	const roster = $derived(rosterQuery.data ?? []);
+	const stuck = $derived(stuckQuery.data ?? []);
+	const stuckByLeaver = $derived(reportsByManager(stuck));
 	const counts = $derived(countsQuery.data);
 
 	const statusOptions = $derived([
@@ -293,7 +299,7 @@
 				onSelect: () => onAction('deactivate', user)
 			});
 		// L8: a leaver who managed people. The reports keep their link until someone moves them.
-		if (may.update && user.status === 'inactive' && directReportsOf(user, roster).length > 0)
+		if (may.update && user.status === 'inactive' && stuckByLeaver.has(user.membership_id))
 			list.push({
 				id: 'transfer-reports',
 				label: 'Move reports',
@@ -344,8 +350,8 @@
 	{@const status = userStatus(user.status)}
 	<div class="cluster cluster-tight">
 		<Badge variant={status.variant} size="sm">{status.label}</Badge>
-		<!-- the roster is the active members: a manager missing from it has left (L8) -->
-		{#if reportsToInactiveManager(user, roster, true)}
+		<!-- Go lists the members under a leaver (`manager=inactive`, L8) -->
+		{#if reportsToInactiveManagerIn(user, stuck)}
 			<Badge variant="warning" size="sm">Manager inactive</Badge>
 		{/if}
 	</div>

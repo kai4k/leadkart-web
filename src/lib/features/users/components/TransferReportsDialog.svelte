@@ -5,13 +5,8 @@
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { reasonField } from '#lib/api/request-schema.ts';
 	import { displayName } from '#lib/features/auth/index.ts';
-	import { transferReportsMutation } from '../queries';
-	import {
-		directReportsOf,
-		transferSummary,
-		transferTargets,
-		type TransferSummary
-	} from '../view-models-lifecycle';
+	import { directReportsQuery, transferReportsMutation } from '../queries';
+	import { transferSummary, transferTargets, type TransferSummary } from '../view-models-lifecycle';
 	import type { UserDto } from '../types';
 
 	/**
@@ -36,7 +31,9 @@
 	// The component outlives the surface: detach the observer when it opens or closes, so a late failure toasts.
 	useResetOnChange(() => open, mutation);
 
-	const reports = $derived(user ? directReportsOf(user, roster) : []);
+	// Go's own list of who reports to the leaver, any status (`GET /users?reports_to=`), read while the dialog is open.
+	const reportsQuery = directReportsQuery(() => (open ? user?.membership_id : undefined));
+	const reports = $derived(reportsQuery.data ?? []);
 	const targets = $derived(user ? transferTargets(user, roster) : []);
 	// the default is the leaver's own manager when they are active; otherwise Go walks up to the nearest active one
 	const ownManager = $derived(
@@ -57,11 +54,15 @@
 			managerId: values.manager || undefined,
 			reason: values.reason
 		});
-		return transferSummary(result, roster);
+		return transferSummary(result, [...reports, ...roster]);
 	}
 
 	const count = $derived(
-		reports.length === 1 ? '1 person reports' : `${reports.length} people report`
+		reportsQuery.isPending
+			? 'People report'
+			: reports.length === 1
+				? '1 person reports'
+				: `${reports.length} people report`
 	);
 </script>
 

@@ -13,6 +13,7 @@
 	import {
 		userDetailQuery,
 		usersListQuery,
+		directReportsQuery,
 		reactivateUserMutation
 	} from '#lib/features/users/queries.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
@@ -41,6 +42,8 @@
 		() => true,
 		() => 'all'
 	);
+	// who reports to this member, any status (Go's `reports_to`): the "Move reports" gate for a leaver
+	const reportsQuery = directReportsQuery(() => membershipId);
 	const rolesQuery = rolesListQuery();
 
 	const user = $derived(userQuery.data ?? null);
@@ -95,7 +98,7 @@
 				onSelect: () => deactivateDialog.show()
 			});
 		// L8: a leaver who managed people. The reports keep their link until someone moves them.
-		if (may.update && member.status === 'inactive' && directReportsOf(member, userList).length > 0)
+		if (may.update && member.status === 'inactive' && (reportsQuery.data?.length ?? 0) > 0)
 			list.push({
 				id: 'transfer-reports',
 				label: 'Move reports',

@@ -10,6 +10,7 @@ import {
 	assignManager,
 	createUser
 } from '#lib/features/users/api.ts';
+import { createUserRequestSchema } from '#lib/features/users/schemas.ts';
 import {
 	attributionName,
 	historyEntries,
@@ -181,6 +182,30 @@ describe('GET /users/{id}/reporting-history', () => {
 		expect(rows[1]!.by).not.toMatch(/operator/i);
 		expect(rows[2]).toMatchObject({ summary: 'Manager removed (was New Boss)', by: 'HR Hina' });
 		expect(rows[2]!.reason).toBeUndefined();
+	});
+});
+
+describe('add member: the optional "Reports to"', () => {
+	const base = { email: 'a@b.co', password: 'Sup3rSecret!', first_name: 'A', last_name: 'B' };
+	it('a blank manager (nothing picked) is no manager_id, not an invalid one', () => {
+		const out = createUserRequestSchema.parse({ ...base, manager_id: '', manager_reason: '  ' });
+		expect(out.manager_id).toBeUndefined();
+		expect(out.manager_reason).toBeUndefined();
+	});
+	it('a picked manager and a trimmed reason go through; a reason over 500 bytes does not', () => {
+		const out = createUserRequestSchema.parse({
+			...base,
+			manager_id: U(2),
+			manager_reason: '  Joins the team '
+		});
+		expect(out).toMatchObject({ manager_id: U(2), manager_reason: 'Joins the team' });
+		expect(
+			createUserRequestSchema.safeParse({
+				...base,
+				manager_id: U(2),
+				manager_reason: 'x'.repeat(501)
+			}).success
+		).toBe(false);
 	});
 });
 

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { z } from 'zod';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { FormSheet, Select } from '#lib/components/form/index.ts';
+	import { FormSheet, Select, TextareaField } from '#lib/components/form/index.ts';
+	import { optionalReasonField } from '#lib/api/request-schema.ts';
 	import { assignManagerMutation, removeManagerMutation } from '#lib/features/users/queries.ts';
 	import type { RoleDto, UserDto } from '#lib/features/users/types.ts';
 	import { eligibleManagers } from '#lib/features/users/view-models.ts';
@@ -19,7 +20,7 @@
 
 	let { userList, roleList, open = $bindable(false), user, onOpenChange }: Props = $props();
 
-	const schema = z.object({ manager: z.string() });
+	const schema = z.object({ manager: z.string(), reason: optionalReasonField });
 
 	// Only the members Go would accept (active, strictly more senior).
 	const candidates = $derived(user ? eligibleManagers(user, userList, roleList) : []);
@@ -48,7 +49,11 @@
 		if (values.manager === (user.reports_to ?? '')) return;
 		try {
 			if (values.manager) {
-				await assignMutation.mutateAsync({ id: user.membership_id, managerId: values.manager });
+				await assignMutation.mutateAsync({
+					id: user.membership_id,
+					managerId: values.manager,
+					reason: values.reason
+				});
 			} else if (user.reports_to) {
 				await removeMutation.mutateAsync(user.membership_id);
 			}
@@ -70,7 +75,7 @@
 	description="Used by hierarchy-scoped lists (lead reports, leave approvals) and the org tree."
 	submitLabel="Save"
 	{schema}
-	initial={() => ({ manager: user?.reports_to ?? '' })}
+	initial={() => ({ manager: user?.reports_to ?? '', reason: '' })}
 	{onSubmit}
 	formId="manager-form"
 	errorLines={{
@@ -91,5 +96,14 @@
 				...candidates.map((m) => ({ value: m.membership_id, label: displayName(m) }))
 			]}
 		/>
+		{#if form.values.manager && form.values.manager !== (user?.reports_to ?? '')}
+			<TextareaField
+				label="Reason (optional, kept in the member's reporting history)"
+				name="reason"
+				bind:value={form.values.reason}
+				error={form.errors.reason}
+				maxlength={500}
+			/>
+		{/if}
 	{/snippet}
 </FormSheet>

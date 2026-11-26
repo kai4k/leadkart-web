@@ -1,0 +1,110 @@
+/**
+ * ADR 0076 L12: the member's reporting-line history, newest first. Ids read as names from one
+ * `GET /users/names` call; a change by LeadKart support says "LeadKart support" and never an operator.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+const h = vi.hoisted(() => ({
+	history: undefined as unknown,
+	names: undefined as unknown,
+	state: { isPending: false, isError: false, error: null as unknown }
+}));
+vi.mock('#lib/features/users/queries.ts', () => ({
+	reportingHistoryQuery: () => ({
+		get data() {
+			return h.history;
+		},
+		get isPending() {
+			return h.state.isPending;
+		},
+		get isError() {
+			return h.state.isError;
+		},
+		get error() {
+			return h.state.error;
+		}
+	}),
+	memberNamesQuery: () => ({
+		get data() {
+			return h.names;
+		}
+	})
+}));
+import ReportingHistory from '#lib/features/users/components/ReportingHistory.svelte';
+
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target?.remove();
+	document.body.innerHTML = '';
+});
+function open() {
+	h.state = { isPending: false, isError: false, error: null };
+	target = document.body.appendChild(document.createElement('div'));
+	component = mount(ReportingHistory, { target, props: { membershipId: U(1) } });
+	flushSync();
+}
+
+describe('ReportingHistory', () => {
+	it('lists each change with who made it and why; support is never an operator name', () => {
+		h.history = {
+			items: [
+				{
+					id: U(10),
+					manager_id: U(2),
+					previous_manager_id: U(3),
+					changed_by: U(4),
+					by_support: false,
+					reason: 'Reorg',
+					batch_id: U(50),
+					changed_at: '2026-11-25T09:00:00Z'
+				},
+				{ id: U(11), manager_id: U(2), by_support: true, changed_at: '2026-11-24T09:00:00Z' }
+			],
+			has_more: false
+		};
+		h.names = new Map([
+			[U(2), { id: U(2), display_name: 'New Boss', is_active: true }],
+			[U(3), { id: U(3), display_name: 'Old Boss', is_active: false }],
+			[U(4), { id: U(4), display_name: 'HR Hina', is_active: true }]
+		]);
+		open();
+		const text = document.body.textContent ?? '';
+		expect(text).toContain('Moved from Old Boss (left) to New Boss');
+		expect(text).toContain('By HR Hina');
+		expect(text).toContain('Reorg');
+		expect(text).toContain('part of a bulk move');
+		expect(text).toContain('Reports to New Boss');
+		expect(text).toContain('By LeadKart support');
+	});
+
+	it('a member whose line never changed gets a plain empty state', () => {
+		h.history = { items: [], has_more: false };
+		h.names = undefined;
+		open();
+		expect(document.body.textContent).toContain('No changes yet');
+	});
+
+	it('names that did not resolve never show a raw id', () => {
+		h.history = {
+			items: [
+				{
+					id: U(12),
+					manager_id: U(9),
+					by_support: false,
+					changed_by: U(8),
+					changed_at: '2026-11-24T09:00:00Z'
+				}
+			],
+			has_more: false
+		};
+		h.names = undefined;
+		open();
+		expect(document.body.textContent).not.toContain(U(9));
+		expect(document.body.textContent).toContain('Unknown member');
+	});
+});

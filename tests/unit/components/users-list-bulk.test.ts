@@ -10,7 +10,9 @@ const h = vi.hoisted(() => ({
 	// the members Go answers for a status, when a test wants them to differ
 	byStatus: {} as Record<string, unknown[]>,
 	// the status the list asked Go for, by query key
-	asked: [] as string[]
+	asked: [] as string[],
+	// what Go answers for `manager=inactive`: the members still reporting to a leaver
+	stuck: [] as unknown[]
 }));
 // Real mutation machinery (settling, toasts, invalidation) against a real QueryClient; queries
 // are replaced with fixed data.
@@ -20,15 +22,25 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 		() => h.qc,
 		{
 			createQuery: (
-				opts: () => { queryKey: readonly string[]; select?: (r: unknown) => unknown }
+				opts: () => {
+					queryKey: readonly string[];
+					select?: (r: unknown) => unknown;
+					enabled?: boolean;
+				}
 			) => {
 				const o = opts();
 				const root = o.queryKey[0];
-				if (root === 'users' && o.queryKey[1] === 'list') h.asked.push(String(o.queryKey[2]));
+				// a disabled query (the transfer dialog's, while closed) asks Go for nothing
+				if (root === 'users' && o.queryKey[1] === 'list' && o.enabled !== false)
+					h.asked.push(String(o.queryKey[2]));
 				const raw =
 					root === 'users'
 						? {
-								items: h.byStatus[String(o.queryKey[2])] ?? h.users,
+								// a read narrowed by Go's filters (`manager=inactive`: nobody is stuck under a leaver here)
+								items:
+									typeof o.queryKey[3] === 'object'
+										? h.stuck
+										: (h.byStatus[String(o.queryKey[2])] ?? h.users),
 								truncated: false,
 								counts: h.counts
 							}
@@ -113,6 +125,7 @@ beforeEach(() => {
 	h.qc = createQueryClient();
 	vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
 	h.asked = [];
+	h.stuck = [];
 	h.byStatus = {};
 	h.counts = { active: 3, inactive: 1 };
 	h.users = [user(1), user(2), user(3)];
@@ -221,6 +234,19 @@ describe('UsersList status chips (nobody is deleted: Active, Inactive, All)', ()
 		flushSync();
 		expect(buttonNamed('Deactivate')).toBeUndefined();
 		expect(buttonNamed('Reactivate')).toBeDefined();
+	});
+
+	it('"Manager inactive" marks exactly the members Go lists under manager=inactive', () => {
+		h.stuck = [{ ...user(2), reports_to: 'm9' }];
+		open();
+		const flagged = [...document.querySelectorAll('tr')].filter((r) =>
+			r.textContent?.includes('Manager inactive')
+		);
+		expect(flagged).toHaveLength(1);
+		expect(flagged[0]!.textContent).toContain('User2');
+		h.stuck = [];
+		open();
+		expect(document.body.textContent).not.toContain('Manager inactive');
 	});
 
 	it('an empty Inactive list says so, and does not offer to add a member', () => {
