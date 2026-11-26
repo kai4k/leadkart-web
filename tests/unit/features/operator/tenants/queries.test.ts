@@ -58,22 +58,20 @@ describe('tenant mutations', () => {
 				{ id: string; reason: string }
 			>;
 
-		it('the tenant it answers fills its detail; the lists are re-read (no refetch of the detail)', async () => {
+		// No query reads a tenant's detail key (the scope tree gets its tenant from a server load), so nothing is
+		// written or invalidated there: only the lists are re-read, and the answer is not cached under a dead key.
+		it('the tenant it answers is not cached under a detail key nobody reads; the lists are re-read', async () => {
 			window.history.pushState({}, '', '/operator/tenants');
-			const tenant = { id: 't1', status: 'suspended' };
-			gw.suspendTenant.mockResolvedValue(tenant);
+			gw.suspendTenant.mockResolvedValue({ id: 't1', status: 'suspended' });
 			await suspend().mutate({ id: 't1', reason: 'x' });
-			expect(h.qc.getQueryData(['tenants', 'detail', 't1'])).toEqual(tenant);
+			expect(h.qc.getQueryData(['tenants', 'detail', 't1'])).toBeUndefined();
 			expect(invalidated).toEqual([['tenants', 'list']]);
 		});
-		it('a 204 (null) re-reads the detail as well', async () => {
+		it('a 204 (null) re-reads the lists only', async () => {
 			window.history.pushState({}, '', '/operator/tenants');
 			gw.suspendTenant.mockResolvedValue(null);
 			await suspend().mutate({ id: 't1', reason: 'x' });
-			expect(invalidated).toEqual([
-				['tenants', 'list'],
-				['tenants', 'detail', 't1']
-			]);
+			expect(invalidated).toEqual([['tenants', 'list']]);
 		});
 		it('inside the scope tree the server-loaded tenant is refreshed', async () => {
 			window.history.pushState({}, '', '/operator/scope/settings');
@@ -101,9 +99,7 @@ describe('tenant mutations', () => {
 				expect(nav.refreshAll).toHaveBeenCalledTimes(1);
 				expect(invalidated).toEqual([
 					['tenants', 'list'],
-					['tenants', 'detail', 't1'],
-					['tenants', 'list'],
-					['tenants', 'detail', 't1']
+					['tenants', 'list']
 				]);
 			}
 		);

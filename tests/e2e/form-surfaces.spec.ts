@@ -221,6 +221,27 @@ test.describe('the form footers stack by their data-stack rule', () => {
 		expect(await footerFlex(dialog)).toMatchObject({ direction: 'column-reverse' });
 	});
 
+	test('a dialog footer stacks or sits in a row by its own container width (21rem), not by the viewport', async ({
+		page
+	}) => {
+		await guide(page);
+		await page.setViewportSize({ width: 700, height: 800 });
+		await page.getByRole('button', { name: 'Open form dialog' }).click();
+		const dialog = page.locator('[data-slot="dialog-content"]');
+		await expect(dialog).toBeVisible();
+		const frame = await dialog.locator('.form-footer-frame').evaluate((el) => ({
+			width: el.getBoundingClientRect().width,
+			type: getComputedStyle(el).containerType
+		}));
+		expect(frame.type).toBe('inline-size');
+		const rem = parseFloat(
+			await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)
+		);
+		expect((await footerFlex(dialog)).direction).toBe(
+			frame.width / rem >= 21 ? 'row' : 'column-reverse'
+		);
+	});
+
 	test('a phone sheet keeps one end-aligned row', async ({ page }) => {
 		await guide(page);
 		await page.setViewportSize({ width: 390, height: 844 });

@@ -1,7 +1,8 @@
 import { chromium, type FullConfig } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { SUPERADMIN_STATE, liveCredentials, ownClient, runId, signIn } from './helpers.ts';
+import { liveCredentials, ownClient, runId, signIn } from './helpers.ts';
+import { superAdminStates } from './state.ts';
 
 /**
  * Before any live spec: prove the real Go stack is up (fail fast with how to start it), then sign in once as the
@@ -39,11 +40,16 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
 	const baseURL = config.projects[0]!.use.baseURL!;
 	const browser = await chromium.launch();
 	try {
-		const context = await browser.newContext({ baseURL, extraHTTPHeaders: ownClient() });
-		const page = await context.newPage();
-		await signIn(page, email, password);
-		mkdirSync(dirname(SUPERADMIN_STATE), { recursive: true });
-		await context.storageState({ path: SUPERADMIN_STATE });
+		// one sign-in per spec file: a refresh rotates the token, and a second context holding the old copy would revoke
+		// the family (see state.ts)
+		for (const state of superAdminStates()) {
+			const context = await browser.newContext({ baseURL, extraHTTPHeaders: ownClient() });
+			const page = await context.newPage();
+			await signIn(page, email, password);
+			mkdirSync(dirname(state), { recursive: true });
+			await context.storageState({ path: state });
+			await context.close();
+		}
 	} finally {
 		await browser.close();
 	}

@@ -8,9 +8,15 @@
 
 	type InputType = Exclude<HTMLInputTypeAttribute, 'file'>;
 
+	// `bare`: no field look of its own (no trough, no ring), for an input that sits inside a wrapper that draws the
+	// field (TagInput's frame). The wrapper owns the material, so nothing has to be overridden with `!`.
+	const bareClass = 'outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed';
+
 	type Props = WithElementRef<
-		Omit<HTMLInputAttributes, 'type'> &
-			({ type: 'file'; files?: FileList | null } | { type?: InputType; files?: undefined })
+		Omit<HTMLInputAttributes, 'type'> & { bare?: boolean } & (
+				| { type: 'file'; files?: FileList | null }
+				| { type?: InputType; files?: undefined }
+			)
 	>;
 
 	let {
@@ -18,6 +24,7 @@
 		value = $bindable(),
 		type,
 		files = $bindable(),
+		bare = false,
 		class: className,
 		'data-slot': dataSlot = 'input',
 		...restProps
@@ -28,7 +35,7 @@
 	<input
 		bind:this={ref}
 		data-slot={dataSlot}
-		class={cn(fieldSurface, inputClass, className)}
+		class={cn(bare ? bareClass : fieldSurface, inputClass, className)}
 		type="file"
 		bind:files
 		bind:value
@@ -38,7 +45,7 @@
 	<input
 		bind:this={ref}
 		data-slot={dataSlot}
-		class={cn(fieldSurface, inputClass, className)}
+		class={cn(bare ? bareClass : fieldSurface, inputClass, className)}
 		{type}
 		bind:value
 		{...restProps}

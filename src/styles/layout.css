@@ -88,7 +88,9 @@
 	 * inline-size container), not the viewport. `data-stack` is the stacking choice, so a caller never fights this
 	 * layer with a utility (a utility on the same element would lose to nothing here, and win everywhere):
 	 *   column          stacks below 40rem of its container, a row from there        (default: a form in a page)
-	 *   column-reverse  primary above secondary, stacked below 40rem of the VIEWPORT   (a dialog, whose width steps by viewport)
+	 *   column-reverse  primary above secondary, stacked below 21rem of its container (a dialog: its footer is the dialog
+	 *                   less 2.5rem of padding, so the smallest dialog, sm:max-w-sm, gives 21.5rem and a row; a 390px
+	 *                   phone's gives about 19.9rem and a stack)
 	 *   none            one end-aligned row at every width                              (a sheet) */
 	.form-footer-frame {
 		container-type: inline-size;
@@ -111,7 +113,7 @@
 			justify-content: space-between;
 		}
 	}
-	@media (min-width: 40rem) {
+	@container (min-width: 21rem) {
 		.form-footer[data-stack='column-reverse'] {
 			flex-direction: row;
 			justify-content: flex-end;

@@ -184,6 +184,20 @@ describe('DataTable virtualisation', () => {
 		expect(heights[0]! + heights[1]! + rendered().length * ROW).toBe(ROW * 1000);
 	});
 
+	// N-M13: the first estimate is made before the scroller is bound, so it must read the root density, not assume the default
+	it('a compact <html data-density> sets the estimate of the rows not yet measured, from the first paint', async () => {
+		document.documentElement.dataset.density = 'compact';
+		try {
+			await render();
+			const after = parseFloat(spacers().at(-1)!.style.height);
+			// a few rows of the first-paint window were measured (at the mock's 53) before the window shrank; the rest
+			// stand at 36 each, nowhere near the 53 of the default estimate
+			expect(after).toBeLessThan((1000 - rendered().length) * 40);
+		} finally {
+			delete document.documentElement.dataset.density;
+		}
+	});
+
 	it('the spacer row spans every column, the selection and the actions columns', async () => {
 		const state = createBulkSelection<{ id: string }>();
 		await render({

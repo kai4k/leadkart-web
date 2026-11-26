@@ -62,6 +62,18 @@ describe('ActionFooter', () => {
 		expect(css).toMatch(/\.form-footer\[data-stack='column-reverse'\]/);
 	});
 
+	it('column-reverse (a dialog footer) follows its container at a dialog-sized threshold, never the viewport (N-M3)', () => {
+		const css = readFileSync('src/styles/layout.css', 'utf8');
+		const blocks = (at: string) =>
+			[...css.matchAll(new RegExp(`@${at}[^{]*\\{((?:[^{}]|\\{[^{}]*\\})*)\\}`, 'g'))].map(
+				(m) => m[0]
+			);
+		expect(blocks('media').filter((b) => b.includes("data-stack='column-reverse'"))).toEqual([]);
+		const reversed = blocks('container').filter((b) => b.includes("data-stack='column-reverse'"));
+		expect(reversed).toHaveLength(1);
+		expect(reversed[0]).toMatch(/@container\s*\(min-width:\s*21rem\)/);
+	});
+
 	it('takes extra classes without losing its own', () => {
 		render({ class: 'border-t' });
 		expect(footer()!.classList.contains('border-t')).toBe(true);

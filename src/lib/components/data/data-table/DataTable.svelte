@@ -57,8 +57,14 @@
 	// Row density is the Look and feel setting, which the root renders as `<html data-density>` and
 	// tokens.css turns into `--density-*`; the cells read those tokens. A page that passes `density`
 	// puts `data-density` on the table's own scroller, which overrides the token scope below it.
+	// Asked once, when the window is built, before the scroller is bound: so the prop, then the root, never "default".
+	// (No document on the server: the estimate there is the default, and virtua re-measures every rendered row.)
 	function isCompact(): boolean {
-		return (scroller?.closest<HTMLElement>('[data-density]')?.dataset.density ?? '') === 'compact';
+		const density =
+			densityProp ??
+			scroller?.closest<HTMLElement>('[data-density]')?.dataset.density ??
+			(typeof document === 'undefined' ? undefined : document.documentElement.dataset.density);
+		return density === 'compact';
 	}
 
 	// ---- state the table owns: client sorting, the client page, column visibility ----

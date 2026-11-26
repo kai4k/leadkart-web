@@ -26,8 +26,7 @@ import type { RegisterTenantRequest, TenantDto } from './types';
 
 const tenantsKeys = {
 	all: queryRoots.tenants,
-	list: () => [...tenantsKeys.all, 'list'] as const,
-	detail: (id: string) => [...tenantsKeys.all, 'detail', id] as const
+	list: () => [...tenantsKeys.all, 'list'] as const
 };
 
 export function tenantsListQuery() {
@@ -57,11 +56,10 @@ function lifecycleMutation<TVars extends { id: string } | string>(
 	successToast: string,
 	inlineErrors = false
 ) {
-	const idOf = (vars: TVars) => (typeof vars === 'string' ? vars : vars.id);
 	return createResourceMutation({
 		fn,
-		// ADR 0074: the answer is the tenant as GET returns it (it fills the detail) or 204 (the detail is re-read)
-		writes: (vars, tenant) => [[tenantsKeys.detail(idOf(vars)), tenant]],
+		// No query reads a tenant's detail key (the scope tree gets its tenant from a server load, refreshed below),
+		// so the answer is not cached anywhere: the lists are re-read and the scope tree reloads its server data.
 		invalidate: () => [tenantsKeys.list()],
 		successToast,
 		inlineErrors,

@@ -88,6 +88,35 @@ describe('TagInput', () => {
 		expect(tags()).toBe('');
 	});
 
+	describe('the frame owns the trough, the inner input is bare (N-M2)', () => {
+		// the frame is the input's parent (the chips and the input share it)
+		const frame = (input: HTMLInputElement) => input.parentElement!;
+		const tokens = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/);
+
+		it('the inner input draws no trough of its own and nothing carries an important modifier', () => {
+			const input = render({ disabled: true, error: 'Bad' });
+			expect(tokens(input)).not.toContain('material-trough');
+			expect(frame(input)).not.toBe(input);
+			const important = [input, frame(input)].flatMap((el) =>
+				tokens(el).filter((t) => t.endsWith('!'))
+			);
+			expect(important).toEqual([]);
+		});
+
+		it('disabled re-points the frame material instead of overriding its fill', () => {
+			const input = render({ disabled: true });
+			expect(tokens(frame(input))).toContain('[--trough:var(--muted)]');
+			expect(tokens(frame(input)).filter((t) => t.startsWith('bg-'))).toEqual([]);
+		});
+
+		it('the invalid border comes from the frame recipe alone: no second data-invalid rule', () => {
+			const input = render({ error: 'Bad' });
+			expect(frame(input).hasAttribute('data-invalid')).toBe(false);
+			expect(tokens(frame(input))).not.toContain('data-invalid:border-destructive');
+			expect(input.getAttribute('aria-invalid')).toBe('true');
+		});
+	});
+
 	it('error and hint both describe the input', () => {
 		const input = render({ error: 'Too few', hint: 'Add some' });
 		expect(input.getAttribute('aria-invalid')).toBe('true');

@@ -10,7 +10,7 @@ import {
 	type Locator,
 	type Page
 } from '@playwright/test';
-import { SUPERADMIN_STATE, ownClient, signIn } from './helpers.ts';
+import { ownClient, signIn, superAdminState, test } from './helpers.ts';
 
 /** The company the suite acts in: it is not LeadKart's own `platform` tenant, whose settings the suite never touches. */
 export const COMPANY = 'Acme Pharma';
@@ -39,7 +39,8 @@ export async function asSuperAdminInCompany(
 ): Promise<void> {
 	const context = await browser.newContext({
 		baseURL,
-		storageState: SUPERADMIN_STATE,
+		// the sign-in of the spec file that is running: no two files start from the same refresh token
+		storageState: superAdminState(test.info().file),
 		extraHTTPHeaders: ownClient()
 	});
 	try {

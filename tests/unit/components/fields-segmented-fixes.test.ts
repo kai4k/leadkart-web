@@ -12,6 +12,8 @@ import * as segmented from '#lib/components/ui/segmented/segmented.ts';
 
 const src = (p: string) => readFileSync(`src/lib/${p}`, 'utf8');
 const words = (s: string) => s.split(/\s+/);
+/** Whole class tokens of a source file: split on whitespace and on the string delimiters around a class list. */
+const classTokens = (s: string) => s.split(/[\s"`,]+/).map((t) => t.replace(/^'|'$/g, ''));
 
 describe('I-F1 the segmented toggle is a clay thumb, never the grey pressed fill', () => {
 	it('the segmented variant carries no bg-muted rule that could out-order material-clay-sm', () => {
@@ -70,14 +72,14 @@ describe('I-F2 one field look', () => {
 	it('the FilterBar trigger is a fieldControlClass and its faux checkbox is a trough', () => {
 		const s = src('components/data/FilterBar.svelte');
 		expect(s).toContain('fieldControlClass');
-		expect(s).toContain('material-trough');
+		expect(s).toContain('checkboxBox');
 		expect(s).not.toMatch(/border-input/);
 	});
 });
 
 describe('M-F2 a checked choice control drops the trough edge under its brand fill', () => {
 	it.each([
-		'components/ui/checkbox/checkbox.svelte',
+		'components/ui/checkbox/checkbox-box.ts',
 		'components/ui/radio-group/radio-group-item.svelte',
 		'components/ui/switch/switch.svelte'
 	])('%s', (file) => {
@@ -91,15 +93,43 @@ describe('M-F4 / M-F5 / M-F6 focus colour, slider width and the dark range hover
 		expect(src('components/ui/tabs/tabs-trigger.svelte')).not.toContain('ring-ring');
 	});
 	it('the vertical slider track is as thick as the horizontal one', () => {
-		expect(src('components/ui/slider/Slider.svelte')).toContain(
-			"data-[orientation='vertical']:w-1.5"
-		);
+		const tokens = classTokens(src('components/ui/slider/Slider.svelte'));
+		expect(tokens).toContain("data-[orientation='vertical']:h-full");
+		expect(tokens).toContain("data-[orientation='vertical']:w-1.5");
+		expect(tokens).toContain("data-[orientation='vertical']:flex-col");
+	});
+	it('the tab trigger keeps its focus outline colour and its disabled rules as whole tokens', () => {
+		const tokens = classTokens(src('components/ui/tabs/tabs-trigger.svelte'));
+		expect(tokens).toContain('focus-visible:outline-focus');
+		expect(tokens).toContain('disabled:pointer-events-none');
 	});
 	it('the range hover stays on primary-soft in dark mode', () => {
 		expect(src('components/ui/range-calendar/range-calendar-cell.svelte')).not.toContain(
 			'hover:bg-accent'
 		);
 	});
+});
+
+describe('N-M4 one checkbox box recipe, used by the checkbox and the FilterBar checklist', () => {
+	it('checkboxBox is a trough that fills with the brand indicator when checked and draws no shadow layer', async () => {
+		const { checkboxBox } = await import('#lib/components/ui/checkbox/checkbox-box.ts');
+		const tokens = words(checkboxBox);
+		for (const t of [
+			'material-trough',
+			'data-checked:bg-primary-indicator',
+			'data-checked:text-primary-indicator-foreground',
+			'data-checked:border-primary-indicator',
+			'data-checked:shadow-none'
+		])
+			expect(tokens).toContain(t);
+	});
+	it.each(['components/ui/checkbox/checkbox.svelte', 'components/data/FilterBar.svelte'])(
+		'%s uses it and does not retype the fill',
+		(file) => {
+			expect(src(file)).toContain('checkboxBox');
+			expect(src(file)).not.toContain('data-checked:bg-primary-indicator');
+		}
+	);
 });
 
 describe('M-F1 the date segment explains its focus: background', () => {

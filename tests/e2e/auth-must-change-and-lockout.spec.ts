@@ -29,14 +29,20 @@ const baseLoginBody = {
 	token_type: 'Bearer'
 };
 
-const baseAuthMocks = [
-	// Go refuses the saved look while the password change is pending (and the page must stay quiet about it)
-	...passwordChangePendingLookMocks(),
+/**
+ * `mustChange`: the capabilities say the password change is pending (as Go's do). Then the app must not ask for the
+ * saved look at all, so such a spec registers no look fixture and leaves it to `noUnregisteredCalls` plus an explicit
+ * check: a 403 answer would be silent and hide a regression of the skip. Without it (the default), the look answers
+ * 403 as a safety net, for the specs that go on to a signed-in page.
+ */
+const authMocks = ({ mustChange = false }: { mustChange?: boolean } = {}) => [
+	...(mustChange ? [] : passwordChangePendingLookMocks()),
 	{
 		method: 'GET' as const,
 		path: '/api/v1/auth/me/capabilities',
 		status: 200,
 		body: fakeCapabilitiesResponse({
+			must_change_password: mustChange,
 			tenant_id: TEST_TENANT_ID,
 			tenant_slug: TEST_TENANT_SLUG,
 			membership_id: TEST_MEMBERSHIP_ID,
@@ -69,6 +75,7 @@ const baseAuthMocks = [
 		body: { tenants: [fakeTenantDto({ id: TEST_TENANT_ID, slug: TEST_TENANT_SLUG })] }
 	}
 ];
+const baseAuthMocks = authMocks();
 
 test.describe('Auth — must_change_password', () => {
 	test.beforeEach(async () => {
@@ -85,7 +92,7 @@ test.describe('Auth — must_change_password', () => {
 				status: 200,
 				body: { ...baseLoginBody, must_change_password: true }
 			},
-			...baseAuthMocks
+			...authMocks({ mustChange: true })
 		]);
 
 		await page.goto('/signin');
@@ -97,6 +104,10 @@ test.describe('Auth — must_change_password', () => {
 		await expect(
 			page.getByRole('heading', { level: 1, name: /set a new password/i })
 		).toBeVisible();
+		// Go refuses the saved look while the change is pending, and the page treats that 403 as silent: so the only
+		// way to see that the app does not ask is to look at the calls themselves.
+		const calls = await listMockCalls();
+		expect(calls.filter((c) => c.path.includes('/auth/me/preferences'))).toEqual([]);
 	});
 
 	test('must-change user navigating straight to /dashboard is redirected to /must-change-password', async ({
