@@ -123,6 +123,12 @@ describe('N-M4 one checkbox box recipe, used by the checkbox and the FilterBar c
 		])
 			expect(tokens).toContain(t);
 	});
+	it('checkboxBox rounds with the radius token, not a pixel literal', async () => {
+		const { checkboxBox } = await import('#lib/components/ui/checkbox/checkbox-box.ts');
+		const tokens = words(checkboxBox);
+		expect(tokens).toContain('rounded-xs');
+		expect(tokens.filter((t) => /\[\d+px\]/.test(t))).toEqual([]);
+	});
 	it.each(['components/ui/checkbox/checkbox.svelte', 'components/data/FilterBar.svelte'])(
 		'%s uses it and does not retype the fill',
 		(file) => {

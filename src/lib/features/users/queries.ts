@@ -92,8 +92,8 @@ export function usersListTruncatedQuery(getStatus: () => UserStatusFilter = () =
 }
 
 /**
- * The members still reporting to a leaver (`GET /users?manager=inactive`): the Team list's "Manager inactive" flag and
- * its "Move reports" counts. Go decides who has left.
+ * The members still reporting to a leaver (`GET /users?manager=inactive`): the Team list's "Manager
+ * inactive" flag and its "Move reports" counts. Go decides who has left.
  */
 export function leaverReportsQuery(enabled: () => boolean = () => true) {
 	return createQuery(() => ({
@@ -159,9 +159,9 @@ export function userDetailQuery(getId: () => string) {
 /**
  * The live copy of the member a sheet was opened on. The sheet's `user` is a snapshot (a list row); this
  * reads the member's detail while the sheet is open, and every mutation here refreshes that detail, so
- * the sheet follows them without a reopen. Read fresh on each open (`staleTime: 0`; the sheets stay mounted, so opening changes the key and is no mount): a cached
- * detail older than the row the sheet opened on must not win. `member` is the detail, and the row until
- * the read lands.
+ * the sheet follows them without a reopen. Read fresh on each open (`staleTime: 0`; the sheets stay
+ * mounted, so opening changes the key and is no mount): a cached detail older than the row the sheet
+ * opened on must not win. `member` is the detail, and the row until the read lands.
  */
 export function memberDetailWhileOpen<Row extends { membership_id: string }>(
 	isOpen: () => boolean,

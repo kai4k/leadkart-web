@@ -268,9 +268,18 @@
 }
 /* Pointed at, the dock waits a beat before it comes up (Tab and the handle's press bring it at once). The handle
    rides up with the dock, so a pointer that arrives on it and presses straight away would otherwise press a dock
-   item that slid under it: the press must land on the handle, and a pointer only sweeping the edge reveals nothing. */
-:root [data-shell='dock']:hover:not(:has(:focus-visible, [aria-pressed='true'])) {
+   item that slid under it: the press must land on the handle, and a pointer only sweeping the edge reveals nothing.
+   Only a dock that hides has anything to reveal: auto-hide, or the short bottom dock (the same two conditions as
+   the tuck above), so a dock that is always up answers its hover without the wait. */
+:root[data-dock-autohide='on']
+	[data-shell='dock']:hover:not(:has(:focus-visible, [aria-pressed='true'])) {
 	transition-delay: var(--dock-reveal-delay);
+}
+@container desk (max-height: 559px) {
+	:root:not([data-dock='side'])
+		[data-shell='dock']:hover:not(:has(:focus-visible, [aria-pressed='true'])) {
+		transition-delay: var(--dock-reveal-delay);
+	}
 }
 /* kept up by its handle: it no longer slides over the content, so the content gives it its full room AND the
    handle's (the handle sits above the dock, or beside the rail, inside the band: a control at the screen's end

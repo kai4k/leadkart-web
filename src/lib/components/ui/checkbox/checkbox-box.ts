@@ -4,6 +4,6 @@
  * drift. A `data-checked` variant out-ranks the trough's fill, which a plain `bg-*` would not.
  */
 export const checkboxBox = [
-	'material-trough flex size-4 shrink-0 items-center justify-center rounded-[4px] transition-colors',
+	'material-trough flex size-4 shrink-0 items-center justify-center rounded-xs transition-colors',
 	'data-checked:border-primary-indicator data-checked:bg-primary-indicator data-checked:text-primary-indicator-foreground data-checked:shadow-none'
 ].join(' ');
