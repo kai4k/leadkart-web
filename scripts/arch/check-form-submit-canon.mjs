@@ -26,6 +26,7 @@
 import { readFileSync, globSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'svelte/compiler';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -89,42 +90,71 @@ function hasFullWidthAttr(tag) {
 	);
 }
 
-// Walk back up the source from the submit button's position, looking
-// for the nearest enclosing canonical wrapper. Search bounded by the
-// enclosing `<form>` tag — the wrapper must be inside the form, not
-// outside.
-function hasCanonicalWrapper(src, submitIndex, submitTag) {
-	if (hasFullWidthAttr(submitTag)) return true;
+const SLOT_NAMES = SLOT_WRAPPERS.map((s) => s.slice(1));
 
-	const ctxStart = Math.max(0, submitIndex - 4000);
-	const ctx = src.slice(ctxStart, submitIndex);
-	const formOpenIdx = ctx.lastIndexOf('<form');
-	const searchStart = formOpenIdx >= 0 ? formOpenIdx : 0;
-	const formCtx = ctx.slice(searchStart);
+/** Every submit button element of the parsed template, with the elements that enclose it (outermost first). */
+function submitElements(ast) {
+	const found = [];
+	const visit = (node, ancestors) => {
+		if (Array.isArray(node)) {
+			for (const n of node) visit(n, ancestors);
+			return;
+		}
+		if (!node || typeof node !== 'object') return;
+		const isElement = node.type === 'RegularElement' || node.type === 'Component';
+		if (
+			isElement &&
+			(node.name === 'button' || node.name === 'Button') &&
+			node.attributes?.some(
+				(a) =>
+					a.type === 'Attribute' &&
+					a.name === 'type' &&
+					Array.isArray(a.value) &&
+					a.value.length === 1 &&
+					a.value[0].type === 'Text' &&
+					a.value[0].data === 'submit'
+			)
+		) {
+			found.push({ node, ancestors });
+		}
+		const next = isElement || node.type === 'SvelteElement' ? [...ancestors, node] : ancestors;
+		for (const [key, value] of Object.entries(node)) {
+			if (key === 'metadata' || key === 'loc' || key === 'name_loc') continue;
+			if (value && typeof value === 'object') visit(value, next);
+		}
+	};
+	visit(ast.fragment, []);
+	return found;
+}
 
-	// (a) class attribute containing form-footer / sm:justify-end
-	const classMatches = [...formCtx.matchAll(/class=(?:["']|\{['"`])([^"'`]*)/g)];
-	for (const cm of classMatches) {
-		if (CLASS_WRAPPERS.some((c) => cm[1].includes(c))) return true;
-	}
-	// (b) class={cn(...)} composition containing one of the canon strings
-	const cnMatches = [...formCtx.matchAll(/class=\{cn\([^)]+\)\}/g)];
-	for (const m of cnMatches) {
-		if (CLASS_WRAPPERS.some((c) => m[0].includes(c))) return true;
-	}
-	// (c) <Drawer.Footer> / <Dialog.Footer> primitive slot wrapping the button
-	for (const slot of SLOT_WRAPPERS) {
-		if (formCtx.includes(slot)) return true;
-	}
-	return false;
+/**
+ * A submit button is canonical when it is full width itself, or one of the elements that ENCLOSE it, inside its
+ * form, is an `ActionFooter` / `Dialog.Footer` slot or carries `form-footer` / `sm:justify-end` in its class. Read
+ * from the parsed template, so a footer that has already been closed before the button does not count (a text
+ * search backwards from the button cannot tell an open wrapper from a closed one).
+ */
+function isCanonical(src, { node, ancestors }) {
+	if (hasFullWidthAttr(`${src.slice(node.start, node.end).split('>')[0]  }>`)) return true;
+	let upTo = ancestors.findLastIndex((a) => a.type === 'RegularElement' && a.name === 'form');
+	if (upTo < 0) upTo = -1;
+	return ancestors.slice(upTo + 1).some((a) => {
+		if (a.type === 'Component' && SLOT_NAMES.includes(a.name)) return true;
+		return (a.attributes ?? []).some(
+			(attr) =>
+				attr.type === 'Attribute' &&
+				attr.name === 'class' &&
+				CLASS_WRAPPERS.some((c) => src.slice(attr.start, attr.end).includes(c))
+		);
+	});
 }
 
 /** The submit buttons of one file's source that have no canonical wrapper: `{ line }` each (exported for the gate's own test). */
 export function violationsIn(src) {
 	if (!src.includes('<form')) return [];
-	return findSubmitButtons(src)
-		.filter((submit) => !hasCanonicalWrapper(src, submit.index, submit.tag))
-		.map((submit) => ({ line: submit.line }));
+	const ast = parse(src, { modern: true });
+	return submitElements(ast)
+		.filter((submit) => !isCanonical(src, submit))
+		.map(({ node }) => ({ line: src.slice(0, node.start).split('\n').length }));
 }
 
 function main() {

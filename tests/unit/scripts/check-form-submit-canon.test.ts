@@ -39,8 +39,38 @@ describe('check-form-submit-canon: what still fails', () => {
 			)
 		).toEqual([3]);
 	});
+	it('a submit AFTER a closed ActionFooter: the footer no longer encloses it', () => {
+		expect(
+			lines(
+				form(
+					'<ActionFooter><Button variant="ghost">Cancel</Button></ActionFooter>\n<Button type="submit">Save</Button>'
+				)
+			)
+		).toEqual([4]);
+	});
+	it('a submit after a closed .form-footer div, and after a closed Dialog.Footer', () => {
+		expect(
+			lines(form('<div class="form-footer"></div>\n<Button type="submit">Save</Button>'))
+		).toEqual([4]);
+		expect(
+			lines(form('<Dialog.Footer>x</Dialog.Footer>\n<button type="submit">Save</button>'))
+		).toEqual([4]);
+	});
+	it('a wrapper that encloses an inner element still counts: the submit in a nested div', () => {
+		expect(
+			lines(
+				form(
+					'<ActionFooter><div class="flex"><Button type="submit">Save</Button></div></ActionFooter>'
+				)
+			)
+		).toEqual([]);
+	});
+	it('a wrapper OUTSIDE the form does not count', () => {
+		const src = `<div class="form-footer"><form>\n<Button type="submit">Save</Button>\n</form></div>`;
+		expect(lines(src)).toEqual([2]);
+	});
 	it('a submit in a form that has no wrapper while another form in the file has one', () => {
-		const src = `${form('<ActionFooter><Button type="submit">A</Button></ActionFooter>')}\n${form('<Button type="submit">B</Button>')}`;
+		const src = `${form('<ActionFooter><Button type="submit">A</Button></ActionFooter>')}\n<form>\n<Button type="submit">B</Button>\n</form>`;
 		expect(violationsIn(src)).toHaveLength(1);
 	});
 });
