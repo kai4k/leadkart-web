@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
-	import { Building2, Eye, Pause, Play, Plus, Shield, Icon } from '#lib/icons/index.ts';
+	import { Building2, Eye, Plus, Settings, Shield, Icon } from '#lib/icons/index.ts';
 	import {
 		ResourceListPage,
 		RowActionsMenu,
@@ -10,13 +10,12 @@
 		type RowAction
 	} from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
-	import { activateTenantMutation, tenantsListQuery } from '../queries';
+	import { tenantsListQuery } from '../queries';
 	import { canActivate, canSuspend } from '../view-models';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/scope/index.ts';
 	import CreateTenantDrawer from './CreateTenantDrawer.svelte';
-	import SuspendDialog from './SuspendDialog.svelte';
 	import { ImpersonateModal, impersonation } from '../../impersonation';
 	import type { TenantDto } from '../types';
 	import {
@@ -36,7 +35,6 @@
 	const SEARCH_MAX = 100;
 
 	const createDialog = createDialogState();
-	const suspendDialog = createDialogState<TenantDto>();
 	const impersonateDialog = createDialogState<TenantDto>();
 	/**
 	 * Opening a tenant: the one entry (ADR 0076 P3: a reason first, except for the operator's own company). The BFF
@@ -77,7 +75,6 @@
 	const canManage = $derived(maySuspend || mayActivate);
 
 	const query = tenantsListQuery();
-	const activateMutation = activateTenantMutation();
 
 	const filtered = $derived.by(() => {
 		const all = query.data?.tenants ?? [];
@@ -123,24 +120,23 @@
 		{ id: 'legal', header: 'Legal name', accessor: (t) => t.legal_name, hideBelow: 'lg' }
 	];
 
-	/** The tenant's lifecycle menu: suspend and activate. */
+	/**
+	 * The tenant's lifecycle menu. Suspend and activate are calls into the company (`/tenants/{id}/...`), and Go asks
+	 * LeadKart staff for their reason there too (ADR 0076 P3, BFF_API_CHANGES 4m), which the BFF sends only from the
+	 * scope cookie. So the action enters the company (the reason dialog) and opens its settings, where the lifecycle
+	 * panel acts inside the scope; nothing writes into a company from outside one.
+	 */
 	function lifecycleActions(tenant: TenantDto): RowAction[] {
-		const list: RowAction[] = [];
-		if (maySuspend && canSuspend(tenant))
-			list.push({
-				id: 'suspend',
-				label: 'Suspend',
-				icon: Pause,
-				onSelect: () => suspendDialog.show(tenant)
-			});
-		if (mayActivate && canActivate(tenant))
-			list.push({
-				id: 'activate',
-				label: 'Activate',
-				icon: Play,
-				onSelect: () => activateMutation.mutate(tenant.id)
-			});
-		return list;
+		const changeable = (maySuspend && canSuspend(tenant)) || (mayActivate && canActivate(tenant));
+		if (!changeable) return [];
+		return [
+			{
+				id: 'lifecycle',
+				label: 'Manage lifecycle',
+				icon: Settings,
+				onSelect: () => enter.start(tenant, 'operator/scope/settings')
+			}
+		];
 	}
 </script>
 
@@ -255,11 +251,6 @@
 </ResourceListPage>
 
 <CreateTenantDrawer bind:open={createDialog.open} onOpenChange={createDialog.onOpenChange} />
-<SuspendDialog
-	bind:open={suspendDialog.open}
-	tenant={suspendDialog.target}
-	onOpenChange={suspendDialog.onOpenChange}
-/>
 <ImpersonateModal
 	bind:open={impersonateDialog.open}
 	tenant={impersonateDialog.target}
