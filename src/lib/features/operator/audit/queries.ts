@@ -4,14 +4,7 @@
  */
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
-import type { PlatformAccessDto } from './schemas';
-
-/** What Go filters the trail by here: a company (null for all) and `from` (inclusive) / `to` (exclusive), RFC 3339. */
-export interface PlatformAccessFilters {
-	tenant: string | null;
-	from?: string;
-	to?: string;
-}
+import type { PlatformAccessDto, PlatformAccessFilters } from './schemas';
 
 const auditKeys = {
 	all: ['platform-audit'] as const,

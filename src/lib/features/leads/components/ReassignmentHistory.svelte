@@ -9,8 +9,7 @@
 	import { Icon, UserCheck } from '#lib/icons/index.ts';
 	import type { AssignmentHistoryDto } from '../schemas';
 	import { relativeTime } from '#lib/utils/format.ts';
-	import { attributionName } from '#lib/features/users/view-models-lifecycle.ts';
-	import type { MemberName } from '#lib/features/users/schemas.ts';
+	import { attributionName, type MemberName } from '#lib/features/users/index.ts';
 
 	type Props = {
 		items: AssignmentHistoryDto[];

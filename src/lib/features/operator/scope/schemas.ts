@@ -9,8 +9,8 @@ import { composeScopeReason, isScopeReasonPurpose, SCOPE_REASON_NOTE_MAX } from 
 
 export const enterScopeFormSchema = z
 	.object({
-		purpose: z.string().refine(isScopeReasonPurpose, 'required'),
-		note: z.string().max(SCOPE_REASON_NOTE_MAX, 'too_long')
+		purpose: z.string().refine(isScopeReasonPurpose, 'form.required'),
+		note: z.string().max(SCOPE_REASON_NOTE_MAX, 'form.tooLong')
 	})
 	.superRefine((values, ctx) => {
 		if (!isScopeReasonPurpose(values.purpose) || values.note.length > SCOPE_REASON_NOTE_MAX) return;
@@ -19,14 +19,13 @@ export const enterScopeFormSchema = z
 			return;
 		}
 		const check = checkScopeReason(composeScopeReason(values.purpose, values.note));
-		if (!check.ok) {
-			ctx.addIssue({
-				code: 'custom',
-				path: ['note'],
-				message:
-					check.problem === 'invalid_characters' ? 'enterScope.errors.characters' : check.problem
-			});
-		}
+		if (check.ok) return;
+		// one literal key per problem (the catalogue check reads them): the BFF's own codes, as the form says them
+		if (check.problem === 'invalid_characters')
+			ctx.addIssue({ code: 'custom', path: ['note'], message: 'enterScope.errors.characters' });
+		else if (check.problem === 'too_long')
+			ctx.addIssue({ code: 'custom', path: ['note'], message: 'form.tooLong' });
+		else ctx.addIssue({ code: 'custom', path: ['note'], message: 'form.required' });
 	});
 
 export type EnterScopeFormValues = z.output<typeof enterScopeFormSchema>;

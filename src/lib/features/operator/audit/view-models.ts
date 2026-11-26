@@ -1,8 +1,7 @@
 /** Pure display shapes for a platform-access row. */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { dayRangeInstants, type DayRange } from '#lib/utils/day-range.ts';
-import type { PlatformAccessFilters } from './queries';
-import type { PlatformAccessDto } from './schemas';
+import type { PlatformAccessDto, PlatformAccessFilters } from './schemas';
 
 export function accessKind(kind: PlatformAccessDto['kind']): {
 	label: string;

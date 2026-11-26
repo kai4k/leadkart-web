@@ -29,7 +29,8 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 );
 vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), invalidate: vi.fn() }));
 vi.mock('#lib/api/capabilities-refresh.ts', () => ({ refreshCapabilities: vi.fn() }));
-vi.mock('#lib/features/auth/index.ts', () => ({
+vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
 	session: {
 		get capabilities() {
 			return h.capabilities;

@@ -1,7 +1,7 @@
 <!-- src/lib/features/users/components/CreateUserDrawer.svelte -->
 <script lang="ts">
 	import { passwordPolicyHint, type PolicyRules } from '#lib/utils/password-policy.ts';
-	import { session } from '#lib/features/auth/index.ts';
+	import { displayName, session } from '#lib/features/auth/index.ts';
 	import { oneShot } from '#lib/utils/one-shot.ts';
 	import { _ } from 'svelte-i18n';
 	import type { z } from 'zod';
@@ -14,7 +14,6 @@
 		TextField,
 		PasswordField
 	} from '#lib/components/form/index.ts';
-	import { displayName } from '#lib/features/auth/view-models.ts';
 	import { createUserMutation, usersListQuery } from '#lib/features/users/queries.ts';
 	import { createUserRequestSchema } from '#lib/features/users/schemas.ts';
 	import { createUserOutcome } from '#lib/features/users/view-models.ts';

@@ -61,11 +61,11 @@ describe('enterScopeFormSchema', () => {
 	});
 
 	it('a purpose is required', () => {
-		expect(issues({ purpose: '', note: 'ticket' }).purpose).toEqual(['required']);
+		expect(issues({ purpose: '', note: 'ticket' }).purpose).toEqual(['form.required']);
 	});
 
 	it('an unknown purpose is refused', () => {
-		expect(issues({ purpose: 'curiosity', note: '' }).purpose).toEqual(['required']);
+		expect(issues({ purpose: 'curiosity', note: '' }).purpose).toEqual(['form.required']);
 	});
 
 	it('"Other" needs details', () => {
@@ -77,7 +77,7 @@ describe('enterScopeFormSchema', () => {
 	it('details are capped', () => {
 		expect(
 			issues({ purpose: 'support', note: 'x'.repeat(SCOPE_REASON_NOTE_MAX + 1) }).note
-		).toEqual(['too_long']);
+		).toEqual(['form.tooLong']);
 	});
 
 	it.each(['line\nbreak', 'Prüfung', 'customer’s ticket', 'tab\there'])(
