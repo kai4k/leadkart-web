@@ -145,8 +145,10 @@ test.describe('AppFrame follows its own width', () => {
 	}) => {
 		await open(page, '?width=1200');
 		const first = region(page, 'list').locator('[data-slot="list-row"] a').first();
-		for (let i = 0; i < 20 && !(await first.evaluate((el) => el === document.activeElement)); i++)
-			await page.keyboard.press('Tab');
+		// WebKit's Tab skips links by default (Safari's "Press Tab to highlight each item" is off), so the key press
+		// only sets the keyboard modality and the link takes focus by script: :focus-visible then matches in every engine
+		await page.keyboard.press('Tab');
+		await first.focus();
 		await expect(first).toBeFocused();
 		const ring = await first.evaluate((el) => {
 			const shadow = getComputedStyle(el).boxShadow;

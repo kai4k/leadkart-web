@@ -395,7 +395,26 @@ test.describe('materials: computed styles on the built app', () => {
 			const box = page.locator('#check-normal');
 			await expect(box).toHaveAttribute('data-state', 'checked');
 			expect(await bg(box)).toBe(await resolved(page, '--primary-indicator'));
-			expect(await box.evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none');
+			// `shadow-none` empties the Tailwind shadow stack (so a focus ring still composes): it computes to a list of
+			// transparent zero layers in some engines and to `none` in others. Both draw nothing; any layer with colour fails.
+			const drawn = await box.evaluate((el) => {
+				const layers: string[] = [];
+				let depth = 0;
+				let from = 0;
+				const css = getComputedStyle(el).boxShadow;
+				for (let i = 0; i <= css.length; i++) {
+					const c = css[i];
+					if (c === '(') depth++;
+					else if (c === ')') depth--;
+					else if (i === css.length || (c === ',' && depth === 0)) {
+						layers.push(css.slice(from, i).trim());
+						from = i + 1;
+					}
+				}
+				const clear = /^(transparent|rgba\([^)]*,\s*0\)|color\([^)]*\/\s*0\))/;
+				return layers.filter((l) => l !== 'none' && l !== '' && !clear.test(l));
+			});
+			expect(drawn, 'no visible shadow layer').toEqual([]);
 		});
 
 		test('a field wrapper (TagInput) draws the focus ring on its frame when its input is focused', async ({

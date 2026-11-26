@@ -311,6 +311,24 @@ describe('DataTable keyboard in a windowed table', { timeout: 30000 }, () => {
 		);
 	});
 
+	it('keys that arrive faster than the window can render lose no step across the edge', async () => {
+		const nav = createKeyboardListNav<Row>();
+		await render({ nav });
+		rendered()[0]!.focus();
+		const steps = rendered().length + 10;
+		for (let i = 0; i < steps; i++) {
+			document.activeElement!.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })
+			);
+			// the next key lands after a microtask only: the row the last key asked for may not be rendered yet
+			await Promise.resolve();
+		}
+		await settle();
+		expect((document.activeElement as HTMLElement).getAttribute('data-row-id')).toBe(
+			`r-${steps + 1}`
+		);
+	});
+
 	it('End jumps to the last row and focuses it, Home comes back', async () => {
 		const nav = createKeyboardListNav<Row>();
 		await render({ nav });
