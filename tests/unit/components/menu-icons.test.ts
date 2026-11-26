@@ -8,13 +8,19 @@ import { describe, expect, it } from 'vitest';
 
 const MENUS = ['src/lib/layouts/UserMenu.svelte', 'src/lib/components/data/RowActionsMenu.svelte'];
 
-/** The items of each group of one menu source: split at separators and group boundaries. */
+/**
+ * The items of each group of one menu source: split at separators and group boundaries. Items a snippet draws
+ * before the menu (UserMenu's account entries, rendered by iteration) are one group of their own.
+ */
 function groups(src: string): string[][] {
 	const menu = src.slice(src.indexOf('<Dropdown.Menu'), src.indexOf('</Dropdown.Menu>'));
-	return menu
-		.split(
+	const drawnBeforeMenu = src.slice(0, src.indexOf('<Dropdown.Menu'));
+	return [
+		drawnBeforeMenu,
+		...menu.split(
 			/<Dropdown\.Separator|<\/?Dropdown\.Group|<\/?DropdownMenu\.Group|<DropdownMenu\.Separator/
 		)
+	]
 		.map((part) =>
 			[...part.matchAll(/<Dropdown\.Item[\s\S]*?<\/Dropdown\.Item>/g)].map((m) => m[0])
 		)
