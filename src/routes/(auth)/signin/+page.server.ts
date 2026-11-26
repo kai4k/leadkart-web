@@ -6,7 +6,7 @@
  *
  * Three post-submit branches (per ADR 0053, unchanged):
  *   1. 200 with must_change_password=true → redirect to /must-change-password
- *   2. 200 with must_change_password=false → redirect to /dashboard (or ?next=)
+ *   2. 200 with must_change_password=false → redirect to /home (or ?next=)
  *   3. 423 locked → return fail() with `retryAfterSeconds` so the form
  *      renders a countdown; 429 and 503 service_busy → the same countdown in
  *      their own words; any other 401 → one uniform invalid-credentials
@@ -123,7 +123,7 @@ export const actions: Actions = {
 
 		const next = safeRedirectPath(url.searchParams.get('next'), url.origin);
 		const target = tokens.must_change_password
-			? next === '/dashboard'
+			? next === '/home'
 				? '/must-change-password'
 				: `/must-change-password?next=${encodeURIComponent(next)}`
 			: next;

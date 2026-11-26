@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import type * as ScopeModule from '#lib/server/scope.ts';
 
 const loadCapabilities = vi.hoisted(() => vi.fn());
@@ -351,5 +352,56 @@ describe("POST /api/operator/scope: the operator's own company needs no reason",
 		const res = await post({ body: { slug: OWN.slug } });
 		expect(res.status).toBe(400);
 		expect(setOperatorScope).not.toHaveBeenCalled();
+	});
+});
+
+/**
+ * setOperatorScope refuses to sign in two ways: Go's tenant fails the scope schema (a ZodError), or
+ * the caller's access token does not match the context (no person to bind to, or a reasonless entry
+ * into a company the token does not name). Both fail closed with the same 502; the log line says
+ * which, and never carries a value (no tenant, no reason, no error message).
+ */
+describe('POST /api/operator/scope: a scope the cookie code refuses to sign', () => {
+	const logged = (spy: { mock: { calls: unknown[][] } }) => JSON.stringify(spy.mock.calls);
+
+	beforeEach(() => {
+		loadCapabilities.mockResolvedValue(PLATFORM);
+		goFetch.mockResolvedValue(Response.json({ tenants: [TENANT] }));
+	});
+
+	it('a tenant that fails the scope schema: "shape mismatch" with the paths only', async () => {
+		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		setOperatorScope.mockImplementationOnce(() => {
+			throw new z.ZodError([{ code: 'custom', path: ['display_name'], message: 'Too long' }]);
+		});
+		expect(await json(await post())).toMatchObject({
+			status: 502,
+			body: { error: 'tenant_lookup_failed' }
+		});
+		expect(spy).toHaveBeenCalledExactlyOnceWith('[operator-scope] tenant lookup shape mismatch', [
+			'display_name'
+		]);
+		expect(logged(spy)).not.toContain('4412');
+		spy.mockRestore();
+	});
+
+	it('the signed-in caller does not match the context: its own line, no fields, no values', async () => {
+		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		setOperatorScope.mockImplementationOnce(() => {
+			throw new Error("only the caller's own company is entered without a reason");
+		});
+		expect(await json(await post())).toMatchObject({
+			status: 502,
+			body: { error: 'tenant_lookup_failed' }
+		});
+		expect(spy).toHaveBeenCalledExactlyOnceWith(
+			'[operator-scope] scope cookie not signed: the signed-in caller does not match the context'
+		);
+		const text = logged(spy);
+		expect(text).not.toContain('shape mismatch');
+		for (const value of ['4412', TENANT.id, TENANT.slug, TENANT.display_name, 'own company']) {
+			expect(text).not.toContain(value);
+		}
+		spy.mockRestore();
 	});
 });

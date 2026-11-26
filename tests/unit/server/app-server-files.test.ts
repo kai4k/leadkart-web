@@ -261,9 +261,19 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
  */
 const UNGUARDED_REVIEWED: Record<string, string> = {
 	'+layout.server.ts': 'a3aa6cf586cade7fa9c7c830',
-	'+page.server.ts': 'd584880de3ad98cfcd66b155',
-	'(app)/+layout.server.ts': 'c348bde0597e9584bdde65b1',
-	'(auth)/signin/+page.server.ts': '37083561ec26b6efe76316a5',
+	// /home review (2026-11-26, pinned batch): the signed-in target is /home (the route /dashboard
+	// became); one cookie read (the access cookie), assertRefreshReachable, no Go call, no cookie set.
+	// Re-read in full.
+	'+page.server.ts': '5dd762f941d0cd22c2839d05',
+	// Comment-only review (2026-11-26, pinned batch, N-M9): the capabilities comment now says
+	// "another 4xx" redirects and 429/5xx is thrown 503. No code, import, call or cookie changed.
+	// Re-read in full.
+	'(app)/+layout.server.ts': '96709b3024ffadd9a35d9c8f',
+	// /home review (2026-11-26, pinned batch): a forced change with no ?next= (safeRedirectPath's
+	// /home fallback) goes to the bare /must-change-password. Go call unchanged (the one login via
+	// goAuthFetch); cookies unchanged (establishSession on success, takeSigninNotice in the load).
+	// Re-read in full.
+	'(auth)/signin/+page.server.ts': '313429bd54233fd141817959',
 	'(auth)/forgot-password/+page.server.ts': '234d7157d19409c9ddf6ad3b',
 	'(auth)/reset-password/+page.server.ts': '7dc42171f7e675b737865207',
 	'(dev)/+layout.server.ts': '27bb3985dd4fd968ce81e3f9',
@@ -279,7 +289,11 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// else right after it); own signs reason null into the same lk_op_tenant cookie (flags unchanged).
 	// Go calls unchanged (capabilities + the one unscoped slug lookup); DELETE unchanged; nothing logs
 	// the reason; nothing in the body or headers decides "own". Re-read in full.
-	'api/operator/scope/+server.ts': '08bb7293fcd77b6d044294eb'
+	// Log review (2026-11-26, pinned batch, g4 Minor 14): when setOperatorScope refuses, a ZodError
+	// still logs "tenant lookup shape mismatch" with the paths; any other refusal (the token and the
+	// context disagree) logs its own fixed line with no fields and no error message. Same 502, nothing
+	// signed; no new import, call or cookie; the reason is still never logged. Re-read in full.
+	'api/operator/scope/+server.ts': '22d6156c6cc702d7901cd3e3'
 };
 
 /**
