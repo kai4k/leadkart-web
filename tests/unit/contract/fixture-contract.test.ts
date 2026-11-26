@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { endpoints } from '#lib/api/generated/openapi-zod.ts';
 import {
+	PENDING_PIN,
 	SPEC_OVERRIDES,
 	UNVALIDATED_PATHS,
 	assertFixtures,
@@ -340,6 +342,61 @@ describe('fake builders send what Go sends', () => {
 		])
 			expect(t, k).not.toHaveProperty(k);
 		expect(fakeTenantDto({ gst_number: '27AAAPL1234C1Z1' }).gst_number).toBe('27AAAPL1234C1Z1');
+	});
+});
+
+// ADR 0076 Phase A routes the pinned generated contract predates (TODO(g4-pin): delete with the entries).
+describe('routes pending the next contract pin', () => {
+	const ROW = {
+		id: '00000000-0000-4000-8000-0000000000a1',
+		kind: 'read',
+		operator_person_id: '00000000-0000-4000-8000-0000000000b1',
+		tenant_id: '00000000-0000-4000-8000-0000000000c1',
+		method: 'GET',
+		route: 'GET /api/v1/users/{userId}',
+		status: 200,
+		reason: 'Support ticket',
+		occurred_at: '2026-11-26T09:00:00Z',
+		duration_ms: 4
+	};
+	const audit = (body: unknown, status = 200) =>
+		fx({ method: 'GET', path: '/api/v1/platform/audit/access', status, body });
+	const transfer = (body: unknown, status = 200) =>
+		fx({ method: 'POST', path: '/api/v1/users/m1/reports/transfer', status, body });
+
+	it('accepts what Go documents for the platform-access trail', () => {
+		expect(validateFixture(audit({ entries: [ROW], has_more: false }))).toBeNull();
+	});
+	it('refuses a trail row without its reason (Go always sends one)', () => {
+		const { reason: _r, ...bad } = ROW;
+		expect(validateFixture(audit({ entries: [bad], has_more: false }))).not.toBeNull();
+	});
+	it('accepts the reports-transfer answer and refuses an unknown skipped code', () => {
+		expect(
+			validateFixture(
+				transfer({ moved: ['a'], skipped: [{ user_id: 'b', code: 'insufficient_rank' }] })
+			)
+		).toBeNull();
+		expect(
+			validateFixture(transfer({ moved: [], skipped: [{ user_id: 'b', code: 'made_up' }] }))
+		).not.toBeNull();
+	});
+	it('still refuses a route nobody documents', () => {
+		expect(
+			validateFixture(
+				fx({ method: 'GET', path: '/api/v1/platform/audit/other', status: 200, body: {} })
+			)
+		).toContain('not a route');
+	});
+	it('every pending route is absent from the generated contract (a re-pin must delete its entry)', () => {
+		for (const e of PENDING_PIN) {
+			expect(
+				endpoints.some(
+					(g) => g.method === e.method && g.path.replace(/:(\w+)/g, '{$1}') === e.path
+				),
+				`${e.method} ${e.path} is in the generated contract now: delete it from PENDING_PIN`
+			).toBe(false);
+		}
 	});
 });
 

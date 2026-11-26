@@ -171,13 +171,59 @@ function errorStatusError(candidates: GeneratedEndpoint[], status: number): stri
 	return `the Go route does not document a ${status} (it documents ${[...new Set(documented)].join(' / ')})`;
 }
 
+/**
+ * Routes leadkart-go ADR 0076 Phase A added (branch feat/g4a-hierarchy-foundation, api/openapi.yaml) that the
+ * pinned generated contract predates. Their response shapes are copied STRICTLY from that spec, so a fixture is
+ * still held to what Go sends; they are NOT the web's own schemas. A route is listed only while the generated
+ * contract lacks it (fixture-contract.test.ts fails when a re-pin makes an entry redundant).
+ * TODO(g4-pin): delete this list when SOURCE.json moves to a commit that has these routes.
+ */
+export const PENDING_PIN: readonly GeneratedEndpoint[] = [
+	{
+		method: 'get',
+		path: '/api/v1/platform/audit/access',
+		response: z.object({
+			entries: z.array(
+				z.object({
+					id: z.string().uuid(),
+					kind: z.enum(['read', 'write']),
+					operator_person_id: z.string().uuid(),
+					tenant_id: z.string().uuid(),
+					method: z.string(),
+					route: z.string(),
+					path_ids: z.record(z.string(), z.string()).optional(),
+					status: z.number().int(),
+					reason: z.string(),
+					occurred_at: z.string(),
+					duration_ms: z.number().int()
+				})
+			),
+			has_more: z.boolean(),
+			next_cursor: z.string().optional()
+		})
+	},
+	{
+		method: 'post',
+		path: '/api/v1/users/{userId}/reports/transfer',
+		response: z.object({
+			moved: z.array(z.string()),
+			skipped: z.array(
+				z.object({
+					user_id: z.string(),
+					code: z.enum(['manager_not_eligible', 'insufficient_rank', 'forbidden'])
+				})
+			)
+		})
+	}
+];
+
 /** Endpoints whose method and path template match a concrete (or `{}`-templated) path. */
 function matching(method: string, path: string, prefix = false): GeneratedEndpoint[] {
 	const segs = normalizePath(path).split('/');
 	const m = method.toLowerCase();
 	// `ANY`: the scan could not tell the verb (a path built away from its call). Too little is known to let a literal
 	// segment stand in for an id: `products/export` is not `products/{productId}`.
-	return endpoints.filter(
+	return [...endpoints, ...PENDING_PIN].filter(
 		(e) =>
 			(m === 'any' || e.method === m) &&
 			segmentsMatch(segs, normalizePath(e.path).split('/'), prefix, m === 'any')
