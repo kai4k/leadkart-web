@@ -6,7 +6,7 @@
 	import { session } from '#lib/features/auth/index.ts';
 	import { getPreferences, type Preferences } from '#lib/features/preferences/index.ts';
 	import { getShellContext } from './shell-context.svelte.ts';
-	import { ACCOUNT_ENTRIES } from './account-entries.ts';
+	import { ACCOUNT_ENTRIES, isLinkEntry, type AccountEntry } from './account-entries.ts';
 
 	/**
 	 * UserMenu: the user pill (monogram + first name) and its menu. Composes the `Dropdown` primitive
@@ -32,6 +32,9 @@
 		{ value: 'bottom', label: 'customizer.dock.bottom' },
 		{ value: 'side', label: 'customizer.dock.side' }
 	] as const;
+	// the entries read in list order: the links sit above the quick settings, the actions below them
+	const LINKS = ACCOUNT_ENTRIES.filter(isLinkEntry);
+	const ACTIONS = ACCOUNT_ENTRIES.filter((entry) => !isLinkEntry(entry));
 
 	/** The email's local part: "ravi.kumar@acme.test" -> "ravi.kumar". */
 	const local = $derived(session.principal?.email?.split('@')[0] ?? '');
@@ -43,6 +46,26 @@
 		return word.charAt(0).toUpperCase() + word.slice(1);
 	});
 </script>
+
+{#snippet account(entry: AccountEntry)}
+	{@const variant = entry.danger ? 'danger' : 'default'}
+	{#if isLinkEntry(entry)}
+		<!-- a real link: open-in-new-tab works, and the leave guard sees a `link` navigation -->
+		<Dropdown.Item {variant}>
+			{#snippet child({ props })}
+				<a {...props} href={entry.href()}>
+					<Icon icon={entry.icon} size="sm" />
+					{$_(entry.labelKey)}
+				</a>
+			{/snippet}
+		</Dropdown.Item>
+	{:else}
+		<Dropdown.Item {variant} onSelect={() => entry.run(shell, pill)}>
+			<Icon icon={entry.icon} size="sm" />
+			{$_(entry.labelKey)}
+		</Dropdown.Item>
+	{/if}
+{/snippet}
 
 <Dropdown.Root>
 	<Dropdown.Trigger
@@ -59,15 +82,9 @@
 			<p class="truncate text-sm font-medium">{session.principal?.email ?? '—'}</p>
 		</div>
 
-		<!-- a real link: open-in-new-tab works, and the leave guard sees a `link` navigation -->
-		<Dropdown.Item variant={ACCOUNT_ENTRIES.account.danger ? 'danger' : 'default'}>
-			{#snippet child({ props })}
-				<a {...props} href={ACCOUNT_ENTRIES.account.href()}>
-					<Icon icon={ACCOUNT_ENTRIES.account.icon} size="sm" />
-					{$_(ACCOUNT_ENTRIES.account.labelKey)}
-				</a>
-			{/snippet}
-		</Dropdown.Item>
+		{#each LINKS as entry (entry.key)}
+			{@render account(entry)}
+		{/each}
 
 		<Dropdown.Separator />
 		<!-- the GroupHeading INSIDE the RadioGroup names that radio group for assistive tech (a bare Label does not) -->
@@ -91,21 +108,12 @@
 			{/each}
 		</Dropdown.RadioGroup>
 
-		<Dropdown.Item
-			variant={ACCOUNT_ENTRIES.lookAndFeel.danger ? 'danger' : 'default'}
-			onSelect={() => ACCOUNT_ENTRIES.lookAndFeel.run(shell, pill)}
-		>
-			<Icon icon={ACCOUNT_ENTRIES.lookAndFeel.icon} size="sm" />
-			{$_(ACCOUNT_ENTRIES.lookAndFeel.labelKey)}
-		</Dropdown.Item>
-
-		<Dropdown.Separator />
-		<Dropdown.Item
-			variant={ACCOUNT_ENTRIES.signOut.danger ? 'danger' : 'default'}
-			onSelect={() => ACCOUNT_ENTRIES.signOut.run(shell, pill)}
-		>
-			<Icon icon={ACCOUNT_ENTRIES.signOut.icon} size="sm" />
-			{$_(ACCOUNT_ENTRIES.signOut.labelKey)}
-		</Dropdown.Item>
+		{#each ACTIONS as entry (entry.key)}
+			<!-- a destructive entry is set apart from the rest -->
+			{#if entry.danger}
+				<Dropdown.Separator />
+			{/if}
+			{@render account(entry)}
+		{/each}
 	</Dropdown.Menu>
 </Dropdown.Root>

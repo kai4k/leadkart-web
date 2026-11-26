@@ -4,6 +4,8 @@
  * never cut, and the bulk bar taking the bar's place while rows are selected. Its look (phone-only, safe areas, label size, blur budget) is tests/e2e/tabbar.spec.ts.
  */
 import { flushSync, mount, tick, unmount } from 'svelte';
+import { get } from 'svelte/store';
+import { _ } from 'svelte-i18n';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ResolvedPathname } from '$app/types';
 import { APPS, appHref, visibleApps, visibleCreates, type AppKey } from '#lib/config/nav.ts';
@@ -319,32 +321,27 @@ describe('More', () => {
 });
 
 describe('the More sheet account rows', () => {
-	it('danger styling comes from the account entry flag, not from the sheet', async () => {
+	it('the sheet renders every account entry, in list order, styled by its own flag', async () => {
 		const { ACCOUNT_ENTRIES } = await import('#lib/layouts/account-entries.ts');
-		const danger = async () => {
-			if (component) unmount(component);
-			document.body.innerHTML = '';
-			target = document.body.appendChild(document.createElement('div'));
-			render({ apps: pick('home', 'settings') });
-			moreButton()!.click();
-			flushSync();
-			await tick();
-			const sheet = document.body.querySelector('[data-slot="sheet-content"]')!;
-			const isDanger = (text: string) =>
-				[...sheet.querySelectorAll<HTMLElement>('a, button')]
-					.find((e) => e.textContent?.includes(text))!
-					.classList.contains('text-destructive');
-			return { signOut: isDanger('Sign out'), lookAndFeel: isDanger('Look and feel') };
-		};
-		expect(await danger()).toEqual({ signOut: true, lookAndFeel: false });
-		ACCOUNT_ENTRIES.signOut.danger = false;
-		ACCOUNT_ENTRIES.lookAndFeel.danger = true;
-		try {
-			expect(await danger()).toEqual({ signOut: false, lookAndFeel: true });
-		} finally {
-			ACCOUNT_ENTRIES.signOut.danger = true;
-			ACCOUNT_ENTRIES.lookAndFeel.danger = undefined;
-		}
+		render({ apps: pick('home', 'settings') });
+		moreButton()!.click();
+		flushSync();
+		await tick();
+		const account = document.body.querySelector('[data-slot="sheet-content"] section')!;
+		const rendered = [...account.querySelectorAll<HTMLElement>('a, button')].map((e) => ({
+			label: e.textContent?.trim(),
+			danger: e.classList.contains('text-destructive')
+		}));
+		const expected = ACCOUNT_ENTRIES.map((entry) => ({
+			label: get(_)(entry.labelKey),
+			danger: entry.danger === true
+		}));
+		expect(rendered).toEqual(expected);
+		expect(expected.map((e) => e.label)).toEqual([
+			'Account & Security',
+			'Look and feel…',
+			'Sign out'
+		]);
 	});
 });
 
