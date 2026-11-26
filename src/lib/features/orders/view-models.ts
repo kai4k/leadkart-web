@@ -7,7 +7,16 @@
  * predicates, money formatting, totals computation, and the
  * price-band check derived from a batch's `sale_rate`.
  */
+import { NotFoundError } from '#lib/api/errors.ts';
 import type { CreateOrderItem, OrderDto, OrderListItem, OrderState, OrderStatus } from './schemas';
+
+/**
+ * Why an order detail did not load. An order outside the caller's lead scope answers 404, exactly as one
+ * that does not exist (ADR 0075): that is the not-found state, not an error. Anything else is a fault.
+ */
+export function orderDetailProblem(error: unknown): 'not_found' | 'failed' {
+	return error instanceof NotFoundError ? 'not_found' : 'failed';
+}
 
 // ── Status badge mapping ─────────────────────────────────────────────
 

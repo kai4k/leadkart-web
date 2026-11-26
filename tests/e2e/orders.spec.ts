@@ -346,6 +346,29 @@ test.describe('Orders — detail page', () => {
 		await expect(page.getByTestId('action-approve')).toBeVisible();
 	});
 
+	test('an order outside the caller’s lead scope (Go answers 404, as for one that does not exist) is the not-found state, not an error', async ({
+		page
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/orders/${ORDER_DRAFT}`,
+				status: 404,
+				body: { error: 'order_not_found' }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/${ORDER_DRAFT}/*`,
+				status: 404,
+				body: { error: 'order_not_found' }
+			}
+		]);
+		await page.goto(`/orders/${ORDER_DRAFT}`);
+		await expect(page.getByText('Order not found')).toBeVisible();
+		await expect(page.getByText("Couldn't load this order")).toHaveCount(0);
+	});
+
 	test('deep link ?tab=payments preselects the Payments tab', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
 		const draft = makeOrder({ id: ORDER_DRAFT, status: 'quotation_draft' });

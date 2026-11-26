@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { NetworkError, NotFoundError, ServerError } from '#lib/api/errors.ts';
 import {
 	canApprove,
+	orderDetailProblem,
 	canCancel,
 	canComplete,
 	canConfirm,
@@ -430,5 +432,16 @@ describe('totalPaid / outstandingBalance', () => {
 			payments: [makePayment({ amount: 200 })]
 		});
 		expect(outstandingBalance(o)).toBe(0);
+	});
+});
+
+describe('orderDetailProblem: out of scope is a missing order, a fault is a fault (ADR 0075)', () => {
+	it('a 404 (no such order, or one outside the caller’s lead scope: Go answers both alike) is not_found', () => {
+		expect(orderDetailProblem(new NotFoundError('/api/v1/orders/orders/x'))).toBe('not_found');
+	});
+	it('anything else is a load failure, never "not found"', () => {
+		expect(orderDetailProblem(new ServerError(500, null))).toBe('failed');
+		expect(orderDetailProblem(new NetworkError(new Error('down')))).toBe('failed');
+		expect(orderDetailProblem(null)).toBe('failed');
 	});
 });
