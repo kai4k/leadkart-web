@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { listPlatformAccess } from '#lib/features/operator/audit/api.ts';
 import { platformAccessSchema } from '#lib/features/operator/audit/schemas.ts';
 import {
+	accessFilters,
 	accessKind,
 	accessOutcome,
 	routeSummary
@@ -99,5 +100,18 @@ describe('view model', () => {
 	it('shows the route pattern without the verb and API prefix', () => {
 		expect(routeSummary('GET /api/v1/users/{userId}')).toBe('/users/{userId}');
 		expect(routeSummary('/weird')).toBe('/weird');
+	});
+
+	it('the filters Go takes: the company, and the picked days as [from, to)', () => {
+		expect(accessFilters('', { start: '', end: '' })).toEqual({
+			tenant: null,
+			from: undefined,
+			to: undefined
+		});
+		expect(accessFilters('t1', { start: '2026-11-10', end: '2026-11-12' })).toEqual({
+			tenant: 't1',
+			from: new Date(2026, 10, 10).toISOString(),
+			to: new Date(2026, 10, 13).toISOString()
+		});
 	});
 });

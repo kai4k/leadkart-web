@@ -38,6 +38,22 @@ describe('audit gateway: the tenant feed', () => {
 		);
 	});
 
+	it('narrows by actor (a membership id), from and to (ADR 0076 A3)', async () => {
+		const ACTOR = '55555555-5555-4555-8555-555555555555';
+		const fetchMock = answer({ events: [], has_more: false });
+		await listTenantActivity(TENANT, {
+			actor: ACTOR,
+			from: '2026-11-01T00:00:00.000Z',
+			to: '2026-12-01T00:00:00.000Z'
+		});
+		const url = new URL(String(fetchMock.mock.calls[0]![0]), 'http://x');
+		expect(Object.fromEntries(url.searchParams)).toEqual({
+			actor: ACTOR,
+			from: '2026-11-01T00:00:00.000Z',
+			to: '2026-12-01T00:00:00.000Z'
+		});
+	});
+
 	it("maps Go's page (events, has_more, next_cursor) to the timeline's entries", async () => {
 		answer({ events: [EVENT], has_more: true, next_cursor: 'next' });
 		expect(await listTenantActivity(TENANT)).toEqual({

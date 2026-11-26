@@ -14,6 +14,7 @@ import { createUserRequestSchema } from '#lib/features/users/schemas.ts';
 import {
 	attributionName,
 	historyEntries,
+	memberFilterOptions,
 	reportsByManager,
 	reportsToInactiveManagerIn
 } from '#lib/features/users/view-models-lifecycle.ts';
@@ -83,6 +84,19 @@ describe('stuck reports (the leaver screen)', () => {
 		const stuck = [a, b] as never[];
 		expect(reportsToInactiveManagerIn(a as never, stuck)).toBe(true);
 		expect(reportsToInactiveManagerIn(c as never, stuck)).toBe(false);
+	});
+});
+
+describe('memberFilterOptions (the audit "who did it" picker)', () => {
+	it('lists everyone, a member who has left reads "(left)" and still has a trail', () => {
+		const opts = memberFilterOptions([
+			member(1),
+			member(2, { status: 'inactive', first_name: 'Ravi' })
+		] as never[]);
+		expect(opts).toEqual([
+			{ value: U(1), label: 'First1 Last' },
+			{ value: U(2), label: 'Ravi Last (left)' }
+		]);
 	});
 });
 

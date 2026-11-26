@@ -28,9 +28,9 @@ const h = vi.hoisted(() => ({
 	lastTenant: null as string | null | undefined
 }));
 vi.mock('#lib/features/operator/audit/queries.ts', () => ({
-	platformAccessInfiniteQuery: (getTenant: () => string | null) => ({
+	platformAccessInfiniteQuery: (getFilters: () => { tenant: string | null }) => ({
 		get items() {
-			h.lastTenant = getTenant();
+			h.lastTenant = getFilters().tenant;
 			return h.items;
 		},
 		query: { isPending: false, isError: false, error: null, refetch: vi.fn() },

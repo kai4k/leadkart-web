@@ -39,6 +39,16 @@ export function attributionName(
 	return n.is_active ? n.display_name : `${n.display_name} (left)`;
 }
 
+/** Every member as a pick-list row, a member who has left read "(left)": the "who did it" filter of an audit trail. */
+export function memberFilterOptions(
+	roster: ReadonlyArray<UserDto>
+): Array<{ value: string; label: string }> {
+	return roster.map((u) => ({
+		value: u.membership_id,
+		label: u.status === 'inactive' ? `${displayName(u)} (left)` : displayName(u)
+	}));
+}
+
 export interface HistoryEntry {
 	id: string;
 	summary: string;
@@ -55,7 +65,9 @@ export function historyNameIds(changes: ReadonlyArray<ReportingChange>): string[
 	return [
 		...new Set(
 			changes.flatMap((c) =>
-				[c.previous_manager_id, c.manager_id, c.changed_by].filter((id): id is string => Boolean(id))
+				[c.previous_manager_id, c.manager_id, c.changed_by].filter((id): id is string =>
+					Boolean(id)
+				)
 			)
 		)
 	];

@@ -2,7 +2,8 @@
 	import { _ } from 'svelte-i18n';
 	import { Badge, EmptyState } from '#lib/components/ui/index.ts';
 	import { ClipboardList } from '#lib/icons/index.ts';
-	import { Select, type SelectOption } from '#lib/components/form/index.ts';
+	import { DateRangePicker, Select, type SelectOption } from '#lib/components/form/index.ts';
+	import type { DayRange } from '#lib/utils/day-range.ts';
 	import {
 		IdChip,
 		ResourceListPage,
@@ -13,7 +14,7 @@
 	import { tenantsListQuery } from '#lib/features/operator/tenants/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
 	import { platformAccessInfiniteQuery } from '../queries';
-	import { accessKind, accessOutcome, routeSummary } from '../view-models';
+	import { accessFilters, accessKind, accessOutcome, routeSummary } from '../view-models';
 	import type { PlatformAccessDto } from '../schemas';
 
 	/**
@@ -23,9 +24,10 @@
 	 */
 	let tenant = $state('');
 	let kind = $state<'read' | 'write' | null>(null);
+	let range = $state<DayRange>({ start: '', end: '' });
 
 	const tenants = tenantsListQuery();
-	const list = platformAccessInfiniteQuery(() => tenant || null);
+	const list = platformAccessInfiniteQuery(() => accessFilters(tenant, range));
 
 	const tenantName = $derived(
 		new Map((tenants.data?.tenants ?? []).map((t) => [t.id, t.display_name]))
@@ -88,9 +90,11 @@
 {#snippet empty()}
 	<EmptyState
 		icon={ClipboardList}
-		title={tenant || kind ? 'Nothing matches' : 'No platform access yet'}
-		description={tenant || kind
-			? 'Try another company or kind.'
+		title={tenant || kind || range.start || range.end
+			? 'Nothing matches'
+			: 'No platform access yet'}
+		description={tenant || kind || range.start || range.end
+			? 'Try another company, kind or dates.'
 			: 'Every entry into a company by LeadKart staff appears here.'}
 	/>
 {/snippet}
@@ -113,6 +117,7 @@
 			options={tenantOptions}
 			bind:value={tenant}
 		/>
+		<DateRangePicker label="When" bind:valueString={range} />
 	</div>
 {/snippet}
 

@@ -1,5 +1,7 @@
 /** Pure display shapes for a platform-access row. */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { dayRangeInstants, type DayRange } from '#lib/utils/day-range.ts';
+import type { PlatformAccessFilters } from './queries';
 import type { PlatformAccessDto } from './schemas';
 
 export function accessKind(kind: PlatformAccessDto['kind']): {
@@ -9,6 +11,11 @@ export function accessKind(kind: PlatformAccessDto['kind']): {
 	return kind === 'write'
 		? { label: 'Write', variant: 'warning' }
 		: { label: 'Read', variant: 'neutral' };
+}
+
+/** The trail's filters as Go takes them: the company (null for all) and the picked days as `[from, to)`. */
+export function accessFilters(tenant: string, range: DayRange): PlatformAccessFilters {
+	return { tenant: tenant || null, ...dayRangeInstants(range) };
 }
 
 /** What the company's answer was: the HTTP status, coloured by class. */
