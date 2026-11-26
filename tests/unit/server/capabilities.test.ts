@@ -39,6 +39,14 @@ describe('loadCapabilities failures', () => {
 		expect(cancel).toHaveBeenCalledTimes(1);
 	});
 
+	// nothing needs the cancel's outcome: a rejection is not a reason to turn "sign in again" into "try again"
+	it.each([401, 403])('a cancel that rejects does not change what Go said (%i)', async (status) => {
+		const cancel = vi.fn(() => Promise.reject(new Error('stream already errored')));
+		goFetch.mockResolvedValueOnce({ ok: false, status, body: { cancel } });
+		await expect(loadCapabilities({} as never)).resolves.toBeNull();
+		expect(cancel).toHaveBeenCalledTimes(1);
+	});
+
 	it.each([401, 403])('still means "no usable capabilities" when Go says %i', async (status) => {
 		goFetch.mockResolvedValueOnce({ ok: false, status });
 		await expect(loadCapabilities({} as never)).resolves.toBeNull();

@@ -53,6 +53,9 @@ export type RefreshResult =
 const GRACE_MS = 10_000;
 const inflight = new Map<string, Promise<RefreshResult>>();
 
+/** What the refresh bookkeeping is keyed by: the hash of a refresh token, never the token. */
+const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex');
+
 /** Which of the three names the rejection carries. Only a name from the list leaves here, never Go's text. */
 async function rejectionOf(resp: Response): Promise<RefreshRejection> {
 	const body: unknown = await resp.json().catch(() => null);
@@ -81,7 +84,7 @@ export function refreshTokens(
 	refresh: string,
 	fetchFn: typeof fetch = fetch
 ): Promise<RefreshResult> {
-	const key = createHash('sha256').update(refresh).digest('hex');
+	const key = hashOf(refresh);
 	const existing = inflight.get(key);
 	if (existing) return existing;
 
@@ -110,8 +113,6 @@ export function refreshTokens(
 const ENDED_MS = 60_000;
 const ENDED_MAX = 1_000;
 const ended = new Map<string, { until: number; notice: SigninNotice }>();
-
-const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex');
 
 function rememberEnded(token: string, notice: SigninNotice): void {
 	const now = Date.now();

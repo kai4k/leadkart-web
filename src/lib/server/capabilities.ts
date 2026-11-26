@@ -34,8 +34,9 @@ export async function loadCapabilities(cookies: Cookies): Promise<Capabilities |
 		});
 		// 429 (Go's per-client rate limit) and 5xx say nothing about the session: "try again", never a sign-in bounce.
 		if (!resp.ok) {
-			// the body is never read: cancel it, or the connection is held until garbage collection
-			await resp.body?.cancel();
+			// the body is never read: cancel it, or the connection is held until garbage collection.
+			// Nothing waits for it, and a cancel that fails must not change what Go said.
+			void resp.body?.cancel().catch(() => {});
 			if (resp.status === 429 || resp.status >= 500)
 				throw error(503, 'Service temporarily unavailable');
 			return null;
