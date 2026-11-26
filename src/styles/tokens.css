@@ -269,10 +269,20 @@
 	   tokens only, so a component that reads them follows the preference with no rule of its own. */
 	--density-row: 3rem;
 	--density-pad: 1rem;
+	--density-cell-py: 0.875rem;
 }
-:root[data-density='compact'] {
+/* `:root[…]` is the preference; a bare `[data-density]` is a component's local override (a table
+   whose page passes `density`), so `default` also restores the comfortable values inside a compact root. */
+:root[data-density='compact'],
+[data-density='compact'] {
 	--density-row: 2.25rem;
 	--density-pad: 0.625rem;
+	--density-cell-py: 0.5rem;
+}
+[data-density='default'] {
+	--density-row: 3rem;
+	--density-pad: 1rem;
+	--density-cell-py: 0.875rem;
 }
 /* no press squish, no lift, no cross-fade; the transition and animation durations are zeroed in base.css */
 @media (prefers-reduced-motion: reduce) {

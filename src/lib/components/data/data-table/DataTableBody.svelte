@@ -20,7 +20,7 @@
 	import { cn } from '#lib/utils/cn.ts';
 	import type { KeyboardListNav } from '#lib/hooks/index.ts';
 	import { hideBelowClass } from './columns.ts';
-	import type { DataTableColumn, DataTableProps, Density } from './types.ts';
+	import type { DataTableColumn, DataTableProps } from './types.ts';
 	import type { RowWindow } from './row-window.svelte.ts';
 
 	type Props = {
@@ -32,7 +32,6 @@
 		selection?: DataTableProps<T>['selection'];
 		rowHref?: (row: T) => string;
 		rowActions?: DataTableProps<T>['rowActions'];
-		density: Density;
 		win: RowWindow;
 		nav?: KeyboardListNav<T>;
 		/** Rows before the first shown one (a client page), for `aria-rowindex`. */
@@ -46,7 +45,6 @@
 		selection,
 		rowHref,
 		rowActions,
-		density,
 		win,
 		nav,
 		rowOffset = 0
@@ -364,7 +362,7 @@
 		}}
 	>
 		{#if selection}
-			<Table.Cell class={cn('w-10 px-3', density === 'compact' ? 'py-2' : 'py-3.5')}>
+			<Table.Cell class="py-(--density-cell-py) w-10 px-3">
 				<Checkbox
 					class="size-6"
 					data-row-select
@@ -377,8 +375,7 @@
 		{#each columns as col (col.id)}
 			<Table.Cell
 				class={cn(
-					'px-3',
-					density === 'compact' ? 'py-2' : 'py-3.5',
+					'py-(--density-cell-py) px-3',
 					col.align === 'end' && 'text-end',
 					hideBelowClass(col),
 					col.class
@@ -398,7 +395,7 @@
 			</Table.Cell>
 		{/each}
 		{#if rowActions}
-			<Table.Cell class={cn('w-10 px-3 text-end', density === 'compact' ? 'py-2' : 'py-3.5')}>
+			<Table.Cell class="py-(--density-cell-py) w-10 px-3 text-end">
 				{@render rowActions(row)}
 			</Table.Cell>
 		{/if}
