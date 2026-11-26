@@ -92,8 +92,8 @@
 	class={cn(
 		'material-tray rounded-card flex w-72 min-w-72 flex-col gap-2 p-2 transition-colors',
 		'snap-start',
-		// the tray's fill is a utility of its own: the drop highlight has to out-rank it
-		'data-[drag-over=true]:bg-primary-soft!',
+		// the drop highlight re-points the material's own fill variable: no `!important` to out-rank it
+		'data-[drag-over=true]:[--tray:var(--primary-soft)]',
 		className
 	)}
 	role="listitem"
