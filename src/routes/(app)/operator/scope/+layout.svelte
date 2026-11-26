@@ -20,7 +20,7 @@
 	]);
 
 	// The tabs are the nav config's "Tenant context" section, filtered by the operator's own
-	// platform.* permissions — the same entries the sidebar lists in tenant context.
+	// platform.* permissions — the same entries the dock lists in tenant context.
 	const tabs = $derived(
 		(visibleNav(session.capabilities, true).find((s) => s.id === 'tenantContext')?.items ?? []).map(
 			(t) => ({ href: t.href, label: $_(`nav.items.${t.key}`), icon: NAV_ICONS[t.key] })

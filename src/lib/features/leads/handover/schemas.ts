@@ -6,13 +6,12 @@ import type { z } from 'zod';
 import {
 	type BulkAssignLeadsRequest,
 	BulkAssignLeadsResponse,
-	CrmLeadDto,
+	type CrmLeadDto,
 	HandoverSummaryResponse,
 	ListLeadsResponse
 } from '#lib/api/generated/index.ts';
 
-export const handoverLeadSchema = CrmLeadDto;
-export type HandoverLead = z.output<typeof handoverLeadSchema>;
+export type HandoverLead = z.output<typeof CrmLeadDto>;
 export const handoverPageSchema = ListLeadsResponse;
 
 /**

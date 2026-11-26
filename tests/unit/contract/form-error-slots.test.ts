@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { sourceFiles } from '../helpers/source-files.ts';
 
 /**
  * Every named control of a form a server can answer with field errors must have a place to show one.
@@ -31,14 +32,8 @@ const EXEMPT: Record<string, string> = {
 		'dev-only styleguide demo: the sheet posts nowhere, no server answers it'
 };
 
-function walk(dir: string, out: string[] = []): string[] {
-	for (const entry of readdirSync(dir)) {
-		const p = join(dir, entry);
-		if (statSync(p).isDirectory()) walk(p, out);
-		else if (p.endsWith('.svelte') && !p.endsWith('.stories.svelte')) out.push(p);
-	}
-	return out;
-}
+const svelteSources = (dir: string) =>
+	sourceFiles(dir, { match: /\.svelte$/, skipFile: /\.stories\.svelte$/ });
 
 /** The opening tags of `<Name ... >`, braces and quotes respected. */
 function openingTags(source: string, names: string[]): { name: string; tag: string }[] {
@@ -114,7 +109,7 @@ describe('the slot check itself rejects a wrong key', () => {
 });
 
 describe('every named control of a form has an error slot', () => {
-	const files = walk(ROOT).filter((f) => SURFACES.test(readFileSync(f, 'utf8')));
+	const files = svelteSources(ROOT).filter((f) => SURFACES.test(readFileSync(f, 'utf8')));
 
 	it('finds the form callers', () => {
 		expect(files.length).toBeGreaterThanOrEqual(14);

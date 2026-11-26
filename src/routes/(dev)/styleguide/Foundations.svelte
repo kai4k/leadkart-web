@@ -6,6 +6,7 @@
 	 */
 	import { getPreferences, PREFERENCE_VALUES } from '#lib/features/preferences/index.ts';
 	import { Icon, Plus } from '#lib/icons/index.ts';
+	import CatalogueSection from './CatalogueSection.svelte';
 
 	const prefs = getPreferences();
 
@@ -70,8 +71,7 @@
 	const labelClass = 'text-muted-foreground text-center font-mono text-xs';
 </script>
 
-<section aria-labelledby="foundations-heading" class="stack stack-loose">
-	<h2 id="foundations-heading" class="h2">Foundations</h2>
+<CatalogueSection id="foundations" title="Foundations">
 	<p class="body-sm text-muted-foreground">
 		Palette and mode below drive the real preferences store: pick one and the whole app re-skins.
 		Every chip is a token name; hover for the CSS variable.
@@ -268,4 +268,4 @@
 			</button>
 		{/each}
 	</div>
-</section>
+</CatalogueSection>

@@ -1,18 +1,29 @@
 /**
- * Shared by every live spec (tests/live): credentials, the one sign-in, the per-run id, and the fixture that
- * collects what the browser saw. See playwright.live.config.ts for how the suite runs.
+ * Shared by every live spec (tests/live): credentials, each file's sign-in, the per-run id, and the fixtures that
+ * collect what the browser saw and keep the saved session current. See playwright.live.config.ts for how the suite runs.
  */
-import { expect, test as base, type Page, type Response } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import {
+	expect,
+	test as base,
+	type BrowserContext,
+	type Page,
+	type Response
+} from '@playwright/test';
+import { keepLatestState } from './session.ts';
+import { superAdminState } from './state.ts';
 import {
 	classifyResponse,
+	cleanup,
 	clientAddress,
 	unexpected,
 	type Allowed4xx,
 	type Diagnostics
 } from './diagnostics.ts';
 
-/** Where global setup keeps the bootstrap Super Admin's cookies, one file per spec file (gitignored). */
-export { superAdminState } from './state.ts';
+/** Where the bootstrap Super Admin's cookies are kept, one file per spec file (gitignored). */
+export { superAdminState };
 
 /** The bootstrap Super Admin. Never locked, deactivated or given another password by this suite. */
 export function liveCredentials(): { email: string; password: string } {
@@ -59,12 +70,30 @@ export function expectClean(d: Diagnostics, opts: { allow4xx?: readonly Allowed4
 	});
 }
 
-export const test = base.extend<{ diag: Diagnostics }>({
+/**
+ * Hand a context's cookies back to the saved session it started from (a refresh rotated the token: the next context
+ * of the file must not present the old one). Best effort: a failure is reported and never fails the test.
+ */
+export const keepSession = (context: BrowserContext, state: unknown): Promise<void> =>
+	cleanup('the saved Super Admin session (the next context may start from an old token)', () =>
+		keepLatestState(context, state)
+	);
+
+export const test = base.extend<{ diag: Diagnostics; savedSession: void }>({
 	// every test's browser is its own client for Go's per-address rate limit
 	// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a function uses from its first parameter
 	extraHTTPHeaders: async ({}, use) => {
 		await use(ownClient());
 	},
+	// A test that starts from a saved session hands its cookies back when it ends: a refresh rotated the token, and the
+	// next context of the file must start from the newest one, not present the old copy (see session.ts).
+	savedSession: [
+		async ({ context, storageState }, use) => {
+			await use();
+			await keepSession(context, storageState);
+		},
+		{ auto: true }
+	],
 	diag: [
 		async ({ page }, use) => {
 			const d: Diagnostics = { consoleErrors: [], pageErrors: [], api4xx: [], api5xx: [] };
@@ -81,5 +110,35 @@ export const test = base.extend<{ diag: Diagnostics }>({
 		{ auto: true }
 	]
 });
+
+/**
+ * The Super Admin signs in ONCE at the start of this spec file, through the real form, and the cookies are saved for
+ * the file's own contexts (`superAdminState`). Files share nothing: a refresh rotates the refresh token, and a second
+ * context holding an older copy would be read as reuse, which revokes the whole family. Global teardown signs the last
+ * saved session out. Call it before the file's own `beforeAll`, which may already need the session.
+ */
+export function superAdminSessionFor(specFile: string): void {
+	const state = superAdminState(specFile);
+	test.beforeAll(async ({ browser }, testInfo) => {
+		const context = await browser.newContext({
+			baseURL: testInfo.project.use.baseURL,
+			extraHTTPHeaders: ownClient()
+		});
+		try {
+			const { email, password } = liveCredentials();
+			await signIn(await context.newPage(), email, password);
+			mkdirSync(dirname(state), { recursive: true });
+			await context.storageState({ path: state });
+		} finally {
+			await context.close();
+		}
+	});
+}
+
+/** A spec file whose tests all start signed in as the Super Admin: its own sign-in, and its tests start from it. */
+export function signedInAsSuperAdmin(specFile: string): void {
+	superAdminSessionFor(specFile);
+	test.use({ storageState: superAdminState(specFile) });
+}
 
 export { expect };

@@ -29,6 +29,16 @@ describe('layouts.css: one structure, one placement', () => {
 			expect(code, gone).not.toContain(gone);
 	});
 
+	it('the dock waits to come up only where it can hide: auto-hide, or the short bottom dock', () => {
+		const selectors = [
+			...code.matchAll(/([^{}]+)\{\s*transition-delay:\s*var\(--dock-reveal-delay\)/g)
+		].map((m) => m[1].trim());
+		expect(selectors).toHaveLength(2);
+		// a dock that never hides has nothing to reveal: no delay on its hover transitions
+		for (const selector of selectors)
+			expect(selector, selector).toMatch(/data-dock-autohide='on'|:not\(\[data-dock='side'\]\)/);
+	});
+
 	it('places the screen once: the bar band is its inset-block-start, the dock band its inset-block-end', () => {
 		const rules = code.match(/\[data-shell='desk'\] > \[data-shell='screen'\]\s*\{[^}]*\}/g) ?? [];
 		expect(rules).toHaveLength(1);

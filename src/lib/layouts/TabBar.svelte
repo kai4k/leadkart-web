@@ -28,7 +28,7 @@
 	import { session } from '#lib/features/auth/index.ts';
 	import { getShellBottomSlot } from './shell-bottom-slot.svelte.ts';
 	import { getShellContext } from './shell-context.svelte.ts';
-	import { ACCOUNT_ENTRIES } from './account-entries.ts';
+	import { ACCOUNT_ENTRIES, isLinkEntry, type ActionEntry } from './account-entries.ts';
 	import { FORCED_CURRENT_CUE } from './current-cue.ts';
 	import NewMenu from './NewMenu.svelte';
 	import { tabLayout } from './tab-bar.ts';
@@ -95,7 +95,7 @@
 	const email = $derived(session.principal?.email ?? '');
 
 	/** An account entry that runs something: the sheet closes first, the entry gets the More button back. */
-	function run(entry: { run: (s: typeof shell, returnTo: HTMLElement | null) => void }): void {
+	function run(entry: ActionEntry): void {
 		moreOpen = false;
 		entry.run(shell, moreButton);
 	}
@@ -195,30 +195,27 @@
 							<span class="font-medium text-foreground">{email}</span>
 						</p>
 					{/if}
-					<a
-						href={ACCOUNT_ENTRIES.account.href()}
-						onclick={() => (moreOpen = false)}
-						class={[ROW, ACCOUNT_ENTRIES.account.danger && DANGER]}
-					>
-						<Icon icon={ACCOUNT_ENTRIES.account.icon} size="sm" />
-						{$_(ACCOUNT_ENTRIES.account.labelKey)}
-					</a>
-					<button
-						type="button"
-						class={[ROW, ACCOUNT_ENTRIES.lookAndFeel.danger && DANGER]}
-						onclick={() => run(ACCOUNT_ENTRIES.lookAndFeel)}
-					>
-						<Icon icon={ACCOUNT_ENTRIES.lookAndFeel.icon} size="sm" />
-						{$_(ACCOUNT_ENTRIES.lookAndFeel.labelKey)}
-					</button>
-					<button
-						type="button"
-						class={[ROW, ACCOUNT_ENTRIES.signOut.danger && DANGER]}
-						onclick={() => run(ACCOUNT_ENTRIES.signOut)}
-					>
-						<Icon icon={ACCOUNT_ENTRIES.signOut.icon} size="sm" />
-						{$_(ACCOUNT_ENTRIES.signOut.labelKey)}
-					</button>
+					{#each ACCOUNT_ENTRIES as entry (entry.key)}
+						{#if isLinkEntry(entry)}
+							<a
+								href={entry.href()}
+								onclick={() => (moreOpen = false)}
+								class={[ROW, entry.danger && DANGER]}
+							>
+								<Icon icon={entry.icon} size="sm" />
+								{$_(entry.labelKey)}
+							</a>
+						{:else}
+							<button
+								type="button"
+								class={[ROW, entry.danger && DANGER]}
+								onclick={() => run(entry)}
+							>
+								<Icon icon={entry.icon} size="sm" />
+								{$_(entry.labelKey)}
+							</button>
+						{/if}
+					{/each}
 				</section>
 			</div>
 		</Sheet.Body>

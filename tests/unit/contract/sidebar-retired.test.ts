@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { MATERIAL_LAYERS, PAIRS } from '../../../scripts/arch/check-token-contrast.mjs';
+import { sourceFiles } from '../helpers/source-files.ts';
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -36,6 +37,31 @@ describe('the retired sidebar surfaces are gone', () => {
 		for (const gone of ['hnav', 'sidebar-desktop', 'sidebar-mobile'])
 			expect(layers).not.toContain(gone);
 		expect(src('scripts/arch/check-token-contrast.mjs')).not.toMatch(/sidebar/i);
+	});
+
+	// what stays on purpose: the stored preference key a returning browser may still hold (cleaned up by
+	// `legacy.ts`) and the record of the retirement itself (and of the normaliser's z table)
+	const KEPT = new Set([
+		'src/lib/features/preferences/legacy.ts',
+		'src/lib/components/ui/CUSTOMIZATIONS.md'
+	]);
+
+	it('no comment in src still describes a sidebar the app does not have', () => {
+		const mentions = sourceFiles('src', { match: /\.(ts|svelte|css|md)$/, skipDir: ['generated'] })
+			.map((file) => file.replaceAll('\\', '/'))
+			.filter((file) => !KEPT.has(file) && /sidebar/i.test(src(file)));
+		expect(mentions).toEqual([]);
+	});
+
+	it('CUSTOMIZATIONS.md counts the material utilities cn() really groups and names no sidebar one', () => {
+		const group = /material: \[([^\]]+)\]\s*\}/.exec(src('src/lib/utils/cn.ts'))?.[1] ?? '';
+		const names = [...group.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]);
+		const NUMBER_WORDS = ['', '', '', '', '', '', '', '', 'eight', 'nine', 'ten', 'eleven'];
+		const doc = src('src/lib/components/ui/CUSTOMIZATIONS.md');
+		expect(doc).toContain(
+			`the ${NUMBER_WORDS[names.length]} material utilities (${names.join(', ')})`
+		);
+		expect(doc).not.toMatch(/material-sidebar/);
 	});
 
 	it('every surface that still exists keeps its gate layer', () => {

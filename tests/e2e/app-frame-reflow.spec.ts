@@ -140,6 +140,28 @@ test.describe('AppFrame follows its own width', () => {
 		expect(list.y + list.height).toBeLessThanOrEqual(footer.y + LAYOUT_UNIT);
 	});
 
+	test('a form footer inside a narrow pane stacks by the pane, not by the viewport', async ({
+		page
+	}) => {
+		// a 1280 px viewport (a viewport rule at 40rem would say "row") and a two-pane frame whose list pane is far
+		// narrower than 40rem: the footer asks its own container, so it stacks
+		await open(page, '?width=800&paneFooter=1', { width: 1280, height: 800 });
+		const footer = page.getByTestId('pane-footer');
+		await expect(footer).toBeVisible();
+		const m = await footer.evaluate((el) => ({
+			viewport: window.innerWidth,
+			frame: el.parentElement!.getBoundingClientRect().width,
+			direction: getComputedStyle(el).flexDirection,
+			rem: parseFloat(getComputedStyle(document.documentElement).fontSize)
+		}));
+		expect(
+			m.viewport / m.rem,
+			'the viewport is where the old rule says row'
+		).toBeGreaterThanOrEqual(40);
+		expect(m.frame / m.rem, 'the pane is where the container rule says column').toBeLessThan(40);
+		expect(m.direction).toBe('column');
+	});
+
 	test('a focused first list row shows its whole ring: the pane does not clip it', async ({
 		page
 	}) => {

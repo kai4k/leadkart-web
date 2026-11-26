@@ -7,6 +7,7 @@
 	 *   ?width=<px>              the box's own width (default: the page's); the steps follow the BOX, not the viewport
 	 *   ?detail=open             one-pane mode starts with the record open (the sheet)
 	 *   ?views=<n>               how many section-nav items (3 to 6; more than 4 collapse to a popover when narrow)
+	 *   ?paneFooter=1            a form footer INSIDE the list pane (the stack follows the pane, not the viewport)
 	 */
 	import { page } from '$app/state';
 	import { ListRow, LinkedRecords, WidgetGrid } from '#lib/components/data/index.ts';
@@ -18,6 +19,7 @@
 
 	const width = $derived(Number(page.url.searchParams.get('width')) || undefined);
 	const section = $derived(page.url.searchParams.get('section') ?? 'frame');
+	const paneFooter = $derived(page.url.searchParams.get('paneFooter') === '1');
 	let detailOpen = $state(page.url.searchParams.get('detail') === 'open');
 
 	const allViews = [
@@ -86,6 +88,12 @@
 						<Button variant="secondary" size="sm" onclick={() => (detailOpen = true)}>
 							Open order
 						</Button>
+						{#if paneFooter}
+							<ActionFooter data-testid="pane-footer">
+								<Button variant="secondary">Cancel</Button>
+								<Button>Save</Button>
+							</ActionFooter>
+						{/if}
 					{/snippet}
 					{#snippet detail()}<p class="p-4">Order detail</p>{/snippet}
 					{#snippet footer()}

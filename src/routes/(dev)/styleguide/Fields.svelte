@@ -24,6 +24,7 @@
 	import * as Field from '#lib/components/ui/field/index.ts';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.ts';
+	import CatalogueSection, { row } from './CatalogueSection.svelte';
 
 	const states = ['normal', 'invalid', 'disabled'] as const;
 	type State = (typeof states)[number];
@@ -82,18 +83,7 @@
 	});
 </script>
 
-{#snippet row(title: string, note: string | null = null)}
-	<div class="stack stack-tight">
-		<h3 class="h4">{title}</h3>
-		{#if note}<p class="caption text-muted-foreground">{note}</p>{/if}
-	</div>
-{/snippet}
-
-<section
-	aria-labelledby="fields-heading"
-	class="stack stack-loose rounded-xl border border-border bg-card p-6"
->
-	<h2 id="fields-heading" class="h2">Fields</h2>
+<CatalogueSection id="fields" title="Fields" panel>
 	<p class="body-base text-muted-foreground">
 		Each field in its normal, invalid and disabled state. Static demo content, no API calls.
 	</p>
@@ -310,4 +300,4 @@
 			/>
 		{/each}
 	</div>
-</section>
+</CatalogueSection>

@@ -4,6 +4,8 @@
  * the caller may use), the bell slot and the user pill. Mounted on the contexts AppShell gives it.
  */
 import { flushSync, mount, tick, unmount } from 'svelte';
+import { get } from 'svelte/store';
+import { _ } from 'svelte-i18n';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installMatchMedia } from '../helpers/match-media.ts';
 import { caps, OWNER, SALES_EXECUTIVE } from '../../support/go-personas.ts';
@@ -126,6 +128,14 @@ describe('New', () => {
 		}
 	});
 });
+
+/** Opens the user menu and waits for its items (no fixed sleep). */
+async function openUserMenu(): Promise<void> {
+	const trigger = target.querySelector<HTMLElement>('[aria-label="User menu"]')!;
+	trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+	await vi.waitFor(() => expect(document.querySelector('[role="menuitem"]')).not.toBeNull());
+	flushSync();
+}
 
 function unmountAndReset() {
 	if (component) unmount(component);
@@ -268,10 +278,7 @@ describe('search, bell and user', () => {
 
 	it('each radio group of the user menu is named by its own heading', async () => {
 		await render();
-		const trigger = target.querySelector<HTMLElement>('[aria-label="User menu"]')!;
-		trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-		await new Promise((r) => setTimeout(r, 30));
-		flushSync();
+		await openUserMenu();
 		const groups = [
 			...document.querySelectorAll('[role="group"][data-slot="dropdown-menu-radio-group"]')
 		];
@@ -293,10 +300,7 @@ describe('search, bell and user', () => {
 
 	it('"Look and feel…" is in the user menu and asks the shell for the dialog', async () => {
 		const shell = await render();
-		const trigger = target.querySelector<HTMLElement>('[aria-label="User menu"]')!;
-		trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-		await new Promise((r) => setTimeout(r, 30));
-		flushSync();
+		await openUserMenu();
 		const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) =>
 			e.textContent?.includes('Look and feel')
 		);
@@ -307,31 +311,24 @@ describe('search, bell and user', () => {
 		expect(shell.lookAndFeelOpen).toBe(true);
 	});
 
-	it('danger styling comes from the account entry flag, not from the menu', async () => {
+	it('the menu renders every account entry, in list order, styled by its own flag', async () => {
 		const { ACCOUNT_ENTRIES } = await import('#lib/layouts/account-entries.ts');
-		const variants = async () => {
-			await render();
-			const trigger = target.querySelector<HTMLElement>('[aria-label="User menu"]')!;
-			trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-			await new Promise((r) => setTimeout(r, 30));
-			flushSync();
-			const variant = (text: string) =>
-				[...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-					.find((e) => e.textContent?.includes(text))
-					?.getAttribute('data-variant');
-			const out = { signOut: variant('Sign out'), lookAndFeel: variant('Look and feel') };
-			unmountAndReset();
-			return out;
-		};
-		expect(await variants()).toEqual({ signOut: 'destructive', lookAndFeel: 'default' });
-		ACCOUNT_ENTRIES.signOut.danger = false;
-		ACCOUNT_ENTRIES.lookAndFeel.danger = true;
-		try {
-			expect(await variants()).toEqual({ signOut: 'default', lookAndFeel: 'destructive' });
-		} finally {
-			ACCOUNT_ENTRIES.signOut.danger = true;
-			ACCOUNT_ENTRIES.lookAndFeel.danger = undefined;
-		}
+		await render();
+		await openUserMenu();
+		const rendered = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((e) => ({
+			label: e.textContent?.trim(),
+			variant: e.getAttribute('data-variant')
+		}));
+		const expected = ACCOUNT_ENTRIES.map((entry) => ({
+			label: get(_)(entry.labelKey),
+			variant: entry.danger ? 'destructive' : 'default'
+		}));
+		expect(rendered).toEqual(expected);
+		expect(expected.map((e) => e.label)).toEqual([
+			'Account & Security',
+			'Look and feel…',
+			'Sign out'
+		]);
 	});
 
 	it('every icon-only control has an accessible name', async () => {

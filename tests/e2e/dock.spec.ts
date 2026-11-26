@@ -37,6 +37,17 @@ const box = async (l: Locator): Promise<Box> => {
 	return b;
 };
 
+/**
+ * The pointer leaves the dock and the dock slides away (auto-hide, or tucked on a short desk): the slide has begun
+ * (the dock carries a transform) and has finished (no animation of it is still running). No fixed sleep.
+ */
+async function parkPointerAndWaitForHide(page: Page) {
+	await page.mouse.move(5, 5);
+	const dock = page.locator('[data-shell="dock"]');
+	await expect(dock).not.toHaveCSS('transform', 'none');
+	await dock.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+}
+
 /** Tab until focus is inside the dock (and keyboard-visible); at most 20 presses. */
 async function tabIntoDock(page: Page) {
 	for (let i = 0; i < 20; i++) {
@@ -199,8 +210,7 @@ test.describe('dock', () => {
 			});
 			const screen = page.locator('[data-shell="screen"]');
 			const handle = page.getByRole('button', { name: 'Keep the dock in view' });
-			await page.mouse.move(5, 5);
-			await page.waitForTimeout(400);
+			await parkPointerAndWaitForHide(page);
 			const small = await box(screen);
 			await handle.click();
 			await page.mouse.move(5, 5);
@@ -223,8 +233,7 @@ test.describe('dock', () => {
 		}) => {
 			await open(page, '?app=leads', { prefs, size: { width: 1280, height } });
 			const handle = page.getByRole('button', { name: 'Keep the dock in view' });
-			await page.mouse.move(5, 5);
-			await page.waitForTimeout(400);
+			await parkPointerAndWaitForHide(page);
 			const b = await box(handle);
 			const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
 			await page.mouse.move(x, y);

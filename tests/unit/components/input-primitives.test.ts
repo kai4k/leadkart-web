@@ -7,6 +7,7 @@ import Input from '#lib/components/ui/input/input.svelte';
 import TextField from '#lib/components/form/TextField.svelte';
 import PasswordField from '#lib/components/form/PasswordField.svelte';
 import FileDropZone from '#lib/components/form/FileDropZone.svelte';
+import { fieldBare, fieldSurface } from '#lib/components/ui/field/field-surface.ts';
 import { TEXT_FORMATS } from '#lib/utils/indian-formats.ts';
 
 let target: HTMLElement;
@@ -187,7 +188,12 @@ describe('TagInput never loses what was typed', () => {
 		render(Input, { bare: true });
 		const cls = (target.querySelector('input')!.getAttribute('class') ?? '').split(/\s+/);
 		expect(cls).not.toContain('material-trough');
-		expect(cls).toContain('outline-none');
+		expect(cls).toEqual(expect.arrayContaining(fieldBare.split(' ')));
+	});
+
+	it('the bare shape is the field look minus the trough and the ring: no rule of its own', () => {
+		const surface = fieldSurface.split(' ');
+		expect(fieldBare.split(' ').filter((token) => !surface.includes(token))).toEqual([]);
 	});
 
 	it('a separator in the middle of typing keeps the text after it', () => {

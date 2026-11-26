@@ -26,6 +26,7 @@
 	} from '#lib/components/ui/index.ts';
 	import { FileText, Inbox, ShoppingCart, Users } from '#lib/icons/index.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
+	import CatalogueSection, { row } from './CatalogueSection.svelte';
 
 	let search = $state('');
 	let status = $state<string | null>('open');
@@ -60,18 +61,7 @@
 	];
 </script>
 
-{#snippet row(title: string, note?: string)}
-	<div class="stack stack-tight">
-		<h3 class="h4">{title}</h3>
-		{#if note}<p class="caption text-muted-foreground">{note}</p>{/if}
-	</div>
-{/snippet}
-
-<section
-	aria-labelledby="patterns-heading"
-	class="stack stack-loose rounded-xl border border-border bg-card p-6"
->
-	<h2 id="patterns-heading" class="h2">Patterns</h2>
+<CatalogueSection id="patterns" title="Patterns" panel>
 	<p class="body-base text-muted-foreground">
 		The shell, dock and tab bar are the fixture <code>/styleguide/shell</code>; the app frame,
 		section nav and widget grid are <code>/styleguide/layout</code>.
@@ -195,4 +185,4 @@
 			<Button>Save</Button>
 		</ActionFooter>
 	</div>
-</section>
+</CatalogueSection>

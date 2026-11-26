@@ -3,15 +3,11 @@
  * `--text-2xs` token (10-11px) is gone and may not return, no `text-[<12px]` arbitrary size, and no literal
  * `font-size` below 12px (px, or rem at 16px) in CSS or Svelte styles.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { sourceFiles } from '../helpers/source-files.ts';
 
-const walk = (d: string): string[] =>
-	readdirSync(d).flatMap((n) =>
-		statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]
-	);
-const FILES = walk('src').filter((f) => /\.(svelte|ts|css)$/.test(f));
+const FILES = sourceFiles('src', { match: /\.(svelte|ts|css)$/, skipDir: ['generated'] });
 const px = (value: number, unit: string) => (unit === 'px' ? value : value * 16);
 
 const offenders = (re: RegExp, bad: (m: RegExpMatchArray) => boolean) =>

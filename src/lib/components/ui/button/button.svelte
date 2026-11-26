@@ -1,5 +1,7 @@
 <script lang="ts" module>
 	import { cva, type VariantProps } from 'class-variance-authority';
+	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
+	import { cn, type WithElementRef } from '#lib/utils/cn.ts';
 
 	/**
 	 * Pebble World button (spec 7.1): a clay capsule. `primary | tonal | secondary | ghost |
@@ -62,9 +64,6 @@
 			 */
 			focusableWhileLoading?: boolean;
 		};
-
-	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
-	import { cn, type WithElementRef } from '#lib/utils/cn.ts';
 </script>
 
 <script lang="ts">

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectClean, superAdminState, test } from './helpers.ts';
+import { expect, expectClean, signedInAsSuperAdmin, test } from './helpers.ts';
 import { dockApps, dockNav, hydrated } from './flows.ts';
 
 /**
@@ -37,7 +37,7 @@ const APPS: readonly AppUnderTest[] = [
 /** Where the Orders app's Quotations view will live. Go answers GET /v1/orders/quotations (200, a list); the page is pending. */
 const QUOTATIONS = { href: '/orders/quotations' } as const;
 
-test.use({ storageState: superAdminState(import.meta.filename) });
+signedInAsSuperAdmin(import.meta.filename);
 
 const sorted = (xs: readonly string[]) => [...new Set(xs)].sort();
 

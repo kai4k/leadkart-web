@@ -221,25 +221,25 @@ test.describe('the form footers stack by their data-stack rule', () => {
 		expect(await footerFlex(dialog)).toMatchObject({ direction: 'column-reverse' });
 	});
 
-	test('a dialog footer stacks or sits in a row by its own container width (21rem), not by the viewport', async ({
+	// a viewport under 40rem (where the old viewport rule still stacked) whose dialog footer is over 21rem wide
+	// (where the container rule makes a row): the two rules disagree here, so only the container rule passes
+	test('a dialog footer on a narrow viewport but a wide enough container is a row (21rem of its own width)', async ({
 		page
 	}) => {
 		await guide(page);
-		await page.setViewportSize({ width: 700, height: 800 });
+		await page.setViewportSize({ width: 600, height: 800 });
 		await page.getByRole('button', { name: 'Open form dialog' }).click();
 		const dialog = page.locator('[data-slot="dialog-content"]');
 		await expect(dialog).toBeVisible();
 		const frame = await dialog.locator('.form-footer-frame').evaluate((el) => ({
 			width: el.getBoundingClientRect().width,
-			type: getComputedStyle(el).containerType
+			type: getComputedStyle(el).containerType,
+			rem: parseFloat(getComputedStyle(document.documentElement).fontSize)
 		}));
 		expect(frame.type).toBe('inline-size');
-		const rem = parseFloat(
-			await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)
-		);
-		expect((await footerFlex(dialog)).direction).toBe(
-			frame.width / rem >= 21 ? 'row' : 'column-reverse'
-		);
+		expect(600 / frame.rem, 'the viewport is under 40rem').toBeLessThan(40);
+		expect(frame.width / frame.rem, 'the footer is at least 21rem wide').toBeGreaterThanOrEqual(21);
+		expect(await footerFlex(dialog)).toEqual({ direction: 'row', justify: 'flex-end' });
 	});
 
 	test('a phone sheet keeps one end-aligned row', async ({ page }) => {

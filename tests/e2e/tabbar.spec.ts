@@ -165,6 +165,8 @@ test.describe('the phone tab bar', () => {
 			for (const clip of geometry.clips) {
 				expect(geometry.button.top - geometry.reach).toBeGreaterThanOrEqual(clip.top - 0.01);
 				expect(geometry.button.bottom + geometry.reach).toBeLessThanOrEqual(clip.bottom + 0.01);
+				expect(geometry.button.left - geometry.reach).toBeGreaterThanOrEqual(clip.left - 0.01);
+				expect(geometry.button.right + geometry.reach).toBeLessThanOrEqual(clip.right + 0.01);
 			}
 		});
 

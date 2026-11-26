@@ -37,22 +37,6 @@ import { settleForScan } from '../e2e/helpers/settle';
  * tag-set documentation, GOV.UK accessibility canon, Stripe's a11y CI gate.
  */
 
-/** The styleguide's catalogue sections (`<section aria-labelledby="<name>-heading">`): components, fields, overlays, patterns, foundations. */
-const CATALOGUE_SECTIONS = [
-	'buttons',
-	'icon',
-	'cards',
-	'alerts',
-	'badges',
-	'progress',
-	'navigation',
-	'controls',
-	'fields',
-	'overlays',
-	'patterns',
-	'foundations'
-];
-
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
 const BLOCKING_IMPACTS = new Set(['critical', 'serious', 'moderate']);
@@ -62,13 +46,41 @@ async function expectClean(page: Page, scope?: string): Promise<void> {
 	await settleForScan(page);
 	// One <h1> per route (PageHeader / the auth form / RouteError), every state of the page.
 	await expect(page.locator('h1')).toHaveCount(1);
+	await expectNoBlocking(page, scope);
+}
+
+/** One axe scan (of `scope`, or the whole page) that must find nothing at a blocking impact. */
+async function expectNoBlocking(page: Page, scope?: string): Promise<void> {
 	let builder = new AxeBuilder({ page }).withTags(WCAG_TAGS);
 	if (scope) builder = builder.include(scope);
-	const results = await builder.analyze();
-	const blocking = results.violations.filter(
-		(v) => v.impact !== null && v.impact !== undefined && BLOCKING_IMPACTS.has(v.impact)
+	const { violations } = await builder.analyze();
+	const blocking = violations.filter((v) => v.impact && BLOCKING_IMPACTS.has(v.impact));
+	const where = blocking.length > 0 ? await sectionsOf(page, blocking) : [];
+	expect(
+		blocking,
+		`${scope ?? 'page'} ${where.join(', ')}\n${JSON.stringify(blocking, null, 2)}`
+	).toEqual([]);
+}
+
+type Violation = Awaited<ReturnType<AxeBuilder['analyze']>>['violations'][number];
+
+/**
+ * The landmark each violating node sits in (the closest `section[aria-labelledby]`: on `/styleguide` that is the
+ * catalogue section, so the one whole-page scan names the section a finding is in).
+ */
+async function sectionsOf(page: Page, violations: Violation[]): Promise<string[]> {
+	const targets = violations.flatMap((v) => v.nodes.map((n) => n.target.join(' ')));
+	return page.evaluate(
+		(selectors) =>
+			selectors.map(
+				(s) =>
+					document
+						.querySelector(s)
+						?.closest('section[aria-labelledby]')
+						?.getAttribute('aria-labelledby') ?? '(no section)'
+			),
+		targets
 	);
-	expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
 }
 
 // Plan Task 17 + G9: every route is scanned in light and in dark, once with a non-default primary, and in Solid (light and dark).
@@ -145,17 +157,11 @@ function defineRoutes() {
 			await expectClean(page);
 		});
 
+		// the whole catalogue in one scan; a finding names the catalogue section it is in
 		test('styleguide', async ({ page }) => {
 			await page.goto('/styleguide');
 			await expectClean(page);
 		});
-
-		// every catalogue section on its own, so a finding names the section (Task 12)
-		for (const section of CATALOGUE_SECTIONS)
-			test(`styleguide — ${section}`, async ({ page }) => {
-				await page.goto('/styleguide');
-				await expectClean(page, `section[aria-labelledby="${section}-heading"]`);
-			});
 
 		test('reset-password — with token', async ({ page }) => {
 			await page.goto('/reset-password?token=mock');
@@ -233,13 +239,8 @@ function defineRoutes() {
 			await page.goto('/dashboard');
 			await settleForScan(page);
 			await expect(page.locator('[data-shell="dock"] nav')).toBeVisible();
-			for (const scope of ['[data-shell="topbar"]', '[data-shell="dock"]']) {
-				const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).include(scope).analyze();
-				const blocking = results.violations.filter(
-					(v) => v.impact && BLOCKING_IMPACTS.has(v.impact)
-				);
-				expect(blocking, `${scope}: ${JSON.stringify(blocking, null, 2)}`).toEqual([]);
-			}
+			for (const scope of ['[data-shell="topbar"]', '[data-shell="dock"]'])
+				await expectNoBlocking(page, scope);
 		});
 	});
 
