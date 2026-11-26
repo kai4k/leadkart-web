@@ -140,7 +140,7 @@ test.describe('SectionNav never wraps: segmented when it fits, a popover when it
 	const nav = (page: Page) => page.getByRole('navigation', { name: 'Order views' });
 	const trigger = (page: Page) => page.locator('[data-section-nav-trigger]');
 
-	test('three items at 360: a segmented row on a single line, labels truncating', async ({
+	test('three items at 360: a segmented row on a single line, every name whole (it scrolls inside, never cuts)', async ({
 		page
 	}) => {
 		await open(page, '?width=320&views=3', { width: 360, height: 780 });
@@ -149,6 +149,24 @@ test.describe('SectionNav never wraps: segmented when it fits, a popover when it
 		const tops = await links.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
 		expect(new Set(tops.map((t) => Math.round(t))).size, 'one line').toBe(1);
 		await expect(trigger(page)).toHaveCount(0);
+		// names always show (I-L3): no ellipsis, no clipping box around a label; each label sits whole inside its link
+		const cut = await links.evaluateAll((els) =>
+			els.flatMap((a) => {
+				const label = a.querySelector('span')!;
+				const cs = getComputedStyle(label);
+				const l = label.getBoundingClientRect();
+				const box = a.getBoundingClientRect();
+				return [
+					cs.textOverflow === 'ellipsis' ? `${label.textContent}: ellipsis` : '',
+					cs.whiteSpace !== 'nowrap' ? `${label.textContent}: wraps in the row` : '',
+					l.right > box.right + 1 || l.left < box.left - 1 ? `${label.textContent}: spills` : '',
+					a.scrollWidth > a.clientWidth + 1 ? `${label.textContent}: link clips` : ''
+				].filter(Boolean);
+			})
+		);
+		expect(cut, 'labels truncated or clipped').toEqual([]);
+		// the bar scrolls inside itself when the names do not fit, so the page does not
+		await expect(nav(page).locator('ul').first()).toHaveAttribute('data-scroll-inside', '');
 		await expectNoSidewaysScroll(page, 'segmented 320');
 	});
 
@@ -182,6 +200,12 @@ test.describe('SectionNav never wraps: segmented when it fits, a popover when it
 			.locator('ul > li > a')
 			.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
 		expect(new Set(tops.map((t) => Math.round(t))).size, 'one row each').toBe(6);
+		// a long name wraps in the vertical list instead of being cut
+		const white = await nav(page)
+			.locator('ul > li > a > span')
+			.first()
+			.evaluate((el) => [getComputedStyle(el).whiteSpace, getComputedStyle(el).textOverflow]);
+		expect(white).toEqual(['normal', 'clip']);
 	});
 });
 

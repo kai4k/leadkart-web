@@ -137,6 +137,7 @@
 		"close": "Close",
 		"back": "Back",
 		"details": "Details",
+		"itemCount": ", {count, plural, one {# item} other {# items}}",
 		"brandName": "LeadKart",
 		"skipToContent": "Skip to main content",
 		"loadingNextPage": "Loading next page",

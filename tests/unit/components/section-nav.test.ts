@@ -62,7 +62,9 @@ describe('SectionNav', () => {
 	it('follows the route, a child path keeps its tab current', () => {
 		pageUrl.value = new URL('http://localhost/settings/tenant/activity/2026');
 		render();
-		expect(document.querySelector('[aria-current="page"]')!.textContent?.trim()).toBe('Activity 3');
+		expect(document.querySelector('[aria-current="page"]')!.textContent?.trim()).toMatch(
+			/^Activity\s*3/
+		);
 	});
 
 	it('shows a count as a neutral number beside the label, and none when there is no count', () => {
@@ -98,14 +100,37 @@ describe('SectionNav: narrow', () => {
 		expect(document.querySelector('nav')!.classList.contains('@container/section-nav')).toBe(true);
 	});
 
-	it('four items or fewer: a segmented control that never wraps, labels truncating, no popover', () => {
+	it('four items or fewer: a segmented control that never wraps, no popover', () => {
 		renderMany(many.slice(0, 4));
 		const list = document.querySelector('ul')!;
 		expect(list.classList.contains('flex-nowrap')).toBe(true);
 		expect(list.classList.contains('flex-wrap')).toBe(false);
 		expect(list.classList.contains('hidden')).toBe(false);
 		expect(trigger()).toBeNull();
-		expect(document.querySelectorAll('li > a span.truncate')).toHaveLength(4);
+	});
+
+	it('names always show (I-L3): no label truncates, the row scrolls inside itself, the vertical list wraps', () => {
+		renderMany(many.slice(0, 4));
+		expect(document.querySelectorAll('.truncate')).toHaveLength(0);
+		const list = document.querySelector('ul')!;
+		expect(list.hasAttribute('data-scroll-inside')).toBe(true);
+		expect(list.className).toContain('overflow-x-auto');
+		const label = document.querySelector('li > a > span')!;
+		expect(label.className).toContain('whitespace-nowrap');
+		expect(label.className).toContain('@min-[1100px]/app-frame:whitespace-normal');
+	});
+
+	it('the popover trigger says it is the section navigation (M-L5)', () => {
+		renderMany(many);
+		expect(trigger()!.getAttribute('aria-label')).toBe('Sections: Two');
+	});
+
+	it('a count is announced as a count, the visible number hidden from assistive tech (M-L6)', () => {
+		render();
+		const count = document.querySelector('[data-count]')!;
+		expect(count.getAttribute('aria-hidden')).toBe('true');
+		expect(count.nextElementSibling!.className).toContain('sr-only');
+		expect(count.nextElementSibling!.textContent).toMatch(/3/);
 	});
 
 	it('the default (three items) never wraps either', () => {
