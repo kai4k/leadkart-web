@@ -54,14 +54,19 @@ export const P = {
 
 	// CRM.
 	crmLeadsRead: 'crm.leads.read',
+	crmLeadsReadTeam: 'crm.leads.read_team',
 	crmLeadsReadAll: 'crm.leads.read_all',
 	crmLeadsAssign: 'crm.leads.assign',
 	crmLeadsManage: 'crm.leads.manage',
 
 	// Orders.
 	ordersQuotationsRead: 'orders.quotations.read',
+	ordersQuotationsReadTeam: 'orders.quotations.read_team',
+	ordersQuotationsReadAll: 'orders.quotations.read_all',
 	ordersQuotationsManage: 'orders.quotations.manage',
 	ordersOrdersRead: 'orders.orders.read',
+	ordersOrdersReadTeam: 'orders.orders.read_team',
+	ordersOrdersReadAll: 'orders.orders.read_all',
 	ordersOrdersManage: 'orders.orders.manage',
 	ordersInvoicesRead: 'orders.invoices.read',
 	ordersPaymentsRead: 'orders.payments.read',

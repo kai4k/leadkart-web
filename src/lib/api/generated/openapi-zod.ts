@@ -3162,8 +3162,11 @@ business_type, medicine_system, name (pg_trgm partial match),
 product_range (repeatable — AND semantics on text[] GIN), dosage_form
 (repeatable).
 
-Callers WITHOUT &#x60;crm.leads.read_all&#x60; see only leads assigned to
-themselves; callers WITH it see the full tenant set per ADR 0060.
+Lead scope (ADR 0075), by permission: callers with neither &#x60;crm.leads.read_team&#x60;
+nor &#x60;crm.leads.read_all&#x60; see only leads assigned to themselves; &#x60;crm.leads.read_team&#x60;
+adds everyone under the caller in the reporting hierarchy; &#x60;crm.leads.read_all&#x60;
+(or &#x60;tenant.admin&#x60;, operator reach) sees the full tenant set. &#x60;?assignee&#x3D;&#x60; outside
+the caller&#x27;s scope is 403 &#x60;forbidden&#x60;. A lead outside it is 404 on the detail.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -6734,6 +6737,10 @@ minute, burst 5, whichever address the requests come from).
 		method: 'get',
 		path: '/api/v1/orders/orders/:orderId/invoice',
 		alias: 'getApiv1ordersordersOrderIdinvoice',
+		description: `Follows the order&#x27;s lead scope (ADR 0075), as &#x60;GET /orders/orders/{orderId}&#x60;: an
+order outside the caller&#x27;s scope, or that does not exist, is 404 &#x60;order_not_found&#x60;.
+An order in scope with no invoice is 404 &#x60;invoice_not_found&#x60;.
+`,
 		requestFormat: 'json',
 		parameters: [
 			{
@@ -6969,6 +6976,10 @@ minute, burst 5, whichever address the requests come from).
 		method: 'get',
 		path: '/api/v1/orders/orders/:orderId/payments',
 		alias: 'getApiv1ordersordersOrderIdpayments',
+		description: `Follows the order&#x27;s lead scope (ADR 0075), as &#x60;GET /orders/orders/{orderId}&#x60;: an
+order outside the caller&#x27;s scope, or that does not exist, is 404 &#x60;order_not_found&#x60;
+(it was &#x60;200&#x60; with an empty list for an unknown order).
+`,
 		requestFormat: 'json',
 		parameters: [
 			{

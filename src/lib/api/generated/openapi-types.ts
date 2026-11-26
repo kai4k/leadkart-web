@@ -8358,8 +8358,11 @@ export interface paths {
 		 *     product_range (repeatable — AND semantics on text[] GIN), dosage_form
 		 *     (repeatable).
 		 *
-		 *     Callers WITHOUT `crm.leads.read_all` see only leads assigned to
-		 *     themselves; callers WITH it see the full tenant set per ADR 0060.
+		 *     Lead scope (ADR 0075), by permission: callers with neither `crm.leads.read_team`
+		 *     nor `crm.leads.read_all` see only leads assigned to themselves; `crm.leads.read_team`
+		 *     adds everyone under the caller in the reporting hierarchy; `crm.leads.read_all`
+		 *     (or `tenant.admin`, operator reach) sees the full tenant set. `?assignee=` outside
+		 *     the caller's scope is 403 `forbidden`. A lead outside it is 404 on the detail.
 		 */
 		get: {
 			parameters: {
@@ -12290,7 +12293,12 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** Get the order's invoice */
+		/**
+		 * Get the order's invoice
+		 * @description Follows the order's lead scope (ADR 0075), as `GET /orders/orders/{orderId}`: an
+		 *     order outside the caller's scope, or that does not exist, is 404 `order_not_found`.
+		 *     An order in scope with no invoice is 404 `invoice_not_found`.
+		 */
 		get: {
 			parameters: {
 				query?: never;
@@ -12740,7 +12748,12 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** List an order's payments */
+		/**
+		 * List an order's payments
+		 * @description Follows the order's lead scope (ADR 0075), as `GET /orders/orders/{orderId}`: an
+		 *     order outside the caller's scope, or that does not exist, is 404 `order_not_found`
+		 *     (it was `200` with an empty list for an unknown order).
+		 */
 		get: {
 			parameters: {
 				query?: never;

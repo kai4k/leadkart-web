@@ -177,7 +177,9 @@ export const NAV_ROUTES = {
 		label: 'Orders',
 		section: 'crm',
 		context: 'both',
-		access: anyOf(P.ordersOrdersRead, P.ordersQuotationsRead)
+		// The page is the orders list (`GET /orders/orders` needs orders.orders.read): quotations alone open nothing.
+		// The scope tiers (read_team / read_all) narrow WHICH orders Go lists; they never open the list.
+		access: anyOf(P.ordersOrdersRead)
 	},
 	quotations: {
 		href: '/orders/quotations',
@@ -399,12 +401,18 @@ export const APPS: readonly App[] = [
 	}
 ];
 
-/** The apps the caller may open in their current context, in catalogue order. */
+/**
+ * The apps the caller may open in their current context, in catalogue order. A guard-only (hidden) route
+ * opens nothing, so it never makes an app visible on its own (a quotations-only holder is not shown Orders).
+ */
 export function visibleApps(caps: Caps, inTenantContext = false): App[] {
 	return APPS.filter(
 		(a) =>
 			contextMatches(a, inTenantContext) &&
-			a.routes.some((k) => canSee(caps, NAV_ROUTES[k], inTenantContext))
+			a.routes.some((k) => {
+				const route: NavRoute = NAV_ROUTES[k];
+				return !route.hidden && canSee(caps, route, inTenantContext);
+			})
 	);
 }
 

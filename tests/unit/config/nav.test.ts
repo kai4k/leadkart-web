@@ -81,7 +81,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			null
 		],
 		[
-			// Go's Team Lead holds the directory views and crm leads, no orders.
+			// Go's Team Lead holds the directory views, crm leads and the team tier of orders (ADR 0075).
 			'team lead',
 			TEAM_LEAD,
 			[
@@ -89,6 +89,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/settings/users',
 				'/settings/roles',
 				'/leads',
+				'/orders',
 				'/permission-requests',
 				'/settings/account'
 			],
@@ -226,8 +227,15 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 		expect(hrefs(caps([P.inventoryCatalogManage]), false)).toContain('/inventory');
 	});
 
-	it('/orders shows for quotations alone; /permission-requests for either side of the flow', () => {
-		expect(hrefs(caps([P.ordersQuotationsRead]), false)).toContain('/orders');
+	it('/orders needs the orders list: quotations alone reach nothing (the list answers 403), and neither do the scope tiers', () => {
+		expect(hrefs(caps([P.ordersQuotationsRead]), false)).not.toContain('/orders');
+		expect(
+			hrefs(caps([P.ordersQuotationsRead, P.ordersQuotationsReadAll, P.ordersOrdersReadAll]), false)
+		).not.toContain('/orders');
+		expect(hrefs(caps([P.ordersOrdersRead]), false)).toContain('/orders');
+	});
+
+	it('/permission-requests shows for either side of the flow', () => {
 		expect(hrefs(caps([P.identityRolesApprove]), false)).toContain('/permission-requests');
 		expect(hrefs(caps([P.identityMetaRequestPermissionElevation]), false)).toContain(
 			'/permission-requests'

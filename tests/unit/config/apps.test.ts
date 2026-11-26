@@ -51,8 +51,13 @@ describe('visibleApps', () => {
 		expect(keys(SALES_EXECUTIVE)).toEqual(['home', 'leads', 'orders', 'settings']);
 	});
 
+	it('the Orders app opens for the orders list only: a quotations-only holder is not shown an app that answers 403', () => {
+		expect(keys(caps([P.ordersQuotationsRead]))).not.toContain('orders');
+		expect(keys(caps([P.ordersOrdersRead]))).toContain('orders');
+	});
+
 	it('a team lead sees Team; a sales manager sees Stock too', () => {
-		expect(keys(TEAM_LEAD)).toEqual(['home', 'leads', 'team', 'settings']);
+		expect(keys(TEAM_LEAD)).toEqual(['home', 'leads', 'orders', 'team', 'settings']);
 		expect(keys(SALES_MANAGER)).toEqual(['home', 'leads', 'orders', 'stock', 'team', 'settings']);
 	});
 
