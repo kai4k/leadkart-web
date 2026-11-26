@@ -16,8 +16,8 @@
  * sentence whichever side caught it (`fieldMessageText`). No framework imports.
  */
 
-export const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
-export const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
+const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const PAN_ENTITY_TYPES = 'PFHCATBLJG';
 const DRUG_LICENCE_CHARS = /^[A-Z0-9 /-]+$/;
 const E164_PATTERN = /^\+[1-9][0-9]{7,14}$/;

@@ -3,52 +3,30 @@
 		"src/lib/features/inventory/components/AddBatchDrawer.svelte",
 		"src/lib/features/inventory/components/AdjustStockDialog.svelte",
 		"src/lib/features/inventory/components/BatchesList.svelte",
-		"src/lib/features/inventory/components/WriteOffBatchDialog.svelte",
-		"src/lib/features/leads/components/EditLeadDrawer.svelte",
-		"src/lib/features/leads/components/LeadsTable.svelte",
-		"src/lib/features/leads/components/LogCallDialog.svelte",
-		"src/lib/features/leads/components/ReassignDialog.svelte",
-		"src/lib/features/orders/components/CreditNotesList.svelte",
-		"src/lib/features/orders/components/OrderItemsTable.svelte",
-		"src/lib/features/orders/components/PaymentsList.svelte"
+		"src/lib/features/inventory/components/WriteOffBatchDialog.svelte"
 	],
 	"drawer": [
 		"src/lib/components/data/BulkUploadDrawer.svelte",
 		"src/lib/features/inventory/components/AddBatchDrawer.svelte",
 		"src/lib/features/inventory/components/CreateProductDrawer.svelte",
-		"src/lib/features/inventory/components/EditProductDrawer.svelte",
-		"src/lib/features/leads/components/EditLeadDrawer.svelte",
-		"src/lib/features/orders/components/ReviseQuotationDrawer.svelte"
+		"src/lib/features/inventory/components/EditProductDrawer.svelte"
 	],
-	"legacyDataTable": [
-		"src/lib/features/inventory/components/ProductsList.svelte",
-		"src/lib/features/orders/components/OrdersList.svelte"
-	],
+	"legacyDataTable": ["src/lib/features/inventory/components/ProductsList.svelte"],
 	"counts": {
 		"rawElements": {
 			"src/lib/features/inventory/components/AddBatchDrawer.svelte": 2,
 			"src/lib/features/inventory/components/AdjustStockDialog.svelte": 2,
 			"src/lib/features/inventory/components/BatchesList.svelte": 1,
-			"src/lib/features/inventory/components/WriteOffBatchDialog.svelte": 1,
-			"src/lib/features/leads/components/EditLeadDrawer.svelte": 1,
-			"src/lib/features/leads/components/LeadsTable.svelte": 3,
-			"src/lib/features/leads/components/LogCallDialog.svelte": 2,
-			"src/lib/features/leads/components/ReassignDialog.svelte": 1,
-			"src/lib/features/orders/components/CreditNotesList.svelte": 1,
-			"src/lib/features/orders/components/OrderItemsTable.svelte": 1,
-			"src/lib/features/orders/components/PaymentsList.svelte": 1
+			"src/lib/features/inventory/components/WriteOffBatchDialog.svelte": 1
 		},
 		"drawer": {
 			"src/lib/components/data/BulkUploadDrawer.svelte": 1,
 			"src/lib/features/inventory/components/AddBatchDrawer.svelte": 1,
 			"src/lib/features/inventory/components/CreateProductDrawer.svelte": 1,
-			"src/lib/features/inventory/components/EditProductDrawer.svelte": 1,
-			"src/lib/features/leads/components/EditLeadDrawer.svelte": 1,
-			"src/lib/features/orders/components/ReviseQuotationDrawer.svelte": 1
+			"src/lib/features/inventory/components/EditProductDrawer.svelte": 1
 		},
 		"legacyDataTable": {
-			"src/lib/features/inventory/components/ProductsList.svelte": 2,
-			"src/lib/features/orders/components/OrdersList.svelte": 2
+			"src/lib/features/inventory/components/ProductsList.svelte": 2
 		}
 	},
 	"notes": {
@@ -59,15 +37,6 @@
 		"src/lib/features/inventory/components/CreateProductDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
 		"src/lib/features/inventory/components/EditProductDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
 		"src/lib/features/inventory/components/ProductsList.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/WriteOffBatchDialog.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/leads/components/EditLeadDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/leads/components/LeadsTable.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/leads/components/LogCallDialog.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/leads/components/ReassignDialog.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/orders/components/CreditNotesList.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/orders/components/OrderItemsTable.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/orders/components/OrdersList.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/orders/components/PaymentsList.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/orders/components/ReviseQuotationDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)"
+		"src/lib/features/inventory/components/WriteOffBatchDialog.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)"
 	}
 }

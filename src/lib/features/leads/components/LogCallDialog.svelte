@@ -1,98 +1,47 @@
 <script lang="ts">
+	/** Log a call on a lead: the outcome and what was said. A callback is a reminder, set separately. */
+	import { FormDialog, Select, TextareaField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	/**
-	 * LogCallDialog — record a call outcome against a lead.
-	 *
-	 * Form: Go's outcome (select) and notes. Submit POSTs `/v1/crm/leads/{id}/calls` (`{ call_id }` back); the call
-	 * history re-reads. A callback is a reminder, made separately.
-	 */
-	import { Dialog, Button, Alert } from '#lib/components/ui/index.ts';
-	import { Select } from '#lib/components/form/index.ts';
-	import { logCallSchema, type CallOutcome } from '../schemas';
-	import { useForm } from '#lib/hooks/use-form.svelte.ts';
 	import { logCallMutation } from '../queries';
+	import { logCallSchema } from '../schemas';
 	import { CALL_OUTCOME_LABEL } from '../view-models';
 
-	type Props = {
-		leadId: string;
-		open: boolean;
-		onOpenChange: (open: boolean) => void;
-	};
-
+	type Props = { leadId: string; open: boolean; onOpenChange: (open: boolean) => void };
 	let { leadId, open = $bindable(false), onOpenChange }: Props = $props();
 
 	const mutation = logCallMutation();
-	// The component outlives the surface: detach the observer(s) when it opens or closes, so a late failure toasts.
+	// The component outlives the surface: detach the observer when it opens or closes, so a late failure toasts.
 	useResetOnChange(() => open, mutation);
-	const form = useForm(
-		logCallSchema,
-		{ outcome: 'connected' as CallOutcome, notes: '' },
-		{ open: () => open, validateOn: 'blur' }
-	);
 
-	const outcomeOptions = (Object.keys(CALL_OUTCOME_LABEL) as CallOutcome[]).map((k) => ({
-		value: k,
-		label: CALL_OUTCOME_LABEL[k]
-	}));
-
-	async function onSubmit(e: SubmitEvent) {
-		await form.submit(e, async (values, current) => {
-			await mutation.mutateAsync({ id: leadId, req: values });
-			if (!current()) return;
-			form.reset();
-			onOpenChange(false);
-		});
-	}
+	const outcomes = Object.entries(CALL_OUTCOME_LABEL).map(([value, label]) => ({ value, label }));
 </script>
 
-<Dialog.Root bind:open busy={form.isSubmitting} {onOpenChange}>
-	<Dialog.Content size="lg">
-		<Dialog.Header>
-			<div class="stack stack-tight">
-				<Dialog.Title class="h5 text-base">Log call</Dialog.Title>
-				<p class="body-sm text-muted-foreground">
-					Record the outcome and optionally schedule a callback.
-				</p>
-			</div>
-		</Dialog.Header>
-
-		<Dialog.Body>
-			<form id="log-call-form" class="stack stack-relaxed" onsubmit={onSubmit} novalidate>
-				<Select
-					label="Outcome"
-					name="outcome"
-					bind:value={form.values.outcome}
-					options={outcomeOptions}
-					required
-					error={form.errors.outcome}
-				/>
-
-				<label class="stack stack-tight">
-					<span class="label">Notes</span>
-					<textarea
-						name="notes"
-						bind:value={form.values.notes}
-						rows={3}
-						maxlength={2000}
-						class="bg-card border border-border rounded-md w-full rounded-md px-3 py-2 text-sm"
-						placeholder="What did the lead say?"
-					></textarea>
-					{#if form.errors.notes}
-						<span class="caption text-destructive">{form.errors.notes}</span>
-					{/if}
-				</label>
-
-				{#if form.bannerError}<Alert variant="destructive">{form.bannerError}</Alert>{/if}
-			</form>
-		</Dialog.Body>
-
-		<Dialog.Footer>
-			<Dialog.Close>
-				{#snippet child({ props })}
-					<Button {...props} variant="ghost" disabled={form.isSubmitting}>Cancel</Button>
-				{/snippet}
-			</Dialog.Close>
-			<Button type="submit" form="log-call-form" loading={form.isSubmitting}>Log call</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+<FormDialog
+	bind:open
+	{onOpenChange}
+	title="Log call"
+	description="Record how the call went. It appears in the lead's activity."
+	submitLabel="Log call"
+	schema={logCallSchema}
+	initial={() => ({ outcome: 'connected' as const, notes: '' })}
+	onSubmit={(values) => mutation.mutateAsync({ id: leadId, req: values })}
+	formId="log-call-form"
+>
+	{#snippet fields(form)}
+		<Select
+			label="Outcome"
+			name="outcome"
+			bind:value={form.values.outcome as string}
+			options={outcomes}
+			required
+			error={form.errors.outcome}
+		/>
+		<TextareaField
+			label="Notes"
+			name="notes"
+			maxlength={2000}
+			bind:value={() => form.values.notes ?? '', (v) => (form.values.notes = v)}
+			error={form.errors.notes}
+		/>
+	{/snippet}
+</FormDialog>

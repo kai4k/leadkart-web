@@ -31,7 +31,7 @@
 			<ul class="stack stack-tight list-none">
 				{#each rows as r (r.id)}
 					<li class="cluster cluster-spread">
-						<a class="link" href={resolve('/(app)/leads/[id]', { id: r.leadId })}>
+						<a class="link" href={resolve('/(app)/leads/[id=uuid]', { id: r.leadId })}>
 							{r.kind}{r.notes ? ` · ${r.notes}` : ''}
 						</a>
 						<span class="cluster cluster-tight">

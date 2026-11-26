@@ -11,7 +11,6 @@ import {
 	loginRequestSchema,
 	userDtoSchema
 } from '#lib/features/auth/schemas.ts';
-import { crmLeadDtoSchema } from '#lib/features/leads/schemas.ts';
 import { personDtoSchema } from '#lib/features/operator/people/schemas.ts';
 import { searchPersonHitSchema, searchResponseSchema } from '#lib/features/search/schemas.ts';
 import { listUsersResponseSchema } from '#lib/features/users/schemas.ts';
@@ -143,10 +142,6 @@ describe.each(GO_ONLY_ADDRESSES)('response schemas accept %s', (email) => {
 		expect(
 			searchResponseSchema.safeParse({ persons: [hit], tenants: [], has_partial: false }).success
 		).toBe(true);
-	});
-	it('the CRM lead', () => {
-		const lead = crmLeadDtoSchema.safeParse({ email });
-		expect(lead.error?.issues.filter((i) => i.path[0] === 'email')).toEqual([]);
 	});
 });
 

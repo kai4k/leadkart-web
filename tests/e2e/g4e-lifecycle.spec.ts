@@ -345,11 +345,11 @@ test.describe('G4e: a lead’s histories', () => {
 		]);
 		await page.goto(`/leads/${LEAD_ID}?tab=reminders`);
 		// held with the manager of the leaver, not with the leaver
-		await expect(page.getByText('With Bina Boss')).toBeVisible();
+		await expect(page.getByText(/held by Bina Boss/).first()).toBeVisible();
 		await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 		await page.getByLabel(/reason/i).fill('Duplicate');
 		await page.getByRole('button', { name: 'Cancel reminder' }).click();
-		await expect(page.getByText(/isn't in your view any more/)).toBeVisible();
+		await expect(page.getByText('This reminder is no longer available.')).toBeVisible();
 		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/cancel'));
 		expect(JSON.parse(sent!.body)).toEqual({ reason: 'Duplicate' });
 	});

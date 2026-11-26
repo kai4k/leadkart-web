@@ -21,6 +21,8 @@
 		href?: string;
 		/** the row is a button */
 		onclick?: (event: MouseEvent) => void;
+		/** the record this row names is the one open beside the list (`aria-current`, a tinted row) */
+		current?: boolean;
 		class?: string;
 	};
 	let {
@@ -32,6 +34,7 @@
 		trailing,
 		href,
 		onclick,
+		current = false,
 		class: className
 	}: Props = $props();
 
@@ -65,12 +68,19 @@
 	{/if}
 {/snippet}
 
-<div data-slot="list-row" class={cn('flex items-center', className)}>
+<div data-slot="list-row" class={cn('flex items-center', current && 'bg-muted', className)}>
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller passes a resolved path -->
 	{#if href}
-		<a {href} class={cn(body, interactive)}>{@render content()}</a>
+		<a {href} aria-current={current ? 'true' : undefined} class={cn(body, interactive)}
+			>{@render content()}</a
+		>
 	{:else if onclick}
-		<button type="button" {onclick} class={cn(body, interactive)}>{@render content()}</button>
+		<button
+			type="button"
+			{onclick}
+			aria-current={current ? 'true' : undefined}
+			class={cn(body, interactive)}>{@render content()}</button
+		>
 	{:else}
 		<div class={body}>{@render content()}</div>
 	{/if}

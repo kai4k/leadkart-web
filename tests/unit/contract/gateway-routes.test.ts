@@ -14,42 +14,14 @@ import { findEndpoint, normalizePath, segmentsMatch } from '../../e2e/helpers/co
  * `(\/|$)` would swallow every path under it, so none is allowed for an area itemised below.
  */
 const KNOWN_DEBT: ReadonlyArray<{ pattern: RegExp; task: string }> = [
-	{ pattern: /^\/api\/v1\/crm\//, task: 'Tasks 16-19 (leads)' },
-	// Surfaced when a web `${id}` stopped matching Go's literal segments (round 6): Go's orders routes are
-	// /orders/orders/{orderId}[/...] and /orders/quotations/{quotationId}[/...], so none of these exist.
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/revisions$/, task: 'Tasks 20-23 (orders: revisions)' },
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/payments$/, task: 'Tasks 20-23 (orders: payments)' },
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/invoice$/, task: 'Tasks 20-23 (orders: invoice)' },
+	// Lane B drafts (contract-requests.md): the web asks for them, Go does not serve them yet. One pin per path;
+	// each is removed when the controller re-pins the generated types and drops its `TODO(go-contract)`.
+	{ pattern: /^\/api\/v1\/crm\/leads$/, task: 'LB-3 (create a lead)' },
+	{ pattern: /^\/api\/v1\/crm\/leads\/\{\}$/, task: 'LB-4 (edit a lead)' },
 	{
-		pattern: /^\/api\/v1\/orders\/\{\}\/credit-notes$/,
-		task: 'Tasks 20-23 (orders: credit notes)'
+		pattern: /^\/api\/v1\/orders\/orders\/\{\}\/credit-notes$/,
+		task: 'LB-9 (list the credit notes of an order)'
 	},
-	{
-		pattern: /^\/api\/v1\/orders\/\{\}\/credit-notes\/\{\}$/,
-		task: 'Tasks 20-23 (orders: credit note detail)'
-	},
-	// The rest of the web's orders surface (one pin per path: a NEW unknown orders path must fail here).
-	{ pattern: /^\/api\/v1\/orders$/, task: 'Tasks 20-23 (orders: create)' },
-	{ pattern: /^\/api\/v1\/orders\/\{\}$/, task: 'Tasks 20-23 (orders: detail, update, delete)' },
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/revise$/, task: 'Tasks 20-23 (orders: revise)' },
-	{
-		pattern: /^\/api\/v1\/orders\/\{\}\/approve-quotation$/,
-		task: 'Tasks 20-23 (orders: approve quotation)'
-	},
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/confirm$/, task: 'Tasks 20-23 (orders: confirm)' },
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/mark-packed$/, task: 'Tasks 20-23 (orders: pack)' },
-	{
-		pattern: /^\/api\/v1\/orders\/\{\}\/generate-invoice$/,
-		task: 'Tasks 20-23 (orders: invoice)'
-	},
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/dispatch$/, task: 'Tasks 20-23 (orders: dispatch)' },
-	{
-		pattern: /^\/api\/v1\/orders\/\{\}\/mark-delivered$/,
-		task: 'Tasks 20-23 (orders: delivered)'
-	},
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/complete$/, task: 'Tasks 20-23 (orders: complete)' },
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/cancel$/, task: 'Tasks 20-23 (orders: cancel)' },
-	{ pattern: /^\/api\/v1\/orders\/bulk-action$/, task: 'Tasks 20-23 (orders: bulk action)' },
 	// Inventory: only what Go does not serve. One pin per path (the products and batches CRUD routes are real; bulk
 	// action and bulk upload are gone from the web, Go has neither).
 	{
