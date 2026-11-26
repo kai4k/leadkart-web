@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as ScopeModule from '#lib/server/scope.ts';
 
 const loadCapabilities = vi.hoisted(() => vi.fn());
 const goFetch = vi.hoisted(() => vi.fn());
@@ -14,7 +15,9 @@ vi.mock('#lib/server/cookies.ts', () => ({
 	// no refresh cookie in this suite: the session is over exactly when the access cookie is gone
 	sessionEnded: (c: { get(n: string): string | undefined }) => !c.get('lk_access')
 }));
-vi.mock('#lib/server/scope.ts', () => ({
+vi.mock('#lib/server/scope.ts', async (importOriginal) => ({
+	// the real comparison: "own" must be decided exactly as the cookie code decides it
+	sameTenant: (await importOriginal<typeof ScopeModule>()).sameTenant,
 	setOperatorScope,
 	clearOperatorScope: vi.fn(),
 	readOperatorScope: () => ({ state: 'valid' }),
@@ -39,11 +42,14 @@ const TENANT_ADMIN = {
 
 const REASON = 'Customer support request: ticket 4412';
 
-function post(opts: { access?: boolean; body?: Record<string, unknown> } = {}) {
+function post(
+	opts: { access?: boolean; body?: Record<string, unknown>; headers?: Record<string, string> } = {}
+) {
 	const jar = new Map<string, string>(opts.access === false ? [] : [['lk_access', 'token']]);
 	return POST({
 		request: new Request('http://x/api/operator/scope', {
 			method: 'POST',
+			headers: opts.headers,
 			body: JSON.stringify(opts.body ?? { slug: 'acme', reason: REASON })
 		}),
 		cookies: { get: (n: string) => jar.get(n) }
@@ -241,6 +247,109 @@ describe('POST /api/operator/scope: the reason (ADR 0076 P3)', () => {
 		expect(res).toBe(refused);
 		expect(loadCapabilities).not.toHaveBeenCalled();
 		expect(goFetch).not.toHaveBeenCalled();
+		expect(setOperatorScope).not.toHaveBeenCalled();
+	});
+});
+
+/**
+ * Go (authn/tenant_scope.go) asks for X-Tenant-Scope-Reason only when X-Tenant-Id names a company
+ * other than the caller's own (`sameID(id, claims.TenantID)`). The BFF decides "own" the same way,
+ * from Go's answer about the signed-in caller (capabilities `tenant_id`) against the tenant the slug
+ * resolved to, never from anything the browser sends.
+ */
+describe("POST /api/operator/scope: the operator's own company needs no reason", () => {
+	const OWN = {
+		id: '00000000-0000-4000-8000-0000000000aa',
+		slug: 'leadkart',
+		display_name: 'LeadKart'
+	};
+	const OPERATOR = { ...PLATFORM, tenant_id: OWN.id, tenant_slug: OWN.slug };
+	const lookupFinds = (tenant: typeof OWN) =>
+		goFetch.mockResolvedValue(Response.json({ tenants: [tenant] }));
+
+	beforeEach(() => loadCapabilities.mockResolvedValue(OPERATOR));
+
+	it('own company without a reason: 200, signed with no reason (null), after the slug lookup', async () => {
+		lookupFinds(OWN);
+		const res = await post({ body: { slug: OWN.slug } });
+		expect(res.status).toBe(200);
+		expect(await res.json()).toEqual({ scope_context: 'fp-entered' });
+		expect(goFetch).toHaveBeenCalledTimes(1);
+		expect(setOperatorScope).toHaveBeenCalledWith(expect.anything(), OWN, null);
+	});
+
+	it.each([
+		['a usable reason', REASON],
+		['a blank reason', '   '],
+		['an unusable reason (a line break)', 'ok\r\nX-Evil: 1']
+	])('own company with %s: nothing is kept, so nothing is ever sent', async (_n, reason) => {
+		lookupFinds(OWN);
+		const res = await post({ body: { slug: OWN.slug, reason } });
+		expect(res.status).toBe(200);
+		expect(setOperatorScope).toHaveBeenCalledWith(expect.anything(), OWN, null);
+	});
+
+	it('own is compared like Go compares ids (canonical UUID, any case)', async () => {
+		loadCapabilities.mockResolvedValue({ ...OPERATOR, tenant_id: OWN.id.toUpperCase() });
+		lookupFinds(OWN);
+		expect((await post({ body: { slug: OWN.slug } })).status).toBe(200);
+		expect(setOperatorScope).toHaveBeenCalledWith(expect.anything(), OWN, null);
+	});
+
+	it('another company still needs the reason: 400 before any lookup, no cookie', async () => {
+		lookupFinds(TENANT);
+		const res = await post({ body: { slug: TENANT.slug } });
+		expect(res.status).toBe(400);
+		expect(await res.json()).toMatchObject({
+			error: 'tenant_scope_reason_required',
+			errors: { reason: ['required'] }
+		});
+		expect(goFetch).not.toHaveBeenCalled();
+		expect(setOperatorScope).not.toHaveBeenCalled();
+	});
+
+	it('another company with a reason is signed with that reason', async () => {
+		lookupFinds(TENANT);
+		expect((await post({ body: { slug: TENANT.slug, reason: REASON } })).status).toBe(200);
+		expect(setOperatorScope).toHaveBeenCalledWith(expect.anything(), TENANT, REASON);
+	});
+
+	it('tampering: a body or headers claiming "own" change nothing for another company', async () => {
+		lookupFinds(TENANT);
+		const res = await post({
+			body: { slug: TENANT.slug, own: true, is_own: true, tenant_id: OWN.id, reason: null },
+			headers: { 'x-tenant-id': OWN.id, 'x-own-company': '1' }
+		});
+		expect(res.status).toBe(400);
+		expect(await res.json()).toMatchObject({ errors: { reason: ['required'] } });
+		expect(goFetch).not.toHaveBeenCalled();
+		expect(setOperatorScope).not.toHaveBeenCalled();
+	});
+
+	it('tampering: the own slug resolving to ANOTHER company is foreign: 400 after the lookup, no cookie', async () => {
+		lookupFinds({ ...TENANT, slug: OWN.slug });
+		const res = await post({ body: { slug: OWN.slug } });
+		expect(res.status).toBe(400);
+		expect(await res.json()).toEqual({
+			error: 'tenant_scope_reason_required',
+			message: expect.any(String),
+			errors: { reason: ['required'] }
+		});
+		expect(setOperatorScope).not.toHaveBeenCalled();
+	});
+
+	it('the own slug resolving to another company with a usable reason enters it with that reason', async () => {
+		const other = { ...TENANT, slug: OWN.slug };
+		lookupFinds(other);
+		expect((await post({ body: { slug: OWN.slug, reason: REASON } })).status).toBe(200);
+		expect(setOperatorScope).toHaveBeenCalledWith(expect.anything(), other, REASON);
+	});
+
+	it('capabilities without a usable own tenant id never make a company "own"', async () => {
+		loadCapabilities.mockResolvedValue({ ...PLATFORM, tenant_slug: OWN.slug });
+		lookupFinds(OWN);
+		const res = await post({ body: { slug: OWN.slug } });
+		expect(res.status).toBe(400);
 		expect(setOperatorScope).not.toHaveBeenCalled();
 	});
 });

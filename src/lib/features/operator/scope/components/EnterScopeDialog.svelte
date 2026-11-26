@@ -11,7 +11,6 @@
 		composeScopeReason,
 		isOwnCompany,
 		isScopeReasonPurpose,
-		OWN_COMPANY_REASON,
 		SCOPE_REASON_NOTE_MAX,
 		SCOPE_REASON_PURPOSES,
 		type EnterScopeTarget
@@ -38,7 +37,8 @@
 		SCOPE_REASON_PURPOSES.map((p) => ({ value: p.id, label: $_(p.labelKey) }))
 	);
 
-	// Go asks for a reason only for a company that is not the operator's own: their own opens straight away.
+	// Go asks for a reason only for a company that is not the operator's own: their own opens straight away, with
+	// the slug alone (the BFF decides "own" again by tenant id and refuses a reasonless entry anywhere else).
 	const own = $derived(isOwnCompany(tenant, session.capabilities?.tenant_slug));
 	let entering = false;
 	$effect(() => {
@@ -46,7 +46,7 @@
 		entering = true;
 		const { slug } = tenant;
 		void mutation
-			.mutateAsync({ slug, reason: OWN_COMPANY_REASON })
+			.mutateAsync({ slug })
 			.catch((error: unknown) => toast.error(describeError(error)))
 			.finally(() => {
 				entering = false;

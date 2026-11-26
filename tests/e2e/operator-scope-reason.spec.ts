@@ -14,6 +14,8 @@ import { E2E_SCOPE_REASON, giveScopeReason } from './helpers/enter-scope';
  *   - the reason never appears in the URL; every scoped Go call carries it beside X-Tenant-Id
  *   - a reason the browser supplies itself never reaches Go
  *   - the BFF refuses an entry without a usable reason (400, no cookie), and CSRF still comes first
+ *   - the operator's own company (Go asks no reason there) enters with the slug alone and sends no reason
+ *     header; "own" is decided by the BFF from the caller's tenant id, never from the request
  *   - the dialog has no serious / critical a11y violations
  */
 
@@ -87,9 +89,70 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 		]);
 		await page.goto('/operator/tenants');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+		const entry = page.waitForRequest(
+			(r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/operator/scope'
+		);
 		await page.getByRole('button', { name: 'LeadKart HQ', exact: true }).click();
+		// the slug alone: no placeholder reason is invented for the own company
+		expect((await entry).postDataJSON()).toEqual({ slug: OWN.slug });
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await expect(page.getByRole('dialog', { name: /^Enter / })).toHaveCount(0);
+		// Go asks no reason for the caller's own company, so the BFF sends none: X-Tenant-Id only
+		await expect
+			.poll(async () => (await listMockCalls()).some((c) => c['x-tenant-id'] === OWN.id))
+			.toBe(true);
+		const scoped = (await listMockCalls()).filter((c) => c['x-tenant-id'] === OWN.id);
+		expect(scoped.every((c) => c['x-tenant-scope-reason'] === null)).toBe(true);
+	});
+
+	test('the BFF decides "own" itself: the own slug needs no reason, a body claiming "own" for another company does not help', async ({
+		page,
+		context
+	}) => {
+		const OWN = fakeTenantDto({
+			id: TEST_TENANT_ID,
+			slug: TEST_TENANT_SLUG,
+			display_name: 'LeadKart HQ',
+			legal_name: 'LeadKart Pvt Ltd'
+		});
+		await operator(page);
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/tenants',
+				query: { slug: OWN.slug },
+				status: 200,
+				body: { tenants: [OWN] }
+			}
+		]);
+		const post = (body: Record<string, unknown>) =>
+			page.evaluate(async (b) => {
+				const csrf = document.cookie.match(/(?:^|; )lk_csrf=([^;]+)/)?.[1] ?? '';
+				const r = await window.specFetch('/api/operator/scope', {
+					method: 'POST',
+					headers: {
+						'content-type': 'application/json',
+						'x-csrf-token': decodeURIComponent(csrf),
+						'x-tenant-id': b.tenant_id as string
+					},
+					body: JSON.stringify(b)
+				});
+				return { status: r.status, body: (await r.json()) as { error?: string; errors?: unknown } };
+			}, body);
+
+		// another company, with the browser claiming it is "own" in the body and a header: still refused
+		const tampered = await post({ slug: ACME.slug, own: true, is_own: true, tenant_id: OWN.id });
+		expect(tampered.status).toBe(400);
+		expect(tampered.body).toMatchObject({
+			error: 'tenant_scope_reason_required',
+			errors: { reason: ['required'] }
+		});
+		expect((await context.cookies()).some((c) => c.name === 'lk_op_tenant')).toBe(false);
+
+		// the operator's own company: no reason needed (the BFF compares the resolved id with the caller's)
+		const own = await post({ slug: OWN.slug, tenant_id: OWN.id });
+		expect(own.status).toBe(200);
+		expect((await context.cookies()).some((c) => c.name === 'lk_op_tenant')).toBe(true);
 	});
 
 	test('while the entry runs a live region says "Opening Acme Pharma…"', async ({ page }) => {

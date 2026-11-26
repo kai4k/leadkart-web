@@ -134,14 +134,15 @@ describe('goFetch in an operator context: X-Tenant-Id and X-Tenant-Scope-Reason 
 		display_name: 'Acme'
 	};
 	const REASON = 'Customer support request: ticket 4412';
-	const access = () => {
+	const access = (tenant = 't1') => {
 		const seg = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
-		return `${seg({ alg: 'none' })}.${seg({ sub: PERSON, tenant_id: 't1', membership_id: 'm1', exp: 4_000_000_000 })}.sig`;
+		return `${seg({ alg: 'none' })}.${seg({ sub: PERSON, tenant_id: tenant, membership_id: 'm1', exp: 4_000_000_000 })}.sig`;
 	};
-	const run = async (init: Parameters<typeof goFetch>[2] = {}) => {
+	/** `own`: the caller's token names TENANT itself, entered with no reason (Go asks none there). */
+	const run = async (init: Parameters<typeof goFetch>[2] = {}, own = false) => {
 		const { setOperatorScope } = await import('#lib/server/scope.ts');
-		const cookies = jar({ lk_access: access() });
-		setOperatorScope(cookies, TENANT, REASON);
+		const cookies = jar({ lk_access: access(own ? TENANT.id : 't1') });
+		setOperatorScope(cookies, TENANT, own ? null : REASON);
 		const fetchFn = vi.fn((_url: string, _init: RequestInit) =>
 			Promise.resolve(new Response('{}', { status: 200 }))
 		);
@@ -173,6 +174,18 @@ describe('goFetch in an operator context: X-Tenant-Id and X-Tenant-Scope-Reason 
 		const sent = await run({ scoped: false });
 		expect(sent['x-tenant-id']).toBeUndefined();
 		expect(sent['x-tenant-scope-reason']).toBeUndefined();
+	});
+
+	it("the operator's own company: X-Tenant-Id only, no reason header at all", async () => {
+		const sent = await run({}, true);
+		expect(sent['x-tenant-id']).toBe(TENANT.id);
+		expect('x-tenant-scope-reason' in sent).toBe(false);
+	});
+
+	it("the operator's own company: a caller-supplied reason is still dropped", async () => {
+		const sent = await run({ headers: { 'X-Tenant-Scope-Reason': 'spoofed' } }, true);
+		expect(sent['x-tenant-id']).toBe(TENANT.id);
+		expect('x-tenant-scope-reason' in sent).toBe(false);
 	});
 });
 

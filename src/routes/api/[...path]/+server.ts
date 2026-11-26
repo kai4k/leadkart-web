@@ -9,8 +9,9 @@
  *      is answered 401 session_expired first (the session is over, not the token stale).
  *   2. Bearer token injection for server-to-server calls to Go.
  *   3. Operator scope: auto-inject X-Tenant-Id and X-Tenant-Scope-Reason
- *      (ADR 0076 P3) from the lk_op_tenant cookie when present. The browser
- *      NEVER ships either header — the BFF is the only writer.
+ *      (ADR 0076 P3; none for the operator's own company) from the lk_op_tenant
+ *      cookie when present. The browser NEVER ships either header — the BFF is
+ *      the only writer.
  *   4. Transparent 401 → refresh → retry (once).
  *   5. Path validation (buildUpstreamUrl): only plain /api/v1/... paths
  *      reach Go; token-issuing endpoints are blocked, and the
@@ -137,8 +138,9 @@ async function proxy(
 		upstreamHeaders.set('x-tenant-id', scope.scope.id);
 		// ADR 0076 P3: Go refuses a foreign X-Tenant-Id without the operator's reason and records it
 		// with the request. Same source as the tenant: the signed cookie, never the browser; the value
-		// was checked printable ASCII (no CR/LF) when it was signed and again when it was read.
-		upstreamHeaders.set('x-tenant-scope-reason', scope.reason);
+		// was checked printable ASCII (no CR/LF) when it was signed and again when it was read. The
+		// operator's own company carries none (null): Go asks no reason there, so no header is sent.
+		if (scope.reason !== null) upstreamHeaders.set('x-tenant-scope-reason', scope.reason);
 	}
 	// Whose call this is, for Go's per-address limits: the one address of this request. Nothing the
 	// browser sent (x-forwarded-for, forwarded, x-real-ip, x-command-id) is ever copied: the headers

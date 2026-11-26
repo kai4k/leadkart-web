@@ -37,8 +37,7 @@ vi.mock('#lib/features/operator/scope/api', () => gw);
 
 import { createQueryClient } from '#lib/api/query-client.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
-import { checkScopeReason } from '#lib/api/scope-reason.ts';
-import { OWN_COMPANY_REASON } from '#lib/features/operator/scope/view-models.ts';
+import * as viewModels from '#lib/features/operator/scope/view-models.ts';
 import EnterScopeDialog from '#lib/features/operator/scope/components/EnterScopeDialog.svelte';
 
 let target: HTMLElement;
@@ -69,14 +68,18 @@ function open(slug: string) {
 }
 
 describe('entering the operator’s own company', () => {
-	it('asks nothing: no dialog, it enters at once with a fixed reason the BFF accepts', async () => {
+	it('asks nothing: no dialog, it enters at once with the slug alone (no reason: the BFF decides own itself)', async () => {
 		gw.enterScope.mockResolvedValue('fp-own');
 		open('leadkart');
 		expect(document.querySelector('#enter-scope-form')).toBeNull();
 		await vi.waitFor(() => expect(gw.enterScope).toHaveBeenCalledTimes(1));
-		expect(gw.enterScope).toHaveBeenCalledWith({ slug: 'leadkart', reason: OWN_COMPANY_REASON });
-		expect(checkScopeReason(OWN_COMPANY_REASON)).toEqual({ ok: true, reason: OWN_COMPANY_REASON });
+		const [req] = gw.enterScope.mock.calls[0] as [Record<string, unknown>];
+		expect(req).toStrictEqual({ slug: 'leadkart' });
 		await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+	});
+
+	it('the placeholder reason is gone: nothing invents a reason for the own company', () => {
+		expect('OWN_COMPANY_REASON' in viewModels).toBe(false);
 	});
 
 	it('another company still asks for a reason', () => {

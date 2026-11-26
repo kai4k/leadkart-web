@@ -32,13 +32,11 @@ export interface EnterScopeTarget {
 }
 
 /**
- * Go asks for a reason only for a company that is not the operator's own (the header naming their own company is
- * ignored and not logged). Entering one's own company therefore asks nothing; the BFF still wants a value, so this
- * fixed text goes in (Go never records it).
+ * Is `target` the company the operator belongs to (their capabilities' `tenant_slug`)? Unknown means no.
+ * Go asks for a reason only for a company that is not the operator's own, so the dialog asks nothing there and
+ * sends the slug alone. This only chooses what to ASK: the BFF decides "own" again itself, by tenant id, and
+ * refuses a reasonless entry into any other company.
  */
-export const OWN_COMPANY_REASON = 'Own company';
-
-/** Is `target` the company the operator belongs to (their capabilities' `tenant_slug`)? Unknown means no. */
 export function isOwnCompany(
 	target: Pick<EnterScopeTarget, 'slug'> | null,
 	ownSlug: string | undefined

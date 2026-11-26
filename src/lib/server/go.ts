@@ -90,7 +90,8 @@ export async function goFetch(
 		headers['x-tenant-id'] = scope.scope.id;
 		// ADR 0076 P3: why the operator is in this company. From the signed cookie only (a caller's own
 		// header was dropped by the allowlist above), checked printable ASCII when it was signed and read.
-		headers['x-tenant-scope-reason'] = scope.reason;
+		// None for the operator's own company: Go asks no reason there, so no header is sent.
+		if (scope.reason !== null) headers['x-tenant-scope-reason'] = scope.reason;
 	}
 
 	if (init.body && !headers['content-type']) {

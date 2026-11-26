@@ -13,11 +13,11 @@ import {
 const PERSON = 'person-aaaa';
 const OTHER_PERSON = 'person-bbbb';
 
-/** An access token whose `sub` is `person` (the claims the scope cookie is bound to). */
-function accessFor(person: string | null): string | undefined {
+/** An access token whose `sub` is `person` (the claims the scope cookie is bound to), in `tenant`. */
+function accessFor(person: string | null, tenant = 't1'): string | undefined {
 	if (person === null) return undefined;
 	const seg = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
-	return `${seg({ alg: 'none' })}.${seg({ sub: person, tenant_id: 't1', membership_id: 'm1', exp: 4_000_000_000 })}.sig`;
+	return `${seg({ alg: 'none' })}.${seg({ sub: person, tenant_id: tenant, membership_id: 'm1', exp: 4_000_000_000 })}.sig`;
 }
 
 function signed(
@@ -29,11 +29,11 @@ function signed(
 	return `${p}.${createHmac('sha256', secret).update(`${label}${p}`).digest('base64url')}`;
 }
 
-/** A cookie jar with the scope cookie (`initial`) and the caller's access cookie (`person`). */
-function jar(initial?: string, person: string | null = PERSON) {
+/** A cookie jar with the scope cookie (`initial`) and the caller's access cookie (`person` in `tenant`). */
+function jar(initial?: string, person: string | null = PERSON, tenant?: string) {
 	const store = new Map<string, string>();
 	if (initial !== undefined) store.set('lk_op_tenant', initial);
-	const access = accessFor(person);
+	const access = accessFor(person, tenant);
 	if (access) store.set('lk_access', access);
 	return {
 		get value() {
@@ -238,6 +238,50 @@ describe('operator scope cookie', () => {
 				'base64url'
 			);
 			expect(readOperatorScope(jar(`${forged}.${sig}`).api)).toEqual({ state: 'invalid' });
+		});
+
+		describe("the caller's own company: no reason (Go asks only for another company)", () => {
+			/** The caller signed in to `scope` itself: their access token's tenant is the scope's tenant. */
+			const own = (initial?: string, tenant = scope.id) => jar(initial, PERSON, tenant);
+
+			it('is signed with no reason and read back with reason null', () => {
+				const j = own();
+				setOperatorScope(j.api, scope, null);
+				expect(readOperatorScope(j.api)).toEqual({ state: 'valid', scope, reason: null });
+				expect(getOperatorScope(j.api)).toEqual(scope);
+			});
+
+			it('matches the token tenant like Go (canonical UUID, any case)', () => {
+				const j = own(undefined, scope.id.toUpperCase());
+				setOperatorScope(j.api, scope, null);
+				expect(readOperatorScope(j.api)).toEqual({ state: 'valid', scope, reason: null });
+			});
+
+			it('refuses to sign no reason for a company that is not the caller’s own: nothing is written', () => {
+				const j = jar(); // the caller's tenant is t1, not scope.id
+				expect(() => setOperatorScope(j.api, scope, null)).toThrow();
+				expect(j.value).toBeUndefined();
+			});
+
+			it('a validly signed reasonless cookie for a company that is not the caller’s own is invalid', () => {
+				expect(
+					readOperatorScope(jar(signed({ ...scope, pid: PERSON, exp: exp(), reason: null })).api)
+				).toEqual({ state: 'invalid' });
+			});
+
+			it('stops being valid when the caller’s tenant is no longer that company (fail closed)', () => {
+				const entered = own();
+				setOperatorScope(entered.api, scope, null);
+				expect(readOperatorScope(jar(entered.value, PERSON, 't-other').api)).toEqual({
+					state: 'invalid'
+				});
+			});
+
+			it('a reason given for the own company would still be signed as given (the endpoint passes null)', () => {
+				const j = own();
+				setOperatorScope(j.api, scope, REASON);
+				expect(readOperatorScope(j.api)).toEqual(valid(scope));
+			});
 		});
 
 		it('never reaches the scope object pages read (it is beside it, not inside it)', () => {

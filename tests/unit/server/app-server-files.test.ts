@@ -202,6 +202,8 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			'The exit needs the fingerprint of the context shown.',
 		'src/lib/server/scope.ts#clearOperatorScope': 'Leaving the context clears the cookie.',
 		'src/lib/server/scope.ts#readOperatorScope': 'The context the answer names.',
+		'src/lib/server/scope.ts#sameTenant':
+			"Is the resolved tenant the caller's own (Go's sameID): pure, no I/O; decides whether a reason is needed.",
 		'src/lib/server/scope.ts#scopeFingerprint': 'The fingerprint the answer carries.',
 		'src/lib/server/scope.ts#setOperatorScope': 'Entering the context writes the signed cookie.'
 	}
@@ -266,13 +268,17 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	'(dev)/+layout.server.ts': '27bb3985dd4fd968ce81e3f9',
 	'auth/logout/+server.ts': 'bcd677fad56c1d16ab658be0',
 	'auth/confirm-email-change/+server.ts': '846e35f3375c57fb6dcc02e6',
-	// ADR 0076 P3 review (2026-11-26): x-tenant-scope-reason set beside x-tenant-id from the verified
-	// cookie only; no new import, call or cookie. Re-read in full.
-	'api/[...path]/+server.ts': '53125613166533df19561477',
-	// ADR 0076 P3 review (2026-11-26): POST checks `reason` (scope-reason.ts, pure) before the one Go call
-	// (the unscoped slug lookup, unchanged), maps a Go 400 tenant_scope_reason_required, signs the reason
-	// into the same lk_op_tenant cookie (flags unchanged); DELETE unchanged; nothing logs it. Re-read in full.
-	'api/operator/scope/+server.ts': 'eee61b5cb61d8d55aad86ac7'
+	// Own-company review (2026-11-26, w5a): x-tenant-scope-reason is now set only when the verified
+	// cookie carries one (null = the caller's own company, which Go asks no reason for); headers still
+	// built from scratch, so a browser value never reaches Go. No new import, call or cookie. Re-read in full.
+	'api/[...path]/+server.ts': '0d61222f7c6472c1ba1a1cf2',
+	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
+	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
+	// another company still needs the reason (before the lookup when the slug is not the caller's own,
+	// else right after it); own signs reason null into the same lk_op_tenant cookie (flags unchanged).
+	// Go calls unchanged (capabilities + the one unscoped slug lookup); DELETE unchanged; nothing logs
+	// the reason; nothing in the body or headers decides "own". Re-read in full.
+	'api/operator/scope/+server.ts': '08bb7293fcd77b6d044294eb'
 };
 
 /**

@@ -1,15 +1,19 @@
 /**
  * Operator-scope BFF endpoint.
  *
- *   POST   /api/operator/scope  { slug, reason }
- *                                          → check the reason, resolve slug→UUID server-side,
- *                                            store {id, slug, display_name} and the reason
- *                                            in the signed httpOnly cookie. Returns 200
+ *   POST   /api/operator/scope  { slug, reason? }
+ *                                          → resolve slug→UUID server-side, store
+ *                                            {id, slug, display_name} and the reason in the
+ *                                            signed httpOnly cookie. Returns 200
  *                                            `{ scope_context }`: the fingerprint of the context
- *                                            the cookie now names. A missing or unusable reason
- *                                            is 400 `tenant_scope_reason_required` with
- *                                            `errors.reason: [required|too_long|invalid_characters]`,
- *                                            answered before any Go call (ADR 0076 P3).
+ *                                            the cookie now names. Another company needs a reason:
+ *                                            a missing or unusable one is 400
+ *                                            `tenant_scope_reason_required` with
+ *                                            `errors.reason: [required|too_long|invalid_characters]`
+ *                                            (ADR 0076 P3), before any Go call when the slug is not
+ *                                            the caller's own. The caller's own company (its id,
+ *                                            from capabilities, equals the resolved id) needs none
+ *                                            and keeps none: Go asks no reason there.
  *   DELETE /api/operator/scope             → clear cookie. Returns 200 `{ scope_context }` (the
  *                                            fingerprint of "no context"). Needs the page's context
  *                                            fingerprint like every proxied call (409 scope_changed).
@@ -19,8 +23,9 @@
  * somebody else's change.
  *
  * No tenant identifier and no reason ever appears in the URL. Subsequent API calls
- * under /api/* automatically receive X-Tenant-Id and X-Tenant-Scope-Reason from the
- * cookie via the catch-all proxy. The reason is never logged here (Go records it).
+ * under /api/* automatically receive X-Tenant-Id and (for another company)
+ * X-Tenant-Scope-Reason from the cookie via the catch-all proxy. The reason is never
+ * logged here (Go records it).
  *
  * CSRF: enforced (double-submit cookie pattern, same shape as the
  * /api/[...path] proxy).
@@ -44,6 +49,7 @@ import {
 	setOperatorScope,
 	clearOperatorScope,
 	readOperatorScope,
+	sameTenant,
 	scopeFingerprint
 } from '#lib/server/scope.ts';
 import { pageShowsCurrentContext } from '#lib/server/scope-context.ts';
@@ -116,10 +122,13 @@ export async function POST(event: RequestEvent): Promise<Response> {
 	}
 	const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
 	if (!slug) return jsonError(400, 'missing_slug', 'A tenant slug is required');
-	// ADR 0076 P3: no context without a reason. Checked before Go is called, so a refused reason
-	// costs nothing upstream and sets no cookie.
+	// ADR 0076 P3 as Go applies it (authn/tenant_scope.go): a reason is needed to enter a company
+	// other than the caller's own. "Own" is Go's answer about the signed-in caller (capabilities,
+	// read above with the verified token), never anything in this request. Slugs are unique, so a
+	// slug other than the caller's own names another company: a refused reason is answered before
+	// Go is called, costs nothing upstream and sets no cookie.
 	const reason = checkScopeReason(body.reason);
-	if (!reason.ok) return reasonRefused(reason.problem);
+	if (!reason.ok && slug !== capabilities.tenant_slug) return reasonRefused(reason.problem);
 
 	// Canonical slug lookup per backend ADR 0052 — Stripe-style filter
 	// query returning ListTenantsResponse. Slug uniqueness is a DB
@@ -165,6 +174,14 @@ export async function POST(event: RequestEvent): Promise<Response> {
 		return jsonError(404, 'tenant_not_found', 'Tenant not found');
 	}
 
+	// Own is decided by id, as Go decides it: the tenant the slug resolved to against the caller's
+	// tenant. The own company keeps no reason (null), so none is ever sent; any other company needs one.
+	let signedReason: string | null = null;
+	if (!sameTenant(tenant.id, capabilities.tenant_id)) {
+		if (!reason.ok) return reasonRefused(reason.problem);
+		signedReason = reason.reason;
+	}
+
 	try {
 		setOperatorScope(
 			event.cookies,
@@ -173,7 +190,7 @@ export async function POST(event: RequestEvent): Promise<Response> {
 				slug: tenant.slug,
 				display_name: tenant.display_name
 			},
-			reason.reason
+			signedReason
 		);
 	} catch (err) {
 		// Go returned a tenant that fails the scope schema (id not a UUID, or an
