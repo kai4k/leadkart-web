@@ -1,7 +1,12 @@
 import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock } from './helpers/mock';
-import { fakeUserDto, TEST_TENANT_ID, TEST_MEMBERSHIP_ID } from './helpers/fake-jwt';
+import {
+	fakeCreateUserResponse,
+	fakeUserDto,
+	TEST_TENANT_ID,
+	TEST_MEMBERSHIP_ID
+} from './helpers/fake-jwt';
 
 /**
  * Tenant user management e2e — /settings/users
@@ -146,11 +151,13 @@ test.describe('Tenant user management — positive', () => {
 				method: 'POST',
 				path: '/api/v1/users',
 				status: 201,
-				body: {
+				body: fakeCreateUserResponse({
 					person_id: '00000000-0000-4000-8000-00000000010f',
 					membership_id: '00000000-0000-4000-8000-000000000110',
-					person_existed: false
-				}
+					email: 'newhire@acme.test',
+					first_name: 'New',
+					last_name: 'Hire'
+				})
 			}
 		]);
 		await page.goto('/settings/users');

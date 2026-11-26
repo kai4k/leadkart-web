@@ -3,7 +3,12 @@ import { expect, test } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { currentFingerprint } from './helpers/scope-fingerprint';
-import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
+import {
+	fakeCreateUserResponse,
+	fakeTenantDto,
+	TEST_TENANT_ID,
+	TEST_TENANT_SLUG
+} from './helpers/fake-jwt';
 import { mintScopeCookie } from './helpers/scope-cookie';
 
 /**
@@ -39,14 +44,27 @@ test.beforeEach(async ({ page }) => {
 			method: 'POST',
 			path: '/api/v1/users',
 			status: 201,
-			body: {
+			body: fakeCreateUserResponse({
 				person_id: '00000000-0000-4000-8000-000000000c01',
-				membership_id: '00000000-0000-4000-8000-000000000c02',
-				person_existed: false
-			}
+				membership_id: '00000000-0000-4000-8000-000000000c02'
+			})
 		}
 	]);
 });
+
+/**
+ * The marker a test left on `window`: `undefined` once the document was replaced by a reload. An evaluate that
+ * lands while the reload is committing throws "Execution context was destroyed" (WebKit does this often);
+ * that IS the reload happening, so it reads as a replaced document. Any other error still fails the poll.
+ */
+const markerOf = (page: Page) =>
+	page
+		.evaluate(() => (window as unknown as { marker?: string }).marker)
+		.catch((e: unknown) => {
+			if (e instanceof Error && /execution context was destroyed|navigation/i.test(e.message))
+				return undefined;
+			throw e;
+		});
 
 test('a tab that shows the own tenant cannot write once another tab entered a tenant', async ({
 	page,
@@ -67,9 +85,7 @@ test('a tab that shows the own tenant cannot write once another tab entered a te
 	// Tab 1 is told and reloads into the new context; a call that still carries what the page showed
 	// before (a request already in flight, a script of the old page) is refused before Go, with the
 	// typed code.
-	await expect
-		.poll(() => page.evaluate(() => (window as unknown as { marker?: string }).marker))
-		.toBeUndefined();
+	await expect.poll(() => markerOf(page)).toBeUndefined();
 	const csrf = (await context.cookies()).find((c) => c.name === 'lk_csrf')?.value ?? '';
 	const out = await page.evaluate(
 		async ({ csrf, fp }) => {
@@ -120,9 +136,7 @@ test('the other tab is told at once and reloads: nothing is re-bound in place', 
 
 	// The broadcast hard-resets tab 1 (no click): the document is new, and it follows the new context
 	// (the tenants list stays available in a context, so it stays on the same URL).
-	await expect
-		.poll(() => page.evaluate(() => (window as unknown as { marker?: string }).marker))
-		.toBeUndefined();
+	await expect.poll(() => markerOf(page)).toBeUndefined();
 });
 
 const RELOAD_TOAST = /so this page was reloaded/i;

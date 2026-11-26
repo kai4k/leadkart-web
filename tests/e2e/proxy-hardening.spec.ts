@@ -2,7 +2,7 @@ import { currentFingerprint } from './helpers/scope-fingerprint';
 import { expect, test } from './helpers/test';
 import { listMockCalls, registerMock, registerMocks, resetMock } from './helpers/mock';
 import { mintScopeCookie } from './helpers/scope-cookie';
-import { fakeTenantDto } from './helpers/fake-jwt';
+import { fakeCreateUserResponse, fakeTenantDto } from './helpers/fake-jwt';
 import { signInAsTier } from './helpers/sign-in';
 
 // Real Go routes (a redirect fixture must still target a route Go has).
@@ -80,7 +80,7 @@ test.describe('proxy redirects on writes', () => {
 				method: 'POST',
 				path: '/api/v1/users',
 				status: 201,
-				body: { person_id: THING_ID, membership_id: THING_ID, person_existed: false }
+				body: fakeCreateUserResponse({ person_id: THING_ID, membership_id: THING_ID })
 			});
 			const csrf = (await page.context().cookies()).find((c) => c.name === 'lk_csrf')?.value ?? '';
 
