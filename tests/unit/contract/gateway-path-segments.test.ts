@@ -2,20 +2,14 @@
  * Every value a feature gateway writes into the PATH of an API URL goes through `seg()` (`utils/path-segment.ts`).
  * A bare `${id}` in a `/v1/...` template is a path the page URL can redirect (`..%2F`): this sweep fails on one.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { sourceFiles } from '../helpers/source-files.ts';
 
 const FEATURES = resolve(process.cwd(), 'src/lib/features');
 
-function gateways(dir: string, out: string[] = []): string[] {
-	for (const name of readdirSync(dir)) {
-		const path = join(dir, name);
-		if (statSync(path).isDirectory()) gateways(path, out);
-		else if (name === 'api.ts') out.push(path);
-	}
-	return out;
-}
+const gateways = (dir: string) => sourceFiles(dir, { match: /^api\.ts$/ });
 
 /** A template literal that is an API path. */
 const API_TEMPLATE = /`\/v1\/[^`]*`/g;

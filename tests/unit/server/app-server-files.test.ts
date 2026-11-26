@@ -9,7 +9,7 @@
  * reviews found (tests/support/server-file-offenders.ts), each refused for a stated reason, so a
  * walker that stops catching a shape fails here.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -45,6 +45,7 @@ import {
 	SYNTH_DIR,
 	type Offender
 } from '../../support/server-file-offenders.ts';
+import { sourceFiles } from '../helpers/source-files.ts';
 
 const ROUTES_DIR = join(process.cwd(), 'src/routes');
 
@@ -309,13 +310,8 @@ const SELF_SERVICE_ACTIONS: Record<string, string> = {
 };
 
 const SERVER_FILE = /(\+(page|layout)\.server\.ts|\+server\.ts)$/;
-function walk(dir: string): string[] {
-	return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-		e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]
-	);
-}
 const relRoute = (file: string) => relative(ROUTES_DIR, file).split(sep).join('/');
-const ALL = walk(ROUTES_DIR).filter((f) => SERVER_FILE.test(f.split(sep).join('/')));
+const ALL = sourceFiles(ROUTES_DIR).filter((f) => SERVER_FILE.test(f.split(sep).join('/')));
 const HELD = ALL.filter((f) => !(relRoute(f) in UNGUARDED));
 
 /* -------------------------------------------------------------------------------------------- */

@@ -1,8 +1,9 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import en from '../../../src/lib/i18n/locales/en.json';
 import { isCopyKey } from '../../../src/lib/utils/field-error-copy.ts';
+import { sourceFiles } from '../helpers/source-files.ts';
 
 /**
  * Every message a schema in `src` can produce is a catalogue key that `en.json` has. A sentence written into a schema
@@ -12,17 +13,6 @@ import { isCopyKey } from '../../../src/lib/utils/field-error-copy.ts';
 const SRC = join(process.cwd(), 'src');
 /** Files that use zod but never show a message to a user: server start-up validation and wire-shape guards. */
 const NOT_USER_FACING = new Set(['lib/server/config.ts']);
-
-function walk(dir: string, out: string[] = []): string[] {
-	for (const entry of readdirSync(dir)) {
-		const p = join(dir, entry);
-		if (statSync(p).isDirectory()) {
-			if (entry === 'generated') continue;
-			walk(p, out);
-		} else if (/\.(ts|svelte)$/.test(p)) out.push(p);
-	}
-	return out;
-}
 
 const flatten = (o: unknown, prefix = '', out = new Set<string>()): Set<string> => {
 	if (o && typeof o === 'object')
@@ -132,7 +122,7 @@ const DYNAMIC_OK: Record<string, string[]> = {
 	'lib/api/request-schema.ts': ['requiredMessage', 'tooShortMessage', 'tooLongMessage']
 };
 
-const files = walk(SRC).filter((f) => {
+const files = sourceFiles(SRC, { match: /\.(ts|svelte)$/, skipDir: ['generated'] }).filter((f) => {
 	const rel = relative(SRC, f).replaceAll('\\', '/');
 	if (NOT_USER_FACING.has(rel)) return false;
 	return /from 'zod'/.test(readFileSync(f, 'utf8'));

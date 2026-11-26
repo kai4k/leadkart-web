@@ -4,21 +4,11 @@
  * it, so this scans every source file for a utility glued to a variant start with no space between them.
  */
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { sourceFiles } from '../helpers/source-files.ts';
 
 const GLUE =
 	/[a-z0-9\])%](?:data-\[|disabled:|focus-visible:|focus-within:|hover:|aria-[a-z]+:|group-(?:data|has|hover|focus)|peer-(?:data|has)|dark:|rtl:|has-\[|@[a-z0-9]+\/?[a-z]*:)/;
-
-function sources(dir: string): string[] {
-	const out: string[] = [];
-	for (const name of readdirSync(dir)) {
-		const path = join(dir, name);
-		if (statSync(path).isDirectory()) out.push(...sources(path));
-		else if (/\.(svelte|ts)$/.test(name)) out.push(path);
-	}
-	return out;
-}
 
 describe('no glued Tailwind class tokens', () => {
 	it('the scan itself catches a glued token', () => {
@@ -29,7 +19,8 @@ describe('no glued Tailwind class tokens', () => {
 
 	it('no source file has a utility glued to a variant', () => {
 		const hits: string[] = [];
-		for (const file of sources('src')) {
+		// the generated API types are machine-written and 12k lines long: no class list in them
+		for (const file of sourceFiles('src', { match: /\.(svelte|ts)$/, skipDir: ['generated'] })) {
 			const lines = readFileSync(file, 'utf8').split('\n');
 			lines.forEach((line, i) => {
 				for (const token of line.split(/[\s"'`]+/)) {

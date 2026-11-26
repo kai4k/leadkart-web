@@ -4,23 +4,15 @@
  * files: no component and no other stylesheet branches on it, so there is one place that decides
  * what each level means and the contrast gate proves exactly that place.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-
-const SOURCE = /\.(svelte|ts|css|html|js)$/;
-
-function walk(dir: string, out: string[] = []): string[] {
-	for (const name of readdirSync(dir)) {
-		const p = join(dir, name);
-		if (statSync(p).isDirectory()) walk(p, out);
-		else if (SOURCE.test(name)) out.push(p.replaceAll('\\', '/'));
-	}
-	return out;
-}
+import { sourceFiles } from '../helpers/source-files.ts';
 
 describe('data-transparency has one writer and one reader', () => {
-	const files = walk('src').filter((f) => !f.startsWith('src/lib/api/generated/'));
+	const files = sourceFiles('src', {
+		match: /\.(svelte|ts|css|html|js)$/,
+		skipDir: ['generated']
+	}).map((f) => f.replaceAll('\\', '/'));
 	const mentions = files.filter((f) => /data-transparency/.test(readFileSync(f, 'utf8')));
 
 	it('appears only in the schema and the material token files', () => {

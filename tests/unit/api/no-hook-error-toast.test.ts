@@ -4,17 +4,11 @@
  * it inline (`INLINE_ERRORS_META`). A hook-level `toast.error` in `queries.ts` is a second toast
  * for the same failure (and a third when a banner shows it too).
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { sourceFiles } from '../helpers/source-files.ts';
 
-function queryFiles(dir: string): string[] {
-	return readdirSync(dir).flatMap((name) => {
-		const path = join(dir, name);
-		if (statSync(path).isDirectory()) return queryFiles(path);
-		return name === 'queries.ts' ? [path] : [];
-	});
-}
+const queryFiles = (dir: string) => sourceFiles(dir, { match: /^queries\.ts$/ });
 
 describe('feature query hooks', () => {
 	const files = queryFiles('src/lib/features');
