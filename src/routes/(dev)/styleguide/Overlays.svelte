@@ -18,6 +18,7 @@
 	import { z } from 'zod';
 	import { DatePicker, FormDialog, FormSheet, TextField } from '#lib/components/form/index.ts';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
+	import CatalogueSection, { row } from './CatalogueSection.svelte';
 
 	let sheetOpen = $state(false);
 	let dialogOpen = $state(false);
@@ -32,19 +33,7 @@
 	] as const;
 </script>
 
-{#snippet row(title: string, note?: string)}
-	<div class="stack stack-tight">
-		<h3 class="h4">{title}</h3>
-		{#if note}<p class="caption text-muted-foreground">{note}</p>{/if}
-	</div>
-{/snippet}
-
-<section
-	aria-labelledby="overlays-heading"
-	class="stack stack-loose rounded-xl border border-border bg-card p-6"
->
-	<h2 id="overlays-heading" class="h2">Overlays &amp; feedback</h2>
-
+<CatalogueSection id="overlays" title="Overlays &amp; feedback" panel>
 	{@render row('Stacked modals', 'A Dialog opened over a Sheet: its scrim covers the sheet.')}
 	<div class="cluster">
 		<Button onclick={() => (sheetOpen = true)}>Open sheet</Button>
@@ -204,4 +193,4 @@
 			<Tabs.Trigger value="b">Activity</Tabs.Trigger>
 		</Tabs.List>
 	</Tabs.Root>
-</section>
+</CatalogueSection>

@@ -26,6 +26,7 @@
 		Tooltip
 	} from '#lib/components/ui/index.ts';
 	import { AlertTriangle, Check, FileText, Icon, Plus, Truck } from '#lib/icons/index.ts';
+	import CatalogueSection, { row } from './CatalogueSection.svelte';
 
 	const buttonVariants = ['primary', 'tonal', 'secondary', 'ghost', 'destructive', 'link'] as const;
 	const buttonSizes = ['sm', 'md', 'lg'] as const;
@@ -46,17 +47,8 @@
 	let slider = $state(40);
 </script>
 
-{#snippet row(title: string, note?: string)}
-	<div class="stack stack-tight">
-		<h3 class="h4">{title}</h3>
-		{#if note}<p class="caption text-muted-foreground">{note}</p>{/if}
-	</div>
-{/snippet}
-
 <!-- ═══ BUTTONS ═══════════════════════════════════════════════════════ -->
-<section aria-labelledby="buttons-heading" class="stack stack-loose">
-	<h2 id="buttons-heading" class="h2">Buttons</h2>
-
+<CatalogueSection id="buttons" title="Buttons">
 	{#each buttonVariants as variant (variant)}
 		<Card.Root padding="lg">
 			<Card.Header>
@@ -79,11 +71,10 @@
 			</Card.Content>
 		</Card.Root>
 	{/each}
-</section>
+</CatalogueSection>
 
 <!-- ═══ ICON BUTTON ══════════════════════════════════════════════════ -->
-<section aria-labelledby="icon-heading" class="stack stack-loose">
-	<h2 id="icon-heading" class="h2">Icon buttons (44×44 — Apple HIG floor)</h2>
+<CatalogueSection id="icon" title="Icon buttons (44×44 — Apple HIG floor)">
 	<div class="flex flex-wrap items-center gap-3">
 		{#each buttonVariants.filter((v) => v !== 'link') as variant (variant)}
 			<Button {variant} size="icon" aria-label="{variant} icon">
@@ -94,12 +85,10 @@
 			<Icon icon={Plus} size="md" />
 		</Button>
 	</div>
-</section>
+</CatalogueSection>
 
 <!-- ═══ CARDS ════════════════════════════════════════════════════════ -->
-<section aria-labelledby="cards-heading" class="stack stack-loose">
-	<h2 id="cards-heading" class="h2">Cards</h2>
-
+<CatalogueSection id="cards" title="Cards">
 	<div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
 		<Card.Root padding="md">
 			<Card.Header>
@@ -155,11 +144,10 @@
 			</Card.Content>
 		</Card.Root>
 	</div>
-</section>
+</CatalogueSection>
 
 <!-- ═══ ALERTS ═══════════════════════════════════════════════════════ -->
-<section aria-labelledby="alerts-heading" class="stack stack-loose">
-	<h2 id="alerts-heading" class="h2">Alerts</h2>
+<CatalogueSection id="alerts" title="Alerts">
 	<div class="stack stack-tight">
 		<Alert variant="info" title="Info">A neutral informational message.</Alert>
 		<Alert variant="success" title="Success">An action completed successfully.</Alert>
@@ -170,15 +158,10 @@
 		<Alert variant="tray" tone="info">Prices update at midnight.</Alert>
 		<Alert variant="tray" tone="neutral">Nothing needs doing.</Alert>
 	</div>
-</section>
+</CatalogueSection>
 
 <!-- ═══ BADGES, AVATARS ══════════════════════════════════════════════ -->
-<section
-	aria-labelledby="badges-heading"
-	class="stack stack-loose rounded-xl border border-border bg-card p-6"
->
-	<h2 id="badges-heading" class="h2">Badges and avatars</h2>
-
+<CatalogueSection id="badges" title="Badges and avatars" panel>
 	{@render row('Badge', 'Every variant, then the two sizes and the counts (a count is named).')}
 	<div class="flex flex-wrap items-center gap-3">
 		{#each badgeVariants as variant (variant)}
@@ -206,15 +189,10 @@
 			max={3}
 		/>
 	</div>
-</section>
+</CatalogueSection>
 
 <!-- ═══ PROGRESS, LOADING ════════════════════════════════════════════ -->
-<section
-	aria-labelledby="progress-heading"
-	class="stack stack-loose rounded-xl border border-border bg-card p-6"
->
-	<h2 id="progress-heading" class="h2">Progress and loading</h2>
-
+<CatalogueSection id="progress" title="Progress and loading" panel>
 	{@render row('Progress', 'Each status colour, empty and full, and the labelled meter.')}
 	<div class="grid gap-4 md:grid-cols-2">
 		{#each progressVariants as variant (variant)}
@@ -245,15 +223,10 @@
 			<span class="body-sm">Two</span>
 		</div>
 	</div>
-</section>
+</CatalogueSection>
 
 <!-- ═══ NAVIGATION ═══════════════════════════════════════════════════ -->
-<section
-	aria-labelledby="navigation-heading"
-	class="stack stack-loose rounded-xl border border-border bg-card p-6"
->
-	<h2 id="navigation-heading" class="h2">Navigation and disclosure</h2>
-
+<CatalogueSection id="navigation" title="Navigation and disclosure" panel>
 	{@render row(
 		'Tabs',
 		'The segmented tray with its clay thumb, and the line variant; one disabled tab.'
@@ -328,15 +301,10 @@
 			title="Delivery delayed"
 		/>
 	</Timeline.Root>
-</section>
+</CatalogueSection>
 
 <!-- ═══ CONTROLS ═════════════════════════════════════════════════════ -->
-<section
-	aria-labelledby="controls-heading"
-	class="stack stack-loose rounded-xl border border-border bg-card p-6"
->
-	<h2 id="controls-heading" class="h2">Small controls</h2>
-
+<CatalogueSection id="controls" title="Small controls" panel>
 	{@render row('Slider', 'Normal and disabled.')}
 	<div class="grid gap-6 md:grid-cols-2">
 		<Slider bind:value={slider} aria-label="Discount" />
@@ -357,4 +325,4 @@
 
 	{@render row('CopyButton')}
 	<CopyButton value="ORD-1042" label="Copy order number" />
-</section>
+</CatalogueSection>
