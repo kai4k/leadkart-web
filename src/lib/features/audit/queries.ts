@@ -18,7 +18,7 @@ export function tenantActivityQuery(
 ) {
 	return createQuery(() => ({
 		queryKey: activityKeys.tenant(tenantId(), params()),
-		queryFn: () => api.listTenantActivity(tenantId(), params()),
+		queryFn: ({ signal }) => api.listTenantActivity(tenantId(), params(), signal),
 		enabled: Boolean(tenantId()),
 		staleTime: 60_000,
 		// a changed filter keeps the rows on screen until the new ones land
@@ -29,7 +29,7 @@ export function tenantActivityQuery(
 export function myActivityQuery(params?: ActivityParams) {
 	return createQuery(() => ({
 		queryKey: activityKeys.me(params),
-		queryFn: () => api.listMyActivity(params),
+		queryFn: ({ signal }) => api.listMyActivity(params, signal),
 		staleTime: 60_000
 	}));
 }

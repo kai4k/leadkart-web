@@ -40,7 +40,7 @@ export function personsSearchQuery(getQuery: () => string) {
 export function personDetailQuery(personId: () => string) {
 	return createQuery(() => ({
 		queryKey: peopleKeys.detail(personId()),
-		queryFn: () => api.getPerson(personId()),
+		queryFn: ({ signal }) => api.getPerson(personId(), signal),
 		enabled: Boolean(personId())
 	}));
 }
@@ -49,7 +49,7 @@ export function personDetailQuery(personId: () => string) {
 export function personMembershipsQuery(personId: () => string) {
 	return createQuery(() => ({
 		queryKey: peopleKeys.memberships(personId()),
-		queryFn: () => api.listPersonMemberships(personId()),
+		queryFn: ({ signal }) => api.listPersonMemberships(personId(), signal),
 		enabled: Boolean(personId())
 	}));
 }
