@@ -10,7 +10,7 @@ import {
 	type Locator,
 	type Page
 } from '@playwright/test';
-import { ownClient, signIn, superAdminState, test } from './helpers.ts';
+import { keepSession, ownClient, signIn, superAdminState, test } from './helpers.ts';
 
 /** The company the suite acts in: it is not LeadKart's own `platform` tenant, whose settings the suite never touches. */
 export const COMPANY = 'Acme Pharma';
@@ -37,10 +37,11 @@ export async function asSuperAdminInCompany(
 	baseURL: string,
 	fn: (page: Page) => Promise<void>
 ): Promise<void> {
+	// the sign-in of the spec file that is running: no two files start from the same refresh token
+	const state = superAdminState(test.info().file);
 	const context = await browser.newContext({
 		baseURL,
-		// the sign-in of the spec file that is running: no two files start from the same refresh token
-		storageState: superAdminState(test.info().file),
+		storageState: state,
 		extraHTTPHeaders: ownClient()
 	});
 	try {
@@ -48,6 +49,8 @@ export async function asSuperAdminInCompany(
 		await enterCompany(page);
 		await fn(page);
 	} finally {
+		// the work may have refreshed the token: the file's next context starts from the newest one
+		await keepSession(context, state);
 		await context.close();
 	}
 }

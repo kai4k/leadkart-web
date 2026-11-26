@@ -1,14 +1,11 @@
-import { chromium, type FullConfig } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { liveCredentials, ownClient, runId, signIn } from './helpers.ts';
-import { superAdminStates } from './state.ts';
+import { liveCredentials, runId } from './helpers.ts';
 
 /**
- * Before any live spec: prove the real Go stack is up (fail fast with how to start it), then sign in once as the
- * bootstrap Super Admin through the real sign-in form and keep the cookies for the specs that start signed in.
+ * Before any live spec: prove the real Go stack is up (fail fast with how to start it) and that the credentials
+ * are there. The Super Admin signs in per spec file, at the file's start (`superAdminSessionFor`, helpers.ts): a
+ * session minted here for every file would be minutes old by the time the last file ran.
  */
-export default async function globalSetup(config: FullConfig): Promise<void> {
+export default async function globalSetup(): Promise<void> {
 	const adminUrl = process.env.LIVE_GO_ADMIN_URL ?? 'http://localhost:9090';
 	// Go serves /health on its admin probe port (:9090), not on the API port.
 	const health = await fetch(`${adminUrl}/health`, { signal: AbortSignal.timeout(5_000) }).catch(
@@ -36,21 +33,6 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
 	}
 
 	runId(); // fixes the run id in the environment the workers inherit
-	const { email, password } = liveCredentials();
-	const baseURL = config.projects[0]!.use.baseURL!;
-	const browser = await chromium.launch();
-	try {
-		// one sign-in per spec file: a refresh rotates the token, and a second context holding the old copy would revoke
-		// the family (see state.ts)
-		for (const state of superAdminStates()) {
-			const context = await browser.newContext({ baseURL, extraHTTPHeaders: ownClient() });
-			const page = await context.newPage();
-			await signIn(page, email, password);
-			mkdirSync(dirname(state), { recursive: true });
-			await context.storageState({ path: state });
-			await context.close();
-		}
-	} finally {
-		await browser.close();
-	}
+	// fail now, not in the first spec, when the credentials are missing; each spec file signs itself in (helpers.ts)
+	liveCredentials();
 }

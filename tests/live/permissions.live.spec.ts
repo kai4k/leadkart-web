@@ -7,6 +7,7 @@ import {
 	liveEmail,
 	liveName,
 	signIn,
+	superAdminSessionFor,
 	test
 } from './helpers.ts';
 import {
@@ -30,6 +31,8 @@ import {
  */
 test.describe.configure({ mode: 'serial' });
 test.use({ storageState: { cookies: [], origins: [] } });
+// the tests start signed out; the file's own sign-in is for its beforeAll and afterAll (the Super Admin makes the role and member)
+superAdminSessionFor(import.meta.filename);
 
 const role = liveName('viewer-role');
 const member = { email: liveEmail('viewer'), first: 'Live', last: 'Viewer' };

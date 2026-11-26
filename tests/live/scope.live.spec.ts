@@ -1,11 +1,11 @@
-import { expect, expectClean, superAdminState, test } from './helpers.ts';
+import { expect, expectClean, signedInAsSuperAdmin, test } from './helpers.ts';
 import { COMPANY, dockApps, enterCompany, exitCompany, hydrated } from './flows.ts';
 
 /**
  * LeadKart staff acting inside a company (CLAUDE.md rule 10): the choice lives in the `lk_op_tenant` cookie, never in
  * the address bar. Acme Pharma is read, never changed.
  */
-test.use({ storageState: superAdminState(import.meta.filename) });
+signedInAsSuperAdmin(import.meta.filename);
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const SCOPE_PAGES = ['profile', 'members', 'roles', 'activity', 'settings'] as const;

@@ -2,9 +2,10 @@ import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /**
- * Where the bootstrap Super Admin's cookies are kept (gitignored): ONE sign-in per spec file. The files share nothing,
- * because a refresh rotates the refresh token and a second context presenting the old copy would be read as reuse,
- * which revokes the whole family. Pure paths only (no Playwright import), so a unit test can read it.
+ * Where the bootstrap Super Admin's cookies are kept (gitignored): ONE sign-in per spec file, made at the file's start
+ * (`superAdminSessionFor`, helpers.ts) and kept current by every context that starts from it (`session.ts`). The files
+ * share nothing, because a refresh rotates the refresh token and a second context presenting the old copy would be
+ * read as reuse, which revokes the whole family. Pure paths only (no Playwright import), so a unit test can read it.
  */
 const AUTH_DIR = resolve(import.meta.dirname, '.auth');
 

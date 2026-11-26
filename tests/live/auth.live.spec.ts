@@ -8,6 +8,7 @@ import {
 	liveCredentials,
 	liveEmail,
 	signIn,
+	superAdminSessionFor,
 	test
 } from './helpers.ts';
 import { addMember, asSuperAdminInCompany, deactivateMember, hydrated } from './flows.ts';
@@ -24,6 +25,8 @@ const MAX_FAILED_LOGINS = 10;
 
 test.describe.configure({ mode: 'serial' });
 test.use({ storageState: { cookies: [], origins: [] } });
+// the tests start signed out; the file's own sign-in is for its beforeAll and afterAll (the Super Admin makes the member)
+superAdminSessionFor(import.meta.filename);
 
 test.beforeAll(async ({ browser, baseURL }) => {
 	await asSuperAdminInCompany(browser, baseURL!, (page) =>
