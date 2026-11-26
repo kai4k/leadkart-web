@@ -1015,10 +1015,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -1141,10 +1145,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -1283,10 +1291,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -1421,10 +1433,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -1555,10 +1571,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -1687,10 +1707,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -1819,10 +1843,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -1953,10 +1981,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -2134,10 +2166,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -2258,10 +2294,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -2383,10 +2423,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -2525,10 +2569,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -2641,10 +2689,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -2753,10 +2805,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -2869,10 +2925,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -2995,10 +3055,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -3125,10 +3189,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -3257,10 +3325,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -3385,10 +3457,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -3519,10 +3595,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -3658,10 +3738,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -3787,10 +3871,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -3898,10 +3986,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -4039,10 +4131,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -4176,10 +4272,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -4287,10 +4387,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -4411,10 +4515,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -4550,10 +4658,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -4695,10 +4807,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -4822,10 +4938,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -4974,10 +5094,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -5128,10 +5252,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -5266,10 +5394,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -5403,10 +5535,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -6301,10 +6437,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -6415,10 +6555,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -6540,10 +6684,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -6686,10 +6834,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -6838,10 +6990,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -6984,10 +7140,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -7599,10 +7759,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -7729,10 +7893,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -7846,10 +8014,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -7961,10 +8133,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -8078,10 +8254,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -8202,10 +8382,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -8322,10 +8506,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -8430,10 +8618,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -8539,10 +8731,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -8655,10 +8851,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -8783,10 +8983,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -8887,10 +9091,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -9006,10 +9214,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -9130,10 +9342,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -9288,10 +9504,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -9394,10 +9614,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -9521,10 +9745,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -9640,10 +9868,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -9777,10 +10009,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -9921,10 +10157,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -10074,10 +10314,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -10209,10 +10453,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -10322,10 +10570,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -10434,10 +10686,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -10545,10 +10801,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -10691,10 +10951,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -10826,10 +11090,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -10934,10 +11202,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -11046,10 +11318,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -11154,10 +11430,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -11289,10 +11569,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -11421,10 +11705,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -11527,10 +11815,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -11646,10 +11938,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -11779,10 +12075,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -11912,10 +12212,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -12066,10 +12370,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -12199,10 +12507,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -12311,10 +12623,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -12432,10 +12748,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -12551,10 +12871,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -12691,10 +13015,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -12819,10 +13147,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -12947,10 +13279,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -13091,10 +13427,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -13199,10 +13539,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -13311,10 +13655,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -13434,10 +13782,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -13574,10 +13926,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -13701,10 +14057,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -13857,10 +14217,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -13956,10 +14320,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -14075,10 +14443,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -14215,10 +14587,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -14343,10 +14719,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -14471,10 +14851,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -14574,10 +14958,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -14701,10 +15089,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -14841,10 +15233,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -14957,10 +15353,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -15070,10 +15470,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -15235,10 +15639,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -15375,10 +15783,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -15531,10 +15943,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -15669,10 +16085,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -15793,10 +16213,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -15925,10 +16349,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -16343,10 +16771,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -16468,10 +16900,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -16582,10 +17018,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -16688,10 +17128,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -16794,10 +17238,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -16923,10 +17371,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -17036,10 +17488,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -17141,10 +17597,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -17267,10 +17727,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -17391,10 +17855,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -17517,10 +17985,14 @@ export interface paths {
 					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 					 *     a header equal to the path tenant selects nothing: no scope
 					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent.
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
 					 *
-					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
 					 *     web's server keeps it with the scope cookie and sends it on every scoped
 					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 					 *     decided before any tenant lookup. Every accepted request is then recorded
@@ -20190,10 +20662,14 @@ export interface components {
 		 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
 		 *     a header equal to the path tenant selects nothing: no scope
 		 *     authority is needed and no tenant is looked up, so the answer is the
-		 *     route's own permission gate whether or not the header is sent.
+		 *     route's own permission gate whether or not the header is sent. The reason
+		 *     below is still needed there when the URL names a company other than the
+		 *     operator's own.
 		 *
-		 *     Entering a company that is not the operator's own needs a reason (ADR 0076
-		 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+		 *     Entering a company that is not the operator's own, through the header or through
+		 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+		 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+		 *     given once per entry (the
 		 *     web's server keeps it with the scope cookie and sends it on every scoped
 		 *     call). Without one the request is 400 `tenant_scope_reason_required`,
 		 *     decided before any tenant lookup. Every accepted request is then recorded
