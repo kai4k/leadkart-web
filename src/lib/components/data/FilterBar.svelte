@@ -187,8 +187,7 @@
 					<Select
 						label={field.label}
 						value={valueOf(field.key)}
-						placeholder={$_('common.filter.any')}
-						options={field.options}
+						options={[{ value: '', label: $_('common.filter.any') }, ...field.options]}
 						onchange={(e) => setScalar(field.key, (e.currentTarget as HTMLSelectElement).value)}
 					/>
 				{:else if field.type === 'multi-select' && field.options}
