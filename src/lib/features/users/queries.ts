@@ -19,11 +19,16 @@ import {
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
-import type { UserFilters, UserStatusFilter } from './api';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import type { MemberName, ReportingChange } from './schemas';
 import { TEAM_PAGE_SIZE } from './view-models-team';
-import type { CreateUserRequest, ReplacePermissionOverridesRequest, UserDto } from './types';
+import type {
+	CreateUserRequest,
+	ReplacePermissionOverridesRequest,
+	UserDto,
+	UserFilters,
+	UserStatusFilter
+} from './types';
 
 export const usersKeys = {
 	all: queryRoots.users,

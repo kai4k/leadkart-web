@@ -4,8 +4,7 @@
  */
 import { displayName } from '#lib/utils/person-name.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
-import type { UserFilters, UserStatusFilter } from './api';
-import type { RoleDto, UserDto } from './types';
+import type { RoleDto, UserDto, UserFilters, UserStatusFilter } from './types';
 
 /** What the URL holds for the members list (every value a string; `teamListParams` reads them). */
 export type TeamUrlFilters = {
