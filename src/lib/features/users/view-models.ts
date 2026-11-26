@@ -2,7 +2,13 @@
  * Pure transforms — UserDto / RoleDto → render-ready shapes.
  * No async, no DOM, no side effects.
  */
-import type { UserDto, RoleDto, BulkStatusAction, BulkStatusResult } from './types';
+import type {
+	UserDto,
+	RoleDto,
+	BulkStatusAction,
+	BulkStatusResult,
+	CreateUserResponse
+} from './types';
 import { displayName } from '#lib/utils/person-name.ts';
 
 export function userRoleBadges(
@@ -94,6 +100,21 @@ export function canDeactivate(user: UserDto): boolean {
 
 export function canRevokeRole(role: RoleDto): boolean {
 	return !role.is_super_admin;
+}
+
+/**
+ * What the "Member added" panel can say about a create. Go answers with the member (the caller can read it),
+ * `{ id }` (it cannot: the id stands as the membership id and nothing is claimed about the identity), or 204
+ * (nothing at all). `personExisted: null` is "not told".
+ */
+export function createUserOutcome(resp: CreateUserResponse | null): {
+	membershipId: string | null;
+	personExisted: boolean | null;
+} {
+	return {
+		membershipId: resp?.membership_id ?? resp?.id ?? null,
+		personExisted: resp?.person_existed ?? null
+	};
 }
 
 /**

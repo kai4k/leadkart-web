@@ -120,6 +120,22 @@ describe('roles mutations (real QueryClient)', () => {
 		});
 		expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toBeUndefined();
 	});
+	it('delete answered 204 (null: the caller cannot read the role): the list and detail caches still drop it', async () => {
+		const role = (id: string) => ({ id, name: id, is_active: true });
+		h.qc.setQueryData(['roles', 'list'], {
+			roles: [role('r1'), role('r2')],
+			status_counts: { active: 2, inactive: 0 }
+		});
+		h.qc.setQueryData(['roles', 'detail', 'r1'], role('r1'));
+		roleGw.deactivateRole.mockResolvedValue(null);
+		const m = deleteRoleMutation() as unknown as M<string>;
+		await m.mutate('r1');
+		expect(h.qc.getQueryData(['roles', 'list'])).toEqual({
+			roles: [role('r2')],
+			status_counts: { active: 1, inactive: 1 }
+		});
+		expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toBeUndefined();
+	});
 	it('set-parent invalidates the roles prefix', async () => {
 		roleGw.setRoleParent.mockResolvedValue(undefined);
 		const m = setRoleParentMutation() as unknown as M<{ id: string; parent_role_id: null }>;

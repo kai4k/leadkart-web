@@ -44,6 +44,34 @@ describe('api client v2', () => {
 			id: 'q1'
 		});
 	});
+	// Go answers a mutation with the GET-identical DTO only when the caller can read it, else 204
+	describe.each(['post', 'put', 'patch', 'delete'] as const)('%sResource', (verb) => {
+		const call = api[`${verb}Resource` as const];
+		const schema = z.object({ id: z.string() });
+		const sentMethod = () => (fetchMock.mock.calls[0][1] as RequestInit).method;
+
+		it('200 with a body: the parsed DTO', async () => {
+			fetchMock.mockResolvedValue(json(200, { id: 'a' }));
+			await expect(call('/v1/x', {}, schema)).resolves.toEqual({ id: 'a' });
+			expect(sentMethod()).toBe(verb.toUpperCase());
+		});
+		it('201 with a body: the parsed DTO', async () => {
+			fetchMock.mockResolvedValue(json(201, { id: 'a' }));
+			await expect(call('/v1/x', {}, schema)).resolves.toEqual({ id: 'a' });
+		});
+		it('204 (the caller cannot read it): null, not a SchemaError', async () => {
+			fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+			await expect(call('/v1/x', {}, schema)).resolves.toBeNull();
+		});
+		it('a body that does not match the schema is still a SchemaError', async () => {
+			fetchMock.mockResolvedValue(json(200, { id: 5 }));
+			await expect(call('/v1/x', {}, schema)).rejects.toBeInstanceOf(SchemaError);
+		});
+		it('a refusal is still its typed error', async () => {
+			fetchMock.mockResolvedValue(json(409, { error: 'role_in_use' }));
+			await expect(call('/v1/x', {}, schema)).rejects.toBeInstanceOf(ConflictError);
+		});
+	});
 	it('throws the typed error on non-2xx', async () => {
 		fetchMock.mockResolvedValue(json(409, { error: 'lead_terminal' }));
 		await expect(api.post('/v1/x')).rejects.toBeInstanceOf(ConflictError);

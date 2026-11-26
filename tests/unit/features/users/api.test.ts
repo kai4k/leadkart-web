@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+	createUser,
 	deactivateUser,
 	listAllUsers,
 	reactivateUser,
@@ -26,6 +27,25 @@ const json = (body: unknown, status = 200) =>
 	});
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('createUser: Go answers the DTO, an id, or nothing (204), by what the caller may read', () => {
+	const req = { email: 'a@b.co', first_name: 'A', last_name: 'B', password: 'Str0ng-Passw0rd!' };
+
+	it('201 {id} (created, but the caller cannot read the member): parsed, not a SchemaError', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ id: uuid(2) }, 201)));
+		await expect(createUser(req)).resolves.toMatchObject({ id: uuid(2) });
+	});
+
+	it('201 with the member DTO: parsed', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(user(3), 201)));
+		await expect(createUser(req)).resolves.toMatchObject({ membership_id: uuid(3) });
+	});
+
+	it('204: null, not a SchemaError (the member was created)', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+		await expect(createUser(req)).resolves.toBeNull();
+	});
+});
 
 describe('users gateway', () => {
 	it('listAllUsers follows next_cursor with page_size=200', async () => {

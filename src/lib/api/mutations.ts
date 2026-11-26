@@ -17,7 +17,9 @@
  *  1. A mutation invalidates the detail key of every entity it changes, plus
  *     every list prefix that shows that entity. Invalidation is awaited, so
  *     the mutation resolves after the refetch.
- *  2. `setQueryData` from a response only where Go returns the updated DTO (never an id-only body).
+ *  2. `setQueryData` from a response only where Go returns the updated DTO (never an id-only body):
+ *     `writes` does it, and falls back to invalidating the same keys when Go answered 204 (the caller
+ *     cannot read the resource).
  *  3. Optimistic updates (lead stage and temperature, session revoke) use
  *     `useOptimisticMutation`, which snapshots, projects, rolls back and
  *     reuses this helper for invalidation, toast and meta.
@@ -49,6 +51,13 @@ export interface ResourceMutationOptions<TVars, TData> {
 	fn: (vars: TVars) => Promise<TData>;
 	invalidate: (vars: TVars, data: TData) => readonly QueryKey[];
 	/**
+	 * Entries the answer itself refreshes. Go answers a mutation with the GET-identical DTO when the caller
+	 * can read it, else 204 (`null` here): with a DTO each `[key, value]` is written with `setQueryData`
+	 * (the response IS the refetch); without one each key is invalidated instead. The keys must not depend
+	 * on `data`. List prefixes stay in `invalidate`, which always runs.
+	 */
+	writes?: (vars: TVars, data: TData) => ReadonlyArray<readonly [QueryKey, unknown]>;
+	/**
 	 * The mutation can change the CALLER's own roles or permissions (role assignment, a role's
 	 * permissions, an approved request): the session's capabilities are re-read after it.
 	 */
@@ -75,8 +84,15 @@ export function resourceMutationOptions<TVars, TData>(
 		mutationFn: o.fn,
 		meta: o.inlineErrors ? INLINE_ERRORS_META : undefined,
 		onSuccess: async (data: TData, vars: TVars) => {
+			const answered = data !== null && data !== undefined;
+			const written = o.writes?.(vars, data) ?? [];
+			if (answered) for (const [queryKey, value] of written) qc.setQueryData(queryKey, value);
 			await Promise.all(
-				o.invalidate(vars, data).map((queryKey) => qc.invalidateQueries({ queryKey }))
+				[
+					...o.invalidate(vars, data),
+					// no DTO came back (a 204): the written keys are re-read instead
+					...(answered ? [] : written.map(([queryKey]) => queryKey))
+				].map((queryKey) => qc.invalidateQueries({ queryKey }))
 			);
 			if (o.refreshesCapabilities) void refreshCapabilities();
 			const copy =

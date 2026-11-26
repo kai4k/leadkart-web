@@ -63,6 +63,35 @@ describe('resourceMutationOptions', () => {
 		expect(toastMock.success).toHaveBeenCalledWith('Saved', undefined);
 	});
 
+	describe('writes: the response is the refetch when Go sent one', () => {
+		const run = async (data: { id: string; name: string } | null) => {
+			const qc = new QueryClient();
+			const set = vi.spyOn(qc, 'setQueryData');
+			const inv = vi.spyOn(qc, 'invalidateQueries');
+			const opts = resourceMutationOptions(qc, {
+				fn: (_: { id: string }) => Promise.resolve(data),
+				invalidate: () => [['roles', 'list']],
+				writes: ({ id }, d) => [[['roles', 'detail', id], d]]
+			});
+			await opts.onSuccess(data, { id: 'r1' });
+			return { set, inv };
+		};
+
+		it('a DTO is written to its key and not re-read; the list prefix is still invalidated', async () => {
+			const { set, inv } = await run({ id: 'r1', name: 'Sales' });
+			expect(set).toHaveBeenCalledWith(['roles', 'detail', 'r1'], { id: 'r1', name: 'Sales' });
+			expect(inv).toHaveBeenCalledWith({ queryKey: ['roles', 'list'] });
+			expect(inv).not.toHaveBeenCalledWith({ queryKey: ['roles', 'detail', 'r1'] });
+		});
+
+		it('a 204 (null) writes nothing and invalidates the same keys instead', async () => {
+			const { set, inv } = await run(null);
+			expect(set).not.toHaveBeenCalled();
+			expect(inv).toHaveBeenCalledWith({ queryKey: ['roles', 'detail', 'r1'] });
+			expect(inv).toHaveBeenCalledWith({ queryKey: ['roles', 'list'] });
+		});
+	});
+
 	it('sets skipErrorToast when the caller shows errors inline', () => {
 		const opts = resourceMutationOptions(new QueryClient(), {
 			fn: () => Promise.resolve(undefined),

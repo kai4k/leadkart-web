@@ -16,14 +16,10 @@ import {
 } from '#lib/server/form-action.ts';
 import { formInt } from '#lib/server/form-int.ts';
 import { goFetch, readGoJson } from '#lib/server/go.ts';
-import { createRoleRequestSchema } from '#lib/features/roles/schemas.ts';
+import { createRoleRequestSchema, createRoleResponseSchema } from '#lib/features/roles/schemas.ts';
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import { readOperatorScope } from '#lib/server/scope.ts';
 import type { Actions } from './$types';
-
-interface CreateRoleResponse {
-	role_id: string;
-}
 
 /**
  * The typed role fields: what a refused submit gives back to the form, and what is validated. The
@@ -56,18 +52,20 @@ export const actions: Actions = {
 
 		if (call.resp.ok) {
 			// The body read is a Go call too (a stalled stream): it keeps the form like the call does.
-			let body: CreateRoleResponse | null;
+			let raw: unknown;
 			try {
-				body = await readGoJson<CreateRoleResponse>(call.resp);
+				raw = await readGoJson<unknown>(call.resp);
 			} catch {
 				return failForm(502, { values: payload, formErrorKey: UPSTREAM_UNAVAILABLE_KEY });
 			}
-			if (!body?.role_id)
+			const created = createRoleResponseSchema.safeParse(raw);
+			if (!created.success)
 				return failForm(502, { values: payload, formErrorKey: 'auth.errors.unexpected' });
+			const { id } = created.data;
 			// An operator creating in a tenant context lands on the role's page in the scope tree, not the own-tenant one.
 			if (readOperatorScope(cookies).state === 'valid')
-				throw redirect(303, `/operator/scope/roles/${encodeURIComponent(body.role_id)}`);
-			throw redirect(303, `/settings/roles/${encodeURIComponent(body.role_id)}`);
+				throw redirect(303, `/operator/scope/roles/${encodeURIComponent(id)}`);
+			throw redirect(303, `/settings/roles/${encodeURIComponent(id)}`);
 		}
 
 		return failFromGo(call.resp, payload);

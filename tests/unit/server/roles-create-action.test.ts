@@ -121,8 +121,23 @@ describe('the hierarchy level is digits only, or no role is created', () => {
 describe('create-role action: where a created role lands', () => {
 	const created = () => {
 		goFetch.mockResolvedValue({ ok: true, status: 201 });
-		readGoJson.mockResolvedValue({ role_id: 'r/1 x' });
+		readGoJson.mockResolvedValue({ id: 'r/1 x' });
 	};
+
+	it('the old role_id alias is not an id: nothing is redirected to, the form is kept', async () => {
+		loadCapabilities.mockResolvedValue({
+			is_platform: true,
+			is_super_user: false,
+			permissions: [],
+			effective_permissions: ['platform.roles.manage']
+		});
+		goFetch.mockResolvedValue({ ok: true, status: 201 });
+		readGoJson.mockResolvedValue({ role_id: 'r1' });
+		await expect(run()).resolves.toMatchObject({
+			status: 502,
+			data: { formErrorKey: 'auth.errors.unexpected' }
+		});
+	});
 
 	it('an operator acting inside a company lands on the role page in the scope tree', async () => {
 		loadCapabilities.mockResolvedValue({

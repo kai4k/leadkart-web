@@ -265,7 +265,11 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 			method: 'POST',
 			path: '/api/v1/roles',
 			status: 201,
-			body: { role_id: '00000000-0000-4000-8000-00000000010c' }
+			// Go answers `{ id }`; `role_id` stays only until the spec is re-pinned (the fixture contract still reads it)
+			body: {
+				id: '00000000-0000-4000-8000-00000000010c',
+				role_id: '00000000-0000-4000-8000-00000000010c'
+			}
 		});
 		await registerMock({
 			method: 'GET',

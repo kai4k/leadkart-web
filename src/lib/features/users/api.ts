@@ -93,8 +93,9 @@ export function getUser(membershipId: string, signal?: AbortSignal): Promise<Use
 	return api.get(`/v1/users/${seg(membershipId)}`, userDtoSchema, { signal });
 }
 
-export function createUser(req: CreateUserRequest): Promise<CreateUserResponse> {
-	return api.postJson('/v1/users', req, createUserResponseSchema);
+/** 201 with the member (or just its `id`, when the caller cannot read it), or 204 (`null`). */
+export function createUser(req: CreateUserRequest): Promise<CreateUserResponse | null> {
+	return api.postResource('/v1/users', req, createUserResponseSchema);
 }
 
 export async function deactivateUser(

@@ -10,6 +10,7 @@
 	import { FormSheet, TextField, PasswordField } from '#lib/components/form/index.ts';
 	import { createUserMutation } from '#lib/features/users/queries.ts';
 	import { createUserRequestSchema } from '#lib/features/users/schemas.ts';
+	import { createUserOutcome } from '#lib/features/users/view-models.ts';
 
 	type Props = {
 		open: boolean;
@@ -25,7 +26,7 @@
 	let { open = $bindable(false), onOpenChange, passwordPolicy }: Props = $props();
 
 	/** Held by the form surface: dropped on close, on open, and when stale. */
-	type Added = { membershipId: string; personExisted: boolean };
+	type Added = ReturnType<typeof createUserOutcome>;
 
 	const mutation = createUserMutation();
 	// the policy of the company the person is added to: the scoped company's (an operator in a tenant scope), else the
@@ -37,8 +38,7 @@
 	useResetOnChange(() => open, mutation);
 
 	async function onSubmit(values: z.output<typeof createUserRequestSchema>): Promise<Added> {
-		const resp = await mutation.mutateAsync(oneShot(values));
-		return { membershipId: resp.membership_id, personExisted: resp.person_existed };
+		return createUserOutcome(await mutation.mutateAsync(oneShot(values)));
 	}
 </script>
 
@@ -99,9 +99,12 @@
 {#snippet done(success: Added, { again }: { again: () => void })}
 	{#if success}
 		<Alert variant="success">
-			Member added. {success.personExisted
-				? 'This email already had a LeadKart identity; we attached a new tenant membership to it.'
-				: 'A new identity was created.'}
+			Member added.
+			{#if success.personExisted === true}
+				This email already had a LeadKart identity; we attached a new tenant membership to it.
+			{:else if success.personExisted === false}
+				A new identity was created.
+			{/if}
 		</Alert>
 		<div class="cluster mt-4">
 			<Button variant="ghost" onclick={again}>Add another</Button>

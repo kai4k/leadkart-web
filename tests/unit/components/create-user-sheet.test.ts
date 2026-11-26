@@ -111,6 +111,27 @@ describe('Add user: the typed password does not outlive the request', () => {
 		flushSync();
 	};
 
+	// Go answers a create the caller cannot read with 201 { id } or 204: the member WAS added
+	it.each([
+		['204', null],
+		['201 { id }', { id: '00000000-0000-4000-8000-000000000002' }]
+	])(
+		'a create answered %s still says "Member added" and claims nothing about the identity',
+		async (_n, answer) => {
+			gw.createUser.mockResolvedValue(answer);
+			mountDrawer();
+			fill('email', 'new@example.com');
+			fill('first_name', 'Asha');
+			fill('last_name', 'Rao');
+			fill('password', PASSWORD);
+			document.querySelector<HTMLFormElement>('#create-user-form')!.requestSubmit();
+			flushSync();
+			await vi.waitFor(() => expect(document.body.textContent).toContain('Member added'));
+			expect(document.body.textContent).not.toContain('A new identity was created.');
+			expect(document.body.textContent).not.toContain('already had a LeadKart identity');
+		}
+	);
+
 	it('after the request settles the cache entry holds nothing from which the password can be obtained', async () => {
 		gw.createUser.mockResolvedValue({ membership_id: 'm1', person_existed: false });
 		mountDrawer();
