@@ -20,6 +20,12 @@
 	},
 	"overrides": [
 		{
+			"files": ["src/**/*.{ts,svelte}"],
+			"rules": {
+				"import/first": "error"
+			}
+		},
+		{
 			"files": [
 				"scripts/**/*.{mjs,js,cjs,ts}",
 				"tests/**/*.{ts,js}",
@@ -44,7 +50,6 @@
 		"**/*.stories.svelte",
 		".storybook",
 		"tests/e2e/mock-server",
-		"**/*.svelte",
 		"**/*.svelte.ts"
 	]
 }

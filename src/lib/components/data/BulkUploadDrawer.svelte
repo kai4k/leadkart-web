@@ -30,6 +30,7 @@
 	lang="ts"
 	generics="TPreview extends BulkUploadPreviewShape, TResult extends BulkUploadResultShape"
 >
+	import { untrack } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import {
 		Drawer,
@@ -78,8 +79,6 @@
 		upsertOptions,
 		onComplete
 	}: Props = $props();
-
-	import { untrack } from 'svelte';
 
 	let step: Step = $state('upload');
 	let file: File | null = $state(null);
