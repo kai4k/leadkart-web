@@ -126,7 +126,7 @@
 							<!-- a real link: open-in-new-tab works, and the leave guard sees a `link` navigation (keyboard Enter clicks the anchor) -->
 							<Command.LinkItem
 								value={`person:${p.id}`}
-								href={resolve('/(app)/operator/persons/[id]', { id: p.id })}
+								href={resolve('/(app)/operator/persons/[[id=uuid]]', { id: p.id })}
 								onSelect={() => onOpenChange(false)}
 							>
 								<Icon icon={User} size="sm" class="text-muted-foreground" />

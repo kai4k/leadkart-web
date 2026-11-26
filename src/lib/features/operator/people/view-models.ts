@@ -1,9 +1,9 @@
 import type { PersonDto } from './types';
-import { displayName } from '#lib/utils/person-name.ts';
+import { displayName, type NamedPerson } from '#lib/utils/person-name.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
 
-/** Display name for a Person; falls back to the full email when both names are blank. */
-export function personDisplayName(p: PersonDto): string {
+/** Display name for a Person (or a search hit); falls back to the full email when both names are blank. */
+export function personDisplayName(p: NamedPerson): string {
 	return displayName(p, { emailFallback: 'full' });
 }
 

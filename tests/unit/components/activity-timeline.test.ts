@@ -46,9 +46,32 @@ const failed = (error: unknown, refetch = vi.fn()): Query => ({
 	refetch
 });
 
-function render(query: Query, props: Record<string, unknown> = {}) {
+/** A keyset-paged list over the query: what the timeline reads (its pages are the query's one answer). */
+function listOf(query: Query, fetchNextPage = vi.fn()) {
+	return {
+		query: { ...query, fetchNextPage },
+		sentinelRef: null,
+		rootRef: null,
+		get items() {
+			return query.data?.items ?? [];
+		},
+		get state() {
+			return 'ready';
+		},
+		error: null,
+		isFetching: false,
+		isFetchingNextPage: false,
+		hasNextPage: Boolean(query.data?.next_cursor),
+		truncated: false
+	};
+}
+
+function render(query: Query, fetchNextPage = vi.fn()) {
 	target = document.body.appendChild(document.createElement('div'));
-	component = mount(ActivityTimeline as never, { target, props: { query, ...props } });
+	component = mount(ActivityTimeline as never, {
+		target,
+		props: { list: listOf(query, fetchNextPage) }
+	});
 	flushSync();
 }
 const button = (name: string) =>
@@ -136,36 +159,17 @@ describe('ActivityTimeline: the events', () => {
 	});
 });
 
-describe('ActivityTimeline: more pages', () => {
-	it('Load more is offered when there is a next page and a handler, and hands over the cursor', () => {
-		const onLoadMore = vi.fn();
-		render(loaded([event()], 'cursor-2'), { onLoadMore });
+describe('ActivityTimeline: keyset pages', () => {
+	it('Load more is offered when Go has another page, and reads the next one', () => {
+		const fetchNextPage = vi.fn();
+		render(loaded([event()], 'cursor-2'), fetchNextPage);
 		button('Load more')!.click();
-		expect(onLoadMore).toHaveBeenCalledWith('cursor-2');
+		expect(fetchNextPage).toHaveBeenCalledTimes(1);
 	});
 
-	it('no Load more on the last page, or with nobody to load it', () => {
-		render(loaded([event()], null), { onLoadMore: vi.fn() });
+	it('no Load more on the last page, and no claim that only the latest events are shown', () => {
+		render(loaded([event(), event({ id: 'e-2' })], null));
 		expect(button('Load more')).toBeUndefined();
-		unmount(component!);
-		component = undefined;
-		target.remove();
-		render(loaded([event()], 'cursor-2'));
-		expect(button('Load more')).toBeUndefined();
-	});
-
-	it('a full page with nobody to load more says it is the latest events only', () => {
-		render(loaded([event(), event({ id: 'e-2' })], 'cursor-2'));
-		expect(text()).toContain('Showing the latest 2 events.');
-	});
-
-	it('no such line when Load more is offered, or when this is everything', () => {
-		render(loaded([event()], 'cursor-2'), { onLoadMore: vi.fn() });
-		expect(text()).not.toContain('Showing the latest');
-		unmount(component!);
-		component = undefined;
-		target.remove();
-		render(loaded([event()], null));
 		expect(text()).not.toContain('Showing the latest');
 	});
 });

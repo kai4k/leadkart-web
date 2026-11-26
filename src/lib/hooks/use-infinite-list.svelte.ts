@@ -130,7 +130,8 @@ export function createInfiniteList<T>(options: InfiniteListOptions<T>): Infinite
 			return out;
 		},
 		get state() {
-			if (query.isPending) return 'pending';
+			// a list switched off has asked nothing yet: that is "nothing to show", not a read that never ends
+			if (query.isPending) return enabled() ? 'pending' : 'empty';
 			if (query.isError) return 'error';
 			if (this.items.length === 0) return 'empty';
 			return 'ready';

@@ -34,6 +34,19 @@ describe('createInfiniteList', () => {
 		dispose();
 	});
 
+	it('a list that is switched off has asked nothing: it is empty, not loading for ever', () => {
+		const off = inRoot(() =>
+			createInfiniteList<number>({ queryKey: () => ['t'], queryFn: vi.fn(), enabled: () => false })
+		);
+		expect(off.value.state).toBe('empty');
+		off.dispose();
+		const on = inRoot(() =>
+			createInfiniteList<number>({ queryKey: () => ['t'], queryFn: vi.fn() })
+		);
+		expect(on.value.state).toBe('pending');
+		on.dispose();
+	});
+
 	it('getNextPageParam uses the shared nextCursor rule', () => {
 		const { dispose } = inRoot(() =>
 			createInfiniteList<number>({ queryKey: () => ['t'], queryFn: vi.fn() })

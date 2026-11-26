@@ -12,6 +12,8 @@ export interface Page<T> {
 	items: T[];
 	has_more: boolean;
 	next_cursor?: string;
+	/** A search Go gave up on at its time limit: the items are not the whole answer (never read "none" from it). */
+	partial?: boolean;
 }
 
 /** A cursor is what Go made: URL-safe base64 without padding (common/pagination). Nothing else is ever sent. */
