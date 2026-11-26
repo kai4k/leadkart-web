@@ -15,4 +15,5 @@ export { default as LeadProfileCard } from './components/LeadProfileCard.svelte'
 export { default as LeadComplianceCard } from './components/LeadComplianceCard.svelte';
 export { default as LogCallDialog } from './components/LogCallDialog.svelte';
 export { default as RemindersList } from './components/RemindersList.svelte';
+export { default as MyReminders } from './components/MyReminders.svelte';
 export { default as ReassignDialog } from './components/ReassignDialog.svelte';

@@ -15,6 +15,7 @@ import type {
 	LeadTemperature,
 	MedicineSystem,
 	OrderValueBand,
+	ReminderDto,
 	ReminderKind
 } from './schemas';
 import type {
@@ -148,6 +149,38 @@ export const REMINDER_KIND_LABEL: Record<ReminderKind, string> = {
 	mature_lead: 'Mature lead',
 	manual: 'Manual'
 };
+
+export interface MyReminderRow {
+	id: string;
+	leadId: string;
+	kind: string;
+	notes?: string;
+	dueAt: string;
+	overdue: boolean;
+	/** The reminder is a leaver's, held for me as their manager (`responsible_membership_id`). */
+	standingIn: boolean;
+}
+
+/** The reminders that remind me (`?responsible=me`), soonest first, overdue ones flagged. */
+export function myReminderRows(
+	reminders: ReadonlyArray<ReminderDto>,
+	myMembershipId: string | undefined,
+	now: Date = new Date()
+): MyReminderRow[] {
+	return reminders
+		.map((r) => ({
+			id: r.id,
+			leadId: r.lead_id,
+			kind: REMINDER_KIND_LABEL[r.type],
+			notes: r.notes,
+			dueAt: r.due_at,
+			overdue: new Date(r.due_at).getTime() < now.getTime(),
+			standingIn:
+				r.responsible_membership_id === myMembershipId &&
+				r.assigned_to_membership_id !== myMembershipId
+		}))
+		.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+}
 
 /** A call row on the lead's timeline; `nameOf` resolves who logged it. */
 export function callEntry(

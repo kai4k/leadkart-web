@@ -228,6 +228,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/roles',
 				'/settings/roles/[id]',
 				'/settings/tenant',
+				'/settings/tenant/activity',
 				'/settings/tenant/contact',
 				'/settings/tenant/preferences',
 				'/settings/tenant/profile',
@@ -249,6 +250,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/dashboard',
 				// Go adds identity.tenants.view for platform.tenants.view: the operator's own tenant page.
 				'/settings/tenant',
+				'/settings/tenant/activity',
 				'/settings/tenant/contact',
 				'/settings/tenant/preferences',
 				'/settings/tenant/profile',

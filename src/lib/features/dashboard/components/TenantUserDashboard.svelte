@@ -3,7 +3,8 @@
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { AlarmClock, ClipboardList, PhoneCall, UserPlus } from '#lib/icons/index.ts';
 	import { Alert, StatCard, type StatCardAccent } from '#lib/components/ui/index.ts';
-	import { session } from '#lib/features/auth/index.ts';
+	import { ACTION, session } from '#lib/features/auth/index.ts';
+	import { MyReminders } from '#lib/features/leads/index.ts';
 
 	/**
 	 * Regular-tenant-user dashboard skeleton.
@@ -77,6 +78,10 @@
 			/>
 		{/each}
 	</div>
+
+	{#if session.canAny(...ACTION.leadRead)}
+		<MyReminders />
+	{/if}
 
 	<Alert variant="info" title="Skeleton — your CRM workspace lands in Phase 4">
 		Once the CRM module ships, this view becomes your daily driver: today's callbacks at the top,

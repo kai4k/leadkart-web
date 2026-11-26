@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	callEntry,
+	myReminderRows,
 	STAGE_META,
 	STAGE_OPTIONS,
 	TEMPERATURE_META,
@@ -211,6 +212,37 @@ describe('groupByStage', () => {
 		expect(cols.find((c) => c.id === 'new')?.count).toBe(2);
 		expect(cols.find((c) => c.id === 'converted')?.count).toBe(1);
 		expect(cols.find((c) => c.id === 'lost')?.count).toBe(0);
+	});
+});
+
+describe('myReminderRows', () => {
+	const r = (id: string, due: string, over: Record<string, unknown> = {}) =>
+		({
+			id,
+			lead_id: `lead-${id}`,
+			type: 'callback',
+			state: 'pending',
+			due_at: due,
+			assigned_to_membership_id: 'm1',
+			...over
+		}) as never;
+	const now = new Date('2026-11-26T10:00:00Z');
+
+	it('puts the soonest first, flags overdue, and says when it is mine only by custody', () => {
+		const rows = myReminderRows(
+			[
+				r('b', '2026-11-27T10:00:00Z'),
+				r('a', '2026-11-25T10:00:00Z', {
+					responsible_membership_id: 'm1',
+					assigned_to_membership_id: 'gone'
+				})
+			],
+			'm1',
+			now
+		);
+		expect(rows.map((x) => x.id)).toEqual(['a', 'b']);
+		expect(rows[0]).toMatchObject({ overdue: true, standingIn: true, kind: 'Callback' });
+		expect(rows[1]).toMatchObject({ overdue: false, standingIn: false });
 	});
 });
 
