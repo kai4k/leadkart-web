@@ -12,8 +12,8 @@ import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
  *              manager (no manager_id sent), names a report that could not move, and shows a 422 inline.
  *   Handover:  /settings/users/{id}/handover lists the leaver's leads and reassigns the ticked ones.
  *
- * The CRM routes are an unvalidated area of the fixture contract until the leads rebuild (Tasks 16-19), and the
- * trail / transfer answers are checked against Go's ADR 0076 spec through `PENDING_PIN` (TODO(g4-pin)).
+ * The CRM routes are an unvalidated area of the fixture contract until the leads rebuild (Tasks 16-19); the
+ * trail / transfer answers are checked against the generated contract (pinned to leadkart-go int/g4-staging).
  */
 
 const ACME = fakeTenantDto({
@@ -240,7 +240,11 @@ test.describe('Leaver handover', () => {
 				method: 'GET',
 				path: '/api/v1/crm/leads/handover-summary',
 				status: 200,
-				body: { by_stage: { new: 1 }, pending_reminders: 2 }
+				body: {
+					assignee_membership_id: LEAVER.membership_id,
+					leads_by_stage: { new: 1 },
+					pending_reminders: 2
+				}
 			}
 		]);
 		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);

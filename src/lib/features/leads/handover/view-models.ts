@@ -24,7 +24,7 @@ export function handoverCounts(summary: HandoverSummary): {
 	stages: Array<{ stage: string; label: string; count: number }>;
 	pendingReminders: number;
 } {
-	const stages = Object.entries(summary.by_stage)
+	const stages = Object.entries(summary.leads_by_stage)
 		.filter(([, count]) => count > 0)
 		.sort(([a], [b]) => stageRank(a) - stageRank(b))
 		.map(([stage, count]) => ({ stage, label: STAGE_LABEL[stage] ?? stage, count }));

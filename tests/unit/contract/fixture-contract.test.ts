@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { endpoints } from '#lib/api/generated/openapi-zod.ts';
 import {
-	PENDING_PIN,
 	SPEC_OVERRIDES,
 	UNVALIDATED_PATHS,
 	assertFixtures,
@@ -345,8 +344,8 @@ describe('fake builders send what Go sends', () => {
 	});
 });
 
-// ADR 0076 Phase A routes the pinned generated contract predates (TODO(g4-pin): delete with the entries).
-describe('routes pending the next contract pin', () => {
+// ADR 0076 Phase A routes, validated against the generated contract.
+describe('ADR 0076 routes', () => {
 	const ROW = {
 		id: '00000000-0000-4000-8000-0000000000a1',
 		kind: 'read',
@@ -374,11 +373,16 @@ describe('routes pending the next contract pin', () => {
 	it('accepts the reports-transfer answer and refuses an unknown skipped code', () => {
 		expect(
 			validateFixture(
-				transfer({ moved: ['a'], skipped: [{ user_id: 'b', code: 'insufficient_rank' }] })
+				transfer({
+					moved: [ROW.id],
+					skipped: [{ user_id: ROW.tenant_id, code: 'insufficient_rank' }]
+				})
 			)
 		).toBeNull();
 		expect(
-			validateFixture(transfer({ moved: [], skipped: [{ user_id: 'b', code: 'made_up' }] }))
+			validateFixture(
+				transfer({ moved: [], skipped: [{ user_id: ROW.tenant_id, code: 'made_up' }] })
+			)
 		).not.toBeNull();
 	});
 	it('still refuses a route nobody documents', () => {
@@ -388,14 +392,15 @@ describe('routes pending the next contract pin', () => {
 			)
 		).toContain('not a route');
 	});
-	it('every pending route is absent from the generated contract (a re-pin must delete its entry)', () => {
-		for (const e of PENDING_PIN) {
+	it('the generated contract carries the ADR 0076 routes (no hand-copied list)', () => {
+		for (const [method, path] of [
+			['get', '/api/v1/platform/audit/access'],
+			['post', '/api/v1/users/{userId}/reports/transfer']
+		]) {
 			expect(
-				endpoints.some(
-					(g) => g.method === e.method && g.path.replace(/:(\w+)/g, '{$1}') === e.path
-				),
-				`${e.method} ${e.path} is in the generated contract now: delete it from PENDING_PIN`
-			).toBe(false);
+				endpoints.some((g) => g.method === method && g.path.replace(/:(\w+)/g, '{$1}') === path),
+				`${method} ${path}`
+			).toBe(true);
 		}
 	});
 });

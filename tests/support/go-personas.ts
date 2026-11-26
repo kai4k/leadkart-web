@@ -196,7 +196,7 @@ const SPECS: Record<string, SeededRole> = {
 		level: 0,
 		grants: [TENANT_ADMIN, ...tasksTeam, ...dispatchOps, ...ordersFull]
 	},
-	Administrator: { level: 10, grants: [TENANT_ADMIN, ...tasksTeam] },
+	Administrator: { level: 10, grants: [TENANT_ADMIN] },
 	'Office Administrator': {
 		level: 10,
 		grants: [TENANT_ADMIN, ...invRead, ...tasksTeam, ...ordersRead]

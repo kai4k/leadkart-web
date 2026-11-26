@@ -1,7 +1,6 @@
 /**
  * ADR 0076 L3-L7: a leaver's leads wait in a handover queue until the team lead reassigns them.
- * Built against the documented contract (ADR 0076 section 5.2; the exact JSON of the summary is pending in Go,
- * marked TODO(g4-pin) in the source).
+ * Held to the generated Go contract (leadkart-go int/g4-staging): the lead rows, the bulk call and the summary.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -63,10 +62,14 @@ describe('reads', () => {
 		expect(url.searchParams.get('assignee_status')).toBe('inactive');
 	});
 
-	it('the summary: counts by stage and pending reminders, tolerant of absent parts', async () => {
-		const fetchMock = vi
-			.fn()
-			.mockResolvedValue(json({ by_stage: { new: 3, contacted: 2 }, pending_reminders: 4 }));
+	it("the summary: Go's leads_by_stage and pending_reminders, read strictly", async () => {
+		const fetchMock = vi.fn().mockResolvedValue(
+			json({
+				assignee_membership_id: U(1),
+				leads_by_stage: { new: 3, contacted: 2 },
+				pending_reminders: 4
+			})
+		);
 		vi.stubGlobal('fetch', fetchMock);
 		const s = await handoverSummary(U(1));
 		expect(String(fetchMock.mock.calls[0]![0])).toBe(
@@ -80,23 +83,32 @@ describe('reads', () => {
 			],
 			pendingReminders: 4
 		});
-		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({})));
+		// a member who holds nothing: no stage appears (Go leaves an empty stage out)
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockResolvedValue(
+					json({ assignee_membership_id: U(1), leads_by_stage: {}, pending_reminders: 0 })
+				)
+		);
 		expect(handoverCounts(await handoverSummary(U(1))).total).toBe(0);
+		// a body that is not Go's shape is a schema error, not a silently empty summary
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ by_stage: { new: 1 } })));
+		await expect(handoverSummary(U(1))).rejects.toThrow();
 	});
 });
 
 describe('bulkAssign', () => {
 	it('posts the chosen leads, the new owner and the reason', async () => {
-		const fetchMock = vi
-			.fn()
-			.mockResolvedValue(
-				json({
-					batch_id: 'b1',
-					assigned: 2,
-					skipped: [{ lead_id: U(12), code: 'lead_not_found' }],
-					remaining: 0
-				})
-			);
+		const fetchMock = vi.fn().mockResolvedValue(
+			json({
+				batch_id: U(801),
+				assigned: 2,
+				skipped: [{ lead_id: U(12), code: 'lead_not_found' }],
+				remaining: 0
+			})
+		);
 		vi.stubGlobal('fetch', fetchMock);
 		const out = await bulkAssign({
 			to_assignee_membership_id: U(2),
@@ -119,10 +131,10 @@ describe('bulkAssignAll: everything of one member, in the batches Go allows', ()
 	it('repeats while Go says some remain, and adds the batches up', async () => {
 		const fetchMock = vi
 			.fn()
-			.mockResolvedValueOnce(json({ batch_id: 'b1', assigned: 500, skipped: [], remaining: 120 }))
+			.mockResolvedValueOnce(json({ batch_id: U(801), assigned: 500, skipped: [], remaining: 120 }))
 			.mockResolvedValueOnce(
 				json({
-					batch_id: 'b2',
+					batch_id: U(802),
 					assigned: 118,
 					skipped: [{ lead_id: U(5), code: 'lead_not_found' }],
 					remaining: 0
@@ -147,7 +159,7 @@ describe('bulkAssignAll: everything of one member, in the batches Go allows', ()
 	it('stops when a batch moves nothing, so a stuck queue cannot loop for ever', async () => {
 		const fetchMock = vi
 			.fn()
-			.mockResolvedValue(json({ batch_id: 'b', assigned: 0, skipped: [], remaining: 7 }));
+			.mockResolvedValue(json({ batch_id: U(803), assigned: 0, skipped: [], remaining: 7 }));
 		vi.stubGlobal('fetch', fetchMock);
 		const out = await bulkAssignAll({
 			from_assignee_membership_id: U(1),

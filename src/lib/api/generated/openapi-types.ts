@@ -1017,8 +1017,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -1136,8 +1143,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -1271,8 +1285,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -1402,8 +1423,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -1529,8 +1557,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -1654,8 +1689,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -1779,8 +1821,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -1906,8 +1955,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -2025,7 +2081,9 @@ export interface paths {
 		};
 		/**
 		 * Tenant-scoped audit-event feed (keyset-paginated)
-		 * @description Requires `identity.tenants.view` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068).
+		 * @description Requires `identity.tenants.view` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). That is the Company Owner and the Administrator tier, and platform staff in the company: a manager does not read the raw log (ADR 0076 A4).
+		 *
+		 *     Optional filters (ADR 0076 A3), combined with AND: `actor` is a membership id and keeps what that member of the company did ("everything X did in this company"), active or not, so a member who has left still has their trail; `from` (inclusive) and `to` (exclusive) are RFC 3339 times. An `actor` that is not a member of this company, or unknown, matches nothing (an empty page, the same answer for both). A value that does not parse is 400 `invalid_filter`. The platform-access rows (`platform.scope.read` / `.write`) are never part of this feed; they are read through `GET /platform/audit/access`.
 		 */
 		get: {
 			parameters: {
@@ -2033,6 +2091,12 @@ export interface paths {
 					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
+					/** @description A membership id of this company: only the events that member's person acted in this company. */
+					actor?: string;
+					/** @description Inclusive lower bound of `occurred_at` (RFC 3339). */
+					from?: string;
+					/** @description Exclusive upper bound of `occurred_at` (RFC 3339). */
+					to?: string;
 				};
 				header?: {
 					/**
@@ -2072,8 +2136,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -2102,7 +2173,15 @@ export interface paths {
 						'application/json': components['schemas']['ListAuditEventsResponse'];
 					};
 				};
-				400: components['responses']['BadRequest'];
+				/** @description `invalid_filter` — `actor` is not a UUID or `from` / `to` is not an RFC 3339 time; `invalid_cursor`; `invalid_tenant_id` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				403: components['responses']['TenantScopeForbidden'];
 				429: components['responses']['TooManyRequests'];
 			};
@@ -2134,7 +2213,14 @@ export interface paths {
 					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
+					/** @description Default `active`; but with `reports_to` and no `status`, the default is `all` (direct reports of any status). */
 					status?: 'active' | 'inactive' | 'all';
+					/** @description Only the direct reports of this member (ADR 0076 L8: a leaver's reports, active or inactive). A member of another company matches nobody. */
+					reports_to?: string;
+					/** @description `none` lists members with no manager; `inactive` lists members whose manager has left (the members list's "reports to an inactive manager" flag, ADR 0076 L8). */
+					manager?: 'none' | 'inactive';
+					/** @description Only the holders of this role (a role id). */
+					role?: string;
 				};
 				header?: {
 					/**
@@ -2174,8 +2260,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -2202,7 +2295,15 @@ export interface paths {
 						'application/json': components['schemas']['ListUsersResponse'];
 					};
 				};
-				400: components['responses']['BadRequest'];
+				/** @description `invalid_status_filter` — `status` is not active, inactive or all; `invalid_filter` — `reports_to` or `role` is not a UUID, or `manager` is not `none` or `inactive`; `invalid_cursor` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				403: components['responses']['TenantScopeForbidden'];
 				429: components['responses']['TooManyRequests'];
 			};
@@ -2284,8 +2385,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -2316,7 +2424,7 @@ export interface paths {
 						'application/json': components['schemas']['CreateUserResponse'];
 					};
 				};
-				/** @description `invalid_body` — the body is not valid JSON; `invalid_email` — the email is not a valid address (with `errors{email: ["invalid_email"]}`) */
+				/** @description `invalid_body` — the body is not valid JSON; `invalid_email` — the email is not a valid address (with `errors{email: ["invalid_email"]}`); `invalid_manager_id` — `manager_id` is not a UUID */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -2325,7 +2433,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `forbidden` (the caller lacks `identity.users.create`, including every member below the Administrator tier), `admin_tier_required` (the caller's stored rank is below the Administrator tier), or `tenant_scope_forbidden` (see TenantScopeForbidden) */
+				/** @description `forbidden` (the caller lacks `identity.users.create`, including every member below the Administrator tier), `admin_tier_required` (the caller's stored rank is below the Administrator tier), `insufficient_rank` (with `manager_id`: the caller may not appoint a manager more senior than themself; nothing is created), or `tenant_scope_forbidden` (see TenantScopeForbidden) */
 				403: {
 					headers: {
 						[name: string]: unknown;
@@ -2343,7 +2451,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `password_policy_violation` — the password fails the target tenant's policy (field `errors.password`, see PasswordPolicyViolation); `user_invalid` — the new membership violates a domain invariant (see `message`) */
+				/** @description `password_policy_violation` — the password fails the target tenant's policy (field `errors.password`, see PasswordPolicyViolation); `user_invalid` — the new membership violates a domain invariant (see `message`); `manager_not_eligible` — `manager_id` is unknown, inactive, or would make the tree deeper than 64; `manager_reason_too_long` / `manager_reason_invalid_characters`. Nothing is created on any of these. */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -2373,7 +2481,7 @@ export interface paths {
 		 * Member picker (search active members by name)
 		 * @description The picker behind lead reassignment. Requires `crm.leads.assign` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068), and searches the caller's effective tenant only.
 		 *
-		 *     Returns ACTIVE members whose display name (first name, a space, last name) contains `q`, case-insensitively, best first (by name), at most `limit`. A hit carries `membership_id`, `display_name` and `designation` only: no email, no phone, no person id. A deactivated or globally suspended person is never offered. `q` is trimmed and measured in characters: under 2 is 400 `search_query_too_short`, over 100 is 400 `search_query_too_long`. An empty match is 200 with `members: []`, which a client shows as "no match" and keeps apart from a failed call.
+		 *     Returns ACTIVE members whose display name (first name, a space, last name) contains `q`, case-insensitively, best first (by name), at most `limit`, among the members the caller may assign a lead to (ADR 0076 W5): the whole company for a caller who reads all leads (the Owner, the Administrator tier, platform staff in the company, or `crm.leads.read_all`); the caller and everyone under them in the reporting tree for a holder of `crm.leads.read_team` (a Team Lead, a manager); the caller alone otherwise. The bound is part of the search itself, so `limit` and "no match" mean what they say. A hit carries `membership_id`, `display_name` and `designation` only: no email, no phone, no person id. A deactivated or globally suspended person is never offered. `q` is trimmed and measured in characters: under 2 is 400 `search_query_too_short`, over 100 is 400 `search_query_too_long`. An empty match is 200 with `members: []`, which a client shows as "no match" and keeps apart from a failed call.
 		 */
 		get: {
 			parameters: {
@@ -2419,8 +2527,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -2448,6 +2563,130 @@ export interface paths {
 					};
 				};
 				400: components['responses']['BadRequest'];
+				403: components['responses']['TenantScopeForbidden'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/users/names': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Resolve member names for attribution (inactive members included)
+		 * @description ADR 0076 V11, L3. Turns membership ids into display names, so a screen can show "reassigned by Priya Sharma"
+		 *     for any actor stamp on a lead, quotation, order, task or history row. A name resolves for good: a member who
+		 *     has left still has theirs, with `is_active: false`.
+		 *
+		 *     `ids` is a comma-separated list of membership ids (or the parameter repeated), 1 to 100 distinct ids; none is
+		 *     400 `ids_required`, more than 100 is 400 `too_many_ids`, an entry that is not a UUID is 400 `invalid_ids`.
+		 *     The answer lists the members found in the order asked, each once. An id that is unknown, or belongs to another
+		 *     company, is simply absent: the answer never says whether an id exists elsewhere. Nothing but `id`,
+		 *     `display_name` and `is_active` is returned: no email, phone, person id, designation or roles.
+		 *
+		 *     Readable by any member who can read at least one record that carries an actor stamp, which is "whoever can see
+		 *     the record": it needs ANY of `identity.users.view`, `identity.tenants.view`, `crm.leads.read`,
+		 *     `tasks.work_items.read`, `orders.quotations.read`, `orders.orders.read`, `dispatch.consignment_notes.read`,
+		 *     `inventory.stock.read` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents
+		 *     for platform operators; ADR 0068). A caller holding none is 403.
+		 */
+		get: {
+			parameters: {
+				query: {
+					ids: string[];
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent.
+					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The names found */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['MemberNamesResponse'];
+					};
+				};
+				/** @description `ids_required`, `too_many_ids` or `invalid_ids` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				403: components['responses']['TenantScopeForbidden'];
 				429: components['responses']['TooManyRequests'];
 			};
@@ -2516,8 +2755,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -2544,6 +2790,122 @@ export interface paths {
 					};
 					content: {
 						'application/json': components['schemas']['UserDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				403: components['responses']['TenantScopeForbidden'];
+				404: components['responses']['NotFound'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/users/{userId}/reporting-history': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * A member's reporting-line history (every manager change, newest first)
+		 * @description ADR 0076 L12. One row per manager change of the member: set, replace, clear, the first manager given at
+		 *     `POST /users`, and each report moved by `POST /users/{userId}/reports/transfer` (those rows share a `batch_id`
+		 *     and carry the call's `reason`). Rows are append-only and never deleted, so a leaver's history stays readable;
+		 *     the member may be active or inactive. Keyset-paginated, newest first (`cursor`, `page_size`).
+		 *
+		 *     Requires `identity.users.view` or self (path id equals the caller's membership), the same gate as
+		 *     `GET /users/{userId}`; a manager, HR, the Administrator tier and platform staff through the operator scope
+		 *     read it, a caller without the permission gets 403. `changed_by` is the member of this company who made
+		 *     the change; a change made by LeadKart support shows `by_support: true` and no member, and never names the
+		 *     operator. An unknown member (or one of another company) is 404 `user_not_found`.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent.
+					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					userId: components['parameters']['UserId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description One page of history rows */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListReportingHistoryResponse'];
 					};
 				};
 				400: components['responses']['BadRequest'];
@@ -2635,8 +2997,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -2758,8 +3127,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -2883,8 +3259,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -3004,8 +3387,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -3131,8 +3521,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -3263,8 +3660,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -3385,8 +3789,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -3431,7 +3842,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `manager_not_eligible` — the manager is not an active member of this tenant more senior than the member, or the link would close a reporting cycle; otherwise validation (`user_invalid`) */
+				/** @description `manager_not_eligible` — the manager is not an active member of this tenant more senior than the member, or the link would close a reporting cycle; `reason_too_long` / `reason_invalid_characters`; otherwise validation (`user_invalid`) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -3489,8 +3900,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -3535,6 +3953,168 @@ export interface paths {
 				429: components['responses']['TooManyRequests'];
 			};
 		};
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/users/{userId}/reports/transfer': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Move every direct report of a member to a new manager (a leaver's reports)
+		 * @description ADR 0076 L8. The prompt a deactivation offers: deactivation itself is never blocked by the reports a member
+		 *     has and rewrites nothing, so a leaver's reports keep their link and the managers above still see them (the
+		 *     reporting tree includes inactive members). This call moves them in one transaction under the tenant's authority
+		 *     lock. `{userId}` may be active or inactive.
+		 *
+		 *     `manager_id` is the member the reports move under; omitted, it is the leaver's effective manager (the nearest
+		 *     ACTIVE member above them, else the company's Company Owner). The new manager must be an active member other than
+		 *     `{userId}` (else the whole call is `422 manager_not_eligible` and nothing moves). Each direct report is then decided
+		 *     exactly as a single `PUT /users/{userId}/manager` would be: the caller must outrank the report, the new manager must be
+		 *     strictly more senior than the report, no cycle, no tree deeper than 64 levels, and no authority over the departed
+		 *     manager is needed (ADR 0069 D3 as amended). A report that fails is returned in `skipped` with its code
+		 *     (`manager_not_eligible`, `insufficient_rank`, `forbidden`); the others move. `reason` is required.
+		 *
+		 *     Requires `identity.users.update` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*`
+		 *     equivalents for platform operators; ADR 0068). This route answers its own envelope, not the member (ADR 0074 section 4).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent.
+					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					userId: components['parameters']['UserId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['TransferReportsRequest'];
+				};
+			};
+			responses: {
+				/** @description Who moved and who did not */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['TransferReportsResponse'];
+					};
+				};
+				/** @description `invalid_body`, `invalid_manager_id`, `invalid_user_id` or `reason_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				403: components['responses']['AuthorityForbidden'];
+				404: components['responses']['NotFound'];
+				/** @description `member_roles_inconsistent` — the new manager's or the leaver's assigned roles cannot be loaded as this tenant's roles; nothing was changed */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `manager_not_eligible` — the new manager is unknown, inactive, or the leaver; or nobody active is above the leaver and the company has no active Company Owner; `reason_too_long` (over 500 characters) / `reason_invalid_characters`. Each moved report appends a reporting-line history row with the `reason` and one shared `batch_id`. */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
@@ -3598,8 +4178,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -3702,8 +4289,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -3819,8 +4413,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -3951,8 +4552,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -4089,8 +4697,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -4209,8 +4824,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -4354,8 +4976,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -4501,8 +5130,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -4632,8 +5268,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -4762,8 +5405,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -5236,6 +5886,74 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/platform/audit/access': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * The platform-access trail (what LeadKart staff did inside companies)
+		 * @description ADR 0076 P4/P5. One row per request a platform operator ran in a company that is not theirs
+		 *     through the `X-Tenant-Id` operator scope, written after the response: who (`operator_person_id`),
+		 *     which company, `kind` (`read` for GET/HEAD, `write` otherwise), the matched route pattern (never the
+		 *     raw path), the ids in the path, the answer, and the `reason` the operator gave at entry
+		 *     (`X-Tenant-Scope-Reason`). Newest first, keyset-paginated. A company's own activity feed
+		 *     never shows these rows.
+		 *
+		 *     Requires `platform.audit.view`, a platform-reserved permission that `tenant.admin` never implies.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					/** @description The operator's person id */
+					operator?: string;
+					/** @description The company that was entered */
+					tenant?: string;
+					/** @description Rows at or after this time (RFC 3339) */
+					from?: string;
+					/** @description Rows before this time (RFC 3339) */
+					to?: string;
+					cursor?: string;
+					page_size?: number;
+				};
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description One page of the trail */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListPlatformAccessResponse'];
+					};
+				};
+				/** @description `invalid_filter` (operator, tenant, from or to does not parse) or `invalid_cursor` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				403: components['responses']['Forbidden'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/platform/stats': {
 		parameters: {
 			query?: never;
@@ -5585,8 +6303,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -5692,8 +6417,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -5810,8 +6542,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -5949,8 +6688,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -6094,8 +6840,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -6233,8 +6986,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -6841,8 +7601,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -6964,8 +7731,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -7074,8 +7848,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -7182,8 +7963,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -7292,8 +8080,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -7326,6 +8121,7 @@ export interface paths {
 						'application/json': components['schemas']['ProductDto'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['TenantScopeInvalid'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
@@ -7408,8 +8204,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -7438,6 +8241,7 @@ export interface paths {
 						'application/json': components['schemas']['ProductDto'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['TenantScopeInvalid'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
@@ -7520,8 +8324,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -7550,6 +8361,7 @@ export interface paths {
 						'application/json': components['schemas']['ProductDto'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['TenantScopeInvalid'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
@@ -7620,8 +8432,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -7722,8 +8541,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -7831,8 +8657,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -7952,8 +8785,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -8049,8 +8889,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -8161,8 +9008,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -8278,8 +9132,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -8363,6 +9224,9 @@ export interface paths {
 		 *     adds everyone under the caller in the reporting hierarchy; `crm.leads.read_all`
 		 *     (or `tenant.admin`, operator reach) sees the full tenant set. `?assignee=` outside
 		 *     the caller's scope is 403 `forbidden`. A lead outside it is 404 on the detail.
+		 *     The team includes members who have left and everyone under them (ADR 0076 H4).
+		 *     `crm.leads.read_unassigned` adds the pool of leads with no assignee yet (V5), which
+		 *     the holder may assign (within the assignment target rule).
 		 */
 		get: {
 			parameters: {
@@ -8373,6 +9237,12 @@ export interface paths {
 					stage?: 'new' | 'contacted' | 'interested' | 'negotiation' | 'converted' | 'lost';
 					temperature?: 'hot' | 'warm' | 'cold' | 'dead';
 					assignee?: string;
+					/**
+					 * @description `inactive` is the handover queue (ADR 0076): the leads held by members who have
+					 *     left, within the caller's scope (every leaver of the company for an all-scope
+					 *     caller, the leavers of the team for a team lead, none otherwise). Any other value is 400.
+					 */
+					assignee_status?: 'inactive';
 					city?: string;
 					pincode?: string;
 					business_type?: 'PCD' | 'ThirdParty';
@@ -8420,8 +9290,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -8519,8 +9396,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -8639,8 +9523,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -8677,8 +9568,8 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description Lead is in a terminal stage (converted / lost) */
-				409: {
+				/** @description `assignee_not_eligible` — the new assignee is unknown, inactive or outside the caller's scope (ADR 0076 W5; a lead the caller cannot see is 404 first); `reason_too_long` — over 1000 bytes; `reason_invalid_characters` — the reason holds the NUL character (U+0000) */
+				422: {
 					headers: {
 						[name: string]: unknown;
 					};
@@ -8686,7 +9577,245 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `reason_too_long` — over 1000 bytes; `reason_invalid_characters` — the reason holds the NUL character (U+0000) */
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/crm/leads/handover-summary': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * What one member holds (leads by stage, pending reminders)
+		 * @description ADR 0076 section 5.2. For the leaver screen: the leads the member holds by stage and
+		 *     the pending reminders on those leads, so a manager sees what needs a new owner. A
+		 *     member outside the caller's lead scope is 403 `forbidden`.
+		 */
+		get: {
+			parameters: {
+				query: {
+					assignee: string;
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent.
+					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The member's holdings within the caller's scope */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['HandoverSummaryResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/crm/leads/bulk-assign': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Transfer many leads to one member (a leaver's leads)
+		 * @description ADR 0076 L6. Name either `lead_ids` (up to 500) or `from_assignee_membership_id`
+		 *     (everything that member holds, optionally only some `stages`); never both. Leads in
+		 *     every stage move, converted and lost included. One transaction of at most 500 leads;
+		 *     each lead gets its own assignment-history row and the rows of one call share
+		 *     `batch_id`; the previous assignee's pending reminders on a moved lead move with it.
+		 *     A lead the caller cannot see (or that does not exist) is skipped as `lead_not_found`.
+		 *     A lead already with the target counts as assigned and writes no history row.
+		 *     `remaining` counts further matching leads of the source member (capped at 500):
+		 *     call again while it is above zero.
+		 *
+		 *     Answers: 400 malformed body or ids, both or neither selection, over 500 ids; 403 a
+		 *     source member outside the caller's scope; 422 `reason_required`, or
+		 *     `assignee_not_eligible` (the target must be active and inside the caller's scope).
+		 *     The answer is its own envelope (ADR 0074 section 4), not a lead.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent.
+					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkAssignLeadsRequest'];
+				};
+			};
+			responses: {
+				/** @description What moved and what was skipped */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkAssignLeadsResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				/** @description `reason_required`; `assignee_not_eligible` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -8779,8 +9908,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -8812,6 +9948,13 @@ export interface paths {
 					content: {
 						'application/json': components['schemas']['CrmLeadDto'];
 					};
+				};
+				/** @description The write committed but the caller may not read the lead (no `crm.leads.read`), or the follow-up read failed (ADR 0074) */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -8918,8 +10061,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -8951,6 +10101,13 @@ export interface paths {
 					content: {
 						'application/json': components['schemas']['CrmLeadDto'];
 					};
+				};
+				/** @description The write committed but the caller may not read the lead (no `crm.leads.read`), or the follow-up read failed (ADR 0074) */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -9049,8 +10206,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -9188,8 +10352,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -9217,6 +10388,13 @@ export interface paths {
 					content: {
 						'application/json': components['schemas']['CrmLeadDto'];
 					};
+				};
+				/** @description The write committed but the caller may not read the lead (no `crm.leads.read`), or the follow-up read failed (ADR 0074) */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -9250,9 +10428,12 @@ export interface paths {
 		};
 		/**
 		 * List work items (cursor-paginated, filterable)
-		 * @description Cursor-paginated list. Callers WITHOUT `tasks.work_items.read_all`
-		 *     see only their own tasks (a `?assignee=` that points elsewhere
-		 *     returns 403).
+		 * @description Cursor-paginated list, scoped by permission (ADR 0076 section 2.3). Own (no
+		 *     scope permission): the tasks assigned to the caller plus the ones the caller assigned
+		 *     to someone else. `tasks.work_items.read_team` adds the caller's whole reporting subtree
+		 *     at any depth, leavers included. `tasks.work_items.read_all` (or `tenant.admin`,
+		 *     operator reach) sees the company. A `?assignee=` outside the caller's scope is 403.
+		 *     A scope that cannot be resolved is 500, never an empty list.
 		 */
 		get: {
 			parameters: {
@@ -9306,8 +10487,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -9407,8 +10595,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -9465,9 +10660,9 @@ export interface paths {
 		/**
 		 * Dashboard counts (today / upcoming / overdue / completed-today / total-pending)
 		 * @description Returns the BRD §6.8 dashboard tallies. By default scoped to the
-		 *     caller's own tasks; pass `?include_team=true` to expand to the
-		 *     actor's subordinate scope via the hierarchy traversal (requires
-		 *     `tasks.work_items.read_all`).
+		 *     caller's own tasks; pass `?include_team=true` to count the caller's scope
+		 *     (requires `tasks.work_items.read_team` or `tasks.work_items.read_all`): the
+		 *     reporting subtree for a team caller, the whole company for an all-scope caller.
 		 */
 		get: {
 			parameters: {
@@ -9512,8 +10707,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -9563,7 +10765,11 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** Get a single work item */
+		/**
+		 * Get a single work item
+		 * @description A work item outside the caller's scope (see the list) is 404 `work_item_not_found`,
+		 *     exactly like an unknown id (ADR 0076 V10), and so is every write on it (W1).
+		 */
 		get: {
 			parameters: {
 				query?: never;
@@ -9605,8 +10811,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -9717,8 +10930,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -9746,6 +10966,13 @@ export interface paths {
 					content: {
 						'application/json': components['schemas']['WorkItemDto'];
 					};
+				};
+				/** @description The write committed but the caller may not read the work item (no `tasks.work_items.read`), or the follow-up read failed (ADR 0074) */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -9836,8 +11063,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -9865,6 +11099,13 @@ export interface paths {
 					content: {
 						'application/json': components['schemas']['WorkItemDto'];
 					};
+				};
+				/** @description The write committed but the caller may not read the work item (no `tasks.work_items.read`), or the follow-up read failed (ADR 0074) */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
 				};
 				400: components['responses']['TenantScopeInvalid'];
 				401: components['responses']['Unauthorized'];
@@ -9955,8 +11196,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -9988,6 +11236,13 @@ export interface paths {
 					content: {
 						'application/json': components['schemas']['WorkItemDto'];
 					};
+				};
+				/** @description The write committed but the caller may not read the work item (no `tasks.work_items.read`), or the follow-up read failed (ADR 0074) */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -10030,11 +11285,14 @@ export interface paths {
 		get?: never;
 		put?: never;
 		/**
-		 * Reassign a work item (hierarchy-gated per BRD §6.7)
+		 * Reassign a work item
 		 * @description Moves the task to a new membership. The caller must hold
-		 *     `tasks.work_items.reassign` AND the new assignee must be in the
-		 *     caller's subordinate scope (or be the caller themselves). 403
-		 *     `reassign_forbidden` otherwise.
+		 *     `tasks.work_items.reassign`, the task must be inside the caller's scope (else 404
+		 *     `work_item_not_found`, nothing runs), and the new assignee must be an ACTIVE member
+		 *     inside the caller's scope: the caller or their reporting subtree, or any active member
+		 *     for a caller who sees the whole company. Anything else (unknown, inactive, outside the
+		 *     team) is one answer, 422 `assignee_not_eligible` (ADR 0076 W5; it replaces 403
+		 *     `reassign_forbidden` and 422 `assignee_inactive`).
 		 */
 		post: {
 			parameters: {
@@ -10092,8 +11350,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -10126,6 +11391,13 @@ export interface paths {
 						'application/json': components['schemas']['WorkItemDto'];
 					};
 				};
+				/** @description The write committed but the caller may not read the work item (no `tasks.work_items.read`), or the follow-up read failed (ADR 0074) */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -10139,7 +11411,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description New assignee not active in tenant */
+				/** @description `assignee_not_eligible` — the new assignee is unknown, inactive or outside the caller's scope (ADR 0076 W5) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -10211,8 +11483,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -10253,7 +11532,12 @@ export interface paths {
 		 * @description Creates a pending ConsignmentNote for an order. Normally the
 		 *     OrderPacked subscriber mints the slot automatically; this route
 		 *     covers operator-driven creation. Idempotent on (tenant, order):
-		 *     a pre-existing note returns 200 with `already_existed: true`.
+		 *     a pre-existing note returns 200 with `already_existed: true`. A consignment note
+		 *     follows its order's lead scope (ADR 0076 N-9): the caller's ORDERS scope
+		 *     (`orders.orders.read_team` / `read_all`; dispatch and accounts roles hold `read_all`)
+		 *     decides which notes they read and work. An order outside it answers 404 `order_not_found`,
+		 *     as an unknown order, on this create, and 404 `consignment_note_not_found` on the reads
+		 *     and the four transitions; nothing is written.
 		 */
 		post: {
 			parameters: {
@@ -10311,8 +11595,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -10425,8 +11716,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -10537,8 +11835,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -10571,6 +11876,7 @@ export interface paths {
 						'application/json': components['schemas']['ConsignmentNoteDto'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -10669,8 +11975,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -10699,6 +12012,7 @@ export interface paths {
 						'application/json': components['schemas']['ConsignmentNoteDto'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -10789,8 +12103,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -10819,6 +12140,7 @@ export interface paths {
 						'application/json': components['schemas']['ConsignmentNoteDto'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -10909,8 +12231,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -10943,6 +12272,7 @@ export interface paths {
 						'application/json': components['schemas']['ConsignmentNoteDto'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -11045,8 +12375,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -11085,7 +12422,10 @@ export interface paths {
 		 * Create a draft quotation
 		 * @description `customer_lead_id` and every `items[].product_id` must be UUIDs (any RFC 4122
 		 *     spelling; stored and echoed in canonical form). A malformed one is 400
-		 *     `invalid_body`; an absent one is the domain's 422 validation error.
+		 *     `invalid_body`; an absent one is the domain's 422 validation error. The lead must be in
+		 *     the caller's quotation scope (ADR 0076 W3): a lead outside it answers 404 `lead_not_found`,
+		 *     the same as a lead that does not exist, and nothing is written. Answers 201 `{ quotation_id }`
+		 *     whatever the caller may read.
 		 */
 		post: {
 			parameters: {
@@ -11143,8 +12483,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -11248,8 +12595,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -11364,8 +12718,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -11398,6 +12759,7 @@ export interface paths {
 						'application/json': components['schemas']['QuotationDto'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -11496,8 +12858,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -11616,8 +12985,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -11650,6 +13026,7 @@ export interface paths {
 						'application/json': components['schemas']['QuotationDto'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -11764,8 +13141,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -11856,8 +13240,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -11968,8 +13359,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -12002,6 +13400,7 @@ export interface paths {
 						'application/json': components['schemas']['OrderDto'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -12100,8 +13499,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -12130,6 +13536,7 @@ export interface paths {
 						'application/json': components['schemas']['OrderDto'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['TenantScopeInvalid'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -12220,8 +13627,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -12254,6 +13668,7 @@ export interface paths {
 						'application/json': components['schemas']['OrderDto'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -12340,8 +13755,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -12436,8 +13858,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -12457,7 +13886,7 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description Invoiced */
+				/** @description Invoiced (the invoice id and its gapless number) */
 				200: {
 					headers: {
 						[name: string]: unknown;
@@ -12466,6 +13895,7 @@ export interface paths {
 						'application/json': components['schemas']['InvoiceOrderResponse'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['TenantScopeInvalid'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -12555,8 +13985,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -12589,6 +14026,7 @@ export interface paths {
 						'application/json': components['schemas']['OrderDto'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -12687,8 +14125,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -12717,6 +14162,7 @@ export interface paths {
 						'application/json': components['schemas']['OrderDto'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['TenantScopeInvalid'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -12795,8 +14241,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -12901,8 +14354,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -12926,7 +14386,7 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Recorded */
+				/** @description Recorded (the new payment id) */
 				201: {
 					headers: {
 						[name: string]: unknown;
@@ -12935,6 +14395,7 @@ export interface paths {
 						'application/json': components['schemas']['RecordPaymentResponse'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -12986,7 +14447,13 @@ export interface paths {
 		put?: never;
 		/**
 		 * Mint an operator credit note against the order's invoice
-		 * @description Post-delivery return (BRD §A-014). Mints a credit_note (partial amount
+		 * @description Every write on a quotation or an order (revise, approve, reject, token payment, confirm,
+		 *     pack, invoice, cancel, complete, payments, credit notes) checks the caller's lead scope
+		 *     first (ADR 0076 W1): a record outside it answers 404 `quotation_not_found` /
+		 *     `order_not_found`, as a record that does not exist, and the command never runs. Order of
+		 *     answers: 401, 403, 400, 404, then 409 and 422.
+		 *
+		 *     Post-delivery return (BRD §A-014). Mints a credit_note (partial amount
 		 *     allowed) against the order's invoice with a gapless number. Requires
 		 *     `orders.orders.manage`. 404 if the order has no invoice.
 		 *
@@ -13052,8 +14519,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -13077,7 +14551,7 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Credit note minted */
+				/** @description Credit note minted (its id and gapless number) */
 				201: {
 					headers: {
 						[name: string]: unknown;
@@ -13086,6 +14560,7 @@ export interface paths {
 						'application/json': components['schemas']['MintCreditNoteResponse'];
 					};
 				};
+				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -13184,8 +14659,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -13217,6 +14699,13 @@ export interface paths {
 					content: {
 						'application/json': components['schemas']['CrmLeadDto'];
 					};
+				};
+				/** @description The write committed but the caller may not read the lead (no `crm.leads.read`), or the follow-up read failed (ADR 0074) */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -13326,8 +14815,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -13396,10 +14892,11 @@ export interface paths {
 		 *     caller's tenant, sorted by `due_at` ASC (overdue first,
 		 *     upcoming after). Filters: `type`, `assignee`, `lead_id`.
 		 *
-		 *     Callers WITHOUT `crm.leads.read_all` see only their own
-		 *     assignee bucket per ADR 0060; probing another assignee is 403
-		 *     `forbidden`. The route honours `X-Tenant-Id` (reads only), so it can
-		 *     also answer the scope errors below.
+		 *     A reminder is visible exactly when its LEAD is (ADR 0076 V6): the list holds
+		 *     the reminders on leads in the caller's lead scope, whoever each reminds. The
+		 *     reminder's own assignee (`assignee`) only narrows the list further; naming a
+		 *     member outside the scope is not an error, it just finds nothing. The route
+		 *     honours `X-Tenant-Id` (reads only), so it can also answer the scope errors below.
 		 */
 		get: {
 			parameters: {
@@ -13409,6 +14906,13 @@ export interface paths {
 					page_size?: components['parameters']['PageSize'];
 					type?: 'callback' | 'mature_lead' | 'manual';
 					assignee?: string;
+					/**
+					 * @description `me` lists the reminders that remind the caller plus those of every leaver in the
+					 *     caller's scope whose effective manager (the nearest active member above them)
+					 *     is the caller, until the leaver's leads are reassigned (ADR 0076 L4, W7). Any
+					 *     other value is 400.
+					 */
+					responsible?: 'me';
 					lead_id?: string;
 				};
 				header?: {
@@ -13449,8 +14953,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -13566,8 +15077,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -13691,8 +15209,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -14102,8 +15627,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -14220,8 +15752,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -14327,8 +15866,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -14426,8 +15972,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -14525,8 +16078,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -14647,8 +16207,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -14753,8 +16320,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -14851,8 +16425,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -14970,8 +16551,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -15087,8 +16675,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -15206,8 +16801,15 @@ export interface paths {
 					 *     authority is needed and no tenant is looked up, so the answer is the
 					 *     route's own permission gate whether or not the header is sent.
 					 *
+					 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+					 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
 					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 					 *     wins), 403
 					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
@@ -15927,6 +17529,16 @@ export interface components {
 			first_name: string;
 			/** @description Trimmed first, then measured (1 to 100 bytes of UTF-8, not characters) and stored trimmed. */
 			last_name: string;
+			/**
+			 * Format: uuid
+			 * @description Optional. The member the new user reports to, decided by exactly the rules of `PUT /users/{userId}/manager`
+			 *     (an active member of this company strictly more senior than the new user, whom the caller may appoint; no
+			 *     cycle; a tree no deeper than 64). Refused as a whole: on any refusal nobody is created. The first
+			 *     reporting-line history row is written in the same transaction.
+			 */
+			manager_id?: string;
+			/** @description Optional why, kept on that history row. Over 500 characters is 422 `manager_reason_too_long`; U+0000 is 422 `manager_reason_invalid_characters`. */
+			manager_reason?: string;
 		};
 		/**
 		 * @description The new user exactly as `GET /users/{userId}` returns it to this caller (a mutation answers the
@@ -15955,6 +17567,97 @@ export interface components {
 		AssignUserManagerRequest: {
 			/** Format: uuid */
 			manager_id: string;
+			/** @description Optional why. Kept with the reporting-line history row of the change (`GET /users/{userId}/reporting-history`). Over 500 characters is 422 `reason_too_long`; U+0000 is 422 `reason_invalid_characters`. */
+			reason?: string;
+		};
+		/**
+		 * @description One manager change of a member (ADR 0076 L12). `previous_manager_id` is absent when the member had no manager,
+		 *     `manager_id` when the change cleared it. `changed_by` is the member of this company who made the change;
+		 *     `by_support` is true (and `changed_by` absent) when LeadKart support made it. The company never learns which
+		 *     operator.
+		 */
+		ReportingChangeDto: {
+			/** Format: uuid */
+			id: string;
+			/** Format: uuid */
+			previous_manager_id?: string;
+			/** Format: uuid */
+			manager_id?: string;
+			/** Format: uuid */
+			changed_by?: string;
+			by_support: boolean;
+			reason?: string;
+			/**
+			 * Format: uuid
+			 * @description Set on every row one reports transfer wrote; absent on a single change.
+			 */
+			batch_id?: string;
+			/** Format: date-time */
+			changed_at: string;
+		};
+		MemberNamesResponse: {
+			names: {
+				/**
+				 * Format: uuid
+				 * @description The membership id
+				 */
+				id: string;
+				/** @description First name, a space, last name */
+				display_name: string;
+				/** @description False for a member who has left; their name still resolves */
+				is_active: boolean;
+			}[];
+		};
+		ListReportingHistoryResponse: {
+			changes: components['schemas']['ReportingChangeDto'][];
+			has_more: boolean;
+			next_cursor?: string;
+		};
+		PlatformAccessDto: {
+			/** Format: uuid */
+			id: string;
+			/** @enum {string} */
+			kind: 'read' | 'write';
+			/** Format: uuid */
+			operator_person_id: string;
+			/** Format: uuid */
+			tenant_id: string;
+			method: string;
+			/** @description The matched pattern, e.g. `GET /api/v1/users/{userId}`; never the raw path */
+			route: string;
+			path_ids?: {
+				[key: string]: string;
+			};
+			status: number;
+			reason: string;
+			/** Format: date-time */
+			occurred_at: string;
+			/** Format: int64 */
+			duration_ms: number;
+		};
+		ListPlatformAccessResponse: {
+			entries: components['schemas']['PlatformAccessDto'][];
+			has_more: boolean;
+			next_cursor?: string;
+		};
+		TransferReportsRequest: {
+			/**
+			 * Format: uuid
+			 * @description The member the reports move under. Omitted (or empty), the leaver's effective manager.
+			 */
+			manager_id?: string;
+			reason: string;
+		};
+		TransferReportsResponse: {
+			/** @description Membership ids of the reports that now report to the new manager */
+			moved: string[];
+			/** @description Reports that stayed where they were, with why */
+			skipped: {
+				/** Format: uuid */
+				user_id: string;
+				/** @enum {string} */
+				code: 'manager_not_eligible' | 'insufficient_rank' | 'forbidden';
+			}[];
 		};
 		/** @description Atomic replace of both overlays. Every field is required (an empty array clears that overlay, `null` is not accepted); a body that omits one is 400 `invalid_body` and nothing is changed. */
 		ReplaceUserPermissionOverridesRequest: {
@@ -16374,6 +18077,36 @@ export interface components {
 			assignment_id?: string;
 			/** Format: uuid */
 			assignee_membership_id: string;
+		};
+		BulkAssignLeadsRequest: {
+			/** Format: uuid */
+			to_assignee_membership_id: string;
+			reason: string;
+			lead_ids?: string[];
+			/** Format: uuid */
+			from_assignee_membership_id?: string;
+			stages?: ('new' | 'contacted' | 'interested' | 'negotiation' | 'converted' | 'lost')[];
+		};
+		HandoverSummaryResponse: {
+			/** Format: uuid */
+			assignee_membership_id: string;
+			/** @description Leads held, by stage; a stage with none is absent */
+			leads_by_stage: {
+				[key: string]: number;
+			};
+			pending_reminders: number;
+		};
+		BulkAssignLeadsResponse: {
+			/** Format: uuid */
+			batch_id: string;
+			assigned: number;
+			skipped: {
+				/** Format: uuid */
+				lead_id: string;
+				/** @enum {string} */
+				code: 'lead_not_found';
+			}[];
+			remaining: number;
 		};
 		ChangeStageRequest: {
 			/** @enum {string} */
@@ -17249,6 +18982,13 @@ export interface components {
 		};
 	};
 	responses: {
+		/** @description The write committed and the caller gets no body (ADR 0074): the caller may write the resource but not read it (the route's GET gate, which for orders and quotations includes the lead scope, ADR 0076), or the follow-up read failed after the commit (logged; the client refetches if it can). Never an error: a committed write is never answered with a non-2xx. The web reads the status once: 200/201 carries the body, 204 means refetch if the caller can. */
+		MutationCommittedNoBody: {
+			headers: {
+				[name: string]: unknown;
+			};
+			content?: never;
+		};
 		/** @description Malformed request (invalid body, bad param shape) */
 		BadRequest: {
 			headers: {
@@ -17589,8 +19329,15 @@ export interface components {
 		 *     authority is needed and no tenant is looked up, so the answer is the
 		 *     route's own permission gate whether or not the header is sent.
 		 *
+		 *     Entering a company that is not the operator's own needs a reason (ADR 0076
+		 *     P3): `X-Tenant-Scope-Reason`, 1 to 500 characters, given once per entry (the
+		 *     web's server keeps it with the scope cookie and sends it on every scoped
+		 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+		 *     decided before any tenant lookup. Every accepted request is then recorded
+		 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+		 *
 		 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-		 *     or supplied more than once), 400 `tenant_scope_conflict` (differs from
+		 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
 		 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
 		 *     wins), 403
 		 *     `tenant_scope_forbidden` (caller lacks scope authority), 403

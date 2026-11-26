@@ -96,9 +96,9 @@ describe('row 54: the company name comes from the server', () => {
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records the integration branch head, leadkart-go fix/commerce-integrity 7b098be (ADR 0074 mutations, ADR 0075 lead scope), not a merged feature branch', () => {
+	it('SOURCE.json records the integration branch head, leadkart-go int/g4-staging b99fd87 (ADR 0076 Phase A, G4b CRM/tasks, G4c orders/dispatch, G4d identity), not a merged feature branch', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
-		expect(pin.branch).toBe('fix/commerce-integrity');
-		expect(pin.commit.startsWith('7b098be')).toBe(true);
+		expect(pin.branch).toBe('int/g4-staging');
+		expect(pin.commit.startsWith('b99fd87')).toBe(true);
 	});
 });

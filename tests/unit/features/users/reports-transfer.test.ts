@@ -16,6 +16,10 @@ import type { UserDto } from '#lib/features/users/types.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
+/** Go sends membership ids as UUIDs; the generated schema holds the answer to that. */
+const R1 = '00000000-0000-4000-8000-0000000000d1';
+const R2 = '00000000-0000-4000-8000-0000000000d2';
+
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -36,7 +40,7 @@ describe('transferReports gateway', () => {
 		const fetchMock = vi
 			.fn()
 			.mockResolvedValue(
-				json({ moved: ['r1'], skipped: [{ user_id: 'r2', code: 'insufficient_rank' }] })
+				json({ moved: [R1], skipped: [{ user_id: R2, code: 'insufficient_rank' }] })
 			);
 		vi.stubGlobal('fetch', fetchMock);
 		const out = await transferReports('leaver', { manager_id: 'mgr', reason: 'left the company' });
@@ -47,7 +51,7 @@ describe('transferReports gateway', () => {
 			manager_id: 'mgr',
 			reason: 'left the company'
 		});
-		expect(out).toEqual({ moved: ['r1'], skipped: [{ user_id: 'r2', code: 'insufficient_rank' }] });
+		expect(out).toEqual({ moved: [R1], skipped: [{ user_id: R2, code: 'insufficient_rank' }] });
 	});
 
 	it('without a manager the body carries no manager_id (Go uses the effective manager)', async () => {
