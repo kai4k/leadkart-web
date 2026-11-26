@@ -49,7 +49,7 @@
 	import { Select, TextField, DateRangePicker } from '#lib/components/form/index.ts';
 	import { fieldControlClass } from '#lib/components/form/field-control.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
+	import { Checkbox, checkboxBox } from '#lib/components/ui/checkbox/index.ts';
 	import * as Command from '#lib/components/ui/command/index.ts';
 	import * as Popover from '#lib/components/ui/popover/index.ts';
 	import { Check, ChevronDown, ChevronUp, Icon } from '#lib/icons/index.ts';
@@ -156,15 +156,10 @@
 								onSelect={() => toggleMulti(field, opt.value)}
 							>
 								<!-- bits-ui writes aria-selected for the HIGHLIGHTED item; in a checklist it must say CHOSEN. -->
-								<!-- The box is the checkbox's own recipe (ui/checkbox): a trough, the brand fill when chosen. A
-								     `data-checked` variant out-ranks the trough's fill, which a plain `bg-*` would not. -->
+								<!-- The box is the checkbox's own recipe (`checkboxBox`, shared with ui/checkbox). -->
 								{#snippet child({ props })}
 									<div {...props} aria-selected={on}>
-										<span
-											class="material-trough flex size-4 shrink-0 items-center justify-center rounded-[4px] data-checked:border-primary-indicator data-checked:bg-primary-indicator data-checked:text-primary-indicator-foreground data-checked:shadow-none"
-											data-checked={on ? '' : undefined}
-											aria-hidden="true"
-										>
+										<span class={checkboxBox} data-checked={on ? '' : undefined} aria-hidden="true">
 											{#if on}<Icon icon={Check} size="xs" />{/if}
 										</span>
 										<span>{opt.label}</span>

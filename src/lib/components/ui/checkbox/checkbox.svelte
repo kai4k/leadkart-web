@@ -2,6 +2,7 @@
 	import { Checkbox as CheckboxPrimitive } from 'bits-ui';
 	import { Check as CheckIcon, Minus as MinusIcon } from '#lib/icons/index.ts';
 	import { cn, type WithoutChildrenOrChild } from '#lib/utils/cn.ts';
+	import { checkboxBox } from './checkbox-box.ts';
 
 	let {
 		ref = $bindable(null),
@@ -16,7 +17,8 @@
 	bind:ref
 	data-slot="checkbox"
 	class={cn(
-		'material-trough data-checked:shadow-none data-checked:bg-primary-indicator data-checked:text-primary-indicator-foreground data-checked:border-primary-indicator aria-invalid:aria-checked:border-primary-indicator aria-invalid:border-destructive focus-visible:border-focus focus-visible:ring-focus flex size-4 items-center justify-center rounded-[4px] transition-colors group-has-disabled/field:opacity-50 focus-visible:ring-3 group-has-[:focus-visible]/field-label:ring-0 group-has-[:focus-visible]/field-label:data-checked:border-primary-indicator peer relative shrink-0 outline-none after:absolute after:-inset-x-3 after:-inset-y-2 disabled:cursor-not-allowed disabled:opacity-50',
+		checkboxBox,
+		'aria-invalid:aria-checked:border-primary-indicator aria-invalid:border-destructive focus-visible:border-focus focus-visible:ring-focus group-has-disabled/field:opacity-50 focus-visible:ring-3 group-has-[:focus-visible]/field-label:ring-0 group-has-[:focus-visible]/field-label:data-checked:border-primary-indicator peer relative outline-none after:absolute after:-inset-x-3 after:-inset-y-2 disabled:cursor-not-allowed disabled:opacity-50',
 		className
 	)}
 	bind:checked

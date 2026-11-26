@@ -72,14 +72,14 @@ describe('I-F2 one field look', () => {
 	it('the FilterBar trigger is a fieldControlClass and its faux checkbox is a trough', () => {
 		const s = src('components/data/FilterBar.svelte');
 		expect(s).toContain('fieldControlClass');
-		expect(s).toContain('material-trough');
+		expect(s).toContain('checkboxBox');
 		expect(s).not.toMatch(/border-input/);
 	});
 });
 
 describe('M-F2 a checked choice control drops the trough edge under its brand fill', () => {
 	it.each([
-		'components/ui/checkbox/checkbox.svelte',
+		'components/ui/checkbox/checkbox-box.ts',
 		'components/ui/radio-group/radio-group-item.svelte',
 		'components/ui/switch/switch.svelte'
 	])('%s', (file) => {
@@ -108,6 +108,28 @@ describe('M-F4 / M-F5 / M-F6 focus colour, slider width and the dark range hover
 			'hover:bg-accent'
 		);
 	});
+});
+
+describe('N-M4 one checkbox box recipe, used by the checkbox and the FilterBar checklist', () => {
+	it('checkboxBox is a trough that fills with the brand indicator when checked and draws no shadow layer', async () => {
+		const { checkboxBox } = await import('#lib/components/ui/checkbox/checkbox-box.ts');
+		const tokens = words(checkboxBox);
+		for (const t of [
+			'material-trough',
+			'data-checked:bg-primary-indicator',
+			'data-checked:text-primary-indicator-foreground',
+			'data-checked:border-primary-indicator',
+			'data-checked:shadow-none'
+		])
+			expect(tokens).toContain(t);
+	});
+	it.each(['components/ui/checkbox/checkbox.svelte', 'components/data/FilterBar.svelte'])(
+		'%s uses it and does not retype the fill',
+		(file) => {
+			expect(src(file)).toContain('checkboxBox');
+			expect(src(file)).not.toContain('data-checked:bg-primary-indicator');
+		}
+	);
 });
 
 describe('M-F1 the date segment explains its focus: background', () => {
