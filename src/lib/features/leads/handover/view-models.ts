@@ -1,12 +1,6 @@
 /** Pure display shapes for the leaver handover. No async, no DOM. */
-import {
-	MAX_BULK_ASSIGN,
-	type BulkAssignResult,
-	type HandoverLead,
-	type HandoverSummary
-} from './schemas';
-
-export { MAX_BULK_ASSIGN };
+import { transferSummary, type TransferSummary } from '#lib/utils/transfer-summary.ts';
+import type { BulkAssignResult, HandoverLead, HandoverSummary } from './schemas';
 
 const STAGE_LABEL: Readonly<Record<string, string>> = {
 	new: 'New',
@@ -39,41 +33,17 @@ const stageRank = (stage: string): number => {
 	return i === -1 ? STAGE_ORDER.length : i;
 };
 
-/** Selected lead ids in the batches Go takes in one transaction. */
-export function leadIdChunks(ids: readonly string[]): string[][] {
-	const chunks: string[][] = [];
-	for (let i = 0; i < ids.length; i += MAX_BULK_ASSIGN)
-		chunks.push(ids.slice(i, i + MAX_BULK_ASSIGN));
-	return chunks;
-}
+export type BulkAssignSummary = TransferSummary;
 
-const SKIPPED_WHY: Readonly<Record<string, string>> = {
-	lead_not_found: 'No longer in your scope.'
-};
-
-export interface BulkAssignSummary {
-	message: string;
-	variant: 'success' | 'warning';
-	skipped: Array<{ name: string; why: string }>;
-}
-
-const leads = (n: number) => `${n} ${n === 1 ? 'lead' : 'leads'}`;
-
-/** What a (possibly summed) bulk assignment did: counts, each skipped lead by name with why, and what still waits. */
+/** What a (possibly summed) bulk assignment did, each skipped lead named as the person saw it on screen. */
 export function bulkAssignSummary(
 	result: BulkAssignResult,
 	rows: ReadonlyArray<Pick<HandoverLead, 'id' | 'contact_name'>>
 ): BulkAssignSummary {
-	const skipped = result.skipped.map((s) => ({
-		name: rows.find((r) => r.id === s.lead_id)?.contact_name ?? s.lead_id,
-		why: SKIPPED_WHY[s.code] ?? 'Could not be reassigned.'
-	}));
-	const parts = [`${leads(result.assigned)} reassigned`];
-	if (skipped.length > 0) parts.push(`${skipped.length} skipped`);
-	if (result.remaining > 0) parts.push(`${result.remaining} still waiting`);
-	return {
-		message: parts.join(', '),
-		variant: skipped.length > 0 || result.remaining > 0 ? 'warning' : 'success',
-		skipped
-	};
+	return transferSummary(
+		result,
+		{ one: 'lead', other: 'leads' },
+		(s) => s.lead_id,
+		(id) => rows.find((r) => r.id === id)?.contact_name ?? id
+	);
 }

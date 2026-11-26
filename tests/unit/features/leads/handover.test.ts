@@ -10,12 +10,7 @@ import {
 	listLeadsOf
 } from '#lib/features/leads/handover/api.ts';
 import { bulkAssignAll } from '#lib/features/leads/handover/service.ts';
-import {
-	bulkAssignSummary,
-	handoverCounts,
-	leadIdChunks,
-	MAX_BULK_ASSIGN
-} from '#lib/features/leads/handover/view-models.ts';
+import { bulkAssignSummary, handoverCounts } from '#lib/features/leads/handover/view-models.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -186,12 +181,19 @@ describe('bulkAssignAll: everything of one member, in the batches Go allows', ()
 });
 
 describe('view model', () => {
-	it('chunks selected ids at the 500 Go takes in one transaction', () => {
-		const ids = Array.from({ length: 1100 }, (_, i) => `id${i}`);
-		const chunks = leadIdChunks(ids);
-		expect(MAX_BULK_ASSIGN).toBe(500);
-		expect(chunks.map((c) => c.length)).toEqual([500, 500, 100]);
-		expect(leadIdChunks([])).toEqual([]);
+	it('names a lead that moved since it was picked (skip code lead_moved)', () => {
+		const s = bulkAssignSummary(
+			{
+				batch_id: 'b',
+				assigned: 0,
+				skipped: [{ lead_id: U(11), code: 'lead_moved' }],
+				remaining: 0
+			},
+			[lead(11)] as never[]
+		);
+		expect(s.skipped).toEqual([
+			{ name: 'Lead 11', why: 'Moved to someone else since you picked it.' }
+		]);
 	});
 
 	it('summarises a batch: counts, who was skipped and why, what still waits', () => {

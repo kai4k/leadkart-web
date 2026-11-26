@@ -54,13 +54,22 @@ describe('the code table', () => {
 			'quotation_not_found',
 			'order_not_found',
 			'consignment_note_not_found',
-			'work_item_not_found'
+			'work_item_not_found',
+			// ADR 0076 G4e: one rule set for every bulk transfer, and reads that page
+			'reason_required',
+			'same_assignee',
+			'invalid_page_size',
+			'reminder_not_found'
 		]) {
 			expect(goCodeKey(code), code).toBe(`errors.code.${code}`);
 		}
 		expect(codeCopy('order_not_found')).toBe(
 			"This order isn't in your view any more. It may have been reassigned or removed. Refresh the list."
 		);
+		expect(codeCopy('same_assignee')).toBe(
+			'Pick a different person: the work is already with them.'
+		);
+		expect(codeCopy('reason_required')).toBe('Give a reason: it is kept on the record.');
 		expect(codeCopy('tenant_scope_reason_required')).toBe(
 			'Give a reason for entering this company: at most 500 characters, in plain letters, numbers and punctuation.'
 		);

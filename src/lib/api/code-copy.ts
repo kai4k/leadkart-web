@@ -49,6 +49,13 @@ const CODES = [
 	'manager_reason_invalid_characters',
 	// ADR 0076 W1-W3, N-9: outside the caller's scope is the same 404 as an unknown id, on writes too
 	'lead_not_found',
+	// ADR 0076 G4e: a reminder outside the caller's view is the same 404; cancel answers it before the reason
+	'reminder_not_found',
+	// ADR 0076 G4e: every bulk transfer (leads, tasks, reports) refuses a blank reason and a target already holding the work (422)
+	'reason_required',
+	'same_assignee',
+	// a history read asks for a page size outside 1..200 (400)
+	'invalid_page_size',
 	'quotation_not_found',
 	'order_not_found',
 	'consignment_note_not_found',

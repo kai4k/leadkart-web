@@ -15,9 +15,6 @@ export const handoverLeadSchema = CrmLeadDto;
 export type HandoverLead = z.output<typeof handoverLeadSchema>;
 export const handoverPageSchema = ListLeadsResponse;
 
-/** Go takes at most this many leads in one `bulk-assign` transaction. */
-export const MAX_BULK_ASSIGN = 500;
-
 /**
  * `POST /v1/crm/leads/bulk-assign`: either named leads (`lead_ids`, up to 500) or "everything of member A"
  * (`from_assignee_membership_id`, optionally narrowed by `stages`), to member B with a reason. Go refuses both
