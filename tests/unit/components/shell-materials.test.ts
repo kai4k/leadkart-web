@@ -1,7 +1,7 @@
 /**
  * G6: the shell is on materials, and what must stay opaque stays opaque (GD12). Read from the sources so the
- * classes are pinned without mounting the whole shell: the topbar, the dock, the tab bar and the bulk bar are
- * the bar material, the auth card is glass; the context banners, the sticky table header and the tooltip take none.
+ * classes are pinned without mounting the whole shell: the topbar, the dock and the tab bar are the bar
+ * material, the desktop bulk bar is solid clay (never glass), the auth card is glass; the context banners, the sticky table header and the tooltip take none.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -51,9 +51,10 @@ describe('the shell on materials', () => {
 			expect(src(`src/lib/layouts/${f}.svelte`), f).not.toMatch(/material-sidebar|bg-sidebar/);
 	});
 
-	it('the bulk bar is a floating capsule on the bar material and the auth card is glass', () => {
+	it('the desktop bulk bar is solid clay, never glass, and the auth card is glass', () => {
 		const bulk = src('src/lib/components/data/BulkActionBar.svelte');
-		expect(bulk).toContain("'material-bar rounded-full sticky");
+		expect(bulk).toContain('material-clay');
+		expect(bulk).not.toMatch(/material-(bar|glass)/);
 		expect(bulk).toContain('role="status"');
 		expect(src('src/lib/components/ui/AuthCard.svelte')).toContain(
 			"'lk-auth-card material-glass rounded-xl'"
