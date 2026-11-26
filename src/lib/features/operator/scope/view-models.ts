@@ -31,6 +31,21 @@ export interface EnterScopeTarget {
 	display_name: string;
 }
 
+/**
+ * Go asks for a reason only for a company that is not the operator's own (the header naming their own company is
+ * ignored and not logged). Entering one's own company therefore asks nothing; the BFF still wants a value, so this
+ * fixed text goes in (Go never records it).
+ */
+export const OWN_COMPANY_REASON = 'Own company';
+
+/** Is `target` the company the operator belongs to (their capabilities' `tenant_slug`)? Unknown means no. */
+export function isOwnCompany(
+	target: Pick<EnterScopeTarget, 'slug'> | null,
+	ownSlug: string | undefined
+): boolean {
+	return Boolean(target && ownSlug && target.slug === ownSlug);
+}
+
 /** Details are capped so the longest purpose plus ": " plus the details stays within Go's 500. */
 export const SCOPE_REASON_NOTE_MAX = 400;
 

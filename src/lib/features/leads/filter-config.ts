@@ -84,7 +84,7 @@ export type LeadUrlFilters = {
 	q?: string;
 	stage?: LeadStage[];
 	temperature?: LeadTemperature[];
-	owner_membership_id?: string;
+	assignee?: string;
 	state?: string;
 	pin_code?: string;
 	business_type?: BusinessType;

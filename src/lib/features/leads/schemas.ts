@@ -13,6 +13,11 @@
  * Go API validates UUIDs server-side; we accept any string here.
  */
 import { z } from 'zod';
+import {
+	AssignLeadRequest,
+	AssignLeadResponse,
+	ListRemindersResponse as GoListRemindersResponse
+} from '#lib/api/generated/index.ts';
 import { formEmailField } from '#lib/api/request-schema.ts';
 import { GSTIN_PATTERN, PAN_PATTERN, PIN_PATTERN } from '#lib/utils/indian-formats.ts';
 
@@ -135,8 +140,8 @@ export const crmLeadDtoSchema = z.object({
 	last_contacted_at: z.string().nullable().optional(),
 	next_followup_at: z.string().nullable().optional(),
 
-	// Assignment
-	owner_membership_id: z.string(),
+	// Assignment: Go's name; absent for a lead in the unassigned pool
+	assignee_membership_id: z.string().nullish(),
 
 	// Free-form
 	notes: z.string().max(4000).nullable().optional(),
@@ -182,11 +187,16 @@ export type UpdateLeadRequest = z.output<typeof updateLeadSchema>;
 
 // ── Reassignment ────────────────────────────────────────────────────
 
-export const reassignLeadSchema = z.object({
-	to_membership_id: z.string().min(1, 'form.errors.ownerRequired'),
+/** `POST /v1/crm/leads/{id}/assign` (allowed in every stage; a target who cannot take it is 422 `assignee_not_eligible`). */
+export const reassignLeadSchema = AssignLeadRequest.extend({
+	assignee_membership_id: z.string().min(1, 'form.errors.ownerRequired'),
 	reason: z.string().max(500).optional()
-});
+}).strict();
 export type ReassignLeadRequest = z.output<typeof reassignLeadSchema>;
+
+/** `{ assignment_id, assignee_membership_id }`: the assignment, not the lead (the lead is re-read). */
+export const assignLeadResponseSchema = AssignLeadResponse;
+export type AssignLeadResult = z.output<typeof assignLeadResponseSchema>;
 
 // ── CallLog ─────────────────────────────────────────────────────────
 
@@ -242,6 +252,10 @@ export const listRemindersResponseSchema = z.object({
 	total_count: z.number().int().nullable().optional()
 });
 export type ListRemindersResponse = z.output<typeof listRemindersResponseSchema>;
+
+/** `GET /v1/crm/reminders` as Go sends it (the per-lead list above is the legacy shape, rebuilt with the leads module). */
+export const crossRemindersResponseSchema = GoListRemindersResponse;
+export type CrossRemindersResponse = z.output<typeof crossRemindersResponseSchema>;
 
 export const reminderActionSchema = z.enum(['complete', 'dismiss', 'snooze']);
 export type ReminderAction = z.output<typeof reminderActionSchema>;
@@ -327,7 +341,8 @@ export interface ListLeadsParams {
 	q?: string;
 	stage?: LeadStage[];
 	temperature?: LeadTemperature[];
-	owner_membership_id?: string;
+	/** Go's `assignee` filter: the leads one member holds (within the caller's scope). */
+	assignee?: string;
 	pin_code?: string;
 	city?: string;
 	state?: string;

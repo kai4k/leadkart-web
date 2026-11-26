@@ -60,7 +60,7 @@ function fixtureLead(over: Record<string, unknown> = {}) {
 		temperature: 'warm',
 		last_contacted_at: '2026-05-20T10:00:00Z',
 		next_followup_at: '2026-05-30T10:00:00Z',
-		owner_membership_id: '00000000-0000-4000-8000-0000000000bb',
+		assignee_membership_id: '00000000-0000-4000-8000-0000000000bb',
 		notes: 'Asked about pricing',
 		created_at: '2026-05-01T10:00:00Z',
 		updated_at: '2026-05-20T10:00:00Z',
@@ -247,11 +247,11 @@ describe('updateLeadSchema', () => {
 });
 
 describe('reassignLeadSchema', () => {
-	it('requires to_membership_id', () => {
+	it("requires assignee_membership_id (Go's name)", () => {
 		expect(reassignLeadSchema.safeParse({}).success).toBe(false);
 		expect(
 			reassignLeadSchema.safeParse({
-				to_membership_id: '00000000-0000-4000-8000-0000000000bb'
+				assignee_membership_id: '00000000-0000-4000-8000-0000000000bb'
 			}).success
 		).toBe(true);
 	});

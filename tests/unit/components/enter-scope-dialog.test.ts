@@ -22,6 +22,8 @@ const nav = vi.hoisted(() => ({
 }));
 vi.mock('$app/navigation', () => nav);
 vi.mock('$app/paths', () => ({ resolve: (p: string) => `/${p}` }));
+// the dialog reads the operator's own company from the session (page data): none here, so it always asks
+vi.mock('$app/state', () => ({ page: { data: {} } }));
 const gw = vi.hoisted(() => ({ enterScope: vi.fn(), exitScope: vi.fn() }));
 vi.mock('#lib/features/operator/scope/api.ts', () => gw);
 vi.mock('#lib/features/operator/scope/api', () => gw);
@@ -150,6 +152,26 @@ describe('EnterScopeDialog', () => {
 		);
 		expect(nav.goto).not.toHaveBeenCalled();
 		expect(onOpenChange).not.toHaveBeenCalledWith(false);
+	});
+
+	it('announces "Opening <company>…" in a live region while the entry is in flight, and clears it after', async () => {
+		let finish: (fp: string) => void = () => {};
+		gw.enterScope.mockReturnValue(
+			new Promise<string>((resolve) => {
+				finish = resolve;
+			})
+		);
+		open();
+		const status = () =>
+			document.querySelector('[data-testid="enter-scope-status"]') as HTMLElement | null;
+		// present BEFORE the change, so assistive technology announces the text when it appears
+		expect(status()?.getAttribute('role')).toBe('status');
+		expect(status()?.textContent?.trim()).toBe('');
+		pick('support');
+		submit();
+		await vi.waitFor(() => expect(status()?.textContent).toContain('Opening Acme Pharma…'));
+		finish('fp-acme');
+		await vi.waitFor(() => expect(status()?.textContent?.trim() ?? '').toBe(''));
 	});
 
 	it('opened with no company it sends nothing', () => {

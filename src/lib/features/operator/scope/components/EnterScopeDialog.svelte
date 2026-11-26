@@ -2,11 +2,16 @@
 	import { _ } from 'svelte-i18n';
 	import { FormDialog, Select, TextField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { session } from '#lib/features/auth/index.ts';
+	import { toast } from '#lib/components/ui/index.ts';
+	import { describeError } from '#lib/api/errors.ts';
 	import { enterScopeMutation } from '../queries';
 	import { enterScopeFormSchema, type EnterScopeFormValues } from '../schemas';
 	import {
 		composeScopeReason,
+		isOwnCompany,
 		isScopeReasonPurpose,
+		OWN_COMPANY_REASON,
 		SCOPE_REASON_NOTE_MAX,
 		SCOPE_REASON_PURPOSES,
 		type EnterScopeTarget
@@ -33,6 +38,22 @@
 		SCOPE_REASON_PURPOSES.map((p) => ({ value: p.id, label: $_(p.labelKey) }))
 	);
 
+	// Go asks for a reason only for a company that is not the operator's own: their own opens straight away.
+	const own = $derived(isOwnCompany(tenant, session.capabilities?.tenant_slug));
+	let entering = false;
+	$effect(() => {
+		if (!open || !own || !tenant || entering) return;
+		entering = true;
+		const { slug } = tenant;
+		void mutation
+			.mutateAsync({ slug, reason: OWN_COMPANY_REASON })
+			.catch((error: unknown) => toast.error(describeError(error)))
+			.finally(() => {
+				entering = false;
+				onOpenChange(false);
+			});
+	});
+
 	async function onSubmit(values: EnterScopeFormValues): Promise<void> {
 		// Opened only with a company; a missing one is a no-op, never a request without a target.
 		if (!tenant || !isScopeReasonPurpose(values.purpose)) return;
@@ -43,36 +64,44 @@
 	}
 </script>
 
-<FormDialog
-	bind:open
-	{onOpenChange}
-	title={$_('enterScope.title', { values: { name: tenant?.display_name ?? '' } })}
-	description={$_('enterScope.description')}
-	submitLabel={$_('enterScope.submit')}
-	schema={enterScopeFormSchema}
-	initial={() => ({ purpose: '', note: '' })}
-	{onSubmit}
-	formId="enter-scope-form"
->
-	{#snippet fields(form)}
-		<Select
-			label={$_('enterScope.purposeLabel')}
-			name="purpose"
-			required
-			placeholder={$_('enterScope.purposePlaceholder')}
-			options={purposes}
-			bind:value={form.values.purpose}
-			error={form.errors.purpose}
-		/>
-		<TextField
-			label={$_('enterScope.noteLabel')}
-			name="note"
-			hint={$_('enterScope.noteHint')}
-			maxlength={SCOPE_REASON_NOTE_MAX}
-			required={form.values.purpose === 'other'}
-			autocomplete="off"
-			bind:value={form.values.note}
-			error={form.errors.note}
-		/>
-	{/snippet}
-</FormDialog>
+{#if !own}
+	<FormDialog
+		bind:open
+		{onOpenChange}
+		title={$_('enterScope.title', { values: { name: tenant?.display_name ?? '' } })}
+		description={$_('enterScope.description')}
+		submitLabel={$_('enterScope.submit')}
+		schema={enterScopeFormSchema}
+		initial={() => ({ purpose: '', note: '' })}
+		{onSubmit}
+		formId="enter-scope-form"
+	>
+		{#snippet fields(form)}
+			<!-- always in the page, filled while the entry runs: the busy button alone is not announced -->
+			<span class="sr-only" role="status" data-testid="enter-scope-status"
+				>{mutation.isPending
+					? $_('pages.tenants.opening', { values: { name: tenant?.display_name ?? '' } })
+					: ''}</span
+			>
+			<Select
+				label={$_('enterScope.purposeLabel')}
+				name="purpose"
+				required
+				placeholder={$_('enterScope.purposePlaceholder')}
+				options={purposes}
+				bind:value={form.values.purpose}
+				error={form.errors.purpose}
+			/>
+			<TextField
+				label={$_('enterScope.noteLabel')}
+				name="note"
+				hint={$_('enterScope.noteHint')}
+				maxlength={SCOPE_REASON_NOTE_MAX}
+				required={form.values.purpose === 'other'}
+				autocomplete="off"
+				bind:value={form.values.note}
+				error={form.errors.note}
+			/>
+		{/snippet}
+	</FormDialog>
+{/if}

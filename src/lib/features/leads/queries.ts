@@ -221,9 +221,11 @@ export function reassignLeadMutation() {
 		mutationFn: ({ id, req }: { id: string; req: ReassignLeadRequest }) =>
 			api.reassignLead(id, req),
 		meta: INLINE_ERRORS_META,
-		onSuccess: (lead) => {
-			qc.setQueryData(leadsKeys.detail(lead.id), lead);
-			void qc.invalidateQueries({ queryKey: leadsKeys.history(lead.id) });
+		// Go answers the assignment ({ assignment_id, assignee_membership_id }), not the lead: re-read the lead.
+		onSuccess: (_assignment, { id }) => {
+			void qc.invalidateQueries({ queryKey: leadsKeys.detail(id) });
+			void qc.invalidateQueries({ queryKey: leadsKeys.history(id) });
+			void qc.invalidateQueries({ queryKey: leadsKeys.reminders(id) });
 			void qc.invalidateQueries({ queryKey: leadsKeys.lists() });
 			toast.success('Lead reassigned');
 		}

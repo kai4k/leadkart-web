@@ -21,6 +21,8 @@ import {
 	listRemindersResponseSchema,
 	reminderDtoSchema,
 	listAssignmentHistoryResponseSchema,
+	assignLeadResponseSchema,
+	crossRemindersResponseSchema,
 	bulkActionResultSchema,
 	bulkUploadPreviewSchema,
 	bulkUploadResultSchema,
@@ -29,6 +31,8 @@ import {
 	type ListLeadsParams,
 	type UpdateLeadRequest,
 	type ReassignLeadRequest,
+	type AssignLeadResult,
+	type CrossRemindersResponse,
 	type LogCallRequest,
 	type CallLogDto,
 	type ListCallLogsResponse,
@@ -51,7 +55,7 @@ function buildListQuery(params: ListLeadsParams = {}): string {
 	if (params.q) qs.set('q', params.q);
 	for (const s of params.stage ?? []) qs.append('stage', s);
 	for (const t of params.temperature ?? []) qs.append('temperature', t);
-	if (params.owner_membership_id) qs.set('owner_membership_id', params.owner_membership_id);
+	if (params.assignee) qs.set('assignee', params.assignee);
 	if (params.pin_code) qs.set('pin_code', params.pin_code);
 	if (params.city) qs.set('city', params.city);
 	if (params.state) qs.set('state', params.state);
@@ -86,9 +90,13 @@ export async function updateLead(id: string, req: UpdateLeadRequest): Promise<Cr
 	return parseResponse(crmLeadDtoSchema, raw);
 }
 
-export async function reassignLead(id: string, req: ReassignLeadRequest): Promise<CrmLeadDto> {
-	const raw = await apiLegacy.post<unknown>(`/v1/crm/leads/${seg(id)}/reassign`, req);
-	return parseResponse(crmLeadDtoSchema, raw);
+/**
+ * Hand a lead to another member (`POST /assign`, any stage, ADR 0076 W6). Go checks the lead is in the caller's scope
+ * first (404 `lead_not_found`), then the target (422 `assignee_not_eligible`). The answer is the assignment, not the
+ * lead: the caller re-reads the lead.
+ */
+export function reassignLead(id: string, req: ReassignLeadRequest): Promise<AssignLeadResult> {
+	return api.postJson(`/v1/crm/leads/${seg(id)}/assign`, req, assignLeadResponseSchema);
 }
 
 // ── CallLogs ────────────────────────────────────────────────────────
@@ -122,22 +130,29 @@ export async function updateReminder(
 	return parseResponse(reminderDtoSchema, raw);
 }
 
+/** Go's reminder filters (the list holds the reminders on leads in the caller's scope). */
 export interface CrossReminderParams {
-	role?: 'mine' | 'team';
-	status?: 'pending' | 'all';
-	due_window?: 'today' | 'upcoming' | 'overdue';
+	/** `me`: the reminders that remind the caller, plus a leaver's when the caller is their effective manager. */
+	responsible?: 'me';
+	/** Narrows to one member's reminders (outside the scope it just finds nothing). */
+	assignee?: string;
+	lead_id?: string;
+	type?: 'callback' | 'mature_lead' | 'manual';
 }
 
-export async function listReminders(
-	params: CrossReminderParams = {}
-): Promise<ListRemindersResponse> {
-	const qs = new URLSearchParams();
-	if (params.role) qs.set('role', params.role);
-	if (params.status) qs.set('status', params.status);
-	if (params.due_window) qs.set('due_window', params.due_window);
-	const q = qs.toString();
-	const raw = await apiLegacy.get<unknown>(q ? `/v1/crm/reminders?${q}` : '/v1/crm/reminders');
-	return parseResponse(listRemindersResponseSchema, raw);
+export function listReminders(
+	params: CrossReminderParams = {},
+	signal?: AbortSignal
+): Promise<CrossRemindersResponse> {
+	return api.get('/v1/crm/reminders', crossRemindersResponseSchema, {
+		query: {
+			responsible: params.responsible,
+			assignee: params.assignee,
+			lead_id: params.lead_id,
+			type: params.type
+		},
+		signal
+	});
 }
 
 // ── Assignment history ──────────────────────────────────────────────
@@ -185,7 +200,7 @@ export async function exportLeads(params: ListLeadsParams = {}): Promise<void> {
 			q: params.q,
 			stage: params.stage,
 			temperature: params.temperature,
-			owner_membership_id: params.owner_membership_id
+			assignee: params.assignee
 		}
 	});
 	downloadBlob(csv, 'leads.csv');

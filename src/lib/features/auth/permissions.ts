@@ -195,6 +195,8 @@ export const ACTION = {
 	leadManage: [P.crmLeadsManage],
 	/** Reassign a lead. */
 	leadAssign: [P.crmLeadsAssign],
+	/** Read leads (the handover page lists a leaver's before moving them). */
+	leadRead: [P.crmLeadsRead],
 	/** Revise / approve / reject a quotation. */
 	quotationManage: [P.ordersQuotationsManage],
 	/** Confirm, pack, invoice, cancel, complete, credit notes. */

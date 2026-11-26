@@ -715,7 +715,8 @@
 		"handover": {
 			"title": "Hand over leads",
 			"crumb": "Hand over leads",
-			"description": "A member who has left keeps their leads until you reassign them. Their history stays with each lead."
+			"description": "A member who has left keeps their leads until you reassign them. Their history stays with each lead.",
+			"noAccess": "Handing over leads needs permission to view and to assign leads. Ask an administrator."
 		},
 		"roleNew": {
 			"title": "Create role",
