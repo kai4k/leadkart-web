@@ -2,6 +2,7 @@ import {
 	LIVE_USER_CHOSEN_PASSWORD,
 	LIVE_USER_PASSWORD,
 	SUPERADMIN_STATE,
+	cleanup,
 	expect,
 	expectClean,
 	liveEmail,
@@ -79,21 +80,17 @@ test('deactivating a role someone holds is refused, with the reason on screen', 
 	const dialog = page.getByRole('alertdialog');
 	await expect(dialog).toContainText('People still hold this role');
 	await expect(dialog).toContainText('1 person holds this role');
-	expect(diag.api4xx).toEqual([expect.stringContaining('POST /api/v1/roles/')]);
-	expect(diag.api4xx[0]).toMatch(/-> 409$/);
-	expectClean(diag, { allow4xx: ['POST /api/v1/roles/'] });
+	// exactly one refusal, and only this one: the deactivate of a role someone holds
+	const refusal = { method: 'POST', path: /\/api\/v1\/roles\/[^/]+\/deactivate/, status: 409 };
+	expect(diag.api4xx).toHaveLength(1);
+	expect(diag.api4xx[0]).toMatch(/^POST \/api\/v1\/roles\/[^/]+\/deactivate -> 409$/);
+	expectClean(diag, { allow4xx: [refusal] });
 	// the role is still in the list
 	await page.keyboard.press('Escape');
 	expect(await findRoleLink(page, renamed)).not.toBeNull();
 });
 
-// F1 (docs: task-live-report.md): the roles sheet keeps the row it was opened with, so after Revoke it still lists
-// the role as assigned until it is reopened. Go revoked it (204); the web shows the old state.
 test('unassign the role: the sheet shows it gone', async ({ page, diag }) => {
-	test.fail(
-		true,
-		'F1: RoleAssignmentDrawer renders a snapshot of the member; it is not refreshed after Revoke'
-	);
 	await enterCompany(page);
 	const sheet = await changeMemberRole(page, holder.email, renamed, 'Revoke');
 	await expect(page.getByText('Role revoked')).toBeVisible();
@@ -106,7 +103,7 @@ test('with nobody holding it the role deactivates and leaves the active list', a
 	diag
 }) => {
 	await enterCompany(page);
-	// the previous step revoked it in Go whatever the sheet showed: reopened, nothing is assigned
+	// the previous step revoked it: reopened, nothing is assigned
 	const sheet = await openMemberRoles(page, holder.email);
 	await expect(sheet.getByText('No roles assigned.')).toBeVisible();
 	await sheet.getByRole('button', { name: 'Done' }).click();
@@ -153,10 +150,12 @@ test.afterAll(async ({ browser, baseURL }) => {
 	// Nothing is ever deleted: the suite's members are made inactive, and a role the run left held or active too.
 	await asSuperAdminInCompany(browser, baseURL!, async (page) => {
 		for (const m of [holder, tenantAdmin]) {
-			await deactivateMember(page, m.email).catch(() => undefined);
+			await cleanup(`member ${m.email}`, () => deactivateMember(page, m.email));
 		}
 		for (const name of [renamed, roleName]) {
-			if (await findRoleLink(page, name)) await deactivateRole(page, name).catch(() => undefined);
+			await cleanup(`role ${name}`, async () => {
+				if (await findRoleLink(page, name)) await deactivateRole(page, name);
+			});
 		}
 	});
 });

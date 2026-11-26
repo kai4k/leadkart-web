@@ -6,9 +6,10 @@ import { dockApps, dockNav, hydrated } from './flows.ts';
  * Every app in the Super Admin's dock, opened for real against Go: a heading, no page error, no console error, no 5xx,
  * and 4xx reported per route. The dock is one shape on every app (the owner's rule), here with real data.
  *
- * Known gaps (pages pending rebuild, Go endpoints deferred). Each app that hits one has two tests: one that pins the
- * exact set of 4xx it makes today (it goes red when a NEW call breaks, or when a gap closes), and a `test.fail()`
- * that asks for zero 4xx (it goes red the day the gap is closed, telling us to delete both pins).
+ * Known gaps (pages pending rebuild, Go endpoints deferred). An app that hits one lists the exact 4xx it makes today in
+ * `gaps` and has two tests: one that pins that exact set (it goes red when a NEW call breaks, or when a gap closes),
+ * and a `test.fail()` that asks for zero 4xx (it goes red the day the gap is closed, telling us to delete both pins).
+ * Every app is clean today (Go answers the Orders and Stock lookups now), so none lists any.
  */
 type AppUnderTest = {
 	key: string;
@@ -25,46 +26,40 @@ type AppUnderTest = {
 const APPS: readonly AppUnderTest[] = [
 	{ key: 'home', label: 'Home', href: '/dashboard', h1: 'Operator Dashboard' },
 	{ key: 'leads', label: 'Leads', href: '/leads', h1: 'Leads' },
-	{
-		key: 'orders',
-		label: 'Orders',
-		href: '/orders',
-		h1: 'Orders',
-		gaps: ['GET /api/v1/orders -> 404'], // Go has no GET /v1/orders yet
-		finding: 'F3'
-	},
-	{
-		key: 'stock',
-		label: 'Stock',
-		href: '/inventory',
-		h1: 'Inventory',
-		gaps: [
-			'GET /api/v1/inventory/categories -> 404',
-			'GET /api/v1/inventory/types -> 404',
-			'GET /api/v1/inventory/gst-defaults -> 404'
-		], // Go has none of the three catalogue lookups yet
-		finding: 'F4'
-	},
+	{ key: 'orders', label: 'Orders', href: '/orders', h1: 'Orders' },
+	{ key: 'stock', label: 'Stock', href: '/inventory', h1: 'Inventory' },
 	{ key: 'team', label: 'Team', href: '/settings/users', h1: 'Team' },
 	{ key: 'companies', label: 'Companies', href: '/operator/tenants', h1: 'Tenants' },
 	{ key: 'people', label: 'People', href: '/operator/persons', h1: 'Platform users' },
 	{ key: 'settings', label: 'Settings', href: '/settings/tenant', h1: 'Platform' }
 ];
 
-/** Where the Orders app's Quotations view lives. Go answers GET /v1/orders/quotations with 405. */
-const QUOTATIONS = {
-	href: '/orders/quotations',
-	gaps: ['GET /api/v1/orders/quotations -> 405']
-} as const;
+/** Where the Orders app's Quotations view will live. Go answers GET /v1/orders/quotations (200, a list); the page is pending. */
+const QUOTATIONS = { href: '/orders/quotations' } as const;
 
 test.use({ storageState: SUPERADMIN_STATE });
 
 const sorted = (xs: readonly string[]) => [...new Set(xs)].sort();
 
-/** The dock's whole shape: its box, and each item's and pebble's box. Pointer parked so no pebble is lifted. */
+/**
+ * The dock's whole shape: its box, and each item's and pebble's box. Pointer parked so no pebble is lifted, and the
+ * shape is read until two reads in a row agree (the dock may still be settling after a navigation: no fixed wait).
+ */
 async function dockShape(page: Page) {
 	await page.mouse.move(2, 2);
-	await page.waitForTimeout(350);
+	let last = '';
+	await expect
+		.poll(async () => {
+			const now = JSON.stringify(await readDock(page));
+			const settled = now === last;
+			last = now;
+			return settled;
+		})
+		.toBe(true);
+	return readDock(page);
+}
+
+function readDock(page: Page) {
 	return dockNav(page).evaluate((nav) => {
 		const r = (e: Element | null) => {
 			const b = e?.getBoundingClientRect();
@@ -100,7 +95,7 @@ test('the dock is one shape on every app', async ({ page, diag }) => {
 		await expect(page.getByRole('heading', { level: 1, name: app.h1 })).toBeVisible();
 		expect(await dockShape(page), `dock on ${app.label}`).toEqual(first);
 	}
-	// the 404s of the pending pages are pinned per app below, not here
+	// any 4xx of an app (none today) is pinned per app below, not here
 	expect(diag.api5xx).toEqual([]);
 	expect(diag.pageErrors).toEqual([]);
 });
@@ -136,8 +131,10 @@ for (const app of APPS) {
 }
 
 // F2: there is no quotations page yet. `/orders/quotations` resolves to /orders/[id] with id "quotations", which asks
-// Go for that order (405) and shows "Order not found" with no heading. Pinned as it is today.
-test('Orders > Quotations: today it is "Order not found" on a 405 from Go, no crash', async ({
+// Go for that order: Go now answers 200 with the quotations LIST, the detail page's schema refuses that body, and the
+// page shows "Order not found" with no heading. Go is not the gap any more: the page is. Pinned as it is today, with
+// no 4xx at all.
+test('Orders > Quotations: today it is "Order not found" (the list body is not an order), no 4xx, no crash', async ({
 	page,
 	diag
 }) => {
@@ -145,18 +142,17 @@ test('Orders > Quotations: today it is "Order not found" on a 405 from Go, no cr
 	await hydrated(page);
 	await expect(page.getByRole('alert')).toContainText('Order not found');
 	await page.waitForLoadState('networkidle');
-	expect(diag.api5xx).toEqual([]);
-	expect(diag.pageErrors).toEqual([]);
-	expect(sorted(diag.api4xx)).toEqual(sorted(QUOTATIONS.gaps));
+	expectClean(diag);
+	expect(diag.api4xx).toEqual([]);
 });
 
-test('Orders > Quotations: no 4xx at all (expected to fail until Go answers GET /v1/orders/quotations)', async ({
+test('Orders > Quotations: a page of its own (expected to fail until the quotations page is built)', async ({
 	page,
 	diag
 }) => {
 	test.fail(
 		true,
-		`F2, known gap: ${QUOTATIONS.gaps[0]} (the route resolves to /orders/[id] "Order not found")`
+		'F2: page pending. /orders/quotations still resolves to /orders/[id] and shows "Order not found" with no heading'
 	);
 	await page.goto(QUOTATIONS.href);
 	await hydrated(page);

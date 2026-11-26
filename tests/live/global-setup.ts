@@ -20,6 +20,20 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
 		);
 	}
 
+	// The probe port can be up while the API the BFF calls is another Go (or down): ask the API itself. An anonymous
+	// call to a protected route is answered 401 by a Go that is up.
+	const apiUrl = process.env.LIVE_GO_API_URL ?? 'http://localhost:8080';
+	const api = await fetch(`${apiUrl}/api/v1/auth/me/capabilities`, {
+		signal: AbortSignal.timeout(5_000)
+	}).catch((e: unknown) => e as Error);
+	if (api instanceof Error || api.status !== 401) {
+		const why = api instanceof Error ? api.message : `HTTP ${api.status}, expected 401`;
+		throw new Error(
+			`The Go API is not answering at ${apiUrl} (${why}). The web server is started against LIVE_GO_API_URL ` +
+				'(default http://localhost:8080): it must be the Go the health probe above belongs to.'
+		);
+	}
+
 	runId(); // fixes the run id in the environment the workers inherit
 	const { email, password } = liveCredentials();
 	const baseURL = config.projects[0]!.use.baseURL!;

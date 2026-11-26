@@ -4,6 +4,7 @@
  */
 import { expect, test as base, type Page, type Response } from '@playwright/test';
 import { resolve } from 'node:path';
+import { classifyResponse, unexpected, type Allowed4xx, type Diagnostics } from './diagnostics.ts';
 
 /** Where global setup keeps the bootstrap Super Admin's cookies (gitignored). */
 export const SUPERADMIN_STATE = resolve(import.meta.dirname, '.auth', 'superadmin.json');
@@ -16,25 +17,7 @@ export function liveCredentials(): { email: string; password: string } {
 	return { email, password };
 }
 
-/** `yyyymmddHHMMss` of now (UTC). */
-function stamp(): string {
-	return new Date().toISOString().replace(/\D/g, '').slice(0, 14);
-}
-
-/**
- * The id of this run, `live-<yyyymmddHHMMss>`: one value for the whole run (global setup puts it in the
- * environment the workers inherit), so every record of one run shares it and an owner can find them.
- */
-export function runId(): string {
-	process.env.LK_LIVE_RUN_ID ??= `live-${stamp()}`;
-	return process.env.LK_LIVE_RUN_ID;
-}
-
-/** A record name of this run: `live-<yyyymmddHHMMss>-<what>`. */
-export const liveName = (what: string): string => `${runId()}-${what}`;
-
-/** An email for a suite-created user. Unique per run and per `what`; the domain Go's dev data uses. */
-export const liveEmail = (what: string): string => `${liveName(what)}@leadkart.local`;
+export { cleanup, liveEmail, liveName, runId } from './diagnostics.ts';
 
 /** The password the suite gives users it creates (meets Go's policy; never a real one). */
 export const LIVE_USER_PASSWORD = 'Live!Suite-2026-Pw-9x';
@@ -52,26 +35,13 @@ export async function signIn(page: Page, email: string, password: string): Promi
 	await page.waitForURL((url) => !url.pathname.startsWith('/signin'));
 }
 
-/** What a page saw while a test ran. */
-export interface Diagnostics {
-	consoleErrors: string[];
-	pageErrors: string[];
-	/** `METHOD /path -> status` of every /api/ answer with status >= 400, split by class. */
-	api4xx: string[];
-	api5xx: string[];
-}
-
 /**
- * Fails the test when anything unexpected was seen: a page error, a console error, a 5xx. 4xx answers are
- * reported (returned) per route and only fail when `allow4xx` does not list them (`'GET /api/v1/orders'`).
- * Chrome logs every failed network request as a console error; those are the same facts as `api4xx`/`api5xx`,
- * so they are not counted twice.
+ * Fails the test when anything unexpected was seen: a page error, a console error, a 5xx. 4xx answers fail unless
+ * `allow4xx` names them EXACTLY (`'GET /api/v1/orders -> 404'`, or a method + whole-path pattern + status for a path
+ * with an id in it). The rules are in `diagnostics.ts`, where they are unit-tested.
  */
-export function expectClean(d: Diagnostics, opts: { allow4xx?: readonly string[] } = {}): void {
-	const allowed = opts.allow4xx ?? [];
-	const unexpected4xx = d.api4xx.filter((r) => !allowed.some((a) => r.includes(a)));
-	const consoleErrors = d.consoleErrors.filter((m) => !/Failed to load resource/i.test(m));
-	expect({ pageErrors: d.pageErrors, consoleErrors, api5xx: d.api5xx, unexpected4xx }).toEqual({
+export function expectClean(d: Diagnostics, opts: { allow4xx?: readonly Allowed4xx[] } = {}): void {
+	expect(unexpected(d, opts.allow4xx)).toEqual({
 		pageErrors: [],
 		consoleErrors: [],
 		api5xx: [],
@@ -88,10 +58,8 @@ export const test = base.extend<{ diag: Diagnostics }>({
 			});
 			page.on('pageerror', (e) => d.pageErrors.push(e.message));
 			page.on('response', (r: Response) => {
-				const url = new URL(r.url());
-				if (!url.pathname.startsWith('/api/') || r.status() < 400) return;
-				const line = `${r.request().method()} ${url.pathname} -> ${r.status()}`;
-				(r.status() >= 500 ? d.api5xx : d.api4xx).push(line);
+				const seen = classifyResponse(r.request().method(), new URL(r.url()).pathname, r.status());
+				if (seen) (seen.kind === '5xx' ? d.api5xx : d.api4xx).push(seen.line);
 			});
 			await use(d);
 		},

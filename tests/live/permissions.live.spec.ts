@@ -1,6 +1,7 @@
 import {
 	LIVE_USER_CHOSEN_PASSWORD,
 	LIVE_USER_PASSWORD,
+	cleanup,
 	expect,
 	expectClean,
 	liveEmail,
@@ -47,10 +48,12 @@ test.beforeAll(async ({ browser, baseURL }) => {
 test.afterAll(async ({ browser, baseURL }) => {
 	await asSuperAdminInCompany(browser, baseURL!, async (page) => {
 		// a role somebody still holds cannot be deactivated: let go of it first
-		const sheet = await changeMemberRole(page, member.email, role, 'Revoke').catch(() => null);
-		if (sheet) await sheet.getByRole('button', { name: 'Done' }).click();
-		await deactivateRole(page, role).catch(() => undefined);
-		await deactivateMember(page, member.email).catch(() => undefined);
+		await cleanup(`role revoke from ${member.email}`, async () => {
+			const sheet = await changeMemberRole(page, member.email, role, 'Revoke');
+			await sheet.getByRole('button', { name: 'Done' }).click();
+		});
+		await cleanup(`role ${role}`, () => deactivateRole(page, role));
+		await cleanup(`member ${member.email}`, () => deactivateMember(page, member.email));
 	});
 });
 

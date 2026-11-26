@@ -1,0 +1,167 @@
+/**
+ * The pure parts of the live suite's helpers (no Playwright): what a response counts as, which 4xx a test may allow,
+ * which console lines are noise, and the names of the records a run creates. Written because the allow-list matched by
+ * substring, so one entry admitted every 4xx under a prefix.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+	classifyResponse,
+	cleanup,
+	consoleErrorsThatCount,
+	liveEmail,
+	liveName,
+	runId,
+	unexpected,
+	type Diagnostics
+} from '../../live/diagnostics.ts';
+
+const diag = (over: Partial<Diagnostics> = {}): Diagnostics => ({
+	consoleErrors: [],
+	pageErrors: [],
+	api4xx: [],
+	api5xx: [],
+	...over
+});
+
+describe('classifyResponse', () => {
+	it('an /api/ answer under 400 is nothing', () => {
+		expect(classifyResponse('GET', '/api/v1/users', 200)).toBeNull();
+		expect(classifyResponse('GET', '/api/v1/users', 399)).toBeNull();
+	});
+
+	it('a 4xx and a 5xx are told apart, as one `METHOD path -> status` line', () => {
+		expect(classifyResponse('GET', '/api/v1/orders', 404)).toEqual({
+			kind: '4xx',
+			line: 'GET /api/v1/orders -> 404'
+		});
+		expect(classifyResponse('POST', '/api/v1/roles', 500)).toEqual({
+			kind: '5xx',
+			line: 'POST /api/v1/roles -> 500'
+		});
+	});
+
+	it('anything that is not an /api/ path is not the suite’s business', () => {
+		expect(classifyResponse('GET', '/orders', 404)).toBeNull();
+	});
+});
+
+describe('consoleErrorsThatCount', () => {
+	it('drops Chrome’s "Failed to load resource" (the same fact as the 4xx/5xx lines) and keeps the rest', () => {
+		expect(
+			consoleErrorsThatCount([
+				'Failed to load resource: the server responded with a status of 404 ()',
+				'Uncaught TypeError: x is undefined'
+			])
+		).toEqual(['Uncaught TypeError: x is undefined']);
+	});
+});
+
+describe('unexpected: the allow-list is exact', () => {
+	it('nothing seen, nothing unexpected', () => {
+		expect(unexpected(diag(), [])).toEqual({
+			pageErrors: [],
+			consoleErrors: [],
+			api5xx: [],
+			unexpected4xx: []
+		});
+	});
+
+	it('a 4xx nobody allowed is unexpected', () => {
+		expect(unexpected(diag({ api4xx: ['GET /api/v1/orders -> 403'] }), []).unexpected4xx).toEqual([
+			'GET /api/v1/orders -> 403'
+		]);
+	});
+
+	it('an exact `METHOD path -> status` line allows that line', () => {
+		const d = diag({ api4xx: ['GET /api/v1/orders -> 404'] });
+		expect(unexpected(d, ['GET /api/v1/orders -> 404']).unexpected4xx).toEqual([]);
+	});
+
+	it('a prefix of a path does not allow a longer path (no substring match)', () => {
+		const d = diag({ api4xx: ['GET /api/v1/orders/orders -> 403'] });
+		expect(unexpected(d, ['GET /api/v1/orders']).unexpected4xx).toEqual([
+			'GET /api/v1/orders/orders -> 403'
+		]);
+		expect(unexpected(d, ['GET /api/v1/orders -> 403']).unexpected4xx).toEqual([
+			'GET /api/v1/orders/orders -> 403'
+		]);
+	});
+
+	it('the same path with another status is not allowed', () => {
+		const d = diag({ api4xx: ['GET /api/v1/orders -> 403'] });
+		expect(unexpected(d, ['GET /api/v1/orders -> 404']).unexpected4xx).toHaveLength(1);
+	});
+
+	it('a method + path pattern + status entry allows exactly what it names (one id in the middle)', () => {
+		const allow = [
+			{ method: 'POST', path: /^\/api\/v1\/roles\/[^/]+\/deactivate$/, status: 409 }
+		] as const;
+		const ok = diag({ api4xx: ['POST /api/v1/roles/abc/deactivate -> 409'] });
+		expect(unexpected(ok, allow).unexpected4xx).toEqual([]);
+		// another status, another method, another path under the same prefix: all unexpected
+		for (const line of [
+			'POST /api/v1/roles/abc/deactivate -> 403',
+			'GET /api/v1/roles/abc/deactivate -> 409',
+			'POST /api/v1/roles/abc/permissions -> 409',
+			'POST /api/v1/roles/abc/deactivate/extra -> 409'
+		])
+			expect(unexpected(diag({ api4xx: [line] }), allow).unexpected4xx, line).toEqual([line]);
+	});
+
+	it('page errors, console errors that count and any 5xx are always unexpected', () => {
+		const out = unexpected(
+			diag({
+				pageErrors: ['boom'],
+				consoleErrors: ['Failed to load resource: 404', 'real error'],
+				api5xx: ['GET /api/v1/x -> 500']
+			}),
+			['GET /api/v1/x -> 500']
+		);
+		expect(out).toEqual({
+			pageErrors: ['boom'],
+			consoleErrors: ['real error'],
+			api5xx: ['GET /api/v1/x -> 500'],
+			unexpected4xx: []
+		});
+	});
+});
+
+describe('cleanup', () => {
+	it('a step that works is silent', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await cleanup('role live-x-role', () => Promise.resolve());
+		expect(warn).not.toHaveBeenCalled();
+		warn.mockRestore();
+	});
+
+	it('a step that fails is not fatal, and says what was left active', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await expect(
+			cleanup('member live-x@leadkart.local', () => Promise.reject(new Error('page closed')))
+		).resolves.toBeUndefined();
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(String(warn.mock.calls[0]![0])).toContain('member live-x@leadkart.local');
+		expect(String(warn.mock.calls[0]![0])).toContain('page closed');
+		warn.mockRestore();
+	});
+});
+
+describe('run names', () => {
+	const before = process.env.LK_LIVE_RUN_ID;
+	afterEach(() => {
+		if (before === undefined) delete process.env.LK_LIVE_RUN_ID;
+		else process.env.LK_LIVE_RUN_ID = before;
+	});
+
+	it('the run id is live-<14 digits> and the same for the whole run', () => {
+		delete process.env.LK_LIVE_RUN_ID;
+		expect(runId()).toMatch(/^live-\d{14}$/);
+		expect(runId()).toBe(runId());
+	});
+
+	it('a record name and an email carry the run id and what they are for', () => {
+		process.env.LK_LIVE_RUN_ID = 'live-20261126101500';
+		expect(liveName('role')).toBe('live-20261126101500-role');
+		expect(liveEmail('holder')).toBe('live-20261126101500-holder@leadkart.local');
+	});
+});
