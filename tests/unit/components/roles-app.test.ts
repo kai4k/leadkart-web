@@ -1,0 +1,159 @@
+/**
+ * The Roles app: the roles of one status in a list, the search that narrows them by name, the status in the URL,
+ * the one create action for a caller who may create, and the role open beside the list.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+const h = vi.hoisted(() => ({
+	items: [] as unknown[],
+	asked: [] as string[],
+	held: [] as string[]
+}));
+
+vi.mock('#lib/features/roles/queries.ts', () => ({
+	rolesList: (getStatus: () => string) => {
+		h.asked.push(getStatus());
+		return {
+			query: {},
+			sentinelRef: null,
+			rootRef: null,
+			get items() {
+				return h.items;
+			},
+			get state() {
+				return h.items.length === 0 ? 'empty' : 'ready';
+			},
+			error: null,
+			isFetching: false,
+			isFetchingNextPage: false,
+			hasNextPage: false,
+			truncated: false
+		};
+	},
+	rolesListQuery: () => ({ data: { roles: [], status_counts: { active: 4, inactive: 2 } } })
+}));
+vi.mock('#lib/features/auth/index.ts', async () => {
+	const { ACTION } = await import('#lib/features/auth/permissions.ts');
+	return {
+		ACTION,
+		session: { canAny: (...perms: string[]) => perms.some((p) => h.held.includes(p)) }
+	};
+});
+vi.mock('#lib/features/roles/components/RoleDetail.svelte', async () => ({
+	default: (await import('../stubs/Empty.svelte')).default
+}));
+const nav = vi.hoisted(() => ({ page: undefined as unknown as { url: URL } }));
+vi.mock('$app/state', async () => {
+	const { createReactiveUrlPage } = await import('../helpers/reactive-page.svelte.ts');
+	nav.page = createReactiveUrlPage(new URL('http://localhost/settings/roles'));
+	return { page: nav.page };
+});
+vi.mock('$app/navigation', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	goto: vi.fn((to: string) => {
+		nav.page.url = new URL(to, 'http://localhost');
+		return Promise.resolve();
+	})
+}));
+
+import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
+import { ACTION } from '#lib/features/auth/permissions.ts';
+import RolesApp from '#lib/features/roles/components/RolesApp.svelte';
+
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const role = (n: number, over: Record<string, unknown> = {}) => ({
+	id: U(n),
+	tenant_id: U(900),
+	name: ['Sales Manager', 'Medical Rep', 'Dispatch Executive'][n % 3],
+	hierarchy_level: 10 + n,
+	permissions: ['crm.leads.read', 'orders.orders.read'],
+	is_active: true,
+	is_system_default: false,
+	is_super_admin: false,
+	created_at: '2026-01-01T00:00:00Z',
+	...over
+});
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+let search = createListSearch();
+
+function open(props: { id?: string } = {}, query = '') {
+	if (component) unmount(component);
+	nav.page.url = new URL(`http://localhost/settings/roles${query}`);
+	search = createListSearch();
+	component = mount(RolesApp, { target, props: { search, ...props } });
+	flushSync();
+}
+
+beforeEach(() => {
+	h.items = [role(0), role(1, { is_system_default: true }), role(2, { is_active: false })];
+	h.asked = [];
+	h.held = [];
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target.remove();
+	document.body.innerHTML = '';
+});
+
+const rowTitles = () =>
+	[...document.querySelectorAll('[data-slot="list-row"] [data-part="title"]')].map((e) =>
+		e.textContent?.trim()
+	);
+
+describe('RolesApp', () => {
+	it('lists the roles with their level, permissions, kind and status', () => {
+		open();
+		expect(rowTitles()).toEqual(['Sales Manager', 'Medical Rep', 'Dispatch Executive']);
+		const rows = [...document.querySelectorAll('[data-slot="list-row"]')];
+		expect(rows[0]!.textContent).toContain('Level 10 · 2 permissions');
+		expect(rows[0]!.textContent).toContain('Custom');
+		expect(rows[1]!.textContent).toContain('System');
+		expect(rows[2]!.textContent).toContain('Inactive');
+	});
+
+	it('asks Go for the active roles by default, and for the status the URL names', () => {
+		open();
+		expect(h.asked.at(-1)).toBe('active');
+		open({}, '?status=inactive');
+		expect(h.asked.at(-1)).toBe('inactive');
+		open({}, '?status=bogus');
+		expect(h.asked.at(-1)).toBe('active');
+	});
+
+	it('shows the counts Go sent on the status chips', () => {
+		open();
+		const chips = [
+			...document.querySelectorAll('[role="group"][aria-label="Filter roles by status"] button')
+		].map((b) => b.textContent?.replace(/\s+/g, ' ').trim());
+		expect(chips).toEqual(['All', 'Active 4', 'Inactive 2']);
+	});
+
+	it('the search narrows the roles by name', () => {
+		open();
+		search.value = 'dispatch';
+		flushSync();
+		expect(rowTitles()).toEqual(['Dispatch Executive']);
+		search.value = 'zzz';
+		flushSync();
+		expect(document.body.textContent).toContain('No role matches');
+	});
+
+	it('offers Create role only to a caller who may create one', () => {
+		open();
+		expect(document.body.textContent).not.toContain('Create role');
+		h.held = [...ACTION.roleCreate];
+		open();
+		expect(document.body.textContent).toContain('Create role');
+	});
+
+	it('marks the open role', () => {
+		open({ id: U(1) });
+		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Medical Rep');
+		expect(document.querySelector('[data-slot="app-frame"]')).not.toBeNull();
+	});
+});

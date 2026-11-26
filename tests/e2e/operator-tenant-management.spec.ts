@@ -199,6 +199,9 @@ test.describe('Register tenant — form validation', () => {
 	});
 });
 
+/** A role id the mock answers 404 after a delay: the pane's loading state is on screen meanwhile. */
+const PENDING_ROLE_ID = '00000000-0000-4000-8000-0000000000f1';
+
 test.describe('Loading + feedback canon', () => {
 	// The skeleton test holds a request open with page.route. In WebKit a page.route misses the requests of a page a
 	// service worker controls, so the worker is blocked in this describe (the other describes keep it).
@@ -220,16 +223,16 @@ test.describe('Loading + feedback canon', () => {
 			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
 			{
 				method: 'GET',
-				path: '/api/v1/roles/role-x',
+				path: `/api/v1/roles/${PENDING_ROLE_ID}`,
 				status: 404,
 				body: { error: 'role_not_found' }
 			}
 		]);
-		await page.route('**/api/v1/roles/role-x', async (route) => {
+		await page.route(`**/api/v1/roles/${PENDING_ROLE_ID}`, async (route) => {
 			await new Promise((r) => setTimeout(r, 2000));
 			await route.continue();
 		});
-		await page.goto('/settings/roles/role-x');
+		await page.goto(`/settings/roles/${PENDING_ROLE_ID}`);
 		await expect(
 			page
 				.getByRole('status')

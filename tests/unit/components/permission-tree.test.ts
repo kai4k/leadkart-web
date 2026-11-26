@@ -58,6 +58,21 @@ describe('PermissionTree structure', () => {
 	});
 });
 
+describe('scope tiers (ADR 0076)', () => {
+	const row = (name: string) => nameBox(name).closest('li')!;
+	it('a team or company-wide read says its tier next to the name', () => {
+		render();
+		expect(row('crm.leads.read').textContent).toContain('Own records');
+		expect(row('crm.leads.read_team').textContent).toContain('Own and team');
+		expect(row('orders.orders.read_all').textContent).toContain('Whole company');
+	});
+	it('a name that is not a tier says none', () => {
+		render();
+		expect(row('crm.leads.manage').querySelector('[data-scope-tier]')).toBeNull();
+		expect(row('inventory.catalog.read').querySelector('[data-scope-tier]')).toBeNull();
+	});
+});
+
 describe('the group checkbox is tri-state', () => {
 	it('reads unchecked with nothing on, mixed with some on, checked with all on', () => {
 		render();

@@ -1,5 +1,5 @@
 import { defineStatusMap } from '#lib/utils/status.ts';
-import type { RoleDto } from './types';
+import type { RoleDto, RoleStatus } from './types';
 
 export function isProtectedRole(role: RoleDto): boolean {
 	return role.is_super_admin || role.is_system_default;
@@ -27,20 +27,30 @@ export function rolePermissionSet(role: RoleDto): Set<string> {
 	return new Set(role.permissions);
 }
 
-/**
- * Member-count helper — counts active users assigned this role.
- * (Roster passed in by the caller; pure transform.)
- */
-export function roleMemberCount(
-	role: RoleDto,
-	roster: ReadonlyArray<{ role_ids: string[]; status: string }>
-): number {
-	return roster.filter((u) => u.status === 'active' && u.role_ids.includes(role.id)).length;
+/** The listing the URL asks for: Go's default (active) unless it names one of the others; a hand-edited value is read as the default. */
+export function roleStatusOf(raw: string | undefined): RoleStatus {
+	return raw === 'inactive' || raw === 'all' ? raw : 'active';
 }
+
+/** One role as the list pane shows it: its name, then its level and how many permissions it grants. */
+export function roleRow(role: RoleDto): { id: string; title: string; sub: string } {
+	const granted = role.permissions.includes('*')
+		? 'all permissions'
+		: `${role.permissions.length} ${role.permissions.length === 1 ? 'permission' : 'permissions'}`;
+	return { id: role.id, title: role.name, sub: `Level ${role.hierarchy_level} · ${granted}` };
+}
+
+/** The list's search box narrows by name, whatever the case. */
+export function matchesRoleSearch(role: RoleDto, text: string): boolean {
+	return role.name.toLowerCase().includes(text.toLowerCase());
+}
+
+/** Go reads 100 bytes of a role name; the box stops there. */
+export const ROLE_SEARCH_MAX = 100;
 
 export interface RoleHoldersMessage {
 	/** An en.json key (ICU: plural on `count`, and on `more` for the names). */
-	key: 'reasonConfirm.deleteRole.holders' | 'reasonConfirm.deleteRole.holdersNamed';
+	key: 'reasonConfirm.deactivateRole.holders' | 'reasonConfirm.deactivateRole.holdersNamed';
 	values: { count: number; names?: string; more?: number };
 }
 
@@ -55,9 +65,9 @@ export function roleHoldersMessage(
 ): RoleHoldersMessage | null {
 	if (holders === undefined || holders <= 0) return null;
 	if (names.length === 0)
-		return { key: 'reasonConfirm.deleteRole.holders', values: { count: holders } };
+		return { key: 'reasonConfirm.deactivateRole.holders', values: { count: holders } };
 	return {
-		key: 'reasonConfirm.deleteRole.holdersNamed',
+		key: 'reasonConfirm.deactivateRole.holdersNamed',
 		values: { count: holders, names: names.join(', '), more: Math.max(0, holders - names.length) }
 	};
 }

@@ -8,11 +8,19 @@ import type {
 	CreateRoleResponse,
 	UpdateRoleRequest,
 	ReplaceRolePermissionsRequest,
-	RolePermissionRequest
+	RolePermissionRequest,
+	RoleStatus
 } from './types';
 
-export function listRoles(signal?: AbortSignal): Promise<ListRolesResponse> {
-	return api.get('/v1/roles', listRolesResponseSchema, { signal });
+/** The active roles by default (no parameter sent), or the status named. */
+export function listRoles(
+	params: { status?: RoleStatus } = {},
+	signal?: AbortSignal
+): Promise<ListRolesResponse> {
+	return api.get('/v1/roles', listRolesResponseSchema, {
+		signal,
+		query: { status: params.status === 'active' ? undefined : params.status }
+	});
 }
 
 export function getRole(roleId: string, signal?: AbortSignal): Promise<RoleDto> {
@@ -59,6 +67,14 @@ export function revokeRolePermission(
  */
 export function deactivateRole(roleId: string): Promise<RoleDto | null> {
 	return api.postResource(`/v1/roles/${seg(roleId)}/deactivate`, {}, roleDtoSchema);
+}
+
+/**
+ * `POST /v1/roles/{id}/reactivate` (`identity.roles.manage`): an inactive role is active again. 200 with the role,
+ * or 204 (`null`) when the caller cannot read it; 409 `role_name_taken` when a newer active role has its name.
+ */
+export function reactivateRole(roleId: string): Promise<RoleDto | null> {
+	return api.postResource(`/v1/roles/${seg(roleId)}/reactivate`, {}, roleDtoSchema);
 }
 
 /**

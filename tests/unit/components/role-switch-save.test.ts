@@ -8,6 +8,7 @@ const role = (id: string) => ({
 	name: `Role ${id}`,
 	hierarchy_level: 5,
 	permissions: [] as string[],
+	is_active: true,
 	parent_role_id: null,
 	is_system_default: false,
 	is_super_admin: false
@@ -56,19 +57,19 @@ vi.mock('#lib/features/roles/api', async (importOriginal) => ({
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import { ServerError, ValidationError } from '#lib/api/errors.ts';
-import RolePage from '../../../src/routes/(app)/settings/roles/[id]/+page.svelte';
+import RoleDetail from '#lib/features/roles/components/RoleDetail.svelte';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-let props: { data: { roleId: string } };
+let props: { roleId: string };
 
 beforeEach(() => {
 	vi.clearAllMocks();
 	h.qc = createQueryClient();
 	vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
 	target = document.body.appendChild(document.createElement('div'));
-	props = reactiveProps({ data: { roleId: 'r1' } });
-	component = mount(RolePage, { target, props: props as never });
+	props = reactiveProps({ roleId: 'r1' });
+	component = mount(RoleDetail, { target, props: props as never });
 	flushSync();
 });
 afterEach(() => {
@@ -156,7 +157,7 @@ describe('roles/[id]: a save whose role is no longer on screen', () => {
 		saveProperties();
 		await vi.waitFor(() => expect(gw.updateRole).toHaveBeenCalledTimes(1));
 
-		props.data = { roleId: 'r2' };
+		props.roleId = 'r2';
 		flushSync();
 		reject(new ServerError(500, null));
 

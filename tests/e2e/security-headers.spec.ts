@@ -236,14 +236,10 @@ test.describe('security headers + CSP', () => {
 		await expect(page.getByText(/call logged/i)).toBeVisible({ timeout: 5000 });
 		await assertClean('toast');
 
-		// Dropdown menu: roles row actions.
+		// Dropdown menu: the user menu.
 		await page.goto('/settings/roles');
-		await page
-			.locator('tr:has-text("Sales Lead") button[aria-label="Actions for Sales Lead"]')
-			.first()
-			.click();
-		// A company admin reads roles only (LeadKart writes them): the menu offers View.
-		await expect(page.getByText('View', { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'User menu' }).click();
+		await expect(page.getByRole('menu')).toBeVisible();
 		await assertClean('dropdown menu');
 	});
 

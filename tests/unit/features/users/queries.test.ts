@@ -27,6 +27,7 @@ const roleGw = vi.hoisted(() => ({
 	updateRole: vi.fn(),
 	replaceRolePermissions: vi.fn(),
 	deactivateRole: vi.fn(),
+	reactivateRole: vi.fn(),
 	setRoleParent: vi.fn()
 }));
 vi.mock('#lib/features/roles/api.ts', () => roleGw);
@@ -46,7 +47,8 @@ import {
 	reactivateUserMutation
 } from '#lib/features/users/queries.ts';
 import {
-	deleteRoleMutation,
+	deactivateRoleMutation,
+	reactivateRoleMutation,
 	replaceRolePermissionsMutation,
 	setRoleParentMutation,
 	updateRoleMutation
@@ -186,39 +188,29 @@ describe('roles mutations (real QueryClient)', () => {
 			['roles', 'detail', 'r1']
 		]);
 	});
-	it('delete calls deactivate and writes the response into the list cache: no refetch', async () => {
-		const role = (id: string) => ({ id, name: id, is_active: true });
-		h.qc.setQueryData(['roles', 'list'], {
-			roles: [role('r1'), role('r2')],
-			status_counts: { active: 2, inactive: 0 }
-		});
-		h.qc.setQueryData(['roles', 'detail', 'r1'], role('r1'));
-		roleGw.deactivateRole.mockResolvedValue({ ...role('r1'), is_active: false });
-		const m = deleteRoleMutation() as unknown as M<string>;
-		await m.mutate('r1');
-		expect(roleGw.deactivateRole).toHaveBeenCalledWith('r1');
-		expect(invalidated).toEqual([]);
-		expect(h.qc.getQueryData(['roles', 'list'])).toEqual({
-			roles: [role('r2')],
-			status_counts: { active: 1, inactive: 1 }
-		});
-		expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toBeUndefined();
-	});
-	it('delete answered 204 (null: the caller cannot read the role): the list and detail caches still drop it', async () => {
-		const role = (id: string) => ({ id, name: id, is_active: true });
-		h.qc.setQueryData(['roles', 'list'], {
-			roles: [role('r1'), role('r2')],
-			status_counts: { active: 2, inactive: 0 }
-		});
-		h.qc.setQueryData(['roles', 'detail', 'r1'], role('r1'));
+	// a role changes status: it moves between the active and inactive listings and their counts, so every
+	// listing is re-read (one prefix) and the role fills its own detail
+	it.each([
+		['deactivate', () => deactivateRoleMutation(), roleGw.deactivateRole, false],
+		['reactivate', () => reactivateRoleMutation(), roleGw.reactivateRole, true]
+	])(
+		'%s: the answer fills the detail; every listing is re-read',
+		async (_n, make, gwFn, active) => {
+			const answered = { id: 'r1', name: 'Sales', is_active: active };
+			gwFn.mockResolvedValue(answered);
+			await (make() as unknown as M<string>).mutate('r1');
+			expect(gwFn).toHaveBeenCalledWith('r1');
+			expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toEqual(answered);
+			expect(invalidated).toEqual([['roles', 'list']]);
+		}
+	);
+	it('deactivate answered 204 (the caller cannot read the role): the detail is re-read too', async () => {
 		roleGw.deactivateRole.mockResolvedValue(null);
-		const m = deleteRoleMutation() as unknown as M<string>;
-		await m.mutate('r1');
-		expect(h.qc.getQueryData(['roles', 'list'])).toEqual({
-			roles: [role('r2')],
-			status_counts: { active: 1, inactive: 1 }
-		});
-		expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toBeUndefined();
+		await (deactivateRoleMutation() as unknown as M<string>).mutate('r1');
+		expect(invalidated).toEqual([
+			['roles', 'list'],
+			['roles', 'detail', 'r1']
+		]);
 	});
 });
 
@@ -238,7 +230,8 @@ describe('m1: hooks whose consumer renders the error itself skip the global toas
 		['updateRole', () => updateRoleMutation(), true],
 		['replaceRolePermissions', () => replaceRolePermissionsMutation(), true],
 		['setRoleParent', () => setRoleParentMutation(), true],
-		['deleteRole', () => deleteRoleMutation(), true],
+		['deactivateRole', () => deactivateRoleMutation(), true],
+		['reactivateRole', () => reactivateRoleMutation(), true],
 		['createPermissionRequest', () => createPermissionRequestMutation(), true]
 	])('%s', (_n, make, expected) => {
 		expect(skips(make())).toBe(expected);
