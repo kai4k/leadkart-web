@@ -53,6 +53,23 @@ A material inside a material is opaque. Text is never translucent. Every clay an
 
 **Generic patterns** (build pages from these, never re-implement them): `AppPebble` (`ui/`), `AppFrame` (`components/layout/`: up to three panes, section nav · list · detail; ≥ 1100 px 3 panes, ≥ 760 px 2 panes, below that 1 pane with the detail as a sheet, below 640 px the phone shell), `SectionNav` (`layouts/`), `ListRow`, `LinkedRecords`, `WidgetGrid` (`components/data/`), `ActionFooter` (`components/form/`: the pane's reserved footer for its main action, never floats over content), `StatCard`, `StatusPill`, `EmptyState`, `Progress`, `Stepper` (`ui/`). **`SectionNav` lives in `layouts/` on purpose** (decision M-L7): it is nav chrome used by `AppFrame`, the settings and operator layouts and the catalogue; it is not a content primitive, so it stays beside `PageHeader` / `TabBar` rather than moving to `components/layout/`. Import it from its `layouts/` path.
 
+**Spec name → implementation** (spec §7.2; each spec pattern is a variant of an existing piece, not a new component):
+
+| Spec name       | Implementation                                                             |
+| --------------- | -------------------------------------------------------------------------- |
+| `AppPebble`     | `ui/AppPebble.svelte`                                                      |
+| `AppFrame`      | `components/layout/AppFrame.svelte`                                        |
+| `SectionNav`    | `layouts/SectionNav.svelte`                                                |
+| `ListRow`       | `components/data/ListRow.svelte`                                           |
+| `ActionFooter`  | `components/form/ActionFooter.svelte`                                      |
+| `StageStones`   | `ui/stepper/Stepper.svelte` with `variant="stones"`                        |
+| `Meter`         | `ui/progress/Progress.svelte` with `variant="meter"`                       |
+| `KpiTile`       | `ui/StatCard.svelte`                                                       |
+| `WidgetCard`    | `ui/card` (`Card.Root` + `Card.Header` with its `icon` / `app` / `action`) |
+| `WidgetGrid`    | `components/data/WidgetGrid.svelte`                                        |
+| `StatusTray`    | `ui/alert/alert.svelte` with `variant="tray"`                              |
+| `LinkedRecords` | `components/data/LinkedRecords.svelte`                                     |
+
 **The catalogue** is the `(dev)/styleguide` route (`/styleguide`, with `/styleguide/shell` and `/styleguide/layout`): every token, primitive and pattern with its states, in all four palettes and both modes. Add a new shared component there in the same change. `docs/design/pebble-world/README.md` explains the reference file.
 
 **Screen fit (owner rule, 2026-11-26).** One fluid layout, no code per screen, resolution or scaling. **No document scroll at any viewport from 1280 × 585 up**; below that, scrolling is fine, with no sideways scroll, nothing clipped and every control reachable. Nothing is hidden or collapsed to win height; if a page does not fit, its vertical rhythm is wrong. Layout decisions use width classes (container queries and the existing breakpoints); spacing and type come from `clamp()` tokens that follow the available block size (`--space-fit-*`, `--size-fit-*` in `tokens.css`). We support up to FHD; larger screens fit and may scroll. Every page's fit test reuses `FIT_SCREENS` from `tests/e2e/helpers/screens.ts` (1280×585, 1536×730, 1920×945, 2048×1010, 2560×1305), which are samples of the promise, not design targets. Phones, 1366×768 at 125% and 200% zoom are checked too.
