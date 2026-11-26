@@ -372,9 +372,43 @@ describe('a session that ended stays ended (a request that still holds the old r
 		const straggler = statefulJar({ lk_refresh: 'ended-r1', lk_csrf: 'c', lk_op_tenant: 's' });
 		expect(await refreshSession(straggler.api, fetchFn)).toEqual({ ok: false, reason: 'rejected' });
 		expect(fetchFn).toHaveBeenCalledTimes(1);
-		expect(straggler.sets).toEqual([]);
+		expect(straggler.sets.map((s) => s.name)).toEqual(['lk_signin_notice']);
 		expect(straggler.deletes).toEqual(expect.arrayContaining(gone));
-		expect([...straggler.store.keys()]).toEqual([]);
+		expect([...straggler.store.entries()]).toEqual([['lk_signin_notice', 'password_changed']]);
+	});
+
+	it('a straggler tells the sign-in page what the end told it: the response that wins the race may be the one the browser drops', async () => {
+		// Two requests of one browser hold the token (a navigation and a background call); Go's one answer ends the session
+		// for the first to resume, the other finds it ended. The browser follows the navigation's redirect and drops the
+		// response of a cancelled fetch, so the answer that carries the notice must not depend on who resumed first.
+		let answer!: (r: Response) => void;
+		const fetchFn = vi.fn(
+			() =>
+				new Promise<Response>((resolve) => {
+					answer = resolve;
+				})
+		);
+		const background = statefulJar({ lk_refresh: 'ended-race', lk_csrf: 'c' });
+		const navigation = statefulJar({ lk_refresh: 'ended-race', lk_csrf: 'c' });
+		const a = refreshSession(background.api, fetchFn);
+		const b = refreshSession(navigation.api, fetchFn);
+		answer(
+			new Response(
+				JSON.stringify({
+					type: 'https://leadkart.api/errors/refresh_rejected',
+					title: 'Unauthorized',
+					status: 401,
+					error: 'refresh_rejected',
+					reason: 'tenant_suspended'
+				}),
+				{ status: 401, headers: { 'content-type': 'application/json' } }
+			)
+		);
+		expect(await a).toEqual({ ok: false, reason: 'rejected' });
+		expect(await b).toEqual({ ok: false, reason: 'rejected' });
+		for (const j of [background, navigation])
+			expect([...j.store.entries()]).toEqual([['lk_signin_notice', 'tenant_suspended']]);
+		expect(fetchFn).toHaveBeenCalledTimes(1);
 	});
 
 	it('cache replay when the request that ended the session already held the successor', async () => {
@@ -387,8 +421,7 @@ describe('a session that ended stays ended (a request that still holds the old r
 
 		const straggler = statefulJar({ lk_refresh: 'ended-s1', lk_csrf: 'c' });
 		expect(await refreshSession(straggler.api, fetchFn)).toEqual({ ok: false, reason: 'rejected' });
-		expect(straggler.sets).toEqual([]);
-		expect([...straggler.store.keys()]).toEqual([]);
+		expect([...straggler.store.entries()]).toEqual([['lk_signin_notice', 'password_changed']]);
 	});
 
 	it('late answer: a refresh Go answered before the end but that lands after it writes nothing', async () => {
@@ -406,9 +439,9 @@ describe('a session that ended stays ended (a request that still holds the old r
 		answer(ok({ access_token: 'new-a', refresh_token: 'ended-l2' }));
 
 		expect(await done).toEqual({ ok: false, reason: 'rejected' });
-		expect(inFlight.sets).toEqual([]);
+		expect(inFlight.sets.map((s) => s.name)).toEqual(['lk_signin_notice']);
 		expect(inFlight.deletes).toEqual(expect.arrayContaining(gone));
-		expect([...inFlight.store.keys()]).toEqual([]);
+		expect([...inFlight.store.entries()]).toEqual([['lk_signin_notice', 'password_changed']]);
 	});
 
 	it('a straggler Go rejects does not replace the notice the end set', async () => {
@@ -418,13 +451,13 @@ describe('a session that ended stays ended (a request that still holds the old r
 		const straggler = statefulJar({ lk_refresh: 'ended-n1', lk_csrf: 'c' });
 		const fetchFn = vi.fn(() => Promise.resolve(new Response('{}', { status: 401 })));
 		expect(await refreshSession(straggler.api, fetchFn)).toEqual({ ok: false, reason: 'rejected' });
-		// no call is made for a token already ended, and nothing says session_expired
+		// no call is made for a token already ended, and nothing says session_expired: it repeats the end's notice
 		expect(fetchFn).not.toHaveBeenCalled();
-		expect(straggler.sets).toEqual([]);
+		expect([...straggler.store.entries()]).toEqual([['lk_signin_notice', 'password_changed']]);
 		expect([...ending.store.entries()]).toEqual([['lk_signin_notice', 'password_changed']]);
 	});
 
-	it('a straggler Go rejects after the call started still sets no notice', async () => {
+	it('a straggler Go rejects after the call started still carries the end notice, not its own', async () => {
 		let answer!: (r: Response) => void;
 		const fetchFn = vi.fn(
 			() =>
@@ -437,7 +470,7 @@ describe('a session that ended stays ended (a request that still holds the old r
 		endSession(statefulJar({ lk_refresh: 'ended-n2' }).api, 'password_changed');
 		answer(new Response('{}', { status: 401 }));
 		expect(await done).toEqual({ ok: false, reason: 'rejected' });
-		expect(straggler.sets).toEqual([]);
+		expect([...straggler.store.entries()]).toEqual([['lk_signin_notice', 'password_changed']]);
 	});
 
 	it('an outage still keeps the cookies of a session that has not ended', async () => {
