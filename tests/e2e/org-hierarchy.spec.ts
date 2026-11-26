@@ -2,6 +2,10 @@ import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { registerMock, registerMocks, resetMock, listMockCalls } from './helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
+import { persona, TEAM_LEAD } from '../support/go-personas';
+
+// Go's seeded roles, built by the one persona builder (checked against Go's role catalogue by go-personas-pinned)
+const HR_EXECUTIVE = persona({ roles: ['HR Executive'] });
 
 /**
  * ADR 0076 in the web: the platform-access trail, a leaver's reports transfer and a leaver's lead handover.
@@ -143,6 +147,21 @@ test.describe('A leaver who managed people', () => {
 					has_more: false,
 					status_counts: { active: 3, inactive: 1 }
 				}
+			},
+			// Go's filters (ADR 0076 G4d): who still reports to a leaver, and a member's direct reports of any status
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				query: { manager: 'inactive' },
+				status: 200,
+				body: { users: [SANA, MEERA], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				query: { reports_to: LEAVER.membership_id, status: 'all' },
+				status: 200,
+				body: { users: [SANA, MEERA], has_more: false }
 			}
 		]);
 	}
@@ -151,6 +170,7 @@ test.describe('A leaver who managed people', () => {
 		await registerMock({
 			method: 'GET',
 			path: '/api/v1/users',
+			query: { status: 'inactive' },
 			status: 200,
 			body: {
 				users: [LEAVER],
@@ -184,6 +204,79 @@ test.describe('A leaver who managed people', () => {
 		await expect(page.getByText(/Meera Menon/)).toBeVisible();
 		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/reports/transfer'));
 		expect(JSON.parse(sent!.body)).toEqual({ reason: 'Left the company' });
+	});
+
+	test('the members under a leaver are flagged from Go’s manager=inactive answer', async ({
+		page
+	}) => {
+		await signInAsHr(page);
+		await page.goto('/settings/users');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		// Sana and Meera are in Go's manager=inactive list; Bina is not
+		const flagged = page.getByRole('row').filter({ hasText: 'Manager inactive' });
+		await expect(flagged).toHaveCount(2);
+		await expect(flagged.filter({ hasText: 'Sana Shah' })).toHaveCount(1);
+		await expect(page.getByRole('row').filter({ hasText: 'Bina Boss' })).not.toContainText(
+			'Manager inactive'
+		);
+		const asked = (await listMockCalls()).filter((c) => c.path === '/api/v1/users');
+		expect(asked.some((c) => c.query.includes('manager=inactive'))).toBe(true);
+	});
+
+	test('the reporting history names who moved whom, and support is never a person', async ({
+		page
+	}) => {
+		await signInAsHr(page);
+		await registerMocks([
+			{ method: 'GET', path: `/api/v1/users/${SANA.membership_id}`, status: 200, body: SANA },
+			{
+				method: 'GET',
+				path: `/api/v1/users/${SANA.membership_id}/reporting-history`,
+				status: 200,
+				body: {
+					changes: [
+						{
+							id: U(80),
+							previous_manager_id: LEAVER.membership_id,
+							manager_id: BOSS.membership_id,
+							changed_by: BOSS.membership_id,
+							by_support: false,
+							reason: 'Ravi left',
+							batch_id: U(90),
+							changed_at: '2026-11-25T09:00:00Z'
+						},
+						{
+							id: U(81),
+							manager_id: LEAVER.membership_id,
+							by_support: true,
+							changed_at: '2026-10-01T09:00:00Z'
+						}
+					],
+					has_more: false
+				}
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/users/names',
+				status: 200,
+				body: {
+					names: [
+						{ id: LEAVER.membership_id, display_name: 'Ravi Kumar', is_active: false },
+						{ id: BOSS.membership_id, display_name: 'Bina Boss', is_active: true }
+					]
+				}
+			}
+		]);
+		await page.goto(`/settings/users/${SANA.membership_id}?tab=reports`);
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await expect(page.getByText('Moved from Ravi Kumar (left) to Bina Boss')).toBeVisible();
+		await expect(page.getByText('By Bina Boss · part of a bulk move')).toBeVisible();
+		await expect(page.getByText('Ravi left')).toBeVisible();
+		await expect(page.getByText('By LeadKart support')).toBeVisible();
+		const asked = (await listMockCalls()).find((c) => c.path === '/api/v1/users/names');
+		expect(new URLSearchParams(asked!.query).get('ids')!.split(',').sort()).toEqual(
+			[BOSS.membership_id, LEAVER.membership_id].sort()
+		);
 	});
 
 	test('a 422 is shown inline and the dialog stays open', async ({ page }) => {
@@ -252,5 +345,150 @@ test.describe('Leaver handover', () => {
 		await expect(page.getByRole('heading', { name: 'Hand over leads' })).toBeVisible();
 		await expect(page.getByText('Dr. Anand Clinic')).toBeVisible();
 		await expect(page.getByRole('button', { name: /Reassign all/ })).toBeVisible();
+	});
+
+	const LEAD = {
+		id: U(70),
+		tenant_id: TEST_TENANT_ID,
+		stage: 'converted',
+		temperature: 'warm',
+		contact_name: 'Dr. Anand Clinic',
+		phone_e164: '+919876543210',
+		has_drug_licence: false,
+		has_gst: false,
+		gst_verified: false,
+		created_at: '2026-01-01T00:00:00Z',
+		assignee_membership_id: LEAVER.membership_id
+	};
+	const handoverMocks = [
+		{ method: 'GET', path: `/api/v1/users/${LEAVER.membership_id}`, status: 200, body: LEAVER },
+		{
+			method: 'GET',
+			path: '/api/v1/crm/leads',
+			status: 200,
+			body: { items: [LEAD], has_more: false }
+		},
+		{
+			method: 'GET',
+			path: '/api/v1/crm/leads/handover-summary',
+			status: 200,
+			body: {
+				assignee_membership_id: LEAVER.membership_id,
+				leads_by_stage: { converted: 1 },
+				pending_reminders: 0
+			}
+		},
+		{
+			method: 'GET',
+			path: '/api/v1/users/search',
+			status: 200,
+			body: { members: [{ membership_id: BOSS.membership_id, display_name: 'Bina Boss' }] }
+		}
+	] as const;
+
+	test('"Reassign all" sends everything of the leaver to the new owner, converted leads included', async ({
+		page
+	}) => {
+		await signInAsTier(page, {
+			tier: 'tenant-admin',
+			permissions: ['tenant.admin', 'identity.users.view', 'crm.leads.read', 'crm.leads.assign']
+		});
+		await registerMocks([
+			...handoverMocks,
+			{
+				method: 'POST',
+				path: '/api/v1/crm/leads/bulk-assign',
+				status: 200,
+				body: { batch_id: U(95), assigned: 1, skipped: [], remaining: 0 }
+			}
+		]);
+		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await page.getByRole('button', { name: /Reassign all/ }).click();
+		await page.getByRole('combobox', { name: 'New owner' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Bina', { delay: 30 });
+		await page.getByRole('option', { name: /Bina Boss/ }).click();
+		await page.getByLabel(/reason/i).fill('Ravi left the company');
+		await page.getByRole('button', { name: 'Reassign', exact: true }).click();
+		await expect(page.getByText(/1 lead reassigned/)).toBeVisible();
+		const sent = (await listMockCalls()).find((c) => c.path === '/api/v1/crm/leads/bulk-assign');
+		expect(JSON.parse(sent!.body)).toEqual({
+			to_assignee_membership_id: BOSS.membership_id,
+			reason: 'Ravi left the company',
+			from_assignee_membership_id: LEAVER.membership_id
+		});
+	});
+
+	test('a 422 assignee_not_eligible is said in the dialog and nothing is claimed moved', async ({
+		page
+	}) => {
+		await signInAsTier(page, {
+			tier: 'tenant-admin',
+			permissions: ['tenant.admin', 'identity.users.view', 'crm.leads.read', 'crm.leads.assign']
+		});
+		await registerMocks([
+			...handoverMocks,
+			{
+				method: 'POST',
+				path: '/api/v1/crm/leads/bulk-assign',
+				status: 422,
+				body: { error: 'assignee_not_eligible', message: 'raw' }
+			}
+		]);
+		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await page.getByRole('button', { name: /Reassign all/ }).click();
+		await page.getByRole('combobox', { name: 'New owner' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Bina', { delay: 30 });
+		await page.getByRole('option', { name: /Bina Boss/ }).click();
+		await page.getByLabel(/reason/i).fill('Ravi left');
+		await page.getByRole('button', { name: 'Reassign', exact: true }).click();
+		await expect(page.getByText(/active member within your team/)).toBeVisible();
+		await expect(page.getByText(/lead reassigned/)).toHaveCount(0);
+	});
+
+	test('a caller who may assign leads but not read them is told so, and no lead is requested', async ({
+		page
+	}) => {
+		await signInAsTier(page, {
+			tier: 'tenant-user',
+			permissions: ['identity.users.view', 'crm.leads.assign']
+		});
+		await registerMocks([...handoverMocks]);
+		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await expect(page.getByText(/needs permission to view and to assign leads/)).toBeVisible();
+		expect((await listMockCalls()).some((c) => c.path === '/api/v1/crm/leads')).toBe(false);
+	});
+
+	test('a seeded Team Lead is offered "Hand over leads" on a leaver; an HR Executive is not', async ({
+		page
+	}) => {
+		const asks = async (grants: readonly string[]) => {
+			await resetMock();
+			await signInAsTier(page, { tier: 'tenant-user', permissions: [...grants] });
+			await registerMocks([
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					status: 200,
+					body: { users: [LEAVER], has_more: false, status_counts: { active: 3, inactive: 1 } }
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					query: { manager: 'inactive' },
+					status: 200,
+					body: { users: [], has_more: false }
+				}
+			]);
+			await page.goto('/settings/users?status=inactive');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await page.getByRole('button', { name: /actions for ravi kumar/i }).click();
+			return page.getByRole('menuitem', { name: 'Hand over leads' }).count();
+		};
+		expect(await asks(TEAM_LEAD.permissions)).toBe(1);
+		expect(await asks(HR_EXECUTIVE.permissions)).toBe(0);
 	});
 });

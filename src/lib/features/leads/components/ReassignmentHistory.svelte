@@ -1,25 +1,28 @@
 <script lang="ts">
 	/**
 	 * ReassignmentHistory — vertical timeline of AssignmentHistory rows.
-	 * Each entry shows the membership transition + reason. The membership
-	 * UUIDs aren't humanised yet (no name-resolution endpoint); they're
-	 * rendered as short hashes pending the directory API.
+	 * Each entry shows the membership transition + reason. The membership ids become names through
+	 * `GET /users/names` (the caller passes the lookup; a member who left reads "(left)", an id Go does not
+	 * resolve is "Unknown member": a raw id is never shown).
 	 */
 	import { Timeline, Skeleton, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, UserCheck } from '#lib/icons/index.ts';
 	import type { AssignmentHistoryDto } from '../schemas';
 	import { relativeTime } from '#lib/utils/format.ts';
+	import { attributionName } from '#lib/features/users/view-models-lifecycle.ts';
+	import type { MemberName } from '#lib/features/users/schemas.ts';
 
 	type Props = {
 		items: AssignmentHistoryDto[];
 		state: 'pending' | 'error' | 'empty' | 'ready';
+		/** Names by membership id; absent until the lookup lands. */
+		names?: ReadonlyMap<string, MemberName>;
 	};
 
-	let { items, state }: Props = $props();
+	let { items, state, names = new Map() }: Props = $props();
 
-	function shorten(id: string | null | undefined): string {
-		if (!id) return '—';
-		return id.length > 8 ? `…${id.slice(-8)}` : id;
+	function who(id: string | null | undefined): string {
+		return id ? attributionName(names, id) : '—';
 	}
 </script>
 
@@ -41,14 +44,14 @@
 			<Timeline.Item
 				icon={UserCheck}
 				iconAccent="primary"
-				title={`Reassigned · ${shorten(h.from_membership_id)} → ${shorten(h.to_membership_id)}`}
+				title={`Reassigned · ${who(h.from_membership_id)} → ${who(h.to_membership_id)}`}
 				time={relativeTime(h.assigned_at)}
 				datetime={h.assigned_at}
 			>
 				{#if h.reason}
 					<p class="body-sm text-muted-foreground">{h.reason}</p>
 				{/if}
-				<p class="caption text-subtle-foreground">By {shorten(h.assigned_by_membership_id)}</p>
+				<p class="caption text-subtle-foreground">By {who(h.assigned_by_membership_id)}</p>
 			</Timeline.Item>
 		{/each}
 	</Timeline.Root>

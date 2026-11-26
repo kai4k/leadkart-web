@@ -20,27 +20,37 @@
 import http from 'node:http';
 import { URL } from 'node:url';
 
-/** @type {Array<{method:string,path:string,status:number,body?:unknown,headers?:Record<string,string>,times?:number,used?:number}>} */
+/** @type {Array<{method:string,path:string,query?:Record<string,string>,status:number,body?:unknown,headers?:Record<string,string>,times?:number,used?:number}>} */
 const fixtures = [];
 /** @type {Array<{method:string,path:string,query:string,body:string,authorization:string|null,'x-tenant-id':string|null,'x-tenant-scope-reason':string|null,at:number}>} */
 const calls = [];
 /** @type {Array<{method:string,path:string}>} Calls no fixture answered: a test that triggers one fails (helpers/test.ts). */
 const unregistered = [];
 
-function findFixture(method, pathname) {
+/** A fixture's `query` ({ manager: 'inactive' }) holds when every named parameter has exactly that value. */
+function queryHolds(f, searchParams) {
+	return Object.entries(f.query ?? {}).every(([k, v]) => searchParams.get(k) === v);
+}
+
+function findFixture(method, pathname, searchParams) {
 	// Last-match-wins: tests can override the sign-in helper's defaults
 	// by registering the same path again. Scan reverse so the most recent
-	// fixture for a given (method, path) takes effect.
-	for (let i = fixtures.length - 1; i >= 0; i--) {
-		const f = fixtures[i];
-		// `times` limits a fixture to its first N hits, then it falls through
-		// to the earlier fixture for the same route (e.g. one 401, then 200).
-		if (
-			f.method === method &&
-			f.path === pathname &&
-			(f.times === undefined || (f.used ?? 0) < f.times)
-		)
-			return f;
+	// fixture for a given (method, path) takes effect. A fixture that names a `query` (the directory's
+	// `?manager=inactive`, `?reports_to=`) is the more specific answer, so it wins over one that names none.
+	for (const specific of [true, false]) {
+		for (let i = fixtures.length - 1; i >= 0; i--) {
+			const f = fixtures[i];
+			if (Boolean(f.query) !== specific) continue;
+			// `times` limits a fixture to its first N hits, then it falls through
+			// to the earlier fixture for the same route (e.g. one 401, then 200).
+			if (
+				f.method === method &&
+				f.path === pathname &&
+				queryHolds(f, searchParams) &&
+				(f.times === undefined || (f.used ?? 0) < f.times)
+			)
+				return f;
+		}
 	}
 	const wildcards = fixtures
 		.filter(
@@ -116,7 +126,7 @@ const server = http.createServer(async (req, res) => {
 		at: Date.now()
 	});
 
-	const fixture = findFixture(method, pathname);
+	const fixture = findFixture(method, pathname, url.searchParams);
 	if (!fixture) {
 		unregistered.push({ method, path: pathname });
 		res.writeHead(404, { 'content-type': 'application/json' });

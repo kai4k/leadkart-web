@@ -103,7 +103,11 @@ describe('lead header', () => {
 		for (const stage of ['converted', 'lost']) {
 			component = mount(LeadDetailHeader, {
 				target,
-				props: { lead: { ...lead, stage }, onEdit: () => {}, onReassign: () => {} }
+				props: {
+					lead: { ...(lead as object), stage } as never,
+					onEdit: () => {},
+					onReassign: () => {}
+				}
 			});
 			flushSync();
 			expect(buttons().join(' '), stage).toMatch(/Reassign/);

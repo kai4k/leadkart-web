@@ -155,8 +155,9 @@ describe('Add user: the optional "Reports to" (ADR 0076 G4d)', () => {
 		submit();
 		await vi.waitFor(() => expect(gw.createUser).toHaveBeenCalledTimes(1));
 		const sent = gw.createUser.mock.calls[0]![0] as Record<string, unknown>;
-		expect(sent.manager_id).toBeUndefined();
-		expect(sent.manager_reason).toBeUndefined();
+		// a blank choice: the gateway (tested on its own) leaves it out of the body
+		expect(sent.manager_id || undefined).toBeUndefined();
+		expect(sent.manager_reason || undefined).toBeUndefined();
 	});
 
 	it('a picked manager and the reason travel with the new member', async () => {

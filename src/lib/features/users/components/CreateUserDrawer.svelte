@@ -125,7 +125,7 @@
 			<TextareaField
 				label="Reason (optional, kept in the member's reporting history)"
 				name="manager_reason"
-				bind:value={form.values.manager_reason}
+				bind:value={() => form.values.manager_reason ?? '', (v) => (form.values.manager_reason = v)}
 				error={form.errors.manager_reason}
 				maxlength={500}
 			/>

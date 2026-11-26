@@ -59,6 +59,61 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 		expect((await context.cookies()).some((c) => c.name === 'lk_op_tenant')).toBe(false);
 	});
 
+	test('the operator’s own company asks nothing: it enters at once (Go asks only for another company)', async ({
+		page
+	}) => {
+		const OWN = fakeTenantDto({
+			id: TEST_TENANT_ID,
+			slug: TEST_TENANT_SLUG,
+			display_name: 'LeadKart HQ',
+			legal_name: 'LeadKart Pvt Ltd'
+		});
+		await operator(page);
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/platform/tenants',
+				status: 200,
+				body: { tenants: [OWN, ACME] }
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/tenants',
+				query: { slug: OWN.slug },
+				status: 200,
+				body: { tenants: [OWN] }
+			},
+			{ method: 'GET', path: `/api/v1/tenants/${OWN.id}`, status: 200, body: OWN }
+		]);
+		await page.goto('/operator/tenants');
+		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+		await page.getByRole('button', { name: 'LeadKart HQ', exact: true }).click();
+		await page.waitForURL(/\/operator\/scope\/profile$/);
+		await expect(page.getByRole('dialog', { name: /^Enter / })).toHaveCount(0);
+	});
+
+	test('while the entry runs a live region says "Opening Acme Pharma…"', async ({ page }) => {
+		await operator(page);
+		await page.route('**/api/operator/scope', async (route) => {
+			if (route.request().method() === 'POST') await new Promise((r) => setTimeout(r, 1200));
+			await route.continue();
+		});
+		await page.getByRole('button', { name: 'Acme Pharma', exact: true }).click();
+		// in the page before anything runs, so assistive technology announces the text when it appears
+		await expect(reasonDialog(page).getByTestId('enter-scope-status')).toHaveAttribute(
+			'role',
+			'status'
+		);
+		await reasonDialog(page)
+			.getByLabel(/^Reason/)
+			.selectOption({ label: 'Customer support request' });
+		await reasonDialog(page).getByRole('button', { name: 'Enter company' }).click();
+		await expect(reasonDialog(page).getByTestId('enter-scope-status')).toHaveText(
+			'Opening Acme Pharma…'
+		);
+		await page.waitForURL(/\/operator\/scope\/profile$/);
+	});
+
 	test('"Other" without details is refused in the dialog and nothing is sent', async ({ page }) => {
 		await operator(page);
 		await page.getByRole('button', { name: 'Acme Pharma', exact: true }).click();

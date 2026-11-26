@@ -126,7 +126,12 @@ export function getUser(membershipId: string, signal?: AbortSignal): Promise<Use
 
 /** 201 with the member (or just its `id`, when the caller cannot read it), or 204 (`null`). */
 export function createUser(req: CreateUserRequest): Promise<CreateUserResponse | null> {
-	return api.postResource('/v1/users', req, createUserResponseSchema);
+	// A blank "Reports to" is no manager (and no reason for one): Go would refuse '' as an invalid id.
+	const { manager_id, manager_reason, ...member } = req;
+	const body = manager_id
+		? { ...member, manager_id, ...(manager_reason ? { manager_reason } : {}) }
+		: member;
+	return api.postResource('/v1/users', body, createUserResponseSchema);
 }
 
 /**
@@ -240,8 +245,10 @@ export async function listReportingHistory(
 }
 
 /**
- * The member picker (`GET /v1/users/search`, needs crm.leads.assign): ACTIVE members of the effective company
- * whose name contains `q` (2 to 100 characters), best first, at most 20. A hit is `membership_id`,
+ * The ASSIGNEE picker (`GET /v1/users/search`, needs crm.leads.assign): the ACTIVE members the caller may assign a
+ * lead to (ADR 0076 W5: everyone for a caller who reads all leads, their reporting tree for a team lead or manager,
+ * themself otherwise; the bound is inside Go's search, so "no match" is true), whose name contains `q`
+ * (2 to 100 characters), best first, at most 20. Every lead and task assignee picker uses it. A hit is `membership_id`,
  * `display_name` and `designation` only: no email, no person id. An empty match is 200 with `members: []`.
  */
 export const MEMBER_SEARCH_MIN = 2;

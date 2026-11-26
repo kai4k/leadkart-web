@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './helpers/test';
-import { resetMock, registerMock, registerMocks } from './helpers/mock';
+import { listMockCalls, resetMock, registerMock, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { readFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ const en = JSON.parse(
  *   Detail:
  *     Tabs: Profile / Activity / Reminders / History
  *     Log call dialog → POST /calls + toast
- *     Reassign dialog → reason required, POST /reassign + toast
+ *     Reassign dialog → reason required, POST /assign + toast
  *   Bulk:
  *     Bulk select 2 → bulk-action bar visible → Change stage POSTs bulk-action
  *     Bulk upload preview + commit happy path
@@ -42,7 +42,7 @@ const LEAD_PERMS = [
 	'tenant.admin',
 	'crm.leads.view',
 	'crm.leads.update',
-	'crm.leads.reassign',
+	'crm.leads.assign',
 	'crm.leads.bulk_upload'
 ];
 
@@ -78,7 +78,7 @@ function makeLead(over: Record<string, unknown> = {}) {
 		temperature: 'warm',
 		last_contacted_at: '2026-05-20T10:00:00Z',
 		next_followup_at: null,
-		owner_membership_id: OWNER_MEMBERSHIP,
+		assignee_membership_id: OWNER_MEMBERSHIP,
 		notes: null,
 		created_at: '2026-05-01T10:00:00Z',
 		updated_at: '2026-05-20T10:00:00Z',
@@ -477,9 +477,8 @@ test.describe('CRM Leads — detail page tabs', () => {
 		await expect(page.getByText(/pick the new owner/i)).toBeVisible({ timeout: 3000 });
 	});
 
-	test('Reassign dialog happy path POSTs /reassign + toast', async ({ page }) => {
+	test('Reassign dialog happy path POSTs /assign (Go’s name) + toast', async ({ page }) => {
 		const lead = makeLead();
-		const reassigned = makeLead({ owner_membership_id: NEW_OWNER });
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
 		await registerMocks([
 			{ method: 'GET', path: `/api/v1/crm/leads/${lead.id}`, status: 200, body: lead },
@@ -511,9 +510,12 @@ test.describe('CRM Leads — detail page tabs', () => {
 			},
 			{
 				method: 'POST',
-				path: `/api/v1/crm/leads/${lead.id}/reassign`,
+				path: `/api/v1/crm/leads/${lead.id}/assign`,
 				status: 200,
-				body: reassigned
+				body: {
+					assignment_id: '00000000-0000-4000-8000-0000000000e1',
+					assignee_membership_id: NEW_OWNER
+				}
 			}
 		]);
 
@@ -542,6 +544,93 @@ test.describe('CRM Leads — detail page tabs', () => {
 		await expect(ownerTrigger).toContainText('Asha Verma');
 		await page.locator('button[type="submit"][form="reassign-lead-form"]').click();
 		await expect(page.getByText(/lead reassigned/i)).toBeVisible({ timeout: 5000 });
+		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/assign'));
+		expect(JSON.parse(sent!.body)).toEqual({ assignee_membership_id: NEW_OWNER });
+	});
+
+	test('a target Go refuses (422 assignee_not_eligible) is said inside the dialog, after the 404 scope check', async ({
+		page
+	}) => {
+		const lead = makeLead();
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
+		await registerMocks([
+			{ method: 'GET', path: `/api/v1/crm/leads/${lead.id}`, status: 200, body: lead },
+			{
+				method: 'GET',
+				path: `/api/v1/crm/leads/${lead.id}/calls`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/crm/leads/${lead.id}/reminders`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/crm/leads/${lead.id}/history`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/users/search',
+				status: 200,
+				body: {
+					members: [{ membership_id: NEW_OWNER, display_name: 'Asha Verma', designation: 'Sales' }]
+				}
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/crm/leads/${lead.id}/assign`,
+				status: 422,
+				body: { error: 'assignee_not_eligible', message: 'raw' }
+			}
+		]);
+		await page.goto(`/leads/${lead.id}`);
+		await page.getByRole('button', { name: /^reassign/i }).click();
+		await page.getByRole('combobox', { name: 'New owner' }).click();
+		await page
+			.getByRole('combobox', { name: en.form.combobox.filter })
+			.pressSequentially('Asha', { delay: 30 });
+		await page
+			.getByRole('option')
+			.filter({ hasText: /Asha Verma/ })
+			.click();
+		await page.locator('button[type="submit"][form="reassign-lead-form"]').click();
+		await expect(page.getByText(/active member within your team/)).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Reassign lead' })).toBeVisible();
+	});
+
+	test('a converted lead can still be reassigned (Go allows /assign in every stage)', async ({
+		page
+	}) => {
+		const lead = makeLead({ stage: 'converted' });
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
+		await registerMocks([
+			{ method: 'GET', path: `/api/v1/crm/leads/${lead.id}`, status: 200, body: lead },
+			{
+				method: 'GET',
+				path: `/api/v1/crm/leads/${lead.id}/calls`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/crm/leads/${lead.id}/reminders`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/crm/leads/${lead.id}/history`,
+				status: 200,
+				body: { items: [], has_more: false }
+			}
+		]);
+		await page.goto(`/leads/${lead.id}`);
+		await expect(page.getByRole('button', { name: /^reassign/i })).toBeVisible();
 	});
 });
 

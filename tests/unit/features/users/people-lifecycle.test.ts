@@ -201,10 +201,25 @@ describe('GET /users/{id}/reporting-history', () => {
 
 describe('add member: the optional "Reports to"', () => {
 	const base = { email: 'a@b.co', password: 'Sup3rSecret!', first_name: 'A', last_name: 'B' };
-	it('a blank manager (nothing picked) is no manager_id, not an invalid one', () => {
+	it('nothing picked is a blank manager the form can hold; the gateway then leaves it out of the body', async () => {
 		const out = createUserRequestSchema.parse({ ...base, manager_id: '', manager_reason: '  ' });
-		expect(out.manager_id).toBeUndefined();
-		expect(out.manager_reason).toBeUndefined();
+		expect(out).toMatchObject({ manager_id: '', manager_reason: '' });
+		expect(out.manager_id).toBe('');
+		const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json({ id: U(1) }, 201)));
+		vi.stubGlobal('fetch', fetchMock);
+		await createUser(out);
+		const sent = JSON.parse(String((fetchMock.mock.calls[0]![1] as RequestInit).body));
+		expect(sent).not.toHaveProperty('manager_id');
+		expect(sent).not.toHaveProperty('manager_reason');
+		// a reason with no manager is no reason
+		await createUser(createUserRequestSchema.parse({ ...base, manager_reason: 'orphan' }));
+		const second = JSON.parse(String((fetchMock.mock.calls[1]![1] as RequestInit).body));
+		expect(second).not.toHaveProperty('manager_reason');
+	});
+	it('a manager that is not an id is refused before it is sent', () => {
+		expect(createUserRequestSchema.safeParse({ ...base, manager_id: 'nobody' }).success).toBe(
+			false
+		);
 	});
 	it('a picked manager and a trimmed reason go through; a reason over 500 bytes does not', () => {
 		const out = createUserRequestSchema.parse({

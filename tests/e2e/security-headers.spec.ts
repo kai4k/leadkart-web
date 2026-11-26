@@ -46,7 +46,7 @@ const LEAD = {
 	temperature: 'warm',
 	last_contacted_at: '2026-05-20T10:00:00Z',
 	next_followup_at: null,
-	owner_membership_id: '00000000-0000-4000-8000-0000000000bb',
+	assignee_membership_id: '00000000-0000-4000-8000-0000000000bb',
 	notes: null,
 	created_at: '2026-05-01T10:00:00Z',
 	updated_at: '2026-05-20T10:00:00Z'

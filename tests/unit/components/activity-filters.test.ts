@@ -2,7 +2,7 @@
  * ADR 0076 A3: the company feed can be narrowed by who did it (a member who left stays in the list) and when.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import ActivityFilters from '#lib/features/audit/components/ActivityFilters.svelte';
 
 let target: HTMLElement;
@@ -19,7 +19,7 @@ const actors = [
 	{ value: 'm2', label: 'Ravi Kumar (left)' }
 ];
 
-function render(over: Partial<Parameters<typeof mount<typeof ActivityFilters>>[1]['props']> = {}) {
+function render(over: Partial<ComponentProps<typeof ActivityFilters>> = {}) {
 	const onActorChange = vi.fn();
 	const onRangeChange = vi.fn();
 	target = document.body.appendChild(document.createElement('div'));

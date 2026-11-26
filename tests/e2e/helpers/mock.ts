@@ -19,6 +19,11 @@ export interface MockFixture {
 	method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 	/** Exact path, or path ending in `*` for prefix match. */
 	path: string;
+	/**
+	 * Answer only a call whose query string has every one of these parameters with exactly this value
+	 * (`{ manager: 'inactive' }`). A fixture with a `query` beats one without, whatever the order.
+	 */
+	query?: Record<string, string>;
 	status: number;
 	body?: unknown;
 	headers?: Record<string, string>;

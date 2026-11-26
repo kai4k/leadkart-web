@@ -1,0 +1,77 @@
+import { expect, test } from './helpers/test';
+import { registerMocks, resetMock, listMockCalls } from './helpers/mock';
+import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
+import { ACME, enterAcme } from './helpers/enter-scope';
+
+/**
+ * ADR 0076 A3: a company's activity feed narrows by who did it (`actor`, a membership id: a member who left still
+ * has a trail) and when (`from` inclusive, `to` exclusive). The filters go to Go; nothing is filtered in the page.
+ */
+
+const U = (n: number) => `00000000-0000-4000-8000-0000000003${String(n).padStart(2, '0')}`;
+const BINA = fakeUserDto({
+	membership_id: U(1),
+	person_id: U(11),
+	tenant_id: TEST_TENANT_ID,
+	email: 'bina@acme.test',
+	first_name: 'Bina',
+	last_name: 'Boss'
+});
+const RAVI = fakeUserDto({
+	membership_id: U(2),
+	person_id: U(12),
+	tenant_id: TEST_TENANT_ID,
+	email: 'ravi@acme.test',
+	first_name: 'Ravi',
+	last_name: 'Kumar',
+	status: 'inactive'
+});
+
+const event = (n: number, action: string) => ({
+	id: U(40 + n),
+	action,
+	actor_id: U(12),
+	tenant_id: ACME.id,
+	occurred_at: '2026-11-20T10:00:00Z',
+	duration_ms: 5,
+	succeeded: true,
+	payload: {}
+});
+
+test.describe('Company activity filters', () => {
+	test.beforeEach(async () => {
+		await resetMock();
+	});
+
+	test('picking a member who left asks Go for that actor; the date range goes as from / to', async ({
+		page
+	}) => {
+		await enterAcme(page, {}, 1280);
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				query: { status: 'all' },
+				status: 200,
+				body: { users: [BINA, RAVI], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/tenants/${ACME.id}/audit/events`,
+				query: { actor: RAVI.membership_id },
+				status: 200,
+				body: { events: [event(1, 'identity.user.deactivate')], has_more: false }
+			}
+		]);
+		await page.goto('/operator/scope/activity');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		const who = page.getByLabel('Who did it');
+		await expect(who.locator('option', { hasText: 'Ravi Kumar (left)' })).toHaveCount(1);
+		await who.selectOption({ label: 'Ravi Kumar (left)' });
+		await expect(page.getByText('identity.user.deactivate').first()).toBeVisible();
+		const asked = (await listMockCalls()).filter((c) => c.path.endsWith('/audit/events'));
+		expect(asked.some((c) => c.query.includes(`actor=${RAVI.membership_id}`))).toBe(true);
+		// the unfiltered first read named no actor
+		expect(asked[0]!.query).not.toContain('actor=');
+	});
+});

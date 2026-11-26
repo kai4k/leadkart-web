@@ -30,6 +30,7 @@
 		EditLeadDrawer,
 		ReassignDialog
 	} from '#lib/features/leads/index.ts';
+	import { memberNamesQuery } from '#lib/features/users/queries.ts';
 	import { getListErrorMessage } from '#lib/api/error-messages.ts';
 
 	const id = $derived(page.params.id ?? '');
@@ -41,6 +42,14 @@
 	const callItems = $derived(calls.data?.items ?? []);
 	const reminderItems = $derived(reminders.data?.items ?? []);
 	const historyItems = $derived(history.data?.items ?? []);
+	// who the history names, in one `GET /users/names` call
+	const historyNames = memberNamesQuery(() =>
+		historyItems.flatMap((h) =>
+			[h.from_membership_id, h.to_membership_id, h.assigned_by_membership_id].filter(
+				(m): m is string => Boolean(m)
+			)
+		)
+	);
 
 	function listState(
 		q: { isPending: boolean; isError: boolean },
@@ -129,7 +138,11 @@
 			</Tabs.Content>
 
 			<Tabs.Content value="history">
-				<ReassignmentHistory items={historyItems} state={listState(history, historyItems.length)} />
+				<ReassignmentHistory
+					items={historyItems}
+					state={listState(history, historyItems.length)}
+					names={historyNames.data}
+				/>
 			</Tabs.Content>
 		</Tabs.Root>
 

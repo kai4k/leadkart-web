@@ -525,6 +525,36 @@ test.describe('Orders — detail page', () => {
 		await expect(page.getByTestId('action-mark-packed')).toBeVisible();
 	});
 
+	test('a write on an order that left this person’s view (404 order_not_found) says so and the detail becomes the not-found state', async ({
+		page
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
+		const token = makeOrder({ id: ORDER_TOKEN, status: 'token_payment_received' });
+		await detailFixtures(ORDER_TOKEN, token);
+		await registerMock({
+			method: 'POST',
+			path: `/api/v1/orders/${ORDER_TOKEN}/confirm`,
+			status: 404,
+			body: { error: 'order_not_found' }
+		});
+		await page.goto(`/orders/${ORDER_TOKEN}`);
+		await expect(page.getByTestId('action-confirm')).toBeVisible();
+		// the lead was reassigned meanwhile: the re-read of the order is now the same 404
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/orders/${ORDER_TOKEN}`,
+				status: 404,
+				body: { error: 'order_not_found' }
+			}
+		]);
+		await page.getByTestId('action-confirm').click();
+		await expect(
+			page.locator('[data-sonner-toast]').getByText(/isn't in your view any more/)
+		).toBeVisible({ timeout: 5000 });
+		await expect(page.getByText('Order not found')).toBeVisible();
+	});
+
 	test('mark-packed dialog → generate invoice action visible', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
 		const confirmed = makeOrder({ id: ORDER_CONFIRMED, status: 'confirmed' });
