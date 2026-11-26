@@ -14,9 +14,11 @@
 	let actor = $state('');
 	let range = $state<DayRange>({ start: '', end: '' });
 
-	// everyone, leavers included: a member who left still has a trail (Go's `actor` filter)
+	// everyone, leavers included: a member who left still has a trail (Go's `actor` filter). The roster pages in
+	// only when the "Who did it" list is reached, not on every visit to the feed.
+	let actorsWanted = $state(false);
 	const rosterQuery = usersListQuery(
-		() => true,
+		() => actorsWanted,
 		() => 'all'
 	);
 	const actors = $derived(memberFilterOptions(rosterQuery.data ?? []));
@@ -33,6 +35,7 @@
 		{range}
 		onActorChange={(v) => (actor = v)}
 		onRangeChange={(v) => (range = v)}
+		onActorsNeeded={() => (actorsWanted = true)}
 	/>
 	<ActivityTimeline query={activityQuery} />
 </div>

@@ -83,7 +83,12 @@ test.describe('A company that never saved a security policy', () => {
 				status: 200,
 				body: { ...FRESH, id: TEST_TENANT_ID }
 			},
-			{ method: 'PATCH', path: `/api/v1/tenants/${TEST_TENANT_ID}/settings`, status: 204 }
+			{
+				method: 'PATCH',
+				path: `/api/v1/tenants/${TEST_TENANT_ID}/settings`,
+				status: 200,
+				body: { ...FRESH, id: TEST_TENANT_ID }
+			}
 		]);
 		await page.goto('/settings/tenant/security');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();

@@ -58,10 +58,11 @@ export function bulkAssignSummary(
 	result: BulkAssignResult,
 	rows: ReadonlyArray<Pick<HandoverLead, 'id' | 'contact_name'>>
 ): BulkAssignSummary {
+	const names = new Map(rows.map((r) => [r.id, r.contact_name]));
 	return transferSummary(
 		result,
 		{ one: 'lead', other: 'leads' },
 		(s) => s.lead_id,
-		(id) => rows.find((r) => r.id === id)?.contact_name ?? id
+		(id) => names.get(id) ?? id
 	);
 }

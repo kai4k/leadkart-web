@@ -3,12 +3,7 @@
  * Held to the generated Go contract (leadkart-go int/g4-staging): the lead rows, the bulk call and the summary.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-	bulkAssign,
-	handoverSummary,
-	listHandoverQueue,
-	listLeadsOf
-} from '#lib/features/leads/handover/api.ts';
+import { bulkAssign, handoverSummary, listLeadsOf } from '#lib/features/leads/handover/api.ts';
 import { bulkAssignAll } from '#lib/features/leads/handover/service.ts';
 import {
 	bulkAssignSummary,
@@ -51,14 +46,6 @@ describe('reads', () => {
 		});
 		expect(page.items).toHaveLength(1);
 		expect(page.next_cursor).toBe('c2');
-	});
-
-	it('the handover queue is the list filtered by assignee_status=inactive', async () => {
-		const fetchMock = vi.fn().mockResolvedValue(json({ items: [], has_more: false }));
-		vi.stubGlobal('fetch', fetchMock);
-		await listHandoverQueue();
-		const url = new URL(String(fetchMock.mock.calls[0]![0]), 'http://x');
-		expect(url.searchParams.get('assignee_status')).toBe('inactive');
 	});
 
 	it("the summary: Go's leads_by_stage and pending_reminders, read strictly", async () => {

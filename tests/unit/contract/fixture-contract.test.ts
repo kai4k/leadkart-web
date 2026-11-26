@@ -94,16 +94,27 @@ describe('validateFixture', () => {
 	});
 
 	// ADR 0074: a mutation answers the resource as GET returns it, or 204 with nothing when the caller cannot read it
-	it('a mutation that answers a DTO may also answer a bodyless 204 (the caller cannot read it)', () => {
-		const path = `/api/v1/users/${TEST_MEMBERSHIP_ID}/deactivate`;
-		expect(validateFixture(fx({ method: 'POST', path, status: 204 }))).toBeNull();
+	it('a mutation that answers a DTO may also answer a bodyless 204, only where Go documents that 204', () => {
+		// `POST /crm/leads/{id}/stage` documents 200 (the lead) and 204 (the caller cannot read it)
+		const stage = `/api/v1/crm/leads/${TEST_MEMBERSHIP_ID}/stage`;
+		// (strict: the CRM paths are still exempt from fixture checks until the Leads rebuild)
 		expect(
-			validateFixture(fx({ method: 'POST', path, status: 200, body: fakeUserDto() }))
+			validateFixture(fx({ method: 'POST', path: stage, status: 204 }), { strict: true })
 		).toBeNull();
 		expect(
-			validateFixture(fx({ method: 'POST', path, status: 200, body: { membership_id: 'x' } }))
+			validateFixture(fx({ method: 'POST', path: stage, status: 204, body: {} }), { strict: true })
 		).not.toBeNull();
-		expect(validateFixture(fx({ method: 'POST', path, status: 204, body: {} }))).not.toBeNull();
+		// `POST /users/{id}/deactivate` documents only 200: a 204 is not an answer Go gives
+		const deactivate = `/api/v1/users/${TEST_MEMBERSHIP_ID}/deactivate`;
+		expect(validateFixture(fx({ method: 'POST', path: deactivate, status: 204 }))).not.toBeNull();
+		expect(
+			validateFixture(fx({ method: 'POST', path: deactivate, status: 200, body: fakeUserDto() }))
+		).toBeNull();
+		expect(
+			validateFixture(
+				fx({ method: 'POST', path: deactivate, status: 200, body: { membership_id: 'x' } })
+			)
+		).not.toBeNull();
 	});
 
 	it('a read never answers 204 (only a mutation can have no view of what it wrote)', () => {

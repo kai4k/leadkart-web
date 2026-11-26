@@ -109,17 +109,20 @@
 		<p class="caption text-muted-foreground">
 			The user will be prompted to change this on first sign-in.
 		</p>
-		<!-- ADR 0076 G4d: placed under that manager by the rules of "Reports to"; a refusal adds nobody -->
-		<Select
-			label="Reports to (optional)"
-			name="manager_id"
-			bind:value={form.values.manager_id}
-			error={form.errors.manager_id}
-			options={[
-				{ value: '', label: '— No manager —' },
-				...managers.map((m) => ({ value: m.membership_id, label: displayName(m) }))
-			]}
-		/>
+		<!-- ADR 0076 G4d: placed under that manager by the rules of "Reports to"; a refusal adds nobody.
+			A creator who may not read the roster (403) gets no field, not a silent "No manager" list. -->
+		{#if !rosterQuery.isError}
+			<Select
+				label="Reports to (optional)"
+				name="manager_id"
+				bind:value={form.values.manager_id}
+				error={form.errors.manager_id}
+				options={[
+					{ value: '', label: '— No manager —' },
+					...managers.map((m) => ({ value: m.membership_id, label: displayName(m) }))
+				]}
+			/>
+		{/if}
 		{#if form.values.manager_id}
 			<TextareaField
 				label="Reason (optional, kept in the member's reporting history)"

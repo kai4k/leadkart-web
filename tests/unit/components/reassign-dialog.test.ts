@@ -10,19 +10,15 @@ const h = vi.hoisted(() => ({
 	asked: [] as string[]
 }));
 vi.mock('#lib/features/users/index.ts', () => ({
-	memberSearchOptions: (m: unknown[]) => m,
-	memberSearchReady: (q: string) => [...q.trim()].length >= 2,
-	membershipSearchQuery: (getQuery: () => string) => ({
-		get isError() {
-			h.asked.push(getQuery());
+	// the shared picker (its own tests cover the search); here only what the dialog does with it
+	createMemberPicker: () => ({
+		setQuery: (q: string) => h.asked.push(q),
+		options: [],
+		loading: false,
+		get failed() {
 			return h.state.isError;
 		},
-		get isFetching() {
-			return h.state.isFetching;
-		},
-		get data() {
-			return h.state.data;
-		}
+		emptyState: 'Type at least two characters'
 	})
 }));
 vi.mock('../../../src/lib/features/leads/queries', () => ({

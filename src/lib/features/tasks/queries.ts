@@ -4,7 +4,8 @@
  * a lead's reminders and trails, so the trail of a task is under the same root.
  */
 import { createQuery } from '@tanstack/svelte-query';
-import { transferNamed } from '#lib/api/bulk-transfer.ts';
+import { invalidateIfMoved, transferNamed } from '#lib/api/bulk-transfer.ts';
+import type { HandoverVars } from '#lib/components/data/handover-config.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -48,17 +49,11 @@ export function taskAssignmentsList(getTaskId: () => string) {
 	});
 }
 
-/** What to move: the named tasks, or everything of `from`. */
-export type ReassignTasksVars = { to: string; reason: string } & (
-	| { taskIds: readonly string[]; from?: undefined }
-	| { from: string; taskIds?: undefined }
-);
-
-/** Reassign a leaver's tasks: `inlineErrors` (the dialog renders a 422 itself). */
+/** Reassign a leaver's tasks (named, or everything of `from`): `inlineErrors` (the dialog renders a 422 itself). */
 export function reassignTasksMutation() {
 	return createResourceMutation({
-		fn: (vars: ReassignTasksVars): Promise<BulkReassignResult> =>
-			vars.taskIds
+		fn: (vars: HandoverVars): Promise<BulkReassignResult> =>
+			vars.ids
 				? transferNamed(
 						(ids) =>
 							api.bulkReassign({
@@ -66,7 +61,7 @@ export function reassignTasksMutation() {
 								reason: vars.reason,
 								work_item_ids: ids
 							}),
-						vars.taskIds
+						vars.ids
 					)
 				: reassignAllTasks({
 						from_assignee_membership_id: vars.from,
@@ -74,6 +69,8 @@ export function reassignTasksMutation() {
 						reason: vars.reason
 					}),
 		invalidate: () => [taskKeys.all],
+		// batches that ran before an error stay moved: re-read what is on screen
+		invalidateOnError: invalidateIfMoved([taskKeys.all]),
 		successToast: '',
 		inlineErrors: true
 	});

@@ -10,11 +10,18 @@
  * DTO is written into the cache, the global MutationCache toasts errors).
  */
 import type { OneShot } from '#lib/utils/one-shot.ts';
-import { createQuery } from '@tanstack/svelte-query';
+import {
+	createQuery,
+	keepPreviousData,
+	useQueryClient,
+	type QueryClient
+} from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
 import type { UserFilters, UserStatusFilter } from './api';
+import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import type { MemberName, ReportingChange } from './schemas';
 import { bulkSetStatus } from './service';
 import { bulkSummary } from './view-models';
 import type {
@@ -33,13 +40,16 @@ export const usersKeys = {
 		[...usersKeys.all, 'list', status, filters] as const,
 	/** Names for attribution: the prefix of every names read. */
 	names: () => [...usersKeys.all, 'names'] as const,
+	/** One member's name (`MemberName | null`): the per-id cache behind every names read. */
+	name: (id: string) => [...usersKeys.all, 'names', 'id', id] as const,
 	reportingHistory: (id: string) => [...usersKeys.all, 'reporting-history', id] as const,
 	/** The prefix of every member's history: a change of reporting lines re-reads them. */
 	reportingHistories: () => [...usersKeys.all, 'reporting-history'] as const,
 	detail: (id: string) => [...usersKeys.all, 'detail', id] as const,
 	/** The prefix of every member detail: a change that moves several members re-reads them all. */
 	details: () => [...usersKeys.all, 'detail'] as const,
-	membershipSearch: (q: string) => [...usersKeys.all, 'membership-search', q] as const,
+	membershipSearch: (q: string, purpose: api.MemberSearchPurpose = 'lead') =>
+		[...usersKeys.all, 'membership-search', purpose, q] as const,
 	/** The prefix of every picker search: a status change makes them stale (an inactive member is not offered). */
 	membershipSearches: () => [...usersKeys.all, 'membership-search'] as const
 };
@@ -52,12 +62,15 @@ export const usersKeys = {
  * debounce — re-issuing the same key while typing returns instantly
  * from cache and only the trailing distinct query lands a request.
  */
-export function membershipSearchQuery(getQuery: () => string) {
+export function membershipSearchQuery(
+	getQuery: () => string,
+	purpose: api.MemberSearchPurpose = 'lead'
+) {
 	return createQuery(() => {
 		const q = getQuery().trim();
 		return {
-			queryKey: usersKeys.membershipSearch(q),
-			queryFn: ({ signal }) => api.searchMembers(q, signal),
+			queryKey: usersKeys.membershipSearch(q, purpose),
+			queryFn: ({ signal }) => api.searchMembers(q, signal, purpose),
 			enabled: api.memberSearchReady(q),
 			staleTime: 30_000
 		};
@@ -118,29 +131,64 @@ export function directReportsQuery(getId: () => string | undefined) {
 	});
 }
 
-/** Names for the ids of one screen (`GET /users/names`), by id; a member who left still resolves. */
+/**
+ * Names for `ids`, cached PER ID (`['users','names','id',<id>]`, `null` for an id Go does not know, so it is not
+ * asked twice): only the ids not cached yet are requested, so a screen that grows (load more, another tab) asks for
+ * the new ids and nothing else. An entry the roster marked stale (a status change invalidates `names()`) is asked
+ * again. Returns every requested id that resolved.
+ */
+export async function resolveMemberNames(
+	qc: QueryClient,
+	ids: readonly string[],
+	signal?: AbortSignal
+): Promise<Map<string, MemberName>> {
+	const out = new Map<string, MemberName>();
+	const missing: string[] = [];
+	for (const id of ids) {
+		const key = usersKeys.name(id);
+		const cached = qc.getQueryData<MemberName | null>(key);
+		if (cached === undefined || qc.getQueryState(key)?.isInvalidated) missing.push(id);
+		else if (cached) out.set(id, cached);
+	}
+	if (missing.length > 0) {
+		const found = await api.getMemberNames(missing, signal);
+		for (const id of missing) {
+			const name = found.get(id) ?? null;
+			qc.setQueryData(usersKeys.name(id), name);
+			if (name) out.set(id, name);
+		}
+	}
+	return out;
+}
+
+/**
+ * Names for the ids of one screen (`GET /users/names`), by id; a member who left still resolves. Cached per id and
+ * `keepPreviousData`: when the id set grows the names already on screen stay, and only the new ids are fetched.
+ */
 export function memberNamesQuery(
 	getIds: () => readonly string[],
 	enabled: () => boolean = () => true
 ) {
+	const qc = useQueryClient();
 	return createQuery(() => {
 		const ids = [...new Set(getIds())].sort();
 		return {
-			queryKey: [...usersKeys.names(), ids] as const,
-			queryFn: ({ signal }: { signal: AbortSignal }) => api.getMemberNames(ids, signal),
+			queryKey: [...usersKeys.names(), 'set', ids] as const,
+			queryFn: ({ signal }: { signal: AbortSignal }) => resolveMemberNames(qc, ids, signal),
 			enabled: enabled() && ids.length > 0,
-			staleTime: 60_000
+			staleTime: 60_000,
+			placeholderData: keepPreviousData
 		};
 	});
 }
 
-/** The first page of a member's reporting-line history (`GET /users/{id}/reporting-history`). */
-export function reportingHistoryQuery(getId: () => string, enabled: () => boolean = () => true) {
-	return createQuery(() => ({
-		queryKey: usersKeys.reportingHistory(getId()),
-		queryFn: ({ signal }) => api.listReportingHistory(getId(), { page_size: 25 }, signal),
-		enabled: enabled() && Boolean(getId())
-	}));
+/** A member's reporting-line history (`GET /users/{id}/reporting-history`), loaded page by page as the list scrolls. */
+export function reportingHistoryList(getId: () => string): InfiniteList<ReportingChange> {
+	return createInfiniteList<ReportingChange>({
+		queryKey: () => usersKeys.reportingHistory(getId()),
+		queryFn: ({ cursor, signal }) => api.listReportingHistory(getId(), { cursor }, signal),
+		enabled: () => Boolean(getId())
+	});
 }
 
 function userDetailOptions(id: string) {

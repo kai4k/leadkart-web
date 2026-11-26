@@ -250,6 +250,8 @@ export function reassignLeadMutation() {
 			void qc.invalidateQueries({ queryKey: leadsKeys.remindersRoot() });
 			void qc.invalidateQueries({ queryKey: leadsKeys.reminderHistory(id) });
 			void qc.invalidateQueries({ queryKey: leadsKeys.lists() });
+			// open tasks follow the lead (Go moves them), so any task read is stale too
+			void qc.invalidateQueries({ queryKey: queryRoots.tasks });
 			toast.success('Lead reassigned');
 		}
 	}));

@@ -73,6 +73,11 @@ export interface ResourceMutationOptions<TVars, TData> {
 	/** Toast duration; defaults to 5 s (10 s when `undo` is set). */
 	toastDurationMs?: number;
 	mutationKey?: QueryKey;
+	/**
+	 * Keys re-read when the mutation FAILS: for a multi-call write whose earlier calls committed (a bulk transfer in
+	 * batches), so the screen shows what moved instead of the state before the run.
+	 */
+	invalidateOnError?: (vars: TVars, error: Error) => readonly QueryKey[];
 }
 
 export function resourceMutationOptions<TVars, TData>(
@@ -83,6 +88,13 @@ export function resourceMutationOptions<TVars, TData>(
 		mutationKey: o.mutationKey,
 		mutationFn: o.fn,
 		meta: o.inlineErrors ? INLINE_ERRORS_META : undefined,
+		onError: async (error: Error, vars: TVars) => {
+			await Promise.all(
+				(o.invalidateOnError?.(vars, error) ?? []).map((queryKey) =>
+					qc.invalidateQueries({ queryKey })
+				)
+			);
+		},
 		onSuccess: async (data: TData, vars: TVars) => {
 			const answered = data !== null && data !== undefined;
 			const written = o.writes?.(vars, data) ?? [];

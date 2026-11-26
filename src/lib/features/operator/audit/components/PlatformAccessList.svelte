@@ -4,12 +4,7 @@
 	import { ClipboardList } from '#lib/icons/index.ts';
 	import { DateRangePicker, Select, type SelectOption } from '#lib/components/form/index.ts';
 	import type { DayRange } from '#lib/utils/day-range.ts';
-	import {
-		IdChip,
-		ResourceListPage,
-		StatusChips,
-		type DataTableColumn
-	} from '#lib/components/data/index.ts';
+	import { IdChip, ResourceListPage, type DataTableColumn } from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import { tenantsListQuery } from '#lib/features/operator/tenants/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
@@ -19,11 +14,10 @@
 
 	/**
 	 * PlatformAccessList: what LeadKart staff did inside companies (ADR 0076 P4), newest first, with the
-	 * reason each gave on entry. The company filter asks Go (the trail is long); the kind chips narrow
-	 * the rows already loaded.
+	 * reason each gave on entry. The company and date filters ask Go (the trail is long). There is no kind filter:
+	 * Go has none, and one over the loaded pages would say "nothing matches" while a later page does.
 	 */
 	let tenant = $state('');
-	let kind = $state<'read' | 'write' | null>(null);
 	let range = $state<DayRange>({ start: '', end: '' });
 
 	const tenants = tenantsListQuery();
@@ -35,7 +29,6 @@
 	const tenantOptions = $derived<SelectOption[]>(
 		(tenants.data?.tenants ?? []).map((t) => ({ value: t.id, label: t.display_name }))
 	);
-	const rows = $derived(kind ? list.items.filter((r) => r.kind === kind) : list.items);
 
 	const columns: DataTableColumn<PlatformAccessDto>[] = [
 		{
@@ -90,26 +83,15 @@
 {#snippet empty()}
 	<EmptyState
 		icon={ClipboardList}
-		title={tenant || kind || range.start || range.end
-			? 'Nothing matches'
-			: 'No platform access yet'}
-		description={tenant || kind || range.start || range.end
-			? 'Try another company, kind or dates.'
+		title={tenant || range.start || range.end ? 'Nothing matches' : 'No platform access yet'}
+		description={tenant || range.start || range.end
+			? 'Try another company or dates.'
 			: 'Every entry into a company by LeadKart staff appears here.'}
 	/>
 {/snippet}
 
 {#snippet chips()}
 	<div class="cluster">
-		<StatusChips
-			label="Filter by kind of access"
-			options={[
-				{ value: 'read', label: 'Read' },
-				{ value: 'write', label: 'Write' }
-			]}
-			value={kind}
-			onChange={(v) => (kind = v as 'read' | 'write' | null)}
-		/>
 		<Select
 			label="Company"
 			srLabel
@@ -128,7 +110,7 @@
 >
 	<DataTable
 		{columns}
-		data={rows}
+		data={list.items}
 		getRowId={(r) => r.id}
 		noun="platform access entries"
 		caption="Platform access"

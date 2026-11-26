@@ -45,10 +45,11 @@ export function taskReassignSummary(
 	result: BulkReassignResult,
 	rows: ReadonlyArray<Pick<WorkItem, 'id' | 'title'>>
 ): TransferSummary {
+	const titles = new Map(rows.map((r) => [r.id, r.title]));
 	return transferSummary(
 		result,
 		{ one: 'task', other: 'tasks' },
 		(s) => s.work_item_id,
-		(id) => rows.find((r) => r.id === id)?.title ?? id
+		(id) => titles.get(id) ?? id
 	);
 }

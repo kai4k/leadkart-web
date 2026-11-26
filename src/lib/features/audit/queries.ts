@@ -1,7 +1,7 @@
 /**
  * TanStack Query hooks for audit activity endpoints.
  */
-import { createQuery } from '@tanstack/svelte-query';
+import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
 import * as api from './api';
 import type { ActivityParams } from './api';
 
@@ -20,7 +20,9 @@ export function tenantActivityQuery(
 		queryKey: activityKeys.tenant(tenantId(), params()),
 		queryFn: () => api.listTenantActivity(tenantId(), params()),
 		enabled: Boolean(tenantId()),
-		staleTime: 60_000
+		staleTime: 60_000,
+		// a changed filter keeps the rows on screen until the new ones land
+		placeholderData: keepPreviousData
 	}));
 }
 

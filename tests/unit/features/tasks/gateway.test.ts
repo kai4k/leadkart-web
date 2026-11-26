@@ -36,10 +36,10 @@ const url = (f: ReturnType<typeof vi.fn>, i = 0) =>
 	new URL(String(f.mock.calls[i]![0]), 'http://x');
 
 describe('reads', () => {
-	it("a member's tasks: GET /tasks/work-items?assignee= with the cursor, open ones only", async () => {
+	it("a member's open tasks: GET /tasks/work-items?assignee=&open=true with the cursor, filtered by Go", async () => {
 		const f = vi.fn().mockResolvedValue(
 			json({
-				items: [task(10), task(11, 'completed'), task(12, 'overdue', { lead_id: U(5) })],
+				items: [task(10), task(12, 'overdue', { lead_id: U(5) })],
 				has_more: true,
 				next_cursor: 'c2'
 			})
@@ -47,8 +47,12 @@ describe('reads', () => {
 		vi.stubGlobal('fetch', f);
 		const page = await listOpenTasksOf(U(1), { cursor: 'c1' });
 		expect(url(f).pathname).toBe('/api/v1/tasks/work-items');
-		expect(Object.fromEntries(url(f).searchParams)).toEqual({ assignee: U(1), cursor: 'c1' });
-		// terminal tasks are not handed over (Go skips them as work_item_terminal): they stay off the list
+		// Go drops the finished tasks before it pages: nothing is dropped client-side
+		expect(Object.fromEntries(url(f).searchParams)).toEqual({
+			assignee: U(1),
+			open: 'true',
+			cursor: 'c1'
+		});
 		expect(page.items.map((t) => t.id)).toEqual([U(10), U(12)]);
 		expect(page.items[1]!.lead_id).toBe(U(5));
 		expect(page).toMatchObject({ has_more: true, next_cursor: 'c2' });

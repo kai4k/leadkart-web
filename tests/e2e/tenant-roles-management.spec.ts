@@ -477,11 +477,18 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 			await enterAcmeRoles(page, [CUSTOM_ROLE], { superUser });
 			await registerMocks([
 				{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE },
-				{ method: 'PATCH', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 204 },
+				// Go answers the saved role as GET returns it
+				{
+					method: 'PATCH',
+					path: `/api/v1/roles/${CUSTOM_ROLE.id}`,
+					status: 200,
+					body: CUSTOM_ROLE
+				},
 				{
 					method: 'PUT',
 					path: `/api/v1/roles/${CUSTOM_ROLE.id}/permissions`,
-					status: 204
+					status: 200,
+					body: CUSTOM_ROLE
 				}
 			]);
 
@@ -605,7 +612,12 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 					status: 200,
 					body: LEADKART_ROLE
 				},
-				{ method: 'PUT', path: `/api/v1/roles/${LEADKART_ROLE.id}/permissions`, status: 204 }
+				{
+					method: 'PUT',
+					path: `/api/v1/roles/${LEADKART_ROLE.id}/permissions`,
+					status: 200,
+					body: LEADKART_ROLE
+				}
 			]);
 			await page.goto(`/operator/scope/roles/${LEADKART_ROLE.id}`);
 			await expect(page.getByRole('button', { name: 'Save permissions' })).toBeVisible();
@@ -662,7 +674,12 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 		await enterAcmeRoles(page, [STALE_ROLE]);
 		await registerMocks([
 			{ method: 'GET', path: `/api/v1/roles/${STALE_ROLE.id}`, status: 200, body: STALE_ROLE },
-			{ method: 'PUT', path: `/api/v1/roles/${STALE_ROLE.id}/permissions`, status: 204 }
+			{
+				method: 'PUT',
+				path: `/api/v1/roles/${STALE_ROLE.id}/permissions`,
+				status: 200,
+				body: STALE_ROLE
+			}
 		]);
 		await page.goto(`/operator/scope/roles/${STALE_ROLE.id}`);
 		const stale = page.getByRole('checkbox', { name: 'identity.roles.update', exact: true });

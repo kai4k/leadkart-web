@@ -35,9 +35,12 @@ vi.mock('#lib/features/tasks/api', async (importOriginal) => ({
 }));
 
 import { ApiError } from '#lib/api/errors.ts';
+import { movedBeforeError } from '#lib/api/bulk-transfer.ts';
+import { queryRoots } from '#lib/api/query-keys.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
-import TasksHandoverDialog from '#lib/features/tasks/components/TasksHandoverDialog.svelte';
+import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
+import { taskHandover } from '#lib/features/tasks/config.ts';
 import { reassignTasksMutation } from '#lib/features/tasks/queries.ts';
 
 let target: HTMLElement;
@@ -55,15 +58,17 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-function open(extra: Partial<ComponentProps<typeof TasksHandoverDialog>> = {}) {
-	component = mount(TasksHandoverDialog, {
+function open(extra: Partial<ComponentProps<typeof HandoverDialog>> = {}) {
+	component = mount(HandoverDialog, {
 		target,
-		props: reactiveProps<ComponentProps<typeof TasksHandoverDialog>>({
+		props: reactiveProps<ComponentProps<typeof HandoverDialog>>({
 			open: true,
 			onOpenChange: vi.fn(),
+			// the component is generic; `ComponentProps` sees it as `unknown`, so the config is widened for the test
+			config: taskHandover as unknown as ComponentProps<typeof HandoverDialog>['config'],
 			fromMembershipId: 'm-leaver',
 			fromName: 'Ravi Kumar',
-			taskIds: [],
+			ids: [],
 			rows: [],
 			...extra
 		})
@@ -71,12 +76,12 @@ function open(extra: Partial<ComponentProps<typeof TasksHandoverDialog>> = {}) {
 	flushSync();
 }
 
-describe('TasksHandoverDialog', () => {
+describe('HandoverDialog (tasks config)', () => {
 	it('says what moves in task wording', () => {
 		open();
-		expect(document.body.textContent).toContain('every open task of Ravi Kumar');
+		expect(document.body.textContent).toContain('every task of Ravi Kumar');
 		unmount(component!);
-		open({ taskIds: ['a', 'b'] });
+		open({ ids: ['a', 'b'] });
 		expect(document.body.textContent).toContain('2 selected tasks of Ravi Kumar');
 	});
 
@@ -102,7 +107,7 @@ describe('reassignTasksMutation', () => {
 				remaining: 0
 			});
 		const ids = Array.from({ length: 600 }, (_, i) => `t${i}`);
-		const out = await run({ to: 't', reason: 'Left', taskIds: ids });
+		const out = await run({ to: 't', reason: 'Left', ids });
 		expect(gw.bulkReassign).toHaveBeenCalledTimes(2);
 		expect(
 			(gw.bulkReassign.mock.calls[1]![0] as { work_item_ids: string[] }).work_item_ids
@@ -124,10 +129,24 @@ describe('reassignTasksMutation', () => {
 		gw.bulkReassign.mockRejectedValue(
 			ApiError.fromResponse(new Response(null, { status: 422 }), { error: 'same_assignee' })
 		);
-		await expect(run({ to: 't', reason: 'Left', taskIds: ['a'] })).rejects.toMatchObject({
+		await expect(run({ to: 't', reason: 'Left', ids: ['a'] })).rejects.toMatchObject({
 			code: 'same_assignee',
 			status: 422
 		});
 		expect(h.qc.invalidateQueries).not.toHaveBeenCalled();
+	});
+
+	it('batch 1 moved, batch 2 refused: the tasks are re-read and the error carries the partial count', async () => {
+		gw.bulkReassign
+			.mockResolvedValueOnce({ batch_id: 'b1', assigned: 500, skipped: [], remaining: 0 })
+			.mockRejectedValueOnce(
+				ApiError.fromResponse(new Response(null, { status: 422 }), {
+					error: 'assignee_not_eligible'
+				})
+			);
+		const ids = Array.from({ length: 600 }, (_, i) => `t${i}`);
+		const caught = await run({ to: 't', reason: 'Left', ids }).catch((e: unknown) => e);
+		expect(movedBeforeError(caught)).toBe(500);
+		expect(h.qc.invalidateQueries).toHaveBeenCalledWith({ queryKey: queryRoots.tasks });
 	});
 });

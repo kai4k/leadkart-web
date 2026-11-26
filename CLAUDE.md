@@ -19,7 +19,7 @@ One source per concern. No two libraries doing the same job.
 - **Class merge:** clsx + tailwind-merge via `cn()` (`#lib/utils/cn.ts`).
 - **Icons:** `@lucide/svelte` through the `#lib/icons` registry (add the re-export there when an icon is missing).
 - **Forms:** `useForm` + `FormSheet` / `FormDialog` for client mutations; `ActionForm` (Kit `enhance` + `failForm`) for server actions. Superforms and formsnap are not adopted.
-- **Tables:** `@tanstack/svelte-table` + `virtua`, wrapped by `DataTable` in `src/lib/components/data/data-table/` (import it from `#lib/components/data/data-table/index.ts`).
+- **Tables:** `@tanstack/svelte-table` + `virtua`, wrapped by `DataTable` in `src/lib/components/data/data-table/` (import it from `#lib/components/data/data-table/index.ts`). The older `src/lib/components/ui/data-table` is NOT dead: Orders and Stock lists still import it (see `legacyDataTable` in `scripts/arch/allowlists/phase2-rebuild-pending.json`) until their rebuild removes the last importer; then it and its gate entries are deleted.
 - **Server state:** `@tanstack/svelte-query` (one `QueryClient` per request: `check-query-client-per-request`).
 
 **Banned packages:** GlassSurface, Svelte Bits, vaul-svelte, lucide-svelte, mode-watcher, tailwind-variants. `check-banned-packages` fails on an import or a `package.json` entry.

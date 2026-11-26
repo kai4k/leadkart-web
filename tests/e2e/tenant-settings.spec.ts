@@ -94,7 +94,7 @@ test.describe('Tenant settings — positive', () => {
 		).toBeVisible();
 	});
 
-	test('Profile save: PATCH 204 → success state', async ({ page }) => {
+	test('Profile save: PATCH answers the saved company → success state', async ({ page }) => {
 		await signInAsTenantAdmin(page);
 		await registerMocks([
 			{
@@ -106,7 +106,8 @@ test.describe('Tenant settings — positive', () => {
 			{
 				method: 'PATCH',
 				path: `/api/v1/tenants/${TEST_TENANT_ID}/profile`,
-				status: 204
+				status: 200,
+				body: { ...TENANT, display_name: 'Acme New' }
 			}
 		]);
 		await page.goto('/settings/tenant/profile');

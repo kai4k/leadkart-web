@@ -84,7 +84,7 @@ test.describe('Tenant user management — positive', () => {
 		await expect(page.getByRole('heading', { name: /add team member/i })).toBeVisible();
 	});
 
-	test('deactivate: Go answers 204 (users_http.go:135) -> success toast and dialog closes', async ({
+	test('deactivate: Go answers the member as GET returns it -> success toast and dialog closes', async ({
 		page
 	}) => {
 		await signInAsTenantAdmin(page);
@@ -98,7 +98,8 @@ test.describe('Tenant user management — positive', () => {
 			{
 				method: 'POST',
 				path: `/api/v1/users/${OTHER_USER.membership_id}/deactivate`,
-				status: 204
+				status: 200,
+				body: { ...OTHER_USER, status: 'inactive' }
 			}
 		]);
 		await page.goto('/settings/users');

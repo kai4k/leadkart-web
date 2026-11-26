@@ -204,8 +204,9 @@ function successError(e: GeneratedEndpoint, f: MockFixture): string | null {
 	const documented = documentedSuccess(e);
 	if (e.method !== 'get' && !isBodyless(schema)) {
 		// ADR 0074: a mutation answers the resource as GET returns it, or 204 with nothing when the caller
-		// cannot read it; a create may answer 201 `{ id }` instead.
-		if (f.status === 204)
+		// cannot read it; a create may answer 201 `{ id }` instead. Each only where Go documents that answer
+		// for THIS route: a 204 Go does not send is not a fixture the web may be proven against.
+		if (f.status === 204 && documented.includes(204))
 			return f.body === undefined
 				? null
 				: 'the Go route answers 204 (no body) but the fixture has a body';

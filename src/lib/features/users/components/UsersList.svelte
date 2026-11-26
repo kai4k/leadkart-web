@@ -30,7 +30,8 @@
 	import {
 		directReportsOf,
 		reportsByManager,
-		reportsToInactiveManagerIn
+		reportsToInactiveManagerIn,
+		stuckIdsOf
 	} from '#lib/features/users/view-models-lifecycle.ts';
 	import { displayName, userStatus } from '#lib/features/auth/index.ts';
 	import type { UserDto } from '#lib/features/users/types.ts';
@@ -192,6 +193,7 @@
 	const roster = $derived(rosterQuery.data ?? []);
 	const stuck = $derived(stuckQuery.data ?? []);
 	const stuckByLeaver = $derived(reportsByManager(stuck));
+	const stuckIds = $derived(stuckIdsOf(stuck));
 	const counts = $derived(countsQuery.data);
 
 	const statusOptions = $derived([
@@ -351,7 +353,7 @@
 	<div class="cluster cluster-tight">
 		<Badge variant={status.variant} size="sm">{status.label}</Badge>
 		<!-- Go lists the members under a leaver (`manager=inactive`, L8) -->
-		{#if reportsToInactiveManagerIn(user, stuck)}
+		{#if reportsToInactiveManagerIn(user, stuckIds)}
 			<Badge variant="warning" size="sm">Manager inactive</Badge>
 		{/if}
 	</div>

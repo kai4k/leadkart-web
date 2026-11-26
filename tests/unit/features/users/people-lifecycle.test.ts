@@ -16,7 +16,8 @@ import {
 	historyEntries,
 	memberFilterOptions,
 	reportsByManager,
-	reportsToInactiveManagerIn
+	reportsToInactiveManagerIn,
+	stuckIdsOf
 } from '#lib/features/users/view-models-lifecycle.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -81,7 +82,7 @@ describe('stuck reports (the leaver screen)', () => {
 	});
 
 	it('the flag is membership of the manager=inactive answer, not a guess from a roster', () => {
-		const stuck = [a, b] as never[];
+		const stuck = stuckIdsOf([a, b] as never[]);
 		expect(reportsToInactiveManagerIn(a as never, stuck)).toBe(true);
 		expect(reportsToInactiveManagerIn(c as never, stuck)).toBe(false);
 	});

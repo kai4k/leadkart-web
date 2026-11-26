@@ -234,7 +234,8 @@ test.describe('Permission requests — approver flow', () => {
 			{
 				method: 'POST',
 				path: `/api/v1/permission-requests/${otherUserReq.id}/approve`,
-				status: 204
+				status: 200,
+				body: { ...otherUserReq, state: 'approved' }
 			}
 		]);
 		await page.goto(`/permission-requests/${otherUserReq.id}`);
@@ -306,7 +307,8 @@ test.describe('Permission requests — approver flow', () => {
 			{
 				method: 'POST',
 				path: `/api/v1/permission-requests/${myReq.id}/cancel`,
-				status: 204
+				status: 200,
+				body: { ...myReq, state: 'cancelled' }
 			}
 		]);
 		await page.goto(`/permission-requests/${myReq.id}`);

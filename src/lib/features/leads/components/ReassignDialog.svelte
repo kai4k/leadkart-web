@@ -14,15 +14,11 @@
 	 * the response inline.
 	 */
 	import { Dialog, Button, Alert } from '#lib/components/ui/index.ts';
-	import { Combobox, type ComboboxOption } from '#lib/components/form/index.ts';
+	import { Combobox } from '#lib/components/form/index.ts';
 	import { reassignLeadSchema } from '../schemas';
 	import { useForm } from '#lib/hooks/use-form.svelte.ts';
 	import { reassignLeadMutation } from '../queries';
-	import {
-		membershipSearchQuery,
-		memberSearchReady,
-		memberSearchOptions
-	} from '#lib/features/users/index.ts';
+	import { createMemberPicker } from '#lib/features/users/index.ts';
 
 	type Props = {
 		leadId: string;
@@ -41,17 +37,14 @@
 		{ open: () => open, validateOn: 'blur' }
 	);
 
-	let memberQuery = $state('');
-	const search = membershipSearchQuery(() => memberQuery);
-
-	const memberOptions = $derived<ComboboxOption[]>(memberSearchOptions(search.data?.members ?? []));
+	const picker = createMemberPicker('lead');
 
 	async function onSubmit(e: SubmitEvent) {
 		await form.submit(e, async (values, current) => {
 			await mutation.mutateAsync({ id: leadId, req: values });
 			if (!current()) return;
 			form.reset();
-			memberQuery = '';
+			picker.setQuery('');
 			onOpenChange(false);
 		});
 	}
@@ -74,17 +67,15 @@
 					label="New owner"
 					name="assignee_membership_id"
 					placeholder="Type a name…"
-					options={memberOptions}
+					options={picker.options}
 					value={form.values.assignee_membership_id}
 					onValueChange={(v) => {
 						form.values.assignee_membership_id = v;
 						form.validateField('assignee_membership_id');
 					}}
-					onInput={(q) => (memberQuery = q)}
-					loading={search.isFetching}
-					emptyState={memberSearchReady(memberQuery)
-						? 'No team member matches'
-						: 'Type at least two characters'}
+					onInput={picker.setQuery}
+					loading={picker.loading}
+					emptyState={picker.emptyState}
 					required
 					error={form.errors.assignee_membership_id}
 					hint="Search by name. Only people you can assign leads to are listed."
@@ -102,7 +93,7 @@
 					></textarea>
 				</label>
 
-				{#if search.isError}
+				{#if picker.failed}
 					<Alert variant="destructive">The search could not be completed. Try again.</Alert>
 				{/if}
 

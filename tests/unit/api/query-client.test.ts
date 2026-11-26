@@ -73,6 +73,24 @@ describe("a write that answers 404 (ADR 0076 W1-W3: the record left this person'
 		unsubscribe();
 	});
 
+	it('a 404 that is not about a record on screen (tenant_not_found) leaves the cache alone', async () => {
+		const client = createQueryClient();
+		const queryFn = vi.fn(() => Promise.resolve({ ok: true }));
+		const observer = new QueryObserver(client, { queryKey: ['x'], queryFn, retry: false });
+		const unsubscribe = observer.subscribe(() => {});
+		await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(1));
+		const notFound = new NotFoundError('/api/operator/scope');
+		notFound.code = 'tenant_not_found';
+		await client
+			.getMutationCache()
+			.build(client, { mutationFn: () => Promise.reject(notFound) })
+			.execute(undefined)
+			.catch(() => {});
+		await new Promise((r) => setTimeout(r, 20));
+		expect(queryFn).toHaveBeenCalledTimes(1);
+		unsubscribe();
+	});
+
 	it('any other failure leaves the cache alone', async () => {
 		const client = createQueryClient();
 		const queryFn = vi.fn(() => Promise.resolve({ ok: true }));
