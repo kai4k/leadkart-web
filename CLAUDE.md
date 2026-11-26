@@ -4,42 +4,83 @@
 
 ## What this is
 
-The Svelte SPA frontend for LeadKart's pharma SaaS. Targets the `leadkart-go` JSON API. NOT a Blazor port — fresh build per Phase 0 decision (Svelte chosen over Blazor for cost + dashboard responsiveness).
+The Svelte frontend for LeadKart's pharma SaaS: an operating system for a pharma PCD company where every module is an **app** with an icon, living in one **dock**. Targets the `leadkart-go` JSON API. NOT a Blazor port — fresh build per Phase 0 decision (Svelte chosen over Blazor for cost + dashboard responsiveness). The design system is **Pebble World**; the pages are rebuilt one by one on top of it.
 
-## Component library doctrine (Phase B — bits-ui refactor)
+## Component library doctrine
 
-| Concern                  | ONE library                                                                                                                                                                  |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Headless primitives      | **bits-ui v2** (only) — Dialog/Popover/Dropdown/Combobox/Calendar/Select/Switch/Tabs/Accordion/Tooltip/HoverCard/etc.                                                        |
-| Glass material           | **Svelte Bits GlassSurface** (only) — physics-based Liquid Glass via SVG filter. Drops our `.glass-*` utility CSS layer.                                                     |
-| Motion / decorative      | **Svelte Bits** (only) — Particles/AnimatedList/CountUp/ShinyText/FadeContent/AnimatedContent/ScrollReveal/BlurText/GradientText, installed via `pnpm dlx jsrepo add <name>` |
-| Tailwind animation utils | **tw-animate-css** (only) — `animate-in`, `fade-in-0`, `zoom-in-95`, `slide-in-from-*`                                                                                       |
-| Mobile bottom-sheet      | **vaul-svelte** (only) — has snap-points + drag + swipe; bits-ui Dialog doesn't                                                                                              |
-| Toasts                   | **svelte-sonner** (only) — bits-ui doesn't ship Toast                                                                                                                        |
-| Variants                 | **cva** (class-variance-authority — only, drop tailwind-variants in B2)                                                                                                      |
-| Class merge              | clsx + tailwind-merge via `cn()`                                                                                                                                             |
-| Icons                    | lucide-svelte via `$icons` registry                                                                                                                                          |
-| Forms state              | sveltekit-superforms + formsnap (Phase B7)                                                                                                                                   |
-| Charts                   | LayerChart (Phase B-data)                                                                                                                                                    |
-| Tables                   | TanStack Table (Phase B-data)                                                                                                                                                |
+One source per concern. No two libraries doing the same job.
 
-**Single-library-per-component rule:** each concern picks ONE source. No two libraries doing the same job. Glass material composed via Svelte Bits `<GlassSurface>` as an inner wrapper inside bits-ui surface compounds — NOT baked into compound variants.
+- **Headless primitives:** **bits-ui v2** through **shadcn-svelte** (CLI output + the edits listed in `src/lib/components/ui/CUSTOMIZATIONS.md`). Imported ONLY under `src/lib/components/ui/`.
+- **Materials:** CSS utilities in `src/styles/utilities.css` (`material-glass`, `material-bar`, `material-milk`, `material-sheet`, `material-clay`, `material-clay-sm`, `material-pebble`, `material-tray`, `material-trough`) over tokens in `src/styles/theme/materials.css`. No GlassSurface, no SVG refraction, no `.glass-*` classes.
+- **Motion:** CSS only. **tw-animate-css** for `animate-in` / `fade-in-0` / `zoom-in-95` / `slide-in-from-*`. No Svelte Bits, no animation library.
+- **Bottom sheets:** the milk `ui/sheet` primitive (side `bottom`). `vaul-svelte` is banned; `ui/drawer` is a shim over the sheet.
+- **Toasts:** **svelte-sonner** (only).
+- **Variants:** **cva** (`class-variance-authority`, only).
+- **Class merge:** clsx + tailwind-merge via `cn()` (`#lib/utils/cn.ts`).
+- **Icons:** `@lucide/svelte` through the `#lib/icons` registry (add the re-export there when an icon is missing).
+- **Forms:** `useForm` + `FormSheet` / `FormDialog` for client mutations; `ActionForm` (Kit `enhance` + `failForm`) for server actions. Superforms and formsnap are not adopted.
+- **Tables:** `@tanstack/svelte-table` + `virtua`, wrapped by `ui/data-table`.
+- **Server state:** `@tanstack/svelte-query` (one `QueryClient` per request: `check-query-client-per-request`).
 
-**Visual canon:** Domiex token system (`--color-bg-*`, `--color-fg-*`, `--color-brand-*`, suffix `-hover`/`-active`/`-soft`/`-fg`) — OUR design language, stays. Logo OKLCH palette anchors the brand stops.
+**Banned packages:** GlassSurface, Svelte Bits, vaul-svelte, lucide-svelte, mode-watcher, tailwind-variants. `check-banned-packages` fails on an import or a `package.json` entry.
+
+**Dates are calendar dates.** The date fields take typed entry and a calendar. The value is a `CalendarDate`. The wire format is ISO `YYYY-MM-DD` through `toDateOnly` / `fromDateOnly` (`#lib/utils/date-only.ts`), never `Date#toISOString`.
+
+## Visual canon — Pebble World
+
+**Source of truth:** the approved reference `docs/design/pebble-world/reference.html` (Pebble World v8, tab "world") plus the written spec `docs/superpowers/specs/2026-11-25-pebble-world-theme-design.md`. When the code and the reference disagree, the reference is the spec to match. Domiex is a **structure** reference only (geometry, spacing, layout ideas). It is no longer the visual source of truth, and the old Domiex-derived token names, sidebar and customizer are gone. Online best practice and shipping products beat any internal doc when the two conflict; this file is the baseline, not the design source.
+
+**Three materials, each with one job:**
+
+- **Glass floats.** Only the shell: the top bar, the dock and one overlay at a time (⌘K, notifications, New menu), plus the auth card.
+- **Clay sits.** Cards, tiles, buttons, app icons ("pebbles"), stage stones. Popovers, menus, dialogs, sheets and toasts are **milk** (opaque white, no blur, to save the blur budget). An app's working surface is a **sheet**; grouped areas inside it are a **tray**.
+- **Troughs sink.** Everything you fill: fields, tracks, search, switch / meter / slider tracks.
+
+A material inside a material is opaque. Text is never translucent. Every clay and trough element carries a transparent 1 px border so forced colours still draw an edge.
+
+**Palettes and modes.** Four logo palettes: `iris` (default), `ocean`, `coral`, `emerald`, each in light and dark. `<html data-palette>` picks the palette; `<html data-mode>` (`light | dark | auto`) picks the scheme; never a `.dark` class. Light and dark come from one `light-dark()` declaration, and `color-scheme` is declared only in `theme/semantic.css`. Status colours are fixed across palettes and never aliased to an app colour; a count is neutral, red means overdue or at risk only. Each app has an identity colour `--app-<key>` (an `.app-<key>` scope sets `--app-accent`). Brand-as-text uses `--primary-text`; marks use `--primary-indicator`.
+
+**Look settings** (schema `src/lib/features/preferences/schema.ts`, `PREFERENCE_VALUES`): `palette`, `mode`, `dock` (`bottom | side`), `autoHideDock`, `density` (`comfortable | compact`), `transparency` (`glass | reduced | off`, shown as Glass / Tinted / Solid). They live in the `lk_ui` cookie (codec `v:2`; anything else decodes to defaults). The server writes them into `<html data-*>` and `lang` at SSR (`src/lib/server/html-shell.ts`), so there is no FOUC script and no `localStorage` read. A signed-in person's look also syncs to Go (`GET/PUT /v1/auth/me/preferences`, `src/lib/features/preferences/{api,sync}.ts`, mounted by `PreferencesSync`); the cookie alone applies while impersonating or while a password change is pending. A component never reads the preferences store for density: it puts `data-density` on its own root, which re-scopes the density tokens.
+
+**Fallbacks and budgets.** Glass resolves to opaque under `transparency=off`, OS reduce-transparency, increased contrast, forced colours, print and coarse pointer (panes); clay and trough keep their shape. Layer budget (`tests/e2e/material-budget.spec.ts`, limits never loosened): at most 4 filtered layers in any state, at most 3 over scrolling content on a fine pointer (2 on coarse), at most 35% of the viewport blurred at rest. No `will-change` on a material. The scrim is never blurred. Motion: press squish, 2 px hover lift, 150 ms cross-fade; nothing loops; `prefers-reduced-motion` removes all of it.
+
+**The shell** (`src/lib/layouts/`):
+
+- `AppShell` = `[data-shell=desk]` (fixed full-viewport layer, the `desk` size container, palette wallpaper) holding the glass `Topbar` capsule and the `Dock`, plus `[data-shell=screen]`: the one scroller, clipped between the bar's band and the dock's band. Nothing ever sits under the bar or the dock. Geometry is `--shell-*` tokens in `theme/layouts.css`.
+- **The dock is the OS rule.** One shape on every screen; opening an app moves the highlight and nothing else (no compact state inside apps). `data-dock` swaps bottom (centred) or side (slim rail); `data-dock-autohide` tucks it under the edge. Roving tabindex, `g` + a letter switches app (`dock-keys.ts`), `?` opens `ShortcutSheet`. Containers ≤ 640 px (or coarse pointer ≤ 760 px) get `TabBar`: 4 highest-`phonePriority` apps, a centre New button, More. The bulk-action bar takes the tab bar's place while rows are selected.
+- **The app catalogue** is `src/lib/config/nav.ts` (`AppKey`, `NAV_ROUTES`, access rules, `phonePriority`, create actions). It is the single source for the dock, tab bar, New menu, breadcrumbs and the server route guards (`routeForPath`). An app's sub-views are its `SectionNav`, never dock items. Icons in `nav-icons.ts`.
+- Look and feel lives in `LookAndFeel` (+ `LookPreview`, `CustomizerTile`); quick palette and dock controls are in `UserMenu`.
+
+**Generic patterns** (build pages from these, never re-implement them): `AppPebble` (`ui/`), `AppFrame` (`components/layout/`: up to three panes, section nav · list · detail; ≥ 1100 px 3 panes, ≥ 760 px 2 panes, below that 1 pane with the detail as a sheet, below 640 px the phone shell), `SectionNav` (`layouts/`), `ListRow`, `LinkedRecords`, `WidgetGrid` (`components/data/`), `ActionFooter` (`components/form/`: the pane's reserved footer for its main action, never floats over content), `StatCard`, `StatusPill`, `EmptyState`, `Progress`, `Stepper` (`ui/`). **`SectionNav` lives in `layouts/` on purpose** (decision M-L7): it is nav chrome used by `AppFrame`, the settings and operator layouts and the catalogue; it is not a content primitive, so it stays beside `PageHeader` / `TabBar` rather than moving to `components/layout/`. Import it from its `layouts/` path.
+
+**The catalogue** is the `(dev)/styleguide` route (`/styleguide`, with `/styleguide/shell` and `/styleguide/layout`): every token, primitive and pattern with its states, in all four palettes and both modes. Add a new shared component there in the same change. `docs/design/pebble-world/README.md` explains the reference file.
+
+**Screen fit (owner rule, 2026-11-26).** One fluid layout, no code per screen, resolution or scaling. **No document scroll at any viewport from 1280 × 585 up**; below that, scrolling is fine, with no sideways scroll, nothing clipped and every control reachable. Nothing is hidden or collapsed to win height; if a page does not fit, its vertical rhythm is wrong. Layout decisions use width classes (container queries and the existing breakpoints); spacing and type come from `clamp()` tokens that follow the available block size (`--space-fit-*`, `--size-fit-*` in `tokens.css`). We support up to FHD; larger screens fit and may scroll. Every page's fit test reuses `FIT_SCREENS` from `tests/e2e/helpers/screens.ts` (1280×585, 1536×730, 1920×945, 2048×1010, 2560×1305), which are samples of the promise, not design targets. Phones, 1366×768 at 125% and 200% zoom are checked too.
+
+## Owner rules
+
+- **Reuse first / DRY (top priority).** The **second** similar occurrence becomes a shared piece. Do not copy a second time; pages never re-implement system parts. A task that adds a shared piece migrates every occurrence in the stable features (auth, dashboard, tenant, users, roles, permission-requests, operator, audit, search) in the same commit. Leads, orders and inventory get only mechanical changes until their rebuild.
+- **Never delete business records.** Active / inactive only: a person is Inactive or Globally suspended; a company is Pending, Active or Suspended (ADR 0071). No delete UI, no erasure.
+- **English only for now.** Hindi is deferred: no translation or review work. `check-locale-parity` covers the enabled locales only.
+- **Pre-launch: nothing is live.** No real data, so no backfills, legacy tolerance or compat shims.
+- **Visual baselines are Linux-only and come from CI.** Push a commit whose subject contains `[regen-visuals]`, or run the `visual-refresh` workflow by hand. Never commit Windows or macOS baselines. Browser CI jobs run in the official Playwright image.
+- **The Go backend is the API source of truth.** The web adapts to `leadkart-go`; the e2e mock server proves nothing about the contract (`tests/live` does).
+- **Process.** TDD red → green → refactor per task; fast targeted checks per task, one heavy run (full e2e + Go integration + live) per feature or checkpoint, then one review and one fix wave. Team-style branches: one branch per parallel agent, merged after review; the owner pushes.
+- **Page rebuilds** (leads, orders, inventory) follow the Phase 2 contract in `docs/superpowers/plans/2026-11-20-phase-2-ui-foundation.md` §9 and are built on the Pebble World system (`docs/superpowers/plans/2026-11-25-pebble-world-design-system.md`).
 
 ## Hard architectural rules
 
-1. **Industry-canonical SvelteKit 2 layout.** Feature-first under `lib/features/`. Cross-feature primitives under `lib/components/{ui,form,feedback,data}/`. Layout shell under `lib/layouts/`. Route groups `(auth)` and `(app)` for layout-different sections. NEVER type-first dumps like `lib/components/{common,layout-components,...}/`.
-2. **BFF via adapter-node.** SvelteKit's Node server is the auth-context owner. Three httpOnly cookies live at the SvelteKit ↔ browser boundary: the access JWT (`__Host-lk_access` in prod over HTTPS, `lk_access` in dev/test over HTTP — Chrome rejects `__Host-*` without Secure), the refresh token (`lk_refresh`, path-scoped to `/auth/refresh`), and the operator-scope context (`lk_op_tenant`, holds the currently-acted-on tenant identifier — never appears in the URL bar). SvelteKit talks server-to-server to the Go API with Bearer extracted from the access cookie and `X-Tenant-Id` extracted from the scope cookie; **the BFF is the sole writer of `X-Tenant-Id` — any value the browser supplies is ignored**. Browser never sees a token, never talks to Go directly. CSRF: double-submit-cookie via the non-httpOnly `lk_csrf` cookie + `X-CSRF-Token` header, compared with `crypto.timingSafeEqual`. SPA UX preserved via client-side routing on top of an SSR-rendered first paint. Full contract + flow diagrams in `docs/superpowers/specs/2026-05-20-bff-cookie-auth-adr.md`.
+1. **Industry-canonical SvelteKit layout.** Feature-first under `lib/features/`. Cross-feature primitives under `lib/components/{ui,form,feedback,data,layout}/`. Layout shell under `lib/layouts/`. Route groups `(auth)`, `(app)` and `(dev)` for layout-different sections. NEVER type-first dumps like `lib/components/{common,layout-components,...}/`. Imports use the `#lib/...` subpath imports from `package.json` (`#lib/features/auth/index.ts`). The `$features`, `$api` and `$icons` aliases are gone.
+2. **BFF via adapter-node, SSR on.** SvelteKit's Node server is the auth-context owner. Three httpOnly cookies live at the SvelteKit ↔ browser boundary: the access JWT (`__Host-lk_access` in prod over HTTPS, `lk_access` in dev/test over HTTP — Chrome rejects `__Host-*` without Secure), the refresh token (`lk_refresh`, `Path=/`, so the proxy, the `(app)` layout and logout all receive it), and the operator-scope context (`lk_op_tenant`, holds the currently-acted-on tenant identifier — never appears in the URL bar). SvelteKit talks server-to-server to the Go API with Bearer extracted from the access cookie and `X-Tenant-Id` extracted from the scope cookie; **the BFF is the sole writer of `X-Tenant-Id` — any value the browser supplies is ignored**. Browser never sees a token, never talks to Go directly. CSRF: double-submit-cookie via the non-httpOnly `lk_csrf` cookie + `X-CSRF-Token` header, compared with `crypto.timingSafeEqual`. `(app)` routes render on the server for first paint, then route client-side; `(auth)` routes are client-rendered (`ssr = false`). The CSP is strict (`script-src 'self'` plus Kit nonces); never inject a `<style>` or `<script>` at runtime. Full contract + flow diagrams in `docs/superpowers/specs/2026-05-20-bff-cookie-auth-adr.md`.
 3. **TypeScript everywhere.** No `.js` source except generated types and config files.
-4. **Svelte 5 runes only.** `$state`, `$props`, `$derived`, `$effect`, `$bindable`. Shared reactive logic lives in `*.svelte.ts` files (canonical extension) as **factory functions** — `export function createX(): X { ... }` returning an object whose reactive accessors are getters closing over local `$state` / `$derived`. NO classes (TS/React-OOP shape — Svelte 5 runes were designed for closures, not class fields). NO module-level `let foo = $state(...)` (silently breaks cross-module reactivity — use the factory + singleton pattern instead). Enforced by `check-no-class-stores` arch gate. Singletons via module export are fine when the singleton is the return value of a factory call (`export const theme = createTheme()`) — the proxy lives inside the closure, not at module scope. Error subclasses (`class FooError extends Error`) are exempt — they're type tags, not reactive stores.
-5. **One icon library.** lucide-svelte via `$icons` registry. No remixicon, boxicons, line-awesome — they bloat the bundle.
+4. **Svelte 5 runes only.** `$state`, `$props`, `$derived`, `$effect`, `$bindable`. Shared reactive logic lives in `*.svelte.ts` files (canonical extension) as **factory functions** — `export function createX(): X { ... }` returning an object whose reactive accessors are getters closing over local `$state` / `$derived`. NO classes (TS/React-OOP shape — Svelte 5 runes were designed for closures, not class fields). NO module-level `let foo = $state(...)` (silently breaks cross-module reactivity — use the factory instead). Enforced by `check-no-class-stores` and `check-no-export-let`. A module-level singleton is banned when it holds per-request state: on the server a module value is shared by every request. Per-request state goes through Svelte context or `page.data`. Error subclasses (`class FooError extends Error`) are exempt — they're type tags, not reactive stores.
+5. **One icon library.** `@lucide/svelte` via the `#lib/icons` registry. No remixicon, boxicons, line-awesome — they bloat the bundle.
 6. **API calls via typed feature wrappers.** Components NEVER call `fetch` directly. Always go through `lib/features/<x>/api.ts` which uses `lib/api/client.ts`.
-7. **Design tokens are the only source of truth for visual decisions.** Components consume `var(--color-bg-elevated)` / Tailwind utilities tied to tokens — NEVER inline hex / RGB / oklch literals at the call site. Tokens live in `src/styles/tokens.css`; surfacing a new colour requires adding a token.
-8. **Per-route `+error.svelte` for every route group.** Svelte has no JavaScript-style error boundaries; an unhandled error climbs to the nearest `+error.svelte`. Each route group (`(auth)`, `(app)`, future `(marketing)` etc.) ships its own so error UI matches the surrounding layout.
+7. **Design tokens are the only source of truth for visual decisions.** Components use the semantic tokens through Tailwind utilities (`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `ring-ring`) — NEVER inline hex / RGB / oklch literals at the call site. Literals live only in `src/styles/theme/*.css` and `src/styles/tokens.css`; surfacing a new colour requires adding a token. Anything that carries contrast uses an opaque token or a material utility; the contrast gate proves every combination. Nothing a person reads is under 12 px; secondary lines use `--text-meta` (13 px).
+8. **Per-route `+error.svelte` for every route group.** Svelte has no JavaScript-style error boundaries; an unhandled error climbs to the nearest `+error.svelte`. Each route group (`(auth)`, `(app)`, `(dev)`, future `(marketing)` etc.) ships its own so error UI matches the surrounding layout.
 9. **Identity-driven scope, single resource hierarchy** (per ADR 0038 draft — `docs/superpowers/specs/2026-05-18-adr-0038-draft-unified-endpoint-surface.md`). Frontend talks to `/v1/{resource}` paths only — NEVER `/v1/platform/{resource}` for tenant/users/roles/persons. Operator scope is set via `X-Tenant-Id` header (read-side) or scoped JWT from impersonation (write-side). `/v1/platform/*` paths are reserved for genuinely platform-wide operations (impersonation sessions, cross-tenant stats, platform-tenant convenience read).
 10. **No sensitive identifiers in user-facing URLs.** Tenant slug, tenant UUID, person UUID and similar customer-identifying tokens stay out of the browser URL bar. The operator-scope flow uses a cookie, not a URL segment: clicking a tenant in `/operator/tenants` POSTs `{slug}` to `/api/operator/scope`, the BFF resolves slug → UUID server-side, sets the `lk_op_tenant` httpOnly cookie, and navigates to the slug-agnostic `/operator/scope/{profile,members,roles,activity,settings}` tree. The proxy auto-injects `X-Tenant-Id` from that cookie on every Go call. Exit context = `DELETE /api/operator/scope` → cookie cleared → back to `/operator/tenants`. API request paths under `/api/v1/*` may still carry resource IDs for the time being (visible only in DevTools, not the URL bar); migrating those to header-scoped paths is a backend follow-up. Pattern reference: Stripe Test Mode, Linear workspace switcher, GitHub Enterprise context switch.
-11. **Mutations return the updated DTO.** Per ADR 0038, all backend mutations return 200 + the updated resource (not 204 empty). API client treats `response.data` as the canonical source of truth. NEVER write `await mutate(); await refetch();` — the response IS the refetch.
+11. **Mutations return the updated DTO.** Per ADR 0038, all backend mutations return 200 + the updated resource (not 204 empty). API client treats `response.data` as the canonical source of truth. NEVER write `await mutate(); await refetch();` — the response IS the refetch (`check-no-mutate-then-refetch`).
 12. **Structured errors (RFC 9457 ProblemDetails).** API client throws typed error subclasses (`NetworkError`, `ValidationError`, `AuthError`, etc.) mapping from the response's `code` + `fields`. Components pattern-match on the subclass, not on the message string. Validation errors carry per-field error keys for inline form rendering.
 
 ## Architectural pattern — Gateway → Service → ViewModel → Component
@@ -47,7 +88,7 @@ The Svelte SPA frontend for LeadKart's pharma SaaS. Targets the `leadkart-go` JS
 Per Niko Heikkilä "Clean Frontend Architecture with SvelteKit" + Strapi SOLID + the parallel TDL Wild Workouts pattern enforced on the Go side.
 
 ```
-┌──────────────────�  ┌──────────────────�  ┌───────────────�  ┌─────────────�
+┌──────────────────┐  ┌──────────────────┐  ┌───────────────┐  ┌─────────────┐
 │   API GATEWAY    │  │     SERVICE      │  │   VIEW MODEL  │  │  COMPONENT  │
 │  (lib/api/+      │→ │  (lib/features/  │→ │  (transform   │→ │  (renders   │
 │   features/<x>/  │  │   <x>/service.ts)│  │   for display)│  │   VM)       │
@@ -59,191 +100,130 @@ Per Niko Heikkilä "Clean Frontend Architecture with SvelteKit" + Strapi SOLID +
                          retry, refresh)                           primitives
 ```
 
-**Layer rules:**
+Layer rules (enforced by `.dependency-cruiser.cjs`, `npm run lint:deps`):
 
-| Layer                                         | Owns                                                                     | Imports             | Bans                                                         |
-| --------------------------------------------- | ------------------------------------------------------------------------ | ------------------- | ------------------------------------------------------------ |
-| Gateway (`api.ts`)                            | HTTP shape, status mapping, Zod-parse the response                       | `$api/client`       | NO business logic; NO state mutation                         |
-| Service (`service.ts` or `*.svelte.ts` store) | Orchestration, multi-step flows, state mutation, retry/refresh decisions | gateway, stores     | NO direct fetch; NO DOM access                               |
-| ViewModel (`view-models.ts`)                  | Pure functions transforming DTOs into render-ready shapes                | none (pure)         | NO async; NO side effects                                    |
-| Component (`*.svelte`)                        | Render the VM; emit user events; compose primitives                      | service, primitives | NO `fetch`; NO direct API DTO consumption; NO business logic |
+- **Gateway (`api.ts`):** owns HTTP shape, status mapping, Zod-parse of the response. Imports `#lib/api/client.ts`. NO business logic; NO state mutation.
+- **Service (`service.ts` or a `*.svelte.ts` store):** orchestration, multi-step flows, state mutation, retry/refresh decisions. Imports gateway and stores. NO direct fetch; NO DOM access.
+- **ViewModel (`view-models.ts`):** pure functions turning DTOs into render-ready shapes. NO async; NO side effects.
+- **Component (`*.svelte`):** renders the VM, emits user events, composes primitives. NO `fetch`; NO direct API DTO consumption; NO business logic.
 
-When does a feature need a separate `service.ts`? When the component would otherwise contain logic beyond "call gateway, set state". Example: `auth/stores/session.svelte.ts` IS the auth service today (state + persistence + auth-hook wiring). When that hits 3+ orthogonal concerns, split it per the Rule of Three below.
+A feature needs a separate `service.ts` when its component would otherwise hold logic beyond "call gateway, set state". Example: `auth/stores/session.svelte.ts` IS the auth service (in-memory session state; no persistence, no token handling). When a store hits 3+ orthogonal concerns, split it.
 
-## Rule of Three — anti-premature-abstraction gate
+## Reuse first, then the Rule of Three
 
-Per Strapi SOLID guide + standard YAGNI canon: **only extract a shared abstraction after THREE concrete implementations demonstrate the pattern naturally.**
+**The owner's DRY rule overrides everything below: the second similar occurrence means a shared piece.** For UI (components, patterns, tokens, layout) there is no waiting for a third.
 
-Applies to:
-
-- Generic utilities (extract once 3 callers shadow each other).
-- Service layer split (extract a Service class once a store grows past 3 mixed concerns).
-- Component primitives (extract once 3 features need the same shape).
-- Schema patterns (extract once 3 schemas share validators).
-
-The cost of premature abstraction (rigid scaffolding, mock layers, refactor burden) outweighs the cost of one duplication. Two similar things stay duplicated; the third is the trigger.
+**Rule of Three** applies only to NON-UI utilities, services and schema patterns whose two occurrences still differ in shape: extract once three concrete callers show the pattern, because the cost of a wrong abstraction there outweighs one duplication. If the two are plainly the same thing, the DRY rule wins and you extract now. Premature abstraction (a generic nobody calls twice) is still banned.
 
 ## SOLID conformance signals (audit grep targets)
 
-| Principle | Anti-pattern grep                               | Fix                                         |
-| --------- | ----------------------------------------------- | ------------------------------------------- |
-| **SRP**   | Class file >300 LOC with mixed concerns         | Split per concern                           |
-| **OCP**   | `switch` / `if-else` ladder on stable type enum | Strategy via `cva` variants OR keyed config |
-| **LSP**   | `instanceof` checks before method calls         | Refactor base type's contract               |
-| **ISP**   | Interface with >5 methods, clients use 1-2      | Split into per-use-case interfaces          |
-| **DIP**   | `new ConcreteService()` in component / handler  | Inject via store / props / hooks            |
+- **SRP:** a file >300 LOC with mixed concerns → split per concern (`check-loc-budgets` enforces size limits).
+- **OCP:** a `switch` / `if-else` ladder on a stable type enum → strategy via `cva` variants or keyed config.
+- **LSP:** `instanceof` checks before method calls → refactor the base type's contract.
+- **ISP:** an interface with >5 methods where clients use 1-2 → split per use case.
+- **DIP:** `new ConcreteService()` in a component or handler → inject via store / props / hooks.
 
-Today's codebase is SOLID-clean per `docs/audit-pass.md` (the deep-audit summary committed in `refactor/audit-fixes`). New code must keep it that way.
+New code must stay SOLID-clean.
 
 ## Where to find things
 
-| What                                                                       | Where                                                                                                                                   |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Design tokens                                                              | `src/styles/tokens.css` (the ONLY place colours / type / spacing / motion / radius / shadow / z-index / icon-size / fluid spacing live) |
-| Global stylesheets                                                         | `src/styles/{tokens,base,typography,layout,animations,utilities}.css`                                                                   |
-| API client + error types                                                   | `src/lib/api/{client,errors}.ts`                                                                                                        |
-| Auth feature (login, refresh, session store)                               | `src/lib/features/auth/` (api.ts gateway, schemas.ts Zod, stores/session.svelte.ts service)                                             |
-| Layout shell (Topbar / Sidebar / Footer / AppShell / AuthShell / UserMenu) | `src/lib/layouts/`                                                                                                                      |
-| UI primitives (Button, Alert, Spinner, Card.\* composition)                | `src/lib/components/ui/`                                                                                                                |
-| Form fields (TextField, PasswordField)                                     | `src/lib/components/form/`                                                                                                              |
-| Icon registry + sized wrapper                                              | `src/lib/icons/`                                                                                                                        |
-| Class-based hooks (theme, use-form, use-url-filters, ...)                  | `src/lib/hooks/*.svelte.ts`                                                                                                             |
-| i18n setup + locales                                                       | `src/lib/i18n/`                                                                                                                         |
-| Tailwind utility (`cn`)                                                    | `src/lib/utils/cn.ts`                                                                                                                   |
-| Sidebar nav config (RBAC-ready)                                            | `src/lib/config/nav.ts`                                                                                                                 |
-| Auth route group                                                           | `src/routes/(auth)/` (signin + +error.svelte)                                                                                           |
-| Signed-in app group                                                        | `src/routes/(app)/` (auth-guarded by `+layout.ts`, +error.svelte for layout-aware errors)                                               |
-| Svelte canon prompt (load before any Svelte task)                          | `docs/svelte-canon-prompt.md` — verbatim from `https://svelte.dev/docs/ai/prompts/llms.txt`                                             |
-| Svelte MCP server config                                                   | `.mcp.json` — registers `@sveltejs/mcp` (tools: `svelte-autofixer`, `get-documentation`, `list-sections`, `playground-link`)            |
+- **Design tokens:** `src/styles/theme/{palettes,semantic,materials,materials-fallbacks,layouts}.css` (reference ramps, semantic roles, materials, fallbacks, shell geometry) + `src/styles/tokens.css` (type, space, fit, radius, shadow, motion, z-index). Material utilities in `src/styles/utilities.css`. Barrel `src/styles/index.css`; also `base.css`, `typography.css`, `layout.css`, `animations.css`.
+- **Visual reference + spec:** `docs/design/pebble-world/{README.md,reference.html}`, `docs/superpowers/specs/2026-11-25-pebble-world-theme-design.md`, plan `docs/superpowers/plans/2026-11-25-pebble-world-design-system.md`.
+- **Component catalogue:** route `src/routes/(dev)/styleguide/` (`Foundations`, `Components`, `Fields`, `Overlays`, `Patterns`, `shell/`, `layout/`), served at `/styleguide`.
+- **API client + error types:** `src/lib/api/{client,errors}.ts` (also `query-client.ts`, `query-keys.ts`, `csrf.ts`).
+- **BFF / server side:** `src/hooks.server.ts`, `src/lib/server/` (cookies, proxy, scope, csrf, capabilities, html-shell), proxy route `src/routes/api/[...path]/+server.ts`, operator scope route `src/routes/api/operator/scope/`.
+- **Auth feature:** `src/lib/features/auth/` (api.ts gateway, schemas.ts Zod, stores/session.svelte.ts service, permissions.ts, capabilities.ts).
+- **Preferences (look settings):** `src/lib/features/preferences/` (schema, codec, store, api, sync, `components/PreferencesSync.svelte`).
+- **Layout shell:** `src/lib/layouts/` (AppShell, AuthShell, Topbar, Dock, TabBar, SectionNav, Footer, PageHeader, PageContainer, UserMenu, LookAndFeel, NewMenu, BellButton, ShortcutSheet).
+- **AppFrame:** `src/lib/components/layout/AppFrame.svelte`.
+- **UI primitives (shadcn-svelte + LeadKart composites):** `src/lib/components/ui/` (edits in `ui/CUSTOMIZATIONS.md`; `AppPebble`, `StatCard`, `StatusPill`, `EmptyState`, brand marks).
+- **Form fields, FormSheet, FormDialog, ActionForm, ActionFooter:** `src/lib/components/form/`.
+- **List and table pieces (DataTable wrapper, Toolbar, FilterBar, Pagination, ListRow, WidgetGrid, LinkedRecords):** `src/lib/components/data/` and `src/lib/components/ui/data-table/`.
+- **Feedback (QueryState, RouteError, ReasonConfirmDialog):** `src/lib/components/feedback/`.
+- **App catalogue + RBAC-aware nav:** `src/lib/config/nav.ts`; icons `src/lib/config/nav-icons.ts`; tenant settings sections `src/lib/config/tenant-sections.ts`.
+- **Shared hooks (factory functions: use-form, use-url-filters, use-list-pagination, ...):** `src/lib/hooks/*.svelte.ts`, barrel `src/lib/hooks/index.ts`.
+- **Icon registry + sized wrapper:** `src/lib/icons/`.
+- **i18n setup + locales:** `src/lib/i18n/`.
+- **Utilities:** `src/lib/utils/` (`cn.ts`, `date-only.ts`, `format.ts`, ...).
+- **Route groups:** `src/routes/(auth)/`, `src/routes/(app)/` (guard in `+layout.server.ts`), `src/routes/(dev)/` (dev-only catalogue); each has its own `+error.svelte`.
+- **Architecture gates:** `scripts/arch/` (allowlists in `scripts/arch/allowlists/`). **Brand assets generator:** `scripts/brand/generate-icons.mjs`.
+- **Svelte canon prompt (load before any Svelte task):** `docs/svelte-canon-prompt.md` — verbatim from `https://svelte.dev/docs/ai/prompts/llms.txt`.
+- **Svelte MCP server config:** `.mcp.json` — registers `@sveltejs/mcp` (tools: `svelte-autofixer`, `get-documentation`, `list-sections`, `playground-link`).
 
-## Stack versions (locked to latest stable Q1 2026)
+## Stack versions
 
-- Svelte 5
-- SvelteKit 2.59+
-- Tailwind 4
-- Vite 8
-- TypeScript 6
-- Vitest 4
-- ESLint 10
-- Node 22+
+Svelte 5.57, SvelteKit 3.3 (adapter-node), Tailwind 4, Vite 8, TypeScript 6, Vitest 4, ESLint 10 + oxlint, Storybook 10, Node 22.17+. All deps tracked at LATEST via Dependabot (see `.github/dependabot.yml` — weekly grouped PRs).
 
-All deps tracked at LATEST via Dependabot (see `.github/dependabot.yml` — weekly grouped PRs).
+## CI gates (every PR must pass the `CI pass` sentinel)
 
-## CI gates (every PR must pass)
+`.github/workflows/ci.yml` runs these jobs. Browser jobs run in the official Playwright image for the locked version.
 
-- `npm run lint` — prettier + ESLint
-- `npm run check` — svelte-check + tsc
-- `npm run test:coverage` — vitest run with coverage thresholds
-- `npm run build` — adapter-static
-- `npx size-limit` — bundle ≤ 350 KB JS gzip / ≤ 60 KB CSS gzip / ≤ 60 KB initial route gzip
-- `npm audit --audit-level=high` — block on high+ CVEs
-- `npm run test:e2e` — Playwright across chromium / firefox / webkit
-- a11y — axe-core asserts zero serious/critical WCAG 2.2 AA violations on every page tested
+- **install** — `npm audit --omit=dev --audit-level=high` (high+ CVEs block).
+- **lint** — `npm run lint` (prettier + oxlint + ESLint), `npm run lint:css` (Stylelint), `npm run lint:deps` (dependency-cruiser), `npm run arch:check` (all `scripts/arch/check-*.mjs` gates, run in parallel). Knip (`npm run lint:dead`) is advisory. `npm run verify` runs the static set.
+- **typecheck** — `npm run check` (svelte-check + tsc).
+- **test** — Vitest in 4 shards (projects `server` and `client`), merged, then coverage thresholds from `vitest.config.ts`: statements 65%, branches 62%, functions 62%, lines 65%. The floors sit just under the measured value and only ratchet up.
+- **build** — `npm run build`, the service-worker test, `npm run size:critical` (entry + sync JS ≤ 120 KB gzip), then `npm run size` (`size-limit`): total CSS ≤ 60 KB gzip, total cacheable JS ≤ 600 KB gzip.
+- **e2e** — Playwright (`npm run test:e2e`), 4 shards. `chromium` on every PR and push; `firefox` and `webkit` on every push to `main` only. `npm run test:live` runs `tests/live` against a real Go API.
+- **visual** — Playwright `visual` project (`npm run test:visual`, chromium, Linux baselines).
+- **a11y** — Playwright `a11y` project (`npm run test:a11y`): axe-core, zero serious/critical WCAG 2.2 AA violations, on every route and on the catalogue.
+
+**Arch gates** (`npm run arch:check` runs every `scripts/arch/check-*.mjs`): `check-bits-ui-boundary`, `check-banned-packages`, `check-raw-elements` (no raw `<table>`, `<textarea>`, `<select>`, `<input>` in features or routes), `check-legacy-imports`, `check-tokens` (no legacy token names, no inline colour mixes, `color-scheme` in one file), `check-token-contrast` (every colour × mode × palette combination, app pebbles, field borders, meters and the material layers), `check-no-class-stores`, `check-no-export-let`, `check-no-raw-api-fetch`, `check-no-client-capability-guards`, `check-no-mutate-then-refetch`, `check-no-platform-paths`, `check-no-vite-api-proxy`, `check-query-client-per-request`, `check-form-submit-canon`, `check-route-error-pages`, `check-component-inventory`, `check-feature-structure`, `check-loc-budgets`, `check-rtl-safety` (logical CSS, no physical left/right), `check-i18n-keys`, `check-i18n-coverage`, `check-locale-parity`. Allowlists for pages waiting on their rebuild are in `scripts/arch/allowlists/`; an entry that outlives its reason fails.
 
 ## Testing
 
-- **Unit:** Vitest + @testing-library/svelte. Tests under `tests/unit/` or co-located `*.test.ts`.
-- **E2E:** Playwright matrix (chromium / firefox / webkit) under `tests/e2e/`. CI runs build → preview → matrix.
-- **A11y:** `@axe-core/playwright` integrated into e2e suite — every new route adds an a11y assertion.
+- **Unit:** Vitest, `tests/unit/` (server project: `tests/unit/{server,contract,scripts}`; client project: the rest, in jsdom). Components are tested with Svelte's `mount` / `unmount` / `flushSync`. `@testing-library/svelte` is not installed. Co-located `*.test.ts` also run.
+- **E2E:** Playwright under `tests/e2e/` against `npm run build` + `npm run preview:e2e`, with the mock Go server in `tests/e2e/mock-server/`. Playwright serves the prebuilt `build/`: rebuild before running it. Shared helpers in `tests/e2e/helpers/` (`screens.ts` holds `FIT_SCREENS`).
+- **A11y:** `@axe-core/playwright`, `tests/a11y/routes.spec.ts` — every new route adds an a11y assertion.
+- **Visual:** `tests/visual/`, Linux baselines from CI only.
+- **Live:** `tests/live/` via `playwright.live.config.ts` (`npm run test:live`) against a real leadkart-go.
 
 ## Banned
 
-- Multiple icon libraries
-- Hand-rolled fetch in components (use feature API wrappers)
-- Demo-data components (CartList, ProjectHead, fake User profiles) — strip on import from any third-party theme
+- Hand-rolled fetch in components or services (use feature API wrappers)
+- Demo-data components (CartList, ProjectHead, fake User profiles) — strip on import from any third-party theme; the reference's demo data (Ravi Pharma, the campus) shows the language, not a page spec
 - Type-first folder organization (`lib/components/common/`, `lib/components/layout-components/`)
 - Mixing svelte-i18n setup with route files — keep in `lib/i18n/`
-- SSR — adapter-static only
-- Inline hex / RGB / oklch literals — every colour is a design token
-- Module-level `let foo = $state(...)` + function accessors (breaks cross-module reactivity — use factory pattern: `export function createX() { ... }` returning an object with getter accessors closing over local `$state`)
-- `class X` in `*.svelte.ts` files (TS/React-OOP shape, not Svelte canon — `check-no-class-stores` arch gate enforces). Error subclasses (`class FooError extends Error`) are exempt.
+- `vaul-svelte`, `lucide-svelte`, `mode-watcher`, `tailwind-variants`, GlassSurface, Svelte Bits; multiple icon libraries
+- `bits-ui` imports outside `src/lib/components/ui/`
+- Inline hex / RGB / oklch literals outside `src/styles/theme/` and `tokens.css` — every colour is a token
+- Module-level `let foo = $state(...)` + function accessors — use the factory pattern
+- `class X` in `*.svelte.ts` files (error subclasses exempt)
 - `focus:` ring without `focus-visible:` (focus rings on click are a11y noise)
-- `fetch()` in components or services — must go through gateway layer
-- Premature abstraction — Rule of Three gates extractions
+- A Vite `/api/*` proxy, tokens in `localStorage`, physical `left/right` utilities, raw `<table>`/`<textarea>`/`<select>`/`<input>` in features and routes, `/<alpha>` on contrast colours
+- Per-screen, per-resolution or per-scaling layout code (Screen fit rule); layout that hides or collapses content to win height
+- Premature abstraction in non-UI code
 
 ## Design implementation discipline
 
-Per Toptal "10 Front-End Design Principles" (Bryan Grezeszak) — craft
-discipline that complements the architecture rules above. The
-architecture is the substrate; these are the rules for HOW we
-translate visual designs into code without drift.
+Per Toptal "10 Front-End Design Principles" (Bryan Grezeszak) — craft discipline that complements the architecture rules above. The architecture is the substrate; these are the rules for HOW we translate the Pebble World reference into code without drift.
 
-**Source of truth for visual design:** Domiex Svelte theme
-(`d:\Development\Domiex-svelte-ts-admin\Svelte`). When cherry-picking
-or implementing a screen against the theme, the theme's pixels are
-the spec. We don't "improve" — we match.
+**Source of truth for visual design:** Pebble World v8 (`docs/design/pebble-world/reference.html`) + the spec. Domiex (`d:\Development\Domiex-svelte-ts-admin\Svelte`) is a structure reference only. The reference's demo data is language, not a page spec: pages are built one by one against real data, each with its own design pass.
 
 **Rules:**
 
-1. **Match the design, don't beat it.** When porting a Domiex theme
-   pattern, keep the original spacing / typography / colour
-   relationships. The cherry-pick discipline already exists ("strip
-   demo content, keep what's done right"); this extends it: when in
-   scope, MATCH pixel-for-pixel; when reshaping, justify in the PR.
+1. **Match the design, don't beat it.** Keep the reference's spacing / typography / colour relationships. When reshaping, justify it in the PR.
+2. **Whitespace is multiples of the base spacing unit.** The `4px` base of the spacing tokens means every gap, padding, margin resolves to a token (or a fluid `--space-fluid-*` / `--space-fit-*` token for cross-section gaps). NEVER inline `12px`, `15px`, `padding: 0.625rem` — they break rhythm. Shell dimensions come from `src/styles/theme/layouts.css`.
+3. **Less is more for placeholder + empty-state + filler.** Widgets without data → a token-styled card with `display-2` em-dash, no decorative gradient. Empty-state lists → simple icon + caption (`EmptyState`), not an illustrated hero. Fillers carry NO design intent; they surrender to the surrounding design until real content arrives.
+4. **Pixel-perfect against the reference.** Open the reference in parallel and match spacing / weight / size tokens exactly. When it uses an unusual value, either map it to the nearest token OR add a new token. NEVER hand-pick a one-off pixel value.
+5. **Typography is Apple's system font.** `--font-sans` starts with `-apple-system` / SF Pro, then the other platforms' system fonts (Segoe UI Variable, Roboto, `system-ui`); `--font-mono` starts with `ui-monospace` / SF Mono. San Francisco is never bundled (Apple-only licence). No webfont, no Inter. Headings use semibold/bold via `.h1`-`.h6` classes; body text via `.body-{lg,base,sm}`; labels via `.caption` / `.overline`. Mixing fonts mid-page is banned.
+6. **Hierarchy via whitespace + tokenized colour.** Proximity = relationship; whitespace = separation. Three levels: `text-foreground` → primary, `text-muted-foreground` → secondary, `text-subtle-foreground` → tertiary (timestamps, hints, metadata only; never body text or anything needed to act; AA in every theme). NEVER use raw shades (`text-slate-500`) for hierarchy — that breaks on theme switch. One primary button per view.
+7. **Tunnel vision check before merge.** Before opening a PR, take a screenshot of the changed UI in context (full route, light and dark, desktop and mobile, and at the Screen fit sizes). Confirm the change doesn't over-emphasize relative to surrounding design.
 
-2. **Whitespace is multiples of the base spacing unit.** The `4px`
-   base of `--spacing-*` tokens means every gap, padding, margin
-   resolves to a token (or a fluid spacing token for cross-section
-   gaps). NEVER inline `12px`, `15px`, `padding: 0.625rem` — they
-   break rhythm. Audit grep target: `(padding|margin|gap):` in
-   `<style>` blocks with non-token values.
-
-3. **Less is more for placeholder + empty-state + filler.**
-   Dashboard widgets without data → a token-styled `<Card.Root>` with
-   `display-2` em-dash, no decorative gradient, no drop shadow.
-   Empty-state lists → simple icon + caption, not an illustrated
-   hero. The principle: fillers carry NO design intent; they
-   surrender to the surrounding design until real content arrives.
-
-4. **Pixel-perfect against the theme reference.** When implementing
-   a Domiex-derived component, open the theme's source `.svelte` in
-   parallel + match the spacing / weight / size tokens exactly.
-   When the theme uses an unusual value (e.g. `13px` for caption),
-   either map it to our nearest token (`--text-sm` if 14px) OR add a
-   new token. NEVER hand-pick a one-off pixel value.
-
-5. **Typography pairing is locked.** Inter Variable for everything
-   sans, JetBrains Mono Variable for code/data. Headings use
-   semibold/bold via `.h1`-`.h6` classes; body text via
-   `.body-{lg,base,sm}`; labels via `.caption` / `.overline`.
-   Mixing fonts mid-page (e.g. Helvetica for body, Inter for
-   headers) is banned.
-
-6. **Hierarchy via whitespace + tokenized colour.** Proximity
-   = relationship; whitespace = separation. Tokenized colour
-   conveys hierarchy: `text-fg` → primary, `text-fg-muted` →
-   secondary, `text-fg-subtle` → tertiary. (Phase 2 names: `text-foreground`, `text-muted-foreground`, `text-subtle-foreground`; CLAUDE.md is rewritten in plan Task 31.) NEVER use raw shades
-   (`text-slate-500`) for hierarchy — that breaks on theme switch.
-
-7. **Tunnel vision check before merge.** Before opening a PR, take a
-   screenshot of the changed UI in context (full route, both light
-   - dark, both desktop + mobile). Confirm the change doesn't
-     over-emphasize relative to surrounding design. If the new
-     component "looks great" in isolation but visually dominates the
-     route, scale it back.
-
-These map onto the architecture: tokens enforce 1-2-5-6 mechanically;
-primitives enforce 7 by limiting variant API; the e2e + a11y test
-gate catches contrast/spacing regressions automatically.
+These map onto the architecture: tokens enforce 1-2-5-6 mechanically; primitives enforce 7 by limiting variant API; the e2e + a11y + contrast + fit gates catch regressions automatically.
 
 ## Backend integration
 
-Dev: vite proxies `/api/*` → `http://localhost:8080`. Production: set `PUBLIC_API_BASE_URL` build-time.
+Cookie auth through the BFF. No Vite proxy: in dev and prod the route `src/routes/api/[...path]/+server.ts` is the only proxy to `GO_API_URL` (`http://localhost:8080` in dev).
 
 Auth flow:
 
-1. POST /api/v1/auth/login → `{access_token, refresh_token, person_id, tenant_id, membership_id, ...}` (Zod-validated at gateway boundary)
-2. Token + principal persisted to localStorage; injected on every authenticated request via `setAuthHooks` callbacks in `lib/api/client.ts`
-3. 401 → silent refresh + ONE retry; refresh failure clears session + emits REFRESH_FAILED → caller redirects to /signin
-4. FOUC prevented by inline blocking script in `app.html` reading `localStorage['leadkart-theme']` synchronously before first paint
+1. The sign-in form action POSTs to Go server-side. SvelteKit sets the httpOnly cookies (`lk_access`, `lk_refresh`, `lk_csrf`); the browser never receives a token. Responses are Zod-validated at the gateway boundary.
+2. Browser calls go to `/api/v1/*` on our own origin. The BFF adds Bearer + `X-Tenant-Id`; mutating calls carry `X-CSRF-Token`.
+3. Access cookie gone + refresh cookie present → `hooks.server.ts` refreshes once, silently, before the request runs. A failed refresh clears the session and the guard sends the user to `/signin`.
+4. Look settings live in the `lk_ui` cookie and sync to Go (see Visual canon); there is no FOUC script and no `localStorage` read.
 
 ## Roadmap
 
-| Version | Scope                                                                                                                                                                                               | Backend dep                            |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| v0.1    | Auth flow (signin / signup / forgot / reset / verify) + dashboard placeholder + AppShell                                                                                                            | leadkart-go Identity (already shipped) |
-| v0.2    | Theme components — UI primitives populated from Domiex theme cherry-picks (Modal, Drawer, Tabs, Tooltip, Badge, Toast, Pagination — Button/Card/Alert/Spinner/TextField/PasswordField already done) | —                                      |
-| v0.3    | Tenant + User management screens                                                                                                                                                                    | leadkart-go Identity (shipped)         |
-| v0.4    | Platform module UI — marketplace + lead credits                                                                                                                                                     | leadkart-go Platform (planned)         |
-| v0.5    | CRM UI — lead conversion, call logs, reminders, hierarchy-scoped lists                                                                                                                              | leadkart-go CRM (planned)              |
-| …       | per-module UIs                                                                                                                                                                                      | per-module backend                     |
+- **Done:** v0.1 auth flow + shell, v0.2 theme components, v0.3 tenant + user management, the Pebble World design system (tokens, materials, palettes, shell, dock, patterns, catalogue).
+- **Next (deferred list):** Home per role, the world view, page data, Go endpoints (orders list, home summary), route renames (`/dashboard` → `/home`, touching the hash-pinned root redirect with a deliberate review); then the pages one by one, starting with auth.
+- **Later:** v0.4 platform module UI (marketplace + lead credits), v0.5 CRM UI (lead conversion, call logs, reminders, hierarchy-scoped lists), then per-module UIs as the backend ships.
