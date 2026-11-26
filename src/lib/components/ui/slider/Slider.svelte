@@ -56,7 +56,7 @@
 	class={cn(
 		'relative flex w-full touch-none items-center select-none',
 		'material-trough h-1.5 rounded-full',
-		"data-[orientation='vertical']:h-full data-[orientation='vertical']:w-1.5data-[orientation='vertical']:flex-col",
+		"data-[orientation='vertical']:h-full data-[orientation='vertical']:w-1.5 data-[orientation='vertical']:flex-col",
 		'data-[disabled]:opacity-50',
 		className
 	)}

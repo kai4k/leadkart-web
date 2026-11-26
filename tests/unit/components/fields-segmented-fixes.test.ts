@@ -12,6 +12,8 @@ import * as segmented from '#lib/components/ui/segmented/segmented.ts';
 
 const src = (p: string) => readFileSync(`src/lib/${p}`, 'utf8');
 const words = (s: string) => s.split(/\s+/);
+/** Whole class tokens of a source file: split on whitespace and on the string delimiters around a class list. */
+const classTokens = (s: string) => s.split(/[\s"`,]+/).map((t) => t.replace(/^'|'$/g, ''));
 
 describe('I-F1 the segmented toggle is a clay thumb, never the grey pressed fill', () => {
 	it('the segmented variant carries no bg-muted rule that could out-order material-clay-sm', () => {
@@ -91,9 +93,15 @@ describe('M-F4 / M-F5 / M-F6 focus colour, slider width and the dark range hover
 		expect(src('components/ui/tabs/tabs-trigger.svelte')).not.toContain('ring-ring');
 	});
 	it('the vertical slider track is as thick as the horizontal one', () => {
-		expect(src('components/ui/slider/Slider.svelte')).toContain(
-			"data-[orientation='vertical']:w-1.5"
-		);
+		const tokens = classTokens(src('components/ui/slider/Slider.svelte'));
+		expect(tokens).toContain("data-[orientation='vertical']:h-full");
+		expect(tokens).toContain("data-[orientation='vertical']:w-1.5");
+		expect(tokens).toContain("data-[orientation='vertical']:flex-col");
+	});
+	it('the tab trigger keeps its focus outline colour and its disabled rules as whole tokens', () => {
+		const tokens = classTokens(src('components/ui/tabs/tabs-trigger.svelte'));
+		expect(tokens).toContain('focus-visible:outline-focus');
+		expect(tokens).toContain('disabled:pointer-events-none');
 	});
 	it('the range hover stays on primary-soft in dark mode', () => {
 		expect(src('components/ui/range-calendar/range-calendar-cell.svelte')).not.toContain(
