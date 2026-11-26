@@ -23,7 +23,7 @@ import type {
 	ReplacePermissionOverridesRequest
 } from './types';
 
-const usersKeys = {
+export const usersKeys = {
 	all: queryRoots.users,
 	/** `list()` is the prefix of every status read, so one invalidation reaches Active, Inactive and All. */
 	list: (status?: UserStatusFilter) =>
@@ -81,16 +81,43 @@ export function usersListTruncatedQuery(getStatus: () => UserStatusFilter = () =
 	return createQuery(() => ({ ...usersListOptions(getStatus()), select: (r) => r.truncated }));
 }
 
+function userDetailOptions(id: string) {
+	return {
+		queryKey: usersKeys.detail(id),
+		queryFn: ({ signal }: { signal: AbortSignal }) => api.getUser(id, signal),
+		enabled: Boolean(id)
+	};
+}
+
 /** Single-membership detail — GET /v1/users/{membershipId}. */
 export function userDetailQuery(getId: () => string) {
-	return createQuery(() => {
-		const id = getId();
+	return createQuery(() => userDetailOptions(getId()));
+}
+
+/**
+ * The live copy of the member a sheet was opened on. The sheet's `user` is a snapshot (a list row); this
+ * reads the member's detail while the sheet is open, and every mutation here refreshes that detail, so
+ * the sheet follows them without a reopen. Read fresh on each open (`refetchOnMount: 'always'`): a cached
+ * detail older than the row the sheet opened on must not win. `member` is the detail, and the row until
+ * the read lands.
+ */
+export function memberDetailWhileOpen<Row extends { membership_id: string }>(
+	isOpen: () => boolean,
+	getRow: () => Row | null | undefined
+) {
+	const query = createQuery(() => {
+		const row = getRow();
 		return {
-			queryKey: usersKeys.detail(id),
-			queryFn: ({ signal }) => api.getUser(id, signal),
-			enabled: Boolean(id)
+			...userDetailOptions(isOpen() && row ? row.membership_id : ''),
+			refetchOnMount: 'always' as const
 		};
 	});
+	return {
+		query,
+		get member() {
+			return query.data ?? getRow() ?? null;
+		}
+	};
 }
 
 export function createUserMutation() {
