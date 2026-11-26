@@ -9,17 +9,28 @@ import type { QueryClient } from '@tanstack/svelte-query';
 
 const h = vi.hoisted(() => ({
 	qc: undefined as unknown as QueryClient,
-	capabilities: undefined as unknown
+	capabilities: undefined as unknown,
+	/** The active members Go lists: who the new member may report to. */
+	roster: [] as unknown[]
 }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 	(await import('../helpers/real-mutations.svelte.ts')).withRealMutations(
 		await importOriginal(),
-		() => h.qc
+		() => h.qc,
+		{
+			createQuery: () => ({
+				get data() {
+					return h.roster;
+				},
+				isPending: false
+			})
+		}
 	)
 );
 vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), invalidate: vi.fn() }));
 vi.mock('#lib/api/capabilities-refresh.ts', () => ({ refreshCapabilities: vi.fn() }));
-vi.mock('#lib/features/auth/index.ts', () => ({
+vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
 	session: {
 		get capabilities() {
 			return h.capabilities;
@@ -99,6 +110,72 @@ describe('Add user password hint', () => {
 		const text = document.body.textContent ?? '';
 		expect(text).toContain('At least 9 characters, with a lowercase letter and a digit.');
 		expect(text).not.toContain('At least 12 characters');
+	});
+});
+
+describe('Add user: the optional "Reports to" (ADR 0076 G4d)', () => {
+	const BOSS = '00000000-0000-4000-8000-0000000000b0';
+	const fill = (name: string, value: string) => {
+		const el = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`)!;
+		el.value = value;
+		el.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+	};
+	const fillRequired = () => {
+		fill('email', 'new@example.com');
+		fill('first_name', 'Asha');
+		fill('last_name', 'Rao');
+		fill('password', 'Str0ng-Passw0rd!');
+	};
+	const submit = () => {
+		document.querySelector<HTMLFormElement>('#create-user-form')!.requestSubmit();
+		flushSync();
+	};
+	beforeEach(() => {
+		h.roster = [
+			{
+				membership_id: BOSS,
+				first_name: 'Boss',
+				last_name: 'Person',
+				email: 'b@x.test',
+				status: 'active'
+			}
+		];
+	});
+
+	it('offers the active members, and sends no manager when none is picked', async () => {
+		gw.createUser.mockResolvedValue(null);
+		mountDrawer();
+		const select = document.querySelector<HTMLSelectElement>('select[name="manager_id"]')!;
+		expect([...select.options].map((o) => o.textContent?.trim())).toEqual([
+			'— No manager —',
+			'Boss Person'
+		]);
+		expect(document.querySelector('[name="manager_reason"]')).toBeNull();
+		fillRequired();
+		submit();
+		await vi.waitFor(() => expect(gw.createUser).toHaveBeenCalledTimes(1));
+		const sent = gw.createUser.mock.calls[0]![0] as Record<string, unknown>;
+		// a blank choice: the gateway (tested on its own) leaves it out of the body
+		expect(sent.manager_id || undefined).toBeUndefined();
+		expect(sent.manager_reason || undefined).toBeUndefined();
+	});
+
+	it('a picked manager and the reason travel with the new member', async () => {
+		gw.createUser.mockResolvedValue(null);
+		mountDrawer();
+		const select = document.querySelector<HTMLSelectElement>('select[name="manager_id"]')!;
+		select.value = BOSS;
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		fillRequired();
+		fill('manager_reason', 'Joins the north team');
+		submit();
+		await vi.waitFor(() => expect(gw.createUser).toHaveBeenCalledTimes(1));
+		expect(gw.createUser.mock.calls[0]![0]).toMatchObject({
+			manager_id: BOSS,
+			manager_reason: 'Joins the north team'
+		});
 	});
 });
 

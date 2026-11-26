@@ -49,6 +49,7 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	dashboard: LayoutDashboard,
 	tenants: Building2,
 	persons: UsersRound,
+	platformAudit: ShieldCheck,
 	scope: Building2,
 	scopeProfile: Building2,
 	scopeMembers: Users,

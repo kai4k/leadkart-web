@@ -98,6 +98,24 @@ describe('lead header', () => {
 		flushSync();
 	};
 
+	it('a converted or lost lead can still change hands (Go allows /assign in every stage)', () => {
+		held.set = new Set([P.crmLeadsAssign]);
+		for (const stage of ['converted', 'lost']) {
+			component = mount(LeadDetailHeader, {
+				target,
+				props: {
+					lead: { ...(lead as object), stage } as never,
+					onEdit: () => {},
+					onReassign: () => {}
+				}
+			});
+			flushSync();
+			expect(buttons().join(' '), stage).toMatch(/Reassign/);
+			unmount(component);
+			component = undefined;
+		}
+	});
+
 	it('Reassign needs crm.leads.assign, Edit needs crm.leads.manage', () => {
 		held.set = new Set([P.crmLeadsRead]);
 		render();

@@ -1,0 +1,188 @@
+/**
+ * ADR 0076 L8: moving a leaver's reports. The dialog defaults to the leaver's own manager (Go's effective
+ * manager, by omitting manager_id), asks for a reason, names every report that could not move, and shows a
+ * 422 inline. Deactivation itself is never touched here.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
+import type { QueryClient } from '@tanstack/svelte-query';
+
+const h = vi.hoisted(() => ({
+	qc: undefined as unknown as QueryClient,
+	/** What `GET /users?reports_to=` answers: the leaver's direct reports, any status. */
+	reports: [] as unknown[]
+}));
+vi.mock('@tanstack/svelte-query', async (importOriginal) =>
+	(await import('../helpers/real-mutations.svelte.ts')).withRealMutations(
+		await importOriginal(),
+		() => h.qc,
+		{
+			createQuery: (options: () => { queryKey: readonly unknown[] }) => ({
+				get data() {
+					return options().queryKey[3] && 'reports_to' in (options().queryKey[3] as object)
+						? h.reports
+						: undefined;
+				},
+				isPending: false
+			})
+		}
+	)
+);
+vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), invalidate: vi.fn() }));
+vi.mock('#lib/api/capabilities-refresh.ts', () => ({ refreshCapabilities: vi.fn() }));
+const gw = vi.hoisted(() => ({ transferReports: vi.fn() }));
+vi.mock('#lib/features/users/api.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	...gw
+}));
+vi.mock('#lib/features/users/api', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	...gw
+}));
+
+import { ApiError } from '#lib/api/errors.ts';
+import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { createQueryClient } from '#lib/api/query-client.ts';
+import TransferReportsDialog from '#lib/features/users/components/TransferReportsDialog.svelte';
+import type { UserDto } from '#lib/features/users/types.ts';
+
+const member = (id: string, name: string, over: Partial<UserDto> = {}): UserDto =>
+	({
+		membership_id: id,
+		first_name: name,
+		last_name: 'Test',
+		email: `${id}@x.test`,
+		status: 'active',
+		role_ids: [],
+		reports_to: null,
+		...over
+	}) as unknown as UserDto;
+
+const BOSS = member('00000000-0000-4000-8000-0000000000b0', 'Boss');
+const LEAVER = member('00000000-0000-4000-8000-0000000000a0', 'Leaver', {
+	status: 'inactive',
+	reports_to: BOSS.membership_id
+});
+const R1 = member('00000000-0000-4000-8000-0000000000c1', 'Ravi', {
+	reports_to: LEAVER.membership_id
+});
+const R2 = member('00000000-0000-4000-8000-0000000000c2', 'Sana', {
+	reports_to: LEAVER.membership_id
+});
+const OTHER = member('00000000-0000-4000-8000-0000000000d0', 'Other');
+const ROSTER = [BOSS, LEAVER, R1, R2, OTHER];
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+const onOpenChange = vi.fn();
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	h.reports = [R1, R2];
+	h.qc = createQueryClient();
+	vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target.remove();
+	document.body.innerHTML = '';
+});
+
+function open(extra: Partial<ComponentProps<typeof TransferReportsDialog>> = {}) {
+	const props = reactiveProps<ComponentProps<typeof TransferReportsDialog>>({
+		open: true,
+		onOpenChange,
+		user: LEAVER,
+		roster: ROSTER,
+		...extra
+	});
+	component = mount(TransferReportsDialog, { target, props });
+	flushSync();
+}
+const select = () => document.querySelector<HTMLSelectElement>('select[name="manager"]')!;
+const reason = () => document.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!;
+const type = (el: HTMLTextAreaElement, value: string) => {
+	el.value = value;
+	el.dispatchEvent(new Event('input', { bubbles: true }));
+	flushSync();
+};
+const submit = () => {
+	document.querySelector<HTMLFormElement>('#transfer-reports-form')!.requestSubmit();
+	flushSync();
+};
+
+describe('TransferReportsDialog', () => {
+	it('names how many people report to the leaver and defaults to their own manager', () => {
+		open();
+		expect(document.body.textContent).toContain('2 people report to Leaver Test');
+		expect(select().value).toBe('');
+		const first = select().options[0]!;
+		expect(first.textContent).toContain('Boss Test');
+		// the leaver is not offered as their own reports' new manager
+		expect([...select().options].some((o) => o.value === LEAVER.membership_id)).toBe(false);
+	});
+
+	it('moving to the default sends no manager_id and the typed reason', async () => {
+		gw.transferReports.mockResolvedValue({
+			moved: [R1.membership_id, R2.membership_id],
+			skipped: []
+		});
+		open();
+		type(reason(), 'Left the company');
+		submit();
+		await vi.waitFor(() => expect(gw.transferReports).toHaveBeenCalledTimes(1));
+		expect(gw.transferReports).toHaveBeenCalledWith(LEAVER.membership_id, {
+			manager_id: undefined,
+			reason: 'Left the company'
+		});
+		await vi.waitFor(() => expect(document.body.textContent).toContain('2 reports moved'));
+	});
+
+	it('a chosen manager is sent', async () => {
+		gw.transferReports.mockResolvedValue({ moved: [R1.membership_id], skipped: [] });
+		open();
+		select().value = OTHER.membership_id;
+		select().dispatchEvent(new Event('change', { bubbles: true }));
+		type(reason(), 'Team reshuffle');
+		submit();
+		await vi.waitFor(() => expect(gw.transferReports).toHaveBeenCalled());
+		expect(gw.transferReports.mock.calls[0]![1]).toEqual({
+			manager_id: OTHER.membership_id,
+			reason: 'Team reshuffle'
+		});
+	});
+
+	it('names every report that stayed, and why', async () => {
+		gw.transferReports.mockResolvedValue({
+			moved: [R1.membership_id],
+			skipped: [{ user_id: R2.membership_id, code: 'manager_not_eligible' }]
+		});
+		open();
+		type(reason(), 'Left');
+		submit();
+		await vi.waitFor(() =>
+			expect(document.body.textContent).toContain('1 report moved, 1 could not be moved')
+		);
+		expect(document.body.textContent).toContain('Sana Test');
+		expect(document.body.textContent).toContain('not more senior');
+	});
+
+	it('a 422 is shown inline and nothing is claimed moved', async () => {
+		gw.transferReports.mockRejectedValue(
+			ApiError.fromResponse(new Response(null, { status: 422 }), { error: 'manager_not_eligible' })
+		);
+		open();
+		type(reason(), 'Left');
+		submit();
+		await vi.waitFor(() => expect(document.body.textContent).toContain('64 levels'));
+		expect(document.body.textContent).not.toContain('moved');
+	});
+
+	it('a reason is required before anything is sent', () => {
+		open();
+		submit();
+		expect(gw.transferReports).not.toHaveBeenCalled();
+	});
+});

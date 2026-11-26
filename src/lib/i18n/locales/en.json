@@ -132,6 +132,7 @@
 	},
 	"common": {
 		"loading": "Loading…",
+		"typeAName": "Type a name…",
 		"cancel": "Cancel",
 		"save": "Save",
 		"close": "Close",
@@ -330,6 +331,7 @@
 			"dashboard": "Dashboard",
 			"tenants": "Tenants",
 			"persons": "People",
+			"platformAudit": "Platform access",
 			"scopeProfile": "Profile",
 			"scopeMembers": "Members",
 			"scopeRoles": "Roles",
@@ -386,6 +388,7 @@
 			"tenant_scope_read_only": "Read-only while acting in a tenant. Exit the tenant context to make this change.",
 			"tenant_scope_forbidden": "You don't have permission to act in another tenant.",
 			"tenant_scope_conflict": "This action targets a different tenant than the one you are acting in. Exit the tenant context and try again.",
+			"tenant_scope_reason_required": "Give a reason for entering this company: at most 500 characters, in plain letters, numbers and punctuation.",
 			"tenant_not_active": "This tenant is not active. Changes are disabled.",
 			"tenant_suspended": "Your company's account is suspended. Contact support.",
 			"admin_tier_required": "Only the Company Owner and Administrators can do this.",
@@ -413,7 +416,21 @@
 			"owner_protected": "An owner's administrator access can't be removed.",
 			"person_memberships_changing": "This person's memberships are changing right now. Try again in a moment.",
 			"member_roles_inconsistent": "This member's roles need attention from support before they can be changed.",
-			"manager_not_eligible": "This person can't be set as the manager.",
+			"manager_not_eligible": "This person can't be set as the manager. They must be an active, more senior member, and a reporting line can be at most 64 levels deep.",
+			"assignee_not_eligible": "That person can't take this work. They must be an active member within your team.",
+			"reason_too_long": "The reason is too long. Keep it to 500 characters.",
+			"reason_invalid_characters": "The reason has characters that can't be saved. Use plain text.",
+			"manager_reason_too_long": "The reason is too long. Keep it to 500 characters.",
+			"manager_reason_invalid_characters": "The reason has characters that can't be saved. Use plain text.",
+			"lead_not_found": "This lead isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
+			"reminder_not_found": "This reminder isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
+			"reason_required": "Give a reason: it is kept on the record.",
+			"same_assignee": "Pick a different person: the work is already with them.",
+			"invalid_page_size": "That page size isn't allowed. Reload the page.",
+			"quotation_not_found": "This quotation isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
+			"order_not_found": "This order isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
+			"consignment_note_not_found": "This consignment note isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
+			"work_item_not_found": "This task isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"role_in_use": "People still hold this role. Remove it from them first.",
 			"role_name_taken": "A role with this name already exists.",
 			"schedule_class_name_taken": "A drug schedule class with this name already exists.",
@@ -683,6 +700,10 @@
 			"description": "Operator-side tenant management.",
 			"opening": "Opening {name}…"
 		},
+		"platformAudit": {
+			"title": "Platform access",
+			"description": "What LeadKart staff did inside companies, and the reason they gave."
+		},
 		"platformUsers": {
 			"searchSlow": {
 				"title": "The search took too long",
@@ -695,6 +716,12 @@
 			"title": "Reporting hierarchy",
 			"crumb": "Hierarchy",
 			"description": "Who reports to whom. Each member can have at most one manager — the line of authority used for task visibility and management chains."
+		},
+		"handover": {
+			"title": "Hand over work",
+			"crumb": "Hand over work",
+			"description": "A member who has left keeps their leads and open tasks until you reassign them. Their history stays with each one.",
+			"noAccess": "Handing over work needs permission to view and to reassign leads or tasks. Ask an administrator."
 		},
 		"roleNew": {
 			"title": "Create role",
@@ -748,7 +775,8 @@
 				"statutory": "Statutory IDs",
 				"contact": "Contact",
 				"security": "Security",
-				"preferences": "Preferences"
+				"preferences": "Preferences",
+				"activity": "Activity"
 			}
 		},
 		"scope": {
@@ -814,6 +842,11 @@
 			"notFound": "This user is no longer available.",
 			"conflict": "This user is already deactivated."
 		},
+		"cancelReminder": {
+			"failed": "Could not cancel this reminder. Please try again.",
+			"forbidden": "You don't have permission to cancel this reminder.",
+			"notFound": "This reminder isn't in your view any more. It may have been moved or already closed."
+		},
 		"deleteRole": {
 			"failed": "Could not delete this role. Please try again.",
 			"forbidden": "You don't have permission to delete roles.",
@@ -821,6 +854,26 @@
 			"conflict": "People still hold this role. Remove it from them first.",
 			"holders": "{count, plural, one {# person holds} other {# people hold}} this role.",
 			"holdersNamed": "{count, plural, one {# person holds} other {# people hold}} this role: {names}{more, plural, =0 {} other { and # more}}."
+		}
+	},
+	"enterScope": {
+		"title": "Enter {name}",
+		"description": "LeadKart staff give a reason before working inside a company. It is recorded with every request you make there.",
+		"submit": "Enter company",
+		"purposeLabel": "Reason",
+		"purposePlaceholder": "Pick a reason",
+		"noteLabel": "Details",
+		"noteHint": "Optional for most reasons: a ticket number or what you are checking.",
+		"purpose": {
+			"support": "Customer support request",
+			"onboarding": "Onboarding or setup help",
+			"data": "Data correction",
+			"investigation": "Investigating a reported problem",
+			"other": "Other"
+		},
+		"errors": {
+			"noteRequired": "Describe the reason.",
+			"characters": "Use plain letters, numbers and punctuation only."
 		}
 	}
 }

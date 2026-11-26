@@ -50,7 +50,7 @@
 			q: { type: 'string', label: 'Search' },
 			stage: { type: 'string[]', label: 'Stage' },
 			temperature: { type: 'string[]', label: 'Temperature' },
-			owner_membership_id: { type: 'string', label: 'Owner' },
+			assignee: { type: 'string', label: 'Owner' },
 			state: { type: 'string', label: 'State' },
 			pin_code: { type: 'string', label: 'PIN code' },
 			business_type: { type: 'string', label: 'Business type' },
@@ -78,7 +78,7 @@
 		{
 			id: 'mine',
 			label: 'My leads',
-			filters: { owner_membership_id: callerMembershipId || undefined }
+			filters: { assignee: callerMembershipId || undefined }
 		},
 		{
 			id: 'overdue',
@@ -112,7 +112,7 @@
 			q: f.q || undefined,
 			stage: (f.stage as LeadStage[] | undefined) ?? undefined,
 			temperature: (f.temperature as LeadTemperature[] | undefined) ?? undefined,
-			owner_membership_id: f.owner_membership_id || undefined,
+			assignee: f.assignee || undefined,
 			state: f.state || undefined,
 			pin_code: f.pin_code || undefined,
 			business_type: (f.business_type as ListLeadsParams['business_type']) ?? undefined,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { endpoints } from '#lib/api/generated/openapi-zod.ts';
 import {
 	SPEC_OVERRIDES,
 	UNVALIDATED_PATHS,
@@ -340,6 +341,67 @@ describe('fake builders send what Go sends', () => {
 		])
 			expect(t, k).not.toHaveProperty(k);
 		expect(fakeTenantDto({ gst_number: '27AAAPL1234C1Z1' }).gst_number).toBe('27AAAPL1234C1Z1');
+	});
+});
+
+// ADR 0076 Phase A routes, validated against the generated contract.
+describe('ADR 0076 routes', () => {
+	const ROW = {
+		id: '00000000-0000-4000-8000-0000000000a1',
+		kind: 'read',
+		operator_person_id: '00000000-0000-4000-8000-0000000000b1',
+		tenant_id: '00000000-0000-4000-8000-0000000000c1',
+		method: 'GET',
+		route: 'GET /api/v1/users/{userId}',
+		status: 200,
+		reason: 'Support ticket',
+		occurred_at: '2026-11-26T09:00:00Z',
+		duration_ms: 4
+	};
+	const audit = (body: unknown, status = 200) =>
+		fx({ method: 'GET', path: '/api/v1/platform/audit/access', status, body });
+	const transfer = (body: unknown, status = 200) =>
+		fx({ method: 'POST', path: '/api/v1/users/m1/reports/transfer', status, body });
+
+	it('accepts what Go documents for the platform-access trail', () => {
+		expect(validateFixture(audit({ entries: [ROW], has_more: false }))).toBeNull();
+	});
+	it('refuses a trail row without its reason (Go always sends one)', () => {
+		const { reason: _r, ...bad } = ROW;
+		expect(validateFixture(audit({ entries: [bad], has_more: false }))).not.toBeNull();
+	});
+	it('accepts the reports-transfer answer and refuses an unknown skipped code', () => {
+		expect(
+			validateFixture(
+				transfer({
+					moved: [ROW.id],
+					skipped: [{ user_id: ROW.tenant_id, code: 'insufficient_rank' }]
+				})
+			)
+		).toBeNull();
+		expect(
+			validateFixture(
+				transfer({ moved: [], skipped: [{ user_id: ROW.tenant_id, code: 'made_up' }] })
+			)
+		).not.toBeNull();
+	});
+	it('still refuses a route nobody documents', () => {
+		expect(
+			validateFixture(
+				fx({ method: 'GET', path: '/api/v1/platform/audit/other', status: 200, body: {} })
+			)
+		).toContain('not a route');
+	});
+	it('the generated contract carries the ADR 0076 routes (no hand-copied list)', () => {
+		for (const [method, path] of [
+			['get', '/api/v1/platform/audit/access'],
+			['post', '/api/v1/users/{userId}/reports/transfer']
+		]) {
+			expect(
+				endpoints.some((g) => g.method === method && g.path.replace(/:(\w+)/g, '{$1}') === path),
+				`${method} ${path}`
+			).toBe(true);
+		}
 	});
 });
 

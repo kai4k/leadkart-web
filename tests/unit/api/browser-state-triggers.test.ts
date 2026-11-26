@@ -65,10 +65,12 @@ describe('browser state clearing triggers (the worker stores nothing private: no
 	});
 
 	it('scope enter goes through the one API client and surfaces a failure', async () => {
-		await expect(enterScope({ slug: 'acme' })).resolves.toBe(CHANGED.scope_context);
-		expect(apiPost).toHaveBeenCalledWith('/operator/scope', { slug: 'acme' }, expect.anything());
+		const req = { slug: 'acme', reason: 'Customer support request' };
+		await expect(enterScope(req)).resolves.toBe(CHANGED.scope_context);
+		// the reason travels in the POST body (never the URL): the BFF signs it into the scope cookie
+		expect(apiPost).toHaveBeenCalledWith('/operator/scope', req, expect.anything());
 		apiPost.mockRejectedValueOnce(new Error('not found'));
-		await expect(enterScope({ slug: 'nope' })).rejects.toBeInstanceOf(Error);
+		await expect(enterScope({ ...req, slug: 'nope' })).rejects.toBeInstanceOf(Error);
 	});
 
 	it('logout leaves even when the request fails', async () => {

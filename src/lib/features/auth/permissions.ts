@@ -26,6 +26,8 @@ export const P = {
 	platformRolesManage: 'platform.roles.manage',
 	platformImpersonationManage: 'platform.impersonation.manage',
 	platformMarketplacePurchase: 'platform.marketplace.purchase',
+	/** The platform-access trail (what LeadKart staff did inside companies). Platform-reserved. */
+	platformAuditView: 'platform.audit.view',
 
 	// Tenants (tenant-lifecycle names are platform-reserved: Go never implies them).
 	identityTenantsView: 'identity.tenants.view',
@@ -56,6 +58,8 @@ export const P = {
 	crmLeadsRead: 'crm.leads.read',
 	crmLeadsReadTeam: 'crm.leads.read_team',
 	crmLeadsReadAll: 'crm.leads.read_all',
+	/** The unassigned pool: leads with no assignee (ADR 0076 V5). Widens `crm.leads.read` only. */
+	crmLeadsReadUnassigned: 'crm.leads.read_unassigned',
 	crmLeadsAssign: 'crm.leads.assign',
 	crmLeadsManage: 'crm.leads.manage',
 
@@ -84,6 +88,7 @@ export const P = {
 
 	// Tasks.
 	tasksRead: 'tasks.work_items.read',
+	tasksReadTeam: 'tasks.work_items.read_team',
 	tasksReadAll: 'tasks.work_items.read_all',
 	tasksManage: 'tasks.work_items.manage',
 	tasksReassign: 'tasks.work_items.reassign',
@@ -190,6 +195,12 @@ export const ACTION = {
 	leadManage: [P.crmLeadsManage],
 	/** Reassign a lead. */
 	leadAssign: [P.crmLeadsAssign],
+	/** Read leads (the handover page lists a leaver's before moving them). */
+	leadRead: [P.crmLeadsRead],
+	/** Reassign tasks (one, bulk, handover). */
+	taskReassign: [P.tasksReassign],
+	/** Read tasks (the handover page lists a leaver's before moving them). */
+	taskRead: [P.tasksRead],
 	/** Revise / approve / reject a quotation. */
 	quotationManage: [P.ordersQuotationsManage],
 	/** Confirm, pack, invoice, cancel, complete, credit notes. */

@@ -124,8 +124,11 @@ describe.skipIf(!haveGo)('the persona builder equals Go at the pinned commit', (
 		const body = src.slice(src.indexOf('func DefaultRoleCatalog'));
 
 		const bundles = new Map<string, string[]>();
-		for (const m of body.matchAll(/\b(\w+) := \[\]string\{([^}]*)\}/g)) {
-			bundles.set(m[1]!, names(m[2]!, paths, bundles));
+		// `x := []string{...}` and the one-line `x := slices.Concat(otherBundle, []string{...})`
+		for (const m of body.matchAll(
+			/\b(\w+) := (?:\[\]string\{([^}]*)\}|slices\.Concat\(([^\n]*)\))/g
+		)) {
+			bundles.set(m[1]!, names((m[2] ?? m[3])!, paths, bundles));
 		}
 
 		// The post-loop is code, not data: if it changes, the persona's copy of it must be revisited.
@@ -150,7 +153,7 @@ describe.skipIf(!haveGo)('the persona builder equals Go at the pinned commit', (
 			go.set(name, { level, grants: sorted(grants) });
 		}
 
-		expect(go.size).toBe(14);
+		expect(go.size).toBe(16);
 		expect(sorted(Object.keys(SEEDED))).toEqual(sorted(go.keys()));
 		for (const [name, expected] of go) {
 			expect(SEEDED[name]!.level, `${name} level`).toBe(expected.level);

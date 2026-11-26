@@ -1,11 +1,19 @@
 /**
  * Operator-scope BFF endpoint.
  *
- *   POST   /api/operator/scope  { slug }   → resolve slug→UUID server-side,
- *                                            store {id, slug, display_name}
- *                                            in httpOnly cookie. Returns 200
+ *   POST   /api/operator/scope  { slug, reason? }
+ *                                          → resolve slug→UUID server-side, store
+ *                                            {id, slug, display_name} and the reason in the
+ *                                            signed httpOnly cookie. Returns 200
  *                                            `{ scope_context }`: the fingerprint of the context
- *                                            the cookie now names.
+ *                                            the cookie now names. Another company needs a reason:
+ *                                            a missing or unusable one is 400
+ *                                            `tenant_scope_reason_required` with
+ *                                            `errors.reason: [required|too_long|invalid_characters]`
+ *                                            (ADR 0076 P3), before any Go call when the slug is not
+ *                                            the caller's own. The caller's own company (its id,
+ *                                            from capabilities, equals the resolved id) needs none
+ *                                            and keeps none: Go asks no reason there.
  *   DELETE /api/operator/scope             → clear cookie. Returns 200 `{ scope_context }` (the
  *                                            fingerprint of "no context"). Needs the page's context
  *                                            fingerprint like every proxied call (409 scope_changed).
@@ -14,9 +22,10 @@
  * context its own change is expected to commit, so a commit of any OTHER value is recognised as
  * somebody else's change.
  *
- * No tenant identifier ever appears in the URL. Subsequent API calls
- * under /api/* automatically receive X-Tenant-Id from the cookie via
- * the catch-all proxy.
+ * No tenant identifier and no reason ever appears in the URL. Subsequent API calls
+ * under /api/* automatically receive X-Tenant-Id and (for another company)
+ * X-Tenant-Scope-Reason from the cookie via the catch-all proxy. The reason is never
+ * logged here (Go records it).
  *
  * CSRF: enforced (double-submit cookie pattern, same shape as the
  * /api/[...path] proxy).
@@ -32,9 +41,15 @@ import { z } from 'zod';
 import { SESSION_EXPIRED_CODE, SESSION_RENEWAL_FAILED_MESSAGE } from '#lib/api/errors.ts';
 import { SCOPE_CHANGED_CODE, SCOPE_CHANGED_MESSAGE } from '#lib/api/scope-header.ts';
 import {
+	checkScopeReason,
+	SCOPE_REASON_REQUIRED_CODE,
+	type ScopeReasonProblem
+} from '#lib/api/scope-reason.ts';
+import {
 	setOperatorScope,
 	clearOperatorScope,
 	readOperatorScope,
+	sameTenant,
 	scopeFingerprint
 } from '#lib/server/scope.ts';
 import { pageShowsCurrentContext } from '#lib/server/scope-context.ts';
@@ -51,6 +66,23 @@ const changed = (cookies: Cookies): Response =>
 
 const sessionExpired = (): Response =>
 	jsonError(401, SESSION_EXPIRED_CODE, 'Your session has expired');
+
+/** 400 for a reason the BFF (or Go) refuses: Go's code, and the field code the enter dialog shows. */
+const reasonRefused = (problem: ScopeReasonProblem): Response =>
+	jsonError(
+		400,
+		SCOPE_REASON_REQUIRED_CODE,
+		'A reason of 1 to 500 printable characters is required to enter another company',
+		{ reason: [problem] }
+	);
+
+const goErrorSchema = z.object({ error: z.string() });
+
+/** The `error` code of a refused Go answer, or undefined. Read once and never logged. */
+async function upstreamErrorCode(resp: Response): Promise<string | undefined> {
+	const parsed = goErrorSchema.safeParse(await resp.json().catch(() => null));
+	return parsed.success ? parsed.data.error : undefined;
+}
 
 const tenantLookupSchema = z.object({
 	tenants: z
@@ -79,14 +111,24 @@ export async function POST(event: RequestEvent): Promise<Response> {
 		return jsonError(403, 'forbidden', 'Tenant scope requires platform access');
 	}
 
-	let body: { slug?: string };
+	let body: { slug?: unknown; reason?: unknown };
 	try {
 		body = await event.request.json();
 	} catch {
 		return jsonError(400, 'invalid_body', 'Request body must be JSON');
 	}
+	if (typeof body !== 'object' || body === null) {
+		return jsonError(400, 'invalid_body', 'Request body must be JSON');
+	}
 	const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
 	if (!slug) return jsonError(400, 'missing_slug', 'A tenant slug is required');
+	// ADR 0076 P3 as Go applies it (authn/tenant_scope.go): a reason is needed to enter a company
+	// other than the caller's own. "Own" is Go's answer about the signed-in caller (capabilities,
+	// read above with the verified token), never anything in this request. Slugs are unique, so a
+	// slug other than the caller's own names another company: a refused reason is answered before
+	// Go is called, costs nothing upstream and sets no cookie.
+	const reason = checkScopeReason(body.reason);
+	if (!reason.ok && slug !== capabilities.tenant_slug) return reasonRefused(reason.problem);
 
 	// Canonical slug lookup per backend ADR 0052 — Stripe-style filter
 	// query returning ListTenantsResponse. Slug uniqueness is a DB
@@ -106,6 +148,11 @@ export async function POST(event: RequestEvent): Promise<Response> {
 		// that is "no access", not a failed lookup, and no scope cookie is set.
 		if (resp.status === 403) {
 			return jsonError(403, 'forbidden', 'Tenant scope requires platform access');
+		}
+		// The lookup is unscoped, so Go should never ask it for a reason; if it does, the answer is
+		// the same as the BFF's own (the operator is asked again), never a failed lookup.
+		if (resp.status === 400 && (await upstreamErrorCode(resp)) === SCOPE_REASON_REQUIRED_CODE) {
+			return reasonRefused('required');
 		}
 		if (!resp.ok) return jsonError(502, 'tenant_lookup_failed', 'Tenant lookup failed');
 		const payload = tenantLookupSchema.safeParse(await resp.json());
@@ -127,12 +174,24 @@ export async function POST(event: RequestEvent): Promise<Response> {
 		return jsonError(404, 'tenant_not_found', 'Tenant not found');
 	}
 
+	// Own is decided by id, as Go decides it: the tenant the slug resolved to against the caller's
+	// tenant. The own company keeps no reason (null), so none is ever sent; any other company needs one.
+	let signedReason: string | null = null;
+	if (!sameTenant(tenant.id, capabilities.tenant_id)) {
+		if (!reason.ok) return reasonRefused(reason.problem);
+		signedReason = reason.reason;
+	}
+
 	try {
-		setOperatorScope(event.cookies, {
-			id: tenant.id,
-			slug: tenant.slug,
-			display_name: tenant.display_name
-		});
+		setOperatorScope(
+			event.cookies,
+			{
+				id: tenant.id,
+				slug: tenant.slug,
+				display_name: tenant.display_name
+			},
+			signedReason
+		);
 	} catch (err) {
 		// Go returned a tenant that fails the scope schema (id not a UUID, or an
 		// over-long slug / display_name) — refuse to sign it. Paths only.

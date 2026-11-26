@@ -9,4 +9,4 @@
  * `#lib/features/operator/index.ts`.
  */
 export { platformStatsQuery } from './dashboard/queries.ts';
-export { enterScopeMutation } from './scope';
+export { EnterScopeDialog } from './scope';

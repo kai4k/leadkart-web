@@ -4,6 +4,18 @@
  * NEVER appear in the URL bar; they live in this httpOnly cookie and
  * are injected as the X-Tenant-Id header on every BFF→Go request.
  *
+ * The cookie also carries the reason the operator gave for entering (ADR 0076 P3), sent as
+ * X-Tenant-Scope-Reason beside X-Tenant-Id: Go refuses a foreign X-Tenant-Id without it (400
+ * `tenant_scope_reason_required`) and records it with every request. Like the tenant, it is
+ * written only here, from a value the scope endpoint checked, and trusted only when the
+ * signature verifies; it is kept BESIDE the scope (`ScopeReading.reason`), never inside the
+ * `OperatorScope` that page data is built from.
+ *
+ * Go asks for the reason only for a company other than the caller's own (`sameID(id,
+ * claims.TenantID)` in authn/tenant_scope.go). The caller's own company is therefore entered with
+ * no reason: the payload's `reason` is `null`, no header is sent, and such a payload is valid only
+ * while the caller's access token names that same company (checked when signed and on every read).
+ *
  * Pattern reference: Stripe "Test Mode" toggle, Linear "Workspace
  * switcher", GitHub Enterprise "Switch enterprise" — the active scope
  * is server-side context, not URL state.
@@ -12,7 +24,8 @@
 import { createHmac } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
 import { z } from 'zod';
-import { decodeJwtPrincipal } from '../api/jwt.ts';
+import { decodeJwtPrincipal, type JwtPrincipalClaims } from '../api/jwt.ts';
+import { checkScopeReason } from '../api/scope-reason.ts';
 import { config, isProd } from './config.ts';
 import { ACCESS_COOKIE } from './cookies.ts';
 import { timingSafeEqualString } from './csrf.ts';
@@ -28,13 +41,41 @@ const scopeSchema = z.object({
 });
 
 /**
- * The signed payload: the scope, its expiry (unix seconds) and `pid`, the person who entered the
- * context. A cookie written before `pid` existed fails this schema, so it reads as `invalid`
- * (fail closed) and never as a valid context.
+ * A reason as signed: exactly what `checkScopeReason` returns (trimmed, 1 to 500 printable ASCII).
+ * Re-checked on every read because it becomes a header value: a payload whose reason is anything
+ * else (padded, blank, a line break) was never written here, and reads as `invalid`.
  */
-const payloadSchema = scopeSchema.extend({ exp: z.number().int(), pid: z.string().min(1) });
+const signedReasonSchema = z.string().refine((value) => {
+	const check = checkScopeReason(value);
+	return check.ok && check.reason === value;
+});
+
+/**
+ * The signed payload: the scope, its expiry (unix seconds), `pid` (the person who entered the
+ * context) and `reason` (why they entered; `null` for the caller's own company, which Go asks no
+ * reason for). A cookie written before `pid` or `reason` existed fails this schema (an absent
+ * `reason` is not `null`), so it reads as `invalid` (fail closed) and never as a valid context.
+ */
+const payloadSchema = scopeSchema.extend({
+	exp: z.number().int(),
+	pid: z.string().min(1),
+	reason: z.union([signedReasonSchema, z.null()])
+});
 
 export type OperatorScope = z.infer<typeof scopeSchema>;
+
+const tenantIdSchema = z.string().uuid();
+
+/**
+ * Go's `sameID`: both are UUIDs and equal as values, in any case. Stricter than Go on spelling (the
+ * hyphenated form only): a spelling Go would also accept reads here as "not the same", which asks
+ * for a reason rather than skipping one.
+ */
+export function sameTenant(a: string | undefined, b: string | undefined): boolean {
+	if (a === undefined || b === undefined) return false;
+	if (!tenantIdSchema.safeParse(a).success || !tenantIdSchema.safeParse(b).success) return false;
+	return a.toLowerCase() === b.toLowerCase();
+}
 
 /** Signed lifetime of a scope. */
 export const SCOPE_TTL_SECONDS = 8 * 3600;
@@ -55,7 +96,8 @@ export const SCOPE_COOKIE_MAX_AGE_SECONDS = SCOPE_TTL_SECONDS + 3600;
  */
 export type ScopeReading =
 	| { state: 'none' }
-	| { state: 'valid'; scope: OperatorScope }
+	/** `reason` null: the caller's own company, sent with no X-Tenant-Scope-Reason. */
+	| { state: 'valid'; scope: OperatorScope; reason: string | null }
 	| { state: 'invalid' };
 
 /**
@@ -71,29 +113,55 @@ function sign(payload: string): string {
 	return mac(`scope-cookie:${payload}`);
 }
 
+/** The access cookie's claims, or null without a readable one. */
+function callerClaims(cookies: Cookies): JwtPrincipalClaims | null {
+	const access = cookies.get(ACCESS_COOKIE());
+	if (!access) return null;
+	try {
+		return decodeJwtPrincipal(access);
+	} catch {
+		return null;
+	}
+}
+
 /**
  * The person the access cookie belongs to (its `sub`), or null without a readable one. The scope
  * cookie is bound to this person: it is read back only for the same person, so a copy replayed
  * from another account's browser (or one left behind by a previous sign-in) is never a context.
  */
 function callerPersonId(cookies: Cookies): string | null {
-	const access = cookies.get(ACCESS_COOKIE());
-	if (!access) return null;
-	try {
-		return decodeJwtPrincipal(access).personId || null;
-	} catch {
-		return null;
-	}
+	return callerClaims(cookies)?.personId || null;
 }
 
-/** Signs the caller's context into the cookie. Throws when there is no signed-in caller to bind it to. */
-export function setOperatorScope(cookies: Cookies, scope: OperatorScope): void {
-	const pid = callerPersonId(cookies);
+/**
+ * Signs the caller's context and the reason they gave into the cookie. `reason` null is the caller's
+ * own company (Go asks no reason there). Throws (writing nothing) when there is no signed-in caller
+ * to bind it to, when the reason fails `checkScopeReason`, or when it is null for a company the
+ * caller's access token does not name (the scope endpoint decides both first and answers 400; this
+ * is the last line, not the user's message).
+ */
+export function setOperatorScope(
+	cookies: Cookies,
+	scope: OperatorScope,
+	reason: string | null
+): void {
+	const caller = callerClaims(cookies);
+	const pid = caller?.personId || null;
 	if (pid === null) throw new Error('operator scope needs a signed-in caller to bind to');
+	let signedReason: string | null = null;
+	if (reason === null) {
+		if (!sameTenant(scope.id, caller?.tenantId)) {
+			throw new Error("only the caller's own company is entered without a reason");
+		}
+	} else {
+		const checked = checkScopeReason(reason);
+		if (!checked.ok) throw new Error('operator scope needs a valid reason');
+		signedReason = checked.reason;
+	}
 	const exp = Math.floor(Date.now() / 1000) + SCOPE_TTL_SECONDS;
-	const payload = Buffer.from(JSON.stringify({ ...scopeSchema.parse(scope), exp, pid })).toString(
-		'base64url'
-	);
+	const payload = Buffer.from(
+		JSON.stringify({ ...scopeSchema.parse(scope), exp, pid, reason: signedReason })
+	).toString('base64url');
 	cookies.set(OP_TENANT_COOKIE, `${payload}.${sign(payload)}`, {
 		path: '/',
 		httpOnly: true,
@@ -107,7 +175,9 @@ export function setOperatorScope(cookies: Cookies, scope: OperatorScope): void {
  * httpOnly does not stop a user from writing their own cookie, so the
  * value is only trusted when its HMAC verifies and it has not expired.
  * The id is UUID-checked because it is sent as `X-Tenant-Id` and placed
- * in upstream URL paths.
+ * in upstream URL paths; the reason is re-checked because it is sent as
+ * `X-Tenant-Scope-Reason`. A payload with no reason (null) is valid only while the caller's access
+ * token names that company: once it names another (a different sign-in), it is `invalid`.
  */
 export function readOperatorScope(cookies: Cookies): ScopeReading {
 	const raw = cookies.get(OP_TENANT_COOKIE);
@@ -123,12 +193,13 @@ export function readOperatorScope(cookies: Cookies): ScopeReading {
 		if (!parsed.success || parsed.data.exp < Math.floor(Date.now() / 1000)) {
 			return { state: 'invalid' };
 		}
-		const caller = callerPersonId(cookies);
-		if (caller === null || !timingSafeEqualString(parsed.data.pid, caller)) {
+		const caller = callerClaims(cookies);
+		if (!caller?.personId || !timingSafeEqualString(parsed.data.pid, caller.personId)) {
 			return { state: 'invalid' };
 		}
-		const { id, slug, display_name } = parsed.data;
-		return { state: 'valid', scope: { id, slug, display_name } };
+		const { id, slug, display_name, reason } = parsed.data;
+		if (reason === null && !sameTenant(id, caller.tenantId)) return { state: 'invalid' };
+		return { state: 'valid', scope: { id, slug, display_name }, reason };
 	} catch {
 		return { state: 'invalid' };
 	}

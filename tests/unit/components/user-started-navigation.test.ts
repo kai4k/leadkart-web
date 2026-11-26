@@ -39,8 +39,9 @@ const scope = vi.hoisted(() => ({
 	enter: undefined as unknown as () => void,
 	exit: undefined as unknown as () => void
 }));
-vi.mock('#lib/features/operator/index.ts', () => ({
-	enterScopeMutation: () => ({ mutate: () => scope.enter() })
+vi.mock('#lib/features/operator/index.ts', async () => ({
+	// entering asks for a reason first (ADR 0076 P3): the palette opens the dialog, which enters
+	EnterScopeDialog: (await import('../stubs/EnterScopeDialogStub.svelte')).default
 }));
 vi.mock('#lib/features/operator/scope/index.ts', () => ({
 	exitScopeMutation: () => ({ mutate: () => scope.exit(), isPending: false })
@@ -196,17 +197,22 @@ describe('entering or leaving a company moves the page: a user action, asked abo
 		expect(scope.exit).toHaveBeenCalledOnce();
 	});
 
-	it('the palette tenant hit: dirty and declined leaves the scope alone; clean enters', async () => {
-		await openPalette();
+	it('the palette tenant hit: dirty and declined leaves the scope alone; clean asks for the reason, and the palette closes', async () => {
+		const { onOpenChange } = await openPalette();
 		const hit = tenantHit();
 		expect(hit, 'the tenant hit').not.toBeNull();
+		const reasonDialog = () => document.querySelector('[data-testid="enter-scope-dialog"]');
 		dirty = true;
 		hit!.click();
+		flushSync();
 		expect(ask).toHaveBeenCalledTimes(1);
-		expect(scope.enter).not.toHaveBeenCalled();
+		expect(reasonDialog()).toBeNull();
+		expect(onOpenChange).not.toHaveBeenCalledWith(false);
 		dirty = false;
 		hit!.click();
-		expect(scope.enter).toHaveBeenCalledOnce();
+		flushSync();
+		expect(reasonDialog()?.getAttribute('data-slug')).toBe('acme');
+		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});
 });
 

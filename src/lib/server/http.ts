@@ -1,9 +1,20 @@
 import { isHttpError } from '@sveltejs/kit';
 import { upstreamStatus } from './proxy.ts';
 
-/** Shared JSON error response for BFF route handlers: `{ error, message }`, never cached. */
-export function jsonError(status: number, error: string, message: string): Response {
-	return Response.json({ error, message }, { status, headers: { 'cache-control': 'no-store' } });
+/**
+ * Shared JSON error response for BFF route handlers: `{ error, message }`, never cached. `errors` is
+ * Go's per-field shape (`{ field: [code] }`) for a refused input the form shows on its field.
+ */
+export function jsonError(
+	status: number,
+	error: string,
+	message: string,
+	errors?: Record<string, string[]>
+): Response {
+	return Response.json(errors ? { error, message, errors } : { error, message }, {
+		status,
+		headers: { 'cache-control': 'no-store' }
+	});
 }
 
 /**

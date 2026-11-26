@@ -5,7 +5,7 @@
 	import { Alert, Badge, Button, Card, CopyButton, Skeleton } from '#lib/components/ui/index.ts';
 	import { IdChip, IdentityCell, type DataTableColumn } from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
-	import { enterScopeMutation } from '#lib/features/operator/scope/index.ts';
+	import { EnterScopeDialog, type EnterScopeTarget } from '#lib/features/operator/scope/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { ArrowRight, Pause, Play, Icon } from '#lib/icons/index.ts';
 	import { tenantsListQuery } from '../../tenants';
@@ -51,20 +51,21 @@
 
 	const canManage = $derived(session.can(P.platformUsersManage));
 
-	const enterMutation = enterScopeMutation();
+	const enterDialog = createDialogState<EnterScopeTarget>();
 
 	function liftSuspension(id: string) {
 		liftMutation.mutate(id);
 	}
 	/**
-	 * Open a tenant the person belongs to. The tenant's slug goes to the scope POST (the BFF resolves it and
-	 * sets the scope cookie), never into the URL bar.
+	 * Open a tenant the person belongs to: the reason dialog first (ADR 0076 P3). The tenant's slug and the
+	 * reason go to the scope POST (the BFF resolves the slug and signs both into the scope cookie), never
+	 * into the URL bar.
 	 */
-	function openTenant(slug: string) {
+	function openTenant(tenant: TenantSummary) {
 		// a scope change resets everything mounted: unsaved work is asked about first
 		if (!confirmLeave()) return;
 		// not-a-guard: opens a tenant from a membership row; capabilities only hide manage actions
-		enterMutation.mutate({ slug });
+		enterDialog.show(tenant);
 	}
 
 	const membershipColumns: DataTableColumn<UserDto>[] = [
@@ -116,8 +117,7 @@
 		<Button
 			variant="ghost"
 			size="sm"
-			disabled={enterMutation.isPending}
-			onclick={() => openTenant(t.slug)}
+			onclick={() => openTenant(t)}
 			aria-label={`Open tenant ${t.display_name}`}
 		>
 			<Icon icon={ArrowRight} size="sm" />
@@ -239,4 +239,9 @@
 	bind:open={suspendDialog.open}
 	person={suspendDialog.target}
 	onOpenChange={suspendDialog.onOpenChange}
+/>
+<EnterScopeDialog
+	bind:open={enterDialog.open}
+	tenant={enterDialog.target}
+	onOpenChange={enterDialog.onOpenChange}
 />

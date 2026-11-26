@@ -3,13 +3,11 @@
 	/**
 	 * LogCallDialog — record a call outcome against a lead.
 	 *
-	 * Form: outcome (select), notes (textarea), optional callback_at +
-	 * callback_window_minutes. Submit POSTs `/v1/crm/leads/{id}/calls`;
-	 * the server creates a Reminder when callback_at is present so we
-	 * invalidate both queries on success.
+	 * Form: Go's outcome (select) and notes. Submit POSTs `/v1/crm/leads/{id}/calls` (`{ call_id }` back); the call
+	 * history re-reads. A callback is a reminder, made separately.
 	 */
 	import { Dialog, Button, Alert } from '#lib/components/ui/index.ts';
-	import { Select, NumberInput } from '#lib/components/form/index.ts';
+	import { Select } from '#lib/components/form/index.ts';
 	import { logCallSchema, type CallOutcome } from '../schemas';
 	import { useForm } from '#lib/hooks/use-form.svelte.ts';
 	import { logCallMutation } from '../queries';
@@ -28,12 +26,7 @@
 	useResetOnChange(() => open, mutation);
 	const form = useForm(
 		logCallSchema,
-		{
-			outcome: 'connected' as CallOutcome,
-			notes: '',
-			callback_at: undefined as string | undefined,
-			callback_window_minutes: undefined as number | undefined
-		},
+		{ outcome: 'connected' as CallOutcome, notes: '' },
 		{ open: () => open, validateOn: 'blur' }
 	);
 
@@ -42,12 +35,7 @@
 		label: CALL_OUTCOME_LABEL[k]
 	}));
 
-	// NumberInput's `null` sentinel doesn't match the schema's `undefined`;
-	// mirror locally + copy back on submit.
-	let callbackWindow: number | null = $state(null);
-
 	async function onSubmit(e: SubmitEvent) {
-		form.values.callback_window_minutes = callbackWindow ?? undefined;
 		await form.submit(e, async (values, current) => {
 			await mutation.mutateAsync({ id: leadId, req: values });
 			if (!current()) return;
@@ -93,25 +81,6 @@
 						<span class="caption text-destructive">{form.errors.notes}</span>
 					{/if}
 				</label>
-
-				<label class="stack stack-tight">
-					<span class="label">Callback at (optional)</span>
-					<input
-						type="datetime-local"
-						name="callback_at"
-						bind:value={form.values.callback_at}
-						class="bg-card border border-border rounded-md rounded-md px-3 py-2 text-sm"
-					/>
-				</label>
-
-				<NumberInput
-					label="Callback window (minutes)"
-					bind:value={callbackWindow}
-					min={5}
-					max={720}
-					step={5}
-					hint="How long the callback slot stays open."
-				/>
 
 				{#if form.bannerError}<Alert variant="destructive">{form.bannerError}</Alert>{/if}
 			</form>

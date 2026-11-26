@@ -20,14 +20,14 @@ const TENANT_B: OperatorScope = {
 	display_name: 'Tenant B'
 };
 
-function accessToken(person: string): string {
+function accessToken(person: string, tenant = 't1'): string {
 	const seg = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
-	return `${seg({ alg: 'none' })}.${seg({ sub: person, tenant_id: 't1', membership_id: 'm1', exp: 4_000_000_000 })}.sig`;
+	return `${seg({ alg: 'none' })}.${seg({ sub: person, tenant_id: tenant, membership_id: 'm1', exp: 4_000_000_000 })}.sig`;
 }
 
-function newJar(person = PERSON) {
+function newJar(person = PERSON, tenant = 't1') {
 	const store = new Map<string, string>([
-		['lk_access', accessToken(person)],
+		['lk_access', accessToken(person, tenant)],
 		['lk_csrf', 'csrf-1']
 	]);
 	return {
@@ -40,8 +40,16 @@ function newJar(person = PERSON) {
 	};
 }
 
+/** The reason the operator gave on entering (ADR 0076 P3), signed into the scope cookie. */
+const REASON = 'Customer support request: ticket 4412';
+const enter = (
+	jar: ReturnType<typeof newJar>,
+	scope: OperatorScope,
+	reason: string | null = REASON
+) => setOperatorScope(jar.api as never, scope, reason);
+
 const fpOf = (scope: OperatorScope, person = PERSON) =>
-	scopeFingerprint({ state: 'valid', scope }, newJar(person).api as never);
+	scopeFingerprint({ state: 'valid', scope, reason: REASON }, newJar(person).api as never);
 const fpNone = (person = PERSON) =>
 	scopeFingerprint({ state: 'none' }, newJar(person).api as never);
 
@@ -80,7 +88,7 @@ const sentTenantHeader = () =>
 describe('proxy context fingerprint', () => {
 	it('a page showing tenant A runs in tenant A', async () => {
 		const jar = newJar();
-		setOperatorScope(jar.api as never, TENANT_A);
+		enter(jar, TENANT_A);
 		const res = await call(GET, jar, { context: fpOf(TENANT_A) });
 		expect(res.status).toBe(200);
 		expect(sentTenantHeader()).toBe(TENANT_A.id);
@@ -90,7 +98,7 @@ describe('proxy context fingerprint', () => {
 		'a %s from a tab showing tenant A never reaches Go once the cookie names tenant B',
 		async (method) => {
 			const jar = newJar();
-			setOperatorScope(jar.api as never, TENANT_B); // tab 2 entered B
+			enter(jar, TENANT_B); // tab 2 entered B
 			const res = await call(method === 'GET' ? GET : method === 'POST' ? POST : DELETE, jar, {
 				method,
 				context: fpOf(TENANT_A) // tab 1 still shows A
@@ -103,7 +111,7 @@ describe('proxy context fingerprint', () => {
 
 	it('a tab showing the operator\'s own tenant ("none") is refused once a context was entered', async () => {
 		const jar = newJar();
-		setOperatorScope(jar.api as never, TENANT_B);
+		enter(jar, TENANT_B);
 		const res = await call(POST, jar, { method: 'POST', context: fpNone() });
 		expect(res.status).toBe(409);
 		expect(await res.json()).toMatchObject({ error: 'scope_changed' });
@@ -131,7 +139,7 @@ describe('proxy context fingerprint', () => {
 			for (const entered of [false, true]) {
 				upstream.mockClear();
 				const jar = newJar();
-				if (entered) setOperatorScope(jar.api as never, TENANT_A);
+				if (entered) enter(jar, TENANT_A);
 				const res = await call(method === 'GET' ? GET : POST, jar, { method });
 				expect(res.status).toBe(409);
 				expect(await res.json()).toMatchObject({ error: 'scope_changed' });
@@ -159,7 +167,7 @@ describe('proxy context fingerprint', () => {
 
 	it('a cookie replayed by another signed-in person is not a context: scope_invalid', async () => {
 		const entered = newJar();
-		setOperatorScope(entered.api as never, TENANT_A);
+		enter(entered, TENANT_A);
 		const replayer = newJar('person-bbbb');
 		replayer.store.set('lk_op_tenant', entered.store.get('lk_op_tenant')!);
 		const res = await call(GET, replayer, { context: fpOf(TENANT_A) });
@@ -170,7 +178,7 @@ describe('proxy context fingerprint', () => {
 
 	it('never forwards a tenant the browser supplied', async () => {
 		const jar = newJar();
-		setOperatorScope(jar.api as never, TENANT_A);
+		enter(jar, TENANT_A);
 		await call(GET, jar, {
 			context: fpOf(TENANT_A),
 			headers: { 'x-tenant-id': TENANT_B.id }
@@ -183,6 +191,135 @@ describe('proxy context fingerprint', () => {
 		await call(GET, jar, { context: fpNone() });
 		const sent = (upstream.mock.calls[0]![1] as RequestInit).headers as Headers;
 		expect(sent.has(SCOPE_CONTEXT_HEADER)).toBe(false);
+	});
+});
+
+describe('proxy: X-Tenant-Scope-Reason (ADR 0076 P3), written by the BFF only', () => {
+	const sent = () => (upstream.mock.calls[0]![1] as RequestInit).headers as Headers;
+
+	it.each(['GET', 'POST', 'DELETE'] as const)(
+		'a %s in a context carries the reason from the signed cookie beside X-Tenant-Id',
+		async (method) => {
+			const jar = newJar();
+			enter(jar, TENANT_A);
+			const res = await call(method === 'GET' ? GET : method === 'POST' ? POST : DELETE, jar, {
+				method,
+				context: fpOf(TENANT_A)
+			});
+			expect(res.status).toBe(200);
+			expect(sent().get('x-tenant-id')).toBe(TENANT_A.id);
+			expect(sent().get('x-tenant-scope-reason')).toBe(REASON);
+		}
+	);
+
+	it('a browser-supplied reason (and tenant) never reach Go in a context: the cookie decides both', async () => {
+		const jar = newJar();
+		enter(jar, TENANT_A);
+		await call(POST, jar, {
+			method: 'POST',
+			context: fpOf(TENANT_A),
+			headers: {
+				'X-Tenant-Scope-Reason': 'spoofed reason',
+				'X-Tenant-Id': TENANT_B.id
+			}
+		});
+		expect(sent().get('x-tenant-scope-reason')).toBe(REASON);
+		expect(sent().get('x-tenant-id')).toBe(TENANT_A.id);
+	});
+
+	it('outside a context a browser-supplied reason and tenant are dropped: neither header reaches Go', async () => {
+		const jar = newJar();
+		await call(GET, jar, {
+			context: fpNone(),
+			headers: {
+				'x-tenant-scope-reason': 'spoofed reason',
+				'x-tenant-id': TENANT_B.id
+			}
+		});
+		expect(sent().has('x-tenant-scope-reason')).toBe(false);
+		expect(sent().has('x-tenant-id')).toBe(false);
+	});
+
+	it('a cookie whose reason was tampered with is refused (scope_invalid), Go is never called', async () => {
+		const jar = newJar();
+		enter(jar, TENANT_A);
+		const [payload, sig] = jar.store.get('lk_op_tenant')!.split('.');
+		const decoded = JSON.parse(Buffer.from(payload!, 'base64url').toString('utf8')) as object;
+		jar.store.set(
+			'lk_op_tenant',
+			`${Buffer.from(JSON.stringify({ ...decoded, reason: 'x\r\nX-Evil: 1' })).toString('base64url')}.${sig}`
+		);
+		const res = await call(GET, jar, { context: fpOf(TENANT_A) });
+		expect(res.status).toBe(409);
+		expect(await res.json()).toMatchObject({ error: 'scope_invalid' });
+		expect(upstream).not.toHaveBeenCalled();
+	});
+
+	it('the replay after a silent refresh carries the same reason', async () => {
+		const jar = newJar();
+		jar.store.set('lk_refresh', 'refresh-reason-1');
+		enter(jar, TENANT_A);
+		upstream
+			.mockReturnValueOnce(
+				Promise.resolve(
+					new Response('{"error":"stale_token"}', {
+						status: 401,
+						headers: { 'www-authenticate': 'Bearer error="invalid_token"' }
+					})
+				)
+			)
+			.mockReturnValueOnce(
+				Promise.resolve(Response.json({ access_token: accessToken(PERSON), refresh_token: 'r2' }))
+			)
+			.mockReturnValueOnce(Promise.resolve(Response.json({ ok: true })));
+		const res = await call(GET, jar, { context: fpOf(TENANT_A) });
+		expect(res.status).toBe(200);
+		const replay = (upstream.mock.calls[2]![1] as RequestInit).headers as Headers;
+		expect(replay.get('x-tenant-scope-reason')).toBe(REASON);
+		expect(replay.get('x-tenant-id')).toBe(TENANT_A.id);
+	});
+
+	describe("the operator's own company (entered with no reason: Go asks none there)", () => {
+		/** The caller signed in to TENANT_A itself. */
+		const ownJar = () => newJar(PERSON, TENANT_A.id);
+
+		it.each(['GET', 'POST', 'DELETE'] as const)(
+			'a %s carries X-Tenant-Id and no X-Tenant-Scope-Reason',
+			async (method) => {
+				const jar = ownJar();
+				enter(jar, TENANT_A, null);
+				const res = await call(method === 'GET' ? GET : method === 'POST' ? POST : DELETE, jar, {
+					method,
+					context: fpOf(TENANT_A)
+				});
+				expect(res.status).toBe(200);
+				expect(sent().get('x-tenant-id')).toBe(TENANT_A.id);
+				expect(sent().has('x-tenant-scope-reason')).toBe(false);
+			}
+		);
+
+		it('a browser-supplied reason or tenant still never reaches Go', async () => {
+			const jar = ownJar();
+			enter(jar, TENANT_A, null);
+			await call(POST, jar, {
+				method: 'POST',
+				context: fpOf(TENANT_A),
+				headers: { 'X-Tenant-Scope-Reason': 'spoofed reason', 'X-Tenant-Id': TENANT_B.id }
+			});
+			expect(sent().has('x-tenant-scope-reason')).toBe(false);
+			expect(sent().get('x-tenant-id')).toBe(TENANT_A.id);
+		});
+
+		it('a reasonless cookie presented by a caller of another tenant is refused (scope_invalid), Go never called', async () => {
+			const entered = ownJar();
+			enter(entered, TENANT_A, null);
+			const jar = newJar(); // same person, signed in to another tenant (t1)
+			jar.store.set('lk_op_tenant', entered.store.get('lk_op_tenant')!);
+			const res = await call(GET, jar, { context: fpOf(TENANT_A) });
+			expect(res.status).toBe(409);
+			expect(await res.json()).toMatchObject({ error: 'scope_invalid' });
+			expect(upstream).not.toHaveBeenCalled();
+		});
 	});
 });
 

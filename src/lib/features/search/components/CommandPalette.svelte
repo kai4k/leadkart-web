@@ -3,7 +3,8 @@
 	import { resolve } from '$app/paths';
 	import { Building2, User, Icon } from '#lib/icons/index.ts';
 	import { omniSearchQuery } from '#lib/features/search/queries.ts';
-	import { enterScopeMutation } from '#lib/features/operator/index.ts';
+	import { EnterScopeDialog } from '#lib/features/operator/index.ts';
+	import { createDialogState } from '#lib/hooks/use-dialog-state.svelte.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
 	import { visibleNav } from '#lib/config/nav.ts';
@@ -51,11 +52,13 @@
 		if (!open) q = '';
 	});
 
-	// The one enter flow (same as the tenants-list row click): cookie, cache, layout reload, navigate.
-	const enterMutation = enterScopeMutation();
-	function enterTenantScope(slug: string) {
+	// The one enter flow (same as the tenants-list row click): the reason dialog (ADR 0076 P3), then cookie,
+	// cache, layout reload, navigate. The palette closes and the dialog (outside it) takes over.
+	const enterDialog = createDialogState<SearchTenantHit>();
+	function enterTenantScope(tenant: SearchTenantHit) {
 		if (!confirmLeave()) return; // entering a company moves the page: unsaved input is asked about first
-		enterMutation.mutate({ slug }, { onSuccess: () => onOpenChange(false) });
+		onOpenChange(false);
+		enterDialog.show(tenant);
 	}
 </script>
 
@@ -108,7 +111,7 @@
 				{#if tenants.length > 0}
 					<Command.Group heading="Tenants">
 						{#each tenants as t (t.id)}
-							<Command.Item value={`tenant:${t.id}`} onSelect={() => enterTenantScope(t.slug)}>
+							<Command.Item value={`tenant:${t.id}`} onSelect={() => enterTenantScope(t)}>
 								<Icon icon={Building2} size="sm" class="text-muted-foreground" />
 								<span class="flex min-w-0 flex-1 flex-col">
 									<span class="truncate font-medium">{t.display_name}</span>
@@ -144,3 +147,9 @@
 		{/if}
 	</Command.List>
 </Command.Dialog>
+
+<EnterScopeDialog
+	bind:open={enterDialog.open}
+	tenant={enterDialog.target}
+	onOpenChange={enterDialog.onOpenChange}
+/>

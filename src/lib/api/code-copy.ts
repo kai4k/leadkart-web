@@ -21,6 +21,8 @@ const CODES = [
 	'tenant_scope_read_only',
 	'tenant_scope_forbidden',
 	'tenant_scope_conflict',
+	// ADR 0076 P3: entering a company needs a reason (checked by the BFF, then by Go)
+	'tenant_scope_reason_required',
 	'tenant_not_active',
 	'tenant_suspended',
 	// Authority
@@ -38,6 +40,26 @@ const CODES = [
 	'person_memberships_changing',
 	'member_roles_inconsistent',
 	'manager_not_eligible',
+	// ADR 0076 W5: the new owner of a lead or task is unknown, inactive or outside the actor's team
+	'assignee_not_eligible',
+	// ADR 0076 G4d: a reporting-line reason is at most 500 plain characters
+	'reason_too_long',
+	'reason_invalid_characters',
+	'manager_reason_too_long',
+	'manager_reason_invalid_characters',
+	// ADR 0076 W1-W3, N-9: outside the caller's scope is the same 404 as an unknown id, on writes too
+	'lead_not_found',
+	// ADR 0076 G4e: a reminder outside the caller's view is the same 404; cancel answers it before the reason
+	'reminder_not_found',
+	// ADR 0076 G4e: every bulk transfer (leads, tasks, reports) refuses a blank reason and a target already holding the work (422)
+	'reason_required',
+	'same_assignee',
+	// a history read asks for a page size outside 1..200 (400)
+	'invalid_page_size',
+	'quotation_not_found',
+	'order_not_found',
+	'consignment_note_not_found',
+	'work_item_not_found',
 	'role_in_use',
 	'role_name_taken',
 	'schedule_class_name_taken',

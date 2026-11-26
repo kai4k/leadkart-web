@@ -40,8 +40,8 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 vi.mock('#lib/features/search/queries.ts', () => ({
 	omniSearchQuery: () => ({ data: undefined, isPending: false })
 }));
-vi.mock('#lib/features/operator/index.ts', () => ({
-	enterScopeMutation: () => ({ mutate: vi.fn() })
+vi.mock('#lib/features/operator/index.ts', async () => ({
+	EnterScopeDialog: (await import('../stubs/EnterScopeDialogStub.svelte')).default
 }));
 
 import TopbarHost from '../stubs/TopbarHost.svelte';

@@ -19,11 +19,18 @@ import {
 	createUserResponseSchema,
 	userDtoSchema,
 	searchMembersResponseSchema,
+	transferReportsResponseSchema,
+	memberNamesResponseSchema,
+	reportingHistoryResponseSchema,
+	type MemberName,
+	type ReportingChange,
 	type SearchMembersResponseDto
 } from './schemas';
 import type {
 	CreateUserRequest,
 	CreateUserResponse,
+	TransferReportsRequest,
+	TransferReportsResult,
 	DeactivateUserRequest,
 	AssignUserRoleRequest,
 	ReplacePermissionOverridesRequest,
@@ -44,14 +51,32 @@ export interface UsersRead extends AllPages<UserDto> {
 	counts?: UserStatusCounts;
 }
 
+/**
+ * Go's directory filters (ADR 0076 G4d), combined with each other and with `status`: `reports_to` = direct reports
+ * of that member, `manager=none` = no manager, `manager=inactive` = reports to a member who has left, `role` = a role id.
+ */
+export interface UserFilters {
+	reports_to?: string;
+	manager?: 'none' | 'inactive';
+	role?: string;
+}
+
 /** GET /v1/users — one cursor page of the members with `status` (default active). The first page carries `status_counts`. */
 async function readUsersPage(
 	p: CursorParams,
 	status: UserStatusFilter,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	filters: UserFilters = {}
 ): Promise<{ page: Page<UserDto>; counts?: UserStatusCounts }> {
 	const envelope = await api.get('/v1/users', listUsersResponseSchema, {
-		query: { ...cursorQuery(p), status: status === 'active' ? undefined : status },
+		query: {
+			...cursorQuery(p),
+			// Go lists EVERY status for `reports_to` when none is named; the web always names the one it wants.
+			status: status === 'active' && !filters.reports_to ? undefined : status,
+			reports_to: filters.reports_to,
+			manager: filters.manager,
+			role: filters.role
+		},
 		signal
 	});
 	const counts = envelope.status_counts;
@@ -75,12 +100,18 @@ export async function listUsersPage(
  */
 export async function listAllUsers(
 	status: UserStatusFilter = 'active',
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	filters: UserFilters = {}
 ): Promise<UsersRead> {
 	let counts: UserStatusCounts | undefined;
 	const all = await fetchAllPages(
 		async (cursor) => {
-			const read = await readUsersPage({ cursor, page_size: MAX_PAGE_SIZE }, status, signal);
+			const read = await readUsersPage(
+				{ cursor, page_size: MAX_PAGE_SIZE },
+				status,
+				signal,
+				filters
+			);
 			if (cursor === undefined) counts = read.counts;
 			return read.page;
 		},
@@ -95,7 +126,12 @@ export function getUser(membershipId: string, signal?: AbortSignal): Promise<Use
 
 /** 201 with the member (or just its `id`, when the caller cannot read it), or 204 (`null`). */
 export function createUser(req: CreateUserRequest): Promise<CreateUserResponse | null> {
-	return api.postResource('/v1/users', req, createUserResponseSchema);
+	// A blank "Reports to" is no manager (and no reason for one): Go would refuse '' as an invalid id.
+	const { manager_id, manager_reason, ...member } = req;
+	const body = manager_id
+		? { ...member, manager_id, ...(manager_reason ? { manager_reason } : {}) }
+		: member;
+	return api.postResource('/v1/users', body, createUserResponseSchema);
 }
 
 /**
@@ -151,8 +187,68 @@ export function removeManager(membershipId: string): Promise<UserDto | null> {
 }
 
 /**
- * The member picker (`GET /v1/users/search`, needs crm.leads.assign): ACTIVE members of the effective company
- * whose name contains `q` (2 to 100 characters), best first, at most 20. A hit is `membership_id`,
+ * Move every direct report of a leaver to a new manager (ADR 0076 L8), for an active or inactive `userId`.
+ * Answers its own envelope, not a member: `moved` (membership ids) and `skipped` (each with why). A new manager
+ * Go refuses is a 422 `manager_not_eligible` for the whole call. Without `manager_id` Go uses the effective manager.
+ */
+export function transferReports(
+	membershipId: string,
+	body: TransferReportsRequest
+): Promise<TransferReportsResult> {
+	return api.postJson(
+		`/v1/users/${seg(membershipId)}/reports/transfer`,
+		body,
+		transferReportsResponseSchema
+	);
+}
+
+/** Go answers 400 `too_many_ids` above this many ids in one `GET /v1/users/names`. */
+export const MAX_NAME_IDS = 100;
+
+/**
+ * Names for attribution (`GET /v1/users/names`): the id's member, active or not. Batched in Go's limit, each
+ * id once; an id Go does not know (or of another company) is simply absent from the map.
+ */
+export async function getMemberNames(
+	ids: readonly string[],
+	signal?: AbortSignal
+): Promise<Map<string, MemberName>> {
+	const unique = [...new Set(ids)];
+	const out = new Map<string, MemberName>();
+	for (let i = 0; i < unique.length; i += MAX_NAME_IDS) {
+		const res = await api.get('/v1/users/names', memberNamesResponseSchema, {
+			query: { ids: unique.slice(i, i + MAX_NAME_IDS).join(',') },
+			signal
+		});
+		for (const n of res.names) out.set(n.id, n);
+	}
+	return out;
+}
+
+/** GET /v1/users/{id}/reporting-history — one keyset page, newest first (the member may have left). */
+export async function listReportingHistory(
+	membershipId: string,
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<ReportingChange>> {
+	return toPage(
+		await api.get(
+			`/v1/users/${seg(membershipId)}/reporting-history`,
+			reportingHistoryResponseSchema,
+			{
+				query: cursorQuery(params),
+				signal
+			}
+		),
+		'changes'
+	);
+}
+
+/**
+ * The ASSIGNEE picker (`GET /v1/users/search`, needs crm.leads.assign): the ACTIVE members the caller may assign a
+ * lead to (ADR 0076 W5: everyone for a caller who reads all leads, their reporting tree for a team lead or manager,
+ * themself otherwise; the bound is inside Go's search, so "no match" is true), whose name contains `q`
+ * (2 to 100 characters), best first, at most 20. Every lead and task assignee picker uses it. A hit is `membership_id`,
  * `display_name` and `designation` only: no email, no person id. An empty match is 200 with `members: []`.
  */
 export const MEMBER_SEARCH_MIN = 2;

@@ -47,6 +47,7 @@ export const PLATFORM_RESERVED: ReadonlySet<string> = new Set([
 	P.platformRolesManage,
 	P.platformImpersonationManage,
 	P.platformTenantsOwnership,
+	P.platformAuditView,
 	'platform.unverified_contacts.manage',
 	'platform.lead_credits.topup',
 	P.identityTenantsSuspend,
@@ -139,7 +140,8 @@ export function tierOfRank(rank: number): NonNullable<Capabilities['tier']> {
 // ── The seeded roles (role_catalog.go `DefaultRoleCatalog`), bundle by bundle ──────────────────────
 
 const tasksMember = [P.tasksRead, P.tasksManage];
-const tasksManager = [P.tasksRead, P.tasksReadAll, P.tasksManage, P.tasksReassign];
+// ADR 0076 §3.2: the manager tier reads its TEAM's tasks (`tasksTeam` replaces `tasksManager`).
+const tasksTeam = [P.tasksRead, P.tasksReadTeam, P.tasksManage, P.tasksReassign];
 const dispatchOps = [P.dispatchRead, P.dispatchManage];
 const ordersFull = [
 	P.ordersQuotationsRead,
@@ -165,20 +167,23 @@ const ordersRead = [
 	P.ordersInvoicesRead
 ];
 // Which orders a role SEES is its permissions (ADR 0075): none = its own leads', team = plus everyone under it, all = the company's.
-const ordersAll = [P.ordersQuotationsReadAll, P.ordersOrdersReadAll];
-const ordersTeam = [
-	P.ordersQuotationsRead,
+const ordersTeamScope = [P.ordersQuotationsReadTeam, P.ordersOrdersReadTeam];
+// The accounts roles read and record payments on every order of the company.
+const accountsRead = [
 	P.ordersOrdersRead,
-	P.ordersQuotationsReadTeam,
-	P.ordersOrdersReadTeam
+	P.ordersOrdersReadAll,
+	P.ordersPaymentsRead,
+	P.ordersPaymentsRecord,
+	P.ordersInvoicesRead
 ];
-const crmTeam = [P.crmLeadsReadTeam];
 const notificationsInbox = [P.notificationsRead, P.notificationsManage];
 const elevation = [P.identityMetaRequestPermissionElevation];
 const directory = [P.identityUsersView, P.identityRolesView];
 const approver = [P.identityRolesApprove];
-const crmManager = [P.crmLeadsRead, P.crmLeadsReadAll, P.crmLeadsAssign, P.crmLeadsManage];
 const crmExec = [P.crmLeadsRead, P.crmLeadsManage];
+const crmLead = [...crmExec, P.crmLeadsReadTeam, P.crmLeadsAssign];
+// The managers read their team and the unassigned pool (V4, V5): no `crm.leads.read_all`.
+const crmManager = [...crmLead, P.crmLeadsReadUnassigned];
 const invRead = [P.inventoryCatalogRead, P.inventoryStockRead];
 
 export interface SeededRole {
@@ -189,45 +194,50 @@ export interface SeededRole {
 const SPECS: Record<string, SeededRole> = {
 	'Company Owner': {
 		level: 0,
-		grants: [TENANT_ADMIN, ...tasksManager, ...dispatchOps, ...ordersFull]
+		grants: [TENANT_ADMIN, ...tasksTeam, ...dispatchOps, ...ordersFull]
 	},
-	Administrator: { level: 10, grants: [TENANT_ADMIN, ...tasksManager] },
+	Administrator: { level: 10, grants: [TENANT_ADMIN] },
 	'Office Administrator': {
 		level: 10,
-		grants: [TENANT_ADMIN, ...invRead, ...tasksManager, ...ordersRead]
+		grants: [TENANT_ADMIN, ...invRead, ...tasksTeam, ...ordersRead]
 	},
 	'Senior Manager': {
 		level: 15,
 		grants: [
-			...tasksManager,
+			...tasksTeam,
 			...directory,
 			...approver,
 			...crmManager,
 			...invRead,
 			P.dispatchRead,
 			...ordersRead,
-			...ordersAll
+			...ordersTeamScope
 		]
 	},
 	'Sales Manager': {
 		level: 20,
 		grants: [
 			...invRead,
-			...tasksManager,
+			...tasksTeam,
 			...ordersFull,
-			...ordersAll,
+			...ordersTeamScope,
 			...directory,
 			...approver,
 			...crmManager
 		]
+	},
+	'Accounts Manager': {
+		level: 20,
+		grants: [...tasksTeam, ...directory, ...approver, ...accountsRead, P.ordersOrdersManage]
 	},
 	'Purchase Manager': {
 		level: 20,
 		grants: [
 			P.inventoryCatalogRead,
 			P.inventoryCatalogManage,
+			P.inventoryStockRead,
 			P.inventoryStockManage,
-			...tasksManager,
+			...tasksTeam,
 			...directory,
 			...approver
 		]
@@ -235,7 +245,7 @@ const SPECS: Record<string, SeededRole> = {
 	'Dispatch Manager': {
 		level: 20,
 		grants: [
-			...tasksManager,
+			...tasksTeam,
 			...dispatchOps,
 			...directory,
 			...approver,
@@ -246,30 +256,22 @@ const SPECS: Record<string, SeededRole> = {
 	},
 	'HR Manager': {
 		level: 20,
-		grants: [...tasksManager, ...directory, ...approver, P.identityUsersUpdate]
+		grants: [...tasksTeam, ...directory, ...approver, P.identityUsersUpdate]
 	},
 	'Team Lead': {
 		level: 30,
-		grants: [
-			...directory,
-			...approver,
-			...crmExec,
-			...crmTeam,
-			...ordersTeam,
-			P.tasksRead,
-			P.tasksManage,
-			P.tasksReassign
-		]
+		grants: [...tasksTeam, ...directory, ...approver, ...crmLead, ...ordersExec, ...ordersTeamScope]
 	},
 	'Office Executive': { level: 50, grants: tasksMember },
 	'Sales Executive': { level: 50, grants: [...tasksMember, ...ordersExec, ...crmExec] },
-	'Purchase Executive': { level: 50, grants: tasksMember },
+	'Accounts Executive': { level: 50, grants: [...tasksMember, ...accountsRead] },
+	'Purchase Executive': { level: 50, grants: [...tasksMember, ...invRead] },
 	// the dispatch team packs and ships every order of the company
 	'Dispatch Executive': {
 		level: 50,
 		grants: [...tasksMember, ...dispatchOps, P.ordersOrdersRead, P.ordersOrdersReadAll]
 	},
-	'HR Executive': { level: 50, grants: tasksMember }
+	'HR Executive': { level: 50, grants: [...tasksMember, ...directory] }
 };
 
 /**
@@ -383,6 +385,8 @@ export const READ_ONLY_GRANTS: readonly string[] = [
 export const SENIOR_MANAGER = persona({ roles: ['Senior Manager'] });
 export const SALES_MANAGER = persona({ roles: ['Sales Manager'] });
 export const PURCHASE_MANAGER = persona({ roles: ['Purchase Manager'] });
+export const ACCOUNTS_MANAGER = persona({ roles: ['Accounts Manager'] });
+export const ACCOUNTS_EXECUTIVE = persona({ roles: ['Accounts Executive'] });
 export const TEAM_LEAD = persona({ roles: ['Team Lead'] });
 export const SALES_EXECUTIVE = persona({ roles: ['Sales Executive'] });
 export const OFFICE_EXECUTIVE = persona({ roles: ['Office Executive'] });

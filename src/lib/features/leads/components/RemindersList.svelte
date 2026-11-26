@@ -1,109 +1,97 @@
 <script lang="ts">
-	/**
-	 * RemindersList — pending reminders for a lead, grouped by overdue /
-	 * today / upcoming.
-	 *
-	 * Each row exposes complete / snooze / dismiss actions wired to
-	 * updateReminderMutation.
-	 */
+	import { _ } from 'svelte-i18n';
 	import { Card, Badge, Button, Skeleton, EmptyState } from '#lib/components/ui/index.ts';
-	import { Icon, Bell, Check, Pause, X } from '#lib/icons/index.ts';
+	import ReasonConfirmDialog from '#lib/components/feedback/ReasonConfirmDialog.svelte';
+	import InfiniteListFooter from '#lib/components/data/InfiniteListFooter.svelte';
+	import { Icon, Bell, Check, X } from '#lib/icons/index.ts';
+	import { createDialogState, type InfiniteList } from '#lib/hooks/index.ts';
+	import { relativeTime } from '#lib/utils/format.ts';
 	import type { ReminderDto } from '../schemas';
 	import { REMINDER_KIND_LABEL } from '../view-models';
-	import { relativeTime } from '#lib/utils/format.ts';
-	import { updateReminderMutation } from '../queries';
+	import { reminderMutation } from '../queries';
 
+	/**
+	 * RemindersList: the pending reminders of a lead, with who holds each (a reminder follows its lead, and a leaver's
+	 * waits with their manager: `responsible_membership_id`). A reminder is marked sent, or cancelled with a reason.
+	 */
 	type Props = {
-		leadId: string;
-		items: ReminderDto[];
-		state: 'pending' | 'error' | 'empty' | 'ready';
+		list: InfiniteList<ReminderDto>;
+		/** Resolves a membership id to a name ("(left)" for a leaver). */
+		nameOf: (membershipId: string) => string;
+		/** The person may mark and cancel (crm.leads.manage). */
+		mayAct: boolean;
 	};
+	let { list, nameOf, mayAct }: Props = $props();
 
-	let { leadId, items, state }: Props = $props();
+	const mutation = reminderMutation();
+	const cancelling = createDialogState<ReminderDto>();
 
-	const mutation = updateReminderMutation();
-
-	const DAY_MS = 86_400_000;
-
-	function classify(r: ReminderDto, now = Date.now()): 'overdue' | 'today' | 'upcoming' {
-		const due = new Date(r.due_at).getTime();
-		if (due < now) return 'overdue';
-		// End-of-today as ms-from-epoch without mutating a Date instance —
-		// avoid SvelteDate vs JS-Date lint friction.
-		const startOfToday = now - (now % DAY_MS);
-		const endOfToday = startOfToday + DAY_MS - 1;
-		if (due <= endOfToday) return 'today';
-		return 'upcoming';
-	}
-
-	const groups = $derived.by(() => {
-		const buckets: Record<'overdue' | 'today' | 'upcoming', ReminderDto[]> = {
-			overdue: [],
-			today: [],
-			upcoming: []
-		};
-		for (const r of items) buckets[classify(r)].push(r);
-		return buckets;
-	});
-
-	function act(r: ReminderDto, action: 'complete' | 'dismiss' | 'snooze') {
-		mutation.mutate({ id: r.id, leadId, action });
-	}
+	const holder = (r: ReminderDto) => r.responsible_membership_id ?? r.assigned_to_membership_id;
 </script>
 
-{#if state === 'pending'}
+{#if list.state === 'pending'}
 	<div class="stack stack-tight">
 		{#each [0, 1] as i (i)}
 			<Skeleton class="h-16 w-full rounded-md" />
 		{/each}
 	</div>
-{:else if state === 'empty'}
+{:else if list.state === 'empty'}
 	<EmptyState
 		icon={Bell}
 		title="No reminders"
 		description="Schedule a callback or a manual reminder during call logging."
 	/>
 {:else}
-	{@const g = groups}
-	<div class="stack stack-relaxed">
-		{#each [{ key: 'overdue' as const, label: 'Overdue', variant: 'danger' as const }, { key: 'today' as const, label: 'Today', variant: 'warning' as const }, { key: 'upcoming' as const, label: 'Upcoming', variant: 'info' as const }] as group (group.key)}
-			{#if g[group.key].length > 0}
-				<div class="stack stack-tight">
-					<div class="cluster cluster-tight">
-						<h4 class="label text-foreground">{group.label}</h4>
-						<Badge variant={group.variant} size="sm">{g[group.key].length}</Badge>
+	<div class="stack stack-tight">
+		{#each list.items as r (r.id)}
+			<Card.Root>
+				<Card.Content>
+					<div class="cluster cluster-spread items-start">
+						<div class="stack stack-tight min-w-0">
+							<div class="cluster cluster-tight">
+								<Icon icon={Bell} size="xs" />
+								<span class="label text-foreground">{REMINDER_KIND_LABEL[r.type]}</span>
+								<span class="caption text-muted-foreground">· {relativeTime(r.due_at)}</span>
+								{#if new Date(r.due_at).getTime() < Date.now()}
+									<Badge variant="danger" size="sm">Overdue</Badge>
+								{/if}
+							</div>
+							{#if r.notes}
+								<p class="body-sm text-muted-foreground">{r.notes}</p>
+							{/if}
+							<p class="caption text-subtle-foreground">With {nameOf(holder(r))}</p>
+						</div>
+						{#if mayAct}
+							<div class="cluster cluster-tight">
+								<Button size="sm" variant="ghost" onclick={() => cancelling.show(r)}>
+									<Icon icon={X} size="xs" /> Cancel
+								</Button>
+								<Button size="sm" onclick={() => mutation.mutate({ id: r.id })}>
+									<Icon icon={Check} size="xs" /> Mark sent
+								</Button>
+							</div>
+						{/if}
 					</div>
-					{#each g[group.key] as r (r.id)}
-						<Card.Root>
-							<Card.Content>
-								<div class="cluster cluster-spread items-start">
-									<div class="stack stack-tight min-w-0">
-										<div class="cluster cluster-tight">
-											<Icon icon={Bell} size="xs" />
-											<span class="label text-foreground">{REMINDER_KIND_LABEL[r.kind]}</span>
-											<span class="caption text-muted-foreground">· {relativeTime(r.due_at)}</span>
-										</div>
-										{#if r.note}
-											<p class="body-sm text-muted-foreground">{r.note}</p>
-										{/if}
-									</div>
-									<div class="cluster cluster-tight">
-										<Button size="sm" variant="tonal" onclick={() => act(r, 'snooze')}>
-											<Icon icon={Pause} size="xs" /> Snooze
-										</Button>
-										<Button size="sm" variant="ghost" onclick={() => act(r, 'dismiss')}>
-											<Icon icon={X} size="xs" /> Dismiss
-										</Button>
-										<Button size="sm" onclick={() => act(r, 'complete')}>
-											<Icon icon={Check} size="xs" /> Complete
-										</Button>
-									</div>
-								</div>
-							</Card.Content>
-						</Card.Root>
-					{/each}
-				</div>
-			{/if}
+				</Card.Content>
+			</Card.Root>
 		{/each}
 	</div>
+	<InfiniteListFooter {list} />
 {/if}
+
+<ReasonConfirmDialog
+	bind:open={cancelling.open}
+	onOpenChange={cancelling.onOpenChange}
+	title="Cancel this reminder"
+	description="It stays on the record as cancelled. Say why."
+	confirmLabel="Cancel reminder"
+	messages={{
+		failed: $_('reasonConfirm.cancelReminder.failed'),
+		forbidden: $_('reasonConfirm.cancelReminder.forbidden'),
+		notFound: $_('reasonConfirm.cancelReminder.notFound')
+	}}
+	onConfirm={async (reason) => {
+		const target = cancelling.target;
+		if (target) await mutation.mutateAsync({ id: target.id, cancel: { reason } });
+	}}
+/>

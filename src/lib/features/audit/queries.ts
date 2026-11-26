@@ -11,10 +11,14 @@ const activityKeys = {
 	me: (params?: ActivityParams) => ['activity', 'me', params ?? {}] as const
 };
 
-export function tenantActivityQuery(tenantId: () => string, params?: ActivityParams) {
+/** A company's feed; `params` (actor, from, to) is read reactively: a different filter is a different list. */
+export function tenantActivityQuery(
+	tenantId: () => string,
+	params: () => ActivityParams | undefined = () => undefined
+) {
 	return createQuery(() => ({
-		queryKey: activityKeys.tenant(tenantId(), params),
-		queryFn: () => api.listTenantActivity(tenantId(), params),
+		queryKey: activityKeys.tenant(tenantId(), params()),
+		queryFn: () => api.listTenantActivity(tenantId(), params()),
 		enabled: Boolean(tenantId()),
 		staleTime: 60_000
 	}));

@@ -42,6 +42,11 @@ Browser  ↔  SvelteKit Node BFF  ↔  Go API
   and only because it has to echo back in `X-CSRF-Token` on mutations.
 - Any browser-supplied `X-Tenant-Id` header is silently dropped at the BFF —
   the cookie is authoritative.
+- The same holds for `X-Tenant-Scope-Reason` (leadkart-go ADR 0076 P3): the
+  reason an operator gave for entering a company is signed into the scope
+  cookie and sent beside `X-Tenant-Id` on every scoped call; a browser-supplied
+  value is dropped. The operator's own company needs no reason (Go asks none
+  there), so none is stored or sent; the BFF decides "own" itself.
 
 ---
 
@@ -242,6 +247,37 @@ Browser                          BFF (SvelteKit)               Go API
   │  baked into first paint            │                           │
   │ ◄─────────────────────────────────┤                           │
 ```
+
+### The entry reason (leadkart-go ADR 0076 P3)
+
+Go refuses a foreign `X-Tenant-Id` without `X-Tenant-Scope-Reason` (400
+`tenant_scope_reason_required`, 1 to 500 characters after trimming) and
+stores the reason on the platform-access record of every request. The
+browser asks for it before entering (`EnterScopeDialog`: a short pick-list
+plus optional details) and sends `{ slug, reason }` in the POST body, never a
+URL. The BFF checks it first (trimmed, 1 to 500, printable ASCII only:
+it becomes a header value, so CR / LF / NUL and characters `fetch` cannot
+send are refused, and Go stores the bytes undecoded), answers 400
+`tenant_scope_reason_required` with `errors.reason: [required | too_long |
+invalid_characters]` before any Go call, and signs the trimmed reason into
+`lk_op_tenant` with the scope. The proxy and `goFetch` send it beside
+`X-Tenant-Id` from the verified cookie only (the signed payload is now
+`{ id, slug, display_name, exp, pid, reason }`); a cookie whose reason is not
+exactly a checked value reads as invalid (fail closed). The BFF never logs
+the reason.
+
+Go asks for the reason only when `X-Tenant-Id` names a company other than the
+caller's own (`sameID(id, claims.TenantID)`). The BFF applies the same rule
+and decides "own" itself, never from the browser: after resolving the slug it
+compares the tenant id with `tenant_id` from the caller's capabilities (Go's
+answer about the verified token). The own company needs no reason and keeps
+none (the dialog sends the slug alone): the payload's `reason` is `null`, no
+`X-Tenant-Scope-Reason` is sent, and `setOperatorScope` refuses a `null`
+reason for any company the access token does not name. On every read a
+reasonless payload is valid only while the access token's tenant is that
+company, otherwise it is invalid (fail closed). Any other company still needs
+the reason, refused before the lookup when the slug is not the caller's own
+slug and right after it otherwise.
 
 Exit context is `DELETE /api/operator/scope` (CSRF-gated) → cookie cleared
 → client clears TanStack cache → `invalidateAll()` → navigate to

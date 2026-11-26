@@ -14,13 +14,19 @@ import {
 	CreateUserRequest,
 	CreateUserResponse,
 	DeactivateUserRequest,
+	ListReportingHistoryResponse,
 	ListUsersResponse,
+	MemberNamesResponse,
 	ReplaceUserPermissionOverridesRequest,
-	SearchMembersResponse
+	type ReportingChangeDto,
+	SearchMembersResponse,
+	TransferReportsRequest,
+	TransferReportsResponse
 } from '#lib/api/generated/index.ts';
 import {
 	formEmailField,
 	newPasswordField,
+	optionalReasonField,
 	personNameField,
 	reasonField
 } from '#lib/api/request-schema.ts';
@@ -34,11 +40,22 @@ export const listUsersResponseSchema = ListUsersResponse.extend({ users: z.array
 export const searchMembersResponseSchema = SearchMembersResponse;
 export type SearchMembersResponseDto = z.output<typeof searchMembersResponseSchema>;
 
+/** GET /v1/users/names: `{ id, display_name, is_active }` only, for attribution (a member who left still resolves). */
+export const memberNamesResponseSchema = MemberNamesResponse;
+export type MemberName = z.output<typeof memberNamesResponseSchema>['names'][number];
+
+/** GET /v1/users/{id}/reporting-history: every manager change, newest first (ADR 0076 L12). */
+export const reportingHistoryResponseSchema = ListReportingHistoryResponse;
+export type ReportingChange = z.output<typeof ReportingChangeDto>;
+
 export const createUserRequestSchema = CreateUserRequest.extend({
 	email: formEmailField,
 	first_name: personNameField,
 	last_name: personNameField,
-	password: newPasswordField
+	password: newPasswordField,
+	// "Reports to" (ADR 0076 G4d): the form's empty choice is '' (no manager); the gateway leaves a blank one out
+	manager_id: z.union([z.literal(''), z.string().uuid()]).optional(),
+	manager_reason: optionalReasonField.optional()
 }).strict();
 
 /** A creator who may not read users (`identity.users.view`) gets 201 with only the membership id. */
@@ -61,3 +78,14 @@ export const replacePermissionOverridesRequestSchema = ReplaceUserPermissionOver
 ).strict();
 
 export const assignManagerRequestSchema = AssignUserManagerRequest.strict();
+
+/**
+ * `POST /v1/users/{userId}/reports/transfer` (ADR 0076 L8): move every direct report of a leaver. Without
+ * `manager_id` Go uses the leaver's effective manager (the nearest ACTIVE member above them).
+ */
+export const transferReportsRequestSchema = TransferReportsRequest.extend({
+	reason: reasonField
+}).strict();
+
+/** Who moved and who did not (`skipped[].code`: `manager_not_eligible`, `insufficient_rank`, `forbidden`). */
+export const transferReportsResponseSchema = TransferReportsResponse;

@@ -1,0 +1,132 @@
+/**
+ * ADR 0076 L6: the handover dialog moves the ticked leads, or everything of the leaver, to a new owner with a
+ * reason. A 422 `assignee_not_eligible` is shown inline and nothing is claimed moved.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
+import type { QueryClient } from '@tanstack/svelte-query';
+
+const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
+vi.mock('@tanstack/svelte-query', async (importOriginal) =>
+	(await import('../helpers/real-mutations.svelte.ts')).withRealMutations(
+		await importOriginal(),
+		() => h.qc,
+		{ createQuery: () => ({ data: undefined, isError: false, isFetching: false }) }
+	)
+);
+vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), invalidate: vi.fn() }));
+vi.mock('#lib/features/users/index.ts', () => ({
+	createMemberPicker: () => ({
+		setQuery: vi.fn(),
+		options: [],
+		loading: false,
+		failed: false,
+		emptyState: 'Type at least two characters'
+	})
+}));
+const gw = vi.hoisted(() => ({ bulkAssign: vi.fn() }));
+vi.mock('#lib/features/leads/handover/api.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	...gw
+}));
+vi.mock('#lib/features/leads/handover/api', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	...gw
+}));
+
+import { ApiError } from '#lib/api/errors.ts';
+import { createQueryClient } from '#lib/api/query-client.ts';
+import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import HandoverDialog from '#lib/features/leads/handover/components/HandoverDialog.svelte';
+import { bulkAssignMutation } from '#lib/features/leads/handover/queries.ts';
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+beforeEach(() => {
+	vi.clearAllMocks();
+	h.qc = createQueryClient();
+	vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target.remove();
+	document.body.innerHTML = '';
+});
+
+function open(extra: Partial<ComponentProps<typeof HandoverDialog>> = {}) {
+	const props = reactiveProps<ComponentProps<typeof HandoverDialog>>({
+		open: true,
+		onOpenChange: vi.fn(),
+		fromMembershipId: 'm-leaver',
+		fromName: 'Ravi Kumar',
+		leadIds: [],
+		rows: [],
+		...extra
+	});
+	component = mount(HandoverDialog, { target, props });
+	flushSync();
+}
+
+describe('HandoverDialog', () => {
+	it('says what moves: everything of the leaver, or the ticked leads', () => {
+		open();
+		expect(document.body.textContent).toContain('every lead of Ravi Kumar');
+		unmount(component!);
+		open({ leadIds: ['a', 'b'] });
+		expect(document.body.textContent).toContain('2 selected leads of Ravi Kumar');
+	});
+
+	it('sends nothing without a new owner and a reason', () => {
+		open();
+		document.querySelector<HTMLFormElement>('#handover-form')!.requestSubmit();
+		flushSync();
+		expect(gw.bulkAssign).not.toHaveBeenCalled();
+	});
+});
+
+describe('bulkAssignMutation', () => {
+	// the real-mutations helper needs no component scope
+	const run = (vars: Parameters<ReturnType<typeof bulkAssignMutation>['mutateAsync']>[0]) =>
+		bulkAssignMutation().mutateAsync(vars);
+
+	it('named leads go in batches of 500 and the answers add up', async () => {
+		gw.bulkAssign
+			.mockResolvedValueOnce({ batch_id: 'b1', assigned: 500, skipped: [], remaining: 0 })
+			.mockResolvedValueOnce({
+				batch_id: 'b2',
+				assigned: 99,
+				skipped: [{ lead_id: 'x', code: 'lead_not_found' }],
+				remaining: 0
+			});
+		const ids = Array.from({ length: 600 }, (_, i) => `l${i}`);
+		const out = await run({ to: 't', reason: 'Left', leadIds: ids });
+		expect(gw.bulkAssign).toHaveBeenCalledTimes(2);
+		expect((gw.bulkAssign.mock.calls[0]![0] as { lead_ids: string[] }).lead_ids).toHaveLength(500);
+		expect((gw.bulkAssign.mock.calls[1]![0] as { lead_ids: string[] }).lead_ids).toHaveLength(100);
+		expect(out).toMatchObject({ assigned: 599, remaining: 0 });
+		expect(out.skipped).toHaveLength(1);
+	});
+
+	it('everything of the leaver is the from-member call', async () => {
+		gw.bulkAssign.mockResolvedValue({ batch_id: 'b', assigned: 3, skipped: [], remaining: 0 });
+		await run({ to: 't', reason: 'Left', from: 'm-leaver' });
+		expect(gw.bulkAssign).toHaveBeenCalledWith({
+			from_assignee_membership_id: 'm-leaver',
+			to_assignee_membership_id: 't',
+			reason: 'Left'
+		});
+	});
+
+	it('a 422 assignee_not_eligible rejects with the typed error and the cache is not touched', async () => {
+		gw.bulkAssign.mockRejectedValue(
+			ApiError.fromResponse(new Response(null, { status: 422 }), { error: 'assignee_not_eligible' })
+		);
+		await expect(run({ to: 't', reason: 'Left', leadIds: ['a'] })).rejects.toMatchObject({
+			code: 'assignee_not_eligible',
+			status: 422
+		});
+		expect(h.qc.invalidateQueries).not.toHaveBeenCalled();
+	});
+});

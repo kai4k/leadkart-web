@@ -1,6 +1,6 @@
 {
 	"repo": "leadkart-go",
-	"commit": "7b098bedb99577860a3c7435d64f1c3e6d419ed6",
-	"branch": "fix/commerce-integrity",
+	"commit": "f25026c80d47dcdd2ea299fcc2d5bba5a052bf34",
+	"branch": "int/g4-staging",
 	"spec": "api/openapi.yaml"
 }

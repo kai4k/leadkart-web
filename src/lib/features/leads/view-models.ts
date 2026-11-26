@@ -8,20 +8,23 @@
 import type {
 	BusinessType,
 	BuyTimeline,
+	CallLogDto,
 	CallOutcome,
 	CrmLeadDto,
 	LeadStage,
 	LeadTemperature,
 	MedicineSystem,
 	OrderValueBand,
-	ReminderKind,
-	ReminderStatus
+	ReminderDto,
+	ReminderKind
 } from './schemas';
 import type {
 	StatusPillOption,
 	KanbanColumnAccent,
 	TimelineItemAccent
 } from '#lib/components/ui/index.ts';
+import { relativeTime } from '#lib/utils/format.ts';
+import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 
 // ── Stage ───────────────────────────────────────────────────────────
 
@@ -119,34 +122,88 @@ export const BUY_TIMELINE_LABEL: Record<BuyTimeline, string> = {
 
 export const CALL_OUTCOME_LABEL: Record<CallOutcome, string> = {
 	connected: 'Connected',
-	busy: 'Busy',
 	no_answer: 'No answer',
-	switched_off: 'Switched off',
+	busy: 'Busy',
 	wrong_number: 'Wrong number',
-	do_not_call: 'Do not call'
+	not_interested: 'Not interested',
+	interested: 'Interested',
+	callback_requested: 'Callback requested',
+	converted: 'Converted',
+	other: 'Other'
 };
 
 export const CALL_OUTCOME_ACCENT: Record<CallOutcome, TimelineItemAccent> = {
 	connected: 'success',
-	busy: 'warning',
 	no_answer: 'warning',
-	switched_off: 'neutral',
+	busy: 'warning',
 	wrong_number: 'danger',
-	do_not_call: 'danger'
+	not_interested: 'neutral',
+	interested: 'success',
+	callback_requested: 'info',
+	converted: 'success',
+	other: 'neutral'
 };
 
 export const REMINDER_KIND_LABEL: Record<ReminderKind, string> = {
 	callback: 'Callback',
-	three_month_mature: '3-month mature',
+	mature_lead: 'Mature lead',
 	manual: 'Manual'
 };
 
-export const REMINDER_STATUS_LABEL: Record<ReminderStatus, string> = {
-	pending: 'Pending',
-	snoozed: 'Snoozed',
-	completed: 'Completed',
-	dismissed: 'Dismissed'
-};
+export interface MyReminderRow {
+	id: string;
+	leadId: string;
+	kind: string;
+	notes?: string;
+	dueAt: string;
+	overdue: boolean;
+	/** The reminder is a leaver's, held for me as their manager (`responsible_membership_id`). */
+	standingIn: boolean;
+}
+
+/** The reminders that remind me (`?responsible=me`), soonest first, overdue ones flagged. */
+export function myReminderRows(
+	reminders: ReadonlyArray<ReminderDto>,
+	myMembershipId: string | undefined,
+	now: Date = new Date()
+): MyReminderRow[] {
+	return reminders
+		.map((r) => ({
+			id: r.id,
+			leadId: r.lead_id,
+			kind: REMINDER_KIND_LABEL[r.type],
+			notes: r.notes,
+			dueAt: r.due_at,
+			overdue: new Date(r.due_at).getTime() < now.getTime(),
+			standingIn:
+				r.responsible_membership_id === myMembershipId &&
+				r.assigned_to_membership_id !== myMembershipId
+		}))
+		.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+}
+
+/** A call row on the lead's timeline; `nameOf` resolves who logged it. */
+export function callEntry(
+	call: CallLogDto,
+	nameOf: (membershipId: string) => string
+): TimelineEntry {
+	const accent = CALL_OUTCOME_ACCENT[call.outcome as CallOutcome] ?? 'neutral';
+	const lines = [
+		...(call.notes ? [call.notes] : []),
+		...(call.callback_window_start_at
+			? [`Callback ${relativeTime(call.callback_window_start_at)}`]
+			: []),
+		`By ${nameOf(call.logged_by_membership_id)}`
+	];
+	return {
+		id: call.id,
+		title: CALL_OUTCOME_LABEL[call.outcome as CallOutcome] ?? call.outcome,
+		time: relativeTime(call.logged_at),
+		datetime: call.logged_at,
+		accent,
+		lines
+	};
+}
 
 // ── Display helpers ─────────────────────────────────────────────────
 

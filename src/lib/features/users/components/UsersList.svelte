@@ -7,6 +7,7 @@
 	import type { ResolvedPathname } from '$app/types';
 	import { Badge, Button, buttonVariants, EmptyState } from '#lib/components/ui/index.ts';
 	import {
+		Inbox,
 		Plus,
 		Shield,
 		UserMinus,
@@ -18,6 +19,7 @@
 	} from '#lib/icons/index.ts';
 	import {
 		usersListQuery,
+		leaverReportsQuery,
 		usersStatusCountsQuery,
 		reactivateUserMutation,
 		bulkUserStatusMutation
@@ -25,6 +27,11 @@
 	import type { UserStatusFilter } from '#lib/features/users/api.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import { userRoleBadges, canDeactivate, bulkTargets } from '#lib/features/users/view-models.ts';
+	import {
+		directReportsOf,
+		reportsByManager,
+		reportsToInactiveManagerIn
+	} from '#lib/features/users/view-models-lifecycle.ts';
 	import { displayName, userStatus } from '#lib/features/auth/index.ts';
 	import type { UserDto } from '#lib/features/users/types.ts';
 	import {
@@ -47,6 +54,7 @@
 	import type { PolicyRules } from '#lib/utils/password-policy.ts';
 	import CreateUserDrawer from './CreateUserDrawer.svelte';
 	import DeactivateUserDialog from './DeactivateUserDialog.svelte';
+	import TransferReportsDialog from './TransferReportsDialog.svelte';
 	import RoleAssignmentDrawer from './RoleAssignmentDrawer.svelte';
 	import ManagerSelectorDrawer from './ManagerSelectorDrawer.svelte';
 	import PermissionOverridesPanel from './PermissionOverridesPanel.svelte';
@@ -75,6 +83,7 @@
 	const rolesDialog = createDialogState<UserDto>();
 	const managerDialog = createDialogState<UserDto>();
 	const permsDialog = createDialogState<UserDto>();
+	const transferDialog = createDialogState<UserDto>();
 	// Each action shows when Go's route permission for it is held (one rule, `ACTION`).
 	const may = createMemberPermissions();
 
@@ -121,6 +130,8 @@
 	const countsQuery = usersStatusCountsQuery(() => statusFilter);
 	// the manager picker offers ACTIVE members whatever the list shows (the same cache entry while Active is shown)
 	const rosterQuery = usersListQuery();
+	// who still reports to a leaver (Go's `manager=inactive`): the "Manager inactive" flag and the "Move reports" counts
+	const stuckQuery = leaverReportsQuery();
 	const rolesQuery = rolesListQuery();
 	const reactivate = reactivateUserMutation();
 	const bulkStatus = bulkUserStatusMutation();
@@ -179,6 +190,8 @@
 	const userList = $derived(listQuery.data ?? []);
 	const roleList = $derived(rolesQuery.data?.roles ?? []);
 	const roster = $derived(rosterQuery.data ?? []);
+	const stuck = $derived(stuckQuery.data ?? []);
+	const stuckByLeaver = $derived(reportsByManager(stuck));
 	const counts = $derived(countsQuery.data);
 
 	const statusOptions = $derived([
@@ -285,7 +298,25 @@
 				variant: 'destructive',
 				onSelect: () => onAction('deactivate', user)
 			});
-		else if (may.reactivate && user.status === 'inactive')
+		// L8: a leaver who managed people. The reports keep their link until someone moves them.
+		if (may.update && user.status === 'inactive' && stuckByLeaver.has(user.membership_id))
+			list.push({
+				id: 'transfer-reports',
+				label: 'Move reports',
+				icon: Users,
+				onSelect: () => transferDialog.show(user)
+			});
+		// L3-L6: their leads and open tasks stay theirs until a team lead reassigns them
+		if (may.handover && user.status === 'inactive')
+			list.push({
+				id: 'handover-leads',
+				label: 'Hand over work',
+				icon: Inbox,
+				onSelect: () =>
+					// not-a-guard: opens the leaver's handover page; Go decides what the caller may read there
+					void goto(resolve('/(app)/settings/users/[id]/handover', { id: user.membership_id }))
+			});
+		if (may.reactivate && user.status === 'inactive')
 			list.push({
 				id: 'reactivate',
 				label: 'Reactivate',
@@ -317,7 +348,13 @@
 
 {#snippet statusCell(user: UserDto)}
 	{@const status = userStatus(user.status)}
-	<Badge variant={status.variant} size="sm">{status.label}</Badge>
+	<div class="cluster cluster-tight">
+		<Badge variant={status.variant} size="sm">{status.label}</Badge>
+		<!-- Go lists the members under a leaver (`manager=inactive`, L8) -->
+		{#if reportsToInactiveManagerIn(user, stuck)}
+			<Badge variant="warning" size="sm">Manager inactive</Badge>
+		{/if}
+	</div>
 {/snippet}
 
 {#snippet rowActions(user: UserDto)}
@@ -415,6 +452,16 @@
 	bind:open={deactivateDialog.open}
 	user={deactivateDialog.target}
 	onOpenChange={deactivateDialog.onOpenChange}
+	onDeactivated={(leaver) => {
+		// L8: offered, never required: the deactivation is done and was not held up by it
+		if (directReportsOf(leaver, roster).length > 0) transferDialog.show(leaver);
+	}}
+/>
+<TransferReportsDialog
+	{roster}
+	bind:open={transferDialog.open}
+	user={transferDialog.target}
+	onOpenChange={transferDialog.onOpenChange}
 />
 <RoleAssignmentDrawer
 	{roleList}

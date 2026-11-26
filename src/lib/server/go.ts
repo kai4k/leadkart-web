@@ -8,8 +8,8 @@
  * Form actions and load functions run server-side already; this helper
  * lets them call Go directly with the same auth model (cookie → Bearer)
  * without re-entering the proxy. It also auto-injects the operator
- * scope (X-Tenant-Id) when present so settings/tenant routes work
- * correctly inside /operator/scope/*.
+ * scope (X-Tenant-Id, and the operator's X-Tenant-Scope-Reason) when
+ * present so settings/tenant routes work correctly inside /operator/scope/*.
  *
  * Per CLAUDE.md rule 6 + the BFF cookie-auth ADR.
  */
@@ -29,7 +29,8 @@ import { clearOperatorScope, readOperatorScope } from './scope.ts';
 /**
  * The only headers a caller of `goFetch` may choose. Everything else on the outgoing request is set
  * here from what the BFF knows (authorization from the access cookie, the tenant scope, the client
- * address): an allowlist, so a header the browser influenced (authorization, x-tenant-id, cookie,
+ * address): an allowlist, so a header the browser influenced (authorization, x-tenant-id,
+ * x-tenant-scope-reason, cookie,
  * forwarding headers, a command id, anything not yet invented) can never reach Go through a caller.
  */
 const CALLER_HEADERS: ReadonlySet<string> = new Set(['content-type', 'accept']);
@@ -85,7 +86,13 @@ export async function goFetch(
 		clearOperatorScope(cookies);
 		throw redirect(303, '/operator/tenants');
 	}
-	if (scope.state === 'valid') headers['x-tenant-id'] = scope.scope.id;
+	if (scope.state === 'valid') {
+		headers['x-tenant-id'] = scope.scope.id;
+		// ADR 0076 P3: why the operator is in this company. From the signed cookie only (a caller's own
+		// header was dropped by the allowlist above), checked printable ASCII when it was signed and read.
+		// None for the operator's own company: Go asks no reason there, so no header is sent.
+		if (scope.reason !== null) headers['x-tenant-scope-reason'] = scope.reason;
+	}
 
 	if (init.body && !headers['content-type']) {
 		headers['content-type'] = 'application/json';

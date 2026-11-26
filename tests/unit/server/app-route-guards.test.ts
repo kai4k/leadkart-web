@@ -228,6 +228,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/roles',
 				'/settings/roles/[id]',
 				'/settings/tenant',
+				'/settings/tenant/activity',
 				'/settings/tenant/contact',
 				'/settings/tenant/preferences',
 				'/settings/tenant/profile',
@@ -235,6 +236,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/tenant/statutory',
 				'/settings/users',
 				'/settings/users/[id]',
+				// a leaver's leads (ADR 0076 L3): the member's page tree, read with crm.leads.read
+				'/settings/users/[id]/handover',
 				'/settings/users/hierarchy',
 				...ACCOUNT
 			].sort()
@@ -247,6 +250,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/dashboard',
 				// Go adds identity.tenants.view for platform.tenants.view: the operator's own tenant page.
 				'/settings/tenant',
+				'/settings/tenant/activity',
 				'/settings/tenant/contact',
 				'/settings/tenant/preferences',
 				'/settings/tenant/profile',

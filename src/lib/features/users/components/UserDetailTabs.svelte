@@ -17,6 +17,7 @@
 	import { formatDate } from '#lib/utils/format.ts';
 	import { resolve } from '$app/paths';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
+	import ReportingHistory from './ReportingHistory.svelte';
 
 	/**
 	 * UserDetailTabs — render-only sub-component for the dedicated
@@ -245,6 +246,7 @@
 				{/if}
 			</Card.Content>
 		</Card.Root>
+		<ReportingHistory membershipId={user.membership_id} />
 	</Tabs.Content>
 
 	<!-- No Activity tab: Go has no per-person audit feed yet (only the caller's own and a tenant's). -->

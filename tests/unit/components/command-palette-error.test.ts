@@ -28,8 +28,8 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 vi.mock('#lib/features/search/queries.ts', () => ({
 	omniSearchQuery: () => ({ ...search.state, refetch: () => search.refetch() })
 }));
-vi.mock('#lib/features/operator/index.ts', () => ({
-	enterScopeMutation: () => ({ mutate: vi.fn() })
+vi.mock('#lib/features/operator/index.ts', async () => ({
+	EnterScopeDialog: (await import('../stubs/EnterScopeDialogStub.svelte')).default
 }));
 vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://x/') } }));
 vi.mock('#lib/config/nav.ts', () => ({ visibleNav: () => [] }));

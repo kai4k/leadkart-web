@@ -130,12 +130,14 @@ describe('go-personas: the seeded roles are their real grants', () => {
 		expect(SALES_EXECUTIVE.rank).toBe(50);
 	});
 
-	it('Sales Manager: the full crm set, the full orders bundle, the directory views, approve; rank 20 = manager', () => {
+	it('Sales Manager: the team-scope crm set + unassigned pool, the full orders bundle, the directory views, approve; rank 20 = manager', () => {
 		const eff = SALES_MANAGER.effective_permissions;
+		expect(eff).not.toContain(P.crmLeadsReadAll);
 		expect(eff).toEqual(
 			expect.arrayContaining([
 				P.crmLeadsAssign,
-				P.crmLeadsReadAll,
+				P.crmLeadsReadTeam,
+				P.crmLeadsReadUnassigned,
 				P.ordersOrdersManage,
 				P.identityUsersView,
 				P.identityRolesView,

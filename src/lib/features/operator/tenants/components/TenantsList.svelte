@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { Badge, Button, EmptyState, Spinner } from '#lib/components/ui/index.ts';
+	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Building2, Eye, Pause, Play, Plus, Shield, Icon } from '#lib/icons/index.ts';
 	import {
 		ResourceListPage,
@@ -14,7 +14,7 @@
 	import { canActivate, canSuspend } from '../view-models';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { enterScopeMutation } from '#lib/features/operator/scope/index.ts';
+	import { EnterScopeDialog } from '#lib/features/operator/scope/index.ts';
 	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
 	import CreateTenantDrawer from './CreateTenantDrawer.svelte';
 	import SuspendDialog from './SuspendDialog.svelte';
@@ -39,8 +39,8 @@
 	const createDialog = createDialogState();
 	const suspendDialog = createDialogState<TenantDto>();
 	const impersonateDialog = createDialogState<TenantDto>();
-	/** Slug of the tenant currently being opened: drives the inline row spinner and blocks a second open. */
-	let openingScopeSlug = $state<string | null>(null);
+	/** The tenant being entered: the reason dialog (ADR 0076 P3) is open for it. */
+	const enterDialog = createDialogState<TenantDto>();
 
 	const urlFilters = createUrlFilters<{
 		status: string | undefined;
@@ -75,7 +75,6 @@
 
 	const query = tenantsListQuery();
 	const activateMutation = activateTenantMutation();
-	const enterMutation = enterScopeMutation();
 
 	const filtered = $derived.by(() => {
 		const all = query.data?.tenants ?? [];
@@ -105,12 +104,6 @@
 			{ value: 'pending', label: 'Pending', count: count('pending') }
 		];
 	});
-
-	const openingTenant = $derived(
-		openingScopeSlug === null
-			? null
-			: ((query.data?.tenants ?? []).find((t: TenantDto) => t.slug === openingScopeSlug) ?? null)
-	);
 
 	const pagination = createListPagination(() => filtered, { pageSize: PAGE_SIZE });
 
@@ -148,24 +141,15 @@
 	}
 
 	/**
-	 * Enter tenant context. POSTs the slug to the BFF, which resolves it server-side, stores the
-	 * tenant identifier in the lk_op_tenant httpOnly cookie, and answers 204. Then the cache is cleared
-	 * (the previous scope's data is no longer authoritative) and the page goes to
-	 * /operator/scope/profile: the URL never reveals which tenant the operator is acting on.
+	 * Enter tenant context: the reason dialog first (ADR 0076 P3). It POSTs the slug and the reason to the
+	 * BFF, which resolves the slug server-side and signs the tenant and the reason into the lk_op_tenant
+	 * httpOnly cookie. Then the previous scope's cache is dropped and the page goes to
+	 * /operator/scope/profile: the URL never reveals which tenant the operator is acting on, or why.
 	 */
 	function enterScope(tenant: TenantDto) {
-		if (openingScopeSlug !== null) return; // a row is already in flight
 		// a scope change resets everything mounted: unsaved work is asked about first (the palette does the same)
 		if (!confirmLeave()) return;
-		openingScopeSlug = tenant.slug;
-		enterMutation.mutate(
-			{ slug: tenant.slug },
-			{
-				onSettled: () => {
-					openingScopeSlug = null;
-				}
-			}
-		);
+		enterDialog.show(tenant);
 	}
 </script>
 
@@ -175,14 +159,7 @@
 			<Icon icon={Shield} size="sm" class="text-primary-text" />
 		{/if}
 		<!-- The row is not clickable; its name is the control that opens the tenant. -->
-		<Button
-			variant="link"
-			class="h-auto p-0 font-medium"
-			loading={openingScopeSlug === tenant.slug}
-			focusableWhileLoading
-			disabled={openingScopeSlug !== null && openingScopeSlug !== tenant.slug}
-			onclick={() => enterScope(tenant)}
-		>
+		<Button variant="link" class="h-auto p-0 font-medium" onclick={() => enterScope(tenant)}>
 			{tenant.display_name}
 		</Button>
 		{#if isPlatformTenant(tenant)}
@@ -197,20 +174,13 @@
 {/snippet}
 
 {#snippet rowActions(tenant: TenantDto)}
-	{#if openingScopeSlug === tenant.slug}
-		<div class="cluster cluster-tight" aria-hidden="true">
-			<Spinner size={14} />
-			<span class="caption text-muted-foreground">Opening…</span>
-		</div>
-	{:else if !isPlatformTenant(tenant)}
+	{#if !isPlatformTenant(tenant)}
 		<div class="cluster cluster-tight justify-end">
 			{#if canImpersonate}
 				<Button
 					variant="ghost"
 					size="sm"
-					disabled={openingScopeSlug !== null ||
-						impersonation.active !== null ||
-						impersonation.status === 'mutating'}
+					disabled={impersonation.active !== null || impersonation.status === 'mutating'}
 					onclick={() => impersonateDialog.show(tenant)}
 					aria-label="Impersonate {tenant.display_name}"
 				>
@@ -253,13 +223,6 @@
 		onChange={setStatusFilter}
 	/>
 {/snippet}
-
-<!-- a standing live region (one inserted with its text is often not read): what is being opened -->
-<p class="sr-only" role="status">
-	{openingTenant
-		? $_('pages.tenants.opening', { values: { name: openingTenant.display_name } })
-		: ''}
-</p>
 
 <ResourceListPage
 	title={$_('pages.tenants.title')}
@@ -304,4 +267,9 @@
 	bind:open={impersonateDialog.open}
 	tenant={impersonateDialog.target}
 	onOpenChange={impersonateDialog.onOpenChange}
+/>
+<EnterScopeDialog
+	bind:open={enterDialog.open}
+	tenant={enterDialog.target}
+	onOpenChange={enterDialog.onOpenChange}
 />

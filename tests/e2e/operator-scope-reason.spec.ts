@@ -1,0 +1,315 @@
+import { expect, test, type Page } from './helpers/test';
+import AxeBuilder from '@axe-core/playwright';
+import { signInAsTier } from './helpers/sign-in';
+import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
+import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
+import { E2E_SCOPE_REASON, giveScopeReason } from './helpers/enter-scope';
+
+/**
+ * ADR 0076 P3: LeadKart staff give a reason before acting inside a company. Go refuses a foreign X-Tenant-Id
+ * without X-Tenant-Scope-Reason (400 `tenant_scope_reason_required`); the BFF keeps the reason in the signed,
+ * httpOnly scope cookie and is its only writer, exactly like X-Tenant-Id.
+ *
+ *   - opening a company asks for the reason first; Cancel enters nothing
+ *   - the reason never appears in the URL; every scoped Go call carries it beside X-Tenant-Id
+ *   - a reason the browser supplies itself never reaches Go
+ *   - the BFF refuses an entry without a usable reason (400, no cookie), and CSRF still comes first
+ *   - the operator's own company (Go asks no reason there) enters with the slug alone and sends no reason
+ *     header; "own" is decided by the BFF from the caller's tenant id, never from the request
+ *   - the dialog has no serious / critical a11y violations
+ */
+
+const ACME = fakeTenantDto({
+	id: '00000000-0000-4000-8000-0000000000a1',
+	slug: 'acme-pharma',
+	display_name: 'Acme Pharma',
+	legal_name: 'Acme Pharma Pvt Ltd'
+});
+
+async function operator(page: Page) {
+	await signInAsTier(page, {
+		tier: 'platform-super',
+		permissions: ['platform.tenants.view', 'platform.tenants.manage'],
+		is_super_user: true,
+		tenant_id: TEST_TENANT_ID,
+		tenant_slug: TEST_TENANT_SLUG
+	});
+	await registerMocks([
+		{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [ACME] } },
+		{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
+		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },
+		{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } }
+	]);
+	await page.goto('/operator/tenants');
+	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+}
+
+const reasonDialog = (page: Page) => page.getByRole('dialog', { name: 'Enter Acme Pharma' });
+
+test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
+	test.beforeEach(async () => {
+		await resetMock();
+	});
+
+	test('the reason dialog opens first; Cancel enters nothing', async ({ page, context }) => {
+		await operator(page);
+		await page.getByRole('button', { name: 'Acme Pharma', exact: true }).click();
+		await expect(reasonDialog(page)).toBeVisible();
+		await reasonDialog(page).getByRole('button', { name: 'Cancel' }).click();
+		await expect(reasonDialog(page)).toHaveCount(0);
+		expect(new URL(page.url()).pathname).toBe('/operator/tenants');
+		expect((await context.cookies()).some((c) => c.name === 'lk_op_tenant')).toBe(false);
+	});
+
+	test('the operator’s own company asks nothing: it enters at once (Go asks only for another company)', async ({
+		page
+	}) => {
+		const OWN = fakeTenantDto({
+			id: TEST_TENANT_ID,
+			slug: TEST_TENANT_SLUG,
+			display_name: 'LeadKart HQ',
+			legal_name: 'LeadKart Pvt Ltd'
+		});
+		await operator(page);
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/platform/tenants',
+				status: 200,
+				body: { tenants: [OWN, ACME] }
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/tenants',
+				query: { slug: OWN.slug },
+				status: 200,
+				body: { tenants: [OWN] }
+			},
+			{ method: 'GET', path: `/api/v1/tenants/${OWN.id}`, status: 200, body: OWN }
+		]);
+		await page.goto('/operator/tenants');
+		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+		const entry = page.waitForRequest(
+			(r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/operator/scope'
+		);
+		await page.getByRole('button', { name: 'LeadKart HQ', exact: true }).click();
+		// the slug alone: no placeholder reason is invented for the own company
+		expect((await entry).postDataJSON()).toEqual({ slug: OWN.slug });
+		await page.waitForURL(/\/operator\/scope\/profile$/);
+		await expect(page.getByRole('dialog', { name: /^Enter / })).toHaveCount(0);
+		// Go asks no reason for the caller's own company, so the BFF sends none: X-Tenant-Id only
+		await expect
+			.poll(async () => (await listMockCalls()).some((c) => c['x-tenant-id'] === OWN.id))
+			.toBe(true);
+		const scoped = (await listMockCalls()).filter((c) => c['x-tenant-id'] === OWN.id);
+		expect(scoped.every((c) => c['x-tenant-scope-reason'] === null)).toBe(true);
+	});
+
+	test('the BFF decides "own" itself: the own slug needs no reason, a body claiming "own" for another company does not help', async ({
+		page,
+		context
+	}) => {
+		const OWN = fakeTenantDto({
+			id: TEST_TENANT_ID,
+			slug: TEST_TENANT_SLUG,
+			display_name: 'LeadKart HQ',
+			legal_name: 'LeadKart Pvt Ltd'
+		});
+		await operator(page);
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/tenants',
+				query: { slug: OWN.slug },
+				status: 200,
+				body: { tenants: [OWN] }
+			}
+		]);
+		const post = (body: Record<string, unknown>) =>
+			page.evaluate(async (b) => {
+				const csrf = document.cookie.match(/(?:^|; )lk_csrf=([^;]+)/)?.[1] ?? '';
+				const r = await window.specFetch('/api/operator/scope', {
+					method: 'POST',
+					headers: {
+						'content-type': 'application/json',
+						'x-csrf-token': decodeURIComponent(csrf),
+						'x-tenant-id': b.tenant_id as string
+					},
+					body: JSON.stringify(b)
+				});
+				return { status: r.status, body: (await r.json()) as { error?: string; errors?: unknown } };
+			}, body);
+
+		// another company, with the browser claiming it is "own" in the body and a header: still refused
+		const tampered = await post({ slug: ACME.slug, own: true, is_own: true, tenant_id: OWN.id });
+		expect(tampered.status).toBe(400);
+		expect(tampered.body).toMatchObject({
+			error: 'tenant_scope_reason_required',
+			errors: { reason: ['required'] }
+		});
+		expect((await context.cookies()).some((c) => c.name === 'lk_op_tenant')).toBe(false);
+
+		// the operator's own company: no reason needed (the BFF compares the resolved id with the caller's)
+		const own = await post({ slug: OWN.slug, tenant_id: OWN.id });
+		expect(own.status).toBe(200);
+		expect((await context.cookies()).some((c) => c.name === 'lk_op_tenant')).toBe(true);
+	});
+
+	test('while the entry runs a live region says "Opening Acme Pharma…"', async ({ page }) => {
+		await operator(page);
+		await page.route('**/api/operator/scope', async (route) => {
+			if (route.request().method() === 'POST') await new Promise((r) => setTimeout(r, 1200));
+			await route.continue();
+		});
+		await page.getByRole('button', { name: 'Acme Pharma', exact: true }).click();
+		// in the page before anything runs, so assistive technology announces the text when it appears
+		await expect(reasonDialog(page).getByTestId('enter-scope-status')).toHaveAttribute(
+			'role',
+			'status'
+		);
+		await reasonDialog(page)
+			.getByLabel(/^Reason/)
+			.selectOption({ label: 'Customer support request' });
+		await reasonDialog(page).getByRole('button', { name: 'Enter company' }).click();
+		await expect(reasonDialog(page).getByTestId('enter-scope-status')).toHaveText(
+			'Opening Acme Pharma…'
+		);
+		await page.waitForURL(/\/operator\/scope\/profile$/);
+	});
+
+	test('"Other" without details is refused in the dialog and nothing is sent', async ({ page }) => {
+		await operator(page);
+		await page.getByRole('button', { name: 'Acme Pharma', exact: true }).click();
+		await reasonDialog(page)
+			.getByLabel(/^Reason/)
+			.selectOption({ label: 'Other' });
+		await reasonDialog(page).getByRole('button', { name: 'Enter company' }).click();
+		await expect(reasonDialog(page).getByText('Describe the reason.')).toBeVisible();
+		expect(new URL(page.url()).pathname).toBe('/operator/tenants');
+	});
+
+	test('entering: no reason in the URL, and every scoped Go call carries it beside X-Tenant-Id', async ({
+		page,
+		context
+	}) => {
+		await operator(page);
+		await page.getByRole('button', { name: 'Acme Pharma', exact: true }).click();
+		await giveScopeReason(page);
+		await page.waitForURL(/\/operator\/scope\/profile$/);
+		expect(page.url()).not.toContain('support');
+		expect(page.url()).not.toContain('ticket');
+		expect(new URL(page.url()).search).toBe('');
+
+		const scope = (await context.cookies()).find((c) => c.name === 'lk_op_tenant');
+		expect(scope?.httpOnly).toBe(true);
+		expect(scope?.sameSite).toBe('Strict');
+
+		await expect
+			.poll(async () => (await listMockCalls()).some((c) => c['x-tenant-id'] === ACME.id))
+			.toBe(true);
+		const scoped = (await listMockCalls()).filter((c) => c['x-tenant-id'] === ACME.id);
+		expect(scoped.length).toBeGreaterThan(0);
+		expect(scoped.every((c) => c['x-tenant-scope-reason'] === E2E_SCOPE_REASON)).toBe(true);
+		// the slug lookup that set the context is the operator's own view: no tenant, no reason
+		const lookup = (await listMockCalls()).find(
+			(c) => c.path === '/api/v1/tenants' && c.query.includes('slug=')
+		);
+		expect(lookup?.['x-tenant-id']).toBeNull();
+		expect(lookup?.['x-tenant-scope-reason']).toBeNull();
+	});
+
+	test('a reason the browser supplies never reaches Go: in the context, or outside it', async ({
+		page
+	}) => {
+		await operator(page);
+		const spoof = (headers: Record<string, string>) =>
+			page.evaluate(
+				async (h) => (await window.specFetch('/api/v1/users', { headers: h })).status,
+				headers
+			);
+		// outside a context: neither header is sent at all
+		expect(await spoof({ 'X-Tenant-Scope-Reason': 'spoofed reason' })).toBe(200);
+		expect((await listMockCalls()).some((c) => c['x-tenant-scope-reason'] !== null)).toBe(false);
+
+		await page.getByRole('button', { name: 'Acme Pharma', exact: true }).click();
+		await giveScopeReason(page);
+		await page.waitForURL(/\/operator\/scope\/profile$/);
+		expect(
+			await spoof({
+				'X-Tenant-Scope-Reason': 'spoofed reason',
+				'X-Tenant-Id': '99999999-9999-4999-8999-999999999999'
+			})
+		).toBe(200);
+		const calls = await listMockCalls();
+		expect(calls.some((c) => c['x-tenant-scope-reason'] === 'spoofed reason')).toBe(false);
+		const users = calls.filter((c) => c.path === '/api/v1/users' && c['x-tenant-id'] === ACME.id);
+		expect(users.length).toBeGreaterThan(0);
+		expect(users.every((c) => c['x-tenant-scope-reason'] === E2E_SCOPE_REASON)).toBe(true);
+	});
+
+	test('the BFF refuses an entry without a usable reason: 400 tenant_scope_reason_required, no cookie', async ({
+		page,
+		context
+	}) => {
+		await operator(page);
+		const post = (body: Record<string, unknown>) =>
+			page.evaluate(async (b) => {
+				const csrf = document.cookie.match(/(?:^|; )lk_csrf=([^;]+)/)?.[1] ?? '';
+				const r = await window.specFetch('/api/operator/scope', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json', 'x-csrf-token': decodeURIComponent(csrf) },
+					body: JSON.stringify(b)
+				});
+				return { status: r.status, body: (await r.json()) as { error: string; errors?: unknown } };
+			}, body);
+
+		for (const [body, problem] of [
+			[{ slug: ACME.slug }, 'required'],
+			[{ slug: ACME.slug, reason: '   ' }, 'required'],
+			[{ slug: ACME.slug, reason: 'x'.repeat(501) }, 'too_long'],
+			[{ slug: ACME.slug, reason: 'ok\r\nX-Tenant-Id: 1' }, 'invalid_characters']
+		] as const) {
+			const out = await post(body);
+			expect(out.status).toBe(400);
+			expect(out.body).toEqual({
+				error: 'tenant_scope_reason_required',
+				message: expect.any(String),
+				errors: { reason: [problem] }
+			});
+		}
+		expect((await context.cookies()).some((c) => c.name === 'lk_op_tenant')).toBe(false);
+		// refused before Go: no slug lookup happened
+		expect(
+			(await listMockCalls()).some((c) => c.path === '/api/v1/tenants' && c.query.includes('slug='))
+		).toBe(false);
+	});
+
+	test('CSRF still comes first: a POST without the token is 403 whatever the reason', async ({
+		page
+	}) => {
+		await operator(page);
+		const status = await page.evaluate(async () => {
+			const r = await window.specFetch('/api/operator/scope', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ slug: 'acme-pharma', reason: 'Customer support request' })
+			});
+			return r.status;
+		});
+		expect(status).toBe(403);
+	});
+
+	test('the reason dialog has no serious or critical a11y violations', async ({ page }) => {
+		await operator(page);
+		await page.getByRole('button', { name: 'Acme Pharma', exact: true }).click();
+		await expect(reasonDialog(page)).toBeVisible();
+		const results = await new AxeBuilder({ page })
+			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+			.include('[role="dialog"]')
+			.analyze();
+		const blocking = results.violations.filter(
+			(v) => v.impact === 'critical' || v.impact === 'serious'
+		);
+		expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
+	});
+});

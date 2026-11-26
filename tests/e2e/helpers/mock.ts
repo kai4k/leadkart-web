@@ -19,6 +19,11 @@ export interface MockFixture {
 	method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 	/** Exact path, or path ending in `*` for prefix match. */
 	path: string;
+	/**
+	 * Answer only a call whose query string has every one of these parameters with exactly this value
+	 * (`{ manager: 'inactive' }`). A fixture with a `query` beats one without, whatever the order.
+	 */
+	query?: Record<string, string>;
 	status: number;
 	body?: unknown;
 	headers?: Record<string, string>;
@@ -70,6 +75,8 @@ export async function listMockCalls(): Promise<
 		body: string;
 		authorization: string | null;
 		'x-tenant-id': string | null;
+		/** The operator's reason for being in the company (ADR 0076 P3), sent by the BFF beside X-Tenant-Id. */
+		'x-tenant-scope-reason': string | null;
 		/** What the BFF sent as the caller's address: exactly one IP on every call. */
 		'x-forwarded-for': string | null;
 		at: number;

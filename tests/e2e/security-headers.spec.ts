@@ -1,12 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { registerMock, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import {
-	fakeTenantDto,
-	TEST_MEMBERSHIP_ID,
-	TEST_TENANT_ID,
-	TEST_TENANT_SLUG
-} from './helpers/fake-jwt';
+import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 
 /**
  * Security headers + CSP. Any CSP refusal (console message, pageerror, or a
@@ -46,7 +41,7 @@ const LEAD = {
 	temperature: 'warm',
 	last_contacted_at: '2026-05-20T10:00:00Z',
 	next_followup_at: null,
-	owner_membership_id: '00000000-0000-4000-8000-0000000000bb',
+	assignee_membership_id: '00000000-0000-4000-8000-0000000000bb',
 	notes: null,
 	created_at: '2026-05-01T10:00:00Z',
 	updated_at: '2026-05-20T10:00:00Z'
@@ -181,13 +176,13 @@ test.describe('security headers + CSP', () => {
 			{ method: 'GET', path: `/api/v1/crm/leads/${LEAD_ID}/calls`, status: 200, body: EMPTY_PAGE },
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${LEAD_ID}/reminders`,
+				path: '/api/v1/crm/reminders',
 				status: 200,
 				body: EMPTY_PAGE
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${LEAD_ID}/history`,
+				path: `/api/v1/crm/leads/${LEAD_ID}/assignments`,
 				status: 200,
 				body: EMPTY_PAGE
 			},
@@ -195,17 +190,7 @@ test.describe('security headers + CSP', () => {
 				method: 'POST',
 				path: `/api/v1/crm/leads/${LEAD_ID}/calls`,
 				status: 201,
-				body: {
-					id: '00000000-0000-4000-8000-000000000aaa',
-					lead_id: LEAD_ID,
-					called_at: '2026-05-24T10:00:00Z',
-					outcome: 'connected',
-					notes: null,
-					callback_at: null,
-					callback_window_minutes: null,
-					logged_by_membership_id: TEST_MEMBERSHIP_ID,
-					created_at: '2026-05-24T10:00:00Z'
-				}
+				body: { call_id: '00000000-0000-4000-8000-000000000aaa' }
 			},
 			{ method: 'GET', path: '/api/v1/orders/orders', status: 200, body: EMPTY_PAGE },
 			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_PAGE },

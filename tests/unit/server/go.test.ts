@@ -41,6 +41,7 @@ describe('goFetch: the outgoing headers come from an allowlist', () => {
 		['Authorization', 'Bearer attacker'],
 		['authorization', 'Bearer attacker'],
 		['X-Tenant-Id', '00000000-0000-4000-8000-0000000000aa'],
+		['X-Tenant-Scope-Reason', 'spoofed reason'],
 		['Cookie', 'lk_access=stolen'],
 		['X-Forwarded-For', '6.6.6.6'],
 		['x-csrf-token', 'x'],
@@ -51,6 +52,7 @@ describe('goFetch: the outgoing headers come from an allowlist', () => {
 		const { sent } = await send({ [name]: value });
 		expect(sent['authorization']).toBe('Bearer tok');
 		expect(sent['x-tenant-id']).toBeUndefined();
+		expect(sent['x-tenant-scope-reason']).toBeUndefined();
 		expect(sent['cookie']).toBeUndefined();
 		expect(sent['x-csrf-token']).toBeUndefined();
 		expect(sent['x-lk-scope-context']).toBeUndefined();
@@ -121,6 +123,69 @@ describe('goFetch', () => {
 
 		await expect(goFetch(cookies, '/v1/users')).rejects.toMatchObject({ status: 503 });
 		expect(cookies.get('lk_refresh')).toBe('unavail-refresh');
+	});
+});
+
+describe('goFetch in an operator context: X-Tenant-Id and X-Tenant-Scope-Reason come from the signed cookie only', () => {
+	const PERSON = 'person-aaaa';
+	const TENANT = {
+		id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+		slug: 'acme',
+		display_name: 'Acme'
+	};
+	const REASON = 'Customer support request: ticket 4412';
+	const access = (tenant = 't1') => {
+		const seg = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
+		return `${seg({ alg: 'none' })}.${seg({ sub: PERSON, tenant_id: tenant, membership_id: 'm1', exp: 4_000_000_000 })}.sig`;
+	};
+	/** `own`: the caller's token names TENANT itself, entered with no reason (Go asks none there). */
+	const run = async (init: Parameters<typeof goFetch>[2] = {}, own = false) => {
+		const { setOperatorScope } = await import('#lib/server/scope.ts');
+		const cookies = jar({ lk_access: access(own ? TENANT.id : 't1') });
+		setOperatorScope(cookies, TENANT, own ? null : REASON);
+		const fetchFn = vi.fn((_url: string, _init: RequestInit) =>
+			Promise.resolve(new Response('{}', { status: 200 }))
+		);
+		vi.stubGlobal('fetch', fetchFn);
+		await goFetch(cookies, '/v1/users', init);
+		return Object.fromEntries(
+			Object.entries(fetchFn.mock.calls[0]![1].headers as Record<string, string>).map(([k, v]) => [
+				k.toLowerCase(),
+				v
+			])
+		);
+	};
+
+	it('sends the reason beside the tenant', async () => {
+		const sent = await run();
+		expect(sent['x-tenant-id']).toBe(TENANT.id);
+		expect(sent['x-tenant-scope-reason']).toBe(REASON);
+	});
+
+	it('a caller-supplied reason or tenant is dropped: the cookie decides both', async () => {
+		const sent = await run({
+			headers: { 'X-Tenant-Scope-Reason': 'spoofed', 'x-tenant-id': 'attacker' }
+		});
+		expect(sent['x-tenant-id']).toBe(TENANT.id);
+		expect(sent['x-tenant-scope-reason']).toBe(REASON);
+	});
+
+	it('scoped:false sends neither (the operator acts in their own company)', async () => {
+		const sent = await run({ scoped: false });
+		expect(sent['x-tenant-id']).toBeUndefined();
+		expect(sent['x-tenant-scope-reason']).toBeUndefined();
+	});
+
+	it("the operator's own company: X-Tenant-Id only, no reason header at all", async () => {
+		const sent = await run({}, true);
+		expect(sent['x-tenant-id']).toBe(TENANT.id);
+		expect('x-tenant-scope-reason' in sent).toBe(false);
+	});
+
+	it("the operator's own company: a caller-supplied reason is still dropped", async () => {
+		const sent = await run({ headers: { 'X-Tenant-Scope-Reason': 'spoofed' } }, true);
+		expect(sent['x-tenant-id']).toBe(TENANT.id);
+		expect('x-tenant-scope-reason' in sent).toBe(false);
 	});
 });
 

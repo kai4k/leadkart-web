@@ -11,6 +11,12 @@ export type ActivityParams = {
 	cursor?: string | null;
 	/** Go's `page_size`. */
 	pageSize?: number;
+	/** The company feed only: a membership id ("everything X did"; a member who left still has a trail). */
+	actor?: string;
+	/** The company feed only: events at or after this time (RFC 3339). */
+	from?: string;
+	/** The company feed only: events before this time (RFC 3339, exclusive). */
+	to?: string;
 };
 
 function buildQuery(base: string, params?: ActivityParams): string {
@@ -18,6 +24,9 @@ function buildQuery(base: string, params?: ActivityParams): string {
 	const qs = new URLSearchParams();
 	if (params.cursor) qs.set('cursor', params.cursor);
 	if (params.pageSize != null) qs.set('page_size', String(params.pageSize));
+	if (params.actor) qs.set('actor', params.actor);
+	if (params.from) qs.set('from', params.from);
+	if (params.to) qs.set('to', params.to);
 	const q = qs.toString();
 	return q ? `${base}?${q}` : base;
 }

@@ -60,7 +60,7 @@ function fixtureLead(over: Record<string, unknown> = {}) {
 		temperature: 'warm',
 		last_contacted_at: '2026-05-20T10:00:00Z',
 		next_followup_at: '2026-05-30T10:00:00Z',
-		owner_membership_id: '00000000-0000-4000-8000-0000000000bb',
+		assignee_membership_id: '00000000-0000-4000-8000-0000000000bb',
 		notes: 'Asked about pricing',
 		created_at: '2026-05-01T10:00:00Z',
 		updated_at: '2026-05-20T10:00:00Z',
@@ -164,14 +164,18 @@ describe('callOutcomeSchema', () => {
 	it('accepts canonical outcomes', () => {
 		for (const o of [
 			'connected',
-			'busy',
 			'no_answer',
-			'switched_off',
+			'busy',
 			'wrong_number',
-			'do_not_call'
+			'not_interested',
+			'interested',
+			'callback_requested',
+			'converted',
+			'other'
 		]) {
 			expect(callOutcomeSchema.safeParse(o).success).toBe(true);
 		}
+		expect(callOutcomeSchema.safeParse('do_not_call').success).toBe(false);
 	});
 });
 
@@ -247,11 +251,11 @@ describe('updateLeadSchema', () => {
 });
 
 describe('reassignLeadSchema', () => {
-	it('requires to_membership_id', () => {
+	it("requires assignee_membership_id (Go's name)", () => {
 		expect(reassignLeadSchema.safeParse({}).success).toBe(false);
 		expect(
 			reassignLeadSchema.safeParse({
-				to_membership_id: '00000000-0000-4000-8000-0000000000bb'
+				assignee_membership_id: '00000000-0000-4000-8000-0000000000bb'
 			}).success
 		).toBe(true);
 	});
@@ -263,10 +267,9 @@ describe('logCallSchema', () => {
 		expect(logCallSchema.safeParse({}).success).toBe(false);
 	});
 
-	it('rejects too-small callback_window_minutes', () => {
-		expect(
-			logCallSchema.safeParse({ outcome: 'connected', callback_window_minutes: 1 }).success
-		).toBe(false);
+	it("takes Go's outcomes only; the retired ones are refused", () => {
+		expect(logCallSchema.safeParse({ outcome: 'callback_requested' }).success).toBe(true);
+		expect(logCallSchema.safeParse({ outcome: 'do_not_call' }).success).toBe(false);
 	});
 });
 

@@ -1,0 +1,145 @@
+/**
+ * ADR 0076 G4d: moving a member under a new manager can carry a reason (up to 500 characters) that Go stores
+ * with the reporting-history row. The reason field appears only when the manager actually changes; a 422
+ * `reason_invalid_characters` is shown in the drawer, never lost.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
+import type { QueryClient } from '@tanstack/svelte-query';
+
+const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
+vi.mock('@tanstack/svelte-query', async (importOriginal) =>
+	(await import('../helpers/real-mutations.svelte.ts')).withRealMutations(
+		await importOriginal(),
+		() => h.qc
+	)
+);
+vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), invalidate: vi.fn() }));
+vi.mock('#lib/api/capabilities-refresh.ts', () => ({ refreshCapabilities: vi.fn() }));
+const gw = vi.hoisted(() => ({ assignManager: vi.fn(), removeManager: vi.fn() }));
+vi.mock('#lib/features/users/api.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	...gw
+}));
+vi.mock('#lib/features/users/api', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	...gw
+}));
+
+import { ApiError } from '#lib/api/errors.ts';
+import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { createQueryClient } from '#lib/api/query-client.ts';
+import ManagerSelectorDrawer from '#lib/features/users/components/ManagerSelectorDrawer.svelte';
+import type { UserDto } from '#lib/features/users/types.ts';
+
+const member = (id: string, name: string, over: Partial<UserDto> = {}): UserDto =>
+	({
+		membership_id: id,
+		first_name: name,
+		last_name: 'Test',
+		email: `${id}@x.test`,
+		status: 'active',
+		role_ids: [],
+		reports_to: null,
+		...over
+	}) as unknown as UserDto;
+
+const SENIOR = { id: 'role-senior', hierarchy_level: 10 };
+const JUNIOR = { id: 'role-junior', hierarchy_level: 50 };
+const BOSS = member('00000000-0000-4000-8000-0000000000b0', 'Boss', { role_ids: [SENIOR.id] });
+const NEW_BOSS = member('00000000-0000-4000-8000-0000000000b1', 'Newboss', {
+	role_ids: [SENIOR.id]
+});
+const REPORT = member('00000000-0000-4000-8000-0000000000c1', 'Ravi', {
+	reports_to: BOSS.membership_id,
+	role_ids: [JUNIOR.id]
+});
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	h.qc = createQueryClient();
+	vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target.remove();
+	document.body.innerHTML = '';
+});
+
+function open() {
+	const props = reactiveProps<ComponentProps<typeof ManagerSelectorDrawer>>({
+		open: true,
+		onOpenChange: vi.fn(),
+		user: REPORT,
+		userList: [BOSS, NEW_BOSS, REPORT],
+		roleList: [SENIOR, JUNIOR] as never
+	});
+	component = mount(ManagerSelectorDrawer, { target, props });
+	flushSync();
+}
+const select = () => document.querySelector<HTMLSelectElement>('select[name="manager"]')!;
+const reason = () => document.querySelector<HTMLTextAreaElement>('textarea[name="reason"]');
+const choose = (value: string) => {
+	select().value = value;
+	select().dispatchEvent(new Event('change', { bubbles: true }));
+	flushSync();
+};
+const submit = () => {
+	document.querySelector<HTMLFormElement>('#manager-form')!.requestSubmit();
+	flushSync();
+};
+
+describe('ManagerSelectorDrawer reason', () => {
+	it('asks for a reason only once the manager is changed', () => {
+		open();
+		expect(reason()).toBeNull();
+		choose(NEW_BOSS.membership_id);
+		expect(reason()).not.toBeNull();
+	});
+
+	it('sends the typed reason with the new manager', async () => {
+		gw.assignManager.mockResolvedValue(null);
+		open();
+		choose(NEW_BOSS.membership_id);
+		reason()!.value = 'Reorg of the north team';
+		reason()!.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		submit();
+		await vi.waitFor(() => expect(gw.assignManager).toHaveBeenCalledTimes(1));
+		expect(gw.assignManager).toHaveBeenCalledWith(REPORT.membership_id, {
+			manager_id: NEW_BOSS.membership_id,
+			reason: 'Reorg of the north team'
+		});
+	});
+
+	it('no reason typed sends none', async () => {
+		gw.assignManager.mockResolvedValue(null);
+		open();
+		choose(NEW_BOSS.membership_id);
+		submit();
+		await vi.waitFor(() => expect(gw.assignManager).toHaveBeenCalledTimes(1));
+		expect(gw.assignManager.mock.calls[0]![1]).toEqual({
+			manager_id: NEW_BOSS.membership_id,
+			reason: undefined
+		});
+	});
+
+	it('a 422 reason_invalid_characters stays in the drawer with its plain copy', async () => {
+		gw.assignManager.mockRejectedValue(
+			ApiError.fromResponse(new Response(null, { status: 422 }), {
+				error: 'reason_invalid_characters'
+			})
+		);
+		open();
+		choose(NEW_BOSS.membership_id);
+		submit();
+		await vi.waitFor(() =>
+			expect(document.body.textContent).toContain("characters that can't be saved")
+		);
+	});
+});

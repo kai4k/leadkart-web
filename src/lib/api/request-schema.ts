@@ -48,6 +48,15 @@ export const requiredText = (maxBytes: number, requiredMessage?: string) =>
 export const reasonField = requiredText(500, 'form.errors.reasonRequired');
 
 /**
+ * A reason that may be left out (a reporting-line change, ADR 0076 G4d): trimmed, at most 500 bytes, blank means none.
+ * Go also refuses control characters (422 `reason_invalid_characters`), which the BFF's code copy explains.
+ */
+export const optionalReasonField = z
+	.string()
+	.trim()
+	.refine((text) => utf8Bytes(text) <= 500, 'form.tooLong');
+
+/**
  * A reason kept on the audit trail (an impersonation session, a permission request): at least 10 bytes AFTER trimming
  * (ten spaces are no reason), at most 1024. Go's `impersonation.MinReasonLength` and `permissionrequest` 10-1024.
  */

@@ -24,12 +24,19 @@ import { exitOperatorScope, scopeChangeSchema } from '#lib/api/operator-scope.ts
 
 export interface EnterScopeRequest {
 	slug: string;
+	/**
+	 * Why the operator enters (ADR 0076 P3): in the POST body only, never a URL; the BFF signs it into the cookie.
+	 * Left out for the operator's own company, which Go asks no reason for (the BFF decides "own" itself).
+	 */
+	reason?: string;
 }
 
 /**
- * Enter tenant scope; resolves to the NEW context fingerprint. The BFF resolves `slug` → tenant UUID, sets the
- * `lk_op_tenant` httpOnly cookie, and the proxy auto-injects
- * `X-Tenant-Id` from that cookie on every subsequent Go call.
+ * Enter tenant scope; resolves to the NEW context fingerprint. The BFF resolves `slug` → tenant UUID,
+ * checks the reason (needed for any company but the operator's own), sets the `lk_op_tenant` httpOnly
+ * cookie, and the proxy auto-injects `X-Tenant-Id` (and, for another company, `X-Tenant-Scope-Reason`)
+ * from that cookie on every subsequent Go call. A refused or missing reason is a `ValidationError` with
+ * code `tenant_scope_reason_required`.
  *
  * Throws a typed [ApiError] subclass on non-2xx — callers pattern-match
  * (`NetworkError`, `AuthError`, `NotFoundError`, etc.).

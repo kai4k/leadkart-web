@@ -7,10 +7,13 @@
 	import { Badge, Skeleton } from '#lib/components/ui/index.ts';
 	import { IdentityCell, RowActionsMenu, type RowAction } from '#lib/components/data/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
-	import { Lock, Shield, UserMinus, UserPlus, Users } from '#lib/icons/index.ts';
+	import { Inbox, Lock, Shield, UserMinus, UserPlus, Users } from '#lib/icons/index.ts';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import {
 		userDetailQuery,
 		usersListQuery,
+		directReportsQuery,
 		reactivateUserMutation
 	} from '#lib/features/users/queries.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
@@ -20,8 +23,10 @@
 		RoleAssignmentDrawer,
 		ManagerSelectorDrawer,
 		PermissionOverridesPanel,
+		TransferReportsDialog,
 		UserDetailTabs,
-		createMemberPermissions
+		createMemberPermissions,
+		directReportsOf
 	} from '#lib/features/users/index.ts';
 
 	const membershipId = $derived(page.params.id ?? '');
@@ -37,6 +42,8 @@
 		() => true,
 		() => 'all'
 	);
+	// who reports to this member, any status (Go's `reports_to`): the "Move reports" gate for a leaver
+	const reportsQuery = directReportsQuery(() => membershipId);
 	const rolesQuery = rolesListQuery();
 
 	const user = $derived(userQuery.data ?? null);
@@ -53,6 +60,7 @@
 	const rolesDialog = createDialogState();
 	const managerDialog = createDialogState();
 	const permsDialog = createDialogState();
+	const transferDialog = createDialogState();
 
 	const reactivate = reactivateUserMutation();
 	const may = createMemberPermissions();
@@ -89,7 +97,25 @@
 				variant: 'destructive',
 				onSelect: () => deactivateDialog.show()
 			});
-		else if (may.reactivate && member.status === 'inactive')
+		// L8: a leaver who managed people. The reports keep their link until someone moves them.
+		if (may.update && member.status === 'inactive' && (reportsQuery.data?.length ?? 0) > 0)
+			list.push({
+				id: 'transfer-reports',
+				label: 'Move reports',
+				icon: Users,
+				onSelect: () => transferDialog.show()
+			});
+		// L3-L6: their leads and open tasks stay theirs until a team lead reassigns them
+		if (may.handover && member.status === 'inactive')
+			list.push({
+				id: 'handover-leads',
+				label: 'Hand over work',
+				icon: Inbox,
+				onSelect: () =>
+					// not-a-guard: opens the leaver's handover page; Go decides what the caller may read there
+					void goto(resolve('/(app)/settings/users/[id]/handover', { id: member.membership_id }))
+			});
+		if (may.reactivate && member.status === 'inactive')
 			list.push({
 				id: 'reactivate',
 				label: 'Reactivate',
@@ -156,6 +182,16 @@
 	bind:open={deactivateDialog.open}
 	{user}
 	onOpenChange={deactivateDialog.onOpenChange}
+	onDeactivated={(leaver) => {
+		// L8: offered, never required: the deactivation is done and was not held up by it
+		if (directReportsOf(leaver, userList).length > 0) transferDialog.show();
+	}}
+/>
+<TransferReportsDialog
+	roster={userList}
+	bind:open={transferDialog.open}
+	{user}
+	onOpenChange={transferDialog.onOpenChange}
 />
 <RoleAssignmentDrawer
 	{roleList}

@@ -6,3 +6,5 @@ export * from './api';
 export * from './schemas';
 export * from './queries';
 export { default as ActivityTimeline } from './components/ActivityTimeline.svelte';
+export { default as ActivityFilters } from './components/ActivityFilters.svelte';
+export { default as ActivityFeed } from './components/ActivityFeed.svelte';

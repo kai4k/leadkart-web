@@ -11,54 +11,74 @@
 	 */
 	import { page } from '$app/state';
 	import { Tabs, Skeleton, Button } from '#lib/components/ui/index.ts';
-	import { Icon, Plus } from '#lib/icons/index.ts';
+	import { Icon, Plus, Phone, Bell, UserCheck } from '#lib/icons/index.ts';
 	import { useUrlTab } from '#lib/hooks/index.ts';
-	import {
-		leadDetailQuery,
-		leadCallsQuery,
-		leadRemindersQuery,
-		leadHistoryQuery
-	} from '#lib/features/leads/queries.ts';
+	import { leadDetailQuery, leadList } from '#lib/features/leads/queries.ts';
 	import {
 		LeadDetailHeader,
 		LeadProfileCard,
 		LeadComplianceCard,
-		CallLogTimeline,
 		LogCallDialog,
 		RemindersList,
-		ReassignmentHistory,
 		EditLeadDrawer,
-		ReassignDialog
+		ReassignDialog,
+		callEntry
 	} from '#lib/features/leads/index.ts';
+	import PagedTimeline from '#lib/components/data/PagedTimeline.svelte';
+	import { assignmentEntry } from '#lib/utils/timeline-entry.ts';
+	import { memberNamesQuery } from '#lib/features/users/queries.ts';
+	import { attributionName } from '#lib/features/users/index.ts';
 	import { getListErrorMessage } from '#lib/api/error-messages.ts';
 
 	const id = $derived(page.params.id ?? '');
 	const detail = $derived(leadDetailQuery(id));
-	const calls = $derived(leadCallsQuery(id));
-	const reminders = $derived(leadRemindersQuery(id));
-	const history = $derived(leadHistoryQuery(id));
-
-	const callItems = $derived(calls.data?.items ?? []);
-	const reminderItems = $derived(reminders.data?.items ?? []);
-	const historyItems = $derived(history.data?.items ?? []);
-
-	function listState(
-		q: { isPending: boolean; isError: boolean },
-		len: number
-	): 'pending' | 'error' | 'empty' | 'ready' {
-		if (q.isPending) return 'pending';
-		if (q.isError) return 'error';
-		if (len === 0) return 'empty';
-		return 'ready';
-	}
-
-	let editOpen = $state(false);
-	let reassignOpen = $state(false);
-	let logCallOpen = $state(false);
 
 	// URL-synced tab — `?tab=activity` deep-links into the call log, and
 	// the browser back button restores the prior tab without a remount.
 	const tab = useUrlTab('profile', ['profile', 'activity', 'reminders', 'history']);
+
+	// Each list is asked for only while its tab is open.
+	const calls = leadList(
+		'calls',
+		() => id,
+		() => tab.value === 'activity'
+	);
+	const reminders = leadList(
+		'reminders',
+		() => id,
+		() => tab.value === 'reminders'
+	);
+	const reminderTrail = leadList(
+		'reminderAssignments',
+		() => id,
+		() => tab.value === 'reminders'
+	);
+	const assignments = leadList(
+		'assignments',
+		() => id,
+		() => tab.value === 'history'
+	);
+
+	// Everyone the open tab names, resolved in ONE `GET /users/names` call (an id is asked for once).
+	const names = memberNamesQuery(() =>
+		[
+			...calls.items.map((c) => c.logged_by_membership_id),
+			...reminders.items.flatMap((r) => [
+				r.assigned_to_membership_id,
+				r.responsible_membership_id ?? ''
+			]),
+			...[...reminderTrail.items, ...assignments.items].flatMap((a) => [
+				a.previous_assignee_membership_id ?? '',
+				a.assignee_membership_id,
+				a.assigned_by_membership_id
+			])
+		].filter(Boolean)
+	);
+	const nameOf = (membershipId: string) => attributionName(names.data ?? new Map(), membershipId);
+
+	let editOpen = $state(false);
+	let reassignOpen = $state(false);
+	let logCallOpen = $state(false);
 
 	const detailErrorCopy = $derived.by(() => {
 		const err = detail.error;
@@ -116,20 +136,46 @@
 							</Button>
 						{/if}
 					</div>
-					<CallLogTimeline items={callItems} state={listState(calls, callItems.length)} />
+					<PagedTimeline
+						list={calls}
+						toEntry={(c) => callEntry(c, nameOf)}
+						icon={Phone}
+						noun="this lead's calls"
+						emptyTitle="No calls logged"
+						emptyDescription="Use “Log call” to record outcomes."
+						testId="call-log-timeline"
+					/>
 				</div>
 			</Tabs.Content>
 
 			<Tabs.Content value="reminders">
-				<RemindersList
-					leadId={lead.id}
-					items={reminderItems}
-					state={listState(reminders, reminderItems.length)}
-				/>
+				<div class="stack stack-relaxed">
+					<RemindersList list={reminders} {nameOf} mayAct={session.canAny(...ACTION.leadManage)} />
+					{#if reminderTrail.items.length > 0}
+						<h2 class="h5">Reminder moves</h2>
+						<PagedTimeline
+							list={reminderTrail}
+							toEntry={(a) => assignmentEntry(a, nameOf)}
+							icon={Bell}
+							noun="this lead's reminder moves"
+							emptyTitle="No reminder moves"
+							emptyDescription="Reminders have stayed with their first holder."
+							testId="reminder-assignment-timeline"
+						/>
+					{/if}
+				</div>
 			</Tabs.Content>
 
 			<Tabs.Content value="history">
-				<ReassignmentHistory items={historyItems} state={listState(history, historyItems.length)} />
+				<PagedTimeline
+					list={assignments}
+					toEntry={(a) => assignmentEntry(a, nameOf)}
+					icon={UserCheck}
+					noun="this lead's history"
+					emptyTitle="No reassignments"
+					emptyDescription="The lead has only had its original owner."
+					testId="assignment-history-timeline"
+				/>
 			</Tabs.Content>
 		</Tabs.Root>
 

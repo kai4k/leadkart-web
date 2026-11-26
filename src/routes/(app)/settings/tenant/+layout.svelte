@@ -31,7 +31,8 @@
 		{ href: '/settings/tenant/statutory', label: $_('pages.tenant.tabs.statutory') },
 		{ href: '/settings/tenant/contact', label: $_('pages.tenant.tabs.contact') },
 		{ href: '/settings/tenant/security', label: $_('pages.tenant.tabs.security') },
-		{ href: '/settings/tenant/preferences', label: $_('pages.tenant.tabs.preferences') }
+		{ href: '/settings/tenant/preferences', label: $_('pages.tenant.tabs.preferences') },
+		{ href: '/settings/tenant/activity', label: $_('pages.tenant.tabs.activity') }
 	]);
 
 	const activeTab = $derived(tabs.find((t) => page.url.pathname.startsWith(t.href)));

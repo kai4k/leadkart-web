@@ -8,7 +8,7 @@ vi.mock('$app/navigation', () => ({ goto, invalidate: vi.fn(() => Promise.resolv
 vi.mock('#lib/components/ui/index.ts', () => ({ toast: { error: vi.fn() } }));
 vi.mock('#lib/api/client.ts', () => ({ api: { deleteJson: apiDelete } }));
 
-import { NetworkError, ScopeInvalidError, TimeoutError } from '#lib/api/errors.ts';
+import { NetworkError, NotFoundError, ScopeInvalidError, TimeoutError } from '#lib/api/errors.ts';
 import { createQueryClient, renderQueryClient } from '#lib/api/query-client.ts';
 
 beforeEach(() => vi.clearAllMocks());
@@ -49,6 +49,44 @@ describe('renderQueryClient', () => {
 		const b = createQueryClient();
 		a.setQueryData(['me', 'capabilities'], { email: 'a@example.com' });
 		expect(b.getQueryData(['me', 'capabilities'])).toBeUndefined();
+	});
+});
+
+describe("a write that answers 404 (ADR 0076 W1-W3: the record left this person's view)", () => {
+	it('re-reads what is on screen, so the detail shows its not-found state and the list drops the row', async () => {
+		const client = createQueryClient();
+		const queryFn = vi.fn(() => Promise.resolve({ ok: true }));
+		const observer = new QueryObserver(client, {
+			queryKey: ['orders', 'detail', 'o1'],
+			queryFn,
+			retry: false
+		});
+		const unsubscribe = observer.subscribe(() => {});
+		await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(1));
+
+		const mutation = client.getMutationCache().build(client, {
+			mutationFn: () => Promise.reject(new NotFoundError('/api/v1/orders/orders/o1/confirm'))
+		});
+		await mutation.execute(undefined).catch(() => {});
+
+		await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+		unsubscribe();
+	});
+
+	it('any other failure leaves the cache alone', async () => {
+		const client = createQueryClient();
+		const queryFn = vi.fn(() => Promise.resolve({ ok: true }));
+		const observer = new QueryObserver(client, { queryKey: ['x'], queryFn, retry: false });
+		const unsubscribe = observer.subscribe(() => {});
+		await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(1));
+		await client
+			.getMutationCache()
+			.build(client, { mutationFn: () => Promise.reject(new NetworkError(new TypeError('x'))) })
+			.execute(undefined)
+			.catch(() => {});
+		await new Promise((r) => setTimeout(r, 20));
+		expect(queryFn).toHaveBeenCalledTimes(1);
+		unsubscribe();
 	});
 });
 

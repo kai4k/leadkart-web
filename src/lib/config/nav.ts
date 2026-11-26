@@ -81,6 +81,15 @@ export const NAV_ROUTES = {
 		context: 'both',
 		access: anyOf(P.platformUsersView)
 	},
+	// Go: GET /platform/audit/access needs platform.audit.view (platform-reserved: tenant.admin never implies it).
+	// Platform-wide, so it exists in LeadKart's own context, not inside a company.
+	platformAudit: {
+		href: '/operator/audit',
+		label: 'Platform access',
+		section: 'operator',
+		context: 'own',
+		access: anyOf(P.platformAuditView)
+	},
 
 	// The operator scope tree (an operator acting inside a tenant). Go, scoped calls:
 	// tenant read + audit = platform.tenants.view|manage; users read = platform.users.view|manage;
@@ -385,7 +394,8 @@ export const APPS: readonly App[] = [
 			'scopeMembers',
 			'scopeRoles',
 			'scopeActivity',
-			'scopeSettings'
+			'scopeSettings',
+			'platformAudit'
 		],
 		phonePriority: 70
 	},

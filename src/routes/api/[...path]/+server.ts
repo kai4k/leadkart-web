@@ -8,9 +8,10 @@
  *      assertCsrf (constant-time comparison); a request with no session cookie at all
  *      is answered 401 session_expired first (the session is over, not the token stale).
  *   2. Bearer token injection for server-to-server calls to Go.
- *   3. Operator scope: auto-inject X-Tenant-Id from the lk_op_tenant
- *      cookie when present. The browser NEVER ships an X-Tenant-Id
- *      header — the BFF is the only writer.
+ *   3. Operator scope: auto-inject X-Tenant-Id and X-Tenant-Scope-Reason
+ *      (ADR 0076 P3; none for the operator's own company) from the lk_op_tenant
+ *      cookie when present. The browser NEVER ships either header — the BFF is
+ *      the only writer.
  *   4. Transparent 401 → refresh → retry (once).
  *   5. Path validation (buildUpstreamUrl): only plain /api/v1/... paths
  *      reach Go; token-issuing endpoints are blocked, and the
@@ -120,8 +121,8 @@ async function proxy(
 	if (contentType) upstreamHeaders.set('content-type', contentType);
 
 	// Operator scope is trusted only from the signed cookie. Any
-	// X-Tenant-Id sent by the browser is ignored: the headers above are
-	// built from scratch. Fail closed: an invalid cookie never runs in the
+	// X-Tenant-Id or X-Tenant-Scope-Reason sent by the browser is ignored:
+	// the headers above are built from scratch. Fail closed: an invalid cookie never runs in the
 	// operator's home tenant. The invalid cookie is NOT cleared, so every later
 	// call keeps getting 409 until the user exits scope or selects a tenant again.
 	// The cookie is shared by every tab: the call also has to come from a page
@@ -133,7 +134,14 @@ async function proxy(
 	if (!pageShowsCurrentContext(request.headers, scope, cookies)) {
 		return jsonError(409, SCOPE_CHANGED_CODE, SCOPE_CHANGED_MESSAGE);
 	}
-	if (scope.state === 'valid') upstreamHeaders.set('x-tenant-id', scope.scope.id);
+	if (scope.state === 'valid') {
+		upstreamHeaders.set('x-tenant-id', scope.scope.id);
+		// ADR 0076 P3: Go refuses a foreign X-Tenant-Id without the operator's reason and records it
+		// with the request. Same source as the tenant: the signed cookie, never the browser; the value
+		// was checked printable ASCII (no CR/LF) when it was signed and again when it was read. The
+		// operator's own company carries none (null): Go asks no reason there, so no header is sent.
+		if (scope.reason !== null) upstreamHeaders.set('x-tenant-scope-reason', scope.reason);
+	}
 	// Whose call this is, for Go's per-address limits: the one address of this request. Nothing the
 	// browser sent (x-forwarded-for, forwarded, x-real-ip, x-command-id) is ever copied: the headers
 	// above are built from scratch.

@@ -37,7 +37,7 @@
 	useResetOnChange(() => open, mutation);
 	const form = useForm(
 		reassignLeadSchema,
-		{ to_membership_id: '', reason: '' },
+		{ assignee_membership_id: '', reason: '' },
 		{ open: () => open, validateOn: 'blur' }
 	);
 
@@ -72,13 +72,13 @@
 			<form id="reassign-lead-form" class="stack stack-relaxed" onsubmit={onSubmit} novalidate>
 				<Combobox
 					label="New owner"
-					name="to_membership_id"
+					name="assignee_membership_id"
 					placeholder="Type a name…"
 					options={memberOptions}
-					value={form.values.to_membership_id}
+					value={form.values.assignee_membership_id}
 					onValueChange={(v) => {
-						form.values.to_membership_id = v;
-						form.validateField('to_membership_id');
+						form.values.assignee_membership_id = v;
+						form.validateField('assignee_membership_id');
 					}}
 					onInput={(q) => (memberQuery = q)}
 					loading={search.isFetching}
@@ -86,8 +86,8 @@
 						? 'No team member matches'
 						: 'Type at least two characters'}
 					required
-					error={form.errors.to_membership_id}
-					hint="Search by name."
+					error={form.errors.assignee_membership_id}
+					hint="Search by name. Only people you can assign leads to are listed."
 				/>
 
 				<label class="stack stack-tight">

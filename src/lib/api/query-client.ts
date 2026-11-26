@@ -38,7 +38,14 @@ import { onDestroy } from 'svelte';
 import { browser } from '$app/env';
 import { goto } from '$app/navigation';
 import { toast } from '#lib/components/ui/index.ts';
-import { describeError, NetworkError, ServerError, AuthError, TimeoutError } from './errors';
+import {
+	describeError,
+	NetworkError,
+	NotFoundError,
+	ServerError,
+	AuthError,
+	TimeoutError
+} from './errors';
 import { exitOperatorScope, scopeChangedElsewhere } from './operator-scope';
 import { navigateHard } from './hard-reset';
 import { createSessionGuard } from './session-guard';
@@ -63,6 +70,10 @@ export function createQueryClient(): QueryClient {
 		onError: (error, _vars, _ctx, mutation) => {
 			// Session errors (401) redirect to /signin; no toast on the way out.
 			if (sessionGuard.handle(error)) return;
+			// A write answering 404 means the record left this person's view (ADR 0076 W1-W3: outside the
+			// scope is the same answer as unknown, writes included): re-read what is on screen, so a detail shows
+			// its not-found state and a list drops the row. The error line itself still follows.
+			if (error instanceof NotFoundError) void client.invalidateQueries({ refetchType: 'active' });
 			// Inline errors: the observing component shows it (see the header).
 			if (mutation.meta?.skipErrorToast === true && observers.has(mutation)) return;
 			toast.error(describeError(error));

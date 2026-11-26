@@ -15,6 +15,7 @@ const TENANT_A: OperatorScope = {
 	display_name: 'Tenant A'
 };
 const TENANT_B: OperatorScope = { ...TENANT_A, id: '9d9c7a52-0c7b-4e8d-8a3e-0e5d3e0b9f11' };
+const REASON = 'Customer support request';
 
 const access = (person: string) => {
 	const seg = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -47,8 +48,8 @@ const exit = (jar: ReturnType<typeof newJar>, context?: string) =>
 describe('DELETE /api/operator/scope', () => {
 	it('ends the context for the tab that shows it', async () => {
 		const jar = newJar();
-		setOperatorScope(jar.api as never, TENANT_A);
-		const res = await exit(jar, fp({ state: 'valid', scope: TENANT_A }, jar));
+		setOperatorScope(jar.api as never, TENANT_A, REASON);
+		const res = await exit(jar, fp({ state: 'valid', scope: TENANT_A, reason: REASON }, jar));
 		expect(res.status).toBe(200);
 		expect(jar.store.has('lk_op_tenant')).toBe(false);
 		// the answer is the fingerprint of "no context": what the layout will commit next
@@ -57,8 +58,8 @@ describe('DELETE /api/operator/scope', () => {
 
 	it('refuses a tab showing another context (409 scope_changed) and keeps the cookie', async () => {
 		const jar = newJar();
-		setOperatorScope(jar.api as never, TENANT_B); // another tab entered B
-		const res = await exit(jar, fp({ state: 'valid', scope: TENANT_A }, jar)); // this tab shows A
+		setOperatorScope(jar.api as never, TENANT_B, REASON); // another tab entered B
+		const res = await exit(jar, fp({ state: 'valid', scope: TENANT_A, reason: REASON }, jar)); // this tab shows A
 		expect(res.status).toBe(409);
 		expect(await res.json()).toMatchObject({ error: 'scope_changed' });
 		expect(jar.store.has('lk_op_tenant')).toBe(true);
@@ -66,7 +67,7 @@ describe('DELETE /api/operator/scope', () => {
 
 	it('refuses a call with no fingerprint', async () => {
 		const jar = newJar();
-		setOperatorScope(jar.api as never, TENANT_A);
+		setOperatorScope(jar.api as never, TENANT_A, REASON);
 		expect((await exit(jar)).status).toBe(409);
 		expect(jar.store.has('lk_op_tenant')).toBe(true);
 	});

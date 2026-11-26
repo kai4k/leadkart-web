@@ -72,7 +72,7 @@ describe('enterTenantContext with a real QueryClient', () => {
 			expect(qc.getQueryData(['users', 'list'])).toBeUndefined();
 			return Promise.resolve();
 		});
-		await enterTenantContext(qc, 'acme');
+		await enterTenantContext(qc, { slug: 'acme', reason: 'Customer support request' });
 		expect(nav.goto).toHaveBeenCalled();
 	});
 });
