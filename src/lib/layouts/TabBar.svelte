@@ -90,6 +90,8 @@
 	const LABEL = 'text-xs leading-none font-semibold whitespace-nowrap text-muted-foreground';
 	const ROW =
 		'focus-visible:ring-ring flex min-h-12 w-full items-center gap-3 rounded-2xl px-2 py-1 text-start text-sm font-semibold outline-none focus-visible:ring-2';
+	/** An account entry flagged `danger` (account-entries.ts) reads as destructive: the user menu's variant, here as ink. */
+	const DANGER = 'text-destructive';
 	const email = $derived(session.principal?.email ?? '');
 
 	/** An account entry that runs something: the sheet closes first, the entry gets the More button back. */
@@ -193,17 +195,25 @@
 							<span class="font-medium text-foreground">{email}</span>
 						</p>
 					{/if}
-					<a href={ACCOUNT_ENTRIES.account.href()} onclick={() => (moreOpen = false)} class={ROW}>
+					<a
+						href={ACCOUNT_ENTRIES.account.href()}
+						onclick={() => (moreOpen = false)}
+						class={[ROW, ACCOUNT_ENTRIES.account.danger && DANGER]}
+					>
 						<Icon icon={ACCOUNT_ENTRIES.account.icon} size="sm" />
 						{$_(ACCOUNT_ENTRIES.account.labelKey)}
 					</a>
-					<button type="button" class={ROW} onclick={() => run(ACCOUNT_ENTRIES.lookAndFeel)}>
+					<button
+						type="button"
+						class={[ROW, ACCOUNT_ENTRIES.lookAndFeel.danger && DANGER]}
+						onclick={() => run(ACCOUNT_ENTRIES.lookAndFeel)}
+					>
 						<Icon icon={ACCOUNT_ENTRIES.lookAndFeel.icon} size="sm" />
 						{$_(ACCOUNT_ENTRIES.lookAndFeel.labelKey)}
 					</button>
 					<button
 						type="button"
-						class="{ROW} text-destructive"
+						class={[ROW, ACCOUNT_ENTRIES.signOut.danger && DANGER]}
 						onclick={() => run(ACCOUNT_ENTRIES.signOut)}
 					>
 						<Icon icon={ACCOUNT_ENTRIES.signOut.icon} size="sm" />

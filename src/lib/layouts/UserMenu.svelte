@@ -60,7 +60,7 @@
 		</div>
 
 		<!-- a real link: open-in-new-tab works, and the leave guard sees a `link` navigation -->
-		<Dropdown.Item>
+		<Dropdown.Item variant={ACCOUNT_ENTRIES.account.danger ? 'danger' : 'default'}>
 			{#snippet child({ props })}
 				<a {...props} href={ACCOUNT_ENTRIES.account.href()}>
 					<Icon icon={ACCOUNT_ENTRIES.account.icon} size="sm" />
@@ -91,13 +91,19 @@
 			{/each}
 		</Dropdown.RadioGroup>
 
-		<Dropdown.Item onSelect={() => ACCOUNT_ENTRIES.lookAndFeel.run(shell, pill)}>
+		<Dropdown.Item
+			variant={ACCOUNT_ENTRIES.lookAndFeel.danger ? 'danger' : 'default'}
+			onSelect={() => ACCOUNT_ENTRIES.lookAndFeel.run(shell, pill)}
+		>
 			<Icon icon={ACCOUNT_ENTRIES.lookAndFeel.icon} size="sm" />
 			{$_(ACCOUNT_ENTRIES.lookAndFeel.labelKey)}
 		</Dropdown.Item>
 
 		<Dropdown.Separator />
-		<Dropdown.Item variant="danger" onSelect={() => ACCOUNT_ENTRIES.signOut.run(shell, pill)}>
+		<Dropdown.Item
+			variant={ACCOUNT_ENTRIES.signOut.danger ? 'danger' : 'default'}
+			onSelect={() => ACCOUNT_ENTRIES.signOut.run(shell, pill)}
+		>
 			<Icon icon={ACCOUNT_ENTRIES.signOut.icon} size="sm" />
 			{$_(ACCOUNT_ENTRIES.signOut.labelKey)}
 		</Dropdown.Item>
