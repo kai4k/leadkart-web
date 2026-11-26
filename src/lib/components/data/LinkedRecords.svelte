@@ -20,7 +20,7 @@
 {#if items.length > 0}
 	<nav aria-label={label}>
 		<ul class="m-0 flex list-none flex-wrap gap-2 p-0">
-			{#each items as item (item.href)}
+			{#each items as item (`${item.href}\n${item.label}`)}
 				<li class="min-w-0">
 					<a
 						href={item.href}

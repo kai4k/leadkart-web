@@ -8,7 +8,8 @@ import { LAYOUT_UNIT } from './helpers/shell';
  *
  *  - `AppFrame` follows ITS OWN width (a size container named `app-frame`), not the viewport's: three panes in a
  *    box of 1200 px, two at 800, one at 500, on the same wide viewport;
- *  - in one pane the detail replaces the list and a back control returns to it;
+ *  - in one pane the list stays and the record opens as a bottom sheet (a Back control closes it, Escape closes it
+ *    and focus returns to the opener);
  *  - `WidgetGrid` has 12 columns from 1100 px of its own width, 6 from 760 and 1 below, and a card's span is
  *    clamped to the columns that exist (8 of 12 becomes 6 of 6, then the full width);
  *  - `ListRow` keeps its title and its amount visible at 320 px;
@@ -28,6 +29,9 @@ const box = async (l: Locator): Promise<Box> => {
 };
 
 async function open(page: Page, query: string, size = { width: 1536, height: 730 }) {
+	// Reduced motion: base.css zeroes the durations, so a sheet is at rest the moment it is visible. Measured
+	// during its 200 ms slide-in, a bottom sheet is 40 px low and "inside the viewport" fails by the animation.
+	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.setViewportSize(size);
 	await page.goto(`/styleguide/layout${query}`);
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
@@ -90,7 +94,8 @@ test.describe('AppFrame follows its own width', () => {
 		await expect(sheet).toBeVisible();
 		await expect(sheet).toContainText('Order detail');
 		await expect(sheet).toHaveAttribute('data-side', 'bottom');
-		// the sheet sits inside the viewport, at the bottom edge
+		// the sheet sits inside the viewport, at the bottom edge, once its open animation has ended
+		await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 		const s = await box(sheet);
 		const vh = page.viewportSize()!.height;
 		expect(s.y + s.height).toBeLessThanOrEqual(vh + LAYOUT_UNIT);
@@ -105,13 +110,13 @@ test.describe('AppFrame follows its own width', () => {
 		await expectNoSidewaysScroll(page, '800');
 	});
 
-	test('500 px: ?detail=open starts with the sheet open, its close button closes it', async ({
+	test('500 px: ?detail=open starts with the sheet open, its Back button closes it', async ({
 		page
 	}) => {
 		await open(page, '?width=500&detail=open');
 		const sheet = page.locator('[data-slot="sheet-content"]');
 		await expect(sheet).toBeVisible();
-		await sheet.getByRole('button', { name: 'Close' }).click();
+		await sheet.getByRole('button', { name: 'Back' }).click();
 		await expect(sheet).toHaveCount(0);
 		await expect(region(page, 'list')).toBeVisible();
 	});
@@ -133,6 +138,30 @@ test.describe('AppFrame follows its own width', () => {
 		const footer = await box(region(page, 'footer'));
 		const list = await box(region(page, 'list'));
 		expect(list.y + list.height).toBeLessThanOrEqual(footer.y + LAYOUT_UNIT);
+	});
+
+	test('a focused first list row shows its whole ring: the pane does not clip it', async ({
+		page
+	}) => {
+		await open(page, '?width=1200');
+		const first = region(page, 'list').locator('[data-slot="list-row"] a').first();
+		for (let i = 0; i < 20 && !(await first.evaluate((el) => el === document.activeElement)); i++)
+			await page.keyboard.press('Tab');
+		await expect(first).toBeFocused();
+		const ring = await first.evaluate((el) => {
+			const shadow = getComputedStyle(el).boxShadow;
+			return { inset: shadow.includes('inset'), has: shadow !== 'none' };
+		});
+		expect(ring.has, 'a focus ring is drawn').toBe(true);
+		// an outset ring paints 2 px outside the link's box: that box, grown by the ring, has to stay in the pane
+		const grow = ring.inset ? 0 : 2;
+		const row = await box(first);
+		const pane = await box(region(page, 'list'));
+		expect(row.x - grow, 'inline start').toBeGreaterThanOrEqual(pane.x - LAYOUT_UNIT);
+		expect(row.x + row.width + grow, 'inline end').toBeLessThanOrEqual(
+			pane.x + pane.width + LAYOUT_UNIT
+		);
+		expect(row.y - grow, 'block start').toBeGreaterThanOrEqual(pane.y - LAYOUT_UNIT);
 	});
 });
 

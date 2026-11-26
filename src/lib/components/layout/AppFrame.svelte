@@ -11,6 +11,10 @@
 	 *
 	 * The frame does not touch the URL: the caller owns `detailOpen`, in one pane exactly as in two.
 	 *
+	 * The `footer` region spans every pane: it is for frame-wide actions only. An action that belongs to the
+	 * record (dispatch this order) goes in an `ActionFooter` at the end of the `detail` snippet, so it is a
+	 * pane's reserved footer in two and three panes and the sheet's in one.
+	 *
 	 * The grid is one fluid layout with no per-screen code. Each pane scrolls inside itself, never the frame, and
 	 * nothing scrolls sideways (`min-w-0` panes). A region that is not given is not rendered and takes no room.
 	 */
@@ -26,6 +30,8 @@
 		footer?: Snippet;
 		/** one-pane mode: the record is open in the sheet (closing the sheet clears it) */
 		detailOpen?: boolean;
+		/** one-pane mode: what a screen reader announces for the sheet ("Order 1042"); defaults to "Details" */
+		detailTitle?: string;
 		class?: string;
 	};
 	let {
@@ -34,6 +40,7 @@
 		detail,
 		footer,
 		detailOpen = $bindable(false),
+		detailTitle,
 		class: className
 	}: Props = $props();
 
@@ -125,7 +132,14 @@
 {#if detail && onePane}
 	<!-- one pane: the record opens as the milk Sheet over the list (focus returns to the row that opened it) -->
 	<Sheet.Root bind:open={() => showDetail, (next) => (detailOpen = next)}>
-		<Sheet.Content side="bottom" title={$_('common.details')} titleHidden class="max-h-[90dvh]">
+		<!-- the close control is a Back control (spec 7.2): it returns to the list the sheet opened over -->
+		<Sheet.Content
+			side="bottom"
+			title={detailTitle ?? $_('common.details')}
+			titleHidden
+			closeLabel={$_('common.back')}
+			class="max-h-[90dvh]"
+		>
 			<Sheet.Body>{@render detail()}</Sheet.Body>
 		</Sheet.Content>
 	</Sheet.Root>
