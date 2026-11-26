@@ -7,6 +7,7 @@
  * predicates, money formatting, totals computation, and the
  * price-band check derived from a batch's `sale_rate`.
  */
+import { isUuid } from '#lib/utils/uuid.ts';
 import type { CreateOrderItem, OrderDto, OrderListItem, OrderState, OrderStatus } from './schemas';
 
 // ── Status badge mapping ─────────────────────────────────────────────
@@ -60,8 +61,6 @@ export const ORDER_STATE_OPTIONS: ReadonlyArray<{ value: OrderState; label: stri
 	Object.keys(ORDER_STATE_BADGES) as OrderState[]
 ).map((value) => ({ value, label: ORDER_STATE_BADGES[value].label }));
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** What the orders list asks Go for: the URL filters, each one only when Go would accept it. */
 export interface OrderListQuery {
 	status: OrderState | undefined;
@@ -93,7 +92,7 @@ export function orderListParams(
 			status !== undefined && Object.hasOwn(ORDER_STATE_BADGES, status)
 				? (status as OrderState)
 				: undefined,
-		customer_lead_id: customer !== undefined && UUID.test(customer) ? customer : undefined,
+		customer_lead_id: customer !== undefined && isUuid(customer) ? customer : undefined,
 		placed_from: inverted ? undefined : from,
 		placed_to: inverted ? undefined : to
 	};
