@@ -7,8 +7,8 @@
 	 *
 	 * `stack` is how the buttons stack on a narrow footer (rules in styles/layout.css, as `data-stack`):
 	 * `column` (default) stacks, full width, below 40rem of the footer's own container, so it follows the pane
-	 * it is in; `column-reverse` is a dialog's, the main action above the secondary one on a phone and a row
-	 * from the viewport's `sm` up; `none` is a sheet's, one end-aligned row at every width.
+	 * it is in; `column-reverse` is a dialog's, the main action above the secondary one below 21rem of the footer's
+	 * own container and a row from there up; `none` is a sheet's, one end-aligned row at every width.
 	 *
 	 * The `.form-footer` class is the layout, so `check-form-submit-canon` and this one component agree on
 	 * what the canon is. The wrapper is the inline-size container the footer measures.
