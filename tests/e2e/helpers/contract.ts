@@ -196,12 +196,25 @@ function responseFor(e: GeneratedEndpoint): z.ZodType {
 	);
 }
 
+/** `{ id }`: what a create answers (201) to a caller who cannot read what it made (ADR 0074). */
+const CREATED_ID_ONLY = z.object({ id: z.string().uuid() }).passthrough();
+
 function successError(e: GeneratedEndpoint, f: MockFixture): string | null {
 	const schema = responseFor(e);
+	const documented = documentedSuccess(e);
+	if (e.method !== 'get' && !isBodyless(schema)) {
+		// ADR 0074: a mutation answers the resource as GET returns it, or 204 with nothing when the caller
+		// cannot read it; a create may answer 201 `{ id }` instead.
+		if (f.status === 204)
+			return f.body === undefined
+				? null
+				: 'the Go route answers 204 (no body) but the fixture has a body';
+		if (f.status === 201 && documented.includes(201) && CREATED_ID_ONLY.safeParse(f.body).success)
+			return null;
+	}
 	const shape = bodyError(schema, f);
 	if (shape) return shape;
 	// The status itself, where the generated types document it (e.g. POST /roles answers 201, not 200).
-	const documented = documentedSuccess(e);
 	return documented.length > 0 && !documented.includes(f.status)
 		? `the Go route documents ${documented.join(' / ')} but the fixture is ${f.status}`
 		: null;

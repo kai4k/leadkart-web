@@ -99,7 +99,7 @@ test.describe('session refresh', () => {
 			method: 'POST',
 			path: '/api/v1/roles',
 			status: 201,
-			body: { role_id: ROLE_ID }
+			body: { id: ROLE_ID }
 		});
 		// Go rejects the first attempt, accepts the replay.
 		await registerMock({
@@ -122,7 +122,7 @@ test.describe('session refresh', () => {
 			return { status: resp.status, body: await resp.json() };
 		});
 
-		expect(result).toEqual({ status: 201, body: { role_id: ROLE_ID } });
+		expect(result).toEqual({ status: 201, body: { id: ROLE_ID } });
 		const calls = await listMockCalls();
 		const widgetCalls = calls.filter((c) => c.method === 'POST' && c.path === '/api/v1/roles');
 		expect(widgetCalls).toHaveLength(2);
@@ -279,7 +279,7 @@ test.describe('session refresh', () => {
 			method: 'POST',
 			path: '/api/v1/roles',
 			status: 201,
-			body: { role_id: ROLE_ID }
+			body: { id: ROLE_ID }
 		});
 		await dropAccessCookie(context);
 
@@ -293,7 +293,7 @@ test.describe('session refresh', () => {
 			return { status: resp.status, body: await resp.json() };
 		});
 
-		expect(result).toEqual({ status: 201, body: { role_id: ROLE_ID } });
+		expect(result).toEqual({ status: 201, body: { id: ROLE_ID } });
 		expect(await refreshCallsOf()).toHaveLength(1);
 		const widgets = (await listMockCalls()).filter((c) => c.path === '/api/v1/roles');
 		expect(widgets).toHaveLength(1);

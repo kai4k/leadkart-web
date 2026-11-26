@@ -5,7 +5,7 @@ import {
 	preferencesToWire,
 	saveServerPreferences
 } from '#lib/features/preferences/api.ts';
-import { PreferencesDto } from '#lib/api/generated/index.ts';
+import { PreferencesRequest } from '#lib/api/generated/index.ts';
 import {
 	DEFAULT_PREFERENCES,
 	PREFERENCE_VALUES,
@@ -74,6 +74,11 @@ describe('preferences gateway', () => {
 		expect((await getServerPreferences()).savedAt).toBeNull();
 	});
 
+	it('PUT answered 204 (the follow-up read failed after the save): the look that was sent is the baseline', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+		expect(await saveServerPreferences(WEB_PREFS)).toEqual(WEB_PREFS);
+	});
+
 	it('PUT /auth/me/preferences: a full replace, snake_case, then the stored look back', async () => {
 		const fetchMock = answer({ ...GO_PREFS, updated_at: '2026-11-20T10:00:00Z' });
 		const out = await saveServerPreferences(WEB_PREFS);
@@ -89,7 +94,7 @@ describe('preferences wire schema is the generated contract', () => {
 	it.each(['palette', 'mode', 'dock', 'density', 'transparency'] as const)(
 		'PREFERENCE_VALUES.%s equals the generated enum',
 		(key) => {
-			expect([...PREFERENCE_VALUES[key]]).toEqual([...PreferencesDto.shape[key].options]);
+			expect([...PREFERENCE_VALUES[key]]).toEqual([...PreferencesRequest.shape[key].options]);
 		}
 	);
 });

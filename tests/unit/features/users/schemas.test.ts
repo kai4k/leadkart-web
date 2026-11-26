@@ -30,15 +30,33 @@ describe('createUserRequestSchema', () => {
 	});
 });
 
-describe('createUserResponseSchema', () => {
-	it('parses', () => {
-		expect(
-			createUserResponseSchema.parse({
-				person_id: U(1),
-				membership_id: U(2),
-				person_existed: false
-			})
-		).toBeTruthy();
+describe('createUserResponseSchema (the generated CreateUserResponse, or `{ id }` for a creator who cannot read)', () => {
+	const member = {
+		membership_id: U(2),
+		person_id: U(1),
+		tenant_id: U(3),
+		email: 'a@b.com',
+		first_name: 'Ada',
+		last_name: 'L',
+		status: 'active',
+		role_ids: [],
+		person_existed: false
+	};
+	it('the member as GET returns it, plus person_existed', () => {
+		expect(createUserResponseSchema.parse(member)).toMatchObject({
+			membership_id: U(2),
+			person_existed: false
+		});
+	});
+	it('{ id }: the membership id alone', () => {
+		expect(createUserResponseSchema.parse({ id: U(2) })).toEqual({ id: U(2) });
+	});
+	it('refuses a body with neither shape', () => {
+		expect(() => createUserResponseSchema.parse({})).toThrow();
+		expect(() => createUserResponseSchema.parse({ id: 'not-a-uuid' })).toThrow();
+		expect(() =>
+			createUserResponseSchema.parse({ membership_id: U(2), person_existed: false })
+		).toThrow();
 	});
 });
 

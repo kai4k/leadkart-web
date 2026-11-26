@@ -9,17 +9,12 @@
  * replace. GET always answers 200: `updated_at` null means the person never saved a look (what comes
  * with it is Go's defaults, not a choice the person made).
  */
-import { z } from 'zod';
+import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
-import { PreferencesDto } from '#lib/api/generated/index.ts';
+import { PreferencesDto, type PreferencesRequest } from '#lib/api/generated/index.ts';
 import type { Preferences } from './schema';
 
-// TODO(repin): `updated_at` arrives in the generated PreferencesDto with the next spec pin; then this
-// `.extend` goes and `wireSchema` is `PreferencesDto` itself.
-const wireSchema = PreferencesDto.extend({
-	updated_at: z.string().datetime({ offset: true }).nullable()
-});
-type WirePreferences = z.output<typeof PreferencesDto>;
+type WirePreferences = z.output<typeof PreferencesRequest>;
 
 const PATH = '/v1/auth/me/preferences';
 
@@ -52,11 +47,15 @@ export function preferencesToWire(p: Preferences): WirePreferences {
 }
 
 export async function getServerPreferences(signal?: AbortSignal): Promise<SavedLook> {
-	const w = await api.get(PATH, wireSchema, { signal });
+	const w = await api.get(PATH, PreferencesDto, { signal });
 	return { look: preferencesFromWire(w), savedAt: w.updated_at };
 }
 
-/** Replaces the saved look with all six axes; answers what was stored. */
+/**
+ * Replaces the saved look with all six axes; answers what was stored. Go answers the GET's body, or 204
+ * in the rare case the read after the save failed: the look that was sent is then what it holds.
+ */
 export async function saveServerPreferences(p: Preferences): Promise<Preferences> {
-	return preferencesFromWire(await api.putJson(PATH, preferencesToWire(p), wireSchema));
+	const stored = await api.putResource(PATH, preferencesToWire(p), PreferencesDto);
+	return stored === null ? p : preferencesFromWire(stored);
 }

@@ -37,8 +37,14 @@ describe('createUser: Go answers the DTO, an id, or nothing (204), by what the c
 	});
 
 	it('201 with the member DTO: parsed', async () => {
-		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(user(3), 201)));
-		await expect(createUser(req)).resolves.toMatchObject({ membership_id: uuid(3) });
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue(json({ ...user(3), person_existed: true }, 201))
+		);
+		await expect(createUser(req)).resolves.toMatchObject({
+			membership_id: uuid(3),
+			person_existed: true
+		});
 	});
 
 	it('204: null, not a SchemaError (the member was created)', async () => {

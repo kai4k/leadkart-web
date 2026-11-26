@@ -557,7 +557,11 @@ export interface paths {
 		 * @description Needs only a signed-in session: the person is the token's subject, so no permission is
 		 *     involved and no other person's look can be named. The look belongs to the PERSON, not to a
 		 *     company: it is the same in every company they act in. A person who never saved one gets the
-		 *     defaults (`iris`, `light`, `bottom`, `auto_hide_dock` false, `comfortable`, `glass`).
+		 *     defaults (`iris`, `light`, `bottom`, `auto_hide_dock` false, `comfortable`, `glass`) with
+		 *     `updated_at: null`: always 200, and `updated_at` is how the web tells defaults from a saved
+		 *     look (null means push the device's own look with PUT; otherwise the newer side wins).
+		 *     An impersonation session is refused (`403 impersonation_not_allowed`): the look is the
+		 *     person's own.
 		 */
 		get: {
 			parameters: {
@@ -568,7 +572,7 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description The saved look, or the defaults */
+				/** @description The saved look, or the defaults with `updated_at` null */
 				200: {
 					headers: {
 						[name: string]: unknown;
@@ -578,13 +582,15 @@ export interface paths {
 					};
 				};
 				401: components['responses']['Unauthorized'];
+				403: components['responses']['ImpersonationNotAllowed'];
 				429: components['responses']['TooManyRequests'];
 				500: components['responses']['InternalServerError'];
 			};
 		};
 		/**
 		 * Save the signed-in person's look (full replace)
-		 * @description Replaces the whole look and answers the stored resource (200, ADR 0038). Every key is
+		 * @description Replaces the whole look and answers the stored resource exactly as the GET does (200, ADR
+		 *     0074; 204 in the rare case the follow-up read fails after the save committed). Every key is
 		 *     required (a missing or mistyped key is 400 `invalid_body` naming the field). A value outside
 		 *     its list is 422 `validation_failed` with `errors.<field>: ["not_in_list"]` (an empty one is
 		 *     `required`) for every refused field, and nothing is written. The row is created on the first
@@ -599,7 +605,7 @@ export interface paths {
 			};
 			requestBody: {
 				content: {
-					'application/json': components['schemas']['PreferencesDto'];
+					'application/json': components['schemas']['PreferencesRequest'];
 				};
 			};
 			responses: {
@@ -612,8 +618,16 @@ export interface paths {
 						'application/json': components['schemas']['PreferencesDto'];
 					};
 				};
+				/** @description The look was saved; the follow-up read failed (the client refetches) */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
+				403: components['responses']['ImpersonationNotAllowed'];
 				/** @description `validation_failed` with the refused fields in `errors` */
 				422: {
 					headers: {
@@ -1147,12 +1161,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Profile updated */
-				204: {
+				/** @description The updated tenant, as `GET /tenants/{tenantId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['TenantDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['TenantScopeForbidden'];
@@ -1280,12 +1296,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Statutory updated */
-				204: {
+				/** @description The updated tenant, as `GET /tenants/{tenantId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['TenantDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['TenantScopeForbidden'];
@@ -1409,12 +1427,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Admin contact updated */
-				204: {
+				/** @description The updated tenant, as `GET /tenants/{tenantId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['TenantDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['TenantScopeForbidden'];
@@ -1534,12 +1554,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Settings updated */
-				204: {
+				/** @description The updated tenant, as `GET /tenants/{tenantId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['TenantDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['TenantScopeForbidden'];
@@ -1657,12 +1679,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Display preferences updated */
-				204: {
+				/** @description The updated tenant, as `GET /tenants/{tenantId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['TenantDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['TenantScopeForbidden'];
@@ -1780,12 +1804,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Tenant suspended */
-				204: {
+				/** @description The tenant, now suspended, as `GET /tenants/{tenantId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['TenantDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['TenantScopeForbidden'];
@@ -1901,12 +1927,14 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description Tenant activated */
-				204: {
+				/** @description The tenant, now active, as `GET /tenants/{tenantId}` returns it (activating an active company changes nothing and answers the same) */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['TenantDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['TenantScopeForbidden'];
@@ -2632,12 +2660,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Profile updated */
-				204: {
+				/** @description The updated user, as `GET /users/{userId}` returns it to this caller */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['UserDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['AuthorityForbidden'];
@@ -2753,12 +2783,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Deactivated */
-				204: {
+				/** @description The updated user (now inactive), as `GET /users/{userId}` returns it to this caller */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['UserDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['AuthorityForbidden'];
@@ -2872,12 +2904,14 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description Reactivated */
-				204: {
+				/** @description The updated user (now active), as `GET /users/{userId}` returns it to this caller */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['UserDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['AuthorityForbidden'];
@@ -2995,12 +3029,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Role assigned */
-				204: {
+				/** @description The updated user (`role_ids` now holds the role), as `GET /users/{userId}` returns it to this caller */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['UserDto'];
+					};
 				};
 				/** @description Malformed id: `invalid_user_id` (path) or `invalid_role_id` (body `role_id`) */
 				400: {
@@ -3117,12 +3153,14 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description Role revoked */
-				204: {
+				/** @description The updated user (`role_ids` no longer holds the role), as `GET /users/{userId}` returns it to this caller */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['UserDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['AuthorityForbidden'];
@@ -3250,12 +3288,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Overrides replaced */
-				204: {
+				/** @description The updated user as `GET /users/{userId}` returns it to this caller, with the live `permission_overrides` and the NEW `overrides_version` (the old one is spent) */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['UserDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['AuthorityForbidden'];
@@ -3370,12 +3410,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Manager assigned */
-				204: {
+				/** @description The updated user (`reports_to` set), as `GET /users/{userId}` returns it to this caller */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['UserDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['AuthorityForbidden'];
@@ -3468,12 +3510,14 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description Manager removed */
-				204: {
+				/** @description The updated user (`reports_to` cleared), as `GET /users/{userId}` returns it to this caller */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['UserDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['AuthorityForbidden'];
@@ -3681,13 +3725,13 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Role created */
+				/** @description The new role exactly as `GET /roles/{roleId}` returns it (`id`); `201` with only `{ "id" }` for a caller without `identity.roles.view` */
 				201: {
 					headers: {
 						[name: string]: unknown;
 					};
 					content: {
-						'application/json': components['schemas']['CreateRoleResponse'];
+						'application/json': components['schemas']['RoleDto'];
 					};
 				};
 				400: components['responses']['BadRequest'];
@@ -3932,12 +3976,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Role updated */
-				204: {
+				/** @description The updated role, as `GET /roles/{roleId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['RoleDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['AuthorityForbidden'];
@@ -4333,12 +4379,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Parent set / cleared */
-				204: {
+				/** @description The updated role (`parent_role_id` set or cleared), as `GET /roles/{roleId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['RoleDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['AuthorityForbidden'];
@@ -4478,12 +4526,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Permissions replaced */
-				204: {
+				/** @description The updated role, as `GET /roles/{roleId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['RoleDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['AuthorityForbidden'];
@@ -4607,12 +4657,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Permission granted */
-				204: {
+				/** @description The updated role, as `GET /roles/{roleId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['RoleDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['AuthorityForbidden'];
@@ -4735,12 +4787,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Permission revoked */
-				204: {
+				/** @description The updated role, as `GET /roles/{roleId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['RoleDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['AuthorityForbidden'];
@@ -4958,12 +5012,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Profile updated */
-				204: {
+				/** @description The updated person, as `GET /platform/persons/{personId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['PersonDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['Forbidden'];
@@ -5032,12 +5088,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Person globally suspended */
-				204: {
+				/** @description The person, now globally suspended, as `GET /platform/persons/{personId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['PersonDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['AuthorityForbidden'];
@@ -5102,12 +5160,14 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description Suspension lifted */
-				204: {
+				/** @description The person, suspension lifted, as `GET /platform/persons/{personId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['PersonDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['Forbidden'];
@@ -5914,12 +5974,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Approved + grant created */
-				204: {
+				/** @description The request (now approved, grant created), as `GET /permission-requests/{requestId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['PermissionRequestDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				/**
@@ -6057,12 +6119,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Denied */
-				204: {
+				/** @description The request (now denied), as `GET /permission-requests/{requestId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['PermissionRequestDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				/**
@@ -6190,12 +6254,14 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description Cancelled */
-				204: {
+				/** @description The request (now cancelled), as `GET /permission-requests/{requestId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['PermissionRequestDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['TenantScopeNotSupported'];
@@ -7251,12 +7317,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Updated */
-				204: {
+				/** @description The updated product, as `GET /inventory/products/{productId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['ProductDto'];
+					};
 				};
 				400: components['responses']['TenantScopeInvalid'];
 				403: components['responses']['TenantScopeReadOnly'];
@@ -7502,13 +7570,14 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List the product categories and their default GST rates
+		 * List the product categories
 		 * @description Requires `inventory.catalog.read` OR `inventory.catalog.manage`.
 		 *     The option list of the product form: every product category of the
-		 *     platform reference table with the GST rate a new product in it takes
-		 *     when `POST /inventory/products` sends no `gst_rate_bps`. The same
-		 *     list for every company, in category-name order, not paginated.
-		 *     Read-only: no rate or category is changed by this API.
+		 *     platform reference table. A category carries no GST rate: the rate of a
+		 *     product is the company GST rate entry it names (`gst_rate_id`, chosen from
+		 *     `GET /company/gst-rates`). The same list for every company, in
+		 *     category-name order, not paginated. Read-only: no category is changed by
+		 *     this API.
 		 */
 		get: {
 			parameters: {
@@ -8732,12 +8801,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Stage updated */
-				204: {
+				/** @description The updated lead, as `GET /crm/leads/{leadId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['CrmLeadDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -8869,12 +8940,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Temperature updated */
-				204: {
+				/** @description The updated lead, as `GET /crm/leads/{leadId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['CrmLeadDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -9133,12 +9206,14 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description Converted */
-				204: {
+				/** @description The updated lead (now converted), as `GET /crm/leads/{leadId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['CrmLeadDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -9660,12 +9735,14 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description Started */
-				204: {
+				/** @description The updated work item, as `GET /tasks/work-items/{workItemId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['WorkItemDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -9777,12 +9854,14 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description Completed */
-				204: {
+				/** @description The updated work item, as `GET /tasks/work-items/{workItemId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['WorkItemDto'];
+					};
 				};
 				400: components['responses']['TenantScopeInvalid'];
 				401: components['responses']['Unauthorized'];
@@ -9898,12 +9977,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Cancelled */
-				204: {
+				/** @description The updated work item, as `GET /tasks/work-items/{workItemId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['WorkItemDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -10033,12 +10114,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Reassigned */
-				204: {
+				/** @description The updated work item, as `GET /tasks/work-items/{workItemId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['WorkItemDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -10476,12 +10559,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Dispatched */
-				204: {
+				/** @description The updated consignment note, as `GET /dispatch/consignment-notes/{consignmentNoteId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['ConsignmentNoteDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -10602,12 +10687,14 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description In transit */
-				204: {
+				/** @description The updated consignment note, as `GET /dispatch/consignment-notes/{consignmentNoteId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['ConsignmentNoteDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -10720,12 +10807,14 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description Delivered */
-				204: {
+				/** @description The updated consignment note, as `GET /dispatch/consignment-notes/{consignmentNoteId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['ConsignmentNoteDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -10842,12 +10931,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Failed */
-				204: {
+				/** @description The updated consignment note, as `GET /dispatch/consignment-notes/{consignmentNoteId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['ConsignmentNoteDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -10890,7 +10981,9 @@ export interface paths {
 		};
 		/**
 		 * List the company's quotations, newest first (cursor-paginated)
-		 * @description Requires `orders.quotations.read` (the same permission as the single read). Lists only the
+		 * @description Requires `orders.quotations.read` (the same permission as the single read), narrowed by the
+		 *     caller's lead scope exactly as the order list is (`orders.quotations.read_team` /
+		 *     `read_all`, ADR 0075; the single read answers 404 outside it). Lists only the
 		 *     caller's company; an operator acting in a company through `X-Tenant-Id` lists that company.
 		 *
 		 *     Ordered by the placed instant (`created_at`) descending, then id. Filters (all optional):
@@ -11293,12 +11386,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Revised */
-				204: {
+				/** @description The revised quotation, as `GET /orders/quotations/{quotationId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['QuotationDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -11543,12 +11638,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Rejected */
-				204: {
+				/** @description The rejected quotation, as `GET /orders/quotations/{quotationId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['QuotationDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -11593,6 +11690,10 @@ export interface paths {
 		 * List the company's orders, newest first (cursor-paginated)
 		 * @description Requires `orders.orders.read` (the same permission as the single read). Lists only the
 		 *     caller's company; an operator acting in a company through `X-Tenant-Id` lists that company.
+		 *     Which orders it shows is the caller's lead scope (ADR 0075): own (the orders on leads
+		 *     assigned to the caller), `orders.orders.read_team` (plus everyone under the caller) or
+		 *     `orders.orders.read_all` (the whole company); the same scope narrows the single read, which
+		 *     answers 404 outside it, and the `customer_lead_id` filter cannot reach past it.
 		 *
 		 *     Ordered by the placed instant (`created_at`) descending, then id. Filters (all optional):
 		 *     `status` (an order state; anything else is 400 `invalid_status_filter`), `customer_lead_id`
@@ -11889,12 +11990,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Recorded */
-				204: {
+				/** @description The updated order, as `GET /orders/orders/{orderId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['OrderDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -12015,12 +12118,14 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description Confirmed */
-				204: {
+				/** @description The updated order, as `GET /orders/orders/{orderId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['OrderDto'];
+					};
 				};
 				400: components['responses']['TenantScopeInvalid'];
 				401: components['responses']['Unauthorized'];
@@ -12137,12 +12242,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Packed */
-				204: {
+				/** @description The updated order, as `GET /orders/orders/{orderId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['OrderDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -12465,12 +12572,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Cancelled */
-				204: {
+				/** @description The updated order, as `GET /orders/orders/{orderId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['OrderDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -12591,12 +12700,14 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description Completed */
-				204: {
+				/** @description The updated order, as `GET /orders/orders/{orderId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['OrderDto'];
+					};
 				};
 				400: components['responses']['TenantScopeInvalid'];
 				401: components['responses']['Unauthorized'];
@@ -13085,12 +13196,14 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Lost */
-				204: {
+				/** @description The updated lead (now lost), as `GET /crm/leads/{leadId}` returns it */
+				200: {
 					headers: {
 						[name: string]: unknown;
 					};
-					content?: never;
+					content: {
+						'application/json': components['schemas']['CrmLeadDto'];
+					};
 				};
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
@@ -15483,7 +15596,8 @@ export interface components {
 		ConfirmEmailChangeRequest: {
 			token: string;
 		};
-		PreferencesDto: {
+		/** @description The PUT body, a full replace (every key required). */
+		PreferencesRequest: {
 			/** @enum {string} */
 			palette: 'iris' | 'ocean' | 'coral' | 'emerald';
 			/** @enum {string} */
@@ -15498,6 +15612,18 @@ export interface components {
 			 * @enum {string}
 			 */
 			transparency: 'glass' | 'reduced' | 'off';
+		};
+		/**
+		 * @description The look as GET and PUT answer it. The enum lists are also CHECK constraints in the
+		 *     database (migration 20261126000002): a new palette needs the domain list, a migration and
+		 *     the web in the same change.
+		 */
+		PreferencesDto: components['schemas']['PreferencesRequest'] & {
+			/**
+			 * Format: date-time
+			 * @description When the look was last saved; null means never saved (the other fields are then the server defaults).
+			 */
+			updated_at: string | null;
 		};
 		CapabilitiesDto: {
 			/** Format: uuid */
@@ -15789,11 +15915,12 @@ export interface components {
 			/** @description Trimmed first, then measured (1 to 100 bytes of UTF-8, not characters) and stored trimmed. */
 			last_name: string;
 		};
-		CreateUserResponse: {
-			/** Format: uuid */
-			person_id: string;
-			/** Format: uuid */
-			membership_id: string;
+		/**
+		 * @description The new user exactly as `GET /users/{userId}` returns it to this caller (a mutation answers the
+		 *     resource, ADR 0074), plus `person_existed`. A creator who may not read users (`identity.users.view`)
+		 *     gets `201` with only `{ "id": "<membership id>" }`.
+		 */
+		CreateUserResponse: components['schemas']['UserDto'] & {
 			person_existed: boolean;
 		};
 		/** @description Full replace. Every field is required (an empty string clears it); a body that omits one is 400 `invalid_body` and nothing is changed. */
@@ -15864,10 +15991,6 @@ export interface components {
 			 *     the DB layer (composite FK + check + cycle trigger).
 			 */
 			parent_role_id?: string;
-		};
-		CreateRoleResponse: {
-			/** Format: uuid */
-			role_id: string;
 		};
 		/**
 		 * @description Both fields optional. Empty `name` skips rename. Omitting

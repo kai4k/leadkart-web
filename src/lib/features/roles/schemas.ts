@@ -49,9 +49,8 @@ export const createRoleRequestSchema = CreateRoleRequest.extend({
 	hierarchy_level: levelField
 }).strict();
 
-// TODO(repin): Go's create answers `{ id }` (the `role_id` alias is dropped); the generated `CreateRoleResponse`
-// still says `role_id` until the next spec pin, when this is `CreateRoleResponse` again.
-export const createRoleResponseSchema = z.object({ id: z.string().min(1) }).passthrough();
+/** Go's create answers the role (`RoleDto`), or only `{ id }` to a creator who cannot read roles: the id is all this reads. */
+export const createRoleResponseSchema = RoleDto.pick({ id: true });
 
 export const updateRoleRequestSchema = UpdateRoleRequest.extend({
 	name: nameField.optional(),
