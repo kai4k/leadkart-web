@@ -330,6 +330,7 @@
 			"dashboard": "Dashboard",
 			"tenants": "Tenants",
 			"persons": "People",
+			"platformAudit": "Platform access",
 			"scopeProfile": "Profile",
 			"scopeMembers": "Members",
 			"scopeRoles": "Roles",
@@ -682,6 +683,10 @@
 			"title": "Tenants",
 			"description": "Operator-side tenant management.",
 			"opening": "Opening {name}…"
+		},
+		"platformAudit": {
+			"title": "Platform access",
+			"description": "What LeadKart staff did inside companies, and the reason they gave."
 		},
 		"platformUsers": {
 			"searchSlow": {

@@ -130,6 +130,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/dashboard',
 				'/operator/tenants',
 				'/operator/persons',
+				'/operator/audit',
 				'/settings/tenant',
 				'/settings/users',
 				'/settings/roles',
@@ -205,6 +206,15 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			'/settings/account'
 		]);
 		expect(hrefs(flags, true)).toEqual(['/dashboard', '/settings/account']);
+	});
+
+	it('Platform access is platform.audit.view and nothing else, outside a company context', () => {
+		const audit = caps([P.platformAuditView], { is_platform: true });
+		expect(hrefs(audit, false)).toContain('/operator/audit');
+		expect(hrefs(audit, true)).not.toContain('/operator/audit');
+		// tenant.admin never implies it, and the tenant-view operator does not get it for free
+		expect(hrefs(caps([P.platformTenantsView]), false)).not.toContain('/operator/audit');
+		expect(hrefs(OWNER, false)).not.toContain('/operator/audit');
 	});
 
 	it('the scope tree is gated per operator permission: members / roles', () => {
