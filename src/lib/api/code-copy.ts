@@ -21,6 +21,8 @@ const CODES = [
 	'tenant_scope_read_only',
 	'tenant_scope_forbidden',
 	'tenant_scope_conflict',
+	// ADR 0076 P3: entering a company needs a reason (checked by the BFF, then by Go)
+	'tenant_scope_reason_required',
 	'tenant_not_active',
 	'tenant_suspended',
 	// Authority

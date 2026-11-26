@@ -105,8 +105,15 @@ describe('enterTenantContext (tenants list and command palette share it)', () =>
 		const { service } = await tab();
 		gw.enterScope.mockResolvedValue('fp-a');
 		const client = qc();
-		await service.enterTenantContext(client as never, 'acme');
-		expect(gw.enterScope).toHaveBeenCalledWith({ slug: 'acme' });
+		await service.enterTenantContext(client as never, {
+			slug: 'acme',
+			reason: 'Customer support request'
+		});
+		// the reason goes in the POST body to the BFF, which signs it into the scope cookie
+		expect(gw.enterScope).toHaveBeenCalledWith({
+			slug: 'acme',
+			reason: 'Customer support request'
+		});
 		expect(nav.invalidate).toHaveBeenCalledWith('app:scope');
 		expect(nav.goto).toHaveBeenCalledWith('/operator/scope/profile');
 		expect(calls).toEqual(['removeInactive', 'invalidate', 'reset', 'goto']);
@@ -117,7 +124,9 @@ describe('enterTenantContext (tenants list and command palette share it)', () =>
 		const { service } = await tab();
 		gw.enterScope.mockRejectedValue(new Error('403'));
 		const client = qc();
-		await expect(service.enterTenantContext(client as never, 'acme')).rejects.toThrow();
+		await expect(
+			service.enterTenantContext(client as never, { slug: 'acme', reason: 'Data correction' })
+		).rejects.toThrow();
 		expect(calls).toEqual([]);
 		expect(client.removeQueries).not.toHaveBeenCalled();
 	});

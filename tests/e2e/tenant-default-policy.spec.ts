@@ -7,6 +7,7 @@ import {
 	TEST_TENANT_ID,
 	TEST_TENANT_SLUG
 } from './helpers/fake-jwt';
+import { giveScopeReason } from './helpers/enter-scope';
 
 /**
  * A company that never saved a security policy, as the FIXED Go API returns it (leadkart-go 6ebcddf):
@@ -65,6 +66,7 @@ test.describe('A company that never saved a security policy', () => {
 		await expect(page.getByText('Saved Meds').first()).toBeVisible();
 
 		await page.getByText('Fresh Pharma').first().click();
+		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await expect(page.getByRole('heading', { level: 1, name: 'Fresh Pharma' })).toBeVisible();
 	});

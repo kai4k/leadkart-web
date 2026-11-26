@@ -70,6 +70,8 @@ export async function listMockCalls(): Promise<
 		body: string;
 		authorization: string | null;
 		'x-tenant-id': string | null;
+		/** The operator's reason for being in the company (ADR 0076 P3), sent by the BFF beside X-Tenant-Id. */
+		'x-tenant-scope-reason': string | null;
 		/** What the BFF sent as the caller's address: exactly one IP on every call. */
 		'x-forwarded-for': string | null;
 		at: number;

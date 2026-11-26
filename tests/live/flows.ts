@@ -61,11 +61,19 @@ export function signedOut(browser: Browser, baseURL: string): Promise<BrowserCon
 	});
 }
 
-/** Companies, pick `name`: the BFF sets the scope cookie and lands on the scope's profile. */
+/**
+ * Companies, pick `name`, give the reason Go requires for a foreign company (ADR 0076 P3: 400
+ * `tenant_scope_reason_required` without it): the BFF signs it into the scope cookie, sends it as
+ * X-Tenant-Scope-Reason, and lands on the scope's profile.
+ */
 export async function enterCompany(page: Page, name = COMPANY): Promise<void> {
 	await page.goto('/operator/tenants');
 	await hydrated(page);
 	await page.getByRole('button', { name, exact: true }).click();
+	const reason = page.getByRole('dialog', { name: /^Enter / });
+	await reason.getByLabel(/^Reason/).selectOption({ label: 'Customer support request' });
+	await reason.getByLabel(/^Details/).fill('live suite');
+	await reason.getByRole('button', { name: 'Enter company' }).click();
 	await page.waitForURL(/\/operator\/scope\/profile$/);
 	await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }

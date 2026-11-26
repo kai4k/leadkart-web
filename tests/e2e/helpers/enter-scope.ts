@@ -12,9 +12,31 @@ export const ACME = fakeTenantDto({
 	legal_name: 'Acme Pharma Pvt Ltd'
 });
 
+/** The reason every spec gives on entering a company, and what Go then receives as X-Tenant-Scope-Reason. */
+export const E2E_SCOPE_PURPOSE = 'Customer support request';
+export const E2E_SCOPE_DETAILS = 'e2e support ticket';
+export const E2E_SCOPE_REASON = `${E2E_SCOPE_PURPOSE}: ${E2E_SCOPE_DETAILS}`;
+
 /**
- * Sign in as the platform super user, pick Acme Pharma on the tenants list (the BFF sets the scope cookie) and
- * land on the scope's profile page, at the given viewport width. `extra` are `lk_ui` preference overrides.
+ * ADR 0076 P3: opening a company asks for a reason first. Call right after the click that opens it (tenants
+ * list row, person page, command palette): picks a purpose, types the details and enters.
+ */
+export async function giveScopeReason(
+	page: Page,
+	purpose: string = E2E_SCOPE_PURPOSE,
+	details: string = E2E_SCOPE_DETAILS
+) {
+	const dialog = page.getByRole('dialog', { name: /^Enter / });
+	await expect(dialog).toBeVisible();
+	await dialog.getByLabel(/^Reason/).selectOption({ label: purpose });
+	if (details) await dialog.getByLabel(/^Details/).fill(details);
+	await dialog.getByRole('button', { name: 'Enter company' }).click();
+}
+
+/**
+ * Sign in as the platform super user, pick Acme Pharma on the tenants list (the reason dialog, then the BFF sets
+ * the scope cookie) and land on the scope's profile page, at the given viewport width. `extra` are `lk_ui`
+ * preference overrides.
  */
 export async function enterAcme(
 	page: Page,
@@ -47,5 +69,6 @@ export async function enterAcme(
 	await page.goto('/operator/tenants');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 	await page.getByText('Acme Pharma').first().click();
+	await giveScopeReason(page);
 	await page.waitForURL(/\/operator\/scope\/profile$/);
 }

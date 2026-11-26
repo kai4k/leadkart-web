@@ -12,8 +12,12 @@ import { resolve } from '$app/paths';
 import { changeScopeContext } from '#lib/api/operator-scope.ts';
 import * as api from './api';
 
-export async function enterTenantContext(qc: QueryClient, slug: string): Promise<void> {
-	await changeScopeContext(qc, () => api.enterScope({ slug }));
+/** Enter with the reason the operator gave (EnterScopeDialog asks for it); the URL carries neither. */
+export async function enterTenantContext(
+	qc: QueryClient,
+	req: api.EnterScopeRequest
+): Promise<void> {
+	await changeScopeContext(qc, () => api.enterScope(req));
 	await goto(resolve('operator/scope/profile'));
 }
 

@@ -387,6 +387,7 @@
 			"tenant_scope_read_only": "Read-only while acting in a tenant. Exit the tenant context to make this change.",
 			"tenant_scope_forbidden": "You don't have permission to act in another tenant.",
 			"tenant_scope_conflict": "This action targets a different tenant than the one you are acting in. Exit the tenant context and try again.",
+			"tenant_scope_reason_required": "Give a reason for entering this company: at most 500 characters, in plain letters, numbers and punctuation.",
 			"tenant_not_active": "This tenant is not active. Changes are disabled.",
 			"tenant_suspended": "Your company's account is suspended. Contact support.",
 			"admin_tier_required": "Only the Company Owner and Administrators can do this.",
@@ -832,6 +833,26 @@
 			"conflict": "People still hold this role. Remove it from them first.",
 			"holders": "{count, plural, one {# person holds} other {# people hold}} this role.",
 			"holdersNamed": "{count, plural, one {# person holds} other {# people hold}} this role: {names}{more, plural, =0 {} other { and # more}}."
+		}
+	},
+	"enterScope": {
+		"title": "Enter {name}",
+		"description": "LeadKart staff give a reason before working inside a company. It is recorded with every request you make there.",
+		"submit": "Enter company",
+		"purposeLabel": "Reason",
+		"purposePlaceholder": "Pick a reason",
+		"noteLabel": "Details",
+		"noteHint": "Optional for most reasons: a ticket number or what you are checking.",
+		"purpose": {
+			"support": "Customer support request",
+			"onboarding": "Onboarding or setup help",
+			"data": "Data correction",
+			"investigation": "Investigating a reported problem",
+			"other": "Other"
+		},
+		"errors": {
+			"noteRequired": "Describe the reason.",
+			"characters": "Use plain letters, numbers and punctuation only."
 		}
 	}
 }

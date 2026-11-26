@@ -242,6 +242,8 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
 	'api/operator/scope/+server.ts': {
 		'src/lib/api/errors.ts': 'Error code constants: no I/O.',
 		'src/lib/api/scope-header.ts': 'The scope_changed answer constants.',
+		'src/lib/api/scope-reason.ts':
+			'The operator reason rule (ADR 0076 P3: trim, 1-500 printable ASCII) and its 400 code: pure, no I/O.',
 		'src/lib/config/nav.ts': 'The nav table the permission check reads: pure data and predicates.'
 	}
 };
@@ -264,8 +266,13 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	'(dev)/+layout.server.ts': '27bb3985dd4fd968ce81e3f9',
 	'auth/logout/+server.ts': 'bcd677fad56c1d16ab658be0',
 	'auth/confirm-email-change/+server.ts': '846e35f3375c57fb6dcc02e6',
-	'api/[...path]/+server.ts': '30cf34a801cdfaf57e1d5564',
-	'api/operator/scope/+server.ts': '38bfa0d8e667c367d3ca291d'
+	// ADR 0076 P3 review (2026-11-26): x-tenant-scope-reason set beside x-tenant-id from the verified
+	// cookie only; no new import, call or cookie. Re-read in full.
+	'api/[...path]/+server.ts': '53125613166533df19561477',
+	// ADR 0076 P3 review (2026-11-26): POST checks `reason` (scope-reason.ts, pure) before the one Go call
+	// (the unscoped slug lookup, unchanged), maps a Go 400 tenant_scope_reason_required, signs the reason
+	// into the same lk_op_tenant cookie (flags unchanged); DELETE unchanged; nothing logs it. Re-read in full.
+	'api/operator/scope/+server.ts': 'eee61b5cb61d8d55aad86ac7'
 };
 
 /**

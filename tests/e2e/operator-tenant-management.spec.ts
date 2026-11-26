@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock, listMockCalls } from './helpers/mock';
 import { mintScopeCookie } from './helpers/scope-cookie';
+import { giveScopeReason } from './helpers/enter-scope';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 
 /**
@@ -93,6 +94,7 @@ test.describe('Operator tenants list', () => {
 		expect(page.url()).not.toContain('acme');
 
 		await page.getByText('Acme Pharma').first().click();
+		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.goBack();
 		await page.waitForURL(/\/operator\/tenants/);
@@ -246,6 +248,7 @@ test.describe('Operator scope flow', () => {
 		await setupOperator(page);
 		await page.goto('/operator/tenants');
 		await page.getByText('Acme Pharma').first().click();
+		await giveScopeReason(page);
 
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 
@@ -269,6 +272,7 @@ test.describe('Operator scope flow', () => {
 		await setupOperator(page);
 		await page.goto('/operator/tenants');
 		await page.getByText('Acme Pharma').first().click();
+		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 
 		await page.getByRole('button', { name: /exit context/i }).click();
@@ -295,6 +299,7 @@ test.describe('Operator scope flow', () => {
 		]);
 		await page.goto('/operator/tenants');
 		await page.getByText('Acme Pharma').first().click();
+		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.getByRole('link', { name: 'Members' }).click();
 		await page.waitForURL(/\/operator\/scope\/members$/);
@@ -322,6 +327,7 @@ test.describe('Operator scope flow', () => {
 		]);
 		await page.goto('/operator/tenants');
 		await page.getByText('Acme Pharma').first().click();
+		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 
 		const spoofed = '99999999-9999-4999-8999-999999999999';
@@ -430,6 +436,7 @@ test.describe('Operator scope flow', () => {
 		]);
 		await page.goto('/operator/tenants');
 		await page.getByText('Acme Pharma').first().click();
+		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.getByRole('link', { name: 'Members' }).click();
 		await page.waitForURL(/\/operator\/scope\/members$/);
@@ -588,6 +595,7 @@ test.describe('Lifecycle: platform-tenant guard', () => {
 		await page.goto('/operator/tenants');
 		// The row is not clickable: the tenant's name is the control that opens it
 		await page.getByRole('button', { name: PLATFORM.display_name }).click();
+		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.getByRole('link', { name: 'Settings' }).click();
 		await page.waitForURL(/\/operator\/scope\/settings$/);
@@ -633,6 +641,7 @@ test.describe('Lifecycle: platform-tenant guard', () => {
 		).toHaveCount(0);
 
 		await page.getByRole('button', { name: PLATFORM.display_name, exact: true }).click();
+		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
 		await expect(page.getByRole('button', { name: /impersonate/i })).toHaveCount(0);

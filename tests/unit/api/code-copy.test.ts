@@ -41,10 +41,15 @@ describe('the code table', () => {
 			'concurrency_conflict',
 			'person_active_elsewhere',
 			'scope_changed',
-			'scope_invalid'
+			'scope_invalid',
+			// ADR 0076 P3: the BFF (and Go) refuse entering a company without a usable reason
+			'tenant_scope_reason_required'
 		]) {
 			expect(goCodeKey(code), code).toBe(`errors.code.${code}`);
 		}
+		expect(codeCopy('tenant_scope_reason_required')).toBe(
+			'Give a reason for entering this company: at most 500 characters, in plain letters, numbers and punctuation.'
+		);
 		expect(codeCopy('email_has_active_membership')).toBe(
 			'This email is active in another company. It must be deactivated there before it can be added here.'
 		);

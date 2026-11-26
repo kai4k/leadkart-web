@@ -5,6 +5,7 @@ import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { currentFingerprint } from './helpers/scope-fingerprint';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 import { mintScopeCookie } from './helpers/scope-cookie';
+import { giveScopeReason } from './helpers/enter-scope';
 
 /**
  * Two pages of ONE browser context share the scope cookie. A page that shows one tenant context
@@ -62,6 +63,7 @@ test('a tab that shows the own tenant cannot write once another tab entered a te
 	const second = await context.newPage();
 	await second.goto('/operator/tenants');
 	await second.getByText('Acme Pharma').first().click();
+	await giveScopeReason(second);
 	await second.waitForURL(/\/operator\/scope\/profile$/);
 
 	// Tab 1 is told and reloads into the new context; a call that still carries what the page showed
@@ -114,6 +116,7 @@ test('the other tab is told at once and reloads: nothing is re-bound in place', 
 	const second = await context.newPage();
 	await second.goto('/operator/tenants');
 	await second.getByText('Acme Pharma').first().click();
+	await giveScopeReason(second);
 	await second.waitForURL(/\/operator\/scope\/profile$/);
 	const after = await currentFingerprint(context);
 	expect(after).not.toBe(before);
@@ -137,6 +140,7 @@ async function openFilledDrawerInAcme(page: Page): Promise<void> {
 	]);
 	await page.goto('/operator/tenants');
 	await page.getByText('Acme Pharma').first().click();
+	await giveScopeReason(page);
 	await page.waitForURL(/\/operator\/scope\/profile$/);
 	await page.goto('/operator/scope/members');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();

@@ -18,7 +18,11 @@ vi.mock('#lib/server/csrf.ts', async (importOriginal) => ({
 }));
 
 import { POST } from '../../../src/routes/api/operator/scope/+server.ts';
-import { readOperatorScope, scopeFingerprint } from '#lib/server/scope.ts';
+import {
+	readOperatorScope,
+	SCOPE_COOKIE_MAX_AGE_SECONDS,
+	scopeFingerprint
+} from '#lib/server/scope.ts';
 
 const PERSON = 'person-aaaa';
 const TENANT = { id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301', slug: 'acme', display_name: 'Acme' };
@@ -40,14 +44,20 @@ const access = () => {
  */
 function jar(received: Record<string, string>) {
 	const set = new Map<string, string>();
+	const options = new Map<string, unknown>();
 	const view = (includeSet: boolean) =>
 		({
 			get: (n: string) => (includeSet && set.has(n) ? set.get(n) : received[n]),
-			set: (n: string, v: string) => void set.set(n, v),
+			set: (n: string, v: string, o: unknown) => {
+				set.set(n, v);
+				options.set(n, o);
+			},
 			delete: (n: string) => void set.delete(n)
 		}) as never;
-	return { asReceived: view(false), live: view(true) };
+	return { asReceived: view(false), live: view(true), set, options };
 }
+
+const REASON = 'Customer support request: ticket 4412';
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -61,7 +71,7 @@ describe('POST /api/operator/scope: the answer', () => {
 		const res = await POST({
 			request: new Request('http://x/api/operator/scope', {
 				method: 'POST',
-				body: JSON.stringify({ slug: 'acme' })
+				body: JSON.stringify({ slug: 'acme', reason: REASON })
 			}),
 			cookies: cookies.live
 		} as never);
@@ -70,9 +80,46 @@ describe('POST /api/operator/scope: the answer', () => {
 
 		const before = scopeFingerprint(readOperatorScope(cookies.asReceived), cookies.asReceived);
 		const after = scopeFingerprint(readOperatorScope(cookies.live), cookies.live);
-		expect(readOperatorScope(cookies.live)).toEqual({ state: 'valid', scope: TENANT });
+		expect(readOperatorScope(cookies.live)).toEqual({
+			state: 'valid',
+			scope: TENANT,
+			reason: REASON
+		});
 		expect(before).not.toBe(after); // the two readings differ, so the assertion below can tell them apart
 		expect(scope_context).toBe(after);
 		expect(scope_context).not.toBe(before);
+	});
+
+	it('writes ONE cookie, lk_op_tenant, with the flags it always had (httpOnly, Strict, path /, not Secure outside production)', async () => {
+		const cookies = jar({ lk_access: access() });
+		await POST({
+			request: new Request('http://x/api/operator/scope', {
+				method: 'POST',
+				body: JSON.stringify({ slug: 'acme', reason: REASON })
+			}),
+			cookies: cookies.live
+		} as never);
+		expect([...cookies.set.keys()]).toEqual(['lk_op_tenant']);
+		expect(cookies.options.get('lk_op_tenant')).toEqual({
+			path: '/',
+			httpOnly: true,
+			secure: false,
+			sameSite: 'strict',
+			maxAge: SCOPE_COOKIE_MAX_AGE_SECONDS
+		});
+	});
+
+	it('a refused reason writes no cookie', async () => {
+		const cookies = jar({ lk_access: access() });
+		const res = await POST({
+			request: new Request('http://x/api/operator/scope', {
+				method: 'POST',
+				body: JSON.stringify({ slug: 'acme', reason: '' })
+			}),
+			cookies: cookies.live
+		} as never);
+		expect(res.status).toBe(400);
+		expect(cookies.set.size).toBe(0);
+		expect(goFetch).not.toHaveBeenCalled();
 	});
 });

@@ -51,6 +51,9 @@ const scope = {
 	slug: 'acme',
 	display_name: 'Acme Pharma'
 };
+/** The reason the operator gave for entering (ADR 0076 P3): signed into the cookie with the scope. */
+const REASON = 'Customer support request: ticket 4412';
+const valid = (s: typeof scope) => ({ state: 'valid' as const, scope: s, reason: REASON });
 
 describe('operator scope cookie', () => {
 	it('outlives the signed expiry so an expired scope is read as invalid, not none', () => {
@@ -63,14 +66,36 @@ describe('operator scope cookie', () => {
 					options = o;
 				}
 			} as never,
-			scope
+			scope,
+			REASON
 		);
 		expect(options.maxAge).toBe(SCOPE_COOKIE_MAX_AGE_SECONDS);
 	});
 
+	it('is httpOnly, SameSite=Strict, path / and Secure exactly when in production (unchanged by the reason)', () => {
+		let options: Record<string, unknown> = {};
+		setOperatorScope(
+			{
+				get: (n: string) => (n === 'lk_access' ? accessFor(PERSON) : undefined),
+				set: (_n: string, _v: string, o: Record<string, unknown>) => {
+					options = o;
+				}
+			} as never,
+			scope,
+			REASON
+		);
+		expect(options).toEqual({
+			path: '/',
+			httpOnly: true,
+			secure: false, // NODE_ENV=test; isProd() is true only in production
+			sameSite: 'strict',
+			maxAge: SCOPE_COOKIE_MAX_AGE_SECONDS
+		});
+	});
+
 	it('round-trips a signed value', () => {
 		const j = jar();
-		setOperatorScope(j.api, scope);
+		setOperatorScope(j.api, scope, REASON);
 		expect(getOperatorScope(j.api)).toEqual(scope);
 	});
 
@@ -80,16 +105,21 @@ describe('operator scope cookie', () => {
 
 	it('rejects a payload changed after signing', () => {
 		const j = jar();
-		setOperatorScope(j.api, scope);
+		setOperatorScope(j.api, scope, REASON);
 		const [, sig] = j.value!.split('.');
 		const forged = Buffer.from(
-			JSON.stringify({ ...scope, id: '11111111-1111-4111-8111-111111111111', pid: PERSON })
+			JSON.stringify({
+				...scope,
+				id: '11111111-1111-4111-8111-111111111111',
+				pid: PERSON,
+				reason: REASON
+			})
 		).toString('base64url');
 		expect(getOperatorScope(jar(`${forged}.${sig}`).api)).toBeNull();
 	});
 
 	it('refuses to sign a non-UUID id (path-injection guard)', () => {
-		expect(() => setOperatorScope(jar().api, { ...scope, id: '../../admin' })).toThrow();
+		expect(() => setOperatorScope(jar().api, { ...scope, id: '../../admin' }, REASON)).toThrow();
 	});
 
 	describe('readOperatorScope states', () => {
@@ -100,17 +130,17 @@ describe('operator scope cookie', () => {
 			expect(getOperatorScope(jar().api)).toBeNull();
 		});
 
-		it('valid round-trip strips exp', () => {
+		it('valid round-trip strips exp and pid, and carries the reason beside the scope', () => {
 			const j = jar();
-			setOperatorScope(j.api, scope);
-			expect(readOperatorScope(j.api)).toEqual({ state: 'valid', scope });
+			setOperatorScope(j.api, scope, REASON);
+			expect(readOperatorScope(j.api)).toEqual({ state: 'valid', scope, reason: REASON });
 		});
 
 		it('invalid after the signed expiry passes', () => {
 			vi.useFakeTimers();
 			vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
 			const j = jar();
-			setOperatorScope(j.api, scope);
+			setOperatorScope(j.api, scope, REASON);
 			vi.setSystemTime(new Date('2026-01-01T07:59:00Z'));
 			expect(readOperatorScope(j.api).state).toBe('valid');
 			vi.setSystemTime(new Date('2026-01-01T08:00:01Z'));
@@ -121,7 +151,9 @@ describe('operator scope cookie', () => {
 		it('invalid for a signature made with the wrong secret', () => {
 			const exp = Math.floor(Date.now() / 1000) + 60;
 			expect(
-				readOperatorScope(jar(signed({ ...scope, pid: PERSON, exp }, 'other-secret')).api)
+				readOperatorScope(
+					jar(signed({ ...scope, pid: PERSON, exp, reason: REASON }, 'other-secret')).api
+				)
 			).toEqual({
 				state: 'invalid'
 			});
@@ -134,29 +166,98 @@ describe('operator scope cookie', () => {
 		it('invalid for a validly signed payload with a non-UUID id', () => {
 			const exp = Math.floor(Date.now() / 1000) + 60;
 			expect(
-				readOperatorScope(jar(signed({ ...scope, id: '../../admin', pid: PERSON, exp })).api)
+				readOperatorScope(
+					jar(signed({ ...scope, id: '../../admin', pid: PERSON, exp, reason: REASON })).api
+				)
 			).toEqual({
 				state: 'invalid'
 			});
 		});
 
 		it('invalid for a validly signed payload without exp', () => {
-			expect(readOperatorScope(jar(signed({ ...scope, pid: PERSON })).api)).toEqual({
+			expect(readOperatorScope(jar(signed({ ...scope, pid: PERSON, reason: REASON })).api)).toEqual(
+				{
+					state: 'invalid'
+				}
+			);
+		});
+	});
+
+	describe('the reason (ADR 0076 P3): signed with the scope, sent as X-Tenant-Scope-Reason', () => {
+		const exp = () => Math.floor(Date.now() / 1000) + 60;
+
+		it('is stored trimmed', () => {
+			const j = jar();
+			setOperatorScope(j.api, scope, `  ${REASON}\n`);
+			expect(readOperatorScope(j.api)).toEqual(valid(scope));
+		});
+
+		it.each([
+			['no reason', undefined],
+			['a blank reason', '   '],
+			['a reason over 500 characters', 'x'.repeat(501)],
+			[
+				'a line break (header splitting)',
+				'ok\r\nX-Tenant-Id: 11111111-1111-4111-8111-111111111111'
+			],
+			['a control character', 'ticket\u00004412'],
+			['a non-ASCII character (not a header byte)', 'ticket für Acme']
+		])('refuses to sign %s', (_name, reason) => {
+			const j = jar();
+			expect(() => setOperatorScope(j.api, scope, reason as never)).toThrow();
+			expect(j.value).toBeUndefined(); // nothing was written
+		});
+
+		it('a signed, unexpired cookie without a reason (written before ADR 0076) fails closed', () => {
+			expect(readOperatorScope(jar(signed({ ...scope, pid: PERSON, exp: exp() })).api)).toEqual({
 				state: 'invalid'
 			});
+		});
+
+		it.each([
+			['blank', '  '],
+			[
+				'padded (never trimmed on the way out: only a normalised value was ever signed)',
+				` ${REASON}`
+			],
+			['over 500 characters', 'x'.repeat(501)],
+			['a line break', 'a\nb'],
+			['a non-string', 42]
+		])('a validly signed cookie whose reason is %s is invalid, never sent', (_name, reason) => {
+			expect(
+				readOperatorScope(jar(signed({ ...scope, pid: PERSON, exp: exp(), reason })).api)
+			).toEqual({ state: 'invalid' });
+		});
+
+		it('is covered by the signature: a changed reason does not verify', () => {
+			const j = jar();
+			setOperatorScope(j.api, scope, REASON);
+			const [payload, sig] = j.value!.split('.');
+			const decoded = JSON.parse(Buffer.from(payload!, 'base64url').toString('utf8')) as object;
+			const forged = Buffer.from(JSON.stringify({ ...decoded, reason: 'nothing to see' })).toString(
+				'base64url'
+			);
+			expect(readOperatorScope(jar(`${forged}.${sig}`).api)).toEqual({ state: 'invalid' });
+		});
+
+		it('never reaches the scope object pages read (it is beside it, not inside it)', () => {
+			const j = jar();
+			setOperatorScope(j.api, scope, REASON);
+			expect(getOperatorScope(j.api)).toEqual(scope);
+			expect(JSON.stringify(getOperatorScope(j.api))).not.toContain('4412');
 		});
 	});
 
 	describe('bound to the person who entered the context', () => {
 		it('valid for the person it was signed for', () => {
 			const j = jar();
-			setOperatorScope(j.api, scope);
+			setOperatorScope(j.api, scope, REASON);
 			expect(readOperatorScope(j.api).state).toBe('valid');
 		});
 
 		it('a cookie replayed by another signed-in person is invalid, never valid', () => {
 			const entered = jar();
-			setOperatorScope(entered.api, scope);
+			setOperatorScope(entered.api, scope, REASON);
 			const replayed = jar(entered.value, OTHER_PERSON);
 			expect(readOperatorScope(replayed.api)).toEqual({ state: 'invalid' });
 			expect(getOperatorScope(replayed.api)).toBeNull();
@@ -164,17 +265,19 @@ describe('operator scope cookie', () => {
 
 		it('with no access cookie nobody can be shown to own it: invalid', () => {
 			const entered = jar();
-			setOperatorScope(entered.api, scope);
+			setOperatorScope(entered.api, scope, REASON);
 			expect(readOperatorScope(jar(entered.value, null).api)).toEqual({ state: 'invalid' });
 		});
 
 		it('an old-format cookie (signed, unexpired, no person) fails closed', () => {
 			const exp = Math.floor(Date.now() / 1000) + 60;
-			expect(readOperatorScope(jar(signed({ ...scope, exp })).api)).toEqual({ state: 'invalid' });
+			expect(readOperatorScope(jar(signed({ ...scope, exp, reason: REASON })).api)).toEqual({
+				state: 'invalid'
+			});
 		});
 
 		it('refuses to write a cookie when the caller is unknown', () => {
-			expect(() => setOperatorScope(jar(undefined, null).api, scope)).toThrow();
+			expect(() => setOperatorScope(jar(undefined, null).api, scope, REASON)).toThrow();
 		});
 	});
 });
@@ -188,24 +291,28 @@ describe('scope fingerprint (what a page sends to prove which context it shows)'
 	it('is "invalid" for an unusable cookie and for a caller nobody can name', () => {
 		expect(fp({ state: 'invalid' })).toBe('invalid');
 		expect(fp({ state: 'none' }, null)).toBe('invalid');
-		expect(fp({ state: 'valid', scope }, null)).toBe('invalid');
+		expect(fp(valid(scope), null)).toBe('invalid');
 	});
 
 	it('is stable per tenant and differs between tenants', () => {
-		const a = fp({ state: 'valid', scope });
-		expect(a).toBe(fp({ state: 'valid', scope: { ...scope, slug: 'renamed' } }));
-		expect(a).not.toBe(fp({ state: 'valid', scope: other }));
+		const a = fp(valid(scope));
+		expect(a).toBe(fp(valid({ ...scope, slug: 'renamed' })));
+		expect(a).not.toBe(fp(valid(other)));
 		expect(a).not.toBe(fp({ state: 'none' }));
+	});
+
+	it('does not depend on the reason: re-entering the same company with another reason keeps the context', () => {
+		expect(fp(valid(scope))).toBe(fp({ ...valid(scope), reason: 'Data correction' }));
 	});
 
 	it('is bound to the person: "none" and a tenant differ between two people', () => {
 		expect(fp({ state: 'none' })).not.toBe(fp({ state: 'none' }, OTHER_PERSON));
-		expect(fp({ state: 'valid', scope })).not.toBe(fp({ state: 'valid', scope }, OTHER_PERSON));
+		expect(fp(valid(scope))).not.toBe(fp(valid(scope), OTHER_PERSON));
 		expect(fp({ state: 'none' })).not.toBe('none');
 	});
 
 	it('never reveals the tenant id, slug or name', () => {
-		const v = fp({ state: 'valid', scope });
+		const v = fp(valid(scope));
 		expect(v).toMatch(/^[A-Za-z0-9_-]{22,}$/);
 		for (const secret of [scope.id, scope.id.replaceAll('-', ''), scope.slug, scope.display_name]) {
 			expect(v).not.toContain(secret);
@@ -215,9 +322,9 @@ describe('scope fingerprint (what a page sends to prove which context it shows)'
 	it('is keyed and domain-separated: the input is "scope-context:<person>:<tenant|none>"', () => {
 		const mac = (m: string) =>
 			createHmac('sha256', config.SCOPE_COOKIE_SECRET).update(m).digest('base64url');
-		expect(fp({ state: 'valid', scope })).toBe(mac(`scope-context:${PERSON}:${scope.id}`));
+		expect(fp(valid(scope))).toBe(mac(`scope-context:${PERSON}:${scope.id}`));
 		expect(fp({ state: 'none' })).toBe(mac(`scope-context:${PERSON}:none`));
-		expect(fp({ state: 'valid', scope })).not.toBe(
+		expect(fp(valid(scope))).not.toBe(
 			createHash('sha256').update(scope.id).digest('base64url').slice(0, 43)
 		);
 	});
@@ -226,15 +333,19 @@ describe('scope fingerprint (what a page sends to prove which context it shows)'
 describe('scope cookie signature is domain-separated from the fingerprint', () => {
 	it('a cookie signed without the "scope-cookie:" label (every cookie written before) fails closed', () => {
 		const exp = Math.floor(Date.now() / 1000) + 3600;
-		const legacy = signed({ ...scope, pid: PERSON, exp }, config.SCOPE_COOKIE_SECRET, '');
+		const legacy = signed(
+			{ ...scope, pid: PERSON, exp, reason: REASON },
+			config.SCOPE_COOKIE_SECRET,
+			''
+		);
 		expect(readOperatorScope(jar(legacy).api)).toEqual({ state: 'invalid' });
 	});
 
 	it('a fingerprint (visible to page scripts) is not a valid signature for any cookie', () => {
 		const exp = Math.floor(Date.now() / 1000) + 3600;
-		const payload = Buffer.from(JSON.stringify({ ...scope, pid: PERSON, exp })).toString(
-			'base64url'
-		);
+		const payload = Buffer.from(
+			JSON.stringify({ ...scope, pid: PERSON, exp, reason: REASON })
+		).toString('base64url');
 		// The attacker can ask the server for fingerprint(payload as the "tenant"): not reachable
 		// through a payload that parses, but the MAC input must differ by label regardless.
 		const forged = `${payload}.${createHmac('sha256', config.SCOPE_COOKIE_SECRET)

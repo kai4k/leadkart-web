@@ -22,7 +22,7 @@ import { URL } from 'node:url';
 
 /** @type {Array<{method:string,path:string,status:number,body?:unknown,headers?:Record<string,string>,times?:number,used?:number}>} */
 const fixtures = [];
-/** @type {Array<{method:string,path:string,query:string,body:string,authorization:string|null,'x-tenant-id':string|null,at:number}>} */
+/** @type {Array<{method:string,path:string,query:string,body:string,authorization:string|null,'x-tenant-id':string|null,'x-tenant-scope-reason':string|null,at:number}>} */
 const calls = [];
 /** @type {Array<{method:string,path:string}>} Calls no fixture answered: a test that triggers one fails (helpers/test.ts). */
 const unregistered = [];
@@ -109,6 +109,8 @@ const server = http.createServer(async (req, res) => {
 		body,
 		authorization: req.headers.authorization ?? null,
 		'x-tenant-id': req.headers['x-tenant-id'] ?? null,
+		// ADR 0076 P3: the operator's reason, written by the BFF beside X-Tenant-Id.
+		'x-tenant-scope-reason': req.headers['x-tenant-scope-reason'] ?? null,
 		// The caller's address as the BFF told Go (a repeated header arrives joined with a comma).
 		'x-forwarded-for': req.headers['x-forwarded-for'] ?? null,
 		at: Date.now()

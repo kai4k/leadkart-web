@@ -126,7 +126,11 @@ describe.each(CASES)('$name is bound to the person the page shows', ({ run }) =>
 
 	it('refuses a form rendered in own context once another tab entered a tenant', async () => {
 		const cookies = signedInAs(X);
-		setOperatorScope(cookies as never, { id: TENANT, slug: 'acme', display_name: 'Acme' });
+		setOperatorScope(
+			cookies as never,
+			{ id: TENANT, slug: 'acme', display_name: 'Acme' },
+			'Customer support request'
+		);
 		const r = (await run(cookies, fpFor(X))) as Fail;
 		expect(r.status).toBe(409);
 		expect(goCall).not.toHaveBeenCalled();

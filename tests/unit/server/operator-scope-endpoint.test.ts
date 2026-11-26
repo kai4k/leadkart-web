@@ -4,10 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const loadCapabilities = vi.hoisted(() => vi.fn());
 const goFetch = vi.hoisted(() => vi.fn());
 const setOperatorScope = vi.hoisted(() => vi.fn());
+const assertCsrf = vi.hoisted(() => vi.fn((): Response | null => null));
 
 vi.mock('#lib/server/capabilities.ts', () => ({ loadCapabilities }));
 vi.mock('#lib/server/go.ts', () => ({ goFetch }));
-vi.mock('#lib/server/csrf.ts', () => ({ assertCsrf: () => null }));
+vi.mock('#lib/server/csrf.ts', () => ({ assertCsrf }));
 vi.mock('#lib/server/cookies.ts', () => ({
 	ACCESS_COOKIE: () => 'lk_access',
 	// no refresh cookie in this suite: the session is over exactly when the access cookie is gone
@@ -36,12 +37,14 @@ const TENANT_ADMIN = {
 	effective_permissions: ['tenant.admin', 'identity.users.view']
 };
 
-function post(opts: { access?: boolean } = {}) {
+const REASON = 'Customer support request: ticket 4412';
+
+function post(opts: { access?: boolean; body?: Record<string, unknown> } = {}) {
 	const jar = new Map<string, string>(opts.access === false ? [] : [['lk_access', 'token']]);
 	return POST({
 		request: new Request('http://x/api/operator/scope', {
 			method: 'POST',
-			body: JSON.stringify({ slug: 'acme' })
+			body: JSON.stringify(opts.body ?? { slug: 'acme', reason: REASON })
 		}),
 		cookies: { get: (n: string) => jar.get(n) }
 	} as never);
@@ -138,13 +141,106 @@ describe('POST /api/operator/scope', () => {
 		expect(setOperatorScope).not.toHaveBeenCalled();
 	});
 
-	it('sets the scope for a platform user', async () => {
+	it('sets the scope for a platform user, with the reason they gave', async () => {
 		loadCapabilities.mockResolvedValue(PLATFORM);
 		goFetch.mockResolvedValue(Response.json({ tenants: [TENANT] }));
 		const res = await post();
 		expect(res.status).toBe(200);
 		// the BFF's own answer to the change: the fingerprint the layout will commit
 		expect(await res.json()).toEqual({ scope_context: 'fp-entered' });
-		expect(setOperatorScope).toHaveBeenCalledWith(expect.anything(), TENANT);
+		expect(setOperatorScope).toHaveBeenCalledWith(expect.anything(), TENANT, REASON);
+	});
+});
+
+describe('POST /api/operator/scope: the reason (ADR 0076 P3)', () => {
+	beforeEach(() => {
+		loadCapabilities.mockResolvedValue(PLATFORM);
+		goFetch.mockResolvedValue(Response.json({ tenants: [TENANT] }));
+	});
+
+	it.each([
+		['no reason', { slug: 'acme' }, 'required'],
+		['a blank reason', { slug: 'acme', reason: '  \n ' }, 'required'],
+		['a non-string reason', { slug: 'acme', reason: 4412 }, 'required'],
+		['a reason over 500 characters', { slug: 'acme', reason: 'x'.repeat(501) }, 'too_long'],
+		[
+			'a reason with a line break (header splitting)',
+			{ slug: 'acme', reason: 'ok\r\nX-Tenant-Id: 00000000-0000-4000-8000-0000000000ff' },
+			'invalid_characters'
+		],
+		[
+			'a reason with a control character',
+			{ slug: 'acme', reason: 'a\u0000b' },
+			'invalid_characters'
+		],
+		['a non-ASCII reason', { slug: 'acme', reason: 'Prüfung' }, 'invalid_characters']
+	])(
+		'%s: 400 tenant_scope_reason_required on the reason field, before any lookup, no cookie',
+		async (_name, body, problem) => {
+			const res = await post({ body });
+			expect(res.status).toBe(400);
+			expect(res.headers.get('cache-control')).toBe('no-store');
+			expect(await res.json()).toEqual({
+				error: 'tenant_scope_reason_required',
+				message: expect.any(String),
+				errors: { reason: [problem] }
+			});
+			expect(goFetch).not.toHaveBeenCalled();
+			expect(setOperatorScope).not.toHaveBeenCalled();
+		}
+	);
+
+	it('a reason of exactly 500 characters is accepted', async () => {
+		const res = await post({ body: { slug: 'acme', reason: 'x'.repeat(500) } });
+		expect(res.status).toBe(200);
+		expect(setOperatorScope).toHaveBeenCalledWith(expect.anything(), TENANT, 'x'.repeat(500));
+	});
+
+	it('the reason is trimmed before it is signed', async () => {
+		await post({ body: { slug: 'acme', reason: `  ${REASON}\t` } });
+		expect(setOperatorScope).toHaveBeenCalledWith(expect.anything(), TENANT, REASON);
+	});
+
+	it('the reason never reaches Go on the slug lookup (the lookup is unscoped) and is never echoed back', async () => {
+		const res = await post();
+		expect(goFetch).toHaveBeenCalledTimes(1);
+		const [, path, init] = goFetch.mock.calls[0]! as [unknown, string, Record<string, unknown>];
+		expect(path).toBe('/v1/tenants?slug=acme');
+		expect(path).not.toContain('4412');
+		expect(init).toEqual({ scoped: false, requireAuth: false });
+		expect(JSON.stringify(await res.json())).not.toContain('4412');
+	});
+
+	it("maps Go's own 400 tenant_scope_reason_required to the same answer, with no cookie", async () => {
+		goFetch.mockResolvedValue(
+			Response.json({ error: 'tenant_scope_reason_required', message: 'x' }, { status: 400 })
+		);
+		const res = await post();
+		expect(res.status).toBe(400);
+		expect(await res.json()).toEqual({
+			error: 'tenant_scope_reason_required',
+			message: expect.any(String),
+			errors: { reason: ['required'] }
+		});
+		expect(setOperatorScope).not.toHaveBeenCalled();
+	});
+
+	it('any other 400 from the lookup is still a failed lookup', async () => {
+		goFetch.mockResolvedValue(Response.json({ error: 'invalid_slug' }, { status: 400 }));
+		expect(await json(await post())).toMatchObject({
+			status: 502,
+			body: { error: 'tenant_lookup_failed' }
+		});
+		expect(setOperatorScope).not.toHaveBeenCalled();
+	});
+
+	it('CSRF is still checked first: a failed check answers alone, before the permission check and the reason', async () => {
+		const refused = Response.json({ error: 'csrf_mismatch' }, { status: 403 });
+		assertCsrf.mockReturnValueOnce(refused);
+		const res = await post({ body: { slug: 'acme' } }); // no reason either: CSRF still wins
+		expect(res).toBe(refused);
+		expect(loadCapabilities).not.toHaveBeenCalled();
+		expect(goFetch).not.toHaveBeenCalled();
+		expect(setOperatorScope).not.toHaveBeenCalled();
 	});
 });
