@@ -1,0 +1,205 @@
+/**
+ * ADR 0076 L3-L7: a leaver's leads wait in a handover queue until the team lead reassigns them.
+ * Built against the documented contract (ADR 0076 section 5.2; the exact JSON of the summary is pending in Go,
+ * marked TODO(g4-pin) in the source).
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+	bulkAssign,
+	handoverSummary,
+	listHandoverQueue,
+	listLeadsOf
+} from '#lib/features/leads/handover/api.ts';
+import { bulkAssignAll } from '#lib/features/leads/handover/service.ts';
+import {
+	bulkAssignSummary,
+	handoverCounts,
+	leadIdChunks,
+	MAX_BULK_ASSIGN
+} from '#lib/features/leads/handover/view-models.ts';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const json = (body: unknown, status = 200) =>
+	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const lead = (n: number) => ({
+	id: U(n),
+	tenant_id: U(900),
+	stage: 'new',
+	temperature: 'warm',
+	contact_name: `Lead ${n}`,
+	phone_e164: '+919876543210',
+	has_drug_licence: false,
+	has_gst: false,
+	gst_verified: false,
+	created_at: '2026-01-01T00:00:00Z',
+	assignee_membership_id: U(1)
+});
+
+describe('reads', () => {
+	it("a member's leads: GET /crm/leads?assignee= with the cursor, as a Page", async () => {
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValue(json({ items: [lead(10)], has_more: true, next_cursor: 'c2' }));
+		vi.stubGlobal('fetch', fetchMock);
+		const page = await listLeadsOf(U(1), { cursor: 'c1', page_size: 50 });
+		const url = new URL(String(fetchMock.mock.calls[0]![0]), 'http://x');
+		expect(url.pathname).toBe('/api/v1/crm/leads');
+		expect(Object.fromEntries(url.searchParams)).toEqual({
+			assignee: U(1),
+			cursor: 'c1',
+			page_size: '50'
+		});
+		expect(page.items).toHaveLength(1);
+		expect(page.next_cursor).toBe('c2');
+	});
+
+	it('the handover queue is the list filtered by assignee_status=inactive', async () => {
+		const fetchMock = vi.fn().mockResolvedValue(json({ items: [], has_more: false }));
+		vi.stubGlobal('fetch', fetchMock);
+		await listHandoverQueue();
+		const url = new URL(String(fetchMock.mock.calls[0]![0]), 'http://x');
+		expect(url.searchParams.get('assignee_status')).toBe('inactive');
+	});
+
+	it('the summary: counts by stage and pending reminders, tolerant of absent parts', async () => {
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValue(json({ by_stage: { new: 3, contacted: 2 }, pending_reminders: 4 }));
+		vi.stubGlobal('fetch', fetchMock);
+		const s = await handoverSummary(U(1));
+		expect(String(fetchMock.mock.calls[0]![0])).toBe(
+			`/api/v1/crm/leads/handover-summary?assignee=${U(1)}`
+		);
+		expect(handoverCounts(s)).toEqual({
+			total: 5,
+			stages: [
+				{ stage: 'new', label: 'New', count: 3 },
+				{ stage: 'contacted', label: 'Contacted', count: 2 }
+			],
+			pendingReminders: 4
+		});
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({})));
+		expect(handoverCounts(await handoverSummary(U(1))).total).toBe(0);
+	});
+});
+
+describe('bulkAssign', () => {
+	it('posts the chosen leads, the new owner and the reason', async () => {
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValue(
+				json({
+					batch_id: 'b1',
+					assigned: 2,
+					skipped: [{ lead_id: U(12), code: 'lead_not_found' }],
+					remaining: 0
+				})
+			);
+		vi.stubGlobal('fetch', fetchMock);
+		const out = await bulkAssign({
+			to_assignee_membership_id: U(2),
+			reason: 'Left',
+			lead_ids: [U(11), U(12), U(13)]
+		});
+		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/crm/leads/bulk-assign');
+		const init = fetchMock.mock.calls[0]![1] as RequestInit;
+		expect(JSON.parse(String(init.body))).toEqual({
+			to_assignee_membership_id: U(2),
+			reason: 'Left',
+			lead_ids: [U(11), U(12), U(13)]
+		});
+		expect(out.assigned).toBe(2);
+		expect(out.skipped).toEqual([{ lead_id: U(12), code: 'lead_not_found' }]);
+	});
+});
+
+describe('bulkAssignAll: everything of one member, in the batches Go allows', () => {
+	it('repeats while Go says some remain, and adds the batches up', async () => {
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce(json({ batch_id: 'b1', assigned: 500, skipped: [], remaining: 120 }))
+			.mockResolvedValueOnce(
+				json({
+					batch_id: 'b2',
+					assigned: 118,
+					skipped: [{ lead_id: U(5), code: 'lead_not_found' }],
+					remaining: 0
+				})
+			);
+		vi.stubGlobal('fetch', fetchMock);
+		const out = await bulkAssignAll({
+			from_assignee_membership_id: U(1),
+			to_assignee_membership_id: U(2),
+			reason: 'Left'
+		});
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(JSON.parse(String((fetchMock.mock.calls[1]![1] as RequestInit).body))).toEqual({
+			from_assignee_membership_id: U(1),
+			to_assignee_membership_id: U(2),
+			reason: 'Left'
+		});
+		expect(out).toMatchObject({ assigned: 618, remaining: 0 });
+		expect(out.skipped).toHaveLength(1);
+	});
+
+	it('stops when a batch moves nothing, so a stuck queue cannot loop for ever', async () => {
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValue(json({ batch_id: 'b', assigned: 0, skipped: [], remaining: 7 }));
+		vi.stubGlobal('fetch', fetchMock);
+		const out = await bulkAssignAll({
+			from_assignee_membership_id: U(1),
+			to_assignee_membership_id: U(2),
+			reason: 'Left'
+		});
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(out.remaining).toBe(7);
+	});
+
+	it('a 422 assignee_not_eligible is thrown as the typed error, nothing claimed', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue(json({ error: 'assignee_not_eligible', message: 'raw' }, 422))
+		);
+		await expect(
+			bulkAssignAll({
+				from_assignee_membership_id: U(1),
+				to_assignee_membership_id: U(2),
+				reason: 'Left'
+			})
+		).rejects.toMatchObject({ code: 'assignee_not_eligible', status: 422 });
+	});
+});
+
+describe('view model', () => {
+	it('chunks selected ids at the 500 Go takes in one transaction', () => {
+		const ids = Array.from({ length: 1100 }, (_, i) => `id${i}`);
+		const chunks = leadIdChunks(ids);
+		expect(MAX_BULK_ASSIGN).toBe(500);
+		expect(chunks.map((c) => c.length)).toEqual([500, 500, 100]);
+		expect(leadIdChunks([])).toEqual([]);
+	});
+
+	it('summarises a batch: counts, who was skipped and why, what still waits', () => {
+		const leads = [lead(11), lead(12)] as never[];
+		const s = bulkAssignSummary(
+			{
+				batch_id: 'b',
+				assigned: 1,
+				skipped: [{ lead_id: U(12), code: 'lead_not_found' }],
+				remaining: 3
+			},
+			leads
+		);
+		expect(s.variant).toBe('warning');
+		expect(s.message).toBe('1 lead reassigned, 1 skipped, 3 still waiting');
+		expect(s.skipped).toEqual([{ name: 'Lead 12', why: 'No longer in your scope.' }]);
+		const clean = bulkAssignSummary(
+			{ batch_id: 'b', assigned: 2, skipped: [], remaining: 0 },
+			leads
+		);
+		expect(clean).toMatchObject({ variant: 'success', message: '2 leads reassigned' });
+	});
+});

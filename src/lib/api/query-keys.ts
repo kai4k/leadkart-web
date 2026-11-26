@@ -9,6 +9,7 @@ export const queryRoots = {
 	users: ['users'],
 	roles: ['roles'],
 	tenants: ['tenants'],
+	crmLeads: ['crm-leads'],
 	permissionRequests: ['permission-requests'],
 	mySessions: ['me', 'sessions']
 } as const;

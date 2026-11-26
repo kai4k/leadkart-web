@@ -15,6 +15,7 @@ import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-qu
 import * as api from './api';
 import { toast } from '#lib/components/ui/index.ts';
 import { INLINE_ERRORS_META } from '#lib/api/mutations.ts';
+import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, useOptimisticMutation, type InfiniteList } from '#lib/hooks/index.ts';
 import type { Page } from '#lib/api/pagination.ts';
 import type {
@@ -64,7 +65,7 @@ function projectLeadsListCache(cache: unknown, mapRow: (lead: CrmLeadDto) => Crm
 }
 
 const leadsKeys = {
-	all: ['crm-leads'] as const,
+	all: queryRoots.crmLeads,
 	lists: () => [...leadsKeys.all, 'list'] as const,
 	list: (params: ListLeadsParams) => [...leadsKeys.lists(), params] as const,
 	detail: (id: string) => [...leadsKeys.all, 'detail', id] as const,

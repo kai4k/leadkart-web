@@ -7,6 +7,7 @@
 	import type { ResolvedPathname } from '$app/types';
 	import { Badge, Button, buttonVariants, EmptyState } from '#lib/components/ui/index.ts';
 	import {
+		Inbox,
 		Plus,
 		Shield,
 		UserMinus,
@@ -298,6 +299,16 @@
 				label: 'Move reports',
 				icon: Users,
 				onSelect: () => transferDialog.show(user)
+			});
+		// L3-L6: their leads stay theirs until a team lead reassigns them
+		if (may.handoverLeads && user.status === 'inactive')
+			list.push({
+				id: 'handover-leads',
+				label: 'Hand over leads',
+				icon: Inbox,
+				onSelect: () =>
+					// not-a-guard: opens the leaver's handover page; Go decides what the caller may read there
+					void goto(resolve('/(app)/settings/users/[id]/handover', { id: user.membership_id }))
 			});
 		if (may.reactivate && user.status === 'inactive')
 			list.push({

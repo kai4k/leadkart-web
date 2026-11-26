@@ -6,6 +6,7 @@ export * from './api';
 export * from './schemas';
 export * from './view-models';
 export * from './filter-config';
+export { HandoverLeadsPanel } from './handover/index.ts';
 export { default as LeadsKanban } from './components/LeadsKanban.svelte';
 export { default as LeadsTable } from './components/LeadsTable.svelte';
 export { default as EditLeadDrawer } from './components/EditLeadDrawer.svelte';

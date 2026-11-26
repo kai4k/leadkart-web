@@ -7,7 +7,9 @@
 	import { Badge, Skeleton } from '#lib/components/ui/index.ts';
 	import { IdentityCell, RowActionsMenu, type RowAction } from '#lib/components/data/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
-	import { Lock, Shield, UserMinus, UserPlus, Users } from '#lib/icons/index.ts';
+	import { Inbox, Lock, Shield, UserMinus, UserPlus, Users } from '#lib/icons/index.ts';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import {
 		userDetailQuery,
 		usersListQuery,
@@ -99,6 +101,16 @@
 				label: 'Move reports',
 				icon: Users,
 				onSelect: () => transferDialog.show()
+			});
+		// L3-L6: their leads stay theirs until a team lead reassigns them
+		if (may.handoverLeads && member.status === 'inactive')
+			list.push({
+				id: 'handover-leads',
+				label: 'Hand over leads',
+				icon: Inbox,
+				onSelect: () =>
+					// not-a-guard: opens the leaver's handover page; Go decides what the caller may read there
+					void goto(resolve('/(app)/settings/users/[id]/handover', { id: member.membership_id }))
 			});
 		if (may.reactivate && member.status === 'inactive')
 			list.push({

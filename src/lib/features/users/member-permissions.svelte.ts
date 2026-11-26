@@ -35,6 +35,10 @@ export function createMemberPermissions() {
 		get overrides() {
 			return may(ACTION.userOverrides);
 		},
+		/** A leaver's leads are handed over by someone who may assign leads (Go's `crm.leads.assign`). */
+		get handoverLeads() {
+			return may(ACTION.leadAssign);
+		},
 		get deactivate() {
 			return may(ACTION.userDeactivate);
 		},
