@@ -202,6 +202,10 @@
 		}
 	});
 
+	// a plain variable: nothing renders from it
+	let pending: number | null = null;
+	let ours = false; // true while focusPending moves focus: any other focus change cancels the request
+
 	function rowIdOf(target: EventTarget | null): string | null {
 		return target instanceof Element
 			? (target.closest<HTMLElement>('tr[data-row-id]')?.dataset.rowId ?? null)
@@ -218,6 +222,7 @@
 		// Now, not on the next effect run: the key that follows must already act on this row.
 		const index = indexById.get(id);
 		if (index !== undefined) nav.syncFocus(index);
+		if (index === pending || !ours) pending = null;
 	}
 
 	function onfocusout(event: FocusEvent): void {
@@ -309,18 +314,42 @@
 			return;
 		}
 		if (event.metaKey || event.ctrlKey || event.altKey) return;
-		const target = targetIndex(event.key, nav.focusedIdx);
+		// The row the last key asked for, until it has been focused: the current row is still the old one while
+		// that row is not rendered, and the effect that follows rows changes puts the current row back to it.
+		const target = targetIndex(event.key, pending ?? nav.focusedIdx);
 		if (target === null) {
 			nav.handleKey(event);
 			return;
 		}
 		event.preventDefault();
 		if (target < 0 || target >= rows.length) return;
+		pending = target;
 		win.reveal(target);
-		nav.focusRow(target);
+		focusPending();
 		await tick();
-		nav.focusRow(target);
+		focusPending();
 	}
+
+	/**
+	 * Focus the row the last key asked for, if it is rendered. Until it lands (`onfocusin`) it stays the request:
+	 * the window renders the row a frame or more after the key (WebKit), and the next key must go on from here.
+	 */
+	function focusPending(): void {
+		if (!nav || pending === null) return;
+		const row = rows[pending];
+		if (row === undefined) {
+			pending = null;
+			return;
+		}
+		if (!refs.has(getRowId(row))) return;
+		ours = true;
+		nav.focusRow(pending);
+		ours = false;
+	}
+	$effect(() => {
+		void entries;
+		focusPending();
+	});
 </script>
 
 {#snippet content(col: DataTableColumn<T>, row: T)}

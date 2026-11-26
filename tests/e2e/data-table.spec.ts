@@ -180,8 +180,9 @@ for (const density of ['compact', 'default'] as const) {
 			});
 		for (const top of [1244, 2799, 3421, 20000, 1e7, 3421, 0, 1e7, 0]) {
 			await scroller(page).evaluate((el, y) => el.scrollTo(0, y), top);
-			await page.waitForTimeout(80);
-			expect(await blank(), `blank frame at ${top}`).toBe(false);
+			// A jump lands before the window has re-rendered: WebKit delivers the scroll event and the row measure a
+			// frame or more later (about 100 ms headless). The table must not STAY blank, so wait for the first full frame.
+			await expect.poll(blank, { message: `blank frame at ${top}` }).toBe(false);
 			await expect(page.getByText(/^Error 500/)).toHaveCount(0);
 		}
 		// 120 arrow steps over rows of mixed heights lose no row
