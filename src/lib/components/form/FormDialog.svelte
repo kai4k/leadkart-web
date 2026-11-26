@@ -77,7 +77,7 @@
 		</Dialog.Body>
 		{#if !(done && surface.result)}
 			<Dialog.Footer class="border-t border-border">
-				<ActionFooter class="w-full flex-col-reverse">
+				<ActionFooter stack="column-reverse">
 					<Dialog.Close>
 						{#snippet child({ props })}
 							<Button {...props} variant="secondary" disabled={form.isSubmitting}

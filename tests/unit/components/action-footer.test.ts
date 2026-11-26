@@ -2,6 +2,7 @@
  * ActionFooter: the one footer of a pane, form, dialog or sheet. It holds the main action (and the secondary
  * one beside it), aligned to the end or spread between, and it is a block in the flow, never a floating layer.
  */
+import { readFileSync } from 'node:fs';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import ActionFooter from '#lib/components/form/ActionFooter.svelte';
@@ -41,6 +42,24 @@ describe('ActionFooter', () => {
 	it('is the canonical form footer (the layout class the form canon gate looks for)', () => {
 		render();
 		expect(footer()!.classList.contains('form-footer')).toBe(true);
+	});
+
+	it('stacks by default and takes the stacking choice as data-stack', () => {
+		render();
+		expect(footer()!.dataset.stack).toBe('column');
+		unmount(component!);
+		render({ stack: 'column-reverse' });
+		expect(footer()!.dataset.stack).toBe('column-reverse');
+	});
+
+	it('sits in its own inline-size container, so it follows the pane or dialog it is in, not the viewport', () => {
+		render();
+		expect(footer()!.parentElement?.classList.contains('form-footer-frame')).toBe(true);
+		const css = readFileSync('src/styles/layout.css', 'utf8');
+		expect(css).toMatch(/\.form-footer-frame\s*\{[^}]*container-type:\s*inline-size/);
+		expect(css).toMatch(/@container[^{]*\(min-width:\s*40rem\)/);
+		expect(css).toMatch(/\.form-footer\[data-stack='none'\]/);
+		expect(css).toMatch(/\.form-footer\[data-stack='column-reverse'\]/);
 	});
 
 	it('takes extra classes without losing its own', () => {

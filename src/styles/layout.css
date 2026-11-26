@@ -84,19 +84,48 @@
 	 *
 	 * Pattern reference: Linear forms, Stripe Dashboard forms,
 	 * Polaris `FormLayout` footer, Atlassian Forge submit pattern. */
+	/* The footer follows the width of the pane, form or dialog it sits in (ActionFooter wraps it in this
+	 * inline-size container), not the viewport. `data-stack` is the stacking choice, so a caller never fights this
+	 * layer with a utility (a utility on the same element would lose to nothing here, and win everywhere):
+	 *   column          stacks below 40rem of its container, a row from there        (default: a form in a page)
+	 *   column-reverse  primary above secondary, stacked below 40rem of the VIEWPORT   (a dialog, whose width steps by viewport)
+	 *   none            one end-aligned row at every width                              (a sheet) */
+	.form-footer-frame {
+		container-type: inline-size;
+		inline-size: 100%;
+	}
 	.form-footer {
 		display: flex;
 		flex-direction: column;
 		gap: var(--spacing-2);
 	}
-	@media (min-width: 40rem) {
-		.form-footer {
+	.form-footer[data-stack='column-reverse'] {
+		flex-direction: column-reverse;
+	}
+	@container (min-width: 40rem) {
+		.form-footer[data-stack='column'] {
 			flex-direction: row;
 			justify-content: flex-end;
 		}
-		.form-footer[data-align='between'] {
+		.form-footer[data-stack='column'][data-align='between'] {
 			justify-content: space-between;
 		}
+	}
+	@media (min-width: 40rem) {
+		.form-footer[data-stack='column-reverse'] {
+			flex-direction: row;
+			justify-content: flex-end;
+		}
+		.form-footer[data-stack='column-reverse'][data-align='between'] {
+			justify-content: space-between;
+		}
+	}
+	.form-footer[data-stack='none'] {
+		flex-direction: row;
+		justify-content: flex-end;
+	}
+	.form-footer[data-stack='none'][data-align='between'] {
+		justify-content: space-between;
 	}
 
 	/* ═══ Visually hidden — screen-reader only ═══ */

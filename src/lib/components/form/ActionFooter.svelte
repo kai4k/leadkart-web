@@ -3,20 +3,34 @@
 	 * ActionFooter: the one footer of a pane, a form, a dialog or a sheet (spec 7.2). The main action and the
 	 * secondary one beside it sit here, never floating over content: it is a block at the end of the flow.
 	 * `align="end"` pushes the buttons to the end edge; `between` spreads them (a destructive action at the
-	 * start, the main one at the end). Below 40rem the buttons stack, full width, for a thumb.
+	 * start, the main one at the end).
 	 *
-	 * The `.form-footer` class (styles/layout.css) is the layout, so `check-form-submit-canon` and this one
-	 * component agree on what the canon is.
+	 * `stack` is how the buttons stack on a narrow footer (rules in styles/layout.css, as `data-stack`):
+	 * `column` (default) stacks, full width, below 40rem of the footer's own container, so it follows the pane
+	 * it is in; `column-reverse` is a dialog's, the main action above the secondary one on a phone and a row
+	 * from the viewport's `sm` up; `none` is a sheet's, one end-aligned row at every width.
+	 *
+	 * The `.form-footer` class is the layout, so `check-form-submit-canon` and this one component agree on
+	 * what the canon is. The wrapper is the inline-size container the footer measures.
 	 */
 	import type { HTMLAttributes } from 'svelte/elements';
 	import { cn } from '#lib/utils/cn.ts';
 
 	type Props = HTMLAttributes<HTMLDivElement> & {
 		align?: 'end' | 'between';
+		stack?: 'column' | 'column-reverse' | 'none';
 	};
-	let { align = 'end', class: className, children, ...rest }: Props = $props();
+	let { align = 'end', stack = 'column', class: className, children, ...rest }: Props = $props();
 </script>
 
-<div {...rest} data-slot="action-footer" data-align={align} class={cn('form-footer', className)}>
-	{@render children?.()}
+<div class="form-footer-frame">
+	<div
+		{...rest}
+		data-slot="action-footer"
+		data-align={align}
+		data-stack={stack}
+		class={cn('form-footer', className)}
+	>
+		{@render children?.()}
+	</div>
 </div>

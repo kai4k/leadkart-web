@@ -16,12 +16,13 @@
 	} from '#lib/components/ui/index.ts';
 	import * as Table from '#lib/components/ui/table/index.ts';
 	import { z } from 'zod';
-	import { DatePicker, FormSheet, TextField } from '#lib/components/form/index.ts';
+	import { DatePicker, FormDialog, FormSheet, TextField } from '#lib/components/form/index.ts';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 
 	let sheetOpen = $state(false);
 	let dialogOpen = $state(false);
 	let formSheetOpen = $state(false);
+	let formDialogOpen = $state(false);
 	let reasonOpen = $state(false);
 	const demoSchema = z.object({ name: z.string().min(1, 'form.required') });
 	const rows = [
@@ -96,7 +97,28 @@
 	)}
 	<div class="cluster">
 		<Button onclick={() => (formSheetOpen = true)}>Open form sheet</Button>
+		<Button variant="secondary" onclick={() => (formDialogOpen = true)}>Open form dialog</Button>
 	</div>
+	<FormDialog
+		bind:open={formDialogOpen}
+		onOpenChange={(o) => (formDialogOpen = o)}
+		title="Demo form dialog"
+		description="A form in a dialog."
+		submitLabel="Save demo"
+		schema={demoSchema}
+		initial={() => ({ name: '' })}
+		onSubmit={async () => {}}
+		formId="demo-form-dialog"
+	>
+		{#snippet fields(form)}
+			<TextField
+				label="Dialog demo name"
+				name="name"
+				bind:value={form.values.name}
+				error={form.errors.name}
+			/>
+		{/snippet}
+	</FormDialog>
 	<FormSheet
 		bind:open={formSheetOpen}
 		onOpenChange={(o) => (formSheetOpen = o)}
