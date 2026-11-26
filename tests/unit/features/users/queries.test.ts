@@ -15,12 +15,18 @@ const toastMock = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error:
 vi.mock('#lib/components/ui/index.ts', () => ({ toast: toastMock }));
 const gw = vi.hoisted(() => ({
 	deactivateUser: vi.fn(),
-	reactivateUser: vi.fn()
+	reactivateUser: vi.fn(),
+	assignRole: vi.fn(),
+	revokeRole: vi.fn(),
+	replacePermissionOverrides: vi.fn(),
+	assignManager: vi.fn(),
+	removeManager: vi.fn()
 }));
 vi.mock('#lib/features/users/api.ts', () => gw);
 vi.mock('#lib/features/users/api', () => gw);
 const roleGw = vi.hoisted(() => ({
 	updateRole: vi.fn(),
+	replaceRolePermissions: vi.fn(),
 	deactivateRole: vi.fn(),
 	setRoleParent: vi.fn()
 }));
@@ -59,9 +65,54 @@ beforeEach(() => {
 	});
 });
 
+describe('member writes: the answer is the refetch (ADR 0074), 204 re-reads', () => {
+	const member = { membership_id: 'm1', first_name: 'Ada' };
+	type Row = MutationObserver<unknown, Error, never>;
+	const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars as never);
+
+	it.each([
+		['deactivate', () => deactivateUserMutation(), gw.deactivateUser, { id: 'm1', reason: 'x' }],
+		['reactivate', () => reactivateUserMutation(), gw.reactivateUser, 'm1'],
+		['assignRole', () => assignRoleMutation(), gw.assignRole, { id: 'm1', roleId: 'r1' }],
+		['revokeRole', () => revokeRoleMutation(), gw.revokeRole, { id: 'm1', roleId: 'r1' }],
+		[
+			'replacePermissionOverrides',
+			() => replacePermissionOverridesMutation(),
+			gw.replacePermissionOverrides,
+			{ id: 'm1', body: { overrides_version: 'v1', granted: [], revoked: [] } }
+		],
+		[
+			'assignManager',
+			() => assignManagerMutation(),
+			gw.assignManager,
+			{ id: 'm1', managerId: 'm2' }
+		],
+		['removeManager', () => removeManagerMutation(), gw.removeManager, 'm1']
+	])(
+		'%s: the member is written into its detail, which is not refetched',
+		async (_n, make, gwFn, vars) => {
+			gwFn.mockResolvedValue(member);
+			await run(make(), vars);
+			expect(h.qc.getQueryData(['users', 'detail', 'm1'])).toEqual(member);
+			expect(invalidated).not.toContainEqual(['users', 'detail', 'm1']);
+		}
+	);
+
+	it.each([
+		['deactivate', () => deactivateUserMutation(), gw.deactivateUser, { id: 'm1', reason: 'x' }],
+		['assignRole', () => assignRoleMutation(), gw.assignRole, { id: 'm1', roleId: 'r1' }],
+		['removeManager', () => removeManagerMutation(), gw.removeManager, 'm1']
+	])('%s answered 204 (null): the detail is invalidated instead', async (_n, make, gwFn, vars) => {
+		gwFn.mockResolvedValue(null);
+		await run(make(), vars);
+		expect(h.qc.getQueryData(['users', 'detail', 'm1'])).toBeUndefined();
+		expect(invalidated).toContainEqual(['users', 'detail', 'm1']);
+	});
+});
+
 describe('mutations invalidate the keys they change (real QueryClient)', () => {
 	it('deactivate: detail + list, errors stay inline', async () => {
-		gw.deactivateUser.mockResolvedValue(undefined);
+		gw.deactivateUser.mockResolvedValue(null);
 		const m = deactivateUserMutation() as unknown as MutationObserver<
 			void,
 			Error,
@@ -69,9 +120,9 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 		>;
 		await m.mutate({ id: 'm1', reason: 'x' });
 		expect(invalidated).toEqual([
-			['users', 'detail', 'm1'],
 			['users', 'list'],
-			['users', 'membership-search']
+			['users', 'membership-search'],
+			['users', 'detail', 'm1']
 		]);
 		gw.deactivateUser.mockRejectedValue(new Error('no'));
 		await m.mutate({ id: 'm1', reason: 'x' }).catch(() => {});
@@ -83,24 +134,59 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 		).toBe(true);
 	});
 	it('reactivate: detail + list', async () => {
-		gw.reactivateUser.mockResolvedValue(undefined);
+		gw.reactivateUser.mockResolvedValue(null);
 		const m = reactivateUserMutation() as unknown as MutationObserver<void, Error, string>;
 		await m.mutate('m1');
 		expect(invalidated).toEqual([
-			['users', 'detail', 'm1'],
 			['users', 'list'],
-			['users', 'membership-search']
+			['users', 'membership-search'],
+			['users', 'detail', 'm1']
 		]);
 	});
 });
 
 describe('roles mutations (real QueryClient)', () => {
 	type M<V> = MutationObserver<void, Error, V>;
-	it('update invalidates the roles prefix exactly once (detail is under it)', async () => {
-		roleGw.updateRole.mockResolvedValue(undefined);
-		const m = updateRoleMutation() as unknown as M<{ id: string; req: object }>;
-		await m.mutate({ id: 'r1', req: {} });
-		expect(invalidated).toEqual([['roles']]);
+	const role = { id: 'r1', name: 'Sales' };
+	it.each([
+		['update', () => updateRoleMutation(), roleGw.updateRole, { id: 'r1', req: {} }],
+		[
+			'replace permissions',
+			() => replaceRolePermissionsMutation(),
+			roleGw.replaceRolePermissions,
+			{ id: 'r1', permissions: [] }
+		],
+		[
+			'set parent',
+			() => setRoleParentMutation(),
+			roleGw.setRoleParent,
+			{ id: 'r1', parent_role_id: null }
+		]
+	])(
+		'%s: the role fills its detail (no refetch of it); the list is re-read',
+		async (_n, make, gwFn, vars) => {
+			gwFn.mockResolvedValue(role);
+			await (make() as unknown as M<never>).mutate(vars as never);
+			expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toEqual(role);
+			expect(invalidated).toEqual([['roles', 'list']]);
+		}
+	);
+	it.each([
+		['update', () => updateRoleMutation(), roleGw.updateRole, { id: 'r1', req: {} }],
+		[
+			'set parent',
+			() => setRoleParentMutation(),
+			roleGw.setRoleParent,
+			{ id: 'r1', parent_role_id: null }
+		]
+	])('%s answered 204: the detail and the list are both re-read', async (_n, make, gwFn, vars) => {
+		gwFn.mockResolvedValue(null);
+		await (make() as unknown as M<never>).mutate(vars as never);
+		expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toBeUndefined();
+		expect(invalidated).toEqual([
+			['roles', 'list'],
+			['roles', 'detail', 'r1']
+		]);
 	});
 	it('delete calls deactivate and writes the response into the list cache: no refetch', async () => {
 		const role = (id: string) => ({ id, name: id, is_active: true });
@@ -135,12 +221,6 @@ describe('roles mutations (real QueryClient)', () => {
 			status_counts: { active: 1, inactive: 1 }
 		});
 		expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toBeUndefined();
-	});
-	it('set-parent invalidates the roles prefix', async () => {
-		roleGw.setRoleParent.mockResolvedValue(undefined);
-		const m = setRoleParentMutation() as unknown as M<{ id: string; parent_role_id: null }>;
-		await m.mutate({ id: 'r1', parent_role_id: null });
-		expect(invalidated).toEqual([['roles']]);
 	});
 });
 

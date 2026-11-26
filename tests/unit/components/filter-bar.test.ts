@@ -155,6 +155,19 @@ describe('FilterBar', () => {
 		expect(calls.setFilter).toHaveBeenCalledWith('kind', 'b');
 	});
 
+	it('a select that has a value can go back to "Any": a choosable option, and picking it clears the field', () => {
+		const { urlFilters, calls } = fakeFilters({ kind: 'b' });
+		render(urlFilters);
+		const select = target.querySelector<HTMLSelectElement>('select')!;
+		const any = [...select.options].find((o) => o.value === '')!;
+		expect(any.textContent?.trim()).toBe('Any');
+		expect(any.disabled).toBe(false);
+		select.value = '';
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(calls.setFilter).toHaveBeenLastCalledWith('kind', '');
+		expect(select.selectedOptions[0]).toBe(any);
+	});
+
 	it('a boolean field writes "true" when ticked and clears when unticked', () => {
 		const { urlFilters, calls } = fakeFilters();
 		render(urlFilters);

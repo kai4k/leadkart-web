@@ -180,7 +180,7 @@ describe('bulkTargets: a bulk action reaches only what is loaded and would chang
 
 describe('createUserOutcome: what the "Member added" panel can say', () => {
 	it('the member DTO: the membership id and whether the identity existed', () => {
-		expect(createUserOutcome({ membership_id: 'm1', person_existed: true })).toEqual({
+		expect(createUserOutcome({ ...u, membership_id: 'm1', person_existed: true })).toEqual({
 			membershipId: 'm1',
 			personExisted: true
 		});

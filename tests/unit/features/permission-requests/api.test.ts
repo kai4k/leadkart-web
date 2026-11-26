@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+	approvePermissionRequest,
+	cancelPermissionRequest,
+	denyPermissionRequest,
 	createPermissionRequest,
 	findInApproverQueue,
 	listPermissionRequests
@@ -21,6 +24,40 @@ describe('permission-requests gateway', () => {
 			'/api/v1/permission-requests?role=approver&page_size=20'
 		);
 		expect(page).toEqual({ items: [], has_more: true, next_cursor: 'c2' });
+	});
+});
+
+// ADR 0074: a decision answers the request as GET returns it, or 204 when the caller cannot read it
+describe.each([
+	['approve', () => approvePermissionRequest('r1', {})],
+	['deny', () => denyPermissionRequest('r1', { decision_reason: 'not now' })],
+	['cancel', () => cancelPermissionRequest('r1')]
+])('%s', (verb, call) => {
+	const request = {
+		id: '00000000-0000-4000-8000-0000000000b1',
+		tenant_id: '00000000-0000-4000-8000-000000000001',
+		requester_membership_id: '00000000-0000-4000-8000-000000000b02',
+		permission: 'crm.leads.manage',
+		duration_days: 7,
+		reason: 'needed for the audit',
+		state: 'approved',
+		created_at: '2026-01-01T00:00:00Z',
+		updated_at: '2026-01-01T00:00:00Z'
+	};
+	it('200: the request, parsed', async () => {
+		const fetchMock = vi.fn().mockResolvedValue(
+			new Response(JSON.stringify(request), {
+				status: 200,
+				headers: { 'content-type': 'application/json' }
+			})
+		);
+		vi.stubGlobal('fetch', fetchMock);
+		await expect(call()).resolves.toMatchObject({ id: request.id, state: 'approved' });
+		expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/permission-requests/r1/${verb}`);
+	});
+	it('204: null, not a SchemaError', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+		await expect(call()).resolves.toBeNull();
 	});
 });
 

@@ -10,6 +10,7 @@
 		orderRevisionsQuery
 	} from '#lib/features/orders/queries.ts';
 	import { longDate } from '#lib/features/orders/view-models.ts';
+	import { orderDetailProblem } from '#lib/features/orders/service.ts';
 	import OrderDetailHeader from './OrderDetailHeader.svelte';
 	import OrderItemsTable from './OrderItemsTable.svelte';
 	import QuotationRevisionsTimeline from './QuotationRevisionsTimeline.svelte';
@@ -92,7 +93,11 @@
 			<Skeleton class="h-7 w-1/2" />
 			<Skeleton class="h-32 w-full rounded-md" />
 		</div>
-	{:else if detail.isError || !order}
+	{:else if detail.isError && orderDetailProblem(detail.error) === 'failed'}
+		<Alert variant="destructive" title="Couldn't load this order">
+			Something went wrong reading the order. Try again in a moment.
+		</Alert>
+	{:else if !order}
 		<Alert variant="warning" title="Order not found">
 			This order doesn't exist or you don't have access.
 		</Alert>

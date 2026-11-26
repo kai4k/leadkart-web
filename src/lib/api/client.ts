@@ -162,7 +162,7 @@ async function send(
 	path: string,
 	body: unknown,
 	opts: RequestOptions = {},
-	expectJson = false,
+	expectJson: boolean | 'optional' = false,
 	asBlob = false
 ): Promise<unknown> {
 	// A hard reset is under way, or was declined and the page is stale behind its banner: nothing
@@ -251,9 +251,15 @@ async function send(
 	if (blob !== undefined) return blob;
 	const data = text.length > 0 ? safeJsonParse(text) : undefined;
 	if (!response.ok) throw ApiError.fromResponse(response, (data ?? null) as ApiErrorBody | null);
-	if (expectJson && data === undefined)
+	if (expectJson === true && data === undefined)
 		throw new SchemaError(`${method} ${path}`, [], {
 			message: `expected a JSON body, got ${response.status} with an empty/non-JSON body`
+		});
+	// A body that may be absent (a 204) but, when there is one, must be JSON: an HTML page from a proxy
+	// is never "nothing to show".
+	if (expectJson === 'optional' && data === undefined && text.length > 0)
+		throw new SchemaError(`${method} ${path}`, [], {
+			message: `expected a JSON body or none, got ${response.status} with a non-JSON body`
 		});
 	return data;
 }
@@ -299,7 +305,7 @@ const resourceCall =
 		schema: S,
 		opts?: RequestOptions
 	): Promise<z.output<S> | null> => {
-		const data = await send(method, path, body, opts);
+		const data = await send(method, path, body, opts, 'optional');
 		return data === undefined ? null : parseWith(schema, data, `${method} ${path}`);
 	};
 

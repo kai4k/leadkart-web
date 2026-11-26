@@ -12,6 +12,7 @@ import {
 	AssignUserManagerRequest,
 	AssignUserRoleRequest,
 	CreateUserRequest,
+	CreateUserResponse,
 	DeactivateUserRequest,
 	ListUsersResponse,
 	ReplaceUserPermissionOverridesRequest,
@@ -40,16 +41,11 @@ export const createUserRequestSchema = CreateUserRequest.extend({
 	password: newPasswordField
 }).strict();
 
-// TODO(repin): Go answers a create with the GET-identical member DTO (the caller can read it), `{ id }` (it
-// cannot) or 204, by what the caller may read. The generated `CreateUserResponse` (person_id, membership_id,
-// person_existed) is the pinned spec's older shape: this reads the keys the web uses, from either.
-export const createUserResponseSchema = z
-	.object({
-		id: z.string().uuid().optional(),
-		membership_id: z.string().uuid().optional(),
-		person_existed: z.boolean().optional()
-	})
-	.passthrough();
+/** A creator who may not read users (`identity.users.view`) gets 201 with only the membership id. */
+const createUserIdOnlySchema = z.object({ id: z.string().uuid() });
+
+/** The member as GET returns it plus `person_existed`, or `{ id }` (a 204 is `null` before it gets here). */
+export const createUserResponseSchema = z.union([CreateUserResponse, createUserIdOnlySchema]);
 
 export const deactivateUserRequestSchema = DeactivateUserRequest.extend({
 	reason: reasonField

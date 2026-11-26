@@ -164,6 +164,15 @@ const ordersRead = [
 	P.ordersPaymentsRead,
 	P.ordersInvoicesRead
 ];
+// Which orders a role SEES is its permissions (ADR 0075): none = its own leads', team = plus everyone under it, all = the company's.
+const ordersAll = [P.ordersQuotationsReadAll, P.ordersOrdersReadAll];
+const ordersTeam = [
+	P.ordersQuotationsRead,
+	P.ordersOrdersRead,
+	P.ordersQuotationsReadTeam,
+	P.ordersOrdersReadTeam
+];
+const crmTeam = [P.crmLeadsReadTeam];
 const notificationsInbox = [P.notificationsRead, P.notificationsManage];
 const elevation = [P.identityMetaRequestPermissionElevation];
 const directory = [P.identityUsersView, P.identityRolesView];
@@ -196,16 +205,26 @@ const SPECS: Record<string, SeededRole> = {
 			...crmManager,
 			...invRead,
 			P.dispatchRead,
-			...ordersRead
+			...ordersRead,
+			...ordersAll
 		]
 	},
 	'Sales Manager': {
 		level: 20,
-		grants: [...invRead, ...tasksManager, ...ordersFull, ...directory, ...approver, ...crmManager]
+		grants: [
+			...invRead,
+			...tasksManager,
+			...ordersFull,
+			...ordersAll,
+			...directory,
+			...approver,
+			...crmManager
+		]
 	},
 	'Purchase Manager': {
 		level: 20,
 		grants: [
+			P.inventoryCatalogRead,
 			P.inventoryCatalogManage,
 			P.inventoryStockManage,
 			...tasksManager,
@@ -221,6 +240,7 @@ const SPECS: Record<string, SeededRole> = {
 			...directory,
 			...approver,
 			P.ordersOrdersRead,
+			P.ordersOrdersReadAll,
 			P.inventoryStockRead
 		]
 	},
@@ -230,12 +250,25 @@ const SPECS: Record<string, SeededRole> = {
 	},
 	'Team Lead': {
 		level: 30,
-		grants: [...directory, ...approver, ...crmExec, P.tasksRead, P.tasksManage, P.tasksReassign]
+		grants: [
+			...directory,
+			...approver,
+			...crmExec,
+			...crmTeam,
+			...ordersTeam,
+			P.tasksRead,
+			P.tasksManage,
+			P.tasksReassign
+		]
 	},
 	'Office Executive': { level: 50, grants: tasksMember },
 	'Sales Executive': { level: 50, grants: [...tasksMember, ...ordersExec, ...crmExec] },
 	'Purchase Executive': { level: 50, grants: tasksMember },
-	'Dispatch Executive': { level: 50, grants: [...tasksMember, ...dispatchOps] },
+	// the dispatch team packs and ships every order of the company
+	'Dispatch Executive': {
+		level: 50,
+		grants: [...tasksMember, ...dispatchOps, P.ordersOrdersRead, P.ordersOrdersReadAll]
+	},
 	'HR Executive': { level: 50, grants: tasksMember }
 };
 
@@ -345,7 +378,7 @@ export const READ_ONLY_GRANTS: readonly string[] = [
 	P.identityUsersView,
 	P.identityRolesView,
 	P.crmLeadsRead,
-	P.ordersQuotationsRead
+	P.ordersOrdersRead // the orders list; quotations alone open nothing
 ];
 export const SENIOR_MANAGER = persona({ roles: ['Senior Manager'] });
 export const SALES_MANAGER = persona({ roles: ['Sales Manager'] });

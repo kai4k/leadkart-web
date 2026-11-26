@@ -1,5 +1,5 @@
 import { seg } from '#lib/utils/path-segment.ts';
-import { apiLegacy, parseResponse } from '#lib/api/client.ts';
+import { api, apiLegacy, parseResponse } from '#lib/api/client.ts';
 import { omniSearch, type SearchPersonHit } from '#lib/features/search/index.ts';
 import { personDtoSchema, listPersonMembershipsResponseSchema } from './schemas';
 import type { PersonDto, ListPersonMembershipsResponse, GlobalSuspendRequest } from './types';
@@ -48,13 +48,24 @@ export async function listPersonMemberships(
 }
 
 /** Globally suspend a Person across ALL tenants — operator-scoped
- *  (platform.users.manage). A required reason is stored for audit. */
-export async function globalSuspend(personId: string, req: GlobalSuspendRequest): Promise<void> {
-	await apiLegacy.post<void>(`/v1/platform/persons/${seg(personId)}/global-suspend`, req);
+ *  (platform.users.manage). A required reason is stored for audit. Answers the person as GET
+ *  returns it (ADR 0074), or `null`: 204, the caller cannot read it. */
+export function globalSuspend(
+	personId: string,
+	req: GlobalSuspendRequest
+): Promise<PersonDto | null> {
+	return api.postResource(
+		`/v1/platform/persons/${seg(personId)}/global-suspend`,
+		req,
+		personDtoSchema
+	);
 }
 
-/** Lift an existing global suspension — operator-scoped
- *  (platform.users.manage). Returns 204 No Content. */
-export async function liftGlobalSuspension(personId: string): Promise<void> {
-	await apiLegacy.post<void>(`/v1/platform/persons/${seg(personId)}/lift-global-suspension`, {});
+/** Lift an existing global suspension — operator-scoped (platform.users.manage). Same answer as above. */
+export function liftGlobalSuspension(personId: string): Promise<PersonDto | null> {
+	return api.postResource(
+		`/v1/platform/persons/${seg(personId)}/lift-global-suspension`,
+		{},
+		personDtoSchema
+	);
 }

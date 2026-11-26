@@ -111,10 +111,10 @@ export function createUserOutcome(resp: CreateUserResponse | null): {
 	membershipId: string | null;
 	personExisted: boolean | null;
 } {
-	return {
-		membershipId: resp?.membership_id ?? resp?.id ?? null,
-		personExisted: resp?.person_existed ?? null
-	};
+	if (resp === null) return { membershipId: null, personExisted: null };
+	if ('person_existed' in resp)
+		return { membershipId: resp.membership_id, personExisted: resp.person_existed };
+	return { membershipId: resp.id, personExisted: null };
 }
 
 /**

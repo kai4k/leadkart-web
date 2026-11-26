@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	createRoleRequestSchema,
+	createRoleResponseSchema,
 	editRoleFormSchema,
 	listRolesResponseSchema,
 	ROLE_LEVEL_MAX,
@@ -93,5 +94,19 @@ describe('role bounds the forms and the schemas share', () => {
 		expect(createRoleRequestSchema.safeParse({ name: 'a', hierarchy_level: 5 }).success).toBe(
 			false
 		);
+	});
+});
+
+describe('createRoleResponseSchema (the generated RoleDto, whose `id` is all a creator who cannot read gets)', () => {
+	it('reads the id of the full role and of `{ id }` alike', () => {
+		const id = '00000000-0000-4000-8000-000000000001';
+		expect(createRoleResponseSchema.parse({ id }).id).toBe(id);
+		expect(createRoleResponseSchema.parse({ id, name: 'X', permissions: [] }).id).toBe(id);
+	});
+	it('refuses the dropped role_id alias and a non-uuid id', () => {
+		expect(() =>
+			createRoleResponseSchema.parse({ role_id: '00000000-0000-4000-8000-000000000001' })
+		).toThrow();
+		expect(() => createRoleResponseSchema.parse({ id: 'r/1 x' })).toThrow();
 	});
 });

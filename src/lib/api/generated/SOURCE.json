@@ -1,6 +1,6 @@
 {
 	"repo": "leadkart-go",
-	"commit": "24e33c587006f086511bf5193c2713147c72c454",
-	"branch": "feat/g1-web-endpoints",
+	"commit": "e855572722cf9a7b5666cc1bd8c4bf69057f84d0",
+	"branch": "fix/go-scope-followups",
 	"spec": "api/openapi.yaml"
 }

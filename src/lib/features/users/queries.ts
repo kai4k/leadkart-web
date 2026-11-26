@@ -130,14 +130,14 @@ export function createUserMutation() {
 	});
 }
 
+// A member write answers the member as GET returns it (ADR 0074) or 204 (`null`): `writes` puts the answer
+// into the member's detail, which is re-read only on a 204. The lists that show the member stay in `invalidate`.
+
 export function deactivateUserMutation() {
 	return createResourceMutation({
 		fn: ({ id, reason }: { id: string; reason: string }) => api.deactivateUser(id, { reason }),
-		invalidate: ({ id }) => [
-			usersKeys.detail(id),
-			usersKeys.list(),
-			usersKeys.membershipSearches()
-		],
+		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
+		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches()],
 		successToast: 'Member deactivated',
 		inlineErrors: true
 	});
@@ -146,7 +146,8 @@ export function deactivateUserMutation() {
 export function reactivateUserMutation() {
 	return createResourceMutation({
 		fn: (id: string) => api.reactivateUser(id),
-		invalidate: (id) => [usersKeys.detail(id), usersKeys.list(), usersKeys.membershipSearches()],
+		writes: (id, member) => [[usersKeys.detail(id), member]],
+		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches()],
 		successToast: 'Member reactivated'
 	});
 }
@@ -173,8 +174,9 @@ export function bulkUserStatusMutation() {
 export function assignRoleMutation() {
 	return createResourceMutation({
 		fn: ({ id, roleId }: { id: string; roleId: string }) => api.assignRole(id, { role_id: roleId }),
+		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
 		refreshesCapabilities: true,
-		invalidate: ({ id }) => [usersKeys.detail(id), usersKeys.list()],
+		invalidate: () => [usersKeys.list()],
 		successToast: 'Role assigned',
 		inlineErrors: true
 	});
@@ -183,8 +185,9 @@ export function assignRoleMutation() {
 export function revokeRoleMutation() {
 	return createResourceMutation({
 		fn: ({ id, roleId }: { id: string; roleId: string }) => api.revokeRole(id, roleId),
+		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
 		refreshesCapabilities: true,
-		invalidate: ({ id }) => [usersKeys.detail(id), usersKeys.list()],
+		invalidate: () => [usersKeys.list()],
 		successToast: 'Role revoked',
 		inlineErrors: true
 	});
@@ -194,8 +197,9 @@ export function replacePermissionOverridesMutation() {
 	return createResourceMutation({
 		fn: ({ id, body }: { id: string; body: ReplacePermissionOverridesRequest }) =>
 			api.replacePermissionOverrides(id, body),
+		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
 		refreshesCapabilities: true,
-		invalidate: ({ id }) => [usersKeys.detail(id)],
+		invalidate: () => [],
 		successToast: 'Permission overrides saved',
 		inlineErrors: true
 	});
@@ -205,7 +209,8 @@ export function assignManagerMutation() {
 	return createResourceMutation({
 		fn: ({ id, managerId }: { id: string; managerId: string }) =>
 			api.assignManager(id, { manager_id: managerId }),
-		invalidate: ({ id }) => [usersKeys.detail(id), usersKeys.list()],
+		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
+		invalidate: () => [usersKeys.list()],
 		successToast: 'Manager assigned',
 		inlineErrors: true
 	});
@@ -215,7 +220,8 @@ export function assignManagerMutation() {
 export function removeManagerMutation({ inlineErrors = false }: { inlineErrors?: boolean } = {}) {
 	return createResourceMutation({
 		fn: (id: string) => api.removeManager(id),
-		invalidate: (id) => [usersKeys.detail(id), usersKeys.list()],
+		writes: (id, member) => [[usersKeys.detail(id), member]],
+		invalidate: () => [usersKeys.list()],
 		successToast: 'Manager removed',
 		inlineErrors
 	});

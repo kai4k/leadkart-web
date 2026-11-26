@@ -63,6 +63,10 @@ describe('api client v2', () => {
 			fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 			await expect(call('/v1/x', {}, schema)).resolves.toBeNull();
 		});
+		it('a 2xx with a non-empty body that is not JSON is a SchemaError, not null', async () => {
+			fetchMock.mockResolvedValue(new Response('<html>proxy</html>', { status: 200 }));
+			await expect(call('/v1/x', {}, schema)).rejects.toBeInstanceOf(SchemaError);
+		});
 		it('a body that does not match the schema is still a SchemaError', async () => {
 			fetchMock.mockResolvedValue(json(200, { id: 5 }));
 			await expect(call('/v1/x', {}, schema)).rejects.toBeInstanceOf(SchemaError);

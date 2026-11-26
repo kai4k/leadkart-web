@@ -135,6 +135,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 
 	// --- CRM ---
 	{ name: 'crm.leads.read', description: 'View assigned leads', group: 'crm' },
+	{
+		name: 'crm.leads.read_team',
+		description: 'View your own leads and those of everyone under you',
+		group: 'crm'
+	},
 	{ name: 'crm.leads.read_all', description: 'View every lead in the tenant', group: 'crm' },
 	{ name: 'crm.leads.assign', description: 'Assign leads to members', group: 'crm' },
 	{
@@ -186,11 +191,31 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	// --- Orders ---
 	{ name: 'orders.quotations.read', description: 'View quotations', group: 'orders' },
 	{
+		name: 'orders.quotations.read_team',
+		description: 'View quotations on your own leads and those of everyone under you',
+		group: 'orders'
+	},
+	{
+		name: 'orders.quotations.read_all',
+		description: 'View every quotation in the company',
+		group: 'orders'
+	},
+	{
 		name: 'orders.quotations.manage',
 		description: 'Create, revise, approve and reject quotations',
 		group: 'orders'
 	},
 	{ name: 'orders.orders.read', description: 'View orders', group: 'orders' },
+	{
+		name: 'orders.orders.read_team',
+		description: 'View orders on your own leads and those of everyone under you',
+		group: 'orders'
+	},
+	{
+		name: 'orders.orders.read_all',
+		description: 'View every order in the company',
+		group: 'orders'
+	},
 	{
 		name: 'orders.orders.manage',
 		description: 'Confirm, pack, invoice, cancel and complete orders',

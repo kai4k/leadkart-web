@@ -22,6 +22,14 @@ describe('pagination', () => {
 		expect(cursorQuery({ page_size: NaN }).page_size).toBeUndefined();
 		expect(cursorQuery({}).page_size).toBeUndefined();
 	});
+	it('cursorQuery never sends a cursor Go could not have made (not URL-safe base64): that is the first page', () => {
+		for (const bad of ['', ' ', 'a b', 'x/y', 'a=b', 'a+b', '<script>', 'é'])
+			expect(cursorQuery({ cursor: bad }).cursor, JSON.stringify(bad)).toBeUndefined();
+		expect(cursorQuery({ cursor: 'eyJzIjoiMjAyNiIsImkiOiJ4In0' }).cursor).toBe(
+			'eyJzIjoiMjAyNiIsImkiOiJ4In0'
+		);
+		expect(cursorQuery({ cursor: 'a-b_c9' }).cursor).toBe('a-b_c9');
+	});
 	it('toPage normalises any envelope key and an omitted next_cursor', () => {
 		expect(toPage({ users: [1], has_more: false }, 'users')).toEqual({
 			items: [1],

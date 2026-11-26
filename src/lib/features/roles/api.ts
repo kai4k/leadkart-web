@@ -23,30 +23,33 @@ export function createRole(req: CreateRoleRequest): Promise<CreateRoleResponse> 
 	return api.postJson('/v1/roles', req, createRoleResponseSchema);
 }
 
-/** PATCH /v1/roles/{id} answers 204 (roles_http.go:182). */
-export async function updateRole(roleId: string, req: UpdateRoleRequest): Promise<void> {
-	await api.patch(`/v1/roles/${seg(roleId)}`, req);
+/**
+ * Every role write answers the role as GET returns it (ADR 0074), or `null`: 204, the caller cannot read
+ * the role (the write committed; the caller re-reads).
+ */
+export function updateRole(roleId: string, req: UpdateRoleRequest): Promise<RoleDto | null> {
+	return api.patchResource(`/v1/roles/${seg(roleId)}`, req, roleDtoSchema);
 }
 
-export async function replaceRolePermissions(
+export function replaceRolePermissions(
 	roleId: string,
 	req: ReplaceRolePermissionsRequest
-): Promise<void> {
-	await api.put(`/v1/roles/${seg(roleId)}/permissions`, req);
+): Promise<RoleDto | null> {
+	return api.putResource(`/v1/roles/${seg(roleId)}/permissions`, req, roleDtoSchema);
 }
 
-export async function grantRolePermission(
+export function grantRolePermission(
 	roleId: string,
 	req: RolePermissionRequest
-): Promise<void> {
-	await api.post(`/v1/roles/${seg(roleId)}/permissions/grant`, req);
+): Promise<RoleDto | null> {
+	return api.postResource(`/v1/roles/${seg(roleId)}/permissions/grant`, req, roleDtoSchema);
 }
 
-export async function revokeRolePermission(
+export function revokeRolePermission(
 	roleId: string,
 	req: RolePermissionRequest
-): Promise<void> {
-	await api.post(`/v1/roles/${seg(roleId)}/permissions/revoke`, req);
+): Promise<RoleDto | null> {
+	return api.postResource(`/v1/roles/${seg(roleId)}/permissions/revoke`, req, roleDtoSchema);
 }
 
 /**
@@ -60,16 +63,16 @@ export function deactivateRole(roleId: string): Promise<RoleDto | null> {
 
 /**
  * Set or clear the role's parent (single-parent organisational hierarchy,
- * ADR 0054). Pass `parent_role_id: null` to detach. 204 (roles_http.go:143).
+ * ADR 0054). Pass `parent_role_id: null` to detach. Answers the role, or `null` (204).
  *
  * Server-enforced invariants:
  *   - No cycles
  *   - parent must be in the same tenant
  *   - Protected roles (super_admin, system_default) cannot be parented
  */
-export async function setRoleParent(
+export function setRoleParent(
 	roleId: string,
 	body: { parent_role_id: string | null }
-): Promise<void> {
-	await api.patch(`/v1/roles/${seg(roleId)}/parent`, body);
+): Promise<RoleDto | null> {
+	return api.patchResource(`/v1/roles/${seg(roleId)}/parent`, body, roleDtoSchema);
 }

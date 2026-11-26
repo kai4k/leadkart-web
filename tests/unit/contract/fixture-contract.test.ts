@@ -78,18 +78,39 @@ describe('validateFixture', () => {
 			validateFixture(
 				fx({
 					method: 'POST',
-					path: `/api/v1/users/${TEST_MEMBERSHIP_ID}/deactivate`,
+					path: '/api/v1/auth/logout',
 					status: 200,
-					body: { membership_id: TEST_MEMBERSHIP_ID }
+					body: { ok: true }
 				})
 			)
 		).toContain('answers 204');
 	});
 
 	it('accepts a bodyless 204 on a 204 route and rejects 200-without-204 status', () => {
-		const path = `/api/v1/users/${TEST_MEMBERSHIP_ID}/deactivate`;
+		const path = '/api/v1/auth/logout';
 		expect(validateFixture(fx({ method: 'POST', path, status: 204 }))).toBeNull();
 		expect(validateFixture(fx({ method: 'POST', path, status: 200 }))).toContain('answers 204');
+	});
+
+	// ADR 0074: a mutation answers the resource as GET returns it, or 204 with nothing when the caller cannot read it
+	it('a mutation that answers a DTO may also answer a bodyless 204 (the caller cannot read it)', () => {
+		const path = `/api/v1/users/${TEST_MEMBERSHIP_ID}/deactivate`;
+		expect(validateFixture(fx({ method: 'POST', path, status: 204 }))).toBeNull();
+		expect(
+			validateFixture(fx({ method: 'POST', path, status: 200, body: fakeUserDto() }))
+		).toBeNull();
+		expect(
+			validateFixture(fx({ method: 'POST', path, status: 200, body: { membership_id: 'x' } }))
+		).not.toBeNull();
+		expect(validateFixture(fx({ method: 'POST', path, status: 204, body: {} }))).not.toBeNull();
+	});
+
+	it('a read never answers 204 (only a mutation can have no view of what it wrote)', () => {
+		expect(
+			validateFixture(
+				fx({ method: 'GET', path: `/api/v1/users/${TEST_MEMBERSHIP_ID}`, status: 204 })
+			)
+		).toContain('returns a body');
 	});
 
 	it('rejects a 204 fixture on a route that returns a body', () => {
@@ -196,13 +217,52 @@ describe('findEndpoint: a parameter matches only a parameter', () => {
 
 describe('fixture guard gaps', () => {
 	it('a success status must be one Go documents for the operation (POST /roles is 201)', () => {
-		const body = { role_id: TEST_MEMBERSHIP_ID };
+		const body = {
+			id: TEST_MEMBERSHIP_ID,
+			tenant_id: TEST_MEMBERSHIP_ID,
+			name: 'Auditor',
+			is_active: true,
+			is_system_default: false,
+			is_super_admin: false,
+			hierarchy_level: 5,
+			permissions: [],
+			created_at: '2026-11-20T10:00:00Z'
+		};
 		expect(
 			validateFixture(fx({ method: 'POST', path: '/api/v1/roles', status: 200, body }))
 		).toContain('201');
 		expect(
 			validateFixture(fx({ method: 'POST', path: '/api/v1/roles', status: 201, body }))
 		).toBeNull();
+	});
+
+	it('a create answers 201 `{ id }` to a caller who cannot read; the dropped role_id alias is refused', () => {
+		expect(
+			validateFixture(
+				fx({ method: 'POST', path: '/api/v1/users', status: 201, body: { id: TEST_MEMBERSHIP_ID } })
+			)
+		).toBeNull();
+		expect(
+			validateFixture(
+				fx({
+					method: 'POST',
+					path: '/api/v1/roles',
+					status: 201,
+					body: { role_id: TEST_MEMBERSHIP_ID }
+				})
+			)
+		).not.toBeNull();
+		// `{ id }` is a create's answer only: an update of an existing resource has no such shape
+		expect(
+			validateFixture(
+				fx({
+					method: 'PATCH',
+					path: `/api/v1/roles/${TEST_MEMBERSHIP_ID}`,
+					status: 200,
+					body: { id: TEST_MEMBERSHIP_ID }
+				})
+			)
+		).not.toBeNull();
 	});
 
 	it('an error fixture needs a non-empty string error code', () => {

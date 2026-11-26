@@ -85,7 +85,7 @@ export const CapabilitiesDto = z
 		impersonation: ImpersonationContextDto.optional()
 	})
 	.passthrough();
-export const PreferencesDto = z
+export const PreferencesRequest = z
 	.object({
 		palette: z.enum(['iris', 'ocean', 'coral', 'emerald']),
 		mode: z.enum(['light', 'dark', 'auto']),
@@ -95,6 +95,9 @@ export const PreferencesDto = z
 		transparency: z.enum(['glass', 'reduced', 'off'])
 	})
 	.passthrough();
+export const PreferencesDto = PreferencesRequest.and(
+	z.object({ updated_at: z.string().datetime({ offset: true }).nullable() }).passthrough()
+);
 export const AuditEventDto = z
 	.object({
 		id: z.string().uuid(),
@@ -278,13 +281,9 @@ export const CreateUserRequest = z
 		last_name: z.string()
 	})
 	.passthrough();
-export const CreateUserResponse = z
-	.object({
-		person_id: z.string().uuid(),
-		membership_id: z.string().uuid(),
-		person_existed: z.boolean()
-	})
-	.passthrough();
+export const CreateUserResponse = UserDto.and(
+	z.object({ person_existed: z.boolean() }).passthrough()
+);
 export const MemberHitDto = z
 	.object({
 		membership_id: z.string().uuid(),
@@ -337,7 +336,6 @@ export const CreateRoleRequest = z
 		parent_role_id: z.string().uuid().optional()
 	})
 	.passthrough();
-export const CreateRoleResponse = z.object({ role_id: z.string().uuid() }).passthrough();
 export const UpdateRoleRequest = z
 	.object({
 		name: z.string().min(2).max(100),
@@ -1359,6 +1357,7 @@ export const schemas = {
 	PasswordRulesDto,
 	ImpersonationContextDto,
 	CapabilitiesDto,
+	PreferencesRequest,
 	PreferencesDto,
 	AuditEventDto,
 	ListAuditEventsResponse,
@@ -1396,7 +1395,6 @@ export const schemas = {
 	StatusCounts,
 	ListRolesResponse,
 	CreateRoleRequest,
-	CreateRoleResponse,
 	UpdateRoleRequest,
 	SetRoleParentRequest,
 	ReplaceRolePermissionsRequest,
@@ -1875,7 +1873,11 @@ minute, burst 5, whichever address the requests come from).
 		description: `Needs only a signed-in session: the person is the token&#x27;s subject, so no permission is
 involved and no other person&#x27;s look can be named. The look belongs to the PERSON, not to a
 company: it is the same in every company they act in. A person who never saved one gets the
-defaults (&#x60;iris&#x60;, &#x60;light&#x60;, &#x60;bottom&#x60;, &#x60;auto_hide_dock&#x60; false, &#x60;comfortable&#x60;, &#x60;glass&#x60;).
+defaults (&#x60;iris&#x60;, &#x60;light&#x60;, &#x60;bottom&#x60;, &#x60;auto_hide_dock&#x60; false, &#x60;comfortable&#x60;, &#x60;glass&#x60;) with
+&#x60;updated_at: null&#x60;: always 200, and &#x60;updated_at&#x60; is how the web tells defaults from a saved
+look (null means push the device&#x27;s own look with PUT; otherwise the newer side wins).
+An impersonation session is refused (&#x60;403 impersonation_not_allowed&#x60;): the look is the
+person&#x27;s own.
 `,
 		requestFormat: 'json',
 		response: PreferencesDto,
@@ -1883,6 +1885,14 @@ defaults (&#x60;iris&#x60;, &#x60;light&#x60;, &#x60;bottom&#x60;, &#x60;auto_hi
 			{
 				status: 401,
 				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;error: impersonation_not_allowed&#x60;. The token is an impersonation token; changing
+a password is never reachable with one. (This operation is on the forced-change
+allowlist, so &#x60;password_change_required&#x60; does not apply.)
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -1909,7 +1919,8 @@ minute, burst 5, whichever address the requests come from).
 		method: 'put',
 		path: '/api/v1/auth/me/preferences',
 		alias: 'putApiv1authmepreferences',
-		description: `Replaces the whole look and answers the stored resource (200, ADR 0038). Every key is
+		description: `Replaces the whole look and answers the stored resource exactly as the GET does (200, ADR
+0074; 204 in the rare case the follow-up read fails after the save committed). Every key is
 required (a missing or mistyped key is 400 &#x60;invalid_body&#x60; naming the field). A value outside
 its list is 422 &#x60;validation_failed&#x60; with &#x60;errors.&lt;field&gt;: [&quot;not_in_list&quot;]&#x60; (an empty one is
 &#x60;required&#x60;) for every refused field, and nothing is written. The row is created on the first
@@ -1920,7 +1931,7 @@ save and updated after; it is never deleted.
 			{
 				name: 'body',
 				type: 'Body',
-				schema: PreferencesDto
+				schema: PreferencesRequest
 			}
 		],
 		response: PreferencesDto,
@@ -1933,6 +1944,14 @@ save and updated after; it is never deleted.
 			{
 				status: 401,
 				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;error: impersonation_not_allowed&#x60;. The token is an impersonation token; changing
+a password is never reachable with one. (This operation is on the forced-change
+allowlist, so &#x60;password_change_required&#x60; does not apply.)
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -3143,8 +3162,11 @@ business_type, medicine_system, name (pg_trgm partial match),
 product_range (repeatable — AND semantics on text[] GIN), dosage_form
 (repeatable).
 
-Callers WITHOUT &#x60;crm.leads.read_all&#x60; see only leads assigned to
-themselves; callers WITH it see the full tenant set per ADR 0060.
+Lead scope (ADR 0075), by permission: callers with neither &#x60;crm.leads.read_team&#x60;
+nor &#x60;crm.leads.read_all&#x60; see only leads assigned to themselves; &#x60;crm.leads.read_team&#x60;
+adds everyone under the caller in the reporting hierarchy; &#x60;crm.leads.read_all&#x60;
+(or &#x60;tenant.admin&#x60;, operator reach) sees the full tenant set. &#x60;?assignee&#x3D;&#x60; outside
+the caller&#x27;s scope is 403 &#x60;forbidden&#x60;. A lead outside it is 404 on the detail.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -3541,7 +3563,7 @@ does not exist.
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: CrmLeadDto,
 		errors: [
 			{
 				status: 400,
@@ -3628,7 +3650,7 @@ does not exist.
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: CrmLeadDto,
 		errors: [
 			{
 				status: 400,
@@ -3810,7 +3832,7 @@ does not exist.
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: CrmLeadDto,
 		errors: [
 			{
 				status: 400,
@@ -3897,7 +3919,7 @@ does not exist.
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: CrmLeadDto,
 		errors: [
 			{
 				status: 400,
@@ -4472,7 +4494,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: ConsignmentNoteDto,
 		errors: [
 			{
 				status: 400,
@@ -4557,7 +4579,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: ConsignmentNoteDto,
 		errors: [
 			{
 				status: 400,
@@ -4642,7 +4664,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: ConsignmentNoteDto,
 		errors: [
 			{
 				status: 400,
@@ -4722,7 +4744,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: ConsignmentNoteDto,
 		errors: [
 			{
 				status: 400,
@@ -5047,10 +5069,11 @@ minute, burst 5, whichever address the requests come from).
 		alias: 'getApiv1inventoryproductCategories',
 		description: `Requires &#x60;inventory.catalog.read&#x60; OR &#x60;inventory.catalog.manage&#x60;.
 The option list of the product form: every product category of the
-platform reference table with the GST rate a new product in it takes
-when &#x60;POST /inventory/products&#x60; sends no &#x60;gst_rate_bps&#x60;. The same
-list for every company, in category-name order, not paginated.
-Read-only: no rate or category is changed by this API.
+platform reference table. A category carries no GST rate: the rate of a
+product is the company GST rate entry it names (&#x60;gst_rate_id&#x60;, chosen from
+&#x60;GET /company/gst-rates&#x60;). The same list for every company, in
+category-name order, not paginated. Read-only: no category is changed by
+this API.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -5413,7 +5436,7 @@ and nothing is changed.
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: ProductDto,
 		errors: [
 			{
 				status: 400,
@@ -6175,6 +6198,10 @@ minute, burst 5, whichever address the requests come from).
 		alias: 'getApiv1ordersorders',
 		description: `Requires &#x60;orders.orders.read&#x60; (the same permission as the single read). Lists only the
 caller&#x27;s company; an operator acting in a company through &#x60;X-Tenant-Id&#x60; lists that company.
+Which orders it shows is the caller&#x27;s lead scope (ADR 0075): own (the orders on leads
+assigned to the caller), &#x60;orders.orders.read_team&#x60; (plus everyone under the caller) or
+&#x60;orders.orders.read_all&#x60; (the whole company); the same scope narrows the single read, which
+answers 404 outside it, and the &#x60;customer_lead_id&#x60; filter cannot reach past it.
 
 Ordered by the placed instant (&#x60;created_at&#x60;) descending, then id. Filters (all optional):
 &#x60;status&#x60; (an order state; anything else is 400 &#x60;invalid_status_filter&#x60;), &#x60;customer_lead_id&#x60;
@@ -6377,7 +6404,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: OrderDto,
 		errors: [
 			{
 				status: 400,
@@ -6457,7 +6484,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: OrderDto,
 		errors: [
 			{
 				status: 400,
@@ -6543,7 +6570,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: OrderDto,
 		errors: [
 			{
 				status: 400,
@@ -6710,6 +6737,10 @@ minute, burst 5, whichever address the requests come from).
 		method: 'get',
 		path: '/api/v1/orders/orders/:orderId/invoice',
 		alias: 'getApiv1ordersordersOrderIdinvoice',
+		description: `Follows the order&#x27;s lead scope (ADR 0075), as &#x60;GET /orders/orders/{orderId}&#x60;: an
+order outside the caller&#x27;s scope, or that does not exist, is 404 &#x60;order_not_found&#x60;.
+An order in scope with no invoice is 404 &#x60;invoice_not_found&#x60;.
+`,
 		requestFormat: 'json',
 		parameters: [
 			{
@@ -6883,7 +6914,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: OrderDto,
 		errors: [
 			{
 				status: 400,
@@ -6945,6 +6976,10 @@ minute, burst 5, whichever address the requests come from).
 		method: 'get',
 		path: '/api/v1/orders/orders/:orderId/payments',
 		alias: 'getApiv1ordersordersOrderIdpayments',
+		description: `Follows the order&#x27;s lead scope (ADR 0075), as &#x60;GET /orders/orders/{orderId}&#x60;: an
+order outside the caller&#x27;s scope, or that does not exist, is 404 &#x60;order_not_found&#x60;
+(it was &#x60;200&#x60; with an empty list for an unknown order).
+`,
 		requestFormat: 'json',
 		parameters: [
 			{
@@ -7131,7 +7166,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: OrderDto,
 		errors: [
 			{
 				status: 400,
@@ -7281,7 +7316,9 @@ minute, burst 5, whichever address the requests come from).
 		method: 'get',
 		path: '/api/v1/orders/quotations',
 		alias: 'getApiv1ordersquotations',
-		description: `Requires &#x60;orders.quotations.read&#x60; (the same permission as the single read). Lists only the
+		description: `Requires &#x60;orders.quotations.read&#x60; (the same permission as the single read), narrowed by the
+caller&#x27;s lead scope exactly as the order list is (&#x60;orders.quotations.read_team&#x60; /
+&#x60;read_all&#x60;, ADR 0075; the single read answers 404 outside it). Lists only the
 caller&#x27;s company; an operator acting in a company through &#x60;X-Tenant-Id&#x60; lists that company.
 
 Ordered by the placed instant (&#x60;created_at&#x60;) descending, then id. Filters (all optional):
@@ -7558,7 +7595,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: QuotationDto,
 		errors: [
 			{
 				status: 400,
@@ -7646,7 +7683,7 @@ canonical form); a malformed one is 400 &#x60;invalid_body&#x60;.
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: QuotationDto,
 		errors: [
 			{
 				status: 400,
@@ -7963,7 +8000,7 @@ Text a person types that other people read is refused when it holds control char
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: PermissionRequestDto,
 		errors: [
 			{
 				status: 400,
@@ -8038,7 +8075,7 @@ ADR 0044 enumeration-safety canon.
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: PermissionRequestDto,
 		errors: [
 			{
 				status: 400,
@@ -8112,7 +8149,7 @@ Text a person types that other people read is refused when it holds control char
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: PermissionRequestDto,
 		errors: [
 			{
 				status: 400,
@@ -8782,7 +8819,7 @@ Text a person types that other people read is refused when it holds control char
 				schema: z.string().uuid()
 			}
 		],
-		response: z.void(),
+		response: PersonDto,
 		errors: [
 			{
 				status: 400,
@@ -8860,7 +8897,7 @@ An operator cannot change their own Person: the caller&#x27;s own &#x60;personId
 				schema: z.string().uuid()
 			}
 		],
-		response: z.void(),
+		response: PersonDto,
 		errors: [
 			{
 				status: 400,
@@ -8991,7 +9028,7 @@ Text a person types that other people read is refused when it holds control char
 				schema: z.string().uuid()
 			}
 		],
-		response: z.void(),
+		response: PersonDto,
 		errors: [
 			{
 				status: 400,
@@ -9547,7 +9584,7 @@ Text a person types that other people read is refused when it holds control char
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.object({ role_id: z.string().uuid() }).passthrough(),
+		response: RoleDto,
 		errors: [
 			{
 				status: 400,
@@ -9712,7 +9749,7 @@ Text a person types that other people read is refused when it holds control char
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: RoleDto,
 		errors: [
 			{
 				status: 400,
@@ -9904,7 +9941,7 @@ Text a person types that other people read is refused when it holds control char
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: RoleDto,
 		errors: [
 			{
 				status: 400,
@@ -10008,7 +10045,7 @@ refresh succeeds with the new permissions and rank.
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: RoleDto,
 		errors: [
 			{
 				status: 400,
@@ -10100,7 +10137,7 @@ refresh succeeds with the new permissions and rank.
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: RoleDto,
 		errors: [
 			{
 				status: 400,
@@ -10192,7 +10229,7 @@ refresh succeeds with the new permissions and rank.
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: RoleDto,
 		errors: [
 			{
 				status: 400,
@@ -10682,7 +10719,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: WorkItemDto,
 		errors: [
 			{
 				status: 400,
@@ -10757,7 +10794,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: WorkItemDto,
 		errors: [
 			{
 				status: 400,
@@ -10848,7 +10885,7 @@ caller&#x27;s subordinate scope (or be the caller themselves). 403
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: WorkItemDto,
 		errors: [
 			{
 				status: 400,
@@ -10923,7 +10960,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: WorkItemDto,
 		errors: [
 			{
 				status: 400,
@@ -11303,7 +11340,7 @@ an error.         Requires &#x60;identity.tenants.activate&#x60; held by a platf
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: TenantDto,
 		errors: [
 			{
 				status: 400,
@@ -11390,7 +11427,7 @@ Requires &#x60;identity.tenants.update&#x60; (satisfied by &#x60;tenant.admin&#x
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: TenantDto,
 		errors: [
 			{
 				status: 400,
@@ -11537,7 +11574,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: TenantDto,
 		errors: [
 			{
 				status: 400,
@@ -11620,7 +11657,7 @@ Text a person types that other people read is refused when it holds control char
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: TenantDto,
 		errors: [
 			{
 				status: 400,
@@ -11703,7 +11740,7 @@ Requires &#x60;identity.tenants.update_settings&#x60; (satisfied by &#x60;tenant
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: TenantDto,
 		errors: [
 			{
 				status: 400,
@@ -11794,7 +11831,7 @@ Requires &#x60;identity.tenants.update&#x60; (satisfied by &#x60;tenant.admin&#x
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: TenantDto,
 		errors: [
 			{
 				status: 400,
@@ -11879,7 +11916,7 @@ Text a person types that other people read is refused when it holds control char
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: TenantDto,
 		errors: [
 			{
 				status: 400,
@@ -12185,7 +12222,7 @@ Text a person types that other people read is refused when it holds control char
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: UserDto,
 		errors: [
 			{
 				status: 400,
@@ -12274,7 +12311,7 @@ Requires &#x60;identity.users.update&#x60; (satisfied by &#x60;tenant.admin&#x60
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: UserDto,
 		errors: [
 			{
 				status: 400,
@@ -12351,7 +12388,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: UserDto,
 		errors: [
 			{
 				status: 400,
@@ -12445,7 +12482,7 @@ Requires &#x60;identity.users.update_permissions&#x60; (satisfied by &#x60;tenan
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: UserDto,
 		errors: [
 			{
 				status: 400,
@@ -12534,7 +12571,7 @@ Text a person types that other people read is refused when it holds control char
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: UserDto,
 		errors: [
 			{
 				status: 400,
@@ -12616,7 +12653,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: UserDto,
 		errors: [
 			{
 				status: 400,
@@ -12703,7 +12740,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: UserDto,
 		errors: [
 			{
 				status: 400,
@@ -12785,7 +12822,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: z.void(),
+		response: UserDto,
 		errors: [
 			{
 				status: 400,

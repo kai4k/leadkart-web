@@ -14,14 +14,23 @@ export interface Page<T> {
 	next_cursor?: string;
 }
 
-/** `page_size` is clamped to 1..MAX_PAGE_SIZE (Go rejects/ignores larger values); NaN is dropped. */
+/** A cursor is what Go made: URL-safe base64 without padding (common/pagination). Nothing else is ever sent. */
+const CURSOR_SHAPE = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * `page_size` is clamped to 1..MAX_PAGE_SIZE (Go rejects/ignores larger values); NaN is dropped. A cursor that
+ * is not shaped like Go's is not sent (it would be a 400 `invalid_cursor`): the read is the first page.
+ */
 export function cursorQuery(p: CursorParams = {}): QueryParams {
 	const size = p.page_size;
 	const clamped =
 		size === undefined || !Number.isFinite(size)
 			? undefined
 			: Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(size)));
-	return { cursor: p.cursor, page_size: clamped };
+	return {
+		cursor: p.cursor !== undefined && CURSOR_SHAPE.test(p.cursor) ? p.cursor : undefined,
+		page_size: clamped
+	};
 }
 export function toPage<K extends string, T>(
 	envelope: { [P in K]: T[] } & { has_more: boolean; next_cursor?: string },

@@ -60,7 +60,9 @@ export function personMembershipsQuery(personId: () => string) {
 export function globalSuspendMutation() {
 	return createResourceMutation({
 		fn: ({ id, reason }: { id: string; reason: string }) => api.globalSuspend(id, { reason }),
-		invalidate: ({ id }) => [peopleKeys.detail(id)],
+		// the answer is the person as GET returns it (ADR 0074); a 204 re-reads it
+		writes: ({ id }, person) => [[peopleKeys.detail(id), person]],
+		invalidate: () => [],
 		successToast: 'Person globally suspended',
 		inlineErrors: true
 	});
@@ -70,7 +72,8 @@ export function globalSuspendMutation() {
 export function liftGlobalSuspensionMutation() {
 	return createResourceMutation({
 		fn: (id: string) => api.liftGlobalSuspension(id),
-		invalidate: (id) => [peopleKeys.detail(id)],
+		writes: (id, person) => [[peopleKeys.detail(id), person]],
+		invalidate: () => [],
 		successToast: 'Suspension lifted'
 	});
 }

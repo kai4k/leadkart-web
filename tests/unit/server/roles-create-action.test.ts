@@ -118,10 +118,12 @@ describe('the hierarchy level is digits only, or no role is created', () => {
 	});
 });
 
+const CREATED_ID = '00000000-0000-4000-8000-0000000000a1';
+
 describe('create-role action: where a created role lands', () => {
 	const created = () => {
 		goFetch.mockResolvedValue({ ok: true, status: 201 });
-		readGoJson.mockResolvedValue({ id: 'r/1 x' });
+		readGoJson.mockResolvedValue({ id: CREATED_ID });
 	};
 
 	it('the old role_id alias is not an id: nothing is redirected to, the form is kept', async () => {
@@ -151,7 +153,7 @@ describe('create-role action: where a created role lands', () => {
 		try {
 			await expect(run('valid')).rejects.toMatchObject({
 				status: 303,
-				location: `/operator/scope/roles/${encodeURIComponent('r/1 x')}`
+				location: `/operator/scope/roles/${encodeURIComponent(CREATED_ID)}`
 			});
 		} finally {
 			scopeState.state = 'none';
@@ -168,7 +170,7 @@ describe('create-role action: where a created role lands', () => {
 		created();
 		await expect(run()).rejects.toMatchObject({
 			status: 303,
-			location: `/settings/roles/${encodeURIComponent('r/1 x')}`
+			location: `/settings/roles/${encodeURIComponent(CREATED_ID)}`
 		});
 	});
 });
