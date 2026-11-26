@@ -22,8 +22,11 @@ import { createQuery } from '@tanstack/svelte-query';
 import { refreshAll } from '$app/navigation';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
+import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import { isPlatformTenant } from '#lib/features/tenant/index.ts';
 import * as api from './api';
 import type { RegisterTenantRequest, TenantDto } from './types';
+import { platformFirst } from './view-models';
 
 const tenantsKeys = {
 	all: queryRoots.tenants,
@@ -35,6 +38,21 @@ export function tenantsListQuery() {
 		queryKey: tenantsKeys.list(),
 		queryFn: ({ signal }) => api.listTenants(signal)
 	}));
+}
+
+/**
+ * Every company, as the list pane reads a list. Go answers the whole collection today (request C3-3), so it is ONE
+ * page that says it is the last; the pane, its states and its footer are the same the day Go pages it. Same key
+ * as `tenantsListQuery`, under `list()`, so a lifecycle change re-reads both.
+ */
+export function companiesList(): InfiniteList<TenantDto> {
+	return createInfiniteList<TenantDto>({
+		queryKey: () => [...tenantsKeys.list(), 'pages'] as const,
+		queryFn: async ({ signal }) => ({
+			items: platformFirst((await api.listTenants(signal)).tenants, isPlatformTenant),
+			has_more: false
+		})
+	});
 }
 
 export function registerTenantMutation() {

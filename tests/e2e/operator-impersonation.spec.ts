@@ -2,6 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock } from './helpers/mock';
 import { fakeTenantDto } from './helpers/fake-jwt';
+import { pickCompany } from './helpers/enter-scope';
 
 /**
  * Operator impersonation e2e — modal flow + audit-session lifecycle.
@@ -54,7 +55,8 @@ test.describe('Impersonation — positive', () => {
 		await page.goto('/operator/tenants');
 
 		// Row action: Impersonate
-		await page.getByRole('button', { name: /impersonate beta meds/i }).click();
+		await pickCompany(page, 'Beta Meds');
+		await page.getByRole('button', { name: 'Impersonate', exact: true }).click();
 		await expect(page.getByRole('heading', { name: /impersonate beta meds/i })).toBeVisible();
 	});
 
@@ -75,7 +77,8 @@ test.describe('Impersonation — positive', () => {
 		});
 
 		await page.goto('/operator/tenants');
-		await page.getByRole('button', { name: /impersonate beta meds/i }).click();
+		await pickCompany(page, 'Beta Meds');
+		await page.getByRole('button', { name: 'Impersonate', exact: true }).click();
 		await page
 			.getByRole('textbox', { name: /reason/i })
 			.fill('Investigating support ticket #LK-1234');
@@ -97,7 +100,8 @@ test.describe('Impersonation — negative', () => {
 	test('reason shorter than 10 chars: form rejects before any POST', async ({ page }) => {
 		await signInAsOperator(page);
 		await page.goto('/operator/tenants');
-		await page.getByRole('button', { name: /impersonate beta meds/i }).click();
+		await pickCompany(page, 'Beta Meds');
+		await page.getByRole('button', { name: 'Impersonate', exact: true }).click();
 		await page.getByRole('textbox', { name: /reason/i }).fill('too short');
 		await page.getByLabel(/duration/i).fill('30');
 		await page.getByRole('button', { name: /start impersonation/i }).click();
@@ -121,7 +125,8 @@ test.describe('Impersonation — negative', () => {
 		});
 
 		await page.goto('/operator/tenants');
-		await page.getByRole('button', { name: /impersonate beta meds/i }).click();
+		await pickCompany(page, 'Beta Meds');
+		await page.getByRole('button', { name: 'Impersonate', exact: true }).click();
 		await page
 			.getByRole('textbox', { name: /reason/i })
 			.fill('Investigating support ticket #LK-1234');

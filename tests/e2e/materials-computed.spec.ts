@@ -3,7 +3,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks } from './helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 import { glass, leads, milk, opaque, overlay, paint, setPrefs } from './helpers/materials';
-import { giveScopeReason } from './helpers/enter-scope';
+import { giveScopeReason, openCompany } from './helpers/enter-scope';
 
 /**
  * The materials, read from COMPUTED styles on the built app (fix round E). The unit tests read source text; this
@@ -508,7 +508,7 @@ test.describe('the tenant banner stays opaque', () => {
 			]);
 			await page.goto('/operator/tenants');
 			await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-			await page.getByText('Acme Pharma').first().click();
+			await openCompany(page, 'Acme Pharma');
 			await giveScopeReason(page);
 			await page.waitForURL(/\/operator\/scope\/profile$/);
 			opaque(await paint(page.locator('[data-shell="banner"]')), `banner (${transparency})`);

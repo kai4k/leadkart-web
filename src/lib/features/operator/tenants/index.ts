@@ -3,7 +3,7 @@
  */
 export { default as TenantActionPanel } from './components/TenantActionPanel.svelte';
 export { default as SuspendDialog } from './components/SuspendDialog.svelte';
-export { default as TenantsList } from './components/TenantsList.svelte';
+export { default as CompaniesApp } from './components/CompaniesApp.svelte';
 export {
 	registerTenantRequestSchema,
 	registerTenantResponseSchema,
