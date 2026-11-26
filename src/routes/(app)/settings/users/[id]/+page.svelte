@@ -20,8 +20,10 @@
 		RoleAssignmentDrawer,
 		ManagerSelectorDrawer,
 		PermissionOverridesPanel,
+		TransferReportsDialog,
 		UserDetailTabs,
-		createMemberPermissions
+		createMemberPermissions,
+		directReportsOf
 	} from '#lib/features/users/index.ts';
 
 	const membershipId = $derived(page.params.id ?? '');
@@ -53,6 +55,7 @@
 	const rolesDialog = createDialogState();
 	const managerDialog = createDialogState();
 	const permsDialog = createDialogState();
+	const transferDialog = createDialogState();
 
 	const reactivate = reactivateUserMutation();
 	const may = createMemberPermissions();
@@ -89,7 +92,15 @@
 				variant: 'destructive',
 				onSelect: () => deactivateDialog.show()
 			});
-		else if (may.reactivate && member.status === 'inactive')
+		// L8: a leaver who managed people. The reports keep their link until someone moves them.
+		if (may.update && member.status === 'inactive' && directReportsOf(member, userList).length > 0)
+			list.push({
+				id: 'transfer-reports',
+				label: 'Move reports',
+				icon: Users,
+				onSelect: () => transferDialog.show()
+			});
+		if (may.reactivate && member.status === 'inactive')
 			list.push({
 				id: 'reactivate',
 				label: 'Reactivate',
@@ -156,6 +167,16 @@
 	bind:open={deactivateDialog.open}
 	{user}
 	onOpenChange={deactivateDialog.onOpenChange}
+	onDeactivated={(leaver) => {
+		// L8: offered, never required: the deactivation is done and was not held up by it
+		if (directReportsOf(leaver, userList).length > 0) transferDialog.show();
+	}}
+/>
+<TransferReportsDialog
+	roster={userList}
+	bind:open={transferDialog.open}
+	{user}
+	onOpenChange={transferDialog.onOpenChange}
 />
 <RoleAssignmentDrawer
 	{roleList}

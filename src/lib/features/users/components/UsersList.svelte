@@ -25,6 +25,10 @@
 	import type { UserStatusFilter } from '#lib/features/users/api.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import { userRoleBadges, canDeactivate, bulkTargets } from '#lib/features/users/view-models.ts';
+	import {
+		directReportsOf,
+		reportsToInactiveManager
+	} from '#lib/features/users/view-models-lifecycle.ts';
 	import { displayName, userStatus } from '#lib/features/auth/index.ts';
 	import type { UserDto } from '#lib/features/users/types.ts';
 	import {
@@ -47,6 +51,7 @@
 	import type { PolicyRules } from '#lib/utils/password-policy.ts';
 	import CreateUserDrawer from './CreateUserDrawer.svelte';
 	import DeactivateUserDialog from './DeactivateUserDialog.svelte';
+	import TransferReportsDialog from './TransferReportsDialog.svelte';
 	import RoleAssignmentDrawer from './RoleAssignmentDrawer.svelte';
 	import ManagerSelectorDrawer from './ManagerSelectorDrawer.svelte';
 	import PermissionOverridesPanel from './PermissionOverridesPanel.svelte';
@@ -75,6 +80,7 @@
 	const rolesDialog = createDialogState<UserDto>();
 	const managerDialog = createDialogState<UserDto>();
 	const permsDialog = createDialogState<UserDto>();
+	const transferDialog = createDialogState<UserDto>();
 	// Each action shows when Go's route permission for it is held (one rule, `ACTION`).
 	const may = createMemberPermissions();
 
@@ -285,7 +291,15 @@
 				variant: 'destructive',
 				onSelect: () => onAction('deactivate', user)
 			});
-		else if (may.reactivate && user.status === 'inactive')
+		// L8: a leaver who managed people. The reports keep their link until someone moves them.
+		if (may.update && user.status === 'inactive' && directReportsOf(user, roster).length > 0)
+			list.push({
+				id: 'transfer-reports',
+				label: 'Move reports',
+				icon: Users,
+				onSelect: () => transferDialog.show(user)
+			});
+		if (may.reactivate && user.status === 'inactive')
 			list.push({
 				id: 'reactivate',
 				label: 'Reactivate',
@@ -317,7 +331,13 @@
 
 {#snippet statusCell(user: UserDto)}
 	{@const status = userStatus(user.status)}
-	<Badge variant={status.variant} size="sm">{status.label}</Badge>
+	<div class="cluster cluster-tight">
+		<Badge variant={status.variant} size="sm">{status.label}</Badge>
+		<!-- the roster is the active members: a manager missing from it has left (L8) -->
+		{#if reportsToInactiveManager(user, roster, true)}
+			<Badge variant="warning" size="sm">Manager inactive</Badge>
+		{/if}
+	</div>
 {/snippet}
 
 {#snippet rowActions(user: UserDto)}
@@ -415,6 +435,16 @@
 	bind:open={deactivateDialog.open}
 	user={deactivateDialog.target}
 	onOpenChange={deactivateDialog.onOpenChange}
+	onDeactivated={(leaver) => {
+		// L8: offered, never required: the deactivation is done and was not held up by it
+		if (directReportsOf(leaver, roster).length > 0) transferDialog.show(leaver);
+	}}
+/>
+<TransferReportsDialog
+	{roster}
+	bind:open={transferDialog.open}
+	user={transferDialog.target}
+	onOpenChange={transferDialog.onOpenChange}
 />
 <RoleAssignmentDrawer
 	{roleList}

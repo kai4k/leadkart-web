@@ -61,3 +61,18 @@ export const replacePermissionOverridesRequestSchema = ReplaceUserPermissionOver
 ).strict();
 
 export const assignManagerRequestSchema = AssignUserManagerRequest.strict();
+
+/**
+ * `POST /v1/users/{userId}/reports/transfer` (ADR 0076 L8): move every direct report of a leaver. Without
+ * `manager_id` Go uses the leaver's effective manager (the nearest ACTIVE member above them).
+ * TODO(g4-pin): replace with the generated `TransferReportsRequest` once the OpenAPI pin includes it.
+ */
+export const transferReportsRequestSchema = z
+	.object({ manager_id: z.string().uuid().optional(), reason: reasonField })
+	.strict();
+
+/** Who moved and who did not (`skipped[].code`: `manager_not_eligible`, `insufficient_rank`, `forbidden`). */
+export const transferReportsResponseSchema = z.object({
+	moved: z.array(z.string()),
+	skipped: z.array(z.object({ user_id: z.string(), code: z.string() }))
+});

@@ -38,6 +38,8 @@ const CODES = [
 	'person_memberships_changing',
 	'member_roles_inconsistent',
 	'manager_not_eligible',
+	// ADR 0076 W5: the new owner of a lead or task is unknown, inactive or outside the actor's team
+	'assignee_not_eligible',
 	'role_in_use',
 	'role_name_taken',
 	'schedule_class_name_taken',

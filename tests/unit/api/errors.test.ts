@@ -488,7 +488,16 @@ describe('code to copy map (Go codes with fixed user copy)', () => {
 		[409, 'last_owner_protected', 'A company must keep at least one active owner.'],
 		[409, 'owner_protected', "An owner's administrator access can't be removed."],
 		[409, 'role_system_default', "Built-in roles can't be changed or deleted."],
-		[422, 'manager_not_eligible', "This person can't be set as the manager."],
+		[
+			422,
+			'manager_not_eligible',
+			"This person can't be set as the manager. They must be an active, more senior member, and a reporting line can be at most 64 levels deep."
+		],
+		[
+			422,
+			'assignee_not_eligible',
+			"That person can't take this work. They must be an active member within your team."
+		],
 		[422, 'role_parent_not_eligible', 'The parent role must be more senior.'],
 		[403, 'impersonation_not_allowed', 'Not available during an impersonation session.'],
 		[

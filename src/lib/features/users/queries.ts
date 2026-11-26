@@ -29,6 +29,8 @@ export const usersKeys = {
 	list: (status?: UserStatusFilter) =>
 		status ? ([...usersKeys.all, 'list', status] as const) : ([...usersKeys.all, 'list'] as const),
 	detail: (id: string) => [...usersKeys.all, 'detail', id] as const,
+	/** The prefix of every member detail: a change that moves several members re-reads them all. */
+	details: () => [...usersKeys.all, 'detail'] as const,
 	membershipSearch: (q: string) => [...usersKeys.all, 'membership-search', q] as const,
 	/** The prefix of every picker search: a status change makes them stale (an inactive member is not offered). */
 	membershipSearches: () => [...usersKeys.all, 'membership-search'] as const
@@ -169,6 +171,21 @@ export function bulkUserStatusMutation() {
 		successToast: ({ action }, result) => bulkSummary(action, result),
 		// A partial failure is not a clean success.
 		successToastVariant: (_vars, result) => (result.failed > 0 ? 'warning' : 'success')
+	});
+}
+
+/**
+ * Move a leaver's direct reports (ADR 0076 L8). The answer is `{ moved, skipped }`, not a member, so the lists
+ * and every member detail (the reports moved) are re-read. The dialog shows the outcome itself (it names each
+ * report that stayed), so there is no toast; `inlineErrors` for the 422 it renders.
+ */
+export function transferReportsMutation() {
+	return createResourceMutation({
+		fn: ({ id, managerId, reason }: { id: string; managerId?: string; reason: string }) =>
+			api.transferReports(id, { manager_id: managerId, reason }),
+		invalidate: () => [usersKeys.list(), usersKeys.details()],
+		successToast: '',
+		inlineErrors: true
 	});
 }
 

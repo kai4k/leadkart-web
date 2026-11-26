@@ -56,7 +56,10 @@ vi.mock('#lib/features/roles/index.ts', () => ({
 vi.mock('#lib/features/users/index.ts', async () => {
 	const stub = (await import('../stubs/Empty.svelte')).default;
 	const tabs = (await import('#lib/features/users/components/UserDetailTabs.svelte')).default;
+	const lifecycle = await import('#lib/features/users/view-models-lifecycle.ts');
 	return {
+		...lifecycle,
+		TransferReportsDialog: stub,
 		DeactivateUserDialog: stub,
 		RoleAssignmentDrawer: stub,
 		ManagerSelectorDrawer: stub,

@@ -19,11 +19,14 @@ import {
 	createUserResponseSchema,
 	userDtoSchema,
 	searchMembersResponseSchema,
+	transferReportsResponseSchema,
 	type SearchMembersResponseDto
 } from './schemas';
 import type {
 	CreateUserRequest,
 	CreateUserResponse,
+	TransferReportsRequest,
+	TransferReportsResult,
 	DeactivateUserRequest,
 	AssignUserRoleRequest,
 	ReplacePermissionOverridesRequest,
@@ -148,6 +151,22 @@ export function assignManager(
 
 export function removeManager(membershipId: string): Promise<UserDto | null> {
 	return api.deleteResource(`/v1/users/${seg(membershipId)}/manager`, undefined, userDtoSchema);
+}
+
+/**
+ * Move every direct report of a leaver to a new manager (ADR 0076 L8), for an active or inactive `userId`.
+ * Answers its own envelope, not a member: `moved` (membership ids) and `skipped` (each with why). A new manager
+ * Go refuses is a 422 `manager_not_eligible` for the whole call. Without `manager_id` Go uses the effective manager.
+ */
+export function transferReports(
+	membershipId: string,
+	body: TransferReportsRequest
+): Promise<TransferReportsResult> {
+	return api.postJson(
+		`/v1/users/${seg(membershipId)}/reports/transfer`,
+		body,
+		transferReportsResponseSchema
+	);
 }
 
 /**
