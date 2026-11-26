@@ -286,7 +286,7 @@ test.describe('the plan never-filtered list, on computed styles (fine pointer)',
 	test.beforeEach(async () => {
 		await resetMock();
 	});
-	test('table body, sticky table header, inputs and the table itself carry no backdrop filter', async ({
+	test('the list pane, its sticky header, its rows and inputs carry no backdrop filter', async ({
 		page
 	}) => {
 		await leads(page, {});
@@ -296,15 +296,15 @@ test.describe('the plan never-filtered list, on computed styles (fine pointer)',
 			const pick = (sel: string) =>
 				[...document.querySelectorAll(sel)].map((e) => `${sel}: ${bf(e)}`);
 			return [
-				...pick('[data-testid="leads-table"]'),
-				...pick('[data-testid="leads-table"] thead'),
-				...pick('[data-testid="leads-table"] th'),
-				...pick('[data-testid="leads-table"] tbody'),
+				...pick('[data-testid="leads-list"]'),
+				...pick('[data-testid="leads-list"] header'),
+				...pick('[data-testid="leads-list"] [data-slot="list-row"]'),
+				...pick('[data-slot="app-frame"]'),
 				...pick('input'),
 				...pick('[data-slot="card"]')
 			];
 		});
-		expect(filters.length).toBeGreaterThan(5);
+		expect(filters.length).toBeGreaterThan(4);
 		for (const f of filters) expect(f, f).toMatch(/: none$/);
 	});
 });

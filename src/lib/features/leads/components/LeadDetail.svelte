@@ -217,6 +217,7 @@
 				<LeadActivity
 					leadId={lead.id}
 					{canManage}
+					canLogCall={canManage && !isTerminal(lead.stage)}
 					onLogCall={() => (logCall = true)}
 					onSetReminder={() => (reminder = true)}
 				/>

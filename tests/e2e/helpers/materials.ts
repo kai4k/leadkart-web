@@ -117,7 +117,7 @@ export async function hasFixedDescendant(page: Page): Promise<string[]> {
 	});
 }
 
-/** Shared by the material specs: the lk_ui cookie value for a set of preference overrides, and a signed-in /leads table with two rows. */
+/** Shared by the material specs: the lk_ui cookie value for a set of preference overrides, and a signed-in /leads list with two rows. */
 const b64url = (s: string) =>
 	Buffer.from(s, 'utf8')
 		.toString('base64')
@@ -139,35 +139,25 @@ export const prefs = (extra: Record<string, string>) =>
 		})
 	);
 
+/** A lead as Go sends it (the generated `CrmLeadDto`). */
 export const LEAD = (id: string, name: string) => ({
 	id,
 	tenant_id: TEST_TENANT_ID,
-	platform_lead_id: '00000000-0000-4000-8000-0000000000ff',
-	purchased_at: '2026-05-01T10:00:00Z',
-	contact_name: name,
-	mobile_number: '+919876543210',
-	email: 'c@example.in',
-	address: { pin_code: '400001', city: 'Mumbai', district: 'Mumbai', state: 'MH', street: 'x' },
-	has_drug_licence: true,
-	has_gst: true,
-	gst_number: '27AAAAA0000A1Z5',
-	gst_verified: true,
-	has_pan: true,
-	pan_number: 'AAAAA1234A',
-	business_type: 'pcd',
-	medicine_system: 'allopathic',
-	product_ranges: ['Antibiotics'],
-	dosage_forms: ['Tablet'],
-	order_value_band: 'upto_25000',
-	buy_timeline: 'within_15_days',
 	stage: 'new',
 	temperature: 'warm',
-	last_contacted_at: '2026-05-20T10:00:00Z',
-	next_followup_at: null,
+	contact_name: name,
+	phone_e164: '+919876543210',
+	city: 'Mumbai',
+	district: 'Mumbai',
+	state: 'Maharashtra',
+	pincode: '400001',
+	business_type: 'PCD',
+	medicine_system: 'Allopathic',
+	has_drug_licence: true,
+	has_gst: true,
+	gst_verified: true,
 	assignee_membership_id: '00000000-0000-4000-8000-0000000000b1',
-	notes: null,
-	created_at: '2026-05-01T10:00:00Z',
-	updated_at: '2026-05-20T10:00:00Z'
+	created_at: '2026-05-01T10:00:00Z'
 });
 
 export async function setPrefs(page: Page, extra: Record<string, string>) {
@@ -180,7 +170,7 @@ export async function leads(page: Page, extra: Record<string, string>) {
 	await setPrefs(page, extra);
 	await signInAsTier(page, {
 		tier: 'tenant-admin',
-		permissions: ['tenant.admin', 'crm.leads.view', 'crm.leads.update', 'crm.leads.manage']
+		permissions: ['tenant.admin', 'crm.leads.read', 'crm.leads.manage']
 	});
 	await registerMock({
 		method: 'GET',
@@ -195,9 +185,9 @@ export async function leads(page: Page, extra: Record<string, string>) {
 		}
 	});
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/leads?view=table');
+	await page.goto('/leads/all');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-	await expect(page.getByTestId('leads-table').getByText('Lead A')).toBeVisible();
+	await expect(page.getByTestId('leads-list').getByText('Lead A')).toBeVisible();
 }
 
 export type Paint = { filter: string; alpha: number };

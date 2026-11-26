@@ -28,12 +28,27 @@ describe('the uuid param matcher', () => {
 	])('refuses what is not a UUID: %j', (id) => expect(match(id)).toBe(false));
 });
 
-describe('the order detail route', () => {
-	// A non-UUID id (/orders/quotations) must never reach Go: the matcher leaves it to the app's not-found page.
-	it('takes only a UUID id', () => {
-		const route = (name: string) =>
-			resolve(import.meta.dirname, '../../../src/routes/(app)/orders', name);
-		expect(existsSync(route('[id=uuid]/+page.svelte'))).toBe(true);
-		expect(existsSync(route('[id]'))).toBe(false);
+describe('the order and lead routes', () => {
+	// A non-UUID id must never reach Go: the matcher leaves it to the app's not-found page. The lists are routes
+	// of their own (`/orders/quotations`, `/leads/mine`), so they are matchers, never an `[id]`.
+	it('take only a UUID id, and a list name only from its own matcher', () => {
+		const route = (...name: string[]) =>
+			resolve(import.meta.dirname, '../../../src/routes/(app)', ...name);
+		expect(existsSync(route('orders/[kind=orderkind]/[[id=uuid]]/+page.svelte'))).toBe(true);
+		expect(existsSync(route('leads/[view=leadview]/[[id=uuid]]/+page.svelte'))).toBe(true);
+		expect(existsSync(route('leads/[id=uuid]/+page.ts'))).toBe(true);
+		expect(existsSync(route('orders/[id]'))).toBe(false);
+		expect(existsSync(route('leads/[id]'))).toBe(false);
+	});
+
+	it('the list matchers take their own names only', () => {
+		const kind = (v: string) => params.orderkind['~standard'].validate(v);
+		const view = (v: string) => params.leadview['~standard'].validate(v);
+		expect((kind('quotations') as { issues?: unknown }).issues).toBeUndefined();
+		expect(
+			(kind('0b2f6c1e-5d3a-4f7b-9c1d-2e8a7b6c5d4f') as { issues?: unknown }).issues
+		).toBeDefined();
+		expect((view('mine') as { issues?: unknown }).issues).toBeUndefined();
+		expect((view('admin') as { issues?: unknown }).issues).toBeDefined();
 	});
 });

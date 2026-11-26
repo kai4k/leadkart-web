@@ -19,12 +19,14 @@
 
 	type Props = {
 		leadId: string;
-		/** may log calls and set or close reminders */
+		/** may set and close reminders */
 		canManage: boolean;
+		/** may log a call: the same, and the lead is still open (a converted or lost lead takes no more calls) */
+		canLogCall: boolean;
 		onLogCall: () => void;
 		onSetReminder: () => void;
 	};
-	let { leadId, canManage, onLogCall, onSetReminder }: Props = $props();
+	let { leadId, canManage, canLogCall, onLogCall, onSetReminder }: Props = $props();
 
 	const tab = useUrlTab('activity', ['activity', 'reminders', 'tasks', 'history']);
 	const on = (name: string) => () => tab.value === name;
@@ -107,7 +109,7 @@
 
 	<Tabs.Content value="activity">
 		<div class="stack">
-			{#if canManage}
+			{#if canLogCall}
 				<div>
 					<Button size="sm" variant="secondary" onclick={onLogCall}
 						><Icon icon={Plus} size="xs" /> Log call</Button
