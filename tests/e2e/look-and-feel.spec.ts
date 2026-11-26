@@ -61,7 +61,7 @@ test.describe('Look and feel', () => {
 		).toHaveAttribute('aria-checked', 'true');
 
 		// the next server render carries the same attributes (cookie, not a client-only state)
-		const tag = htmlTag(await (await page.request.get('/dashboard')).text());
+		const tag = htmlTag(await (await page.request.get('/home')).text());
 		expect(tag).toContain('data-dock="side"');
 		expect(tag).toContain('data-mode="dark"');
 		expect(tag).toContain('data-palette="ocean"');
@@ -69,7 +69,7 @@ test.describe('Look and feel', () => {
 		await page.getByRole('button', { name: 'Reset to defaults' }).click();
 		for (const [name, value] of Object.entries(DEFAULTS))
 			expect(await attr(page, name), name).toBe(value);
-		const reset = htmlTag(await (await page.request.get('/dashboard')).text());
+		const reset = htmlTag(await (await page.request.get('/home')).text());
 		for (const [name, value] of Object.entries(DEFAULTS))
 			expect(reset, name).toContain(`${name}="${value}"`);
 	});
@@ -80,7 +80,7 @@ test.describe('Look and feel', () => {
 		await open(page);
 		await pick(page, 'Colour palette', 'Coral');
 		expect(await attr(page, 'data-palette')).toBe('coral');
-		const first = await page.request.get('/dashboard');
+		const first = await page.request.get('/home');
 		expect(htmlTag(await first.text())).toContain('data-palette="coral"');
 		await page.reload();
 		await expect(page.locator('html')).toHaveAttribute('data-palette', 'coral');
@@ -168,7 +168,7 @@ test.describe('Look and feel', () => {
 		await expect(
 			page.getByRole('radiogroup', { name: 'Transparency' }).getByRole('radio', { name: 'Solid' })
 		).toHaveAttribute('aria-checked', 'true');
-		expect(htmlTag(await (await page.request.get('/dashboard')).text())).toContain(
+		expect(htmlTag(await (await page.request.get('/home')).text())).toContain(
 			'data-transparency="off"'
 		);
 		// the material tokens follow the level: opaque fills, no backdrop filter

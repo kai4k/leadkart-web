@@ -58,7 +58,7 @@ const UNGUARDED: Record<string, string> = {
 	'+layout.server.ts':
 		'The root layout: serves the CSRF token, preferences and locale to every page, including the signed-out ones; no Go call.',
 	'+page.server.ts':
-		'The root page: redirects to /dashboard or /signin from the access cookie alone; no Go call.',
+		'The root page: redirects to /home or /signin from the access cookie alone; no Go call.',
 	'(app)/+layout.server.ts':
 		'The root of the guard chain: it loads the capabilities every section guard reads through parent(), and sends a signed-out user to /signin.',
 	'(auth)/signin/+page.server.ts':

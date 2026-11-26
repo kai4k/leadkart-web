@@ -3,7 +3,7 @@
  *
  * Pushes fixtures to the Go mock for the auth flow + baseline (app)
  * loads, then drives the signin form. After this returns the user is
- * on /dashboard with cookies set and capabilities baked into the page.
+ * on /home with cookies set and capabilities baked into the page.
  *
  * Usage pattern in specs:
  *
@@ -34,6 +34,11 @@ import {
 import { registerMocks } from './mock';
 import { preferencesMocks } from './preferences-mock';
 import { effectivePermissions, tierOfRank } from '../../support/go-personas';
+import { homeSummary } from '../../support/home-fixtures';
+import { homeVariantOf } from '../../../src/lib/features/home/home-layout';
+
+/** The name of Home's `<h1>`: the greeting ("Hello, Asha" before the clock is read, "Good morning, Asha" after). */
+export const HOME_GREETING = /^(Hello|Good (morning|afternoon|evening)), /;
 
 export interface SignInOpts {
 	tier: Tier;
@@ -113,6 +118,20 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 			body: fakeLoginResponse(claimOverrides)
 		},
 		{ method: 'GET', path: '/api/v1/auth/me/capabilities', status: 200, body: capabilities },
+		// Home asks for the summary of the Home this caller gets (the mock matches the path, not the `kind`
+		// query, so the right kind is registered here); LeadKart staff read the platform stats instead.
+		...(homeVariantOf(capabilities) === 'platform'
+			? []
+			: [
+					{
+						method: 'GET' as const,
+						path: '/api/v1/home/summary',
+						status: 200,
+						body: homeSummary(
+							homeVariantOf(capabilities) as Exclude<ReturnType<typeof homeVariantOf>, 'platform'>
+						)
+					}
+				]),
 		// the signed-in shell reads (and, on a panel change, saves) the person's look
 		...(await preferencesMocks(page)),
 		{ method: 'GET', path: `/api/v1/users/${membershipId}`, status: 200, body: user },
@@ -134,7 +153,7 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 					}
 				]
 			: []),
-		// The operator dashboard (/dashboard for a platform caller) asks for these on first paint.
+		// The operator dashboard (/home for a platform caller) asks for these on first paint.
 		...(isPlatform
 			? [
 					{
@@ -157,5 +176,5 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 	await page.getByRole('textbox', { name: /email/i }).fill(email);
 	await page.getByRole('textbox', { name: /password/i }).fill('Test1234!');
 	await page.getByRole('button', { name: /sign in/i }).click();
-	await page.waitForURL(/\/dashboard$/);
+	await page.waitForURL(/\/home$/);
 }

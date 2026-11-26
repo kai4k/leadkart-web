@@ -514,8 +514,8 @@ test.describe('Operator scope flow', () => {
 		await context.addCookies([
 			{ name: 'lk_op_tenant', value: 'tampered.signature', url: 'http://localhost:4173' }
 		]);
-		await page.goto('/dashboard');
-		await expect(page).toHaveURL(/\/dashboard$/);
+		await page.goto('/home');
+		await expect(page).toHaveURL(/\/home$/);
 		// Cleared server-side, so a failed client-side scope exit cannot loop on 409s.
 		await expectCookiesGone(context, ['lk_op_tenant']);
 	});

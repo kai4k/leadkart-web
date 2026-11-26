@@ -1,6 +1,6 @@
 import { test, expect, type Page } from './helpers/test';
 import AxeBuilder from '@axe-core/playwright';
-import { signInAsTier } from './helpers/sign-in';
+import { HOME_GREETING, signInAsTier } from './helpers/sign-in';
 import { resetMock } from './helpers/mock';
 import { setPrefs } from './helpers/materials';
 import { settleForScan } from './helpers/settle';
@@ -93,9 +93,9 @@ test.describe('A11y — WCAG 2.2 AA via axe-core', () => {
 		}
 	});
 
-	test('dashboard (tenant-admin) has no critical or serious violations', async ({ page }) => {
+	test('Home (tenant-admin) has no critical or serious violations', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
-		await expect(page.getByRole('heading', { level: 1, name: 'Tenant Dashboard' })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: HOME_GREETING })).toBeVisible();
 		await expectNoSeriousOrCriticalViolations(page, 'main');
 	});
 

@@ -2,7 +2,7 @@
 	import { _ } from 'svelte-i18n';
 	import { Icon } from '#lib/icons/index.ts';
 	import { Avatar, Dropdown } from '#lib/components/ui/index.ts';
-	import { initials } from '#lib/utils/person-name.ts';
+	import { emailFirstName, initials } from '#lib/utils/person-name.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { getPreferences, type Preferences } from '#lib/features/preferences/index.ts';
 	import { getShellContext } from './shell-context.svelte.ts';
@@ -41,10 +41,7 @@
 	/** Initials from it: "ravi@acme.test" -> "R", "ravi.kumar@acme.test" -> "RK". */
 	const monogram = $derived(initials(local.split(/[._-]+/).join(' ')));
 	/** What the pill says: the first name-ish word, capitalised. */
-	const firstName = $derived.by(() => {
-		const word = local.split(/[._-]+/)[0] ?? '';
-		return word.charAt(0).toUpperCase() + word.slice(1);
-	});
+	const firstName = $derived(emailFirstName(session.principal?.email));
 </script>
 
 {#snippet account(entry: AccountEntry)}

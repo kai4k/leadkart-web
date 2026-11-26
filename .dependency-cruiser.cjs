@@ -38,7 +38,6 @@ module.exports = {
 					'src/lib/utils/cn\\.ts$',
 					'src/lib/api/jwt\\.ts$',
 					'src/lib/features/operator/index\\.ts$',
-					'src/lib/features/dashboard/index\\.ts$',
 					'tests/.*'
 				]
 			},

@@ -10,7 +10,7 @@ import { listMockCalls, registerMock, resetMock } from './helpers/mock';
  * Server-side capability guards (requireCapability in +page.server.ts).
  *
  * A user WITHOUT the permission must:
- *   (a) land on /dashboard after a hard navigation,
+ *   (a) land on /home after a hard navigation,
  *   (b) never trigger the guarded page's data request (the server load
  *       redirects before the page renders or its queries fire),
  *   (c) get the same result on client-side navigation, where SvelteKit
@@ -45,7 +45,7 @@ test.describe('Server-side capability guards', () => {
 		}) => {
 			await signInAsTier(page, { tier: 'tenant-user' });
 			await page.goto(route.path);
-			await page.waitForURL(/\/dashboard$/);
+			await page.waitForURL(/\/home$/);
 			expect(await dataCalls(route.dataPath)).toBe(0);
 		});
 
@@ -58,7 +58,7 @@ test.describe('Server-side capability guards', () => {
 			);
 			await clientNavigate(page, route.path);
 			await dataResponse;
-			await page.waitForURL(/\/dashboard$/);
+			await page.waitForURL(/\/home$/);
 			expect(page.url()).not.toContain(route.path);
 			expect(await dataCalls(route.dataPath)).toBe(0);
 		});
@@ -98,7 +98,7 @@ test.describe('Operator scope is platform-only at the BFF', () => {
 		expect(lookupsAfter).toBe(lookupsBefore);
 	});
 
-	test('a tenant-tier user with a valid scope cookie visiting /operator/scope/profile lands on /dashboard', async ({
+	test('a tenant-tier user with a valid scope cookie visiting /operator/scope/profile lands on /home', async ({
 		page,
 		context
 	}) => {
@@ -124,7 +124,7 @@ test.describe('Operator scope is platform-only at the BFF', () => {
 		await page.waitForLoadState('networkidle');
 		const before = await tenantLoads();
 		await page.goto('/operator/scope/profile');
-		await page.waitForURL(/\/dashboard$/);
+		await page.waitForURL(/\/home$/);
 		// The scope layout never loaded the scoped tenant for this user.
 		expect(await tenantLoads()).toBe(before);
 	});

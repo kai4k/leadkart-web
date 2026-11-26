@@ -110,7 +110,7 @@ test.describe('Auth — must_change_password', () => {
 		expect(calls.filter((c) => c.path.includes('/auth/me/preferences'))).toEqual([]);
 	});
 
-	test('must-change user navigating straight to /dashboard is redirected to /must-change-password', async ({
+	test('must-change user navigating straight to /home is redirected to /must-change-password', async ({
 		page
 	}) => {
 		await registerMocks([
@@ -134,9 +134,9 @@ test.describe('Auth — must_change_password', () => {
 
 		// Hard navigation: the redirect target is server-rendered, which needs
 		// svelte-i18n initialised on the server.
-		await page.goto('/dashboard');
+		await page.goto('/home');
 
-		await page.waitForURL(/\/must-change-password\?next=%2Fdashboard$/);
+		await page.waitForURL(/\/must-change-password\?next=%2Fhome$/);
 		await expect(
 			page.getByRole('heading', { level: 1, name: /set a new password/i })
 		).toBeVisible();
@@ -212,7 +212,7 @@ test.describe('Auth — must_change_password', () => {
 		await page.getByRole('textbox', { name: /email/i }).fill('test@example.com');
 		await page.getByRole('textbox', { name: /password/i }).fill('MyFreshOne.Strong!');
 		await page.getByRole('button', { name: /sign in/i }).click();
-		await page.waitForURL(/\/dashboard$/);
+		await page.waitForURL(/\/home$/);
 		const logins = (await listMockCalls()).filter((c) => c.path === '/api/v1/auth/login');
 		expect(JSON.parse(logins.at(-1)!.body)).toMatchObject({ password: 'MyFreshOne.Strong!' });
 	});

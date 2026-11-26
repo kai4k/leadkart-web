@@ -4,7 +4,7 @@ import { findViolations } from '../../../scripts/arch/check-no-client-capability
 /** Self-test of the arch gate: fixtures, not the repository. */
 describe('check-no-client-capability-guards', () => {
 	it('flags a goto in a file that reads session.can', () => {
-		const src = `<script>\n  if (!session.can('x')) goto('/dashboard');\n</script>`;
+		const src = `<script>\n  if (!session.can('x')) goto('/home');\n</script>`;
 		expect(findViolations(src)).toEqual([2]);
 	});
 
@@ -35,7 +35,7 @@ describe('check-no-client-capability-guards', () => {
 		const src = [
 			`session.can('x');`,
 			`goto('/a'); // not-a-guard: opens the row`,
-			`if (!session.can('y')) goto('/dashboard');`
+			`if (!session.can('y')) goto('/home');`
 		].join('\n');
 		expect(findViolations(src)).toEqual([3]);
 	});

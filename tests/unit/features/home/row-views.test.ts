@@ -1,0 +1,164 @@
+/**
+ * The words of the Home lists: every line is built from structured fields with the locale's own messages, so a
+ * test reads the real copy. A kind the web has no words for is dropped, never shown as a raw key.
+ */
+import { get } from 'svelte/store';
+import { _ } from 'svelte-i18n';
+import { describe, expect, it } from 'vitest';
+import { homeSummary } from '../../../support/home-fixtures.ts';
+import { meterWidgetOf } from '#lib/features/home/meter-widgets.ts';
+import { rowWidgetOf } from '#lib/features/home/row-widgets.ts';
+import {
+	flagChip,
+	invoiceToRaiseRow,
+	stockAlertRow,
+	todayRow,
+	translator,
+	waited
+} from '#lib/features/home/row-views.ts';
+
+const t = () => translator(get(_));
+
+describe('todayRow', () => {
+	const owner = homeSummary('owner').widgets.today!.items;
+
+	it('words a follow-up line: the count, then the first name, place and time', () => {
+		const row = todayRow(owner[0]!, t())!;
+		expect(row.title).toBe('12 follow-ups to call');
+		expect(row.sub).toBe('First: Dr. Mehta, Pune at 11:30');
+		expect(row.app).toBe('leads');
+	});
+
+	it('words the oldest order and how long it has waited', () => {
+		const row = todayRow(owner[1]!, t())!;
+		expect(row.title).toBe('7 orders to pack');
+		expect(row.sub).toBe('Oldest: SO-1048, waiting 2 hrs');
+	});
+
+	it('puts a status in words next to an overdue line (red), never colour alone', () => {
+		const row = todayRow(owner[3]!, t())!;
+		expect(row.title).toBe('₹1,80,000 overdue to collect');
+		expect(row.chip).toEqual({ tone: 'danger', label: 'Overdue' });
+	});
+
+	it('says how many days an expiring batch has (amber)', () => {
+		const row = todayRow(owner[4]!, t())!;
+		expect(row.title).toBe('PCM-2211 expires in Dec');
+		expect(row.sub).toBe('Paracip 500 · 1,240 boxes left');
+		expect(row.chip).toEqual({ tone: 'warning', label: '37 days' });
+	});
+
+	it('drops a kind it has no words for', () => {
+		expect(todayRow({ id: 'x', kind: 'something_new', subject: {} }, t())).toBeUndefined();
+	});
+});
+
+describe('stockAlertRow', () => {
+	it('words the three alerts and the chip of each', () => {
+		const [expiring, expired, low] = homeSummary('office').widgets.stock_alerts!.items;
+		expect(stockAlertRow(expiring!, t())).toMatchObject({
+			title: 'PCM-2211 · Paracip 500',
+			sub: '1,240 boxes · send these first',
+			chip: { tone: 'warning', label: '37 days' }
+		});
+		expect(stockAlertRow(expired!, t())).toMatchObject({
+			sub: '96 left · write-off waits for the owner',
+			chip: { tone: 'danger', label: 'Expired' }
+		});
+		expect(stockAlertRow(low!, t())).toMatchObject({
+			title: 'Levocet-M',
+			sub: '1,150 left · reorder at 1,200',
+			chip: { tone: 'warning', label: 'Low' }
+		});
+	});
+});
+
+describe('flagChip and waited', () => {
+	it('has no chip for no flag', () => {
+		expect(flagChip(null, undefined, t())).toBeUndefined();
+		expect(flagChip(undefined, undefined, t())).toBeUndefined();
+	});
+	it('reads minutes below an hour and hours above', () => {
+		expect(waited(35, t())).toBe('35 min');
+		expect(waited(120, t())).toBe('2 hrs');
+		expect(waited(60, t())).toBe('1 hr');
+	});
+});
+
+describe('invoiceToRaiseRow', () => {
+	it('carries the amount whole, the place and the item count, and 24 h+ when it waited', () => {
+		const item = homeSummary('accounts').widgets.invoices_to_raise!.items[0]!;
+		expect(invoiceToRaiseRow(item, t())).toMatchObject({
+			title: 'Sai Medicals',
+			sub: 'SO-1047 · Pune · 6 items',
+			amount: '₹42,300',
+			chip: { tone: 'warning', label: '24 h+' }
+		});
+	});
+});
+
+describe('the keyed cards', () => {
+	it('builds every list card of every Home with a title and rows, and nothing raw', () => {
+		const keys = [
+			['owner', 'today'],
+			['owner', 'approvals'],
+			['owner', 'recent_activity'],
+			['office', 'stock_alerts'],
+			['office', 'on_the_road'],
+			['rep', 'follow_ups'],
+			['rep', 'my_orders'],
+			['accounts', 'invoices_to_raise'],
+			['accounts', 'payment_reminders']
+		] as const;
+		for (const [kind, key] of keys) {
+			const data = homeSummary(kind).widgets[key];
+			const card = rowWidgetOf(key, data, t(), new Date(2026, 10, 24, 10, 42))!;
+			expect(card, `${kind}/${key}`).not.toBeNull();
+			expect(card.rows.length, `${kind}/${key} rows`).toBeGreaterThan(0);
+			for (const row of card.rows) {
+				expect(`${row.title} ${row.sub ?? ''}`, `${kind}/${key}`).not.toMatch(/home\.|\{|\}/);
+			}
+		}
+	});
+
+	it('answers null for a key that is not a list card', () => {
+		expect(rowWidgetOf('campus', {}, t())).toBeNull();
+		expect(meterWidgetOf('today', {}, t())).toBeNull();
+	});
+
+	it('says how long the oldest approval has waited, with yesterday spelled out', () => {
+		const data = homeSummary('owner').widgets.approvals;
+		const card = rowWidgetOf('approvals', data, t(), new Date(2026, 10, 24, 10, 42))!;
+		expect(card.footer?.note).toBe('Oldest: yesterday, 18:05');
+		expect(card.meta).toBe('2 for you');
+	});
+
+	it('colours the ageing buckets: neutral to a month, amber past it, red past two', () => {
+		const card = meterWidgetOf('payments_age', homeSummary('owner').widgets.payments_age, t())!;
+		expect(card.meters.map((m) => [m.label, m.tone, m.valueLabel])).toEqual([
+			['0–15 days', 'neutral', '₹2.9L'],
+			['16–30 days', 'neutral', '₹1.5L'],
+			['31–60 days', 'warning', '₹1.2L'],
+			['60+ days', 'danger', '₹60K']
+		]);
+		expect(card.headline).toMatchObject({
+			value: '₹6.2L',
+			chip: { tone: 'danger', label: '₹1.8L overdue' }
+		});
+		expect(card.note).toBe('3 customers are over 30 days');
+	});
+
+	it('puts the team against its target in percent', () => {
+		const card = meterWidgetOf(
+			'team_performance',
+			homeSummary('owner').widgets.team_performance,
+			t()
+		)!;
+		expect(card.meters[0]).toMatchObject({
+			label: 'Priya Nair',
+			valueLabel: '₹6.9L · 86%',
+			person: true
+		});
+		expect(card.meta).toBe('November, against target');
+	});
+});

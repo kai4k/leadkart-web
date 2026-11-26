@@ -46,7 +46,7 @@ async function dashboard(page: Page, extra: Record<string, string>) {
 		body: { users: [], has_more: false }
 	});
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/dashboard');
+	await page.goto('/home');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 }
 

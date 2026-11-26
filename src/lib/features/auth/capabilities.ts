@@ -11,7 +11,7 @@
  * `is_super_user` shortcut, no `is_platform` shortcut, nothing derived from
  * tier or rank.
  *
- * `tier` and `rank` are presentation only (badges, wording, dashboard variant).
+ * `tier` and `rank` are presentation only (badges, wording, which Home a person gets: `features/home/view-models.ts`).
  *
  * One restriction, layered on top and only ever subtracting: while an operator
  * acts inside another tenant ("tenant context", the BFF sends X-Tenant-Id),
@@ -43,14 +43,4 @@ export function canAny(
 	inTenantContext = false
 ): boolean {
 	return permissions.some((permission) => can(caps, permission, inTenantContext));
-}
-
-/**
- * Which dashboard to render. A layout choice, not an authorisation: every action
- * and widget on the dashboards is still gated by `can`.
- */
-export type DashboardVariant = 'platform' | 'tenant-admin' | 'tenant-user';
-export function dashboardVariant(caps: Caps): DashboardVariant {
-	if (caps?.is_platform) return 'platform';
-	return caps?.tier === 'owner' || caps?.tier === 'admin' ? 'tenant-admin' : 'tenant-user';
 }

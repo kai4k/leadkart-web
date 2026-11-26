@@ -12,7 +12,7 @@ import { caps, OWNER, SALES_EXECUTIVE } from '../../support/go-personas.ts';
 import type { Capabilities } from '#lib/features/auth/capabilities.ts';
 import { createShellContext } from '#lib/layouts/shell-context.svelte.ts';
 
-const pageUrl = vi.hoisted(() => ({ value: new URL('http://localhost/dashboard') }));
+const pageUrl = vi.hoisted(() => ({ value: new URL('http://localhost/home') }));
 vi.mock('$app/state', () => ({
 	page: {
 		data: {},
@@ -60,7 +60,7 @@ let component: ReturnType<typeof mount> | undefined;
 async function render(
 	opts: { path?: string; caps?: Capabilities; shell?: ReturnType<typeof createShellContext> } = {}
 ) {
-	pageUrl.value = new URL(`http://localhost${opts.path ?? '/dashboard'}`);
+	pageUrl.value = new URL(`http://localhost${opts.path ?? '/home'}`);
 	sessionState.capabilities = opts.caps ?? OWNER;
 	const shell = opts.shell ?? createShellContext();
 	component = mount(TopbarHost, { target, props: { shell } });
@@ -121,7 +121,7 @@ describe('New', () => {
 	it('still offers New role inside a company (where role creation actually works)', async () => {
 		sessionState.inTenantContext = true;
 		try {
-			await render({ caps: CAN_CREATE_ROLE, path: '/dashboard' });
+			await render({ caps: CAN_CREATE_ROLE, path: '/home' });
 			expect(newButton()).toBeDefined();
 		} finally {
 			sessionState.inTenantContext = false;
@@ -148,7 +148,7 @@ describe('the phone bar', () => {
 	const title = () => target.querySelector<HTMLElement>('[data-phone-title]')!;
 
 	it('names the page: Home on the dashboard, the app inside one, the last crumb when a page sets them', async () => {
-		await render({ path: '/dashboard' });
+		await render({ path: '/home' });
 		expect(title().textContent?.trim()).toBe('Home');
 		unmount(component!);
 		component = undefined;
@@ -191,11 +191,11 @@ describe('the breadcrumb', () => {
 		expect(words()).toEqual(['Home', 'Team']);
 		const here = crumb().querySelector('[aria-current="page"]')!;
 		expect(here.textContent?.trim()).toBe('Team');
-		expect(crumb().querySelector('a[href$="dashboard"]')).not.toBeNull();
+		expect(crumb().querySelector('a[href$="home"]')).not.toBeNull();
 	});
 
 	it('is just "Home" (not a link) on the dashboard', async () => {
-		await render({ path: '/dashboard' });
+		await render({ path: '/home' });
 		expect(words()).toEqual(['Home']);
 		expect(crumb().querySelector('a')).toBeNull();
 		expect(crumb().querySelector('[aria-current="page"]')).not.toBeNull();
@@ -220,7 +220,7 @@ describe('the breadcrumb', () => {
 
 	it('the Home step is a house (not the brand mark or a grid); the Team step has its own glyph', async () => {
 		await render({ path: '/settings/roles' });
-		const home = crumb().querySelector('a[href$="dashboard"] svg')!;
+		const home = crumb().querySelector('a[href$="home"] svg')!;
 		expect(home.getAttribute('class')).toContain('lucide-house');
 		const team = crumb().querySelector('[aria-current="page"] svg')!;
 		expect(team.getAttribute('class')).toContain('lucide-user-cog');

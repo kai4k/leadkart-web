@@ -14,6 +14,11 @@ import { findEndpoint, normalizePath, segmentsMatch } from '../../e2e/helpers/co
  * `(\/|$)` would swallow every path under it, so none is allowed for an area itemised below.
  */
 const KNOWN_DEBT: ReadonlyArray<{ pattern: RegExp; task: string }> = [
+	// Home's one call: drafted in contract-requests.md (A-1), built against a local Zod schema until Go ships it
+	{
+		pattern: /^\/api\/v1\/home\/summary(\?.*)?$/,
+		task: 'A-1 (Home summary, contract-requests.md)'
+	},
 	{ pattern: /^\/api\/v1\/crm\//, task: 'Tasks 16-19 (leads)' },
 	// Surfaced when a web `${id}` stopped matching Go's literal segments (round 6): Go's orders routes are
 	// /orders/orders/{orderId}[/...] and /orders/quotations/{quotationId}[/...], so none of these exist.

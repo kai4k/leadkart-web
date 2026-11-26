@@ -161,7 +161,7 @@ describe('guard matrix: persona x tenant context x page = what the nav shows', (
 						expected
 					);
 					if (!expected)
-						expect(got).toMatch(/^303 \/(dashboard|operator\/tenants|operator\/scope\/profile)$/);
+						expect(got).toMatch(/^303 \/(home|operator\/tenants|operator\/scope\/profile)$/);
 				}
 			});
 		}
@@ -186,7 +186,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 	it('sales executive: CRM, orders, permission requests, account (Go gives it no inventory)', async () => {
 		expect(await allowedIds(SALES_EXECUTIVE, false)).toEqual(
 			[
-				'/dashboard',
+				'/home',
 				'/leads',
 				'/leads/[id]',
 				'/orders',
@@ -201,7 +201,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 	it('existing-tenant admin with the read bundle: lists but not roles/new, no inventory', async () => {
 		expect(await allowedIds(persona({ grants: READ_ONLY_GRANTS }), false)).toEqual(
 			[
-				'/dashboard',
+				'/home',
 				'/leads',
 				'/leads/[id]',
 				'/orders',
@@ -230,7 +230,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 	it('operator with platform.tenants.view only: the tenant list; the scope tree only inside a context', async () => {
 		expect(await allowedIds(OPERATOR_ONE_PERMISSION, false)).toEqual(
 			[
-				'/dashboard',
+				'/home',
 				// Go adds identity.tenants.view for platform.tenants.view: the operator's own tenant page.
 				'/settings/tenant',
 				'/settings/tenant/activity',
@@ -247,7 +247,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		);
 		expect(await allowedIds(OPERATOR_ONE_PERMISSION, true)).toEqual(
 			[
-				'/dashboard',
+				'/home',
 				'/operator/scope',
 				'/operator/scope/activity',
 				'/operator/scope/profile',
@@ -279,12 +279,12 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		expect(await outcome('/(app)/settings/users', OWNER, true)).toBe('303 /operator/scope/profile');
 		// The create form exists in either context (an operator with platform.roles.manage may use it);
 		// an owner's own-tenant identity.roles.create does not count there, so it is simply not theirs.
-		expect(await outcome('/(app)/settings/roles/new', OWNER, true)).toBe('303 /dashboard');
+		expect(await outcome('/(app)/settings/roles/new', OWNER, true)).toBe('303 /home');
 	});
 
 	it('a caller with no permissions reaches the dashboard, permission requests (open to every member) and the account pages', async () => {
 		expect(await allowedIds(caps([]), false)).toEqual(
-			['/dashboard', '/permission-requests', '/permission-requests/[id]', ...ACCOUNT].sort()
+			['/home', '/permission-requests', '/permission-requests/[id]', ...ACCOUNT].sort()
 		);
 	});
 });

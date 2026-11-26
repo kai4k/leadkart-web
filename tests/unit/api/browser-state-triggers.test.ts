@@ -74,7 +74,7 @@ describe('browser state clearing triggers (the worker stores nothing private: no
 	});
 
 	it('logout leaves even when the request fails', async () => {
-		const loc = { href: '/dashboard' };
+		const loc = { href: '/home' };
 		vi.stubGlobal('window', { location: loc });
 		logoutRequest.mockRejectedValueOnce(new Error('offline'));
 		await expect(session.logout()).rejects.toThrow('offline');
@@ -82,7 +82,7 @@ describe('browser state clearing triggers (the worker stores nothing private: no
 	});
 
 	it('logout redirects on success', async () => {
-		const loc = { href: '/dashboard' };
+		const loc = { href: '/home' };
 		vi.stubGlobal('window', { location: loc });
 		await session.logout();
 		expect(loc.href).toBe('/signin');
@@ -100,7 +100,7 @@ describe('browser state clearing triggers (the worker stores nothing private: no
 	it('logout clears the browser query cache too', async () => {
 		const client = renderQueryClient();
 		client.setQueryData(['me', 'capabilities'], { email: 'previous@example.com' });
-		vi.stubGlobal('window', { location: { href: '/dashboard' } });
+		vi.stubGlobal('window', { location: { href: '/home' } });
 		await session.logout();
 		expect(client.getQueryData(['me', 'capabilities'])).toBeUndefined();
 	});

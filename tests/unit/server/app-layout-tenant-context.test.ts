@@ -22,8 +22,8 @@ const event = () =>
 			set: vi.fn(),
 			delete: vi.fn()
 		},
-		url: new URL('http://x/dashboard'),
-		route: { id: '/(app)/dashboard' },
+		url: new URL('http://x/home'),
+		route: { id: '/(app)/home' },
 		untrack: <T>(fn: () => T): T => fn(),
 		locals: {},
 		depends: vi.fn()

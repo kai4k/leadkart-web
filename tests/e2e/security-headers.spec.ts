@@ -156,7 +156,7 @@ test.describe('security headers + CSP', () => {
 	test('a signed-out request is redirected with the security headers on the 303', async ({
 		request
 	}) => {
-		const response = await request.get('/dashboard', { maxRedirects: 0 });
+		const response = await request.get('/home', { maxRedirects: 0 });
 		expect(response.status()).toBe(303);
 		expect(response.headers()['x-content-type-options']).toBe('nosniff');
 		expect(response.headers()['x-frame-options']).toBe('DENY');
@@ -205,12 +205,12 @@ test.describe('security headers + CSP', () => {
 			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } }
 		]);
 
-		// signInAsTier already landed on /dashboard; reload to read its headers.
-		const appResponse = await page.goto('/dashboard');
+		// signInAsTier already landed on /home; reload to read its headers.
+		const appResponse = await page.goto('/home');
 		expect(appResponse!.headers()['content-security-policy']).toContain("script-src 'self'");
 		expect(appResponse!.headers()['x-frame-options']).toBe('DENY');
 		expect(appResponse!.headers()['cache-control']).toBe('private, no-store');
-		await assertClean('/dashboard');
+		await assertClean('/home');
 
 		for (const path of [
 			'/leads',

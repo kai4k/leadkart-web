@@ -36,7 +36,7 @@ export const load: PageServerLoad = async ({ cookies, parent }) => {
 	const membershipId = getMembershipId(cookies);
 	const resp = await goFetch(cookies, `/v1/users/${membershipId}`, { scoped: false });
 	if (!resp.ok) {
-		throw redirect(303, '/dashboard');
+		throw redirect(303, '/home');
 	}
 	const profile = (await readGoJson<UserDto>(resp)) as UserDto;
 	return { profile };

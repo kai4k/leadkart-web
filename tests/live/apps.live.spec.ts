@@ -16,7 +16,7 @@ type AppUnderTest = {
 	label: string;
 	href: string;
 	/** What the page's h1 reads for the Super Admin. */
-	h1: string;
+	h1: string | RegExp;
 	/** Go answers this app's page makes that are known and expected to fail today. */
 	gaps?: readonly string[];
 	/** The finding (task-live-report.md) that records those gaps. */
@@ -24,7 +24,13 @@ type AppUnderTest = {
 };
 
 const APPS: readonly AppUnderTest[] = [
-	{ key: 'home', label: 'Home', href: '/dashboard', h1: 'Operator Dashboard' },
+	// Home's h1 is the greeting ("Hello, Asha" until the clock is read, then "Good morning, Asha")
+	{
+		key: 'home',
+		label: 'Home',
+		href: '/home',
+		h1: /^(Hello|Good (morning|afternoon|evening)), /
+	},
 	{ key: 'leads', label: 'Leads', href: '/leads', h1: 'Leads' },
 	{ key: 'orders', label: 'Orders', href: '/orders', h1: 'Orders' },
 	{ key: 'stock', label: 'Stock', href: '/inventory', h1: 'Inventory' },
@@ -79,14 +85,14 @@ function readDock(page: Page) {
 }
 
 test('the dock lists exactly the apps this suite knows', async ({ page, diag }) => {
-	await page.goto('/dashboard');
+	await page.goto('/home');
 	await hydrated(page);
 	expect(await dockApps(page)).toEqual(APPS.map((a) => a.key));
 	expectClean(diag);
 });
 
 test('the dock is one shape on every app', async ({ page, diag }) => {
-	await page.goto('/dashboard');
+	await page.goto('/home');
 	await hydrated(page);
 	const first = await dockShape(page);
 	expect(first.pebbles).toBe(APPS.length);
@@ -105,7 +111,7 @@ for (const app of APPS) {
 		page,
 		diag
 	}) => {
-		await page.goto('/dashboard');
+		await page.goto('/home');
 		await hydrated(page);
 		await dockNav(page).locator(`a[data-app="${app.key}"]`).click();
 		await expect(page.getByRole('heading', { level: 1, name: app.h1 })).toBeVisible();

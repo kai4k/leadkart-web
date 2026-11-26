@@ -328,7 +328,7 @@
 			"account": "Account"
 		},
 		"items": {
-			"dashboard": "Dashboard",
+			"home": "Home",
 			"tenants": "Tenants",
 			"persons": "People",
 			"platformAudit": "Platform access",
@@ -362,7 +362,6 @@
 				"forbidden": "Access denied",
 				"generic": "Something went wrong"
 			},
-			"backToDashboard": "Back to dashboard",
 			"backToTenants": "Back to tenants",
 			"backToSignIn": "Back to sign in",
 			"backToHome": "Back to home"
@@ -602,54 +601,212 @@
 			"neutral": "Status"
 		}
 	},
-	"dashboard": {
-		"timeframe": {
-			"now": "Right now",
-			"today": "Today",
-			"thisWeek": "This week",
-			"thisMonth": "This month",
-			"allTime": "All time"
+	"home": {
+		"noun": "your Home",
+		"greeting": {
+			"hello": "Hello, {name}",
+			"byTime": "{period, select, morning {Good morning, {name}} afternoon {Good afternoon, {name}} evening {Good evening, {name}} other {Hello, {name}}}",
+			"there": "there"
 		},
-		"title": {
-			"operator": "Operator Dashboard",
-			"tenantAdmin": "Tenant Dashboard",
-			"tenantUser": "My Dashboard"
+		"view": { "label": "Home shows", "world": "The world", "widgets": "Widgets only" },
+		"empty": {
+			"title": "Nothing to show yet",
+			"description": "Home fills in as your role gets work: leads, orders, stock or payments."
 		},
-		"badge": {
-			"superAdmin": "SuperAdmin",
-			"platformStaff": "Platform Staff",
-			"admin": "Admin"
+		"units": {
+			"hours": "{n, plural, one {# hr} other {# hrs}}",
+			"minutes": "{n, plural, one {# min} other {# min}}"
 		},
-		"tile": {
-			"tenantsTotal": { "label": "Tenants total", "hint": "All-time signups" },
-			"tenantsActive": { "label": "Tenants active", "hint": "status = active" },
-			"tenantsSuspended": { "label": "Tenants suspended", "hint": "Requires operator action" },
-			"personsTotal": { "label": "Persons total", "hint": "Across all tenants" },
-			"membershipsActive": { "label": "Active memberships", "hint": "Non-deactivated" },
-			"verificationQueue": {
-				"label": "Lead verification queue",
-				"hint": "Unverified contacts pending review"
+		"flag": {
+			"label": "{flag, select, overdue {Overdue} expiring {Expiring} expired {Expired} late {Late} over_24h {24 h+} held {Held} low {Low} other {}}",
+			"expiringDays": "{days, plural, one {# day} other {# days}}",
+			"daysLate": "{days, plural, one {# day late} other {# days late}}",
+			"lateDays": "{days, plural, one {# day late} other {# days late}}"
+		},
+		"since": {
+			"today": "today, {time}",
+			"yesterday": "yesterday, {time}",
+			"earlier": "{date}, {time}"
+		},
+		"leadStage": "{stage, select, new {New} contacted {Contacted} interested {Interested} negotiation {Negotiation} converted {Converted} lost {Lost} other {}}",
+		"orderState": "{state, select, quotation_draft {Draft quote} quotation_approved {Quote sent} token_paid {Token paid} confirmed {Confirmed} packed {Packed} invoiced {Invoiced} dispatched {Dispatched} delivered {Delivered} complete {Paid} cancelled {Cancelled} other {}}",
+		"today": {
+			"title": "Today",
+			"meta": "{count, plural, one {# to do} other {# to do}}",
+			"empty": "Nothing is waiting for you today.",
+			"line": {
+				"title": "{kind, select, follow_ups_to_call {{n, plural, one {# follow-up} other {# follow-ups}} to call} orders_to_pack {{n, plural, one {# order} other {# orders}} to pack} parcels_need_note {{n, plural, one {# parcel needs} other {# parcels need}} a note} overdue_to_collect {{amount} overdue to collect} batch_expiring {{batch} expires in {month}} permission_requests {{n, plural, one {# permission request} other {# permission requests}}} late_deliveries {{n, plural, one {# delivery is} other {# deliveries are}} late} orders_wait_for_invoice {{n, plural, one {# order waits} other {# orders wait}} for an invoice} batches_held {{n, plural, one {# batch is} other {# batches are}} held back} invoices_to_raise {{n, plural, one {# invoice} other {# invoices}} to raise} reminders_to_send {{n, plural, one {# reminder} other {# reminders}} to send} cheques_to_deposit {{n, plural, one {# cheque} other {# cheques}} to deposit} other {}}",
+				"sub": "{kind, select, follow_ups_to_call {First: {name}, {place} at {time}} orders_to_pack {Oldest: {ref}, waiting {waited}} parcels_need_note {{carrier} pickup at {time}} overdue_to_collect {{name}, {days, plural, one {# day} other {# days}} late} batch_expiring {{product} · {boxes, number} boxes left} permission_requests {Latest from {name}} late_deliveries {Latest: {place}, {days, plural, one {# day} other {# days}} late} orders_wait_for_invoice {Over 24 hours · with Accounts} batches_held {{batch} · waiting for QC} invoices_to_raise {Oldest: {name}, {ref}} reminders_to_send {Oldest: {name}, {days, plural, one {# day} other {# days}}} cheques_to_deposit {{name} · {amount}} other {}}"
+			}
+		},
+		"approvals": {
+			"title": "Approvals waiting",
+			"meta": "{count} for you",
+			"empty": "Nothing is waiting for your approval.",
+			"oldest": "Oldest: {when}",
+			"review": "Review",
+			"line": {
+				"title": "{kind, select, discount_override {{name}: discount override up to {pct}%} write_off {{name}: write off batch {ref}} permission {{name}: permission request} other {}}",
+				"sub": "{kind, select, discount_override {Quotation {ref} · their limit is {limit}%} write_off {Write-offs need the owner} permission {Waiting for you} other {}}"
+			}
+		},
+		"stock": {
+			"title": "Stock alerts",
+			"meta": "now",
+			"empty": "No stock alerts.",
+			"line": {
+				"title": "{kind, select, batch_expiring {{batch} · {product}} batch_expired {{batch} · {product}} low_stock {{product}} batch_held {{batch}} other {}}",
+				"sub": "{kind, select, batch_expiring {{boxes, number} boxes · send these first} batch_expired {{boxes, number} left · write-off waits for the owner} low_stock {{boxes, number} left · reorder at {reorder, number}} batch_held {Do not pick from these} other {}}"
+			}
+		},
+		"followUps": {
+			"title": "My follow-ups",
+			"meta": "{count} this week",
+			"empty": "No follow-ups this week.",
+			"sub": "{when} · {stage}",
+			"hot": "Hot"
+		},
+		"myOrders": {
+			"title": "My orders",
+			"meta": "this week",
+			"empty": "No orders this week.",
+			"sub": "{ref} · {amount}"
+		},
+		"invoices": {
+			"title": "Invoices to raise",
+			"meta": "{count} · oldest first",
+			"empty": "No invoices to raise.",
+			"sub": "{ref} · {place} · {n, plural, one {# item} other {# items}}"
+		},
+		"reminders": {
+			"title": "Payment reminders",
+			"meta": "{count} overdue",
+			"empty": "No overdue payments.",
+			"sub": "{ref} · was due {due}"
+		},
+		"onTheRoad": {
+			"title": "On the road",
+			"meta": "{count, plural, one {# van} other {# vans}} · now",
+			"empty": "No van is on the road.",
+			"sub": "{ref} · {name}"
+		},
+		"activity": {
+			"title": "Recent activity",
+			"meta": "today",
+			"empty": "Nothing has happened yet today.",
+			"line": {
+				"title": "{kind, select, payment_received {{name} paid {amount}} discount_requested {{name} asks for a discount override} batch_expiring {Batch {batch} expires in {days, plural, one {# day} other {# days}}} order_ready {{ref} is ready to pack} other {}}",
+				"sub": "{kind, select, payment_received {Payment on {ref}} discount_requested {{ref}} batch_expiring {{boxes, number} boxes of {product} left} order_ready {{name} · {n, plural, one {# item} other {# items}} · {amount}} other {}}"
+			}
+		},
+		"paymentsAge": {
+			"title": "Payments due by age",
+			"meta": "as of today",
+			"toCollect": "to collect",
+			"overdue": "{amount} overdue",
+			"over30": "{count, plural, one {# customer is} other {# customers are}} over 30 days",
+			"empty": "Nothing to collect.",
+			"bucket": "{bucket, select, b0 {0–15 days} b16 {16–30 days} b31 {31–60 days} b60 {60+ days} other {}}"
+		},
+		"topProducts": {
+			"title": "Top products",
+			"meta": "{month}, by sales",
+			"empty": "No sales yet this month."
+		},
+		"team": {
+			"title": "Team performance",
+			"meta": "{month}, against target",
+			"value": "{amount} · {pct}%",
+			"empty": "No one has a target this month."
+		},
+		"packing": {
+			"title": "Packing progress",
+			"meta": "today",
+			"ratio": "{packed} of {total}",
+			"items": "{ref} · {packed} of {of} items",
+			"note": "{packed, plural, one {# order} other {# orders}} packed today · {left} to go",
+			"empty": "Nothing to pack."
+		},
+		"sales": {
+			"title": "Sales against target",
+			"meta": "{month} · day {day} of {days}",
+			"of": "of {goal}",
+			"ahead": "{pct}% ahead of last month",
+			"behind": "{pct}% behind last month",
+			"chart": "Sales this month: {sold} sold against a goal of {goal}",
+			"caption": "{pct}% of the goal",
+			"needs": "needs {amount} a day for the {left, plural, one {# day} other {# days}} left"
+		},
+		"collections": {
+			"title": "Collections",
+			"meta": "last 7 days",
+			"today": "today",
+			"week": "{amount} this week"
+		},
+		"orders": {
+			"title": "Orders this month",
+			"meta": "{total} · where they are now",
+			"stages": "Orders by stage",
+			"open": "{open} still open",
+			"waiting": "{count} waiting over 24 hours for an invoice",
+			"stage": "{stage, select, quote {Quote} pack {To pack} invoice {To invoice} send {To send} sent {Sent} other {}}"
+		},
+		"target": {
+			"title": "My target",
+			"meter": "Sold this month",
+			"value": "{sold} of {target}",
+			"togo": "{amount} to go",
+			"days": "{days, plural, one {# day left} other {# days left}}",
+			"pace": "about {amount} a day"
+		},
+		"nextVisit": {
+			"title": "Next visit",
+			"directions": "Directions",
+			"openLead": "Open lead"
+		},
+		"route": {
+			"title": "My route today",
+			"meta": "{visits, plural, one {# visit} other {# visits}} · {done} done",
+			"art": "Today's route: {visits} visits, {done} done. The stops are drawn in order along a curve, not on a map.",
+			"state": "{state, select, done {Visited} next {Next} todo {To go} other {}}"
+		},
+		"campus": {
+			"art": "The campus: leads come in at the gate, orders are taken in the hall, stock waits in the godown and dispatch loads the vans on the road out. Parcels queue in front of each station.",
+			"title": "{kind, select, office {Control room} other {Campus}}",
+			"meta": "{kind, select, office {your part of the campus · live} other {the whole company · live}}",
+			"name": "{key, select, leads {Leads} orders {Orders} stock {Stock} dispatch {Dispatch} team {Team} payments {Payments} other {}}",
+			"unit": "{key, select, leads {{count, plural, one {# call today} other {# calls today}}} orders {{count} to invoice} stock {{count} to pack} dispatch {{count} to send} team {{count, plural, one {# request for you} other {# requests for you}}} payments {{count, plural, one {# customer owes} other {# customers owe}}} other {{count}}}",
+			"attention": "{key, select, orders {{count} over 24 h} stock {{count} held back} dispatch {{count} late} payments {{count} overdue} other {{count}}}",
+			"legend": {
+				"waiting": "waiting",
+				"over": "over 24 h",
+				"late": "late or overdue",
+				"live": "Live · {time}"
 			},
-			"marketplaceInventory": {
-				"label": "Marketplace inventory",
-				"hint": "Verified leads available for purchase"
-			},
-			"impersonationSessions": {
-				"label": "Active impersonation sessions",
-				"hint": "Operators currently impersonating"
-			},
-			"leadCredits": { "label": "Lead credits", "hint": "Available for marketplace purchases" },
-			"teamActive": { "label": "Team active", "hint": "Memberships with status=active" },
-			"leadsThisWeek": { "label": "Leads this week", "hint": "Worked across the team" },
-			"conversionThisMonth": { "label": "Conversion this month", "hint": "New → Converted" },
-			"openOrders": { "label": "Open orders", "hint": "Quotation + Confirmed" },
-			"pendingDispatches": { "label": "Pending dispatches", "hint": "Packed but not consigned" },
-			"inventoryAlerts": { "label": "Inventory alerts", "hint": "Low stock + expiring batches" },
-			"overdueTasks": { "label": "Overdue tasks", "hint": "Across the team" },
-			"myActiveLeads": { "label": "My active leads", "hint": "Assigned to me, not Lost/Dead" },
-			"callbacksToday": { "label": "Callbacks today", "hint": "Scheduled within today’s window" },
-			"overdueReminders": { "label": "Overdue reminders", "hint": "Past their scheduled window" },
-			"myOpenTasks": { "label": "My open tasks", "hint": "WorkItems assigned to me" }
+			"peek": {
+				"close": "Close",
+				"open": "Open {app}",
+				"payments": {
+					"sub": "{amount} to collect",
+					"overdue": "{amount} overdue · {count, plural, one {# customer} other {# customers}}",
+					"row": "{days, plural, one {# day} other {# days}} late · {amount}",
+					"came": "{amount} came in today"
+				},
+				"dispatch": {
+					"late": "{count, plural, one {# late on the road} other {# late on the road}}",
+					"row": "{ref} · {place} · {n, plural, one {# carton} other {# cartons}}",
+					"pickup": "Pickup at {time} · {carrier}"
+				}
+			}
+		},
+		"platform": {
+			"noun": "the company counts",
+			"timeframe": "Right now",
+			"companies": { "label": "Companies", "hint": "All signed up" },
+			"active": { "label": "Active", "hint": "Open for business" },
+			"suspended": { "label": "Suspended", "hint": "Needs an operator" },
+			"people": { "label": "People", "hint": "Across all companies" },
+			"members": { "label": "Active members", "hint": "Not deactivated" }
 		}
 	},
 	"statCard": {

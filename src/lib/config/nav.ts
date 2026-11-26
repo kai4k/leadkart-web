@@ -57,9 +57,9 @@ const AUTHENTICATED: AccessRule = { kind: 'authenticated' };
 const anyOf = (...permissions: string[]): AccessRule => ({ kind: 'any', permissions });
 
 export const NAV_ROUTES = {
-	dashboard: {
-		href: '/dashboard',
-		label: 'Dashboard',
+	home: {
+		href: '/home',
+		label: 'Home',
 		section: 'main',
 		context: 'both',
 		access: AUTHENTICATED
@@ -349,7 +349,7 @@ export const APPS: readonly App[] = [
 		key: 'home',
 		label: 'Home',
 		context: 'both',
-		routes: ['dashboard'],
+		routes: ['home'],
 		phonePriority: 100
 	},
 	{ key: 'leads', label: 'Leads', context: 'both', routes: ['leads'], phonePriority: 90 },

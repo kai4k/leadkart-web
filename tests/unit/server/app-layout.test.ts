@@ -21,8 +21,8 @@ const event = () =>
 			set: vi.fn(),
 			delete: vi.fn()
 		},
-		url: new URL('http://x/dashboard'),
-		route: { id: '/(app)/dashboard' },
+		url: new URL('http://x/home'),
+		route: { id: '/(app)/home' },
 		untrack: <T>(fn: () => T): T => fn(),
 		locals: {},
 		depends
@@ -34,7 +34,7 @@ describe('(app) layout: sign-in only for a real auth failure', () => {
 		loadCapabilities.mockResolvedValueOnce(null);
 		await expect(run()).rejects.toMatchObject({
 			status: 303,
-			location: '/signin?next=%2Fdashboard'
+			location: '/signin?next=%2Fhome'
 		});
 	});
 

@@ -18,7 +18,7 @@ import { listMockCalls, resetMock, registerMocks, registerMock } from './helpers
  *     name too short, Delete refused with role_in_use shows who still holds the role (inside the
  *     alert), a later different refusal drops that line, a view-only operator sees no edit controls
  *   Tier:
- *     Tenant user without identity.roles.view: redirected to /dashboard
+ *     Tenant user without identity.roles.view: redirected to /home
  */
 
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
@@ -731,7 +731,7 @@ test.describe('Roles tier guard', () => {
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-user' });
 		await page.goto('/settings/roles');
-		// +page.server.ts requireCapability redirects to /dashboard
-		await page.waitForURL(/\/dashboard$/);
+		// +page.server.ts requireCapability redirects to /home
+		await page.waitForURL(/\/home$/);
 	});
 });

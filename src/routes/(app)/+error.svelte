@@ -17,8 +17,8 @@
 	<RouteError
 		{status}
 		message={page.error?.message}
-		homeHref={resolve('dashboard')}
-		homeLabel={$_('errors.route.backToDashboard')}
+		homeHref={resolve('home')}
+		homeLabel={$_('errors.route.backToHome')}
 		signInHref={status === 401 ? resolve('signin') : undefined}
 	/>
 </div>

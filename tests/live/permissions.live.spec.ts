@@ -65,7 +65,7 @@ test('the first sign-in sets a new password; the dock then shows only what the r
 	diag
 }) => {
 	await firstSignIn(page, member.email, LIVE_USER_PASSWORD, LIVE_USER_CHOSEN_PASSWORD);
-	await page.waitForURL(/\/dashboard$/);
+	await page.waitForURL(/\/home$/);
 	await hydrated(page);
 
 	// Home and Settings are everyone's; Leads is what crm.leads.read adds. Nothing else.
@@ -82,12 +82,12 @@ test('a route the role does not allow sends the member home, with no crash', asy
 	diag
 }) => {
 	await signIn(page, member.email, LIVE_USER_CHOSEN_PASSWORD);
-	await page.waitForURL(/\/dashboard$/);
+	await page.waitForURL(/\/home$/);
 
 	// typed into the address bar: the app's guard answers with the redirect it defines (303 to the dashboard)
 	for (const forbidden of ['/settings/users', '/settings/roles', '/operator/tenants', '/orders']) {
 		await page.goto(forbidden);
-		await page.waitForURL(/\/dashboard$/);
+		await page.waitForURL(/\/home$/);
 		await hydrated(page);
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	}

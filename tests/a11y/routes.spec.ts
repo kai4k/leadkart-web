@@ -26,7 +26,7 @@ import { settleForScan } from '../e2e/helpers/settle';
  *
  * Coverage:
  *   - 5 unauthenticated routes
- *   - 3 dashboard variants (platform-super / tenant-admin / tenant-user)
+ *   - Home: the staff Home, the owner's campus (and widgets only) and the field rep's route
  *   - 9 settings routes
  *   - 3 operator routes
  *   - 3 CRM list routes
@@ -184,12 +184,12 @@ function defineRoutes() {
 		});
 	});
 
-	test.describe('@a11y dashboard variants', () => {
+	test.describe('@a11y Home variants', () => {
 		test.beforeEach(async () => {
 			await resetMock();
 		});
 
-		test('platform-super dashboard', async ({ page }) => {
+		test('platform-super Home', async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'platform-super',
 				is_super_user: true,
@@ -209,26 +209,35 @@ function defineRoutes() {
 					}
 				}
 			]);
-			await page.goto('/dashboard');
+			await page.goto('/home');
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
-		test('tenant-admin dashboard', async ({ page }) => {
+		test("tenant-admin Home (the owner's campus)", async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'tenant-admin',
 				permissions: ['tenant.admin']
 			});
-			await page.goto('/dashboard');
+			await page.goto('/home');
 			await expectClean(page, 'main');
 		});
 
-		test('tenant-user dashboard', async ({ page }) => {
+		test('tenant-user Home (the field rep)', async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'tenant-user',
-				permissions: ['crm.leads.view']
+				permissions: ['crm.leads.read', 'orders.orders.read']
 			});
-			await page.goto('/dashboard');
+			await page.goto('/home');
+			await expect(page.locator('[data-widget="route"]')).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
+		test('Home with widgets only', async ({ page }) => {
+			await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
+			await page.goto('/home');
+			await page.getByRole('radio', { name: 'Widgets only' }).click();
+			await expect(page.locator('[data-widget="campus"]')).toHaveCount(0);
 			await expectClean(page, 'main');
 		});
 
@@ -236,7 +245,7 @@ function defineRoutes() {
 		// tab bar are scanned as themselves, in whichever dock position this scheme has
 		test('shell chrome: the top bar and the dock (or the tab bar on a phone)', async ({ page }) => {
 			await signInAsTier(page, { tier: 'platform-super', is_super_user: true });
-			await page.goto('/dashboard');
+			await page.goto('/home');
 			await settleForScan(page);
 			await expect(page.locator('[data-shell="dock"] nav')).toBeVisible();
 			for (const scope of ['[data-shell="topbar"]', '[data-shell="dock"]'])
