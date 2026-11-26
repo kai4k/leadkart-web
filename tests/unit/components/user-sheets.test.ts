@@ -672,7 +672,11 @@ describe('RoleAssignmentDrawer', () => {
 		client.setQueryData(usersKeys.detail('m1'), { membership_id: 'm1', stale: 'cached' });
 		open();
 		const queryFn = vi.fn(() => Promise.resolve({ membership_id: 'm1', stale: 'fresh' }));
-		const opened = { ...h.queryOptions.at(-1)!(), queryFn };
+		const opened = {
+			...h.queryOptions.at(-1)!(),
+			queryKey: usersKeys.detail('m1'),
+			queryFn
+		};
 		// the sheets are always mounted: the observer lives on while closed (key detail(''), disabled), and opening
 		// only changes its key. That is the path `refetchOnMount` never sees.
 		const observer = new QueryObserver(client, {
