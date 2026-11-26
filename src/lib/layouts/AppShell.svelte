@@ -22,7 +22,7 @@
 	import Dock from './Dock.svelte';
 	import TabBar from './TabBar.svelte';
 	import PageContainer from './PageContainer.svelte';
-	import PreferencesSync from './PreferencesSync.svelte';
+	import { PreferencesSync, hasServerCopy } from '#lib/features/preferences/index.ts';
 	import Footer from './Footer.svelte';
 	import {
 		createShellContext,
@@ -46,6 +46,7 @@
 	// decide anything but the highlight
 	const apps = $derived(visibleApps(session.capabilities, session.inTenantContext));
 	const current = $derived(appForPath(page.url.pathname)?.key ?? null);
+	const serverCopy = $derived(hasServerCopy(session.capabilities));
 
 	// The screen is the one scroller. A scrolling region must be reachable by keyboard (WCAG 2.1.1), and a
 	// page whose content already has controls reaches it through them; one with none (a dashboard of
@@ -120,7 +121,7 @@
 		<Dock {apps} {current} caps={session.capabilities} inTenantContext={session.inTenantContext} />
 	{/if}
 	<TabBar {apps} {current} caps={session.capabilities} inTenantContext={session.inTenantContext} />
-	<PreferencesSync />
+	<PreferencesSync {serverCopy} />
 </div>
 
 {#if LookCmp}

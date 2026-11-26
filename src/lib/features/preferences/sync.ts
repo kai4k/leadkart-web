@@ -1,22 +1,44 @@
 import { isApiError } from '#lib/api/errors.ts';
+import { getServerPreferences, saveServerPreferences, type SavedLook } from './api';
 import { PREFERENCE_KEYS, type Preferences } from './schema';
 import type { PreferencesStore } from './store.svelte';
 
-/** Go's answer to either route while a person is impersonated: the saved look is the person's own. */
-const IMPERSONATION_REFUSED = 'impersonation_not_allowed';
+/** Go's answers to either route while there is no server copy for this session: the cookie alone keeps the look. */
+const NO_SERVER_COPY = new Set(['impersonation_not_allowed', 'password_change_required']);
+
+/**
+ * Does this session have a saved look on the server? Not while impersonating (the saved look is the
+ * person's own: Go refuses the resource for that token) and not while a password change is pending (Go
+ * refuses every route but change-password). Read from the SSR-loaded capabilities.
+ */
+export function hasServerCopy(
+	caps: { impersonation?: unknown; must_change_password?: boolean } | null | undefined
+): boolean {
+	return caps?.impersonation === undefined && caps?.must_change_password !== true;
+}
 
 export interface PreferencesSyncOptions {
 	store: PreferencesStore;
-	load: () => Promise<Preferences>;
-	save: (p: Preferences) => Promise<Preferences>;
-	/** Read at the moment of each call: impersonation can start or end while the page is open. */
-	impersonating: () => boolean;
+	/** Defaults to the gateway. */
+	load?: () => Promise<SavedLook>;
+	/** Defaults to the gateway; answers what Go stored. */
+	save?: (p: Preferences) => Promise<Preferences>;
+	/**
+	 * Is there a server copy for this session? False while impersonating (the saved look is the person's
+	 * own) and while a password change is pending (Go refuses every route but change-password). Read at
+	 * the moment of each call: either can start or end while the page is open.
+	 */
+	serverCopy: () => boolean;
 	onError: (err: unknown) => void;
 	debounceMs?: number;
 }
 
 export interface PreferencesSync {
-	/** After sign-in: the server's saved look, when it differs from the device's, is applied (and written to the cookie). */
+	/**
+	 * Once the shell opens: reads the saved look. Saved and the device did not move meanwhile: the server
+	 * wins (applied, and written to the cookie). Never saved: the server's defaults are not applied, and
+	 * the device's look is saved if it is not those defaults.
+	 */
 	pull(): Promise<void>;
 	/** Call whenever the store's values may have moved: saves them, debounced, when they differ from the server's copy. */
 	changed(): void;
@@ -32,58 +54,80 @@ function same(a: Preferences, b: Preferences): boolean {
 /**
  * Keeps the person's saved look (Go) and the device's look (the `lk_ui` cookie, which the store writes
  * on every change and which stays the first-paint source) in step. The cookie always changes at once;
- * the server copy follows, fire-and-forget. While impersonating there is no server copy to read or
- * write (Go refuses both): the cookie alone, and no error shown.
+ * the server copy follows, fire-and-forget, one PUT at a time. Without a server copy there is nothing
+ * to read or write: the cookie alone, and no error shown.
  */
 export function createPreferencesSync(opts: PreferencesSyncOptions): PreferencesSync {
-	const { store, load, save, impersonating, onError } = opts;
+	const { store, serverCopy, onError } = opts;
+	const load = opts.load ?? (() => getServerPreferences());
+	const save = opts.save ?? ((p: Preferences) => saveServerPreferences(p));
 	const debounceMs = opts.debounceMs ?? SAVE_DEBOUNCE_MS;
 	/** The look the server is known to hold; null until the first read has finished. */
 	let synced: Preferences | null = null;
 	let timer: ReturnType<typeof setTimeout> | null = null;
+	let sending = false;
+	let disposed = false;
 
 	function cancel(): void {
 		if (timer !== null) clearTimeout(timer);
 		timer = null;
 	}
 
+	/** The one place a save is planned: whenever the store differs from what the server holds. */
+	function schedule(): void {
+		cancel();
+		if (disposed || synced === null || !serverCopy()) return;
+		if (same(store.all, synced)) return;
+		timer = setTimeout(() => void flush(), debounceMs);
+	}
+
 	async function flush(): Promise<void> {
 		timer = null;
-		if (impersonating()) return;
-		const sending = store.all;
+		// one PUT at a time: the one in flight plans the next when it settles
+		if (sending || !serverCopy()) return;
+		const body = store.all;
+		sending = true;
+		let stored: Preferences | null = null;
 		try {
-			await save(sending);
-			synced = sending;
+			// the answer is what Go holds now: the baseline
+			stored = await save(body);
+			synced = stored;
 		} catch (err) {
-			// the person was impersonated in another tab: the same "cookie only" rule, not a failure
-			if (isApiError(err) && err.code === IMPERSONATION_REFUSED) return;
-			onError(err);
+			// no server copy after all (another tab impersonated, or the password change began): not a failure
+			if (!(isApiError(err) && err.code !== undefined && NO_SERVER_COPY.has(err.code)))
+				onError(err);
+		} finally {
+			sending = false;
 		}
+		// only a change made while the PUT was in flight (a failure never retries by itself)
+		if (stored !== null && !same(store.all, body)) schedule();
 	}
 
 	return {
 		async pull() {
-			if (impersonating()) return;
+			if (!serverCopy()) return;
 			const before = store.all;
-			let server: Preferences;
+			let read: SavedLook | null = null;
 			try {
-				server = await load();
+				read = await load();
 			} catch {
 				// no server copy to compare with: the device's look stands, and later changes still save
-				synced = before;
-				return;
 			}
-			synced = server;
-			// a change made while the read was in flight is newer than the server's copy: it wins and is saved
-			if (!same(store.all, before)) return;
-			if (!same(server, before)) store.set(server);
+			if (disposed) return;
+			if (read === null) synced = before;
+			else {
+				synced = read.look;
+				// saved, and the person did not touch the panel while the read was in flight: the server wins
+				if (read.savedAt !== null && same(store.all, before) && !same(read.look, before))
+					store.set(read.look);
+			}
+			// never saved, or changed in flight: the device look differs from the baseline and is saved
+			schedule();
 		},
-		changed() {
-			if (synced === null) return;
+		changed: schedule,
+		dispose() {
+			disposed = true;
 			cancel();
-			if (same(store.all, synced)) return;
-			timer = setTimeout(() => void flush(), debounceMs);
-		},
-		dispose: cancel
+		}
 	};
 }

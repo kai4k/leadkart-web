@@ -5,7 +5,12 @@ import {
 	preferencesToWire,
 	saveServerPreferences
 } from '#lib/features/preferences/api.ts';
-import { DEFAULT_PREFERENCES, type Preferences } from '#lib/features/preferences/schema.ts';
+import { PreferencesDto } from '#lib/api/generated/index.ts';
+import {
+	DEFAULT_PREFERENCES,
+	PREFERENCE_VALUES,
+	type Preferences
+} from '#lib/features/preferences/schema.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -57,15 +62,20 @@ describe('preferences wire mapping', () => {
 });
 
 describe('preferences gateway', () => {
-	it("GET /auth/me/preferences: parses Go's resource into the store's shape", async () => {
-		const fetchMock = answer(GO_PREFS);
+	it("GET /auth/me/preferences: parses Go's resource into the store's shape plus when it was saved", async () => {
+		const fetchMock = answer({ ...GO_PREFS, updated_at: '2026-11-20T10:00:00Z' });
 		const out = await getServerPreferences();
 		expect(String(fetchMock.mock.calls[0]![0])).toBe('/api/v1/auth/me/preferences');
-		expect(out).toEqual(WEB_PREFS);
+		expect(out).toEqual({ look: WEB_PREFS, savedAt: '2026-11-20T10:00:00Z' });
 	});
 
-	it('PUT /auth/me/preferences: a full replace, snake_case, then the stored resource back', async () => {
-		const fetchMock = answer(GO_PREFS);
+	it('GET with updated_at null means never saved: savedAt is null', async () => {
+		answer({ ...GO_PREFS, updated_at: null });
+		expect((await getServerPreferences()).savedAt).toBeNull();
+	});
+
+	it('PUT /auth/me/preferences: a full replace, snake_case, then the stored look back', async () => {
+		const fetchMock = answer({ ...GO_PREFS, updated_at: '2026-11-20T10:00:00Z' });
 		const out = await saveServerPreferences(WEB_PREFS);
 		const [url, init] = fetchMock.mock.calls[0]! as [string, RequestInit];
 		expect(String(url)).toBe('/api/v1/auth/me/preferences');
@@ -73,4 +83,13 @@ describe('preferences gateway', () => {
 		expect(JSON.parse(String(init.body))).toEqual(GO_PREFS);
 		expect(out).toEqual(WEB_PREFS);
 	});
+});
+
+describe('preferences wire schema is the generated contract', () => {
+	it.each(['palette', 'mode', 'dock', 'density', 'transparency'] as const)(
+		'PREFERENCE_VALUES.%s equals the generated enum',
+		(key) => {
+			expect([...PREFERENCE_VALUES[key]]).toEqual([...PreferencesDto.shape[key].options]);
+		}
+	);
 });
