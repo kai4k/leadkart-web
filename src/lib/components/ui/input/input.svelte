@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { cn, type WithElementRef } from '#lib/utils/cn.ts';
-	import { fieldSurface } from '#lib/components/ui/field/field-surface.ts';
+	import { fieldBare, fieldSurface } from '#lib/components/ui/field/field-surface.ts';
 	import type { HTMLInputAttributes, HTMLInputTypeAttribute } from 'svelte/elements';
 
 	const inputClass =
@@ -10,8 +10,6 @@
 
 	// `bare`: no field look of its own (no trough, no ring), for an input that sits inside a wrapper that draws the
 	// field (TagInput's frame). The wrapper owns the material, so nothing has to be overridden with `!`.
-	const bareClass = 'outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed';
-
 	type Props = WithElementRef<
 		Omit<HTMLInputAttributes, 'type'> & { bare?: boolean } & (
 				| { type: 'file'; files?: FileList | null }
@@ -35,7 +33,7 @@
 	<input
 		bind:this={ref}
 		data-slot={dataSlot}
-		class={cn(bare ? bareClass : fieldSurface, inputClass, className)}
+		class={cn(bare ? fieldBare : fieldSurface, inputClass, className)}
 		type="file"
 		bind:files
 		bind:value
@@ -45,7 +43,7 @@
 	<input
 		bind:this={ref}
 		data-slot={dataSlot}
-		class={cn(bare ? bareClass : fieldSurface, inputClass, className)}
+		class={cn(bare ? fieldBare : fieldSurface, inputClass, className)}
 		{type}
 		bind:value
 		{...restProps}
