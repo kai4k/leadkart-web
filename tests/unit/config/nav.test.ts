@@ -3,7 +3,7 @@
  * and out of tenant context. Visibility is a permission check on
  * `effective_permissions` (what Go computed) and nothing else.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -275,8 +275,14 @@ describe('NAV_ROUTES', () => {
 			if (r.hidden) continue;
 			const dir = join(process.cwd(), 'src/routes/(app)', ...r.href.split('/').filter(Boolean));
 			const page = ['+page.svelte', '+page.ts', '+layout.svelte', '+page.server.ts'];
+			// an app whose record opens beside its list is ONE page with an optional id (`/settings/users/[[id=uuid]]`)
+			const optionalChildren = existsSync(dir)
+				? readdirSync(dir).filter((name) => /^\[\[.+\]\]$/.test(name))
+				: [];
 			expect(
-				page.some((f) => existsSync(join(dir, f))),
+				[dir, ...optionalChildren.map((name) => join(dir, name))].some((d) =>
+					page.some((f) => existsSync(join(d, f)))
+				),
 				`${key} -> ${r.href}`
 			).toBe(true);
 		}
