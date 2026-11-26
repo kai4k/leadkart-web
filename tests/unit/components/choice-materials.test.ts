@@ -27,21 +27,20 @@ describe('fields are troughs with the field border', () => {
 	it.each(['[data-slot="input"]', '[data-slot="textarea"]'])('%s', (sel) => {
 		render();
 		expect(classes(sel)).toEqual(
-			expect.arrayContaining(['material-trough', 'border-field', 'focus-visible:ring-focus'])
+			expect.arrayContaining(['material-trough', 'focus-visible:ring-focus'])
 		);
 		expect(classes(sel)).not.toContain('border-input');
+		expect(classes(sel)).not.toContain('border-field');
 	});
 	it('the select trigger, the combobox/date-picker control class and the shared surface say the same', () => {
 		const trigger = readFileSync('src/lib/components/ui/select/select-trigger.svelte', 'utf8');
 		expect(trigger).toContain('fieldSurface');
-		for (const c of ['material-trough', 'border-field']) {
-			expect(fieldSurface.split(' ')).toContain(c);
-			expect(fieldControlClass.split(' ')).toContain(c);
-		}
+		expect(fieldSurface.split(' ')).toContain('material-trough');
+		expect(fieldControlClass.split(' ')).toContain('material-trough');
 	});
 	it('the command input and the date field read the trough too', () => {
 		expect(readFileSync('src/lib/components/ui/command/command-input.svelte', 'utf8')).toContain(
-			'material-trough'
+			'fieldFrame'
 		);
 		expect(readFileSync('src/lib/components/form/DatePicker.svelte', 'utf8')).toContain(
 			'fieldControlClass'
@@ -50,16 +49,16 @@ describe('fields are troughs with the field border', () => {
 });
 
 describe('choice controls', () => {
-	it('checkbox box, radio and switch track are troughs with the field border', () => {
+	it('checkbox box, radio and switch track are troughs (the trough draws the field edge)', () => {
 		render();
 		for (const sel of [
 			'[data-slot="checkbox"]',
 			'[data-slot="radio-group-item"]',
 			'[data-slot="switch"]'
-		])
-			expect(classes(sel), sel).toEqual(
-				expect.arrayContaining(['material-trough', 'border-field'])
-			);
+		]) {
+			expect(classes(sel), sel).toContain('material-trough');
+			expect(classes(sel), sel).not.toContain('border-field');
+		}
 	});
 	it('the switch knob is clay and the slider track is a trough', () => {
 		render();

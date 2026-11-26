@@ -47,6 +47,7 @@
 	import { _ } from 'svelte-i18n';
 	import type { UrlFilters } from '#lib/hooks/index.ts';
 	import { Select, TextField, DateRangePicker } from '#lib/components/form/index.ts';
+	import { fieldControlClass } from '#lib/components/form/field-control.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import * as Command from '#lib/components/ui/command/index.ts';
@@ -130,7 +131,7 @@
 			<Popover.Trigger
 				id="filterbar-{field.key}"
 				aria-labelledby="filterbar-{field.key}-label filterbar-{field.key}"
-				class="border-input bg-card text-foreground focus-visible:ring-ring inline-flex h-10 w-full items-center justify-between gap-2 rounded-md border px-3 text-start text-sm outline-none focus-visible:ring-3"
+				class={cn(fieldControlClass, 'justify-between gap-2 text-start')}
 			>
 				<span class="truncate">
 					{chosen.length > 0
@@ -155,15 +156,13 @@
 								onSelect={() => toggleMulti(field, opt.value)}
 							>
 								<!-- bits-ui writes aria-selected for the HIGHLIGHTED item; in a checklist it must say CHOSEN. -->
+								<!-- The box is the checkbox's own recipe (ui/checkbox): a trough, the brand fill when chosen. A
+								     `data-checked` variant out-ranks the trough's fill, which a plain `bg-*` would not. -->
 								{#snippet child({ props })}
 									<div {...props} aria-selected={on}>
 										<span
-											class={cn(
-												'flex size-4 shrink-0 items-center justify-center rounded-[4px] border',
-												on
-													? 'bg-primary-indicator border-primary-indicator text-primary-indicator-foreground'
-													: 'border-input'
-											)}
+											class="material-trough flex size-4 shrink-0 items-center justify-center rounded-[4px] data-checked:border-primary-indicator data-checked:bg-primary-indicator data-checked:text-primary-indicator-foreground data-checked:shadow-none"
+											data-checked={on ? '' : undefined}
 											aria-hidden="true"
 										>
 											{#if on}<Icon icon={Check} size="xs" />{/if}

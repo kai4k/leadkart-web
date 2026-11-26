@@ -56,7 +56,7 @@
 	class={cn(
 		'relative flex w-full touch-none items-center select-none',
 		'material-trough h-1.5 rounded-full',
-		"data-[orientation='vertical']:h-full data-[orientation='vertical']:w-1 data-[orientation='vertical']:flex-col",
+		"data-[orientation='vertical']:h-full data-[orientation='vertical']:w-1.5data-[orientation='vertical']:flex-col",
 		'data-[disabled]:opacity-50',
 		className
 	)}
@@ -69,7 +69,7 @@
 		class={cn(
 			'material-clay-sm block size-5 rounded-full',
 			'transition-transform duration-[var(--duration-fast)]',
-			'focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none',
+			'focus-visible:ring-focus focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none',
 			'hover:scale-110 active:scale-95',
 			'data-[disabled]:pointer-events-none data-[disabled]:opacity-50'
 		)}

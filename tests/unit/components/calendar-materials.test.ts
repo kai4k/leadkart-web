@@ -77,6 +77,11 @@ describe('switch fit', () => {
 			const t = px(thumb, new RegExp(`group-data-\\[size=${size}\\]/switch:size-(\\d+)(?![\\d.])`));
 			expect((h - 2 - t) / 2, `${size} vertical`).toBeGreaterThanOrEqual(1);
 			expect((w - 2 - t) / 2, `${size} horizontal rest`).toBeGreaterThanOrEqual(1);
+			// checked: the thumb moves by its own width (translate-x-full), so the end gap is the room left of that
+			expect(thumb, 'translates by its own width when checked').toContain(
+				'data-checked:translate-x-full'
+			);
+			expect(w - 2 - t - t, `${size} horizontal end`).toBeGreaterThanOrEqual(1);
 		}
 	});
 });

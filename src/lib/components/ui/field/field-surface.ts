@@ -1,14 +1,29 @@
 /**
- * The one look of a text-entry field (spec 7.1): a trough (`material-trough`: sunken fill, inset shadow and the
- * 3:1 field border drawn as an inset edge), the `border-field` colour as the real border (forced colours and
- * `prefers-contrast: more` keep an edge), the invalid border, and the focus ring (`ring-focus`, 3:1 on every
- * surface). `ui/input`, `ui/textarea`, `ui/select/select-trigger` and `form/field-control.ts` all read it, so a form's
- * controls line up and a change to fields is made once. Size and padding stay with each control.
+ * The one look of a text-entry field (spec 7.1): a trough (`material-trough`: sunken fill, inset shadow, and the 3:1
+ * field border drawn as an inset edge; forced colours and `prefers-contrast: more` get a real edge from the trough's
+ * `--solid-edge` border), the invalid border, and the focus ring (`ring-focus`, 3:1 on every surface). There is no
+ * `border-field` class here: the trough's `border` shorthand comes after it in the stylesheet and would reset it.
+ *
+ * Two shapes, one look:
+ * - `fieldSurface`: the element IS the field (`ui/input`, `ui/textarea`, `select-trigger`, `form/field-control.ts`).
+ * - `fieldFrame`: a wrapper around the real focusable child (the TagInput frame, the command input row, the calendar
+ *   caption selects). The same trough, with the focus ring read from the child via `has-[:focus-visible]`, so it
+ *   shows on keyboard focus only.
+ *
+ * A form's controls line up and a change to fields is made once. Size and padding stay with each control.
  */
+const trough = 'material-trough rounded-md text-foreground transition-colors outline-none';
+
 export const fieldSurface = [
-	'material-trough border-field rounded-md text-foreground transition-colors outline-none',
+	trough,
 	'placeholder:text-muted-foreground',
 	'focus-visible:border-focus focus-visible:ring-3 focus-visible:ring-focus',
 	'aria-invalid:border-destructive',
 	'disabled:cursor-not-allowed disabled:opacity-50'
+].join(' ');
+
+export const fieldFrame = [
+	trough,
+	'has-[:focus-visible]:border-focus has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-focus',
+	'has-[[aria-invalid=true]]:border-destructive'
 ].join(' ');

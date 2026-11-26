@@ -2,6 +2,7 @@
 	import { Command as CommandPrimitive } from 'bits-ui';
 	import { Search } from '#lib/icons/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
+	import { fieldFrame } from '#lib/components/ui/field/field-surface.ts';
 
 	/**
 	 * LeadKart edit: no `input-group` (a registry dependency outside the plan's generated set). The
@@ -17,7 +18,7 @@
 
 <div
 	data-slot="command-input-wrapper"
-	class="material-trough border-field m-2 flex h-10 items-center gap-2 rounded-md px-3 focus-within:border-focus focus-within:ring-3 focus-within:ring-focus"
+	class={cn(fieldFrame, 'm-2 flex h-10 items-center gap-2 px-3')}
 >
 	<Search class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
 	<CommandPrimitive.Input

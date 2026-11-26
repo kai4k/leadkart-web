@@ -3,6 +3,7 @@
 	import { _ } from 'svelte-i18n';
 	import { ChevronDown as ChevronDownIcon } from '#lib/icons/index.ts';
 	import { cn, type WithoutChildrenOrChild } from '#lib/utils/cn.ts';
+	import { fieldFrame } from '#lib/components/ui/field/field-surface.ts';
 
 	let {
 		ref = $bindable(null),
@@ -14,12 +15,7 @@
 	}: WithoutChildrenOrChild<CalendarPrimitive.MonthSelectProps> = $props();
 </script>
 
-<span
-	class={cn(
-		'relative flex rounded-md border border-input shadow-xs has-focus:border-ring has-focus:ring-[3px] has-focus:ring-ring',
-		className
-	)}
->
+<span class={cn(fieldFrame, 'relative flex', className)}>
 	<CalendarPrimitive.MonthSelect
 		bind:ref
 		class="absolute inset-0 bg-background opacity-0 dark:bg-popover dark:text-popover-foreground"
