@@ -5,9 +5,9 @@
  * platform, do not focus a `<button>` on a mouse click, so nothing was focused: on close focus stayed
  * on `<body>`, and a keyboard user lost their place. The control a person just clicked is the trigger
  * that APG wants focus back on, so this remembers the last clicked control (a keyboard Enter/Space on
- * a button is a click too) and returns focus to it on close when focus is not already on it and it is
- * not inside the opening surface (a control clicked inside a surface that is already open is the
- * invoker of a nested one; a focused button, a keyboard open, is left to bits-ui). A caller's own
+ * a button is a click too) and returns focus to it on close when focus is not already on it (a control
+ * clicked inside a surface that is already open is the invoker of a nested one; a focused button, a
+ * keyboard open, is left to bits-ui). A caller's own
  * `onOpenAutoFocus` / `onCloseAutoFocus` runs first and `preventDefault()` on it keeps the default out.
  */
 
@@ -46,17 +46,12 @@ export function createFocusReturn(): FocusReturn {
 	return {
 		open: (callerHandler) => (event) => {
 			// the control that was just clicked, when focus is NOT on it (a button never takes focus on a mouse
-			// click in WebKit, so focus is on the body, or, in a nested overlay, on a field of the surface below)
-			// and it is not inside the surface that is opening
+			// click in WebKit, so focus is on the body, or, in a nested overlay, on a field of the surface below).
+			// A just-mounted surface cannot hold the earlier click, and bits-ui passes an undispatched event
+			// (no target), so the event is never consulted.
 			const clicked =
 				lastClick && performance.now() - lastClick.at < RECENT_MS ? lastClick.el : null;
-			const surface = event.currentTarget ?? event.target;
-			invoker =
-				clicked &&
-				clicked !== document.activeElement &&
-				!(surface instanceof Node && surface.contains(clicked))
-					? clicked
-					: null;
+			invoker = clicked && clicked !== document.activeElement ? clicked : null;
 			callerHandler?.(event);
 		},
 		close: (callerHandler) => (event) => {
