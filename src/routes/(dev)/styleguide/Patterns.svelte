@@ -1,0 +1,198 @@
+<script lang="ts">
+	/**
+	 * Styleguide "Patterns": the composed pieces the pages are made of (KPI tile, status pill, empty state,
+	 * description list, list rows, linked records, search and status chips, pagination, the action footer), each
+	 * in its states: default, loading, error or empty where it has them. The shell, the dock and the tab bar are
+	 * the fixture at /styleguide/shell; the app frame, section nav and widget grid at /styleguide/layout.
+	 * Static demo content, no API calls; English like the rest of the styleguide.
+	 */
+	import {
+		IdChip,
+		IdentityCell,
+		LinkedRecords,
+		ListRow,
+		Pagination,
+		SearchInput,
+		StatusChips
+	} from '#lib/components/data/index.ts';
+	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import {
+		AppPebble,
+		Button,
+		DescriptionList,
+		EmptyState,
+		StatCard,
+		StatusPill
+	} from '#lib/components/ui/index.ts';
+	import { FileText, Inbox, ShoppingCart, Users } from '#lib/icons/index.ts';
+	import { APP_ICONS } from '#lib/config/nav-icons.ts';
+
+	let search = $state('');
+	let status = $state<string | null>('open');
+	let page = $state(2);
+	let pillValue = $state('pending');
+
+	const statuses = ['active', 'pending', 'overdue', 'closed', 'new'] as const;
+	const pillOptions = [
+		{ value: 'pending', label: 'Pending', variant: 'warning' as const },
+		{ value: 'active', label: 'Active', variant: 'success' as const },
+		{ value: 'closed', label: 'Closed', variant: 'neutral' as const }
+	];
+	const chipOptions = [
+		{ value: 'open', label: 'Open', count: 7 },
+		{ value: 'done', label: 'Done', count: 24 },
+		{ value: 'held', label: 'On hold' }
+	];
+	const details = [
+		{ label: 'Customer', value: 'Sharma Medical Hall' },
+		{ label: 'Order number', value: 'ORD-1042', mono: true },
+		{ label: 'Delivery note', value: null },
+		{
+			label: 'Remarks',
+			value: 'Deliver before noon.\nCall the shop first.',
+			multiline: true,
+			span: 2 as const
+		}
+	];
+	const related = [
+		{ href: '/styleguide?related=lead', label: 'Lead: Sharma Medical Hall', app: 'leads' as const },
+		{ href: '/styleguide?related=stock', label: 'Stock reservation', app: 'stock' as const }
+	];
+</script>
+
+{#snippet row(title: string, note?: string)}
+	<div class="stack stack-tight">
+		<h3 class="h4">{title}</h3>
+		{#if note}<p class="caption text-muted-foreground">{note}</p>{/if}
+	</div>
+{/snippet}
+
+<section
+	aria-labelledby="patterns-heading"
+	class="stack stack-loose rounded-xl border border-border bg-card p-6"
+>
+	<h2 id="patterns-heading" class="h2">Patterns</h2>
+	<p class="body-base text-muted-foreground">
+		The shell, dock and tab bar are the fixture <code>/styleguide/shell</code>; the app frame,
+		section nav and widget grid are <code>/styleguide/layout</code>.
+	</p>
+
+	{@render row('StatCard', 'Default, with a delta, with a status accent, and loading.')}
+	<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+		<StatCard
+			label="Open orders"
+			value="42"
+			timeframe="Right now"
+			icon={ShoppingCart}
+			accent="primary"
+		/>
+		<StatCard
+			label="Sales"
+			value="₹ 8,24,000"
+			timeframe="This month"
+			comparison="vs last month"
+			delta={{ value: 12.5, period: 'vs last month' }}
+			icon={Users}
+		/>
+		<StatCard
+			label="Overdue payments"
+			value="3"
+			timeframe="Today"
+			hint="Customers past their credit days"
+			icon={FileText}
+			accent="danger"
+		/>
+		<StatCard label="Leads" value="0" timeframe="Today" loading />
+	</div>
+
+	{@render row(
+		'StatusPill',
+		'Every status the built-in map knows, then the picker (open it, choose one).'
+	)}
+	<div class="flex flex-wrap items-center gap-3">
+		{#each statuses as s (s)}
+			<StatusPill value={s} />
+		{/each}
+		<StatusPill value={pillValue} options={pillOptions} onChange={(v) => (pillValue = v)} />
+		<StatusPill value="active" options={pillOptions} onChange={() => {}} disabled />
+	</div>
+
+	{@render row('AppPebble', 'The app colours: one pebble per app.')}
+	<div class="flex flex-wrap items-center gap-3">
+		{#each Object.keys(APP_ICONS) as key (key)}
+			<AppPebble
+				app={key as keyof typeof APP_ICONS}
+				icon={APP_ICONS[key as keyof typeof APP_ICONS]}
+				size="md"
+			/>
+		{/each}
+	</div>
+
+	{@render row('EmptyState', 'An icon and a caption, with and without the action.')}
+	<div class="grid gap-4 md:grid-cols-2">
+		<EmptyState icon={Inbox} title="No orders yet" description="Orders you place show up here." />
+		<EmptyState icon={Inbox} title="No matches" description="Try another filter.">
+			{#snippet action()}
+				<Button variant="secondary">Clear filters</Button>
+			{/snippet}
+		</EmptyState>
+	</div>
+
+	{@render row('DescriptionList', 'Plain, monospace, empty (shows the em dash) and multiline.')}
+	<DescriptionList items={details} cols={2} />
+
+	{@render row('IdentityCell and IdChip')}
+	<div class="flex flex-wrap items-center gap-6">
+		<IdentityCell name="Asha Verma" subtitle="Sales manager" size="md" />
+		<IdentityCell name="Ravi Nair" size="sm" />
+		<IdChip value="3f2c9d6e-1b7a-4c3d-9e51-0a8f6d2b7c41" label="Order id" />
+	</div>
+
+	{@render row('ListRow', 'Plain, a link and a button; a long title never pushes the amount out.')}
+	<div class="stack stack-tight">
+		{#each [{ t: 'Sharma Medical Hall and Sons Distributors', s: 'Order 1042', a: '₹ 1,24,000.00' }, { t: 'Gupta Pharma', s: 'Order 1041', a: '₹ 8,250.00' }] as r, i (r.s)}
+			<ListRow
+				href={i === 0 ? '/styleguide?row=1' : undefined}
+				onclick={i === 1 ? () => {} : undefined}
+			>
+				{#snippet leading()}<AppPebble app="orders" icon={APP_ICONS.orders} size="sm" />{/snippet}
+				{#snippet title()}{r.t}{/snippet}
+				{#snippet sub()}{r.s}{/snippet}
+				{#snippet meta()}Due in 5 days{/snippet}
+				{#snippet amount()}{r.a}{/snippet}
+			</ListRow>
+		{/each}
+	</div>
+
+	{@render row('LinkedRecords')}
+	<LinkedRecords items={related} label="Related records" />
+
+	{@render row('SearchInput and StatusChips and Pagination')}
+	<div class="stack stack-tight">
+		<SearchInput
+			value={search}
+			onSearch={(q) => (search = q)}
+			label="Search orders"
+			placeholder="Search orders"
+		/>
+		<StatusChips
+			label="Order status"
+			options={chipOptions}
+			value={status}
+			onChange={(v) => (status = v)}
+		/>
+		<Pagination {page} pageCount={9} onChange={(p) => (page = p)} label="Order pages" />
+	</div>
+
+	{@render row('ActionFooter', 'End-aligned, and spread (a destructive action at the start).')}
+	<div class="stack stack-tight">
+		<ActionFooter>
+			<Button variant="ghost">Cancel</Button>
+			<Button>Save</Button>
+		</ActionFooter>
+		<ActionFooter align="between">
+			<Button variant="destructive">Delete</Button>
+			<Button>Save</Button>
+		</ActionFooter>
+	</div>
+</section>
