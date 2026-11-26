@@ -5,7 +5,6 @@ import { reasonField } from '#lib/api/request-schema.ts';
 import { globalSuspendRequestSchema } from '#lib/features/operator/people/schemas.ts';
 import { suspendTenantRequestSchema } from '#lib/features/operator/tenants/schemas.ts';
 import { deactivateUserRequestSchema } from '#lib/features/users/schemas.ts';
-import { writeOffBatchRequestSchema } from '#lib/features/inventory/schemas.ts';
 
 describe('reasonField', () => {
 	it('is required (with copy) and capped at 500', () => {
@@ -20,8 +19,7 @@ describe('reasonField', () => {
 describe.each([
 	['suspend tenant', suspendTenantRequestSchema],
 	['global suspend person', globalSuspendRequestSchema],
-	['deactivate user', deactivateUserRequestSchema],
-	['write off batch', writeOffBatchRequestSchema]
+	['deactivate user', deactivateUserRequestSchema]
 ])('%s request', (_name, schema) => {
 	it('takes exactly the shared reason rule and nothing else', () => {
 		expect(schema.safeParse({ reason: 'Policy violation' }).success).toBe(true);

@@ -88,7 +88,7 @@ export const UNVALIDATED_PATHS: readonly RegExp[] = [
 	/^\/api\/v1\/crm\//, // leads: Tasks 16-19
 	/^\/api\/v1\/orders(\/|$)/, // orders: Tasks 20-23
 	/^\/api\/v1\/dispatch\//, // dispatch: Tasks 20-23
-	/^\/api\/v1\/inventory\//, // inventory: Tasks 24-26
+	/^\/api\/v1\/inventory\/products\/[^/]+\/movements$/, // the product-wide ledger, C-5 (not served yet)
 	/^\/api\/v1\/platform\/persons$/ // operator people email lookup: Task 28
 ];
 

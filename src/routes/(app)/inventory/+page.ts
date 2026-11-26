@@ -1,6 +1,5 @@
-/**
- * No prefetch on the inventory index — the list is filter-aware and
- * skeleton-driven. SSR-loading 50 rows on every navigation would cost
- * time + memory for marginal gain over the skeleton-then-pop pattern.
- */
-export const prerender = false;
+import { redirect } from '@sveltejs/kit';
+import type { PageLoad } from './$types';
+
+/** `/inventory` is the medicines list of the app. */
+export const load: PageLoad = () => redirect(307, '/inventory/medicines');

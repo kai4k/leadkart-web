@@ -1,267 +1,182 @@
 /**
- * Inventory schemas (CRM module 3, per
- * `docs/superpowers/specs/2026-05-23-crm-modules-contracts.md`).
+ * Inventory as Go sends it: the generated contract (`/inventory/products`, `/batches`, movements, the company's GST
+ * rates and drug schedule classes). Nothing here restates a generated shape; a form schema extends the request
+ * schema with our messages and the one change a person makes (money typed in rupees).
  *
- * Backend lives at /v1/inventory. All responses are Zod-parsed at the
- * gateway boundary (`parseResponse` in api.ts).
- *
- * IDs are `z.string()` (not `.uuid()`) per the rest of the codebase —
- * test fixtures and the server use canonical UUIDs but Zod's strict
- * uuid() rejects all-zero sentinels.
+ * A product has no price list and no product types in Go: its rate is the company GST entry it names (`gst_rate_id`),
+ * and its HSN code, SKU, dosage form and pack size are fixed once it is made.
  */
 import { z } from 'zod';
+import { requiredText } from '#lib/api/request-schema.ts';
+import type { CursorParams } from '#lib/api/pagination.ts';
 import {
-	CompanyGstRateDto,
+	BatchDto,
+	CompanyScheduleClassesDto,
+	FefoBatchesResponse,
+	ListBatchesResponse,
 	ListCompanyGstRatesResponse,
-	ListProductCategoriesResponse
+	ListMovementsResponse,
+	ListProductCategoriesResponse,
+	ListProductsResponse,
+	MovementDto,
+	ProductDto,
+	type AddBatchRequest,
+	type CompanyGstRateDto,
+	type CreateProductRequest,
+	type LogMovementRequest,
+	type UpdateProductRequest
 } from '#lib/api/generated/index.ts';
-import { reasonField } from '#lib/api/request-schema.ts';
+import { parseExpiryMonth } from './expiry-month';
 
-// ── Classification enums ─────────────────────────────────────────────
+// ── Records ─────────────────────────────────────────────────────────
 
-/** Therapeutic area — open list at server (Combobox typeahead). */
-export const productCategorySchema = z.string().min(1).max(100);
+export const productSchema = ProductDto;
+export type Product = z.output<typeof productSchema>;
 
-/** Physical form — open list at server (Combobox typeahead). */
-export const productTypeSchema = z.string().min(1).max(100);
+export const batchSchema = BatchDto;
+export type Batch = z.output<typeof batchSchema>;
 
-export const drugScheduleSchema = z.enum([
-	'otc',
-	'schedule_h',
-	'schedule_h1',
-	'schedule_x',
-	'schedule_c',
-	'not_applicable'
-]);
-export type DrugSchedule = z.output<typeof drugScheduleSchema>;
+export const movementSchema = MovementDto;
+export type Movement = z.output<typeof movementSchema>;
+export type MovementType = Movement['type'];
 
-export const stockMovementReasonSchema = z.enum([
-	'inward',
-	'sale',
-	'sale_cancelled',
-	'damage',
-	'expired',
-	'transfer_in',
-	'transfer_out',
-	'correction',
-	'opening_balance'
-]);
-export type StockMovementReason = z.output<typeof stockMovementReasonSchema>;
+export const listProductsResponseSchema = ListProductsResponse;
+export const listBatchesResponseSchema = ListBatchesResponse;
+export const fefoBatchesResponseSchema = FefoBatchesResponse;
+export const listMovementsResponseSchema = ListMovementsResponse;
 
-export const stockMovementReferenceKindSchema = z.enum([
-	'order',
-	'dispatch',
-	'manual',
-	'batch_inward'
-]);
-export type StockMovementReferenceKind = z.output<typeof stockMovementReferenceKindSchema>;
-
-// ── HSN code regex (4-8 digits, GST canonical) ───────────────────────
-
-export const hsnCodeSchema = z.string().regex(/^[0-9]{4,8}$/, 'form.errors.hsnInvalid');
-
-// ── Product DTO ──────────────────────────────────────────────────────
-
-export const productDtoSchema = z.object({
-	id: z.string(),
-	tenant_id: z.string(),
-
-	// Identity
-	brand_name: z.string().min(1).max(200),
-	generic_name: z.string().max(500).default(''),
-	composition: z.string().max(1000).nullable().optional(),
-	manufacturer_name: z.string().max(200).default(''),
-	manufacturing_license_no: z.string().max(100).nullable().optional(),
-
-	// Classification
-	product_category: z.string(),
-	drug_schedule: drugScheduleSchema,
-
-	// Commercial
-	pack_size: z.string().max(50).default(''),
-	pack_type: z.string().max(50).default(''),
-	units_per_pack: z.number().int().min(1).default(1),
-	mrp: z.number().min(0),
-	purchase_rate: z.number().min(0),
-	sale_rate: z.number().min(0),
-	gst_percentage: z.number().min(0).max(100),
-	hsn_code: z.string(),
-
-	// Regulatory
-	storage_condition: z.string().max(200).nullable().optional(),
-	shelf_life_months: z.number().int().min(1),
-
-	// Type-varying attributes
-	attributes: z.record(z.string(), z.unknown()).nullable().optional(),
-
-	// Stock aggregate (server-computed)
-	total_quantity_available: z.number().int().min(0).default(0),
-	total_quantity_reserved: z.number().int().min(0).default(0),
-	earliest_expiry_at: z.string().nullable().optional(),
-
-	is_active: z.boolean(),
-	created_at: z.string(),
-	updated_at: z.string()
-});
-export type ProductDto = z.output<typeof productDtoSchema>;
-
-// ── Batch DTO ────────────────────────────────────────────────────────
-
-export const batchDtoSchema = z.object({
-	id: z.string(),
-	product_id: z.string(),
-	batch_number: z.string().min(1).max(100),
-	manufactured_at: z.string(),
-	expires_at: z.string(),
-	quantity_received: z.number().int().min(0),
-	quantity_available: z.number().int().min(0),
-	quantity_reserved: z.number().int().min(0),
-	purchase_rate: z.number().min(0),
-	gst_percentage: z.number().min(0),
-	inward_date: z.string(),
-	supplier_name: z.string().max(200).nullable().optional(),
-	supplier_invoice_no: z.string().max(100).nullable().optional(),
-	is_quarantined: z.boolean(),
-	is_written_off: z.boolean(),
-	write_off_reason: z.string().nullable().optional()
-});
-export type BatchDto = z.output<typeof batchDtoSchema>;
-
-// ── Stock movement DTO ───────────────────────────────────────────────
-
-export const stockMovementDtoSchema = z.object({
-	id: z.string(),
-	product_id: z.string(),
-	batch_id: z.string(),
-	delta: z.number().int(),
-	reason: stockMovementReasonSchema,
-	balance_after: z.number().int().min(0),
-	reference_kind: stockMovementReferenceKindSchema.optional(),
-	reference_id: z.string().nullable().optional(),
-	note: z.string().max(1000).nullable().optional(),
-	occurred_at: z.string(),
-	recorded_by_membership_id: z.string()
-});
-export type StockMovementDto = z.output<typeof stockMovementDtoSchema>;
-
-// ── List envelopes ───────────────────────────────────────────────────
-
-export const listProductsResponseSchema = z.object({
-	items: z.array(productDtoSchema),
+/**
+ * A line of the product-wide ledger: the batch line plus the number of its batch, so a line names its batch without
+ * a lookup. TODO(go-contract: C-5): drafted in contract-requests.md; Go serves only the ledger of one batch today.
+ */
+const productMovementSchema = movementSchema.extend({ batch_number: z.string().min(1) });
+export type ProductMovement = z.output<typeof productMovementSchema>;
+export const listProductMovementsResponseSchema = z.object({
+	items: z.array(productMovementSchema),
 	has_more: z.boolean(),
-	next_cursor: z.string().nullable().optional(),
-	total_count: z.number().int().nullable().optional()
+	next_cursor: z.string().optional()
 });
-export type ListProductsResponse = z.output<typeof listProductsResponseSchema>;
 
-export const listBatchesResponseSchema = z.object({
-	items: z.array(batchDtoSchema),
-	has_more: z.boolean(),
-	next_cursor: z.string().nullable().optional()
-});
-export type ListBatchesResponse = z.output<typeof listBatchesResponseSchema>;
-
-export const listStockMovementsResponseSchema = z.object({
-	items: z.array(stockMovementDtoSchema),
-	has_more: z.boolean(),
-	next_cursor: z.string().nullable().optional()
-});
-export type ListStockMovementsResponse = z.output<typeof listStockMovementsResponseSchema>;
-
-// ── Create / Update product ──────────────────────────────────────────
-
-export const createProductRequestSchema = z
-	.object({
-		brand_name: z.string().min(1, 'form.required').max(200),
-		generic_name: z.string().max(500).optional(),
-		composition: z.string().max(1000).optional(),
-		manufacturer_name: z.string().max(200).optional(),
-		manufacturing_license_no: z.string().max(100).optional(),
-
-		product_category: z.string().min(1, 'form.required').max(100),
-		drug_schedule: drugScheduleSchema,
-
-		pack_size: z.string().max(50).optional(),
-		pack_type: z.string().max(50).optional(),
-		units_per_pack: z.number().int().min(1),
-		mrp: z.number().min(0),
-		purchase_rate: z.number().min(0),
-		sale_rate: z.number().min(0),
-		gst_percentage: z.number().min(0).max(100),
-		hsn_code: hsnCodeSchema,
-
-		storage_condition: z.string().max(200).optional(),
-		shelf_life_months: z.number().int().min(1),
-		attributes: z.record(z.string(), z.unknown()).optional()
-	})
-	.strict();
-export type CreateProductRequest = z.output<typeof createProductRequestSchema>;
-
-export const updateProductRequestSchema = createProductRequestSchema.partial().strict();
-export type UpdateProductRequest = z.output<typeof updateProductRequestSchema>;
-
-// ── Create batch ─────────────────────────────────────────────────────
-
-export const createBatchRequestSchema = z
-	.object({
-		batch_number: z.string().min(1, 'form.required').max(100),
-		manufactured_at: z.string().min(1, 'form.required'),
-		expires_at: z.string().min(1, 'form.required'),
-		quantity_received: z.number().int('form.errors.wholeNumber').min(1, 'form.errors.atLeastOne'),
-		purchase_rate: z.number().min(0),
-		gst_percentage: z.number().min(0).max(100).optional(),
-		inward_date: z.string().optional(),
-		supplier_name: z.string().max(200).optional(),
-		supplier_invoice_no: z.string().max(100).optional()
-	})
-	.strict()
-	.refine((v) => new Date(v.manufactured_at) < new Date(v.expires_at), {
-		message: 'form.errors.expiryAfterManufacture',
-		path: ['expires_at']
-	});
-export type CreateBatchRequest = z.output<typeof createBatchRequestSchema>;
-
-export const writeOffBatchRequestSchema = z
-	.object({
-		reason: reasonField
-	})
-	.strict();
-export type WriteOffBatchRequest = z.output<typeof writeOffBatchRequestSchema>;
-
-// ── Create stock movement (manual correction / adjust) ───────────────
-
-export const createMovementRequestSchema = z
-	.object({
-		batch_id: z.string().optional(),
-		delta: z
-			.number()
-			.int('form.errors.wholeNumber')
-			.refine((v) => v !== 0, 'form.errors.notZero'),
-		reason: stockMovementReasonSchema,
-		note: z.string().max(1000).optional()
-	})
-	.strict();
-export type CreateMovementRequest = z.output<typeof createMovementRequestSchema>;
-
-// ── Reference data ───────────────────────────────────────────────────
-
-/** Go's `GET /inventory/product-categories`: `{ items: [{ category }] }`. */
+/** What Go's `GET /inventory/product-categories` answers: `{ items: [{ category }] }`. */
 export const productCategoriesResponseSchema = ListProductCategoriesResponse;
 
-/** What the forms and filters read: the category names. The gateway maps the wire shape to this. */
-export interface ReferenceListResponse {
-	items: string[];
+/** One entry of the company's own GST list; a product sends the entry's `id` as `gst_rate_id`. */
+export type GstRate = z.output<typeof CompanyGstRateDto>;
+export const listGstRatesResponseSchema = ListCompanyGstRatesResponse;
+
+/** The company's drug schedule classes and the mode of the field (`off` hides it, `required` demands it). */
+export const scheduleClassesSchema = CompanyScheduleClassesDto;
+export type ScheduleClasses = z.output<typeof scheduleClassesSchema>;
+
+// ── List queries ────────────────────────────────────────────────────
+
+type ProductStatus = 'active' | 'inactive' | 'all';
+
+/** The filters Go's `GET /inventory/products` reads; the order is fixed (newest first), there is no `sort`. */
+export interface ListProductsParams extends CursorParams {
+	status?: ProductStatus;
+	search?: string;
+	category?: string;
+	dosage_form?: string;
+	manufacturer?: string;
+	low_stock?: boolean;
+	expiring_within_days?: number;
 }
 
-/** One entry of the company's own GST list (`GET /company/gst-rates`); a product sends the entry's `id` as `gst_rate_id`. */
-export const gstRateSchema = CompanyGstRateDto;
-export type GstRate = z.output<typeof gstRateSchema>;
+// ── Forms ───────────────────────────────────────────────────────────
 
-export const listGstRatesResponseSchema = ListCompanyGstRatesResponse;
-export type ListGstRatesResponse = z.output<typeof listGstRatesResponseSchema>;
+/** Go: HSN is 4, 6 or 8 digits. */
+const hsnField = z
+	.string()
+	.trim()
+	.regex(/^([0-9]{4}|[0-9]{6}|[0-9]{8})$/, 'form.errors.hsnInvalid');
 
-export const computedPricesResponseSchema = z.object({
-	purchase_rate_with_gst: z.number().min(0),
-	sale_rate_with_gst: z.number().min(0)
+/** A text a person may leave blank: the form holds a string, blank means none. */
+const optionalText = (max: number) => z.string().trim().max(max, 'form.tooLong');
+
+/** The largest amount a form takes, in rupees (Go's paise column is a bigint; this keeps a typo out). */
+const MAX_RUPEES = 10_000_000;
+/** Go's int32 columns: `reorder_level` and quantities. */
+const MAX_COUNT = 2_147_483_647;
+const MAX_ALERT_DAYS = 36_500;
+
+const rupees = z.number().min(0, 'form.errors.notNegative').max(MAX_RUPEES).optional();
+const wholeCount = (max: number) =>
+	z
+		.number('form.errors.wholeNumber')
+		.int('form.errors.wholeNumber')
+		.min(0, 'form.errors.notNegative')
+		.max(max);
+
+/** The fields a product's form shares, create and edit. The rate is typed in rupees (`default_sale_rupees`). */
+const productFormFields = {
+	name: requiredText(200),
+	gst_rate_id: z.string().min(1, 'form.required'),
+	manufacturer: optionalText(200),
+	generic_name: optionalText(200),
+	composition: optionalText(1000),
+	storage_condition: optionalText(200),
+	default_sale_rupees: rupees,
+	drug_schedule: z.string(),
+	product_category: optionalText(64),
+	reorder_level: wholeCount(MAX_COUNT),
+	expiry_alert_threshold_days: wholeCount(MAX_ALERT_DAYS)
+};
+
+/** A new product: the form's values (what a person types) before they become Go's `CreateProductRequest`. */
+export const createProductFormSchema = z.object({
+	sku: requiredText(64),
+	dosage_form: requiredText(50),
+	pack_size: requiredText(100),
+	hsn_code: hsnField,
+	...productFormFields
 });
-export type ComputedPricesResponse = z.output<typeof computedPricesResponseSchema>;
+export type CreateProductForm = z.output<typeof createProductFormSchema>;
+
+/** Edit: SKU, dosage form, pack size and HSN code are fixed once a product exists (Go's `UpdateProductRequest`). */
+export const updateProductFormSchema = z.object(productFormFields);
+export type UpdateProductForm = z.output<typeof updateProductFormSchema>;
+
+export type CreateProductBody = z.input<typeof CreateProductRequest>;
+export type UpdateProductBody = z.input<typeof UpdateProductRequest>;
+
+/** The batch's printed expiry as a person types it (`03/2027`); `parseExpiryMonth` turns it into Go's `YYYY-MM`. */
+export const addBatchFormSchema = z.object({
+	batch_number: requiredText(100),
+	manufacture_date: z.string().min(1, 'form.required'),
+	expiry_month: z
+		.string()
+		.min(1, 'form.required')
+		.refine((v) => parseExpiryMonth(v) !== undefined, 'form.errors.expiryMonthInvalid'),
+	manufacturer_name: requiredText(200),
+	manufacturing_licence_number: requiredText(100),
+	mrp_rupees: z.number('form.required').positive('form.errors.amountPositive').max(MAX_RUPEES),
+	purchase_rupees: z.number('form.required').positive('form.errors.amountPositive').max(MAX_RUPEES),
+	initial_quantity: wholeCount(MAX_COUNT).optional()
+});
+export type AddBatchForm = z.output<typeof addBatchFormSchema>;
+export type AddBatchBody = z.input<typeof AddBatchRequest>;
+
+/** The movements a person may log by hand: the order saga's `reservation` and `release`, and `adjustment` (no direction in Go), are not offered. */
+const LOGGABLE_MOVEMENTS = [
+	'inbound',
+	'outbound',
+	'quarantine',
+	'release_quarantine',
+	'write_off',
+	'return_to_maker'
+] as const satisfies readonly MovementType[];
+export type LoggableMovement = (typeof LOGGABLE_MOVEMENTS)[number];
+
+export const logMovementFormSchema = z.object({
+	type: z.enum(LOGGABLE_MOVEMENTS, 'form.required'),
+	quantity: z
+		.number('form.required')
+		.int('form.errors.wholeNumber')
+		.min(1, 'form.errors.atLeastOne')
+		.max(MAX_COUNT),
+	reason: requiredText(500, 'form.errors.reasonRequired'),
+	source_reference: optionalText(200)
+});
+export type LogMovementForm = z.output<typeof logMovementFormSchema>;
+export type LogMovementBody = z.input<typeof LogMovementRequest>;

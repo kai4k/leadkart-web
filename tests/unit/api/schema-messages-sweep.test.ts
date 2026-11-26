@@ -22,10 +22,9 @@ import {
 	reviseQuotationRequestSchema
 } from '#lib/features/orders/schemas.ts';
 import {
-	createBatchRequestSchema,
-	createMovementRequestSchema,
-	createProductRequestSchema,
-	writeOffBatchRequestSchema
+	addBatchFormSchema,
+	createProductFormSchema,
+	logMovementFormSchema
 } from '#lib/features/inventory/schemas.ts';
 import { createRoleRequestSchema, updateRoleRequestSchema } from '#lib/features/roles/schemas.ts';
 import { updateTenantProfileSchema } from '#lib/features/tenant/schemas.ts';
@@ -192,35 +191,29 @@ const cases: [string, z.ZodType, Record<string, unknown>[]][] = [
 	['bulkOrderAction', bulkOrderActionRequestSchema, [{ ids: [], action: 'cancel' }]],
 	[
 		'createProduct',
-		createProductRequestSchema,
+		createProductFormSchema,
 		[
-			{ brand_name: '', product_category: '', product_type: '', hsn_code: '12' },
-			{ brand_name: long(300), mrp: -1, units_per_pack: 0, shelf_life_months: 0, hsn_code: 'abc' }
+			{ sku: '', name: '', gst_rate_id: '', hsn_code: '12', reorder_level: -1 },
+			{ name: long(300), hsn_code: 'abc', reorder_level: 1.5, default_sale_rupees: -1 }
 		]
 	],
 	[
-		'createBatch',
-		createBatchRequestSchema,
+		'addBatch',
+		addBatchFormSchema,
 		[
-			{ batch_number: '', manufactured_at: '', expires_at: '', quantity_received: 0 },
-			{
-				batch_number: 'b',
-				manufactured_at: '2026-02-01',
-				expires_at: '2026-01-01',
-				quantity_received: 1.5,
-				purchase_rate: 1
-			},
-			{
-				batch_number: 'b',
-				manufactured_at: '2026-02-01',
-				expires_at: '2026-01-01',
-				quantity_received: 1,
-				purchase_rate: -1
-			}
+			{ batch_number: '', manufacture_date: '', expiry_month: '', mrp_rupees: 0 },
+			{ batch_number: 'b', expiry_month: '13/2027', mrp_rupees: 1, purchase_rupees: -1 },
+			{ batch_number: 'b', expiry_month: '03/2027', initial_quantity: 1.5 }
 		]
 	],
-	['writeOffBatch', writeOffBatchRequestSchema, [{ reason: '' }, { reason: long(600) }]],
-	['createMovement', createMovementRequestSchema, [{ delta: 0, reason: 'nope' }, { delta: 1.5 }]],
+	[
+		'logMovement',
+		logMovementFormSchema,
+		[
+			{ quantity: 0, reason: '' },
+			{ quantity: 1.5, type: 'x' }
+		]
+	],
 	['suspendTenant', suspendTenantRequestSchema, [{ reason: '' }]],
 	['globalSuspend', globalSuspendRequestSchema, [{ reason: '' }, { reason: long(600) }]]
 ];

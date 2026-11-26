@@ -74,9 +74,9 @@ for (const vp of VIEWPORTS) {
 				mocks: [
 					{
 						method: 'GET',
-						path: '/api/v1/inventory/products', // unvalidated until Tasks 24-26
+						path: '/api/v1/inventory/products',
 						status: 200,
-						body: { products: [], next_cursor: null }
+						body: { items: [], has_more: false }
 					}
 				]
 			});

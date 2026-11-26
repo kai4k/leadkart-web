@@ -431,6 +431,6 @@ const EXPECTED_UNVALIDATED: string[] = [
 	String.raw`^\/api\/v1\/crm\/`,
 	String.raw`^\/api\/v1\/orders(\/|$)`,
 	String.raw`^\/api\/v1\/dispatch\/`,
-	String.raw`^\/api\/v1\/inventory\/`,
+	String.raw`^\/api\/v1\/inventory\/products\/[^/]+\/movements$`,
 	String.raw`^\/api\/v1\/platform\/persons$`
 ];

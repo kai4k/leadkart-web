@@ -1,9 +1,5 @@
 {
 	"rawElements": [
-		"src/lib/features/inventory/components/AddBatchDrawer.svelte",
-		"src/lib/features/inventory/components/AdjustStockDialog.svelte",
-		"src/lib/features/inventory/components/BatchesList.svelte",
-		"src/lib/features/inventory/components/WriteOffBatchDialog.svelte",
 		"src/lib/features/leads/components/EditLeadDrawer.svelte",
 		"src/lib/features/leads/components/LeadsTable.svelte",
 		"src/lib/features/leads/components/LogCallDialog.svelte",
@@ -14,22 +10,12 @@
 	],
 	"drawer": [
 		"src/lib/components/data/BulkUploadDrawer.svelte",
-		"src/lib/features/inventory/components/AddBatchDrawer.svelte",
-		"src/lib/features/inventory/components/CreateProductDrawer.svelte",
-		"src/lib/features/inventory/components/EditProductDrawer.svelte",
 		"src/lib/features/leads/components/EditLeadDrawer.svelte",
 		"src/lib/features/orders/components/ReviseQuotationDrawer.svelte"
 	],
-	"legacyDataTable": [
-		"src/lib/features/inventory/components/ProductsList.svelte",
-		"src/lib/features/orders/components/OrdersList.svelte"
-	],
+	"legacyDataTable": ["src/lib/features/orders/components/OrdersList.svelte"],
 	"counts": {
 		"rawElements": {
-			"src/lib/features/inventory/components/AddBatchDrawer.svelte": 2,
-			"src/lib/features/inventory/components/AdjustStockDialog.svelte": 2,
-			"src/lib/features/inventory/components/BatchesList.svelte": 1,
-			"src/lib/features/inventory/components/WriteOffBatchDialog.svelte": 1,
 			"src/lib/features/leads/components/EditLeadDrawer.svelte": 1,
 			"src/lib/features/leads/components/LeadsTable.svelte": 3,
 			"src/lib/features/leads/components/LogCallDialog.svelte": 2,
@@ -40,26 +26,15 @@
 		},
 		"drawer": {
 			"src/lib/components/data/BulkUploadDrawer.svelte": 1,
-			"src/lib/features/inventory/components/AddBatchDrawer.svelte": 1,
-			"src/lib/features/inventory/components/CreateProductDrawer.svelte": 1,
-			"src/lib/features/inventory/components/EditProductDrawer.svelte": 1,
 			"src/lib/features/leads/components/EditLeadDrawer.svelte": 1,
 			"src/lib/features/orders/components/ReviseQuotationDrawer.svelte": 1
 		},
 		"legacyDataTable": {
-			"src/lib/features/inventory/components/ProductsList.svelte": 2,
 			"src/lib/features/orders/components/OrdersList.svelte": 2
 		}
 	},
 	"notes": {
 		"src/lib/components/data/BulkUploadDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/AddBatchDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/AdjustStockDialog.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/BatchesList.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/CreateProductDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/EditProductDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/ProductsList.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
-		"src/lib/features/inventory/components/WriteOffBatchDialog.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
 		"src/lib/features/leads/components/EditLeadDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
 		"src/lib/features/leads/components/LeadsTable.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",
 		"src/lib/features/leads/components/LogCallDialog.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)",

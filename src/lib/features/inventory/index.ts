@@ -1,9 +1,6 @@
 /**
- * Inventory feature barrel — pharma product master, batches, stock
- * movements, FEFO ordering. See BRD `Inventory` module + ADR 0038.
+ * Stock feature barrel: the medicine catalogue, its batches (FEFO) and the stock ledger, on Go's `/inventory`
+ * routes. The pages import the app component; everything else is reached through the gateway files.
  */
-export * from './api';
-export * from './schemas';
-export * from './view-models';
-export { default as ProductsList } from './components/ProductsList.svelte';
-export { default as ProductDetail } from './components/ProductDetail.svelte';
+export { STOCK_VIEWS, type StockView } from './view-models';
+export { default as StockApp } from './components/StockApp.svelte';

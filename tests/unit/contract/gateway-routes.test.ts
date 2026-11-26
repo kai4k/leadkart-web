@@ -10,7 +10,7 @@ import { findEndpoint, normalizePath, segmentsMatch } from '../../e2e/helpers/co
  * contract debt: each is pinned here with the task that re-contracts it, so a
  * NEW unknown path fails the build and a fixed one cannot linger on the list.
  * ONE mechanism: a pin is a pattern that matches exactly the paths it names (per path, or one
- * per whole area where the area is not yet itemised: crm, inventory). A pin that ends in
+ * per whole area where the area is not yet itemised: crm). A pin that ends in
  * `(\/|$)` would swallow every path under it, so none is allowed for an area itemised below.
  */
 const KNOWN_DEBT: ReadonlyArray<{ pattern: RegExp; task: string }> = [
@@ -50,23 +50,11 @@ const KNOWN_DEBT: ReadonlyArray<{ pattern: RegExp; task: string }> = [
 	{ pattern: /^\/api\/v1\/orders\/\{\}\/complete$/, task: 'Tasks 20-23 (orders: complete)' },
 	{ pattern: /^\/api\/v1\/orders\/\{\}\/cancel$/, task: 'Tasks 20-23 (orders: cancel)' },
 	{ pattern: /^\/api\/v1\/orders\/bulk-action$/, task: 'Tasks 20-23 (orders: bulk action)' },
-	// Inventory: only what Go does not serve. One pin per path (the products and batches CRUD routes are real; bulk
-	// action and bulk upload are gone from the web, Go has neither).
-	{
-		pattern: /^\/api\/v1\/inventory\/batches\/\{\}\/write-off$/,
-		task: 'Tasks 24-26 (inventory: write-off)'
-	},
-	{
-		pattern: /^\/api\/v1\/inventory\/batches\/\{\}\/quarantine$/,
-		task: 'Tasks 24-26 (inventory: quarantine)'
-	},
+	// Inventory: the one path Go does not serve yet (write-off and quarantine are movement types of a batch, computed
+	// prices are gone): the product-wide ledger, `TODO(go-contract: C-5)`, drafted in contract-requests.md.
 	{
 		pattern: /^\/api\/v1\/inventory\/products\/\{\}\/movements(\?.*)?$/,
-		task: 'Tasks 24-26 (inventory: stock movements)'
-	},
-	{
-		pattern: /^\/api\/v1\/inventory\/products\/\{\}\/computed-prices$/,
-		task: 'Tasks 24-26 (inventory: computed prices)'
+		task: 'Lane C2 (inventory: product-wide ledger, C-5)'
 	}
 ];
 

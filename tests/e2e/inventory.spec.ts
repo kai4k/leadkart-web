@@ -1,797 +1,568 @@
-import { expect, test } from './helpers/test';
-import { resetMock, registerMock, registerMocks } from './helpers/mock';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from './helpers/test';
+import { listMockCalls, registerMocks, resetMock, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
+import { settleForScan } from './helpers/settle';
+import { FIT_SCREENS } from './helpers/screens';
+import {
+	ACTOR_ID,
+	EMPTY_STOCK_PAGE,
+	GST_12_ID,
+	SCHEDULE_H_ID,
+	STOCK_MANAGE,
+	STOCK_READ,
+	stockBatch,
+	stockId,
+	stockMovement,
+	stockProduct
+} from './helpers/stock-fixtures';
 
 /**
- * Inventory module e2e (per crm-modules-contracts.md, BRD-aligned rev 2).
+ * Stock (/inventory/{view}/{id?}): Go's keyset product list with the views as Go filters, one medicine beside the list
+ * with its batches in FEFO order and its ledger, and the writes (create, edit, make inactive, add a batch, change a
+ * batch's stock). Every fixture is a Go contract answer except the product-wide ledger (C-5, drafted, not served yet).
  *
- * Owns: Products + Batches + StockMovements + reference data.
- * RFC-4122 UUIDs throughout. Mock-server matches on pathname only;
- * last fixture wins.
+ *   Views:   Medicines `status=active`, Running low `low_stock=true`, Expiring soon `expiring_within_days=90`, Inactive
+ *   Gate:    without `inventory.catalog.manage` / `inventory.stock.manage` no write is offered
+ *   Fit:     no scroll of the screen from 1280 x 585 up
  */
 
-const PRODUCT_IN_ID = '00000000-0000-4000-8000-00000000a001';
-const PRODUCT_LOW_ID = '00000000-0000-4000-8000-00000000a002';
-const PRODUCT_EXPIRING_ID = '00000000-0000-4000-8000-00000000a003';
-const PRODUCT_NEW_ID = '00000000-0000-4000-8000-00000000a0bb';
-const BATCH_ID = '00000000-0000-4000-8000-00000000b001';
-const MOVEMENT_ID = '00000000-0000-4000-8000-00000000c001';
+const P1 = 1;
+const B1 = 11;
+const NAV = 'Stock views';
 
-const INVENTORY_PERMISSIONS = [
-	'tenant.admin',
-	'crm.inventory.view',
-	'crm.inventory.create',
-	'crm.inventory.update',
-	'crm.inventory.delete',
-	'crm.inventory.adjust_stock'
+const GST = {
+	policy_version: 3,
+	items: [
+		{
+			id: GST_12_ID,
+			rate_bps: 1200,
+			label: '12%',
+			confirmed_by: 'Asha Rao',
+			confirmed_on: '2026-04-01',
+			active: true
+		}
+	]
+};
+const SCHEDULES = {
+	policy_version: 3,
+	mode: 'optional',
+	items: [{ id: SCHEDULE_H_ID, label: 'Schedule H', active: true }]
+};
+const CATEGORIES = { items: [{ category: 'Analgesic' }, { category: 'Antibiotic' }] };
+
+const listOf = (...items: unknown[]) => ({ items, has_more: false });
+
+async function open(page: Page, path: string, permissions = STOCK_MANAGE) {
+	await signInAsTier(page, { tier: 'tenant-user', permissions });
+	await page.goto(path);
+	await page.waitForSelector('html[data-hydrated="true"]');
+}
+
+const productMocks = (n = P1, over: Record<string, unknown> = {}): MockFixture[] => [
+	{
+		method: 'GET',
+		path: `/api/v1/inventory/products/${stockId(n)}`,
+		status: 200,
+		body: stockProduct(n, over)
+	},
+	{
+		method: 'GET',
+		path: `/api/v1/inventory/products/${stockId(n)}/fefo-batches`,
+		status: 200,
+		body: { items: [stockBatch(B1, n)] }
+	}
 ];
 
-const NOW_DATE = new Date();
-const SOON = new Date(NOW_DATE.getTime() + 15 * 24 * 60 * 60 * 1000); // 15d
-const LATER = new Date(NOW_DATE.getTime() + 730 * 24 * 60 * 60 * 1000); // 2y
+test.describe('Stock: the list and its views', () => {
+	test.beforeEach(async () => resetMock());
 
-function makeProduct(over: Record<string, unknown> = {}) {
-	return {
-		id: PRODUCT_IN_ID,
-		tenant_id: TEST_TENANT_ID,
-		brand_name: 'Crocin Advance',
-		generic_name: 'Paracetamol 500mg',
-		composition: 'Paracetamol IP 500mg',
-		manufacturer_name: 'GSK Pharmaceuticals',
-		manufacturing_license_no: 'KA/27/A/1234',
-		product_category: 'Pain relief',
-		drug_schedule: 'otc',
-		pack_size: '10x10',
-		pack_type: 'Strip',
-		units_per_pack: 10,
-		mrp: 50,
-		purchase_rate: 30,
-		sale_rate: 45,
-		gst_percentage: 12,
-		hsn_code: '30049099',
-		storage_condition: 'Store below 25°C',
-		shelf_life_months: 36,
-		total_quantity_available: 200,
-		total_quantity_reserved: 10,
-		earliest_expiry_at: LATER.toISOString(),
-		is_active: true,
-		created_at: '2026-01-01T00:00:00Z',
-		updated_at: '2026-01-01T00:00:00Z',
-		...over
-	};
-}
-
-function makeBatch(over: Record<string, unknown> = {}) {
-	return {
-		id: BATCH_ID,
-		product_id: PRODUCT_IN_ID,
-		batch_number: 'BATCH-ABC',
-		manufactured_at: '2026-01-01',
-		expires_at: '2028-01-01',
-		quantity_received: 100,
-		quantity_available: 90,
-		quantity_reserved: 10,
-		purchase_rate: 30,
-		gst_percentage: 12,
-		inward_date: '2026-01-01',
-		supplier_name: 'Acme Supplies',
-		supplier_invoice_no: 'INV-001',
-		is_quarantined: false,
-		is_written_off: false,
-		...over
-	};
-}
-
-function makeMovement(over: Record<string, unknown> = {}) {
-	return {
-		id: MOVEMENT_ID,
-		product_id: PRODUCT_IN_ID,
-		batch_id: BATCH_ID,
-		delta: 10,
-		reason: 'inward',
-		balance_after: 90,
-		reference_kind: 'batch_inward',
-		reference_id: null,
-		note: 'Initial inward',
-		occurred_at: '2026-05-20T10:00:00Z',
-		recorded_by_membership_id: TEST_MEMBERSHIP_ID,
-		...over
-	};
-}
-
-const productIn = makeProduct({});
-const productLow = makeProduct({
-	id: PRODUCT_LOW_ID,
-	brand_name: 'Augmentin 625',
-	generic_name: 'Amoxycillin + Clavulanic acid',
-	drug_schedule: 'schedule_h',
-	total_quantity_available: 5,
-	earliest_expiry_at: LATER.toISOString()
-});
-const productExpiring = makeProduct({
-	id: PRODUCT_EXPIRING_ID,
-	brand_name: 'Calpol 250',
-	generic_name: 'Paracetamol 250mg',
-	drug_schedule: 'otc',
-	total_quantity_available: 50,
-	earliest_expiry_at: SOON.toISOString()
-});
-
-// Go's `GET /inventory/product-categories`: `{ items: [{ category }] }`. Go has no product types
-// and no category GST defaults, so there is nothing more to register.
-const REF_CATEGORIES = {
-	items: ['Pain relief', 'Ortho', 'Gynaecology', 'Diabetic'].map((category) => ({ category }))
-};
-
-function registerReferenceData() {
-	return registerMocks([
-		{
-			method: 'GET',
-			path: '/api/v1/inventory/product-categories',
-			status: 200,
-			body: REF_CATEGORIES
-		}
-	]);
-}
-
-test.describe('Inventory — discovery + empty state', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-		await registerReferenceData();
-	});
-
-	test('nav lands on /inventory + empty state shows CTAs', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/inventory/products',
-			status: 200,
-			body: { items: [], has_more: false }
-		});
-		await page.goto('/inventory');
-		// a click before hydration is lost: wait for the page to be interactive
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await expect(
-			page.locator('#main-content').getByRole('heading', { level: 1, name: /inventory/i })
-		).toBeVisible();
-		await expect(page.getByText(/no products yet/i)).toBeVisible();
-		await expect(page.getByRole('button', { name: /create product/i }).first()).toBeVisible();
-		await expect(page.getByRole('button', { name: /bulk upload/i })).toHaveCount(0);
-	});
-});
-
-test.describe('Inventory — list + pharma badges', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-		await registerReferenceData();
-	});
-
-	test('renders 3 products with stock + expiry + schedule badges', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/inventory/products',
-			status: 200,
-			body: { items: [productIn, productLow, productExpiring], has_more: false }
-		});
-		await page.goto('/inventory');
-		// a click before hydration is lost: wait for the page to be interactive
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await expect(page.getByText('Crocin Advance').first()).toBeVisible();
-		await expect(page.getByText('Augmentin 625').first()).toBeVisible();
-		await expect(page.getByText('Calpol 250').first()).toBeVisible();
-		// Stock-level badges
-		await expect(page.getByText('In stock').first()).toBeVisible();
-		await expect(page.getByText(/^Low$/i).first()).toBeVisible();
-	});
-
-	test('low-stock saved view filter sets ?low_stock=true and refetches', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/inventory/products',
-			status: 200,
-			body: { items: [productIn, productLow, productExpiring], has_more: false }
-		});
-		await page.goto('/inventory');
-		// a click before hydration is lost: wait for the page to be interactive
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await page.getByRole('button', { name: 'Low stock' }).first().click();
-		await page.waitForURL(/low_stock=true/);
-	});
-});
-
-test.describe('Inventory — detail page', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-		await registerReferenceData();
-	});
-
-	test('header shows brand, generic, drug-schedule pill, stock + expiry', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
+	test('/inventory opens the medicines; a row opens its medicine beside the list', async ({
+		page
+	}) => {
 		await registerMocks([
 			{
 				method: 'GET',
-				path: `/api/v1/inventory/products/${productLow.id}`,
+				path: '/api/v1/inventory/products',
 				status: 200,
-				body: productLow
+				body: listOf(
+					stockProduct(1),
+					stockProduct(2, { name: 'Azee 250', sku: 'AZE-250', stock_on_hand: 1150 })
+				)
 			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productLow.id}/batches`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productLow.id}/movements`,
-				status: 200,
-				body: { items: [], has_more: false }
-			}
+			...productMocks()
 		]);
-		await page.goto(`/inventory/${productLow.id}`);
-		await expect(
-			page.locator('#main-content').getByRole('heading', { level: 1, name: /Augmentin/i })
-		).toBeVisible();
-		await expect(page.getByText(/Amoxycillin/).first()).toBeVisible();
-		// Drug schedule pill present
-		await expect(page.getByTestId('drug-schedule-pill')).toBeVisible();
-		await expect(page.getByTestId('drug-schedule-pill')).toContainText(/Schedule H/i);
+		await open(page, '/inventory');
+		await expect(page).toHaveURL(/\/inventory\/medicines$/);
+		const list = page.getByTestId('products-list');
+		await expect(list.getByText('Paracip 500')).toBeVisible();
+		await expect(list.getByText('Running low')).toBeVisible(); // 1,150 on hand, reorder level 2,000
+		await list.getByRole('link', { name: /Paracip 500/ }).click();
+		await expect(page).toHaveURL(new RegExp(`/inventory/medicines/${stockId(P1)}$`));
+		await expect(page.getByTestId('product-title')).toHaveText('Paracip 500');
+		await expect(page.getByText('PCM-2211')).toBeVisible(); // the first batch to sell
+		const read = (await listMockCalls()).find((c) => c.path === '/api/v1/inventory/products');
+		expect(new URLSearchParams(read!.query).get('status')).toBe('active');
 	});
 
-	test('tabs render Batches / Stock movements / Pricing', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
+	test('each view is a Go filter, never a filter in the browser', async ({ page }) => {
 		await registerMocks([
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}`,
-				status: 200,
-				body: productIn
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/batches`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/movements`,
-				status: 200,
-				body: { items: [], has_more: false }
-			}
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE }
 		]);
-		await page.goto(`/inventory/${productIn.id}`);
-		await expect(page.getByRole('tab', { name: 'Batches' })).toBeVisible();
-		await expect(page.getByRole('tab', { name: /Stock movements/ })).toBeVisible();
-		await expect(page.getByRole('tab', { name: 'Pricing' })).toBeVisible();
-	});
-
-	test('deep link ?tab=pricing preselects the Pricing tab', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
-		await registerMocks([
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}`,
-				status: 200,
-				body: productIn
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/batches`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/movements`,
-				status: 200,
-				body: { items: [], has_more: false }
-			}
-		]);
-		await page.goto(`/inventory/${productIn.id}?tab=pricing`);
-		await expect(page.getByRole('tab', { name: 'Pricing' })).toHaveAttribute(
-			'aria-selected',
-			'true'
+		await open(page, '/inventory/low');
+		await expect(page.getByText('Nothing is running low')).toBeVisible();
+		await page
+			.getByRole('navigation', { name: NAV })
+			.getByRole('link', { name: 'Expiring soon' })
+			.click();
+		await expect(page.getByText('Nothing is expiring soon')).toBeVisible();
+		await page
+			.getByRole('navigation', { name: NAV })
+			.getByRole('link', { name: 'Inactive' })
+			.click();
+		await expect(page.getByText('No inactive medicines')).toBeVisible();
+		const reads = (await listMockCalls())
+			.filter((c) => c.path === '/api/v1/inventory/products')
+			.map((c) => Object.fromEntries(new URLSearchParams(c.query)));
+		expect(reads).toContainEqual(expect.objectContaining({ status: 'active', low_stock: 'true' }));
+		expect(reads).toContainEqual(
+			expect.objectContaining({ status: 'active', expiring_within_days: '90' })
 		);
-		await expect(page.getByTestId('purchase-with-gst')).toBeVisible();
+		expect(reads).toContainEqual(expect.objectContaining({ status: 'inactive' }));
 	});
 
-	test('clicking a tab writes ?tab= into the URL', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
+	test('a search reaches Go as `search`, and a bogus view is the not-found page', async ({
+		page
+	}) => {
 		await registerMocks([
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}`,
-				status: 200,
-				body: productIn
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/batches`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/movements`,
-				status: 200,
-				body: { items: [], has_more: false }
-			}
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE }
 		]);
-		await page.goto(`/inventory/${productIn.id}`);
-		expect(new URL(page.url()).searchParams.get('tab')).toBeNull();
-		await page.getByRole('tab', { name: /Stock movements/ }).click();
-		await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('movements');
-		await page.getByRole('tab', { name: 'Batches' }).click();
-		await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBeNull();
+		await open(page, '/inventory/medicines');
+		await page.getByRole('searchbox', { name: 'Search medicines' }).fill('para');
+		await expect(page.getByText('No medicine matches')).toBeVisible();
+		const read = (await listMockCalls()).filter((c) => c.path === '/api/v1/inventory/products');
+		expect(read.some((c) => new URLSearchParams(c.query).get('search') === 'para')).toBe(true);
+		const response = await page.goto('/inventory/everything');
+		expect(response?.status()).toBe(404);
 	});
 
-	test('Pricing tab shows computed-with-GST values', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
+	test('a medicine outside the company is the not-found state', async ({ page }) => {
 		await registerMocks([
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
 			{
 				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}`,
-				status: 200,
-				body: productIn
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/batches`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/movements`,
-				status: 200,
-				body: { items: [], has_more: false }
+				path: `/api/v1/inventory/products/${stockId(9)}`,
+				status: 404,
+				body: { error: 'not_found' }
 			}
 		]);
-		await page.goto(`/inventory/${productIn.id}`);
-		await page.getByRole('tab', { name: 'Pricing' }).click();
-		// purchase 30 * (1 + 12/100) = 33.6
-		await expect(page.getByTestId('purchase-with-gst')).toContainText(/33/);
-		// sale 45 * 1.12 = 50.4
-		await expect(page.getByTestId('sale-with-gst')).toContainText(/50/);
+		await open(page, `/inventory/medicines/${stockId(9)}`);
+		await expect(page.getByText('This medicine is no longer available to you.')).toBeVisible();
 	});
 });
 
-test.describe('Inventory — add batch', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-		await registerReferenceData();
-	});
+test.describe('Stock: a medicine', () => {
+	test.beforeEach(async () => resetMock());
 
-	test('happy path: valid batch → POST → success toast', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
+	test('batches are in the order they are sold, and all batches is its own read', async ({
+		page
+	}) => {
 		await registerMocks([
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
+			...productMocks(),
 			{
 				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}`,
+				path: `/api/v1/inventory/products/${stockId(P1)}/batches`,
 				status: 200,
-				body: productIn
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/batches`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/movements`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'POST',
-				path: `/api/v1/inventory/products/${productIn.id}/batches`,
-				status: 201,
-				body: makeBatch()
+				body: listOf(stockBatch(B1, P1), stockBatch(12, P1, { batch_number: 'PCM-2301' }))
 			}
 		]);
-		await page.goto(`/inventory/${productIn.id}`);
-		await page.getByTestId('add-batch').click();
-		await expect(page.getByRole('heading', { name: 'Add batch' })).toBeVisible();
-		await page.locator('input[name="batch_number"]').fill('BATCH-ABC');
-		await page.getByTestId('batch-manufactured-at').fill('2026-01-01');
-		await page.getByTestId('batch-expires-at').fill('2028-01-01');
-		await page.locator('button[type="submit"][form="add-batch-form"]').click();
-		await expect(page.getByText(/batch added/i)).toBeVisible({ timeout: 5000 });
+		await open(page, `/inventory/medicines/${stockId(P1)}`);
+		const detail = page.getByTestId('product-detail');
+		await expect(detail.getByText('PCM-2211')).toBeVisible();
+		await expect(detail.getByText('Sep 2027')).toBeVisible();
+		await detail.getByRole('tab', { name: 'All batches' }).click();
+		await expect(detail.getByText('PCM-2301')).toBeVisible();
+		await detail.getByLabel('Include batches past their last sale day').click();
+		await expect
+			.poll(async () =>
+				(await listMockCalls()).some(
+					(c) =>
+						c.path.endsWith('/batches') &&
+						new URLSearchParams(c.query).get('include_expired') === 'true'
+				)
+			)
+			.toBe(true);
 	});
 
-	test('validation: expires_at before manufactured_at → field error', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
+	test('the ledger of the medicine names the batch and who did it', async ({ page }) => {
 		await registerMocks([
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
+			...productMocks(),
 			{
 				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}`,
+				path: `/api/v1/inventory/products/${stockId(P1)}/movements`,
 				status: 200,
-				body: productIn
+				body: listOf({
+					...stockMovement(20, B1, P1, { type: 'write_off', quantity: 20, reason: 'Water damage' }),
+					batch_number: 'PCM-2211'
+				})
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/batches`,
+				path: '/api/v1/users/names',
 				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/movements`,
-				status: 200,
-				body: { items: [], has_more: false }
+				body: { names: [{ id: ACTOR_ID, display_name: 'Suresh Yadav', is_active: true }] }
 			}
 		]);
-		await page.goto(`/inventory/${productIn.id}`);
-		await page.getByTestId('add-batch').click();
-		await page.locator('input[name="batch_number"]').fill('B-X');
-		await page.getByTestId('batch-manufactured-at').fill('2027-01-01');
-		await page.getByTestId('batch-expires-at').fill('2026-01-01');
-		await page.locator('button[type="submit"][form="add-batch-form"]').click();
-		await expect(page.getByText(/expiry date must be after/i)).toBeVisible({ timeout: 3000 });
+		await open(page, `/inventory/medicines/${stockId(P1)}`);
+		await page.getByRole('tab', { name: 'Ledger' }).click();
+		await expect(page.getByText('Written off')).toBeVisible();
+		await expect(page.getByText('−20')).toBeVisible();
+		await expect(page.getByText(/Water damage · Suresh Yadav/)).toBeVisible();
+	});
+
+	test('a batch lists its own history from its menu', async ({ page }) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
+			...productMocks(),
+			{
+				method: 'GET',
+				path: `/api/v1/inventory/batches/${stockId(B1)}/movements`,
+				status: 200,
+				body: listOf(stockMovement(21, B1, P1))
+			}
+		]);
+		await open(page, `/inventory/medicines/${stockId(P1)}`);
+		await page.getByRole('button', { name: /Actions for batch PCM-2211/ }).click();
+		await page.getByRole('menuitem', { name: 'Stock history' }).click();
+		await expect(page.getByRole('dialog').getByText('Opening stock')).toBeVisible();
 	});
 });
 
-// The web's stock adjust posts `{ delta }` to /inventory/products/{id}/movements. Go has no such route: its movement
-// is POST /inventory/batches/{batchId}/movements with { type, quantity, reason, source_reference }, and an over-draw
-// is 409 insufficient_stock (inventory/ports/http.go). A mock answering the dead route would pass for a request the
-// real API answers with 404, so both tests wait for the adjust flow to be rebuilt with the inventory page.
-const ADJUST_FIXME =
-	'adjust stock posts to a route Go does not have; rebuilt with the inventory page';
+test.describe('Stock: writes', () => {
+	test.beforeEach(async () => resetMock());
 
-test.describe('Inventory — adjust stock', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-		await registerReferenceData();
-	});
-
-	test.fixme(
-		'delta=+10 → POST → toast with Undo',
-		{ annotation: { type: 'fixme', description: ADJUST_FIXME } },
-		async ({ page }) => {
-			await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
-			await registerMocks([
-				{
-					method: 'GET',
-					path: `/api/v1/inventory/products/${productIn.id}`,
-					status: 200,
-					body: productIn
-				},
-				{
-					method: 'GET',
-					path: `/api/v1/inventory/products/${productIn.id}/batches`,
-					status: 200,
-					body: { items: [makeBatch()], has_more: false }
-				},
-				{
-					method: 'GET',
-					path: `/api/v1/inventory/products/${productIn.id}/movements`,
-					status: 200,
-					body: { items: [], has_more: false }
-				},
-				{
-					method: 'POST',
-					path: `/api/v1/inventory/products/${productIn.id}/movements`,
-					status: 201,
-					body: makeMovement({ delta: 10, reason: 'correction', balance_after: 100 })
-				}
-			]);
-			await page.goto(`/inventory/${productIn.id}`);
-			await page.getByTestId(`adjust-batch-${BATCH_ID}`).click();
-			await expect(page.getByRole('heading', { name: /adjust stock/i })).toBeVisible();
-			await page.locator('input[role="spinbutton"]').last().fill('10');
-			await page.locator('button[type="submit"][form="adjust-stock-form"]').click();
-			await expect(page.getByText(/\+10/).first()).toBeVisible({ timeout: 5000 });
-			await expect(page.getByRole('button', { name: /undo/i })).toBeVisible();
-		}
-	);
-
-	test.fixme(
-		'insufficient stock: Go answers 409 insufficient_stock, shown as catalogue copy, never Go words',
-		{ annotation: { type: 'fixme', description: ADJUST_FIXME } },
-		async ({ page }) => {
-			await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
-			const small = makeBatch({ quantity_available: 5 });
-			await registerMocks([
-				{
-					method: 'GET',
-					path: `/api/v1/inventory/products/${productIn.id}`,
-					status: 200,
-					body: productIn
-				},
-				{
-					method: 'GET',
-					path: `/api/v1/inventory/products/${productIn.id}/batches`,
-					status: 200,
-					body: { items: [small], has_more: false }
-				},
-				{
-					method: 'GET',
-					path: `/api/v1/inventory/products/${productIn.id}/movements`,
-					status: 200,
-					body: { items: [], has_more: false }
-				},
-				{
-					method: 'POST',
-					path: `/api/v1/inventory/products/${productIn.id}/movements`,
-					// inventory/ports/http.go (LogStockMovement): batch.ErrInsufficientStock -> 409 insufficient_stock with
-					// the domain error's text. Go never fills `errors` in the inventory module.
-					status: 409,
-					body: { error: 'insufficient_stock', message: 'batch: insufficient stock' }
-				}
-			]);
-			await page.goto(`/inventory/${productIn.id}`);
-			await page.getByTestId(`adjust-batch-${BATCH_ID}`).click();
-			// NumberInput commits its draft to `form.values.delta` only on blur, so Tab
-			// off the input before submitting.
-			await page.locator('input[role="spinbutton"]').last().fill('-1000');
-			await page.locator('input[role="spinbutton"]').last().press('Tab');
-			await page.locator('button[type="submit"][form="adjust-stock-form"]').click();
-			// the typed 409 reaches the dialog as the catalogue line for its code, not as Go's text
-			await expect(
-				page.getByText('There is not enough stock for this change.').first()
-			).toBeVisible({
-				timeout: 5000
-			});
-			await expect(page.getByText(/batch: insufficient stock/i)).toHaveCount(0);
-		}
-	);
-});
-
-test.describe('Inventory — write off batch', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-		await registerReferenceData();
-	});
-
-	test('reason is required + POST write-off works', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
-		const writtenOff = makeBatch({ is_written_off: true, write_off_reason: 'damaged' });
+	test('add a medicine: the GST rate is picked, rupees go as paise, and the new medicine opens', async ({
+		page
+	}) => {
 		await registerMocks([
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
+			{ method: 'GET', path: '/api/v1/company/gst-rates', status: 200, body: GST },
 			{
 				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}`,
+				path: '/api/v1/company/drug-schedule-classes',
 				status: 200,
-				body: productIn
+				body: SCHEDULES
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/batches`,
+				path: '/api/v1/inventory/product-categories',
 				status: 200,
-				body: { items: [makeBatch()], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/movements`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'POST',
-				path: `/api/v1/inventory/batches/${BATCH_ID}/write-off`,
-				status: 200,
-				body: writtenOff
-			}
-		]);
-		await page.goto(`/inventory/${productIn.id}`);
-		// Open dropdown for the batch row
-		await page
-			.getByRole('button', { name: /Actions for batch BATCH-ABC/i })
-			.first()
-			.click();
-		await page.getByRole('menuitem', { name: /Write off/i }).click();
-		await page.getByTestId('write-off-reason').fill('damaged in transit');
-		await page.getByRole('button', { name: /^Write off$/i }).click();
-		await expect(page.getByText(/batch written off/i)).toBeVisible({ timeout: 5000 });
-	});
-});
-
-test.describe('Inventory — stock movements timeline', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-		await registerReferenceData();
-	});
-
-	test('shows recent movements with delta + reason + balance', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
-		await registerMocks([
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}`,
-				status: 200,
-				body: productIn
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/batches`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/movements`,
-				status: 200,
-				body: {
-					items: [
-						makeMovement({ delta: 10, reason: 'inward', balance_after: 90 }),
-						makeMovement({
-							id: '00000000-0000-4000-8000-00000000c002',
-							delta: -5,
-							reason: 'sale',
-							balance_after: 85,
-							occurred_at: '2026-05-19T10:00:00Z'
-						})
-					],
-					has_more: false
-				}
-			}
-		]);
-		await page.goto(`/inventory/${productIn.id}`);
-		await page.getByRole('tab', { name: /Stock movements/ }).click();
-		await expect(page.getByTestId('movements-timeline')).toBeVisible();
-		await expect(page.getByText('+10 · Inward')).toBeVisible();
-		await expect(page.getByText('−5 · Sale')).toBeVisible();
-		await expect(page.getByText(/Balance after: 90/)).toBeVisible();
-	});
-});
-
-test.describe('Inventory — create product', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-		await registerReferenceData();
-	});
-
-	test('category change auto-fills GST default + valid submit succeeds', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
-		const created = makeProduct({ id: PRODUCT_NEW_ID, brand_name: 'NewMed' });
-		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/inventory/products',
-				status: 200,
-				body: { items: [], has_more: false }
+				body: CATEGORIES
 			},
 			{
 				method: 'POST',
 				path: '/api/v1/inventory/products',
 				status: 201,
-				body: created
-			}
+				body: { product_id: stockId(2) }
+			},
+			...productMocks(2, { name: 'Azee 250', sku: 'AZE-250' })
 		]);
-		await page.goto('/inventory');
-		// a click before hydration is lost: wait for the page to be interactive
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await page
-			.getByRole('button', { name: /create product/i })
-			.first()
-			.click();
-		await expect(page.getByRole('heading', { name: 'Create product' })).toBeVisible();
-		await page.locator('input[name="brand_name"]').fill('NewMed');
-		// GST defaults are loaded via reference fixtures. We don't strictly need
-		// to assert the auto-fill here — the form already initialises GST to 12.
-		await page.locator('input[name="hsn_code"]').fill('30049099');
-		await page.locator('button[type="submit"][form="create-product-form"]').click();
-		// Either the form validates and the product is created, OR a banner
-		// appears for missing combobox fields. The combobox UX is non-trivial in
-		// e2e; we accept either path as long as we see a deterministic outcome.
-		await expect(
-			page.getByText(/product created/i).or(page.getByText(/required/i).first())
-		).toBeVisible({ timeout: 5000 });
-	});
-
-	test('lowercase HSN code triggers field error', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/inventory/products',
-			status: 200,
-			body: { items: [], has_more: false }
-		});
-		await page.goto('/inventory');
-		// a click before hydration is lost: wait for the page to be interactive
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await page
-			.getByRole('button', { name: /create product/i })
-			.first()
-			.click();
-		await page.locator('input[name="brand_name"]').fill('Test');
-		await page.locator('input[name="hsn_code"]').fill('abc');
-		await page.locator('button[type="submit"][form="create-product-form"]').click();
-		await expect(page.getByText(/Enter a 4 to 8 digit HSN code/i).first()).toBeVisible({
-			timeout: 5000
+		await open(page, '/inventory/medicines');
+		await page.getByRole('button', { name: 'Add medicine' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add a medicine' });
+		await sheet.getByLabel('SKU').fill('AZE-250');
+		await sheet.getByLabel('Dosage form').fill('Tablet');
+		await sheet.getByLabel('Pack size').fill('1 x 6');
+		await sheet.getByLabel('HSN code').fill('30042019');
+		await sheet.getByLabel('Medicine name').fill('Azee 250');
+		await sheet.getByLabel('GST rate').selectOption(GST_12_ID);
+		await sheet.getByLabel('Sale rate per pack').fill('45.50');
+		await sheet.getByRole('button', { name: 'Add medicine' }).click();
+		await expect(page).toHaveURL(new RegExp(`/inventory/medicines/${stockId(2)}$`));
+		const sent = (await listMockCalls()).find(
+			(c) => c.method === 'POST' && c.path === '/api/v1/inventory/products'
+		);
+		expect(JSON.parse(sent!.body)).toMatchObject({
+			sku: 'AZE-250',
+			hsn_code: '30042019',
+			gst_rate_id: GST_12_ID,
+			default_sale_rate_paise: 4550
 		});
 	});
 
-	test('409 already_exists (a taken SKU) surfaces the catalogue banner', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
+	test('a SKU used by an inactive medicine is said in words', async ({ page }) => {
 		await registerMocks([
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
+			{ method: 'GET', path: '/api/v1/company/gst-rates', status: 200, body: GST },
 			{
 				method: 'GET',
-				path: '/api/v1/inventory/products',
+				path: '/api/v1/company/drug-schedule-classes',
 				status: 200,
-				body: { items: [], has_more: false }
+				body: SCHEDULES
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/inventory/product-categories',
+				status: 200,
+				body: CATEGORIES
 			},
 			{
 				method: 'POST',
 				path: '/api/v1/inventory/products',
 				status: 409,
-				// inventory/ports/http.go:123 (CreateProduct): a taken SKU answers 409 already_exists
-				body: { error: 'already_exists', message: 'sku already exists in this tenant' }
+				body: { error: 'product_sku_taken_by_inactive' }
 			}
 		]);
-		await page.goto('/inventory');
-		// a click before hydration is lost: wait for the page to be interactive
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await page
-			.getByRole('button', { name: /create product/i })
-			.first()
-			.click();
-		await page.locator('input[name="brand_name"]').fill('Dup');
-		await page.locator('input[name="hsn_code"]').fill('30049099');
-		await page.locator('button[type="submit"][form="create-product-form"]').click();
-		// We expect either the catalogue banner for the code or a validation message (if comboboxes weren't
-		// filled). Accept either; never Go's own text.
+		await open(page, '/inventory/medicines');
+		await page.getByRole('button', { name: 'Add medicine' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add a medicine' });
+		await sheet.getByLabel('SKU').fill('OLD-1');
+		await sheet.getByLabel('Dosage form').fill('Tablet');
+		await sheet.getByLabel('Pack size').fill('1 x 6');
+		await sheet.getByLabel('HSN code').fill('3004');
+		await sheet.getByLabel('Medicine name').fill('Old one');
+		await sheet.getByLabel('GST rate').selectOption(GST_12_ID);
+		await sheet.getByRole('button', { name: 'Add medicine' }).click();
+		await expect(sheet.getByText('A deleted product used this SKU. Pick another.')).toBeVisible();
+	});
+
+	test('edit shows what is fixed and sends only what Go takes; the answer fills the page', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
+			{ method: 'GET', path: '/api/v1/company/gst-rates', status: 200, body: GST },
+			{
+				method: 'GET',
+				path: '/api/v1/company/drug-schedule-classes',
+				status: 200,
+				body: SCHEDULES
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/inventory/product-categories',
+				status: 200,
+				body: CATEGORIES
+			},
+			...productMocks(),
+			{
+				method: 'PATCH',
+				path: `/api/v1/inventory/products/${stockId(P1)}`,
+				status: 200,
+				body: stockProduct(P1, { name: 'Paracip 650' })
+			}
+		]);
+		await open(page, `/inventory/medicines/${stockId(P1)}`);
+		await page.getByRole('button', { name: 'Edit' }).click();
+		const sheet = page.getByRole('dialog', { name: /Edit Paracip 500/ });
+		await expect(sheet.getByText('30049099')).toBeVisible(); // the HSN code is shown, not asked for
+		await sheet.getByLabel('Medicine name').fill('Paracip 650');
+		await sheet.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByTestId('product-title')).toHaveText('Paracip 650');
+		const sent = (await listMockCalls()).find((c) => c.method === 'PATCH');
+		const body = JSON.parse(sent!.body);
+		expect(body.name).toBe('Paracip 650');
+		for (const fixed of ['sku', 'hsn_code', 'dosage_form', 'pack_size'])
+			expect(body, fixed).not.toHaveProperty(fixed);
+	});
+
+	test('make inactive asks first, and the answer is the inactive medicine', async ({ page }) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
+			...productMocks(),
+			{
+				method: 'POST',
+				path: `/api/v1/inventory/products/${stockId(P1)}/deactivate`,
+				status: 200,
+				body: stockProduct(P1, { is_active: false })
+			}
+		]);
+		await open(page, `/inventory/medicines/${stockId(P1)}`);
+		await page.getByRole('button', { name: 'Make inactive' }).click();
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Make inactive' }).click();
+		await expect(page.getByRole('button', { name: 'Make active again' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Add batch' })).toHaveCount(0);
+	});
+
+	test('add a batch: the printed month and rupees become Go fields, opening stock goes with it', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
+			...productMocks(),
+			{
+				method: 'POST',
+				path: `/api/v1/inventory/products/${stockId(P1)}/batches`,
+				status: 201,
+				body: { batch_id: stockId(12), warnings: [] }
+			}
+		]);
+		await open(page, `/inventory/medicines/${stockId(P1)}`);
+		await page.getByRole('button', { name: 'Add batch' }).click();
+		const sheet = page.getByRole('dialog', { name: /Add a batch of Paracip 500/ });
+		await sheet.getByLabel('Batch number').fill('PCM-2305');
+		await sheet.getByLabel('Manufactured on').fill('01/03/2026');
+		await sheet.getByLabel('Expiry (as printed)').fill('09/2027');
+		await sheet.getByLabel('Manufacturing licence number').fill('HP/MNB/2019/0457');
+		await sheet.getByLabel('MRP per pack').fill('52');
+		await sheet.getByLabel('Purchase price per pack').fill('31.25');
+		await sheet.getByLabel('Opening stock').fill('1240');
+		await sheet.getByRole('button', { name: 'Add batch' }).click();
+		await expect(sheet).toBeHidden();
+		const sent = (await listMockCalls()).find(
+			(c) => c.method === 'POST' && c.path.endsWith('/batches')
+		);
+		expect(JSON.parse(sent!.body)).toMatchObject({
+			batch_number: 'PCM-2305',
+			expiry_month: '2027-09',
+			mrp_paise: 5200,
+			purchase_price_paise: 3125,
+			initial_quantity: 1240
+		});
+	});
+
+	test('write off held stock: it is a movement of the batch, with a reason', async ({ page }) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
+			{
+				method: 'GET',
+				path: `/api/v1/inventory/products/${stockId(P1)}`,
+				status: 200,
+				body: stockProduct(P1, { stock_quarantined: 150 })
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/inventory/products/${stockId(P1)}/fefo-batches`,
+				status: 200,
+				body: {
+					items: [stockBatch(B1, P1, { quantity_quarantined: 150, quantity_available: 1050 })]
+				}
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/inventory/batches/${stockId(B1)}/movements`,
+				status: 201,
+				body: {
+					movement_id: stockId(30),
+					quantity_on_hand_after: 1220,
+					quantity_quarantined_after: 130,
+					warnings: []
+				}
+			}
+		]);
+		await open(page, `/inventory/medicines/${stockId(P1)}`);
+		await page.getByRole('button', { name: /Actions for batch PCM-2211/ }).click();
+		await page.getByRole('menuitem', { name: 'Change stock' }).click();
+		const dialog = page.getByRole('dialog', { name: /Change the stock of batch PCM-2211/ });
+		await dialog.getByLabel('What happened').selectOption('write_off');
+		await dialog.getByLabel('Packs').fill('20');
+		await dialog.getByLabel('Why').fill('Water damage in the godown');
+		await dialog.getByRole('button', { name: 'Save change' }).click();
+		await expect(dialog).toBeHidden();
+		const sent = (await listMockCalls()).find(
+			(c) => c.method === 'POST' && c.path.endsWith('/movements')
+		);
+		expect(JSON.parse(sent!.body)).toEqual({
+			type: 'write_off',
+			quantity: 20,
+			reason: 'Water damage in the godown'
+		});
+	});
+
+	test("Go's refusal of a movement is said in words and the dialog stays open", async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
+			...productMocks(),
+			{
+				method: 'POST',
+				path: `/api/v1/inventory/batches/${stockId(B1)}/movements`,
+				status: 409,
+				body: { error: 'insufficient_stock' }
+			}
+		]);
+		await open(page, `/inventory/medicines/${stockId(P1)}`);
+		await page.getByRole('button', { name: /Actions for batch PCM-2211/ }).click();
+		await page.getByRole('menuitem', { name: 'Change stock' }).click();
+		const dialog = page.getByRole('dialog', { name: /Change the stock of batch PCM-2211/ });
+		await dialog.getByLabel('What happened').selectOption('outbound');
+		await dialog.getByLabel('Packs').fill('900');
+		await dialog.getByLabel('Why').fill('Sample to a distributor');
+		await dialog.getByRole('button', { name: 'Save change' }).click();
+		await expect(dialog.getByText('There is not enough stock for this change.')).toBeVisible();
+	});
+
+	test('without the manage permissions no write is offered', async ({ page }) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
+			...productMocks()
+		]);
+		await open(page, `/inventory/medicines/${stockId(P1)}`, STOCK_READ);
+		await expect(page.getByTestId('product-detail')).toBeVisible();
 		await expect(
-			page.getByText('This already exists.').or(page.getByText(/required/i).first())
-		).toBeVisible({ timeout: 5000 });
-		await expect(page.getByText(/sku already exists/i)).toHaveCount(0);
+			page.getByRole('button', { name: /^(Add medicine|Add batch|Edit|Make inactive)$/ })
+		).toHaveCount(0);
+		await page.getByRole('button', { name: /Actions for batch PCM-2211/ }).click();
+		await expect(page.getByRole('menuitem', { name: 'Change stock' })).toHaveCount(0);
+		await expect(page.getByRole('menuitem', { name: 'Stock history' })).toBeVisible();
 	});
 });
 
-test.describe('Inventory — keyboard nav (j/k/Enter/x)', () => {
-	test.beforeEach(async () => {
+test.describe('Stock: accessibility and fit', () => {
+	test('the list with a medicine open has no critical or serious violations', async ({ page }) => {
 		await resetMock();
-		await registerReferenceData();
-	});
-
-	test('j moves focus to next row; Enter opens detail', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: INVENTORY_PERMISSIONS });
+		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await registerMocks([
 			{
 				method: 'GET',
 				path: '/api/v1/inventory/products',
 				status: 200,
-				body: { items: [productIn, productLow], has_more: false }
+				body: listOf(stockProduct(1))
 			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}`,
-				status: 200,
-				body: productIn
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/batches`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/inventory/products/${productIn.id}/movements`,
-				status: 200,
-				body: { items: [], has_more: false }
-			}
+			...productMocks()
 		]);
-		await page.goto('/inventory');
-		// a click before hydration is lost: wait for the page to be interactive
-		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await expect(page.getByText('Crocin Advance').first()).toBeVisible();
-
-		// Roving-tabindex: focus the first row (the only row with
-		// tabindex=0) so keydown events route to the table's tbody
-		// handler rather than the page.
-		await page.locator('[data-roving-root] tbody tr[tabindex="0"]').first().focus();
-
-		// `j` advances focus from the first row to the second.
-		// `k` walks it back to the first.
-		await page.keyboard.press('j');
-		await page.keyboard.press('k');
-
-		// Enter on the focused row navigates to /inventory/{id}.
-		await page.keyboard.press('Enter');
-		await page.waitForURL(new RegExp(`/inventory/${productIn.id}$`));
+		await open(page, `/inventory/medicines/${stockId(P1)}`);
+		await expect(page.getByTestId('product-detail')).toBeVisible();
+		await settleForScan(page);
+		const results = await new AxeBuilder({ page })
+			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+			.analyze();
+		const blocking = results.violations.filter(
+			(v) => v.impact === 'critical' || v.impact === 'serious'
+		);
+		expect(blocking.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 	});
+
+	for (const screen of FIT_SCREENS) {
+		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
+			await resetMock();
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/inventory/products',
+					status: 200,
+					body: listOf(
+						...Array.from({ length: 30 }, (_, i) => stockProduct(i + 1, { sku: `PCM-${i + 1}` }))
+					)
+				},
+				...productMocks()
+			]);
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await open(page, `/inventory/medicines/${stockId(P1)}`);
+			await expect(page.getByTestId('product-detail')).toBeVisible();
+			const m = await page.evaluate(() => {
+				const s = document.querySelector('[data-shell="screen"]')!;
+				return {
+					scroll: s.scrollHeight,
+					client: s.clientHeight,
+					inline: s.scrollWidth - s.clientWidth
+				};
+			});
+			expect(m.scroll, 'screen scrollHeight').toBeLessThanOrEqual(m.client);
+			expect(m.inline, 'no sideways scroll').toBeLessThanOrEqual(0);
+		});
+	}
 });

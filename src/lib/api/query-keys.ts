@@ -12,6 +12,8 @@ export const queryRoots = {
 	crmLeads: ['crm-leads'],
 	tasks: ['tasks'],
 	dispatch: ['dispatch'],
+	/** Products, batches and the stock ledger: a batch movement changes the product's totals and every list of it. */
+	inventory: ['inventory'],
 	/** An order's stage follows its consignment note (packed, dispatched, delivered). */
 	orders: ['orders'],
 	permissionRequests: ['permission-requests'],
