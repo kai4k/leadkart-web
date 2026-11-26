@@ -15,8 +15,21 @@ import type { ListRole } from './api';
 
 const permissionRequestsKeys = {
 	all: queryRoots.permissionRequests,
-	list: (role: ListRole = 'requester') => [...permissionRequestsKeys.all, 'list', role] as const,
-	detail: (id: string) => [...permissionRequestsKeys.all, 'detail', id] as const
+	/** The prefix of every list scope (own history, approver queue). */
+	lists: () => [...permissionRequestsKeys.all, 'list'] as const,
+	list: (role: ListRole = 'requester') => [...permissionRequestsKeys.lists(), role] as const,
+	detail: (id: string) => [...permissionRequestsKeys.all, 'detail', id] as const,
+	queueItems: () => [...permissionRequestsKeys.all, 'queue-item'] as const,
+	queueItem: (id: string) => [...permissionRequestsKeys.queueItems(), id] as const
+};
+
+/**
+ * What a decision changes (ADR 0074: it answers the request as GET returns it, or 204 `null`): the answer
+ * fills the detail (a 204 re-reads it), and every list and the approver-queue copy re-read.
+ */
+const decisionCache = {
+	writes: (id: string, request: unknown) => [[permissionRequestsKeys.detail(id), request]] as const,
+	invalidate: () => [permissionRequestsKeys.lists(), permissionRequestsKeys.queueItems()]
 };
 
 /** Every page of the caller's requests, loaded as the list scrolls; `getRole` is read reactively. */
@@ -48,7 +61,7 @@ export function permissionRequestQueueItemQuery(getId: () => string, getEnabled:
 	return createQuery(() => {
 		const id = getId();
 		return {
-			queryKey: [...permissionRequestsKeys.all, 'queue-item', id] as const,
+			queryKey: permissionRequestsKeys.queueItem(id),
 			queryFn: ({ signal }) => api.findInApproverQueue(id, signal),
 			enabled: Boolean(id) && getEnabled()
 		};
@@ -69,7 +82,8 @@ export function approvePermissionRequestMutation() {
 		fn: ({ id, decision_reason }: { id: string; decision_reason?: string }) =>
 			api.approvePermissionRequest(id, decision_reason ? { decision_reason } : {}),
 		refreshesCapabilities: true,
-		invalidate: () => [permissionRequestsKeys.all],
+		writes: ({ id }, request) => decisionCache.writes(id, request),
+		invalidate: decisionCache.invalidate,
 		successToast: 'Request approved',
 		inlineErrors: true
 	});
@@ -79,7 +93,8 @@ export function denyPermissionRequestMutation() {
 	return createResourceMutation({
 		fn: ({ id, decision_reason }: { id: string; decision_reason: string }) =>
 			api.denyPermissionRequest(id, { decision_reason }),
-		invalidate: () => [permissionRequestsKeys.all],
+		writes: ({ id }, request) => decisionCache.writes(id, request),
+		invalidate: decisionCache.invalidate,
 		successToast: 'Request denied',
 		inlineErrors: true
 	});
@@ -88,7 +103,8 @@ export function denyPermissionRequestMutation() {
 export function cancelPermissionRequestMutation() {
 	return createResourceMutation({
 		fn: (id: string) => api.cancelPermissionRequest(id),
-		invalidate: () => [permissionRequestsKeys.all],
+		writes: (id, request) => decisionCache.writes(id, request),
+		invalidate: decisionCache.invalidate,
 		successToast: 'Request cancelled'
 	});
 }

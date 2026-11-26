@@ -80,20 +80,33 @@ export function createPermissionRequest(
 	return api.postResource('/v1/permission-requests', req, createPermissionRequestResponseSchema);
 }
 
-export async function approvePermissionRequest(
+/** A decision answers the request as GET returns it (ADR 0074), or `null`: 204, the caller cannot read it. */
+export function approvePermissionRequest(
 	id: string,
 	body: { decision_reason?: string } = {}
-): Promise<void> {
-	await api.post(`/v1/permission-requests/${seg(id)}/approve`, body);
+): Promise<PermissionRequestDto | null> {
+	return api.postResource(
+		`/v1/permission-requests/${seg(id)}/approve`,
+		body,
+		permissionRequestDtoSchema
+	);
 }
 
-export async function denyPermissionRequest(
+export function denyPermissionRequest(
 	id: string,
 	body: { decision_reason: string }
-): Promise<void> {
-	await api.post(`/v1/permission-requests/${seg(id)}/deny`, body);
+): Promise<PermissionRequestDto | null> {
+	return api.postResource(
+		`/v1/permission-requests/${seg(id)}/deny`,
+		body,
+		permissionRequestDtoSchema
+	);
 }
 
-export async function cancelPermissionRequest(id: string): Promise<void> {
-	await api.post(`/v1/permission-requests/${seg(id)}/cancel`, {});
+export function cancelPermissionRequest(id: string): Promise<PermissionRequestDto | null> {
+	return api.postResource(
+		`/v1/permission-requests/${seg(id)}/cancel`,
+		{},
+		permissionRequestDtoSchema
+	);
 }
