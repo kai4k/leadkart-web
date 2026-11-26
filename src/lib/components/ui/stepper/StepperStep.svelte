@@ -14,6 +14,8 @@
 		optional?: boolean;
 		/** Stones with an `onselect` on the root: the key the root's `onselect` is called with. */
 		stepKey?: string;
+		/** Stones used as a filter: whether this one is the active filter (`aria-pressed`). Omit when they are not a filter. */
+		selected?: boolean;
 		/** Whether this step is the last — suppresses the connector line. */
 		last?: boolean;
 		class?: string;
@@ -25,6 +27,7 @@
 		state,
 		optional = false,
 		stepKey,
+		selected,
 		last = false,
 		class: className = ''
 	}: Props = $props();
@@ -38,52 +41,31 @@
 	const STONE =
 		'border-(--solid-edge) shadow-(--shadow-clay-sm) motion-safe:transition-transform motion-safe:duration-(--duration-fast)';
 
-	const indicatorClass = $derived.by(() => {
-		if (stones) {
-			switch (state) {
-				case 'complete':
-					return `${STONE} bg-success text-success-foreground`;
-				case 'current':
-					return `${STONE} bg-primary text-primary-foreground`;
-				case 'error':
-					return `${STONE} bg-destructive text-destructive-foreground`;
-				case 'pending':
-				default:
-					return `${STONE} bg-card text-muted-foreground`;
-			}
-		}
-		switch (state) {
-			case 'complete':
-				return 'bg-primary text-primary-foreground border-primary-indicator';
-			case 'current':
-				return 'bg-primary-soft text-primary-text border-primary-indicator';
-			case 'error':
-				return 'bg-destructive-soft text-destructive border-destructive';
-			case 'pending':
-			default:
-				return 'bg-muted text-muted-foreground border-border';
-		}
-	});
+	const STONE_FILL: Record<StepperState, string> = {
+		complete: `${STONE} bg-success text-success-foreground`,
+		current: `${STONE} bg-primary text-primary-foreground`,
+		error: `${STONE} bg-destructive text-destructive-foreground`,
+		pending: `${STONE} bg-card text-muted-foreground`
+	};
+	const DOT_FILL: Record<StepperState, string> = {
+		complete: 'bg-primary text-primary-foreground border-primary-indicator',
+		current: 'bg-primary-soft text-primary-text border-primary-indicator',
+		error: 'bg-destructive-soft text-destructive border-destructive',
+		pending: 'bg-muted text-muted-foreground border-border'
+	};
+	const LABEL: Record<StepperState, string> = {
+		current: 'text-foreground font-semibold',
+		complete: 'text-foreground',
+		error: 'text-destructive font-medium',
+		pending: 'text-muted-foreground'
+	};
 
-	const labelClass = $derived.by(() => {
-		switch (state) {
-			case 'current':
-				return 'text-foreground font-semibold';
-			case 'complete':
-				return 'text-foreground';
-			case 'error':
-				return 'text-destructive font-medium';
-			case 'pending':
-			default:
-				return 'text-muted-foreground';
-		}
-	});
-
-	const connectorClass = $derived.by(() => {
-		// Connector segment painted to the right of this step; shows progress.
-		if (state === 'complete') return stones ? 'bg-success-indicator' : 'bg-primary-indicator';
-		return 'bg-border';
-	});
+	const indicatorClass = $derived((stones ? STONE_FILL : DOT_FILL)[state]);
+	const labelClass = $derived(LABEL[state]);
+	// Connector segment painted on the inline-end side of this step; shows progress.
+	const connectorClass = $derived(
+		state === 'complete' ? (stones ? 'bg-success-indicator' : 'bg-primary-indicator') : 'bg-border'
+	);
 </script>
 
 {#snippet face()}
@@ -115,12 +97,12 @@
 
 <li
 	class={cn('relative flex flex-1 flex-col items-center', className)}
-	aria-current={state === 'current' ? 'step' : undefined}
+	aria-current={!select && state === 'current' ? 'step' : undefined}
 >
 	{#if !last}
 		<span
 			class={cn(
-				'absolute top-4 right-[calc(-50%+1rem)] left-[calc(50%+1rem)] h-0.5',
+				'absolute start-[calc(50%+1rem)] end-[calc(-50%+1rem)] top-4 h-0.5',
 				connectorClass
 			)}
 			aria-hidden="true"
@@ -131,6 +113,8 @@
 		<button
 			type="button"
 			class="group/stone focus-visible:ring-ring flex max-w-full flex-col items-center rounded-control outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+			aria-current={state === 'current' ? 'step' : undefined}
+			aria-pressed={selected}
 			onclick={() => select(stepKey)}
 		>
 			{@render face()}

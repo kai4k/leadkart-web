@@ -31,8 +31,7 @@
 		initialVisibility,
 		toTableColumns
 	} from './columns.ts';
-	import { getPreferencesIfSet } from '#lib/features/preferences/index.ts';
-	import type { DataTableProps, Density, SortState } from './types.ts';
+	import type { DataTableProps, SortState } from './types.ts';
 
 	let {
 		columns,
@@ -55,11 +54,12 @@
 		caption
 	}: DataTableProps<T> = $props();
 
-	// Row density follows the Look and feel setting; a page that passes `density` decides for itself.
-	const preferences = getPreferencesIfSet();
-	const density = $derived<Density>(
-		densityProp ?? (preferences?.density === 'compact' ? 'compact' : 'default')
-	);
+	// Row density is the Look and feel setting, which the root renders as `<html data-density>` and
+	// tokens.css turns into `--density-*`; the cells read those tokens. A page that passes `density`
+	// puts `data-density` on the table's own scroller, which overrides the token scope below it.
+	function isCompact(): boolean {
+		return (scroller?.closest<HTMLElement>('[data-density]')?.dataset.density ?? '') === 'compact';
+	}
 
 	// ---- state the table owns: client sorting, the client page, column visibility ----
 	function initialClientSort(): SortState {
@@ -195,7 +195,7 @@
 	const win = createRowWindow({
 		count: () => rows.length,
 		threshold: () => (printing ? Number.POSITIVE_INFINITY : virtualizeAbove),
-		estimate: () => (density === 'compact' ? 36 : 53)
+		estimate: () => (isCompact() ? 36 : 53)
 	});
 
 	// ---- keyboard nav sees every row, in the order shown ----
@@ -290,7 +290,7 @@
 />
 
 {#snippet tableSkeleton()}
-	<div class="material-sheet rounded-sheet overflow-hidden">
+	<div data-density={densityProp} class="material-sheet rounded-sheet overflow-hidden">
 		<Table.Root>
 			<Table.Header>
 				<Table.Row class="hover:bg-transparent">
@@ -308,9 +308,7 @@
 					<Table.Row class="hover:bg-transparent">
 						{#if selection}<Table.Cell class="px-3"><Skeleton class="size-4" /></Table.Cell>{/if}
 						{#each visibleColumns as col (col.id)}
-							<Table.Cell
-								class={cn('px-3', density === 'compact' ? 'py-2' : 'py-3.5', hideBelowClass(col))}
-							>
+							<Table.Cell class={cn('py-(--density-cell-py) px-3', hideBelowClass(col))}>
 								<Skeleton class="h-4 w-full max-w-40" />
 							</Table.Cell>
 						{/each}
@@ -343,7 +341,7 @@
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<div
 			data-slot="data-table-scroll"
-			data-density={density}
+			data-density={densityProp}
 			role="region"
 			aria-label={caption ?? noun}
 			tabindex="0"
@@ -376,7 +374,6 @@
 					{selection}
 					{rowHref}
 					{rowActions}
-					{density}
 					{win}
 					nav={bodyNav}
 					{rowOffset}

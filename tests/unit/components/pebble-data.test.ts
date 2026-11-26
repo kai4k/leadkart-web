@@ -23,20 +23,30 @@ afterEach(() => {
 
 const scroller = () => document.querySelector<HTMLElement>('[data-slot="data-table-scroll"]');
 
-describe('DataTable density comes from the preference', () => {
-	it('is compact when the store says compact and the prop is unset', () => {
-		render(DataTableDensityHost, { prefs: { density: 'compact' } });
-		expect(scroller()?.dataset.density).toBe('compact');
+describe('DataTable density comes from the <html data-density> channel', () => {
+	afterEach(() => {
+		delete document.documentElement.dataset.density;
 	});
 
-	it('is default when the store says comfortable', () => {
-		render(DataTableDensityHost, { prefs: { density: 'comfortable' } });
-		expect(scroller()?.dataset.density).toBe('default');
+	it('sets no density of its own when the prop is unset: it inherits <html data-density>', () => {
+		document.documentElement.dataset.density = 'compact';
+		render(DataTableDensityHost, {});
+		expect(scroller()?.hasAttribute('data-density')).toBe(false);
+		expect(scroller()?.closest('[data-density]')?.getAttribute('data-density')).toBe('compact');
 	});
 
-	it('an explicit prop wins over the store', () => {
-		render(DataTableDensityHost, { prefs: { density: 'compact' }, density: 'default' });
+	it('an explicit prop sets the local override on the scroller', () => {
+		document.documentElement.dataset.density = 'compact';
+		render(DataTableDensityHost, { density: 'default' });
 		expect(scroller()?.dataset.density).toBe('default');
+		expect(scroller()?.closest('[data-density]')).toBe(scroller());
+	});
+
+	it('cell padding reads the density token, not a per-density class', () => {
+		render(DataTableDensityHost, {});
+		const cell = document.querySelector<HTMLElement>('tbody td');
+		expect(cell?.className).toContain('py-(--density-cell-py)');
+		expect(cell?.className).not.toMatch(/\bpy-(2|3\.5)\b/);
 	});
 
 	it('sits on the sheet material', () => {
@@ -76,6 +86,16 @@ describe('Progress meter', () => {
 	});
 });
 
+describe('Meter track and fill', () => {
+	it('draws its track on the gated --meter-track and its fill on --app-accent (no dead fallback)', () => {
+		render(Progress, { variant: 'meter', value: 40, label: 'Packed' });
+		const meter = document.querySelector<HTMLElement>('[role="meter"]');
+		expect(meter?.className).toContain('[--trough:var(--meter-track)]');
+		expect(meter?.firstElementChild?.className).toContain('bg-(--app-accent)');
+		expect(meter?.firstElementChild?.className).not.toContain('var(--app-accent,');
+	});
+});
+
 describe('Kanban materials', () => {
 	it('a column is a tray and a card is a clay-sm', () => {
 		render(KanbanHost);
@@ -105,5 +125,27 @@ describe('Stepper stones', () => {
 	it('without onselect the stones are not buttons', () => {
 		render(StepperHost, {});
 		expect(document.querySelectorAll('button')).toHaveLength(0);
+	});
+
+	it('aria-current sits on the focused control: the current stone button, not its li', () => {
+		render(StepperHost, { onselect: vi.fn() });
+		const current = document.querySelectorAll('[aria-current="step"]');
+		expect(current).toHaveLength(1);
+		expect(current[0].tagName).toBe('BUTTON');
+	});
+
+	it('a stone used as a filter is pressed when selected, and has no pressed state otherwise', () => {
+		render(StepperHost, { onselect: vi.fn(), selected: 'shipped' });
+		const pressed = [...document.querySelectorAll('button')].map((b) =>
+			b.getAttribute('aria-pressed')
+		);
+		expect(pressed).toEqual(['false', 'false', 'true']);
+	});
+
+	it('the connector is placed with logical insets (it mirrors in RTL)', () => {
+		render(StepperHost, {});
+		const connector = document.querySelector('li > span[aria-hidden="true"]');
+		expect(connector?.className).not.toMatch(/(^|\s)(left|right)-/);
+		expect(connector?.className).toMatch(/\bstart-/);
 	});
 });

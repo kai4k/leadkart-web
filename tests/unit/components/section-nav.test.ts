@@ -163,7 +163,9 @@ describe('SectionNav: narrow', () => {
 		renderMany(many);
 		trigger()!.click();
 		flushSync();
-		await new Promise((r) => setTimeout(r, 50));
+		await vi.waitFor(() =>
+			expect(document.querySelector('[data-slot="popover-content"]')).not.toBeNull()
+		);
 		const content = document.querySelector('[data-slot="popover-content"]')!;
 		const links = [...content.querySelectorAll('a')];
 		expect(links.map((a) => a.getAttribute('href'))).toEqual(many.map((i) => i.href));

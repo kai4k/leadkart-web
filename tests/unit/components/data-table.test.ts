@@ -311,14 +311,20 @@ describe('DataTable core', () => {
 		expect(onPageChange).toHaveBeenCalledWith(2);
 	});
 
-	it('compact density tightens the cell padding', () => {
+	it('the density prop re-scopes the density tokens on the scroller; the cell padding reads the token', () => {
 		render({ density: 'compact' });
-		expect(bodyRows()[0]!.querySelector('td')!.className).toContain('py-2');
+		expect(
+			target.querySelector('[data-slot="data-table-scroll"]')!.getAttribute('data-density')
+		).toBe('compact');
+		expect(bodyRows()[0]!.querySelector('td')!.className).toContain('py-(--density-cell-py)');
 	});
 
-	it('the default density uses the roomy cell padding', () => {
+	it('with no density prop the table sets none: the cell padding follows <html data-density>', () => {
 		render({});
-		expect(bodyRows()[0]!.querySelector('td')!.className).toContain('py-3.5');
+		expect(
+			target.querySelector('[data-slot="data-table-scroll"]')!.hasAttribute('data-density')
+		).toBe(false);
+		expect(bodyRows()[0]!.querySelector('td')!.className).toContain('py-(--density-cell-py)');
 	});
 
 	it('an sr-only caption names the table', () => {

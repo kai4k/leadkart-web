@@ -145,6 +145,13 @@ describe.each(['sheet', 'dialog'] as const)('Form surface: %s', (surface) => {
 		expect(document.querySelector(`[data-slot="${surface}-footer"]`)!.contains(actions)).toBe(true);
 	});
 
+	it('(f3) the footer chooses its stacking through data-stack, never a utility that fights the layer', () => {
+		const actions = document.querySelector<HTMLElement>('[data-slot="action-footer"]')!;
+		// a desktop dialog stacks (Save above Cancel) only on a phone; a sheet is one end-aligned row at every width
+		expect(actions.dataset.stack).toBe(surface === 'dialog' ? 'column-reverse' : 'none');
+		expect(actions.className).not.toMatch(/\bflex-(row|col|col-reverse)\b/);
+	});
+
 	it('the content is the milk material and nothing inside it is another material (no glass on glass)', () => {
 		const content = document.querySelector(`[data-slot="${surface}-content"]`)!;
 		expect(content.classList.contains('material-milk')).toBe(true);

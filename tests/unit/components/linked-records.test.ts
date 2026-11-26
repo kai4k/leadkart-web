@@ -55,6 +55,16 @@ describe('LinkedRecords', () => {
 		expect(target.querySelector('a [data-app-pebble]')!.getAttribute('aria-hidden')).toBe('true');
 	});
 
+	it('two related records with the same href both render (the list is not keyed by href alone)', () => {
+		render({
+			items: [
+				{ href: '/orders/1042', label: 'Order 1042' },
+				{ href: '/orders/1042', label: 'Invoice for order 1042' }
+			]
+		});
+		expect(target.querySelectorAll('a')).toHaveLength(2);
+	});
+
 	it('renders nothing for an empty list (no empty nav landmark)', () => {
 		render({ items: [] });
 		expect(target.querySelector('nav')).toBeNull();

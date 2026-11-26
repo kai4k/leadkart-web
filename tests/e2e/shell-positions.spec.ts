@@ -220,10 +220,19 @@ test.describe('the phone: the tab bar replaces the dock', () => {
 					scrollbar: getComputedStyle(nav).scrollbarWidth
 				};
 			});
-			// 360 and up it fits; under 360 it scrolls inside itself (the dock's pattern), with no scrollbar drawn,
-			// and the page never scrolls sideways
+			// 360 and up it fits. Under 360 it MAY scroll inside itself (the dock's pattern): whether it overflows at
+			// all depends on the engine's font metrics (WebKit fits the labels at 320), so overflow is never asserted;
+			// what is asserted is that if it does, the last tab can be scrolled into view and sits inside the bar.
 			if (width >= 360) expect(inner.over, `${width}: fits`).toBeLessThanOrEqual(0);
-			else expect(inner.over, `${width}: scrolls inside itself`).toBeGreaterThan(0);
+			else if (inner.over > 0) {
+				const last = tabbarOf(page).locator('nav').locator('a[data-app], button[data-more]').last();
+				await last.scrollIntoViewIfNeeded();
+				const l = await box(last);
+				const bar = await box(tabbarOf(page));
+				expect(l.right, `${width}: the last tab scrolls into view`).toBeLessThanOrEqual(
+					bar.right + LAYOUT_UNIT
+				);
+			}
 			expect(inner.overflowX).toBe('auto');
 			expect(inner.scrollbar).toBe('none');
 			expect(

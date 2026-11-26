@@ -105,6 +105,23 @@ describe('AppFrame: one pane opens the record as a sheet', () => {
 		expect(region('detail')).toBeNull();
 	});
 
+	it('the sheet is named for the record (detailTitle) and its close control is a Back control', async () => {
+		await render({ detailOpen: true, detailTitle: 'Order 1042' }, 500);
+		const s = sheet()!;
+		const titleId = s.getAttribute('aria-labelledby');
+		expect(titleId && document.getElementById(titleId)?.textContent).toContain('Order 1042');
+		expect(
+			s.querySelector('[data-slot="sheet-close"]')!.textContent?.trim(),
+			'the close control says Back (spec 7.2)'
+		).toBe('Back');
+	});
+
+	it('without a detailTitle the sheet is named "Details"', async () => {
+		await render({ detailOpen: true }, 500);
+		const titleId = sheet()!.getAttribute('aria-labelledby');
+		expect(document.getElementById(titleId!)?.textContent).toContain('Details');
+	});
+
 	it('a closed record in one pane has no sheet and the list stays whole', async () => {
 		await render({ detailOpen: false }, 500);
 		expect(sheet()).toBeNull();

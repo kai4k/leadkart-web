@@ -12,13 +12,14 @@ import {
  * The layer budget (plan section 5), a HARD gate: elements with a computed `backdrop-filter` are counted in each state
  * at two viewports, with transparency Glass.
  *
- *   fine pointer (1280 x 800)   over moving content <= 3 (topbar, dock, bulk bar);  any state <= 4;  at rest <= 35% of the viewport
+ *   fine pointer (1280 x 800)   over moving content <= 3 (topbar, dock, one floating overlay; the desktop bulk bar is
+ *                               solid clay, not glass);  any state <= 4;  at rest <= 35% of the viewport
  *   coarse pointer (390 x 844)  over moving content <= 2 (topbar, tab bar or bulk bar);  any state <= 4;  panes are opaque
  *
  * The states that drive it (Pebble World; the horizontal layout, the customizer sheet and the sidebar are gone):
  * bottom dock, side dock, the command palette open (glass), the phone's tab bar and the phone with rows selected
- * (the bulk bar takes the tab bar's place), plus the bulk bar, the user menu, Look and feel (milk) and an edit
- * sheet on the desktop. The limits did not move.
+ * (the bulk actions take the tab bar's place, on the bar material), plus the desktop bulk bar (solid clay: it adds no
+ * layer), the user menu, Look and feel (milk) and an edit sheet on the desktop. The limits did not move.
  *
  * No material has a `position: fixed` descendant (a backdrop filter makes its element the containing block of fixed
  * descendants: everything floating is portalled to <body>, and this pins it). The counts are printed in the test
@@ -123,11 +124,11 @@ test.describe('filtered-layer budget, fine pointer 1280 x 800', () => {
 			// modal is the one thing being used, so the explicit budget for an overlay state is: every layer counted
 			// (overlaps twice) covers at most 95% of the viewport. A regression to a second full-height pane breaks it.
 			if (OVERLAY_STATES.has(name)) expect(c.area).toBeLessThanOrEqual(0.95);
-			else expect(c.area).toBeLessThanOrEqual(0.5); // bulk bar / user menu / etc.: rest + one small floating layer
+			else expect(c.area).toBeLessThanOrEqual(0.5); // user menu / etc.: rest + one small floating layer
 		});
 	}
 
-	test('the side dock with rows selected: topbar, rail and the bulk bar, within the limits', async ({
+	test('the side dock with rows selected: topbar and rail (the clay bulk bar adds none), within the limits', async ({
 		page
 	}) => {
 		await leads(page, { dock: 'side' });

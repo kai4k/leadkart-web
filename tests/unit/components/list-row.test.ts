@@ -86,4 +86,19 @@ describe('ListRow', () => {
 		expect(part('amount')!.classList.contains('shrink-0')).toBe(true);
 		expect(part('amount')!.classList.contains('whitespace-nowrap')).toBe(true);
 	});
+
+	it('secondary lines (sub, meta) use the 13 px meta step, not text-xs', () => {
+		render();
+		for (const name of ['sub', 'meta']) {
+			expect(part(name)!.classList.contains('text-meta'), name).toBe(true);
+			expect(part(name)!.classList.contains('text-xs'), name).toBe(false);
+		}
+	});
+
+	it('a link or button row rings INSET: the pane clips an outset ring on its edges', () => {
+		render({ href: '/orders/1042' });
+		const link = target.querySelector('a')!;
+		expect(link.classList.contains('focus-visible:ring-inset')).toBe(true);
+		expect(link.className).not.toMatch(/(^|\s)focus:ring/);
+	});
 });

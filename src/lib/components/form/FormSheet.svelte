@@ -80,7 +80,7 @@
 		</Sheet.Body>
 		{#if !(done && surface.result)}
 			<Sheet.Footer class="flex-row justify-end border-t border-border">
-				<ActionFooter class="w-full flex-row">
+				<ActionFooter stack="none">
 					<Sheet.Close>
 						{#snippet child({ props })}
 							<Button {...props} variant="secondary" disabled={form.isSubmitting}

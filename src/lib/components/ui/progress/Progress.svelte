@@ -35,8 +35,9 @@
 					success: 'bg-success-indicator',
 					warning: 'bg-warning-indicator',
 					danger: 'bg-destructive-indicator',
-					// the app's colour inside an app scope (`.app-<key>`), the brand's everywhere else
-					meter: 'bg-[var(--app-accent,var(--color-primary-indicator))]'
+					// the app's colour inside an app scope (`.app-<key>`); `--app-accent` is always defined at
+					// :root (the brand's), so there is no fallback to carry
+					meter: 'bg-(--app-accent)'
 				}
 			},
 			defaultVariants: { variant: 'primary' }
@@ -50,16 +51,20 @@
 	import { Meter, Progress as BitsProgress } from 'bits-ui';
 	import { cn } from '#lib/utils/cn.ts';
 
-	type Props = {
-		value?: number | null;
-		max?: number;
-		min?: number;
-		variant?: NonNullable<ProgressVariants['variant']>;
-		label?: string;
-		/** Meter only: the text beside the label. Defaults to the percentage. */
-		valueLabel?: string;
-		class?: string;
-	};
+	type Base = { value?: number | null; max?: number; min?: number; class?: string };
+	/** A meter is named by its visible label (axe `aria-meter-name`), so the label is required for it. */
+	type Props =
+		| (Base & {
+				variant: 'meter';
+				label: string;
+				/** The text beside the label. Defaults to the percentage. */
+				valueLabel?: string;
+		  })
+		| (Base & {
+				variant?: Exclude<NonNullable<ProgressVariants['variant']>, 'meter'>;
+				label?: string;
+				valueLabel?: undefined;
+		  });
 
 	let {
 		value = 0,
@@ -89,7 +94,7 @@
 			{max}
 			{min}
 			aria-labelledby={labelId}
-			class="material-trough h-3 w-full overflow-hidden rounded-full"
+			class="material-trough h-3 w-full overflow-hidden rounded-full [--trough:var(--meter-track)]"
 		>
 			<div class={cn(progressIndicatorVariants({ variant }))} style:width="{fill}%"></div>
 		</Meter.Root>

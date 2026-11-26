@@ -19,5 +19,5 @@ export { cookieStorage, noopStorage, type PreferencesStorage } from './storage';
 export { createPreferences, type PreferencesStore } from './store.svelte';
 export { getServerPreferences, saveServerPreferences } from './api';
 export { createPreferencesSync, type PreferencesSync } from './sync';
-export { getPreferences, getPreferencesIfSet, setPreferences } from './context';
+export { getPreferences, setPreferences } from './context';
 export { removeLegacyThemeKeys } from './legacy';
