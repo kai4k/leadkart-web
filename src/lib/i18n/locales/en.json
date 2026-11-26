@@ -677,8 +677,6 @@
 			"emptyDescription": "Nothing recorded yet.",
 			"showDetails": "Show details",
 			"hideDetails": "Hide details",
-			"loadMore": "Load more",
-			"latestOnly": "Showing the latest {count, plural, one {# event} other {# events}}.",
 			"label": "Activity timeline",
 			"failed": "Did not go through"
 		}

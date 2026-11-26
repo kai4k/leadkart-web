@@ -2,39 +2,33 @@
 	import { _ } from 'svelte-i18n';
 	import {
 		Badge,
-		Button,
 		EmptyState,
 		Skeleton,
 		Timeline,
 		type TimelineItemAccent
 	} from '#lib/components/ui/index.ts';
-	import { QueryState, type QueryLike } from '#lib/components/feedback/index.ts';
+	import { QueryState } from '#lib/components/feedback/index.ts';
+	import { InfiniteListFooter } from '#lib/components/data/index.ts';
 	import { Activity, User, Building2, Shield, AlertCircle } from '#lib/icons/index.ts';
+	import type { InfiniteList } from '#lib/hooks/index.ts';
 	import { relativeTime } from '#lib/utils/format.ts';
 	import { SvelteSet } from 'svelte/reactivity';
-	import type { ActivityDto, ActivityListResponse } from '../schemas';
+	import type { ActivityDto } from '../schemas';
 
 	/**
-	 * ActivityTimeline — cursor-paginated vertical timeline of audit events.
+	 * ActivityTimeline — keyset-paged vertical timeline of audit events, newest first.
 	 *
 	 * Props:
-	 *   - query: the activity query itself (the caller creates it). `QueryState` reads it whole, so a
-	 *     failure offers "Try again", a 403 or 404 is an answer (a warning, nothing to retry), and a
-	 *     failed background refetch that may pass keeps the loaded events on screen.
-	 *   - onLoadMore: called when user clicks "Load more"; receives next_cursor
-	 *   - isLoadingMore: true while the next page is fetching
+	 *   - list: the activity list itself (the caller creates it, filters and all). `QueryState` reads its query
+	 *     whole, so a failure offers "Try again", a 403 or 404 is an answer (a warning, nothing to retry), and a
+	 *     failed background refetch that may pass keeps the loaded events on screen. The footer reads the next page
+	 *     as the end of the list comes into view, with a real "Load more" for keyboard users.
 	 *
 	 * The events are `ui/timeline` items. Design canon: Linear audit-log / GitHub timeline: icon,
 	 * what happened, when, expandable payload, reference.
 	 */
 
-	type Props = {
-		query: QueryLike<ActivityListResponse>;
-		onLoadMore?: (cursor: string) => void;
-		isLoadingMore?: boolean;
-	};
-
-	let { query, onLoadMore, isLoadingMore = false }: Props = $props();
+	let { list }: { list: InfiniteList<ActivityDto> } = $props();
 
 	/** Per-event_type icon mapping — falls back to Activity. */
 	const EVENT_ICONS: Record<string, typeof Activity> = {
@@ -75,11 +69,14 @@
 		else expanded.add(id);
 	}
 
-	const items = $derived(query.data?.items ?? []);
-	const nextCursor = $derived(query.data?.next_cursor ?? null);
+	const items = $derived(list.items);
 </script>
 
-<QueryState {query} noun={$_('audit.timeline.noun')} isEmpty={(d) => d.items.length === 0}>
+<QueryState
+	query={list.query}
+	noun={$_('audit.timeline.noun')}
+	isEmpty={() => list.items.length === 0}
+>
 	{#snippet empty()}
 		<EmptyState
 			icon={Activity}
@@ -141,19 +138,5 @@
 		{/each}
 	</Timeline.Root>
 
-	{#if nextCursor && !onLoadMore}
-		<p class="caption text-muted-foreground pt-2 text-center">
-			{$_('audit.timeline.latestOnly', { values: { count: items.length } })}
-		</p>
-	{/if}
-
-	{#if nextCursor && onLoadMore}
-		{@const loadMore = onLoadMore}
-		{@const cursor = nextCursor}
-		<div class="flex justify-center pt-2">
-			<Button variant="ghost" onclick={() => loadMore(cursor)} loading={isLoadingMore}>
-				{$_('audit.timeline.loadMore')}
-			</Button>
-		</div>
-	{/if}
+	<InfiniteListFooter {list} />
 </QueryState>
