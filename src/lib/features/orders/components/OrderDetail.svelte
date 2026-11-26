@@ -9,7 +9,8 @@
 		orderPaymentsQuery,
 		orderRevisionsQuery
 	} from '#lib/features/orders/queries.ts';
-	import { longDate, orderDetailProblem } from '#lib/features/orders/view-models.ts';
+	import { longDate } from '#lib/features/orders/view-models.ts';
+	import { orderDetailProblem } from '#lib/features/orders/service.ts';
 	import OrderDetailHeader from './OrderDetailHeader.svelte';
 	import OrderItemsTable from './OrderItemsTable.svelte';
 	import QuotationRevisionsTimeline from './QuotationRevisionsTimeline.svelte';

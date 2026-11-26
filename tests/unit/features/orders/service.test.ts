@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError } from '#lib/api/errors.ts';
-import { loadOrdersPage } from '#lib/features/orders/service.ts';
+import { ApiError, NetworkError, NotFoundError, ServerError } from '#lib/api/errors.ts';
+import { loadOrdersPage, orderDetailProblem } from '#lib/features/orders/service.ts';
 
 const page = (n: number) => ({ orders: [{ n }], has_more: false });
 const EMPTY = { orders: [], has_more: false };
@@ -43,5 +43,16 @@ describe('loadOrdersPage: a cursor Go refuses (400 invalid_cursor) sends the lis
 			boom
 		);
 		expect(restart).not.toHaveBeenCalled();
+	});
+});
+
+describe('orderDetailProblem: out of scope is a missing order, a fault is a fault (ADR 0075)', () => {
+	it('a 404 (no such order, or one outside the caller’s lead scope: Go answers both alike) is not_found', () => {
+		expect(orderDetailProblem(new NotFoundError('/api/v1/orders/orders/x'))).toBe('not_found');
+	});
+	it('anything else is a load failure, never "not found"', () => {
+		expect(orderDetailProblem(new ServerError(500, null))).toBe('failed');
+		expect(orderDetailProblem(new NetworkError(new Error('down')))).toBe('failed');
+		expect(orderDetailProblem(null)).toBe('failed');
 	});
 });
