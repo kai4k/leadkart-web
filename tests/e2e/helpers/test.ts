@@ -10,6 +10,7 @@
  *   test.use({ allowUnregistered: true });   // say why next to it
  */
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
+import { withFreshMock } from './isolation.ts';
 import { listMockCalls, listUnregisteredCalls } from './mock.ts';
 import { currentFingerprint } from './scope-fingerprint.ts';
 
@@ -110,6 +111,7 @@ export const test = base.extend<
 		hydrationAwareGoto: void;
 		specFetch: void;
 		noUnregisteredCalls: void;
+		freshMock: void;
 		noHoverPreload: void;
 	},
 	{ singleWorker: void }
@@ -188,9 +190,19 @@ export const test = base.extend<
 		},
 		{ auto: true }
 	],
+	// Every test starts and ends on an empty mock: no fixture (a 403 look, a role list) leaks into the next spec.
+	// `noUnregisteredCalls` depends on it, so the check below still sees the test's own fixtures and calls
+	// and the final reset runs after it.
+	freshMock: [
+		// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture dependencies from the first parameter
+		async ({}, use) => {
+			await withFreshMock(use);
+		},
+		{ auto: true }
+	],
 	// Depends on `context` so its teardown (the check) runs while the pages are still open.
 	noUnregisteredCalls: [
-		async ({ allowUnregistered, context }, use, testInfo) => {
+		async ({ allowUnregistered, context, freshMock: _fresh }, use, testInfo) => {
 			await use();
 			if (allowUnregistered) return;
 			await settle(context);
