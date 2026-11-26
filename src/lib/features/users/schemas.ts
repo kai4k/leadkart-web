@@ -14,8 +14,11 @@ import {
 	CreateUserRequest,
 	CreateUserResponse,
 	DeactivateUserRequest,
+	ListReportingHistoryResponse,
 	ListUsersResponse,
+	MemberNamesResponse,
 	ReplaceUserPermissionOverridesRequest,
+	type ReportingChangeDto,
 	SearchMembersResponse,
 	TransferReportsRequest,
 	TransferReportsResponse
@@ -35,6 +38,14 @@ export const listUsersResponseSchema = ListUsersResponse.extend({ users: z.array
 /** GET /v1/users/search — the member picker: `membership_id`, `display_name`, `designation` only. */
 export const searchMembersResponseSchema = SearchMembersResponse;
 export type SearchMembersResponseDto = z.output<typeof searchMembersResponseSchema>;
+
+/** GET /v1/users/names: `{ id, display_name, is_active }` only, for attribution (a member who left still resolves). */
+export const memberNamesResponseSchema = MemberNamesResponse;
+export type MemberName = z.output<typeof memberNamesResponseSchema>['names'][number];
+
+/** GET /v1/users/{id}/reporting-history: every manager change, newest first (ADR 0076 L12). */
+export const reportingHistoryResponseSchema = ListReportingHistoryResponse;
+export type ReportingChange = z.output<typeof ReportingChangeDto>;
 
 export const createUserRequestSchema = CreateUserRequest.extend({
 	email: formEmailField,

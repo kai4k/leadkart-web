@@ -42,6 +42,17 @@ const CODES = [
 	'manager_not_eligible',
 	// ADR 0076 W5: the new owner of a lead or task is unknown, inactive or outside the actor's team
 	'assignee_not_eligible',
+	// ADR 0076 G4d: a reporting-line reason is at most 500 plain characters
+	'reason_too_long',
+	'reason_invalid_characters',
+	'manager_reason_too_long',
+	'manager_reason_invalid_characters',
+	// ADR 0076 W1-W3, N-9: outside the caller's scope is the same 404 as an unknown id, on writes too
+	'lead_not_found',
+	'quotation_not_found',
+	'order_not_found',
+	'consignment_note_not_found',
+	'work_item_not_found',
 	'role_in_use',
 	'role_name_taken',
 	'schedule_class_name_taken',

@@ -8,7 +8,7 @@ import { transferReports } from '#lib/features/users/api.ts';
 import { transferReportsRequestSchema } from '#lib/features/users/schemas.ts';
 import {
 	directReportsOf,
-	reportsToInactiveManager,
+	reportsToInactiveManagerIn,
 	transferSummary,
 	transferTargets
 } from '#lib/features/users/view-models-lifecycle.ts';
@@ -84,17 +84,11 @@ describe('view model', () => {
 		expect(directReportsOf(roster[4]!, roster)).toEqual([]);
 	});
 
-	it('flags a member whose manager is inactive (and nobody else)', () => {
-		expect(reportsToInactiveManager(roster[2]!, roster)).toBe(true);
-		expect(reportsToInactiveManager(roster[1]!, roster)).toBe(false);
-		expect(reportsToInactiveManager(roster[4]!, roster)).toBe(false);
-	});
-
-	it('against an active-only roster a manager who is not on it is inactive (nobody is deleted)', () => {
-		const active = roster.filter((u) => u.status === 'active');
-		expect(reportsToInactiveManager(active[1]!, active, true)).toBe(true); // r1 -> leaver, not listed
-		expect(reportsToInactiveManager(active[0]!, active, true)).toBe(false); // boss: no manager
-		expect(reportsToInactiveManager(active[1]!, active)).toBe(false); // unknown: not claimed
+	it('flags exactly the members Go lists under manager=inactive (no guess from a roster)', () => {
+		const stuck = [roster[2]!];
+		expect(reportsToInactiveManagerIn(roster[2]!, stuck)).toBe(true);
+		expect(reportsToInactiveManagerIn(roster[1]!, stuck)).toBe(false);
+		expect(reportsToInactiveManagerIn(roster[4]!, stuck)).toBe(false);
 	});
 
 	it('offers every active member except the leaver as the new manager', () => {

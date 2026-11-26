@@ -20,6 +20,10 @@ import {
 	userDtoSchema,
 	searchMembersResponseSchema,
 	transferReportsResponseSchema,
+	memberNamesResponseSchema,
+	reportingHistoryResponseSchema,
+	type MemberName,
+	type ReportingChange,
 	type SearchMembersResponseDto
 } from './schemas';
 import type {
@@ -47,14 +51,32 @@ export interface UsersRead extends AllPages<UserDto> {
 	counts?: UserStatusCounts;
 }
 
+/**
+ * Go's directory filters (ADR 0076 G4d), combined with each other and with `status`: `reports_to` = direct reports
+ * of that member, `manager=none` = no manager, `manager=inactive` = reports to a member who has left, `role` = a role id.
+ */
+export interface UserFilters {
+	reports_to?: string;
+	manager?: 'none' | 'inactive';
+	role?: string;
+}
+
 /** GET /v1/users — one cursor page of the members with `status` (default active). The first page carries `status_counts`. */
 async function readUsersPage(
 	p: CursorParams,
 	status: UserStatusFilter,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	filters: UserFilters = {}
 ): Promise<{ page: Page<UserDto>; counts?: UserStatusCounts }> {
 	const envelope = await api.get('/v1/users', listUsersResponseSchema, {
-		query: { ...cursorQuery(p), status: status === 'active' ? undefined : status },
+		query: {
+			...cursorQuery(p),
+			// Go lists EVERY status for `reports_to` when none is named; the web always names the one it wants.
+			status: status === 'active' && !filters.reports_to ? undefined : status,
+			reports_to: filters.reports_to,
+			manager: filters.manager,
+			role: filters.role
+		},
 		signal
 	});
 	const counts = envelope.status_counts;
@@ -78,12 +100,18 @@ export async function listUsersPage(
  */
 export async function listAllUsers(
 	status: UserStatusFilter = 'active',
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	filters: UserFilters = {}
 ): Promise<UsersRead> {
 	let counts: UserStatusCounts | undefined;
 	const all = await fetchAllPages(
 		async (cursor) => {
-			const read = await readUsersPage({ cursor, page_size: MAX_PAGE_SIZE }, status, signal);
+			const read = await readUsersPage(
+				{ cursor, page_size: MAX_PAGE_SIZE },
+				status,
+				signal,
+				filters
+			);
 			if (cursor === undefined) counts = read.counts;
 			return read.page;
 		},
@@ -166,6 +194,48 @@ export function transferReports(
 		`/v1/users/${seg(membershipId)}/reports/transfer`,
 		body,
 		transferReportsResponseSchema
+	);
+}
+
+/** Go answers 400 `too_many_ids` above this many ids in one `GET /v1/users/names`. */
+export const MAX_NAME_IDS = 100;
+
+/**
+ * Names for attribution (`GET /v1/users/names`): the id's member, active or not. Batched in Go's limit, each
+ * id once; an id Go does not know (or of another company) is simply absent from the map.
+ */
+export async function getMemberNames(
+	ids: readonly string[],
+	signal?: AbortSignal
+): Promise<Map<string, MemberName>> {
+	const unique = [...new Set(ids)];
+	const out = new Map<string, MemberName>();
+	for (let i = 0; i < unique.length; i += MAX_NAME_IDS) {
+		const res = await api.get('/v1/users/names', memberNamesResponseSchema, {
+			query: { ids: unique.slice(i, i + MAX_NAME_IDS).join(',') },
+			signal
+		});
+		for (const n of res.names) out.set(n.id, n);
+	}
+	return out;
+}
+
+/** GET /v1/users/{id}/reporting-history — one keyset page, newest first (the member may have left). */
+export async function listReportingHistory(
+	membershipId: string,
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<ReportingChange>> {
+	return toPage(
+		await api.get(
+			`/v1/users/${seg(membershipId)}/reporting-history`,
+			reportingHistoryResponseSchema,
+			{
+				query: cursorQuery(params),
+				signal
+			}
+		),
+		'changes'
 	);
 }
 

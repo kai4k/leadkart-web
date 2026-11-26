@@ -2,6 +2,7 @@
  * Pure transforms for the people lifecycle (ADR 0076 L8): a leaver who managed people. No async, no DOM.
  */
 import type { UserDto, TransferReportsResult } from './types';
+import type { MemberName, ReportingChange } from './schemas';
 import { displayName } from '#lib/utils/person-name.ts';
 
 /** The members who report directly to `user` in this roster (any status). */
@@ -10,17 +11,81 @@ export function directReportsOf(user: UserDto, roster: ReadonlyArray<UserDto>): 
 }
 
 /**
- * L8's flag: the member's manager is no longer active ("reports to an inactive manager"). Nobody is ever
- * deleted, so against a roster of ACTIVE members only (`rosterIsActiveOnly`) a manager who is not on it is inactive.
+ * The members still waiting under a leaver, by that leaver: the answer of `GET /users?manager=inactive` grouped by
+ * `reports_to`. Go decides who has left; the web never guesses it from a roster.
  */
-export function reportsToInactiveManager(
-	user: UserDto,
-	roster: ReadonlyArray<UserDto>,
-	rosterIsActiveOnly = false
-): boolean {
-	if (!user.reports_to) return false;
-	const manager = roster.find((u) => u.membership_id === user.reports_to);
-	return manager ? manager.status === 'inactive' : rosterIsActiveOnly;
+export function reportsByManager(stuck: ReadonlyArray<UserDto>): Map<string, UserDto[]> {
+	const out = new Map<string, UserDto[]>();
+	for (const u of stuck) {
+		if (!u.reports_to) continue;
+		out.set(u.reports_to, [...(out.get(u.reports_to) ?? []), u]);
+	}
+	return out;
+}
+
+/** L8's flag: the member is in Go's `manager=inactive` answer ("reports to an inactive manager"). */
+export function reportsToInactiveManagerIn(user: UserDto, stuck: ReadonlyArray<UserDto>): boolean {
+	return stuck.some((u) => u.membership_id === user.membership_id);
+}
+
+/** A person's name from `GET /users/names`; a member who has left reads "(left)", an unknown id never shows raw. */
+export function attributionName(
+	names: ReadonlyMap<string, MemberName>,
+	membershipId: string | undefined
+): string {
+	if (!membershipId) return 'Unknown member';
+	const n = names.get(membershipId);
+	if (!n) return 'Unknown member';
+	return n.is_active ? n.display_name : `${n.display_name} (left)`;
+}
+
+export interface HistoryEntry {
+	id: string;
+	summary: string;
+	/** Who made the change: a member's name, or "LeadKart support" (never the operator's own name). */
+	by: string;
+	reason?: string;
+	/** Part of a transfer (one `batch_id`), not a single move. */
+	batch: boolean;
+	changedAt: string;
+}
+
+/** Every id a page of history names, for one `GET /users/names` call. */
+export function historyNameIds(changes: ReadonlyArray<ReportingChange>): string[] {
+	return [
+		...new Set(
+			changes.flatMap((c) =>
+				[c.previous_manager_id, c.manager_id, c.changed_by].filter((id): id is string => Boolean(id))
+			)
+		)
+	];
+}
+
+/** Reporting-line changes as lines of text (newest first, as Go sends them). */
+export function historyEntries(
+	changes: ReadonlyArray<ReportingChange>,
+	names: ReadonlyMap<string, MemberName>
+): HistoryEntry[] {
+	return changes.map((c) => {
+		const prev = c.previous_manager_id ? attributionName(names, c.previous_manager_id) : undefined;
+		const next = c.manager_id ? attributionName(names, c.manager_id) : undefined;
+		const summary =
+			prev && next
+				? `Moved from ${prev} to ${next}`
+				: next
+					? `Reports to ${next}`
+					: prev
+						? `Manager removed (was ${prev})`
+						: 'Manager cleared';
+		return {
+			id: c.id,
+			summary,
+			by: c.by_support ? 'LeadKart support' : attributionName(names, c.changed_by),
+			reason: c.reason || undefined,
+			batch: Boolean(c.batch_id),
+			changedAt: c.changed_at
+		};
+	});
 }
 
 /** Who a leaver's reports may move under: any ACTIVE member but the leaver (Go decides each report). */

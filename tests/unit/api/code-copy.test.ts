@@ -43,10 +43,24 @@ describe('the code table', () => {
 			'scope_changed',
 			'scope_invalid',
 			// ADR 0076 P3: the BFF (and Go) refuse entering a company without a usable reason
-			'tenant_scope_reason_required'
+			'tenant_scope_reason_required',
+			// ADR 0076 G4d: reporting-line reasons are bounded and plain text
+			'reason_too_long',
+			'reason_invalid_characters',
+			'manager_reason_too_long',
+			'manager_reason_invalid_characters',
+			// ADR 0076 W1-W3 / N-9: a write outside the caller's view is the same 404 as an unknown id
+			'lead_not_found',
+			'quotation_not_found',
+			'order_not_found',
+			'consignment_note_not_found',
+			'work_item_not_found'
 		]) {
 			expect(goCodeKey(code), code).toBe(`errors.code.${code}`);
 		}
+		expect(codeCopy('order_not_found')).toBe(
+			"This order isn't in your view any more. It may have been reassigned or removed. Refresh the list."
+		);
 		expect(codeCopy('tenant_scope_reason_required')).toBe(
 			'Give a reason for entering this company: at most 500 characters, in plain letters, numbers and punctuation.'
 		);

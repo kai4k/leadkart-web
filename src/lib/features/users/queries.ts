@@ -14,7 +14,7 @@ import { createQuery } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
-import type { UserStatusFilter } from './api';
+import type { UserFilters, UserStatusFilter } from './api';
 import { bulkSetStatus } from './service';
 import { bulkSummary } from './view-models';
 import type {
@@ -28,6 +28,14 @@ export const usersKeys = {
 	/** `list()` is the prefix of every status read, so one invalidation reaches Active, Inactive and All. */
 	list: (status?: UserStatusFilter) =>
 		status ? ([...usersKeys.all, 'list', status] as const) : ([...usersKeys.all, 'list'] as const),
+	/** A directory read narrowed by Go's filters: under `list(status)`, so one invalidation still reaches it. */
+	filtered: (status: UserStatusFilter, filters: UserFilters) =>
+		[...usersKeys.all, 'list', status, filters] as const,
+	/** Names for attribution: the prefix of every names read. */
+	names: () => [...usersKeys.all, 'names'] as const,
+	reportingHistory: (id: string) => [...usersKeys.all, 'reporting-history', id] as const,
+	/** The prefix of every member's history: a change of reporting lines re-reads them. */
+	reportingHistories: () => [...usersKeys.all, 'reporting-history'] as const,
 	detail: (id: string) => [...usersKeys.all, 'detail', id] as const,
 	/** The prefix of every member detail: a change that moves several members re-reads them all. */
 	details: () => [...usersKeys.all, 'detail'] as const,
@@ -81,6 +89,58 @@ export function usersStatusCountsQuery(getStatus: () => UserStatusFilter = () =>
 /** True when the page cap stopped the read, so `usersListQuery` data is incomplete (same cache entry). */
 export function usersListTruncatedQuery(getStatus: () => UserStatusFilter = () => 'active') {
 	return createQuery(() => ({ ...usersListOptions(getStatus()), select: (r) => r.truncated }));
+}
+
+/**
+ * The members still reporting to a leaver (`GET /users?manager=inactive`): the Team list's "Manager inactive" flag and
+ * its "Move reports" counts. Go decides who has left.
+ */
+export function leaverReportsQuery(enabled: () => boolean = () => true) {
+	return createQuery(() => ({
+		queryKey: usersKeys.filtered('active', { manager: 'inactive' }),
+		queryFn: ({ signal }) => api.listAllUsers('active', signal, { manager: 'inactive' }),
+		enabled: enabled(),
+		select: (r) => r.items
+	}));
+}
+
+/** Every direct report of one member, whatever their status (`GET /users?reports_to=`). */
+export function directReportsQuery(getId: () => string | undefined) {
+	return createQuery(() => {
+		const id = getId() ?? '';
+		return {
+			queryKey: usersKeys.filtered('all', { reports_to: id }),
+			queryFn: ({ signal }: { signal: AbortSignal }) =>
+				api.listAllUsers('all', signal, { reports_to: id }),
+			enabled: Boolean(id),
+			select: (r: api.UsersRead) => r.items
+		};
+	});
+}
+
+/** Names for the ids of one screen (`GET /users/names`), by id; a member who left still resolves. */
+export function memberNamesQuery(
+	getIds: () => readonly string[],
+	enabled: () => boolean = () => true
+) {
+	return createQuery(() => {
+		const ids = [...new Set(getIds())].sort();
+		return {
+			queryKey: [...usersKeys.names(), ids] as const,
+			queryFn: ({ signal }: { signal: AbortSignal }) => api.getMemberNames(ids, signal),
+			enabled: enabled() && ids.length > 0,
+			staleTime: 60_000
+		};
+	});
+}
+
+/** The first page of a member's reporting-line history (`GET /users/{id}/reporting-history`). */
+export function reportingHistoryQuery(getId: () => string, enabled: () => boolean = () => true) {
+	return createQuery(() => ({
+		queryKey: usersKeys.reportingHistory(getId()),
+		queryFn: ({ signal }) => api.listReportingHistory(getId(), { page_size: 25 }, signal),
+		enabled: enabled() && Boolean(getId())
+	}));
 }
 
 function userDetailOptions(id: string) {
@@ -183,7 +243,7 @@ export function transferReportsMutation() {
 	return createResourceMutation({
 		fn: ({ id, managerId, reason }: { id: string; managerId?: string; reason: string }) =>
 			api.transferReports(id, { manager_id: managerId, reason }),
-		invalidate: () => [usersKeys.list(), usersKeys.details()],
+		invalidate: () => [usersKeys.list(), usersKeys.details(), usersKeys.reportingHistories()],
 		successToast: '',
 		inlineErrors: true
 	});
@@ -225,10 +285,10 @@ export function replacePermissionOverridesMutation() {
 
 export function assignManagerMutation() {
 	return createResourceMutation({
-		fn: ({ id, managerId }: { id: string; managerId: string }) =>
-			api.assignManager(id, { manager_id: managerId }),
+		fn: ({ id, managerId, reason }: { id: string; managerId: string; reason?: string }) =>
+			api.assignManager(id, { manager_id: managerId, reason: reason || undefined }),
 		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
-		invalidate: () => [usersKeys.list()],
+		invalidate: () => [usersKeys.list(), usersKeys.reportingHistories()],
 		successToast: 'Manager assigned',
 		inlineErrors: true
 	});
@@ -239,7 +299,7 @@ export function removeManagerMutation({ inlineErrors = false }: { inlineErrors?:
 	return createResourceMutation({
 		fn: (id: string) => api.removeManager(id),
 		writes: (id, member) => [[usersKeys.detail(id), member]],
-		invalidate: () => [usersKeys.list()],
+		invalidate: () => [usersKeys.list(), usersKeys.reportingHistories()],
 		successToast: 'Manager removed',
 		inlineErrors
 	});

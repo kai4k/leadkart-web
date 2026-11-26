@@ -498,6 +498,27 @@ describe('code to copy map (Go codes with fixed user copy)', () => {
 			'assignee_not_eligible',
 			"That person can't take this work. They must be an active member within your team."
 		],
+		[
+			404,
+			'lead_not_found',
+			"This lead isn't in your view any more. It may have been reassigned or removed. Refresh the list."
+		],
+		[
+			404,
+			'quotation_not_found',
+			"This quotation isn't in your view any more. It may have been reassigned or removed. Refresh the list."
+		],
+		[
+			404,
+			'consignment_note_not_found',
+			"This consignment note isn't in your view any more. It may have been reassigned or removed. Refresh the list."
+		],
+		[422, 'reason_too_long', 'The reason is too long. Keep it to 500 characters.'],
+		[
+			422,
+			'manager_reason_invalid_characters',
+			"The reason has characters that can't be saved. Use plain text."
+		],
 		[422, 'role_parent_not_eligible', 'The parent role must be more senior.'],
 		[403, 'impersonation_not_allowed', 'Not available during an impersonation session.'],
 		[
