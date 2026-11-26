@@ -61,4 +61,14 @@ describe('StatusPill', () => {
 		render({ value: 'pending' });
 		expect(target.innerHTML).not.toContain('text-2xs');
 	});
+
+	it('keeps its imports together: no statement sits between two imports', async () => {
+		const { readFileSync } = await import('node:fs');
+		const source = readFileSync('src/lib/components/ui/StatusPill.svelte', 'utf8');
+		const script = source.split('<script lang="ts">')[1]!.split('</script>')[0]!;
+		const lines = script.split('\n');
+		const lastImport = lines.findLastIndex((l) => /^\t(import\s|} from )/.test(l));
+		const firstStatement = lines.findIndex((l) => /^\t(const|let|function|type)\s/.test(l));
+		expect(firstStatement).toBeGreaterThan(lastImport);
+	});
 });
