@@ -40,9 +40,10 @@ export function roleDetailQuery(getRoleId: () => string) {
 export function updateRoleMutation() {
 	return createResourceMutation({
 		fn: ({ id, req }: { id: string; req: UpdateRoleRequest }) => api.updateRole(id, req),
-		// `all` is a prefix of `detail`: invalidating both cancels and restarts the detail refetch.
+		// the answer is the role as GET returns it (ADR 0074): it fills the detail; a 204 re-reads it
+		writes: ({ id }, role) => [[rolesKeys.detail(id), role]],
 		refreshesCapabilities: true,
-		invalidate: () => [rolesKeys.all],
+		invalidate: () => [rolesKeys.list()],
 		successToast: 'Role updated',
 		inlineErrors: true
 	});
@@ -52,8 +53,9 @@ export function replaceRolePermissionsMutation() {
 	return createResourceMutation({
 		fn: ({ id, permissions }: { id: string; permissions: string[] }) =>
 			api.replaceRolePermissions(id, { permissions }),
+		writes: ({ id }, role) => [[rolesKeys.detail(id), role]],
 		refreshesCapabilities: true,
-		invalidate: ({ id }) => [rolesKeys.detail(id), rolesKeys.list()],
+		invalidate: () => [rolesKeys.list()],
 		successToast: 'Permissions saved',
 		inlineErrors: true
 	});
@@ -93,8 +95,9 @@ export function setRoleParentMutation() {
 	return createResourceMutation({
 		fn: ({ id, parent_role_id }: { id: string; parent_role_id: string | null }) =>
 			api.setRoleParent(id, { parent_role_id }),
+		writes: ({ id }, role) => [[rolesKeys.detail(id), role]],
 		refreshesCapabilities: true,
-		invalidate: () => [rolesKeys.all],
+		invalidate: () => [rolesKeys.list()],
 		successToast: ({ parent_role_id }) =>
 			parent_role_id ? 'Parent role set' : 'Parent role cleared',
 		inlineErrors: true

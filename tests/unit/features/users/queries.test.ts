@@ -26,6 +26,7 @@ vi.mock('#lib/features/users/api.ts', () => gw);
 vi.mock('#lib/features/users/api', () => gw);
 const roleGw = vi.hoisted(() => ({
 	updateRole: vi.fn(),
+	replaceRolePermissions: vi.fn(),
 	deactivateRole: vi.fn(),
 	setRoleParent: vi.fn()
 }));
@@ -146,11 +147,46 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 
 describe('roles mutations (real QueryClient)', () => {
 	type M<V> = MutationObserver<void, Error, V>;
-	it('update invalidates the roles prefix exactly once (detail is under it)', async () => {
-		roleGw.updateRole.mockResolvedValue(undefined);
-		const m = updateRoleMutation() as unknown as M<{ id: string; req: object }>;
-		await m.mutate({ id: 'r1', req: {} });
-		expect(invalidated).toEqual([['roles']]);
+	const role = { id: 'r1', name: 'Sales' };
+	it.each([
+		['update', () => updateRoleMutation(), roleGw.updateRole, { id: 'r1', req: {} }],
+		[
+			'replace permissions',
+			() => replaceRolePermissionsMutation(),
+			roleGw.replaceRolePermissions,
+			{ id: 'r1', permissions: [] }
+		],
+		[
+			'set parent',
+			() => setRoleParentMutation(),
+			roleGw.setRoleParent,
+			{ id: 'r1', parent_role_id: null }
+		]
+	])(
+		'%s: the role fills its detail (no refetch of it); the list is re-read',
+		async (_n, make, gwFn, vars) => {
+			gwFn.mockResolvedValue(role);
+			await (make() as unknown as M<never>).mutate(vars as never);
+			expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toEqual(role);
+			expect(invalidated).toEqual([['roles', 'list']]);
+		}
+	);
+	it.each([
+		['update', () => updateRoleMutation(), roleGw.updateRole, { id: 'r1', req: {} }],
+		[
+			'set parent',
+			() => setRoleParentMutation(),
+			roleGw.setRoleParent,
+			{ id: 'r1', parent_role_id: null }
+		]
+	])('%s answered 204: the detail and the list are both re-read', async (_n, make, gwFn, vars) => {
+		gwFn.mockResolvedValue(null);
+		await (make() as unknown as M<never>).mutate(vars as never);
+		expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toBeUndefined();
+		expect(invalidated).toEqual([
+			['roles', 'list'],
+			['roles', 'detail', 'r1']
+		]);
 	});
 	it('delete calls deactivate and writes the response into the list cache: no refetch', async () => {
 		const role = (id: string) => ({ id, name: id, is_active: true });
@@ -185,12 +221,6 @@ describe('roles mutations (real QueryClient)', () => {
 			status_counts: { active: 1, inactive: 1 }
 		});
 		expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toBeUndefined();
-	});
-	it('set-parent invalidates the roles prefix', async () => {
-		roleGw.setRoleParent.mockResolvedValue(undefined);
-		const m = setRoleParentMutation() as unknown as M<{ id: string; parent_role_id: null }>;
-		await m.mutate({ id: 'r1', parent_role_id: null });
-		expect(invalidated).toEqual([['roles']]);
 	});
 });
 
