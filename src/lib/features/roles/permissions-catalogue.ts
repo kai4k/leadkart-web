@@ -62,6 +62,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'platform'
 	},
 	{
+		name: 'platform.audit.view',
+		description: 'Read what LeadKart staff did inside companies',
+		group: 'platform'
+	},
+	{
 		name: 'platform.marketplace.browse',
 		description: 'Browse leads on the marketplace',
 		group: 'platform'
@@ -141,6 +146,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'crm'
 	},
 	{ name: 'crm.leads.read_all', description: 'View every lead in the tenant', group: 'crm' },
+	{
+		name: 'crm.leads.read_unassigned',
+		description: 'View leads that have no assignee yet, and assign them',
+		group: 'crm'
+	},
 	{ name: 'crm.leads.assign', description: 'Assign leads to members', group: 'crm' },
 	{
 		name: 'crm.leads.manage',
@@ -168,7 +178,16 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 
 	// --- Tasks ---
 	{ name: 'tasks.work_items.read', description: 'View own tasks', group: 'tasks' },
-	{ name: 'tasks.work_items.read_all', description: "View the team's tasks", group: 'tasks' },
+	{
+		name: 'tasks.work_items.read_team',
+		description: 'View your own tasks and those of everyone under you',
+		group: 'tasks'
+	},
+	{
+		name: 'tasks.work_items.read_all',
+		description: 'View every task in the company',
+		group: 'tasks'
+	},
 	{ name: 'tasks.work_items.manage', description: 'Create and update own tasks', group: 'tasks' },
 	{
 		name: 'tasks.work_items.reassign',
@@ -276,6 +295,7 @@ export const PLATFORM_RESERVED: ReadonlySet<string> = new Set([
 	'platform.tenants.ownership',
 	'platform.unverified_contacts.manage',
 	'platform.lead_credits.topup',
+	'platform.audit.view',
 	'identity.tenants.suspend',
 	'identity.tenants.activate'
 ]);
