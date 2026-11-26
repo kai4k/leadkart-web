@@ -1,0 +1,124 @@
+/**
+ * A realistic company commerce policy as `GET /v1/company/commerce-settings` serves it: an Indian
+ * pharma distributor on the defaults, with the option metadata the registry
+ * (`internal/common/commercepolicy/registry.go`) publishes. Built on the generated types.
+ */
+import type { z } from 'zod';
+import type { CompanySettingOption, CompanySettingsDto } from '#lib/api/generated/index.ts';
+
+type Option = z.output<typeof CompanySettingOption>;
+type Settings = z.output<typeof CompanySettingsDto>;
+
+type OptionIn = Pick<Option, 'key' | 'kind' | 'default'> &
+	Partial<Pick<Option, 'options' | 'min' | 'max' | 'max_items'>>;
+const manage = (o: OptionIn): Option => ({
+	...o,
+	group: o.key.split('.')[0] ?? '',
+	permission: 'manage'
+});
+const tax = (o: OptionIn): Option => ({ ...manage(o), permission: 'tax.manage' });
+
+const SHORTAGE = ['hold', 'refuse', 'partial_backorder', 'partial_reduce'] as const;
+
+export const OPTIONS: Option[] = [
+	manage({ key: 'expiry.stop_months_before', kind: 'int', min: 0, max: 24, default: 1 }),
+	manage({
+		key: 'expiry.warning_days',
+		kind: 'int_list',
+		min: 1,
+		max: 730,
+		max_items: 4,
+		default: [180, 90, 30]
+	}),
+	manage({
+		key: 'fulfilment.shortage_allowed',
+		kind: 'enum_set',
+		options: [...SHORTAGE],
+		default: [...SHORTAGE]
+	}),
+	manage({
+		key: 'fulfilment.shortage_default',
+		kind: 'enum',
+		options: [...SHORTAGE],
+		default: 'hold'
+	}),
+	manage({ key: 'fulfilment.hold_keeps_available', kind: 'bool', default: false }),
+	tax({
+		key: 'fulfilment.invoice_timing',
+		kind: 'enum',
+		options: ['at_pack', 'at_dispatch'],
+		default: 'at_dispatch'
+	}),
+	manage({ key: 'pricing.discount_enabled', kind: 'bool', default: true }),
+	manage({ key: 'pricing.discount_max_bps', kind: 'int', min: 0, max: 10000, default: 2000 }),
+	tax({ key: 'tax.annual_return_filed', kind: 'date_map', default: {} }),
+	tax({ key: 'doc.invoice_prefix', kind: 'code', default: 'INV' }),
+	tax({ key: 'doc.credit_note_prefix', kind: 'code', default: 'CN' }),
+	manage({
+		key: 'payment.advance_mode',
+		kind: 'enum',
+		options: ['none', 'any_amount', 'percent', 'fixed'],
+		default: 'none'
+	}),
+	manage({ key: 'payment.advance_value', kind: 'int', min: 0, max: 1125899906842624, default: 0 }),
+	manage({
+		key: 'credit.default_limit_paise',
+		kind: 'int',
+		min: 0,
+		max: 1125899906842624,
+		default: 0
+	}),
+	manage({ key: 'credit.default_terms_days', kind: 'int', min: 0, max: 365, default: 30 })
+];
+
+export function settingsFixture(over: Partial<Settings> = {}): Settings {
+	return {
+		tenant_id: '3f6c2b1e-8a4d-4c55-9d1e-2b7a5c0e9f10',
+		version: 3,
+		options: OPTIONS,
+		policy: {
+			expiry: {
+				business_day_utc_offset_minutes: 330,
+				stop_months_before: 1,
+				warning_days: [180, 90, 30]
+			},
+			fulfilment: {
+				shortage_allowed: [...SHORTAGE],
+				shortage_default: 'hold',
+				hold_keeps_available: false,
+				invoice_timing: 'at_dispatch'
+			},
+			pricing: {
+				rate_override: false,
+				discount_enabled: true,
+				discount_max_bps: 2000,
+				scheme_enabled: true,
+				scheme_valuation: 'free_quantity'
+			},
+			invoice: { round_off: 'nearest_rupee' },
+			tax: { gst_rates: [], credit_note_split: 'pro_rata', annual_return_filed: {} },
+			doc: { invoice_prefix: 'INV', credit_note_prefix: 'CN' },
+			einvoice: { mode: 'off' },
+			eway: { enforcement: 'warn' },
+			payment: {
+				advance_mode: 'none',
+				advance_value: 0,
+				part_payments: true,
+				overpayment: 'customer_credit',
+				dispatch_gate: 'none',
+				completion_rule: 'full_payment'
+			},
+			credit: {
+				enabled: true,
+				enforcement: 'warn',
+				default_limit_paise: 5_000_000,
+				default_terms_days: 30,
+				block_on_overdue: false,
+				overdue_grace_days: 7
+			},
+			drug_schedule: { mode: 'optional', classes: [] }
+		},
+		updated_at: '2026-11-20T09:15:00+05:30',
+		...over
+	};
+}

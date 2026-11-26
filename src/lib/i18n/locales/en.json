@@ -789,10 +789,18 @@
 					"preferences": "Preferences saved."
 				}
 			},
+			"rules": {
+				"defaults": "Showing the defaults: nothing has been saved yet.",
+				"version": "Version {version}. A change is recorded in the history with who made it.",
+				"reason": "Reason for the change",
+				"reasonHint": "Required for tax, document and compliance rules. It goes on the record.",
+				"discard": "Discard changes"
+			},
 			"tabs": {
 				"profile": "Profile",
 				"statutory": "Statutory IDs",
 				"contact": "Contact",
+				"rules": "Business rules",
 				"security": "Security",
 				"preferences": "Preferences",
 				"activity": "Activity"

@@ -1,0 +1,203 @@
+/** Pure tests for the company-settings view-models: tables in, shapes out. */
+import { describe, expect, it } from 'vitest';
+import {
+	changesOf,
+	draftOf,
+	formatIntList,
+	fromWire,
+	mayChange,
+	parseIntList,
+	reasonRequired,
+	settingGroups,
+	settingValue,
+	toWire,
+	validateDraft
+} from '#lib/features/company-settings/view-models.ts';
+import { OPTIONS, settingsFixture } from './fixtures.ts';
+
+const { policy } = settingsFixture();
+
+describe('settingValue', () => {
+	it('reads a dotted key out of the policy groups', () => {
+		expect(settingValue(policy, 'expiry.stop_months_before')).toBe(1);
+		expect(settingValue(policy, 'doc.invoice_prefix')).toBe('INV');
+		expect(settingValue(policy, 'fulfilment.shortage_allowed')).toHaveLength(4);
+	});
+	it('is undefined for a key the policy does not carry', () => {
+		expect(settingValue(policy, 'nope.nothing')).toBeUndefined();
+	});
+});
+
+describe('draftOf', () => {
+	it('holds every editable setting at its saved value, and none of the read-only date map', () => {
+		const draft = draftOf(OPTIONS, policy);
+		expect(draft['pricing.discount_max_bps']).toBe(2000);
+		expect(draft['doc.credit_note_prefix']).toBe('CN');
+		expect(draft['tax.annual_return_filed']).toBeUndefined();
+	});
+	it('copies lists, so editing the draft never edits the cached policy', () => {
+		const draft = draftOf(OPTIONS, policy);
+		expect(draft['expiry.warning_days']).not.toBe(policy.expiry.warning_days);
+		expect(draft['expiry.warning_days']).toEqual([180, 90, 30]);
+	});
+});
+
+describe('changesOf', () => {
+	it('is empty for an untouched draft', () => {
+		expect(changesOf(OPTIONS, policy, draftOf(OPTIONS, policy))).toEqual({ changes: {}, keys: [] });
+	});
+	it('sends only what moved, nested group then setting as Go reads it', () => {
+		const draft = {
+			...draftOf(OPTIONS, policy),
+			'pricing.discount_max_bps': 1500,
+			'doc.invoice_prefix': 'LK'
+		};
+		expect(changesOf(OPTIONS, policy, draft)).toEqual({
+			changes: { pricing: { discount_max_bps: 1500 }, doc: { invoice_prefix: 'LK' } },
+			keys: ['pricing.discount_max_bps', 'doc.invoice_prefix']
+		});
+	});
+	it('compares lists by value, in any order', () => {
+		const draft = { ...draftOf(OPTIONS, policy), 'expiry.warning_days': [30, 90, 180] };
+		expect(changesOf(OPTIONS, policy, draft).keys).toEqual([]);
+		const moved = { ...draftOf(OPTIONS, policy), 'expiry.warning_days': [120, 60] };
+		expect(changesOf(OPTIONS, policy, moved).changes).toEqual({
+			expiry: { warning_days: [120, 60] }
+		});
+	});
+});
+
+describe('reasonRequired', () => {
+	it('is needed when a tax, document or compliance setting moved (its option asks tax.manage)', () => {
+		expect(reasonRequired(OPTIONS, ['doc.invoice_prefix'])).toBe(true);
+		expect(reasonRequired(OPTIONS, ['pricing.discount_max_bps', 'fulfilment.invoice_timing'])).toBe(
+			true
+		);
+	});
+	it('is not needed for the ordinary settings', () => {
+		expect(reasonRequired(OPTIONS, ['pricing.discount_max_bps'])).toBe(false);
+		expect(reasonRequired(OPTIONS, [])).toBe(false);
+	});
+});
+
+describe('mayChange', () => {
+	const option = (key: string) => OPTIONS.find((o) => o.key === key)!;
+	it('asks the permission the option names', () => {
+		const ordinary = { manage: true, taxManage: false };
+		const tax = { manage: false, taxManage: true };
+		expect(mayChange(option('pricing.discount_enabled'), ordinary)).toBe(true);
+		expect(mayChange(option('doc.invoice_prefix'), ordinary)).toBe(false);
+		expect(mayChange(option('doc.invoice_prefix'), tax)).toBe(true);
+		expect(mayChange(option('pricing.discount_enabled'), tax)).toBe(false);
+	});
+});
+
+describe('settingGroups', () => {
+	const groups = settingGroups(OPTIONS);
+	it('keeps Go order and titles each group', () => {
+		expect(groups.map((g) => g.id)).toEqual([
+			'expiry',
+			'fulfilment',
+			'pricing',
+			'doc',
+			'payment',
+			'credit'
+		]);
+		expect(groups.find((g) => g.id === 'doc')?.title).toBe('Documents');
+	});
+	it('drops the date map: it is shown, not edited', () => {
+		expect(groups.flatMap((g) => g.fields.map((f) => f.option.key))).not.toContain(
+			'tax.annual_return_filed'
+		);
+	});
+	it('labels a field and gives money and rates their unit', () => {
+		const fields = groups.flatMap((g) => g.fields);
+		const discount = fields.find((f) => f.option.key === 'pricing.discount_max_bps')!;
+		expect(discount.label).toBe('Largest discount');
+		expect(discount.unit).toBe('bps');
+		expect(fields.find((f) => f.option.key === 'credit.default_limit_paise')?.unit).toBe('paise');
+	});
+	it('reads a raw enum value as words', () => {
+		const field = groups
+			.flatMap((g) => g.fields)
+			.find((f) => f.option.key === 'fulfilment.shortage_default')!;
+		expect(field.choices.map((c) => c.label)).toContain('Part ship, back-order the rest');
+	});
+});
+
+describe('wire units', () => {
+	it('shows basis points as percent and paise as rupees, and sends them back whole', () => {
+		expect(fromWire('bps', 2050)).toBe(20.5);
+		expect(toWire('bps', 20.5)).toBe(2050);
+		expect(fromWire('paise', 5_000_000)).toBe(50_000);
+		expect(toWire('paise', 49_999.99)).toBe(4_999_999);
+	});
+	it('leaves plain counts alone', () => {
+		expect(fromWire(undefined, 30)).toBe(30);
+		expect(toWire(undefined, 30)).toBe(30);
+	});
+});
+
+describe('parseIntList', () => {
+	const rule = { min: 1, max: 730, maxItems: 4 };
+	it('reads commas and spaces, largest first (how Go stores it)', () => {
+		expect(parseIntList('30, 90 180', rule)).toEqual({ ok: true, value: [180, 90, 30] });
+	});
+	it('refuses what Go refuses, as a code', () => {
+		expect(parseIntList('', rule)).toEqual({ ok: true, value: [] });
+		expect(parseIntList('30, x', rule)).toEqual({ ok: false, code: 'invalid_type' });
+		expect(parseIntList('0, 30', rule)).toEqual({ ok: false, code: 'out_of_range' });
+		expect(parseIntList('731', rule)).toEqual({ ok: false, code: 'out_of_range' });
+		expect(parseIntList('30, 30', rule)).toEqual({ ok: false, code: 'duplicate' });
+		expect(parseIntList('1 2 3 4 5', rule)).toEqual({ ok: false, code: 'too_many' });
+	});
+	it('formats back the way it is typed', () => {
+		expect(formatIntList([180, 90, 30])).toBe('180, 90, 30');
+	});
+});
+
+describe('validateDraft', () => {
+	const base = () => draftOf(OPTIONS, policy);
+	it('is clean for the saved policy', () => {
+		expect(validateDraft(OPTIONS, base())).toEqual({});
+	});
+	it('wants the default shortage handling to be one of the allowed ones', () => {
+		const draft = {
+			...base(),
+			'fulfilment.shortage_allowed': ['refuse'],
+			'fulfilment.shortage_default': 'hold'
+		};
+		expect(validateDraft(OPTIONS, draft)['fulfilment.shortage_default']).toBe('not_in_allowed');
+	});
+	it('wants an advance amount when the advance is a percent or a fixed sum', () => {
+		const draft = { ...base(), 'payment.advance_mode': 'percent', 'payment.advance_value': 0 };
+		expect(validateDraft(OPTIONS, draft)['payment.advance_value']).toBe('value_required');
+	});
+	it('keeps the invoice and credit-note prefixes apart, and each 1 to 4 capitals or digits', () => {
+		expect(
+			validateDraft(OPTIONS, { ...base(), 'doc.credit_note_prefix': 'INV' })[
+				'doc.credit_note_prefix'
+			]
+		).toBe('duplicate');
+		expect(
+			validateDraft(OPTIONS, { ...base(), 'doc.invoice_prefix': 'in-v' })['doc.invoice_prefix']
+		).toBe('invalid_format');
+		expect(
+			validateDraft(OPTIONS, { ...base(), 'doc.invoice_prefix': '' })['doc.invoice_prefix']
+		).toBe('required');
+	});
+	it('holds a list that was typed but does not read as numbers (it is kept as typed, never dropped)', () => {
+		const typed = { ...base(), 'expiry.warning_days': '30, x' };
+		expect(validateDraft(OPTIONS, typed)['expiry.warning_days']).toBe('invalid_type');
+		expect(
+			validateDraft(OPTIONS, { ...base(), 'expiry.warning_days': '999' })['expiry.warning_days']
+		).toBe('out_of_range');
+	});
+	it('wants at least one allowed shortage handling', () => {
+		expect(
+			validateDraft(OPTIONS, { ...base(), 'fulfilment.shortage_allowed': [] })[
+				'fulfilment.shortage_allowed'
+			]
+		).toBe('required');
+	});
+});
