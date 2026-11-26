@@ -66,17 +66,11 @@ describe('materials.css', () => {
 	});
 
 	it('every glass fill is a neutral surface at an alpha below 90% (not nearly opaque)', () => {
-		const fills = [...root].filter(([n]) => /^--material-(bar|glass|sidebar)-fill$/.test(n));
-		expect(fills.map(([n]) => n).sort()).toEqual([
-			'--material-bar-fill',
-			'--material-glass-fill',
-			'--material-sidebar-fill'
-		]);
+		const fills = [...root].filter(([n]) => /^--material-(bar|glass)-fill$/.test(n));
+		expect(fills.map(([n]) => n).sort()).toEqual(['--material-bar-fill', '--material-glass-fill']);
 		for (const [name, value] of fills) {
 			const shares = [
-				...value.matchAll(
-					/color-mix\(in srgb, var\(--(card|popover|sidebar)\) (\d+)%, transparent\)/g
-				)
+				...value.matchAll(/color-mix\(in srgb, var\(--(card|popover)\) (\d+)%, transparent\)/g)
 			];
 			expect(shares, name).toHaveLength(2); // light and dark
 			for (const m of shares) expect(Number(m[2]), name).toBeLessThan(90);
@@ -84,11 +78,7 @@ describe('materials.css', () => {
 	});
 
 	it('the reduced (Tinted) level is frostier: every fill 90-95%, same surfaces', () => {
-		for (const name of [
-			'--material-bar-fill',
-			'--material-glass-fill',
-			'--material-sidebar-fill'
-		]) {
+		for (const name of ['--material-bar-fill', '--material-glass-fill']) {
 			const shares = [...reduced.get(name)!.matchAll(/(\d+)%, transparent/g)].map((m) =>
 				Number(m[1])
 			);
@@ -133,7 +123,6 @@ describe('materials.css', () => {
 		expect(off.get('--material-bar-fill')).toBe('var(--card)');
 		expect(off.get('--material-milk-fill')).toBe('var(--popover)');
 		expect(off.get('--material-glass-fill')).toBe('var(--popover)');
-		expect(off.get('--material-sidebar-fill')).toBe('var(--sidebar)');
 		expect(off.get('--material-bar-filter')).toBe('none');
 		expect(off.get('--material-glass-filter')).toBe('none');
 		for (const n of ['saturate', 'contrast'])
@@ -244,12 +233,11 @@ describe('materials-fallbacks.css', () => {
 				expect.fail(`${m[1]} is none`);
 	});
 
-	it('coarse pointer: large glass and the sidebar are opaque, bars keep glass at a 12px blur, milk needs no rule, and `off` is untouched', () => {
+	it('coarse pointer: large glass is opaque, bars keep glass at a 12px blur, milk needs no rule, and `off` is untouched', () => {
 		const b = named('pointer: coarse');
 		expect(b.selector).toBe(":root:root:not([data-transparency='off'])");
 		for (const n of [
 			'--material-glass-fill',
-			'--material-sidebar-fill',
 			'--material-glass-filter',
 			'--material-glass-saturate',
 			'--material-glass-contrast'
@@ -325,8 +313,6 @@ describe('the material utilities', () => {
 			for (const t of tokens)
 				expect(own(n), `${n} ${t}`).not.toMatch(new RegExp(`^\\s*${t}:`, 'm'));
 		}
-		// the sidebar ones read the sidebar's own tokens, so they keep their own block
-		expect(own('material-sidebar')).not.toContain('@apply');
 	});
 
 	it('material-milk is the old pane without the blur: its own fill, no backdrop-filter at all, an edge in forced colours', () => {
@@ -383,12 +369,10 @@ describe('the material utilities', () => {
 		expect(body).toContain('background-origin: border-box');
 	});
 
-	it('defines the four glass utilities, each reading its own fill and filter', () => {
+	it('defines the two glass utilities, each reading its own fill and filter', () => {
 		for (const [name, fill, filter] of [
 			['material-bar', 'bar-fill', 'bar-filter'],
-			['material-glass', 'glass-fill', 'glass-filter'],
-			['material-sidebar', 'sidebar-fill', 'glass-filter'],
-			['material-sidebar-bar', 'sidebar-fill', 'bar-filter']
+			['material-glass', 'glass-fill', 'glass-filter']
 		]) {
 			const body = utility(name)!;
 			expect(body, name).toBeTruthy();
@@ -438,12 +422,10 @@ describe('the material utilities', () => {
 		});
 		const by = (inner: string) =>
 			rules2.find((r) => r.selector.includes(`) .${inner}`) || r.selector.endsWith(`.${inner}`));
-		const OUTER = ':is(.material-bar, .material-glass, .material-sidebar, .material-sidebar-bar)';
+		const OUTER = ':is(.material-bar, .material-glass)';
 		for (const [inner, fill] of [
 			['material-bar', '--card'],
-			['material-glass', '--popover'],
-			['material-sidebar', '--sidebar'],
-			['material-sidebar-bar', '--sidebar']
+			['material-glass', '--popover']
 		] as const) {
 			const r = by(inner)!;
 			expect(r, inner).toBeTruthy();
@@ -460,9 +442,7 @@ describe('the material utilities', () => {
 		for (const [name, token] of [
 			['material-bar', '--material-primary-text'],
 			['material-glass', '--material-primary-text'],
-			['material-milk', '--material-primary-text'],
-			['material-sidebar', '--sidebar-accent-foreground'],
-			['material-sidebar-bar', '--sidebar-accent-foreground']
+			['material-milk', '--material-primary-text']
 		] as const) {
 			expect(utility(name), name).toContain(`--primary-text: var(${token})`);
 		}

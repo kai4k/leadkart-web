@@ -5,7 +5,7 @@ describe('cn: the material utilities are one class group', () => {
 	it('a later material replaces an earlier one', () => {
 		expect(cn('material-milk rounded-xl', 'material-bar')).toBe('rounded-xl material-bar');
 		expect(cn('material-glass p-2', 'material-milk')).toBe('p-2 material-milk');
-		expect(cn('material-sidebar', 'material-sidebar-bar')).toBe('material-sidebar-bar');
+		expect(cn('material-bar', 'material-glass')).toBe('material-glass');
 	});
 	it.each(['sheet', 'clay', 'clay-sm', 'pebble', 'tray', 'trough'])(
 		'the solid material-%s is in the group too',

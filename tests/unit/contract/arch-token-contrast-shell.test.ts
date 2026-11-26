@@ -75,23 +75,6 @@ describe('fix round D: what each layer checks', () => {
 		expect(onCtl.problems.join('\n')).toContain('mfg on ctl on bar-fill');
 	});
 
-	it('2. hnav is the sidebar colour on a bar filter: sidebar fill, bar saturate and contrast, bar backdrops, sidebar tokens only', () => {
-		const h = by('hnav');
-		expect(h.fill).toBe('material-sidebar-fill');
-		expect(h.saturate).toBe('material-bar-saturate');
-		expect(h.contrast).toBe('material-bar-contrast');
-		expect(h.backdrops).toEqual(by('topbar').backdrops);
-		expect(h.text).toEqual(
-			expect.arrayContaining(['sidebar-foreground', 'sidebar-accent-foreground'])
-		);
-		expect(h.marks).toEqual(expect.arrayContaining(['sidebar-ring']));
-		const names = [
-			...h.text,
-			...h.marks.map((m: string | { token: string }) => (typeof m === 'string' ? m : m.token))
-		];
-		expect(names.some((t) => !t.startsWith('sidebar-'))).toBe(false);
-	});
-
 	it('7. the overlay and float layers check foreground, muted and accent text on both control fills', () => {
 		for (const n of ['overlay', 'float'])
 			for (const c of ['material-control', 'material-control-hover'])
@@ -175,13 +158,7 @@ describe('fix round D: the utilities and the gate describe the same surfaces (it
 	const css = readFileSync('src/styles/utilities.css', 'utf8');
 	const utilities = [...css.matchAll(/@utility (material-[\w-]+) \{([\s\S]*?)\n\}/g)];
 	/** the translucent or tinted materials the gate has layers for; the solid ones are proved by pairs (next describe) */
-	const LAYERED = [
-		'material-bar',
-		'material-glass',
-		'material-milk',
-		'material-sidebar',
-		'material-sidebar-bar'
-	];
+	const LAYERED = ['material-bar', 'material-glass', 'material-milk'];
 	const SOLID = [
 		'material-sheet',
 		'material-clay',
@@ -190,16 +167,9 @@ describe('fix round D: the utilities and the gate describe the same surfaces (it
 		'material-tray',
 		'material-trough'
 	];
-	/** layers a utility is used on: the fill tells the material, the filter tells bar from sidebar recipe */
+	/** layers a utility is used on: the fill tells the material */
 	const layersOf = (u: string) =>
-		LAYERS.filter((l) => {
-			if (SOLID.includes(u)) return false;
-			if (u === 'material-bar') return l.fill === 'material-bar-fill';
-			if (u === 'material-milk') return l.fill === 'material-milk-fill';
-			if (u === 'material-glass') return l.fill === 'material-glass-fill';
-			const bar = l.saturate === 'material-bar-saturate';
-			return l.fill === 'material-sidebar-fill' && (u === 'material-sidebar-bar' ? bar : !bar);
-		});
+		LAYERS.filter((l) => !SOLID.includes(u) && l.fill === `${u}-fill`);
 	/** custom properties that carry no contrast pair of their own: none today (a new one needs a reason here) */
 	const NO_CONTRAST: Record<string, string> = {
 		'--brand-frame': 'the logo is drawn only in the topbar; gated on that layer (next test)',
@@ -213,7 +183,7 @@ describe('fix round D: the utilities and the gate describe the same surfaces (it
 		return b.replace(`@apply ${SHARED_NAME};`, utilities.find((m) => m[1] === SHARED_NAME)![2]);
 	};
 
-	it('there are five layered utilities, each with at least one layer, and six solid ones that no layer measures', () => {
+	it('there are three layered utilities, each with at least one layer, and six solid ones that no layer measures', () => {
 		expect(utilities.map((m) => m[1]).sort()).toEqual([...LAYERED, ...SOLID, SHARED_NAME].sort());
 		for (const name of LAYERED) expect(layersOf(name).length, name).toBeGreaterThan(0);
 		for (const name of SOLID) expect(layersOf(name).length, name).toBe(0);
@@ -253,31 +223,15 @@ describe('fix round D: the utilities and the gate describe the same surfaces (it
 		}
 	});
 
-	it('the logo tokens the bar re-declares are gated on the topbar layer, and nowhere else (bulk bar and hnav draw no logo)', () => {
+	it('the logo tokens the bar re-declares are gated on the topbar layer, and nowhere else (the bulk bar draws no logo)', () => {
 		const marks = (n: string) => by(n).marks.map((m) => (typeof m === 'string' ? m : m.token));
 		expect(marks('topbar')).toEqual(
 			expect.arrayContaining(['brand-frame-bar', 'brand-capsule-bar'])
 		);
-		for (const n of ['bulk-bar', 'hnav'])
-			expect(
-				marks(n).some((m) => m.includes('brand')),
-				n
-			).toBe(false);
+		expect(marks('bulk-bar').some((m) => m.includes('brand'))).toBe(false);
 		const bar = utilities.find((m) => m[1] === 'material-bar')![2];
 		expect(bar).toContain('--brand-frame: var(--brand-frame-bar)');
 		expect(bar).toContain('--brand-capsule: var(--brand-capsule-bar)');
-	});
-
-	it('the sidebar utilities read the SIDEBAR tokens, never the neutral material ones (item 3)', () => {
-		for (const name of ['material-sidebar', 'material-sidebar-bar']) {
-			const body = utilities.find((m) => m[1] === name)![2];
-			expect(body).toContain('--ring: var(--sidebar-ring)');
-			expect(body).toContain('--muted-foreground: var(--sidebar-muted-foreground)');
-			expect(body).toContain('--accent: var(--sidebar-accent)');
-			expect(body).not.toMatch(
-				/--(muted-foreground|subtle-foreground|ring|muted|accent):\s*var\(--material-/
-			);
-		}
 	});
 
 	it('the pattern topbar band is retired with the navigation-style axis: no scoped pair, no band rule, the bar is one glass capsule', () => {
@@ -391,10 +345,6 @@ describe('fix round E: a link in the primary colour is readable on every materia
 			for (const c of ['material-control', 'material-control-hover'])
 				expect(control(n, c).text, `${n} ${c}`).toContain('material-primary-text');
 		}
-	});
-	it('the sidebar layers check the active nav text on the bare sidebar fill, not only on the chip', () => {
-		for (const n of ['sidebar-desktop', 'sidebar-mobile', 'hnav'])
-			expect(by(n).text, n).toContain('sidebar-accent-foreground');
 	});
 	it('the gate result names the step: the worst ratios are above 4.5 for every combination', () => {
 		const { problems } = (check as unknown as () => { problems: string[] })();

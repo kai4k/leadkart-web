@@ -12,7 +12,6 @@
 		--material-bar-fill: var(--card);
 		--material-milk-fill: var(--popover);
 		--material-glass-fill: var(--popover);
-		--material-sidebar-fill: var(--sidebar);
 		--material-bar-filter: none;
 		--material-glass-filter: none;
 		--material-bar-saturate: 1;
@@ -30,7 +29,6 @@
 		--material-bar-fill: var(--card);
 		--material-milk-fill: var(--popover);
 		--material-glass-fill: var(--popover);
-		--material-sidebar-fill: var(--sidebar);
 		--material-bar-filter: none;
 		--material-glass-filter: none;
 		--material-bar-saturate: 1;
@@ -48,7 +46,6 @@
 		--material-bar-fill: var(--card);
 		--material-milk-fill: var(--popover);
 		--material-glass-fill: var(--popover);
-		--material-sidebar-fill: var(--sidebar);
 		--material-bar-filter: none;
 		--material-glass-filter: none;
 		--material-bar-saturate: 1;
@@ -70,7 +67,6 @@
 		--material-bar-fill: var(--card);
 		--material-milk-fill: var(--popover);
 		--material-glass-fill: var(--popover);
-		--material-sidebar-fill: var(--sidebar);
 		--material-bar-filter: none;
 		--material-glass-filter: none;
 		--material-bar-saturate: 1;
@@ -88,7 +84,6 @@
 		--material-bar-fill: var(--card);
 		--material-milk-fill: var(--popover);
 		--material-glass-fill: var(--popover);
-		--material-sidebar-fill: var(--sidebar);
 		--material-bar-filter: none;
 		--material-glass-filter: none;
 		--material-bar-saturate: 1;
@@ -105,13 +100,12 @@
 		--material-glass-shadow: 0 0 transparent;
 	}
 }
-/* Mid-range Android budget (plan section 5): the large glass (the auth card, the overlays and the sidebar) is
+/* Mid-range Android budget (plan section 5): the large glass (the auth card and the overlays) is
    opaque on touch-first devices; bars keep glass with a smaller blur. Milk has no filter, so it needs no rule
    here. Only the large-glass subset of the `off` block. */
 @media (pointer: coarse) {
 	:root:root:not([data-transparency='off']) {
 		--material-glass-fill: var(--popover);
-		--material-sidebar-fill: var(--sidebar);
 		--material-glass-filter: none;
 		--material-glass-saturate: 1;
 		--material-glass-contrast: 1;

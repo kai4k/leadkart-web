@@ -304,6 +304,33 @@ describe('search, bell and user', () => {
 		expect(shell.lookAndFeelOpen).toBe(true);
 	});
 
+	it('danger styling comes from the account entry flag, not from the menu', async () => {
+		const { ACCOUNT_ENTRIES } = await import('#lib/layouts/account-entries.ts');
+		const variants = async () => {
+			await render();
+			const trigger = target.querySelector<HTMLElement>('[aria-label="User menu"]')!;
+			trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+			await new Promise((r) => setTimeout(r, 30));
+			flushSync();
+			const variant = (text: string) =>
+				[...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+					.find((e) => e.textContent?.includes(text))
+					?.getAttribute('data-variant');
+			const out = { signOut: variant('Sign out'), lookAndFeel: variant('Look and feel') };
+			unmountAndReset();
+			return out;
+		};
+		expect(await variants()).toEqual({ signOut: 'destructive', lookAndFeel: 'default' });
+		ACCOUNT_ENTRIES.signOut.danger = false;
+		ACCOUNT_ENTRIES.lookAndFeel.danger = true;
+		try {
+			expect(await variants()).toEqual({ signOut: 'default', lookAndFeel: 'destructive' });
+		} finally {
+			ACCOUNT_ENTRIES.signOut.danger = true;
+			ACCOUNT_ENTRIES.lookAndFeel.danger = undefined;
+		}
+	});
+
 	it('every icon-only control has an accessible name', async () => {
 		await render();
 		for (const b of target.querySelectorAll('button, a')) {

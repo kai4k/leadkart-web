@@ -103,11 +103,11 @@ describe('check-token-contrast: the legibility bound of a material (plan G3)', (
 		expect(withScrim).toBeLessThan(without);
 	});
 
-	it('7a. the sidebar icon mark is 3:1 over the sidebar composite: a vivid lime indicator fails', () => {
-		const css = base('--sidebar-icon: #7ccf00; --sidebar-ok: #545454;');
-		const l = (mark: string) => layer({ layer: 'sidebar-desktop', text: [], marks: [mark] });
-		expect(gate(css, l('sidebar-icon')).problems.join('\n')).toContain('sidebar-icon on bar-fill');
-		expect(gate(css, l('sidebar-ok')).problems).toEqual([]);
+	it('7a. an icon mark is 3:1 over the layer composite: a vivid lime indicator fails', () => {
+		const css = base('--nav-icon: #7ccf00; --nav-ok: #545454;');
+		const l = (mark: string) => layer({ layer: 'topbar', text: [], marks: [mark] });
+		expect(gate(css, l('nav-icon')).problems.join('\n')).toContain('nav-icon on bar-fill');
+		expect(gate(css, l('nav-ok')).problems).toEqual([]);
 	});
 
 	it('a material fill 26 points too transparent in the REAL files would fail (mutation)', () => {
@@ -148,15 +148,10 @@ describe('check-token-contrast: the legibility bound of a material (plan G3)', (
 
 	it('every material utility has a layer, and every layer names a backdrop set, text and marks', () => {
 		const utilities = readFileSync('src/styles/utilities.css', 'utf8');
-		const used = [...utilities.matchAll(/@utility (material-(?:bar|glass|milk|sidebar)) \{/g)].map(
+		const used = [...utilities.matchAll(/@utility (material-(?:bar|glass|milk)) \{/g)].map(
 			(m) => m[1]
 		);
-		expect(used.sort()).toEqual([
-			'material-bar',
-			'material-glass',
-			'material-milk',
-			'material-sidebar'
-		]);
+		expect(used.sort()).toEqual(['material-bar', 'material-glass', 'material-milk']);
 		type L = { layer: string; fill: string; backdrops: string[]; text: string[]; marks: string[] };
 		for (const u of used)
 			expect(
@@ -165,10 +160,7 @@ describe('check-token-contrast: the legibility bound of a material (plan G3)', (
 			).toBe(true);
 		expect((MATERIAL_LAYERS as L[]).map((l) => l.layer)).toEqual([
 			'topbar',
-			'hnav',
 			'bulk-bar',
-			'sidebar-desktop',
-			'sidebar-mobile',
 			'overlay',
 			'float',
 			'auth-card'
@@ -183,11 +175,10 @@ describe('check-token-contrast: the legibility bound of a material (plan G3)', (
 		}
 	});
 
-	it('the real overlay and mobile sidebar sit under the scrim, the bar does not', () => {
+	it('the real overlay sits under the scrim, the bar does not', () => {
 		const by = (n: string) =>
 			(MATERIAL_LAYERS as Array<{ layer: string; under?: string }>).find((l) => l.layer === n)!;
 		expect(by('overlay').under).toBe('scrim');
-		expect(by('sidebar-mobile').under).toBe('scrim');
 		expect(by('topbar').under).toBeUndefined();
 	});
 });

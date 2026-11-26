@@ -116,13 +116,22 @@ describe('createFocusReturn', () => {
 		expect(fire(fr.close(), surface).defaultPrevented).toBe(false);
 	});
 
-	it('does not take a control inside the opening surface, nor a tabindex=-1 container, as the invoker', async () => {
+	it('never lets the opening event decide: bits-ui hands over an undispatched event, so a clicked control is the invoker even when the event target contains it', async () => {
+		const { a, surface } = setup();
+		const fr = await closeTo();
+		click(a);
+		// bits-ui's own shape is an undispatched event (target and currentTarget null); an event aimed at an
+		// ancestor of the clicked control must not change the answer
+		const open = new Event('autofocus', { cancelable: true });
+		Object.defineProperty(open, 'currentTarget', { value: document.body });
+		fr.open()(open);
+		expect(fire(fr.close(), surface).defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(a);
+	});
+
+	it('does not take a tabindex=-1 container as the invoker', async () => {
 		const { surface, main, field } = setup();
 		const fr = await closeTo();
-		const inside = surface.appendChild(document.createElement('button'));
-		click(inside);
-		fire(fr.open(), surface);
-		expect(fire(fr.close(), surface).defaultPrevented).toBe(false);
 		click(main); // not a control: tabindex -1
 		fire(fr.open(), surface);
 		expect(fire(fr.close(), surface).defaultPrevented).toBe(false);

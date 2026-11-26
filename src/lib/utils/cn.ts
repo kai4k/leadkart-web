@@ -2,7 +2,7 @@ import { clsx, type ClassValue } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
 
 /**
- * The material utilities (styles/utilities.css: the glass bar and large glass, milk and sidebar ones, and the solid sheet, clay,
+ * The material utilities (styles/utilities.css: the glass bar and large glass and milk ones, and the solid sheet, clay,
  * clay-sm, pebble, tray and trough) are ONE class group: a component can carry only one of
  * them, and it conflicts with background-COLOUR utilities (a material IS the fill), in both directions; background
  * IMAGE utilities (gradients, `bg-none`, `bg-[url()]`) and the other `bg-*` properties are not in conflict. Without this a
@@ -13,19 +13,7 @@ const twMerge = extendTailwindMerge<'material'>({
 		classGroups: {
 			material: [
 				{
-					material: [
-						'bar',
-						'glass',
-						'milk',
-						'sidebar',
-						'sidebar-bar',
-						'sheet',
-						'clay',
-						'clay-sm',
-						'pebble',
-						'tray',
-						'trough'
-					]
+					material: ['bar', 'glass', 'milk', 'sheet', 'clay', 'clay-sm', 'pebble', 'tray', 'trough']
 				}
 			],
 			// the legacy `bg-gradient-to-*` names are background IMAGES; tailwind-merge would take them for a colour

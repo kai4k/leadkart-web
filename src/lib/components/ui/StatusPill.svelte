@@ -79,6 +79,9 @@
 		XCircle
 	} from '#lib/icons/index.ts';
 
+	import { cn } from '#lib/utils/cn.ts';
+	import * as Dropdown from './dropdown-menu';
+
 	/** one shape per status, the same icons as Alert: success check, warning alert, danger cross, info i */
 	const STATUS_GLYPH: Partial<Record<BadgeVariant, typeof Info>> = {
 		success: CheckCircle2,
@@ -86,8 +89,6 @@
 		danger: XCircle,
 		info: Info
 	};
-	import { cn } from '#lib/utils/cn.ts';
-	import * as Dropdown from './dropdown-menu';
 
 	type Props = {
 		value: string;

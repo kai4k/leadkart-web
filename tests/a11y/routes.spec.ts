@@ -37,6 +37,22 @@ import { settleForScan } from '../e2e/helpers/settle';
  * tag-set documentation, GOV.UK accessibility canon, Stripe's a11y CI gate.
  */
 
+/** The styleguide's catalogue sections (`<section aria-labelledby="<name>-heading">`): components, fields, overlays, patterns, foundations. */
+const CATALOGUE_SECTIONS = [
+	'buttons',
+	'icon',
+	'cards',
+	'alerts',
+	'badges',
+	'progress',
+	'navigation',
+	'controls',
+	'fields',
+	'overlays',
+	'patterns',
+	'foundations'
+];
+
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
 const BLOCKING_IMPACTS = new Set(['critical', 'serious', 'moderate']);
@@ -133,6 +149,13 @@ function defineRoutes() {
 			await page.goto('/styleguide');
 			await expectClean(page);
 		});
+
+		// every catalogue section on its own, so a finding names the section (Task 12)
+		for (const section of CATALOGUE_SECTIONS)
+			test(`styleguide — ${section}`, async ({ page }) => {
+				await page.goto('/styleguide');
+				await expectClean(page, `section[aria-labelledby="${section}-heading"]`);
+			});
 
 		test('reset-password — with token', async ({ page }) => {
 			await page.goto('/reset-password?token=mock');

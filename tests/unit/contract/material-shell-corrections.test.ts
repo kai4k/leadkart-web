@@ -1,9 +1,8 @@
 /**
  * Corrections after looking at the glass shell (controller review of fix round D):
  *  a. the light bar is never duller than the page beneath it;
- *  b. the active item: a shape cue and a translucent chip, both gated where they are painted (the sidebar tokens
- *     and layers stay in the gate; the dock and the tab bar carry the cue today);
- *  c. the sidebar logo tokens retired with the sidebar.
+ *  b. the active item: a shape cue (the dock and the tab bar carry it; the sidebar and its gate layers are retired,
+ *     see sidebar-retired.test.ts).
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
@@ -11,7 +10,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { wcagLuminance, converter } from 'culori';
 import {
 	AXES,
-	PAIRS,
 	layerCorners,
 	MATERIAL_LAYERS,
 	parseRules,
@@ -63,51 +61,7 @@ describe('a. the light bar is a bright frosted sheet', () => {
 	});
 });
 
-describe('b. the active nav item: a shape cue and a tint gated where they are painted', () => {
-	it('there is no token-against-token pair for the chip (it is translucent: only the glass composites mean anything)', () => {
-		expect(
-			(PAIRS as Array<{ label: string }>).some((x) =>
-				x.label.startsWith('sidebar-accent on sidebar')
-			)
-		).toBe(false);
-		// the text pair on the chip, over the sidebar, and the indicator pairs are gated
-		const labels = PAIRS.map((x: { label: string }) => x.label);
-		expect(labels).toContain('sidebar-accent-foreground on sidebar-accent (over sidebar)');
-		expect(labels).toContain('sidebar-indicator on sidebar [active item indicator bar]');
-		expect(labels).toContain(
-			'sidebar-indicator on sidebar-accent (over sidebar) [indicator on the chip]'
-		);
-	});
-	it('every sidebar layer gates the chip as a mark on its glass composite, the indicator as a mark, and text on the chip', () => {
-		for (const name of ['hnav', 'sidebar-desktop', 'sidebar-mobile']) {
-			const layer = MATERIAL_LAYERS.find((l: { layer: string }) => l.layer === name)!;
-			const marks = layer.marks.map((m: string | { token: string }) =>
-				typeof m === 'string' ? m : m.token
-			);
-			expect(marks, name).toContain('sidebar-accent');
-			expect(marks, name).toContain('sidebar-indicator');
-			const on = layer.onControl!.find((o: { control: string }) => o.control === 'sidebar-accent')!;
-			expect(on.text, name).toEqual(
-				expect.arrayContaining([
-					'sidebar-accent-foreground',
-					'sidebar-foreground',
-					'sidebar-indicator'
-				])
-			);
-		}
-	});
-	it('the chip is a translucent tint of the accent text (never an opaque mix); the indicator is the accent text', () => {
-		const css = src('src/styles/theme/semantic.css');
-		expect(css).not.toMatch(/--sidebar-accent: color-mix\(in oklab/); // no opaque chip mixed into --sidebar
-		expect(css).toMatch(
-			/--sidebar-accent: light-dark\(\s*color-mix\(in srgb, var\(--sidebar-accent-foreground\) \d+%, transparent\)/
-		);
-		expect(css).toContain('--sidebar-indicator: var(--sidebar-accent-foreground);');
-		// inactive icons are the muted sidebar text
-		expect(css).toContain('--sidebar-icon: var(--sidebar-muted-foreground);');
-		// the four other sidebar colours are gone with the axis
-		expect(css).not.toContain('data-sidebar-colors');
-	});
+describe('b. the active nav item: a shape cue, not colour alone', () => {
 	it('successor of the nav item and horizontal-nav assertions: the dock and the tab bar mark the current app by SHAPE (a trough) and by name (aria-current), not by colour alone', () => {
 		for (const file of ['Dock', 'TabBar']) {
 			const s = src(`src/lib/layouts/${file}.svelte`);
@@ -117,19 +71,5 @@ describe('b. the active nav item: a shape cue and a tint gated where they are pa
 		// the retired sidebar parts are gone
 		for (const gone of ['NavItem', 'HorizontalNav', 'Sidebar'])
 			expect(() => src(`src/lib/layouts/${gone}.svelte`), gone).toThrow();
-	});
-});
-
-describe('c. the sidebar logo tokens retire with the sidebar (successor of "brand and sky have their own logo frame")', () => {
-	it('light sidebar fill is still 84% (the material utility stays until the materials are next audited)', () => {
-		expect(src('src/styles/theme/materials.css')).toMatch(
-			/--material-sidebar-fill: light-dark\(\s*color-mix\(in srgb, var\(--sidebar\) 84%/
-		);
-	});
-	it('no sidebar logo token, no data-sidebar-colors block and no --swatch-sidebar-* is left', () => {
-		const css = src('src/styles/theme/semantic.css') + src('src/styles/theme/palettes.css');
-		expect(css).not.toContain('--sidebar-brand-');
-		expect(css).not.toContain('data-sidebar-colors');
-		expect(css).not.toContain('--swatch-sidebar-');
 	});
 });

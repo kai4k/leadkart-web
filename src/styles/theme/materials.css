@@ -13,7 +13,7 @@
  *   tray                    a grouped area inside a sheet
  *   trough                  inputs, search and the tracks of switches, meters and sliders
  * Glass is the only material that blurs (the blur budget lives in tests/e2e/material-budget.spec.ts); the
- * sidebar shares the large-glass filter until the OS shell replaces it. Text on a material is always opaque: the
+ * large glass is the auth card and the overlays. Text on a material is always opaque: the
  * only legal alpha in the product lives in this file and in --scrim. The glass filter is `blur() saturate()
  * contrast()`; contrast < 1 is the luminosity compression that keeps text legible over the darkest and
  * lightest backdrop (proved by the gate, plan 3.1). Milk needs none: at 95% over the scrim the backdrop
@@ -42,8 +42,7 @@
 		color-mix(in srgb, var(--popover) 96%, transparent)
 	);
 
-	/* large glass: the auth card now, the command palette, notifications and New overlays in the shell tasks, and
-	   the sidebar until the OS shell replaces it. It was the pane recipe; unlike the bar it is opaque on a coarse
+	/* large glass: the auth card, the command palette, notifications and New overlays. It was the pane recipe; unlike the bar it is opaque on a coarse
 	   pointer (materials-fallbacks.css), which is what keeps a phone inside the blur budget. */
 	--material-glass-blur: 24px;
 	--material-glass-saturate: 1.5;
@@ -51,10 +50,6 @@
 	--material-glass-fill: light-dark(
 		color-mix(in srgb, var(--popover) 84%, transparent),
 		color-mix(in srgb, var(--popover) 88%, transparent)
-	);
-	--material-sidebar-fill: light-dark(
-		color-mix(in srgb, var(--sidebar) 84%, transparent),
-		color-mix(in srgb, var(--sidebar) 88%, transparent)
 	);
 	--material-glass-filter: blur(var(--material-glass-blur)) saturate(var(--material-glass-saturate))
 		contrast(var(--material-glass-contrast));
@@ -168,10 +163,6 @@
 		color-mix(in srgb, var(--popover) 94%, transparent),
 		color-mix(in srgb, var(--popover) 95%, transparent)
 	);
-	--material-sidebar-fill: light-dark(
-		color-mix(in srgb, var(--sidebar) 94%, transparent),
-		color-mix(in srgb, var(--sidebar) 95%, transparent)
-	);
 	--brand-plate-glass: 0;
 	--brand-plate-solid: 1;
 }
@@ -182,7 +173,6 @@
 	--material-bar-fill: var(--card);
 	--material-milk-fill: var(--popover);
 	--material-glass-fill: var(--popover);
-	--material-sidebar-fill: var(--sidebar);
 	--material-bar-filter: none;
 	--material-glass-filter: none;
 	--material-bar-saturate: 1;

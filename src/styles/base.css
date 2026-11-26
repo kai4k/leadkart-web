@@ -69,7 +69,7 @@
 		   beneath the control layer and is picked up by the materials, which have no colour of
 		   their own). Three soft radial gradients (--page-wash-start top-start, -end bottom-end, -top top-centre,
 		   semantic.css, dark steps in dark mode); the contrast gate checks page text on each at its peak and
-		   lists the ramp in the backdrop sets of the sidebar and the auth card. No animation. background-attachment: fixed anchors the
+		   lists the ramp in the backdrop sets of the contrast gate and the auth card. No animation. background-attachment: fixed anchors the
 		   wash so it does not shift with content scroll. */
 		background:
 			radial-gradient(ellipse 80% 60% at 0% 0%, var(--page-wash-start), transparent 65%),

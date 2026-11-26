@@ -104,9 +104,7 @@ export async function liveFilteredLayers(page: Page): Promise<string[]> {
 export async function hasFixedDescendant(page: Page): Promise<string[]> {
 	return page.evaluate(() => {
 		const bad: string[] = [];
-		const material = document.querySelectorAll(
-			'.material-bar, .material-glass, .material-sidebar, .material-sidebar-bar'
-		);
+		const material = document.querySelectorAll('.material-bar, .material-glass');
 		for (const m of material) {
 			for (const d of m.querySelectorAll('*')) {
 				if (getComputedStyle(d).position === 'fixed')
