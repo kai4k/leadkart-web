@@ -34,7 +34,9 @@ const PAGE_FILES = ['+page.svelte', '+page.ts', '+page.server.ts'];
  */
 const PINNED_EXCEPTIONS: Record<string, string> = {
 	'/(app)/must-change-password':
-		'The (app) layout sends every user with the forced-change flag here; it has no permission and no nav entry.'
+		'The (app) layout sends every user with the forced-change flag here; it has no permission and no nav entry.',
+	'/(app)/[...missing]':
+		'The signed-in catch-all: its only load throws 404 (rendered by (app)/+error.svelte inside the shell). It shows nothing and calls nothing, so it has no permission and no nav entry; it is still behind the (app) layout (signed in, forced change).'
 };
 
 function walk(dir: string): string[] {
