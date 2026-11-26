@@ -33,9 +33,14 @@ export async function loadCapabilities(cookies: Cookies): Promise<Capabilities |
 			scoped: false
 		});
 		// 429 (Go's per-client rate limit) and 5xx say nothing about the session: "try again", never a sign-in bounce.
-		if (resp.status === 429 || resp.status >= 500)
-			throw error(503, 'Service temporarily unavailable');
-		body = resp.ok ? await readGoJson<unknown>(resp) : null;
+		if (!resp.ok) {
+			// the body is never read: cancel it, or the connection is held until garbage collection
+			await resp.body?.cancel();
+			if (resp.status === 429 || resp.status >= 500)
+				throw error(503, 'Service temporarily unavailable');
+			return null;
+		}
+		body = await readGoJson<unknown>(resp);
 	} catch (err) {
 		if (isRedirect(err) || isHttpError(err)) throw err;
 		if (err instanceof SyntaxError) throw error(502, UNREADABLE); // 2xx, but not JSON

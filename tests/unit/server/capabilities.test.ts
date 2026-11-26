@@ -31,6 +31,14 @@ describe('loadCapabilities failures', () => {
 		}
 	);
 
+	// An unread response body holds its connection until garbage collection: every early exit of goFetch cancels it.
+	it.each([429, 500, 401, 403])('cancels the unread body when Go says %i', async (status) => {
+		const cancel = vi.fn(() => Promise.resolve());
+		goFetch.mockResolvedValueOnce({ ok: false, status, body: { cancel } });
+		await loadCapabilities({} as never).catch(() => null);
+		expect(cancel).toHaveBeenCalledTimes(1);
+	});
+
 	it.each([401, 403])('still means "no usable capabilities" when Go says %i', async (status) => {
 		goFetch.mockResolvedValueOnce({ ok: false, status });
 		await expect(loadCapabilities({} as never)).resolves.toBeNull();
