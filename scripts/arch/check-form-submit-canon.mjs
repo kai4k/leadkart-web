@@ -134,7 +134,7 @@ function submitElements(ast) {
  * search backwards from the button cannot tell an open wrapper from a closed one).
  */
 function isCanonical(src, { node, ancestors }) {
-	if (hasFullWidthAttr(`${src.slice(node.start, node.end).split('>')[0]  }>`)) return true;
+	if (hasFullWidthAttr(`${src.slice(node.start, node.end).split('>')[0]}>`)) return true;
 	let upTo = ancestors.findLastIndex((a) => a.type === 'RegularElement' && a.name === 'form');
 	if (upTo < 0) upTo = -1;
 	return ancestors.slice(upTo + 1).some((a) => {
