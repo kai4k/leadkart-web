@@ -915,7 +915,7 @@ export const HandoverSummaryResponse = z
 export const BulkAssignLeadsRequest = z
 	.object({
 		to_assignee_membership_id: z.string().uuid(),
-		reason: z.string(),
+		reason: z.string().max(1000),
 		lead_ids: z.array(z.string().uuid()).max(500).optional(),
 		from_assignee_membership_id: z.string().uuid().optional(),
 		stages: z
@@ -928,7 +928,9 @@ export const BulkAssignLeadsResponse = z
 		batch_id: z.string().uuid(),
 		assigned: z.number().int(),
 		skipped: z.array(
-			z.object({ lead_id: z.string().uuid(), code: z.literal('lead_not_found') }).passthrough()
+			z
+				.object({ lead_id: z.string().uuid(), code: z.enum(['lead_not_found', 'lead_moved']) })
+				.passthrough()
 		),
 		remaining: z.number().int()
 	})
@@ -941,6 +943,64 @@ export const ChangeStageRequest = z
 	.passthrough();
 export const ChangeTemperatureRequest = z
 	.object({ new_temperature: z.enum(['hot', 'warm', 'cold', 'dead']) })
+	.passthrough();
+export const LeadAssignmentDto = z
+	.object({
+		id: z.string().uuid(),
+		lead_id: z.string().uuid(),
+		previous_assignee_membership_id: z.string().uuid().optional(),
+		assignee_membership_id: z.string().uuid(),
+		assigned_by_membership_id: z.string().uuid(),
+		reason: z.string().optional(),
+		batch_id: z.string().uuid().optional(),
+		assigned_at: z.string().datetime({ offset: true })
+	})
+	.passthrough();
+export const ListLeadAssignmentsResponse = z
+	.object({
+		items: z.array(LeadAssignmentDto),
+		has_more: z.boolean(),
+		next_cursor: z.string().optional()
+	})
+	.passthrough();
+export const LeadReminderAssignmentDto = z
+	.object({
+		id: z.string().uuid(),
+		reminder_id: z.string().uuid(),
+		lead_id: z.string().uuid(),
+		previous_assignee_membership_id: z.string().uuid(),
+		assignee_membership_id: z.string().uuid(),
+		assigned_by_membership_id: z.string().uuid(),
+		reason: z.string().optional(),
+		batch_id: z.string().uuid().optional(),
+		assigned_at: z.string().datetime({ offset: true })
+	})
+	.passthrough();
+export const ListLeadReminderAssignmentsResponse = z
+	.object({
+		items: z.array(LeadReminderAssignmentDto),
+		has_more: z.boolean(),
+		next_cursor: z.string().optional()
+	})
+	.passthrough();
+export const LeadCallDto = z
+	.object({
+		id: z.string().uuid(),
+		lead_id: z.string().uuid(),
+		outcome: z.string(),
+		notes: z.string().optional(),
+		logged_by_membership_id: z.string().uuid(),
+		logged_at: z.string().datetime({ offset: true }),
+		callback_window_start_at: z.string().datetime({ offset: true }).optional(),
+		callback_window_end_at: z.string().datetime({ offset: true }).optional()
+	})
+	.passthrough();
+export const ListLeadCallsResponse = z
+	.object({
+		items: z.array(LeadCallDto),
+		has_more: z.boolean(),
+		next_cursor: z.string().optional()
+	})
 	.passthrough();
 export const LogCallRequest = z
 	.object({
@@ -987,6 +1047,7 @@ export const WorkItemDto = z
 		cancelled_at: z.string().datetime({ offset: true }).optional(),
 		cancellation_reason: z.string().optional(),
 		batch_id: z.string().uuid().optional(),
+		lead_id: z.string().uuid().optional(),
 		source_module: z.string().optional(),
 		source_entity_type: z.string().optional(),
 		source_entity_id: z.string().optional(),
@@ -1008,6 +1069,61 @@ export const DashboardResponse = z
 		overdue: z.number().int().gte(0),
 		completed_today: z.number().int().gte(0),
 		total_pending: z.number().int().gte(0)
+	})
+	.passthrough();
+export const TasksHandoverSummaryResponse = z
+	.object({
+		assignee_membership_id: z.string().uuid(),
+		open: z.number().int(),
+		open_by_state: z
+			.object({
+				pending: z.number().int(),
+				in_progress: z.number().int(),
+				overdue: z.number().int()
+			})
+			.passthrough()
+	})
+	.passthrough();
+export const BulkReassignWorkItemsRequest = z
+	.object({
+		to_assignee_membership_id: z.string().uuid(),
+		reason: z.string().max(1000),
+		work_item_ids: z.array(z.string().uuid()).max(500).optional(),
+		from_assignee_membership_id: z.string().uuid().optional()
+	})
+	.passthrough();
+export const BulkReassignWorkItemsResponse = z
+	.object({
+		batch_id: z.string().uuid(),
+		assigned: z.number().int(),
+		skipped: z.array(
+			z
+				.object({
+					work_item_id: z.string().uuid(),
+					code: z.enum(['work_item_not_found', 'work_item_terminal'])
+				})
+				.passthrough()
+		),
+		remaining: z.number().int()
+	})
+	.passthrough();
+export const WorkItemAssignmentDto = z
+	.object({
+		id: z.string().uuid(),
+		work_item_id: z.string().uuid(),
+		previous_assignee_membership_id: z.string().uuid().optional(),
+		assignee_membership_id: z.string().uuid(),
+		assigned_by_membership_id: z.string().uuid(),
+		reason: z.string().optional(),
+		batch_id: z.string().uuid().optional(),
+		assigned_at: z.string().datetime({ offset: true })
+	})
+	.passthrough();
+export const ListWorkItemAssignmentsResponse = z
+	.object({
+		items: z.array(WorkItemAssignmentDto),
+		has_more: z.boolean(),
+		next_cursor: z.string().optional()
 	})
 	.passthrough();
 export const CancelWorkItemRequest = z
@@ -1207,6 +1323,7 @@ export const ReminderDto = z
 		tenant_id: z.string().uuid(),
 		lead_id: z.string().uuid(),
 		assigned_to_membership_id: z.string().uuid(),
+		responsible_membership_id: z.string().uuid().optional(),
 		created_by_membership_id: z.string().uuid().optional(),
 		source_call_log_id: z.string().uuid().optional(),
 		type: z.enum(['callback', 'mature_lead', 'manual']),
@@ -1564,6 +1681,12 @@ export const schemas = {
 	BulkAssignLeadsResponse,
 	ChangeStageRequest,
 	ChangeTemperatureRequest,
+	LeadAssignmentDto,
+	ListLeadAssignmentsResponse,
+	LeadReminderAssignmentDto,
+	ListLeadReminderAssignmentsResponse,
+	LeadCallDto,
+	ListLeadCallsResponse,
 	LogCallRequest,
 	LogCallResponse,
 	CreateWorkItemRequest,
@@ -1571,6 +1694,11 @@ export const schemas = {
 	WorkItemDto,
 	ListWorkItemsResponse,
 	DashboardResponse,
+	TasksHandoverSummaryResponse,
+	BulkReassignWorkItemsRequest,
+	BulkReassignWorkItemsResponse,
+	WorkItemAssignmentDto,
+	ListWorkItemAssignmentsResponse,
 	CancelWorkItemRequest,
 	ReassignWorkItemRequest,
 	CreateConsignmentNoteRequest,
@@ -3559,6 +3687,181 @@ minute, burst 5, whichever address the requests come from).
 		]
 	},
 	{
+		method: 'get',
+		path: '/api/v1/crm/leads/:leadId/assignments',
+		alias: 'getApiv1crmleadsLeadIdassignments',
+		description: `ADR 0076 section 5.3 (the audit read behind &quot;anything that person has done till date
+should be audited and visible even after they have left&quot;). Newest first,
+cursor-paginated (ADR 0038). Every row carries membership ids only: the previous and the
+new assignee, the actor, the reason and, for a bulk transfer, the shared &#x60;batch_id&#x60;.
+Members who have left stay on the rows; resolve their names with the member names read,
+which includes inactive members. Gate &#x60;crm.leads.read&#x60;; the lead must be inside the
+caller&#x27;s lead scope, else 404 &#x60;lead_not_found&#x60; exactly like a missing lead (a member who
+used to hold the lead and no longer does has no view of it). The page is cut by an SQL
+keyset, never loaded whole; a &#x60;page_size&#x60; that is not a positive integer is 400
+&#x60;invalid_page_size&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'leadId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListLeadAssignmentsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/crm/leads/:leadId/calls',
+		alias: 'getApiv1crmleadsLeadIdcalls',
+		description: `ADR 0076 section 5.3. Newest first, cursor-paginated (ADR 0038); each row names the
+member who logged the call by membership id, a member who has left included. Gate
+&#x60;crm.leads.read&#x60;; a lead outside the caller&#x27;s lead scope is 404 &#x60;lead_not_found&#x60;. The
+page is cut by an SQL keyset; a &#x60;page_size&#x60; that is not a positive integer is 400
+&#x60;invalid_page_size&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'leadId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListLeadCallsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'post',
 		path: '/api/v1/crm/leads/:leadId/calls',
 		alias: 'postApiv1crmleadsLeadIdcalls',
@@ -3810,6 +4113,92 @@ request-password-reset, reset-password, confirm-email-change and tenant registra
 carry their own tighter per-client limit. change-password is limited per PERSON (5 per
 minute, burst 5, whichever address the requests come from).
 `,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/crm/leads/:leadId/reminder-assignments',
+		alias: 'getApiv1crmleadsLeadIdreminderAssignments',
+		description: `ADR 0076 W7 and A2. When a lead is reassigned its pending reminders follow it; every follow
+is one row here, newest first, cursor-paginated (ADR 0038): the reminder, the previous and
+the new assignee, the actor, the reason and, for a bulk transfer, the shared &#x60;batch_id&#x60;.
+Members who have left stay on the rows. Gate &#x60;crm.leads.read&#x60;; the lead must be inside the
+caller&#x27;s lead scope, else 404 &#x60;lead_not_found&#x60;. A &#x60;page_size&#x60; that is not a positive
+integer is 400 &#x60;invalid_page_size&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'leadId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListLeadReminderAssignmentsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
 				schema: ErrorResponse
 			}
 		]
@@ -4093,14 +4482,19 @@ every stage move, converted and lost included. One transaction of at most 500 le
 each lead gets its own assignment-history row and the rows of one call share
 &#x60;batch_id&#x60;; the previous assignee&#x27;s pending reminders on a moved lead move with it.
 A lead the caller cannot see (or that does not exist) is skipped as &#x60;lead_not_found&#x60;.
-A lead already with the target counts as assigned and writes no history row.
+A lead already with the target counts as assigned and writes no history row. In
+&quot;everything member A holds&quot; mode a lead that moved to someone else since the selection is
+skipped as &#x60;lead_moved&#x60;. Leads are locked in id order, so overlapping calls queue.
 &#x60;remaining&#x60; counts further matching leads of the source member (capped at 500):
 call again while it is above zero.
 
 Answers: 400 malformed body or ids, both or neither selection, over 500 ids; 403 a
-source member outside the caller&#x27;s scope; 422 &#x60;reason_required&#x60;, or
-&#x60;assignee_not_eligible&#x60; (the target must be active and inside the caller&#x27;s scope).
-The answer is its own envelope (ADR 0074 section 4), not a lead.
+source member outside the caller&#x27;s scope (&#x60;forbidden&#x60;); 422 &#x60;reason_required&#x60;,
+&#x60;reason_too_long&#x60; (over 1000 bytes), &#x60;reason_invalid_characters&#x60; (U+0000),
+&#x60;same_assignee&#x60; (the source member is the target), or &#x60;assignee_not_eligible&#x60; (the target
+must be active and inside the caller&#x27;s scope).
+The answer is its own envelope (ADR 0074 section 4), not a lead; the count field is
+&#x60;assigned&#x60;, the same name the Tasks bulk call uses.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -4134,18 +4528,12 @@ The answer is its own envelope (ADR 0074 section 4), not a lead.
 			},
 			{
 				status: 403,
-				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
-&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
-tenant, and this route is not one of the identity writes operators may perform
-under scope. Writes to crm, orders, tasks, dispatch and inventory are never
-accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
-(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
-`,
+				description: `&#x60;forbidden&#x60; (the source member is outside the caller&#x27;s scope), or &#x60;tenant_scope_read_only&#x60; (see &#x60;TenantScopeReadOnly&#x60;)`,
 				schema: ErrorResponse
 			},
 			{
 				status: 422,
-				description: `&#x60;reason_required&#x60;; &#x60;assignee_not_eligible&#x60;`,
+				description: `&#x60;reason_required&#x60;; &#x60;reason_too_long&#x60;; &#x60;reason_invalid_characters&#x60;; &#x60;same_assignee&#x60;; &#x60;assignee_not_eligible&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -4159,6 +4547,11 @@ request-password-reset, reset-password, confirm-email-change and tenant registra
 carry their own tighter per-client limit. change-password is limited per PERSON (5 per
 minute, burst 5, whichever address the requests come from).
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
 				schema: ErrorResponse
 			}
 		]
@@ -4222,6 +4615,11 @@ request-password-reset, reset-password, confirm-email-change and tenant registra
 carry their own tighter per-client limit. change-password is limited per PERSON (5 per
 minute, burst 5, whichever address the requests come from).
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
 				schema: ErrorResponse
 			}
 		]
@@ -11052,6 +11450,95 @@ minute, burst 5, whichever address the requests come from).
 		]
 	},
 	{
+		method: 'get',
+		path: '/api/v1/tasks/work-items/:workItemId/assignments',
+		alias: 'getApiv1tasksworkItemsWorkItemIdassignments',
+		description: `ADR 0076 A1/A2 (the audit read behind &quot;anything that person has done till date should be
+audited and visible even after they have left&quot;). Every reassignment of the task, single,
+bulk and &quot;the task followed its lead&quot;, is one row, newest first, cursor-paginated
+(ADR 0038). Rows carry membership ids only: the previous and the new assignee, the actor,
+the reason and, for a bulk transfer, the shared &#x60;batch_id&#x60;. Members who have left stay on
+the rows; resolve their names with the member names read, which includes inactive members.
+Gate &#x60;tasks.work_items.read&#x60;; the task must be inside the caller&#x27;s scope, else 404
+&#x60;work_item_not_found&#x60; exactly like a missing task. A &#x60;page_size&#x60; that is not a positive
+integer is 400 &#x60;invalid_page_size&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'workItemId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListWorkItemAssignmentsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'post',
 		path: '/api/v1/tasks/work-items/:workItemId/cancel',
 		alias: 'postApiv1tasksworkItemsWorkItemIdcancel',
@@ -11376,6 +11863,88 @@ minute, burst 5, whichever address the requests come from).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/tasks/work-items/bulk-reassign',
+		alias: 'postApiv1tasksworkItemsbulkReassign',
+		description: `ADR 0076 L6, the twin of &#x60;POST /crm/leads/bulk-assign&#x60;. Name either &#x60;work_item_ids&#x60;
+(up to 500) or &#x60;from_assignee_membership_id&#x60; (every open task that member holds);
+never both. Gate &#x60;tasks.work_items.reassign&#x60;. Finished tasks are history and never
+move. Each task is its own transaction (a call that stops part-way has moved some tasks
+and is safe to repeat; the CRM call is one all-or-nothing transaction) and its
+reassignment event and history row carry the call&#x27;s &#x60;batch_id&#x60;; a task the caller cannot
+see (or that does not exist) is skipped as &#x60;work_item_not_found&#x60;, a finished one as
+&#x60;work_item_terminal&#x60;. A task already with the target counts as assigned (the CRM rule),
+so a repeat reports the same number. &#x60;remaining&#x60; counts further open tasks of the source
+member (capped at 500): call again while it is above zero.
+
+Answers (ADR 0076 W2): 400 malformed body or ids, both or neither selection, over 500
+ids; 403 a source member outside the caller&#x27;s scope (&#x60;forbidden&#x60;); 422 &#x60;reason_required&#x60;,
+&#x60;reason_too_long&#x60; (over 1000 bytes), &#x60;reason_invalid_characters&#x60; (U+0000),
+&#x60;same_assignee&#x60;, or &#x60;assignee_not_eligible&#x60; (the target must be active and inside the
+caller&#x27;s scope). The answer is its own envelope (ADR 0074 section 4), not a work item:
+200 only, never 204; the count field is &#x60;assigned&#x60;, the same name the CRM call uses.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkReassignWorkItemsRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkReassignWorkItemsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;forbidden&#x60; (the source member is outside the caller&#x27;s scope), or &#x60;tenant_scope_read_only&#x60; (see &#x60;TenantScopeReadOnly&#x60;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;reason_required&#x60;; &#x60;reason_too_long&#x60;; &#x60;reason_invalid_characters&#x60;; &#x60;same_assignee&#x60;; &#x60;assignee_not_eligible&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/tasks/work-items/dashboard',
 		alias: 'getApiv1tasksworkItemsdashboard',
@@ -11433,6 +12002,75 @@ be used to probe which tenants exist.
 			{
 				status: 404,
 				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/tasks/work-items/handover-summary',
+		alias: 'getApiv1tasksworkItemshandoverSummary',
+		description: `ADR 0076 section 5.2, the tasks half of the leaver screen (the CRM half is
+&#x60;GET /crm/leads/handover-summary&#x60;): how many open tasks (pending, in progress,
+overdue) the member holds, so a manager sees what needs a new owner. Gate
+&#x60;tasks.work_items.read&#x60;. A member outside the caller&#x27;s scope is 403 &#x60;forbidden&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'assignee',
+				type: 'Query',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: TasksHandoverSummaryResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
 				schema: ErrorResponse
 			},
 			{
@@ -13232,7 +13870,7 @@ equivalents for platform operators; ADR 0068). This route answers its own envelo
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_body&#x60;, &#x60;invalid_manager_id&#x60;, &#x60;invalid_user_id&#x60; or &#x60;reason_required&#x60;`,
+				description: `&#x60;invalid_body&#x60;, &#x60;invalid_manager_id&#x60; or &#x60;invalid_user_id&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -13268,7 +13906,7 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			},
 			{
 				status: 422,
-				description: `&#x60;manager_not_eligible&#x60; — the new manager is unknown, inactive, or the leaver; or nobody active is above the leaver and the company has no active Company Owner; &#x60;reason_too_long&#x60; (over 500 characters) / &#x60;reason_invalid_characters&#x60;. Each moved report appends a reporting-line history row with the &#x60;reason&#x60; and one shared &#x60;batch_id&#x60;.`,
+				description: `&#x60;reason_required&#x60; (422 like every bulk transfer, ADR 0076 W2); &#x60;manager_not_eligible&#x60; — the new manager is unknown, inactive, or the leaver; or nobody active is above the leaver and the company has no active Company Owner; &#x60;reason_too_long&#x60; (over 500 characters) / &#x60;reason_invalid_characters&#x60;. Each moved report appends a reporting-line history row with the &#x60;reason&#x60; and one shared &#x60;batch_id&#x60;.`,
 				schema: ErrorResponse
 			},
 			{

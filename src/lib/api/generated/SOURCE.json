@@ -1,6 +1,6 @@
 {
 	"repo": "leadkart-go",
-	"commit": "b99fd87c49eb7fe823b320111eaf5c2edf79aba2",
+	"commit": "8cdf5b7a736861d53eab93fe7cbbaf42ba244b70",
 	"branch": "int/g4-staging",
 	"spec": "api/openapi.yaml"
 }

@@ -96,9 +96,9 @@ describe('row 54: the company name comes from the server', () => {
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records the integration branch head, leadkart-go int/g4-staging b99fd87 (ADR 0076 Phase A, G4b CRM/tasks, G4c orders/dispatch, G4d identity), not a merged feature branch', () => {
+	it('SOURCE.json records the integration branch head, leadkart-go int/g4-staging 8cdf5b7 (ADR 0076 Phase A, G4b CRM/tasks, G4c orders/dispatch, G4d identity, G4e lifecycle completion), not a merged feature branch', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
 		expect(pin.branch).toBe('int/g4-staging');
-		expect(pin.commit.startsWith('b99fd87')).toBe(true);
+		expect(pin.commit.startsWith('8cdf5b7')).toBe(true);
 	});
 });
