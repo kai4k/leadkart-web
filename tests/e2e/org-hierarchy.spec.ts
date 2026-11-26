@@ -178,10 +178,17 @@ test.describe('A leaver who managed people', () => {
 				status_counts: { active: 3, inactive: 1 }
 			}
 		});
+		await registerMock({
+			method: 'GET',
+			path: `/api/v1/users/${LEAVER.membership_id}`,
+			status: 200,
+			body: LEAVER
+		});
 		await page.goto('/settings/users?status=inactive');
 		await page.waitForSelector('html[data-hydrated="true"]');
-		await page.getByRole('button', { name: /actions for ravi kumar/i }).click();
-		await page.getByRole('menuitem', { name: 'Move reports' }).click();
+		// the leaver opens beside the list; "Move reports" is in its footer (its reports are Go's reports_to answer)
+		await page.getByRole('link', { name: /ravi kumar/i }).click();
+		await page.getByRole('button', { name: 'Move reports' }).click();
 	}
 
 	test('the dialog defaults to their manager; one report stays and is named', async ({ page }) => {
@@ -213,12 +220,11 @@ test.describe('A leaver who managed people', () => {
 		await page.goto('/settings/users');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		// Sana and Meera are in Go's manager=inactive list; Bina is not
-		const flagged = page.getByRole('row').filter({ hasText: 'Manager inactive' });
+		const rows = page.locator('[data-slot="list-row"]');
+		const flagged = rows.filter({ hasText: 'Manager left' });
 		await expect(flagged).toHaveCount(2);
 		await expect(flagged.filter({ hasText: 'Sana Shah' })).toHaveCount(1);
-		await expect(page.getByRole('row').filter({ hasText: 'Bina Boss' })).not.toContainText(
-			'Manager inactive'
-		);
+		await expect(rows.filter({ hasText: 'Bina Boss' })).not.toContainText('Manager left');
 		const asked = (await listMockCalls()).filter((c) => c.path === '/api/v1/users');
 		expect(asked.some((c) => c.query.includes('manager=inactive'))).toBe(true);
 	});
@@ -267,7 +273,7 @@ test.describe('A leaver who managed people', () => {
 				}
 			}
 		]);
-		await page.goto(`/settings/users/${SANA.membership_id}?tab=reports`);
+		await page.goto(`/settings/users/${SANA.membership_id}?tab=team`);
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await expect(page.getByText('Moved from Ravi Kumar (left) to Bina Boss')).toBeVisible();
 		await expect(page.getByText('By Bina Boss · part of a bulk move')).toBeVisible();
@@ -485,10 +491,17 @@ test.describe('Leaver handover', () => {
 					body: { users: [], has_more: false }
 				}
 			]);
+			await registerMock({
+				method: 'GET',
+				path: `/api/v1/users/${LEAVER.membership_id}`,
+				status: 200,
+				body: LEAVER
+			});
 			await page.goto('/settings/users?status=inactive');
 			await page.waitForSelector('html[data-hydrated="true"]');
-			await page.getByRole('button', { name: /actions for ravi kumar/i }).click();
-			return page.getByRole('menuitem', { name: 'Hand over work' }).count();
+			await page.getByRole('link', { name: /ravi kumar/i }).click();
+			await expect(page.getByTestId('member-detail')).toBeVisible();
+			return page.getByRole('button', { name: 'Hand over work' }).count();
 		};
 		expect(await asks(TEAM_LEAD.permissions)).toBe(1);
 		expect(await asks(HR_EXECUTIVE.permissions)).toBe(0);

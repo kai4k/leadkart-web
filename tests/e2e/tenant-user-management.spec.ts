@@ -96,6 +96,19 @@ test.describe('Tenant user management — positive', () => {
 				body: { users: [OTHER_USER], has_more: false }
 			},
 			{
+				method: 'GET',
+				path: `/api/v1/users/${OTHER_USER.membership_id}`,
+				status: 200,
+				body: OTHER_USER
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				query: { reports_to: OTHER_USER.membership_id },
+				status: 200,
+				body: { users: [], has_more: false }
+			},
+			{
 				method: 'POST',
 				path: `/api/v1/users/${OTHER_USER.membership_id}/deactivate`,
 				status: 200,
@@ -103,12 +116,10 @@ test.describe('Tenant user management — positive', () => {
 			}
 		]);
 		await page.goto('/settings/users');
-		await expect(page.getByText('Alice Anderson')).toBeVisible();
-		await page
-			.getByRole('button', { name: /^Actions for/ })
-			.first()
-			.click();
-		await page.getByRole('menuitem', { name: /deactivate/i }).click();
+		// the member opens beside the list; its footer carries Deactivate
+		await page.getByRole('link', { name: /Alice Anderson/ }).click();
+		await expect(page.getByTestId('member-detail')).toBeVisible();
+		await page.getByRole('button', { name: /^deactivate$/i }).click();
 		await page.getByLabel(/reason/i).fill('Left the company');
 		// a confirmation is an alert dialog now (role alertdialog)
 		await page
@@ -119,7 +130,7 @@ test.describe('Tenant user management — positive', () => {
 		await expect(page.getByRole('alertdialog')).toHaveCount(0);
 	});
 
-	test('existing members render in the table', async ({ page }) => {
+	test('existing members render as rows: name and work line', async ({ page }) => {
 		await signInAsTenantAdmin(page);
 		// Two members: the caller (TEST_MEMBERSHIP_ID, via signIn helper) plus alice
 		await registerMock({
@@ -141,7 +152,8 @@ test.describe('Tenant user management — positive', () => {
 		});
 		await page.goto('/settings/users');
 		await expect(page.getByText('Alice Anderson')).toBeVisible();
-		await expect(page.getByText('alice@acme.test')).toBeVisible();
+		// the row's sub-line is the work line (designation, department); the email is on the member's page
+		await expect(page.getByText('Sales Lead · Sales')).toBeVisible();
 	});
 
 	test('create member happy path: form → success → drawer closes', async ({ page }) => {
@@ -252,7 +264,7 @@ test.describe('Tenant user management — negative', () => {
 		await expect(page.getByText(/membership.*exists/i)).toHaveCount(0);
 	});
 
-	test('list 500: surfaces error in DataTable error state', async ({ page }) => {
+	test('list 500: surfaces the typed error in the list pane', async ({ page }) => {
 		await signInAsTenantAdmin(page);
 		await registerMock({
 			method: 'GET',
@@ -261,7 +273,7 @@ test.describe('Tenant user management — negative', () => {
 			body: { error: 'internal_error', message: 'user list lookup failed' }
 		});
 		await page.goto('/settings/users');
-		// DataTable surfaces the typed ServerError copy via the shared describer; server
+		// the list pane surfaces the typed ServerError copy via the shared describer; server
 		// message strings are not rendered (CLAUDE.md rule 12).
 		await expect(page.getByText(/something went wrong on our side/i).first()).toBeVisible({
 			timeout: 5000

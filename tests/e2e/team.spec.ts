@@ -1,0 +1,177 @@
+import { expect, test, type Page } from './helpers/test';
+import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
+import { signInAsTier } from './helpers/sign-in';
+import { FIT_SCREENS } from './helpers/screens';
+import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
+
+/**
+ * Team (/settings/users/{id?}): one AppFrame of the members list and the member beside it. Every fixture is a Go
+ * contract answer (the mock refuses one Go could not send); what the web asks Go for is read back from the call log.
+ *
+ *   List:    Go's keyset page, the status counts on the chips, the filters in the URL and on the request
+ *   Member:  opens beside the list; roles, manager, reports and history; a member outside the scope is not found
+ *   Fit:     no scroll of the screen from 1280 x 585 up
+ */
+
+const U = (n: number) => `00000000-0000-4000-8000-0000000007${String(n).padStart(2, '0')}`;
+const NAMES = [
+	['Meera', 'Iyer'],
+	['Ravi', 'Sharma'],
+	['Kiran', 'Rao'],
+	['Anjali', 'Gupta']
+] as const;
+
+const member = (n: number, over: Record<string, unknown> = {}) =>
+	fakeUserDto({
+		membership_id: U(n),
+		person_id: U(50 + n),
+		tenant_id: TEST_TENANT_ID,
+		email: `member${n}@sunrisepharma.in`,
+		first_name: NAMES[n % 4]![0],
+		last_name: NAMES[n % 4]![1],
+		designation: 'Medical Rep',
+		department: 'Sales',
+		...over
+	});
+
+const PERMISSIONS = [
+	'tenant.admin',
+	'identity.users.view',
+	'identity.users.update',
+	'identity.roles.view'
+];
+const COUNTS = { active: 3, inactive: 1 };
+
+async function open(page: Page, path: string) {
+	await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMISSIONS });
+	await page.goto(path);
+	await page.waitForSelector('html[data-hydrated="true"]');
+}
+
+const base = [
+	{ method: 'GET' as const, path: '/api/v1/roles', status: 200, body: { roles: [] } },
+	{
+		method: 'GET' as const,
+		path: '/api/v1/users',
+		query: { manager: 'inactive' },
+		status: 200,
+		body: { users: [], has_more: false }
+	}
+];
+
+test.describe('Team: the list', () => {
+	test.beforeEach(async () => resetMock());
+
+	test('reads Go’s page, shows the counts and opens a member in the same frame', async ({
+		page
+	}) => {
+		const meera = member(0);
+		await registerMocks([
+			...base,
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				status: 200,
+				body: { users: [meera, member(1), member(2)], has_more: false, status_counts: COUNTS }
+			},
+			{ method: 'GET', path: `/api/v1/users/${U(0)}`, status: 200, body: meera },
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				query: { reports_to: U(0) },
+				status: 200,
+				body: { users: [], has_more: false }
+			}
+		]);
+		await open(page, '/settings/users');
+		await expect(page.getByRole('link', { name: /Meera Iyer/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: /Active 3/ })).toBeVisible();
+		await page.getByRole('link', { name: /Meera Iyer/ }).click();
+		await expect(page).toHaveURL(new RegExp(`/settings/users/${U(0)}`));
+		await expect(page.getByTestId('member-detail')).toBeVisible();
+		// the list stays on screen beside the member
+		await expect(page.getByRole('link', { name: /Ravi Sharma/ })).toBeVisible();
+	});
+
+	test('the filters are Go’s own parameters', async ({ page }) => {
+		await registerMocks([
+			...base,
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				status: 200,
+				body: { users: [member(1)], has_more: false, status_counts: COUNTS }
+			}
+		]);
+		await open(page, `/settings/users?status=inactive&line=none&role=${U(90)}`);
+		await expect(page.getByRole('link', { name: /Ravi Sharma/ })).toBeVisible();
+		const asked = (await listMockCalls()).filter((c) => c.path === '/api/v1/users');
+		const query = new URLSearchParams(asked.at(-1)!.query);
+		expect(query.get('status')).toBe('inactive');
+		expect(query.get('manager')).toBe('none');
+		expect(query.get('role')).toBe(U(90));
+	});
+
+	test('a member the caller may not see is the not-found state', async ({ page }) => {
+		await registerMocks([
+			...base,
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				status: 200,
+				body: { users: [member(1)], has_more: false, status_counts: COUNTS }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/users/${U(9)}`,
+				status: 404,
+				body: { error: 'user_not_found', message: 'raw' }
+			}
+		]);
+		await open(page, `/settings/users/${U(9)}`);
+		await expect(page.getByText(/no longer available to you/i)).toBeVisible();
+	});
+});
+
+test.describe('Team: fit', () => {
+	for (const screen of FIT_SCREENS) {
+		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
+			await resetMock();
+			const meera = member(0);
+			await registerMocks([
+				...base,
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					status: 200,
+					body: {
+						users: Array.from({ length: 30 }, (_, i) => member(i)),
+						has_more: false,
+						status_counts: COUNTS
+					}
+				},
+				{ method: 'GET', path: `/api/v1/users/${U(0)}`, status: 200, body: meera },
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					query: { reports_to: U(0) },
+					status: 200,
+					body: { users: [], has_more: false }
+				}
+			]);
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await open(page, `/settings/users/${U(0)}`);
+			await expect(page.getByTestId('member-detail')).toBeVisible();
+			const m = await page.evaluate(() => {
+				const s = document.querySelector('[data-shell="screen"]')!;
+				return {
+					scroll: s.scrollHeight,
+					client: s.clientHeight,
+					inline: s.scrollWidth - s.clientWidth
+				};
+			});
+			expect(m.scroll, 'screen scrollHeight').toBeLessThanOrEqual(m.client);
+			expect(m.inline, 'no sideways scroll').toBeLessThanOrEqual(0);
+		});
+	}
+});
