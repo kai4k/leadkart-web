@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import type { FullConfig } from '@playwright/test';
-import { SUPERADMIN_STATE, cleanup } from './helpers.ts';
+import { cleanup } from './helpers.ts';
 import { revokeSession, type SavedCookies } from './revoke.ts';
+import { superAdminStates } from './state.ts';
 
 /**
  * After the last live spec: the Super Admin's session is signed out (its refresh token revoked at Go), and only
@@ -9,11 +10,13 @@ import { revokeSession, type SavedCookies } from './revoke.ts';
  * credential for as long as Go honours it. A sign-out that did not work is reported and never fails the run.
  */
 export default async function globalTeardown(config: FullConfig): Promise<void> {
-	if (existsSync(SUPERADMIN_STATE)) {
-		await cleanup('the Super Admin session (its refresh token was not revoked)', async () => {
-			const state = JSON.parse(readFileSync(SUPERADMIN_STATE, 'utf8')) as SavedCookies;
-			await revokeSession(state, config.projects[0]!.use.baseURL!);
-		});
+	for (const file of superAdminStates()) {
+		if (existsSync(file)) {
+			await cleanup('a Super Admin session (its refresh token was not revoked)', async () => {
+				const state = JSON.parse(readFileSync(file, 'utf8')) as SavedCookies;
+				await revokeSession(state, config.projects[0]!.use.baseURL!);
+			});
+		}
+		rmSync(file, { force: true });
 	}
-	rmSync(SUPERADMIN_STATE, { force: true });
 }

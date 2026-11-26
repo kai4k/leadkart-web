@@ -1,12 +1,12 @@
 import {
 	LIVE_USER_CHOSEN_PASSWORD,
 	LIVE_USER_PASSWORD,
-	SUPERADMIN_STATE,
 	cleanup,
 	expect,
 	expectClean,
 	liveEmail,
 	liveName,
+	superAdminState,
 	test
 } from './helpers.ts';
 import {
@@ -30,7 +30,7 @@ import {
  * deactivation while held, unassign, deactivate. Roles are only ever deactivated ("Delete" on screen is
  * `POST /v1/roles/{id}/deactivate`); the members are deactivated at the end. Serial: each step builds on the last.
  */
-test.use({ storageState: SUPERADMIN_STATE });
+test.use({ storageState: superAdminState(import.meta.filename) });
 test.describe.configure({ mode: 'serial' });
 
 const roleName = liveName('role');

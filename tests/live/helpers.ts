@@ -3,7 +3,6 @@
  * collects what the browser saw. See playwright.live.config.ts for how the suite runs.
  */
 import { expect, test as base, type Page, type Response } from '@playwright/test';
-import { resolve } from 'node:path';
 import {
 	classifyResponse,
 	clientAddress,
@@ -12,8 +11,8 @@ import {
 	type Diagnostics
 } from './diagnostics.ts';
 
-/** Where global setup keeps the bootstrap Super Admin's cookies (gitignored). */
-export const SUPERADMIN_STATE = resolve(import.meta.dirname, '.auth', 'superadmin.json');
+/** Where global setup keeps the bootstrap Super Admin's cookies, one file per spec file (gitignored). */
+export { superAdminState } from './state.ts';
 
 /** The bootstrap Super Admin. Never locked, deactivated or given another password by this suite. */
 export function liveCredentials(): { email: string; password: string } {
