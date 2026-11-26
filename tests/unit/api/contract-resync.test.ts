@@ -1,5 +1,5 @@
 /**
- * The web follows the Go API as pinned in `src/lib/api/generated/SOURCE.json` (leadkart-go e855572, BFF_API_CHANGES.md):
+ * The web follows the Go API as pinned in `src/lib/api/generated/SOURCE.json` (leadkart-go fix/commerce-integrity 7b098be, BFF_API_CHANGES.md):
  * one named test per row the web acts on at the feature layer.
  */
 import { readFileSync } from 'node:fs';
@@ -96,8 +96,9 @@ describe('row 54: the company name comes from the server', () => {
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records leadkart-go e855572 (fix/go-scope-followups on fix/commerce-integrity: ADR 0074 mutations, ADR 0075 lead scope)', () => {
+	it('SOURCE.json records the integration branch head, leadkart-go fix/commerce-integrity 7b098be (ADR 0074 mutations, ADR 0075 lead scope), not a merged feature branch', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
-		expect(pin.commit.startsWith('e855572')).toBe(true);
+		expect(pin.branch).toBe('fix/commerce-integrity');
+		expect(pin.commit.startsWith('7b098be')).toBe(true);
 	});
 });
