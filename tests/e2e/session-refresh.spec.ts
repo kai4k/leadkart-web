@@ -474,11 +474,10 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 		await resetMock();
 	});
 
-	const SESSION_ENDED = 'Your session ended. Sign in again.';
-	const SUSPENDED =
-		"Your company's account is suspended. Contact your administrator or LeadKart support.";
-	const NOT_ACTIVE =
-		"Your company's account is not active. Contact your administrator or LeadKart support.";
+	// each notice is a screen of the sign-in family (its h1), not a line above the form
+	const SESSION_ENDED = 'You were signed out';
+	const SUSPENDED = 'Your company is suspended';
+	const NOT_ACTIVE = 'Your company is not active';
 
 	const rejectRefresh = (reason?: string) =>
 		registerMock({
@@ -505,13 +504,14 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 			await page.goto('/home');
 
 			await expect(page).toHaveURL(/\/signin\?next=%2Fhome$/);
-			await expect(page.getByRole('status').filter({ hasText: sentence })).toBeVisible();
+			await expect(page.getByRole('heading', { level: 1, name: sentence })).toBeVisible();
 			// the session is over in the browser, and the notice was taken
 			await expectCookiesGone(context, ['lk_refresh', 'lk_access', 'lk_csrf', 'lk_signin_notice']);
 
 			await page.reload();
 			await hydrated(page);
-			await expect(page.getByText(sentence)).toHaveCount(0);
+			await expect(page.getByRole('heading', { level: 1, name: sentence })).toHaveCount(0);
+			await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 		});
 	}
 

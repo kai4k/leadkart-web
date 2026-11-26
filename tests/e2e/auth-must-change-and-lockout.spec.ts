@@ -320,17 +320,11 @@ test.describe('Auth: sign-in refusals that are not a wrong password', () => {
 	const loginCalls = async () =>
 		(await listMockCalls()).filter((c) => c.method === 'POST' && c.path === '/api/v1/auth/login');
 
-	for (const [code, sentence] of [
-		[
-			'tenant_suspended',
-			"Your company's account is suspended. Contact your administrator or LeadKart support."
-		],
-		[
-			'tenant_not_active',
-			"Your company's account is not active. Contact your administrator or LeadKart support."
-		]
+	for (const [code, heading] of [
+		['tenant_suspended', 'Your company is suspended'],
+		['tenant_not_active', 'Your company is not active']
 	] as const) {
-		test(`403 ${code}: the company's own sentence, no countdown, no retry`, async ({
+		test(`403 ${code}: the company's own screen, no countdown, no retry`, async ({
 			page,
 			context
 		}) => {
@@ -345,14 +339,17 @@ test.describe('Auth: sign-in refusals that are not a wrong password', () => {
 
 			await submit(page);
 
-			await expect(page.getByRole('alert')).toHaveText(sentence);
+			// the Split desk's suspension screen takes the form's place: what is true, nothing deleted, who can fix it
+			await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+			await expect(page.getByText(/Nothing has been deleted/)).toBeVisible();
 			// not the operator-scope sentence, not "wrong password"
 			await expect(page.getByText(/This tenant is not active/)).toHaveCount(0);
 			await expect(page.getByText(/Email or password is incorrect/)).toHaveCount(0);
 			await expect(page).toHaveURL(/\/signin$/);
-			// the person may try again at once; the page never does on its own
-			await expect(page.getByRole('button', { name: /sign in/i })).toBeEnabled();
-			await expect(page.getByRole('textbox', { name: /email/i })).toHaveValue('member@example.com');
+			await expect(page.getByRole('textbox', { name: /email/i })).toHaveCount(0);
+			// the one way on is back to sign-in; the page never retries on its own
+			await page.getByRole('button', { name: 'Back to sign in' }).click();
+			await expect(page.getByRole('button', { name: /^sign in$/i })).toBeEnabled();
 			await page.waitForTimeout(1500);
 			expect(await loginCalls()).toHaveLength(1);
 			await expectCookiesGone(context, ['lk_access', 'lk_refresh']);

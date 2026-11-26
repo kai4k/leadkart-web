@@ -449,7 +449,7 @@ describe('the material utilities', () => {
 		expect(root.has('--material-primary-text')).toBe(true);
 	});
 
-	it('the auth card is glass always: no override turns it opaque (GD22); the backdrop is static instead', () => {
+	it('the auth card is an opaque sheet (Split desk): no override turns it into glass, and nothing animates behind it', () => {
 		let override = false;
 		postcss.parse(UTILITIES).walkRules((r) => {
 			if (r.selector.includes('lk-auth-card')) override = true;

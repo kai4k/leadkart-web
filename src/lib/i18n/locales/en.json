@@ -5,20 +5,23 @@
 	},
 	"auth": {
 		"brand": {
-			"headline": "Pharma lead management, simplified.",
-			"tagline": "End-to-end CRM, orders, inventory and dispatch, built for India's PCD pharma market.",
-			"mobileTag": "Pharma SaaS",
+			"headline": "LeadKart runs a PCD pharma company from one place: leads, orders, stock, dispatch and payments.",
 			"features": {
-				"security": "Enterprise-grade security",
-				"tracking": "Real-time lead tracking",
-				"dispatch": "Order-to-dispatch pipeline"
+				"dataInIndia": "Your data stays in India",
+				"phoneAndDesk": "Works on phone and desk",
+				"changesLogged": "Every change is logged"
 			}
 		},
 		"signin": {
 			"canRetryNow": "You can try again now.",
 			"lockedLater": "Too many attempts. Try again later.",
 			"title": "Sign in",
-			"subtitle": "Welcome back. Enter your credentials to continue.",
+			"subtitle": "Use your work email and password.",
+			"note": "Trouble signing in? Ask your company's admin.",
+			"expired": {
+				"title": "You were signed out",
+				"subtitle": "You were away for a while, so LeadKart locked itself. Sign in to carry on."
+			},
 			"email": "Email",
 			"password": "Password",
 			"submit": "Sign in",
@@ -30,15 +33,36 @@
 		},
 		"forgotPassword": {
 			"title": "Forgot your password?",
-			"subtitle": "Enter your email and we'll send you a reset link.",
+			"subtitle": "Enter your work email and we'll send a link to set a new one.",
 			"email": "Email",
-			"submit": "Send reset link",
-			"successCopy": "If that email is registered, we've sent a password-reset link. Check your inbox (and your spam folder).",
+			"submit": "Send the link",
 			"knowIt": "Remembered it?",
 			"backToSignin": "Back to sign in"
 		},
+		"checkEmail": {
+			"title": "Check your email",
+			"body": "If {email} has a LeadKart account, a link is on its way. It works for 1 hour.",
+			"wait": "Nothing yet? You can send it again in {seconds, plural, one {# second} other {# seconds}}.",
+			"nothing": "Nothing yet?",
+			"again": "Send it again"
+		},
+		"suspended": {
+			"back": "Back to sign in",
+			"account": {
+				"title": "Your account is suspended",
+				"body": "Your sign-in at your company has been turned off. Ask your company's admin to turn it back on."
+			},
+			"company": {
+				"title": "Your company is suspended",
+				"body": "Nobody at this company can sign in for now. Nothing has been deleted. The owner can restore access by contacting LeadKart."
+			},
+			"inactive": {
+				"title": "Your company is not active",
+				"body": "Nobody at this company can sign in yet. Nothing has been deleted. Ask your administrator or contact LeadKart."
+			}
+		},
 		"resetPassword": {
-			"title": "Choose a new password",
+			"title": "Set a new password",
 			"subtitle": "Set the password you'll use to sign in.",
 			"newPassword": "New password",
 			"newPasswordHint": "The new password does not meet the password rules.",
@@ -85,6 +109,7 @@
 			"mustChangePassword": "Set a new password to continue.",
 			"tenantSuspended": "Your company's account is suspended. Contact your administrator or LeadKart support.",
 			"tenantNotActive": "Your company's account is not active. Contact your administrator or LeadKart support.",
+			"accountSuspended": "Your sign-in has been turned off. Ask your company's admin to turn it back on.",
 			"unexpected": "Something went wrong. Please try again.",
 			"rateLimited": "Too many attempts. Wait a moment and try again.",
 			"rateLimitedWait": "Too many requests. Try again in {seconds, plural, one {# second} other {# seconds}}.",

@@ -1,5 +1,5 @@
 /**
- * Confirm-email-change: universal load (runs client-side since the `(auth)` group has `ssr = false`).
+ * Confirm-email-change: universal load (runs on the server for the first paint and in the browser after).
  *
  * The load only READS the token from `?token=`. It does not confirm anything: the token is single-use, and a
  * request made on page load is one a mail link scanner or a browser prefetch makes too, which would spend the

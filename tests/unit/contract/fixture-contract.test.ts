@@ -421,5 +421,7 @@ const EXPECTED_UNVALIDATED: string[] = [
 	String.raw`^\/api\/v1\/orders(\/|$)`,
 	String.raw`^\/api\/v1\/dispatch\/`,
 	String.raw`^\/api\/v1\/inventory\/`,
-	String.raw`^\/api\/v1\/platform\/persons$`
+	String.raw`^\/api\/v1\/platform\/persons$`,
+	// reviewed: a drafted contract request (A-1, Home summary) has no Go route to validate against yet
+	String.raw`^\/api\/v1\/home\/summary$`
 ];

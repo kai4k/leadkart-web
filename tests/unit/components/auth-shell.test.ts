@@ -1,7 +1,7 @@
 /**
- * The auth frame: one main landmark the skip link reaches, a labelled brand aside, a decorative
- * backdrop hidden from assistive technology, and no heading of its own (the page's form owns the h1).
- * The shell has no legacy token and stops its motion for `prefers-reduced-motion`.
+ * The Split desk frame: one main landmark the skip link reaches, a labelled brand aside with three proof points, a
+ * wallpaper (never a decoration that moves), and no heading of its own (the page's sheet owns the h1). The sheet is
+ * opaque (no glass on these pages) and the frame uses the fit tokens, so nothing about it knows a screen size.
  */
 import { readFileSync } from 'node:fs';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
@@ -42,46 +42,67 @@ describe('AuthShell landmarks', () => {
 		expect(mains[0]!.querySelector('form')).not.toBeNull();
 	});
 
-	it('has one labelled brand aside, outside main', () => {
+	it('has one labelled brand aside, outside main, with the line on what LeadKart does and three proof points', () => {
 		const asides = document.querySelectorAll('aside');
 		expect(asides).toHaveLength(1);
 		expect(asides[0]!.getAttribute('aria-label')).toBe(en.common.brandName);
 		expect(asides[0]!.closest('main')).toBeNull();
 		expect(asides[0]!.textContent).toContain(en.auth.brand.headline);
+		const proofs = [...asides[0]!.querySelectorAll('li')].map((li) => li.textContent?.trim());
+		expect(proofs).toEqual([
+			en.auth.brand.features.dataInIndia,
+			en.auth.brand.features.phoneAndDesk,
+			en.auth.brand.features.changesLogged
+		]);
 	});
 
-	it('has a decorative backdrop hidden from assistive technology', () => {
-		const backdrop = document.querySelector('[data-auth-backdrop]');
-		expect(backdrop).not.toBeNull();
-		expect(backdrop!.getAttribute('aria-hidden')).toBe('true');
-		expect(backdrop!.closest('main')).toBeNull();
+	it('draws the panel art as decoration: hidden from assistive technology and carrying no words', () => {
+		const art = document.querySelector('aside svg');
+		expect(art).not.toBeNull();
+		expect(art!.getAttribute('aria-hidden')).toBe('true');
+		expect(art!.textContent?.trim()).toBe('');
 	});
 
 	it('renders no heading: the page form owns the h1', () => {
 		expect(document.querySelectorAll('h1,h2,h3,h4,h5,h6')).toHaveLength(0);
 	});
 
-	it('the mobile brand row is the one header, and the footer line is plain text', () => {
+	it('the phone header is the one header, and the footer line is plain text', () => {
 		expect(document.querySelectorAll('header')).toHaveLength(1);
 		expect(document.body.textContent).toContain(`© ${new Date().getFullYear()} LeadKart`);
 	});
+
+	it('paints the palette wallpaper', () => {
+		expect(document.querySelector('[data-auth-frame]')!.className).toContain('--wallpaper');
+	});
 });
 
+/** The source without its comments (a comment may say "no glass"; the code must not use it). */
+const code = (src: string): string =>
+	src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
+
 describe('AuthShell styles', () => {
-	const parts = ['AuthShell', 'AuthBrandPanel', 'AuthBackdrop'].map((n) => [
+	const parts = ['AuthShell', 'AuthBrandPanel', 'AuthArt'].map((n) => [
 		n,
 		readFileSync(`src/lib/layouts/${n}.svelte`, 'utf8')
 	]);
 
-	it.each(parts)('%s uses no legacy colour token', (_name, src) => {
-		expect(src).not.toMatch(/--color-|--lk-|text-fg|bg-bg|glass/);
+	it.each(parts)('%s uses no legacy colour token, no glass and no literal colour', (_name, src) => {
+		expect(code(src)).not.toMatch(
+			/--color-|--lk-|text-fg|bg-bg|glass|#[0-9a-f]{3,8}\b|rgb\(|oklch\(/i
+		);
 	});
 
-	it('the backdrop removes its pointer motion under prefers-reduced-motion and skips the pointer script', () => {
-		const backdrop = readFileSync('src/lib/layouts/AuthBackdrop.svelte', 'utf8');
-		expect(backdrop).toContain('prefers-reduced-motion: reduce');
-		expect(backdrop).toMatch(/transition:\s*none/);
-		expect(backdrop).toContain("matchMedia('(prefers-reduced-motion: reduce)')");
+	it.each(parts)('%s moves nothing: no keyframes, no animation, no transition', (_name, src) => {
+		expect(code(src)).not.toMatch(
+			/@keyframes|\banimation(-[a-z]+)?\s*:|\btransition(-[a-z]+)?\s*:/
+		);
+	});
+
+	it('the sheet is opaque: a sheet material, no glass, no entrance animation', () => {
+		const card = code(readFileSync('src/lib/components/ui/AuthCard.svelte', 'utf8'));
+		expect(card).toContain('lk-auth-card material-sheet rounded-sheet');
+		expect(card).not.toMatch(/material-glass|@keyframes|\banimation\s*:/);
 	});
 
 	it.each(parts)('%s stays inside the line budget', (_name, src) => {

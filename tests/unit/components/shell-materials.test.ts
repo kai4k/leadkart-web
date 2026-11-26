@@ -51,14 +51,16 @@ describe('the shell on materials', () => {
 			expect(src(`src/lib/layouts/${f}.svelte`), f).not.toMatch(/material-sidebar|bg-sidebar/);
 	});
 
-	it('the desktop bulk bar is solid clay, never glass, and the auth card is glass', () => {
+	it('the desktop bulk bar is solid clay, never glass, and the auth card is an opaque sheet', () => {
 		const bulk = src('src/lib/components/data/BulkActionBar.svelte');
 		expect(bulk).toContain('material-clay');
 		expect(bulk).not.toMatch(/material-(bar|glass)/);
 		expect(bulk).toContain('role="status"');
+		// the Split desk's sheet is opaque: glass is only the shell (bar, dock, one overlay)
 		expect(src('src/lib/components/ui/AuthCard.svelte')).toContain(
-			"'lk-auth-card material-glass rounded-xl'"
+			'lk-auth-card material-sheet rounded-sheet'
 		);
+		expect(src('src/lib/components/ui/AuthCard.svelte')).not.toContain('material-glass');
 	});
 
 	it('the tooltip is milk (spec 7.1: every overlay but the glass ones is milk)', () => {

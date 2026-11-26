@@ -6,6 +6,7 @@
 	import { resolve } from '$app/paths';
 	import { Alert, AuthCard } from '#lib/components/ui/index.ts';
 	import { ActionForm, PasswordField } from '#lib/components/form/index.ts';
+	import { Lock } from '#lib/icons/index.ts';
 	import type { ActionData } from '../../../../routes/(auth)/reset-password/$types';
 
 	/**
@@ -38,7 +39,11 @@
 	});
 </script>
 
-<AuthCard title={$_('auth.resetPassword.title')} subtitle={$_('auth.resetPassword.subtitle')}>
+<AuthCard
+	title={$_('auth.resetPassword.title')}
+	subtitle={$_('auth.resetPassword.subtitle')}
+	icon={Lock}
+>
 	{#if !token}
 		<Alert variant="warning">
 			<p>{$_('auth.resetPassword.errors.missingToken')}</p>
