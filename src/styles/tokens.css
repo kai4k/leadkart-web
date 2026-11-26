@@ -44,6 +44,10 @@
 	--text-xs: clamp(0.75rem, 0.71rem + 0.18vw, 0.81rem);
 	--text-xs--line-height: 1.45;
 
+	/* the secondary line of a row or card (spec 4.4): 13px at every width, a step above the 12px floor */
+	--text-meta: 0.8125rem;
+	--text-meta--line-height: 1.45;
+
 	--text-sm: clamp(0.875rem, 0.83rem + 0.22vw, 0.94rem);
 	--text-sm--line-height: 1.5;
 

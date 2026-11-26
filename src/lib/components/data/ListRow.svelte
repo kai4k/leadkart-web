@@ -36,8 +36,9 @@
 	}: Props = $props();
 
 	const body = 'rounded-control flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-start';
+	// the row fills its pane, whose overflow clips an outset ring on the edges: the ring sits inside
 	const interactive =
-		'hover:bg-muted focus-visible:ring-ring cursor-pointer outline-none focus-visible:ring-2';
+		'hover:bg-muted focus-visible:ring-ring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset';
 </script>
 
 {#snippet content()}
@@ -47,11 +48,11 @@
 			>{@render title()}</span
 		>
 		{#if sub}
-			<span data-part="sub" class="text-muted-foreground truncate text-xs">{@render sub()}</span>
+			<span data-part="sub" class="text-muted-foreground text-meta truncate">{@render sub()}</span>
 		{/if}
 	</span>
 	{#if meta}
-		<span data-part="meta" class="text-muted-foreground max-w-[40%] min-w-0 truncate text-xs"
+		<span data-part="meta" class="text-muted-foreground text-meta max-w-[40%] min-w-0 truncate"
 			>{@render meta()}</span
 		>
 	{/if}
