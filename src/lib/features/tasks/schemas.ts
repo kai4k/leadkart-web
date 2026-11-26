@@ -10,11 +10,10 @@ import {
 	ListWorkItemsResponse,
 	TasksHandoverSummaryResponse,
 	type WorkItemAssignmentDto,
-	WorkItemDto
+	type WorkItemDto
 } from '#lib/api/generated/index.ts';
 
-export const workItemSchema = WorkItemDto;
-export type WorkItem = z.output<typeof workItemSchema>;
+export type WorkItem = z.output<typeof WorkItemDto>;
 export const listWorkItemsResponseSchema = ListWorkItemsResponse;
 
 /** A task still to be done: terminal ones (completed, cancelled) are never handed over. */
