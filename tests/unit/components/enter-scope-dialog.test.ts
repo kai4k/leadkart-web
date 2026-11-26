@@ -5,7 +5,7 @@
  * `tenant_scope_reason_required`) inside the dialog, which stays open.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
+import { flushSync, mount, unmount } from 'svelte';
 import type { QueryClient } from '@tanstack/svelte-query';
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
@@ -30,14 +30,14 @@ vi.mock('#lib/features/operator/scope/api', () => gw);
 
 import { ApiError } from '#lib/api/errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
-import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
-import EnterScopeDialog from '#lib/features/operator/scope/components/EnterScopeDialog.svelte';
+import type { EnterScope } from '#lib/features/operator/scope/enter-scope.svelte.ts';
+import EnterScopeHost from '../stubs/EnterScopeHost.svelte';
 
 const ACME = { slug: 'acme', display_name: 'Acme Pharma' };
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-const onOpenChange = vi.fn();
+let entry: EnterScope;
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -51,16 +51,14 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-function open(extra: Partial<ComponentProps<typeof EnterScopeDialog>> = {}) {
-	const props = reactiveProps<ComponentProps<typeof EnterScopeDialog>>({
-		open: true,
-		onOpenChange,
-		tenant: ACME,
-		...extra
-	});
-	component = mount(EnterScopeDialog, { target, props });
+/** The surface's entry, started for Acme: the reason dialog opens (Acme is not the operator's own company). */
+function open() {
+	component = mount(EnterScopeHost, { target, props: { onEntry: (e: EnterScope) => (entry = e) } });
+	flushSync();
+	entry.start(ACME);
 	flushSync();
 }
+const dialogOpen = () => document.querySelector('#enter-scope-form') !== null;
 const purpose = () => document.querySelector<HTMLSelectElement>('select[name="purpose"]')!;
 const note = () => document.querySelector<HTMLInputElement>('input[name="note"]')!;
 const pick = (value: string) => {
@@ -107,7 +105,7 @@ describe('EnterScopeDialog', () => {
 			expect(url).not.toContain('4412');
 			expect(url).not.toContain('acme');
 		}
-		await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		await vi.waitFor(() => expect(dialogOpen()).toBe(false));
 	});
 
 	it('nothing is sent without a purpose', () => {
@@ -151,7 +149,7 @@ describe('EnterScopeDialog', () => {
 			)
 		);
 		expect(nav.goto).not.toHaveBeenCalled();
-		expect(onOpenChange).not.toHaveBeenCalledWith(false);
+		expect(dialogOpen()).toBe(true);
 	});
 
 	it('announces "Opening <company>…" in a live region while the entry is in flight, and clears it after', async () => {
@@ -174,10 +172,28 @@ describe('EnterScopeDialog', () => {
 		await vi.waitFor(() => expect(status()?.textContent?.trim() ?? '').toBe(''));
 	});
 
-	it('opened with no company it sends nothing', () => {
-		open({ tenant: null });
+	it('the region in the dialog speaks for it while it is open; the one outside stays quiet (no double announcement)', async () => {
+		gw.enterScope.mockReturnValue(new Promise<string>(() => {}));
+		open();
 		pick('support');
 		submit();
+		await vi.waitFor(() => expect(entry.entering).toStrictEqual(ACME));
+		flushSync();
+		expect(document.querySelector('[data-testid="enter-scope-status"]')?.textContent?.trim()).toBe(
+			'Opening Acme Pharma…'
+		);
+		expect(
+			document.querySelector('[data-testid="enter-scope-status-direct"]')?.textContent?.trim()
+		).toBe('');
+	});
+
+	it('a submit with no company open sends nothing', async () => {
+		component = mount(EnterScopeHost, {
+			target,
+			props: { onEntry: (e: EnterScope) => (entry = e) }
+		});
+		flushSync();
+		await entry.submit('Customer support request');
 		expect(gw.enterScope).not.toHaveBeenCalled();
 	});
 });

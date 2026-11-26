@@ -40,9 +40,12 @@ const scope = vi.hoisted(() => ({
 	exit: undefined as unknown as () => void
 }));
 vi.mock('#lib/features/operator/index.ts', async () => ({
-	// entering asks for a reason first (ADR 0076 P3): the palette opens the dialog, which enters
-	EnterScopeDialog: (await import('../stubs/EnterScopeDialogStub.svelte')).default
+	// entering asks for a reason first (ADR 0076 P3): the palette starts the real entry, which opens the dialog
+	EnterScopeDialog: (await import('../stubs/EnterScopeDialogStub.svelte')).default,
+	createEnterScope: (await import('#lib/features/operator/scope/enter-scope.svelte.ts'))
+		.createEnterScope
 }));
+vi.mock('#lib/features/operator/scope/queries.ts', () => import('../stubs/scope-queries-stub.ts'));
 vi.mock('#lib/features/operator/scope/index.ts', () => ({
 	exitScopeMutation: () => ({ mutate: () => scope.exit(), isPending: false })
 }));

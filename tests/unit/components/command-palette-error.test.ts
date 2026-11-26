@@ -29,8 +29,11 @@ vi.mock('#lib/features/search/queries.ts', () => ({
 	omniSearchQuery: () => ({ ...search.state, refetch: () => search.refetch() })
 }));
 vi.mock('#lib/features/operator/index.ts', async () => ({
-	EnterScopeDialog: (await import('../stubs/EnterScopeDialogStub.svelte')).default
+	EnterScopeDialog: (await import('../stubs/EnterScopeDialogStub.svelte')).default,
+	createEnterScope: (await import('#lib/features/operator/scope/enter-scope.svelte.ts'))
+		.createEnterScope
 }));
+vi.mock('#lib/features/operator/scope/queries.ts', () => import('../stubs/scope-queries-stub.ts'));
 vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://x/') } }));
 vi.mock('#lib/config/nav.ts', () => ({ visibleNav: () => [] }));
 

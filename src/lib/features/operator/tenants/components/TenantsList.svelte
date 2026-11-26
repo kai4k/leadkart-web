@@ -14,8 +14,7 @@
 	import { canActivate, canSuspend } from '../view-models';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { EnterScopeDialog } from '#lib/features/operator/scope/index.ts';
-	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
+	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/scope/index.ts';
 	import CreateTenantDrawer from './CreateTenantDrawer.svelte';
 	import SuspendDialog from './SuspendDialog.svelte';
 	import { ImpersonateModal, impersonation } from '../../impersonation';
@@ -39,8 +38,12 @@
 	const createDialog = createDialogState();
 	const suspendDialog = createDialogState<TenantDto>();
 	const impersonateDialog = createDialogState<TenantDto>();
-	/** The tenant being entered: the reason dialog (ADR 0076 P3) is open for it. */
-	const enterDialog = createDialogState<TenantDto>();
+	/**
+	 * Opening a tenant: the one entry (ADR 0076 P3: a reason first, except for the operator's own company). The BFF
+	 * resolves the slug server-side and signs the tenant and the reason into the lk_op_tenant httpOnly cookie; the
+	 * page then goes to the slug-agnostic scope tree: the URL never reveals which tenant, or why.
+	 */
+	const enter = createEnterScope();
 
 	const urlFilters = createUrlFilters<{
 		status: string | undefined;
@@ -139,18 +142,6 @@
 			});
 		return list;
 	}
-
-	/**
-	 * Enter tenant context: the reason dialog first (ADR 0076 P3). It POSTs the slug and the reason to the
-	 * BFF, which resolves the slug server-side and signs the tenant and the reason into the lk_op_tenant
-	 * httpOnly cookie. Then the previous scope's cache is dropped and the page goes to
-	 * /operator/scope/profile: the URL never reveals which tenant the operator is acting on, or why.
-	 */
-	function enterScope(tenant: TenantDto) {
-		// a scope change resets everything mounted: unsaved work is asked about first (the palette does the same)
-		if (!confirmLeave()) return;
-		enterDialog.show(tenant);
-	}
 </script>
 
 {#snippet nameCell(tenant: TenantDto)}
@@ -159,7 +150,13 @@
 			<Icon icon={Shield} size="sm" class="text-primary-text" />
 		{/if}
 		<!-- The row is not clickable; its name is the control that opens the tenant. -->
-		<Button variant="link" class="h-auto p-0 font-medium" onclick={() => enterScope(tenant)}>
+		<Button
+			variant="link"
+			class="h-auto p-0 font-medium"
+			loading={enter.entering?.slug === tenant.slug}
+			focusableWhileLoading
+			onclick={() => enter.start(tenant)}
+		>
 			{tenant.display_name}
 		</Button>
 		{#if isPlatformTenant(tenant)}
@@ -268,8 +265,4 @@
 	tenant={impersonateDialog.target}
 	onOpenChange={impersonateDialog.onOpenChange}
 />
-<EnterScopeDialog
-	bind:open={enterDialog.open}
-	tenant={enterDialog.target}
-	onOpenChange={enterDialog.onOpenChange}
-/>
+<EnterScopeDialog entry={enter} />
