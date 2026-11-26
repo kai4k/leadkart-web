@@ -19,13 +19,11 @@
 	} from '#lib/hooks/index.ts';
 	import { ordersInfiniteQuery, bulkOrderActionMutation } from '#lib/features/orders/queries.ts';
 	import {
-		orderListBadge,
+		orderListParams,
 		orderListRow,
-		shortDate,
 		type OrderListRow
 	} from '#lib/features/orders/view-models.ts';
 	import { orderFilterFields, type OrderListFilters } from './OrderFilters.svelte';
-	import type { OrderState } from '#lib/features/orders/schemas.ts';
 	import { getListErrorMessage } from '#lib/api/error-messages.ts';
 	import { stoppedEarly } from '#lib/api/pagination.ts';
 
@@ -62,18 +60,7 @@
 	const selection = createBulkSelection<OrderListRow>(() => filtersScopeKey(urlFilters.filters));
 
 	// ── Query ────────────────────────────────────────────────────────
-	const listQuery = ordersInfiniteQuery(() => {
-		const f = urlFilters.filters;
-		return {
-			status: typeof f.status === 'string' && f.status ? (f.status as OrderState) : undefined,
-			customer_lead_id:
-				typeof f.customer_lead_id === 'string' && f.customer_lead_id
-					? f.customer_lead_id
-					: undefined,
-			placed_from: typeof f.placed_from === 'string' && f.placed_from ? f.placed_from : undefined,
-			placed_to: typeof f.placed_to === 'string' && f.placed_to ? f.placed_to : undefined
-		};
-	});
+	const listQuery = ordersInfiniteQuery(() => orderListParams(urlFilters.filters));
 
 	const orders: OrderListRow[] = $derived(
 		listQuery.data ? listQuery.data.pages.flatMap((p) => p.items.map(orderListRow)) : []
@@ -142,7 +129,7 @@
 		{
 			id: 'placed_at',
 			header: 'Created',
-			accessor: (r) => shortDate(r.createdAt),
+			accessor: 'createdLabel',
 			hideBelow: 'md'
 		},
 		{ id: 'customer', header: 'Customer', accessor: 'customerRef' },
@@ -151,7 +138,7 @@
 		{
 			id: 'status',
 			header: 'Status',
-			accessor: (r) => orderListBadge(r.state).label,
+			accessor: (r) => r.badge.label,
 			cell: statusCell
 		}
 	];
@@ -172,7 +159,7 @@
 -->
 
 {#snippet statusCell(row: OrderListRow)}
-	<Badge variant={orderListBadge(row.state).variant}>{orderListBadge(row.state).label}</Badge>
+	<Badge variant={row.badge.variant}>{row.badge.label}</Badge>
 {/snippet}
 
 {#snippet emptyState()}

@@ -16,25 +16,15 @@ import { defineConfig, devices } from '@playwright/test';
  * The database is shared and real: one worker, and every record the suite creates is named
  * `live-<yyyymmddHHMMss>-<what>` and is only ever deactivated, never deleted.
  */
-const required = (name: string): string => {
-	const value = process.env[name];
-	if (!value) {
-		throw new Error(
-			`${name} is not set. The live suite signs in as the bootstrap Super Admin: set LK_LIVE_EMAIL and LK_LIVE_PASSWORD ` +
-				'(the dev values are what `task docker:env` prints in the leadkart-go repo).'
-		);
-	}
-	return value;
-};
-required('LK_LIVE_EMAIL');
-required('LK_LIVE_PASSWORD');
-
+// No check of LK_LIVE_* here: this file is imported by tools that only list or type-check the suite (knip,
+// `playwright test --list`). `global-setup.ts` reads the credentials and fails fast, with the message, before any test.
 const PORT = 4175;
 const BASE_URL = `http://localhost:${PORT}`;
 
 export default defineConfig({
 	testDir: 'tests/live',
 	globalSetup: './tests/live/global-setup.ts',
+	globalTeardown: './tests/live/global-teardown.ts',
 	timeout: 60_000,
 	expect: { timeout: 10_000 },
 	fullyParallel: false,
@@ -52,7 +42,8 @@ export default defineConfig({
 	webServer: {
 		command: 'node build/index.js',
 		port: PORT,
-		reuseExistingServer: !process.env.CI,
+		// never reuse: a server left on this port may be an old build, or point at another Go or another secret
+		reuseExistingServer: false,
 		stdout: 'pipe',
 		stderr: 'pipe',
 		timeout: 60_000,

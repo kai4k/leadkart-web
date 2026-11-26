@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	createUserOutcome,
 	userRoleBadges,
 	managerLabel,
 	canDeactivate,
@@ -174,5 +175,20 @@ describe('bulkTargets: a bulk action reaches only what is loaded and would chang
 		const r = bulkTargets('deactivate', ['a', 'gone'], roster);
 		expect(r.ids).toEqual(['a']);
 		expect(r.unloaded).toEqual(['gone']);
+	});
+});
+
+describe('createUserOutcome: what the "Member added" panel can say', () => {
+	it('the member DTO: the membership id and whether the identity existed', () => {
+		expect(createUserOutcome({ membership_id: 'm1', person_existed: true })).toEqual({
+			membershipId: 'm1',
+			personExisted: true
+		});
+	});
+	it('{ id } (the caller cannot read the member): the id stands as the membership id; nothing is claimed about the identity', () => {
+		expect(createUserOutcome({ id: 'm1' })).toEqual({ membershipId: 'm1', personExisted: null });
+	});
+	it('204: nothing to show, and nothing claimed', () => {
+		expect(createUserOutcome(null)).toEqual({ membershipId: null, personExisted: null });
 	});
 });

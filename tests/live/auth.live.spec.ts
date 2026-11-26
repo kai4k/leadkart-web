@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expectCookiesGone } from '../e2e/helpers/cookies.ts';
 import {
 	LIVE_USER_PASSWORD,
+	cleanup,
 	expect,
 	expectClean,
 	liveCredentials,
@@ -32,7 +33,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
 
 test.afterAll(async ({ browser, baseURL }) => {
 	await asSuperAdminInCompany(browser, baseURL!, (page) =>
-		deactivateMember(page, victim.email).catch(() => undefined)
+		cleanup(`member ${victim.email}`, () => deactivateMember(page, victim.email))
 	);
 });
 

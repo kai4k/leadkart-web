@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { expectCookiesGone } from './helpers/cookies';
 import { listMockCalls, resetMock, registerMocks } from './helpers/mock';
-import { savedLookMocks } from './helpers/preferences-mock';
+import { passwordChangePendingLookMocks } from './helpers/preferences-mock';
 import {
 	fakeAccessToken,
 	fakeRefreshToken,
@@ -30,7 +30,8 @@ const baseLoginBody = {
 };
 
 const baseAuthMocks = [
-	...savedLookMocks(),
+	// Go refuses the saved look while the password change is pending (and the page must stay quiet about it)
+	...passwordChangePendingLookMocks(),
 	{
 		method: 'GET' as const,
 		path: '/api/v1/auth/me/capabilities',

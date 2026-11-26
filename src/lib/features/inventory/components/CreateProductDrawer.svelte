@@ -27,7 +27,7 @@
 	 *   5. Regulatory (storage, shelf-life)
 	 *
 	 * Go has no product types and no category GST defaults: a product takes its rate from the
-	 * company's own list (`gstRatesQuery`, sent as `gst_rate_id`). Turning the GST% field into that
+	 * company's own list (`listGstRates`, sent as `gst_rate_id`). Turning the GST% field into that
 	 * picker is the inventory page rebuild, not this form.
 	 */
 

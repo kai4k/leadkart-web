@@ -60,16 +60,58 @@ export const ORDER_STATE_OPTIONS: ReadonlyArray<{ value: OrderState; label: stri
 	Object.keys(ORDER_STATE_BADGES) as OrderState[]
 ).map((value) => ({ value, label: ORDER_STATE_BADGES[value].label }));
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** What the orders list asks Go for: the URL filters, each one only when Go would accept it. */
+export interface OrderListQuery {
+	status: OrderState | undefined;
+	customer_lead_id: string | undefined;
+	placed_from: string | undefined;
+	placed_to: string | undefined;
+}
+
+/**
+ * The URL filters (a hand-edited link can say anything) as the list call. A value Go would refuse
+ * (400 `invalid_customer_lead_id` / `invalid_placed_range`) is left out, so the list never turns into an
+ * error for a bad link: a status that is no state, a customer that is no uuid, a range that ends
+ * before it starts (both ends dropped).
+ */
+export function orderListParams(
+	filters: Readonly<Record<string, string | string[] | undefined>>
+): OrderListQuery {
+	const text = (key: string): string | undefined => {
+		const v = filters[key];
+		return typeof v === 'string' && v !== '' ? v : undefined;
+	};
+	const status = text('status');
+	const from = text('placed_from');
+	const to = text('placed_to');
+	const inverted = from !== undefined && to !== undefined && from > to;
+	const customer = text('customer_lead_id');
+	return {
+		status:
+			status !== undefined && Object.hasOwn(ORDER_STATE_BADGES, status)
+				? (status as OrderState)
+				: undefined,
+		customer_lead_id: customer !== undefined && UUID.test(customer) ? customer : undefined,
+		placed_from: inverted ? undefined : from,
+		placed_to: inverted ? undefined : to
+	};
+}
+
 export interface OrderListRow {
 	id: string;
 	/** Go sends no order number yet: the first eight characters of the id stand in. */
 	ref: string;
 	createdAt: string;
+	/** `createdAt` as the table shows it. */
+	createdLabel: string;
 	/** The customer is a lead id; its name is another module's data. */
 	customerRef: string;
 	itemsLabel: string;
 	total: string;
 	state: OrderState;
+	badge: StatusBadge;
 }
 
 export function formatPaise(paise: number): string {
@@ -81,10 +123,12 @@ export function orderListRow(o: OrderListItem): OrderListRow {
 		id: o.id,
 		ref: `#${o.id.slice(0, 8)}`,
 		createdAt: o.created_at,
+		createdLabel: shortDate(o.created_at),
 		customerRef: o.customer_lead_id.slice(0, 8),
 		itemsLabel: lineItemsLabel(o.items),
 		total: formatPaise(o.grand_total_paise),
-		state: o.state
+		state: o.state,
+		badge: orderListBadge(o.state)
 	};
 }
 

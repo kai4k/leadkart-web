@@ -60,8 +60,9 @@ export function replaceRolePermissionsMutation() {
 }
 
 /**
- * "Delete" on screen; the server makes the role inactive (ADR 0073). The response is the updated role, so the
- * cache is written from it: the role leaves the active list (no refetch) and its detail entry is dropped.
+ * "Delete" on screen; the server makes the role inactive (ADR 0073). The write is certain whether or not Go
+ * could answer with the role (200 DTO, or 204 when the caller cannot read it), so the cache is written from the
+ * id: the role leaves the active list (no refetch) and its detail entry is dropped.
  * Holders are untouched (Go refuses while an active member holds the role), so no users or capabilities refresh.
  */
 export function deleteRoleMutation() {
@@ -69,19 +70,19 @@ export function deleteRoleMutation() {
 	return createResourceMutation({
 		fn: (id: string) => api.deactivateRole(id),
 		invalidate: () => [],
-		onSuccess: (_id, role) => {
+		onSuccess: (id) => {
 			qc.setQueryData<ListRolesResponse>(rolesKeys.list(), (list) => {
 				if (!list) return list;
 				const counts = list.status_counts;
 				return {
 					...list,
-					roles: list.roles.filter((r) => r.id !== role.id),
+					roles: list.roles.filter((r) => r.id !== id),
 					status_counts: counts
 						? { active: Math.max(0, counts.active - 1), inactive: counts.inactive + 1 }
 						: counts
 				};
 			});
-			qc.removeQueries({ queryKey: rolesKeys.detail(role.id) });
+			qc.removeQueries({ queryKey: rolesKeys.detail(id) });
 		},
 		successToast: 'Role deleted',
 		inlineErrors: true

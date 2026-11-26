@@ -10,6 +10,11 @@
  * uuid() rejects all-zero sentinels.
  */
 import { z } from 'zod';
+import {
+	CompanyGstRateDto,
+	ListCompanyGstRatesResponse,
+	ListProductCategoriesResponse
+} from '#lib/api/generated/index.ts';
 import { reasonField } from '#lib/api/request-schema.ts';
 
 // ── Classification enums ─────────────────────────────────────────────
@@ -70,8 +75,6 @@ export const productDtoSchema = z.object({
 
 	// Classification
 	product_category: z.string(),
-	// Go has no product types: kept optional only so a response that still carries one parses.
-	product_type: z.string().optional(),
 	drug_schedule: drugScheduleSchema,
 
 	// Commercial
@@ -243,9 +246,7 @@ export type CreateMovementRequest = z.output<typeof createMovementRequestSchema>
 // ── Reference data ───────────────────────────────────────────────────
 
 /** Go's `GET /inventory/product-categories`: `{ items: [{ category }] }`. */
-export const productCategoriesResponseSchema = z.object({
-	items: z.array(z.object({ category: z.string() }))
-});
+export const productCategoriesResponseSchema = ListProductCategoriesResponse;
 
 /** What the forms and filters read: the category names. The gateway maps the wire shape to this. */
 export interface ReferenceListResponse {
@@ -253,20 +254,10 @@ export interface ReferenceListResponse {
 }
 
 /** One entry of the company's own GST list (`GET /company/gst-rates`); a product sends the entry's `id` as `gst_rate_id`. */
-export const gstRateSchema = z.object({
-	id: z.string(),
-	rate_bps: z.number().int().min(0).max(10000),
-	label: z.string(),
-	confirmed_by: z.string(),
-	confirmed_on: z.string(),
-	active: z.boolean()
-});
+export const gstRateSchema = CompanyGstRateDto;
 export type GstRate = z.output<typeof gstRateSchema>;
 
-export const listGstRatesResponseSchema = z.object({
-	policy_version: z.number().int(),
-	items: z.array(gstRateSchema)
-});
+export const listGstRatesResponseSchema = ListCompanyGstRatesResponse;
 export type ListGstRatesResponse = z.output<typeof listGstRatesResponseSchema>;
 
 export const computedPricesResponseSchema = z.object({

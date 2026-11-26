@@ -24,7 +24,9 @@ const h = vi.hoisted(() => ({
 	detailError: false,
 	// a detail the test can change AFTER mount (the refetch landing): reactive, wins over `detail` once set
 	live: undefined as unknown as { v: unknown },
-	refetch: undefined as unknown as () => unknown
+	refetch: undefined as unknown as () => unknown,
+	// the options each `createQuery` was given (a function, read at the moment of the call)
+	queryOptions: [] as Array<() => Record<string, unknown>>
 }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) => {
 	const { reactiveProps } = await import('../helpers/reactive-props.svelte.ts');
@@ -33,19 +35,23 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => {
 		await importOriginal(),
 		() => h.qc,
 		{
-			createQuery: () => ({
-				get data() {
-					return h.live.v ?? h.detail;
-				},
-				get isPending() {
-					return h.detail === undefined && !h.detailError;
-				},
-				get isError() {
-					return h.detailError;
-				},
-				error: null,
-				refetch: () => h.refetch()
-			})
+			createQuery: (options: () => Record<string, unknown>) => {
+				// recorded at creation, read by the tests at the moment they ask
+				h.queryOptions.push(options);
+				return {
+					get data() {
+						return h.live.v ?? h.detail;
+					},
+					get isPending() {
+						return h.detail === undefined && !h.detailError;
+					},
+					get isError() {
+						return h.detailError;
+					},
+					error: null,
+					refetch: () => h.refetch()
+				};
+			}
 		},
 		{ swallowRejections: true }
 	);
@@ -106,6 +112,7 @@ import {
 	ValidationError
 } from '#lib/api/errors.ts';
 import { ACTION } from '#lib/features/auth/permissions.ts';
+import { usersKeys } from '#lib/features/users/queries.ts';
 import ManagerSelectorDrawer from '#lib/features/users/components/ManagerSelectorDrawer.svelte';
 import PermissionOverridesPanel from '#lib/features/users/components/PermissionOverridesPanel.svelte';
 import RoleAssignmentDrawer from '#lib/features/users/components/RoleAssignmentDrawer.svelte';
@@ -141,6 +148,7 @@ beforeEach(() => {
 	h.detail = undefined;
 	h.live.v = undefined;
 	h.detailError = false;
+	h.queryOptions = [];
 	h.caps = { is_platform: false };
 	h.inTenantContext = false;
 	h.inPlatformScope = false;
@@ -333,6 +341,15 @@ describe('PermissionOverridesPanel', () => {
 		granted: ['crm.leads.read', 'crm.leads.export'],
 		revoked: ['crm.leads.delete'],
 		...extra
+	});
+
+	it("reads the member's detail by membership_id, fresh on open (the form is seeded from Go's read)", () => {
+		open();
+		expect(h.queryOptions.at(-1)!()).toMatchObject({
+			queryKey: usersKeys.detail('m1'),
+			enabled: true,
+			refetchOnMount: 'always'
+		});
 	});
 
 	it('has the two tag fields, the title and the submit label, seeded with what the member has now', () => {
@@ -635,6 +652,30 @@ describe('RoleAssignmentDrawer', () => {
 	}
 	const list = (name: string) =>
 		[...document.querySelectorAll(`ul[aria-label="${name}"] li`)].map((li) => li.textContent);
+
+	// F1-M2 / F1-M3: the sheet's live copy is the member's detail, keyed by membership_id, read only while open,
+	// and re-read when the sheet opens (a cached detail older than the row it opened on must not win).
+	it("reads the member's detail by membership_id, fresh on open", () => {
+		open();
+		const options = h.queryOptions.at(-1)!();
+		expect(options).toMatchObject({
+			queryKey: usersKeys.detail('m1'),
+			enabled: true,
+			refetchOnMount: 'always'
+		});
+	});
+
+	it('reads nothing while the sheet is closed', () => {
+		const props = reactiveProps<ComponentProps<typeof RoleAssignmentDrawer>>({
+			open: false,
+			user: person(1) as never,
+			roleList: roles as never,
+			onOpenChange
+		});
+		component = mount(RoleAssignmentDrawer, { target, props });
+		flushSync();
+		expect(h.queryOptions.at(-1)!()).toMatchObject({ enabled: false });
+	});
 
 	it('lists the assigned and the available roles for this member', () => {
 		open();

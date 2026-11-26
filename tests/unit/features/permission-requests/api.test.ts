@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+	createPermissionRequest,
 	findInApproverQueue,
 	listPermissionRequests
 } from '#lib/features/permission-requests/api.ts';
@@ -20,6 +21,29 @@ describe('permission-requests gateway', () => {
 			'/api/v1/permission-requests?role=approver&page_size=20'
 		);
 		expect(page).toEqual({ items: [], has_more: true, next_cursor: 'c2' });
+	});
+});
+
+describe('createPermissionRequest', () => {
+	const req = { permission: 'crm.leads.export', duration_days: 7, reason: 'A quarter-end export' };
+
+	it('204 (Go has nothing to show the caller) is a success, not a SchemaError', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+		await expect(createPermissionRequest(req)).resolves.toBeNull();
+	});
+
+	it('201 with the created request is parsed', async () => {
+		const body = { request_id: '00000000-0000-4000-8000-000000000b01', status: 'pending' };
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue(
+				new Response(JSON.stringify(body), {
+					status: 201,
+					headers: { 'content-type': 'application/json' }
+				})
+			)
+		);
+		await expect(createPermissionRequest(req)).resolves.toMatchObject(body);
 	});
 });
 

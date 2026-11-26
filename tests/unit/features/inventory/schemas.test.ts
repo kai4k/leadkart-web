@@ -12,6 +12,7 @@ import {
 	createMovementRequestSchema,
 	writeOffBatchRequestSchema,
 	listGstRatesResponseSchema,
+	productCategoriesResponseSchema,
 	computedPricesResponseSchema
 } from '#lib/features/inventory/schemas.ts';
 
@@ -203,6 +204,7 @@ describe('productDtoSchema', () => {
 			generic_name: 'Paracetamol',
 			manufacturer_name: 'GSK',
 			product_category: 'Pain relief',
+			// Go has no product types: a stray key is not carried (no legacy tolerance)
 			product_type: 'Tablet',
 			drug_schedule: 'otc' as const,
 			pack_size: '10x10',
@@ -221,6 +223,7 @@ describe('productDtoSchema', () => {
 			updated_at: '2026-01-01T00:00:00Z'
 		};
 		expect(productDtoSchema.parse(dto).id).toBe('p-1');
+		expect(productDtoSchema.parse(dto)).not.toHaveProperty('product_type');
 	});
 });
 
@@ -262,21 +265,33 @@ describe('stockMovementDtoSchema', () => {
 });
 
 describe('listGstRatesResponseSchema', () => {
+	const rate = {
+		id: '11111111-1111-4111-8111-111111111111',
+		rate_bps: 1200,
+		label: '12%',
+		confirmed_by: 'Asha',
+		confirmed_on: '2026-04-01',
+		active: true
+	};
+
 	it("parses the company's rate list", () => {
-		const out = listGstRatesResponseSchema.parse({
-			policy_version: 2,
-			items: [
-				{
-					id: 'r1',
-					rate_bps: 1200,
-					label: '12%',
-					confirmed_by: 'Asha',
-					confirmed_on: '2026-04-01',
-					active: true
-				}
-			]
-		});
+		const out = listGstRatesResponseSchema.parse({ policy_version: 2, items: [rate] });
 		expect(out.items[0]!.rate_bps).toBe(1200);
+	});
+
+	it('is the generated contract: an id that is not a uuid is refused at the boundary', () => {
+		expect(
+			listGstRatesResponseSchema.safeParse({ policy_version: 2, items: [{ ...rate, id: 'r1' }] })
+				.success
+		).toBe(false);
+	});
+});
+
+describe('productCategoriesResponseSchema', () => {
+	it('is the generated contract: an empty category is refused', () => {
+		expect(productCategoriesResponseSchema.safeParse({ items: [{ category: '' }] }).success).toBe(
+			false
+		);
 	});
 });
 

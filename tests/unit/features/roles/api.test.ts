@@ -29,7 +29,7 @@ describe('roles gateway', () => {
 		const answer = (body: unknown, status = 200) =>
 			vi.fn().mockImplementation(() =>
 				Promise.resolve(
-					new Response(JSON.stringify(body), {
+					new Response(body === null ? null : JSON.stringify(body), {
 						status,
 						headers: { 'content-type': 'application/json' }
 					})
@@ -44,6 +44,11 @@ describe('roles gateway', () => {
 			expect(url).toBe('/api/v1/roles/r1/deactivate');
 			expect(init.method).toBe('POST');
 			expect(JSON.parse(init.body)).toEqual({});
+		});
+
+		it('204 (the caller cannot read the role it just made inactive) is a success with nothing to show', async () => {
+			vi.stubGlobal('fetch', answer(null, 204));
+			await expect(deactivateRole('r1')).resolves.toBeNull();
 		});
 
 		it('encodes the id as one path segment', async () => {

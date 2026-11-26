@@ -166,6 +166,30 @@ describe('orderDtoSchema', () => {
 });
 
 describe('listOrdersResponseSchema', () => {
+	it('is the generated contract: an order id that is not a uuid is refused at the boundary', () => {
+		const order = {
+			id: 'not-a-uuid',
+			tenant_id: '11111111-1111-4111-8111-111111111111',
+			approved_quotation_id: '44444444-4444-4444-8444-444444444444',
+			customer_lead_id: '22222222-2222-4222-8222-222222222222',
+			state: 'packed',
+			items: [],
+			subtotal_paise: 0,
+			tax_paise: 0,
+			grand_total_paise: 0,
+			created_at: '2026-11-26T10:00:00Z'
+		};
+		expect(listOrdersResponseSchema.safeParse({ items: [order], has_more: false }).success).toBe(
+			false
+		);
+		expect(
+			listOrdersResponseSchema.safeParse({
+				items: [{ ...order, id: '33333333-3333-4333-8333-333333333333' }],
+				has_more: false
+			}).success
+		).toBe(true);
+	});
+
 	it('parses an empty envelope', () => {
 		const env = listOrdersResponseSchema.parse({ items: [], has_more: false });
 		expect(env.items).toEqual([]);

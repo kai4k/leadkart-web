@@ -286,6 +286,23 @@ const jsonCall =
 	): Promise<z.output<S>> =>
 		parseWith(schema, await send(method, path, body, opts, true), `${method} ${path}`);
 
+/**
+ * A mutation (Go's ADR 0038 answer): 200/201 with the GET-identical DTO when the caller can read the
+ * resource, else 204 with no body. `null` is that 204 (or an empty body): the write happened and there
+ * is nothing to show, so the caller re-reads. A body that does not match the schema is still a SchemaError.
+ */
+const resourceCall =
+	(method: Method) =>
+	async <S extends z.ZodType>(
+		path: string,
+		body: unknown,
+		schema: S,
+		opts?: RequestOptions
+	): Promise<z.output<S> | null> => {
+		const data = await send(method, path, body, opts);
+		return data === undefined ? null : parseWith(schema, data, `${method} ${path}`);
+	};
+
 export const api = {
 	get: async <S extends z.ZodType>(
 		path: string,
@@ -318,7 +335,11 @@ export const api = {
 	postJson: jsonCall('POST'),
 	putJson: jsonCall('PUT'),
 	patchJson: jsonCall('PATCH'),
-	deleteJson: jsonCall('DELETE')
+	deleteJson: jsonCall('DELETE'),
+	postResource: resourceCall('POST'),
+	putResource: resourceCall('PUT'),
+	patchResource: resourceCall('PATCH'),
+	deleteResource: resourceCall('DELETE')
 };
 
 /** @deprecated Old call style (parsed JSON or null) for gateways not yet re-contracted; deleted in Task 30. */

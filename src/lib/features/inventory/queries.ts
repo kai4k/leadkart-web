@@ -49,8 +49,7 @@ const inventoryKeys = {
 	computedPrices: (productId: string) =>
 		[...inventoryKeys.all, 'computed-prices', productId] as const,
 
-	categories: () => [...inventoryKeys.all, 'categories'] as const,
-	gstRates: () => [...inventoryKeys.all, 'gst-rates'] as const
+	categories: () => [...inventoryKeys.all, 'categories'] as const
 };
 
 const PRODUCT_PAGE_SIZE = 50;
@@ -283,15 +282,6 @@ export function categoriesQuery() {
 	return createQuery(() => ({
 		queryKey: inventoryKeys.categories(),
 		queryFn: () => api.listCategories(),
-		staleTime: REFERENCE_STALE_MS
-	}));
-}
-
-/** The company's own GST rates: the product form's rate picker reads these (ids go out as `gst_rate_id`). */
-export function gstRatesQuery() {
-	return createQuery(() => ({
-		queryKey: inventoryKeys.gstRates(),
-		queryFn: () => api.listGstRates(),
 		staleTime: REFERENCE_STALE_MS
 	}));
 }

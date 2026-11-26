@@ -6,8 +6,8 @@
 	import * as Sheet from '#lib/components/ui/sheet/index.ts';
 	import { Alert } from '#lib/components/ui/index.ts';
 	import {
-		replacePermissionOverridesMutation,
-		userDetailQuery
+		memberDetailWhileOpen,
+		replacePermissionOverridesMutation
 	} from '#lib/features/users/queries.ts';
 	import type { UserDto } from '#lib/features/users/types.ts';
 	import { displayName, session } from '#lib/features/auth/index.ts';
@@ -52,7 +52,10 @@
 
 	// A save REPLACES the member's whole set, so the form is seeded from Go's read of it (`GET /v1/users/{id}`,
 	// which sends `permission_overrides` only to a caller who may act on this member) and the sheet waits for it.
-	const detail = userDetailQuery(() => (open && user ? user.membership_id : ''));
+	const detail = memberDetailWhileOpen(
+		() => open,
+		() => user
+	).query;
 	const overrides = $derived(detail.data?.permission_overrides);
 	const ready = $derived(
 		open && overrides !== undefined && detail.data?.overrides_version !== undefined

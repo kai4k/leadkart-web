@@ -4,31 +4,34 @@
 	 * the sign-in pages. It reads the person's saved look from Go when the shell opens and saves the Look and
 	 * feel panel's changes (the cookie has already taken them). All the rules are in `createPreferencesSync`.
 	 */
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { toast } from '#lib/components/ui/index.ts';
 	import { describeError } from '#lib/api/errors.ts';
-	import {
-		createPreferencesSync,
-		getPreferences,
-		getServerPreferences,
-		saveServerPreferences
-	} from '#lib/features/preferences/index.ts';
-	import { session } from '#lib/features/auth/index.ts';
+	import { createPreferencesSync } from '../sync';
+	import { getPreferences } from '../context';
+
+	interface Props {
+		/**
+		 * Is there a server copy for this session? The shell says: not while impersonating (Go refuses the
+		 * resource for that token) and not while a password change is pending (Go refuses everything else).
+		 */
+		serverCopy: boolean;
+	}
+	let { serverCopy }: Props = $props();
 
 	const preferences = getPreferences();
 	const sync = createPreferencesSync({
 		store: preferences,
-		load: () => getServerPreferences(),
-		save: (p) => saveServerPreferences(p),
-		// only an impersonation session's own token carries `impersonation`; Go refuses this resource for it
-		impersonating: () => session.capabilities?.impersonation !== undefined,
+		serverCopy: () => serverCopy,
 		onError: (err) =>
 			toast.error(describeError(err, { fallback: "Your look couldn't be saved to your account." }))
 	});
 
-	onMount(() => {
-		void sync.pull();
-		return sync.dispose;
+	onMount(() => sync.dispose);
+
+	// the first read, and again whenever the server copy comes back within this mount (impersonation ended)
+	$effect(() => {
+		if (serverCopy) untrack(() => void sync.pull());
 	});
 
 	// every value the store holds is read, so any axis that moves runs this again

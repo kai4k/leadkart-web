@@ -51,10 +51,11 @@ export async function revokeRolePermission(
 
 /**
  * "Delete" on screen is `POST /v1/roles/{id}/deactivate` (ADR 0073: roles are never deleted, only made
- * inactive). 200 with the updated role; 409 `role_in_use` while an active member holds it.
+ * inactive). 200 with the updated role, or 204 (`null`) when the caller cannot read it any more;
+ * 409 `role_in_use` while an active member holds it.
  */
-export function deactivateRole(roleId: string): Promise<RoleDto> {
-	return api.postJson(`/v1/roles/${seg(roleId)}/deactivate`, {}, roleDtoSchema);
+export function deactivateRole(roleId: string): Promise<RoleDto | null> {
+	return api.postResource(`/v1/roles/${seg(roleId)}/deactivate`, {}, roleDtoSchema);
 }
 
 /**

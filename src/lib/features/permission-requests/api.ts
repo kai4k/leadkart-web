@@ -73,10 +73,11 @@ export function getPermissionRequest(
 	return api.get(`/v1/permission-requests/${seg(id)}`, permissionRequestDtoSchema, { signal });
 }
 
+/** 201 with the request (or its id when the caller cannot read it), or 204 (`null`): the caller shows no answer. */
 export function createPermissionRequest(
 	req: CreatePermissionRequest
-): Promise<CreatePermissionRequestResponse> {
-	return api.postJson('/v1/permission-requests', req, createPermissionRequestResponseSchema);
+): Promise<CreatePermissionRequestResponse | null> {
+	return api.postResource('/v1/permission-requests', req, createPermissionRequestResponseSchema);
 }
 
 export async function approvePermissionRequest(

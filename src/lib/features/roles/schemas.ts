@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { humanTextField } from '#lib/api/request-schema.ts';
 import {
 	CreateRoleRequest,
-	CreateRoleResponse,
 	ListRolesResponse,
 	ReplaceRolePermissionsRequest,
 	RoleDto,
@@ -50,7 +49,9 @@ export const createRoleRequestSchema = CreateRoleRequest.extend({
 	hierarchy_level: levelField
 }).strict();
 
-export const createRoleResponseSchema = CreateRoleResponse;
+// TODO(repin): Go's create answers `{ id }` (the `role_id` alias is dropped); the generated `CreateRoleResponse`
+// still says `role_id` until the next spec pin, when this is `CreateRoleResponse` again.
+export const createRoleResponseSchema = z.object({ id: z.string().min(1) }).passthrough();
 
 export const updateRoleRequestSchema = UpdateRoleRequest.extend({
 	name: nameField.optional(),

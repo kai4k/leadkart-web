@@ -41,7 +41,6 @@ function makeProduct(over: Record<string, unknown> = {}) {
 		manufacturer_name: 'GSK Pharmaceuticals',
 		manufacturing_license_no: 'KA/27/A/1234',
 		product_category: 'Pain relief',
-		product_type: 'Tablet',
 		drug_schedule: 'otc',
 		pack_size: '10x10',
 		pack_type: 'Strip',
