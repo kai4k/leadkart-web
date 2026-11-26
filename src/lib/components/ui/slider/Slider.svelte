@@ -52,7 +52,6 @@
 	{step}
 	{disabled}
 	{orientation}
-	aria-label={ariaLabel}
 	class={cn(
 		'relative flex w-full touch-none items-center select-none',
 		'material-trough h-1.5 rounded-full',
@@ -64,8 +63,10 @@
 	<BitsSlider.Range
 		class={cn('bg-primary-indicator h-full rounded-full', "data-[orientation='vertical']:w-full")}
 	/>
+	<!-- the thumb is the element with role="slider", so it carries the name (a name on the root names nothing) -->
 	<BitsSlider.Thumb
 		index={0}
+		aria-label={ariaLabel}
 		class={cn(
 			'material-clay-sm block size-5 rounded-full',
 			'transition-transform duration-[var(--duration-fast)]',
