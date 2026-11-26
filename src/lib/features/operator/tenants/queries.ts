@@ -22,7 +22,7 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { isOperatorScopePath } from '#lib/api/scope-header.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
-import type { RegisterTenantRequest } from './types';
+import type { RegisterTenantRequest, TenantDto } from './types';
 
 const tenantsKeys = {
 	all: queryRoots.tenants,
@@ -53,13 +53,16 @@ export function registerTenantMutation() {
  * scope tree (where the tenant comes from a server load), reload that server data.
  */
 function lifecycleMutation<TVars extends { id: string } | string>(
-	fn: (vars: TVars) => Promise<void>,
+	fn: (vars: TVars) => Promise<TenantDto | null>,
 	successToast: string,
 	inlineErrors = false
 ) {
+	const idOf = (vars: TVars) => (typeof vars === 'string' ? vars : vars.id);
 	return createResourceMutation({
 		fn,
-		invalidate: () => [tenantsKeys.all],
+		// ADR 0074: the answer is the tenant as GET returns it (it fills the detail) or 204 (the detail is re-read)
+		writes: (vars, tenant) => [[tenantsKeys.detail(idOf(vars)), tenant]],
+		invalidate: () => [tenantsKeys.list()],
 		successToast,
 		inlineErrors,
 		onSuccess: () => (isOperatorScopePath(window.location.pathname) ? refreshAll() : undefined)

@@ -58,10 +58,22 @@ describe('tenant mutations', () => {
 				{ id: string; reason: string }
 			>;
 
-		it('invalidates the tenants root once', async () => {
+		it('the tenant it answers fills its detail; the lists are re-read (no refetch of the detail)', async () => {
 			window.history.pushState({}, '', '/operator/tenants');
+			const tenant = { id: 't1', status: 'suspended' };
+			gw.suspendTenant.mockResolvedValue(tenant);
 			await suspend().mutate({ id: 't1', reason: 'x' });
-			expect(invalidated).toEqual([['tenants']]);
+			expect(h.qc.getQueryData(['tenants', 'detail', 't1'])).toEqual(tenant);
+			expect(invalidated).toEqual([['tenants', 'list']]);
+		});
+		it('a 204 (null) re-reads the detail as well', async () => {
+			window.history.pushState({}, '', '/operator/tenants');
+			gw.suspendTenant.mockResolvedValue(null);
+			await suspend().mutate({ id: 't1', reason: 'x' });
+			expect(invalidated).toEqual([
+				['tenants', 'list'],
+				['tenants', 'detail', 't1']
+			]);
 		});
 		it('inside the scope tree the server-loaded tenant is refreshed', async () => {
 			window.history.pushState({}, '', '/operator/scope/settings');
@@ -87,7 +99,12 @@ describe('tenant mutations', () => {
 				window.history.pushState({}, '', '/operator/scope/profile');
 				await run(vars as never);
 				expect(nav.refreshAll).toHaveBeenCalledTimes(1);
-				expect(invalidated).toEqual([['tenants'], ['tenants']]);
+				expect(invalidated).toEqual([
+					['tenants', 'list'],
+					['tenants', 'detail', 't1'],
+					['tenants', 'list'],
+					['tenants', 'detail', 't1']
+				]);
 			}
 		);
 	});
