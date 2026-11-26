@@ -9,10 +9,12 @@
 	import { createMemberPermissions } from '#lib/features/users/member-permissions.svelte.ts';
 	import { displayName } from '#lib/features/auth/view-models.ts';
 	import { HandoverLeadsPanel } from '#lib/features/leads/index.ts';
+	import { TasksHandoverPanel } from '#lib/features/tasks/index.ts';
 
 	/**
-	 * A leaver's leads (ADR 0076 L3-L6): deactivation never moved them, so they wait here until a team lead
-	 * reassigns them. The member id is the route; the leads are read in the caller's scope.
+	 * A leaver's work (ADR 0076 L3-L6, G4e): deactivation never moved their leads or open tasks, so they wait here
+	 * until a team lead reassigns them. The member id is the route; each kind is read in the caller's scope and shown
+	 * to a caller who may read and reassign it.
 	 */
 	const may = createMemberPermissions();
 	const membershipId = $derived(page.params.id ?? '');
@@ -41,8 +43,8 @@
 		{crumbs}
 	/>
 
-	{#if !may.handoverLeads}
-		<!-- the page lists the leaver's leads and moves them: it needs crm.leads.read and crm.leads.assign -->
+	{#if !may.handover}
+		<!-- the page lists the leaver's work and moves it: leads need crm.leads.read + assign, tasks tasks.work_items.read + reassign -->
 		<Alert variant="warning" title={$_('common.query.noAccess')}>
 			{$_('pages.handover.noAccess')}
 		</Alert>
@@ -52,7 +54,12 @@
 				<Skeleton class="h-32 w-full rounded-md" />
 			{/snippet}
 			{#snippet children(member)}
-				<HandoverLeadsPanel membershipId={member.membership_id} name={displayName(member)} />
+				{#if may.handoverLeads}
+					<HandoverLeadsPanel membershipId={member.membership_id} name={displayName(member)} />
+				{/if}
+				{#if may.handoverTasks}
+					<TasksHandoverPanel membershipId={member.membership_id} name={displayName(member)} />
+				{/if}
 			{/snippet}
 		</QueryState>
 	{/if}

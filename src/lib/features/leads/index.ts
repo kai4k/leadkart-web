@@ -13,8 +13,6 @@ export { default as EditLeadDrawer } from './components/EditLeadDrawer.svelte';
 export { default as LeadDetailHeader } from './components/LeadDetailHeader.svelte';
 export { default as LeadProfileCard } from './components/LeadProfileCard.svelte';
 export { default as LeadComplianceCard } from './components/LeadComplianceCard.svelte';
-export { default as CallLogTimeline } from './components/CallLogTimeline.svelte';
 export { default as LogCallDialog } from './components/LogCallDialog.svelte';
 export { default as RemindersList } from './components/RemindersList.svelte';
-export { default as ReassignmentHistory } from './components/ReassignmentHistory.svelte';
 export { default as ReassignDialog } from './components/ReassignDialog.svelte';

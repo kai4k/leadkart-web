@@ -306,11 +306,11 @@
 				icon: Users,
 				onSelect: () => transferDialog.show(user)
 			});
-		// L3-L6: their leads stay theirs until a team lead reassigns them
-		if (may.handoverLeads && user.status === 'inactive')
+		// L3-L6: their leads and open tasks stay theirs until a team lead reassigns them
+		if (may.handover && user.status === 'inactive')
 			list.push({
 				id: 'handover-leads',
-				label: 'Hand over leads',
+				label: 'Hand over work',
 				icon: Inbox,
 				onSelect: () =>
 					// not-a-guard: opens the leaver's handover page; Go decides what the caller may read there

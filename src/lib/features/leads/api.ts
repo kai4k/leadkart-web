@@ -13,16 +13,16 @@
 import { seg } from '#lib/utils/path-segment.ts';
 import { api, apiLegacy, parseResponse } from '#lib/api/client.ts';
 import { CSV_TYPE, downloadBlob } from '#lib/utils/download.ts';
+import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import {
 	crmLeadDtoSchema,
 	listLeadsResponseSchema,
 	listCallLogsResponseSchema,
-	callLogDtoSchema,
 	listRemindersResponseSchema,
-	reminderDtoSchema,
-	listAssignmentHistoryResponseSchema,
+	listLeadAssignmentsResponseSchema,
+	listLeadReminderAssignmentsResponseSchema,
+	logCallResponseSchema,
 	assignLeadResponseSchema,
-	crossRemindersResponseSchema,
 	bulkActionResultSchema,
 	bulkUploadPreviewSchema,
 	bulkUploadResultSchema,
@@ -32,14 +32,12 @@ import {
 	type UpdateLeadRequest,
 	type ReassignLeadRequest,
 	type AssignLeadResult,
-	type CrossRemindersResponse,
 	type LogCallRequest,
 	type CallLogDto,
-	type ListCallLogsResponse,
-	type ReminderDto,
-	type ReminderAction,
 	type ListRemindersResponse,
-	type ListAssignmentHistoryResponse,
+	type ReminderDto,
+	type LeadAssignment,
+	type LeadReminderAssignment,
 	type BulkLeadActionRequest,
 	type BulkActionResult,
 	type BulkUploadPreview,
@@ -101,34 +99,29 @@ export function reassignLead(id: string, req: ReassignLeadRequest): Promise<Assi
 
 // ── CallLogs ────────────────────────────────────────────────────────
 
-export async function listCallLogs(leadId: string): Promise<ListCallLogsResponse> {
-	const raw = await apiLegacy.get<unknown>(`/v1/crm/leads/${seg(leadId)}/calls`);
-	return parseResponse(listCallLogsResponseSchema, raw);
+/**
+ * One keyset page of a lead's calls, newest first, in the caller's lead scope (404 `lead_not_found` outside it).
+ * A `page_size` outside 1..200 is a 400 `invalid_page_size`; `cursorQuery` clamps, so only a hand-built call hits it.
+ */
+export async function listLeadCalls(
+	leadId: string,
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<CallLogDto>> {
+	return toPage(
+		await api.get(`/v1/crm/leads/${seg(leadId)}/calls`, listCallLogsResponseSchema, {
+			query: cursorQuery(params),
+			signal
+		}),
+		'items'
+	);
 }
 
-export async function logCall(leadId: string, req: LogCallRequest): Promise<CallLogDto> {
-	const raw = await apiLegacy.post<unknown>(`/v1/crm/leads/${seg(leadId)}/calls`, req);
-	return parseResponse(callLogDtoSchema, raw);
+export function logCall(leadId: string, req: LogCallRequest): Promise<{ call_id: string }> {
+	return api.postJson(`/v1/crm/leads/${seg(leadId)}/calls`, req, logCallResponseSchema);
 }
 
 // ── Reminders ───────────────────────────────────────────────────────
-
-export async function listLeadReminders(leadId: string): Promise<ListRemindersResponse> {
-	const raw = await apiLegacy.get<unknown>(`/v1/crm/leads/${seg(leadId)}/reminders`);
-	return parseResponse(listRemindersResponseSchema, raw);
-}
-
-export async function updateReminder(
-	id: string,
-	action: ReminderAction,
-	body: { snooze_until?: string } = {}
-): Promise<ReminderDto> {
-	const raw = await apiLegacy.patch<unknown>(`/v1/crm/leads/reminders/${seg(id)}`, {
-		action,
-		...body
-	});
-	return parseResponse(reminderDtoSchema, raw);
-}
 
 /** Go's reminder filters (the list holds the reminders on leads in the caller's scope). */
 export interface CrossReminderParams {
@@ -141,27 +134,71 @@ export interface CrossReminderParams {
 }
 
 export function listReminders(
-	params: CrossReminderParams = {},
+	params: CrossReminderParams & CursorParams = {},
 	signal?: AbortSignal
-): Promise<CrossRemindersResponse> {
-	return api.get('/v1/crm/reminders', crossRemindersResponseSchema, {
+): Promise<ListRemindersResponse> {
+	return api.get('/v1/crm/reminders', listRemindersResponseSchema, {
 		query: {
 			responsible: params.responsible,
 			assignee: params.assignee,
 			lead_id: params.lead_id,
-			type: params.type
+			type: params.type,
+			...cursorQuery(params)
 		},
 		signal
 	});
 }
 
+/** One page of the pending reminders of a lead: Go's list with `lead_id` (there is no per-lead reminders read). */
+export async function listLeadReminders(
+	leadId: string,
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<ReminderDto>> {
+	return toPage(await listReminders({ lead_id: leadId, ...params }, signal), 'items');
+}
+
+/** Mark a pending reminder sent (terminal). */
+export function markReminderSent(id: string): Promise<void> {
+	return api.post(`/v1/crm/reminders/${seg(id)}/sent`);
+}
+
+/** Cancel a pending reminder (terminal, reason required). A reminder outside the scope is 404 before any 422. */
+export function cancelReminder(id: string, reason: string): Promise<void> {
+	return api.post(`/v1/crm/reminders/${seg(id)}/cancel`, { reason });
+}
+
 // ── Assignment history ──────────────────────────────────────────────
 
-export async function listAssignmentHistory(
-	leadId: string
-): Promise<ListAssignmentHistoryResponse> {
-	const raw = await apiLegacy.get<unknown>(`/v1/crm/leads/${seg(leadId)}/history`);
-	return parseResponse(listAssignmentHistoryResponseSchema, raw);
+/** One keyset page of who held a lead, newest first. */
+export async function listLeadAssignments(
+	leadId: string,
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<LeadAssignment>> {
+	return toPage(
+		await api.get(`/v1/crm/leads/${seg(leadId)}/assignments`, listLeadAssignmentsResponseSchema, {
+			query: cursorQuery(params),
+			signal
+		}),
+		'items'
+	);
+}
+
+/** One keyset page of who a lead's reminders were moved between, newest first. */
+export async function listLeadReminderAssignments(
+	leadId: string,
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<LeadReminderAssignment>> {
+	return toPage(
+		await api.get(
+			`/v1/crm/leads/${seg(leadId)}/reminder-assignments`,
+			listLeadReminderAssignmentsResponseSchema,
+			{ query: cursorQuery(params), signal }
+		),
+		'items'
+	);
 }
 
 // ── Bulk action ─────────────────────────────────────────────────────

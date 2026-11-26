@@ -10,7 +10,11 @@ import {
 	listLeadsOf
 } from '#lib/features/leads/handover/api.ts';
 import { bulkAssignAll } from '#lib/features/leads/handover/service.ts';
-import { bulkAssignSummary, handoverCounts } from '#lib/features/leads/handover/view-models.ts';
+import {
+	bulkAssignSummary,
+	handoverCounts,
+	handoverWaiting
+} from '#lib/features/leads/handover/view-models.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -78,6 +82,13 @@ describe('reads', () => {
 			],
 			pendingReminders: 4
 		});
+		expect(handoverWaiting(s)).toEqual({
+			headline: '5 leads and 4 pending reminders',
+			badges: [
+				{ key: 'new', label: 'New 3' },
+				{ key: 'contacted', label: 'Contacted 2' }
+			]
+		});
 		// a member who holds nothing: no stage appears (Go leaves an empty stage out)
 		vi.stubGlobal(
 			'fetch',
@@ -87,7 +98,9 @@ describe('reads', () => {
 					json({ assignee_membership_id: U(1), leads_by_stage: {}, pending_reminders: 0 })
 				)
 		);
-		expect(handoverCounts(await handoverSummary(U(1))).total).toBe(0);
+		const empty = await handoverSummary(U(1));
+		expect(handoverCounts(empty).total).toBe(0);
+		expect(handoverWaiting(empty)).toBeNull();
 		// a body that is not Go's shape is a schema error, not a silently empty summary
 		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ by_stage: { new: 1 } })));
 		await expect(handoverSummary(U(1))).rejects.toThrow();

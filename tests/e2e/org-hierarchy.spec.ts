@@ -342,7 +342,7 @@ test.describe('Leaver handover', () => {
 		]);
 		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);
 		await page.waitForSelector('html[data-hydrated="true"]');
-		await expect(page.getByRole('heading', { name: 'Hand over leads' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Hand over work' })).toBeVisible();
 		await expect(page.getByText('Dr. Anand Clinic')).toBeVisible();
 		await expect(page.getByRole('button', { name: /Reassign all/ })).toBeVisible();
 	});
@@ -457,11 +457,13 @@ test.describe('Leaver handover', () => {
 		await registerMocks([...handoverMocks]);
 		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);
 		await page.waitForSelector('html[data-hydrated="true"]');
-		await expect(page.getByText(/needs permission to view and to assign leads/)).toBeVisible();
+		await expect(
+			page.getByText(/needs permission to view and to reassign leads or tasks/)
+		).toBeVisible();
 		expect((await listMockCalls()).some((c) => c.path === '/api/v1/crm/leads')).toBe(false);
 	});
 
-	test('a seeded Team Lead is offered "Hand over leads" on a leaver; an HR Executive is not', async ({
+	test('a seeded Team Lead is offered "Hand over work" on a leaver; an HR Executive is not', async ({
 		page
 	}) => {
 		const asks = async (grants: readonly string[]) => {
@@ -486,7 +488,7 @@ test.describe('Leaver handover', () => {
 			await page.goto('/settings/users?status=inactive');
 			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('button', { name: /actions for ravi kumar/i }).click();
-			return page.getByRole('menuitem', { name: 'Hand over leads' }).count();
+			return page.getByRole('menuitem', { name: 'Hand over work' }).count();
 		};
 		expect(await asks(TEAM_LEAD.permissions)).toBe(1);
 		expect(await asks(HR_EXECUTIVE.permissions)).toBe(0);

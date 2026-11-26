@@ -16,7 +16,16 @@ import { z } from 'zod';
 import {
 	AssignLeadRequest,
 	AssignLeadResponse,
-	ListRemindersResponse as GoListRemindersResponse
+	LeadAssignmentDto,
+	LeadCallDto,
+	type LeadReminderAssignmentDto,
+	ListLeadAssignmentsResponse,
+	ListLeadCallsResponse,
+	ListLeadReminderAssignmentsResponse,
+	ListRemindersResponse as GoListRemindersResponse,
+	LogCallRequest as GoLogCallRequest,
+	LogCallResponse,
+	ReminderDto as GoReminderDto
 } from '#lib/api/generated/index.ts';
 import { formEmailField } from '#lib/api/request-schema.ts';
 import { GSTIN_PATTERN, PAN_PATTERN, PIN_PATTERN } from '#lib/utils/indian-formats.ts';
@@ -53,21 +62,12 @@ export type OrderValueBand = z.output<typeof orderValueBandSchema>;
 export const buyTimelineSchema = z.enum(['within_week', 'within_15_days', 'within_month']);
 export type BuyTimeline = z.output<typeof buyTimelineSchema>;
 
-export const callOutcomeSchema = z.enum([
-	'connected',
-	'busy',
-	'no_answer',
-	'switched_off',
-	'wrong_number',
-	'do_not_call'
-]);
+/** Go's call outcomes (`LogCallRequest.outcome`). */
+export const callOutcomeSchema = GoLogCallRequest.shape.outcome;
 export type CallOutcome = z.output<typeof callOutcomeSchema>;
 
-export const reminderKindSchema = z.enum(['callback', 'three_month_mature', 'manual']);
-export type ReminderKind = z.output<typeof reminderKindSchema>;
-
-export const reminderStatusSchema = z.enum(['pending', 'snoozed', 'completed', 'dismissed']);
-export type ReminderStatus = z.output<typeof reminderStatusSchema>;
+/** Go's reminder types (`ReminderDto.type`). */
+export type ReminderKind = z.output<typeof GoReminderDto>['type'];
 
 export const bulkActionSchema = z.enum([
 	'reassign',
@@ -200,86 +200,35 @@ export type AssignLeadResult = z.output<typeof assignLeadResponseSchema>;
 
 // ── CallLog ─────────────────────────────────────────────────────────
 
-export const callLogDtoSchema = z.object({
-	id: z.string(),
-	lead_id: z.string(),
-	called_at: z.string(),
-	outcome: callOutcomeSchema,
-	notes: z.string().max(2000).nullable().optional(),
-	callback_at: z.string().nullable().optional(),
-	callback_window_minutes: z.number().int().nullable().optional(),
-	logged_by_membership_id: z.string(),
-	created_at: z.string()
-});
+/** A call on a lead as Go lists it (newest first, keyset paged). */
+export const callLogDtoSchema = LeadCallDto;
 export type CallLogDto = z.output<typeof callLogDtoSchema>;
+export const listCallLogsResponseSchema = ListLeadCallsResponse;
 
-export const listCallLogsResponseSchema = z.object({
-	items: z.array(callLogDtoSchema),
-	has_more: z.boolean(),
-	next_cursor: z.string().nullable().optional(),
-	total_count: z.number().int().nullable().optional()
-});
-export type ListCallLogsResponse = z.output<typeof listCallLogsResponseSchema>;
-
+/** `POST /crm/leads/{id}/calls` takes the outcome and notes; a callback is a reminder, made separately. */
 export const logCallSchema = z.object({
 	outcome: callOutcomeSchema,
-	notes: z.string().max(2000).optional(),
-	callback_at: z.string().optional(),
-	callback_window_minutes: z.number().int().min(5).max(720).optional()
+	notes: z.string().max(2000).optional()
 });
 export type LogCallRequest = z.output<typeof logCallSchema>;
+export const logCallResponseSchema = LogCallResponse;
 
 // ── Reminder ────────────────────────────────────────────────────────
 
-export const reminderDtoSchema = z.object({
-	id: z.string(),
-	lead_id: z.string(),
-	owner_membership_id: z.string(),
-	due_at: z.string(),
-	kind: reminderKindSchema,
-	status: reminderStatusSchema,
-	note: z.string().max(1000).nullable().optional(),
-	completed_at: z.string().nullable().optional(),
-	completed_by_membership_id: z.string().nullable().optional(),
-	created_at: z.string()
-});
+export const reminderDtoSchema = GoReminderDto;
 export type ReminderDto = z.output<typeof reminderDtoSchema>;
-
-export const listRemindersResponseSchema = z.object({
-	items: z.array(reminderDtoSchema),
-	has_more: z.boolean(),
-	next_cursor: z.string().nullable().optional(),
-	total_count: z.number().int().nullable().optional()
-});
+/** `GET /v1/crm/reminders`: pending reminders on leads in the caller's scope (filters: assignee, responsible, lead_id, type). */
+export const listRemindersResponseSchema = GoListRemindersResponse;
 export type ListRemindersResponse = z.output<typeof listRemindersResponseSchema>;
-
-/** `GET /v1/crm/reminders` as Go sends it (the per-lead list above is the legacy shape, rebuilt with the leads module). */
-export const crossRemindersResponseSchema = GoListRemindersResponse;
-export type CrossRemindersResponse = z.output<typeof crossRemindersResponseSchema>;
-
-export const reminderActionSchema = z.enum(['complete', 'dismiss', 'snooze']);
-export type ReminderAction = z.output<typeof reminderActionSchema>;
 
 // ── AssignmentHistory ───────────────────────────────────────────────
 
-export const assignmentHistoryDtoSchema = z.object({
-	id: z.string(),
-	lead_id: z.string(),
-	from_membership_id: z.string().nullable().optional(),
-	to_membership_id: z.string(),
-	assigned_at: z.string(),
-	assigned_by_membership_id: z.string(),
-	reason: z.string().max(500).nullable().optional()
-});
-export type AssignmentHistoryDto = z.output<typeof assignmentHistoryDtoSchema>;
-
-export const listAssignmentHistoryResponseSchema = z.object({
-	items: z.array(assignmentHistoryDtoSchema),
-	has_more: z.boolean(),
-	next_cursor: z.string().nullable().optional(),
-	total_count: z.number().int().nullable().optional()
-});
-export type ListAssignmentHistoryResponse = z.output<typeof listAssignmentHistoryResponseSchema>;
+/** `GET /crm/leads/{id}/assignments` and `/reminder-assignments`: who held it, newest first, keyset paged. */
+export const leadAssignmentDtoSchema = LeadAssignmentDto;
+export type LeadAssignment = z.output<typeof leadAssignmentDtoSchema>;
+export const listLeadAssignmentsResponseSchema = ListLeadAssignmentsResponse;
+export const listLeadReminderAssignmentsResponseSchema = ListLeadReminderAssignmentsResponse;
+export type LeadReminderAssignment = z.output<typeof LeadReminderAssignmentDto>;
 
 // ── Bulk action ─────────────────────────────────────────────────────
 

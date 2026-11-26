@@ -14,7 +14,7 @@
 import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 import * as api from './api';
 import { toast } from '#lib/components/ui/index.ts';
-import { INLINE_ERRORS_META } from '#lib/api/mutations.ts';
+import { createResourceMutation, INLINE_ERRORS_META } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, useOptimisticMutation, type InfiniteList } from '#lib/hooks/index.ts';
 import type { Page } from '#lib/api/pagination.ts';
@@ -26,8 +26,7 @@ import type {
 	LogCallRequest,
 	BulkLeadActionRequest,
 	LeadStage,
-	LeadTemperature,
-	ReminderAction
+	LeadTemperature
 } from './schemas';
 import type { CrossReminderParams } from './api';
 
@@ -70,10 +69,14 @@ const leadsKeys = {
 	list: (params: ListLeadsParams) => [...leadsKeys.lists(), params] as const,
 	detail: (id: string) => [...leadsKeys.all, 'detail', id] as const,
 	calls: (id: string) => [...leadsKeys.all, 'calls', id] as const,
-	reminders: (id: string) => [...leadsKeys.all, 'reminders', id] as const,
+	/** Every reminder read (one lead's, or "mine"): one prefix to refresh after a reminder changes. */
+	remindersRoot: () => [...leadsKeys.all, 'reminders'] as const,
+	reminders: (id: string) => [...leadsKeys.remindersRoot(), 'lead', id] as const,
+	myReminders: (params: CrossReminderParams) =>
+		[...leadsKeys.remindersRoot(), 'mine', params] as const,
+	/** Who held the lead / who its reminders were moved between. */
 	history: (id: string) => [...leadsKeys.all, 'history', id] as const,
-	crossReminders: (params: CrossReminderParams) =>
-		[...leadsKeys.all, 'cross-reminders', params] as const
+	reminderHistory: (id: string) => [...leadsKeys.all, 'reminder-history', id] as const
 };
 
 // ── Queries ─────────────────────────────────────────────────────────
@@ -98,27 +101,45 @@ export function leadDetailQuery(id: string) {
 	}));
 }
 
-export function leadCallsQuery(id: string) {
-	return createQuery(() => ({
-		queryKey: leadsKeys.calls(id),
-		queryFn: () => api.listCallLogs(id),
-		enabled: Boolean(id)
-	}));
+/** A lead's keyset-paged reads: one entry each (query key, gateway call). */
+const LEAD_LISTS = {
+	calls: { key: leadsKeys.calls, read: api.listLeadCalls },
+	assignments: { key: leadsKeys.history, read: api.listLeadAssignments },
+	reminderAssignments: { key: leadsKeys.reminderHistory, read: api.listLeadReminderAssignments },
+	/** The pending reminders (Go's `GET /crm/reminders?lead_id=`). */
+	reminders: { key: leadsKeys.reminders, read: api.listLeadReminders }
+} as const;
+
+type LeadListKind = keyof typeof LEAD_LISTS;
+type LeadListRow<K extends LeadListKind> = Awaited<
+	ReturnType<(typeof LEAD_LISTS)[K]['read']>
+>['items'][number];
+
+/**
+ * One lead's paged read, loaded as the list scrolls. `active` holds the request back until the person opens the
+ * tab that shows it, so a lead page asks only for what is on screen.
+ */
+export function leadList<K extends LeadListKind>(
+	kind: K,
+	getId: () => string,
+	active: () => boolean = () => true
+): InfiniteList<LeadListRow<K>> {
+	const { key, read } = LEAD_LISTS[kind] as {
+		key: (id: string) => readonly unknown[];
+		read: (id: string, p: { cursor?: string }, s: AbortSignal) => Promise<Page<LeadListRow<K>>>;
+	};
+	return createInfiniteList<LeadListRow<K>>({
+		queryKey: () => key(getId()),
+		queryFn: ({ cursor, signal }) => read(getId(), { cursor }, signal),
+		enabled: () => active() && Boolean(getId())
+	});
 }
 
-export function leadRemindersQuery(id: string) {
+/** The reminders that remind the caller (`?responsible=me`), first page: a person's own pending list is short. */
+export function myRemindersQuery() {
 	return createQuery(() => ({
-		queryKey: leadsKeys.reminders(id),
-		queryFn: () => api.listLeadReminders(id),
-		enabled: Boolean(id)
-	}));
-}
-
-export function leadHistoryQuery(id: string) {
-	return createQuery(() => ({
-		queryKey: leadsKeys.history(id),
-		queryFn: () => api.listAssignmentHistory(id),
-		enabled: Boolean(id)
+		queryKey: leadsKeys.myReminders({ responsible: 'me' }),
+		queryFn: ({ signal }) => api.listReminders({ responsible: 'me' }, signal)
 	}));
 }
 
@@ -225,7 +246,9 @@ export function reassignLeadMutation() {
 		onSuccess: (_assignment, { id }) => {
 			void qc.invalidateQueries({ queryKey: leadsKeys.detail(id) });
 			void qc.invalidateQueries({ queryKey: leadsKeys.history(id) });
-			void qc.invalidateQueries({ queryKey: leadsKeys.reminders(id) });
+			// the lead's reminders move with it (ADR 0076 L4): their reads and their trail change too
+			void qc.invalidateQueries({ queryKey: leadsKeys.remindersRoot() });
+			void qc.invalidateQueries({ queryKey: leadsKeys.reminderHistory(id) });
 			void qc.invalidateQueries({ queryKey: leadsKeys.lists() });
 			toast.success('Lead reassigned');
 		}
@@ -239,31 +262,21 @@ export function logCallMutation() {
 		meta: INLINE_ERRORS_META,
 		onSuccess: (_call, vars) => {
 			void qc.invalidateQueries({ queryKey: leadsKeys.calls(vars.id) });
-			void qc.invalidateQueries({ queryKey: leadsKeys.reminders(vars.id) });
 			void qc.invalidateQueries({ queryKey: leadsKeys.detail(vars.id) });
 			toast.success('Call logged');
 		}
 	}));
 }
 
-export function updateReminderMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({
-			id,
-			action,
-			snooze_until
-		}: {
-			id: string;
-			leadId: string;
-			action: ReminderAction;
-			snooze_until?: string;
-		}) => api.updateReminder(id, action, snooze_until ? { snooze_until } : {}),
-		onSuccess: (_r, vars) => {
-			void qc.invalidateQueries({ queryKey: leadsKeys.reminders(vars.leadId) });
-			toast.success(`Reminder ${vars.action}d`);
-		}
-	}));
+/** A reminder is marked sent, or cancelled with a reason (Go has no snooze). Both answer 204: every reminder read is re-read. */
+export function reminderMutation() {
+	return createResourceMutation({
+		fn: (vars: { id: string; cancel?: { reason: string } }): Promise<void> =>
+			vars.cancel ? api.cancelReminder(vars.id, vars.cancel.reason) : api.markReminderSent(vars.id),
+		invalidate: () => [leadsKeys.remindersRoot()],
+		successToast: (vars) => (vars.cancel ? 'Reminder cancelled' : 'Reminder marked sent'),
+		inlineErrors: true
+	});
 }
 
 export function bulkLeadActionMutation() {

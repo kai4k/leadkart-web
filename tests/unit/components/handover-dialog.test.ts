@@ -16,9 +16,13 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 );
 vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), invalidate: vi.fn() }));
 vi.mock('#lib/features/users/index.ts', () => ({
-	memberSearchOptions: (m: unknown[]) => m,
-	memberSearchReady: (q: string) => [...q.trim()].length >= 2,
-	membershipSearchQuery: () => ({ data: undefined, isError: false, isFetching: false })
+	createMemberPicker: () => ({
+		setQuery: vi.fn(),
+		options: [],
+		loading: false,
+		failed: false,
+		emptyState: 'Type at least two characters'
+	})
 }));
 const gw = vi.hoisted(() => ({ bulkAssign: vi.fn() }));
 vi.mock('#lib/features/leads/handover/api.ts', async (importOriginal) => ({

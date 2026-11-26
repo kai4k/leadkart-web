@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+	callEntry,
 	STAGE_META,
 	STAGE_OPTIONS,
 	TEMPERATURE_META,
@@ -15,7 +16,6 @@ import {
 	BUY_TIMELINE_LABEL,
 	CALL_OUTCOME_LABEL,
 	REMINDER_KIND_LABEL,
-	REMINDER_STATUS_LABEL,
 	locationLabel,
 	isStale,
 	groupByStage
@@ -114,12 +114,26 @@ describe('enum labels', () => {
 
 	it('call outcomes all map', () => {
 		expect(CALL_OUTCOME_LABEL.connected).toBe('Connected');
-		expect(CALL_OUTCOME_LABEL.do_not_call).toBe('Do not call');
+		// Go's outcomes (LogCallRequest.outcome), none of the retired ones
+		expect(CALL_OUTCOME_LABEL.callback_requested).toBe('Callback requested');
+		expect(Object.keys(CALL_OUTCOME_LABEL).sort()).toEqual(
+			[
+				'busy',
+				'callback_requested',
+				'connected',
+				'converted',
+				'interested',
+				'no_answer',
+				'not_interested',
+				'other',
+				'wrong_number'
+			].sort()
+		);
 	});
 
-	it('reminder kinds + statuses map', () => {
+	it("reminder types map (Go's callback, mature_lead, manual)", () => {
 		expect(REMINDER_KIND_LABEL.callback).toBe('Callback');
-		expect(REMINDER_STATUS_LABEL.pending).toBe('Pending');
+		expect(REMINDER_KIND_LABEL.mature_lead).toBe('Mature lead');
 	});
 });
 
@@ -197,5 +211,32 @@ describe('groupByStage', () => {
 		expect(cols.find((c) => c.id === 'new')?.count).toBe(2);
 		expect(cols.find((c) => c.id === 'converted')?.count).toBe(1);
 		expect(cols.find((c) => c.id === 'lost')?.count).toBe(0);
+	});
+});
+
+describe('callEntry', () => {
+	const call = {
+		id: 'c1',
+		lead_id: 'l1',
+		outcome: 'callback_requested',
+		notes: 'Ring after lunch',
+		logged_by_membership_id: 'm1',
+		logged_at: '2026-11-20T10:00:00Z',
+		callback_window_start_at: '2099-01-01T10:00:00Z'
+	};
+
+	it('titles the outcome, keeps the notes, the callback and who logged it', () => {
+		const e = callEntry(call, () => 'Asha');
+		expect(e.title).toBe('Callback requested');
+		expect(e.accent).toBe('info');
+		expect(e.lines[0]).toBe('Ring after lunch');
+		expect(e.lines[1]).toMatch(/^Callback /);
+		expect(e.lines.at(-1)).toBe('By Asha');
+	});
+
+	it('an outcome the table does not know still reads, never blank', () => {
+		expect(callEntry({ ...call, outcome: 'new_outcome', notes: undefined }, () => 'A').title).toBe(
+			'new_outcome'
+		);
 	});
 });

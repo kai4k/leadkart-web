@@ -132,6 +132,7 @@
 	},
 	"common": {
 		"loading": "Loading…",
+		"typeAName": "Type a name…",
 		"cancel": "Cancel",
 		"save": "Save",
 		"close": "Close",
@@ -717,10 +718,10 @@
 			"description": "Who reports to whom. Each member can have at most one manager — the line of authority used for task visibility and management chains."
 		},
 		"handover": {
-			"title": "Hand over leads",
-			"crumb": "Hand over leads",
-			"description": "A member who has left keeps their leads until you reassign them. Their history stays with each lead.",
-			"noAccess": "Handing over leads needs permission to view and to assign leads. Ask an administrator."
+			"title": "Hand over work",
+			"crumb": "Hand over work",
+			"description": "A member who has left keeps their leads and open tasks until you reassign them. Their history stays with each one.",
+			"noAccess": "Handing over work needs permission to view and to reassign leads or tasks. Ask an administrator."
 		},
 		"roleNew": {
 			"title": "Create role",
@@ -839,6 +840,11 @@
 			"forbidden": "You don't have permission to deactivate users.",
 			"notFound": "This user is no longer available.",
 			"conflict": "This user is already deactivated."
+		},
+		"cancelReminder": {
+			"failed": "Could not cancel this reminder. Please try again.",
+			"forbidden": "You don't have permission to cancel this reminder.",
+			"notFound": "This reminder isn't in your view any more. It may have been moved or already closed."
 		},
 		"deleteRole": {
 			"failed": "Could not delete this role. Please try again.",

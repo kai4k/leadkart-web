@@ -33,7 +33,11 @@ export type BulkAssignRequest = Pick<BulkAssignBody, 'to_assignee_membership_id'
 
 /** `{ batch_id, assigned, skipped: [{ lead_id, code }], remaining }` (ADR 0076 section 5.2). */
 export const bulkAssignResponseSchema = BulkAssignLeadsResponse;
-export type BulkAssignResult = z.output<typeof bulkAssignResponseSchema>;
+/** The four fields Go documents; the open-ended index signature of the generated type is not part of the contract. */
+export type BulkAssignResult = Pick<
+	z.output<typeof bulkAssignResponseSchema>,
+	'batch_id' | 'assigned' | 'skipped' | 'remaining'
+>;
 
 /**
  * `GET /v1/crm/leads/handover-summary?assignee=`: `{ assignee_membership_id, leads_by_stage, pending_reminders }`;

@@ -33,6 +33,24 @@ const stageRank = (stage: string): number => {
 	return i === -1 ? STAGE_ORDER.length : i;
 };
 
+const plural = (n: number, one: string, other: string) => `${n} ${n === 1 ? one : other}`;
+
+/** The "waiting on a new owner" card: a headline and one badge per stage; null when no lead waits. */
+export function handoverWaiting(
+	summary: HandoverSummary
+): { headline: string; badges: Array<{ key: string; label: string }> } | null {
+	const c = handoverCounts(summary);
+	if (c.total === 0) return null;
+	const reminders =
+		c.pendingReminders > 0
+			? ` and ${plural(c.pendingReminders, 'pending reminder', 'pending reminders')}`
+			: '';
+	return {
+		headline: `${plural(c.total, 'lead', 'leads')}${reminders}`,
+		badges: c.stages.map((s) => ({ key: s.stage, label: `${s.label} ${s.count}` }))
+	};
+}
+
 export type BulkAssignSummary = TransferSummary;
 
 /** What a (possibly summed) bulk assignment did, each skipped lead named as the person saw it on screen. */

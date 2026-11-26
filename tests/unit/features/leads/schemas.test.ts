@@ -164,14 +164,18 @@ describe('callOutcomeSchema', () => {
 	it('accepts canonical outcomes', () => {
 		for (const o of [
 			'connected',
-			'busy',
 			'no_answer',
-			'switched_off',
+			'busy',
 			'wrong_number',
-			'do_not_call'
+			'not_interested',
+			'interested',
+			'callback_requested',
+			'converted',
+			'other'
 		]) {
 			expect(callOutcomeSchema.safeParse(o).success).toBe(true);
 		}
+		expect(callOutcomeSchema.safeParse('do_not_call').success).toBe(false);
 	});
 });
 
@@ -263,10 +267,9 @@ describe('logCallSchema', () => {
 		expect(logCallSchema.safeParse({}).success).toBe(false);
 	});
 
-	it('rejects too-small callback_window_minutes', () => {
-		expect(
-			logCallSchema.safeParse({ outcome: 'connected', callback_window_minutes: 1 }).success
-		).toBe(false);
+	it("takes Go's outcomes only; the retired ones are refused", () => {
+		expect(logCallSchema.safeParse({ outcome: 'callback_requested' }).success).toBe(true);
+		expect(logCallSchema.safeParse({ outcome: 'do_not_call' }).success).toBe(false);
 	});
 });
 

@@ -42,6 +42,14 @@ export function createMemberPermissions() {
 		get handoverLeads() {
 			return may(ACTION.leadAssign) && may(ACTION.leadRead);
 		},
+		/** Their open tasks are handed over the same way: `tasks.work_items.reassign` and `tasks.work_items.read`. */
+		get handoverTasks() {
+			return may(ACTION.taskReassign) && may(ACTION.taskRead);
+		},
+		/** The handover page is worth opening for either kind of work. */
+		get handover() {
+			return this.handoverLeads || this.handoverTasks;
+		},
 		get deactivate() {
 			return may(ACTION.userDeactivate);
 		},
