@@ -135,8 +135,7 @@ function submitElements(ast) {
  */
 function isCanonical(src, { node, ancestors }) {
 	if (hasFullWidthAttr(`${src.slice(node.start, node.end).split('>')[0]}>`)) return true;
-	let upTo = ancestors.findLastIndex((a) => a.type === 'RegularElement' && a.name === 'form');
-	if (upTo < 0) upTo = -1;
+	const upTo = ancestors.findLastIndex((a) => a.type === 'RegularElement' && a.name === 'form');
 	return ancestors.slice(upTo + 1).some((a) => {
 		if (a.type === 'Component' && SLOT_NAMES.includes(a.name)) return true;
 		return (a.attributes ?? []).some(
