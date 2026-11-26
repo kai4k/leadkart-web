@@ -21,8 +21,8 @@ export const CATCH_ALL_ROUTE = '/(app)/[...missing]';
 const FILE_SHAPED = /\/[^/]*\.[A-Za-z0-9]+$/;
 
 export function isProbePath(pathname: string, routeId: string | null): boolean {
-	if (routeId !== null && routeId !== CATCH_ALL_ROUTE) return false;
-	return pathname.startsWith('/.well-known/') || FILE_SHAPED.test(pathname);
+	if (!pathname.startsWith('/.well-known/') && !FILE_SHAPED.test(pathname)) return false;
+	return routeId === null || routeId === CATCH_ALL_ROUTE;
 }
 
 /** A plain 404 for a probe, before the session refresh and the app; every other request goes on. */

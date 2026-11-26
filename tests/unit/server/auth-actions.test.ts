@@ -490,6 +490,7 @@ describe('an action reached with an expired access cookie goes through the hook 
 		const event = {
 			cookies,
 			url: new URL('http://x/settings/account/security'),
+			route: { id: '/(app)/settings/account/security' },
 			locals: {} as Record<string, unknown>,
 			request: form({ new_email: 'a@b.co' })
 		};
