@@ -25,7 +25,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-const base = { homeHref: '/dashboard', homeLabel: 'Back to dashboard' };
+const base = { homeHref: '/home', homeLabel: 'Back to home' };
 
 describe('RouteError', () => {
 	it('404 says the page was not found', () => {
@@ -50,7 +50,7 @@ describe('RouteError', () => {
 		const home = [...document.querySelectorAll('a')].find((a) =>
 			a.textContent?.includes(base.homeLabel)
 		)!;
-		expect(home.getAttribute('href')).toBe('/dashboard');
+		expect(home.getAttribute('href')).toBe('/home');
 		expect(home.querySelector('button')).toBeNull();
 		expect(home.className).toMatch(/inline-flex/);
 		expect(home.closest('button')).toBeNull();

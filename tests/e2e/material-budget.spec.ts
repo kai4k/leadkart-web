@@ -240,18 +240,17 @@ test.describe('filtered-layer budget, /signin', () => {
 		await resetMock();
 	});
 
-	test('fine pointer: the card is the only filtered layer, under 35% of the viewport', async ({
+	test('fine pointer: the Split desk has no filtered layer at all (the sheet is opaque)', async ({
 		page
 	}) => {
 		await page.setViewportSize(FINE);
 		await setPrefs(page, { transparency: 'glass' });
 		await page.goto('/signin');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await page.waitForTimeout(900); // the entrance animation is 0.7 s
 		const c = await countFilteredLayers(page);
 		await note(page, 'signin', c);
-		expect(c.total).toBe(1);
-		await expect(page.locator('.lk-auth-card')).toHaveCSS('backdrop-filter', /blur/);
+		expect(c.total).toBe(0);
+		await expect(page.locator('.lk-auth-card')).toHaveCSS('backdrop-filter', 'none');
 		expect(c.area).toBeLessThanOrEqual(0.35);
 	});
 

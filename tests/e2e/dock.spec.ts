@@ -5,7 +5,7 @@ import { countFilteredLayers, setPrefs } from './helpers/materials';
 
 /**
  * The dock on the catalogue fixture `/styleguide/shell` (the dock is mounted in AppShell by Task 18; the same
- * rule is then asserted across `/dashboard` and `/settings/roles` there).
+ * rule is then asserted across `/home` and `/settings/roles` there).
  *
  * The owner's rule: the dock has ONE shape on every screen, like an OS dock. Opening another app moves the
  * highlight and nothing else. Only `data-dock` (bottom|side), `data-dock-autohide` and a container height under

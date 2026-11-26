@@ -89,7 +89,8 @@ export const UNVALIDATED_PATHS: readonly RegExp[] = [
 	/^\/api\/v1\/orders(\/|$)/, // orders: Tasks 20-23
 	/^\/api\/v1\/dispatch\//, // dispatch: Tasks 20-23
 	/^\/api\/v1\/inventory\//, // inventory: Tasks 24-26
-	/^\/api\/v1\/platform\/persons$/ // operator people email lookup: Task 28
+	/^\/api\/v1\/platform\/persons$/, // operator people email lookup: Task 28
+	/^\/api\/v1\/home\/summary$/ // Home summary: drafted contract request A-1 (contract-requests.md); leaves when Go ships it
 ];
 
 /**

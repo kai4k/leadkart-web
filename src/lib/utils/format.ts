@@ -45,6 +45,16 @@ export function formatMoney(paise: number | null | undefined): string {
 	return `${sign}₹${grouped.format(rupees)}.${String(fraction).padStart(2, '0')}`;
 }
 
+/**
+ * Integer paise to whole rupees, "₹42,300", for a glance (a list on Home). The paise are rounded away, so a row
+ * that is paid or invoiced from shows `formatMoney`, which never rounds.
+ */
+export function formatMoneyWhole(paise: number | null | undefined): string {
+	if (paise == null || !Number.isSafeInteger(paise)) return EMPTY;
+	const sign = paise < 0 ? '-' : '';
+	return `${sign}₹${grouped.format(Math.round(Math.abs(paise) / 100))}`;
+}
+
 /** Go GST basis points (1200) to "12%", "12.5%", "5.25%". */
 export function formatBps(bps: number | null | undefined): string {
 	if (bps == null || !Number.isSafeInteger(bps)) return EMPTY;
@@ -119,4 +129,41 @@ export function relativeTime(value: string | null | undefined, now: Date = new D
 	if (seconds < DAY) return relativeFmt.format(sign * Math.round(seconds / HOUR), 'hour');
 	if (seconds < 30 * DAY) return relativeFmt.format(sign * Math.round(seconds / DAY), 'day');
 	return dateFmt.format(date);
+}
+
+const CRORE = 100_00_00_000; // paise in one crore (₹1,00,00,000)
+const LAKH = 1_00_00_000; // paise in one lakh (₹1,00,000)
+const THOUSAND = 100_000; // paise in one thousand rupees
+
+/** One decimal, dropped when it is zero ("6.2", "24"); half rounds away from zero so 0.25 is "0.3". */
+function trimmed(value: number): string {
+	const tenths = Math.round(value * 10) / 10;
+	return Number.isInteger(tenths) ? String(tenths) : tenths.toFixed(1);
+}
+
+/**
+ * Integer paise as a short Indian amount for a tile or a bar: "₹18.4L", "₹6.2Cr", "₹93K", "₹950". Whole
+ * rupees below a thousand; lakh and crore above, the way owners say them. Lossy by design (one decimal): the
+ * exact amount stays `formatMoney`, and a row that is acted on shows that one.
+ */
+export function formatMoneyShort(paise: number | null | undefined): string {
+	if (paise == null || !Number.isSafeInteger(paise)) return EMPTY;
+	const sign = paise < 0 ? '-' : '';
+	const abs = Math.abs(paise);
+	if (abs >= CRORE) return `${sign}₹${trimmed(abs / CRORE)}Cr`;
+	if (abs >= LAKH) return `${sign}₹${trimmed(abs / LAKH)}L`;
+	if (abs >= THOUSAND) return `${sign}₹${Math.round(abs / THOUSAND)}K`;
+	return `${sign}₹${grouped.format(Math.round(abs / 100))}`;
+}
+
+const clockFmt = new Intl.DateTimeFormat(LOCALE, {
+	hour: '2-digit',
+	minute: '2-digit',
+	hour12: false
+});
+
+/** The time of day of an RFC 3339 instant in local time, 24-hour: "11:30". An em dash when it is not one. */
+export function formatClock(value: string | null | undefined): string {
+	const date = parseApiDate(value);
+	return date ? clockFmt.format(date) : EMPTY;
 }

@@ -433,7 +433,7 @@ describe('must-change-password: where the person was going survives the sign-in'
 
 	it.each([
 		['http://x/must-change-password', '/signin'],
-		['http://x/must-change-password?next=%2Fdashboard', '/signin'],
+		['http://x/must-change-password?next=%2Fhome', '/signin'],
 		['http://x/must-change-password?next=%2Fleads%2F42', '/signin?next=%2Fleads%2F42'],
 		['http://x/must-change-password?next=%2F%2Fevil.example', '/signin'],
 		['http://x/must-change-password?next=https%3A%2F%2Fevil.example%2F', '/signin']

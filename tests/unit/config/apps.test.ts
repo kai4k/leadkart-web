@@ -112,7 +112,7 @@ describe('appForPath', () => {
 		expect(appForPath('/operator/persons')?.key).toBe('people');
 	});
 	it('the rest, and unknown paths', () => {
-		expect(appForPath('/dashboard')?.key).toBe('home');
+		expect(appForPath('/home')?.key).toBe('home');
 		expect(appForPath('/orders/quotations/q1')?.key).toBe('orders');
 		expect(appForPath('/inventory')?.key).toBe('stock');
 		expect(appForPath('/leads/1')?.key).toBe('leads');

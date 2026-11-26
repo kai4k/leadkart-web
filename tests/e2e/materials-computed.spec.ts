@@ -10,7 +10,7 @@ import { giveScopeReason } from './helpers/enter-scope';
  * spec cannot pass with the feature broken: a cascade mistake (a layered `!important` losing to an unlayered one,
  * a utility that compiles to nothing) shows up here as a wrong `backdrop-filter` or a wrong alpha.
  *
- * Glass: topbar, dock and auth card have a real backdrop filter and a translucent fill. Milk
+ * Glass: topbar and dock have a real backdrop filter and a translucent fill (the auth sheet is opaque). Milk
  * (dialog, sheet, menu, toast) is near-opaque and has NO filter. Solid, the OS Reduce Transparency setting and
  * forced colours: no filter and an opaque fill on both. A stacked modal is opaque. The tenant banner is opaque in
  * every case. The user menu's items all carry an icon. The solid materials (clay, trough, ...) keep a visible
@@ -99,28 +99,27 @@ test.describe('materials: computed styles on the built app', () => {
 		opaque(await paint(dialog), 'forced dialog');
 	});
 
-	test('the auth card is glass in every motion setting, opaque in Solid (GD22: the backdrop is static, so the card is the signature glass)', async ({
+	test('the auth sheet is opaque in every transparency and motion setting (Split desk: no glass on these pages)', async ({
 		page
 	}) => {
-		for (const [transparency, motion, expectation] of [
-			['glass', 'no-preference', glass],
-			['glass', 'reduce', glass],
-			['off', 'no-preference', opaque]
+		for (const [transparency, motion] of [
+			['glass', 'no-preference'],
+			['glass', 'reduce'],
+			['reduced', 'no-preference'],
+			['off', 'no-preference']
 		] as const) {
 			await page.emulateMedia({ reducedMotion: motion });
 			await setPrefs(page, { transparency });
 			await page.goto('/signin');
 			await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-			expectation(
+			opaque(
 				await paint(page.locator('.lk-auth-card')),
-				`auth card ${transparency} / motion ${motion}`
+				`auth sheet ${transparency} / motion ${motion}`
 			);
 		}
 	});
 
-	test('nothing on the sign-in backdrop animates (a moving backdrop would make the glass card re-blur every frame)', async ({
-		page
-	}) => {
+	test('nothing on the sign-in frame animates', async ({ page }) => {
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
 		await setPrefs(page, { transparency: 'glass' });
 		await page.goto('/signin');
@@ -128,7 +127,7 @@ test.describe('materials: computed styles on the built app', () => {
 		const running = await page.evaluate(
 			() =>
 				document
-					.querySelector('[data-auth-backdrop]')!
+					.querySelector('[data-auth-frame]')!
 					.getAnimations({ subtree: true })
 					.filter((a) => a.playState === 'running' && (a as CSSAnimation).animationName).length
 		);

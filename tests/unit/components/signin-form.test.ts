@@ -231,13 +231,26 @@ describe('too many requests and a busy service count down like the lockout, in t
 	});
 
 	it.each([
-		['auth.errors.tenantSuspended', en.auth.errors.tenantSuspended],
-		['auth.errors.tenantNotActive', en.auth.errors.tenantNotActive]
-	])('%s: its own sentence as an alert, no countdown, the button stays on', (key, sentence) => {
+		['auth.errors.tenantSuspended', en.auth.suspended.company],
+		['auth.errors.tenantNotActive', en.auth.suspended.inactive],
+		['auth.errors.accountSuspended', en.auth.suspended.account]
+	])('%s: the suspension screen in place of the form, no countdown', (key, copy) => {
 		remount(failure(key));
-		expect(target.querySelector('[role="alert"]')?.textContent).toContain(sentence);
-		expect(button().disabled).toBe(false);
+		expect(target.querySelector('h1')?.textContent).toBe(copy.title);
+		expect(target.textContent).toContain(copy.body);
+		expect(target.querySelector('form')).toBeNull();
 		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it('the suspension screen has one way on: back to the sign-in form', () => {
+		remount(failure('auth.errors.tenantSuspended'));
+		const back = [...target.querySelectorAll('button')].find(
+			(b) => b.textContent?.trim() === en.auth.suspended.back
+		)!;
+		back.click();
+		flushSync();
+		expect(target.querySelector('h1')?.textContent).toBe(en.auth.signin.title);
+		expect(target.querySelector('form')).not.toBeNull();
 	});
 
 	it('the lockout line says "1 second", not "1 seconds"', () => {
@@ -275,16 +288,34 @@ describe('the sign-in notice (why the person is here again)', () => {
 	const status = () => target.querySelector('[role="status"]');
 	const said = () => status()?.textContent?.trim() ?? '';
 
-	it.each([
-		['session_expired', en.auth.signin.notice.sessionExpired],
-		['tenant_suspended', en.auth.errors.tenantSuspended],
-		['tenant_not_active', en.auth.errors.tenantNotActive],
-		['password_changed', en.auth.signin.notice.passwordChanged]
-	])('%s: the sentence is shown above the form, as a status', (name, sentence) => {
-		remountWith(name);
-		expect(said()).toBe(sentence);
+	it('password_changed: the sentence is shown above the form, as a status', () => {
+		remountWith('password_changed');
+		expect(said()).toBe(en.auth.signin.notice.passwordChanged);
 		const form = target.querySelector('form')!;
 		expect(status()!.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	it('session_expired: its own screen ("You were signed out"), the same form, no status line', () => {
+		remountWith('session_expired');
+		expect(target.querySelector('h1')?.textContent).toBe(en.auth.signin.expired.title);
+		expect(target.textContent).toContain(en.auth.signin.expired.subtitle);
+		expect(target.querySelector('form')).not.toBeNull();
+		expect(said()).toBe('');
+	});
+
+	it('the signed-out screen stays what it is after a wrong password (until the person signs in)', async () => {
+		remountWith('session_expired');
+		await submitResult('failure', {});
+		expect(target.querySelector('h1')?.textContent).toBe(en.auth.signin.expired.title);
+	});
+
+	it.each([
+		['tenant_suspended', en.auth.suspended.company],
+		['tenant_not_active', en.auth.suspended.inactive]
+	])('%s: the suspension screen in place of the form', (name, copy) => {
+		remountWith(name);
+		expect(target.querySelector('h1')?.textContent).toBe(copy.title);
+		expect(target.querySelector('form')).toBeNull();
 	});
 
 	it.each(['idle_timeout', '<b>x</b>', '', null, undefined, 7])(
@@ -292,14 +323,25 @@ describe('the sign-in notice (why the person is here again)', () => {
 		(value) => {
 			remountWith(value);
 			expect(said()).toBe('');
+			expect(target.querySelector('h1')?.textContent).toBe(en.auth.signin.title);
 			expect(target.innerHTML).not.toContain('<b>x</b>');
 		}
 	);
 
 	it('the next answer of the form replaces the notice (one message at a time)', async () => {
-		remountWith('session_expired');
+		remountWith('password_changed');
 		expect(said()).not.toBe('');
 		await submitResult('failure', {});
+		expect(said()).toBe('');
+	});
+
+	it('the suspension screen goes with its notice once the person goes back', () => {
+		remountWith('tenant_suspended');
+		[...target.querySelectorAll('button')]
+			.find((b) => b.textContent?.trim() === en.auth.suspended.back)!
+			.click();
+		flushSync();
+		expect(target.querySelector('form')).not.toBeNull();
 		expect(said()).toBe('');
 	});
 

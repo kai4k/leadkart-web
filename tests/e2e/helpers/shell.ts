@@ -27,12 +27,7 @@ export type Box = {
 	bottom: number;
 };
 
-export const ROUTES = [
-	'/dashboard',
-	'/settings/users',
-	'/settings/roles',
-	'/operator/tenants'
-] as const;
+export const ROUTES = ['/home', '/settings/users', '/settings/roles', '/operator/tenants'] as const;
 export type ShellRoute = (typeof ROUTES)[number];
 
 /** Sign in once, with every list the routes above read mocked, and set the look preferences. */

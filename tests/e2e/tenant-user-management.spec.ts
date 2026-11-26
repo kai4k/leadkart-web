@@ -22,7 +22,7 @@ import {
  *     List 500: surfaces as table error state
  *
  *   Tier:
- *     Operator without identity.users.view: redirected to /dashboard
+ *     Operator without identity.users.view: redirected to /home
  */
 
 const OTHER_USER = fakeUserDto({

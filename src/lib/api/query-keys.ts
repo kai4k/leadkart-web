@@ -12,5 +12,6 @@ export const queryRoots = {
 	crmLeads: ['crm-leads'],
 	tasks: ['tasks'],
 	permissionRequests: ['permission-requests'],
-	mySessions: ['me', 'sessions']
+	mySessions: ['me', 'sessions'],
+	home: ['home']
 } as const;

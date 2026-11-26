@@ -126,13 +126,13 @@ for (const size of SIZES) {
 				page
 			}) => {
 				await signInForShell(page, { dock });
-				for (const route of ['/dashboard', '/settings/users', '/operator/tenants']) {
+				for (const route of ['/home', '/settings/users', '/operator/tenants']) {
 					await visit(page, route);
 					const label = `${route} ${size.name} ${dock}`;
 					await expectNoSidewaysScroll(page, label);
 					await expectPlacement(page, label, dock);
 					// the dashboard has no control of its own to focus; the two lists do
-					if (route !== '/dashboard') await expectRingsInside(page, label);
+					if (route !== '/home') await expectRingsInside(page, label);
 				}
 			});
 	});

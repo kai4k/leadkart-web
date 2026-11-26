@@ -16,6 +16,7 @@
 		StatusChips
 	} from '#lib/components/data/index.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import IsoBox from '#lib/components/world/IsoBox.svelte';
 	import {
 		AppPebble,
 		Button,
@@ -173,6 +174,21 @@
 		/>
 		<Pagination {page} pageCount={9} onChange={(p) => (page = p)} label="Order pages" />
 	</div>
+
+	{@render row(
+		'IsoBox (the world)',
+		'The one box the Home campus and the sign-in panel are drawn from: three faces, one token colour, the walls shaded by dark overlays so every colour stays opaque.'
+	)}
+	<svg
+		viewBox="0 0 320 130"
+		role="img"
+		aria-label="Three isometric boxes in the app colours"
+		class="block h-auto w-full max-w-md"
+	>
+		<IsoBox box={{ x: 80, y: 110, a: 50, b: 40, h: 40 }} fill="var(--app-orders)" />
+		<IsoBox box={{ x: 160, y: 110, a: 50, b: 40, h: 60 }} fill="var(--app-stock)" />
+		<IsoBox box={{ x: 240, y: 110, a: 50, b: 40, h: 24 }} fill="var(--card)" />
+	</svg>
 
 	{@render row('ActionFooter', 'End-aligned, and spread (a destructive action at the start).')}
 	<div class="stack stack-tight">

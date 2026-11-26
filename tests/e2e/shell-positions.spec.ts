@@ -112,7 +112,7 @@ test.describe('the screen is the one scroller', () => {
 	}) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await signInForShell(page);
-		await visit(page, '/dashboard');
+		await visit(page, '/home');
 		const screen = screenOf(page);
 		await expect(screen).not.toHaveAttribute('tabindex', /.*/);
 		// the content grows past the screen: it takes a tab stop (WCAG 2.1.1) ...
@@ -164,7 +164,7 @@ test.describe('the phone: the tab bar replaces the dock', () => {
 		page
 	}) => {
 		await signInForShell(page);
-		await visit(page, '/dashboard');
+		await visit(page, '/home');
 		const bar = barOf(page);
 		const controls = await bar.evaluate((el) =>
 			[...el.querySelectorAll<HTMLElement>('a, button, [data-phone-title]')]
@@ -187,7 +187,7 @@ test.describe('the phone: the tab bar replaces the dock', () => {
 		page
 	}) => {
 		await signInForShell(page);
-		await visit(page, '/dashboard');
+		await visit(page, '/home');
 		for (const width of [390, 360, 320]) {
 			await page.setViewportSize({ width, height: 780 });
 			await page.waitForTimeout(150);
@@ -255,7 +255,7 @@ test.describe('the shell on materials', () => {
 	}) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await signInForShell(page);
-		await visit(page, '/dashboard');
+		await visit(page, '/home');
 		glass(await paint(barOf(page)), 'topbar');
 		glass(await paint(dockOf(page)), 'dock');
 		const after = await barOf(page).evaluate((el) => getComputedStyle(el, '::after').content);
@@ -265,7 +265,7 @@ test.describe('the shell on materials', () => {
 	test('Solid: the bar and the dock are opaque with no backdrop filter', async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await signInForShell(page, { transparency: 'off' });
-		await visit(page, '/dashboard');
+		await visit(page, '/home');
 		opaque(await paint(barOf(page)), 'topbar');
 		opaque(await paint(dockOf(page)), 'dock');
 	});
@@ -307,7 +307,7 @@ test.describe('the dock has one shape on every route (the owner rule)', () => {
 	}
 
 	for (const dock of ['bottom', 'side'] as const)
-		test(`${dock}: /dashboard, /settings/users, /settings/roles and /operator/tenants show the identical dock`, async ({
+		test(`${dock}: /home, /settings/users, /settings/roles and /operator/tenants show the identical dock`, async ({
 			page
 		}) => {
 			await page.setViewportSize({ width: 1440, height: 900 });

@@ -60,7 +60,7 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 }) => {
 	const { email, password } = liveCredentials();
 	await signIn(page, email, password);
-	await page.waitForURL(/\/dashboard$/);
+	await page.waitForURL(/\/home$/);
 	await hydrated(page);
 	expect((await context.cookies()).map((c) => c.name)).toEqual(
 		expect.arrayContaining(['lk_access', 'lk_refresh', 'lk_csrf'])
@@ -71,7 +71,7 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 	await page.waitForURL(/\/signin/);
 	await expectCookiesGone(context, ['lk_access', 'lk_refresh', 'lk_csrf']);
 
-	await page.goto('/dashboard');
+	await page.goto('/home');
 	await page.waitForURL(/\/signin/);
 	await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible();
 	expectClean(diag);

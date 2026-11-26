@@ -47,11 +47,11 @@ test.describe('what the service worker stores', () => {
 
 	test('a signed-in page is never written to any cache (HTML or __data.json)', async ({ page }) => {
 		await browse(page);
-		await page.goto('/dashboard');
+		await page.goto('/home');
 		await expect(page.locator('#main-content')).toBeVisible();
 		const everything = await allCachedPaths(page);
 		expect(
-			everything.filter((p) => p === '/leads' || p === '/dashboard' || p.endsWith('__data.json'))
+			everything.filter((p) => p === '/leads' || p === '/home' || p.endsWith('__data.json'))
 		).toEqual([]);
 	});
 

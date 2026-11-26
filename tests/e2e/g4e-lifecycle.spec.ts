@@ -389,7 +389,7 @@ test.describe('G4e: Home and the company feed', () => {
 				}
 			}
 		]);
-		await page.goto('/dashboard');
+		await page.goto('/home');
 		const card = page.getByTestId('my-reminders');
 		await expect(card.getByText('Callback · Ring Monday')).toBeVisible();
 		await expect(card.getByText('Overdue')).toBeVisible();

@@ -1,5 +1,5 @@
 import { expect, test } from './helpers/test';
-import { signInAsTier } from './helpers/sign-in';
+import { HOME_GREETING, signInAsTier } from './helpers/sign-in';
 import { resetMock } from './helpers/mock';
 
 /**
@@ -29,21 +29,20 @@ test.describe('SSR isolation between users', () => {
 				email: ALICE
 			});
 			// A full SSR render of A's dashboard (sign-in may navigate client-side).
-			const htmlA = await (await contextA.request.get('/dashboard')).text();
+			const htmlA = await (await contextA.request.get('/home')).text();
 			expect(htmlA).toContain(ALICE);
 
 			// B signs in second; the mock now answers capabilities with B's identity.
 			const pageB = await contextB.newPage();
 			await signInAsTier(pageB, { tier: 'tenant-user', email: BOB });
 
-			const respB = await contextB.request.get('/dashboard');
+			const respB = await contextB.request.get('/home');
 			expect(respB.status()).toBe(200);
 			const htmlB = await respB.text();
 			expect(htmlB).not.toContain(ALICE);
 			expect(htmlB).toContain(BOB);
-			// B's tier, not A's: the tenant-user dashboard.
-			expect(htmlB).toContain('My Dashboard');
-			expect(htmlB).not.toContain('Tenant Dashboard');
+			// B's own Home: the heading is rendered on the server from B's capabilities, not A's
+			expect(htmlB).toContain('Hello, Test');
 		} finally {
 			await contextA.close();
 			await contextB.close();
@@ -61,11 +60,11 @@ test.describe('SSR isolation between users', () => {
 				capabilityFetches.push(r.url());
 			}
 		});
-		await tab.goto('/dashboard');
+		await tab.goto('/home');
 		await expect(tab.locator('html[data-hydrated="true"]')).toHaveCount(1);
 		// The browser cache seeds from the SSR capabilities, so the identity is
 		// there at once — never the em-dash placeholder of an empty query.
-		await expect(tab.getByRole('heading', { level: 1, name: 'My Dashboard' })).toBeVisible({
+		await expect(tab.getByRole('heading', { level: 1, name: HOME_GREETING })).toBeVisible({
 			timeout: 100
 		});
 		await expect(tab.getByText(BOB, { exact: true })).toBeVisible({ timeout: 100 });

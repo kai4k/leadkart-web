@@ -13,7 +13,7 @@ import { resetMock, registerMocks, type MockFixture } from '../../e2e/helpers/mo
  *      list responses, detail DTOs, etc.)
  *   3. drives the signin form once via the existing e2e helper
  *      (signInAsTier already handles capabilities + cookies)
- *   4. lands the page on /dashboard, ready for goto() to the target
+ *   4. lands the page on /home, ready for goto() to the target
  *      visual-test route
  *
  * The signin-form overhead (~1s) is amortised by the per-test mock-reset

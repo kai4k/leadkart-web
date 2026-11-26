@@ -3,18 +3,19 @@ import { signInForVisual } from '../fixtures/auth';
 import { SNAPSHOT_OPTIONS, setPreferencesCookie, stabilise } from '../fixtures/stability';
 import { PREFERENCE_VALUES, type Preferences } from '../../../src/lib/features/preferences/schema';
 import { fakeUserDto } from '../../e2e/helpers/fake-jwt';
+import { homeSummary } from '../../support/home-fixtures';
 
 /**
  * Visual regression: the pairwise preference matrix (plan Task 30, spec section 8).
  *
  * Every route's light and dark shots live in the route specs. Here the Look and feel axes are covered
  * pairwise, not as a cross product: one shot per non-default value of an axis, on the anchor routes
- * (`/dashboard`, `/settings/users`, `/settings/users/[id]`) until the leads rebuild moves them to the
+ * (`/home`, `/settings/users`, `/settings/users/[id]`) until the leads rebuild moves them to the
  * leads list and detail.
  *
  *   structural axes (dock, hide the dock, density, mode auto)  : all 3 anchors
- *   palette, transparency (reduced, off)                       : /dashboard only
- *   forced colours and reduced transparency (media emulation)  : /dashboard only
+ *   palette, transparency (reduced, off)                       : /home only
+ *   forced colours and reduced transparency (media emulation)  : /home only
  *
  * The preference cookie makes the SERVER write the axes onto <html>, as for a returning visitor. Desktop
  * only (1280x800): the viewport axis is covered by the route specs.
@@ -39,7 +40,11 @@ interface Anchor {
 const USERS = { method: 'GET', path: '/api/v1/users', status: 200 } as const;
 const ROLES = { method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } } as const;
 
-const DASHBOARD: Anchor = { name: 'dashboard', path: '/dashboard', mocks: [] };
+const HOME: Anchor = {
+	name: 'home',
+	path: '/home',
+	mocks: [{ method: 'GET', path: '/api/v1/home/summary', status: 200, body: homeSummary('owner') }]
+};
 const USERS_LIST: Anchor = {
 	name: 'users',
 	path: '/settings/users',
@@ -54,7 +59,7 @@ const USER_DETAIL: Anchor = {
 		ROLES
 	]
 };
-const ANCHORS = [DASHBOARD, USERS_LIST, USER_DETAIL];
+const ANCHORS = [HOME, USERS_LIST, USER_DETAIL];
 
 async function shoot(
 	page: Page,
@@ -98,32 +103,32 @@ test.describe('@visual matrix: structural axes on the anchor routes', () => {
 	}
 });
 
-test.describe('@visual matrix: colour axes on /dashboard', () => {
+test.describe('@visual matrix: colour axes on /home', () => {
 	test.use({ viewport: { width: 1280, height: 800 } });
 
 	for (const value of others('palette')) {
 		test(`palette ${value}`, async ({ page }) => {
-			await shoot(page, DASHBOARD, { palette: value }, `dashboard-palette-${value}`);
+			await shoot(page, HOME, { palette: value }, `home-palette-${value}`);
 		});
 	}
 	for (const value of others('transparency')) {
 		test(`transparency ${value}`, async ({ page }) => {
-			await shoot(page, DASHBOARD, { transparency: value }, `dashboard-transparency-${value}`);
+			await shoot(page, HOME, { transparency: value }, `home-transparency-${value}`);
 		});
 	}
 });
 
-test.describe('@visual matrix: media emulation on /dashboard', () => {
+test.describe('@visual matrix: media emulation on /home', () => {
 	test.use({ viewport: { width: 1280, height: 800 } });
 
 	test('forced colours', async ({ page }) => {
-		await shoot(page, DASHBOARD, {}, 'dashboard-forced-colors', () =>
+		await shoot(page, HOME, {}, 'home-forced-colors', () =>
 			page.emulateMedia({ forcedColors: 'active' })
 		);
 	});
 
 	test('reduced transparency', async ({ page }) => {
-		await shoot(page, DASHBOARD, {}, 'dashboard-reduced-transparency', async () => {
+		await shoot(page, HOME, {}, 'home-reduced-transparency', async () => {
 			const cdp = await page.context().newCDPSession(page);
 			await cdp.send('Emulation.setEmulatedMedia', {
 				features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }]

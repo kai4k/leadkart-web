@@ -5,12 +5,7 @@
  * tier or rank. The only subtraction is Go's tenant-context refusals.
  */
 import { describe, expect, it } from 'vitest';
-import {
-	can,
-	canAny,
-	dashboardVariant,
-	type Capabilities
-} from '#lib/features/auth/capabilities.ts';
+import { can, canAny, type Capabilities } from '#lib/features/auth/capabilities.ts';
 import { P, isBlockedInTenantContext } from '#lib/features/auth/permissions.ts';
 
 function caps(overrides: Partial<Capabilities> = {}): Capabilities {
@@ -195,20 +190,5 @@ describe('tenant context (Go tenant_scope_read_only / tenant_scope_not_supported
 		expect(can(c, P.crmLeadsRead, true)).toBe(false);
 		expect(can(c, P.ordersOrdersRead, true)).toBe(false);
 		expect(can(c, P.inventoryCatalogRead, true)).toBe(false);
-	});
-});
-
-describe('dashboardVariant (a layout choice, not an authorisation)', () => {
-	it('platform operators get the platform dashboard', () => {
-		expect(dashboardVariant(caps({ is_platform: true }))).toBe('platform');
-	});
-	it('owner and admin tiers get the tenant-admin dashboard', () => {
-		expect(dashboardVariant(caps({ tier: 'owner', rank: 0 }))).toBe('tenant-admin');
-		expect(dashboardVariant(caps({ tier: 'admin', rank: 5 }))).toBe('tenant-admin');
-	});
-	it('every other tier, and no capabilities, get the user dashboard', () => {
-		for (const tier of ['manager', 'team_lead', 'user'] as const)
-			expect(dashboardVariant(caps({ tier }))).toBe('tenant-user');
-		expect(dashboardVariant(undefined)).toBe('tenant-user');
 	});
 });

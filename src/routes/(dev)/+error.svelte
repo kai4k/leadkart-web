@@ -20,7 +20,7 @@
 	<RouteError
 		{status}
 		message={page.error?.message}
-		homeHref={resolve('dashboard')}
-		homeLabel={$_('errors.route.backToDashboard')}
+		homeHref={resolve('home')}
+		homeLabel={$_('errors.route.backToHome')}
 	/>
 </main>

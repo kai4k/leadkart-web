@@ -535,7 +535,7 @@ export const ACTION_REFUSED: Offender[] = toList({
 	'(m2) a forged first argument (another object)': [
 		actionSrc(
 			`${FD} const refused = await authoriseAction(forged, fd, P.identityUsersCreate, () => ({})); if (refused) return refused; ${GO}`,
-			'const forged = { cookies: { get: () => "x" }, route: { id: "/(app)/dashboard" } } as never;'
+			'const forged = { cookies: { get: () => "x" }, route: { id: "/(app)/home" } } as never;'
 		),
 		'first argument'
 	],
@@ -575,7 +575,7 @@ export const ACTION_REFUSED: Offender[] = toList({
 		actionSrc(
 			`${FD} ${AUTH} ${GO}`,
 			'',
-			'event, _ = (event = { ...event, route: { id: "/(app)/dashboard" } })'
+			'event, _ = (event = { ...event, route: { id: "/(app)/home" } })'
 		),
 		'parameters'
 	],

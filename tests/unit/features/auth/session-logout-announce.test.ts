@@ -15,7 +15,7 @@ import { session } from '#lib/features/auth/stores/session.svelte.ts';
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	vi.stubGlobal('location', { href: '/dashboard' });
+	vi.stubGlobal('location', { href: '/home' });
 });
 
 describe('session.logout', () => {

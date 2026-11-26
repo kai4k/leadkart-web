@@ -46,7 +46,7 @@ export const APP_ICONS: Partial<Record<AppKey, LucideIcon>> = {
 export const HOME_CRUMB_ICON: LucideIcon = House;
 
 export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
-	dashboard: LayoutDashboard,
+	home: LayoutDashboard,
 	tenants: Building2,
 	persons: UsersRound,
 	platformAudit: ShieldCheck,

@@ -11,7 +11,7 @@
  * tenant data — they never receive a slug or UUID via URL params.
  *
  * Guarded by the operator section's route guard: a user holding a (stale or replayed) scope
- * cookie without the platform permission is sent to /dashboard before any scoped Go call.
+ * cookie without the platform permission is sent to /home before any scoped Go call.
  */
 
 import { redirect } from '@sveltejs/kit';

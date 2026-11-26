@@ -217,10 +217,10 @@ test.describe('People tier guard', () => {
 		await resetMock();
 	});
 
-	test('tenant user without platform.users.view: redirected to /dashboard', async ({ page }) => {
+	test('tenant user without platform.users.view: redirected to /home', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-user' });
 		await page.goto('/operator/persons');
-		await page.waitForURL(/\/dashboard$/);
+		await page.waitForURL(/\/home$/);
 	});
 });
 

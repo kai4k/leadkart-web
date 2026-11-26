@@ -1,5 +1,5 @@
 /**
- * Root page server load — redirect to dashboard if authenticated,
+ * Root page server load — redirect to home if authenticated,
  * signin if not. Runs server-side so it can check the httpOnly cookie.
  */
 import { redirect } from '@sveltejs/kit';
@@ -11,5 +11,5 @@ export const load: PageServerLoad = ({ cookies, locals }) => {
 	const access = cookies.get(ACCESS_COOKIE());
 	// Go unreachable during the hook's refresh is not "signed out".
 	if (!access) assertRefreshReachable(locals);
-	throw redirect(307, access ? '/dashboard' : '/signin');
+	throw redirect(307, access ? '/home' : '/signin');
 };

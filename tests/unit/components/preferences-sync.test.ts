@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 
 const pageData = vi.hoisted(() => ({ capabilities: {} as Record<string, unknown> }));
 vi.mock('$app/state', () => ({
-	page: { url: new URL('http://localhost/dashboard'), data: pageData }
+	page: { url: new URL('http://localhost/home'), data: pageData }
 }));
 
 import {

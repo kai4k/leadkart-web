@@ -21,7 +21,7 @@ test.describe('impersonation: unknown status', () => {
 			status: 500,
 			body: { error: 'internal_error' }
 		});
-		await page.goto('/dashboard');
+		await page.goto('/home');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		const banner = page.getByRole('region', { name: 'Impersonation session' });
 		await expect(banner).toContainText('Could not check impersonation status.');

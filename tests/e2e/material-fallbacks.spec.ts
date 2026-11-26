@@ -16,7 +16,7 @@ import { leads, opaque, overlay, paint, setPrefs } from './helpers/materials';
  *   5  hasTouch + isMobile                   an open sheet has no filter, the topbar blurs 12px
  *   6  prefers-reduced-motion: reduce        opening a dialog leaves no running animation
  *
- * Then axe (WCAG 2.2 AA, no serious or critical findings), light and dark, Glass and Solid, on: /dashboard (at rest, with
+ * Then axe (WCAG 2.2 AA, no serious or critical findings), light and dark, Glass and Solid, on: /home (at rest, with
  * Look and feel open, with the command palette open), /settings/users (at rest, with Look and feel open) and /leads
  * WITH ROWS (at rest, with the command palette open). Axe does not run under forced colours (the colours are the user
  * agent's): case 3 asserts the computed border and fill instead.
@@ -277,17 +277,17 @@ test.describe('axe on glass and solid, light and dark', () => {
 			});
 	for (const mode of ['light', 'dark'])
 		for (const transparency of ['glass', 'off']) {
-			test(`/dashboard: at rest, with Look and feel open, then with a dialog open (${mode}, ${transparency})`, async ({
+			test(`/home: at rest, with Look and feel open, then with a dialog open (${mode}, ${transparency})`, async ({
 				page
 			}) => {
-				await shell(page, { mode, transparency }, '/dashboard');
-				await axeClean(page, `/dashboard ${mode}/${transparency} at rest`);
+				await shell(page, { mode, transparency }, '/home');
+				await axeClean(page, `/home ${mode}/${transparency} at rest`);
 				await overlay(page, 'look');
-				await axeClean(page, `/dashboard ${mode}/${transparency} look and feel`);
+				await axeClean(page, `/home ${mode}/${transparency} look and feel`);
 				await page.keyboard.press('Escape');
 				await page.waitForTimeout(300);
 				await overlay(page, 'dialog');
-				await axeClean(page, `/dashboard ${mode}/${transparency} dialog`);
+				await axeClean(page, `/home ${mode}/${transparency} dialog`);
 			});
 			test(`/settings/users: at rest and with Look and feel open (${mode}, ${transparency})`, async ({
 				page

@@ -32,9 +32,6 @@ export const actions: Actions = {
 
 		// The session is over (cookies cleared, notice set): sign in again, then on to where they were going.
 		const next = safeRedirectPath(url.searchParams.get('next'), url.origin);
-		throw redirect(
-			303,
-			next === '/dashboard' ? '/signin' : `/signin?next=${encodeURIComponent(next)}`
-		);
+		throw redirect(303, next === '/home' ? '/signin' : `/signin?next=${encodeURIComponent(next)}`);
 	}
 };

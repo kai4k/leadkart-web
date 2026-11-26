@@ -41,7 +41,7 @@ export function requireRouteAccess(
 	if (route.context === 'scope' && !inTenantContext && canSee(caps, NAV_ROUTES.tenants)) {
 		redirect(303, NAV_ROUTES.tenants.href);
 	}
-	redirect(303, NAV_ROUTES.dashboard.href);
+	redirect(303, NAV_ROUTES.home.href);
 }
 
 interface GuardEvent {

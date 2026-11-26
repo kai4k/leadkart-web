@@ -25,6 +25,15 @@ export function displayName(person: NamedPerson, opts: DisplayNameOptions = {}):
 }
 
 /**
+ * What to call a person when only their email is known: the first word of its local part, capitalised
+ * ("ravi.kumar@acme.test" -> "Ravi"). Empty when there is no email.
+ */
+export function emailFirstName(email: string | null | undefined): string {
+	const word = (email?.split('@')[0] ?? '').split(/[._-]+/)[0] ?? '';
+	return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+/**
  * Avatar monogram: first letter of the first and last word (one word -> its
  * first letter), uppercased. Blank input yields '?'.
  */

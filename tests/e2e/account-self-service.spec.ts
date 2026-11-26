@@ -75,14 +75,14 @@ test.describe('Account security — change password', () => {
 		expect(calls.filter((c) => c.path === '/api/v1/auth/refresh')).toHaveLength(0);
 
 		// the app is closed to this browser until the person signs in again
-		await page.goto('/dashboard');
-		await expect(page).toHaveURL(/\/signin\?next=%2Fdashboard$/);
+		await page.goto('/home');
+		await expect(page).toHaveURL(/\/signin\?next=%2Fhome$/);
 		await expect(page.getByText('Your password was changed.')).toHaveCount(0);
 
 		await page.getByRole('textbox', { name: /email/i }).fill('test@example.com');
 		await page.getByRole('textbox', { name: /password/i }).fill('N3wP@ssw0rd!');
 		await page.getByRole('button', { name: /sign in/i }).click();
-		await page.waitForURL(/\/dashboard$/);
+		await page.waitForURL(/\/home$/);
 	});
 
 	test('401 wrong current password: error surface', async ({ page }) => {

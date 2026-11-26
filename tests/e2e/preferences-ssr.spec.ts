@@ -156,7 +156,7 @@ test.describe('preferences at SSR', () => {
 			.getByRole('radiogroup', { name: 'Density' })
 			.getByRole('radio', { name: 'Compact' })
 			.click();
-		const body = await (await page.request.get('/dashboard')).text();
+		const body = await (await page.request.get('/home')).text();
 		expect(htmlTag(body)).toContain('data-density="compact"');
 	});
 });

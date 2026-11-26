@@ -193,12 +193,23 @@ export async function POST(event: RequestEvent): Promise<Response> {
 			signedReason
 		);
 	} catch (err) {
-		// Go returned a tenant that fails the scope schema (id not a UUID, or an
-		// over-long slug / display_name) — refuse to sign it. Paths only.
-		console.error(
-			'[operator-scope] tenant lookup shape mismatch',
-			err instanceof z.ZodError ? err.issues.map((i) => i.path.join('.')) : []
-		);
+		// Either way nothing is signed and the answer is the same 502 (fail closed); the log says
+		// which, and never carries a value (no tenant, no reason, no error message).
+		if (err instanceof z.ZodError) {
+			// Go returned a tenant that fails the scope schema (id not a UUID, or an
+			// over-long slug / display_name) — refuse to sign it. Paths only.
+			console.error(
+				'[operator-scope] tenant lookup shape mismatch',
+				err.issues.map((i) => i.path.join('.'))
+			);
+		} else {
+			// The cookie code refused the caller: no person in the access token to bind to, or a
+			// reasonless entry into a company the token does not name (capabilities and the token
+			// disagreed about the caller's own company).
+			console.error(
+				'[operator-scope] scope cookie not signed: the signed-in caller does not match the context'
+			);
+		}
 		return jsonError(502, 'tenant_lookup_failed', 'Tenant lookup failed');
 	}
 	return changed(event.cookies);

@@ -15,7 +15,7 @@ function thrown(fn: () => void): { status: number; location?: string } | null {
 describe('pathForRouteId', () => {
 	it('drops route groups and keeps param segments', () => {
 		expect(pathForRouteId('/(app)/settings/users/[id]')).toBe('/settings/users/[id]');
-		expect(pathForRouteId('/(app)/dashboard')).toBe('/dashboard');
+		expect(pathForRouteId('/(app)/home')).toBe('/home');
 		expect(pathForRouteId('/(app)/settings/tenant')).toBe('/settings/tenant');
 	});
 });
@@ -24,14 +24,14 @@ describe('requireRouteAccess', () => {
 	it('lets a caller who may see the entry through', () => {
 		expect(thrown(() => requireRouteAccess(OWNER, '/settings/users/[id]', false))).toBeNull();
 	});
-	it('redirects to /dashboard when the permission is missing', () => {
+	it('redirects to /home when the permission is missing', () => {
 		expect(thrown(() => requireRouteAccess(caps([]), '/leads', false))).toMatchObject({
 			status: 303,
-			location: '/dashboard'
+			location: '/home'
 		});
 	});
 	it('redirects when capabilities are missing entirely', () => {
-		expect(thrown(() => requireRouteAccess(undefined, '/dashboard', false))).toMatchObject({
+		expect(thrown(() => requireRouteAccess(undefined, '/home', false))).toMatchObject({
 			status: 303
 		});
 	});
@@ -47,7 +47,7 @@ describe('requireRouteAccess', () => {
 		expect(thrown(() => requireRouteAccess(viewer, '/settings/roles/[id]', false))).toBeNull();
 		expect(thrown(() => requireRouteAccess(viewer, '/settings/roles/new', false))).toMatchObject({
 			status: 303,
-			location: '/dashboard'
+			location: '/home'
 		});
 	});
 	it("an operator's role page in the scope tree is guarded by the scope roles entry (by prefix)", () => {
@@ -84,7 +84,7 @@ describe('requireRouteAccess', () => {
 			thrown(() =>
 				requireRouteAccess(caps([P.platformUsersView]), '/operator/scope/members', false)
 			)
-		).toMatchObject({ status: 303, location: '/dashboard' });
+		).toMatchObject({ status: 303, location: '/home' });
 	});
 	it('the operator with one permission reaches only what it holds', () => {
 		expect(
@@ -108,10 +108,10 @@ describe('guardAppRoute', () => {
 			guardAppRoute(event('/(app)/settings/roles', caps([P.identityRolesView])))
 		).resolves.toBeUndefined();
 	});
-	it('redirects to /dashboard when they may not', async () => {
+	it('redirects to /home when they may not', async () => {
 		await expect(guardAppRoute(event('/(app)/settings/roles', caps([])))).rejects.toMatchObject({
 			status: 303,
-			location: '/dashboard'
+			location: '/home'
 		});
 	});
 	it('uses the tenant-context flag the (app) layout computed', async () => {

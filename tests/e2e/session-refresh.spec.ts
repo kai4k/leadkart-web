@@ -7,7 +7,7 @@ import {
 	TEST_MEMBERSHIP_ID
 } from './helpers/fake-jwt';
 import { listMockCalls, registerMock, resetMock } from './helpers/mock';
-import { signInAsTier } from './helpers/sign-in';
+import { HOME_GREETING, signInAsTier } from './helpers/sign-in';
 
 /**
  * Session refresh + logout through the BFF.
@@ -70,9 +70,9 @@ test.describe('session refresh', () => {
 		const signedInRefresh = await cookieValue(context, 'lk_refresh');
 		await dropAccessCookie(context);
 
-		await page.goto('/dashboard');
+		await page.goto('/home');
 
-		await expect(page).toHaveURL(/\/dashboard$/);
+		await expect(page).toHaveURL(/\/home$/);
 		const refreshCalls = (await listMockCalls()).filter(
 			(c) => c.method === 'POST' && c.path === '/api/v1/auth/refresh'
 		);
@@ -163,9 +163,9 @@ test.describe('session refresh', () => {
 		});
 		await dropAccessCookie(context);
 
-		await page.goto('/dashboard');
+		await page.goto('/home');
 
-		await expect(page).toHaveURL(/\/signin\?next=%2Fdashboard$/);
+		await expect(page).toHaveURL(/\/signin\?next=%2Fhome$/);
 		await expectCookiesGone(context, ['lk_refresh', 'lk_csrf']);
 	});
 
@@ -237,7 +237,7 @@ test.describe('session refresh', () => {
 
 		await page.goto('/');
 
-		await expect(page).toHaveURL(/\/dashboard$/);
+		await expect(page).toHaveURL(/\/home$/);
 	});
 
 	test('goFetch retries once with a refreshed token when Go answers 401', async ({
@@ -374,9 +374,9 @@ test.describe('session refresh', () => {
 		await dropAccessCookie(context);
 
 		// Go being down is not "signed out": no bounce to /signin.
-		const app = await page.goto('/dashboard');
+		const app = await page.goto('/home');
 		expect(app?.status()).toBe(503);
-		await expect(page).toHaveURL(/\/dashboard$/);
+		await expect(page).toHaveURL(/\/home$/);
 		const root = await page.goto('/');
 		expect(root?.status()).toBe(503);
 		await expect(page).toHaveURL(/\/$/);
@@ -393,9 +393,9 @@ test.describe('session refresh', () => {
 				refresh_token: REFRESHED_REFRESH
 			}
 		});
-		await page.goto('/dashboard');
-		await expect(page).toHaveURL(/\/dashboard$/);
-		await expect(page.getByRole('heading', { level: 1, name: 'Tenant Dashboard' })).toBeVisible();
+		await page.goto('/home');
+		await expect(page).toHaveURL(/\/home$/);
+		await expect(page.getByRole('heading', { level: 1, name: HOME_GREETING })).toBeVisible();
 	});
 
 	test('refresh unavailable on a real client query: the SPA stays on the page, not /signin', async ({
@@ -474,11 +474,10 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 		await resetMock();
 	});
 
-	const SESSION_ENDED = 'Your session ended. Sign in again.';
-	const SUSPENDED =
-		"Your company's account is suspended. Contact your administrator or LeadKart support.";
-	const NOT_ACTIVE =
-		"Your company's account is not active. Contact your administrator or LeadKart support.";
+	// each notice is a screen of the sign-in family (its h1), not a line above the form
+	const SESSION_ENDED = 'You were signed out';
+	const SUSPENDED = 'Your company is suspended';
+	const NOT_ACTIVE = 'Your company is not active';
 
 	const rejectRefresh = (reason?: string) =>
 		registerMock({
@@ -502,16 +501,17 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 			await rejectRefresh(reason);
 			await dropAccessCookie(context);
 
-			await page.goto('/dashboard');
+			await page.goto('/home');
 
-			await expect(page).toHaveURL(/\/signin\?next=%2Fdashboard$/);
-			await expect(page.getByRole('status').filter({ hasText: sentence })).toBeVisible();
+			await expect(page).toHaveURL(/\/signin\?next=%2Fhome$/);
+			await expect(page.getByRole('heading', { level: 1, name: sentence })).toBeVisible();
 			// the session is over in the browser, and the notice was taken
 			await expectCookiesGone(context, ['lk_refresh', 'lk_access', 'lk_csrf', 'lk_signin_notice']);
 
 			await page.reload();
 			await hydrated(page);
-			await expect(page.getByText(sentence)).toHaveCount(0);
+			await expect(page.getByRole('heading', { level: 1, name: sentence })).toHaveCount(0);
+			await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 		});
 	}
 
@@ -524,8 +524,8 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 		await dropAccessCookie(context);
 
 		// Without following the redirect: the answer that ends the session carries the cookie.
-		const resp = await page.request.get('/dashboard', { maxRedirects: 0 });
-		expect(resp.headers().location).toBe('/signin?next=%2Fdashboard');
+		const resp = await page.request.get('/home', { maxRedirects: 0 });
+		expect(resp.headers().location).toBe('/signin?next=%2Fhome');
 		// SameSite is read from the Set-Cookie header the server sent, the contract: Playwright's WebKit (Windows,
 		// over http) reports a Lax cookie as None in its jar, so the jar cannot tell the attribute.
 		const header = resp
@@ -543,9 +543,9 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 		expect(notice!.expires - Date.now() / 1000).toBeGreaterThan(100);
 		expect(notice!.expires - Date.now() / 1000).toBeLessThanOrEqual(120);
 		// not sent anywhere but the sign-in page
-		expect(
-			(await context.cookies('http://localhost:4173/dashboard')).map((c) => c.name)
-		).not.toContain('lk_signin_notice');
+		expect((await context.cookies('http://localhost:4173/home')).map((c) => c.name)).not.toContain(
+			'lk_signin_notice'
+		);
 	});
 
 	test('rejected on a client query (the proxy): the SPA lands on /signin with the sentence', async ({

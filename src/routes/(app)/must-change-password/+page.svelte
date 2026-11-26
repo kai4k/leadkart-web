@@ -3,6 +3,7 @@
 	import { AuthCard } from '#lib/components/ui/index.ts';
 	import { ActionForm, PasswordField } from '#lib/components/form/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
+	import { Lock } from '#lib/icons/index.ts';
 	import { passwordPolicyHint } from '#lib/utils/password-policy.ts';
 	import { announceSessionChange } from '#lib/features/auth/session-change.ts';
 	import type { ActionData } from './$types';
@@ -22,7 +23,11 @@
 </svelte:head>
 
 <div class="mx-auto w-full max-w-[min(28rem,100%)]">
-	<AuthCard title={$_('auth.mustChange.title')} subtitle={$_('auth.mustChange.subtitle')}>
+	<AuthCard
+		title={$_('auth.mustChange.title')}
+		subtitle={$_('auth.mustChange.subtitle')}
+		icon={Lock}
+	>
 		<ActionForm
 			id="must-change-password-form"
 			result={form}

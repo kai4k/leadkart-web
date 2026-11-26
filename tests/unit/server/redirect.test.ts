@@ -10,8 +10,8 @@ const origin = 'https://app.leadkart.test';
 
 describe('safeRedirectPath', () => {
 	it('falls back when the value is missing', () => {
-		expect(safeRedirectPath(null, origin)).toBe('/dashboard');
-		expect(safeRedirectPath('', origin)).toBe('/dashboard');
+		expect(safeRedirectPath(null, origin)).toBe('/home');
+		expect(safeRedirectPath('', origin)).toBe('/home');
 	});
 
 	it('keeps a same-origin path with query and hash', () => {
@@ -32,7 +32,7 @@ describe('safeRedirectPath', () => {
 		['encoded dot segment (sent as %252e)', '/%2e//evil.com'],
 		['parent traversal that normalises to //', '/a/..//evil.com']
 	])('rejects %s', (_label, value) => {
-		expect(safeRedirectPath(value, origin)).toBe('/dashboard');
+		expect(safeRedirectPath(value, origin)).toBe('/home');
 	});
 
 	it('still resolves a legitimate dotted path', () => {
@@ -75,17 +75,17 @@ describe('safeRedirectPath', () => {
 		['an app asset with a query', '/_app/immutable/entry/start.js?x=1'],
 		['another letter case (_app)', '/_APP/version.json'],
 		['a percent-encoded letter (_app)', '/%5fapp/version.json'],
-		['the data of a page', '/dashboard/__data.json'],
+		['the data of a page', '/home/__data.json'],
 		['the data of the root page', '/__data.json'],
 		['the data of a deep page', '/leads/1/edit/__data.json?x-sveltekit-invalidated=01'],
 		['the data of a page, another letter case', '/signin/__DATA.json'],
-		['the data of a page, percent-encoded', '/dashboard/%5f%5fdata.json'],
-		['the data of a page by dot segment', '/leads/../dashboard/__data.json'],
+		['the data of a page, percent-encoded', '/home/%5f%5fdata.json'],
+		['the data of a page by dot segment', '/leads/../home/__data.json'],
 		['the service worker', '/service-worker.js'],
 		['the service worker, another letter case', '/Service-Worker.js'],
 		['the service worker with a query', '/service-worker.js?x=1']
 	])('refuses %s: %s', (_label, value) => {
-		expect(safeRedirectPath(value, origin)).toBe('/dashboard');
+		expect(safeRedirectPath(value, origin)).toBe('/home');
 	});
 
 	it.each([

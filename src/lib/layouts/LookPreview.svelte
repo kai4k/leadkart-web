@@ -39,10 +39,7 @@
 		overflow: hidden;
 		border: var(--border-thin) solid var(--border);
 		border-radius: var(--radius-lg);
-		background:
-			radial-gradient(54% 60% at 0% 0%, var(--wall-2), transparent 70%),
-			radial-gradient(54% 60% at 100% 100%, var(--wall-3), transparent 70%),
-			linear-gradient(180deg, var(--wall-1), var(--wall-2));
+		background: var(--wallpaper);
 	}
 	.lp-bar,
 	.lp-dock {
