@@ -20,6 +20,7 @@ import { toast } from '#lib/components/ui/index.ts';
 import { createResourceMutation, INLINE_ERRORS_META } from '#lib/api/mutations.ts';
 import { nextPageParam } from '#lib/api/pagination.ts';
 import * as api from './api';
+import { loadOrdersPage } from './service';
 import type {
 	ApproveQuotationRequest,
 	BulkOrderActionRequest,
@@ -49,12 +50,20 @@ const ordersKeys = {
 // ── List (infinite) ──────────────────────────────────────────────────
 
 export function ordersInfiniteQuery(getParams: () => ListOrdersParams) {
+	const qc = useQueryClient();
 	return createInfiniteQuery(() => {
 		const params = getParams();
+		const queryKey = ordersKeys.list(params);
 		return {
-			queryKey: ordersKeys.list(params),
-			queryFn: async ({ pageParam }: { pageParam: string | undefined }) =>
-				api.listOrders({ ...params, cursor: pageParam }),
+			queryKey,
+			// a cursor Go refuses (400 invalid_cursor) puts the list back on page one
+			queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
+				loadOrdersPage(
+					() => api.listOrders({ ...params, cursor: pageParam }),
+					pageParam,
+					() => void qc.resetQueries({ queryKey }),
+					{ items: [], has_more: false }
+				),
 			initialPageParam: undefined as string | undefined,
 			getNextPageParam: nextPageParam
 		};
