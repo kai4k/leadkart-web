@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, resetMock, registerMock, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
+import { TEST_TENANT_ID } from './helpers/fake-jwt';
 import { readFileSync } from 'node:fs';
 
 // The accessible names come from the locale file, so a copy change does not break the selectors.
@@ -199,7 +199,7 @@ test.describe('CRM Leads — table view', () => {
 			status: 200,
 			body: lead
 		});
-		for (const tab of ['calls', 'reminders', 'history']) {
+		for (const tab of ['calls', 'assignments']) {
 			await registerMock({
 				method: 'GET',
 				path: `/api/v1/crm/leads/${lead.id}/${tab}`,
@@ -306,13 +306,13 @@ test.describe('CRM Leads — detail page tabs', () => {
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/reminders`,
+				path: '/api/v1/crm/reminders',
 				status: 200,
 				body: { items: [], has_more: false }
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/history`,
+				path: `/api/v1/crm/leads/${lead.id}/assignments`,
 				status: 200,
 				body: { items: [], has_more: false }
 			}
@@ -340,13 +340,13 @@ test.describe('CRM Leads — detail page tabs', () => {
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/reminders`,
+				path: '/api/v1/crm/reminders',
 				status: 200,
 				body: { items: [], has_more: false }
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/history`,
+				path: `/api/v1/crm/leads/${lead.id}/assignments`,
 				status: 200,
 				body: { items: [], has_more: false }
 			}
@@ -371,13 +371,13 @@ test.describe('CRM Leads — detail page tabs', () => {
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/reminders`,
+				path: '/api/v1/crm/reminders',
 				status: 200,
 				body: { items: [], has_more: false }
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/history`,
+				path: `/api/v1/crm/leads/${lead.id}/assignments`,
 				status: 200,
 				body: { items: [], has_more: false }
 			}
@@ -405,13 +405,13 @@ test.describe('CRM Leads — detail page tabs', () => {
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/reminders`,
+				path: '/api/v1/crm/reminders',
 				status: 200,
 				body: { items: [], has_more: false }
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/history`,
+				path: `/api/v1/crm/leads/${lead.id}/assignments`,
 				status: 200,
 				body: { items: [], has_more: false }
 			},
@@ -419,17 +419,7 @@ test.describe('CRM Leads — detail page tabs', () => {
 				method: 'POST',
 				path: `/api/v1/crm/leads/${lead.id}/calls`,
 				status: 201,
-				body: {
-					id: '00000000-0000-4000-8000-000000000aaa',
-					lead_id: lead.id,
-					called_at: '2026-05-24T10:00:00Z',
-					outcome: 'connected',
-					notes: null,
-					callback_at: null,
-					callback_window_minutes: null,
-					logged_by_membership_id: TEST_MEMBERSHIP_ID,
-					created_at: '2026-05-24T10:00:00Z'
-				}
+				body: { call_id: '00000000-0000-4000-8000-000000000aaa' }
 			}
 		]);
 
@@ -455,13 +445,13 @@ test.describe('CRM Leads — detail page tabs', () => {
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/reminders`,
+				path: '/api/v1/crm/reminders',
 				status: 200,
 				body: { items: [], has_more: false }
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/history`,
+				path: `/api/v1/crm/leads/${lead.id}/assignments`,
 				status: 200,
 				body: { items: [], has_more: false }
 			}
@@ -490,13 +480,13 @@ test.describe('CRM Leads — detail page tabs', () => {
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/reminders`,
+				path: '/api/v1/crm/reminders',
 				status: 200,
 				body: { items: [], has_more: false }
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/history`,
+				path: `/api/v1/crm/leads/${lead.id}/assignments`,
 				status: 200,
 				body: { items: [], has_more: false }
 			},
@@ -563,13 +553,13 @@ test.describe('CRM Leads — detail page tabs', () => {
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/reminders`,
+				path: '/api/v1/crm/reminders',
 				status: 200,
 				body: { items: [], has_more: false }
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/history`,
+				path: `/api/v1/crm/leads/${lead.id}/assignments`,
 				status: 200,
 				body: { items: [], has_more: false }
 			},
@@ -618,13 +608,13 @@ test.describe('CRM Leads — detail page tabs', () => {
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/reminders`,
+				path: '/api/v1/crm/reminders',
 				status: 200,
 				body: { items: [], has_more: false }
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/history`,
+				path: `/api/v1/crm/leads/${lead.id}/assignments`,
 				status: 200,
 				body: { items: [], has_more: false }
 			}
