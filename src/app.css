@@ -3,9 +3,9 @@
 
 /* The product's classes are written in src/ only. Specs, scripts and docs NAME classes (a test says
  * `material-surface-tokens` to prove it is private) and must never make Tailwind emit them. */
-@source not "../tests";
-@source not "../scripts";
-@source not "../docs";
+@source not '../tests';
+@source not '../scripts';
+@source not '../docs';
 
 /* Dark mode variant: driven by <html data-mode>, written at SSR from the lk_ui cookie.
  * "dark" is explicit; "auto" follows the OS through prefers-color-scheme. No JavaScript. */
