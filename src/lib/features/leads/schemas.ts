@@ -41,8 +41,10 @@ export const leadTemperatureSchema = CrmLeadDto.shape.temperature;
 export type LeadTemperature = z.output<typeof leadTemperatureSchema>;
 
 /** Go's lead profile enums: `''` is "not given" and is never offered as a choice. */
-type BusinessType = Exclude<NonNullable<CrmLeadDto['business_type']>, ''>;
-type MedicineSystem = Exclude<NonNullable<CrmLeadDto['medicine_system']>, ''>;
+export type BusinessType = Exclude<NonNullable<CrmLeadDto['business_type']>, ''>;
+export type MedicineSystem = Exclude<NonNullable<CrmLeadDto['medicine_system']>, ''>;
+export type OrderValue = Exclude<NonNullable<CrmLeadDto['order_value']>, ''>;
+export type BuyTimeline = Exclude<NonNullable<CrmLeadDto['buy_timeline']>, ''>;
 
 /** `GET /crm/leads` filters (cursor and page size travel in `CursorParams`). */
 export interface ListLeadsParams {

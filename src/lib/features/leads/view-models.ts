@@ -11,9 +11,13 @@ import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 import {
 	leadStageSchema,
 	leadTemperatureSchema,
+	type BusinessType,
+	type BuyTimeline,
 	type CallLogDto,
 	type CallOutcome,
 	type CrmLeadDto,
+	type MedicineSystem,
+	type OrderValue,
 	type LeadStage,
 	type LeadTemperature,
 	type ListLeadsParams,
@@ -81,25 +85,47 @@ export const TEMPERATURES = leadTemperatureSchema.options;
 
 // ── Profile labels (Go's enums) ─────────────────────────────────────
 
-export const BUSINESS_TYPE_LABEL: Record<string, string> = {
+export const BUSINESS_TYPE_LABEL: Readonly<Record<BusinessType, string>> = {
 	PCD: 'PCD',
 	ThirdParty: 'Third-party'
 };
-export const MEDICINE_SYSTEM_LABEL: Record<string, string> = {
+export const MEDICINE_SYSTEM_LABEL: Readonly<Record<MedicineSystem, string>> = {
 	Allopathic: 'Allopathic',
 	Ayurvedic: 'Ayurvedic'
 };
-export const ORDER_VALUE_LABEL: Record<string, string> = {
+const ORDER_VALUE_LABEL: Readonly<Record<OrderValue, string>> = {
 	Below5000: 'Below ₹5,000',
 	Upto25000: 'Up to ₹25,000',
 	Upto50000: 'Up to ₹50,000',
 	Above50000: 'Above ₹50,000'
 };
-export const BUY_TIMELINE_LABEL: Record<string, string> = {
+const BUY_TIMELINE_LABEL: Readonly<Record<BuyTimeline, string>> = {
 	WithinWeek: 'Within a week',
 	Within15Days: 'Within 15 days',
 	WithinMonth: 'Within a month'
 };
+
+/** A profile value in words; Go's `''` ("not given") or nothing is no value. */
+const labelOf = <K extends string>(labels: Readonly<Record<K, string>>, v: K | '' | undefined) =>
+	v ? labels[v] : undefined;
+
+/** The lead's profile facts in words, for the detail (each absent when not given). */
+export function profileLabels(lead: CrmLeadDto) {
+	return {
+		business: labelOf(BUSINESS_TYPE_LABEL, lead.business_type),
+		medicineSystem: labelOf(MEDICINE_SYSTEM_LABEL, lead.medicine_system),
+		orderValue: labelOf(ORDER_VALUE_LABEL, lead.order_value),
+		buyTimeline: labelOf(BUY_TIMELINE_LABEL, lead.buy_timeline)
+	};
+}
+
+/** A profile field's choices for the form: "Not given" (Go's `''`), then the labels the lead shows. */
+export const profileOptions = <K extends string>(
+	labels: Readonly<Record<K, string>>
+): Array<{ value: K | ''; label: string }> => [
+	{ value: '', label: 'Not given' },
+	...(Object.entries(labels) as Array<[K, string]>).map(([value, label]) => ({ value, label }))
+];
 
 // ── Display helpers ─────────────────────────────────────────────────
 

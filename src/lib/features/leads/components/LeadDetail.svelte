@@ -32,13 +32,10 @@
 	} from '../queries';
 	import type { CrmLeadDto, LeadTemperature } from '../schemas';
 	import {
-		BUSINESS_TYPE_LABEL,
-		BUY_TIMELINE_LABEL,
 		isTerminal,
 		locationLabel,
-		MEDICINE_SYSTEM_LABEL,
-		ORDER_VALUE_LABEL,
 		phoneLabel,
+		profileLabels,
 		stageStones,
 		STAGE_LABEL,
 		stageTargets,
@@ -89,14 +86,15 @@
 
 	function facts(lead: CrmLeadDto): DescriptionItem[] {
 		const yes = (v: boolean) => (v ? 'Yes' : 'No');
+		const profile = profileLabels(lead);
 		return [
 			{ label: 'Mobile', value: phoneLabel(lead.phone_e164) },
 			{ label: 'Place', value: locationLabel(lead) },
 			{ label: 'District', value: lead.district },
-			{ label: 'Business', value: BUSINESS_TYPE_LABEL[lead.business_type ?? ''] },
-			{ label: 'Medicine system', value: MEDICINE_SYSTEM_LABEL[lead.medicine_system ?? ''] },
-			{ label: 'Expected order', value: ORDER_VALUE_LABEL[lead.order_value ?? ''] },
-			{ label: 'Wants to buy', value: BUY_TIMELINE_LABEL[lead.buy_timeline ?? ''] },
+			{ label: 'Business', value: profile.business },
+			{ label: 'Medicine system', value: profile.medicineSystem },
+			{ label: 'Expected order', value: profile.orderValue },
+			{ label: 'Wants to buy', value: profile.buyTimeline },
 			{ label: 'Drug licence', value: yes(lead.has_drug_licence) },
 			{ label: 'GST', value: lead.has_gst ? (lead.gst_verified ? 'Yes, verified' : 'Yes') : 'No' },
 			{ label: 'Products', value: lead.product_ranges?.join(', ') },
