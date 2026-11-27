@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { plainTitle } from '#lib/utils/page-title.ts';
+	import { CompanySettingsPanel } from '#lib/features/company-settings/index.ts';
 	import {
 		TenantActionPanel,
 		SuspendDialog,
@@ -17,7 +18,14 @@
 
 <svelte:head><title>Settings · {plainTitle(tenant.display_name)} · LeadKart</title></svelte:head>
 
-<TenantActionPanel {tenant} onSuspend={suspendDialog.show} />
+<div class="stack stack-relaxed">
+	<TenantActionPanel {tenant} onSuspend={suspendDialog.show} />
+	<!-- the company's business rules: the same panel the company's own Settings shows, read only inside it -->
+	<section class="stack" aria-labelledby="business-rules-title">
+		<h2 id="business-rules-title" class="h5">Business rules</h2>
+		<CompanySettingsPanel />
+	</section>
+</div>
 
 <SuspendDialog
 	bind:open={suspendDialog.open}

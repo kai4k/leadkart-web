@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import NestedPageHeaders from '#lib/layouts/NestedPageHeaders.svelte';
-	import SectionNav from '#lib/layouts/SectionNav.svelte';
+	import SettingsFrame from '#lib/layouts/SettingsFrame.svelte';
 	import { page } from '$app/state';
 	import { Skeleton } from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
@@ -11,11 +10,8 @@
 	import { displayName } from '#lib/features/auth/view-models.ts';
 
 	/**
-	 * Account Settings layout — owns the shared chrome (header + sub-
-	 * route nav) for /settings/account/* sub-pages. Mirrors the
-	 * /settings/tenant/* pattern.
-	 *
-	 * TanStack Query handles fetch lifecycle — no manual load() call needed.
+	 * Account settings: the sections (profile, security, sessions) on the settings frame, like the company's
+	 * (`/settings/tenant`). TanStack Query handles the profile's fetch lifecycle: no manual load() call needed.
 	 */
 
 	let { children } = $props();
@@ -42,22 +38,19 @@
 	<title>Account · LeadKart</title>
 </svelte:head>
 
-<div class="stack stack-relaxed">
-	<PageHeader
-		title={profileData ? displayName(profileData) : $_('pages.account.title')}
-		description={profileData?.email}
-		{crumbs}
-	/>
-	<SectionNav items={tabs} label={$_('pages.account.sections')} />
+<PageHeader
+	title={profileData ? displayName(profileData) : $_('pages.account.title')}
+	description={profileData?.email}
+	{crumbs}
+/>
 
+<SettingsFrame items={tabs} label={$_('pages.account.sections')}>
 	<QueryState query={profileQuery} noun="account settings">
 		{#snippet skeleton()}
 			<Skeleton class="h-6 w-1/2" />
 			<Skeleton class="h-4 w-1/3" />
 			<Skeleton class="h-32 w-full rounded-md" />
 		{/snippet}
-		<NestedPageHeaders>
-			{@render children()}
-		</NestedPageHeaders>
+		{@render children()}
 	</QueryState>
-</div>
+</SettingsFrame>
