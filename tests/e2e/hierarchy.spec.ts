@@ -69,7 +69,11 @@ test.describe('Hierarchy: the lazy tree', () => {
 		await page.goto('/settings/users/hierarchy');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		const tree = page.getByTestId('org-tree');
-		await expect(tree.getByRole('button', { name: /Bina Boss/ })).toBeVisible();
+		// a row holds two buttons naming the member (the chevron "Show the reports of …" and the row itself): the
+		// row is anchored on its own slot, so the locator is one element under Playwright's strict mode
+		const row = (name: string) =>
+			tree.locator('[data-slot="list-row"]').filter({ hasText: name }).getByRole('button');
+		await expect(row('Bina Boss')).toBeVisible();
 		// nothing below the top is read until a member is expanded
 		expect(
 			(await listMockCalls()).some((c) => c.query.includes(`reports_to=${BOSS.membership_id}`))
@@ -77,9 +81,9 @@ test.describe('Hierarchy: the lazy tree', () => {
 		await expect(tree.getByText('Sana Shah')).toHaveCount(0);
 
 		await tree.getByRole('button', { name: /Show the reports of Bina Boss/ }).click();
-		await expect(tree.getByRole('button', { name: /Sana Shah/ })).toBeVisible();
+		await expect(row('Sana Shah')).toBeVisible();
 
-		await tree.getByRole('button', { name: /Sana Shah/ }).click();
+		await row('Sana Shah').click();
 		await expect(page.getByTestId('member-detail')).toBeVisible();
 		expect(new URL(page.url()).pathname).toBe('/settings/users/hierarchy');
 		expect(page.url()).not.toContain(REP.membership_id);

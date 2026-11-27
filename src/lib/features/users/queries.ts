@@ -78,6 +78,26 @@ export function membershipSearchQuery(
 	});
 }
 
+/** Members of `status` whose name, email, designation or department holds `q` (Go's directory search, one page of 20). */
+export function directorySearchQuery(
+	getQuery: () => string,
+	getStatus: () => UserStatusFilter = () => 'active'
+) {
+	return createQuery(() => {
+		const q = getQuery().trim();
+		const status = getStatus();
+		return {
+			// under `list(status)`: a status change re-reads it with the rest
+			queryKey: [...usersKeys.list(status), 'search', q] as const,
+			queryFn: async ({ signal }: { signal: AbortSignal }) =>
+				(await api.listUsersPage({ page_size: DIRECTORY_HITS }, signal, status, { q })).items,
+			enabled: searchReady(q),
+			staleTime: 30_000
+		};
+	});
+}
+const DIRECTORY_HITS = 20;
+
 const usersListOptions = (status: UserStatusFilter) => ({
 	queryKey: usersKeys.list(status),
 	queryFn: ({ signal }: { signal: AbortSignal }) => api.listAllUsers(status, signal)
