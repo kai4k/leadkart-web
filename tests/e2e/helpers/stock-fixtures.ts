@@ -1,7 +1,15 @@
 /**
- * Stock fixtures as Go answers them (generated `ProductDto`, `BatchDto`, `MovementDto`): realistic PCD pharma stock,
- * every required field present so the fixture contract accepts them. Shared by the e2e and a11y specs.
+ * Stock fixtures as Go answers them (generated `ProductDto`, `BatchDto`, `MovementDto`, through `fakeProduct` /
+ * `fakeBatch` / `fakeMovement`): the Paracip 500 record the Stock specs were written against (`tests/support/stock-pins`)
+ * with this suite's ids, every other field Go requires filled from the contract. Shared by the e2e and a11y specs.
  */
+import { fakeBatch, fakeMovement, fakeProduct, type Overrides } from '../../support/fake/index.ts';
+import { OPENING_STOCK, PARACIP_500, PCM_2211 } from '../../support/stock-pins.ts';
+import type {
+	BatchDto,
+	MovementDto,
+	ProductDto
+} from '../../../src/lib/api/generated/openapi-zod.ts';
 import { TEST_TENANT_ID } from './fake-jwt';
 
 export const stockId = (n: number) =>
@@ -19,81 +27,53 @@ export const STOCK_MANAGE = [
 	'identity.users.view'
 ];
 
-export function stockProduct(n: number, over: Record<string, unknown> = {}) {
-	return {
-		id: stockId(n),
-		tenant_id: TEST_TENANT_ID,
-		sku: `PCM-${500 + n}`,
-		name: 'Paracip 500',
-		dosage_form: 'Tablet',
-		pack_size: '10 x 10',
-		hsn_code: '30049099',
-		gst_rate_bps: 1200,
-		gst_rate_id: GST_12_ID,
-		gst_rate_label: '12%',
-		manufacturer: 'Zenith Remedies Pvt Ltd, Baddi',
-		generic_name: 'Paracetamol',
-		composition: 'Paracetamol IP 500 mg',
-		storage_condition: 'Store below 25 C, away from light',
-		is_active: true,
-		created_at: '2026-04-01T09:30:00+05:30',
-		updated_at: '2026-11-20T11:00:00+05:30',
-		product_category: 'Analgesic',
-		reorder_level: 2000,
-		expiry_alert_threshold_days: 90,
-		stock_on_hand: 6240,
-		stock_reserved: 240,
-		stock_available: 6000,
-		stock_unsellable: 0,
-		stock_quarantined: 0,
-		default_sale_rate_paise: 4500,
-		earliest_expiry: '2027-09-30T00:00:00+05:30',
-		...over
-	};
+const ONLY_NAMED = { include: [] };
+
+export function stockProduct(n: number, over: Overrides<typeof ProductDto> = {}) {
+	return fakeProduct(
+		{
+			...PARACIP_500,
+			id: stockId(n),
+			tenant_id: TEST_TENANT_ID,
+			sku: `PCM-${500 + n}`,
+			gst_rate_id: GST_12_ID,
+			...over
+		},
+		ONLY_NAMED
+	);
 }
 
-export function stockBatch(n: number, productN: number, over: Record<string, unknown> = {}) {
-	return {
-		id: stockId(n),
-		product_id: stockId(productN),
-		tenant_id: TEST_TENANT_ID,
-		batch_number: 'PCM-2211',
-		manufacture_date: '2026-03-01T00:00:00+05:30',
-		expiry_month: '2027-09',
-		expiry_date: '2027-09-30T00:00:00+05:30',
-		manufacturer_name: 'Zenith Remedies Pvt Ltd, Baddi',
-		manufacturing_licence_number: 'HP/MNB/2019/0457',
-		mrp_paise: 5200,
-		purchase_price_paise: 3100,
-		quantity_on_hand: 1240,
-		quantity_reserved: 40,
-		quantity_quarantined: 0,
-		quantity_available: 1200,
-		quantity_unsellable: 0,
-		sellable: true,
-		last_sellable_day: '2027-08-31',
-		past_printed_expiry: false,
-		version: 3,
-		created_at: '2026-04-02T10:00:00+05:30',
-		updated_at: '2026-11-18T10:00:00+05:30',
-		...over
-	};
+export function stockBatch(n: number, productN: number, over: Overrides<typeof BatchDto> = {}) {
+	return fakeBatch(
+		{
+			...PCM_2211,
+			id: stockId(n),
+			product_id: stockId(productN),
+			tenant_id: TEST_TENANT_ID,
+			...over
+		},
+		ONLY_NAMED
+	);
 }
 
-export function stockMovement(n: number, batchN: number, productN: number, over = {}) {
-	return {
-		id: stockId(n),
-		batch_id: stockId(batchN),
-		product_id: stockId(productN),
-		tenant_id: TEST_TENANT_ID,
-		type: 'inbound',
-		quantity: 1240,
-		quantity_on_hand_after: 1240,
-		reason: 'Opening stock',
-		actor_membership_id: ACTOR_ID,
-		occurred_at: '2026-04-02T10:00:00+05:30',
-		...over
-	};
+export function stockMovement(
+	n: number,
+	batchN: number,
+	productN: number,
+	over: Overrides<typeof MovementDto> = {}
+) {
+	return fakeMovement(
+		{
+			...OPENING_STOCK,
+			id: stockId(n),
+			batch_id: stockId(batchN),
+			product_id: stockId(productN),
+			tenant_id: TEST_TENANT_ID,
+			actor_membership_id: ACTOR_ID,
+			...over
+		},
+		ONLY_NAMED
+	);
 }
 
 export const EMPTY_STOCK_PAGE = { items: [], has_more: false };

@@ -22,8 +22,18 @@
  *
  * Every builder returns a body that parses with Go's GENERATED schema
  * (src/lib/api/generated; asserted in tests/unit/contract/fixture-contract.test.ts),
- * so the web's own schemas are exercised on bodies Go could really send.
+ * so the web's own schemas are exercised on bodies Go could really send. The DTO
+ * builders run through the generator (`tests/support/fake`): what they pin is what
+ * the specs read; any field Go requires beyond it is filled from the contract.
  */
+import type { z } from 'zod';
+import {
+	CapabilitiesDto as GoCapabilitiesDto,
+	SessionDto as GoSessionDto,
+	TenantDto as GoTenantDto,
+	UserDto as GoUserDto
+} from '../../../src/lib/api/generated/openapi-zod.ts';
+import { fake } from '../../support/fake/index.ts';
 
 export const TEST_TENANT_ID = '00000000-0000-4000-8000-000000000001';
 export const TEST_PERSON_ID = '00000000-0000-4000-8000-000000000a01';
@@ -164,9 +174,20 @@ export function fakeCapabilitiesResponse(overrides?: {
 	/** Only an impersonation session's own token carries it. */
 	impersonation?: { session_id: string; tenant_display_name: string };
 }) {
+	const membershipId = overrides?.membership_id ?? TEST_MEMBERSHIP_ID;
+	return {
+		...onContract(GoCapabilitiesDto, `capabilities:${membershipId}`),
+		...capabilityPins(overrides, membershipId)
+	};
+}
+
+function capabilityPins(
+	overrides: Parameters<typeof fakeCapabilitiesResponse>[0],
+	membershipId: string
+) {
 	return {
 		person_id: overrides?.person_id ?? TEST_PERSON_ID,
-		membership_id: overrides?.membership_id ?? TEST_MEMBERSHIP_ID,
+		membership_id: membershipId,
 		tenant_id: overrides?.tenant_id ?? TEST_TENANT_ID,
 		tenant_slug: overrides?.tenant_slug ?? TEST_TENANT_SLUG,
 		email: overrides?.email ?? 'test@example.com',
@@ -187,25 +208,19 @@ export function fakeCapabilitiesResponse(overrides?: {
 }
 
 /**
- * Canonical UserDto matching userDtoSchema (GET /v1/users/:membership_id).
+ * The generated record under what a builder pins: every field Go requires, from the contract (a field Go adds is
+ * filled here, never missing), then the builder's own values and the caller's overrides on top, exactly as before.
+ * Seeded by the record's kind and id, so a builder answers the same body in every runner and every test.
+ */
+function onContract<S extends z.ZodType>(schema: S, seed: string): z.output<S> {
+	return fake(schema, undefined, { seed });
+}
+
+/**
+ * Canonical UserDto (GET /v1/users/:membership_id), Go's generated type.
  * Go omits empty optional fields (omitzero), so left_at / reports_to are absent by default.
  */
-export interface UserDto {
-	membership_id: string;
-	person_id: string;
-	tenant_id: string;
-	email: string;
-	first_name: string;
-	last_name: string;
-	status: 'active' | 'inactive';
-	designation?: string;
-	department?: string;
-	status_message?: string;
-	joined_at: string;
-	left_at?: string;
-	reports_to?: string;
-	role_ids: string[];
-}
+export type UserDto = z.output<typeof GoUserDto>;
 
 /**
  * What Go does for an `omitzero` string: an empty value is ABSENT from the JSON, never `''`.
@@ -228,6 +243,7 @@ const USER_OMITZERO = [
 export function fakeUserDto(overrides?: Partial<UserDto>): UserDto {
 	return omitEmptyStrings(
 		{
+			...onContract(GoUserDto, `member:${overrides?.membership_id ?? TEST_MEMBERSHIP_ID}`),
 			membership_id: TEST_MEMBERSHIP_ID,
 			person_id: TEST_PERSON_ID,
 			tenant_id: TEST_TENANT_ID,
@@ -254,20 +270,12 @@ export function fakeCreateUserResponse(
 	return { ...fakeUserDto(overrides), person_existed: personExisted };
 }
 
-/**
- * Canonical SessionDto matching sessionDtoSchema.
- */
-export interface SessionDto {
-	family_id: string;
-	tenant_id: string;
-	device_label: string;
-	created_at: string;
-	last_used_at: string;
-	is_current: boolean;
-}
+/** Canonical SessionDto (GET /v1/auth/sessions), Go's generated type. */
+export type SessionDto = z.output<typeof GoSessionDto>;
 
 export function fakeSessionDto(overrides?: Partial<SessionDto>): SessionDto {
 	return {
+		...onContract(GoSessionDto, `session:${overrides?.family_id ?? TEST_FAMILY_ID}`),
 		family_id: TEST_FAMILY_ID,
 		tenant_id: TEST_TENANT_ID,
 		device_label: 'Test Browser',
@@ -278,43 +286,8 @@ export function fakeSessionDto(overrides?: Partial<SessionDto>): SessionDto {
 	};
 }
 
-/**
- * Canonical TenantDto — mirrors the shape the existing spec fixtures use
- * plus the fields the tenantDtoSchema requires for Zod parsing.
- */
-export interface TenantDto {
-	id: string;
-	slug: string;
-	legal_name: string;
-	display_name: string;
-	status: string;
-	created_at: string;
-	admin_address: {
-		street?: string;
-		city?: string;
-		district?: string;
-		state?: string;
-		state_code?: string;
-		pincode?: string;
-	};
-	password_policy: {
-		min_length: number;
-		require_uppercase: boolean;
-		require_lowercase: boolean;
-		require_digit: boolean;
-		require_symbol: boolean;
-		max_failed_attempts: number;
-		lockout_minutes: number;
-	};
-	gst_number?: string;
-	pan_number?: string;
-	drug_licence_number?: string;
-	admin_phone?: string;
-	locale?: string;
-	time_zone?: string;
-	date_format?: string;
-	currency?: string;
-}
+/** Canonical TenantDto (GET /v1/tenants/:id), Go's generated type. */
+export type TenantDto = z.output<typeof GoTenantDto>;
 
 const TENANT_OMITZERO = [
 	'gst_number',
@@ -345,6 +318,7 @@ export const DEFAULT_PASSWORD_POLICY: TenantDto['password_policy'] = {
 export function fakeTenantDto(overrides?: Partial<TenantDto>): TenantDto {
 	return omitEmptyStrings(
 		{
+			...onContract(GoTenantDto, `tenant:${overrides?.id ?? TEST_TENANT_ID}`),
 			id: TEST_TENANT_ID,
 			version: 0,
 			slug: TEST_TENANT_SLUG,
