@@ -6,6 +6,7 @@ import { get } from 'svelte/store';
 import { _ } from 'svelte-i18n';
 import { describe, expect, it } from 'vitest';
 import { homeSummary } from '../../../support/home-fixtures.ts';
+import { fakeHomeSummary } from '../../../support/fake/vitest.ts';
 import { meterWidgetOf } from '#lib/features/home/meter-widgets.ts';
 import { rowWidgetOf } from '#lib/features/home/row-widgets.ts';
 import {
@@ -167,6 +168,20 @@ describe('the keyed cards', () => {
 		const card = rowWidgetOf('approvals', data, t(), new Date(2026, 10, 24, 10, 42))!;
 		expect(card.footer?.note).toBe('Oldest: yesterday, 18:05');
 		expect(card.meta).toBe('2 for you');
+	});
+
+	it('reads a capped approvals count as "100+": Go counts to 100 and says when more wait (count_capped)', () => {
+		const now = new Date(2026, 10, 24, 10, 42);
+		const approvals = (over: { count: number; count_capped?: boolean }) =>
+			fakeHomeSummary({ kind: 'owner', widgets: { approvals: { ...over, items: [] } } }).widgets
+				.approvals;
+		expect(
+			rowWidgetOf('approvals', approvals({ count: 100, count_capped: true }), t(), now)!.meta
+		).toBe('100+ for you');
+		expect(rowWidgetOf('approvals', approvals({ count: 100 }), t(), now)!.meta).toBe('100 for you');
+		expect(
+			rowWidgetOf('approvals', approvals({ count: 7, count_capped: false }), t(), now)!.meta
+		).toBe('7 for you');
 	});
 
 	it('colours the ageing buckets: neutral to a month, amber past it, red past two', () => {

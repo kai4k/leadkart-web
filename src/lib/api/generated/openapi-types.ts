@@ -21213,7 +21213,7 @@ export interface components {
 			as_of: string;
 			company_name: string;
 			/**
-			 * @description The widest scope the caller's orders permissions grant; every widget is computed inside it.
+			 * @description The widest scope the caller's orders permissions grant. Every orders- and dispatch-fed widget is computed inside it; the stock alerts (company-wide), the agenda (the caller's own reminders), the approvals (the caller's approver queue) and the member count are not lead-scoped.
 			 * @enum {string}
 			 */
 			scope: 'own' | 'team' | 'all';
@@ -21269,7 +21269,7 @@ export interface components {
 						amount_paise: number;
 					}[];
 				};
-				/** @description Owner and office Homes. One station per app the caller may open; `vans` only with the dispatch permission; `orders_in_today` with the orders permission; a peek card per station that has one (`payments`, `dispatch`). */
+				/** @description Owner and office Homes. One station per app the caller may open; `vans` only with the dispatch permission; `orders_in_today` with the orders permission; a peek card per station that has one (`payments`, `dispatch`). The dispatch station, `vans` and the dispatch peek follow the caller's orders lead scope (the dispatch list's scope), like the orders-fed ones. */
 				campus?: {
 					stations: {
 						/** @enum {string} */
@@ -21328,7 +21328,7 @@ export interface components {
 						};
 					};
 				};
-				/** @description All four Homes. One row per kind the caller may see and that has something to do (`follow_ups_to_call`, `orders_to_pack`, `parcels_need_note` (consignment notes waiting to be sent), `overdue_to_collect`, `batch_expiring`, `permission_requests`, `late_deliveries`, `orders_wait_for_invoice`, `batches_held`, `invoices_to_raise`, `reminders_to_send`); `subject.items` is how many there are. `cheques_to_deposit` is never sent (Go has no deposit state). */
+				/** @description All four Homes. One row per kind the caller may see and that has something to do (`follow_ups_to_call`, `orders_to_pack`, `parcels_need_note` (consignment notes waiting to be sent), `overdue_to_collect`, `batch_expiring`, `permission_requests`, `late_deliveries`, `orders_wait_for_invoice`, `batches_held`, `invoices_to_raise`, `reminders_to_send`); `subject.items` is how many there are. `parcels_need_note` and `late_deliveries` are counted inside the caller's orders lead scope. `cheques_to_deposit` is never sent (Go has no deposit state). */
 				today?: {
 					items: components['schemas']['HomeRow'][];
 					/** Format: int64 */
@@ -21349,10 +21349,12 @@ export interface components {
 					/** Format: int64 */
 					customers_over_30: number;
 				};
-				/** @description Owner. Exactly the caller's approver queue (`GET /permission-requests?role=approver`): present when that queue lets the caller decide anything (Administrator rank and above for the whole company; a manager holding `identity.roles.approve` for the members who report to them; never an impersonation session), absent otherwise. `count` is that queue's length and `items` its longest-waiting five, oldest first, never the caller's own; `kind` is always `permission` (Go has no discount or write-off approvals). `oldest_at` is absent when none waits. The `permission_requests` row of `today` follows the same queue. */
+				/** @description Owner. Exactly the caller's approver queue (`GET /permission-requests?role=approver`): present when that queue lets the caller decide anything (Administrator rank and above for the whole company; a manager holding `identity.roles.approve` for the members who report to them; never an impersonation session), absent otherwise. `count` is that queue's length and `items` its longest-waiting five, oldest first, never the caller's own; `kind` is always `permission` (Go has no discount or write-off approvals). The Home reads only what it shows plus one bounded count, so its cost does not grow with the queue: `count` is the number of requests waiting for the caller (their own left out) counted up to 100, and when more wait than that `count_capped` is true and `count` is "at least" (show it as `100+`). A request the authority policy would refuse the caller (a member of a higher rank) is not removed from the count, only from `items`. `oldest_at` is absent when none waits. The `permission_requests` row of `today` follows the same queue. */
 				approvals?: {
 					/** Format: int64 */
 					count: number;
+					/** @description Present and true only when more requests wait than the Home reads (100); `count` is then a floor. */
+					count_capped?: boolean;
 					/** Format: date-time */
 					oldest_at?: string;
 					items: {
@@ -21422,7 +21424,7 @@ export interface components {
 				stock_alerts?: {
 					items: components['schemas']['HomeRow'][];
 				};
-				/** @description Office, `dispatch.consignment_notes.read`. Notes dispatched and not delivered, the earliest expected first, at most eight. */
+				/** @description Office, `dispatch.consignment_notes.read`. Notes dispatched and not delivered, the earliest expected first, at most eight, inside the caller's orders lead scope (the dispatch list's scope). */
 				on_the_road?: {
 					items: {
 						/** Format: uuid */

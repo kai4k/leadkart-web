@@ -693,7 +693,7 @@
 		},
 		"approvals": {
 			"title": "Approvals waiting",
-			"meta": "{count} for you",
+			"meta": "{capped, select, true {{count}+} other {{count}}} for you",
 			"empty": "Nothing is waiting for your approval.",
 			"oldest": "Oldest: {when}",
 			"review": "Review",

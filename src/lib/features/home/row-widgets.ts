@@ -75,7 +75,8 @@ const ROW_WIDGETS: Builders = {
 	}),
 	approvals: (d, t, now) => ({
 		title: t('home.approvals.title'),
-		meta: t('home.approvals.meta', { count: d.count }),
+		// Go counts the queue up to 100: past that `count` is a floor and `count_capped` says so ("100+")
+		meta: t('home.approvals.meta', { count: d.count, capped: String(d.count_capped === true) }),
 		rows: d.items.map((i) => approvalRow(i, t)),
 		empty: t('home.approvals.empty'),
 		footer: {

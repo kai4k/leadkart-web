@@ -1494,6 +1494,7 @@ export const HomeSummary = z
 				approvals: z
 					.object({
 						count: z.number().int(),
+						count_capped: z.boolean().optional(),
 						oldest_at: z.string().datetime({ offset: true }).optional(),
 						items: z
 							.array(
