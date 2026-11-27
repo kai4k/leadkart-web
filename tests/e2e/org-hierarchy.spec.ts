@@ -352,6 +352,7 @@ test.describe('Leaver handover', () => {
 						{
 							id: U(70),
 							tenant_id: TEST_TENANT_ID,
+							source: 'manual',
 							stage: 'new',
 							temperature: 'warm',
 							contact_name: 'Dr. Anand Clinic',
@@ -386,6 +387,7 @@ test.describe('Leaver handover', () => {
 	const LEAD = {
 		id: U(70),
 		tenant_id: TEST_TENANT_ID,
+		source: 'manual',
 		stage: 'converted',
 		temperature: 'warm',
 		contact_name: 'Dr. Anand Clinic',
