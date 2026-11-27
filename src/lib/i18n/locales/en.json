@@ -411,6 +411,7 @@
 			"role_hierarchy_cycle": "That reporting line would make a role report to itself, directly or through others.",
 			"role_hierarchy_self_reference": "A role can't report to itself.",
 			"role_hierarchy_edge_already_exists": "That reporting line already exists.",
+			"customer_query_too_broad": "That matches too many customers. Type more of the name.",
 			"invalid_email": "That email address is not valid. Check it and try again.",
 			"invalid_slug": "That address is not valid. Use 3 to 63 lowercase letters, digits and single dashes, starting and ending with a letter or digit.",
 			"email_already_taken": "That email address is already in use.",

@@ -56,6 +56,8 @@ export const listCreditNotesSchema = ListCreditNotesResponse;
 /** What the order and quotation lists filter by (Go: newest first; no search, no totals). Dates are `YYYY-MM-DD`. */
 interface ListRecordsParams {
 	customer_lead_id?: string;
+	/** The customer's name STARTS WITH this (LB-10: 3 to 100 characters; 400 `customer_query_too_broad` past 2,000 matches). */
+	customer?: string;
 	placed_from?: string;
 	placed_to?: string;
 }

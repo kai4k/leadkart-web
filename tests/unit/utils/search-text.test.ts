@@ -9,6 +9,11 @@ describe('serverSearchText: the text a Go list search takes (2 to 100 characters
 		expect(serverSearchText('   ')).toBeUndefined();
 	});
 
+	it('takes the shortest a route asks for: a customer search starts at three', () => {
+		expect(serverSearchText('gu', 3)).toBeUndefined();
+		expect(serverSearchText(' gup ', 3)).toBe('gup');
+	});
+
 	it('cuts at the longest Go takes, counting characters not bytes', () => {
 		expect(serverSearchText('a'.repeat(150))).toBe('a'.repeat(100));
 		expect([...serverSearchText('😀'.repeat(150))!]).toHaveLength(100);

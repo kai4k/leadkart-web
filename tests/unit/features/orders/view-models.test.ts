@@ -200,6 +200,14 @@ describe('the list query', () => {
 		});
 	});
 
+	it("sends the customer name typed as Go's `customer` (LB-10), for orders and quotations alike", () => {
+		expect(orderListParams({}, undefined, 'Gupta')).toEqual({ customer: 'Gupta' });
+		expect(quotationListParams({ status: 'draft' }, undefined, 'Gupta')).toEqual({
+			status: 'draft',
+			customer: 'Gupta'
+		});
+	});
+
 	it('reads a state that is no state, or a day that is no day, as absent', () => {
 		expect(orderListParams({ status: 'shipped', placed_from: 'yesterday' })).toEqual({});
 		expect(quotationListParams({ status: 'confirmed' })).toEqual({});

@@ -251,10 +251,15 @@ export interface RecordFilterValues {
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The Go query of the orders list. A value that is no state, or no day, is read as absent (a hand-edited link). */
-export function orderListParams(f: RecordFilterValues, customerLeadId?: string): ListOrdersParams {
+export function orderListParams(
+	f: RecordFilterValues,
+	customerLeadId?: string,
+	customer?: string
+): ListOrdersParams {
 	return clean({
 		status: orderStateSchema.safeParse(f.status).data,
 		customer_lead_id: customerLeadId,
+		customer,
 		placed_from: f.placed_from && DAY.test(f.placed_from) ? f.placed_from : undefined,
 		placed_to: f.placed_to && DAY.test(f.placed_to) ? f.placed_to : undefined
 	});
@@ -262,11 +267,13 @@ export function orderListParams(f: RecordFilterValues, customerLeadId?: string):
 
 export function quotationListParams(
 	f: RecordFilterValues,
-	customerLeadId?: string
+	customerLeadId?: string,
+	customer?: string
 ): ListQuotationsParams {
 	return clean({
 		status: quotationStateSchema.safeParse(f.status).data,
 		customer_lead_id: customerLeadId,
+		customer,
 		placed_from: f.placed_from && DAY.test(f.placed_from) ? f.placed_from : undefined,
 		placed_to: f.placed_to && DAY.test(f.placed_to) ? f.placed_to : undefined
 	});
