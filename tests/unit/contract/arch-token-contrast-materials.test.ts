@@ -163,7 +163,7 @@ describe('check-token-contrast: the legibility bound of a material (plan G3)', (
 			'bulk-bar',
 			'overlay',
 			'float',
-			'auth-card'
+			'glass-overlay'
 		]);
 		for (const l of MATERIAL_LAYERS as L[]) {
 			expect(l.backdrops.length, l.layer).toBeGreaterThan(0);
@@ -194,14 +194,27 @@ describe('Pebble World materials in the gate (Task 3)', () => {
 		expect(problems).toContain('never blurs');
 	});
 
-	it('the real milk layers are solid, the glass layers are not, and the auth card is large glass', () => {
+	// RW1-M13: the auth card is an opaque material-sheet now (its text on the wallpaper is the wall-* pairs); the
+	// large glass the layer proves is the one still in use: the ⌘K palette, notifications and the New menu.
+	it('the real milk layers are solid, the glass layers are not, and the overlays of the bar are large glass', () => {
 		type L = { layer: string; fill: string; solid?: boolean };
 		const layers = MATERIAL_LAYERS as L[];
 		for (const l of layers.filter((x) => x.fill === 'material-milk-fill'))
 			expect(l.solid, l.layer).toBe(true);
 		for (const l of layers.filter((x) => x.fill !== 'material-milk-fill'))
 			expect(l.solid, l.layer).toBeUndefined();
-		expect(layers.find((l) => l.layer === 'auth-card')!.fill).toBe('material-glass-fill');
+		expect(layers.find((l) => l.layer === 'glass-overlay')!.fill).toBe('material-glass-fill');
+		expect(layers.some((l) => l.layer === 'auth-card')).toBe(false);
+		// the glass layer is the one the overlays use, and the auth card is not glass
+		for (const file of [
+			'src/lib/components/ui/command/command-dialog.svelte',
+			'src/lib/layouts/BellButton.svelte',
+			'src/lib/layouts/NewMenu.svelte'
+		])
+			expect(readFileSync(file, 'utf8'), file).toContain('material-glass');
+		expect(readFileSync('src/lib/components/ui/AuthCard.svelte', 'utf8')).not.toContain(
+			'material-glass'
+		);
 	});
 
 	it('PEBBLE_TOP is the --pebble-top-mix of materials.css', () => {
