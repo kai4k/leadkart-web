@@ -32,6 +32,7 @@
 	import { createShellBottomSlot, setShellBottomSlot } from './shell-bottom-slot.svelte.ts';
 	import { appForPath, visibleApps } from '#lib/config/nav.ts';
 	import { session } from '#lib/features/auth/index.ts';
+	import { createScrollFocusStop } from '#lib/hooks/use-scroll-focus-stop.svelte.ts';
 
 	let { children, banner }: { children: Snippet; banner?: Snippet } = $props();
 
@@ -53,29 +54,7 @@
 	// numbers) does not. So the screen takes a tab stop only while it actually scrolls, and a person
 	// who has no controls to Tab to can still focus it and use the arrow keys. It watches itself and
 	// its children (the page, the banners, the footer): the content grows without the screen resizing.
-	let screen = $state<HTMLElement | null>(null);
-	let scrolls = $state(false);
-	$effect(() => {
-		const el = screen;
-		if (!el || typeof ResizeObserver === 'undefined') return;
-		const measure = () => {
-			scrolls = el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth;
-		};
-		const resize = new ResizeObserver(measure);
-		const watch = () => {
-			resize.disconnect();
-			resize.observe(el);
-			for (const child of el.children) resize.observe(child);
-			measure();
-		};
-		const children = new MutationObserver(watch);
-		children.observe(el, { childList: true });
-		watch();
-		return () => {
-			resize.disconnect();
-			children.disconnect();
-		};
-	});
+	const screenStop = createScrollFocusStop({ watchChildren: true });
 
 	// The Look and feel dialog is opened on demand (most sessions never open it): its code and the tiles' CSS
 	// load on the first ask; focus returns to what opened it when it closes.
@@ -95,12 +74,12 @@
 <div data-shell="desk">
 	<Topbar />
 
-	<!-- a scroll region is keyboard-reachable while it scrolls (see `scrolls`); the ring is inside its clip -->
+	<!-- a scroll region is keyboard-reachable while it scrolls (see `screenStop`); the ring is inside its clip -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div
-		bind:this={screen}
+		{@attach screenStop.attach}
 		data-shell="screen"
-		tabindex={scrolls ? 0 : undefined}
+		tabindex={screenStop.needed ? 0 : undefined}
 		class="focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset"
 	>
 		<!-- The context banners (acting in a tenant, impersonating): the first thing in the screen, not scrolled

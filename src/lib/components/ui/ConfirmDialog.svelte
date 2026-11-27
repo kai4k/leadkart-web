@@ -18,6 +18,7 @@
 	import { Icon, AlertTriangle, Info, AlertCircle } from '#lib/icons/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
 	import { untrack, type Snippet, type Component } from 'svelte';
+	import { createScrollFocusStop } from '#lib/hooks/use-scroll-focus-stop.svelte.ts';
 
 	/**
 	 * A confirmation on the `alert-dialog` primitive (role `alertdialog`): focus starts on Cancel, an outside press
@@ -56,27 +57,10 @@
 	}: Props = $props();
 
 	let cancelEl: HTMLElement | null = $state(null);
-	let bodyEl: HTMLElement | null = $state(null);
 	// The body scrolls when the dialog is capped at 90dvh. Text alone has nothing to tab to, so a keyboard user could not
 	// scroll it (axe `scrollable-region-focusable`): such a region is focusable itself, and named. A body with a field in
 	// it already has a focus stop inside.
-	let needsFocusStop = $state(false);
-	$effect(() => {
-		const el = bodyEl;
-		if (!el) return;
-		const measure = () => {
-			needsFocusStop =
-				el.scrollHeight > el.clientHeight &&
-				!el.querySelector(
-					'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
-				);
-		};
-		measure();
-		if (typeof ResizeObserver === 'undefined') return;
-		const observer = new ResizeObserver(measure);
-		observer.observe(el);
-		return () => observer.disconnect();
-	});
+	const bodyStop = createScrollFocusStop({ unlessFocusable: true });
 	// the least destructive action takes focus when the dialog opens (alert-dialog semantics, every variant)
 	function focusCancel(e: Event) {
 		e.preventDefault();
@@ -140,11 +124,11 @@
 		{#if body}
 			<!-- p-1 / -m-1: the scroll region would clip the focus ring of a full-width field; the padding is the ring's room -->
 			<div
-				bind:this={bodyEl}
+				{@attach bodyStop.attach}
 				class="stack stack-relaxed -m-1 min-h-0 flex-1 overflow-y-auto p-1 focus-visible:ring-2 focus-visible:ring-ring"
-				tabindex={needsFocusStop ? 0 : undefined}
-				role={needsFocusStop ? 'region' : undefined}
-				aria-label={needsFocusStop ? title : undefined}
+				tabindex={bodyStop.needed ? 0 : undefined}
+				role={bodyStop.needed ? 'region' : undefined}
+				aria-label={bodyStop.needed ? title : undefined}
 			>
 				{@render body()}
 			</div>

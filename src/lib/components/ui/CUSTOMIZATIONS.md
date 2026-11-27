@@ -117,6 +117,9 @@ English defaults ("Previous", "Select a month", pagination labels) are overridde
   (3:1 on the popover, gated). The fill alone (`--muted` on `--popover`) is ~1.35:1.
 - `table/table-row.svelte`: hover is the opaque `--row-hover` (half way between card and muted); a
   selected row (`data-[state=selected]`) is `--muted` with a 3px start-edge `--ring` bar (mirrored in RTL).
+- `table/table.svelte`: a table wider than its pane scrolls sideways in its container, so the container is a tab
+  stop of its own, a `region` named by the `label` prop, while and only while it scrolls (`createScrollFocusStop`,
+  `#lib/hooks/use-scroll-focus-stop.svelte.ts`; axe `scrollable-region-focusable`, WCAG 2.1.1). The ring is inset.
 
 ## Display family (Task 5)
 

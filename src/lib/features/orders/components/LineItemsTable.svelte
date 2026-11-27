@@ -9,7 +9,7 @@
 	let { items, caption, totals }: { items: LineItem[]; caption: string; totals: Totals } = $props();
 </script>
 
-<Table.Root data-testid="line-items">
+<Table.Root data-testid="line-items" label={caption}>
 	<Table.Caption class="sr-only">{caption}</Table.Caption>
 	<Table.Header>
 		<Table.Row>
