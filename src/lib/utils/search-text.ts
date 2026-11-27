@@ -1,5 +1,5 @@
 /** The shortest and longest text a Go list search takes (`?q=`: 400 `search_query_too_short` / `_too_long` outside it). */
-export const SEARCH_MIN = 2;
+const SEARCH_MIN = 2;
 export const SEARCH_MAX = 100;
 
 /**

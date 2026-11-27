@@ -143,7 +143,7 @@ test.describe('Tenant settings — negative', () => {
 				method: 'PATCH',
 				path: `/api/v1/tenants/${TEST_TENANT_ID}/profile`,
 				status: 409,
-				body: { error: 'tenant_version_conflict', current_version: TENANT.version + 2 }
+				body: { error: 'tenant_version_conflict', current_version: 5 }
 			}
 		]);
 		await page.goto('/settings/tenant/profile');
