@@ -36,6 +36,12 @@ touch `components.json`, `src/app.css` or `package.json` of this repo.
   re-applies `scripts/shadcn/overrides/{dialog,sheet}.svelte.tpl` (stored copies, a test keeps them equal to the
   committed files) whenever its output lacks the busy veto or either marker, and says so. Change the root here, then
   copy it to `overrides/`.
+- `dialog/dialog.svelte`, `sheet/sheet.svelte`, `alert-dialog/alert-dialog.svelte` (the roots) call
+  `provideModalLayer(() => open)` (`ui/modal-layer.svelte.ts`), and their `*-portal.svelte` wrappers key bits-ui's
+  Portal on its opening count. Every modal sits on `--z-modal`, so document order decides who covers whom; bits-ui's
+  Portal takes its place at the end of `<body>` when it MOUNTS, so a page-level dialog mounted with the page sat
+  under a sheet opened later (the reason dialog under the company sheet). Keyed, each opening mounts a fresh place
+  at the end of `<body>`: open order is stacking order. A close keeps the place, so the exit animation plays.
 - `dialog/dialog-body.svelte`, `sheet/sheet-body.svelte`: LeadKart additions (scrolling body).
   Dialog body `px-5 py-5`; sheet body `flex-1 overflow-y-auto px-6 py-4`.
 - `dialog/dialog-content.svelte`: scrolling layout (`flex max-h-[90vh] flex-col gap-0 overflow-hidden
