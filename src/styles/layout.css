@@ -129,6 +129,10 @@
 	.form-footer[data-stack='none'][data-align='between'] {
 		justify-content: space-between;
 	}
+	/* a lone action holds the end edge, as the main action does beside a secondary one (no empty spacer) */
+	.form-footer[data-stack='none'][data-align='between'] > :only-child {
+		margin-inline-start: auto;
+	}
 
 	/* ═══ Visually hidden — screen-reader only ═══ */
 	.sr-only {

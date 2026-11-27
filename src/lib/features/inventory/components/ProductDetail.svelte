@@ -5,7 +5,7 @@
 	 * carries what the caller may do: add a batch, edit, make inactive or active again (a medicine is never deleted).
 	 * What the caller may do comes from their permissions; Go decides every write.
 	 */
-	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { Badge, Button, ConfirmDialog, DescriptionList, Tabs } from '#lib/components/ui/index.ts';
 	import { Icon, Plus } from '#lib/icons/index.ts';
@@ -79,62 +79,53 @@
 <QueryState query={detail} noun="medicine" notFound="This medicine is no longer available to you.">
 	{#snippet children(product)}
 		{@const status = productStatus(product, new Date())}
-		<div class="flex min-h-full flex-col" data-testid="product-detail">
-			<div class="flex flex-1 flex-col gap-4 p-4">
-				<header class="flex items-start gap-3">
-					<div class="min-w-0 flex-1">
-						<h2 class="h5 truncate" data-testid="product-title">{product.name}</h2>
-						<p class="text-muted-foreground text-meta">
-							{product.sku} · {product.dosage_form} · {product.pack_size}
-						</p>
-					</div>
-					<Badge variant={status.variant}>{status.label}</Badge>
-				</header>
+		<DetailPane
+			testId="product-detail"
+			footer={canEdit || (canStock && product.is_active) ? productActions : undefined}
+		>
+			{#snippet title()}<span data-testid="product-title">{product.name}</span>{/snippet}
+			{#snippet meta()}<p>{product.sku} · {product.dosage_form} · {product.pack_size}</p>{/snippet}
+			{#snippet badge()}<Badge variant={status.variant}>{status.label}</Badge>{/snippet}
 
-				<DescriptionList cols={3} items={stockFigures(product)} />
-				<DescriptionList items={facts(product)} />
+			<DescriptionList cols={3} items={stockFigures(product)} />
+			<DescriptionList items={facts(product)} />
 
-				<Tabs.Root value={section} onValueChange={(v) => (section = v as Section)}>
-					<Tabs.List aria-label="Batches and stock ledger">
-						<Tabs.Trigger value="fefo">Sell first</Tabs.Trigger>
-						<Tabs.Trigger value="all">All batches</Tabs.Trigger>
-						{#if canReadStock}<Tabs.Trigger value="ledger">Ledger</Tabs.Trigger>{/if}
-					</Tabs.List>
-				</Tabs.Root>
+			<Tabs.Root value={section} onValueChange={(v) => (section = v as Section)}>
+				<Tabs.List aria-label="Batches and stock ledger">
+					<Tabs.Trigger value="fefo">Sell first</Tabs.Trigger>
+					<Tabs.Trigger value="all">All batches</Tabs.Trigger>
+					{#if canReadStock}<Tabs.Trigger value="ledger">Ledger</Tabs.Trigger>{/if}
+				</Tabs.List>
+			</Tabs.Root>
 
-				{#if section === 'ledger'}
-					<LedgerTable list={ledger} showBatch caption="Stock ledger of this medicine" />
-				{:else}
-					<BatchesSection {product} mode={section} canManage={canStock} />
+			{#if section === 'ledger'}
+				<LedgerTable list={ledger} showBatch caption="Stock ledger of this medicine" />
+			{:else}
+				<BatchesSection {product} mode={section} canManage={canStock} />
+			{/if}
+		</DetailPane>
+
+		{#snippet productActions()}
+			{#if canEdit && product.is_active}
+				<Button variant="ghost" onclick={() => deactivateDialog.show()}>Make inactive</Button>
+			{:else if canEdit}
+				<Button
+					variant="ghost"
+					loading={reactivate.isPending}
+					onclick={() => reactivate.mutate({ id })}>Make active again</Button
+				>
+			{/if}
+			<div class="flex items-center gap-2">
+				{#if canEdit}
+					<Button variant="secondary" onclick={() => edit.show()}>Edit</Button>
+				{/if}
+				{#if canStock && product.is_active}
+					<Button onclick={() => addBatch.show()}>
+						<Icon icon={Plus} size="xs" /> Add batch
+					</Button>
 				{/if}
 			</div>
-
-			{#if canEdit || canStock}
-				<div class="bg-card border-border sticky bottom-0 border-t px-4 py-3">
-					<ActionFooter align="between" stack="none">
-						{#if canEdit && product.is_active}
-							<Button variant="ghost" onclick={() => deactivateDialog.show()}>Make inactive</Button>
-						{:else if canEdit}
-							<Button
-								variant="ghost"
-								loading={reactivate.isPending}
-								onclick={() => reactivate.mutate({ id })}>Make active again</Button
-							>
-						{:else}<span></span>{/if}
-						<div class="flex items-center gap-2">
-							{#if canEdit}
-								<Button variant="secondary" onclick={() => edit.show()}>Edit</Button>
-							{/if}
-							{#if canStock && product.is_active}
-								<Button onclick={() => addBatch.show()}>
-									<Icon icon={Plus} size="xs" /> Add batch
-								</Button>
-							{/if}
-						</div>
-					</ActionFooter>
-				</div>
-			{/if}
-		</div>
+		{/snippet}
 
 		<ProductEditSheet bind:open={edit.open} onOpenChange={edit.onOpenChange} {product} />
 		<AddBatchSheet bind:open={addBatch.open} onOpenChange={addBatch.onOpenChange} {product} />

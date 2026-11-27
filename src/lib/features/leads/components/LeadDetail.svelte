@@ -5,7 +5,7 @@
 	 * happened. The footer carries the lead's actions; the one primary is "Log call".
 	 */
 	import { resolve } from '$app/paths';
-	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
@@ -141,99 +141,96 @@
 
 <QueryState query={detail} noun="lead" notFound="This lead is no longer available to you.">
 	{#snippet children(lead)}
-		<div class="flex min-h-full flex-col" data-testid="lead-detail">
-			<div class="flex flex-1 flex-col gap-4 p-4">
-				<header class="flex items-start gap-3">
+		<DetailPane
+			testId="lead-detail"
+			footer={canManage && !isTerminal(lead.stage) ? leadActions : undefined}
+		>
+			{#snippet title()}<span data-testid="lead-name">{lead.contact_name}</span>{/snippet}
+			{#snippet meta()}
+				<p>
+					{phoneLabel(lead.phone_e164)}{locationLabel(lead) ? ` · ${locationLabel(lead)}` : ''}
+				</p>
+			{/snippet}
+			{#snippet badge()}
+				<Badge variant={stageVariant(lead.stage)}>{STAGE_LABEL[lead.stage]}</Badge>
+				{#if canManage}
+					<Button variant="ghost" size="sm" onclick={() => (edit = true)}>
+						<Icon icon={Edit} size="xs" /> Edit
+					</Button>
+				{/if}
+			{/snippet}
+
+			<Stepper.Root
+				variant="stones"
+				ariaLabel="Lead stage"
+				onselect={canManage && !isTerminal(lead.stage) ? (key) => pick(lead, key) : undefined}
+			>
+				{#each stageStones(lead.stage) as stone, i (stone.key)}
+					<Stepper.Step
+						index={i + 1}
+						label={stone.label}
+						state={stone.state}
+						stepKey={stone.key}
+						last={i === stageStones(lead.stage).length - 1}
+					/>
+				{/each}
+			</Stepper.Root>
+
+			<div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+				<div class="flex items-end gap-2">
 					<div class="min-w-0 flex-1">
-						<h2 class="h5 truncate" data-testid="lead-name">{lead.contact_name}</h2>
-						<p class="text-muted-foreground text-meta">
-							{phoneLabel(lead.phone_e164)}{locationLabel(lead) ? ` · ${locationLabel(lead)}` : ''}
+						<p class="caption text-muted-foreground">Owner</p>
+						<p class="truncate text-sm font-medium" data-testid="lead-owner">
+							{lead.assignee_membership_id
+								? attributionName(owner.data ?? new Map(), lead.assignee_membership_id)
+								: 'Unassigned'}
 						</p>
 					</div>
-					<Badge variant={stageVariant(lead.stage)}>{STAGE_LABEL[lead.stage]}</Badge>
-					{#if canManage}
-						<Button variant="ghost" size="sm" onclick={() => (edit = true)}>
-							<Icon icon={Edit} size="xs" /> Edit
+					{#if canAssign}
+						<Button variant="secondary" size="sm" onclick={() => (reassign = true)}>
+							<Icon icon={UserCheck} size="xs" />
+							{lead.assignee_membership_id ? 'Reassign' : 'Assign'}
 						</Button>
 					{/if}
-				</header>
-
-				<Stepper.Root
-					variant="stones"
-					ariaLabel="Lead stage"
-					onselect={canManage && !isTerminal(lead.stage) ? (key) => pick(lead, key) : undefined}
-				>
-					{#each stageStones(lead.stage) as stone, i (stone.key)}
-						<Stepper.Step
-							index={i + 1}
-							label={stone.label}
-							state={stone.state}
-							stepKey={stone.key}
-							last={i === stageStones(lead.stage).length - 1}
-						/>
-					{/each}
-				</Stepper.Root>
-
-				<div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
-					<div class="flex items-end gap-2">
-						<div class="min-w-0 flex-1">
-							<p class="caption text-muted-foreground">Owner</p>
-							<p class="truncate text-sm font-medium" data-testid="lead-owner">
-								{lead.assignee_membership_id
-									? attributionName(owner.data ?? new Map(), lead.assignee_membership_id)
-									: 'Unassigned'}
-							</p>
-						</div>
-						{#if canAssign}
-							<Button variant="secondary" size="sm" onclick={() => (reassign = true)}>
-								<Icon icon={UserCheck} size="xs" />
-								{lead.assignee_membership_id ? 'Reassign' : 'Assign'}
-							</Button>
-						{/if}
-					</div>
-					{#if canManage && !isTerminal(lead.stage)}
-						<Select
-							label="Temperature"
-							value={lead.temperature}
-							options={TEMPERATURES.map((t) => ({ value: t, label: TEMPERATURE_LABEL[t] }))}
-							disabled={temperature.isPending}
-							onchange={(e) =>
-								temperature.mutate({
-									id: lead.id,
-									temperature: e.currentTarget.value as LeadTemperature
-								})}
-						/>
-					{:else}
-						<div>
-							<p class="caption text-muted-foreground">Temperature</p>
-							<p class="text-sm font-medium">{TEMPERATURE_LABEL[lead.temperature]}</p>
-						</div>
-					{/if}
 				</div>
-
-				<DescriptionList items={facts(lead)} />
-				<LinkedRecords label="Related records" items={related(lead)} />
-
-				<LeadActivity
-					leadId={lead.id}
-					{canManage}
-					canLogCall={canManage && !isTerminal(lead.stage)}
-					onLogCall={() => (logCall = true)}
-					onSetReminder={() => (reminder = true)}
-				/>
+				{#if canManage && !isTerminal(lead.stage)}
+					<Select
+						label="Temperature"
+						value={lead.temperature}
+						options={TEMPERATURES.map((t) => ({ value: t, label: TEMPERATURE_LABEL[t] }))}
+						disabled={temperature.isPending}
+						onchange={(e) =>
+							temperature.mutate({
+								id: lead.id,
+								temperature: e.currentTarget.value as LeadTemperature
+							})}
+					/>
+				{:else}
+					<div>
+						<p class="caption text-muted-foreground">Temperature</p>
+						<p class="text-sm font-medium">{TEMPERATURE_LABEL[lead.temperature]}</p>
+					</div>
+				{/if}
 			</div>
 
-			{#if canManage && !isTerminal(lead.stage)}
-				<div class="bg-card border-border sticky bottom-0 border-t px-4 py-3">
-					<ActionFooter align="between" stack="none">
-						<Button variant="ghost" onclick={() => (losing = true)}>Mark lost</Button>
-						<Button onclick={() => (logCall = true)}>
-							<Icon icon={Phone} size="sm" /> Log call
-						</Button>
-					</ActionFooter>
-				</div>
-			{/if}
-		</div>
+			<DescriptionList items={facts(lead)} />
+			<LinkedRecords label="Related records" items={related(lead)} />
+
+			<LeadActivity
+				leadId={lead.id}
+				{canManage}
+				canLogCall={canManage && !isTerminal(lead.stage)}
+				onLogCall={() => (logCall = true)}
+				onSetReminder={() => (reminder = true)}
+			/>
+		</DetailPane>
+
+		{#snippet leadActions()}
+			<Button variant="ghost" onclick={() => (losing = true)}>Mark lost</Button>
+			<Button onclick={() => (logCall = true)}>
+				<Icon icon={Phone} size="sm" /> Log call
+			</Button>
+		{/snippet}
 
 		<LogCallDialog leadId={lead.id} bind:open={logCall} onOpenChange={(o) => (logCall = o)} />
 		<ReminderDialog leadId={lead.id} bind:open={reminder} onOpenChange={(o) => (reminder = o)} />

@@ -90,6 +90,14 @@ describe('ReportingHistory', () => {
 		expect(text).toContain('By LeadKart support');
 	});
 
+	it("adds no outer margin of its own: the caller's gap spaces it (RW3-M11)", () => {
+		h.history = { items: [], has_more: false };
+		h.names = undefined;
+		open();
+		const card = target.firstElementChild as HTMLElement;
+		expect(card.className).not.toMatch(/(^|\s)m[tbsey]?-\d/);
+	});
+
 	it('a member whose line never changed gets a plain empty state', () => {
 		h.history = { items: [], has_more: false };
 		h.names = undefined;

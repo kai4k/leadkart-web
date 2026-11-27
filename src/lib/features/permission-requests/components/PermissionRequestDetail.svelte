@@ -5,7 +5,7 @@
 	 * may deny it, and `can_approve` rides on the approver queue's copy. The browser holds no permission or rank rule.
 	 * Approve takes an optional note, Deny a required reason; Go's refusal of either is said on the field it names.
 	 */
-	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { FormDialog, TextareaField } from '#lib/components/form/index.ts';
 	import { Badge, Button, ConfirmDialog, DescriptionList } from '#lib/components/ui/index.ts';
@@ -97,36 +97,26 @@
 		{@const state = permissionRequestState(req.state)}
 		{@const decision = decisionControls(req, callerMembershipId, queueItem.data)}
 		{@const mayCancel = canCancel(req, callerMembershipId)}
-		<div class="flex min-h-full flex-col" data-testid="permission-request-detail">
-			<div class="flex flex-1 flex-col gap-4 p-4">
-				<header class="flex items-start gap-3">
-					<div class="min-w-0 flex-1">
-						<h2 class="h5 truncate font-mono">{req.permission}</h2>
-						<p class="text-muted-foreground text-meta">
-							Asked for {daysOrIndefinite(req.duration_days)}
-						</p>
-					</div>
-					<Badge variant={state.variant}>{state.label}</Badge>
-				</header>
-				<DescriptionList items={facts(req)} />
-			</div>
+		<DetailPane
+			testId="permission-request-detail"
+			footer={decision.canDeny || mayCancel ? requestActions : undefined}
+		>
+			{#snippet title()}<span class="font-mono">{req.permission}</span>{/snippet}
+			{#snippet meta()}<p>Asked for {daysOrIndefinite(req.duration_days)}</p>{/snippet}
+			{#snippet badge()}<Badge variant={state.variant}>{state.label}</Badge>{/snippet}
+			<DescriptionList items={facts(req)} />
+		</DetailPane>
 
-			{#if decision.canDeny || mayCancel}
-				<div class="bg-card border-border sticky bottom-0 border-t px-4 py-3">
-					<ActionFooter align="between" stack="none">
-						{#if mayCancel}
-							<Button variant="ghost" onclick={() => cancelDialog.show()}>Cancel request</Button>
-							<span></span>
-						{:else}
-							<Button variant="destructive" onclick={() => denyDialog.show()}>Deny</Button>
-							{#if decision.canApprove}
-								<Button onclick={() => approveDialog.show()}>Approve</Button>
-							{/if}
-						{/if}
-					</ActionFooter>
-				</div>
+		{#snippet requestActions()}
+			{#if mayCancel}
+				<Button variant="ghost" onclick={() => cancelDialog.show()}>Cancel request</Button>
+			{:else}
+				<Button variant="destructive" onclick={() => denyDialog.show()}>Deny</Button>
+				{#if decision.canApprove}
+					<Button onclick={() => approveDialog.show()}>Approve</Button>
+				{/if}
 			{/if}
-		</div>
+		{/snippet}
 
 		<FormDialog
 			bind:open={approveDialog.open}

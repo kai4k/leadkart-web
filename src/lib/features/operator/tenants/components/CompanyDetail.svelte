@@ -6,7 +6,7 @@
 	 * reason there too, and the BFF sends it only from the scope cookie). LeadKart's own company is never
 	 * impersonated and its lifecycle is locked.
 	 */
-	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import {
 		Badge,
 		Button,
@@ -51,21 +51,17 @@
 	]);
 </script>
 
-<div class="flex min-h-full flex-col" data-testid="company-detail">
-	<div class="flex flex-1 flex-col gap-4 p-4">
-		<header class="flex items-start gap-3">
-			<div class="min-w-0 flex-1">
-				<h2 class="h5 truncate">{company.display_name}</h2>
-				<p class="text-muted-foreground text-meta truncate">{company.legal_name}</p>
-			</div>
-			{#if platform}<Badge variant="brand">Platform</Badge>{/if}
-			<Badge variant={status.variant}>{status.label}</Badge>
-		</header>
-		<DescriptionList items={facts} />
-	</div>
+<DetailPane testId="company-detail">
+	{#snippet title()}{company.display_name}{/snippet}
+	{#snippet meta()}<p class="truncate">{company.legal_name}</p>{/snippet}
+	{#snippet badge()}
+		{#if platform}<Badge variant="brand">Platform</Badge>{/if}
+		<Badge variant={status.variant}>{status.label}</Badge>
+	{/snippet}
+	<DescriptionList items={facts} />
 
-	<div class="bg-card border-border sticky bottom-0 border-t px-4 py-3">
-		<ActionFooter align="between" stack="none">
+	{#snippet footer()}
+		{#if (mayChange && !platform) || canImpersonate}
 			<span class="flex flex-wrap gap-2">
 				{#if mayChange && !platform}
 					<Button variant="ghost" onclick={() => enter.start(company, 'operator/scope/settings')}>
@@ -82,7 +78,7 @@
 					</Button>
 				{/if}
 			</span>
-			<Button loading={opening} onclick={() => enter.start(company)}>Open company</Button>
-		</ActionFooter>
-	</div>
-</div>
+		{/if}
+		<Button loading={opening} onclick={() => enter.start(company)}>Open company</Button>
+	{/snippet}
+</DetailPane>

@@ -36,7 +36,7 @@
 	}
 </script>
 
-<Card.Root padding="md" class="mt-4">
+<Card.Root padding="md">
 	<Card.Header>
 		<Card.Title>Reporting history</Card.Title>
 		<Card.Description>Every change of who this member reports to.</Card.Description>

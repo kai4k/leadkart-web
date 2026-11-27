@@ -8,14 +8,13 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import { IdChip } from '#lib/components/data/index.ts';
-	import { QueryState } from '#lib/components/feedback/index.ts';
-	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import { ChangedElsewhere, QueryState } from '#lib/components/feedback/index.ts';
 	import { Select } from '#lib/components/form/index.ts';
-	import { Alert, Badge, Button, Card, Skeleton, Tabs } from '#lib/components/ui/index.ts';
+	import DetailPane, { detailSkeleton } from '#lib/components/layout/DetailPane.svelte';
+	import { Alert, Badge, Button, Card, Tabs } from '#lib/components/ui/index.ts';
 	import { describeError } from '#lib/api/errors.ts';
 	import { isBelowAdminTier, session } from '#lib/features/auth/index.ts';
-	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { useUrlTab } from '#lib/hooks/index.ts';
+	import { createDraft, useUrlTab } from '#lib/hooks/index.ts';
 	import {
 		reactivateRoleMutation,
 		replaceRolePermissionsMutation,
@@ -36,36 +35,27 @@
 	import DeactivateRoleDialog from './DeactivateRoleDialog.svelte';
 	import PermissionList from './PermissionList.svelte';
 	import PermissionTree from './PermissionTree.svelte';
-	import RolePropertiesCard from './RolePropertiesCard.svelte';
+	import RolePropertiesCard, { type RoleProperties } from './RolePropertiesCard.svelte';
 	import RoleReadOnly from './RoleReadOnly.svelte';
 	import ScopeSummary from './ScopeSummary.svelte';
 
-	let { roleId: roleIdProp }: { roleId: string } = $props();
-	// Derived, so a new `roleId` prop with the same id (every load re-run) is not a change of role: the effects
-	// below that clear the banner and detach the mutations run only when the id itself changes.
-	const roleId = $derived(roleIdProp);
+	// The Roles app keys the pane by role (`{#key id}`): another role is another pane, with its own banner and
+	// mutations, so nothing here follows a change of id.
+	let { roleId }: { roleId: string } = $props();
 
 	const TABS = ['overview', 'permissions'] as const;
 	const urlTab = useUrlTab('overview', TABS);
 
-	let selectedPerms = $state<string[]>([]);
 	let error = $state<string | null>(null);
 	let saved = $state(false);
 	let deactivating = $state(false);
 
-	// The banner belongs to the role on screen: navigating to another role clears it.
-	$effect.pre(() => {
-		void roleId;
-		error = null;
-		saved = false;
-	});
-	// The pane stays mounted across role ids. When the role changes the mutations are reset (below), so a save of
-	// the role the user left reports through the global toast, not a banner for the wrong role; the callbacks here
-	// only ever run for the role on screen.
-	function bannerFor(fallback: string) {
+	/** The pane's one banner; `done` runs after a save landed (its draft shows the saved role again). */
+	function bannerFor(fallback: string, done?: () => void) {
 		return {
 			onSuccess: () => {
 				saved = true;
+				done?.();
 			},
 			onError: (err: unknown) => {
 				error = describeError(err, {
@@ -92,13 +82,6 @@
 	const replacePermsMutation = replaceRolePermissionsMutation();
 	const parentMutation = setRoleParentMutation();
 	const reactivateMutation = reactivateRoleMutation();
-	useResetOnChange(
-		() => roleId,
-		updateMutation,
-		replacePermsMutation,
-		parentMutation,
-		reactivateMutation
-	);
 	const isMutating = $derived(
 		updateMutation.isPending || replacePermsMutation.isPending || parentMutation.isPending
 	);
@@ -111,12 +94,25 @@
 			(r) => r.id !== roleId && !r.is_system_default && !r.is_super_admin
 		)
 	);
-	let selectedParent = $state('');
-	$effect(() => {
-		if (role) selectedParent = role.parent_role_id ?? '';
-	});
-
-	const parentDirty = $derived(role !== null && selectedParent !== (role.parent_role_id ?? ''));
+	// The edits are drafts apart from the role Go sent: a refetch (window focus, an invalidation) never overwrites
+	// them, and a role saved elsewhere meanwhile is said (`ChangedElsewhere`), not silently taken.
+	const parent = createDraft(() => role?.parent_role_id ?? '');
+	const perms = createDraft(
+		() => role?.permissions ?? [],
+		(a, b) => a.length === b.length && a.every((p) => b.includes(p))
+	);
+	const properties = createDraft<RoleProperties>(() => ({
+		name: role?.name ?? '',
+		hierarchy_level: role?.hierarchy_level ?? null
+	}));
+	const changedElsewhere = $derived(
+		parent.changedElsewhere || perms.changedElsewhere || properties.changedElsewhere
+	);
+	function showSaved() {
+		parent.reset();
+		perms.reset();
+		properties.reset();
+	}
 
 	function saveParent() {
 		if (!role || !canUpdate) return;
@@ -124,14 +120,10 @@
 		saved = false;
 
 		parentMutation.mutate(
-			{ id: role.id, parent_role_id: selectedParent || null },
-			bannerFor('Failed to update parent.')
+			{ id: role.id, parent_role_id: parent.value || null },
+			bannerFor('Failed to update parent.', parent.reset)
 		);
 	}
-
-	$effect(() => {
-		if (role) selectedPerms = [...role.permissions];
-	});
 
 	// What Go would refuse per changed name (`authority.mayChangePermissions`), so one such name does not fail the whole
 	// save without saying which: a platform-reserved name, and a name the caller does not hold. Inside another tenant
@@ -165,15 +157,9 @@
 			? Object.fromEntries([...ADMIN_TIER_ONLY].map((n) => [n, $_('pages.roles.adminTierOnly')]))
 			: {})
 	});
-	const permsDirty = $derived.by(() => {
-		const r = role;
-		if (r === null) return false;
-		if (selectedPerms.length !== r.permissions.length) return true;
-		return selectedPerms.some((p) => !r.permissions.includes(p));
-	});
 
 	// The Properties card reports to the pane's one banner.
-	const propertiesBanner = bannerFor('Failed to save.');
+	const propertiesBanner = bannerFor('Failed to save.', properties.reset);
 	function startSave() {
 		error = null;
 		saved = false;
@@ -185,8 +171,8 @@
 		saved = false;
 
 		replacePermsMutation.mutate(
-			{ id: role.id, permissions: selectedPerms },
-			bannerFor('Failed to save permissions.')
+			{ id: role.id, permissions: perms.value },
+			bannerFor('Failed to save permissions.', perms.reset)
 		);
 	}
 
@@ -209,161 +195,155 @@
 	}
 </script>
 
-<QueryState {query} noun="role" notFound="This role doesn't exist or you don't have access.">
-	{#snippet skeleton()}
-		<div class="flex flex-col gap-3 p-4">
-			<Skeleton class="h-12 w-1/2" />
-			<Skeleton class="h-32 w-full rounded-md" />
-		</div>
-	{/snippet}
+<QueryState
+	{query}
+	noun="role"
+	notFound="This role doesn't exist or you don't have access."
+	skeleton={detailSkeleton}
+>
 	{#snippet children(role)}
 		{@const kind = roleKind(roleKindKey(role))}
-		<div class="flex min-h-full flex-col" data-testid="role-detail">
-			<div class="flex flex-1 flex-col gap-4 p-4">
-				<header class="flex items-start gap-3">
-					<div class="min-w-0 flex-1">
-						<h2 class="h5 truncate">{role.name}</h2>
-						<p class="text-muted-foreground text-meta">Hierarchy level {role.hierarchy_level}</p>
-						<IdChip value={role.id} label="role ID" />
-					</div>
-					<Badge variant={kind.variant}>{kind.label}</Badge>
-					{#if !role.is_active}<Badge variant="warning">Inactive</Badge>{/if}
-				</header>
+		<DetailPane testId="role-detail" footer={canChangeLifecycle ? lifecycle : undefined}>
+			{#snippet title()}{role.name}{/snippet}
+			{#snippet meta()}
+				<p>Hierarchy level {role.hierarchy_level}</p>
+				<IdChip value={role.id} label="role ID" />
+			{/snippet}
+			{#snippet badge()}
+				<Badge variant={kind.variant}>{kind.label}</Badge>
+				{#if !role.is_active}<Badge variant="warning">Inactive</Badge>{/if}
+			{/snippet}
 
-				{#if protectedRole}
-					<Alert variant="info"
-						>This role is protected by the system. Properties and permissions can't be edited.</Alert
-					>
-				{:else if !role.is_active}
-					<Alert variant="info"
-						>This role is inactive: it confers nothing and can't be given to anyone.
-						{#if may.lifecycle}Reactivate it to edit it.{/if}</Alert
-					>
-				{:else if !may.update && !session.inTenantContext}
-					<p class="caption text-muted-foreground">{$_('pages.roles.readOnly')}</p>
-				{/if}
-				{#if error}<Alert variant="destructive">{error}</Alert>{/if}
-				<!-- The live region is in the pane before its content, so the confirmation is announced (a region inserted together with its text often is not). -->
-				<div role="status">
-					{#if saved}<Alert variant="success" role="none">Saved.</Alert>{/if}
-				</div>
-
-				<Tabs.Root value={urlTab.value} onValueChange={urlTab.set}>
-					<Tabs.List>
-						<Tabs.Trigger value="overview">Overview</Tabs.Trigger>
-						<Tabs.Trigger value="permissions">Permissions</Tabs.Trigger>
-					</Tabs.List>
-
-					<Tabs.Content value="overview">
-						<div class="flex flex-col gap-4 pt-4">
-							{#if canUpdate}
-								<RolePropertiesCard
-									{role}
-									busy={isMutating}
-									mutation={updateMutation}
-									onStart={startSave}
-									onSaved={propertiesBanner.onSuccess}
-									onFailed={propertiesBanner.onError}
-									onBanner={(line) => (error = line)}
-								/>
-
-								<Card.Root>
-									<Card.Header>
-										<Card.Title>Organizational hierarchy</Card.Title>
-										<Card.Description
-											>The role above this one in the org tree (one parent, ADR 0054). Used by
-											hierarchy-scoped lists.</Card.Description
-										>
-									</Card.Header>
-									<Card.Content class="stack stack-relaxed">
-										<Select
-											label="Parent role"
-											name="parent_role_id"
-											bind:value={selectedParent}
-											options={[
-												{ value: '', label: '— No parent —' },
-												...parentCandidates.map((r) => ({ value: r.id, label: r.name }))
-											]}
-										/>
-									</Card.Content>
-									<Card.Footer>
-										<Button
-											disabled={!parentDirty || isMutating}
-											loading={parentMutation.isPending}
-											onclick={saveParent}>Save parent</Button
-										>
-									</Card.Footer>
-								</Card.Root>
-							{:else}
-								<RoleReadOnly {role} />
-							{/if}
-
-							<Card.Root>
-								<Card.Header>
-									<Card.Title>Records this role reaches</Card.Title>
-									<Card.Description
-										>Own records, the holder's team, or the whole company, set by the read
-										permissions.</Card.Description
-									>
-								</Card.Header>
-								<Card.Content>
-									<ScopeSummary permissions={canUpdate ? selectedPerms : role.permissions} />
-								</Card.Content>
-							</Card.Root>
-						</div>
-					</Tabs.Content>
-
-					<Tabs.Content value="permissions">
-						<div class="flex flex-col gap-4 pt-4">
-							<Card.Root>
-								<Card.Header>
-									<Card.Title>Permissions</Card.Title>
-									<Card.Description>
-										{(canUpdate ? selectedPerms : role.permissions).length}
-										{canUpdate
-											? 'selected · changes apply together on save (the whole set is replaced).'
-											: 'granted'}
-									</Card.Description>
-								</Card.Header>
-								<Card.Content>
-									{#if canUpdate}
-										<PermissionTree
-											selected={selectedPerms}
-											refused={refusedPermissions}
-											onChange={(next) => (selectedPerms = next)}
-										/>
-									{:else}
-										<PermissionList permissions={role.permissions} />
-									{/if}
-								</Card.Content>
-								{#if canUpdate}
-									<Card.Footer>
-										<Button
-											disabled={!permsDirty || isMutating}
-											loading={isMutating}
-											onclick={savePerms}>Save permissions</Button
-										>
-									</Card.Footer>
-								{/if}
-							</Card.Root>
-						</div>
-					</Tabs.Content>
-				</Tabs.Root>
+			{#if changedElsewhere}<ChangedElsewhere noun="role" onReload={showSaved} />{/if}
+			{#if protectedRole}
+				<Alert variant="info"
+					>This role is protected by the system. Properties and permissions can't be edited.</Alert
+				>
+			{:else if !role.is_active}
+				<Alert variant="info"
+					>This role is inactive: it confers nothing and can't be given to anyone.
+					{#if may.lifecycle}Reactivate it to edit it.{/if}</Alert
+				>
+			{:else if !may.update && !session.inTenantContext}
+				<p class="caption text-muted-foreground">{$_('pages.roles.readOnly')}</p>
+			{/if}
+			{#if error}<Alert variant="destructive">{error}</Alert>{/if}
+			<!-- The live region is in the pane before its content, so the confirmation is announced (a region inserted together with its text often is not). -->
+			<div role="status">
+				{#if saved}<Alert variant="success" role="none">Saved.</Alert>{/if}
 			</div>
 
-			{#if canChangeLifecycle}
-				<div class="bg-card border-border sticky bottom-0 border-t px-4 py-3">
-					<ActionFooter align="end" stack="none">
-						{#if role.is_active}
-							<Button variant="ghost" onclick={() => (deactivating = true)}>Deactivate</Button>
+			<Tabs.Root value={urlTab.value} onValueChange={urlTab.set}>
+				<Tabs.List>
+					<Tabs.Trigger value="overview">Overview</Tabs.Trigger>
+					<Tabs.Trigger value="permissions">Permissions</Tabs.Trigger>
+				</Tabs.List>
+
+				<Tabs.Content value="overview">
+					<div class="flex flex-col gap-4 pt-4">
+						{#if canUpdate}
+							<RolePropertiesCard
+								{role}
+								draft={properties}
+								busy={isMutating}
+								mutation={updateMutation}
+								onStart={startSave}
+								onSaved={propertiesBanner.onSuccess}
+								onFailed={propertiesBanner.onError}
+								onBanner={(line) => (error = line)}
+							/>
+
+							<Card.Root>
+								<Card.Header>
+									<Card.Title>Organizational hierarchy</Card.Title>
+									<Card.Description
+										>The role above this one in the org tree (one parent, ADR 0054). Used by
+										hierarchy-scoped lists.</Card.Description
+									>
+								</Card.Header>
+								<Card.Content class="stack stack-relaxed">
+									<Select
+										label="Parent role"
+										name="parent_role_id"
+										bind:value={parent.value}
+										options={[
+											{ value: '', label: '— No parent —' },
+											...parentCandidates.map((r) => ({ value: r.id, label: r.name }))
+										]}
+									/>
+								</Card.Content>
+								<Card.Footer>
+									<Button
+										disabled={!parent.dirty || isMutating}
+										loading={parentMutation.isPending}
+										onclick={saveParent}>Save parent</Button
+									>
+								</Card.Footer>
+							</Card.Root>
 						{:else}
-							<Button loading={reactivateMutation.isPending} onclick={reactivate}>Reactivate</Button
-							>
+							<RoleReadOnly {role} />
 						{/if}
-					</ActionFooter>
-				</div>
+
+						<Card.Root>
+							<Card.Header>
+								<Card.Title>Records this role reaches</Card.Title>
+								<Card.Description
+									>Own records, the holder's team, or the whole company, set by the read
+									permissions.</Card.Description
+								>
+							</Card.Header>
+							<Card.Content>
+								<ScopeSummary permissions={canUpdate ? perms.value : role.permissions} />
+							</Card.Content>
+						</Card.Root>
+					</div>
+				</Tabs.Content>
+
+				<Tabs.Content value="permissions">
+					<div class="flex flex-col gap-4 pt-4">
+						<Card.Root>
+							<Card.Header>
+								<Card.Title>Permissions</Card.Title>
+								<Card.Description>
+									{(canUpdate ? perms.value : role.permissions).length}
+									{canUpdate
+										? 'selected · changes apply together on save (the whole set is replaced).'
+										: 'granted'}
+								</Card.Description>
+							</Card.Header>
+							<Card.Content>
+								{#if canUpdate}
+									<PermissionTree
+										selected={perms.value}
+										refused={refusedPermissions}
+										onChange={(next) => (perms.value = next)}
+									/>
+								{:else}
+									<PermissionList permissions={role.permissions} />
+								{/if}
+							</Card.Content>
+							{#if canUpdate}
+								<Card.Footer>
+									<Button
+										disabled={!perms.dirty || isMutating}
+										loading={isMutating}
+										onclick={savePerms}>Save permissions</Button
+									>
+								</Card.Footer>
+							{/if}
+						</Card.Root>
+					</div>
+				</Tabs.Content>
+			</Tabs.Root>
+		</DetailPane>
+
+		{#snippet lifecycle()}
+			{#if role.is_active}
+				<Button variant="ghost" onclick={() => (deactivating = true)}>Deactivate</Button>
+			{:else}
+				<Button loading={reactivateMutation.isPending} onclick={reactivate}>Reactivate</Button>
 			{/if}
-		</div>
+		{/snippet}
 
 		<DeactivateRoleDialog
 			bind:open={deactivating}

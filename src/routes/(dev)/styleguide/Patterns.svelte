@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
 	 * Styleguide "Patterns": the composed pieces the pages are made of (KPI tile, status pill, empty state,
-	 * description list, list rows, linked records, search and status chips, pagination, the action footer), each
+	 * description list, list rows, linked records, search and status chips, pagination, the action footer, the
+	 * detail pane), each
 	 * in its states: default, loading, error or empty where it has them. The shell, the dock and the tab bar are
 	 * the fixture at /styleguide/shell; the app frame, section nav and widget grid at /styleguide/layout.
 	 * Static demo content, no API calls; English like the rest of the styleguide.
@@ -16,6 +17,7 @@
 		StatusChips
 	} from '#lib/components/data/index.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import IsoBox from '#lib/components/world/IsoBox.svelte';
 	import {
 		AppPebble,
@@ -200,5 +202,32 @@
 			<Button variant="destructive">Delete</Button>
 			<Button>Save</Button>
 		</ActionFooter>
+	</div>
+
+	{@render row(
+		'DetailPane',
+		'A record in a detail pane: name, meta line and badge, the body scrolling above the reserved footer row (never over it); a lone action holds the end edge.'
+	)}
+	<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+		<div class="border-border rounded-card h-72 overflow-hidden border">
+			<DetailPane>
+				{#snippet title()}Sharma Medical Hall{/snippet}
+				{#snippet meta()}<p>ORD-1042 · 12 Nov 2026</p>{/snippet}
+				{#snippet badge()}<StatusPill value="pending" />{/snippet}
+				<DescriptionList items={details} />
+				{#snippet footer()}
+					<Button variant="ghost">Cancel order</Button>
+					<Button>Dispatch</Button>
+				{/snippet}
+			</DetailPane>
+		</div>
+		<div class="border-border rounded-card h-72 overflow-hidden border">
+			<DetailPane>
+				{#snippet title()}Area lead{/snippet}
+				{#snippet meta()}<p>Hierarchy level 5</p>{/snippet}
+				<p class="text-muted-foreground text-sm">One action: it sits at the end edge.</p>
+				{#snippet footer()}<Button variant="ghost">Deactivate</Button>{/snippet}
+			</DetailPane>
+		</div>
 	</div>
 </CatalogueSection>
