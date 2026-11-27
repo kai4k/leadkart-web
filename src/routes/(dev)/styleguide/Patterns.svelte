@@ -1,9 +1,10 @@
 <script lang="ts">
 	/**
 	 * Styleguide "Patterns": the composed pieces the pages are made of (KPI tile, status pill, empty state,
-	 * description list, list rows, linked records, search and status chips, pagination, the action footer), each
-	 * in its states: default, loading, error or empty where it has them. The shell, the dock and the tab bar are
-	 * the fixture at /styleguide/shell; the app frame, section nav and widget grid at /styleguide/layout.
+	 * description list, list rows, linked records, search and status chips, pagination, a transfer's result and the
+	 * handover dialog, the action footer), each in its states: default, loading, error or empty where it has them.
+	 * The shell, the dock and the tab bar are the fixture at /styleguide/shell; the app frame, section nav, list
+	 * pane, settings frame and widget grid at /styleguide/layout.
 	 * Static demo content, no API calls; English like the rest of the styleguide.
 	 */
 	import {
@@ -16,6 +17,9 @@
 		StatusChips
 	} from '#lib/components/data/index.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
+	import type { HandoverConfig } from '#lib/components/data/handover-config.ts';
+	import TransferResult from '#lib/components/data/TransferResult.svelte';
 	import IsoBox from '#lib/components/world/IsoBox.svelte';
 	import {
 		AppPebble,
@@ -60,6 +64,43 @@
 		{ href: '/styleguide?related=lead', label: 'Lead: Sharma Medical Hall', app: 'leads' as const },
 		{ href: '/styleguide?related=stock', label: 'Stock reservation', app: 'stock' as const }
 	];
+
+	// a transfer's result, both ways it ends
+	const moved = { message: '12 leads reassigned', variant: 'success' as const, skipped: [] };
+	const partly = {
+		message: '10 leads reassigned, 2 stayed where they were',
+		variant: 'warning' as const,
+		skipped: [
+			{ name: 'Sharma Medical Hall', why: 'Moved to someone else since you picked it.' },
+			{ name: 'Gupta Pharma', why: 'No longer in your scope.' }
+		]
+	};
+	// the one handover dialog, on a demo config: no API call, the run "moves" what was asked
+	let handoverOpen = $state(false);
+	const demoHandover: HandoverConfig<{ moved: number }, { id: string; name: string }> = {
+		noun: { one: 'lead', other: 'leads' },
+		formId: 'styleguide-handover',
+		errorLines: {},
+		useMutation: () => ({
+			mutateAsync: async (vars) => ({ moved: vars.ids?.length ?? 12 }),
+			reset: () => {}
+		}),
+		usePicker: () => ({
+			setQuery: () => {},
+			options: [
+				{ value: 'm-asha', label: 'Asha Verma' },
+				{ value: 'm-ravi', label: 'Ravi Nair' }
+			],
+			loading: false,
+			failed: false,
+			emptyState: 'Type at least two characters'
+		}),
+		summarise: (result) => ({
+			message: `${result.moved} leads reassigned`,
+			variant: 'success',
+			skipped: []
+		})
+	};
 </script>
 
 <CatalogueSection id="patterns" title="Patterns" panel>
@@ -189,6 +230,27 @@
 		<IsoBox box={{ x: 160, y: 110, a: 50, b: 40, h: 60 }} fill="var(--app-stock)" />
 		<IsoBox box={{ x: 240, y: 110, a: 50, b: 40, h: 24 }} fill="var(--card)" />
 	</svg>
+
+	{@render row(
+		'TransferResult and HandoverDialog',
+		"What a bulk transfer did (all moved; some stayed, each named with why), and the one dialog that hands a leaver's work to a new owner (a demo config: nothing is sent)."
+	)}
+	<div class="grid gap-4 md:grid-cols-2">
+		<div><TransferResult summary={moved} onDone={() => {}} /></div>
+		<div><TransferResult summary={partly} onDone={() => {}} /></div>
+	</div>
+	<div>
+		<Button variant="secondary" onclick={() => (handoverOpen = true)}>Reassign leads</Button>
+	</div>
+	<HandoverDialog
+		bind:open={handoverOpen}
+		onOpenChange={(next) => (handoverOpen = next)}
+		config={demoHandover}
+		fromMembershipId="m-leaver"
+		fromName="Karan Thakur"
+		ids={[]}
+		rows={[]}
+	/>
 
 	{@render row('ActionFooter', 'End-aligned, and spread (a destructive action at the start).')}
 	<div class="stack stack-tight">
