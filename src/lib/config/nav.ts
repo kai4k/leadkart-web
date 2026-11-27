@@ -147,6 +147,16 @@ export const NAV_ROUTES = {
 		context: 'own',
 		access: anyOf(P.identityTenantsView)
 	},
+	// The one company section that reads its own Go resource (GET /company/commerce-settings needs
+	// company_settings.read): its tab shows only with it, and a direct URL without it is refused here.
+	tenantRules: {
+		href: '/settings/tenant/rules',
+		label: 'Business rules',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.companySettingsRead),
+		hidden: true
+	},
 	// Go: POST /roles needs identity.roles.create, which no company member holds (LeadKart platform
 	// authority, ADR 0073 addendum), so only an operator with platform.roles.manage under X-Tenant-Id
 	// reaches it: the one list is ACTION.roleCreate. The create form posts through the scope header.
@@ -417,7 +427,7 @@ export const APPS: readonly App[] = [
 		key: 'settings',
 		label: 'Settings',
 		context: 'own',
-		routes: ['tenantSettings', 'permissionRequests', 'account'],
+		routes: ['tenantSettings', 'tenantRules', 'permissionRequests', 'account'],
 		phonePriority: 40
 	}
 ];
