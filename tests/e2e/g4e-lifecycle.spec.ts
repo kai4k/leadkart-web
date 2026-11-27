@@ -215,6 +215,7 @@ const LEAD_ID = U(70);
 const LEAD = {
 	id: LEAD_ID,
 	tenant_id: TEST_TENANT_ID,
+	source: 'manual',
 	stage: 'new',
 	temperature: 'warm',
 	contact_name: 'Dr. Anand Clinic',

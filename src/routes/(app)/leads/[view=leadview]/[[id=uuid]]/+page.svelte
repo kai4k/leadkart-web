@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { page } from '$app/state';
 	import { LeadsApp } from '#lib/features/leads/index.ts';
-	import type { LeadView } from '#lib/features/leads/view-models.ts';
+	import type { PageProps } from './$types';
+
+	let { params }: PageProps = $props();
 </script>
 
-<LeadsApp view={page.params.view as LeadView} id={page.params.id} />
+<LeadsApp view={params.view} id={params.id} />

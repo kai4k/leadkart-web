@@ -1,11 +1,8 @@
 <script lang="ts">
-	import { page } from '$app/state';
-	import { StockApp, STOCK_VIEWS, type StockView } from '#lib/features/inventory/index.ts';
+	import { StockApp } from '#lib/features/inventory/index.ts';
+	import type { PageProps } from './$types';
 
-	// the route matcher admits only the four view names
-	const view = $derived(
-		(STOCK_VIEWS.find((v) => v.id === page.params.view)?.id ?? 'medicines') satisfies StockView
-	);
+	let { params }: PageProps = $props();
 </script>
 
-<StockApp {view} id={page.params.id} />
+<StockApp view={params.view} id={params.id} />

@@ -3,10 +3,13 @@
 	 * Add or edit a lead's contact and profile. One form, two modes: `lead` set = edit that lead.
 	 * Stage, temperature and owner are not here: each has its own control on the lead.
 	 */
+	import { resolve } from '$app/paths';
+	import { ConflictError } from '#lib/api/errors.ts';
 	import { FormSheet, Select, TextField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { createLeadMutation, updateLeadMutation } from '../queries';
 	import { createLeadSchema, type CrmLeadDto } from '../schemas';
+	import { BUSINESS_TYPE_LABEL, MEDICINE_SYSTEM_LABEL, profileOptions } from '../view-models';
 
 	type Props = {
 		open: boolean;
@@ -22,16 +25,14 @@
 	const update = updateLeadMutation();
 	useResetOnChange(() => open, create, update);
 
-	const businessTypes = [
-		{ value: '', label: 'Not given' },
-		{ value: 'PCD', label: 'PCD' },
-		{ value: 'ThirdParty', label: 'Third-party' }
-	];
-	const medicineSystems = [
-		{ value: '', label: 'Not given' },
-		{ value: 'Allopathic', label: 'Allopathic' },
-		{ value: 'Ayurvedic', label: 'Ayurvedic' }
-	];
+	const businessTypes = profileOptions(BUSINESS_TYPE_LABEL);
+	const medicineSystems = profileOptions(MEDICINE_SYSTEM_LABEL);
+
+	// 409 `duplicate_phone`: Go names the lead that holds the number when the caller may read it; the banner says why
+	const failure = $derived(lead ? update.error : create.error);
+	const holderOfPhone = $derived(
+		failure instanceof ConflictError ? failure.existingLeadId : undefined
+	);
 
 	async function onSubmit(values: Parameters<typeof create.mutateAsync>[0]) {
 		if (lead) {
@@ -49,7 +50,7 @@
 	title={lead ? 'Edit lead' : 'Add lead'}
 	description={lead
 		? 'Change how this lead is reached and what they deal in.'
-		: 'A lead you found yourself. It starts in New, with nobody holding it unless you assign it.'}
+		: 'A lead you found yourself. It starts in New, held by you.'}
 	submitLabel={lead ? 'Save changes' : 'Add lead'}
 	schema={createLeadSchema}
 	initial={() => ({
@@ -83,6 +84,13 @@
 			required
 			error={form.errors.phone_e164}
 		/>
+		{#if holderOfPhone}
+			<p class="body-sm">
+				<a class="link" href={resolve('/(app)/leads/[id=uuid]', { id: holderOfPhone })}
+					>Open the lead with this number</a
+				>
+			</p>
+		{/if}
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 			<TextField
 				label="City"

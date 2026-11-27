@@ -4,14 +4,20 @@
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
+import { businessInstant } from '#lib/utils/business-time.ts';
 import { relativeTime } from '#lib/utils/format.ts';
+import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 import {
 	leadStageSchema,
 	leadTemperatureSchema,
+	type BusinessType,
+	type BuyTimeline,
 	type CallLogDto,
 	type CallOutcome,
 	type CrmLeadDto,
+	type MedicineSystem,
+	type OrderValue,
 	type LeadStage,
 	type LeadTemperature,
 	type ListLeadsParams,
@@ -45,30 +51,18 @@ const STAGE_VARIANT: Record<LeadStage, BadgeVariant> = {
 export const stageVariant = (stage: LeadStage): BadgeVariant => STAGE_VARIANT[stage];
 
 /** The journey, in order: the stages a lead moves between by hand, then the win. */
-const JOURNEY = ['new', 'contacted', 'interested', 'negotiation', 'converted'] as const;
+const JOURNEY: readonly LeadStage[] = [
+	'new',
+	'contacted',
+	'interested',
+	'negotiation',
+	'converted'
+];
 const OPEN_STAGES = ['new', 'contacted', 'interested', 'negotiation'] as const;
 
-export interface Stone {
-	key: LeadStage;
-	label: string;
-	state: 'pending' | 'current' | 'complete' | 'error';
-}
-
 /** The stones of the stage stepper. A lost lead shows every stone pending and one more, Lost, in error. */
-export function stageStones(stage: LeadStage): Stone[] {
-	if (stage === 'lost') {
-		return [
-			...JOURNEY.map((key) => ({ key, label: STAGE_LABEL[key], state: 'pending' as const })),
-			{ key: 'lost', label: STAGE_LABEL.lost, state: 'error' }
-		];
-	}
-	const at = JOURNEY.indexOf(stage);
-	return JOURNEY.map((key, i) => ({
-		key,
-		label: STAGE_LABEL[key],
-		state: stage === 'converted' || i < at ? 'complete' : i === at ? 'current' : 'pending'
-	}));
-}
+export const stageStones = (stage: LeadStage): Stone<LeadStage>[] =>
+	journeyStones(JOURNEY, stage, (s) => STAGE_LABEL[s], 'lost');
 
 /** The open stages a lead may be moved to by hand. Converted and lost are terminal: they have routes of their own. */
 export function stageTargets(stage: LeadStage): Array<(typeof OPEN_STAGES)[number]> {
@@ -91,25 +85,47 @@ export const TEMPERATURES = leadTemperatureSchema.options;
 
 // ── Profile labels (Go's enums) ─────────────────────────────────────
 
-export const BUSINESS_TYPE_LABEL: Record<string, string> = {
+export const BUSINESS_TYPE_LABEL: Readonly<Record<BusinessType, string>> = {
 	PCD: 'PCD',
 	ThirdParty: 'Third-party'
 };
-export const MEDICINE_SYSTEM_LABEL: Record<string, string> = {
+export const MEDICINE_SYSTEM_LABEL: Readonly<Record<MedicineSystem, string>> = {
 	Allopathic: 'Allopathic',
 	Ayurvedic: 'Ayurvedic'
 };
-export const ORDER_VALUE_LABEL: Record<string, string> = {
+const ORDER_VALUE_LABEL: Readonly<Record<OrderValue, string>> = {
 	Below5000: 'Below ₹5,000',
 	Upto25000: 'Up to ₹25,000',
 	Upto50000: 'Up to ₹50,000',
 	Above50000: 'Above ₹50,000'
 };
-export const BUY_TIMELINE_LABEL: Record<string, string> = {
+const BUY_TIMELINE_LABEL: Readonly<Record<BuyTimeline, string>> = {
 	WithinWeek: 'Within a week',
 	Within15Days: 'Within 15 days',
 	WithinMonth: 'Within a month'
 };
+
+/** A profile value in words; Go's `''` ("not given") or nothing is no value. */
+const labelOf = <K extends string>(labels: Readonly<Record<K, string>>, v: K | '' | undefined) =>
+	v ? labels[v] : undefined;
+
+/** The lead's profile facts in words, for the detail (each absent when not given). */
+export function profileLabels(lead: CrmLeadDto) {
+	return {
+		business: labelOf(BUSINESS_TYPE_LABEL, lead.business_type),
+		medicineSystem: labelOf(MEDICINE_SYSTEM_LABEL, lead.medicine_system),
+		orderValue: labelOf(ORDER_VALUE_LABEL, lead.order_value),
+		buyTimeline: labelOf(BUY_TIMELINE_LABEL, lead.buy_timeline)
+	};
+}
+
+/** A profile field's choices for the form: "Not given" (Go's `''`), then the labels the lead shows. */
+export const profileOptions = <K extends string>(
+	labels: Readonly<Record<K, string>>
+): Array<{ value: K | ''; label: string }> => [
+	{ value: '', label: 'Not given' },
+	...(Object.entries(labels) as Array<[K, string]>).map(([value, label]) => ({ value, label }))
+];
 
 // ── Display helpers ─────────────────────────────────────────────────
 
@@ -181,23 +197,36 @@ export function leadViews(access: LeadViewAccess): LeadViewDef[] {
 	];
 }
 
-/** What the filter bar can set (all strings, as they sit in the URL). */
+/**
+ * What the filter bar can set (all strings, as they sit in the URL). The owner is NOT here: a member's id never goes
+ * into the address bar (CLAUDE.md rule 10), so the chosen owner is page state, passed to `leadListParams` on its own.
+ */
 export interface LeadFilterValues {
 	q?: string;
 	stage?: string;
 	temperature?: string;
-	assignee?: string;
 	source?: string;
 	city?: string;
 }
 
 const clean = (v: string | undefined): string | undefined => v?.trim() || undefined;
 
-/** The Go query of a view plus its filters. A value that is no option of its field is read as absent. */
+/**
+ * The owner filter needs the member search (`GET /users/search`), which Go opens to `crm.leads.assign`. My leads and
+ * Unassigned name their own owner (Go refuses `unassigned` with an `assignee`), so it is offered in the other views.
+ */
+export const offersOwnerFilter = (view: LeadView, mayAssign: boolean): boolean =>
+	mayAssign && (view === 'all' || view === 'handover');
+
+/**
+ * The Go query of a view plus its filters and the chosen owner (page state). A value that is no option of its field
+ * is read as absent; the owner is sent only in a view that does not name its own.
+ */
 export function leadListParams(
 	view: LeadView,
 	f: LeadFilterValues,
-	myMembershipId: string
+	myMembershipId: string,
+	owner?: string
 ): ListLeadsParams {
 	const stage = leadStageSchema.safeParse(f.stage);
 	const temperature = leadTemperatureSchema.safeParse(f.temperature);
@@ -205,7 +234,7 @@ export function leadListParams(
 	const params: ListLeadsParams = {
 		stage: stage.success ? stage.data : undefined,
 		temperature: temperature.success ? temperature.data : undefined,
-		assignee: clean(f.assignee),
+		assignee: offersOwnerFilter(view, true) ? clean(owner) : undefined,
 		source,
 		city: clean(f.city),
 		name: clean(f.q)
@@ -270,6 +299,9 @@ const REMINDER_KIND_LABEL: Record<ReminderKind, string> = {
 	manual: 'Manual'
 };
 
+/** The picked day and slot (`2026-11-28`, `09:30`) in India (the business clock), as the RFC 3339 instant Go stores. */
+export const reminderDueAt = (date: string, time: string): string => businessInstant(date, time);
+
 /** The half-hour slots of a working day a reminder can be set for. */
 export const REMINDER_TIMES: ReadonlyArray<{ value: string; label: string }> = Array.from(
 	{ length: 24 },
@@ -284,11 +316,6 @@ export const REMINDER_TIMES: ReadonlyArray<{ value: string; label: string }> = A
 		};
 	}
 );
-
-/** `2026-11-28` and `09:30` in the person's own zone, as the RFC 3339 instant Go stores. */
-export function reminderDueAt(date: string, time: string): string {
-	return new Date(`${date}T${time}:00`).toISOString();
-}
 
 export interface ReminderRowVm {
 	id: string;
@@ -342,23 +369,24 @@ export interface MyReminderRow {
 	standingIn: boolean;
 }
 
-/** The reminders that remind me (`?responsible=me`), soonest first, overdue ones flagged. */
+/**
+ * The reminders that remind me (`?responsible=me`), overdue ones flagged, in Go's order (`due_at` ascending, the
+ * soonest first): the page is never re-sorted here.
+ */
 export function myReminderRows(
 	reminders: ReadonlyArray<ReminderDto>,
 	myMembershipId: string | undefined,
 	now: Date = new Date()
 ): MyReminderRow[] {
-	return reminders
-		.map((r) => ({
-			id: r.id,
-			leadId: r.lead_id,
-			kind: REMINDER_KIND_LABEL[r.type],
-			notes: r.notes,
-			dueAt: r.due_at,
-			overdue: new Date(r.due_at).getTime() < now.getTime(),
-			standingIn:
-				r.responsible_membership_id === myMembershipId &&
-				r.assigned_to_membership_id !== myMembershipId
-		}))
-		.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+	return reminders.map((r) => ({
+		id: r.id,
+		leadId: r.lead_id,
+		kind: REMINDER_KIND_LABEL[r.type],
+		notes: r.notes,
+		dueAt: r.due_at,
+		overdue: new Date(r.due_at).getTime() < now.getTime(),
+		standingIn:
+			r.responsible_membership_id === myMembershipId &&
+			r.assigned_to_membership_id !== myMembershipId
+	}));
 }

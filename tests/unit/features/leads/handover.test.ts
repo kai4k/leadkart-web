@@ -8,6 +8,7 @@ import { bulkAssignAll } from '#lib/features/leads/handover/service.ts';
 import {
 	bulkAssignSummary,
 	handoverCounts,
+	handoverLeadRow,
 	handoverWaiting
 } from '#lib/features/leads/handover/view-models.ts';
 
@@ -216,5 +217,22 @@ describe('view model', () => {
 			leads
 		);
 		expect(clean).toMatchObject({ variant: 'success', message: '2 leads reassigned' });
+	});
+});
+
+describe('a leaver lead row (RW2-M3)', () => {
+	it('names the stage in words, in the stage colour, and the place as the lead list does', () => {
+		const row = handoverLeadRow({
+			...lead(1),
+			stage: 'negotiation',
+			city: 'Indore',
+			state: 'Madhya Pradesh',
+			pincode: '452001'
+		} as never);
+		expect(row).toMatchObject({
+			stageLabel: 'Negotiation',
+			stageVariant: 'warning',
+			place: 'Indore, Madhya Pradesh · 452001'
+		});
 	});
 });

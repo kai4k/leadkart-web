@@ -8,14 +8,20 @@
 	 * Static demo content, no API calls; English like the rest of the styleguide.
 	 */
 	import {
+		filterAccept,
 		IdChip,
 		IdentityCell,
 		LinkedRecords,
 		ListRow,
+		ListToolbar,
+		PagedList,
 		Pagination,
 		SearchInput,
-		StatusChips
+		StatusChips,
+		type FilterBarField,
+		type PageFilterChip
 	} from '#lib/components/data/index.ts';
+	import { createUrlFilters, type InfiniteList } from '#lib/hooks/index.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import IsoBox from '#lib/components/world/IsoBox.svelte';
@@ -58,11 +64,59 @@
 			span: 2 as const
 		}
 	];
+	const toolbarFields: FilterBarField[] = [
+		{
+			key: 'stage',
+			label: 'Stage',
+			type: 'select',
+			options: [
+				{ value: 'new', label: 'New' },
+				{ value: 'contacted', label: 'Contacted' }
+			]
+		}
+	];
+	const toolbarFilters = createUrlFilters<{ stage?: string }>(
+		{ stage: { type: 'string', label: 'Stage' } },
+		{ accept: filterAccept(toolbarFields) }
+	);
+	let ownerChip = $state<PageFilterChip | null>({
+		key: 'owner',
+		label: 'Owner',
+		value: 'Asha Rao',
+		onRemove: () => (ownerChip = null)
+	});
+
+	// static stand-ins for a keyset-paged list in each of its states (no query behind them)
+	type DemoRow = { id: string; title: string };
+	const pagedStates = (['pending', 'error', 'empty', 'ready'] as const).map(
+		(state) =>
+			({
+				state,
+				items: state === 'ready' ? [{ id: '1', title: 'Callback: Sharma Medical Hall' }] : [],
+				hasNextPage: false,
+				isFetchingNextPage: false,
+				truncated: false,
+				sentinelRef: null,
+				rootRef: null,
+				query: {
+					error: state === 'error' ? new Error('offline') : null,
+					refetch: () => Promise.resolve(),
+					fetchNextPage: () => Promise.resolve()
+				}
+			}) as unknown as InfiniteList<DemoRow>
+	);
 	const related = [
 		{ href: '/styleguide?related=lead', label: 'Lead: Sharma Medical Hall', app: 'leads' as const },
 		{ href: '/styleguide?related=stock', label: 'Stock reservation', app: 'stock' as const }
 	];
 </script>
+
+{#snippet pagedRow(r: DemoRow)}
+	<ListRow>
+		{#snippet title()}{r.title}{/snippet}
+		{#snippet sub()}Tomorrow, 10:00 am{/snippet}
+	</ListRow>
+{/snippet}
 
 <CatalogueSection id="patterns" title="Patterns" panel>
 	<p class="body-base text-muted-foreground">
@@ -157,8 +211,35 @@
 		{/each}
 	</div>
 
+	{@render row(
+		'PagedList',
+		'Every keyset-paged list (ListPane, PagedTimeline, the lists under a record): loading, failed with a retry, empty, and rows with the load-more footer.'
+	)}
+	<div class="grid gap-4 md:grid-cols-2">
+		{#each pagedStates as list (list.state)}
+			<PagedList
+				{list}
+				noun="reminders"
+				empty={{ icon: Inbox, title: 'Nothing pending', description: 'No reminder is waiting.' }}
+				rowKey={(r) => r.id}
+				row={pagedRow}
+			/>
+		{/each}
+	</div>
+
 	{@render row('LinkedRecords')}
 	<LinkedRecords items={related} label="Related records" />
+
+	{@render row(
+		'ListToolbar',
+		"The list pane's toolbar in every app: search, the Filters toggle, the filter bar and the chips (a page-state chip like Owner too)."
+	)}
+	<ListToolbar
+		search={{ value: search, onSearch: (q) => (search = q), label: 'Search leads by name' }}
+		fields={toolbarFields}
+		urlFilters={toolbarFilters}
+		chips={ownerChip ? [ownerChip] : []}
+	/>
 
 	{@render row('SearchInput and StatusChips and Pagination')}
 	<div class="stack stack-tight">

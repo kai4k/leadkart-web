@@ -1,6 +1,7 @@
 /** Pure display shapes for the leaver handover. No async, no DOM. */
+import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { transferSummary, type TransferSummary } from '#lib/utils/transfer-summary.ts';
-import { STAGE_LABEL, stageLabel } from '../view-models';
+import { locationLabel, STAGE_LABEL, stageLabel, stageVariant } from '../view-models';
 import type { BulkAssignResult, HandoverLead, HandoverSummary } from './schemas';
 
 /** The funnel order (the label table's key order). */
@@ -42,6 +43,19 @@ export function handoverWaiting(
 	return {
 		headline: `${plural(c.total, 'lead', 'leads')}${reminders}`,
 		badges: c.stages.map((s) => ({ key: s.stage, label: `${s.label} ${s.count}` }))
+	};
+}
+
+/** A leaver's lead in the handover table: the stage in words and colour, and the place, as the lead list shows them. */
+export function handoverLeadRow(lead: HandoverLead): {
+	stageLabel: string;
+	stageVariant: BadgeVariant;
+	place: string;
+} {
+	return {
+		stageLabel: STAGE_LABEL[lead.stage],
+		stageVariant: stageVariant(lead.stage),
+		place: locationLabel(lead)
 	};
 }
 

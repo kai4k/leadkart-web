@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 import {
 	addBatchBody,
 	batchStatus,
-	businessDay,
 	createProductBody,
 	daysBetween,
 	EXPIRING_SOON_DAYS,
@@ -121,11 +120,7 @@ describe('product rows', () => {
 });
 
 describe('days and expiry months', () => {
-	it('the business day is the calendar day in India, whatever zone the browser is in', () => {
-		expect(businessDay(new Date('2026-11-25T20:00:00Z'))).toBe('2026-11-26'); // 01:30 IST
-		expect(businessDay(new Date('2026-11-26T17:00:00Z'))).toBe('2026-11-26'); // 22:30 IST
-	});
-
+	// the business day itself is tested with the business clock (tests/unit/utils/business-time.test.ts)
 	it('days between two calendar days', () => {
 		expect(daysBetween('2026-11-26', '2026-12-26')).toBe(30);
 		expect(daysBetween('2026-11-26', '2026-11-26')).toBe(0);

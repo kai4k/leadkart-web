@@ -42,13 +42,19 @@ const emptyList = vi.hoisted(() => () => ({
 }));
 const state = vi.hoisted(() => ({
 	lead: {} as Record<string, unknown>,
-	order: {} as Record<string, unknown>
+	order: {} as Record<string, unknown>,
+	stagePending: false,
+	stageSent: 0
 }));
 
 vi.mock('#lib/features/leads/queries.ts', () => ({
 	leadDetailQuery: () => query(state.lead)(),
 	leadList: emptyList,
-	changeStageMutation: mutation,
+	changeStageMutation: () => ({
+		...mutation(),
+		isPending: state.stagePending,
+		mutate: () => void state.stageSent++
+	}),
 	changeTemperatureMutation: mutation,
 	convertLeadMutation: mutation,
 	loseLeadMutation: mutation,
@@ -104,6 +110,8 @@ let component: ReturnType<typeof mount> | undefined;
 
 beforeEach(() => {
 	held.set = new Set();
+	state.stagePending = false;
+	state.stageSent = 0;
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -162,6 +170,24 @@ describe('the lead', () => {
 		render(lead('converted', { assignee_membership_id: U(7) }));
 		expect(has(/^Log call$|Mark lost/)).toBe(false);
 		expect(has(/Reassign/)).toBe(true);
+	});
+
+	it('the stones take no second press while a stage change is in flight (RW2-M6)', () => {
+		held.set = new Set([P.crmLeadsManage]);
+		// the stones stay buttons (focus stays put); a press while the first change is in flight sends nothing
+		const pressInterested = () =>
+			[...target.querySelectorAll<HTMLButtonElement>('[aria-label="Lead stage"] button')]
+				.find((b) => b.textContent?.includes('Interested'))!
+				.click();
+		state.stagePending = true;
+		render(lead('contacted'));
+		pressInterested();
+		expect(state.stageSent).toBe(0);
+		unmount(component!);
+		state.stagePending = false;
+		render(lead('contacted'));
+		pressInterested();
+		expect(state.stageSent).toBe(1);
 	});
 
 	it('an unassigned lead says so and offers Assign', () => {

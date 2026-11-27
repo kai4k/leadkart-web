@@ -7,6 +7,7 @@
  * 409 (`insufficient_stock`, `batch_expired`) when the screen was stale.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { businessDay } from '#lib/utils/business-time.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import { parseExpiryMonth } from './expiry-month';
 import type {
@@ -67,17 +68,6 @@ export function productListParams(view: StockView, filters: ProductUrlFilters): 
 }
 
 // ── Days ────────────────────────────────────────────────────────────
-
-const BUSINESS_ZONE = 'Asia/Kolkata';
-const dayFormat = new Intl.DateTimeFormat('en-CA', {
-	timeZone: BUSINESS_ZONE,
-	year: 'numeric',
-	month: '2-digit',
-	day: '2-digit'
-});
-
-/** The calendar day (`YYYY-MM-DD`) in India at `now`, whatever zone the browser is in. */
-export const businessDay = (now: Date): string => dayFormat.format(now);
 
 const MS_PER_DAY = 86_400_000;
 const utcDay = (day: string): number => {

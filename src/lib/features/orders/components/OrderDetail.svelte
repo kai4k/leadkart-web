@@ -144,6 +144,7 @@
 <QueryState query={detail} noun="order" notFound="This order is no longer available to you.">
 	{#snippet children(order)}
 		{@const next = nextOrderAction(order.state)}
+		{@const stones = orderStones(order.state)}
 		{@const more = orderActions(order.state)}
 		{@const due = balanceDue(order, payments.data ?? [])}
 		<DetailPane
@@ -157,12 +158,12 @@
 			{/snippet}
 
 			<Stepper.Root variant="stones" ariaLabel="Order journey">
-				{#each orderStones(order.state) as stone, i (stone.key)}
+				{#each stones as stone, i (stone.key)}
 					<Stepper.Step
 						index={i + 1}
 						label={stone.label}
 						state={stone.state}
-						last={i === orderStones(order.state).length - 1}
+						last={i === stones.length - 1}
 					/>
 				{/each}
 			</Stepper.Root>

@@ -616,6 +616,7 @@ function defineRoutes() {
 			const lead = {
 				id,
 				tenant_id: TEST_TENANT_ID,
+				source: 'manual',
 				stage: 'contacted',
 				temperature: 'warm',
 				contact_name: 'Mahesh Agarwal',

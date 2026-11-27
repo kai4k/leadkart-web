@@ -10,17 +10,10 @@
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
-	import {
-		FilterBar,
-		FilterChips,
-		filterAccept,
-		ListPane,
-		ListRow,
-		SearchInput
-	} from '#lib/components/data/index.ts';
+	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
-	import { ClipboardList, Filter, Icon, Plus, X } from '#lib/icons/index.ts';
+	import { ClipboardList, Icon, Plus, X } from '#lib/icons/index.ts';
 	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
 	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
@@ -132,32 +125,26 @@
 {/snippet}
 
 {#snippet toolbar()}
-	<SearchInput
-		value={search.value}
-		onSearch={(q) => (search.value = q)}
-		label="Search by customer name"
-		placeholder="Search by customer name"
-		maxlength={SEARCH_MAX}
-	/>
-	<div class="flex items-center gap-2">
-		<Button
-			variant="secondary"
-			size="sm"
-			aria-expanded={filtersOpen}
-			onclick={() => (filtersOpen = !filtersOpen)}
-		>
-			<Icon icon={Filter} size="xs" /> Filters
-		</Button>
-		{#if customerLeadId}
-			<Button variant="secondary" size="sm" onclick={clearCustomer}>
-				One customer <Icon icon={X} size="xs" />
-			</Button>
-		{/if}
-	</div>
-	{#if filtersOpen}
-		<FilterBar {fields} urlFilters={filters} bind:open={filtersOpen} />
-	{/if}
-	<FilterChips urlFilters={filters} />
+	<ListToolbar
+		search={{
+			value: search.value,
+			onSearch: (q) => (search.value = q),
+			label: 'Search by customer name',
+			placeholder: 'Search by customer name',
+			maxlength: SEARCH_MAX
+		}}
+		{fields}
+		urlFilters={filters}
+		bind:filtersOpen
+	>
+		{#snippet actions()}
+			{#if customerLeadId}
+				<Button variant="secondary" size="sm" onclick={clearCustomer}>
+					One customer <Icon icon={X} size="xs" />
+				</Button>
+			{/if}
+		{/snippet}
+	</ListToolbar>
 {/snippet}
 
 {#snippet newQuote()}

@@ -1,0 +1,149 @@
+/**
+ * The tabs under a lead (RW2-I7, RW2-M4): every list there has its failed state (a line and "Try again"), not a blank
+ * heading, and the Tasks tab is offered and read only with `tasks.work_items.read` (Go's gate on the task list).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+const held = vi.hoisted(() => ({ set: new Set<string>() }));
+vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	session: {
+		canAny: (...p: string[]) => p.some((x) => held.set.has(x)),
+		can: (x: string) => held.set.has(x),
+		principal: { membershipId: 'me' }
+	}
+}));
+
+const at = vi.hoisted(() => ({ url: new URL('http://localhost/leads/all/x') }));
+vi.mock('$app/state', () => ({
+	page: {
+		get url() {
+			return at.url;
+		}
+	}
+}));
+
+type Kind =
+	| 'calls'
+	| 'reminders'
+	| 'closedReminders'
+	| 'reminderAssignments'
+	| 'tasks'
+	| 'assignments';
+const lists = vi.hoisted(() => ({
+	state: {} as Record<string, 'pending' | 'error' | 'empty' | 'ready'>,
+	active: {} as Record<string, () => boolean>,
+	items: {} as Record<string, unknown[]>
+}));
+vi.mock('#lib/features/leads/queries.ts', () => ({
+	leadList: (kind: Kind, _id: () => string, active: () => boolean = () => true) => {
+		lists.active[kind] = active;
+		return {
+			get items() {
+				return lists.items[kind] ?? [];
+			},
+			get state() {
+				return lists.state[kind] ?? 'empty';
+			},
+			hasNextPage: false,
+			isFetchingNextPage: false,
+			truncated: false,
+			sentinelRef: null,
+			query: { error: new Error('boom'), refetch: () => {} }
+		};
+	},
+	reminderMutation: () => ({ isPending: false, mutate: () => {}, mutateAsync: async () => {} })
+}));
+vi.mock('#lib/features/users/index.ts', () => ({
+	memberNamesQuery: () => ({ data: new Map() }),
+	attributionName: (_m: Map<string, unknown>, id: string) => id
+}));
+
+import LeadActivity from '#lib/features/leads/components/LeadActivity.svelte';
+import { P } from '#lib/features/auth/permissions.ts';
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+beforeEach(() => {
+	held.set = new Set([P.crmLeadsRead]);
+	lists.state = {};
+	lists.items = {};
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target.remove();
+});
+
+function render(tab: string) {
+	at.url = new URL(`http://localhost/leads/all/x?tab=${tab}`);
+	component = mount(LeadActivity, {
+		target,
+		props: {
+			leadId: 'x',
+			canManage: false,
+			canLogCall: false,
+			onLogCall: () => {},
+			onSetReminder: () => {}
+		}
+	});
+	flushSync();
+}
+const triggers = () =>
+	[...target.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
+
+describe('the reminders tab', () => {
+	it('a closed list that failed says so and offers a retry', () => {
+		lists.state = { reminders: 'empty', closedReminders: 'error' };
+		render('reminders');
+		const closed = target.querySelector('[data-testid="closed-reminders"]')!;
+		expect(closed.querySelector('[role="alert"]')).not.toBeNull();
+		expect(closed.textContent).toMatch(/try again/i);
+	});
+
+	it('a pending list that failed says so too', () => {
+		lists.state = { reminders: 'error', closedReminders: 'empty' };
+		render('reminders');
+		const pending = target.querySelector('[data-testid="pending-reminders"]')!;
+		expect(pending.querySelector('[role="alert"]')).not.toBeNull();
+	});
+});
+
+describe('the tasks tab', () => {
+	it('is not offered, and the task list is not read, without tasks.work_items.read', () => {
+		render('tasks');
+		expect(triggers()).not.toContain('Tasks');
+		expect(lists.active.tasks()).toBe(false);
+	});
+
+	it('is offered and read with it, and its failure says so', () => {
+		held.set.add(P.tasksRead);
+		lists.state = { tasks: 'error' };
+		render('tasks');
+		expect(triggers()).toContain('Tasks');
+		expect(lists.active.tasks()).toBe(true);
+		expect(target.querySelector('[role="alert"]')).not.toBeNull();
+	});
+
+	it('names a task state in words', () => {
+		held.set.add(P.tasksRead);
+		lists.state = { tasks: 'ready' };
+		lists.items = {
+			tasks: [
+				{
+					id: 't1',
+					title: 'Call back',
+					state: 'in_progress',
+					assigned_to_membership_id: 'me',
+					due_at: '2026-11-28T04:30:00Z'
+				}
+			]
+		};
+		render('tasks');
+		expect(target.querySelector('[data-testid="lead-tasks"]')?.textContent).toContain(
+			'In progress'
+		);
+	});
+});

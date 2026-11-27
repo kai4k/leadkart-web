@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { params } from '../../../src/params.ts';
@@ -80,5 +80,30 @@ describe('the permission request routes', () => {
 		for (const ok of ['mine', 'queue']) expect(box(ok).issues, ok).toBeUndefined();
 		for (const bad of ['all', '', '0b2f6c1e-5d3a-4f7b-9c1d-2e8a7b6c5d4f'])
 			expect(box(bad).issues, bad).toBeDefined();
+	});
+});
+
+describe('the app routes read their matched params one way (RW2-M22)', () => {
+	// the matcher types the param (`MatcherParam`), so the page passes the typed `params` prop on: no cast, no
+	// re-check, no fallback ladder
+	const pages = [
+		'leads/[view=leadview]/[[id=uuid]]/+page.svelte',
+		'orders/[kind=orderkind]/[[id=uuid]]/+page.svelte',
+		'inventory/[view=stockview]/[[id=uuid]]/+page.svelte',
+		'permission-requests/[box=requestbox]/[[id=uuid]]/+page.svelte'
+	];
+	it.each(pages)('%s takes its typed params prop', (file) => {
+		const source = readFileSync(
+			resolve(import.meta.dirname, '../../../src/routes/(app)', file),
+			'utf8'
+		);
+		expect(source).toMatch(/let \{ params \}: PageProps = \$props\(\);/);
+		expect(source).not.toMatch(/page\.params/);
+		expect(source).not.toMatch(/ as [A-Z]\w*/);
+	});
+
+	it('a matcher answers its value typed as the names it admits', () => {
+		const view = params.leadview['~standard'].validate('mine') as { value?: unknown };
+		expect(view.value).toBe('mine');
 	});
 });

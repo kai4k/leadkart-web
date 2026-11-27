@@ -32,13 +32,10 @@
 	} from '../queries';
 	import type { CrmLeadDto, LeadTemperature } from '../schemas';
 	import {
-		BUSINESS_TYPE_LABEL,
-		BUY_TIMELINE_LABEL,
 		isTerminal,
 		locationLabel,
-		MEDICINE_SYSTEM_LABEL,
-		ORDER_VALUE_LABEL,
 		phoneLabel,
+		profileLabels,
 		stageStones,
 		STAGE_LABEL,
 		stageTargets,
@@ -76,8 +73,12 @@
 	let losing = $state(false);
 	let converting = $state(false);
 
-	/** A stone pressed: an open stage moves the lead, the last stone wins it (after a confirmation). */
+	/**
+	 * A stone pressed: an open stage moves the lead, the last stone wins it (after a confirmation). A press while a
+	 * stage change is still in flight is ignored (a second POST would be a 409); the stones stay buttons so focus stays.
+	 */
 	function pick(lead: CrmLeadDto, key: string) {
+		if (stage.isPending) return;
 		if (key === 'converted') converting = true;
 		else if ((stageTargets(lead.stage) as string[]).includes(key))
 			stage.mutate({ id: lead.id, req: { new_stage: key as 'new' } });
@@ -85,14 +86,15 @@
 
 	function facts(lead: CrmLeadDto): DescriptionItem[] {
 		const yes = (v: boolean) => (v ? 'Yes' : 'No');
+		const profile = profileLabels(lead);
 		return [
 			{ label: 'Mobile', value: phoneLabel(lead.phone_e164) },
 			{ label: 'Place', value: locationLabel(lead) },
 			{ label: 'District', value: lead.district },
-			{ label: 'Business', value: BUSINESS_TYPE_LABEL[lead.business_type ?? ''] },
-			{ label: 'Medicine system', value: MEDICINE_SYSTEM_LABEL[lead.medicine_system ?? ''] },
-			{ label: 'Expected order', value: ORDER_VALUE_LABEL[lead.order_value ?? ''] },
-			{ label: 'Wants to buy', value: BUY_TIMELINE_LABEL[lead.buy_timeline ?? ''] },
+			{ label: 'Business', value: profile.business },
+			{ label: 'Medicine system', value: profile.medicineSystem },
+			{ label: 'Expected order', value: profile.orderValue },
+			{ label: 'Wants to buy', value: profile.buyTimeline },
 			{ label: 'Drug licence', value: yes(lead.has_drug_licence) },
 			{ label: 'GST', value: lead.has_gst ? (lead.gst_verified ? 'Yes, verified' : 'Yes') : 'No' },
 			{ label: 'Products', value: lead.product_ranges?.join(', ') },
@@ -141,6 +143,7 @@
 
 <QueryState query={detail} noun="lead" notFound="This lead is no longer available to you.">
 	{#snippet children(lead)}
+		{@const stones = stageStones(lead.stage)}
 		<DetailPane
 			testId="lead-detail"
 			footer={canManage && !isTerminal(lead.stage) ? leadActions : undefined}
@@ -165,13 +168,13 @@
 				ariaLabel="Lead stage"
 				onselect={canManage && !isTerminal(lead.stage) ? (key) => pick(lead, key) : undefined}
 			>
-				{#each stageStones(lead.stage) as stone, i (stone.key)}
+				{#each stones as stone, i (stone.key)}
 					<Stepper.Step
 						index={i + 1}
 						label={stone.label}
 						state={stone.state}
 						stepKey={stone.key}
-						last={i === stageStones(lead.stage).length - 1}
+						last={i === stones.length - 1}
 					/>
 				{/each}
 			</Stepper.Root>

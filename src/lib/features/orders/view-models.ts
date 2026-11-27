@@ -3,6 +3,8 @@
  * no stores. Money is integer paise everywhere except the form fields, which a person types in rupees.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { businessInstant } from '#lib/utils/business-time.ts';
+import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 import {
 	orderStateSchema,
@@ -131,35 +133,9 @@ const JOURNEY: ReadonlyArray<OrderState> = [
 	'complete'
 ];
 
-export interface Stone {
-	key: OrderState;
-	label: string;
-	state: 'pending' | 'current' | 'complete' | 'error';
-}
-
 /** The stones of the order stepper. A cancelled order shows its journey pending and a Cancelled stone in error. */
-export function orderStones(state: OrderState): Stone[] {
-	if (state === 'cancelled' || state === 'quotation_draft') {
-		return [
-			...JOURNEY.map((key) => ({ key, label: ORDER_STATE_LABEL[key], state: 'pending' as const })),
-			...(state === 'cancelled'
-				? [
-						{
-							key: 'cancelled' as const,
-							label: ORDER_STATE_LABEL.cancelled,
-							state: 'error' as const
-						}
-					]
-				: [])
-		];
-	}
-	const at = JOURNEY.indexOf(state);
-	return JOURNEY.map((key, i) => ({
-		key,
-		label: ORDER_STATE_LABEL[key],
-		state: state === 'complete' || i < at ? 'complete' : i === at ? 'current' : 'pending'
-	}));
-}
+export const orderStones = (state: OrderState): Stone<OrderState>[] =>
+	journeyStones(JOURNEY, state, (s) => ORDER_STATE_LABEL[s], 'cancelled');
 
 export type OrderActionKey = 'token' | 'confirm' | 'pack' | 'invoice' | 'complete';
 
@@ -204,7 +180,7 @@ export const consignmentNoteHref = (id: string): string => `/dispatch/${id}`;
 
 // ── Packing ─────────────────────────────────────────────────────────
 
-/** The pack form to Go's body: kilograms as grams, the delivery day as 6 pm that day in the person's zone. */
+/** The pack form to Go's body: kilograms as grams, the delivery day as 6 pm that day in India (the business clock). */
 export function packBody(f: PackOrderForm): {
 	carrier_name: string;
 	box_count: number;
@@ -216,7 +192,7 @@ export function packBody(f: PackOrderForm): {
 		box_count: f.box_count,
 		weight_grams: Math.round(f.weight_kg * 1000),
 		expected_delivery_at: f.expected_delivery_date
-			? new Date(`${f.expected_delivery_date}T18:00:00`).toISOString()
+			? businessInstant(f.expected_delivery_date, '18:00')
 			: undefined
 	};
 }

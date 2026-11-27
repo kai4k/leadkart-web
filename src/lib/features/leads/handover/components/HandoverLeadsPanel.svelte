@@ -5,7 +5,7 @@
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import { relativeTime } from '#lib/utils/format.ts';
 	import { handoverLeadsInfiniteQuery, handoverSummaryQuery } from '../queries';
-	import { handoverWaiting } from '../view-models';
+	import { handoverLeadRow, handoverWaiting } from '../view-models';
 	import type { HandoverLead } from '../schemas';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 	import { leadHandover } from '../config';
@@ -24,11 +24,16 @@
 
 	const columns: DataTableColumn<HandoverLead>[] = [
 		{ id: 'name', header: 'Lead', accessor: (l) => l.contact_name, primary: true },
-		{ id: 'stage', header: 'Stage', accessor: (l) => l.stage, cell: stageCell },
+		{
+			id: 'stage',
+			header: 'Stage',
+			accessor: (l) => handoverLeadRow(l).stageLabel,
+			cell: stageCell
+		},
 		{
 			id: 'place',
 			header: 'Place',
-			accessor: (l) => [l.city, l.state].filter(Boolean).join(', '),
+			accessor: (l) => handoverLeadRow(l).place,
 			hideBelow: 'md'
 		},
 		{
@@ -41,7 +46,8 @@
 </script>
 
 {#snippet stageCell(lead: HandoverLead)}
-	<Badge variant="neutral" size="sm">{lead.stage}</Badge>
+	{@const row = handoverLeadRow(lead)}
+	<Badge variant={row.stageVariant} size="sm">{row.stageLabel}</Badge>
 {/snippet}
 
 <HandoverPanel

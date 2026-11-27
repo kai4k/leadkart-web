@@ -7,6 +7,7 @@ import {
 	leadViews,
 	locationLabel,
 	myReminderRows,
+	offersOwnerFilter,
 	phoneLabel,
 	REMINDER_TIMES,
 	reminderDueAt,
@@ -140,14 +141,34 @@ describe('the list query', () => {
 		expect(leadListParams('all', {}, me)).toEqual({});
 	});
 
-	it('adds the filters on top, a typed name as Go`s name, and drops empties', () => {
-		expect(
-			leadListParams('all', { stage: 'new', q: ' mahesh ', city: '', assignee: U(4) }, me)
-		).toEqual({ stage: 'new', name: 'mahesh', assignee: U(4) });
+	it('adds the filters and the chosen owner on top, a typed name as Go`s name, and drops empties', () => {
+		expect(leadListParams('all', { stage: 'new', q: ' mahesh ', city: '' }, me, U(4))).toEqual({
+			stage: 'new',
+			name: 'mahesh',
+			assignee: U(4)
+		});
+		expect(leadListParams('handover', {}, me, U(4))).toEqual({
+			assignee_status: 'inactive',
+			assignee: U(4)
+		});
 	});
 
-	it('keeps the view when it names an owner: "mine" wins over an assignee filter', () => {
-		expect(leadListParams('mine', { assignee: U(4) }, me).assignee).toBe(me);
+	it('the owner is never a URL filter (a member id stays out of the address bar)', () => {
+		expect(leadListParams('all', { assignee: U(4) } as never, me)).toEqual({});
+	});
+
+	it('My leads and Unassigned name their own owner: a chosen owner is not sent (RW2-I6)', () => {
+		expect(leadListParams('mine', {}, me, U(4))).toEqual({ assignee: me });
+		// Go answers unassigned=true&assignee= with 400 invalid_filter
+		expect(leadListParams('unassigned', {}, me, U(4))).toEqual({ unassigned: true });
+	});
+
+	it('offers the owner filter only to who may assign, and only in a view without its own owner', () => {
+		expect(offersOwnerFilter('all', true)).toBe(true);
+		expect(offersOwnerFilter('handover', true)).toBe(true);
+		expect(offersOwnerFilter('mine', true)).toBe(false);
+		expect(offersOwnerFilter('unassigned', true)).toBe(false);
+		expect(offersOwnerFilter('all', false)).toBe(false);
 	});
 
 	it('ignores a stage or temperature that is no stage or temperature (a hand-edited link)', () => {
@@ -163,7 +184,8 @@ describe('setting a reminder', () => {
 	});
 
 	it('turns the picked date and time into the instant Go stores', () => {
-		expect(reminderDueAt('2026-11-28', '09:30')).toBe(new Date(2026, 10, 28, 9, 30).toISOString());
+		// India's 09:30 (the business clock; any browser zone: tests/unit/utils/business-time.test.ts)
+		expect(reminderDueAt('2026-11-28', '09:30')).toBe('2026-11-28T04:00:00.000Z');
 	});
 });
 
@@ -224,21 +246,34 @@ describe('calls and reminders', () => {
 		expect(cancelled.outcome).toBe('Cancelled · Spoke today');
 	});
 
-	it('lists my reminders soonest first and notes the ones I hold for a leaver', () => {
+	it('lists my reminders in the order Go sends (due_at ascending) and notes the ones I hold for a leaver', () => {
 		const rows = myReminderRows(
 			[
-				reminder({ id: U(21), due_at: '2026-11-28T09:00:00Z' }),
 				reminder({
 					id: U(22),
 					due_at: '2026-11-26T09:00:00Z',
 					assigned_to_membership_id: U(8),
 					responsible_membership_id: U(7)
-				})
+				}),
+				reminder({ id: U(21), due_at: '2026-11-28T09:00:00Z' })
 			],
 			U(7),
 			now
 		);
 		expect(rows.map((r) => r.id)).toEqual([U(22), U(21)]);
 		expect(rows[0]).toMatchObject({ standingIn: true, overdue: true });
+	});
+
+	it('never re-sorts by the text of the instant (RW2-M8): offsets differ, the instants do not', () => {
+		// 10:00 IST is 04:30Z, before 05:00Z; as text it sorts after
+		const rows = myReminderRows(
+			[
+				reminder({ id: U(31), due_at: '2026-11-28T10:00:00+05:30' }),
+				reminder({ id: U(32), due_at: '2026-11-28T05:00:00Z' })
+			],
+			U(7),
+			now
+		);
+		expect(rows.map((r) => r.id)).toEqual([U(31), U(32)]);
 	});
 });
