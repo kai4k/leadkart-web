@@ -275,6 +275,21 @@ describe('too many requests and a busy service count down like the lockout, in t
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
+	it('a suspended account is sent to LeadKart support, who can lift it, not to the company admin', () => {
+		// Go answers account_suspended only for a person LeadKart paused (inactive or globally suspended,
+		// person.MaySignIn); a company admin has no control that lifts it.
+		remount(failure('auth.errors.accountSuspended'));
+		const text = target.textContent ?? '';
+		expect(text).toMatch(/paused by LeadKart/);
+		expect(text).toMatch(/LeadKart support/);
+		expect(text).toMatch(/Nothing has been deleted/);
+		expect(text).not.toMatch(/company's admin to turn it back on/);
+		for (const copy of [en.auth.suspended.account.body, en.auth.errors.accountSuspended]) {
+			expect(copy).toMatch(/LeadKart support/);
+			expect(copy).not.toMatch(/Ask your company's admin/);
+		}
+	});
+
 	it('the suspension screen has one way on: back to the sign-in form', () => {
 		remount(failure('auth.errors.tenantSuspended'));
 		const back = [...target.querySelectorAll('button')].find(

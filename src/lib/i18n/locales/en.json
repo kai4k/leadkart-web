@@ -50,7 +50,7 @@
 			"back": "Back to sign in",
 			"account": {
 				"title": "Your account is suspended",
-				"body": "Your sign-in at your company has been turned off. Ask your company's admin to turn it back on."
+				"body": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted. Contact LeadKart support to have it turned back on (your company's admin can ask on your behalf)."
 			},
 			"company": {
 				"title": "Your company is suspended",
@@ -110,7 +110,7 @@
 			"mustChangePassword": "Set a new password to continue.",
 			"tenantSuspended": "Your company's account is suspended. Contact your administrator or LeadKart support.",
 			"tenantNotActive": "Your company's account is not active. Contact your administrator or LeadKart support.",
-			"accountSuspended": "Your sign-in has been turned off. Ask your company's admin to turn it back on.",
+			"accountSuspended": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted. Contact LeadKart support to have it turned back on.",
 			"unexpected": "Something went wrong. Please try again.",
 			"rateLimited": "Too many attempts. Wait a moment and try again.",
 			"rateLimitedWait": "Too many requests. Try again in {seconds, plural, one {# second} other {# seconds}}.",
