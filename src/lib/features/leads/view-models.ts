@@ -369,23 +369,24 @@ export interface MyReminderRow {
 	standingIn: boolean;
 }
 
-/** The reminders that remind me (`?responsible=me`), soonest first, overdue ones flagged. */
+/**
+ * The reminders that remind me (`?responsible=me`), overdue ones flagged, in Go's order (`due_at` ascending, the
+ * soonest first): the page is never re-sorted here.
+ */
 export function myReminderRows(
 	reminders: ReadonlyArray<ReminderDto>,
 	myMembershipId: string | undefined,
 	now: Date = new Date()
 ): MyReminderRow[] {
-	return reminders
-		.map((r) => ({
-			id: r.id,
-			leadId: r.lead_id,
-			kind: REMINDER_KIND_LABEL[r.type],
-			notes: r.notes,
-			dueAt: r.due_at,
-			overdue: new Date(r.due_at).getTime() < now.getTime(),
-			standingIn:
-				r.responsible_membership_id === myMembershipId &&
-				r.assigned_to_membership_id !== myMembershipId
-		}))
-		.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+	return reminders.map((r) => ({
+		id: r.id,
+		leadId: r.lead_id,
+		kind: REMINDER_KIND_LABEL[r.type],
+		notes: r.notes,
+		dueAt: r.due_at,
+		overdue: new Date(r.due_at).getTime() < now.getTime(),
+		standingIn:
+			r.responsible_membership_id === myMembershipId &&
+			r.assigned_to_membership_id !== myMembershipId
+	}));
 }
