@@ -209,15 +209,23 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 	}) => {
 		await operator(page);
 		await openCompany(page, 'Acme Pharma');
+		const entered = page.waitForResponse(
+			(r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/operator/scope'
+		);
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		expect(page.url()).not.toContain('support');
 		expect(page.url()).not.toContain('ticket');
 		expect(new URL(page.url()).search).toBe('');
 
+		// The BFF's own Set-Cookie carries the attributes: WebKit on Windows (Playwright's libcurl port) keeps no
+		// SameSite in its cookie jar and reports every cookie as "None", so the jar cannot prove it there.
+		const setCookie = (await (await entered).headerValue('set-cookie')) ?? '';
+		const scopeCookie = setCookie.split('\n').find((c) => c.startsWith('lk_op_tenant=')) ?? '';
+		expect(scopeCookie).toMatch(/;\s*HttpOnly/i);
+		expect(scopeCookie).toMatch(/;\s*SameSite=Strict/i);
 		const scope = (await context.cookies()).find((c) => c.name === 'lk_op_tenant');
 		expect(scope?.httpOnly).toBe(true);
-		expect(scope?.sameSite).toBe('Strict');
 
 		await expect
 			.poll(async () => (await listMockCalls()).some((c) => c['x-tenant-id'] === ACME.id))
