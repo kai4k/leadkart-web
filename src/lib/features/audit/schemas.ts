@@ -17,6 +17,8 @@ export type ActivityDto = {
 	event_type: string;
 	/** The person who ran it; `null` for the system. */
 	actor_id: string | null;
+	/** Who ran it, by name (a member who left keeps theirs); `null` when Go names nobody (support, the system). */
+	actor_name: string | null;
 	occurred_at: string;
 	/** False when the command was refused or failed: it is recorded, it did not happen. */
 	succeeded: boolean;
