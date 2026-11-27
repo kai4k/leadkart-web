@@ -24,6 +24,8 @@ export interface ApiErrorBody {
 	/** 409 `role_in_use` only: how many members hold the role, and up to 5 of their display names. */
 	holders?: number;
 	holder_names?: readonly string[];
+	/** 401 `invalid_credentials` on login only: wrong passwords left before the pause (Go: 1..9; the reader validates). */
+	attempts_left?: number;
 }
 
 export const CORRELATION_ID_HEADER = 'x-correlation-id';
