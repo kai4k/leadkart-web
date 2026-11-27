@@ -1,11 +1,14 @@
 /**
- * `narrowList`: an infinite list seen through a test. A directory Go cannot search (the members of a company) is
- * paged by Go and narrowed here by what the person typed: the rows that pass are `items`, an empty result is
- * `empty` (not `ready` with nothing in it), and everything else (the cursor, the sentinel, the failure) is the
- * list's own, so a `ListPane` and its footer read it like any other list. While the box narrows the rows and a next
- * page exists, the sentinel stays in view and loads it: the search reaches everyone, not only the first page.
+ * `narrowList`: a list Go returns whole (the roles of a company: a few dozen, one page), narrowed here by what the
+ * person typed. The rows that pass are `items`, nothing kept is `empty` (not `ready` with nothing in it), and the
+ * rest (the cursor, the failure) is the list's own, so a `ListPane` and its footer read it like any other list.
  *
- * Svelte canon: a closure over the list, getters only; nothing is copied, so it follows the list as it grows.
+ * It never pages a directory in the browser to narrow it: while a test is on, no next page is read (the sentinel is
+ * not handed to the list and `hasNextPage` is false). A list Go can search is searched by Go (`q` on the request,
+ * as Team and Companies do), never through this.
+ *
+ * Svelte canon: a closure over the list, getters only; call it while a component initialises (it holds one effect
+ * that hands the sentinel to the list only while nothing narrows it).
  */
 import type { InfiniteList, InfiniteListState } from './use-infinite-list.svelte';
 
@@ -13,6 +16,10 @@ export function narrowList<T>(
 	list: InfiniteList<T>,
 	getKeep: () => ((item: T) => boolean) | null
 ): InfiniteList<T> {
+	let sentinel = $state<HTMLElement | null>(null);
+	$effect.pre(() => {
+		list.sentinelRef = getKeep() ? null : sentinel;
+	});
 	const items = (): T[] => {
 		const keep = getKeep();
 		return keep ? list.items.filter(keep) : list.items;
@@ -22,10 +29,10 @@ export function narrowList<T>(
 			return list.query;
 		},
 		get sentinelRef() {
-			return list.sentinelRef;
+			return sentinel;
 		},
 		set sentinelRef(el: HTMLElement | null) {
-			list.sentinelRef = el;
+			sentinel = el;
 		},
 		get rootRef() {
 			return list.rootRef;
@@ -37,9 +44,7 @@ export function narrowList<T>(
 			return items();
 		},
 		get state(): InfiniteListState {
-			// a page with more behind it is not "empty" yet: the sentinel is still reading
-			if (list.state === 'ready' && items().length === 0)
-				return list.hasNextPage ? 'ready' : 'empty';
+			if (list.state === 'ready' && items().length === 0) return 'empty';
 			return list.state;
 		},
 		get error() {
@@ -52,7 +57,7 @@ export function narrowList<T>(
 			return list.isFetchingNextPage;
 		},
 		get hasNextPage() {
-			return list.hasNextPage;
+			return getKeep() ? false : list.hasNextPage;
 		},
 		get truncated() {
 			return list.truncated;
