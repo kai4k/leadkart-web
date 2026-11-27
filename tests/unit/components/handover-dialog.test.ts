@@ -42,6 +42,7 @@ import { leadHandover } from '#lib/features/leads/handover/config.ts';
 import { movedBeforeError } from '#lib/api/bulk-transfer.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { bulkAssignMutation } from '#lib/features/leads/handover/queries.ts';
+import en from '../../../src/lib/i18n/locales/en.json';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -81,6 +82,21 @@ describe('HandoverDialog', () => {
 		unmount(component!);
 		open({ ids: ['a', 'b'] });
 		expect(document.body.textContent).toContain('2 selected leads of Ravi Kumar');
+		unmount(component!);
+		open({ ids: ['a'] });
+		expect(document.body.textContent).toContain('1 selected lead of Ravi Kumar');
+	});
+
+	it('words its title and description from the locale (ICU, the noun an argument), like TransferDialog', () => {
+		const handover = (en as { common: { transfer: { handover?: Record<string, string> } } }).common
+			.transfer.handover;
+		expect(handover?.title).toContain('{nouns}');
+		expect(handover?.description).toMatch(/\{scope, select/);
+		open();
+		expect(document.body.textContent).toContain('Reassign leads');
+		expect(document.body.textContent).toContain(
+			'Give every lead of Ravi Kumar to a new owner. Each lead keeps its history, and the move is recorded.'
+		);
 	});
 
 	it('sends nothing without a new owner and a reason', () => {

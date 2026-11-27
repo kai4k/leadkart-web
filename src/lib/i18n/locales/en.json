@@ -168,7 +168,11 @@
 			"waiting": "Waiting on a new owner",
 			"reassignSelected": "Reassign selected ({count})",
 			"reassignAll": "Reassign all",
-			"submit": "Reassign"
+			"submit": "Reassign",
+			"handover": {
+				"title": "Reassign {nouns}",
+				"description": "Give {scope, select, all {every {noun}} other {{count, plural, one {# selected {noun}} other {# selected {nouns}}}}} of {name} to a new owner. Each {noun} keeps its history, and the move is recorded."
+			}
 		},
 		"cancel": "Cancel",
 		"save": "Save",
