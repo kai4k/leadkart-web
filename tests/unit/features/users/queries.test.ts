@@ -19,7 +19,9 @@ const gw = vi.hoisted(() => ({
 	revokeRole: vi.fn(),
 	replacePermissionOverrides: vi.fn(),
 	assignManager: vi.fn(),
-	removeManager: vi.fn()
+	removeManager: vi.fn(),
+	transferReports: vi.fn(),
+	getMemberNames: vi.fn()
 }));
 vi.mock('#lib/features/users/api.ts', () => gw);
 vi.mock('#lib/features/users/api', () => gw);
@@ -44,7 +46,9 @@ import {
 	replacePermissionOverridesMutation,
 	revokeRoleMutation,
 	deactivateUserMutation,
-	reactivateUserMutation
+	reactivateUserMutation,
+	resolveMemberNames,
+	transferReportsMutation
 } from '#lib/features/users/queries.ts';
 import {
 	deactivateRoleMutation,
@@ -122,6 +126,7 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 		expect(invalidated).toEqual([
 			['users', 'list'],
 			['users', 'membership-search'],
+			['users', 'names'],
 			['users', 'detail', 'm1']
 		]);
 		gw.deactivateUser.mockRejectedValue(new Error('no'));
@@ -140,8 +145,38 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 		expect(invalidated).toEqual([
 			['users', 'list'],
 			['users', 'membership-search'],
+			['users', 'names'],
 			['users', 'detail', 'm1']
 		]);
+	});
+});
+
+describe('a status change re-asks the names on screen (RW3-I3: "(left)" follows the member)', () => {
+	type Row = MutationObserver<unknown, Error, never>;
+	const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars as never);
+	const ravi = { first_name: 'Ravi', last_name: 'Kumar', status: 'active' };
+
+	it.each([
+		['deactivate', () => deactivateUserMutation(), gw.deactivateUser, { id: 'm1', reason: 'x' }],
+		['reactivate', () => reactivateUserMutation(), gw.reactivateUser, 'm1'],
+		[
+			'transfer reports',
+			() => transferReportsMutation(),
+			gw.transferReports,
+			{ id: 'm1', reason: 'x' }
+		]
+	])('%s: the next names read asks Go again', async (_n, make, gwFn, vars) => {
+		vi.mocked(h.qc.invalidateQueries).mockRestore();
+		h.qc.setQueryData(['users', 'names', 'id', 'm1'], ravi);
+		gw.getMemberNames.mockResolvedValue(new Map([['m1', { ...ravi, status: 'inactive' }]]));
+		await resolveMemberNames(h.qc, ['m1']);
+		expect(gw.getMemberNames).not.toHaveBeenCalled();
+
+		gwFn.mockResolvedValue(null);
+		await run(make(), vars);
+		const names = await resolveMemberNames(h.qc, ['m1']);
+		expect(gw.getMemberNames).toHaveBeenCalledWith(['m1'], undefined);
+		expect(names.get('m1')?.status).toBe('inactive');
 	});
 });
 

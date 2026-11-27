@@ -156,8 +156,8 @@ export function directReportsQuery(getId: () => string | undefined) {
 /**
  * Names for `ids`, cached PER ID (`['users','names','id',<id>]`, `null` for an id Go does not know, so it is not
  * asked twice): only the ids not cached yet are requested, so a screen that grows (load more, another tab) asks for
- * the new ids and nothing else. An entry the roster marked stale (a status change invalidates `names()`) is asked
- * again. Returns every requested id that resolved.
+ * the new ids and nothing else. An entry marked stale is asked again: deactivate, reactivate and a transfer of
+ * reports invalidate `names()` (the name carries the status). Returns every requested id that resolved.
  */
 export async function resolveMemberNames(
 	qc: QueryClient,
@@ -270,7 +270,8 @@ export function deactivateUserMutation() {
 	return createResourceMutation({
 		fn: ({ id, reason }: { id: string; reason: string }) => api.deactivateUser(id, { reason }),
 		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
-		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches()],
+		// `names()`: the attribution names carry the status ("(left)"), cached per id until marked stale here
+		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches(), usersKeys.names()],
 		successToast: 'Member deactivated',
 		inlineErrors: true
 	});
@@ -280,7 +281,7 @@ export function reactivateUserMutation() {
 	return createResourceMutation({
 		fn: (id: string) => api.reactivateUser(id),
 		writes: (id, member) => [[usersKeys.detail(id), member]],
-		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches()],
+		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches(), usersKeys.names()],
 		successToast: 'Member reactivated'
 	});
 }
@@ -294,7 +295,12 @@ export function transferReportsMutation() {
 	return createResourceMutation({
 		fn: ({ id, managerId, reason }: { id: string; managerId?: string; reason: string }) =>
 			api.transferReports(id, { manager_id: managerId, reason }),
-		invalidate: () => [usersKeys.list(), usersKeys.details(), usersKeys.reportingHistories()],
+		invalidate: () => [
+			usersKeys.list(),
+			usersKeys.details(),
+			usersKeys.reportingHistories(),
+			usersKeys.names()
+		],
 		successToast: '',
 		inlineErrors: true
 	});
