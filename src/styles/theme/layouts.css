@@ -371,6 +371,15 @@
 	flex-direction: column;
 	min-block-size: 0;
 }
+/* A layout between the page container and the sheet (a company scope's header and section nav above the Team app)
+   hands the room down the same way, at any depth: without it the sheet's host had no height of its own, the frame
+   collapsed to its border and every control in it was clipped out of reach (HP-15). */
+#main-content:has([data-app-fit]) > div div:has([data-app-fit]) {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	min-block-size: 0;
+}
 [data-app-fit] {
 	display: grid;
 	flex: 1 1 0;

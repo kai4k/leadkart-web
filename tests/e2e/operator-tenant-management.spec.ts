@@ -75,8 +75,9 @@ test.describe('Operator tenants list', () => {
 		await setupOperator(page);
 		await page.goto('/operator/tenants');
 
+		// the page's h1 (the list pane is headed "Companies" too, one level down)
 		await expect(
-			page.locator('#main-content').getByRole('heading', { name: 'Companies', exact: true })
+			page.getByRole('heading', { level: 1, name: 'Companies', exact: true })
 		).toBeVisible();
 		await expect(page.getByText('Acme Pharma').first()).toBeVisible();
 		await expect(page.getByText('Beta Meds').first()).toBeVisible();
@@ -329,6 +330,30 @@ test.describe('Operator scope flow', () => {
 		expect(usersCall?.authorization).toMatch(/^Bearer /);
 		// Positive control: the header really is recorded for scoped calls.
 		expect(calls.some((c) => c['x-tenant-id'] === ACME.id)).toBe(true);
+	});
+
+	test('in a company at 1280 x 720, "Add member" takes its click (nothing of the page lies over it, HP-15)', async ({
+		page
+	}) => {
+		// the live suite's viewport (Desktop Chrome): the scope's header and section nav above the Team app
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await setupOperator(page);
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+		]);
+		await page.goto('/operator/tenants');
+		await openCompany(page, 'Acme Pharma');
+		await giveScopeReason(page);
+		await page.waitForURL(/\/operator\/scope\/profile$/);
+		await page.goto('/operator/scope/members');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		// the sheet's host gets the room left under the scope's header: the frame is not collapsed to its border
+		const frame = await page.locator('[data-slot="app-frame"]').boundingBox();
+		expect(frame!.height).toBeGreaterThan(100);
+		// a real click: Playwright refuses it when another element would receive it
+		await page.getByRole('button', { name: 'Add member' }).click({ timeout: 5_000 });
+		await expect(page.getByRole('dialog')).toBeVisible();
 	});
 
 	test('a browser-supplied X-Tenant-Id is ignored: Go sees the cookie tenant', async ({ page }) => {
