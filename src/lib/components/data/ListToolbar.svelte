@@ -67,4 +67,4 @@
 	<FilterBar {fields} {urlFilters} bind:open={filtersOpen} />
 	{#if extraFilters}{@render extraFilters()}{/if}
 {/if}
-<FilterChips {urlFilters} extra={chips} />
+<FilterChips {urlFilters} {fields} extra={chips} />

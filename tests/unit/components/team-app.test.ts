@@ -160,6 +160,15 @@ describe('TeamApp', () => {
 		expect(h.asked.at(-1)).toMatchObject({ status: 'inactive', filters: { manager: 'none' } });
 	});
 
+	it('the filters are the shared list toolbar: a role chip names the role, the status has no chip of its own', () => {
+		open({}, '?status=inactive&role=11111111-1111-4111-8111-111111111111&line=none');
+		const chips = [...document.querySelectorAll('button[aria-label^="Remove"]')].map((b) =>
+			b.closest('span')?.textContent?.replace(/\s+/g, ' ').trim()
+		);
+		expect(chips).toEqual(['Reporting line: No manager', 'Role: Sales Manager']);
+		expect(document.body.textContent).not.toContain('11111111-1111-4111-8111-111111111111');
+	});
+
 	it('shows the counts Go sent on the status chips', () => {
 		open();
 		const chips = [

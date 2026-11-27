@@ -17,14 +17,19 @@ afterEach(() => {
 
 const clearAll = vi.fn();
 const clearValue = vi.fn();
+const setMany = vi.fn();
 function urlFilters(chips: Array<{ key: string; label: string; value: string }> = []) {
 	return {
-		schema: { stage: { type: 'string', label: 'Stage' } },
+		schema: {
+			stage: { type: 'string', label: 'Stage' },
+			// a URL filter with chips of its own beside the toolbar (Team's status), not in the filter bar
+			status: { type: 'string', label: 'Status' }
+		},
 		filters: {},
 		activeChips: chips,
 		hasActive: chips.length > 0,
 		setFilter: vi.fn(),
-		setMany: vi.fn(),
+		setMany,
 		clearFilter: vi.fn(),
 		clearAll,
 		clearValue
@@ -83,15 +88,34 @@ describe('ListToolbar', () => {
 		expect(onRemove).toHaveBeenCalledOnce();
 	});
 
-	it('"Clear all" clears the URL filters and the page-state chips together', () => {
+	it('"Clear all" clears the filter bar`s URL filters and the page-state chips together, in one navigation', () => {
 		const onRemove = vi.fn();
 		render({
-			urlFilters: urlFilters([{ key: 'stage', label: 'Stage', value: 'new' }]) as never,
+			urlFilters: urlFilters([
+				{ key: 'stage', label: 'Stage', value: 'new' },
+				{ key: 'status', label: 'Status', value: 'inactive' }
+			]) as never,
 			chips: [{ key: 'owner', label: 'Owner', value: 'Asha Rao', onRemove }]
 		});
 		button(/clear all/i)!.click();
-		expect(clearAll).toHaveBeenCalledOnce();
+		// the status has its own chips beside the toolbar: "Clear all" leaves it as it is
+		expect(setMany).toHaveBeenCalledExactlyOnceWith({ stage: undefined });
+		expect(clearAll).not.toHaveBeenCalled();
 		expect(onRemove).toHaveBeenCalledOnce();
+	});
+
+	it('a URL chip reads the option`s label, never the value the URL holds (a role id, a stage key)', () => {
+		render({ urlFilters: urlFilters([{ key: 'stage', label: 'Stage', value: 'new' }]) as never });
+		const chip = target.querySelector<HTMLButtonElement>('button[aria-label*="Stage"]')!;
+		expect(chip.closest('span')!.textContent).toContain('New');
+		expect(chip.closest('span')!.textContent).not.toContain('new');
+	});
+
+	it('a URL filter the filter bar does not hold (status, with its own chips) gets no chip', () => {
+		render({
+			urlFilters: urlFilters([{ key: 'status', label: 'Status', value: 'inactive' }]) as never
+		});
+		expect(target.textContent).not.toContain('Status:');
 	});
 
 	it("carries the page's own actions beside the toggle", () => {

@@ -9,11 +9,16 @@
 	 * (`scope="operator"`), under the scope tree.
 	 */
 	import { resolve } from '$app/paths';
-	import { ListPane, ListRow, SearchInput, StatusChips } from '#lib/components/data/index.ts';
-	import { Select } from '#lib/components/form/index.ts';
+	import {
+		ListPane,
+		ListRow,
+		ListToolbar,
+		StatusChips,
+		type FilterBarField
+	} from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, buttonVariants, EmptyState } from '#lib/components/ui/index.ts';
-	import { Filter, Icon, UserPlus, Users } from '#lib/icons/index.ts';
+	import { Icon, UserPlus, Users } from '#lib/icons/index.ts';
 	import {
 		createDialogState,
 		createPaneSelection,
@@ -89,11 +94,24 @@
 		{ value: 'inactive', label: 'Inactive', count: members.meta?.inactive }
 	]);
 
-	const lineOptions = [
-		{ value: 'none', label: 'No manager' },
-		{ value: 'inactive', label: 'Manager has left' }
-	];
-	const roleOptions = $derived(roles.map((r) => ({ value: r.id, label: r.name })));
+	// the filter bar's fields: its chips read these labels (a role's name, never its id in the URL)
+	const fields = $derived<FilterBarField[]>([
+		{
+			key: 'line',
+			label: 'Reporting line',
+			type: 'select',
+			options: [
+				{ value: 'none', label: 'No manager' },
+				{ value: 'inactive', label: 'Manager has left' }
+			]
+		},
+		{
+			key: 'role',
+			label: 'Role',
+			type: 'select',
+			options: roles.map((r) => ({ value: r.id, label: r.name }))
+		}
+	]);
 
 	/** The chip that is on is Active or Inactive; none on is All. */
 	function setStatus(value: string | null) {
@@ -137,49 +155,24 @@
 					{/if}
 				{/snippet}
 				{#snippet toolbar()}
-					<div class="flex items-center gap-2">
-						<div class="min-w-0 flex-1">
-							<SearchInput
-								value={search.value}
-								onSearch={(q) => (search.value = q)}
-								label="Search team members"
-								placeholder="Search by name, email, role…"
-								maxlength={SEARCH_MAX}
-							/>
-						</div>
-						<Button
-							variant="secondary"
-							size="sm"
-							aria-expanded={filtersOpen}
-							onclick={() => (filtersOpen = !filtersOpen)}
-						>
-							<Icon icon={Filter} size="xs" /> Filters
-						</Button>
-					</div>
+					<ListToolbar
+						search={{
+							value: search.value,
+							onSearch: (q) => (search.value = q),
+							label: 'Search team members',
+							placeholder: 'Search by name, email, role…',
+							maxlength: SEARCH_MAX
+						}}
+						{fields}
+						urlFilters={filters}
+						bind:filtersOpen
+					/>
 					<StatusChips
 						label="Filter members by status"
 						options={statusOptions}
 						value={params.status === 'all' ? null : params.status}
 						onChange={setStatus}
 					/>
-					{#if filtersOpen}
-						<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-							<Select
-								label="Reporting line"
-								placeholder="Any"
-								options={lineOptions}
-								value={params.filters.manager ?? ''}
-								onchange={(e) => filters.setFilter('line', e.currentTarget.value || undefined)}
-							/>
-							<Select
-								label="Role"
-								placeholder="Any role"
-								options={roleOptions}
-								value={params.filters.role ?? ''}
-								onchange={(e) => filters.setFilter('role', e.currentTarget.value || undefined)}
-							/>
-						</div>
-					{/if}
 				{/snippet}
 				{#snippet row(member)}
 					{@const r = memberRow(member, roleNames)}
