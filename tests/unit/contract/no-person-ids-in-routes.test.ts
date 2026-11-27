@@ -1,4 +1,4 @@
-import { globSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -26,6 +26,39 @@ export function routeDirs(area: string, files: readonly string[]): string[] {
 	];
 }
 
+/**
+ * A list's URL filters (`createUrlFilters`) are query keys in the address bar, so the same rule holds for them: no
+ * key whose value is a person, member, staff or company id. A filter on one of those is the page's own state.
+ */
+const PERSON_KEY =
+	/^(assignee|owner|member|membership|person|user|staff|manager|reports_to|responsible|requester|tenant|company)(_ids?)?$|_(membership|person|user|staff|tenant)_ids?$/;
+
+/** The keys of the schema object every `createUrlFilters(...)` call in `source` declares. */
+export function urlFilterKeys(source: string): string[] {
+	const keys: string[] = [];
+	for (const m of source.matchAll(/createUrlFilters\s*(?:<[^>]*>)?\s*\(\s*\{/g)) {
+		// walk the schema object literal, braces balanced, and take its top-level keys
+		let depth = 1;
+		let i = m.index + m[0].length;
+		const start = i;
+		while (i < source.length && depth > 0) {
+			if (source[i] === '{') depth++;
+			else if (source[i] === '}') depth--;
+			i++;
+		}
+		const body = source.slice(start, i - 1);
+		let level = 0;
+		for (const part of body.split(/(\{|\})/)) {
+			if (part === '{') level++;
+			else if (part === '}') level--;
+			else if (level === 0)
+				for (const k of part.matchAll(/(?:^|,)\s*['"]?([a-z_][a-z0-9_]*)['"]?\s*:/gi))
+					keys.push(k[1]!);
+		}
+	}
+	return keys;
+}
+
 describe('no person, member, staff or company id in a route', () => {
 	const files = globSync('src/routes/**/*');
 
@@ -33,6 +66,27 @@ describe('no person, member, staff or company id in a route', () => {
 		const dirs = routeDirs(area, files);
 		expect(dirs.length, `${area} holds a page`).toBeGreaterThan(0);
 		expect(dirs.filter((d) => /\[/.test(d.slice(area.length)))).toEqual([]);
+	});
+
+	it('no list filter kept in the URL names a person, member, staff or company (RW2-I5)', () => {
+		const offenders = globSync('src/lib/**/*.{svelte,ts}').flatMap((file) =>
+			urlFilterKeys(readFileSync(file, 'utf8'))
+				.filter((key) => PERSON_KEY.test(key))
+				.map((key) => `${file.replaceAll('\\', '/')}: ?${key}=`)
+		);
+		expect(offenders).toEqual([]);
+	});
+
+	it('the query fence sees the keys a createUrlFilters call declares', () => {
+		const sample = `const f = createUrlFilters<X>(
+			{
+				q: { type: 'string', label: 'Name' },
+				assignee: { type: 'string', label: 'Owner' }
+			},
+			{ accept }
+		);`;
+		expect(urlFilterKeys(sample)).toEqual(['q', 'assignee']);
+		expect(urlFilterKeys(sample).filter((k) => PERSON_KEY.test(k))).toEqual(['assignee']);
 	});
 
 	it('the fence sees a parameter directory', () => {

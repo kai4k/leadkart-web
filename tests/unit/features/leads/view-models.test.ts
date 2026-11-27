@@ -7,6 +7,7 @@ import {
 	leadViews,
 	locationLabel,
 	myReminderRows,
+	offersOwnerFilter,
 	phoneLabel,
 	REMINDER_TIMES,
 	reminderDueAt,
@@ -140,14 +141,34 @@ describe('the list query', () => {
 		expect(leadListParams('all', {}, me)).toEqual({});
 	});
 
-	it('adds the filters on top, a typed name as Go`s name, and drops empties', () => {
-		expect(
-			leadListParams('all', { stage: 'new', q: ' mahesh ', city: '', assignee: U(4) }, me)
-		).toEqual({ stage: 'new', name: 'mahesh', assignee: U(4) });
+	it('adds the filters and the chosen owner on top, a typed name as Go`s name, and drops empties', () => {
+		expect(leadListParams('all', { stage: 'new', q: ' mahesh ', city: '' }, me, U(4))).toEqual({
+			stage: 'new',
+			name: 'mahesh',
+			assignee: U(4)
+		});
+		expect(leadListParams('handover', {}, me, U(4))).toEqual({
+			assignee_status: 'inactive',
+			assignee: U(4)
+		});
 	});
 
-	it('keeps the view when it names an owner: "mine" wins over an assignee filter', () => {
-		expect(leadListParams('mine', { assignee: U(4) }, me).assignee).toBe(me);
+	it('the owner is never a URL filter (a member id stays out of the address bar)', () => {
+		expect(leadListParams('all', { assignee: U(4) } as never, me)).toEqual({});
+	});
+
+	it('My leads and Unassigned name their own owner: a chosen owner is not sent (RW2-I6)', () => {
+		expect(leadListParams('mine', {}, me, U(4))).toEqual({ assignee: me });
+		// Go answers unassigned=true&assignee= with 400 invalid_filter
+		expect(leadListParams('unassigned', {}, me, U(4))).toEqual({ unassigned: true });
+	});
+
+	it('offers the owner filter only to who may assign, and only in a view without its own owner', () => {
+		expect(offersOwnerFilter('all', true)).toBe(true);
+		expect(offersOwnerFilter('handover', true)).toBe(true);
+		expect(offersOwnerFilter('mine', true)).toBe(false);
+		expect(offersOwnerFilter('unassigned', true)).toBe(false);
+		expect(offersOwnerFilter('all', false)).toBe(false);
 	});
 
 	it('ignores a stage or temperature that is no stage or temperature (a hand-edited link)', () => {

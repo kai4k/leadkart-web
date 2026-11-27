@@ -2,7 +2,8 @@
 	/**
 	 * The Leads app: an AppFrame of section nav (the views a person may read), the list of the open view and the
 	 * lead beside it. The route is `/leads/{view}/{id?}`: the view is a path segment so the section nav can mark it,
-	 * and the open lead keeps its view when it opens. The list is keyset paged; its filters live in the URL.
+	 * and the open lead keeps its view when it opens. The list is keyset paged; its filters live in the URL, except the
+	 * owner: a member's id never goes into the address bar, so the chosen owner is page state with a named chip.
 	 */
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -25,7 +26,13 @@
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { LEAD_FILTER_FIELDS, type LeadUrlFilters } from '../filter-fields';
 	import { leadsList } from '../queries';
-	import { leadListParams, leadRow, leadViews, type LeadView } from '../view-models';
+	import {
+		leadListParams,
+		leadRow,
+		leadViews,
+		offersOwnerFilter,
+		type LeadView
+	} from '../view-models';
 	import LeadDetail from './LeadDetail.svelte';
 	import LeadFormSheet from './LeadFormSheet.svelte';
 
@@ -36,7 +43,6 @@
 			q: { type: 'string', label: 'Name' },
 			stage: { type: 'string', label: 'Stage' },
 			temperature: { type: 'string', label: 'Temperature' },
-			assignee: { type: 'string', label: 'Owner' },
 			source: { type: 'string', label: 'Source' }
 		},
 		{ accept: filterAccept(LEAD_FILTER_FIELDS) }
@@ -59,17 +65,34 @@
 	const available = $derived(offered.some((v) => v.id === view));
 	const canAdd = $derived(session.canAny(...ACTION.leadManage));
 
-	const leads = leadsList(() => leadListParams(view, filters.filters, me));
+	// the owner filter: page state, never the URL (a member's id stays out of the address bar, CLAUDE.md rule 10). It
+	// is a typeahead over the members Go lets this person assign to, so it is offered only with `crm.leads.assign`,
+	// and only in a view that does not name its own owner; the chosen one is named from its id for its chip
+	let owner = $state<string | undefined>();
+	const ownerOffered = $derived(offersOwnerFilter(view, session.canAny(...ACTION.leadAssign)));
+	const picker = createMemberPicker();
+	const chosenOwner = memberNamesQuery(() => (owner && ownerOffered ? [owner] : []));
+	const ownerChip = $derived(
+		owner && ownerOffered
+			? [
+					{
+						key: 'owner',
+						label: 'Owner',
+						value: attributionName(chosenOwner.data ?? new Map(), owner),
+						onRemove: () => (owner = undefined)
+					}
+				]
+			: []
+	);
+
+	const leads = leadsList(() =>
+		leadListParams(view, filters.filters, me, ownerOffered ? owner : undefined)
+	);
 	const names = memberNamesQuery(() =>
 		leads.items.map((l) => l.assignee_membership_id).filter((m): m is string => Boolean(m))
 	);
 	const nameOf = (membershipId: string) => attributionName(names.data ?? new Map(), membershipId);
 
-	// the owner filter: a typeahead over the members Go lets this person see; the chosen one is named from its id
-	const picker = createMemberPicker();
-	const chosenOwner = memberNamesQuery(() =>
-		filters.filters.assignee ? [filters.filters.assignee] : []
-	);
 	let filtersOpen = $state(false);
 	let adding = $state(false);
 
@@ -83,6 +106,21 @@
 
 <svelte:head><title>Leads · LeadKart</title></svelte:head>
 <PageHeader title="Leads" />
+
+{#snippet ownerFilter()}
+	<Combobox
+		label="Owner"
+		placeholder="Type a name"
+		options={picker.options}
+		value={owner ?? ''}
+		selectedLabel={owner ? chosenOwner.data?.get(owner)?.display_name : undefined}
+		clearable
+		onValueChange={(v) => (owner = v || undefined)}
+		onInput={(q) => picker.setQuery(q)}
+		loading={picker.loading}
+		emptyState={picker.emptyState}
+	/>
+{/snippet}
 
 <div data-app-fit>
 	{#if !available}
@@ -106,7 +144,7 @@
 					noun="leads"
 					testId="leads-list"
 					rowKey={(l) => l.id}
-					empty={filters.hasActive
+					empty={filters.hasActive || ownerChip.length > 0
 						? { title: 'No lead matches', description: 'Try a different filter.' }
 						: view === 'handover'
 							? {
@@ -133,24 +171,10 @@
 							}}
 							fields={LEAD_FILTER_FIELDS}
 							urlFilters={filters}
+							chips={ownerChip}
 							bind:filtersOpen
-						>
-							{#snippet extraFilters()}
-								<Combobox
-									label="Owner"
-									placeholder="Type a name"
-									options={picker.options}
-									value={filters.filters.assignee ?? ''}
-									selectedLabel={chosenOwner.data?.get(filters.filters.assignee ?? '')
-										?.display_name}
-									clearable
-									onValueChange={(v) => filters.setFilter('assignee', v || undefined)}
-									onInput={(q) => picker.setQuery(q)}
-									loading={picker.loading}
-									emptyState={picker.emptyState}
-								/>
-							{/snippet}
-						</ListToolbar>
+							extraFilters={ownerOffered ? ownerFilter : undefined}
+						/>
 					{/snippet}
 					{#snippet row(lead)}
 						{@const r = leadRow(lead, nameOf)}

@@ -1,0 +1,139 @@
+/**
+ * The Leads app's list (RW2-I5, RW2-I6, RW2-M23): the owner filter is page state, never `?assignee=` in the URL; it
+ * is offered only to who may assign (the member search is Go's `crm.leads.assign` read) and only in a view without
+ * its own owner; a view the person may not read sends no list request.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+const h = vi.hoisted(() => ({
+	held: new Set<string>(),
+	asked: [] as Array<Record<string, unknown>>,
+	enabledFn: (() => true) as () => boolean
+}));
+
+vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	session: {
+		canAny: (...p: string[]) => p.some((x) => h.held.has(x)),
+		can: (x: string) => h.held.has(x),
+		principal: { membershipId: 'me' }
+	}
+}));
+vi.mock('#lib/features/leads/queries.ts', () => ({
+	leadsList: (getParams: () => Record<string, unknown>, enabled: () => boolean = () => true) => {
+		h.enabledFn = enabled;
+		return {
+			query: { error: null, refetch: () => {} },
+			sentinelRef: null,
+			items: [],
+			// the page reads the list on every render: the params it would ask with are the latest
+			get state() {
+				h.asked.push(getParams());
+				return 'empty';
+			},
+			isFetchingNextPage: false,
+			hasNextPage: false,
+			truncated: false
+		};
+	},
+	createLeadMutation: () => ({
+		isPending: false,
+		mutateAsync: () => Promise.resolve({}),
+		reset: () => {}
+	}),
+	updateLeadMutation: () => ({
+		isPending: false,
+		mutateAsync: () => Promise.resolve({}),
+		reset: () => {}
+	})
+}));
+vi.mock('#lib/features/users/index.ts', () => ({
+	memberNamesQuery: () => ({ data: new Map() }),
+	attributionName: (_m: Map<string, unknown>, id: string) => id,
+	createMemberPicker: () => ({
+		options: [],
+		loading: false,
+		failed: false,
+		emptyState: '',
+		setQuery: () => {}
+	})
+}));
+vi.mock('#lib/features/leads/components/LeadDetail.svelte', async () => ({
+	default: (await import('../stubs/Empty.svelte')).default
+}));
+// the route's params filled in, as SvelteKit's `resolve` does (the section nav keys its links by href)
+vi.mock('$app/paths', () => ({
+	resolve: (route: string, params: Record<string, string | undefined> = {}) =>
+		route
+			.replace('/(app)', '')
+			.replace(/\/\[+(\w+)(=\w+)?\]+/g, (_m, k: string) => (params[k] ? `/${params[k]}` : ''))
+}));
+const nav = vi.hoisted(() => ({ page: undefined as unknown as { url: URL } }));
+vi.mock('$app/state', async () => {
+	const { createReactiveUrlPage } = await import('../helpers/reactive-page.svelte.ts');
+	nav.page = createReactiveUrlPage(new URL('http://localhost/leads/all'));
+	return { page: nav.page };
+});
+
+import LeadsApp from '#lib/features/leads/components/LeadsApp.svelte';
+import { P } from '#lib/features/auth/permissions.ts';
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+beforeEach(() => {
+	h.held = new Set([P.crmLeadsRead]);
+	h.asked = [];
+	nav.page.url = new URL('http://localhost/leads/all');
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target.remove();
+});
+
+function render(view: string) {
+	component = mount(LeadsApp, { target, props: { view: view as never } });
+	flushSync();
+}
+function openFilters() {
+	[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Filters')!.click();
+	flushSync();
+}
+const hasOwnerField = () =>
+	[...target.querySelectorAll('label')].some((l) => l.textContent?.trim() === 'Owner');
+
+describe('the owner filter', () => {
+	it('is not offered to a reader who may not assign (the member search would be a 403)', () => {
+		render('all');
+		openFilters();
+		expect(hasOwnerField()).toBe(false);
+	});
+
+	it('is offered to who may assign in All leads, and not in My leads or Unassigned', () => {
+		h.held.add(P.crmLeadsAssign);
+		h.held.add(P.crmLeadsReadUnassigned);
+		render('all');
+		openFilters();
+		expect(hasOwnerField()).toBe(true);
+		unmount(component!);
+		render('mine');
+		openFilters();
+		expect(hasOwnerField()).toBe(false);
+		unmount(component!);
+		render('unassigned');
+		openFilters();
+		expect(hasOwnerField()).toBe(false);
+	});
+
+	it('a member id in the URL (an old link) is not read as the owner', () => {
+		h.held.add(P.crmLeadsAssign);
+		nav.page.url = new URL(
+			'http://localhost/leads/all?assignee=00000000-0000-4000-8000-000000000004'
+		);
+		render('all');
+		expect(h.asked.at(-1)).not.toHaveProperty('assignee');
+		expect(target.textContent).not.toContain('000000000004');
+	});
+});

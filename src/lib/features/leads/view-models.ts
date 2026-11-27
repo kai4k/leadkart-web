@@ -171,23 +171,36 @@ export function leadViews(access: LeadViewAccess): LeadViewDef[] {
 	];
 }
 
-/** What the filter bar can set (all strings, as they sit in the URL). */
+/**
+ * What the filter bar can set (all strings, as they sit in the URL). The owner is NOT here: a member's id never goes
+ * into the address bar (CLAUDE.md rule 10), so the chosen owner is page state, passed to `leadListParams` on its own.
+ */
 export interface LeadFilterValues {
 	q?: string;
 	stage?: string;
 	temperature?: string;
-	assignee?: string;
 	source?: string;
 	city?: string;
 }
 
 const clean = (v: string | undefined): string | undefined => v?.trim() || undefined;
 
-/** The Go query of a view plus its filters. A value that is no option of its field is read as absent. */
+/**
+ * The owner filter needs the member search (`GET /users/search`), which Go opens to `crm.leads.assign`. My leads and
+ * Unassigned name their own owner (Go refuses `unassigned` with an `assignee`), so it is offered in the other views.
+ */
+export const offersOwnerFilter = (view: LeadView, mayAssign: boolean): boolean =>
+	mayAssign && (view === 'all' || view === 'handover');
+
+/**
+ * The Go query of a view plus its filters and the chosen owner (page state). A value that is no option of its field
+ * is read as absent; the owner is sent only in a view that does not name its own.
+ */
 export function leadListParams(
 	view: LeadView,
 	f: LeadFilterValues,
-	myMembershipId: string
+	myMembershipId: string,
+	owner?: string
 ): ListLeadsParams {
 	const stage = leadStageSchema.safeParse(f.stage);
 	const temperature = leadTemperatureSchema.safeParse(f.temperature);
@@ -195,7 +208,7 @@ export function leadListParams(
 	const params: ListLeadsParams = {
 		stage: stage.success ? stage.data : undefined,
 		temperature: temperature.success ? temperature.data : undefined,
-		assignee: clean(f.assignee),
+		assignee: offersOwnerFilter(view, true) ? clean(owner) : undefined,
 		source,
 		city: clean(f.city),
 		name: clean(f.q)

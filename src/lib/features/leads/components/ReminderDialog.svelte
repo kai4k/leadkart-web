@@ -1,6 +1,10 @@
 <script lang="ts">
-	/** Set a reminder on a lead for one member (usually the caller): a day, a time and what to say. */
-	import { Alert } from '#lib/components/ui/index.ts';
+	/**
+	 * Set a reminder on a lead for one member (usually the caller): a day, a time and what to say. Picking someone
+	 * else searches the members Go lets the caller assign to (`crm.leads.assign`); without it the reminder is the
+	 * caller's own.
+	 */
+	import { Alert, DescriptionList } from '#lib/components/ui/index.ts';
 	import {
 		Combobox,
 		DatePicker,
@@ -9,7 +13,7 @@
 		TextareaField
 	} from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { session } from '#lib/features/auth/index.ts';
+	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import { createMemberPicker } from '#lib/features/users/index.ts';
 	import { createReminderMutation } from '../queries';
 	import { createReminderSchema } from '../schemas';
@@ -22,6 +26,7 @@
 	useResetOnChange(() => open, mutation);
 	const picker = createMemberPicker();
 	const me = $derived(session.principal?.membershipId ?? '');
+	const canAssign = $derived(session.canAny(...ACTION.leadAssign));
 </script>
 
 <FormDialog
@@ -45,20 +50,24 @@
 	validateOn="blur"
 >
 	{#snippet fields(form)}
-		<Combobox
-			label="Remind"
-			name="assigned_to_membership_id"
-			placeholder="Type a name"
-			options={picker.options}
-			value={form.values.assigned_to_membership_id}
-			selectedLabel={form.values.assigned_to_membership_id === me ? 'Me' : undefined}
-			onValueChange={(v) => (form.values.assigned_to_membership_id = v)}
-			onInput={(q) => picker.setQuery(q)}
-			loading={picker.loading}
-			emptyState={picker.emptyState}
-			required
-			error={form.errors.assigned_to_membership_id}
-		/>
+		{#if canAssign}
+			<Combobox
+				label="Remind"
+				name="assigned_to_membership_id"
+				placeholder="Type a name"
+				options={picker.options}
+				value={form.values.assigned_to_membership_id}
+				selectedLabel={form.values.assigned_to_membership_id === me ? 'Me' : undefined}
+				onValueChange={(v) => (form.values.assigned_to_membership_id = v)}
+				onInput={(q) => picker.setQuery(q)}
+				loading={picker.loading}
+				emptyState={picker.emptyState}
+				required
+				error={form.errors.assigned_to_membership_id}
+			/>
+		{:else}
+			<DescriptionList items={[{ label: 'Remind', value: 'Me' }]} />
+		{/if}
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 			<DatePicker
 				label="Day"
