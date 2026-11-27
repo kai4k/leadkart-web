@@ -3,6 +3,7 @@ import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { FIT_SCREENS } from './helpers/screens';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
+import { stockProduct } from './helpers/stock-fixtures';
 
 /**
  * Orders and Quotations (/orders/{orders|quotations}/{id?}): Go's keyset lists, the order's state machine and its
@@ -11,7 +12,9 @@ import { TEST_TENANT_ID } from './helpers/fake-jwt';
  *   List:      newest first, the status and placed-day filters on the request, a customer link narrows the list
  *   Order:     one next action per state (ADR 0074 answer written into the record), pack refusals read per code,
  *              404 outside the lead scope is the not-found state, the consignment note is a linked record
- *   Quotation: draft can be revised, rejected with a reason, approved (opens the order)
+ *   Money:     token payment, confirm, invoice (a 204 is committed), balance at what is due after credit notes,
+ *              a payment's 204, credit note; payments never read without orders.payments.read
+ *   Quotation: created on a lead with a product (opens), revised, rejected with a reason, approved (opens the order)
  *   Fit:       no scroll of the screen from 1280 x 585 up
  */
 
@@ -38,8 +41,10 @@ const item = {
 const order = (n: number, state: string, over: Record<string, unknown> = {}) => ({
 	id: U(n),
 	tenant_id: TEST_TENANT_ID,
+	number_display: `SO-04${String(n).padStart(2, '0')}`,
 	approved_quotation_id: U(30 + n),
 	customer_lead_id: U(40),
+	customer_name: 'Gupta Pharma, Indore',
 	state,
 	items: [item],
 	subtotal_paise: 125_000,
@@ -51,7 +56,9 @@ const order = (n: number, state: string, over: Record<string, unknown> = {}) => 
 const quotation = (n: number, state: string, over: Record<string, unknown> = {}) => ({
 	id: U(n),
 	tenant_id: TEST_TENANT_ID,
+	number_display: `QT-09${String(n).padStart(2, '0')}`,
 	customer_lead_id: U(40),
+	customer_name: 'Gupta Pharma, Indore',
 	state,
 	revision_number: 2,
 	items: [item],
@@ -257,6 +264,12 @@ test.describe('Orders: one order', () => {
 			},
 			{
 				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/credit-notes`,
+				status: 200,
+				body: { credit_notes: [] }
+			},
+			{
+				method: 'GET',
 				path: `/api/v1/orders/orders/${U(1)}/invoice`,
 				status: 200,
 				body: {
@@ -273,7 +286,11 @@ test.describe('Orders: one order', () => {
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
 		await expect(page.getByText('INV-2041')).toBeVisible();
-		await expect(page.getByRole('link', { name: 'Consignment note' })).toBeVisible();
+		// the link opens the note in the Dispatch app, beside the list of every note (RW2-M12)
+		await expect(page.getByRole('link', { name: 'Consignment note' })).toHaveAttribute(
+			'href',
+			`/dispatch/all/${U(71)}`
+		);
 		await expect(
 			page.getByRole('button', { name: /Pack order|Generate invoice|Confirm order/ })
 		).toHaveCount(0);
@@ -354,6 +371,310 @@ test.describe('Quotations', () => {
 		await expect(
 			page.getByRole('button', { name: /Approve|Reject|Revise|New quotation/ })
 		).toHaveCount(0);
+	});
+});
+
+/** An order open beside its list, with what was received and what was credited. */
+async function serveOrder(
+	o: Record<string, unknown>,
+	extra: { payments?: unknown[]; credit_notes?: unknown[] } = {}
+) {
+	const id = o.id as string;
+	await registerMocks([
+		{
+			method: 'GET',
+			path: '/api/v1/orders/orders',
+			status: 200,
+			body: { items: [o], has_more: false }
+		},
+		{ method: 'GET', path: `/api/v1/orders/orders/${id}`, status: 200, body: o },
+		{
+			method: 'GET',
+			path: `/api/v1/orders/orders/${id}/payments`,
+			status: 200,
+			body: { payments: extra.payments ?? [] }
+		},
+		{
+			method: 'GET',
+			path: `/api/v1/orders/orders/${id}/invoice`,
+			status: 200,
+			body: {
+				id: U(70),
+				order_id: id,
+				number_display: 'INV-2041',
+				items: [item],
+				subtotal_paise: 125_000,
+				tax_paise: 15_000,
+				grand_total_paise: 140_000,
+				issued_at: '2026-11-25T10:00:00Z'
+			}
+		},
+		{
+			method: 'GET',
+			path: `/api/v1/orders/orders/${id}/credit-notes`,
+			status: 200,
+			body: { credit_notes: extra.credit_notes ?? [] }
+		}
+	]);
+}
+const payment = (kind: string, amount: number) => ({
+	id: U(80),
+	order_id: U(1),
+	kind,
+	method: 'upi',
+	amount_paise: amount,
+	received_at: '2026-11-25T10:00:00Z'
+});
+const creditNote = (amount: number) => ({
+	id: U(81),
+	order_id: U(1),
+	invoice_id: U(70),
+	number_display: 'CN-0007',
+	reason: 'Two strips returned',
+	amount_paise: amount,
+	issued_at: '2026-11-26T10:00:00Z'
+});
+const sentTo = async (suffix: string) =>
+	JSON.parse(
+		(await listMockCalls()).find((c) => c.method === 'POST' && c.path.endsWith(suffix))!.body
+	);
+
+// RW2-M24: every money write of an order, each with the body Go takes and the answer it gives (ADR 0074)
+test.describe('Orders: the money writes', () => {
+	test.beforeEach(async () => resetMock());
+
+	test('a token payment goes to its own route in paise, and the order Go answers fills the page', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'quotation_approved'));
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/token-payment`,
+				status: 200,
+				body: order(1, 'token_paid')
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Record token payment' }).click();
+		await page.getByLabel('Amount').fill('500');
+		await page.getByLabel('Reference (UTR, cheque number)').fill('UTR-1');
+		await page.getByRole('button', { name: 'Record payment' }).click();
+		await expect(page.getByText('Token payment recorded')).toBeVisible();
+		expect(await sentTo('/token-payment')).toEqual({
+			method: 'upi',
+			amount_paise: 50_000,
+			external_reference: 'UTR-1'
+		});
+		await expect(page.getByRole('button', { name: 'Confirm order' })).toBeVisible();
+	});
+
+	test('confirm is one press, and its answer moves the order on', async ({ page }) => {
+		await serveOrder(order(1, 'token_paid'));
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/confirm`,
+				status: 200,
+				body: order(1, 'confirmed', { confirmed_at: '2026-11-25T11:00:00Z' })
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Confirm order' }).click();
+		await expect(page.getByText('Order confirmed')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Pack order' })).toBeVisible();
+	});
+
+	test('an invoice Go commits with a 204 is a success, and the order is read again (RW2-I1)', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'packed'));
+		await registerMocks([
+			{ method: 'POST', path: `/api/v1/orders/orders/${U(1)}/invoice`, status: 204 }
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Generate invoice' }).click();
+		await expect(page.getByText('Invoice issued')).toBeVisible();
+		await expect
+			.poll(
+				async () =>
+					(await listMockCalls()).filter(
+						(c) => c.method === 'GET' && c.path === `/api/v1/orders/orders/${U(1)}`
+					).length
+			)
+			.toBeGreaterThan(1);
+	});
+
+	test('the balance is offered at what is due after the token and the credit notes (RW2-I3)', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'delivered'), {
+			payments: [payment('token', 50_000)],
+			credit_notes: [creditNote(20_000)]
+		});
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/payments`,
+				status: 201,
+				body: { payment_id: U(82) }
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await expect(page.getByTestId('order-paid')).toContainText('Due ₹700');
+		await page.getByRole('button', { name: 'Record payment' }).click();
+		await expect(page.getByLabel('Amount')).toHaveValue(/^700/);
+		await page.getByRole('button', { name: 'Record payment' }).last().click();
+		await expect(page.getByText('Payment recorded')).toBeVisible();
+		expect(await sentTo('/payments')).toEqual({
+			kind: 'full',
+			method: 'upi',
+			amount_paise: 70_000
+		});
+	});
+
+	test('a payment Go commits with a 204 is a success, never "could not be recorded" (RW2-I1)', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'delivered'), { payments: [payment('token', 50_000)] });
+		await registerMocks([
+			{ method: 'POST', path: `/api/v1/orders/orders/${U(1)}/payments`, status: 204 }
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Record payment' }).click();
+		await page.getByRole('button', { name: 'Record payment' }).last().click();
+		await expect(page.getByText('Payment recorded')).toBeVisible();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+	});
+
+	test('a credit note is minted in paise and named by the number Go answers', async ({ page }) => {
+		await serveOrder(order(1, 'invoiced', { invoice_id: U(70) }));
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/credit-notes`,
+				status: 201,
+				body: { credit_note_id: U(81), number_display: 'CN-0007' }
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Credit note' }).click();
+		await page.getByLabel('Amount').fill('200');
+		await page.getByLabel('Reason').fill('Two strips returned');
+		await page.getByRole('button', { name: 'Issue credit note' }).click();
+		await expect(page.getByText('Credit note CN-0007 issued')).toBeVisible();
+		expect(await sentTo('/credit-notes')).toEqual({
+			reason: 'Two strips returned',
+			amount_paise: 20_000
+		});
+	});
+
+	test('a caller without payments.read is never sent to Go for payments (RW2-I4)', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'confirmed'));
+		await open(page, `/orders/orders/${U(1)}`, ['orders.orders.read']);
+		await expect(page.getByTestId('order-detail')).toBeVisible();
+		await expect(page.getByTestId('order-payments')).toHaveCount(0);
+		const reads = (await listMockCalls()).filter((c) => c.path.endsWith('/payments'));
+		expect(reads).toHaveLength(0);
+	});
+});
+
+test.describe('Quotations: the one create action, and a revision', () => {
+	test.beforeEach(async () => resetMock());
+
+	const lead = {
+		id: U(40),
+		tenant_id: TEST_TENANT_ID,
+		stage: 'contacted',
+		temperature: 'warm',
+		contact_name: 'Gupta Pharma',
+		phone_e164: '+919876543210',
+		city: 'Indore',
+		has_drug_licence: true,
+		has_gst: true,
+		gst_verified: false,
+		created_at: '2026-11-20T10:00:00Z'
+	};
+
+	test('a new quotation names a lead and a product, and Go answers its id, which opens', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/quotations', status: 200, body: empty },
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				status: 200,
+				body: { items: [lead], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/inventory/products',
+				status: 200,
+				body: { items: [stockProduct(1, { id: U(50), name: 'Amoxil 500' })], has_more: false }
+			},
+			{
+				method: 'POST',
+				path: '/api/v1/orders/quotations',
+				status: 201,
+				body: { quotation_id: U(9) }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/quotations/${U(9)}`,
+				status: 200,
+				body: quotation(9, 'draft', { revision_number: 1 })
+			}
+		]);
+		await open(page, '/orders/quotations');
+		await page.getByRole('button', { name: 'New quotation' }).click();
+		await page.getByRole('combobox', { name: /Customer/ }).fill('Gup');
+		await page.getByRole('option', { name: /Gupta Pharma/ }).click();
+		await page.getByRole('combobox', { name: 'Add a product' }).fill('Amox');
+		await page.getByRole('option', { name: /Amoxil 500/ }).click();
+		await page.getByRole('button', { name: 'Create quotation' }).click();
+		await expect(page.getByText('Quotation created')).toBeVisible();
+		await expect(page).toHaveURL(new RegExp(`/orders/quotations/${U(9)}$`));
+		expect(await sentTo('/orders/quotations')).toMatchObject({
+			customer_lead_id: U(40),
+			items: [{ product_id: U(50), quantity: 1, unit_sale_paise: 4500, gst_rate_bps: 1200 }]
+		});
+	});
+
+	test("a draft's revision sends its lines in paise and the answer fills the page", async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/orders/quotations',
+				status: 200,
+				body: { items: [quotation(1, 'draft')], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/quotations/${U(1)}`,
+				status: 200,
+				body: quotation(1, 'draft')
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/orders/quotations/${U(1)}/revise`,
+				status: 200,
+				body: quotation(1, 'draft', { revision_number: 3 })
+			}
+		]);
+		await open(page, `/orders/quotations/${U(1)}`);
+		await page.getByRole('button', { name: 'Revise' }).click();
+		await page.getByLabel('Quantity').fill('12');
+		await page.getByRole('button', { name: 'Save revision' }).click();
+		await expect(page.getByText('Revision saved')).toBeVisible();
+		expect(await sentTo('/revise')).toMatchObject({
+			items: [{ product_id: U(50), quantity: 12, unit_sale_paise: 12_500 }]
+		});
+		await expect(page.getByTestId('quotation-detail')).toContainText('Revision 3');
 	});
 });
 
