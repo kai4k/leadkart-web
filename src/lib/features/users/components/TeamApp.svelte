@@ -2,7 +2,7 @@
 	/**
 	 * The Team app: an AppFrame of the members list and the member beside it. The list is the company's
 	 * directory, keyset-paged by Go and narrowed in the URL (status, role, reporting line); the search box is the
-	 * page's own text (a name stays out of the URL bar; Back restores it) and narrows the rows loaded. The open
+	 * page's own text (a name stays out of the URL bar; Back restores it) and is Go's `?q=` search. The open
 	 * member is page state, never the URL (a member's identifier stays out of the address bar, CLAUDE.md rule 10).
 	 * One pane on a phone: the member opens as the milk sheet. The same app serves an operator inside a company
 	 * (`scope="operator"`), under the scope tree.
@@ -13,24 +13,19 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, buttonVariants, EmptyState } from '#lib/components/ui/index.ts';
 	import { Filter, Icon, UserPlus, Users } from '#lib/icons/index.ts';
-	import {
-		createDialogState,
-		createUrlFilters,
-		narrowList,
-		type ListSearch
-	} from '#lib/hooks/index.ts';
+	import { createDialogState, createUrlFilters, type ListSearch } from '#lib/hooks/index.ts';
 	import { userStatus } from '#lib/features/auth/index.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import type { PolicyRules } from '#lib/utils/password-policy.ts';
 	import type { Snippet } from 'svelte';
-	import type { MemberHandover, UserDto } from '../types';
+	import type { MemberHandover } from '../types';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { leaverReportsQuery, membersList, userStatusCountsQuery } from '../queries';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import { reportsToInactiveManagerIn, stuckIdsOf } from '../view-models-lifecycle';
 	import {
-		matchesMemberSearch,
 		memberRow,
+		memberSearchText,
 		teamListParams,
 		TEAM_SEARCH_MAX,
 		type TeamUrlFilters
@@ -62,7 +57,12 @@
 	let filtersOpen = $state(false);
 
 	const params = $derived(teamListParams(filters.filters));
-	const members = membersList(() => params);
+	// the search is Go's (`?q=`, 2 to 100 characters): it reaches every member, and a page of hits pages like any list
+	const text = $derived(search.value.trim().slice(0, TEAM_SEARCH_MAX));
+	const members = membersList(() => ({
+		status: params.status,
+		filters: { ...params.filters, q: memberSearchText(text) }
+	}));
 	const counts = userStatusCountsQuery();
 	const rolesQuery = rolesListQuery();
 	const roles = $derived(rolesQuery.data?.roles ?? []);
@@ -70,10 +70,6 @@
 	const stuck = leaverReportsQuery();
 	const stuckIds = $derived(stuckIdsOf(stuck.data ?? []));
 
-	const text = $derived(search.value.trim().slice(0, TEAM_SEARCH_MAX));
-	const shown = narrowList(members, () =>
-		text ? (m: UserDto) => matchesMemberSearch(m, text) : null
-	);
 	const hasNarrowing = $derived(
 		Boolean(text) ||
 			params.status !== 'active' ||
@@ -112,7 +108,7 @@
 	>
 		{#snippet list()}
 			<ListPane
-				list={shown}
+				list={members}
 				app="team"
 				title="Team"
 				noun="team members"

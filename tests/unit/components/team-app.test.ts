@@ -20,6 +20,8 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 			sentinelRef: null,
 			rootRef: null,
 			get items() {
+				// the page reads the list on every change: the params it asks with are the latest
+				h.asked.push(getParams());
 				return h.items;
 			},
 			get state() {
@@ -160,11 +162,22 @@ describe('TeamApp', () => {
 		expect(chips).toEqual(['All', 'Active 3', 'Inactive 1']);
 	});
 
-	it('the search narrows the rows by name, email, designation and department', () => {
+	it('the search is asked of Go (?q=) from two characters, not applied to the rows loaded', () => {
 		open();
-		search.value = 'rao';
+		expect(h.asked.at(-1)?.filters.q).toBeUndefined();
+		search.value = 'r';
 		flushSync();
-		expect(rowTitles()).toEqual(['Kiran Rao']);
+		expect(h.asked.at(-1)?.filters.q).toBeUndefined();
+		search.value = ' rao ';
+		flushSync();
+		expect(h.asked.at(-1)?.filters.q).toBe('rao');
+		// what Go answered is what is shown: the component does not filter it again
+		expect(rowTitles()).toHaveLength(h.items.length);
+	});
+
+	it('says so when the search found no one', () => {
+		h.items = [];
+		open();
 		search.value = 'zzz';
 		flushSync();
 		expect(document.body.textContent).toContain('No member matches');

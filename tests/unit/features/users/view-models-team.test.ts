@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-	matchesMemberSearch,
 	memberRow,
+	memberSearchText,
 	teamListParams
 } from '#lib/features/users/view-models-team.ts';
 import type { RoleDto, UserDto } from '#lib/features/users/types.ts';
@@ -56,23 +56,16 @@ describe('teamListParams', () => {
 	});
 });
 
-describe('matchesMemberSearch', () => {
-	it('matches name, email, designation and department without regard to case', () => {
-		const m = member();
-		expect(matchesMemberSearch(m, 'MEERA')).toBe(true);
-		expect(matchesMemberSearch(m, 'sunrisepharma')).toBe(true);
-		expect(matchesMemberSearch(m, 'area sales')).toBe(true);
-		expect(matchesMemberSearch(m, 'sales')).toBe(true);
-		expect(matchesMemberSearch(m, 'dispatch')).toBe(false);
+describe('memberSearchText: the search Go runs (GET /users?q=, C3-2)', () => {
+	it('sends the trimmed text from two characters, never less (Go: search_query_too_short)', () => {
+		expect(memberSearchText('  meera ')).toBe('meera');
+		expect(memberSearchText('me')).toBe('me');
+		expect(memberSearchText('m')).toBeUndefined();
+		expect(memberSearchText('   ')).toBeUndefined();
 	});
 
-	it('an empty search matches everyone', () => {
-		expect(matchesMemberSearch(member(), '   ')).toBe(true);
-	});
-
-	it('a member with no designation or department is still found by name', () => {
-		const m = member({ designation: undefined, department: undefined });
-		expect(matchesMemberSearch(m, 'iyer')).toBe(true);
+	it('stops at 100 characters (Go: search_query_too_long)', () => {
+		expect(memberSearchText('a'.repeat(150))).toBe('a'.repeat(100));
 	});
 });
 
