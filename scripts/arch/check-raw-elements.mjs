@@ -66,7 +66,7 @@ export function findRawElements(rel, src) {
 
 /**
  * (Task 29 step 3) The allowlist is for the leads / orders / inventory rebuild ONLY. Every entry of
- * `rawElements`, `drawer` and `legacyDataTable` must sit in one of these areas; a stable file (settings,
+ * `rawElements` and `drawer` must sit in one of these areas; a stable file (settings,
  * auth, dashboard, shared primitives) never waits on the list: it is fixed, not listed.
  */
 export const PENDING_AREAS = [
@@ -74,7 +74,7 @@ export const PENDING_AREAS = [
 	/^src\/routes\/\(app\)\/(?:leads|orders|inventory)\//,
 	/^src\/lib\/components\/data\/BulkUploadDrawer\.svelte$/
 ];
-const LISTS = ['rawElements', 'drawer', 'legacyDataTable'];
+const LISTS = ['rawElements', 'drawer'];
 
 /** @returns {string[]} one message per listed path outside the pending areas */
 export function checkAllowlistAreas(allowlist) {

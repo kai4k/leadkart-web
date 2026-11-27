@@ -18,45 +18,24 @@ export const LABEL_DIRS = [
 ];
 
 /**
- * Flip to true in the commit that rebuilds the last user of the legacy table (plan Task 23,
- * DataTable). The allowlist entry below then FAILS the gate until the entry (and the folder) are
- * removed, so the exemption cannot outlive its reason.
- */
-export const LEGACY_DATA_TABLE_REBUILT = false;
-
-/**
  * Folders and files with a recorded reason, kept out of the check. Each has an owner (the task
- * that makes it unnecessary) and an end (`checkLabelAllowlist`).
- *  - `ui/data-table/`: the legacy table, removed in Task 23 when DataTable is rebuilt (plan L18).
+ * that makes it unnecessary) and an end (`checkLabelAllowlist`: an entry whose path is gone fails).
+ * Empty since the legacy `ui/data-table` was deleted; nothing new may be listed.
+ * @type {Array<{ path: string, owner: string }>}
  */
-export const LABEL_ALLOWLIST_ENTRIES = [
-	{
-		path: 'src/lib/components/ui/data-table/',
-		owner: 'Task 23',
-		rebuilt: () => LEGACY_DATA_TABLE_REBUILT
-	}
-];
+export const LABEL_ALLOWLIST_ENTRIES = [];
 export const LABEL_ALLOWLIST = LABEL_ALLOWLIST_ENTRIES.map((e) => e.path);
 
 /**
- * Problems with the allowlist itself: an entry whose folder is gone, or whose owner task has landed.
+ * Problems with the allowlist itself: an entry whose path is gone.
  * @param {(path: string) => boolean} exists
- * @param {boolean} [rebuilt] overrides the marker (tests)
+ * @param {Array<{ path: string, owner: string }>} [entries] overrides the list (tests)
  * @returns {string[]}
  */
-export function checkLabelAllowlist(exists, rebuilt) {
-	const problems = [];
-	for (const e of LABEL_ALLOWLIST_ENTRIES) {
-		if (!exists(e.path))
-			problems.push(
-				`label allowlist: ${e.path} no longer exists; remove the entry (owner ${e.owner})`
-			);
-		else if (rebuilt ?? e.rebuilt())
-			problems.push(
-				`label allowlist: ${e.path} is marked rebuilt; delete it and the entry (owner ${e.owner})`
-			);
-	}
-	return problems;
+export function checkLabelAllowlist(exists, entries = LABEL_ALLOWLIST_ENTRIES) {
+	return entries
+		.filter((e) => !exists(e.path))
+		.map((e) => `label allowlist: ${e.path} no longer exists; remove the entry (owner ${e.owner})`);
 }
 
 const FORMAT_STRING = /^(?:[DMYHhmsdyAa]{1,4}(?:[\s/.:-]+|$))+$/;

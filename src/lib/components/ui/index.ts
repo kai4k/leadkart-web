@@ -66,8 +66,6 @@ export * as Timeline from './timeline';
 export type { TimelineItemAccent } from './timeline';
 export * as Tooltip from './tooltip';
 export { Toaster, toast } from './sonner';
-export * as DataTable from './data-table';
-export type { DataTableColumn, DataTableProps } from './data-table';
 export * as Tabs from './tabs';
 export type { TabsListVariant } from './tabs';
 export * as Accordion from './accordion';

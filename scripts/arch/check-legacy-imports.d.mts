@@ -5,6 +5,10 @@ export function findLegacyImports(
 	src: string
 ): Array<{ line: number; list: 'drawer' | 'legacyDataTable'; what: string }>;
 export function checkLegacyImports(
-	allowlist: { drawer: string[]; legacyDataTable: string[]; notes?: Record<string, string> },
+	allowlist: {
+		drawer: string[];
+		notes?: Record<string, string>;
+		counts?: Record<string, Record<string, number>>;
+	},
 	files: Map<string, string>
 ): { violations: string[]; stale: string[] };

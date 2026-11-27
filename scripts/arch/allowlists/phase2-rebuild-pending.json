@@ -1,13 +1,11 @@
 {
 	"rawElements": [],
 	"drawer": ["src/lib/components/data/BulkUploadDrawer.svelte"],
-	"legacyDataTable": [],
 	"counts": {
 		"rawElements": {},
 		"drawer": {
 			"src/lib/components/data/BulkUploadDrawer.svelte": 1
-		},
-		"legacyDataTable": {}
+		}
 	},
 	"notes": {
 		"src/lib/components/data/BulkUploadDrawer.svelte": "// removed by the leads/orders/inventory rebuild (plan section 9)"
