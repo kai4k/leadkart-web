@@ -77,17 +77,17 @@ const EXPECTED: Record<string, Measured> = {
 			// The first <button> on /signin. Phase 2 Tasks 4-7 regenerated Button (radius 10px) and
 			// moved its muted text to the AA-safe muted-foreground: a deliberate change, not drift.
 			backgroundColor: 'rgba(0, 0, 0, 0)',
-			// the sign-in card is the pane material (plan G6): its secondary text is the glass-safe muted step
-			// (--material-muted-foreground, one step darker than --muted-foreground in light)
-			color: 'oklch(0.384 0.02 250)',
+			// the Split desk frame (9a603113, a deliberate redesign) puts the form on an opaque sheet, no glass: its
+			// secondary text is the plain --muted-foreground, not the glass-safe material step
+			color: 'oklch(0.42 0.02 250)',
 			borderRadius: '9999px' // capsule (plan G7, Q1)
 		},
 		card: {
-			// ... its fill is the pane material (popover at 84%): the card is glass in every motion setting (GD22)
-			backgroundColor: 'color(srgb 0.99987 1.00005 1.00007 / 0.84)',
-			borderColor: 'oklch(0.92 0.01 268)',
-			borderWidth: '0px', // glass draws its edge as a ring shadow (materials.css), not a border
-			borderRadius: '16px'
+			// ... the sheet material: the opaque card fill, a transparent 1 px edge (spec section 4), --radius-sheet
+			backgroundColor: 'oklch(1 0 0)',
+			borderColor: 'rgba(0, 0, 0, 0)',
+			borderWidth: '1px',
+			borderRadius: '24px'
 		}
 	}
 };
