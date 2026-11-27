@@ -76,8 +76,12 @@
 	let losing = $state(false);
 	let converting = $state(false);
 
-	/** A stone pressed: an open stage moves the lead, the last stone wins it (after a confirmation). */
+	/**
+	 * A stone pressed: an open stage moves the lead, the last stone wins it (after a confirmation). A press while a
+	 * stage change is still in flight is ignored (a second POST would be a 409); the stones stay buttons so focus stays.
+	 */
 	function pick(lead: CrmLeadDto, key: string) {
+		if (stage.isPending) return;
 		if (key === 'converted') converting = true;
 		else if ((stageTargets(lead.stage) as string[]).includes(key))
 			stage.mutate({ id: lead.id, req: { new_stage: key as 'new' } });
