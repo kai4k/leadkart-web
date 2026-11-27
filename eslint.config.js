@@ -376,6 +376,8 @@ export default ts.config(
 	{
 		files: [
 			'tests/**/*.{ts,js}',
+			// the e2e harness's node preload (tests/e2e/helpers/parent-watchdog.mjs): plain .mjs, loaded by node itself
+			'tests/**/*.mjs',
 			'**/*.test.{ts,js}',
 			'**/*.spec.{ts,js}',
 			'tests/e2e/**/*.{ts,js}',

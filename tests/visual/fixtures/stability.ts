@@ -4,6 +4,7 @@ import {
 	DEFAULT_PREFERENCES,
 	type Preferences
 } from '../../../src/lib/features/preferences/schema';
+import { appOrigin } from '../../e2e/helpers/worker-ports';
 
 /**
  * Stability fixtures for visual regression.
@@ -140,7 +141,7 @@ export async function setPreferencesCookie(
 		{
 			name: PREFERENCES_COOKIE,
 			value: encodePreferences({ ...DEFAULT_PREFERENCES, ...prefs }),
-			url: 'http://localhost:4173'
+			url: appOrigin()
 		}
 	]);
 }

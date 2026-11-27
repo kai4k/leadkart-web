@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { FIT_SCREENS } from './helpers/screens';
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { crmLead, type CrmLeadFixture } from './helpers/lead-fixtures';
 
@@ -562,16 +562,7 @@ test.describe('Leads: fit', () => {
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await open(page, `/leads/all/${U(1)}`);
 			await expect(page.getByTestId('lead-name')).toBeVisible();
-			const m = await page.evaluate(() => {
-				const s = document.querySelector('[data-shell="screen"]')!;
-				return {
-					scroll: s.scrollHeight,
-					client: s.clientHeight,
-					inline: s.scrollWidth - s.clientWidth
-				};
-			});
-			expect(m.scroll, 'screen scrollHeight').toBeLessThanOrEqual(m.client);
-			expect(m.inline, 'no sideways scroll').toBeLessThanOrEqual(0);
+			await expectScreenFits(page);
 		});
 	}
 });

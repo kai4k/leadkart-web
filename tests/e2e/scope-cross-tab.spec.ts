@@ -177,8 +177,18 @@ async function openFilledDrawerInAcme(page: Page): Promise<void> {
 	await page.evaluate(() => ((window as unknown as { marker: string }).marker = 'still here'));
 }
 
+/**
+ * Whether the tab now shows a document loaded after the marker was set. Asked while the hard reset may still be
+ * navigating: an evaluate that the navigation interrupts answers "not yet" (the poll asks again), not an error.
+ */
 const documentIsNew = (page: Page) =>
-	page.evaluate(() => (window as unknown as { marker?: string }).marker === undefined);
+	page
+		.evaluate(() => (window as unknown as { marker?: string }).marker === undefined)
+		.catch((err: unknown) => {
+			if (err instanceof Error && /Execution context was destroyed|navigat/i.test(err.message))
+				return false;
+			throw err;
+		});
 
 async function exitContextInSecondTab(context: BrowserContext): Promise<void> {
 	const second = await context.newPage();

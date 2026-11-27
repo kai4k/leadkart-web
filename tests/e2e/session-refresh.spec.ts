@@ -9,6 +9,7 @@ import {
 } from './helpers/fake-jwt';
 import { listMockCalls, registerMock, resetMock } from './helpers/mock';
 import { HOME_GREETING, signInAsTier } from './helpers/sign-in';
+import { appOrigin } from './helpers/worker-ports';
 
 /**
  * Session refresh + logout through the BFF.
@@ -544,14 +545,14 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 		expect(header).toMatch(/;\s*SameSite=Lax(;|$)/i);
 		expect(header).toMatch(/;\s*Path=\/signin(;|$)/i);
 		expect(header).toMatch(/;\s*HttpOnly(;|$)/i);
-		const notice = (await context.cookies('http://localhost:4173/signin')).find(
+		const notice = (await context.cookies(`${appOrigin()}/signin`)).find(
 			(c) => c.name === 'lk_signin_notice'
 		);
 		expect(notice).toMatchObject({ value: 'tenant_suspended', path: '/signin', httpOnly: true });
 		expect(notice!.expires - Date.now() / 1000).toBeGreaterThan(100);
 		expect(notice!.expires - Date.now() / 1000).toBeLessThanOrEqual(120);
 		// not sent anywhere but the sign-in page
-		expect((await context.cookies('http://localhost:4173/home')).map((c) => c.name)).not.toContain(
+		expect((await context.cookies(`${appOrigin()}/home`)).map((c) => c.name)).not.toContain(
 			'lk_signin_notice'
 		);
 	});

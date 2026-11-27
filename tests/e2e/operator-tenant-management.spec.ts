@@ -7,6 +7,7 @@ import { mintScopeCookie } from './helpers/scope-cookie';
 import { giveScopeReason, openCompany, pickCompany } from './helpers/enter-scope';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
+import { appOrigin } from './helpers/worker-ports';
 
 /**
  * Operator-side tenant management e2e.
@@ -406,9 +407,7 @@ test.describe('Operator scope flow', () => {
 		const listed = page.waitForResponse((r) => r.url().includes('/api/v1/platform/tenants'));
 		await page.goto('/operator/tenants');
 		await listed;
-		await context.addCookies([
-			{ name: 'lk_op_tenant', value: 'e30.tampered', url: 'http://localhost:4173' }
-		]);
+		await context.addCookies([{ name: 'lk_op_tenant', value: 'e30.tampered', url: appOrigin() }]);
 		for (let i = 0; i < 2; i++) {
 			const out = await page.evaluate(async () => {
 				const r = await window.specFetch('/api/v1/users');
@@ -437,7 +436,7 @@ test.describe('Operator scope flow', () => {
 
 		// Positive control: the helper really mints a cookie the app accepts.
 		await context.addCookies([
-			{ name: 'lk_op_tenant', value: mintScopeCookie(scope, 600), url: 'http://localhost:4173' }
+			{ name: 'lk_op_tenant', value: mintScopeCookie(scope, 600), url: appOrigin() }
 		]);
 		// The page must show the context the cookie names (its fingerprint is in the page data).
 		// Let the reloaded page's own first list query finish too: it fires just after hydration and
@@ -452,7 +451,7 @@ test.describe('Operator scope flow', () => {
 		expect((await listMockCalls()).at(-1)?.['x-tenant-id']).toBe(ACME.id);
 
 		await context.addCookies([
-			{ name: 'lk_op_tenant', value: mintScopeCookie(scope, -60), url: 'http://localhost:4173' }
+			{ name: 'lk_op_tenant', value: mintScopeCookie(scope, -60), url: appOrigin() }
 		]);
 		const before = (await listMockCalls()).length;
 		expect(await probe()).toBe(409);
@@ -533,7 +532,7 @@ test.describe('Operator scope flow', () => {
 			{
 				name: 'lk_op_tenant',
 				value: JSON.stringify({ id: forgedId, slug: 'evil', display_name: 'Evil' }),
-				url: 'http://localhost:4173'
+				url: appOrigin()
 			}
 		]);
 		// Guard against a vacuous pass: the forged cookie must really be in the jar.
@@ -555,7 +554,7 @@ test.describe('Operator scope flow', () => {
 		// aborts the navigation below (net::ERR_ABORTED under load). Leave the page first.
 		await page.goto('about:blank');
 		await context.addCookies([
-			{ name: 'lk_op_tenant', value: 'tampered.signature', url: 'http://localhost:4173' }
+			{ name: 'lk_op_tenant', value: 'tampered.signature', url: appOrigin() }
 		]);
 		await page.goto('/home');
 		await expect(page).toHaveURL(/\/home$/);

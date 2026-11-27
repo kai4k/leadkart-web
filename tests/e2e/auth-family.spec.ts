@@ -2,6 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import AxeBuilder from '@axe-core/playwright';
 import { registerMocks, resetMock } from './helpers/mock';
 import { settleForScan } from './helpers/settle';
+import { appOrigin } from './helpers/worker-ports';
 
 /**
  * The sign-in family on the Split desk (owner decision 2026-11-26, option 2): a calm brand panel on the wallpaper
@@ -138,7 +139,7 @@ test.describe('the screens of the family', () => {
 			{
 				name: 'lk_signin_notice',
 				value: 'session_expired',
-				url: 'http://localhost:4173/signin'
+				url: `${appOrigin()}/signin`
 			}
 		]);
 		await open(page, '/signin?next=%2Fleads');

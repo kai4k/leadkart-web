@@ -1,6 +1,7 @@
 import { expect, test } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { appOrigin } from './helpers/worker-ports';
 
 /**
  * The approved logo is wired in: the head links icons that exist, the manifest lists the three
@@ -48,11 +49,12 @@ test.describe('brand wiring', () => {
 	}) => {
 		for (const path of ['/signin', '/forgot-password', '/no-such-page-xyz']) {
 			const html = await (await page.request.get(path)).text();
+			// the worker's server runs with PUBLIC_SITE_URL = its own origin (helpers/servers.ts)
 			expect(html, path).toContain(
-				'<meta property="og:image" content="http://localhost:4173/og-image-light.png"'
+				`<meta property="og:image" content="${appOrigin()}/og-image-light.png"`
 			);
 			expect(html, path).toContain(
-				'<meta name="twitter:image" content="http://localhost:4173/og-image-light.png"'
+				`<meta name="twitter:image" content="${appOrigin()}/og-image-light.png"`
 			);
 			expect(html, path).not.toContain('og:url'); // it would be the site root on every shared deep link
 			expect(html, path).toContain('property="og:image:width"');

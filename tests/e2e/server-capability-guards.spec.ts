@@ -5,6 +5,7 @@ import { clientNavigate } from './helpers/navigation';
 import { mintScopeCookie } from './helpers/scope-cookie';
 import { fakeTenantDto, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 import { listMockCalls, registerMock, resetMock } from './helpers/mock';
+import { appOrigin } from './helpers/worker-ports';
 
 /**
  * Server-side capability guards (requireCapability in +page.server.ts).
@@ -116,7 +117,7 @@ test.describe('Operator scope is platform-only at the BFF', () => {
 			{
 				name: 'lk_op_tenant',
 				value: mintScopeCookie({ id: OTHER_TENANT_ID, slug: 'beta', display_name: 'Beta' }, 600),
-				url: 'http://localhost:4173'
+				url: appOrigin()
 			}
 		]);
 		const tenantLoads = async () =>
