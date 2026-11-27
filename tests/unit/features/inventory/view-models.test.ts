@@ -473,7 +473,8 @@ describe('forms to Go requests', () => {
 			})
 		).toEqual({
 			batch_number: 'PCM-2211',
-			manufacture_date: '2026-03-01T00:00:00+05:30',
+			// the start of that day in India, through the one business-clock rule (`businessInstant`)
+			manufacture_date: '2026-02-28T18:30:00.000Z',
 			expiry_month: '2027-09',
 			manufacturer_name: 'Zenith Remedies',
 			manufacturing_licence_number: 'HP/MNB/2019/0457',

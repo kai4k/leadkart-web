@@ -7,6 +7,7 @@
  * LOCAL dates so they never shift a day; timestamps are RFC 3339 instants shown in local time.
  * A missing or invalid value is an em dash, never "undefined", "NaN" or "Invalid Date".
  */
+import { paiseToRupees } from './money.ts';
 
 /**
  * The business number and date locale: India-first (the tenant locale preference is stored but
@@ -52,7 +53,7 @@ export function formatMoney(paise: number | null | undefined): string {
 export function formatMoneyWhole(paise: number | null | undefined): string {
 	if (paise == null || !Number.isSafeInteger(paise)) return EMPTY;
 	const sign = paise < 0 ? '-' : '';
-	return `${sign}₹${grouped.format(Math.round(Math.abs(paise) / 100))}`;
+	return `${sign}₹${grouped.format(Math.round(paiseToRupees(Math.abs(paise))))}`;
 }
 
 /** Go GST basis points (1200) to "12%", "12.5%", "5.25%". */
@@ -156,7 +157,7 @@ export function formatMoneyShort(paise: number | null | undefined): string {
 	if (abs >= LAKH) return Number(lakhs) >= 100 ? `${sign}₹1Cr` : `${sign}₹${lakhs}L`;
 	const thousands = Math.round(abs / THOUSAND);
 	if (abs >= THOUSAND) return thousands >= 100 ? `${sign}₹1L` : `${sign}₹${thousands}K`;
-	const rupees = Math.round(abs / 100);
+	const rupees = Math.round(paiseToRupees(abs));
 	return rupees >= 1000 ? `${sign}₹1K` : `${sign}₹${grouped.format(rupees)}`;
 }
 

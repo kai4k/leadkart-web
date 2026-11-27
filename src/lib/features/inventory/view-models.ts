@@ -7,7 +7,7 @@
  * 409 (`insufficient_stock`, `batch_expired`) when the screen was stale.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
-import { businessDay } from '#lib/utils/business-time.ts';
+import { businessDay, businessInstant } from '#lib/utils/business-time.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 import { parseExpiryMonth } from './expiry-month';
@@ -369,7 +369,7 @@ export function updateProductBody(v: UpdateProductForm): UpdateProductBody {
 export function addBatchBody(v: AddBatchForm): AddBatchBody {
 	return {
 		batch_number: v.batch_number,
-		manufacture_date: `${v.manufacture_date}T00:00:00+05:30`,
+		manufacture_date: businessInstant(v.manufacture_date, '00:00'),
 		expiry_month: parseExpiryMonth(v.expiry_month) ?? v.expiry_month,
 		manufacturer_name: v.manufacturer_name,
 		manufacturing_licence_number: v.manufacturing_licence_number,
