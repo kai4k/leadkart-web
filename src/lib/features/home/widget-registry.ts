@@ -8,10 +8,7 @@ import CollectionsCard from './components/CollectionsCard.svelte';
 import MetersCard from './components/MetersCard.svelte';
 import NextVisitCard from './components/NextVisitCard.svelte';
 import OrdersMonthCard from './components/OrdersMonthCard.svelte';
-import RouteCard from './components/RouteCard.svelte';
 import RowsCard from './components/RowsCard.svelte';
-import SalesTargetCard from './components/SalesTargetCard.svelte';
-import TargetCard from './components/TargetCard.svelte';
 import { METER_WIDGET_KEYS } from './meter-widgets.ts';
 import { ROW_WIDGET_KEYS } from './row-widgets.ts';
 import type { WidgetKey } from './schemas.ts';
@@ -21,11 +18,8 @@ import type { WidgetSlot } from './home-layout.ts';
 type Card = Component<{ slot: WidgetSlot; data: any }>;
 
 const SHARED: Partial<Record<WidgetKey, Card>> = {
-	sales_target: SalesTargetCard,
 	collections: CollectionsCard,
 	orders_month: OrdersMonthCard,
-	target: TargetCard,
-	route: RouteCard,
 	next_visit: NextVisitCard
 };
 for (const key of ROW_WIDGET_KEYS) SHARED[key] = RowsCard;

@@ -131,17 +131,12 @@ export function stockAlertRow(row: Row, t: Translate): RowView | undefined {
 type Widget<K extends keyof HomeWidgets> = NonNullable<HomeWidgets[K]>;
 
 export function approvalRow(item: Widget<'approvals'>['items'][number], t: Translate): RowView {
-	const v = {
-		name: item.requester_name,
-		ref: item.ref ?? '',
-		pct: item.detail_pct ?? 0,
-		limit: item.limit_pct ?? 0
-	};
+	// Only permission requests exist today: Go has no discount or write-off approvals.
 	return {
 		id: item.id,
 		person: item.requester_name,
-		title: t('home.approvals.line.title', { ...v, kind: item.kind }),
-		sub: t('home.approvals.line.sub', { ...v, kind: item.kind })
+		title: t('home.approvals.line.title', { name: item.requester_name }),
+		sub: t('home.approvals.line.sub')
 	};
 }
 

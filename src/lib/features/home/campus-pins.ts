@@ -55,7 +55,7 @@ export interface VanPin {
 /** A van's label hangs just under it. */
 export function vanPinsOf(campus: Campus): VanPin[] {
 	const rect = viewRectOf(campus.stations.map((s) => s.key));
-	return vansOf(campus.vans).map((v, i) => {
+	return vansOf(campus.vans ?? []).map((v, i) => {
 		const at: Point = vanAt(i);
 		const { left, top } = percentOf(rect, [at[0] + 6, at[1] + 14]);
 		return { id: v.id, city: v.city, lateDays: v.late_days, left, top };
@@ -64,7 +64,7 @@ export function vanPinsOf(campus: Campus): VanPin[] {
 
 /** The station the card opens on: the one with the most at risk, else the first with a peek. */
 export function initialStation(campus: Campus): StationKey | null {
-	if (campus.peeks.payments) return 'payments';
-	if (campus.peeks.dispatch) return 'dispatch';
+	if (campus.peeks?.payments) return 'payments';
+	if (campus.peeks?.dispatch) return 'dispatch';
 	return campus.stations[0]?.key ?? null;
 }

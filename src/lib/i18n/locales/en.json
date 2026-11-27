@@ -105,6 +105,7 @@
 		},
 		"errors": {
 			"invalidCredentials": "Email or password is incorrect.",
+			"invalidCredentialsLeft": "Email or password is incorrect. {attempts, plural, one {# attempt left} other {# attempts left}} before this sign-in is locked for a while.",
 			"accountLocked": "Account locked after too many failed attempts. Try again in {seconds, plural, one {# second} other {# seconds}}.",
 			"mustChangePassword": "Set a new password to continue.",
 			"tenantSuspended": "Your company's account is suspended. Contact your administrator or LeadKart support.",
@@ -686,8 +687,8 @@
 			"oldest": "Oldest: {when}",
 			"review": "Review",
 			"line": {
-				"title": "{kind, select, discount_override {{name}: discount override up to {pct}%} write_off {{name}: write off batch {ref}} permission {{name}: permission request} other {}}",
-				"sub": "{kind, select, discount_override {Quotation {ref} · their limit is {limit}%} write_off {Write-offs need the owner} permission {Waiting for you} other {}}"
+				"title": "{name}: permission request",
+				"sub": "Waiting for you"
 			}
 		},
 		"stock": {
@@ -755,27 +756,15 @@
 		},
 		"team": {
 			"title": "Team performance",
-			"meta": "{month}, against target",
-			"value": "{amount} · {pct}%",
-			"empty": "No one has a target this month."
+			"meta": "{month}, sales so far",
+			"empty": "No one has sold anything this month."
 		},
 		"packing": {
 			"title": "Packing progress",
 			"meta": "today",
 			"ratio": "{packed} of {total}",
-			"items": "{ref} · {packed} of {of} items",
 			"note": "{packed, plural, one {# order} other {# orders}} packed today · {left} to go",
 			"empty": "Nothing to pack."
-		},
-		"sales": {
-			"title": "Sales against target",
-			"meta": "{month} · day {day} of {days}",
-			"of": "of {goal}",
-			"ahead": "{pct}% ahead of last month",
-			"behind": "{pct}% behind last month",
-			"chart": "Sales this month: {sold} sold against a goal of {goal}",
-			"caption": "{pct}% of the goal",
-			"needs": "needs {amount} a day for the {left, plural, one {# day} other {# days}} left"
 		},
 		"collections": {
 			"title": "Collections",
@@ -791,24 +780,10 @@
 			"waiting": "{count} waiting over 24 hours for an invoice",
 			"stage": "{stage, select, quote {Quote} pack {To pack} invoice {To invoice} send {To send} sent {Sent} other {}}"
 		},
-		"target": {
-			"title": "My target",
-			"meter": "Sold this month",
-			"value": "{sold} of {target}",
-			"togo": "{amount} to go",
-			"days": "{days, plural, one {# day left} other {# days left}}",
-			"pace": "about {amount} a day"
-		},
 		"nextVisit": {
 			"title": "Next visit",
 			"directions": "Directions",
 			"openLead": "Open lead"
-		},
-		"route": {
-			"title": "My route today",
-			"meta": "{visits, plural, one {# visit} other {# visits}} · {done} done",
-			"art": "Today's route: {visits} visits, {done} done. The stops are drawn in order along a curve, not on a map.",
-			"state": "{state, select, done {Visited} next {Next} todo {To go} other {}}"
 		},
 		"campus": {
 			"art": "The campus: leads come in at the gate, orders are taken in the hall, stock waits in the godown and dispatch loads the vans on the road out. Parcels queue in front of each station.",
@@ -834,8 +809,7 @@
 				},
 				"dispatch": {
 					"late": "{count, plural, one {# late on the road} other {# late on the road}}",
-					"row": "{ref} · {place} · {n, plural, one {# carton} other {# cartons}}",
-					"pickup": "Pickup at {time} · {carrier}"
+					"row": "{ref} · {place} · {n, plural, one {# carton} other {# cartons}}"
 				}
 			}
 		},

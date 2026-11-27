@@ -49,7 +49,9 @@ describe('todayRow', () => {
 	});
 
 	it('drops a kind it has no words for', () => {
-		expect(todayRow({ id: 'x', kind: 'something_new', subject: {} }, t())).toBeUndefined();
+		expect(
+			todayRow({ id: 'x', kind: 'something_new', flag: null, subject: {}, amount_paise: null }, t())
+		).toBeUndefined();
 	});
 });
 
@@ -148,7 +150,7 @@ describe('the keyed cards', () => {
 		expect(card.note).toBe('3 customers are over 30 days');
 	});
 
-	it('puts the team against its target in percent', () => {
+	it('measures the team against its best seller: Go stores no targets', () => {
 		const card = meterWidgetOf(
 			'team_performance',
 			homeSummary('owner').widgets.team_performance,
@@ -156,9 +158,22 @@ describe('the keyed cards', () => {
 		)!;
 		expect(card.meters[0]).toMatchObject({
 			label: 'Priya Nair',
-			valueLabel: '₹6.9L · 86%',
+			valueLabel: '₹6.9L',
+			value: 69_000_000,
+			max: 69_000_000,
 			person: true
 		});
-		expect(card.meta).toBe('November, against target');
+		expect(card.meters[3]).toMatchObject({ label: 'Sneha Kulkarni', max: 69_000_000 });
+		expect(card.meta).toBe('November, sales so far');
+	});
+
+	it('shows the packing count and no per-order meters: an order is packed whole', () => {
+		const card = meterWidgetOf(
+			'packing_progress',
+			homeSummary('office').widgets.packing_progress,
+			t()
+		)!;
+		expect(card.headline?.value).toBe('9 of 16');
+		expect(card.meters).toEqual([]);
 	});
 });

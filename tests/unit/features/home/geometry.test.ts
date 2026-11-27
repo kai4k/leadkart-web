@@ -5,13 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { homeSummary } from '../../../support/home-fixtures.ts';
 import { boxFaces, footprint, lifted, topCenter } from '#lib/components/world/iso.ts';
-import {
-	aheadPercent,
-	barHeights,
-	CHART,
-	neededPerDay,
-	salesChart
-} from '#lib/features/home/charts.ts';
+import { barHeights } from '#lib/features/home/charts.ts';
 import {
 	BUILDINGS,
 	QUEUE_SLOTS,
@@ -23,12 +17,6 @@ import {
 	viewRectOf
 } from '#lib/features/home/campus-layout.ts';
 import { initialStation, pinsOf, vanPinsOf } from '#lib/features/home/campus-pins.ts';
-import {
-	nearbyPoints,
-	pathThrough,
-	routePoints,
-	ROUTE_VIEW
-} from '#lib/features/home/route-layout.ts';
 
 describe('isometric boxes', () => {
 	it('reproduces the reference orders hall: its three faces from the front corner and the lengths', () => {
@@ -143,73 +131,7 @@ describe('the campus', () => {
 	});
 });
 
-describe('the route curve', () => {
-	it('spreads the stops evenly from the start to the end of the curve', () => {
-		const points = routePoints(5);
-		expect(points).toHaveLength(5);
-		expect(points[0]).toEqual([96, 292]);
-		expect(points[4]).toEqual([548, 276]);
-		for (const [x, y] of points) {
-			expect(x).toBeGreaterThanOrEqual(0);
-			expect(x).toBeLessThanOrEqual(ROUTE_VIEW.width);
-			expect(y).toBeGreaterThanOrEqual(0);
-			expect(y).toBeLessThanOrEqual(ROUTE_VIEW.height);
-		}
-	});
-	it('handles none, one and many', () => {
-		expect(routePoints(0)).toEqual([]);
-		expect(routePoints(1)).toHaveLength(1);
-		expect(routePoints(8)).toHaveLength(8);
-	});
-	it('draws a path through the points and spots for nearby leads, never more than it has', () => {
-		expect(pathThrough([])).toBe('');
-		expect(pathThrough([[1, 2]])).toBe('M1,2');
-		expect(
-			pathThrough([
-				[0, 0],
-				[10, 10],
-				[20, 0]
-			])
-		).toBe('M0,0 Q10,10 15,5 L20,0');
-		expect(nearbyPoints(2)).toHaveLength(2);
-		expect(nearbyPoints(99).length).toBeLessThanOrEqual(4);
-	});
-});
-
 describe('the charts', () => {
-	const sales = homeSummary('owner').widgets.sales_target!;
-
-	it('compares with last month in whole percent', () => {
-		expect(aheadPercent(sales)).toBe(12);
-		expect(aheadPercent({ sold_paise: 50, previous_pace_paise: 100 })).toBe(-50);
-		expect(aheadPercent({ sold_paise: 50, previous_pace_paise: 0 })).toBe(0);
-	});
-
-	it('says what each remaining day must sell, or nothing once the goal is met or the month is over', () => {
-		expect(neededPerDay(sales)).toBe(Math.ceil((240000000 - 184000000) / 6));
-		expect(neededPerDay({ ...sales, sold_paise: sales.goal_paise })).toBeNull();
-		expect(neededPerDay({ ...sales, day: 30 })).toBeNull();
-	});
-
-	it('keeps the sales line inside the plot, with the goal at the top and today at the end of the line', () => {
-		const chart = salesChart(sales);
-		expect(chart.goalY).toBe(CHART.top);
-		expect(chart.line.startsWith('M')).toBe(true);
-		expect(chart.today.x).toBeGreaterThan(CHART.left);
-		expect(chart.today.x).toBeLessThan(CHART.width);
-		expect(chart.today.y).toBeGreaterThan(chart.goalY);
-		expect(chart.yTicks.map((t) => t.paise)).toEqual([0, 120000000, 240000000]);
-		expect(chart.xTicks.at(-1)?.day).toBe(30);
-		expect(chart.area.endsWith('Z')).toBe(true);
-	});
-
-	it('survives a month with no sales yet', () => {
-		const chart = salesChart({ ...sales, sold_paise: 0, series: [] });
-		expect(chart.line).toBe('');
-		expect(chart.area).toBe('');
-		expect(Number.isFinite(chart.today.x)).toBe(true);
-	});
-
 	it('draws bars relative to the best day and keeps an empty week flat', () => {
 		expect(barHeights([0, 50, 100])).toEqual([0, 0.5, 1]);
 		expect(barHeights([0, 0, 0])).toEqual([0, 0, 0]);

@@ -1,14 +1,23 @@
 /**
  * Realistic Home summaries for the four role Homes (Indian pharma PCD: a company in Pune selling to chemists,
- * clinics and distributors, INR in paise, Go's order states), typed from the draft contract (`schemas.ts`, request A-1).
+ * clinics and distributors, INR in paise, Go's order states), typed from Go's generated `HomeSummary` (A-1). A widget
+ * Go does not build (sales target, route, target, cheques, discount and write-off approvals) is not here.
  * ONE source for the unit tests and the e2e mock server, so a field added to the contract is added here once.
  * The date is the reference's: Tuesday 24 November 2026, 10:42 IST.
  */
 import { canAny, type Capabilities } from '../../src/lib/features/auth/capabilities.ts';
 import { P } from '../../src/lib/features/auth/permissions.ts';
-import type { HomeKind, HomeSummary, HomeWidgets } from '../../src/lib/features/home/schemas.ts';
+import type {
+	HomeKind,
+	HomeSummary,
+	HomeWidgets,
+	Row,
+	Subject
+} from '../../src/lib/features/home/schemas.ts';
 
 const rupees = (n: number): number => n * 100;
+/** A UUID of the shape Go sends, from a small number. */
+const uid = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 /**
  * An instant that reads as `time` on `day` in the machine's own zone, so what a screen prints ("11:30") is the same
  * wherever the test runs (a UTC runner and an IST laptop agree on the text, not on the offset).
@@ -20,47 +29,52 @@ const at = (time: string, day = '2026-11-24'): string => {
 };
 const AS_OF = at('10:42');
 
+/** A row as Go sends it: `flag` and `amount_paise` are always there, `null` when the row has none. */
+const row = (
+	n: number,
+	kind: string,
+	subject: Subject,
+	extra: { flag?: Row['flag']; amount_paise?: number } = {}
+): Row => ({
+	id: uid(n),
+	kind,
+	flag: extra.flag ?? null,
+	subject,
+	amount_paise: extra.amount_paise ?? null
+});
+
+const queue = (waiting: number, over_24h: number, late: number) => ({ waiting, over_24h, late });
+
+const dispatchPeek = {
+	to_send: 5,
+	late: 2,
+	rows: [
+		{ id: uid(401), name: 'Mahalaxmi Medical', ref: 'SO-1040', place: 'Sangli', items: 3 },
+		{ id: uid(402), name: 'Shivam Pharma', ref: 'SO-1039', place: 'Latur', items: 6 }
+	]
+};
+
 const owner: HomeWidgets = {
 	campus: {
 		stations: [
-			{
-				key: 'leads',
-				count: 12,
-				attention: 0,
-				queue: { waiting: 11, over_24h: 3, late: 0 }
-			},
-			{
-				key: 'orders',
-				count: 11,
-				attention: 3,
-				queue: { waiting: 7, over_24h: 3, late: 0 }
-			},
-			{
-				key: 'stock',
-				count: 7,
-				attention: 2,
-				queue: { waiting: 5, over_24h: 2, late: 0 }
-			},
-			{
-				key: 'dispatch',
-				count: 5,
-				attention: 2,
-				queue: { waiting: 0, over_24h: 0, late: 0 }
-			},
-			{ key: 'team', count: 2, attention: 0, queue: { waiting: 0, over_24h: 0, late: 0 } },
+			{ key: 'leads', count: 12, attention: 0, queue: queue(11, 3, 0) },
+			{ key: 'orders', count: 11, attention: 3, queue: queue(7, 3, 0) },
+			{ key: 'stock', count: 7, attention: 2, queue: queue(5, 2, 0) },
+			{ key: 'dispatch', count: 5, attention: 2, queue: queue(0, 0, 0) },
+			{ key: 'team', count: 2, attention: 0, queue: queue(0, 0, 0) },
 			{
 				key: 'payments',
 				count: 3,
 				attention: 3,
 				amount_paise: rupees(620000),
-				queue: { waiting: 7, over_24h: 0, late: 3 }
+				queue: queue(7, 0, 3)
 			}
 		],
 		vans: [
-			{ id: 'CN-5507', city: 'Latur', late_days: 2 },
-			{ id: 'CN-5511', city: 'Nagpur', late_days: 0 },
-			{ id: 'CN-5505', city: 'Kolhapur', late_days: 1 },
-			{ id: 'CN-5510', city: 'Solapur', late_days: 0 }
+			{ id: uid(501), ref: 'CN-5507', city: 'Latur', late_days: 2 },
+			{ id: uid(502), ref: 'CN-5511', city: 'Nagpur', late_days: 0 },
+			{ id: uid(503), ref: 'CN-5505', city: 'Kolhapur', late_days: 1 },
+			{ id: uid(504), ref: 'CN-5510', city: 'Solapur', late_days: 0 }
 		],
 		orders_in_today: 23,
 		peeks: {
@@ -71,21 +85,21 @@ const owner: HomeWidgets = {
 				came_in_today_paise: rupees(12000),
 				rows: [
 					{
-						id: 'INV-2041',
+						id: uid(411),
 						name: 'Samarth Agencies',
 						ref: 'INV-2041',
 						days: 68,
 						amount_paise: rupees(60000)
 					},
 					{
-						id: 'INV-2098',
+						id: uid(412),
 						name: 'Mahalaxmi Medical',
 						ref: 'INV-2098',
 						days: 47,
 						amount_paise: rupees(52800)
 					},
 					{
-						id: 'INV-2131',
+						id: uid(413),
 						name: 'City Care Chemist',
 						ref: 'INV-2131',
 						days: 34,
@@ -93,75 +107,39 @@ const owner: HomeWidgets = {
 					}
 				]
 			},
-			dispatch: {
-				to_send: 5,
-				late: 2,
-				pickup_at: at('17:00'),
-				carrier: 'Speedline Cargo',
-				rows: [
-					{ id: 'SO-1040', name: 'Mahalaxmi Medical', ref: 'SO-1040', place: 'Sangli', items: 3 },
-					{ id: 'SO-1039', name: 'Shivam Pharma', ref: 'SO-1039', place: 'Latur', items: 6 }
-				]
-			}
+			dispatch: dispatchPeek
 		}
 	},
 	today: {
 		count: 6,
 		items: [
-			{
-				id: 't1',
-				kind: 'follow_ups_to_call',
-				subject: { name: 'Dr. Mehta', place: 'Pune', at: at('11:30'), items: 12 }
-			},
-			{
-				id: 't2',
-				kind: 'orders_to_pack',
-				subject: { ref: 'SO-1048', minutes: 120, items: 7 }
-			},
-			{
-				id: 't3',
-				kind: 'parcels_need_note',
-				subject: { carrier: 'Speedline', at: at('17:00'), items: 5 }
-			},
-			{
-				id: 't4',
-				kind: 'overdue_to_collect',
-				flag: 'overdue',
-				amount_paise: rupees(180000),
-				subject: { name: 'City Care Chemist', days: 34 }
-			},
-			{
-				id: 't5',
-				kind: 'batch_expiring',
-				flag: 'expiring',
-				subject: {
+			row(1, 'follow_ups_to_call', {
+				name: 'Dr. Mehta',
+				place: 'Pune',
+				at: at('11:30'),
+				items: 12
+			}),
+			row(2, 'orders_to_pack', { ref: 'SO-1048', minutes: 120, items: 7 }),
+			row(3, 'parcels_need_note', { carrier: 'Speedline', at: at('17:00'), items: 5 }),
+			row(
+				4,
+				'overdue_to_collect',
+				{ name: 'City Care Chemist', days: 34 },
+				{ flag: 'overdue', amount_paise: rupees(180000) }
+			),
+			row(
+				5,
+				'batch_expiring',
+				{
 					batch: 'PCM-2211',
 					product: 'Paracip 500',
 					boxes: 1240,
 					days: 37,
-					at: '2026-12-31'
-				}
-			},
-			{
-				id: 't6',
-				kind: 'permission_requests',
-				subject: { name: 'Amit Deshmukh', items: 2 }
-			}
-		]
-	},
-	sales_target: {
-		period: '2026-11',
-		day: 24,
-		days: 30,
-		sold_paise: rupees(1840000),
-		goal_paise: rupees(2400000),
-		previous_pace_paise: rupees(1643000),
-		series: [
-			{ day: 1, paise: rupees(40000) },
-			{ day: 8, paise: rupees(520000) },
-			{ day: 15, paise: rupees(1100000) },
-			{ day: 22, paise: rupees(1650000) },
-			{ day: 24, paise: rupees(1840000) }
+					at: at('00:00', '2026-12-31')
+				},
+				{ flag: 'expiring' }
+			),
+			row(6, 'permission_requests', { name: 'Amit Deshmukh', items: 2 })
 		]
 	},
 	payments_age: {
@@ -179,54 +157,27 @@ const owner: HomeWidgets = {
 		count: 2,
 		oldest_at: at('18:05', '2026-11-23'),
 		items: [
-			{
-				id: 'a1',
-				kind: 'discount_override',
-				requester_name: 'Amit Deshmukh',
-				ref: 'QT-0935',
-				detail_pct: 8,
-				limit_pct: 5
-			},
-			{ id: 'a2', kind: 'write_off', requester_name: 'Suresh Yadav', ref: 'PZG-2251' }
+			{ id: uid(601), kind: 'permission', requester_name: 'Amit Deshmukh' },
+			{ id: uid(602), kind: 'permission', requester_name: 'Suresh Yadav' }
 		]
 	},
 	top_products: {
 		period: '2026-11',
 		items: [
-			{ id: 'p1', label: 'Paracip 500', value_paise: rupees(410000) },
-			{ id: 'p2', label: 'Azee 250', value_paise: rupees(360000) },
-			{ id: 'p3', label: 'Cefoxil 200', value_paise: rupees(300000) },
-			{ id: 'p4', label: 'Rabizen-D', value_paise: rupees(260000) },
-			{ id: 'p5', label: 'Levocet-M', value_paise: rupees(190000) }
+			{ id: uid(701), label: 'Paracip 500', value_paise: rupees(410000), of_paise: null },
+			{ id: uid(702), label: 'Azee 250', value_paise: rupees(360000), of_paise: null },
+			{ id: uid(703), label: 'Cefoxil 200', value_paise: rupees(300000), of_paise: null },
+			{ id: uid(704), label: 'Rabizen-D', value_paise: rupees(260000), of_paise: null },
+			{ id: uid(705), label: 'Levocet-M', value_paise: rupees(190000), of_paise: null }
 		]
 	},
 	team_performance: {
 		period: '2026-11',
 		items: [
-			{
-				person_id: 'u1',
-				name: 'Priya Nair',
-				sold_paise: rupees(690000),
-				target_paise: rupees(800000)
-			},
-			{
-				person_id: 'u2',
-				name: 'Amit Deshmukh',
-				sold_paise: rupees(510000),
-				target_paise: rupees(650000)
-			},
-			{
-				person_id: 'u3',
-				name: 'Karan Thakur',
-				sold_paise: rupees(420000),
-				target_paise: rupees(550000)
-			},
-			{
-				person_id: 'u4',
-				name: 'Sneha Kulkarni',
-				sold_paise: rupees(220000),
-				target_paise: rupees(400000)
-			}
+			{ person_id: uid(801), name: 'Priya Nair', sold_paise: rupees(690000) },
+			{ person_id: uid(802), name: 'Amit Deshmukh', sold_paise: rupees(510000) },
+			{ person_id: uid(803), name: 'Karan Thakur', sold_paise: rupees(420000) },
+			{ person_id: uid(804), name: 'Sneha Kulkarni', sold_paise: rupees(220000) }
 		]
 	},
 	orders_month: {
@@ -245,17 +196,11 @@ const owner: HomeWidgets = {
 	recent_activity: {
 		items: [
 			{
-				id: 'r1',
+				id: uid(901),
 				kind: 'payment_received',
 				at: at('09:58'),
 				subject: { name: 'Ravi Pharma', ref: 'INV-2177' },
 				amount_paise: rupees(12000)
-			},
-			{
-				id: 'r2',
-				kind: 'discount_requested',
-				at: at('09:42'),
-				subject: { name: 'Amit Deshmukh', ref: 'QT-0935' }
 			}
 		]
 	}
@@ -264,141 +209,75 @@ const owner: HomeWidgets = {
 const office: HomeWidgets = {
 	campus: {
 		stations: [
-			{ key: 'orders', count: 11, attention: 3, queue: { waiting: 7, over_24h: 3, late: 0 } },
-			{ key: 'stock', count: 7, attention: 2, queue: { waiting: 5, over_24h: 2, late: 0 } },
-			{ key: 'dispatch', count: 5, attention: 2, queue: { waiting: 0, over_24h: 0, late: 0 } }
+			{ key: 'orders', count: 11, attention: 3, queue: queue(7, 3, 0) },
+			{ key: 'stock', count: 7, attention: 2, queue: queue(5, 2, 0) },
+			{ key: 'dispatch', count: 5, attention: 2, queue: queue(0, 0, 0) }
 		],
 		vans: owner.campus!.vans,
 		orders_in_today: 23,
-		peeks: { dispatch: owner.campus!.peeks.dispatch }
+		peeks: { dispatch: dispatchPeek }
 	},
 	today: {
 		count: 5,
 		items: [
-			{ id: 'o1', kind: 'orders_to_pack', subject: { ref: 'SO-1048', minutes: 120, items: 7 } },
-			{
-				id: 'o2',
-				kind: 'parcels_need_note',
-				subject: { carrier: 'Speedline', at: at('17:00'), items: 5 }
-			},
-			{
-				id: 'o3',
-				kind: 'late_deliveries',
-				flag: 'late',
-				subject: { place: 'Latur', days: 2, items: 2 }
-			},
-			{
-				id: 'o4',
-				kind: 'orders_wait_for_invoice',
-				flag: 'over_24h',
-				subject: { items: 3 }
-			},
-			{
-				id: 'o5',
-				kind: 'batches_held',
-				flag: 'held',
-				subject: { batch: 'LVM-2296', items: 2 }
-			}
+			row(11, 'orders_to_pack', { ref: 'SO-1048', minutes: 120, items: 7 }),
+			row(12, 'parcels_need_note', { carrier: 'Speedline', at: at('17:00'), items: 5 }),
+			row(13, 'late_deliveries', { place: 'Latur', days: 2, items: 2 }, { flag: 'late' }),
+			row(14, 'orders_wait_for_invoice', { items: 3 }, { flag: 'over_24h' }),
+			row(15, 'batches_held', { batch: 'LVM-2296', items: 2 }, { flag: 'held' })
 		]
 	},
-	packing_progress: {
-		packed: 9,
-		total: 16,
-		items: [
-			{ id: 'SO-1048', name: 'Ravi Pharma', ref: 'SO-1048', packed: 9, of: 14 },
-			{ id: 'SO-1049', name: 'Wellness Chemist', ref: 'SO-1049', packed: 0, of: 6 },
-			{ id: 'SO-1050', name: 'Arogya Medical Stores', ref: 'SO-1050', packed: 0, of: 18 },
-			{ id: 'SO-1051', name: 'Dr. Kulkarni Clinic', ref: 'SO-1051', packed: 3, of: 4 }
-		]
-	},
+	packing_progress: { packed: 9, total: 16, items: [] },
 	stock_alerts: {
 		items: [
-			{
-				id: 's1',
-				kind: 'batch_expiring',
-				flag: 'expiring',
-				subject: { batch: 'PCM-2211', product: 'Paracip 500', boxes: 1240, days: 37 }
-			},
-			{
-				id: 's2',
-				kind: 'batch_expired',
-				flag: 'expired',
-				subject: { batch: 'PZG-2251', product: 'Painzen Gel', boxes: 96 }
-			},
-			{
-				id: 's3',
-				kind: 'low_stock',
-				flag: 'low',
-				subject: { product: 'Levocet-M', boxes: 1150, items: 1200 }
-			}
+			row(
+				21,
+				'batch_expiring',
+				{ batch: 'PCM-2211', product: 'Paracip 500', boxes: 1240, days: 37 },
+				{ flag: 'expiring' }
+			),
+			row(
+				22,
+				'batch_expired',
+				{ batch: 'PZG-2251', product: 'Painzen Gel', boxes: 96 },
+				{ flag: 'expired' }
+			),
+			row(23, 'low_stock', { product: 'Levocet-M', boxes: 1150, items: 1200 }, { flag: 'low' })
 		]
 	},
 	on_the_road: {
 		items: [
 			{
-				id: 'CN-5507',
+				id: uid(511),
+				ref: 'CN-5507',
 				name: 'Sanjivani Medicals',
 				city: 'Latur',
 				late_days: 2,
 				eta: '2026-11-22'
 			},
-			{ id: 'CN-5511', name: 'Kumar Medical', city: 'Nagpur', late_days: 0, eta: '2026-11-25' },
-			{ id: 'CN-5505', name: 'Laxmi Agencies', city: 'Kolhapur', late_days: 1, eta: '2026-11-23' }
+			{
+				id: uid(512),
+				ref: 'CN-5511',
+				name: 'Kumar Medical',
+				city: 'Nagpur',
+				late_days: 0,
+				eta: '2026-11-25'
+			},
+			{
+				id: uid(513),
+				ref: 'CN-5505',
+				name: 'Laxmi Agencies',
+				city: 'Kolhapur',
+				late_days: 1,
+				eta: '2026-11-23'
+			}
 		]
 	}
 };
 
 const rep: HomeWidgets = {
-	route: {
-		stops: [
-			{
-				id: 'v1',
-				name: 'Sai Medicals',
-				area: 'Kothrud',
-				city: 'Pune',
-				at: at('09:30'),
-				state: 'done'
-			},
-			{
-				id: 'v2',
-				name: 'Lifeline Medicos',
-				area: 'Kothrud',
-				city: 'Pune',
-				at: at('10:15'),
-				state: 'done'
-			},
-			{
-				id: 'v3',
-				name: 'Dr. Mehta Clinic',
-				area: 'Aundh',
-				city: 'Pune',
-				at: at('11:30'),
-				state: 'next'
-			},
-			{
-				id: 'v4',
-				name: 'Om Sai Agencies',
-				area: 'Shivajinagar',
-				city: 'Pune',
-				at: at('13:30'),
-				state: 'todo'
-			},
-			{
-				id: 'v5',
-				name: 'Anand Medico',
-				area: 'Hadapsar',
-				city: 'Pune',
-				at: at('15:30'),
-				state: 'todo'
-			}
-		],
-		leads_nearby: [
-			{ id: 'l1', name: 'Dr. Kulkarni Clinic', area: 'Baner' },
-			{ id: 'l2', name: 'Jai Hind Chemist', area: 'Aundh' }
-		]
-	},
 	next_visit: {
-		id: 'v3',
+		id: uid(31),
 		name: 'Dr. Mehta Clinic',
 		area: 'Aundh',
 		city: 'Pune',
@@ -410,21 +289,21 @@ const rep: HomeWidgets = {
 		count: 3,
 		items: [
 			{
-				id: 'f1',
+				id: uid(41),
 				name: 'Dr. Mehta Clinic',
 				at: at('11:30'),
 				stage: 'interested',
 				temperature: 'hot'
 			},
 			{
-				id: 'f2',
+				id: uid(42),
 				name: 'Sai Medicals',
 				at: at('10:00', '2026-11-25'),
 				stage: 'negotiation',
 				temperature: 'warm'
 			},
 			{
-				id: 'f3',
+				id: uid(43),
 				name: 'Dr. Kulkarni Clinic',
 				at: at('16:00', '2026-11-26'),
 				stage: 'contacted',
@@ -432,37 +311,31 @@ const rep: HomeWidgets = {
 			}
 		]
 	},
-	target: {
-		period: '2026-11',
-		sold_paise: rupees(510000),
-		target_paise: rupees(650000),
-		days_left: 6
-	},
 	my_orders: {
 		items: [
 			{
-				id: 'm1',
+				id: uid(51),
 				ref: 'SO-1051',
 				name: 'Dr. Kulkarni Clinic',
 				total_paise: rupees(12900),
 				state: 'packed'
 			},
 			{
-				id: 'm2',
+				id: uid(52),
 				ref: 'SO-1047',
 				name: 'Sai Medicals',
 				total_paise: rupees(42300),
 				state: 'invoiced'
 			},
 			{
-				id: 'm3',
+				id: uid(53),
 				ref: 'SO-1045',
 				name: 'Dr. Mehta Clinic',
 				total_paise: rupees(18650),
 				state: 'quotation_approved'
 			},
 			{
-				id: 'm4',
+				id: uid(54),
 				ref: 'SO-1041',
 				name: 'Lifeline Medicos',
 				total_paise: rupees(36900),
@@ -488,33 +361,27 @@ const accounts: HomeWidgets = {
 		]
 	},
 	today: {
-		count: 3,
+		count: 2,
 		items: [
-			{
-				id: 'c1',
-				kind: 'invoices_to_raise',
-				flag: 'over_24h',
-				subject: { name: 'Sai Medicals', ref: 'SO-1047', items: 11 }
-			},
-			{
-				id: 'c2',
-				kind: 'reminders_to_send',
-				flag: 'overdue',
-				subject: { name: 'Samarth Agencies', days: 68, items: 3 }
-			},
-			{
-				id: 'c3',
-				kind: 'cheques_to_deposit',
-				subject: { name: 'Lifeline Medicos', items: 1 },
-				amount_paise: rupees(36900)
-			}
+			row(
+				61,
+				'invoices_to_raise',
+				{ name: 'Sai Medicals', ref: 'SO-1047', items: 11 },
+				{ flag: 'over_24h' }
+			),
+			row(
+				62,
+				'reminders_to_send',
+				{ name: 'Samarth Agencies', days: 68, items: 3 },
+				{ flag: 'overdue' }
+			)
 		]
 	},
 	invoices_to_raise: {
 		count: 11,
 		items: [
 			{
-				id: 'i1',
+				id: uid(71),
 				ref: 'SO-1047',
 				name: 'Sai Medicals',
 				place: 'Pune',
@@ -523,7 +390,7 @@ const accounts: HomeWidgets = {
 				amount_paise: rupees(42300)
 			},
 			{
-				id: 'i2',
+				id: uid(72),
 				ref: 'SO-1056',
 				name: 'Shivam Pharma',
 				place: 'Latur',
@@ -532,11 +399,12 @@ const accounts: HomeWidgets = {
 				amount_paise: rupees(96400)
 			},
 			{
-				id: 'i3',
+				id: uid(73),
 				ref: 'SO-1057',
 				name: 'Jai Hind Chemist',
 				place: 'Akola',
 				items: 4,
+				flag: null,
 				amount_paise: rupees(21800)
 			}
 		]
@@ -545,7 +413,7 @@ const accounts: HomeWidgets = {
 		count: 3,
 		items: [
 			{
-				id: 'q1',
+				id: uid(81),
 				ref: 'INV-2041',
 				name: 'Samarth Agencies',
 				due: '2026-10-02',
@@ -553,7 +421,7 @@ const accounts: HomeWidgets = {
 				amount_paise: rupees(60000)
 			},
 			{
-				id: 'q2',
+				id: uid(82),
 				ref: 'INV-2098',
 				name: 'Mahalaxmi Medical',
 				due: '2026-10-23',

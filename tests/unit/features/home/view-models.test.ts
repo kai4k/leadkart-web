@@ -74,7 +74,7 @@ describe('visibleSlots', () => {
 		expect(keys).toContain('campus');
 		expect(keys).toContain('today');
 		expect(keys).not.toContain('payments_age'); // orders.payments.read
-		expect(keys).not.toContain('sales_target'); // orders.orders.read_all
+		expect(keys).not.toContain('orders_month'); // orders.orders.read_all
 		expect(keys).not.toContain('approvals'); // identity.roles.approve
 	});
 
@@ -86,7 +86,7 @@ describe('visibleSlots', () => {
 	it('lists the rep cards in order and the accounts cards in order', () => {
 		expect(
 			visibleSlots('rep', homeSummary('rep').widgets, SALES_EXECUTIVE).map((s) => s.key)
-		).toEqual(['route', 'next_visit', 'follow_ups', 'target', 'my_orders']);
+		).toEqual(['next_visit', 'follow_ups', 'my_orders']);
 		expect(
 			visibleSlots('accounts', homeSummary('accounts').widgets, ACCOUNTS_EXECUTIVE).map(
 				(s) => s.key
