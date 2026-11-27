@@ -61,17 +61,21 @@ describe('validateFixture', () => {
 	});
 
 	it('skips the unvalidated areas by default and validates them when strict', () => {
-		const f = fx({ method: 'GET', path: '/api/v1/crm/not-a-go-route', status: 200, body: {} });
+		const f = fx({ method: 'GET', path: '/api/v1/platform/persons', status: 200, body: {} });
 		expect(validateFixture(f)).toBeNull();
-		expect(validateFixture(f, { strict: true })).toContain('not a route');
-		const orders = fx({
-			method: 'GET',
-			path: '/api/v1/orders/not-a-go-route',
-			status: 200,
-			body: {}
-		});
-		expect(validateFixture(orders)).toBeNull();
-		expect(validateFixture(orders, { strict: true })).toContain('not a route');
+		expect(validateFixture(f, { strict: true })).not.toBeNull();
+	});
+
+	it('validates the CRM, orders, dispatch, inventory and Home areas the pin made Go routes', () => {
+		for (const path of [
+			'/api/v1/crm/not-a-go-route',
+			'/api/v1/orders/not-a-go-route',
+			'/api/v1/dispatch/not-a-go-route',
+			'/api/v1/home/not-a-go-route'
+		])
+			expect(validateFixture(fx({ method: 'GET', path, status: 200, body: {} })), path).toContain(
+				'not a route'
+			);
 	});
 
 	it('rejects a body on a 204 route', () => {
@@ -313,9 +317,6 @@ describe('fixture guard gaps', () => {
 		expect(validateFixture(f)).not.toBeNull();
 		const exact = fx({ method: 'GET', path: '/api/v1/platform/persons', status: 200, body: {} });
 		expect(validateFixture(exact)).toBeNull();
-		// A prefix exemption still covers a wildcard under it.
-		const orders = fx({ method: 'GET', path: '/api/v1/orders*', status: 200, body: {} });
-		expect(validateFixture(orders)).toBeNull();
 	});
 });
 
@@ -427,12 +428,4 @@ describe('guard configuration', () => {
 });
 
 // Pinned on purpose: adding an entry here must be a reviewed change.
-const EXPECTED_UNVALIDATED: string[] = [
-	String.raw`^\/api\/v1\/crm\/`,
-	String.raw`^\/api\/v1\/orders(\/|$)`,
-	String.raw`^\/api\/v1\/dispatch\/`,
-	String.raw`^\/api\/v1\/inventory\/products\/[^/]+\/movements$`,
-	String.raw`^\/api\/v1\/platform\/persons$`,
-	// reviewed: a drafted contract request (A-1, Home summary) has no Go route to validate against yet
-	String.raw`^\/api\/v1\/home\/summary$`
-];
+const EXPECTED_UNVALIDATED: string[] = [String.raw`^\/api\/v1\/platform\/persons$`];

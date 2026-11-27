@@ -13,27 +13,9 @@ import { findEndpoint, normalizePath, segmentsMatch } from '../../e2e/helpers/co
  * per whole area where the area is not yet itemised: crm). A pin that ends in
  * `(\/|$)` would swallow every path under it, so none is allowed for an area itemised below.
  */
-const KNOWN_DEBT: ReadonlyArray<{ pattern: RegExp; task: string }> = [
-	// Home's one call: drafted in contract-requests.md (A-1), built against a local Zod schema until Go ships it
-	{
-		pattern: /^\/api\/v1\/home\/summary(\?.*)?$/,
-		task: 'A-1 (Home summary, contract-requests.md)'
-	},
-	// Lane B drafts (contract-requests.md): the web asks for them, Go does not serve them yet. One pin per path;
-	// each is removed when the controller re-pins the generated types and drops its `TODO(go-contract)`.
-	{ pattern: /^\/api\/v1\/crm\/leads$/, task: 'LB-3 (create a lead)' },
-	{ pattern: /^\/api\/v1\/crm\/leads\/\{\}$/, task: 'LB-4 (edit a lead)' },
-	{
-		pattern: /^\/api\/v1\/orders\/orders\/\{\}\/credit-notes$/,
-		task: 'LB-9 (list the credit notes of an order)'
-	},
-	// Inventory: the one path Go does not serve yet (write-off and quarantine are movement types of a batch, computed
-	// prices are gone): the product-wide ledger, `TODO(go-contract: C-5)`, drafted in contract-requests.md.
-	{
-		pattern: /^\/api\/v1\/inventory\/products\/\{\}\/movements(\?.*)?$/,
-		task: 'Lane C2 (inventory: product-wide ledger, C-5)'
-	}
-];
+// Empty since the pin to int/g5-staging: Go serves every route the web asks for. A path Go does not serve yet is
+// pinned here again, per path, with the task that re-contracts it.
+const KNOWN_DEBT: ReadonlyArray<{ pattern: RegExp; task: string }> = [];
 
 type Call = { file: string; line: number; method: string; path: string };
 

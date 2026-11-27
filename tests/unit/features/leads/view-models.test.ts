@@ -23,6 +23,7 @@ function lead(over: Partial<CrmLeadDto> = {}): CrmLeadDto {
 	return {
 		id: U(1),
 		tenant_id: U(2),
+		source: 'purchased',
 		stage: 'contacted',
 		temperature: 'warm',
 		contact_name: 'Mahesh Agarwal',

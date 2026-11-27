@@ -85,12 +85,7 @@ const SPEC_STATUS_GAPS: ReadonlyArray<{
  * default: a fixture outside this list must match the Go contract.
  */
 export const UNVALIDATED_PATHS: readonly RegExp[] = [
-	/^\/api\/v1\/crm\//, // leads: Tasks 16-19
-	/^\/api\/v1\/orders(\/|$)/, // orders: Tasks 20-23
-	/^\/api\/v1\/dispatch\//, // dispatch: Tasks 20-23
-	/^\/api\/v1\/inventory\/products\/[^/]+\/movements$/, // the product-wide ledger, C-5 (not served yet)
-	/^\/api\/v1\/platform\/persons$/, // operator people email lookup: Task 28
-	/^\/api\/v1\/home\/summary$/ // Home summary: drafted contract request A-1 (contract-requests.md); leaves when Go ships it
+	/^\/api\/v1\/platform\/persons$/ // operator people email lookup: Task 28
 ];
 
 /**

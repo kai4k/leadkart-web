@@ -94,15 +94,14 @@ describe('the Stock fixtures are answers Go could send', () => {
 		).toBeNull();
 	});
 
-	it('the product-wide ledger is the one drafted path: not in Go yet, exempt by its exact path only', () => {
+	it('the product-wide ledger is a Go route (C-5): its answer validates strictly, a made-up path does not', () => {
 		const ledger = {
 			method: 'GET',
 			path: `/api/v1/inventory/products/${P}/movements`,
 			status: 200,
 			body: page({ ...stockMovement(20, 11, 1), batch_number: 'PCM-2211' })
 		} as const;
-		expect(validateFixture(ledger, { strict: true })).toContain('not a route');
-		expect(validateFixture(ledger)).toBeNull();
+		expect(validateFixture(ledger, { strict: true })).toBeNull();
 		expect(
 			validateFixture({ ...ledger, path: `/api/v1/inventory/products/${P}/computed-prices` })
 		).toContain('not a route');
