@@ -122,6 +122,9 @@ test.describe('Operator scope is platform-only at the BFF', () => {
 		]);
 		const tenantLoads = async () =>
 			(await listMockCalls()).filter((c) => c.path === `/api/v1/tenants/${OTHER_TENANT_ID}`).length;
+		// the sign-in's landing on /home has finished (WebKit may still be loading it when the URL already reads
+		// /home, and its navigation would interrupt the one below)
+		await page.waitForSelector('html[data-hydrated="true"]');
 		await page.waitForLoadState('networkidle');
 		const before = await tenantLoads();
 		await page.goto('/operator/scope/profile');
