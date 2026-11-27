@@ -24,12 +24,7 @@
 <Card.Root
 	span={slot.span}
 	data-widget={slot.key}
-	class={cn(
-		'min-w-0',
-		`app-${slot.app}`,
-		slot.tall && '@min-[1100px]/widgets:row-span-2',
-		className
-	)}
+	class={cn('min-w-0', `app-${slot.app}`, className)}
 >
 	<Card.Header app={slot.app}>
 		<Card.Title>{title}</Card.Title>

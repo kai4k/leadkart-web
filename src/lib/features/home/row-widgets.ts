@@ -4,7 +4,7 @@
  * caller passes.
  */
 import type { AppKey } from '#lib/config/nav.ts';
-import { formatClock, parseApiDate } from '#lib/utils/format.ts';
+import { formatClock, formatDayMonth, parseApiDate } from '#lib/utils/format.ts';
 import type { HomeWidgets, WidgetKey } from './schemas.ts';
 import {
 	activityRow,
@@ -59,7 +59,7 @@ function sinceLabel(at: string | undefined, now: Date, t: Translate): string | u
 	if (days <= 0) return t('home.since.today', { time: clock });
 	if (days === 1) return t('home.since.yesterday', { time: clock });
 	return t('home.since.earlier', {
-		date: new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' }).format(date),
+		date: formatDayMonth(date),
 		time: clock
 	});
 }

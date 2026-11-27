@@ -6,7 +6,14 @@
 import type { AppKey } from '#lib/config/nav.ts';
 import { stageLabel } from '#lib/features/leads/index.ts';
 import { orderStateLabel } from '#lib/features/orders/index.ts';
-import { formatClock, formatDate, formatMoneyWhole, relativeTime } from '#lib/utils/format.ts';
+import {
+	formatClock,
+	formatDate,
+	formatMoneyWhole,
+	formatMonthShort,
+	parseApiDate,
+	relativeTime
+} from '#lib/utils/format.ts';
 import type { HomeWidgets, Row, RowFlag, Subject } from './schemas.ts';
 
 export type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -98,10 +105,11 @@ export function todayRow(row: Row, t: Translate): RowView | undefined {
 	const known = row.kind in TODAY_APP;
 	if (!known) return undefined;
 	const s = row.subject;
+	const at = parseApiDate(s.at);
 	const v = values(s, {
 		amount: formatMoneyWhole(row.amount_paise),
 		waited: s.minutes === undefined ? '' : waited(s.minutes, t),
-		month: s.at ? new Intl.DateTimeFormat('en-IN', { month: 'short' }).format(new Date(s.at)) : ''
+		month: at ? formatMonthShort(at) : ''
 	});
 	return {
 		id: row.id,
@@ -191,7 +199,12 @@ export function roadRow(item: Widget<'on_the_road'>['items'][number], t: Transla
 	return {
 		id: item.id,
 		title: item.city,
-		sub: t('home.onTheRoad.sub', { ref: item.id, name: item.name }),
+		// the docket number (`ref`, optional until the carrier gives one), never the note's uuid
+		sub: t('home.onTheRoad.sub', {
+			hasRef: item.ref ? 'yes' : 'no',
+			ref: item.ref ?? '',
+			name: item.name
+		}),
 		chip:
 			item.late_days > 0
 				? { tone: 'danger', label: t('home.flag.lateDays', { days: item.late_days }) }

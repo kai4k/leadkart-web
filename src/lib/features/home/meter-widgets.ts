@@ -2,7 +2,7 @@
  * The bar cards of Home as keyed config: ageing buckets, best sellers, the team against target, packing
  * progress. Each entry turns the data into a title, an optional headline number, the meters and a footer note. Pure.
  */
-import { formatMoneyShort } from '#lib/utils/format.ts';
+import { formatMoneyShort, formatMonthLong } from '#lib/utils/format.ts';
 import type { Meter } from './meter.ts';
 import type { HomeWidgets, WidgetKey } from './schemas.ts';
 import type { Tone, Translate } from './row-views.ts';
@@ -13,6 +13,8 @@ export interface MeterWidget {
 	readonly headline?: { value: string; label: string; chip?: { tone: Tone; label: string } };
 	readonly meters: readonly Meter[];
 	readonly note?: string;
+	/** True when the card has nothing to show: then `empty` is drawn in place of the bars. */
+	readonly isEmpty: boolean;
 	readonly empty: string;
 }
 
@@ -30,7 +32,7 @@ type Data<K extends MeterWidgetKey> = NonNullable<HomeWidgets[K]>;
 export function monthName(period: string): string {
 	const [year, month] = period.split('-').map(Number);
 	if (!year || !month) return period;
-	return new Intl.DateTimeFormat('en-IN', { month: 'long' }).format(new Date(year, month - 1, 1));
+	return formatMonthLong(new Date(year, month - 1, 1));
 }
 
 /** An ageing bucket: its locale key and how worried the colour is (past a month it is at risk). */
@@ -41,7 +43,9 @@ const BUCKETS: Record<string, { key: string; tone: Tone }> = {
 	'60+': { key: 'b60', tone: 'danger' }
 };
 
-type Builders = { [K in MeterWidgetKey]: (data: Data<K>, t: Translate) => MeterWidget };
+/** A bar card is empty when it has no bar; packing (no bars by design) says so itself. */
+type Built = Omit<MeterWidget, 'isEmpty'> & { readonly isEmpty?: boolean };
+type Builders = { [K in MeterWidgetKey]: (data: Data<K>, t: Translate) => Built };
 
 const METER_WIDGETS: Builders = {
 	payments_age: (d, t) => {
@@ -110,20 +114,34 @@ const METER_WIDGETS: Builders = {
 			empty: t('home.team.empty')
 		};
 	},
-	// An order is packed whole: Go sends the count and no per-order items.
-	packing_progress: (d, t) => ({
-		title: t('home.packing.title'),
-		meta: t('home.packing.meta'),
-		headline: { value: t('home.packing.ratio', { packed: d.packed, total: d.total }), label: '' },
-		meters: [],
-		note: t('home.packing.note', { packed: d.packed, left: Math.max(0, d.total - d.packed) }),
-		empty: t('home.packing.empty')
-	})
+	// An order is packed whole: Go sends the count and no per-order items, so the count is the card.
+	packing_progress: (d, t) =>
+		d.total === 0
+			? {
+					title: t('home.packing.title'),
+					meta: t('home.packing.meta'),
+					meters: [],
+					isEmpty: true,
+					empty: t('home.packing.empty')
+				}
+			: {
+					title: t('home.packing.title'),
+					meta: t('home.packing.meta'),
+					headline: {
+						value: t('home.packing.ratio', { packed: d.packed, total: d.total }),
+						label: ''
+					},
+					meters: [],
+					note: t('home.packing.note', { packed: d.packed, left: Math.max(0, d.total - d.packed) }),
+					isEmpty: false,
+					empty: t('home.packing.empty')
+				}
 };
 
 /** The card for `key`, or null when `key` is not a bar card. */
 export function meterWidgetOf(key: WidgetKey, data: unknown, t: Translate): MeterWidget | null {
 	if (!(METER_WIDGET_KEYS as readonly string[]).includes(key)) return null;
-	const build = METER_WIDGETS[key as MeterWidgetKey] as (d: unknown, t: Translate) => MeterWidget;
-	return build(data, t);
+	const build = METER_WIDGETS[key as MeterWidgetKey] as (d: unknown, t: Translate) => Built;
+	const card = build(data, t);
+	return { ...card, isEmpty: card.isEmpty ?? card.meters.length === 0 };
 }

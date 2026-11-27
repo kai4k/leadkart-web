@@ -1,6 +1,6 @@
 /**
  * Which Home a person gets, which cards it lists for them, and the small rules around it. The Home is a layout
- * choice; a card still needs the permission AND the data (Go leaves out what a role may not see).
+ * choice; a card is drawn when Go sent it (Go leaves out what a role may not see).
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,13 +10,16 @@ import {
 	OWNER,
 	SALES_EXECUTIVE,
 	SALES_MANAGER,
-	SUPER_USER,
-	caps
+	SUPER_USER
 } from '../../../support/go-personas.ts';
 import { homeKindFor, homeSummary } from '../../../support/home-fixtures.ts';
-import { P } from '#lib/features/auth/permissions.ts';
-import { HOME_LAYOUT, homeVariantOf, visibleSlots } from '#lib/features/home/home-layout.ts';
-import { dayPeriodOf, hasWorld, stoneCounts } from '#lib/features/home/view-models.ts';
+import {
+	HOME_LAYOUT,
+	hasWorld,
+	homeVariantOf,
+	visibleSlots
+} from '#lib/features/home/home-layout.ts';
+import { dayPeriodOf, stoneCounts } from '#lib/features/home/view-models.ts';
 
 describe('homeVariantOf', () => {
 	it('gives LeadKart staff the staff Home', () => {
@@ -53,46 +56,65 @@ describe('homeVariantOf', () => {
 });
 
 describe('visibleSlots', () => {
-	it('draws a card only when the caller may see it AND Go sent it', () => {
+	it('draws every card Go sent, in the layout order', () => {
 		const summary = homeSummary('owner');
-		const keys = visibleSlots('owner', summary.widgets, OWNER).map((s) => s.key);
+		const keys = visibleSlots('owner', summary.widgets).map((s) => s.key);
 		expect(keys).toEqual(HOME_LAYOUT.owner.map((s) => s.key));
 	});
 
 	it('leaves a card out when Go did not send it (the role may not see it)', () => {
 		const summary = homeSummary('owner', ['payments_age', 'approvals']);
-		const keys = visibleSlots('owner', summary.widgets, OWNER).map((s) => s.key);
+		const keys = visibleSlots('owner', summary.widgets).map((s) => s.key);
 		expect(keys).not.toContain('payments_age');
 		expect(keys).not.toContain('approvals');
 		expect(keys).toContain('campus');
 	});
 
-	it('leaves a card out when the caller lacks its permission, even if the answer carried it', () => {
-		const summary = homeSummary('owner');
-		const noMoney = caps([P.ordersOrdersRead, P.crmLeadsRead, P.inventoryStockRead]);
-		const keys = visibleSlots('owner', summary.widgets, noMoney).map((s) => s.key);
-		expect(keys).toContain('campus');
-		expect(keys).toContain('today');
-		expect(keys).not.toContain('payments_age'); // orders.payments.read
-		expect(keys).not.toContain('orders_month'); // orders.orders.read_all
-		expect(keys).not.toContain('approvals'); // identity.roles.approve
+	it('keeps no second copy of Go’s gates: a campus Go sent to a dispatch-only owner is drawn', () => {
+		// Go sends the owner campus for any of leads/orders/stock/dispatch/users.view/payments (compose.go); the web
+		// used to require a subset and hid what Go had sent.
+		const summary = homeSummary('owner', [
+			'today',
+			'payments_age',
+			'approvals',
+			'top_products',
+			'team_performance',
+			'orders_month',
+			'recent_activity'
+		]);
+		expect(visibleSlots('owner', summary.widgets).map((s) => s.key)).toEqual(['campus']);
 	});
 
-	it('draws nothing for a caller with no permissions', () => {
-		const summary = homeSummary('office');
-		expect(visibleSlots('office', summary.widgets, NO_PERMISSIONS)).toEqual([]);
+	it('draws nothing when Go sent no widget (a member who may see none)', () => {
+		expect(visibleSlots('office', {})).toEqual([]);
 	});
 
 	it('lists the rep cards in order and the accounts cards in order', () => {
-		expect(
-			visibleSlots('rep', homeSummary('rep').widgets, SALES_EXECUTIVE).map((s) => s.key)
-		).toEqual(['next_visit', 'follow_ups', 'my_orders']);
-		expect(
-			visibleSlots('accounts', homeSummary('accounts').widgets, ACCOUNTS_EXECUTIVE).map(
-				(s) => s.key
-			)
-		).toEqual(['payments_age', 'collections', 'today', 'invoices_to_raise', 'payment_reminders']);
+		expect(visibleSlots('rep', homeSummary('rep').widgets).map((s) => s.key)).toEqual([
+			'next_visit',
+			'follow_ups',
+			'my_orders'
+		]);
+		expect(visibleSlots('accounts', homeSummary('accounts').widgets).map((s) => s.key)).toEqual([
+			'payments_age',
+			'collections',
+			'today',
+			'invoices_to_raise',
+			'payment_reminders'
+		]);
 	});
+
+	it.each(Object.entries(HOME_LAYOUT))(
+		'fills every row of the %s Home: the spans pack into whole rows of 12, no hole',
+		(_kind, slots) => {
+			let row = 0;
+			for (const slot of slots) {
+				expect(row + slot.span, `${slot.key} overflows its row`).toBeLessThanOrEqual(12);
+				row = (row + slot.span) % 12;
+			}
+			expect(row, 'a row is left short').toBe(0);
+		}
+	);
 
 	it('keeps every span within the 12 columns', () => {
 		for (const slots of Object.values(HOME_LAYOUT)) {
@@ -135,10 +157,11 @@ describe('the greeting and the choice of view', () => {
 		expect(dayPeriodOf(17)).toBe('evening');
 		expect(dayPeriodOf(23)).toBe('evening');
 	});
-	it('offers the choice to every Home that has a world', () => {
+	it('offers the choice only to a Home whose layout has a world card (the campus)', () => {
 		expect(hasWorld('owner')).toBe(true);
 		expect(hasWorld('office')).toBe(true);
-		expect(hasWorld('rep')).toBe(true);
+		// the rep's world was the route, which Go cannot build (no geo data): the switch would change nothing
+		expect(hasWorld('rep')).toBe(false);
 		expect(hasWorld('accounts')).toBe(false);
 	});
 });

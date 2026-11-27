@@ -731,7 +731,7 @@
 			"title": "On the road",
 			"meta": "{count, plural, one {# van} other {# vans}} · now",
 			"empty": "No van is on the road.",
-			"sub": "{ref} · {name}"
+			"sub": "{hasRef, select, yes {{ref} · {name}} other {{name}}}"
 		},
 		"activity": {
 			"title": "Recent activity",

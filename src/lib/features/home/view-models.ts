@@ -1,9 +1,7 @@
 /**
- * Pure rules of the Home screens that need no permission: the order stones, the greeting's part of the day and the
- * choice between the world and the widgets. No async, no state, no imports from other features (the gating lives in
- * `home-layout.ts`).
+ * Pure rules of the Home screens: the order stones, the greeting's part of the day and the two views. No async, no
+ * state, no imports from other features (the layout, and which Home has a world, live in `home-layout.ts`).
  */
-import type { HomeKind } from './schemas.ts';
 
 /** The five stones of "Orders this month": Go's order states grouped by what happens to the order next. */
 const ORDER_STONES: ReadonlyArray<{ id: string; states: readonly string[] }> = [
@@ -33,11 +31,6 @@ export function dayPeriodOf(hour: number): DayPeriod {
 	return 'evening';
 }
 
-/** The campus and the widgets are one view, the widgets alone another. */
+/** The campus and the widgets are one view, the widgets alone another (which Homes offer it: `hasWorld`). */
 export type HomeView = 'world' | 'widgets';
 export const HOME_VIEWS: readonly HomeView[] = ['world', 'widgets'];
-
-/** Only the Homes with a world (a campus or a route) offer the choice; the others are widgets alone. */
-export function hasWorld(kind: HomeKind): boolean {
-	return kind !== 'accounts';
-}
