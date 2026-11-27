@@ -65,9 +65,11 @@ test.describe('Forgot password — request', () => {
 		await page.goto('/forgot-password');
 		await page.getByLabel(/email/i).fill('user@acme.test');
 		await page.getByRole('button', { name: 'Send the link' }).click();
-		await expect(
-			page.getByText(/we've sent a password-reset link|that email is registered/i)
-		).toBeVisible({ timeout: 5000 });
+		// the "Check your email" screen of the sign-in family, naming the address it was sent to
+		await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible({
+			timeout: 5000
+		});
+		await expect(page.getByText(/If user@acme\.test has a LeadKart account/)).toBeVisible();
 	});
 
 	// A malformed address is NOT rejected: Go answers it like an unknown one (204), so the form must not

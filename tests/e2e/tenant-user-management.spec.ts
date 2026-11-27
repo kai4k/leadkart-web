@@ -110,39 +110,6 @@ test.describe('Tenant user management — positive', () => {
 				body: { users: [], has_more: false }
 			},
 			...memberReads(OTHER_USER.membership_id),
-			// once they have left, the member's pane offers their work to hand over: nothing held
-			{
-				method: 'GET',
-				path: '/api/v1/crm/leads',
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/crm/leads/handover-summary',
-				status: 200,
-				body: {
-					assignee_membership_id: OTHER_USER.membership_id,
-					leads_by_stage: {},
-					pending_reminders: 0
-				}
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/tasks/work-items',
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/tasks/work-items/handover-summary',
-				status: 200,
-				body: {
-					assignee_membership_id: OTHER_USER.membership_id,
-					open: 0,
-					open_by_state: { pending: 0, in_progress: 0, overdue: 0 }
-				}
-			},
 			{
 				method: 'POST',
 				path: `/api/v1/users/${OTHER_USER.membership_id}/deactivate`,

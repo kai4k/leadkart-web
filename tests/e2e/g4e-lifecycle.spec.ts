@@ -351,6 +351,13 @@ test.describe('G4e: a lead’s histories', () => {
 				status: 200,
 				body: { items: [], has_more: false }
 			},
+			// the Reminders tab also lists the closed ones, from their own read
+			{
+				method: 'GET',
+				path: `/api/v1/crm/leads/${LEAD_ID}/closed-reminders`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
 			{
 				method: 'GET',
 				path: '/api/v1/users/names',

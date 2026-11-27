@@ -5,7 +5,9 @@ import {
 	hasFixedDescendant,
 	leads,
 	liveFilteredLayers,
-	setPrefs
+	openLeadEditSheet,
+	setPrefs,
+	tickBulkRows
 } from './helpers/materials';
 
 /**
@@ -55,9 +57,7 @@ async function note(page: Page, label: string, c: Awaited<ReturnType<typeof coun
 const STATES = {
 	async rest() {},
 	async bulk(page: Page) {
-		await page.getByLabel('Select Lead A').check();
-		await page.getByLabel('Select Lead B').check();
-		await expect(page.getByText('2 selected')).toBeVisible();
+		await tickBulkRows(page);
 	},
 	async userMenu(page: Page) {
 		await page.getByRole('button', { name: 'User menu' }).click();
@@ -77,9 +77,7 @@ const STATES = {
 	 * inside a sheet is opaque by the no-glass-on-glass rule, asserted in materials-computed.spec.ts).
 	 */
 	async formSheet(page: Page) {
-		await page.getByTestId('lead-row').first().focus();
-		await page.keyboard.press('e');
-		await expect(page.locator('[data-slot="sheet-content"]')).toBeVisible();
+		await openLeadEditSheet(page);
 	}
 } as const;
 

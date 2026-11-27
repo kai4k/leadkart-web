@@ -5,6 +5,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock, listMockCalls } from './helpers/mock';
 import { mintScopeCookie } from './helpers/scope-cookie';
 import { giveScopeReason, openCompany, pickCompany } from './helpers/enter-scope';
+import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 
 /**
@@ -632,6 +633,13 @@ test.describe('Lifecycle: platform-tenant guard', () => {
 				path: '/api/v1/tenants',
 				status: 200,
 				body: { tenants: [PLATFORM] }
+			},
+			// the company's settings page reads its business rules beside the lifecycle (W6b operator read)
+			{
+				method: 'GET',
+				path: '/api/v1/company/commerce-settings',
+				status: 200,
+				body: settingsFixture()
 			}
 		]);
 		await page.goto('/operator/tenants');

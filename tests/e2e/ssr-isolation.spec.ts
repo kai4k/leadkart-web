@@ -69,7 +69,7 @@ test.describe('SSR isolation between users', () => {
 			timeout: 100
 		});
 		// the shell's identity is the user menu's name (the email lives inside the closed menu since the Pebble shell)
-		await expect(tab.getByRole('button', { name: 'User menu' })).toContainText('Test', {
+		await expect(tab.getByRole('button', { name: 'User menu' })).toContainText('Bob', {
 			timeout: 100
 		});
 		// At most the one deliberate background refresh (initialDataUpdatedAt: 0), shared by every observer.

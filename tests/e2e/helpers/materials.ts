@@ -198,6 +198,43 @@ export async function leads(page: Page, extra: Record<string, string>) {
 	await expect(page.getByTestId('leads-list').getByText('Lead A')).toBeVisible();
 }
 
+/**
+ * Two rows ticked, so the bulk bar is up. Since the Leads rebuild (lane B: ListPane rows, no row checkboxes) no app
+ * list ticks rows; the shell fixture (`/styleguide/shell`, with the real top bar, dock, tab bar and bulk bar) is the
+ * one surface that raises it. The `lk_ui` look set for the page carries over (the same materials).
+ */
+export async function tickBulkRows(page: Page) {
+	await page.goto('/styleguide/shell?apps=all&bar=1');
+	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+	await page.getByLabel('Select row A').check();
+	await page.getByLabel('Select row B').check();
+	await expect(page.getByText('2 selected')).toBeVisible();
+}
+
+/** The first lead of `leads()` opened beside the list, and its Edit sheet open (an edit sheet on the desktop). */
+export async function openLeadEditSheet(page: Page) {
+	const lead = LEAD('00000000-0000-4000-8000-0000000000c1', 'Lead A');
+	await registerMock({
+		method: 'GET',
+		path: `/api/v1/crm/leads/${lead.id}`,
+		status: 200,
+		body: lead
+	});
+	await registerMock({
+		method: 'GET',
+		path: `/api/v1/crm/leads/${lead.id}/calls`,
+		status: 200,
+		body: { items: [], has_more: false }
+	});
+	await page
+		.getByTestId('leads-list')
+		.getByRole('link', { name: /Lead A/ })
+		.click();
+	await expect(page.getByTestId('lead-detail')).toBeVisible();
+	await page.getByTestId('lead-detail').getByRole('button', { name: 'Edit', exact: true }).click();
+	await expect(page.locator('[data-slot="sheet-content"]')).toBeVisible();
+}
+
 export type Paint = { filter: string; alpha: number };
 
 /** Computed backdrop-filter and the alpha of the computed background colour. */

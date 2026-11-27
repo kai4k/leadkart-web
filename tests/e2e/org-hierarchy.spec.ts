@@ -4,7 +4,7 @@ import { registerMock, registerMocks, resetMock, listMockCalls } from './helpers
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { persona, TEAM_LEAD } from '../support/go-personas';
 import { crmLead } from './helpers/lead-fixtures';
-import { memberReads } from './helpers/member-reads';
+import { memberReads, noTasksToHandOver } from './helpers/member-reads';
 
 // Go's seeded roles, built by the one persona builder (checked against Go's role catalogue by go-personas-pinned)
 const HR_EXECUTIVE = persona({ roles: ['HR Executive'] });
@@ -114,7 +114,8 @@ test.describe('Platform access trail', () => {
 		await page.goto('/operator/audit');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await expect(page.getByRole('heading', { name: 'Platform access' })).toBeVisible();
-		await expect(page.getByText('Acme Pharma').first()).toBeVisible();
+		// the entry names its company (the company filter's <select> holds the name too, as a hidden option)
+		await expect(page.getByRole('cell', { name: 'Acme Pharma' })).toBeVisible();
 		await expect(page.getByText('Onboarding call 4411')).toBeVisible();
 		// the company is chosen by name and never reaches the URL bar
 		expect(new URL(page.url()).search).toBe('');
@@ -215,8 +216,10 @@ test.describe('A leaver who managed people', () => {
 		await expect(page.getByRole('combobox', { name: 'New manager' })).toContainText(/manager/);
 		await page.getByLabel(/reason/i).fill('Left the company');
 		await page.getByRole('button', { name: 'Move reports' }).last().click();
-		await expect(page.getByText('1 report moved, 1 could not be moved')).toBeVisible();
-		await expect(page.getByText(/Meera Menon/)).toBeVisible();
+		// the shared transfer summary's wording (TransferResult)
+		await expect(page.getByText('1 report moved, 1 skipped')).toBeVisible();
+		// named in the dialog's result (the pane behind lists the reports too)
+		await expect(page.getByRole('dialog').getByText(/Meera Menon/)).toBeVisible();
 		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/reports/transfer'));
 		expect(JSON.parse(sent!.body)).toEqual({ reason: 'Left the company' });
 	});
@@ -290,10 +293,11 @@ test.describe('A leaver who managed people', () => {
 		await expect(page.getByText('By Bina Boss · part of a bulk move')).toBeVisible();
 		await expect(page.getByText('Ravi left')).toBeVisible();
 		await expect(page.getByText('By LeadKart support')).toBeVisible();
-		const asked = (await listMockCalls()).find((c) => c.path === '/api/v1/users/names');
-		expect(new URLSearchParams(asked!.query).get('ids')!.split(',').sort()).toEqual(
-			[BOSS.membership_id, LEAVER.membership_id].sort()
-		);
+		// names come from the per-id names cache: each person is asked for once, whichever read needs them first
+		const asked = (await listMockCalls())
+			.filter((c) => c.path === '/api/v1/users/names')
+			.flatMap((c) => new URLSearchParams(c.query).get('ids')!.split(','));
+		expect(asked.sort()).toEqual([BOSS.membership_id, LEAVER.membership_id].sort());
 	});
 
 	test('a 422 is shown inline and the dialog stays open', async ({ page }) => {
@@ -336,7 +340,9 @@ test.describe('Leaver handover', () => {
 				status: 200,
 				body: { users: [], has_more: false }
 			},
-			...LEAVER_READS
+			...LEAVER_READS,
+			// a company admin may hand tasks over too: the leaver holds none
+			...noTasksToHandOver(LEAVER.membership_id)
 		]);
 		await page.goto('/settings/users?status=inactive');
 		await page.waitForSelector('html[data-hydrated="true"]');
@@ -486,6 +492,7 @@ test.describe('Leaver handover', () => {
 		});
 		await registerMocks([
 			...handoverMocks,
+			...LEAVER_READS,
 			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
 			{
 				method: 'GET',

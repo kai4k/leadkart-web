@@ -2,7 +2,16 @@ import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks } from './helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
-import { glass, leads, milk, opaque, overlay, paint, setPrefs } from './helpers/materials';
+import {
+	glass,
+	leads,
+	milk,
+	opaque,
+	overlay,
+	paint,
+	setPrefs,
+	tickBulkRows
+} from './helpers/materials';
 import { giveScopeReason, openCompany } from './helpers/enter-scope';
 
 /**
@@ -24,12 +33,6 @@ const SURFACES = {
 /** The desktop bulk bar is solid clay in every state: glass is the bar, the dock and the overlays. */
 const BULK_BAR = '[data-slot="bulk-bar"]';
 
-async function openBulk(page: Page) {
-	await page.getByLabel('Select Lead A').check();
-	await page.getByLabel('Select Lead B').check();
-	await expect(page.getByText('2 selected')).toBeVisible();
-}
-
 async function closeOverlay(page: Page) {
 	await page.keyboard.press('Escape');
 	await page.waitForTimeout(250);
@@ -44,10 +47,8 @@ async function everySurface(
 	/** The "dialog" the helper opens is the command palette (Ctrl+K), the one overlay that is glass. */
 	paletteExpectation: typeof glass = overlayExpectation
 ) {
-	await openBulk(page);
 	for (const [name, sel] of Object.entries(SURFACES))
 		expectation(await paint(page.locator(sel)), `${label} ${name}`);
-	opaque(await paint(page.locator(BULK_BAR)), `${label} bulk bar`);
 	for (const kind of ['menu', 'dialog', 'look'] as const) {
 		const loc = await overlay(page, kind);
 		await page.waitForTimeout(300); // the open animation settles
@@ -57,6 +58,11 @@ async function everySurface(
 		);
 		await closeOverlay(page);
 	}
+	// last: the bulk bar is raised on the shell fixture (no app list ticks rows since the Leads rebuild)
+	await tickBulkRows(page);
+	for (const [name, sel] of Object.entries(SURFACES))
+		expectation(await paint(page.locator(sel)), `${label} ${name} with rows ticked`);
+	opaque(await paint(page.locator(BULK_BAR)), `${label} bulk bar`);
 }
 
 test.describe('materials: computed styles on the built app', () => {

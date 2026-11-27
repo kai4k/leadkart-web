@@ -474,7 +474,10 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 			await expect(page.getByText('Role reactivated')).toBeVisible();
 			await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toBeVisible();
 
-			const posts = (await listMockCalls()).filter((c) => c.method === 'POST');
+			// the role writes (the sign-in's own POST /auth/login is no role call)
+			const posts = (await listMockCalls()).filter(
+				(c) => c.method === 'POST' && c.path.startsWith('/api/v1/roles/')
+			);
 			expect(posts.map((c) => c.path)).toEqual([
 				`/api/v1/roles/${CUSTOM_ROLE.id}/deactivate`,
 				`/api/v1/roles/${CUSTOM_ROLE.id}/reactivate`
@@ -745,7 +748,8 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 		});
 		await page.getByRole('link', { name: 'Sales Lead' }).click();
 		const reach = page.getByRole('list', { name: 'Records this role reaches' });
-		await expect(reach.getByRole('listitem').filter({ hasText: 'Leads' })).toContainText(
+		// "Leads", not "Unassigned leads"
+		await expect(reach.getByRole('listitem').filter({ hasText: /^Leads/ })).toContainText(
 			'Own and team'
 		);
 		await expect(reach.getByRole('listitem').filter({ hasText: 'Orders' })).toContainText(

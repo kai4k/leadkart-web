@@ -262,15 +262,14 @@ test.describe('axe on glass and solid, light and dark', () => {
 	test.beforeEach(async () => {
 		await resetMock();
 	});
-	// The table with ROWS (a stale lead carries a status dot) and the command palette (a combobox naming its listbox):
-	// no known finding is pinned any more.
+	// The list with ROWS (`leads()` waits for them; the rebuilt rows carry no stale-lead dot) and the command palette
+	// (a combobox naming its listbox): no known finding is pinned any more.
 	for (const mode of ['light', 'dark'])
 		for (const transparency of ['glass', 'off'])
 			test(`/leads with rows: at rest, then the command palette open (${mode}, ${transparency})`, async ({
 				page
 			}) => {
 				await leads(page, { mode, transparency });
-				await expect(page.getByRole('img', { name: 'Stale lead' }).first()).toBeVisible();
 				await axeClean(page, `/leads ${mode}/${transparency} at rest`);
 				await overlay(page, 'dialog');
 				await axeClean(page, `/leads ${mode}/${transparency} command palette`);
