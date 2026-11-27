@@ -115,8 +115,9 @@ export async function createRole(page: Page, name: string, level: number): Promi
 export async function findRoleLink(page: Page, name: string): Promise<Locator | null> {
 	await page.goto('/operator/scope/roles');
 	await hydrated(page);
-	await expect(page.getByRole('heading', { level: 1, name: 'Roles' })).toBeVisible();
+	// inside a company the page's h1 is the company; "Roles" is the heading of the list pane
 	const list = page.getByTestId('roles-list');
+	await expect(list.getByRole('heading', { name: 'Roles' })).toBeVisible();
 	await expect(list.getByRole('link', { name: /Company Owner/ })).toBeVisible();
 	// the next page is asked for by the list's last call: wait for it before reading
 	await page.waitForLoadState('networkidle');

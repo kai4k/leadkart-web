@@ -50,6 +50,8 @@ test('create a role, edit its name and permissions, see it in the list', async (
 	// a reload shows what Go kept
 	await page.reload();
 	await hydrated(page);
+	// the open tab is in the address (`urlTab`): the reload comes back on Permissions, the name is on Overview
+	await page.getByRole('tab', { name: 'Overview' }).click();
 	await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(renamed);
 	await page.getByRole('tab', { name: 'Permissions' }).click();
 	await expect(page.getByRole('checkbox', { name: 'crm.leads.read', exact: true })).toBeChecked();
