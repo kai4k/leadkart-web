@@ -4,7 +4,7 @@ import { expect, test } from './helpers/test';
 import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
-import { FIT_SCREENS } from './helpers/screens';
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 
 /**
  * Dispatch (/dispatch/{view}/{id?}): consignment notes from a packed order to delivery (Go
@@ -251,16 +251,7 @@ test.describe('Dispatch: fit', () => {
 			await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
 			await page.goto(`/dispatch/all/${NOTE_ID}`);
 			await expect(page.getByTestId('consignment-note-detail')).toBeVisible();
-			const m = await page.evaluate(() => {
-				const s = document.querySelector('[data-shell="screen"]')!;
-				return {
-					scroll: s.scrollHeight,
-					client: s.clientHeight,
-					inline: s.scrollWidth - s.clientWidth
-				};
-			});
-			expect(m.scroll, 'screen scrollHeight').toBeLessThanOrEqual(m.client);
-			expect(m.inline, 'no sideways scroll').toBeLessThanOrEqual(0);
+			await expectScreenFits(page);
 		});
 	}
 });

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { HOME_GREETING, signInAsTier, type SignInOpts } from './helpers/sign-in';
 import { resetMock } from './helpers/mock';
-import { FIT_SCREENS } from './helpers/screens';
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 
 /**
  * Home (/home), per role, against the mock's Go answers (`tests/support/home-fixtures.ts`, registered by the
@@ -129,16 +129,7 @@ test.describe('Home fits the screen', () => {
 				await page.setViewportSize({ width: screen.width, height: screen.height });
 				await home(page, who[1]);
 				await expect(page.locator('[data-widget="campus"]')).toBeVisible();
-				const m = await page.evaluate(() => {
-					const s = document.querySelector('[data-shell="screen"]')!;
-					return {
-						scroll: s.scrollHeight,
-						client: s.clientHeight,
-						inline: s.scrollWidth - s.clientWidth
-					};
-				});
-				expect(m.scroll, 'screen scrollHeight').toBeLessThanOrEqual(m.client);
-				expect(m.inline, 'no sideways scroll').toBeLessThanOrEqual(0);
+				await expectScreenFits(page);
 			});
 		}
 	}

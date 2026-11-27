@@ -3,7 +3,7 @@ import { expect, test } from './helpers/test';
 import { resetMock, registerMock, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
-import { FIT_SCREENS } from './helpers/screens';
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 
 /**
@@ -484,16 +484,7 @@ test.describe('Permission requests — accessibility and fit', () => {
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await page.goto(`/permission-requests/mine/${requests[0].id}`);
 			await expect(page.getByTestId('permission-request-detail')).toBeVisible();
-			const m = await page.evaluate(() => {
-				const s = document.querySelector('[data-shell="screen"]')!;
-				return {
-					scroll: s.scrollHeight,
-					client: s.clientHeight,
-					inline: s.scrollWidth - s.clientWidth
-				};
-			});
-			expect(m.scroll, 'screen scrollHeight').toBeLessThanOrEqual(m.client);
-			expect(m.inline, 'no sideways scroll').toBeLessThanOrEqual(0);
+			await expectScreenFits(page);
 		});
 	}
 });

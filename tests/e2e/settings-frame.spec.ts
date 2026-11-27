@@ -2,7 +2,7 @@ import { expect, test } from './helpers/test';
 import { signInAsTier, type SignInOpts } from './helpers/sign-in';
 import { registerMocks, resetMock } from './helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
-import { FIT_SCREENS } from './helpers/screens';
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 
 /**
@@ -85,19 +85,12 @@ test.describe('Settings fit the screen', () => {
 				]);
 				await page.goto(p.path);
 				await expect(page.getByRole('heading', p.ready)).toBeVisible();
-				const m = await page.evaluate(() => {
-					const s = document.querySelector('[data-shell="screen"]')!;
-					const d = document.documentElement;
-					return {
-						document: d.scrollHeight - d.clientHeight,
-						scroll: s.scrollHeight,
-						client: s.clientHeight,
-						inline: s.scrollWidth - s.clientWidth
-					};
-				});
-				expect(m.document, 'document scroll').toBeLessThanOrEqual(1);
-				expect(m.scroll, 'screen scrollHeight').toBeLessThanOrEqual(m.client);
-				expect(m.inline, 'no sideways scroll').toBeLessThanOrEqual(0);
+				await expectScreenFits(page);
+				// and the document behind the shell does not scroll either
+				const documentOverflow = await page.evaluate(
+					() => document.documentElement.scrollHeight - document.documentElement.clientHeight
+				);
+				expect(documentOverflow, 'document scroll').toBeLessThanOrEqual(1);
 			});
 		}
 	}
