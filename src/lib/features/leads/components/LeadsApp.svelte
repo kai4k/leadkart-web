@@ -3,7 +3,8 @@
 	 * The Leads app: an AppFrame of section nav (the views a person may read), the list of the open view and the
 	 * lead beside it. The route is `/leads/{view}/{id?}`: the view is a path segment so the section nav can mark it,
 	 * and the open lead keeps its view when it opens. The list is keyset paged; its filters live in the URL, except the
-	 * owner: a member's id never goes into the address bar, so the chosen owner is page state with a named chip.
+	 * owner and the name search: a member's id and a contact's name never go into the address bar, so both are page
+	 * state (the owner with a named chip).
 	 */
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -12,7 +13,8 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Plus, Users } from '#lib/icons/index.ts';
-	import { createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
+	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
+	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import {
 		attributionName,
@@ -38,7 +40,6 @@
 
 	const filters = createUrlFilters<LeadUrlFilters>(
 		{
-			q: { type: 'string', label: 'Name' },
 			stage: { type: 'string', label: 'Stage' },
 			temperature: { type: 'string', label: 'Temperature' },
 			source: { type: 'string', label: 'Source' }
@@ -83,8 +84,15 @@
 			: []
 	);
 
+	// the name typed in the search box: page state, never the URL (a contact's name stays out of the address bar)
+	const search = createListSearch();
+
 	const leads = leadsList(
-		() => leadListParams(view, filters.filters, me, ownerOffered ? owner : undefined),
+		() =>
+			leadListParams(view, filters.filters, me, {
+				owner: ownerOffered ? owner : undefined,
+				name: search.value
+			}),
 		() => available
 	);
 	const names = memberNamesQuery(() =>
@@ -143,7 +151,7 @@
 					noun="leads"
 					testId="leads-list"
 					rowKey={(l) => l.id}
-					empty={filters.hasActive || ownerChip.length > 0
+					empty={filters.hasActive || ownerChip.length > 0 || search.value !== ''
 						? { title: 'No lead matches', description: 'Try a different filter.' }
 						: view === 'handover'
 							? {
@@ -162,11 +170,11 @@
 					{#snippet toolbar()}
 						<ListToolbar
 							search={{
-								value: filters.filters.q ?? '',
-								onSearch: (q) => filters.setFilter('q', q || undefined),
+								value: search.value,
+								onSearch: (q) => (search.value = q),
 								label: 'Search leads by name',
 								placeholder: 'Search by name',
-								maxlength: 100
+								maxlength: SEARCH_MAX
 							}}
 							fields={LEAD_FILTER_FIELDS}
 							urlFilters={filters}

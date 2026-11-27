@@ -9,6 +9,7 @@
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { businessDay } from '#lib/utils/business-time.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
+import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 import { parseExpiryMonth } from './expiry-month';
 import type {
 	AddBatchBody,
@@ -73,22 +74,38 @@ export const STOCK_NO_MATCH = {
 	description: 'Try a different search or filter.'
 };
 
-/** What the URL holds for the products list (every value a string). */
+/**
+ * What the URL holds for the products list (every value a string). The search is not here: what someone typed (a
+ * medicine's name) never goes into the address bar, so it is page state, passed to `productListParams` on its own.
+ */
 export type ProductUrlFilters = {
-	q?: string;
 	category?: string;
 	dosage_form?: string;
 };
 
-const present = (text: string | undefined): string | undefined => text?.trim() || undefined;
+/** A text Go reads: no NUL (Go's 400 `invalid_query`) and no longer than the field it filters on. */
+export const goText =
+	(max: number) =>
+	(value: string): boolean =>
+		!value.includes('\u0000') && [...value].length <= max;
 
-/** The Go list query of a view: its status and stock filters, then the search and the filters the person chose. */
-export function productListParams(view: StockView, filters: ProductUrlFilters): ListProductsParams {
+const present = (text: string | undefined): string | undefined => text?.trim() || undefined;
+const searchable = goText(SEARCH_MAX);
+
+/**
+ * The Go list query of a view: its status and stock filters, then the filters the person chose and the text typed
+ * in the search box (page state; a text Go would refuse is not sent).
+ */
+export function productListParams(
+	view: StockView,
+	filters: ProductUrlFilters,
+	typed = ''
+): ListProductsParams {
 	const params: ListProductsParams = { status: view === 'inactive' ? 'inactive' : 'active' };
 	if (view === 'low') params.low_stock = true;
 	if (view === 'expiring') params.expiring_within_days = EXPIRING_SOON_DAYS;
 	if (view === 'held') params.quarantined = true;
-	const search = present(filters.q);
+	const search = searchable(typed) ? present(typed) : undefined;
 	const category = present(filters.category);
 	const dosageForm = present(filters.dosage_form);
 	if (search) params.search = search;

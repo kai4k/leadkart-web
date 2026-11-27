@@ -141,26 +141,29 @@ describe('the list query', () => {
 		expect(leadListParams('all', {}, me)).toEqual({});
 	});
 
-	it('adds the filters and the chosen owner on top, a typed name as Go`s name, and drops empties', () => {
-		expect(leadListParams('all', { stage: 'new', q: ' mahesh ', city: '' }, me, U(4))).toEqual({
+	it('adds the filters and the page`s owner on top, a typed name as Go`s name, and drops empties', () => {
+		expect(
+			leadListParams('all', { stage: 'new', city: '' }, me, { owner: U(4), name: ' mahesh ' })
+		).toEqual({
 			stage: 'new',
 			name: 'mahesh',
 			assignee: U(4)
 		});
-		expect(leadListParams('handover', {}, me, U(4))).toEqual({
+		expect(leadListParams('handover', {}, me, { owner: U(4) })).toEqual({
 			assignee_status: 'inactive',
 			assignee: U(4)
 		});
 	});
 
-	it('the owner is never a URL filter (a member id stays out of the address bar)', () => {
+	it('neither the owner nor the name is a URL filter (a member id and a name stay out of the address bar)', () => {
 		expect(leadListParams('all', { assignee: U(4) } as never, me)).toEqual({});
+		expect(leadListParams('all', { q: 'mahesh' } as never, me)).toEqual({});
 	});
 
 	it('My leads and Unassigned name their own owner: a chosen owner is not sent (RW2-I6)', () => {
-		expect(leadListParams('mine', {}, me, U(4))).toEqual({ assignee: me });
+		expect(leadListParams('mine', {}, me, { owner: U(4) })).toEqual({ assignee: me });
 		// Go answers unassigned=true&assignee= with 400 invalid_filter
-		expect(leadListParams('unassigned', {}, me, U(4))).toEqual({ unassigned: true });
+		expect(leadListParams('unassigned', {}, me, { owner: U(4) })).toEqual({ unassigned: true });
 	});
 
 	it('offers the owner filter only to who may assign, and only in a view without its own owner', () => {

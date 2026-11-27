@@ -4,11 +4,10 @@ import { leadStageSchema } from './schemas';
 import { STAGE_LABEL, TEMPERATURE_LABEL, TEMPERATURES } from './view-models';
 
 /**
- * What the URL holds for the leads list (every value a string; `leadListParams` reads them). No owner: a member's id
- * never goes into the address bar, so the chosen owner is the page's own state.
+ * What the URL holds for the leads list (every value a string; `leadListParams` reads them). No owner and no name
+ * search: a member's id and a contact's name never go into the address bar, so they are the page's own state.
  */
 export type LeadUrlFilters = {
-	q?: string;
 	stage?: string;
 	temperature?: string;
 	source?: string;

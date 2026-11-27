@@ -64,10 +64,8 @@ describe('views and the list query', () => {
 
 	it('the URL filters refuse what Go would answer 400 for: a NUL, a text past its length', () => {
 		const accept = productFilterAccept;
-		expect(accept.q('para')).toBe(true);
-		expect(accept.q('pa\u0000ra')).toBe(false);
-		expect(accept.q('x'.repeat(101))).toBe(false);
 		expect(accept.category('Analgesic')).toBe(true);
+		expect(accept.category('pa\u0000ra')).toBe(false);
 		expect(accept.category('x'.repeat(65))).toBe(false);
 		expect(accept.dosage_form('Tablet')).toBe(true);
 		expect(accept.dosage_form('x'.repeat(51))).toBe(false);
@@ -75,8 +73,18 @@ describe('views and the list query', () => {
 
 	it('search and category go to Go trimmed; blanks and a hand-typed unknown key are absent', () => {
 		expect(
-			productListParams('medicines', { q: '  para ', category: 'Analgesic', dosage_form: ' ' })
+			productListParams('medicines', { category: 'Analgesic', dosage_form: ' ' }, '  para ')
 		).toEqual({ status: 'active', search: 'para', category: 'Analgesic' });
+	});
+
+	it('the search is page state: a `q` in the URL is not read, and a text Go would refuse is not sent', () => {
+		expect(productListParams('medicines', { q: 'para' } as never)).toEqual({ status: 'active' });
+		expect(productListParams('medicines', {}, 'pa\u0000ra')).toEqual({ status: 'active' });
+		expect(productListParams('medicines', {}, 'x'.repeat(101))).toEqual({ status: 'active' });
+		expect(productListParams('medicines', {}, 'para')).toEqual({
+			status: 'active',
+			search: 'para'
+		});
 	});
 });
 

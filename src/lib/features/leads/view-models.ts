@@ -198,11 +198,11 @@ export function leadViews(access: LeadViewAccess): LeadViewDef[] {
 }
 
 /**
- * What the filter bar can set (all strings, as they sit in the URL). The owner is NOT here: a member's id never goes
- * into the address bar (CLAUDE.md rule 10), so the chosen owner is page state, passed to `leadListParams` on its own.
+ * What the filter bar can set (all strings, as they sit in the URL). The owner and the name search are NOT here: a
+ * member's id and a contact's name never go into the address bar (CLAUDE.md rule 10), so they are page state, passed
+ * to `leadListParams` on their own.
  */
 export interface LeadFilterValues {
-	q?: string;
 	stage?: string;
 	temperature?: string;
 	source?: string;
@@ -218,15 +218,23 @@ const clean = (v: string | undefined): string | undefined => v?.trim() || undefi
 export const offersOwnerFilter = (view: LeadView, mayAssign: boolean): boolean =>
 	mayAssign && (view === 'all' || view === 'handover');
 
+/** The page's own part of the leads query: what is never in the URL. */
+export interface LeadPageFilters {
+	/** the chosen owner's membership id */
+	owner?: string;
+	/** the contact name typed in the search box */
+	name?: string;
+}
+
 /**
- * The Go query of a view plus its filters and the chosen owner (page state). A value that is no option of its field
- * is read as absent; the owner is sent only in a view that does not name its own.
+ * The Go query of a view plus its URL filters and the page's own (the owner, the name). A value that is no option of
+ * its field is read as absent; the owner is sent only in a view that does not name its own.
  */
 export function leadListParams(
 	view: LeadView,
 	f: LeadFilterValues,
 	myMembershipId: string,
-	owner?: string
+	{ owner, name }: LeadPageFilters = {}
 ): ListLeadsParams {
 	const stage = leadStageSchema.safeParse(f.stage);
 	const temperature = leadTemperatureSchema.safeParse(f.temperature);
@@ -237,7 +245,7 @@ export function leadListParams(
 		assignee: offersOwnerFilter(view, true) ? clean(owner) : undefined,
 		source,
 		city: clean(f.city),
-		name: clean(f.q)
+		name: clean(name)
 	};
 	if (view === 'mine') params.assignee = myMembershipId;
 	if (view === 'handover') params.assignee_status = 'inactive';

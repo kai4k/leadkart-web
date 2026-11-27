@@ -138,6 +138,27 @@ describe('the owner filter', () => {
 	});
 });
 
+describe('the name search (free text stays out of the URL)', () => {
+	const box = () => target.querySelector<HTMLInputElement>('input[type="search"]')!;
+
+	it('asks Go by the name typed, and the address bar never holds it', () => {
+		render('all');
+		box().value = 'Mahesh';
+		box().dispatchEvent(new Event('input', { bubbles: true }));
+		box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		flushSync();
+		expect(h.asked.at(-1)).toMatchObject({ name: 'Mahesh' });
+		expect(nav.page.url.search).toBe('');
+	});
+
+	it('a name in the URL (an old link) is not read as the search', () => {
+		nav.page.url = new URL('http://localhost/leads/all?q=Mahesh');
+		render('all');
+		expect(h.asked.at(-1)).not.toHaveProperty('name');
+		expect(box().value).toBe('');
+	});
+});
+
 describe('a view the person may not read', () => {
 	it('sends no list request (RW2-M23)', () => {
 		render('unassigned');

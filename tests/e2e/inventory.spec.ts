@@ -151,6 +151,8 @@ test.describe('Stock: the list and its views', () => {
 		await open(page, '/inventory/medicines');
 		await page.getByRole('searchbox', { name: 'Search medicines' }).fill('para');
 		await expect(page.getByText('No medicine matches')).toBeVisible();
+		// what was typed is page state, never the address bar
+		expect(new URL(page.url()).search).toBe('');
 		const read = (await listMockCalls()).filter((c) => c.path === '/api/v1/inventory/products');
 		expect(read.some((c) => new URLSearchParams(c.query).get('search') === 'para')).toBe(true);
 		const response = await page.goto('/inventory/everything');

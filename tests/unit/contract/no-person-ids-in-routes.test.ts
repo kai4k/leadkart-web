@@ -33,6 +33,9 @@ export function routeDirs(area: string, files: readonly string[]): string[] {
 const PERSON_KEY =
 	/^(assignee|owner|member|membership|person|user|staff|manager|reports_to|responsible|requester|tenant|company)(_ids?)?$|_(membership|person|user|staff|tenant)_ids?$/;
 
+/** A key that holds what someone typed in a search box (a name, a phone, free text), not a pick from a list. */
+const FREE_TEXT_KEY = /^(q|search|query|term|text|name|keyword|email|phone)$/;
+
 /** The keys of the schema object every `createUrlFilters(...)` call in `source` declares. */
 export function urlFilterKeys(source: string): string[] {
 	const keys: string[] = [];
@@ -75,6 +78,26 @@ describe('no person, member, staff or company id in a route', () => {
 				.map((key) => `${file.replaceAll('\\', '/')}: ?${key}=`)
 		);
 		expect(offenders).toEqual([]);
+	});
+
+	it('no list keeps its free-text search in the URL (controller ruling, fix wave)', () => {
+		// a contact, medicine or customer name typed in a box is personal or business data: in the address bar it
+		// lands in history, logs and referrers. The box is page state (`createListSearch`), as Team and Orders keep it.
+		const offenders = globSync('src/**/*.{svelte,ts}').flatMap((file) =>
+			urlFilterKeys(readFileSync(file, 'utf8'))
+				.filter((key) => FREE_TEXT_KEY.test(key))
+				.map((key) => `${file.replaceAll('\\', '/')}: ?${key}=`)
+		);
+		expect(offenders).toEqual([]);
+	});
+
+	it('the free-text fence knows a search key from a filter key', () => {
+		expect(
+			['q', 'search', 'name', 'query', 'term'].filter((k) => FREE_TEXT_KEY.test(k))
+		).toHaveLength(5);
+		expect(
+			['stage', 'status', 'category', 'dosage_form'].filter((k) => FREE_TEXT_KEY.test(k))
+		).toEqual([]);
 	});
 
 	it('the query fence sees the keys a createUrlFilters call declares', () => {

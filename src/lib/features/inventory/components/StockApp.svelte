@@ -3,7 +3,8 @@
 	 * The Stock app: an AppFrame of section nav (Medicines, Running low, Expiring soon, Inactive), the newest-first
 	 * list of medicines the view and filters name, and the open medicine beside it. The route is
 	 * `/inventory/{view}/{id?}`. The views and the search are Go filters (`status`, `low_stock`, `expiring_within_days`,
-	 * `search`, `category`), read in SQL before the page is cut, never narrowed in the browser.
+	 * `search`, `category`), read in SQL before the page is cut, never narrowed in the browser. The view and the filters
+	 * live in the URL; the text typed in the search box is page state, never the address bar.
 	 */
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -13,7 +14,8 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Package, Plus } from '#lib/icons/index.ts';
-	import { createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
+	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
+	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
@@ -35,7 +37,6 @@
 
 	const filters = createUrlFilters<ProductUrlFilters>(
 		{
-			q: { type: 'string', label: 'Search' },
 			category: { type: 'string', label: 'Category' },
 			dosage_form: { type: 'string', label: 'Dosage form' }
 		},
@@ -50,7 +51,9 @@
 	const categories = categoriesQuery(() => filtersOpen);
 	const fields = $derived(productFilterFields(categories.data ?? []));
 
-	const products = productsList(() => productListParams(view, filters.filters));
+	// the SKU or name typed in the search box: page state, never the URL (as Team, Leads and Orders keep theirs)
+	const search = createListSearch();
+	const products = productsList(() => productListParams(view, filters.filters, search.value));
 	const now = new Date();
 
 	const views = STOCK_VIEWS.map((v) => ({
@@ -85,7 +88,7 @@
 				noun="medicines"
 				testId="products-list"
 				rowKey={(p) => p.id}
-				empty={filters.hasActive ? STOCK_NO_MATCH : STOCK_EMPTY[view]}
+				empty={filters.hasActive || search.value !== '' ? STOCK_NO_MATCH : STOCK_EMPTY[view]}
 			>
 				{#snippet action()}
 					{#if canAdd}
@@ -97,11 +100,11 @@
 				{#snippet toolbar()}
 					<ListToolbar
 						search={{
-							value: filters.filters.q ?? '',
-							onSearch: (q) => filters.setFilter('q', q || undefined),
+							value: search.value,
+							onSearch: (q) => (search.value = q),
 							label: 'Search medicines',
 							placeholder: 'Search by SKU or name',
-							maxlength: 100
+							maxlength: SEARCH_MAX
 						}}
 						{fields}
 						urlFilters={filters}
