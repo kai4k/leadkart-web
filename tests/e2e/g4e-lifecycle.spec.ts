@@ -140,7 +140,7 @@ test.describe('G4e: a leaver’s tasks', () => {
 		);
 		await expect(page.getByText('1 open task')).toBeVisible();
 
-		await page.getByRole('button', { name: /Reassign all/ }).click();
+		await page.getByRole('button', { name: 'Reassign all tasks' }).click();
 		await page.getByRole('combobox', { name: 'New owner' }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Bina', { delay: 30 });
 		await page.getByRole('option', { name: /Bina Boss/ }).click();
@@ -201,7 +201,7 @@ test.describe('G4e: a leaver’s tasks', () => {
 			}
 		]);
 		await openHandover(page);
-		await page.getByRole('button', { name: /Reassign all/ }).click();
+		await page.getByRole('button', { name: 'Reassign all tasks' }).click();
 		await page.getByRole('combobox', { name: 'New owner' }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Bina', { delay: 30 });
 		await page.getByRole('option', { name: /Bina Boss/ }).click();

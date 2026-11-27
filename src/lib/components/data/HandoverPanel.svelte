@@ -72,10 +72,13 @@
 		<div class="cluster">
 			<Button disabled={selection.count === 0} onclick={() => reassign([...selection.selected])}>
 				<Icon icon={Users} size="sm" />
-				{$_('common.transfer.reassignSelected', { values: { count: selection.count } })}
+				{$_('common.transfer.reassignSelected', {
+					values: { nouns: noun, count: selection.count }
+				})}
 			</Button>
+			<!-- named by the work it moves: the leads and the tasks panels sit on one tab -->
 			<Button variant="secondary" onclick={() => reassign([])}
-				>{$_('common.transfer.reassignAll')}</Button
+				>{$_('common.transfer.reassignAll', { values: { nouns: noun } })}</Button
 			>
 		</div>
 	{/if}

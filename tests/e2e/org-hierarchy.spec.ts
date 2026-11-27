@@ -375,7 +375,7 @@ test.describe('Leaver handover', () => {
 		await openHandover(page);
 		await expect(page.getByRole('tab', { name: 'Hand over work' })).toBeVisible();
 		await expect(page.getByText('Dr. Anand Clinic')).toBeVisible();
-		await expect(page.getByRole('button', { name: /Reassign all/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Reassign all leads' })).toBeVisible();
 	});
 
 	const LEAD = crmLead({
@@ -428,7 +428,7 @@ test.describe('Leaver handover', () => {
 			}
 		]);
 		await openHandover(page);
-		await page.getByRole('button', { name: /Reassign all/ }).click();
+		await page.getByRole('button', { name: 'Reassign all leads' }).click();
 		await page.getByRole('combobox', { name: 'New owner' }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Bina', { delay: 30 });
 		await page.getByRole('option', { name: /Bina Boss/ }).click();
@@ -460,7 +460,7 @@ test.describe('Leaver handover', () => {
 			}
 		]);
 		await openHandover(page);
-		await page.getByRole('button', { name: /Reassign all/ }).click();
+		await page.getByRole('button', { name: 'Reassign all leads' }).click();
 		await page.getByRole('combobox', { name: 'New owner' }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Bina', { delay: 30 });
 		await page.getByRole('option', { name: /Bina Boss/ }).click();

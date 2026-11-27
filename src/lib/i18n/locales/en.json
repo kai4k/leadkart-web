@@ -166,8 +166,8 @@
 			"searchFailed": "The search could not be completed. Try again.",
 			"done": "Done",
 			"waiting": "Waiting on a new owner",
-			"reassignSelected": "Reassign selected ({count})",
-			"reassignAll": "Reassign all",
+			"reassignSelected": "Reassign selected {nouns} ({count})",
+			"reassignAll": "Reassign all {nouns}",
 			"submit": "Reassign",
 			"handover": {
 				"title": "Reassign {nouns}",
