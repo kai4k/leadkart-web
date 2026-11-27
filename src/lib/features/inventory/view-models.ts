@@ -30,17 +30,47 @@ import type {
 
 export type StockView = 'medicines' | 'low' | 'expiring' | 'held' | 'inactive';
 
+/**
+ * The expiring view: a sellable batch whose LAST SALE DAY falls within this many days (Go's `expiring_within_days`,
+ * one window for every medicine). Its label says the window, since a row's own badge follows its own alert threshold.
+ */
+export const EXPIRING_SOON_DAYS = 90;
+
 /** The app's section nav, in order. */
 export const STOCK_VIEWS: ReadonlyArray<{ id: StockView; label: string }> = [
 	{ id: 'medicines', label: 'Medicines' },
 	{ id: 'low', label: 'Running low' },
-	{ id: 'expiring', label: 'Expiring soon' },
+	{ id: 'expiring', label: `Sell within ${EXPIRING_SOON_DAYS} days` },
 	{ id: 'held', label: 'Held back' },
 	{ id: 'inactive', label: 'Inactive' }
 ];
 
-/** "Expiring soon": a sellable batch whose last sale day falls within this many days (Go's `expiring_within_days`). */
-export const EXPIRING_SOON_DAYS = 90;
+/** What each view says when it holds no medicine (a new view is a new entry, not another branch). */
+export const STOCK_EMPTY: Readonly<Record<StockView, { title: string; description: string }>> = {
+	medicines: {
+		title: 'No medicines yet',
+		description: 'Add what you sell to start tracking its stock.'
+	},
+	low: {
+		title: 'Nothing is running low',
+		description: 'Every medicine is above its reorder level.'
+	},
+	expiring: {
+		title: 'Nothing is expiring soon',
+		description: `No batch reaches its last sale day in the next ${EXPIRING_SOON_DAYS} days.`
+	},
+	held: { title: 'Nothing is held back', description: 'No medicine has stock set apart.' },
+	inactive: {
+		title: 'No inactive medicines',
+		description: 'A medicine you make inactive is kept here.'
+	}
+};
+
+/** A filter that matches nothing says so, whatever the view. */
+export const STOCK_NO_MATCH = {
+	title: 'No medicine matches',
+	description: 'Try a different search or filter.'
+};
 
 /** What the URL holds for the products list (every value a string). */
 export type ProductUrlFilters = {
@@ -99,16 +129,22 @@ export interface ProductStatusVm {
 	variant: BadgeVariant;
 }
 
-/** The one state a product is shown in: inactive, out of stock, running low (below its reorder level), expiring soon. */
-export function productStatus(p: Product, now: Date): ProductStatusVm {
+/**
+ * The one state a product is shown in: inactive, out of stock, running low (below its reorder level), expiring soon
+ * (its earliest expiry, as India's calendar day, within its own alert threshold). `knownExpiring`: Go already listed it
+ * as expiring (the expiring view), so it never reads "In stock" there.
+ */
+export function productStatus(p: Product, now: Date, knownExpiring = false): ProductStatusVm {
 	if (!p.is_active) return { label: 'Inactive', variant: 'neutral' };
 	if (p.stock_on_hand === 0) return { label: 'Out of stock', variant: 'danger' };
 	// Go: a reorder level of 0 is never low on stock
 	if (p.reorder_level > 0 && p.stock_on_hand < p.reorder_level)
 		return { label: 'Running low', variant: 'danger' };
 	if (
-		p.earliest_expiry &&
-		daysBetween(businessDay(now), p.earliest_expiry.slice(0, 10)) <= p.expiry_alert_threshold_days
+		knownExpiring ||
+		(p.earliest_expiry &&
+			daysBetween(businessDay(now), businessDay(new Date(p.earliest_expiry))) <=
+				p.expiry_alert_threshold_days)
 	)
 		return { label: 'Expiring soon', variant: 'warning' };
 	return { label: 'In stock', variant: 'success' };
@@ -123,8 +159,8 @@ export interface ProductRowVm {
 	statusVariant: BadgeVariant;
 }
 
-export function productRow(p: Product, now: Date): ProductRowVm {
-	const status = productStatus(p, now);
+export function productRow(p: Product, now: Date, view?: StockView): ProductRowVm {
+	const status = productStatus(p, now, view === 'expiring');
 	return {
 		id: p.id,
 		title: p.name,

@@ -22,8 +22,10 @@ import {
  * with its batches in FEFO order and its ledger, and the writes (create, edit, make inactive, add a batch, change a
  * batch's stock). Every fixture is a Go contract answer except the product-wide ledger (C-5, drafted, not served yet).
  *
- *   Views:   Medicines `status=active`, Running low `low_stock=true`, Expiring soon `expiring_within_days=90`, Inactive
- *   Gate:    without `inventory.catalog.manage` / `inventory.stock.manage` no write is offered
+ *   Views:   Medicines `status=active`, Running low `low_stock=true`, Sell within 90 days `expiring_within_days=90`,
+ *            Held back `quarantined=true`, Inactive `status=inactive`
+ *   Gate:    without `inventory.catalog.manage` / `inventory.stock.manage` no write is offered; without stock read
+ *            the medicine opens on its facts (no batch tab, no batch read)
  *   Fit:     no scroll of the screen from 1280 x 585 up
  */
 
@@ -113,9 +115,15 @@ test.describe('Stock: the list and its views', () => {
 		await expect(page.getByText('Nothing is running low')).toBeVisible();
 		await page
 			.getByRole('navigation', { name: NAV })
-			.getByRole('link', { name: 'Expiring soon' })
+			.getByRole('link', { name: 'Sell within 90 days' })
 			.click();
 		await expect(page.getByText('Nothing is expiring soon')).toBeVisible();
+		await page
+			.getByRole('navigation', { name: NAV })
+			.getByRole('link', { name: 'Held back' })
+			.click();
+		await expect(page).toHaveURL(/\/inventory\/held$/);
+		await expect(page.getByText('Nothing is held back')).toBeVisible();
 		await page
 			.getByRole('navigation', { name: NAV })
 			.getByRole('link', { name: 'Inactive' })
@@ -127,6 +135,9 @@ test.describe('Stock: the list and its views', () => {
 		expect(reads).toContainEqual(expect.objectContaining({ status: 'active', low_stock: 'true' }));
 		expect(reads).toContainEqual(
 			expect.objectContaining({ status: 'active', expiring_within_days: '90' })
+		);
+		expect(reads).toContainEqual(
+			expect.objectContaining({ status: 'active', quarantined: 'true' })
 		);
 		expect(reads).toContainEqual(expect.objectContaining({ status: 'inactive' }));
 	});
@@ -508,6 +519,21 @@ test.describe('Stock: writes', () => {
 		await page.getByRole('button', { name: /Actions for batch PCM-2211/ }).click();
 		await expect(page.getByRole('menuitem', { name: 'Change stock' })).toHaveCount(0);
 		await expect(page.getByRole('menuitem', { name: 'Stock history' })).toBeVisible();
+	});
+
+	test('a catalog-only reader opens a medicine on its facts, and no batch is read', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
+			...productMocks()
+		]);
+		await open(page, `/inventory/medicines/${stockId(P1)}`, ['inventory.catalog.read']);
+		await expect(page.getByTestId('product-title')).toHaveText('Paracip 500');
+		await expect(page.getByRole('tab')).toHaveCount(0);
+		await expect(page.getByRole('alert')).toHaveCount(0);
+		const reads = (await listMockCalls()).map((c) => c.path);
+		expect(reads.some((p) => p.includes('/batches') || p.includes('/movements'))).toBe(false);
 	});
 });
 

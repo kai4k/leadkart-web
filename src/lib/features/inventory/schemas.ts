@@ -133,6 +133,22 @@ export type CreateProductForm = z.output<typeof createProductFormSchema>;
 export const updateProductFormSchema = z.object(productFormFields);
 export type UpdateProductForm = z.output<typeof updateProductFormSchema>;
 
+/**
+ * A product form under the company's drug schedule mode (`ScheduleClasses.mode`): when the company made the schedule
+ * required, a blank one is the form's own error on the field, not Go's 422 after the submit.
+ */
+export function withScheduleMode<S extends z.ZodType<{ drug_schedule: string }>>(
+	schema: S,
+	mode: ScheduleClasses['mode']
+): S {
+	return mode === 'required'
+		? schema.refine((v) => v.drug_schedule.trim() !== '', {
+				path: ['drug_schedule'],
+				message: 'form.required'
+			})
+		: schema;
+}
+
 export type CreateProductBody = z.input<typeof CreateProductRequest>;
 export type UpdateProductBody = z.input<typeof UpdateProductRequest>;
 
