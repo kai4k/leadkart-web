@@ -29,10 +29,6 @@ export type { RoleDto } from '#lib/features/roles/types.ts';
 /** Which members `GET /v1/users` lists: Go's `?status=` (active is its default). */
 export type UserStatusFilter = 'active' | 'inactive' | 'all';
 
-/**
- * Go's directory filters (ADR 0076 G4d), combined with each other and with `status`: `reports_to` = direct reports
- * of that member, `manager=none` = no manager, `manager=inactive` = reports to a member who has left, `role` = a role id.
- */
 /** What a page that draws a leaver's handover (leads, tasks) is told: whom, and which kinds the caller may move. */
 export interface MemberHandover {
 	membershipId: string;
@@ -41,6 +37,10 @@ export interface MemberHandover {
 	tasks: boolean;
 }
 
+/**
+ * Go's directory filters (ADR 0076 G4d), combined with each other and with `status`: `reports_to` = direct reports
+ * of that member, `manager=none` = no manager, `manager=inactive` = reports to a member who has left, `role` = a role id.
+ */
 export interface UserFilters {
 	/** Go's search over name, email, designation and department (2 to 100 characters). */
 	q?: string;

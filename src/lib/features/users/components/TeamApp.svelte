@@ -30,7 +30,12 @@
 	import { leaverReportsQuery, membersList } from '../queries';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import { reportsToInactiveManagerIn, stuckIdsOf } from '../view-models-lifecycle';
-	import { memberRow, teamListParams, type TeamUrlFilters } from '../view-models-team';
+	import {
+		memberRow,
+		roleNamesById,
+		teamListParams,
+		type TeamUrlFilters
+	} from '../view-models-team';
 	import CreateUserDrawer from './CreateUserDrawer.svelte';
 	import MemberDetail from './MemberDetail.svelte';
 
@@ -66,6 +71,8 @@
 	}));
 	const rolesQuery = rolesListQuery();
 	const roles = $derived(rolesQuery.data?.roles ?? []);
+	// built once per catalogue: a row looks its roles up, it does not scan the catalogue per role
+	const roleNames = $derived(roleNamesById(roles));
 	// who still reports to a leaver (Go's `manager=inactive`): the "Manager left" flag on a row
 	const stuck = leaverReportsQuery();
 	const stuckIds = $derived(stuckIdsOf(stuck.data ?? []));
@@ -175,7 +182,7 @@
 					{/if}
 				{/snippet}
 				{#snippet row(member)}
-					{@const r = memberRow(member, roles)}
+					{@const r = memberRow(member, roleNames)}
 					{@const s = userStatus(member.status)}
 					<ListRow onclick={() => selection.open(r.id)} current={r.id === selection.id}>
 						{#snippet title()}{r.title}{/snippet}

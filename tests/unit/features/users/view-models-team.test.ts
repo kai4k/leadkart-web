@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { memberRow, teamListParams } from '#lib/features/users/view-models-team.ts';
+import { memberRow, roleNamesById, teamListParams } from '#lib/features/users/view-models-team.ts';
 import type { RoleDto, UserDto } from '#lib/features/users/types.ts';
 
 const ROLE = '11111111-1111-4111-8111-111111111111';
@@ -53,8 +53,16 @@ describe('teamListParams', () => {
 });
 
 describe('memberRow', () => {
+	// built once per catalogue, then a lookup per role (not a scan of the catalogue per role per row: RW3-M5)
+	const names = roleNamesById(roles);
+
+	it('reads role names from one map built from the catalogue', () => {
+		expect(names).toBeInstanceOf(Map);
+		expect(memberRow(member(), names).roles).toBe('Sales Manager');
+	});
+
 	it('names the member, the work line and the roles', () => {
-		expect(memberRow(member(), roles)).toEqual({
+		expect(memberRow(member(), names)).toEqual({
 			id: '33333333-3333-4333-8333-333333333333',
 			title: 'Meera Iyer',
 			sub: 'Area Sales Manager · Sales',
@@ -63,11 +71,11 @@ describe('memberRow', () => {
 	});
 
 	it('falls back to the email when no work line is known', () => {
-		const row = memberRow(member({ designation: undefined, department: undefined }), roles);
+		const row = memberRow(member({ designation: undefined, department: undefined }), names);
 		expect(row.sub).toBe('meera.iyer@sunrisepharma.in');
 	});
 
 	it('never shows a role id the catalogue does not know', () => {
-		expect(memberRow(member({ role_ids: [MANAGER] }), roles).roles).toBe('');
+		expect(memberRow(member({ role_ids: [MANAGER] }), names).roles).toBe('');
 	});
 });
