@@ -448,6 +448,30 @@ export function homeKindFor(caps: Capabilities | null | undefined): HomeKind | '
 	return 'office';
 }
 
+/**
+ * The permissions Go's `GET /v1/home/summary` opens on (leadkart-go internal/home/ports/http.go AddRoutes). The mock
+ * models Go's answer to a member who holds none of them: 200 with no widget (RW1-I1 ruling; Home is everyone's
+ * landing page). Test infrastructure modelling Go, not a web gate: the web draws whatever Go sends.
+ */
+const HOME_ROUTE_PERMISSIONS: readonly string[] = [
+	P.ordersOrdersReadAll,
+	P.ordersOrdersRead,
+	P.ordersInvoicesRead,
+	P.ordersPaymentsRead,
+	P.identityUsersView,
+	P.inventoryStockRead,
+	P.inventoryCatalogRead,
+	P.dispatchRead,
+	P.crmLeadsRead,
+	P.identityRolesApprove
+];
+
+/** The summary Go sends this caller for a Home: the kind's widgets, or none for a member who may see none. */
+export function homeSummaryFor(caps: Capabilities | null | undefined, kind: HomeKind): HomeSummary {
+	const summary = homeSummary(kind);
+	return canAny(caps, HOME_ROUTE_PERMISSIONS) ? summary : { ...summary, widgets: {} };
+}
+
 /** The summary Go would send for a Home (a widget the role cannot see is simply absent). */
 export function homeSummary(
 	kind: HomeKind,

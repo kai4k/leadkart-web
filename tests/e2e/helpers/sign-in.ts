@@ -34,7 +34,7 @@ import {
 import { registerMocks } from './mock';
 import { preferencesMocks } from './preferences-mock';
 import { effectivePermissions, tierOfRank } from '../../support/go-personas';
-import { homeKindFor, homeSummary } from '../../support/home-fixtures';
+import { homeKindFor, homeSummaryFor } from '../../support/home-fixtures';
 
 /** The name of Home's `<h1>`: the greeting ("Hello, Asha" before the clock is read, "Good morning, Asha" after). */
 export const HOME_GREETING = /^(Hello|Good (morning|afternoon|evening)), /;
@@ -127,7 +127,7 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 						method: 'GET' as const,
 						path: '/api/v1/home/summary',
 						status: 200,
-						body: homeSummary(homeKind)
+						body: homeSummaryFor(capabilities, homeKind)
 					}
 				]),
 		// the signed-in shell reads (and, on a panel change, saves) the person's look
