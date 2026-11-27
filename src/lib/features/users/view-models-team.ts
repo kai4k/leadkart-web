@@ -13,8 +13,6 @@ export type TeamUrlFilters = {
 	/** `none` = no manager, `inactive` = reports to a member who has left (Go's `manager=`). */
 	line?: string;
 	role?: string;
-	/** The members who report directly to this member (Go's `reports_to=`). */
-	reports_to?: string;
 };
 
 /** The statuses `GET /users` lists (Go's `?status=`). */
@@ -32,20 +30,16 @@ export const TEAM_PAGE_SIZE = 200;
 
 /**
  * The directory read the URL stands for. A value Go would refuse (a bogus status, a role that is not an id) is
- * read as absent, so a hand-edited URL is a plain list, never a 400. Active is the default; naming `reports_to`
- * without a status lists every status (a leaver's reports include the ones who left too).
+ * read as absent, so a hand-edited URL is a plain list, never a 400. Active is the default. No person or member
+ * identifier is read from the URL (CLAUDE.md rule 10).
  */
 export function teamListParams(f: TeamUrlFilters): {
 	status: UserStatusFilter;
 	filters: UserFilters;
 } {
-	const reportsTo = f.reports_to && isUuid(f.reports_to) ? f.reports_to : undefined;
-	const named = TEAM_STATUSES.find((s) => s === f.status);
-	const status: UserStatusFilter = named ?? (reportsTo ? 'all' : 'active');
 	return {
-		status,
+		status: TEAM_STATUSES.find((s) => s === f.status) ?? 'active',
 		filters: {
-			reports_to: reportsTo,
 			manager: (TEAM_LINES as readonly string[]).includes(f.line ?? '')
 				? (f.line as TeamLine)
 				: undefined,

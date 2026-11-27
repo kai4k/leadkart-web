@@ -221,9 +221,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/tenant/rules',
 				'/settings/tenant/security',
 				'/settings/tenant/statutory',
-				'/settings/users/[[id=uuid]]',
-				// a leaver's leads (ADR 0076 L3): the member's page tree, read with crm.leads.read
-				'/settings/users/[id=uuid]/handover',
+				// no member, person or staff id is ever in a path (rule 10): a member opens as page state
+				'/settings/users',
 				'/settings/users/hierarchy',
 				...ACCOUNT
 			].sort()

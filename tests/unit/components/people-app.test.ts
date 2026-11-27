@@ -63,11 +63,11 @@ let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 let search = createListSearch();
 
-function open(props: { id?: string } = {}, typed = '') {
+function open(_props: Record<string, never> = {}, typed = '') {
 	if (component) unmount(component);
 	search = createListSearch();
 	search.value = typed;
-	component = mount(PeopleApp, { target, props: { search, ...props } });
+	component = mount(PeopleApp, { target, props: { search } });
 	flushSync();
 }
 
@@ -104,15 +104,15 @@ describe('PeopleApp', () => {
 		);
 	});
 
-	it('a row is a link into the People app (a person opens beside the list)', () => {
+	it('a person opens as page state: the row is marked, the URL does not change, no link carries the id', () => {
 		open({}, 'sunrise');
-		const link = document.querySelector<HTMLAnchorElement>('[data-slot="list-row"] a');
-		expect(link?.getAttribute('href')).toContain('operator/persons');
-	});
-
-	it('marks the open person', () => {
-		open({ id: U(1) }, 'sunrise');
+		const before = nav.page.url.href;
+		expect(document.querySelector('[data-slot="list-row"] a')).toBeNull();
+		document.querySelectorAll<HTMLButtonElement>('[data-slot="list-row"] button')[1]!.click();
+		flushSync();
 		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Ravi Sharma');
+		expect(nav.page.url.href).toBe(before);
+		expect(document.body.innerHTML).not.toContain(U(1));
 	});
 
 	it('a search that found no one says so; one that timed out never does', () => {

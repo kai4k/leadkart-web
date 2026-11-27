@@ -126,11 +126,6 @@ export function membersList(
 	});
 }
 
-/** True when the page cap stopped the read, so `usersListQuery` data is incomplete (same cache entry). */
-export function usersListTruncatedQuery(getStatus: () => UserStatusFilter = () => 'active') {
-	return createQuery(() => ({ ...usersListOptions(getStatus()), select: (r) => r.truncated }));
-}
-
 /**
  * The members still reporting to a leaver (`GET /users?manager=inactive`): the Team list's "Manager
  * inactive" flag and its "Move reports" counts. Go decides who has left.

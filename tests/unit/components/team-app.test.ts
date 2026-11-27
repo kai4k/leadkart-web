@@ -93,11 +93,11 @@ let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 let search = createListSearch();
 
-function open(props: { id?: string } = {}, query = '') {
+function open(_props: Record<string, never> = {}, query = '') {
 	if (component) unmount(component);
 	nav.page.url = new URL(`http://localhost/settings/users${query}`);
 	search = createListSearch();
-	component = mount(TeamApp, { target, props: { search, ...props } });
+	component = mount(TeamApp, { target, props: { search } });
 	flushSync();
 }
 
@@ -145,7 +145,7 @@ describe('TeamApp', () => {
 		open();
 		expect(h.asked.at(-1)).toEqual({
 			status: 'active',
-			filters: { reports_to: undefined, manager: undefined, role: undefined }
+			filters: { manager: undefined, role: undefined }
 		});
 		h.asked = [];
 		open({}, '?status=inactive&line=none');
@@ -178,25 +178,23 @@ describe('TeamApp', () => {
 		expect(document.body.textContent).toContain('Add member');
 	});
 
-	it('names the member whose reports are listed, never shows their id', () => {
-		open({}, `?reports_to=${U(1)}`);
-		expect(h.asked.at(-1)).toMatchObject({ status: 'all', filters: { reports_to: U(1) } });
-		expect(document.body.textContent).toContain('Reports to Unknown member');
-		expect(document.body.textContent).not.toContain(U(1));
-	});
-
 	it('a bogus filter in the URL is a plain list, not a 400', () => {
 		open({}, '?status=bogus&role=not-an-id&line=sideways');
 		expect(h.asked.at(-1)).toEqual({
 			status: 'active',
-			filters: { reports_to: undefined, manager: undefined, role: undefined }
+			filters: { manager: undefined, role: undefined }
 		});
 	});
 
-	it('marks the open member and keeps the pane count of the frame', () => {
-		open({ id: U(2) });
-		const current = document.querySelector('[aria-current="true"]');
-		expect(current?.textContent).toContain('Kiran Rao');
+	it('opens a member as page state: the row is marked, the URL does not change, and no link carries the id', () => {
+		open();
+		const before = nav.page.url.href;
+		expect(document.querySelector('[data-slot="list-row"] a')).toBeNull();
+		document.querySelectorAll<HTMLButtonElement>('[data-slot="list-row"] button')[2]!.click();
+		flushSync();
+		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Kiran Rao');
 		expect(document.querySelector('[data-slot="app-frame"]')).not.toBeNull();
+		expect(nav.page.url.href).toBe(before);
+		expect(document.body.innerHTML).not.toContain(U(2));
 	});
 });

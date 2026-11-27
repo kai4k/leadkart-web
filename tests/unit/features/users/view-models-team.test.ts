@@ -30,27 +30,29 @@ describe('teamListParams', () => {
 	it('lists the active members when the URL asks nothing', () => {
 		expect(teamListParams({})).toEqual({
 			status: 'active',
-			filters: { reports_to: undefined, manager: undefined, role: undefined }
+			filters: { manager: undefined, role: undefined }
 		});
 	});
 
 	it('reads the status, the reporting line and the role Go accepts', () => {
 		expect(teamListParams({ status: 'inactive', line: 'inactive', role: ROLE })).toEqual({
 			status: 'inactive',
-			filters: { reports_to: undefined, manager: 'inactive', role: ROLE }
+			filters: { manager: 'inactive', role: ROLE }
 		});
 	});
 
 	it('reads a value Go would refuse as absent, never as a 400', () => {
 		const read = teamListParams({ status: 'bogus', line: 'sideways', role: 'not-an-id' });
 		expect(read.status).toBe('active');
-		expect(read.filters).toEqual({ reports_to: undefined, manager: undefined, role: undefined });
+		expect(read.filters).toEqual({ manager: undefined, role: undefined });
 	});
 
-	it("lists a member's reports of every status unless a status is named", () => {
-		expect(teamListParams({ reports_to: MANAGER }).status).toBe('all');
-		expect(teamListParams({ reports_to: MANAGER, status: 'active' }).status).toBe('active');
-		expect(teamListParams({ reports_to: 'nope' }).status).toBe('active');
+	it('never reads a member or person identifier from the URL (rule 10)', () => {
+		const url = { reports_to: MANAGER, member: MANAGER } as Record<string, string>;
+		expect(teamListParams(url)).toEqual({
+			status: 'active',
+			filters: { manager: undefined, role: undefined }
+		});
 	});
 });
 

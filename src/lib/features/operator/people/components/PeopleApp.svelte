@@ -3,11 +3,10 @@
 	 * The People app (LeadKart staff): an AppFrame of the people a search found and the person beside the list. Go
 	 * has no "list everyone" route, so nothing is asked until there are two characters; the text is the page's own
 	 * (a person's email or name does not belong in the URL bar; Back restores it). A search Go gave up on is
-	 * said so, never read as "nobody matches". One pane on a phone: the person opens as the milk sheet.
+	 * said so, never read as "nobody matches". The open person is page state, never the URL (a person's identifier
+	 * stays out of the address bar, CLAUDE.md rule 10). One pane on a phone: the person opens as the milk sheet.
 	 */
 	import { _ } from 'svelte-i18n';
-	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import { ListPane, ListRow, SearchInput } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Alert, EmptyState } from '#lib/components/ui/index.ts';
@@ -19,7 +18,9 @@
 	import { personDisplayName } from '../view-models';
 	import PersonDetail from './PersonDetail.svelte';
 
-	let { id, search }: { id?: string; search: ListSearch } = $props();
+	let { search }: { search: ListSearch } = $props();
+
+	let openId = $state<string | null>(null);
 
 	const text = $derived(search.value.trim());
 	const asked = $derived(text.length >= PERSON_SEARCH_MIN);
@@ -40,18 +41,13 @@
 					}
 				: { title: `No one matches '${text}'`, description: 'Try a different email or name.' }
 	);
-
-	const pathOf = (personId?: string) =>
-		resolve('/(app)/operator/persons/[[id=uuid]]', { id: personId });
-	// not-a-guard: closing the open person returns to the list
-	const closeDetail = () => void goto(pathOf());
 </script>
 
 <PageHeader title="People" />
 
 <div data-app-fit>
 	<AppFrame
-		bind:detailOpen={() => id !== undefined, (open) => !open && closeDetail()}
+		bind:detailOpen={() => openId !== null, (open) => !open && (openId = null)}
 		detailTitle="Person"
 	>
 		{#snippet list()}
@@ -79,7 +75,7 @@
 					{/if}
 				{/snippet}
 				{#snippet row(person)}
-					<ListRow href={pathOf(person.id)} current={person.id === id}>
+					<ListRow onclick={() => (openId = person.id)} current={person.id === openId}>
 						{#snippet title()}{personDisplayName(person)}{/snippet}
 						{#snippet sub()}{person.email}{/snippet}
 					</ListRow>
@@ -88,8 +84,8 @@
 		{/snippet}
 
 		{#snippet detail()}
-			{#if id}
-				{#key id}<PersonDetail personId={id} />{/key}
+			{#if openId}
+				{#key openId}<PersonDetail personId={openId} />{/key}
 			{:else}
 				<EmptyState
 					icon={Users}

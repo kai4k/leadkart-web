@@ -1,21 +1,18 @@
 <script lang="ts">
 	/**
 	 * The Team app: an AppFrame of the members list and the member beside it. The list is the company's
-	 * directory, keyset-paged by Go and narrowed in the URL (status, role, reporting line, `reports_to`); the
-	 * search box is the page's own text (a name stays out of the URL bar; Back restores it) and narrows the rows
-	 * loaded. One pane on a phone: the member opens as the milk sheet. The same app serves an operator inside a
-	 * company (`scope="operator"`), under the scope tree.
+	 * directory, keyset-paged by Go and narrowed in the URL (status, role, reporting line); the search box is the
+	 * page's own text (a name stays out of the URL bar; Back restores it) and narrows the rows loaded. The open
+	 * member is page state, never the URL (a member's identifier stays out of the address bar, CLAUDE.md rule 10).
+	 * One pane on a phone: the member opens as the milk sheet. The same app serves an operator inside a company
+	 * (`scope="operator"`), under the scope tree.
 	 */
-	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import type { ResolvedPathname } from '$app/types';
-	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { ListPane, ListRow, SearchInput, StatusChips } from '#lib/components/data/index.ts';
 	import { Select } from '#lib/components/form/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, buttonVariants, EmptyState } from '#lib/components/ui/index.ts';
-	import { Filter, Icon, UserPlus, Users, X } from '#lib/icons/index.ts';
+	import { Filter, Icon, UserPlus, Users } from '#lib/icons/index.ts';
 	import {
 		createDialogState,
 		createUrlFilters,
@@ -25,20 +22,12 @@
 	import { userStatus } from '#lib/features/auth/index.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import type { PolicyRules } from '#lib/utils/password-policy.ts';
-	import type { UserDto } from '../types';
+	import type { Snippet } from 'svelte';
+	import type { MemberHandover, UserDto } from '../types';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import {
-		leaverReportsQuery,
-		memberNamesQuery,
-		membersList,
-		userStatusCountsQuery
-	} from '../queries';
+	import { leaverReportsQuery, membersList, userStatusCountsQuery } from '../queries';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
-	import {
-		attributionName,
-		reportsToInactiveManagerIn,
-		stuckIdsOf
-	} from '../view-models-lifecycle';
+	import { reportsToInactiveManagerIn, stuckIdsOf } from '../view-models-lifecycle';
 	import {
 		matchesMemberSearch,
 		memberRow,
@@ -50,20 +39,23 @@
 	import MemberDetail from './MemberDetail.svelte';
 
 	type Props = {
-		id?: string;
 		search: ListSearch;
 		scope?: 'own' | 'operator';
 		/** The company being managed when it is not the caller's own (an operator inside a company). */
 		passwordPolicy?: PolicyRules;
+		/** A leaver's leads and tasks, drawn by the page (see `MemberDetail`). */
+		handover?: Snippet<[MemberHandover]>;
 	};
-	let { id, search, scope = 'own', passwordPolicy }: Props = $props();
+	let { search, scope = 'own', passwordPolicy, handover }: Props = $props();
 
 	const filters = createUrlFilters<TeamUrlFilters>({
 		status: { type: 'string', label: 'Status' },
 		line: { type: 'string', label: 'Reporting line' },
-		role: { type: 'string', label: 'Role' },
-		reports_to: { type: 'string', label: 'Reports to' }
+		role: { type: 'string', label: 'Role' }
 	});
+
+	// the open member: page state (read back by the detail from its own id)
+	let openId = $state<string | null>(null);
 
 	const may = createMemberPermissions();
 	const createDialog = createDialogState();
@@ -77,10 +69,6 @@
 	// who still reports to a leaver (Go's `manager=inactive`): the "Manager left" flag on a row
 	const stuck = leaverReportsQuery();
 	const stuckIds = $derived(stuckIdsOf(stuck.data ?? []));
-	// the member whose reports are listed is named from its id, never shown as one
-	const chosenManager = memberNamesQuery(() =>
-		params.filters.reports_to ? [params.filters.reports_to] : []
-	);
 
 	const text = $derived(search.value.trim().slice(0, TEAM_SEARCH_MAX));
 	const shown = narrowList(members, () =>
@@ -89,7 +77,7 @@
 	const hasNarrowing = $derived(
 		Boolean(text) ||
 			params.status !== 'active' ||
-			Boolean(params.filters.manager || params.filters.role || params.filters.reports_to)
+			Boolean(params.filters.manager || params.filters.role)
 	);
 
 	const statusOptions = $derived([
@@ -108,22 +96,6 @@
 		filters.setFilter('status', value === null ? 'all' : value === 'active' ? undefined : value);
 	}
 
-	// the path of the list, or of one member in it
-	const pathOf = (membershipId?: string) =>
-		scope === 'operator'
-			? resolve('/(app)/operator/scope/members/[[id=uuid]]', { id: membershipId })
-			: resolve('/(app)/settings/users/[[id=uuid]]', { id: membershipId });
-	/** The filters travel with every path; the open member's tab does not (a new member opens on Profile). */
-	function filterQuery(): string {
-		const keep = new SvelteURLSearchParams(page.url.search);
-		keep.delete('tab');
-		const query = keep.toString();
-		return query ? `?${query}` : '';
-	}
-	const openPath = (membershipId: string) => `${pathOf(membershipId)}${filterQuery()}`;
-	// not-a-guard: closing the open member returns to the list
-	const closeDetail = () => void goto(`${pathOf()}${filterQuery()}` as ResolvedPathname);
-
 	const empty = $derived(
 		hasNarrowing
 			? { title: 'No member matches', description: 'Try a different search or filter.' }
@@ -135,7 +107,7 @@
 
 <div data-app-fit>
 	<AppFrame
-		bind:detailOpen={() => id !== undefined, (open) => !open && closeDetail()}
+		bind:detailOpen={() => openId !== null, (open) => !open && (openId = null)}
 		detailTitle="Member"
 	>
 		{#snippet list()}
@@ -207,22 +179,11 @@
 							/>
 						</div>
 					{/if}
-					{#if params.filters.reports_to}
-						<div>
-							<Button variant="tonal" size="sm" onclick={() => filters.clearFilter('reports_to')}>
-								Reports to {attributionName(
-									chosenManager.data ?? new Map(),
-									params.filters.reports_to
-								)}
-								<Icon icon={X} size="xs" />
-							</Button>
-						</div>
-					{/if}
 				{/snippet}
 				{#snippet row(member)}
 					{@const r = memberRow(member, roles)}
 					{@const s = userStatus(member.status)}
-					<ListRow href={openPath(r.id)} current={r.id === id}>
+					<ListRow onclick={() => (openId = r.id)} current={r.id === openId}>
 						{#snippet title()}{r.title}{/snippet}
 						{#snippet sub()}{r.sub}{/snippet}
 						{#snippet meta()}{r.roles}{/snippet}
@@ -240,8 +201,13 @@
 		{/snippet}
 
 		{#snippet detail()}
-			{#if id}
-				{#key id}<MemberDetail {id} {openPath} {scope} />{/key}
+			{#if openId}
+				{#key openId}<MemberDetail
+						id={openId}
+						onOpen={(next) => (openId = next)}
+						{scope}
+						{handover}
+					/>{/key}
 			{:else}
 				<EmptyState
 					icon={Users}

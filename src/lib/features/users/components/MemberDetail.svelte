@@ -2,12 +2,13 @@
 	/**
 	 * One member, in the detail pane: who they are, who they report to, their roles and permission overrides,
 	 * their direct reports and the history of their reporting line. The footer carries what the caller may do to
-	 * the member: deactivate; for a leaver, hand over their work, move their reports, or reactivate (nobody is
-	 * deleted). Each action shows when its Go permission is held; Go's per-target refusal (`insufficient_rank`,
+	 * the member: deactivate; for a leaver, hand over their work (its own tab here, never a page of its own: a
+	 * member's identifier is not in the URL), move their reports, or reactivate (nobody is deleted). Each action
+	 * shows when its Go permission is held; Go's per-target refusal (`insufficient_rank`,
 	 * `self_modification_forbidden`) is said by the dialog that asked.
 	 */
-	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import type { Snippet } from 'svelte';
+	import { _ } from 'svelte-i18n';
 	import { IdentityCell, ListRow } from '#lib/components/data/index.ts';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
@@ -23,7 +24,6 @@
 	import { Edit, Icon, Inbox, Lock, Shield, UserPlus, Users } from '#lib/icons/index.ts';
 	import { displayName, userStatus } from '#lib/features/auth/index.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
-	import { useUrlTab } from '#lib/hooks/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import {
 		directReportsQuery,
@@ -34,6 +34,7 @@
 		usersListQuery
 	} from '../queries';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
+	import type { MemberHandover } from '../types';
 	import { userRoleBadges } from '../view-models';
 	import { attributionName } from '../view-models-lifecycle';
 	import DeactivateUserDialog from './DeactivateUserDialog.svelte';
@@ -45,15 +46,20 @@
 
 	type Props = {
 		id: string;
-		/** The path of another member in the same app, filters kept. */
-		openPath: (membershipId: string) => string;
+		/** Open another member (a direct report) in the same pane. */
+		onOpen: (membershipId: string) => void;
 		/** `scope`: an operator inside a company. Writes outside the identity tree are Go's 403 there, so no handover. */
 		scope?: 'own' | 'operator';
+		/**
+		 * A leaver's leads and tasks, drawn by the page that composes this app: leads and tasks already depend on
+		 * this feature, so it cannot import their panels. Without it the member has no handover tab.
+		 */
+		handover?: Snippet<[MemberHandover]>;
 	};
-	let { id, openPath, scope = 'own' }: Props = $props();
+	let { id, onOpen, scope = 'own', handover }: Props = $props();
 
-	const TABS = ['profile', 'access', 'team'] as const;
-	const urlTab = useUrlTab('profile', TABS);
+	// the open tab is the pane's own state: a member always opens on Profile
+	let tab = $state<'profile' | 'access' | 'team' | 'work'>('profile');
 
 	const detail = userDetailQuery(() => id);
 	const may = createMemberPermissions();
@@ -99,9 +105,10 @@
 		];
 	}
 
-	// not-a-guard: opens the leaver's handover page; Go decides what the caller may read there
-	const openHandover = (membershipId: string) =>
-		void goto(resolve('/(app)/settings/users/[id=uuid]/handover', { id: membershipId }));
+	// a leaver's work waits for a team lead to reassign it: the tab is offered to a caller who may hand it over
+	const canHandOver = $derived(
+		handover !== undefined && may.handover && scope === 'own' && user?.status === 'inactive'
+	);
 </script>
 
 <QueryState query={detail} noun="member" notFound="This member is no longer available to you.">
@@ -122,11 +129,12 @@
 					<Badge variant={status.variant}>{status.label}</Badge>
 				</header>
 
-				<Tabs.Root value={urlTab.value} onValueChange={urlTab.set}>
+				<Tabs.Root bind:value={tab}>
 					<Tabs.List>
 						<Tabs.Trigger value="profile">Profile</Tabs.Trigger>
 						<Tabs.Trigger value="access">Roles & permissions</Tabs.Trigger>
 						<Tabs.Trigger value="team">Reports</Tabs.Trigger>
+						{#if canHandOver}<Tabs.Trigger value="work">Hand over work</Tabs.Trigger>{/if}
 					</Tabs.List>
 
 					<Tabs.Content value="profile">
@@ -232,7 +240,7 @@
 										{#each reportList as report (report.membership_id)}
 											{@const rs = userStatus(report.status)}
 											<li>
-												<ListRow href={openPath(report.membership_id)}>
+												<ListRow onclick={() => onOpen(report.membership_id)}>
 													{#snippet title()}{displayName(report)}{/snippet}
 													{#snippet sub()}{report.designation || report.email}{/snippet}
 													{#snippet amount()}<Badge variant={rs.variant} size="sm">{rs.label}</Badge
@@ -247,6 +255,20 @@
 							<ReportingHistory membershipId={member.membership_id} />
 						</div>
 					</Tabs.Content>
+
+					{#if canHandOver}
+						<Tabs.Content value="work">
+							<div class="flex flex-col gap-4 pt-4">
+								<p class="text-muted-foreground text-sm">{$_('pages.handover.description')}</p>
+								{@render handover?.({
+									membershipId: member.membership_id,
+									name: displayName(member),
+									leads: may.handoverLeads,
+									tasks: may.handoverTasks
+								})}
+							</div>
+						</Tabs.Content>
+					{/if}
 				</Tabs.Root>
 			</div>
 
@@ -257,8 +279,8 @@
 							<Button variant="ghost" onclick={() => (deactivating = true)}>Deactivate</Button>
 						{:else}
 							<span class="flex flex-wrap gap-2">
-								{#if may.handover && scope === 'own'}
-									<Button variant="secondary" onclick={() => openHandover(member.membership_id)}>
+								{#if canHandOver}
+									<Button variant="secondary" onclick={() => (tab = 'work')}>
 										<Icon icon={Inbox} size="sm" /> Hand over work
 									</Button>
 								{/if}

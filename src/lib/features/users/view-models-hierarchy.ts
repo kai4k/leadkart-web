@@ -1,92 +1,30 @@
 /**
- * Hierarchy view-model — builds a tree of OrgNode out of the flat
- * UserDto[] using `reports_to` pointers.
- *
- * Algorithm: index by membership_id, then for each user push it into
- * its parent's `children` array (root = users with no manager). Pure;
- * no I/O. Order roots and children by display name for a stable
- * deterministic render.
- *
- * Cycle guard: if a cycle is detected (A→B→A), the cycle's tail user
- * is promoted to root and flagged `cycleBroken: true` so the UI can
- * surface a one-time warning. Cycles SHOULD be impossible (the backend
- * rejects them on AssignManager) but the UI must never hang.
+ * Hierarchy view-model: what one level of the org tree asks Go. The tree is lazy: the top level is read first and a
+ * member's reports are read when the member is expanded (keyset-paged per level), so no screen holds the whole
+ * company. Pure; no I/O.
  */
-import type { UserDto } from './types';
-import { displayName } from '#lib/utils/person-name.ts';
+import type { UserFilters, UserStatusFilter } from './types';
 
-export interface OrgNode {
-	user: UserDto;
-	depth: number;
-	cycleBroken: boolean;
-	children: OrgNode[];
-}
+/**
+ * A level of the tree: the members nobody manages, the members a given member manages directly, or the members
+ * whose manager has left (they have no one above them in the active tree until someone moves them).
+ */
+export type OrgLevel =
+	| { kind: 'roots' }
+	| { kind: 'leavers' }
+	| { kind: 'reports'; managerId: string };
 
-export interface OrgTree {
-	roots: OrgNode[];
-	orphans: OrgNode[];
-	totalMembers: number;
-}
-
-export function buildOrgTree(users: ReadonlyArray<UserDto>): OrgTree {
-	const byId = new Map<string, UserDto>();
-	for (const u of users) byId.set(u.membership_id, u);
-
-	const visited = new Set<string>();
-	const nodes = new Map<string, OrgNode>();
-
-	function build(u: UserDto, depth: number, ancestors: Set<string>): OrgNode {
-		const existing = nodes.get(u.membership_id);
-		if (existing) return existing;
-
-		const node: OrgNode = {
-			user: u,
-			depth,
-			cycleBroken: false,
-			children: []
-		};
-		nodes.set(u.membership_id, node);
-		visited.add(u.membership_id);
-
-		const childUsers = users
-			.filter((c) => c.reports_to === u.membership_id)
-			.sort((a, b) => displayName(a).localeCompare(displayName(b)));
-
-		const nextAncestors = new Set(ancestors);
-		nextAncestors.add(u.membership_id);
-
-		for (const c of childUsers) {
-			if (nextAncestors.has(c.membership_id)) {
-				const cycleNode: OrgNode = {
-					user: c,
-					depth: depth + 1,
-					cycleBroken: true,
-					children: []
-				};
-				node.children.push(cycleNode);
-				continue;
-			}
-			node.children.push(build(c, depth + 1, nextAncestors));
-		}
-		return node;
+/** The directory read one level stands for (active members: the chart of the team as it is). */
+export function orgLevelParams(level: OrgLevel): {
+	status: UserStatusFilter;
+	filters: UserFilters;
+} {
+	switch (level.kind) {
+		case 'roots':
+			return { status: 'active', filters: { manager: 'none' } };
+		case 'leavers':
+			return { status: 'active', filters: { manager: 'inactive' } };
+		case 'reports':
+			return { status: 'active', filters: { reports_to: level.managerId } };
 	}
-
-	const rootUsers = users
-		.filter((u) => !u.reports_to || !byId.has(u.reports_to))
-		.sort((a, b) => displayName(a).localeCompare(displayName(b)));
-
-	const roots = rootUsers.map((u) => build(u, 0, new Set()));
-
-	const orphans: OrgNode[] = [];
-	for (const u of users) {
-		if (!visited.has(u.membership_id)) {
-			orphans.push(build(u, 0, new Set()));
-		}
-	}
-
-	return {
-		roots,
-		orphans,
-		totalMembers: users.length
-	};
 }
