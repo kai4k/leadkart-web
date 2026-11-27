@@ -1,4 +1,4 @@
-/** Dispatch feature barrel: consignment notes, from a packed order to delivery (or failure). */
+/** Dispatch feature barrel: consignment notes, from a packed order to delivery (or failure). The route imports the app. */
 export * from './schemas';
-export { default as ConsignmentNotesList } from './components/ConsignmentNotesList.svelte';
-export { default as ConsignmentNoteDetail } from './components/ConsignmentNoteDetail.svelte';
+export type { DispatchView } from './view-models';
+export { default as DispatchApp } from './components/DispatchApp.svelte';

@@ -1,0 +1,34 @@
+/**
+ * The lines of a record (RW2-M13): Go does not forbid two lines of the same product, so the table must draw both
+ * (a key on the product id is Svelte's `each_key_duplicate`, which takes the whole detail down).
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+import LineItemsTable from '#lib/features/orders/components/LineItemsTable.svelte';
+
+const line = {
+	product_id: '00000000-0000-4000-8000-000000000050',
+	sku: 'AMX-500',
+	quantity: 10,
+	unit_sale_paise: 12_500,
+	gst_rate_bps: 1200
+};
+
+let component: ReturnType<typeof mount> | undefined;
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	document.body.innerHTML = '';
+});
+
+describe('LineItemsTable', () => {
+	it('draws two lines of the same product', () => {
+		const target = document.body.appendChild(document.createElement('div'));
+		component = mount(LineItemsTable, {
+			target,
+			props: { items: [line, { ...line, quantity: 2 }], caption: 'Lines' }
+		});
+		flushSync();
+		expect(target.querySelectorAll('tbody tr')).toHaveLength(2);
+	});
+});

@@ -4,9 +4,51 @@
  * for anything else, and the dispatch refusals (`order_not_invoiced`, `order_stock_*`) come with their own copy from
  * the code table.
  */
+import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { ConsignmentNote, ConsignmentStatus } from './schemas';
 
-type BadgeVariant = 'neutral' | 'info' | 'warning' | 'success' | 'danger';
+// ── The app's views (its section nav) ───────────────────────────────
+
+/** A view of the Dispatch app, by the name in its path (`/dispatch/in-transit`). */
+export type DispatchView = 'all' | 'pending' | 'dispatched' | 'in-transit' | 'delivered' | 'failed';
+
+/** The section nav, in the order a note walks its statuses; each view is Go's `?status=` (All sends none). */
+export const DISPATCH_VIEWS: ReadonlyArray<{
+	id: DispatchView;
+	label: string;
+	status?: ConsignmentStatus;
+}> = [
+	{ id: 'all', label: 'All notes' },
+	{ id: 'pending', label: 'Pending', status: 'pending' },
+	{ id: 'dispatched', label: 'Dispatched', status: 'dispatched' },
+	{ id: 'in-transit', label: 'In transit', status: 'in_transit' },
+	{ id: 'delivered', label: 'Delivered', status: 'delivered' },
+	{ id: 'failed', label: 'Failed', status: 'failed' }
+];
+
+export const dispatchViewStatus = (view: DispatchView): ConsignmentStatus | undefined =>
+	DISPATCH_VIEWS.find((v) => v.id === view)?.status;
+
+/** What each view says when it holds no note (keyed per view: a new view is a new entry, not a branch). */
+export const DISPATCH_EMPTY: Readonly<
+	Record<DispatchView, { title: string; description: string }>
+> = {
+	all: {
+		title: 'No consignment notes yet',
+		description: 'A note appears here when an order is packed and waits to be dispatched.'
+	},
+	pending: { title: 'Nothing waiting to go', description: 'Every packed order has left.' },
+	dispatched: {
+		title: 'Nothing just dispatched',
+		description: 'A note is here between leaving and being on the road.'
+	},
+	'in-transit': { title: 'Nothing on the road', description: 'No consignment is in transit.' },
+	delivered: { title: 'Nothing delivered yet', description: 'Delivered notes are kept here.' },
+	failed: {
+		title: 'No failed deliveries',
+		description: 'A note the carrier could not deliver is kept here.'
+	}
+};
 
 const STATUS: Readonly<Record<ConsignmentStatus, { label: string; variant: BadgeVariant }>> = {
 	pending: { label: 'Pending', variant: 'warning' },
@@ -45,6 +87,51 @@ const TRANSITION_LABEL: Readonly<Record<TransitionKind, string>> = {
 	failed: 'Mark failed'
 };
 export const transitionLabel = (kind: TransitionKind): string => TRANSITION_LABEL[kind];
+
+export interface NoteActions {
+	/** the one primary step (the one that moves the note on furthest), if any */
+	main?: TransitionKind;
+	/** a lesser step beside it (in transit, once dispatched) */
+	others: TransitionKind[];
+	/** failing ends the note: offered at the footer's start, apart from the rest */
+	fail: boolean;
+}
+
+/** The footer of a note in `status`: Go's next steps, split into one main action, the rest, and failing. */
+export function noteActions(status: ConsignmentStatus): NoteActions {
+	const steps = nextTransitions(status).filter((s) => s !== 'failed');
+	return {
+		main: steps.at(-1),
+		others: steps.slice(0, -1),
+		fail: nextTransitions(status).includes('failed')
+	};
+}
+
+export interface NoteRowVm {
+	id: string;
+	title: string;
+	sub: string;
+	createdAt: string;
+	statusLabel: string;
+	statusVariant: BadgeVariant;
+}
+
+/** One row of the notes list: the carrier, then the docket and the load, with the note's status. */
+export function noteRow(n: ConsignmentNote): NoteRowVm {
+	const s = consignmentStatus(n.status);
+	return {
+		id: n.id,
+		title: n.carrier_name,
+		sub: [
+			n.docket_number ?? 'No docket yet',
+			`${n.box_count} ${n.box_count === 1 ? 'box' : 'boxes'}`,
+			formatWeight(n.weight_grams)
+		].join(' · '),
+		createdAt: n.created_at,
+		statusLabel: s.label,
+		statusVariant: s.variant
+	};
+}
 
 export interface StampLine {
 	key: string;

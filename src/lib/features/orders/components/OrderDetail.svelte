@@ -11,7 +11,7 @@
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
-	import { Badge, Button, DescriptionList, Stepper } from '#lib/components/ui/index.ts';
+	import { Badge, Button, DescriptionList, Skeleton, Stepper } from '#lib/components/ui/index.ts';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
@@ -28,13 +28,15 @@
 	import type { OrderDto } from '../schemas';
 	import {
 		balanceDue,
-		consignmentNoteHref,
 		nextOrderAction,
 		ORDER_STATE_LABEL,
 		orderActions,
 		orderStateVariant,
 		orderStones,
 		paidTotal,
+		paymentKindLabel,
+		paymentMethodLabel,
+		recordTitle,
 		type OrderActionKey
 	} from '../view-models';
 	import CreditNoteDialog from './CreditNoteDialog.svelte';
@@ -51,7 +53,11 @@
 	const canSeeInvoice = $derived(session.canAny(P.ordersInvoicesRead));
 
 	const orderState = $derived(detail.data?.state);
-	const payments = paymentsQuery(() => id);
+	// read only by a caller who may (Go: `orders.payments.read`), never a 403 behind a hidden section
+	const payments = paymentsQuery(
+		() => id,
+		() => canSeePayments
+	);
 	const invoiced = $derived(orderState !== undefined && orderActions(orderState).creditNote);
 	const invoice = invoiceQuery(
 		() => id,
@@ -60,6 +66,14 @@
 	const creditNotes = creditNotesQuery(
 		() => id,
 		() => invoiced && canSeeInvoice
+	);
+	// What is due is known only from what was received and, once invoiced, every credit note (Go's receivables):
+	// while either is loading, failed or unreadable to this caller, the screen says nothing and pre-fills nothing.
+	const credited = $derived(invoiced ? (canSeeInvoice ? creditNotes.data : undefined) : []);
+	const due = $derived(
+		detail.data && payments.data && credited
+			? balanceDue(detail.data, payments.data, credited)
+			: undefined
 	);
 
 	const confirm = confirmOrderMutation();
@@ -124,7 +138,11 @@
 			...(o.consignment_note_id
 				? [
 						{
-							href: consignmentNoteHref(o.consignment_note_id),
+							// the Dispatch app owns the note: it opens beside the list of every note
+							href: resolve('/(app)/dispatch/[view=dispatchview]/[[id=uuid]]', {
+								view: 'all',
+								id: o.consignment_note_id
+							}),
 							label: 'Consignment note',
 							app: 'dispatch' as const
 						}
@@ -141,17 +159,20 @@
 	};
 </script>
 
+{#snippet rows()}
+	<Skeleton class="h-10 w-full rounded-md" />
+{/snippet}
+
 <QueryState query={detail} noun="order" notFound="This order is no longer available to you.">
 	{#snippet children(order)}
 		{@const next = nextOrderAction(order.state)}
 		{@const stones = orderStones(order.state)}
 		{@const more = orderActions(order.state)}
-		{@const due = balanceDue(order, payments.data ?? [])}
 		<DetailPane
 			testId="order-detail"
 			footer={(canManage || canRecord) && (next || more.cancel) ? orderFooter : undefined}
 		>
-			{#snippet title()}<span data-testid="order-title">{order.customer_name}</span>{/snippet}
+			{#snippet title()}<span data-testid="order-title">{recordTitle(order)}</span>{/snippet}
 			{#snippet meta()}<p>{order.number_display} · {formatDate(order.created_at)}</p>{/snippet}
 			{#snippet badge()}
 				<Badge variant={orderStateVariant(order.state)}>{ORDER_STATE_LABEL[order.state]}</Badge>
@@ -175,30 +196,36 @@
 				<section class="stack stack-tight" aria-label="Payments" data-testid="order-payments">
 					<div class="flex items-center gap-2">
 						<h3 class="h6 flex-1">Payments</h3>
-						<span class="text-muted-foreground text-meta">
-							Paid {formatMoney(paidTotal(payments.data ?? []))} · Due {formatMoney(due)}
-						</span>
-						{#if canRecord && more.balance}
+						{#if payments.data}
+							<span class="text-muted-foreground text-meta" data-testid="order-paid">
+								Paid {formatMoney(paidTotal(payments.data))}{due === undefined
+									? ''
+									: ` · Due ${formatMoney(due)}`}
+							</span>
+						{/if}
+						{#if canRecord && more.balance && due !== undefined}
 							<Button size="sm" variant="secondary" onclick={() => (dialog = 'balance')}>
 								<Icon icon={Plus} size="xs" /> Record payment
 							</Button>
 						{/if}
 					</div>
-					{#each payments.data ?? [] as p (p.id)}
-						<ListRow>
-							{#snippet title()}{p.kind === 'refund'
-									? 'Refund'
-									: p.kind === 'token'
-										? 'Token'
-										: 'Payment'} · {p.method.toUpperCase()}{/snippet}
-							{#snippet sub()}{formatDateTime(p.received_at)}{p.external_reference
-									? ` · ${p.external_reference}`
-									: ''}{/snippet}
-							{#snippet amount()}{formatMoney(p.amount_paise)}{/snippet}
-						</ListRow>
-					{:else}
-						<p class="text-muted-foreground text-sm">Nothing received yet.</p>
-					{/each}
+					<QueryState query={payments} noun="payments" skeleton={rows}>
+						{#snippet children(received)}
+							{#each received as p (p.id)}
+								<ListRow>
+									{#snippet title()}{paymentKindLabel(p.kind)} · {paymentMethodLabel(
+											p.method
+										)}{/snippet}
+									{#snippet sub()}{formatDateTime(p.received_at)}{p.external_reference
+											? ` · ${p.external_reference}`
+											: ''}{/snippet}
+									{#snippet amount()}{formatMoney(p.amount_paise)}{/snippet}
+								</ListRow>
+							{:else}
+								<p class="text-muted-foreground text-sm">Nothing received yet.</p>
+							{/each}
+						{/snippet}
+					</QueryState>
 				</section>
 			{/if}
 
@@ -212,21 +239,30 @@
 							</Button>
 						{/if}
 					</div>
-					{#if invoice.data}
-						{@const inv = invoice.data}
-						<ListRow>
-							{#snippet title()}{inv.number_display}{/snippet}
-							{#snippet sub()}Issued {formatDate(inv.issued_at)}{/snippet}
-							{#snippet amount()}{formatMoney(inv.grand_total_paise)}{/snippet}
-						</ListRow>
-					{/if}
-					{#each creditNotes.data ?? [] as note (note.id)}
-						<ListRow>
-							{#snippet title()}Credit note {note.number_display}{/snippet}
-							{#snippet sub()}{note.reason}{/snippet}
-							{#snippet amount()}{formatMoney(note.amount_paise)}{/snippet}
-						</ListRow>
-					{/each}
+					<QueryState query={invoice} noun="invoice" skeleton={rows}>
+						{#snippet children(inv)}
+							{#if inv}
+								<ListRow>
+									{#snippet title()}{inv.number_display}{/snippet}
+									{#snippet sub()}Issued {formatDate(inv.issued_at)}{/snippet}
+									{#snippet amount()}{formatMoney(inv.grand_total_paise)}{/snippet}
+								</ListRow>
+							{:else}
+								<p class="text-muted-foreground text-sm">Not issued yet.</p>
+							{/if}
+						{/snippet}
+					</QueryState>
+					<QueryState query={creditNotes} noun="credit notes" skeleton={rows}>
+						{#snippet children(notes)}
+							{#each notes as note (note.id)}
+								<ListRow>
+									{#snippet title()}Credit note {note.number_display}{/snippet}
+									{#snippet sub()}{note.reason}{/snippet}
+									{#snippet amount()}{formatMoney(note.amount_paise)}{/snippet}
+								</ListRow>
+							{/each}
+						{/snippet}
+					</QueryState>
 				</section>
 			{/if}
 

@@ -5,7 +5,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	getConsignmentNote,
-	getConsignmentNoteOfOrder,
 	listConsignmentNotes,
 	markDelivered,
 	markDispatched,
@@ -15,8 +14,13 @@ import {
 import { markDispatchedSchema, markFailedSchema } from '#lib/features/dispatch/schemas.ts';
 import {
 	consignmentStatus,
+	DISPATCH_EMPTY,
+	DISPATCH_VIEWS,
+	dispatchViewStatus,
 	formatWeight,
 	nextTransitions,
+	noteActions,
+	noteRow,
 	stampLines,
 	transitionLabel
 } from '#lib/features/dispatch/view-models.ts';
@@ -50,14 +54,6 @@ describe('gateway', () => {
 		const out = await getConsignmentNote(U(1));
 		expect(call(f).url.pathname).toBe(`/api/v1/dispatch/consignment-notes/${U(1)}`);
 		expect(out.carrier_name).toBe('VRL Logistics');
-	});
-
-	it("an order's note: GET /dispatch/consignment-notes?order_id=", async () => {
-		const f = vi.fn().mockResolvedValue(json(note()));
-		vi.stubGlobal('fetch', f);
-		await getConsignmentNoteOfOrder(U(20));
-		expect(call(f).url.pathname).toBe('/api/v1/dispatch/consignment-notes');
-		expect(call(f).url.searchParams.get('order_id')).toBe(U(20));
 	});
 
 	it('the list sends the status and the cursor (drafted contract C-3)', async () => {
@@ -127,6 +123,42 @@ describe('view-model', () => {
 		expect(formatWeight(750)).toBe('750 g');
 		expect(formatWeight(12500)).toBe('12.5 kg');
 		expect(formatWeight(2000)).toBe('2 kg');
+	});
+
+	it('the section nav: All, then each status in the order a note walks them, each sent as Go names it', () => {
+		expect(DISPATCH_VIEWS.map((v) => v.id)).toEqual([
+			'all',
+			'pending',
+			'dispatched',
+			'in-transit',
+			'delivered',
+			'failed'
+		]);
+		expect(dispatchViewStatus('all')).toBeUndefined();
+		expect(dispatchViewStatus('in-transit')).toBe('in_transit');
+		for (const v of DISPATCH_VIEWS) expect(DISPATCH_EMPTY[v.id].title).toBeTruthy();
+	});
+
+	it('the footer: ONE main step, failing at its start, the others beside the main one', () => {
+		expect(noteActions('pending')).toEqual({ main: 'dispatch', others: [], fail: true });
+		expect(noteActions('dispatched')).toEqual({
+			main: 'delivered',
+			others: ['in_transit'],
+			fail: true
+		});
+		expect(noteActions('in_transit')).toEqual({ main: 'delivered', others: [], fail: true });
+		expect(noteActions('delivered')).toEqual({ main: undefined, others: [], fail: false });
+		expect(noteActions('failed')).toEqual({ main: undefined, others: [], fail: false });
+	});
+
+	it('a row names the carrier, the docket and the load, with its status', () => {
+		expect(noteRow(note({ docket_number: 'DKT-1' }) as never)).toMatchObject({
+			title: 'VRL Logistics',
+			sub: 'DKT-1 · 3 boxes · 12.5 kg',
+			statusLabel: 'Pending',
+			statusVariant: 'warning'
+		});
+		expect(noteRow(note({ box_count: 1 }) as never).sub).toBe('No docket yet · 1 box · 12.5 kg');
 	});
 
 	it('the timeline lists only the moments reached, in order', () => {

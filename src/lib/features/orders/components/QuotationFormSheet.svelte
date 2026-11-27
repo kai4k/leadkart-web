@@ -9,7 +9,7 @@
 	import { createLeadPicker } from '#lib/features/leads/index.ts';
 	import { createQuotationMutation, reviseQuotationMutation } from '../queries';
 	import { createQuotationSchema, type QuotationDto, type QuotationLineForm } from '../schemas';
-	import { itemToLineForm, lineFormToItem } from '../view-models';
+	import { itemToLineForm, lineFormToItem, recordTitle } from '../view-models';
 	import QuoteLinesEditor from './QuoteLinesEditor.svelte';
 
 	type Props = {
@@ -17,11 +17,9 @@
 		onOpenChange: (open: boolean) => void;
 		/** the draft being revised; absent = a new quotation */
 		quotation?: QuotationDto;
-		/** a new quotation starts on this lead (from a lead's own page) */
-		lead?: { id: string; name: string };
 		onCreated?: (quotationId: string) => void;
 	};
-	let { open = $bindable(false), onOpenChange, quotation, lead, onCreated }: Props = $props();
+	let { open = $bindable(false), onOpenChange, quotation, onCreated }: Props = $props();
 
 	const create = createQuotationMutation();
 	const revise = reviseQuotationMutation();
@@ -54,7 +52,7 @@
 	submitLabel={quotation ? 'Save revision' : 'Create quotation'}
 	schema={createQuotationSchema}
 	initial={() => ({
-		customer_lead_id: quotation?.customer_lead_id ?? lead?.id ?? '',
+		customer_lead_id: quotation?.customer_lead_id ?? '',
 		items: quotation ? quotation.items.map(itemToLineForm) : [],
 		note: ''
 	})}
@@ -65,7 +63,7 @@
 >
 	{#snippet fields(form)}
 		{#if quotation}
-			<p class="text-sm">Customer: <strong>{quotation.customer_name}</strong></p>
+			<p class="text-sm">Customer: <strong>{recordTitle(quotation)}</strong></p>
 		{:else}
 			<Combobox
 				label="Customer (a lead)"
@@ -73,7 +71,6 @@
 				placeholder="Type a name"
 				options={picker.options}
 				value={form.values.customer_lead_id}
-				selectedLabel={lead && form.values.customer_lead_id === lead.id ? lead.name : undefined}
 				onValueChange={(v) => (form.values.customer_lead_id = v)}
 				onInput={(q) => picker.setQuery(q)}
 				loading={picker.loading}

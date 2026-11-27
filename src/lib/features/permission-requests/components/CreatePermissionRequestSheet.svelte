@@ -1,4 +1,5 @@
 <script lang="ts">
+	/** Ask for a time-bound permission: a form sheet (the milk `ui/sheet`), never a drawer. */
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { FormSheet, NumberInput, TextareaField } from '#lib/components/form/index.ts';
 	import { PermissionPicker } from '#lib/features/roles/index.ts';

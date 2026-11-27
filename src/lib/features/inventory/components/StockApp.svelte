@@ -17,11 +17,13 @@
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
-	import { productFilterFields } from '../filter-fields';
+	import { productFilterAccept, productFilterFields } from '../filter-fields';
 	import { categoriesQuery, productsList } from '../queries';
 	import {
 		productListParams,
 		productRow,
+		STOCK_EMPTY,
+		STOCK_NO_MATCH,
 		STOCK_VIEWS,
 		type ProductUrlFilters,
 		type StockView
@@ -31,11 +33,14 @@
 
 	let { view, id }: { view: StockView; id?: string } = $props();
 
-	const filters = createUrlFilters<ProductUrlFilters>({
-		q: { type: 'string', label: 'Search' },
-		category: { type: 'string', label: 'Category' },
-		dosage_form: { type: 'string', label: 'Dosage form' }
-	});
+	const filters = createUrlFilters<ProductUrlFilters>(
+		{
+			q: { type: 'string', label: 'Search' },
+			category: { type: 'string', label: 'Category' },
+			dosage_form: { type: 'string', label: 'Dosage form' }
+		},
+		{ accept: productFilterAccept }
+	);
 
 	let filtersOpen = $state(false);
 	let adding = $state(false);
@@ -80,32 +85,7 @@
 				noun="medicines"
 				testId="products-list"
 				rowKey={(p) => p.id}
-				empty={filters.hasActive
-					? { title: 'No medicine matches', description: 'Try a different search or filter.' }
-					: view === 'low'
-						? {
-								title: 'Nothing is running low',
-								description: 'Every medicine is above its reorder level.'
-							}
-						: view === 'expiring'
-							? {
-									title: 'Nothing is expiring soon',
-									description: 'No batch is close to its last sale day.'
-								}
-							: view === 'held'
-								? {
-										title: 'Nothing is held back',
-										description: 'No medicine has stock set apart.'
-									}
-								: view === 'inactive'
-									? {
-											title: 'No inactive medicines',
-											description: 'A medicine you make inactive is kept here.'
-										}
-									: {
-											title: 'No medicines yet',
-											description: 'Add what you sell to start tracking its stock.'
-										}}
+				empty={filters.hasActive ? STOCK_NO_MATCH : STOCK_EMPTY[view]}
 			>
 				{#snippet action()}
 					{#if canAdd}
@@ -129,7 +109,7 @@
 					/>
 				{/snippet}
 				{#snippet row(product)}
-					{@const r = productRow(product, now)}
+					{@const r = productRow(product, now, view)}
 					<ListRow href={openPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
 						{#snippet title()}{r.title}{/snippet}
 						{#snippet sub()}{r.sub}{/snippet}

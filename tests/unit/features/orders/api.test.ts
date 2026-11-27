@@ -1,0 +1,98 @@
+/**
+ * Orders gateway: Go's paths and bodies, and the answers a write gives. An order's child write (invoice, payment,
+ * credit note) answers its own envelope to a caller who may read the order, else 204 once it committed (Go
+ * `answerOrderChildWrite`, ADR 0074): that 204 is `null`, never a SchemaError a person would retry into a second
+ * payment.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+	approveQuotation,
+	createQuotation,
+	generateInvoice,
+	mintCreditNote,
+	packOrder,
+	recordPayment,
+	recordTokenPayment
+} from '#lib/features/orders/api.ts';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+function answer(body: unknown, status = 200) {
+	const fetchMock = vi.fn().mockImplementation(() =>
+		Promise.resolve(
+			status === 204
+				? new Response(null, { status })
+				: new Response(JSON.stringify(body), {
+						status,
+						headers: { 'content-type': 'application/json' }
+					})
+		)
+	);
+	vi.stubGlobal('fetch', fetchMock);
+	return fetchMock;
+}
+const urlOf = (f: ReturnType<typeof answer>) => String(f.mock.calls[0]![0]);
+const bodyOf = (f: ReturnType<typeof answer>) =>
+	JSON.parse(String((f.mock.calls[0]![1] as RequestInit).body));
+
+describe("an order's child writes (invoice, payment, credit note)", () => {
+	it('answers the invoice envelope, or null on a 204', async () => {
+		answer({ invoice_id: U(5), number_display: 'INV-2041' });
+		await expect(generateInvoice(U(1))).resolves.toEqual({
+			invoice_id: U(5),
+			number_display: 'INV-2041'
+		});
+		answer(null, 204);
+		await expect(generateInvoice(U(1))).resolves.toBeNull();
+	});
+
+	it("records a payment with Go's body, and reads a 204 as committed (null)", async () => {
+		const f = answer({ payment_id: U(6) }, 201);
+		await expect(
+			recordPayment(U(1), { kind: 'full', method: 'neft', amount_paise: 90_000 })
+		).resolves.toEqual({ payment_id: U(6) });
+		expect(urlOf(f)).toContain(`/api/v1/orders/orders/${U(1)}/payments`);
+		expect(bodyOf(f)).toEqual({ kind: 'full', method: 'neft', amount_paise: 90_000 });
+		answer(null, 204);
+		await expect(
+			recordPayment(U(1), { kind: 'full', method: 'neft', amount_paise: 90_000 })
+		).resolves.toBeNull();
+	});
+
+	it('mints a credit note, and reads a 204 as committed (null)', async () => {
+		answer({ credit_note_id: U(7), number_display: 'CN-0007' }, 201);
+		await expect(mintCreditNote(U(1), { reason: 'Return', amount_paise: 2_000 })).resolves.toEqual({
+			credit_note_id: U(7),
+			number_display: 'CN-0007'
+		});
+		answer(null, 204);
+		await expect(
+			mintCreditNote(U(1), { reason: 'Return', amount_paise: 2_000 })
+		).resolves.toBeNull();
+	});
+});
+
+describe('bodies are the generated requests', () => {
+	it('a token payment and a pack send exactly what Go takes', async () => {
+		let f = answer(null, 204);
+		await recordTokenPayment(U(1), { method: 'upi', amount_paise: 50_000 });
+		expect(urlOf(f)).toContain('/token-payment');
+		expect(bodyOf(f)).toEqual({ method: 'upi', amount_paise: 50_000 });
+		f = answer(null, 204);
+		await packOrder(U(1), { carrier_name: 'DTDC', box_count: 1, weight_grams: 1000 });
+		expect(bodyOf(f)).toEqual({ carrier_name: 'DTDC', box_count: 1, weight_grams: 1000 });
+	});
+
+	it("a create and an approval answer Go's own envelopes", async () => {
+		answer({ quotation_id: U(8) }, 201);
+		await expect(createQuotation({ customer_lead_id: U(4), items: [] })).resolves.toEqual({
+			quotation_id: U(8)
+		});
+		answer({ order_id: U(9) });
+		await expect(approveQuotation(U(8))).resolves.toEqual({ order_id: U(9) });
+		answer({ order_id: 'not-a-uuid' });
+		await expect(approveQuotation(U(8))).rejects.toThrow();
+	});
+});

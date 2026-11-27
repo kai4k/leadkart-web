@@ -6,11 +6,13 @@
  * (ADR 0074): those return `T | null`. A create answers `{ id }` (201). An order or quotation outside the caller's
  * lead scope is 404 on reads AND writes (ADR 0075/0076), before any 409 or 422.
  */
-import { z } from 'zod';
+import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
+	approveQuotationResponseSchema,
+	createQuotationResponseSchema,
 	invoiceOrderResponseSchema,
 	invoiceSchema,
 	listCreditNotesSchema,
@@ -21,15 +23,26 @@ import {
 	orderSchema,
 	quotationSchema,
 	recordPaymentResponseSchema,
+	type CreateQuotationBody,
 	type CreditNote,
 	type Invoice,
-	type LineItem,
 	type ListOrdersParams,
 	type ListQuotationsParams,
+	type MintCreditNoteBody,
 	type OrderDto,
+	type PackOrderBody,
 	type Payment,
-	type QuotationDto
+	type QuotationDto,
+	type RecordPaymentBody,
+	type RecordTokenPaymentBody,
+	type ReviseQuotationBody
 } from './schemas';
+
+type CreateQuotationResponse = z.output<typeof createQuotationResponseSchema>;
+type ApproveQuotationResponse = z.output<typeof approveQuotationResponseSchema>;
+type InvoiceOrderResponse = z.output<typeof invoiceOrderResponseSchema>;
+type RecordPaymentResponse = z.output<typeof recordPaymentResponseSchema>;
+type MintCreditNoteResponse = z.output<typeof mintCreditNoteResponseSchema>;
 
 // ── Lists (keyset, newest first) ────────────────────────────────────
 
@@ -79,7 +92,7 @@ export async function listPayments(orderId: string, signal?: AbortSignal): Promi
 export const getInvoice = (orderId: string, signal?: AbortSignal): Promise<Invoice> =>
 	api.get(`/v1/orders/orders/${seg(orderId)}/invoice`, invoiceSchema, { signal });
 
-/** The credit notes minted against an order, newest first. */
+/** The credit notes minted against an order's invoice, oldest first (none before the invoice). */
 export async function listCreditNotes(
 	orderId: string,
 	signal?: AbortSignal
@@ -94,28 +107,24 @@ export async function listCreditNotes(
 // ── Quotation writes ────────────────────────────────────────────────
 
 /** A quote on a lead in the caller's scope (404 `lead_not_found` outside it). 201 `{ quotation_id }`. */
-export function createQuotation(req: {
-	customer_lead_id: string;
-	items: LineItem[];
-	note?: string;
-}): Promise<{ quotation_id: string }> {
-	return api.postJson('/v1/orders/quotations', req, z.object({ quotation_id: z.string() }));
+export function createQuotation(req: CreateQuotationBody): Promise<CreateQuotationResponse> {
+	return api.postJson('/v1/orders/quotations', req, createQuotationResponseSchema);
 }
 
 /** A new revision of a draft quote. */
 export function reviseQuotation(
 	id: string,
-	req: { items: LineItem[]; note?: string }
+	req: ReviseQuotationBody
 ): Promise<QuotationDto | null> {
 	return api.postResource(`/v1/orders/quotations/${seg(id)}/revise`, req, quotationSchema);
 }
 
 /** Approving a quote makes the order: the answer is the new order's id. */
-export function approveQuotation(id: string): Promise<{ order_id: string }> {
+export function approveQuotation(id: string): Promise<ApproveQuotationResponse> {
 	return api.postJson(
 		`/v1/orders/quotations/${seg(id)}/approve`,
 		{},
-		z.object({ order_id: z.string() })
+		approveQuotationResponseSchema
 	);
 }
 
@@ -127,27 +136,14 @@ export function rejectQuotation(id: string, reason: string): Promise<QuotationDt
 
 export const recordTokenPayment = (
 	id: string,
-	req: {
-		method: Payment['method'];
-		amount_paise: number;
-		external_reference?: string;
-		notes?: string;
-	}
+	req: RecordTokenPaymentBody
 ): Promise<OrderDto | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/token-payment`, req, orderSchema);
 
 export const confirmOrder = (id: string): Promise<OrderDto | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/confirm`, {}, orderSchema);
 
-export const packOrder = (
-	id: string,
-	req: {
-		carrier_name: string;
-		box_count: number;
-		weight_grams: number;
-		expected_delivery_at?: string;
-	}
-): Promise<OrderDto | null> =>
+export const packOrder = (id: string, req: PackOrderBody): Promise<OrderDto | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/pack`, req, orderSchema);
 
 export const cancelOrder = (id: string, reason: string): Promise<OrderDto | null> =>
@@ -156,24 +152,24 @@ export const cancelOrder = (id: string, reason: string): Promise<OrderDto | null
 export const completeOrder = (id: string): Promise<OrderDto | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/complete`, {}, orderSchema);
 
-// ── Writes with their own answers ───────────────────────────────────
+// ── Writes on the order's own records (each answers its envelope, or null on a 204) ──
+// Go answers these to a caller who sees the order, else 204 once the write committed (`answerOrderChildWrite`):
+// a 204 is a success, never a failure a person retries into a second payment.
 
 /** Issue the invoice: `{ invoice_id, number_display }`. */
-export const generateInvoice = (id: string) =>
-	api.postJson(`/v1/orders/orders/${seg(id)}/invoice`, {}, invoiceOrderResponseSchema);
+export const generateInvoice = (id: string): Promise<InvoiceOrderResponse | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/invoice`, {}, invoiceOrderResponseSchema);
 
 /** The balance (`full`) or a refund; a token goes through `recordTokenPayment` (422 `token_payment_route_required`). */
 export const recordPayment = (
 	id: string,
-	req: {
-		kind: 'full' | 'refund';
-		method: Payment['method'];
-		amount_paise: number;
-		external_reference?: string;
-		notes?: string;
-	}
-) => api.postJson(`/v1/orders/orders/${seg(id)}/payments`, req, recordPaymentResponseSchema);
+	req: RecordPaymentBody
+): Promise<RecordPaymentResponse | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/payments`, req, recordPaymentResponseSchema);
 
 /** The credit notes on an invoice may not add up to more than its total (422). */
-export const mintCreditNote = (id: string, req: { reason: string; amount_paise: number }) =>
-	api.postJson(`/v1/orders/orders/${seg(id)}/credit-notes`, req, mintCreditNoteResponseSchema);
+export const mintCreditNote = (
+	id: string,
+	req: MintCreditNoteBody
+): Promise<MintCreditNoteResponse | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/credit-notes`, req, mintCreditNoteResponseSchema);

@@ -12,6 +12,7 @@
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { session } from '#lib/features/auth/index.ts';
+	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
 	import {
 		approvePermissionRequestMutation,
@@ -32,6 +33,7 @@
 		decisionControls,
 		permissionRequestState
 	} from '../view-models';
+	import { permissionDescription } from '#lib/features/roles/index.ts';
 
 	let { id }: { id: string } = $props();
 
@@ -64,8 +66,26 @@
 		}
 	}
 
+	// who asked: a request someone else submitted is the approver's to weigh, so it names them (the caller's own does not)
+	const names = memberNamesQuery(
+		() =>
+			query.data && query.data.requester_membership_id !== callerMembershipId
+				? [query.data.requester_membership_id]
+				: [],
+		() => query.data !== undefined
+	);
+
 	function facts(req: PermissionRequestDto) {
+		const theirs = req.requester_membership_id !== callerMembershipId;
 		return [
+			...(theirs
+				? [
+						{
+							label: 'Requested by',
+							value: attributionName(names.data ?? new Map(), req.requester_membership_id)
+						}
+					]
+				: []),
 			{ label: 'Permission', value: req.permission, mono: true },
 			{ label: 'Duration', value: daysOrIndefinite(req.duration_days) },
 			{ label: 'Reason', value: req.reason, span: 2 as const, multiline: true },
@@ -101,7 +121,7 @@
 			testId="permission-request-detail"
 			footer={decision.canDeny || mayCancel ? requestActions : undefined}
 		>
-			{#snippet title()}<span class="font-mono">{req.permission}</span>{/snippet}
+			{#snippet title()}{permissionDescription(req.permission)}{/snippet}
 			{#snippet meta()}<p>Asked for {daysOrIndefinite(req.duration_days)}</p>{/snippet}
 			{#snippet badge()}<Badge variant={state.variant}>{state.label}</Badge>{/snippet}
 			<DescriptionList items={facts(req)} />
@@ -122,7 +142,9 @@
 			bind:open={approveDialog.open}
 			onOpenChange={approveDialog.onOpenChange}
 			title="Approve this request"
-			description="It grants {req.permission} for {daysOrIndefinite(req.duration_days)}."
+			description="It grants {permissionDescription(
+				req.permission
+			)} ({req.permission}) for {daysOrIndefinite(req.duration_days)}."
 			submitLabel="Approve"
 			schema={approvePermissionRequestSchema}
 			initial={() => ({ decision_reason: '' })}

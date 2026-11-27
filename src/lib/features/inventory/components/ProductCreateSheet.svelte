@@ -9,7 +9,7 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { createProductFieldRefs } from '../product-field-refs.svelte';
 	import { createProductMutation } from '../queries';
-	import { createProductFormSchema } from '../schemas';
+	import { createProductFormSchema, withScheduleMode } from '../schemas';
 	import { createProductBody } from '../view-models';
 	import { productFields } from './ProductFields.svelte';
 
@@ -33,7 +33,7 @@
 	title="Add a medicine"
 	description="What you sell, with the GST rate and HSN code that go on its invoice."
 	submitLabel="Add medicine"
-	schema={createProductFormSchema}
+	schema={withScheduleMode(createProductFormSchema, lists.refs.schedule?.mode)}
 	initial={() => ({
 		sku: '',
 		dosage_form: '',

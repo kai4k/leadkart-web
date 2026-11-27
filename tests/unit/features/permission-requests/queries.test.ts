@@ -2,13 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
 	query: undefined as undefined | (() => Record<string, unknown>),
-	list: undefined as undefined | Record<string, unknown>
+	list: undefined as undefined | Record<string, unknown>,
+	qc: undefined as unknown as QueryClient
 }));
-vi.mock('@tanstack/svelte-query', () => ({
+vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
 	createQuery: (fn: () => Record<string, unknown>) => {
 		h.query = fn;
 		return {};
-	}
+	},
+	useQueryClient: () => h.qc
 }));
 vi.mock('#lib/hooks/index.ts', () => ({
 	createInfiniteList: (o: Record<string, unknown>) => {
@@ -17,16 +20,25 @@ vi.mock('#lib/hooks/index.ts', () => ({
 	}
 }));
 vi.mock('#lib/api/mutations.ts', () => ({ createResourceMutation: vi.fn() }));
-const gw = vi.hoisted(() => ({ getPermissionRequest: vi.fn(), listPermissionRequests: vi.fn() }));
+const gw = vi.hoisted(() => ({
+	getPermissionRequest: vi.fn(),
+	listPermissionRequests: vi.fn(),
+	findInApproverQueue: vi.fn()
+}));
 vi.mock('#lib/features/permission-requests/api.ts', () => gw);
 vi.mock('#lib/features/permission-requests/api', () => gw);
 
+import { QueryClient } from '@tanstack/svelte-query';
 import {
 	permissionRequestDetailQuery,
+	permissionRequestQueueItemQuery,
 	permissionRequestsList
 } from '#lib/features/permission-requests/queries.ts';
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+	vi.clearAllMocks();
+	h.qc = new QueryClient();
+});
 
 describe('permissionRequestDetailQuery reads its id through a getter (one observer per component)', () => {
 	it('follows the getter without being re-created', () => {
@@ -37,6 +49,41 @@ describe('permissionRequestDetailQuery reads its id through a getter (one observ
 		expect(h.query!().queryKey).toEqual(['permission-requests', 'detail', 'b']);
 		id = '';
 		expect(h.query!().enabled).toBe(false);
+	});
+});
+
+describe('the queue copy of a request (RW2-M20: no scan when the queue list already holds it)', () => {
+	const row = { id: 'r1', can_approve: true };
+	it('is taken from the loaded "Awaiting my decision" pages, without a call to Go', async () => {
+		h.qc.setQueryData(['permission-requests', 'list', 'approver'], {
+			pages: [
+				{ items: [{ id: 'r0' }], has_more: true },
+				{ items: [row], has_more: false }
+			],
+			pageParams: [undefined, 'c2']
+		});
+		permissionRequestQueueItemQuery(
+			() => 'r1',
+			() => true
+		);
+		const options = h.query!();
+		await expect(
+			(options.queryFn as (c: unknown) => Promise<unknown>)({
+				signal: new AbortController().signal
+			})
+		).resolves.toEqual(row);
+		expect(gw.findInApproverQueue).not.toHaveBeenCalled();
+	});
+
+	it('is searched for in the queue when no loaded page holds it (a link from a notification)', async () => {
+		gw.findInApproverQueue.mockResolvedValue(row);
+		permissionRequestQueueItemQuery(
+			() => 'r1',
+			() => true
+		);
+		const signal = new AbortController().signal;
+		await (h.query!().queryFn as (c: unknown) => Promise<unknown>)({ signal });
+		expect(gw.findInApproverQueue).toHaveBeenCalledWith('r1', signal);
 	});
 });
 

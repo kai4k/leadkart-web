@@ -1,24 +1,29 @@
 <script lang="ts">
-	import { _ } from 'svelte-i18n';
+	/**
+	 * One consignment note, in the detail pane: where it is (its status and timeline), what it carries, and the order
+	 * it ships. The footer carries the note's ONE next step, with failing at its start. Which steps are OFFERED comes
+	 * from Go's transition table (view-model) and `dispatch.consignment_notes.manage`; Go decides each one (409 when the
+	 * note has already moved, with the order's own refusal for a dispatch).
+	 */
 	import { resolve } from '$app/paths';
-	import PageHeader from '#lib/layouts/PageHeader.svelte';
+	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import {
 		Badge,
 		Button,
-		Card,
 		ConfirmDialog,
 		DescriptionList,
 		Timeline,
 		type DescriptionItem
 	} from '#lib/components/ui/index.ts';
 	import { QueryState, ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
-	import { BackLink, IdChip } from '#lib/components/data/index.ts';
 	import { FormDialog, TextField } from '#lib/components/form/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
-	import { ACTION, session } from '#lib/features/auth/index.ts';
+	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { formatDateTime } from '#lib/utils/format.ts';
+	import { formatDate, formatDateTime } from '#lib/utils/format.ts';
 	import { Check, Truck } from '#lib/icons/index.ts';
+	import { _ } from 'svelte-i18n';
 	import {
 		consignmentNoteQuery,
 		markDeliveredMutation,
@@ -30,19 +35,13 @@
 	import {
 		consignmentStatus,
 		formatWeight,
-		nextTransitions,
+		noteActions,
 		stampLines,
 		transitionLabel,
 		type TransitionKind
 	} from '../view-models';
 
-	/**
-	 * ConsignmentNoteDetail: one note, where it is, and the steps it may take next. Which steps are OFFERED comes from
-	 * Go's transition table (view-model) and `dispatch.consignment_notes.manage`; Go decides each one (409 when the
-	 * note has already moved, with the order's own refusal for a dispatch).
-	 */
-	type Props = { id: string };
-	let { id }: Props = $props();
+	let { id }: { id: string } = $props();
 
 	const query = consignmentNoteQuery(() => id);
 	const mayManage = $derived(session.canAny(...ACTION.dispatchManage));
@@ -85,59 +84,68 @@
 		}
 	}
 
-	function detailItems(note: ConsignmentNote): DescriptionItem[] {
-		const items: DescriptionItem[] = [
+	function facts(note: ConsignmentNote): DescriptionItem[] {
+		return [
 			{ label: 'Carrier', value: note.carrier_name },
 			{ label: 'Docket number', value: note.docket_number ?? '—', mono: true },
 			{ label: 'Boxes', value: String(note.box_count) },
-			{ label: 'Weight', value: formatWeight(note.weight_grams) }
+			{ label: 'Weight', value: formatWeight(note.weight_grams) },
+			...(note.expected_delivery_at
+				? [{ label: 'Expected delivery', value: formatDateTime(note.expected_delivery_at) }]
+				: []),
+			...(note.failure_reason
+				? [
+						{
+							label: 'Failure reason',
+							value: note.failure_reason,
+							span: 2 as const,
+							multiline: true
+						}
+					]
+				: [])
 		];
-		if (note.expected_delivery_at)
-			items.push({ label: 'Expected delivery', value: formatDateTime(note.expected_delivery_at) });
-		if (note.failure_reason)
-			items.push({ label: 'Failure reason', value: note.failure_reason, span: 2, multiline: true });
-		return items;
 	}
+
+	// the order this note ships, for a caller who may open it (Go: orders.orders.read, in the same orders scope)
+	const related = (note: ConsignmentNote) =>
+		session.canAny(P.ordersOrdersRead)
+			? [
+					{
+						href: resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', {
+							kind: 'orders',
+							id: note.order_id
+						}),
+						label: 'The order it ships',
+						app: 'orders' as const
+					}
+				]
+			: [];
 </script>
 
-<div class="stack stack-relaxed">
-	<PageHeader title={$_('pages.consignmentNote.title')}>
-		{#snippet leading()}
-			<BackLink href={resolve('/(app)/dispatch')} label="Back to dispatch" />
-		{/snippet}
-		{#snippet meta()}
-			{#if query.data}
-				{@const s = consignmentStatus(query.data.status)}
-				<Badge variant={s.variant} size="sm">{s.label}</Badge>
-			{/if}
-		{/snippet}
-	</PageHeader>
+<QueryState
+	{query}
+	noun="consignment note"
+	notFound="This consignment note doesn't exist or you don't have access."
+>
+	{#snippet children(note)}
+		{@const status = consignmentStatus(note.status)}
+		{@const steps = noteActions(note.status)}
+		<div class="flex min-h-full flex-col" data-testid="consignment-note-detail">
+			<div class="flex flex-1 flex-col gap-4 p-4">
+				<header class="flex items-start gap-3">
+					<div class="min-w-0 flex-1">
+						<h2 class="h5 truncate">{note.carrier_name}</h2>
+						<p class="text-muted-foreground text-meta">
+							{$_('pages.consignmentNote.title')} · {formatDate(note.created_at)}
+						</p>
+					</div>
+					<Badge variant={status.variant}>{status.label}</Badge>
+				</header>
 
-	<QueryState
-		{query}
-		noun="consignment note"
-		notFound="This consignment note doesn't exist or you don't have access."
-	>
-		{#snippet children(note)}
-			<header class="cluster">
-				<IdChip value={note.id} label="consignment note ID" />
-				<a
-					class="link"
-					href={resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', {
-						kind: 'orders',
-						id: note.order_id
-					})}>Open order</a
-				>
-			</header>
+				<DescriptionList items={facts(note)} />
 
-			<Card.Root>
-				<Card.Header><Card.Title>Shipment</Card.Title></Card.Header>
-				<Card.Content><DescriptionList items={detailItems(note)} /></Card.Content>
-			</Card.Root>
-
-			<Card.Root>
-				<Card.Header><Card.Title>Progress</Card.Title></Card.Header>
-				<Card.Content>
+				<section class="stack stack-tight" aria-label="Progress">
+					<h3 class="h6">Progress</h3>
 					<Timeline.Root data-testid="consignment-timeline">
 						{#each stampLines(note) as line (line.key)}
 							<Timeline.Item
@@ -149,37 +157,35 @@
 							/>
 						{/each}
 					</Timeline.Root>
-				</Card.Content>
-			</Card.Root>
+				</section>
 
-			{@const steps = nextTransitions(note.status)}
-			{#if mayManage && steps.length > 0}
-				<Card.Root>
-					<Card.Header>
-						<Card.Title>Next step</Card.Title>
-						<Card.Description>Each step is recorded against this note.</Card.Description>
-					</Card.Header>
-					<Card.Content>
-						<div class="cluster">
-							{#each steps as step (step)}
-								<Button
-									variant={step === 'failed'
-										? 'destructive'
-										: step === 'delivered'
-											? 'primary'
-											: 'secondary'}
-									onclick={OPEN_DIALOG[step]}
+				<LinkedRecords label="Related records" items={related(note)} />
+			</div>
+
+			{#if mayManage && (steps.main || steps.fail)}
+				<div class="bg-card border-border sticky bottom-0 border-t px-4 py-3">
+					<ActionFooter align="between" stack="none">
+						{#if steps.fail}
+							<Button variant="ghost" onclick={OPEN_DIALOG.failed}
+								>{transitionLabel('failed')}</Button
+							>
+						{:else}<span></span>{/if}
+						<span class="flex gap-2">
+							{#each steps.others as step (step)}
+								<Button variant="secondary" onclick={OPEN_DIALOG[step]}
+									>{transitionLabel(step)}</Button
 								>
-									{transitionLabel(step)}
-								</Button>
 							{/each}
-						</div>
-					</Card.Content>
-				</Card.Root>
+							{#if steps.main}
+								<Button onclick={OPEN_DIALOG[steps.main]}>{transitionLabel(steps.main)}</Button>
+							{/if}
+						</span>
+					</ActionFooter>
+				</div>
 			{/if}
-		{/snippet}
-	</QueryState>
-</div>
+		</div>
+	{/snippet}
+</QueryState>
 
 <FormDialog
 	bind:open={docketDialog.open}
@@ -224,7 +230,7 @@
 	bind:open={deliveredDialog.open}
 	onOpenChange={deliveredDialog.onOpenChange}
 	title="Mark delivered"
-	description="The consignee has received the goods. The order is completed."
+	description="The consignee has received the goods. The order moves to Delivered; completing it is a step in Orders."
 	confirmLabel="Mark delivered"
 	loading={delivered.isPending}
 	onConfirm={confirmDelivered}

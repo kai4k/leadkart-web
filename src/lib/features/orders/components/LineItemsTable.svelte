@@ -26,7 +26,8 @@
 		</Table.Row>
 	</Table.Header>
 	<Table.Body>
-		{#each items as item (item.product_id)}
+		<!-- keyed by position: Go lets a record carry two lines of the same product -->
+		{#each items as item, i (i)}
 			<Table.Row>
 				<Table.Cell>
 					<span class="block font-medium">{item.description ?? item.sku}</span>

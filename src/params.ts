@@ -22,6 +22,8 @@ export const params = defineParams({
 	orderkind: oneOf(['orders', 'quotations']),
 	/** The views of the Stock app (`/inventory/low`): a section of its nav, so the open product keeps its view in the path. */
 	stockview: oneOf(['medicines', 'low', 'expiring', 'held', 'inactive']),
+	/** The views of the Dispatch app (`/dispatch/in-transit`): a section of its nav, so the open note keeps its view in the path. */
+	dispatchview: oneOf(['all', 'pending', 'dispatched', 'in-transit', 'delivered', 'failed']),
 	/** The two boxes of the Permission requests app: `/permission-requests/mine` and `/permission-requests/queue`. */
 	requestbox: oneOf(['mine', 'queue'])
 });

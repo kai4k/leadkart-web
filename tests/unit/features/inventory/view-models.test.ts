@@ -16,15 +16,19 @@ import {
 	productRow,
 	productStatus,
 	stockFigures,
+	STOCK_EMPTY,
 	STOCK_VIEWS,
 	updateProductBody
 } from '#lib/features/inventory/view-models.ts';
 import { formatExpiryMonth, parseExpiryMonth } from '#lib/features/inventory/expiry-month.ts';
+import { productFilterAccept } from '#lib/features/inventory/filter-fields.ts';
 import {
 	batchSchema,
 	logMovementFormSchema,
 	movementSchema,
-	productSchema
+	productSchema,
+	updateProductFormSchema,
+	withScheduleMode
 } from '#lib/features/inventory/schemas.ts';
 import { batch, movement, product, U } from './factories';
 
@@ -56,6 +60,17 @@ describe('views and the list query', () => {
 			expiring_within_days: EXPIRING_SOON_DAYS
 		});
 		expect(productListParams('held', {})).toEqual({ status: 'active', quarantined: true });
+	});
+
+	it('the URL filters refuse what Go would answer 400 for: a NUL, a text past its length', () => {
+		const accept = productFilterAccept;
+		expect(accept.q('para')).toBe(true);
+		expect(accept.q('pa\u0000ra')).toBe(false);
+		expect(accept.q('x'.repeat(101))).toBe(false);
+		expect(accept.category('Analgesic')).toBe(true);
+		expect(accept.category('x'.repeat(65))).toBe(false);
+		expect(accept.dosage_form('Tablet')).toBe(true);
+		expect(accept.dosage_form('x'.repeat(51))).toBe(false);
 	});
 
 	it('search and category go to Go trimmed; blanks and a hand-typed unknown key are absent', () => {
@@ -106,6 +121,38 @@ describe('product rows', () => {
 		expect(
 			productStatus(p({ earliest_expiry: soon, expiry_alert_threshold_days: 60 }), NOW).label
 		).toBe('Expiring soon');
+	});
+
+	it('in the expiring view a row never reads "In stock": Go already found a batch to sell within the window', () => {
+		const later = '2027-06-30T00:00:00Z'; // past the product's own 30-day alert
+		const row = productRow(
+			p({ earliest_expiry: later, expiry_alert_threshold_days: 30 }),
+			NOW,
+			'expiring'
+		);
+		expect(row.statusLabel).toBe('Expiring soon');
+		expect(
+			productRow(p({ earliest_expiry: later, expiry_alert_threshold_days: 30 }), NOW).statusLabel
+		).toBe('In stock');
+		expect(STOCK_VIEWS.find((v) => v.id === 'expiring')?.label).toBe(
+			`Sell within ${EXPIRING_SOON_DAYS} days`
+		);
+	});
+
+	it("the earliest expiry is read as India's calendar day, whatever offset Go wrote it in", () => {
+		// 2027-01-14 18:30 UTC is 2027-01-15 00:00 in India: 50 days from NOW, inside a 50-day threshold
+		const expiry = '2027-01-14T18:30:00Z';
+		expect(
+			productStatus(p({ earliest_expiry: expiry, expiry_alert_threshold_days: 49 }), NOW).label
+		).toBe('In stock');
+		expect(
+			productStatus(p({ earliest_expiry: expiry, expiry_alert_threshold_days: 50 }), NOW).label
+		).toBe('Expiring soon');
+	});
+
+	it('every view has its own empty state (keyed, not a ternary ladder)', () => {
+		for (const v of STOCK_VIEWS) expect(STOCK_EMPTY[v.id].title, v.id).toBeTruthy();
+		expect(STOCK_EMPTY.held.title).toBe('Nothing is held back');
 	});
 
 	it('the figures of a product: on hand, reserved, available, held back, past its last sale day', () => {
@@ -311,6 +358,36 @@ describe('the ledger', () => {
 });
 
 describe('forms to Go requests', () => {
+	it("the drug schedule is required in the form when the company made it required (before Go's 422)", () => {
+		const values = {
+			name: 'Paracip 500',
+			gst_rate_id: U(300),
+			manufacturer: '',
+			generic_name: '',
+			composition: '',
+			storage_condition: '',
+			drug_schedule: '',
+			product_category: '',
+			reorder_level: 0,
+			expiry_alert_threshold_days: 90
+		};
+		const required = withScheduleMode(updateProductFormSchema, 'required').safeParse(values);
+		expect(required.success).toBe(false);
+		expect(required.error?.issues[0]?.path).toEqual(['drug_schedule']);
+		expect(withScheduleMode(updateProductFormSchema, 'optional').safeParse(values).success).toBe(
+			true
+		);
+		expect(withScheduleMode(updateProductFormSchema, undefined).safeParse(values).success).toBe(
+			true
+		);
+		expect(
+			withScheduleMode(updateProductFormSchema, 'required').safeParse({
+				...values,
+				drug_schedule: U(400)
+			}).success
+		).toBe(true);
+	});
+
 	it('a new product: rupees to paise, blanks are absent, the schedule is the picked class', () => {
 		expect(
 			createProductBody({

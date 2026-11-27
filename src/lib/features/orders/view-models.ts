@@ -6,9 +6,12 @@ import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
 import {
 	orderStateSchema,
+	PAYMENT_METHODS,
 	quotationStateSchema,
+	type CreditNote,
 	type LineItem,
 	type ListOrdersParams,
 	type ListQuotationsParams,
@@ -16,6 +19,7 @@ import {
 	type OrderState,
 	type PackOrderForm,
 	type Payment,
+	type PaymentMethod,
 	type QuotationDto,
 	type QuotationLineForm,
 	type QuotationState
@@ -30,8 +34,9 @@ export interface Totals {
 }
 
 /**
- * A quote's totals as the editor previews them: GST per line on the taxable value, rounded half up to the paisa.
- * Go's figures on the saved quote are the truth; this is only what the person sees while typing.
+ * A quote's totals exactly as Go's `computeTotals` makes the order's (ADR 0061): GST per line on the taxable value,
+ * integer division, so the paisa is floored. Go sends no totals on a quotation (contract request filed), so the quote
+ * list, the quote detail and the editor's preview add the lines up here, the same way Go will.
  */
 export function lineTotals(
 	lines: ReadonlyArray<Pick<LineItem, 'quantity' | 'unit_sale_paise' | 'gst_rate_bps'>>
@@ -41,7 +46,8 @@ export function lineTotals(
 	for (const l of lines) {
 		const taxable = l.quantity * l.unit_sale_paise;
 		subtotal += taxable;
-		tax += Math.round((taxable * l.gst_rate_bps) / 10_000);
+		// every factor is a non-negative integer, so floor is Go's truncating division
+		tax += Math.floor((taxable * l.gst_rate_bps) / 10_000);
 	}
 	return { subtotal_paise: subtotal, tax_paise: tax, grand_total_paise: subtotal + tax };
 }
@@ -80,13 +86,42 @@ export function paidTotal(payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount
 	);
 }
 
-/** What the customer still owes: the grand total less what was received, never below nothing. */
+/**
+ * What the customer still owes, as Go's receivables count it: the grand total less what was received and less every
+ * credit note issued on the invoice, never below nothing.
+ */
 export function balanceDue(
 	order: Pick<OrderDto, 'grand_total_paise'>,
-	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>>
+	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>>,
+	creditNotes: ReadonlyArray<Pick<CreditNote, 'amount_paise'>>
 ): number {
-	return Math.max(0, order.grand_total_paise - paidTotal(payments));
+	const credited = creditNotes.reduce((sum, n) => sum + n.amount_paise, 0);
+	return Math.max(0, order.grand_total_paise - paidTotal(payments) - credited);
 }
+
+const PAYMENT_KIND_LABEL: Record<Payment['kind'], string> = {
+	token: 'Token',
+	full: 'Payment',
+	refund: 'Refund'
+};
+export const paymentKindLabel = (kind: Payment['kind']): string => PAYMENT_KIND_LABEL[kind];
+
+const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+	upi: 'UPI',
+	neft: 'NEFT',
+	rtgs: 'RTGS',
+	imps: 'IMPS',
+	cheque: 'Cheque',
+	cash: 'Cash',
+	card_offline: 'Card (machine)'
+};
+export const paymentMethodLabel = (method: PaymentMethod): string => PAYMENT_METHOD_LABEL[method];
+
+/** The payment form's method picker, in Go's order. */
+export const PAYMENT_METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({
+	value,
+	label: PAYMENT_METHOD_LABEL[value]
+}));
 
 // ── Order state ─────────────────────────────────────────────────────
 
@@ -172,12 +207,6 @@ export function orderActions(state: OrderState): OrderActions {
 	};
 }
 
-/**
- * Where a consignment note opens: the Dispatch app, which owns it. The order only knows its id.
- * TODO(integration): follow the Dispatch route the dispatch lane ships (`/dispatch/{id}` assumed).
- */
-export const consignmentNoteHref = (id: string): string => `/dispatch/${id}`;
-
 // ── Packing ─────────────────────────────────────────────────────────
 
 /** The pack form to Go's body: kilograms as grams, the delivery day as 6 pm that day in India (the business clock). */
@@ -226,7 +255,30 @@ export interface RecordFilterValues {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The Go query of the orders list. A value that is no state, or no day, is read as absent (a hand-edited link). */
+const day = (v: string | undefined) => (v && DAY.test(v) ? v : undefined);
+
+/** The customer a link narrowed the list to: a lead id, or nothing (a hand-edited link is not sent to Go). */
+export const customerLink = (raw: string | null | undefined): string | undefined =>
+	raw && isUuid(raw) ? raw : undefined;
+
+/**
+ * What both lists send besides the state. A value Go would answer with a 400 is read as absent (a hand-edited link):
+ * a customer link that is no id, a day that is no day, a range that ends before it starts. Go's placed days are UTC
+ * days (openapi), so a day picked in India starts at 05:30 local time.
+ */
+function recordParams(f: RecordFilterValues, customerLeadId?: string, customer?: string) {
+	let placed_from = day(f.placed_from);
+	let placed_to = day(f.placed_to);
+	if (placed_from && placed_to && placed_from > placed_to) placed_from = placed_to = undefined;
+	return {
+		customer_lead_id: customerLink(customerLeadId),
+		customer,
+		placed_from,
+		placed_to
+	};
+}
+
+/** The Go query of the orders list. */
 export function orderListParams(
 	f: RecordFilterValues,
 	customerLeadId?: string,
@@ -234,10 +286,7 @@ export function orderListParams(
 ): ListOrdersParams {
 	return clean({
 		status: orderStateSchema.safeParse(f.status).data,
-		customer_lead_id: customerLeadId,
-		customer,
-		placed_from: f.placed_from && DAY.test(f.placed_from) ? f.placed_from : undefined,
-		placed_to: f.placed_to && DAY.test(f.placed_to) ? f.placed_to : undefined
+		...recordParams(f, customerLeadId, customer)
 	});
 }
 
@@ -248,10 +297,7 @@ export function quotationListParams(
 ): ListQuotationsParams {
 	return clean({
 		status: quotationStateSchema.safeParse(f.status).data,
-		customer_lead_id: customerLeadId,
-		customer,
-		placed_from: f.placed_from && DAY.test(f.placed_from) ? f.placed_from : undefined,
-		placed_to: f.placed_to && DAY.test(f.placed_to) ? f.placed_to : undefined
+		...recordParams(f, customerLeadId, customer)
 	});
 }
 
@@ -273,10 +319,14 @@ export interface RecordRowVm {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
+/** A record is named by its customer; Go sends `customer_name: ""` when the lead is gone, so its number names it then. */
+export const recordTitle = (r: Pick<OrderDto, 'customer_name' | 'number_display'>): string =>
+	r.customer_name || r.number_display;
+
 export function orderRow(o: OrderDto): RecordRowVm {
 	return {
 		id: o.id,
-		title: o.customer_name,
+		title: recordTitle(o),
 		sub: o.number_display,
 		stateLabel: ORDER_STATE_LABEL[o.state],
 		stateVariant: ORDER_STATE_VARIANT[o.state],
@@ -288,7 +338,7 @@ export function orderRow(o: OrderDto): RecordRowVm {
 export function quotationRow(q: QuotationDto): RecordRowVm {
 	return {
 		id: q.id,
-		title: q.customer_name,
+		title: recordTitle(q),
 		sub: `${q.number_display} · Revision ${q.revision_number} · ${plural(q.items.length, 'line')}`,
 		stateLabel: QUOTATION_STATE_LABEL[q.state],
 		stateVariant: QUOTATION_STATE_VARIANT[q.state],

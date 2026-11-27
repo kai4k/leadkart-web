@@ -679,6 +679,174 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		// RW2-M24: a record open in the detail pane, for each app of the area
+		const COMMERCE: SignInOpts = {
+			tier: 'tenant-admin',
+			permissions: [
+				'orders.orders.read',
+				'orders.orders.manage',
+				'orders.quotations.read',
+				'orders.quotations.manage',
+				'orders.payments.read',
+				'orders.payments.record',
+				'orders.invoices.read',
+				'crm.leads.read',
+				'dispatch.consignment_notes.read',
+				'dispatch.consignment_notes.manage'
+			]
+		};
+		const RECORD = (n: number) => `00000000-0000-4000-8000-0000000009${String(n).padStart(2, '0')}`;
+		const LINE = {
+			product_id: RECORD(50),
+			sku: 'AMX-500',
+			description: 'Amoxicillin 500 mg capsule',
+			quantity: 10,
+			unit_sale_paise: 12_500,
+			gst_rate_bps: 1200
+		};
+		const ORDER = {
+			id: RECORD(1),
+			tenant_id: TEST_TENANT_ID,
+			number_display: 'SO-0412',
+			approved_quotation_id: RECORD(2),
+			customer_lead_id: RECORD(3),
+			customer_name: 'Gupta Pharma, Indore',
+			state: 'delivered',
+			items: [LINE],
+			subtotal_paise: 125_000,
+			tax_paise: 15_000,
+			grand_total_paise: 140_000,
+			invoice_id: RECORD(4),
+			consignment_note_id: RECORD(5),
+			created_at: '2026-11-24T10:00:00Z'
+		};
+		const QUOTATION = {
+			id: RECORD(2),
+			tenant_id: TEST_TENANT_ID,
+			number_display: 'QT-0935',
+			customer_lead_id: RECORD(3),
+			customer_name: 'Gupta Pharma, Indore',
+			state: 'draft',
+			revision_number: 2,
+			items: [LINE],
+			created_at: '2026-11-24T10:00:00Z'
+		};
+		const NOTE = {
+			id: RECORD(5),
+			tenant_id: TEST_TENANT_ID,
+			order_id: RECORD(1),
+			status: 'dispatched',
+			carrier_name: 'VRL Logistics',
+			docket_number: 'DKT-1',
+			box_count: 4,
+			weight_grams: 18_500,
+			created_at: '2026-11-25T09:30:00Z',
+			created_by_membership_id: RECORD(6)
+		};
+
+		test('orders — an order open beside the list', async ({ page }) => {
+			await signInAsTier(page, COMMERCE);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/orders',
+					status: 200,
+					body: { items: [ORDER], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/orders/orders/${ORDER.id}`, status: 200, body: ORDER },
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${ORDER.id}/payments`,
+					status: 200,
+					body: { payments: [] }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${ORDER.id}/invoice`,
+					status: 200,
+					body: {
+						id: RECORD(4),
+						order_id: ORDER.id,
+						number_display: 'INV-2041',
+						items: [LINE],
+						subtotal_paise: 125_000,
+						tax_paise: 15_000,
+						grand_total_paise: 140_000,
+						issued_at: '2026-11-25T10:00:00Z'
+					}
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${ORDER.id}/credit-notes`,
+					status: 200,
+					body: { credit_notes: [] }
+				}
+			]);
+			await page.goto(`/orders/orders/${ORDER.id}`);
+			await expect(page.getByTestId('order-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('quotations — a quotation open beside the list', async ({ page }) => {
+			await signInAsTier(page, COMMERCE);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/quotations',
+					status: 200,
+					body: { items: [QUOTATION], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/quotations/${QUOTATION.id}`,
+					status: 200,
+					body: QUOTATION
+				}
+			]);
+			await page.goto(`/orders/quotations/${QUOTATION.id}`);
+			await expect(page.getByTestId('quotation-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('dispatch — the list of every note', async ({ page }) => {
+			await signInAsTier(page, COMMERCE);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/dispatch/consignment-notes',
+					status: 200,
+					body: { items: [NOTE], has_more: false }
+				}
+			]);
+			await page.goto('/dispatch');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('dispatch — a note open beside the list', async ({ page }) => {
+			await signInAsTier(page, COMMERCE);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/dispatch/consignment-notes',
+					status: 200,
+					body: { items: [NOTE], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/dispatch/consignment-notes/${NOTE.id}`,
+					status: 200,
+					body: NOTE
+				}
+			]);
+			await page.goto(`/dispatch/${NOTE.id}`);
+			await expect(page.getByTestId('consignment-note-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
 		test('inventory — empty', async ({ page }) => {
 			await signInAsTier(page, TENANT_CRM);
 			await registerMocks([

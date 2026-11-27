@@ -10,7 +10,7 @@
 	import { Badge, Button, ConfirmDialog, DescriptionList, Tabs } from '#lib/components/ui/index.ts';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
-	import { createDialogState } from '#lib/hooks/index.ts';
+	import { createDialogState, useUrlTab } from '#lib/hooks/index.ts';
 	import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
 	import {
 		deactivateProductMutation,
@@ -32,8 +32,12 @@
 	const canStock = $derived(session.canAny(...ACTION.stockManage));
 	const canReadStock = $derived(session.canAny(P.inventoryStockRead, P.inventoryStockManage));
 
-	type Section = 'fefo' | 'all' | 'ledger';
-	let section = $state<Section>('fefo');
+	// Batches and the ledger need stock read (Go: inventory.stock.read|manage); a catalog-only reader (the app's own
+	// access rule) sees the medicine on its facts, and nothing under them is read. The open tab is the URL's (`?tab=`).
+	const SECTIONS = ['fefo', 'all', 'ledger'] as const;
+	type Section = (typeof SECTIONS)[number];
+	const tab = useUrlTab('fefo', SECTIONS);
+	const section = $derived(tab.value as Section);
 	const ledger = productLedger(
 		() => id,
 		() => section === 'ledger' && canReadStock
@@ -90,18 +94,30 @@
 			<DescriptionList cols={3} items={stockFigures(product)} />
 			<DescriptionList items={facts(product)} />
 
-			<Tabs.Root value={section} onValueChange={(v) => (section = v as Section)}>
-				<Tabs.List aria-label="Batches and stock ledger">
-					<Tabs.Trigger value="fefo">Sell first</Tabs.Trigger>
-					<Tabs.Trigger value="all">All batches</Tabs.Trigger>
-					{#if canReadStock}<Tabs.Trigger value="ledger">Ledger</Tabs.Trigger>{/if}
-				</Tabs.List>
-			</Tabs.Root>
-
-			{#if section === 'ledger'}
-				<LedgerTable list={ledger} showBatch caption="Stock ledger of this medicine" />
-			{:else}
-				<BatchesSection {product} mode={section} canManage={canStock} />
+			{#if canReadStock}
+				<Tabs.Root value={section} onValueChange={tab.set}>
+					<Tabs.List aria-label="Batches and stock ledger">
+						<Tabs.Trigger value="fefo">Sell first</Tabs.Trigger>
+						<Tabs.Trigger value="all">All batches</Tabs.Trigger>
+						<Tabs.Trigger value="ledger">Ledger</Tabs.Trigger>
+					</Tabs.List>
+					<!-- every panel exists (each trigger controls one); only the open one renders, so only it is read -->
+					<Tabs.Content value="fefo">
+						{#if section === 'fefo'}
+							<BatchesSection {product} mode="fefo" canManage={canStock} />
+						{/if}
+					</Tabs.Content>
+					<Tabs.Content value="all">
+						{#if section === 'all'}
+							<BatchesSection {product} mode="all" canManage={canStock} />
+						{/if}
+					</Tabs.Content>
+					<Tabs.Content value="ledger">
+						{#if section === 'ledger'}
+							<LedgerTable list={ledger} showBatch caption="Stock ledger of this medicine" />
+						{/if}
+					</Tabs.Content>
+				</Tabs.Root>
 			{/if}
 		</DetailPane>
 

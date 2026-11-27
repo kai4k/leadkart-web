@@ -9,7 +9,7 @@
 	import { paiseToRupees } from '#lib/utils/money.ts';
 	import { createProductFieldRefs } from '../product-field-refs.svelte';
 	import { updateProductMutation } from '../queries';
-	import { updateProductFormSchema, type Product } from '../schemas';
+	import { updateProductFormSchema, withScheduleMode, type Product } from '../schemas';
 	import { updateProductBody } from '../view-models';
 	import { productFields } from './ProductFields.svelte';
 
@@ -27,7 +27,7 @@
 	size="lg"
 	title="Edit {product.name}"
 	submitLabel="Save"
-	schema={updateProductFormSchema}
+	schema={withScheduleMode(updateProductFormSchema, lists.refs.schedule?.mode)}
 	initial={() => ({
 		name: product.name,
 		gst_rate_id: product.gst_rate_id ?? '',

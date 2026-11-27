@@ -37,17 +37,6 @@ export function getConsignmentNote(id: string, signal?: AbortSignal): Promise<Co
 	return api.get(`/v1/dispatch/consignment-notes/${seg(id)}`, consignmentNoteSchema, { signal });
 }
 
-/** The note of one order (404 `consignment_note_not_found` while the order is not packed, or is out of scope). */
-export function getConsignmentNoteOfOrder(
-	orderId: string,
-	signal?: AbortSignal
-): Promise<ConsignmentNote> {
-	return api.get('/v1/dispatch/consignment-notes', consignmentNoteSchema, {
-		query: { order_id: orderId },
-		signal
-	});
-}
-
 /** `pending` -> `dispatched`: captures the docket and, in one transaction, deducts the order's stock (ADR 0072). */
 export function markDispatched(id: string, docketNumber: string): Promise<ConsignmentNote | null> {
 	return api.postResource(
@@ -66,7 +55,7 @@ export function markInTransit(id: string): Promise<ConsignmentNote | null> {
 	);
 }
 
-/** `in_transit` -> `delivered` (terminal; the order completes). */
+/** `in_transit` -> `delivered` (terminal; Go moves the order to `delivered`, and completing it is the Orders step). */
 export function markDelivered(id: string): Promise<ConsignmentNote | null> {
 	return api.postResource(
 		`/v1/dispatch/consignment-notes/${seg(id)}/delivered`,

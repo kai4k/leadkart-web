@@ -1,6 +1,7 @@
 /**
  * Pure view-model helpers for permission requests.
  */
+import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
 import type { PermissionRequestDto, PermissionRequestState } from './schemas';
 
@@ -20,20 +21,35 @@ export type PermissionRequestBox = keyof typeof PERMISSION_REQUEST_BOXES;
 
 export interface PermissionRequestRowVm {
 	id: string;
+	/** what the permission allows */
+	title: string;
+	/** the permission's key */
 	permission: string;
-	reason: string;
-	duration: string;
+	/** why it was asked for */
+	sub: string;
+	/** who asked (in the approver's box) and for how long */
+	meta: string;
 	stateLabel: string;
-	stateVariant: 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'brand';
+	stateVariant: BadgeVariant;
 }
 
-export function permissionRequestRow(req: PermissionRequestDto): PermissionRequestRowVm {
+/**
+ * One row of a box. `label` is what the permission allows (the roles catalogue's line, `permissionDescription`);
+ * `requester` is the name of who asked (the approver's box), absent in the caller's own box.
+ */
+export function permissionRequestRow(
+	req: PermissionRequestDto,
+	label: string,
+	requester?: string
+): PermissionRequestRowVm {
 	const state = permissionRequestState(req.state);
+	const duration = daysOrIndefinite(req.duration_days);
 	return {
 		id: req.id,
+		title: label,
 		permission: req.permission,
-		reason: req.reason,
-		duration: daysOrIndefinite(req.duration_days),
+		sub: req.reason,
+		meta: requester ? `${requester} · ${duration}` : duration,
 		stateLabel: state.label,
 		stateVariant: state.variant
 	};
