@@ -139,6 +139,11 @@
 							</li>
 						{/each}
 					</ul>
+					{#if tenantsQuery.data?.truncated && memberships.some((m) => !tenantsById.has(m.tenant_id))}
+						<p class="text-muted-foreground text-meta" role="status">
+							Some companies could not be named: the list of companies was cut short.
+						</p>
+					{/if}
 				{/if}
 			</section>
 

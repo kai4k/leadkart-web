@@ -42,6 +42,19 @@ describe("the directory search is Go's (C3-2)", () => {
 		const url = new URL(fetchMock.mock.calls[0]![0] as string, 'http://x');
 		expect(url.searchParams.get('q')).toBe('meera');
 	});
+
+	it("carries the first page's status counts as its meta: the chips need no second read (RW3-M3, RW4-M1)", async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockResolvedValue(
+					json({ users: [], has_more: false, status_counts: { active: 40, inactive: 3 } })
+				)
+		);
+		const page = await listUsersPage({ page_size: 50 }, undefined, 'active', { q: 'meera' });
+		expect(page.meta).toEqual({ active: 40, inactive: 3 });
+	});
 });
 
 describe('createUser: Go answers the DTO, an id, or nothing (204), by what the caller may read', () => {

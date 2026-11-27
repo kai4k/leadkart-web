@@ -12,7 +12,7 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
-import type { RoleDto, RoleStatus, UpdateRoleRequest } from './types';
+import type { ListRolesResponse, RoleDto, RoleStatus, UpdateRoleRequest } from './types';
 
 const rolesKeys = {
 	all: queryRoots.roles,
@@ -31,18 +31,24 @@ export function rolesListQuery() {
 /**
  * The roles of one status, read as the list pane reads a list. Go answers the whole collection (a company holds a
  * few dozen roles), so it is ONE page that says it is the last; the pane, its states and its footer are the same
- * the day Go pages it. Under `list()`, so a role changing status re-reads every listing. The chips' counts are
- * `rolesListQuery().data.status_counts` (Go sends them whatever the status), the one read every picker shares.
+ * the day Go pages it. Under `list()`, so a role changing status re-reads every listing. The chips' counts are its
+ * `meta` (Go sends them whatever the status): the screen reads the roles once.
  */
-export function rolesList(getStatus: () => RoleStatus): InfiniteList<RoleDto> {
-	return createInfiniteList<RoleDto>({
+export function rolesList(getStatus: () => RoleStatus): InfiniteList<RoleDto, RoleStatusCounts> {
+	return createInfiniteList<RoleDto, RoleStatusCounts>({
 		queryKey: () => [...rolesKeys.list(), 'pages', getStatus()] as const,
-		queryFn: async ({ signal }) => ({
-			items: (await api.listRoles({ status: getStatus() }, signal)).roles,
-			has_more: false
-		})
+		queryFn: async ({ signal }) => {
+			const read = await api.listRoles({ status: getStatus() }, signal);
+			return {
+				items: read.roles,
+				has_more: false,
+				...(read.status_counts ? { meta: read.status_counts } : {})
+			};
+		}
 	});
 }
+
+type RoleStatusCounts = NonNullable<ListRolesResponse['status_counts']>;
 
 export function roleDetailQuery(getRoleId: () => string) {
 	return createQuery(() => {

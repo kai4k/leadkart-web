@@ -19,7 +19,7 @@
 		type ListSearch
 	} from '#lib/hooks/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import { rolesList, rolesListQuery } from '../queries';
+	import { rolesList } from '../queries';
 	import { createRolePermissions } from '../role-permissions.svelte.ts';
 	import {
 		matchesRoleSearch,
@@ -40,16 +40,15 @@
 	const may = createRolePermissions();
 
 	const status = $derived(roleStatusOf(filters.filters.status));
+	// Go sends the counts with every listing, whatever its status: the chips read the list's own (one read)
 	const roles = rolesList(() => status);
-	// Go sends the counts with every listing, whatever its status: the one read every picker shares
-	const counts = rolesListQuery();
 
 	const text = $derived(search.value.trim().slice(0, ROLE_SEARCH_MAX));
 	const shown = narrowList(roles, () => (text ? (r) => matchesRoleSearch(r, text) : null));
 
 	const statusOptions = $derived([
-		{ value: 'active', label: 'Active', count: counts.data?.status_counts?.active },
-		{ value: 'inactive', label: 'Inactive', count: counts.data?.status_counts?.inactive }
+		{ value: 'active', label: 'Active', count: roles.meta?.active },
+		{ value: 'inactive', label: 'Inactive', count: roles.meta?.inactive }
 	]);
 	/** The chip that is on is Active or Inactive; none on is All. */
 	const setStatus = (value: string | null) =>

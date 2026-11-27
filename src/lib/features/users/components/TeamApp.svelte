@@ -27,7 +27,7 @@
 	import type { Snippet } from 'svelte';
 	import type { MemberHandover } from '../types';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import { leaverReportsQuery, membersList, userStatusCountsQuery } from '../queries';
+	import { leaverReportsQuery, membersList } from '../queries';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import { reportsToInactiveManagerIn, stuckIdsOf } from '../view-models-lifecycle';
 	import {
@@ -69,7 +69,6 @@
 		status: params.status,
 		filters: { ...params.filters, q: serverSearchText(text) }
 	}));
-	const counts = userStatusCountsQuery();
 	const rolesQuery = rolesListQuery();
 	const roles = $derived(rolesQuery.data?.roles ?? []);
 	// who still reports to a leaver (Go's `manager=inactive`): the "Manager left" flag on a row
@@ -83,8 +82,9 @@
 	);
 
 	const statusOptions = $derived([
-		{ value: 'active', label: 'Active', count: counts.data?.active },
-		{ value: 'inactive', label: 'Inactive', count: counts.data?.inactive }
+		// the counts ride the list's first page (the whole company's, whatever the filters): one read for the screen
+		{ value: 'active', label: 'Active', count: members.meta?.active },
+		{ value: 'inactive', label: 'Inactive', count: members.meta?.inactive }
 	]);
 
 	const lineOptions = [

@@ -56,7 +56,7 @@ async function readUsersPage(
 	status: UserStatusFilter,
 	signal?: AbortSignal,
 	filters: UserFilters = {}
-): Promise<{ page: Page<UserDto>; counts?: UserStatusCounts }> {
+): Promise<{ page: Page<UserDto, UserStatusCounts>; counts?: UserStatusCounts }> {
 	const envelope = await api.get('/v1/users', listUsersResponseSchema, {
 		query: {
 			...cursorQuery(p),
@@ -76,18 +76,15 @@ async function readUsersPage(
 	};
 }
 
+/** One page of the directory; the first carries the whole company's status counts (whatever the filters) as `meta`. */
 export async function listUsersPage(
 	p: CursorParams,
 	signal?: AbortSignal,
 	status: UserStatusFilter = 'active',
 	filters: UserFilters = {}
-): Promise<Page<UserDto>> {
-	return (await readUsersPage(p, status, signal, filters)).page;
-}
-
-/** The whole company's active / inactive counts: the first page of the directory, cut to one row. */
-export async function getUserStatusCounts(signal?: AbortSignal): Promise<UserStatusCounts | null> {
-	return (await readUsersPage({ page_size: 1 }, 'active', signal)).counts ?? null;
+): Promise<Page<UserDto, UserStatusCounts>> {
+	const { page, counts } = await readUsersPage(p, status, signal, filters);
+	return counts ? { ...page, meta: counts } : page;
 }
 
 /**

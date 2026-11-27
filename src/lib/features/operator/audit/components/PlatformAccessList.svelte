@@ -26,6 +26,10 @@
 	const tenantName = $derived(
 		new Map((tenants.data?.tenants ?? []).map((t) => [t.id, t.display_name]))
 	);
+	// a company the directory does not list is said, never shown as its id
+	const companyOf = (r: PlatformAccessDto) => tenantName.get(r.tenant_id) ?? 'Unknown company';
+	// Go names the operator (C4-2); the id is the fallback, in a chip, only when no name came
+	const operatorOf = (r: PlatformAccessDto) => r.operator_name || r.operator_person_id;
 	const tenantOptions = $derived<SelectOption[]>(
 		(tenants.data?.tenants ?? []).map((t) => ({ value: t.id, label: t.display_name }))
 	);
@@ -40,13 +44,13 @@
 		{
 			id: 'tenant',
 			header: 'Company',
-			accessor: (r) => tenantName.get(r.tenant_id) ?? r.tenant_id,
+			accessor: companyOf,
 			cell: tenantCell
 		},
 		{
 			id: 'operator',
 			header: 'Operator',
-			accessor: (r) => r.operator_person_id,
+			accessor: operatorOf,
 			cell: operatorCell
 		},
 		{ id: 'reason', header: 'Reason', accessor: (r) => r.reason, class: 'max-w-xl truncate' },
@@ -63,11 +67,15 @@
 </script>
 
 {#snippet tenantCell(row: PlatformAccessDto)}
-	{tenantName.get(row.tenant_id) ?? row.tenant_id}
+	{companyOf(row)}
 {/snippet}
 
 {#snippet operatorCell(row: PlatformAccessDto)}
-	<IdChip value={row.operator_person_id} label="operator ID" />
+	{#if row.operator_name}
+		{row.operator_name}
+	{:else}
+		<IdChip value={row.operator_person_id} label="operator ID" />
+	{/if}
 {/snippet}
 
 {#snippet kindCell(row: PlatformAccessDto)}
@@ -91,6 +99,11 @@
 {/snippet}
 
 {#snippet chips()}
+	{#if tenants.data?.truncated}
+		<p class="text-muted-foreground text-meta" role="status">
+			Some companies could not be named: the list of companies was cut short.
+		</p>
+	{/if}
 	<div class="cluster">
 		<Select
 			label="Company"

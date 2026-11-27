@@ -95,26 +95,15 @@ export function usersListQuery(
 }
 
 /**
- * The company's active / inactive member counts for the status chips: one row of the directory, whatever
- * the list shows. `null` when Go did not send them. Under `list()`, so a status change re-reads it.
- */
-export function userStatusCountsQuery() {
-	return createQuery(() => ({
-		queryKey: [...usersKeys.list(), 'counts'] as const,
-		queryFn: ({ signal }) => api.getUserStatusCounts(signal),
-		staleTime: 30_000
-	}));
-}
-
-/**
  * The members the Team list shows, keyset-paged (Go's `status`, `reports_to`, `manager`, `role`), loaded a page at a
  * time as the list scrolls. `getParams` is read reactively: another filter is another list. Under `list(status)`,
- * so one invalidation of `list()` re-reads it with the rest.
+ * so one invalidation of `list()` re-reads it with the rest. The status chips' counts are its `meta` (the whole
+ * company's, on every first page): no read of their own.
  */
 export function membersList(
 	getParams: () => { status: UserStatusFilter; filters: UserFilters }
-): InfiniteList<UserDto> {
-	return createInfiniteList<UserDto>({
+): InfiniteList<UserDto, api.UserStatusCounts> {
+	return createInfiniteList<UserDto, api.UserStatusCounts>({
 		queryKey: () => {
 			const { status, filters } = getParams();
 			return [...usersKeys.list(status), 'pages', filters] as const;

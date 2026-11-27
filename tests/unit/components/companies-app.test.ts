@@ -14,9 +14,12 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('#lib/features/operator/tenants/queries.ts', () => ({
-	companyStatusCountsQuery: () => ({ data: h.counts }),
+	// the chips read the list's first page: there is no counts query to ask (RW4-M1)
 	companiesList: (getParams: () => { status?: string; q?: string }) => ({
 		query: {},
+		get meta() {
+			return h.counts;
+		},
 		sentinelRef: null,
 		rootRef: null,
 		get items() {

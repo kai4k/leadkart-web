@@ -17,6 +17,8 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 		h.asked.push(getParams());
 		return {
 			query: {},
+			// the chips' counts ride the list's first page: there is no counts query (RW3-M3)
+			meta: { active: 3, inactive: 1 },
 			sentinelRef: null,
 			rootRef: null,
 			get items() {
@@ -34,7 +36,6 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 			truncated: false
 		};
 	},
-	userStatusCountsQuery: () => ({ data: { active: 3, inactive: 1 } }),
 	leaverReportsQuery: () => ({ data: h.stuck }),
 	memberNamesQuery: () => ({ data: new Map() })
 }));

@@ -22,7 +22,7 @@
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/scope/index.ts';
 	import { ImpersonateModal } from '../../impersonation';
-	import { companiesList, companyStatusCountsQuery } from '../queries';
+	import { companiesList } from '../queries';
 	import type { TenantDto } from '../types';
 	import {
 		COMPANY_SEARCH_MAX,
@@ -52,12 +52,12 @@
 		status: status ?? undefined,
 		q: serverSearchText(text)
 	}));
-	const counts = companyStatusCountsQuery();
 	const statusOptions = $derived(
 		COMPANY_STATUSES.map((s: CompanyStatus) => ({
 			value: s,
 			label: tenantStatus(s).label,
-			count: counts.data?.[s]
+			// the counts ride the list's first page (whatever the filters): one read for the screen
+			count: companies.meta?.[s]
 		}))
 	);
 

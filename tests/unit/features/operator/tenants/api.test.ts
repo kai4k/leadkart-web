@@ -1,5 +1,6 @@
 import { SchemaError } from '#lib/api/errors.ts';
 import { getListErrorMessage } from '#lib/api/error-messages.ts';
+import { MAX_PAGE_SIZE } from '#lib/api/pagination.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	activateTenant,
@@ -77,8 +78,13 @@ describe('the company list asks Go for status, search and counts (C3-3)', () => 
 			q: 'sun',
 			cursor: 'c2'
 		});
-		expect(out.page).toEqual({ items: [], has_more: true, next_cursor: 'c3' });
-		expect(out.counts).toEqual({ active: 4, suspended: 1, pending: 2 });
+		// the counts ride the page as its meta: the list pane reads its chips from the list it holds (RW4-M1)
+		expect(out).toEqual({
+			items: [],
+			has_more: true,
+			next_cursor: 'c3',
+			meta: { active: 4, suspended: 1, pending: 2 }
+		});
 	});
 
 	it('asks for nothing it was not given', async () => {
@@ -86,7 +92,25 @@ describe('the company list asks Go for status, search and counts (C3-3)', () => 
 		vi.stubGlobal('fetch', fetchMock);
 		const out = await listTenantsPage({});
 		expect(new URL(fetchMock.mock.calls[0]![0] as string, 'http://x').search).toBe('');
-		expect(out.counts).toBeUndefined();
+		expect(out.meta).toBeUndefined();
+	});
+
+	it('the every-company lookup reads the biggest pages Go serves and says when it stopped short (RW4-M2)', async () => {
+		// Go repeats its cursor: the read stops there and says the list is short
+		const fetchMock = vi.fn().mockImplementation(() =>
+			Promise.resolve(
+				new Response(JSON.stringify({ tenants: [], has_more: true, next_cursor: 'same' }), {
+					status: 200,
+					headers: { 'content-type': 'application/json' }
+				})
+			)
+		);
+		vi.stubGlobal('fetch', fetchMock);
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const all = await listTenants();
+		const url = new URL(fetchMock.mock.calls[0]![0] as string, 'http://x');
+		expect(url.searchParams.get('page_size')).toBe(String(MAX_PAGE_SIZE));
+		expect(all.truncated).toBe(true);
 	});
 });
 

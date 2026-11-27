@@ -31,16 +31,20 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 	}),
 	liftGlobalSuspensionMutation: () => ({ isPending: false, mutate: vi.fn() })
 }));
-vi.mock('#lib/features/operator/tenants/index.ts', () => ({
-	tenantsListQuery: () => ({
-		data: { tenants: [{ id: U(500), slug: 'sunrise', display_name: 'Sunrise Pharma' }] }
-	})
+const tenants = vi.hoisted(() => () => ({
+	data: {
+		tenants: [
+			{
+				id: '00000000-0000-4000-8000-000000000500',
+				slug: 'sunrise',
+				display_name: 'Sunrise Pharma'
+			}
+		],
+		truncated: true
+	}
 }));
-vi.mock('#lib/features/operator/tenants', () => ({
-	tenantsListQuery: () => ({
-		data: { tenants: [{ id: U(500), slug: 'sunrise', display_name: 'Sunrise Pharma' }] }
-	})
-}));
+vi.mock('#lib/features/operator/tenants/index.ts', () => ({ tenantsListQuery: tenants }));
+vi.mock('#lib/features/operator/tenants', () => ({ tenantsListQuery: tenants }));
 vi.mock('#lib/features/operator/scope/index.ts', async () => ({
 	createEnterScope: () => ({ entering: null, start: () => true, dialog: { open: false } }),
 	EnterScopeDialog: (await import('../stubs/Empty.svelte')).default
@@ -87,5 +91,9 @@ describe('PersonDetail memberships', () => {
 		);
 		expect(titles).toEqual(['Sunrise Pharma', 'Unknown company']);
 		expect(document.body.textContent).not.toContain(U(999));
+	});
+
+	it('says the company list was cut short when it was and a company is unnamed (RW4-M2)', () => {
+		expect(document.body.textContent).toContain('Some companies could not be named');
 	});
 });

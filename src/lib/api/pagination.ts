@@ -8,12 +8,17 @@ export interface CursorParams {
 	page_size?: number;
 }
 /** THE page shape (also what `createInfiniteList` pages are). */
-export interface Page<T> {
+export interface Page<T, M = unknown> {
 	items: T[];
 	has_more: boolean;
 	next_cursor?: string;
 	/** A search Go gave up on at its time limit: the items are not the whole answer (never read "none" from it). */
 	partial?: boolean;
+	/**
+	 * What Go sends beside the items on a listing's first page (the `status_counts` of the status chips): read from
+	 * the list a pane already holds (`InfiniteList.meta`), never by a second request.
+	 */
+	meta?: M;
 }
 
 /** A cursor is what Go made: URL-safe base64 without padding (common/pagination). Nothing else is ever sent. */
@@ -34,10 +39,10 @@ export function cursorQuery(p: CursorParams = {}): QueryParams {
 		page_size: clamped
 	};
 }
-export function toPage<K extends string, T>(
+export function toPage<K extends string, T, M = unknown>(
 	envelope: { [P in K]: T[] } & { has_more: boolean; next_cursor?: string },
 	key: K
-): Page<T> {
+): Page<T, M> {
 	return {
 		items: envelope[key],
 		has_more: envelope.has_more,

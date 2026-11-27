@@ -8,6 +8,7 @@ function fakeList(
 ): InfiniteList<string> {
 	return {
 		query: {} as InfiniteList<string>['query'],
+		meta: { active: 2 },
 		sentinelRef: null,
 		rootRef: null,
 		items,
@@ -28,6 +29,10 @@ describe('narrowList', () => {
 		);
 		expect(narrowed.items).toEqual(['Meera', 'Mohan']);
 		expect(narrowed.state).toBe('ready');
+	});
+
+	it("keeps the list's first-page meta (the chips' counts are the list's, not the rows')", () => {
+		expect(narrowList(fakeList(['a']), () => () => false).meta).toEqual({ active: 2 });
 	});
 
 	it('no test shows every row', () => {

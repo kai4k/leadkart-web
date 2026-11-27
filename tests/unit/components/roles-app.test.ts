@@ -16,6 +16,8 @@ vi.mock('#lib/features/roles/queries.ts', () => ({
 		h.asked.push(getStatus());
 		return {
 			query: {},
+			// the chips read the list's own first page: the active roles are not read twice (RW3-M3)
+			meta: { active: 4, inactive: 2 },
 			sentinelRef: null,
 			rootRef: null,
 			get items() {
@@ -30,8 +32,7 @@ vi.mock('#lib/features/roles/queries.ts', () => ({
 			hasNextPage: false,
 			truncated: false
 		};
-	},
-	rolesListQuery: () => ({ data: { roles: [], status_counts: { active: 4, inactive: 2 } } })
+	}
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
 	const { ACTION } = await import('#lib/features/auth/permissions.ts');
