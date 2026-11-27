@@ -1,0 +1,200 @@
+/**
+ * The Companies app: the companies Go lists, narrowed by status and by the text typed; a picked company opens
+ * beside the list (page state, never the URL) with the entry as its one primary action.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+const h = vi.hoisted(() => ({
+	items: [] as unknown[],
+	held: [] as string[],
+	started: [] as unknown[]
+}));
+
+vi.mock('#lib/features/operator/tenants/queries.ts', () => ({
+	companiesList: () => ({
+		query: {},
+		sentinelRef: null,
+		rootRef: null,
+		get items() {
+			return h.items;
+		},
+		get state() {
+			return h.items.length === 0 ? 'empty' : 'ready';
+		},
+		error: null,
+		isFetching: false,
+		isFetchingNextPage: false,
+		hasNextPage: false,
+		truncated: false
+	})
+}));
+vi.mock('#lib/features/auth/index.ts', async () => {
+	const { P } = await import('#lib/features/auth/permissions.ts');
+	return {
+		P,
+		session: {
+			can: (p: string) => h.held.includes(p),
+			capabilities: { tenant_slug: 'platform' }
+		}
+	};
+});
+vi.mock('#lib/features/operator/scope/index.ts', async () => ({
+	createEnterScope: () => ({
+		dialog: { open: false },
+		entering: null,
+		start: (...args: unknown[]) => {
+			h.started.push(args);
+			return true;
+		}
+	}),
+	EnterScopeDialog: (await import('../stubs/Empty.svelte')).default
+}));
+vi.mock('#lib/features/operator/tenants/components/CreateTenantDrawer.svelte', async () => ({
+	default: (await import('../stubs/Empty.svelte')).default
+}));
+vi.mock('#lib/features/operator/impersonation/index.ts', async () => ({
+	ImpersonateModal: (await import('../stubs/Empty.svelte')).default,
+	impersonation: { active: null, status: 'idle' }
+}));
+vi.mock('#lib/features/operator/impersonation', async () => ({
+	ImpersonateModal: (await import('../stubs/Empty.svelte')).default,
+	impersonation: { active: null, status: 'idle' }
+}));
+const nav = vi.hoisted(() => ({ page: undefined as unknown as { url: URL } }));
+vi.mock('$app/state', async () => {
+	const { createReactiveUrlPage } = await import('../helpers/reactive-page.svelte.ts');
+	nav.page = createReactiveUrlPage(new URL('http://localhost/operator/tenants'));
+	return { page: nav.page };
+});
+vi.mock('$app/navigation', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	goto: vi.fn((to: string) => {
+		nav.page.url = new URL(to, 'http://localhost');
+		return Promise.resolve();
+	})
+}));
+
+import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
+import { P } from '#lib/features/auth/permissions.ts';
+import CompaniesApp from '#lib/features/operator/tenants/components/CompaniesApp.svelte';
+
+const company = (slug: string, name: string, status: string, legal = `${name} Pvt Ltd`) => ({
+	id: `00000000-0000-4000-8000-${String(slug.length).padStart(12, '0')}`,
+	slug,
+	display_name: name,
+	legal_name: legal,
+	status,
+	created_at: '2026-10-01T09:00:00Z'
+});
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+let search = createListSearch();
+
+function open(query = '') {
+	if (component) unmount(component);
+	nav.page.url = new URL(`http://localhost/operator/tenants${query}`);
+	search = createListSearch();
+	component = mount(CompaniesApp, { target, props: { search } });
+	flushSync();
+}
+const names = () =>
+	[...document.querySelectorAll('[data-slot="list-row"] [data-part="title"]')].map((e) =>
+		e.textContent?.trim()
+	);
+const row = (name: string) =>
+	[...document.querySelectorAll<HTMLElement>('[data-slot="list-row"] button')].find((b) =>
+		b.textContent?.includes(name)
+	)!;
+
+beforeEach(() => {
+	h.items = [
+		company('platform', 'LeadKart Platform', 'active'),
+		company('sunrise', 'Sunrise Pharma', 'active', 'Sunrise Pharmaceuticals Pvt Ltd'),
+		company('ganga', 'Ganga Remedies', 'suspended')
+	];
+	h.held = [];
+	h.started = [];
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target.remove();
+	document.body.innerHTML = '';
+});
+
+describe('CompaniesApp', () => {
+	it('lists the companies with their lifecycle status; the platform company is marked', () => {
+		open();
+		expect(names()).toEqual(['LeadKart Platform', 'Sunrise Pharma', 'Ganga Remedies']);
+		expect(row('LeadKart Platform').textContent).toContain('Platform');
+		expect(row('Ganga Remedies').textContent).toContain('Suspended');
+	});
+
+	it('shows the counts of each status on the chips', () => {
+		open();
+		const chips = [
+			...document.querySelectorAll(
+				'[role="group"][aria-label="Filter companies by lifecycle status"] button'
+			)
+		].map((b) => b.textContent?.replace(/\s+/g, ' ').trim());
+		expect(chips).toEqual(['All', 'Active 2', 'Suspended 1', 'Pending 0']);
+	});
+
+	it('a status in the URL narrows the list; a bogus one is the whole list', () => {
+		open('?status=suspended');
+		expect(names()).toEqual(['Ganga Remedies']);
+		open('?status=bogus');
+		expect(names()).toHaveLength(3);
+	});
+
+	it('the search narrows by slug, name and legal name', () => {
+		open();
+		search.value = 'pharmaceuticals';
+		flushSync();
+		expect(names()).toEqual(['Sunrise Pharma']);
+	});
+
+	it('a picked company opens beside the list and the URL never names it', () => {
+		open();
+		expect(document.querySelector('[data-testid="company-detail"]')).toBeNull();
+		row('Sunrise Pharma').click();
+		flushSync();
+		expect(document.querySelector('[data-testid="company-detail"]')).not.toBeNull();
+		expect(nav.page.url.search).toBe('');
+		expect(nav.page.url.pathname).toBe('/operator/tenants');
+	});
+
+	it('"Open company" is the entry: it asks the scope entry for that company', () => {
+		open();
+		row('Sunrise Pharma').click();
+		flushSync();
+		const openBtn = [...document.querySelectorAll('button')].find(
+			(b) => b.textContent?.trim() === 'Open company'
+		)!;
+		openBtn.click();
+		expect(h.started).toHaveLength(1);
+		expect((h.started[0] as [{ slug: string }])[0].slug).toBe('sunrise');
+	});
+
+	it('offers the lifecycle only to a caller who may suspend or activate, never for the platform company', () => {
+		h.held = [P.identityTenantsSuspend];
+		open();
+		row('Sunrise Pharma').click();
+		flushSync();
+		expect(document.body.textContent).toContain('Manage lifecycle');
+		row('LeadKart Platform').click();
+		flushSync();
+		expect(document.body.textContent).not.toContain('Manage lifecycle');
+	});
+
+	it('offers Register tenant only to a caller who may create one', () => {
+		open();
+		expect(document.body.textContent).not.toContain('Register tenant');
+		h.held = [P.platformTenantsCreate];
+		open();
+		expect(document.body.textContent).toContain('Register tenant');
+	});
+});

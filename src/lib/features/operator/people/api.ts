@@ -1,5 +1,5 @@
 import { seg } from '#lib/utils/path-segment.ts';
-import { api, apiLegacy, parseResponse } from '#lib/api/client.ts';
+import { api } from '#lib/api/client.ts';
 import { omniSearch, type SearchPersonHit } from '#lib/features/search/index.ts';
 import { personDtoSchema, listPersonMembershipsResponseSchema } from './schemas';
 import type { PersonDto, ListPersonMembershipsResponse, GlobalSuspendRequest } from './types';
@@ -33,18 +33,21 @@ export async function searchPersons(q: string, signal?: AbortSignal): Promise<Pe
 }
 
 /** Read a Person by ID — operator-scoped (platform.users.view). */
-export async function getPerson(personId: string): Promise<PersonDto> {
-	const raw = await apiLegacy.get<unknown>(`/v1/platform/persons/${seg(personId)}`);
-	return parseResponse(personDtoSchema, raw);
+export function getPerson(personId: string, signal?: AbortSignal): Promise<PersonDto> {
+	return api.get(`/v1/platform/persons/${seg(personId)}`, personDtoSchema, { signal });
 }
 
 /** List all Memberships (across tenants) for a Person — operator-scoped
  *  (platform.users.view). Returns the raw `{ memberships }` envelope. */
-export async function listPersonMemberships(
-	personId: string
+export function listPersonMemberships(
+	personId: string,
+	signal?: AbortSignal
 ): Promise<ListPersonMembershipsResponse> {
-	const raw = await apiLegacy.get<unknown>(`/v1/platform/persons/${seg(personId)}/memberships`);
-	return parseResponse(listPersonMembershipsResponseSchema, raw);
+	return api.get(
+		`/v1/platform/persons/${seg(personId)}/memberships`,
+		listPersonMembershipsResponseSchema,
+		{ signal }
+	);
 }
 
 /** Globally suspend a Person across ALL tenants — operator-scoped

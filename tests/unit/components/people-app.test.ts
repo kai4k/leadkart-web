@@ -1,0 +1,134 @@
+/**
+ * The People app (LeadKart staff): people are found by a search (Go has no "list everyone" route), the rows say
+ * who they are, a search that timed out never claims nobody matches, and the person opens beside the list.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+const h = vi.hoisted(() => ({
+	items: [] as unknown[],
+	partial: false,
+	asked: [] as string[]
+}));
+
+vi.mock('#lib/features/operator/people/queries.ts', () => ({
+	PERSON_SEARCH_MIN: 2,
+	personsList: (getQuery: () => string) => ({
+		get query() {
+			return { data: { pages: [{ items: h.items, has_more: false, partial: h.partial }] } };
+		},
+		sentinelRef: null,
+		rootRef: null,
+		get items() {
+			h.asked.push(getQuery());
+			return getQuery().length >= 2 ? h.items : [];
+		},
+		get state() {
+			return getQuery().length >= 2 && h.items.length > 0 ? 'ready' : 'empty';
+		},
+		error: null,
+		isFetching: false,
+		isFetchingNextPage: false,
+		hasNextPage: false,
+		truncated: false
+	})
+}));
+vi.mock('#lib/features/operator/people/components/PersonDetail.svelte', async () => ({
+	default: (await import('../stubs/Empty.svelte')).default
+}));
+const nav = vi.hoisted(() => ({ page: undefined as unknown as { url: URL } }));
+vi.mock('$app/state', async () => {
+	const { createReactiveUrlPage } = await import('../helpers/reactive-page.svelte.ts');
+	nav.page = createReactiveUrlPage(new URL('http://localhost/operator/persons'));
+	return { page: nav.page };
+});
+vi.mock('$app/navigation', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	goto: vi.fn()
+}));
+
+import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
+import PeopleApp from '#lib/features/operator/people/components/PeopleApp.svelte';
+
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const hit = (n: number) => ({
+	id: U(n),
+	email: `person${n}@sunrisepharma.in`,
+	first_name: ['Meera', 'Ravi', 'Kiran'][n % 3],
+	last_name: ['Iyer', 'Sharma', 'Rao'][n % 3],
+	created_at: '2026-01-01T00:00:00Z'
+});
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+let search = createListSearch();
+
+function open(props: { id?: string } = {}, typed = '') {
+	if (component) unmount(component);
+	search = createListSearch();
+	search.value = typed;
+	component = mount(PeopleApp, { target, props: { search, ...props } });
+	flushSync();
+}
+
+beforeEach(() => {
+	h.items = [hit(0), hit(1), hit(2)];
+	h.partial = false;
+	h.asked = [];
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target.remove();
+	document.body.innerHTML = '';
+});
+
+const rowTitles = () =>
+	[...document.querySelectorAll('[data-slot="list-row"] [data-part="title"]')].map((e) =>
+		e.textContent?.trim()
+	);
+
+describe('PeopleApp', () => {
+	it('asks nothing until there is a search: it says to search', () => {
+		open();
+		expect(rowTitles()).toEqual([]);
+		expect(document.body.textContent).toContain('Search for a person');
+	});
+
+	it('lists the people found, named, with their email', () => {
+		open({}, 'sunrise');
+		expect(rowTitles()).toEqual(['Meera Iyer', 'Ravi Sharma', 'Kiran Rao']);
+		expect(document.querySelector('[data-slot="list-row"]')?.textContent).toContain(
+			'person0@sunrisepharma.in'
+		);
+	});
+
+	it('a row is a link into the People app (a person opens beside the list)', () => {
+		open({}, 'sunrise');
+		const link = document.querySelector<HTMLAnchorElement>('[data-slot="list-row"] a');
+		expect(link?.getAttribute('href')).toContain('operator/persons');
+	});
+
+	it('marks the open person', () => {
+		open({ id: U(1) }, 'sunrise');
+		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Ravi Sharma');
+	});
+
+	it('a search that found no one says so; one that timed out never does', () => {
+		h.items = [];
+		open({}, 'zzz');
+		expect(document.body.textContent).toContain('No one matches');
+		h.partial = true;
+		open({}, 'zzz');
+		expect(document.body.textContent).not.toContain('No one matches');
+		expect(document.body.textContent).toContain('The search took too long');
+	});
+
+	it('a search that timed out warns above the people it did find', () => {
+		h.partial = true;
+		open({}, 'sunrise');
+		expect(rowTitles()).toHaveLength(3);
+		expect(document.body.textContent).toContain('The search took too long');
+	});
+});

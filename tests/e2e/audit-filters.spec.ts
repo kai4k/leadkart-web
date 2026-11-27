@@ -74,4 +74,37 @@ test.describe('Company activity filters', () => {
 		// the unfiltered first read named no actor
 		expect(asked[0]!.query).not.toContain('actor=');
 	});
+
+	test('the feed pages by Go’s cursor: Load more reads the next page and the end is said', async ({
+		page
+	}) => {
+		await enterAcme(page, {}, 1280);
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/tenants/${ACME.id}/audit/events`,
+				query: { cursor: 'page-2' },
+				status: 200,
+				body: { events: [event(2, 'identity.user.reactivate')], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/tenants/${ACME.id}/audit/events`,
+				status: 200,
+				body: {
+					events: [event(1, 'identity.user.deactivate')],
+					has_more: true,
+					next_cursor: 'page-2'
+				}
+			}
+		]);
+		await page.goto('/operator/scope/activity');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await expect(page.getByText('identity.user.deactivate').first()).toBeVisible();
+		await page.getByRole('button', { name: 'Load more' }).click();
+		await expect(page.getByText('identity.user.reactivate').first()).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Load more' })).toHaveCount(0);
+		const asked = (await listMockCalls()).filter((c) => c.path.endsWith('/audit/events'));
+		expect(asked.some((c) => c.query.includes('cursor=page-2'))).toBe(true);
+	});
 });

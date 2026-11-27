@@ -863,8 +863,6 @@
 			"emptyDescription": "Nothing recorded yet.",
 			"showDetails": "Show details",
 			"hideDetails": "Hide details",
-			"loadMore": "Load more",
-			"latestOnly": "Showing the latest {count, plural, one {# event} other {# events}}.",
 			"label": "Activity timeline",
 			"failed": "Did not go through"
 		}
@@ -1058,10 +1056,10 @@
 			"forbidden": "You don't have permission to cancel this reminder.",
 			"notFound": "This reminder isn't in your view any more. It may have been moved or already closed."
 		},
-		"deleteRole": {
-			"failed": "Could not delete this role. Please try again.",
-			"forbidden": "You don't have permission to delete roles.",
-			"notFound": "This role was deleted or moved.",
+		"deactivateRole": {
+			"failed": "Could not deactivate this role. Please try again.",
+			"forbidden": "You don't have permission to deactivate roles.",
+			"notFound": "This role was moved or no longer exists.",
 			"conflict": "People still hold this role. Remove it from them first.",
 			"holders": "{count, plural, one {# person holds} other {# people hold}} this role.",
 			"holdersNamed": "{count, plural, one {# person holds} other {# people hold}} this role: {names}{more, plural, =0 {} other { and # more}}."

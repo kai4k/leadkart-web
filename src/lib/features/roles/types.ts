@@ -9,6 +9,9 @@ import type {
 	rolePermissionRequestSchema
 } from './schemas';
 
+/** The listings Go serves (`?status=`): roles are never deleted, so an inactive one is listed, not gone. */
+export type RoleStatus = 'active' | 'inactive' | 'all';
+
 export type RoleDto = z.output<typeof roleDtoSchema>;
 export type ListRolesResponse = z.output<typeof listRolesResponseSchema>;
 export type CreateRoleRequest = z.output<typeof createRoleRequestSchema>;

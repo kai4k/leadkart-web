@@ -26,12 +26,15 @@ export type TransferReportsRequest = z.input<typeof transferReportsRequestSchema
 export type TransferReportsResult = z.output<typeof transferReportsResponseSchema>;
 export type { RoleDto } from '#lib/features/roles/types.ts';
 
-export type BulkStatusAction = 'deactivate' | 'reactivate';
-export interface BulkStatusResult {
-	succeeded: number;
-	failed: number;
-	/** The ids whose call failed, so the caller can leave exactly those selected. */
-	failedIds: string[];
-	/** The first failed call's user-facing reason (the shared describer's line), for the summary. */
-	firstFailureReason?: string;
+/** Which members `GET /v1/users` lists: Go's `?status=` (active is its default). */
+export type UserStatusFilter = 'active' | 'inactive' | 'all';
+
+/**
+ * Go's directory filters (ADR 0076 G4d), combined with each other and with `status`: `reports_to` = direct reports
+ * of that member, `manager=none` = no manager, `manager=inactive` = reports to a member who has left, `role` = a role id.
+ */
+export interface UserFilters {
+	reports_to?: string;
+	manager?: 'none' | 'inactive';
+	role?: string;
 }

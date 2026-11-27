@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock, listMockCalls } from './helpers/mock';
 import { mintScopeCookie } from './helpers/scope-cookie';
-import { giveScopeReason } from './helpers/enter-scope';
+import { giveScopeReason, openCompany } from './helpers/enter-scope';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 
 /**
@@ -76,7 +76,7 @@ test.describe('Operator tenants list', () => {
 		await page.goto('/operator/tenants');
 
 		await expect(
-			page.locator('#main-content').getByRole('heading', { name: 'Tenants', exact: true })
+			page.locator('#main-content').getByRole('heading', { name: 'Companies', exact: true })
 		).toBeVisible();
 		await expect(page.getByText('Acme Pharma').first()).toBeVisible();
 		await expect(page.getByText('Beta Meds').first()).toBeVisible();
@@ -86,19 +86,19 @@ test.describe('Operator tenants list', () => {
 	test('the search text stays out of the URL and Back brings it back', async ({ page }) => {
 		await setupOperator(page);
 		await page.goto('/operator/tenants');
-		const box = page.getByRole('searchbox', { name: 'Filter tenants' });
+		const box = page.getByRole('searchbox', { name: 'Filter companies' });
 		await expect(page.getByText('Beta Meds').first()).toBeVisible();
 		await box.fill('acme');
 		await expect(page.getByText('Beta Meds')).toHaveCount(0);
 		expect(page.url()).not.toContain('q=');
 		expect(page.url()).not.toContain('acme');
 
-		await page.getByText('Acme Pharma').first().click();
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.goBack();
 		await page.waitForURL(/\/operator\/tenants/);
-		await expect(page.getByRole('searchbox', { name: 'Filter tenants' })).toHaveValue('acme');
+		await expect(page.getByRole('searchbox', { name: 'Filter companies' })).toHaveValue('acme');
 	});
 
 	test('list page has no critical/serious a11y violations', async ({ page }) => {
@@ -199,6 +199,9 @@ test.describe('Register tenant — form validation', () => {
 	});
 });
 
+/** A role id the mock answers 404 after a delay: the pane's loading state is on screen meanwhile. */
+const PENDING_ROLE_ID = '00000000-0000-4000-8000-0000000000f1';
+
 test.describe('Loading + feedback canon', () => {
 	// The skeleton test holds a request open with page.route. In WebKit a page.route misses the requests of a page a
 	// service worker controls, so the worker is blocked in this describe (the other describes keep it).
@@ -220,16 +223,16 @@ test.describe('Loading + feedback canon', () => {
 			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
 			{
 				method: 'GET',
-				path: '/api/v1/roles/role-x',
+				path: `/api/v1/roles/${PENDING_ROLE_ID}`,
 				status: 404,
 				body: { error: 'role_not_found' }
 			}
 		]);
-		await page.route('**/api/v1/roles/role-x', async (route) => {
+		await page.route(`**/api/v1/roles/${PENDING_ROLE_ID}`, async (route) => {
 			await new Promise((r) => setTimeout(r, 2000));
 			await route.continue();
 		});
-		await page.goto('/settings/roles/role-x');
+		await page.goto(`/settings/roles/${PENDING_ROLE_ID}`);
 		await expect(
 			page
 				.getByRole('status')
@@ -247,7 +250,7 @@ test.describe('Operator scope flow', () => {
 	test('entering scope: cookie set, redirected to profile, no slug in URL', async ({ page }) => {
 		await setupOperator(page);
 		await page.goto('/operator/tenants');
-		await page.getByText('Acme Pharma').first().click();
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 
 		await page.waitForURL(/\/operator\/scope\/profile$/);
@@ -271,7 +274,7 @@ test.describe('Operator scope flow', () => {
 	test('exit context clears the cookie and returns to the tenants list', async ({ page }) => {
 		await setupOperator(page);
 		await page.goto('/operator/tenants');
-		await page.getByText('Acme Pharma').first().click();
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 
@@ -298,7 +301,7 @@ test.describe('Operator scope flow', () => {
 			}
 		]);
 		await page.goto('/operator/tenants');
-		await page.getByText('Acme Pharma').first().click();
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.getByRole('link', { name: 'Members' }).click();
@@ -326,7 +329,7 @@ test.describe('Operator scope flow', () => {
 			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } }
 		]);
 		await page.goto('/operator/tenants');
-		await page.getByText('Acme Pharma').first().click();
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 
@@ -435,7 +438,7 @@ test.describe('Operator scope flow', () => {
 			}
 		]);
 		await page.goto('/operator/tenants');
-		await page.getByText('Acme Pharma').first().click();
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.getByRole('link', { name: 'Members' }).click();

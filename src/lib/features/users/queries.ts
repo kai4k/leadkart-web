@@ -19,15 +19,15 @@ import {
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
-import type { UserFilters, UserStatusFilter } from './api';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import type { MemberName, ReportingChange } from './schemas';
-import { bulkSetStatus } from './service';
-import { bulkSummary } from './view-models';
+import { TEAM_PAGE_SIZE } from './view-models-team';
 import type {
-	BulkStatusAction,
 	CreateUserRequest,
-	ReplacePermissionOverridesRequest
+	ReplacePermissionOverridesRequest,
+	UserDto,
+	UserFilters,
+	UserStatusFilter
 } from './types';
 
 export const usersKeys = {
@@ -94,9 +94,36 @@ export function usersListQuery(
 	}));
 }
 
-/** The tenant's active / inactive member counts (the first page of the same read); `undefined` until it lands. */
-export function usersStatusCountsQuery(getStatus: () => UserStatusFilter = () => 'active') {
-	return createQuery(() => ({ ...usersListOptions(getStatus()), select: (r) => r.counts }));
+/**
+ * The company's active / inactive member counts for the status chips: one row of the directory, whatever
+ * the list shows. `null` when Go did not send them. Under `list()`, so a status change re-reads it.
+ */
+export function userStatusCountsQuery() {
+	return createQuery(() => ({
+		queryKey: [...usersKeys.list(), 'counts'] as const,
+		queryFn: ({ signal }) => api.getUserStatusCounts(signal),
+		staleTime: 30_000
+	}));
+}
+
+/**
+ * The members the Team list shows, keyset-paged (Go's `status`, `reports_to`, `manager`, `role`), loaded a page at a
+ * time as the list scrolls. `getParams` is read reactively: another filter is another list. Under `list(status)`,
+ * so one invalidation of `list()` re-reads it with the rest.
+ */
+export function membersList(
+	getParams: () => { status: UserStatusFilter; filters: UserFilters }
+): InfiniteList<UserDto> {
+	return createInfiniteList<UserDto>({
+		queryKey: () => {
+			const { status, filters } = getParams();
+			return [...usersKeys.list(status), 'pages', filters] as const;
+		},
+		queryFn: ({ cursor, signal }) => {
+			const { status, filters } = getParams();
+			return api.listUsersPage({ cursor, page_size: TEAM_PAGE_SIZE }, signal, status, filters);
+		}
+	});
 }
 
 /** True when the page cap stopped the read, so `usersListQuery` data is incomplete (same cache entry). */
@@ -260,25 +287,6 @@ export function reactivateUserMutation() {
 		writes: (id, member) => [[usersKeys.detail(id), member]],
 		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches()],
 		successToast: 'Member reactivated'
-	});
-}
-
-/**
- * Bulk deactivate/reactivate over many ids as ONE mutation: one summary toast, one invalidation.
- * Rejects (global error toast) only when every id failed; a partial failure toasts a warning.
- */
-export function bulkUserStatusMutation() {
-	return createResourceMutation({
-		fn: ({ action, ids }: { action: BulkStatusAction; ids: readonly string[] }) =>
-			bulkSetStatus(action, ids),
-		invalidate: ({ ids }) => [
-			...ids.map(usersKeys.detail),
-			usersKeys.list(),
-			usersKeys.membershipSearches()
-		],
-		successToast: ({ action }, result) => bulkSummary(action, result),
-		// A partial failure is not a clean success.
-		successToastVariant: (_vars, result) => (result.failed > 0 ? 'warning' : 'success')
 	});
 }
 

@@ -7,7 +7,8 @@ import {
 	roleKind,
 	roleKindKey,
 	rolePermissionSet,
-	roleMemberCount,
+	roleRow,
+	matchesRoleSearch,
 	roleHoldersMessage
 } from '#lib/features/roles/view-models.ts';
 import type { RoleDto } from '#lib/features/roles/types.ts';
@@ -32,13 +33,6 @@ const superAdminRole: RoleDto = {
 	is_super_admin: true,
 	is_system_default: true
 };
-
-const roster = [
-	{ role_ids: ['r1'], status: 'active' },
-	{ role_ids: ['r1'], status: 'active' },
-	{ role_ids: ['r1'], status: 'inactive' }, // should not count
-	{ role_ids: ['r2'], status: 'active' }
-];
 
 describe('isProtectedRole', () => {
 	it('returns false for a custom role', () => {
@@ -96,23 +90,29 @@ describe('rolePermissionSet', () => {
 	});
 });
 
-describe('roleMemberCount', () => {
-	it('counts only active members assigned to the role', () => {
-		// r1 has 2 active + 1 inactive → should be 2
-		expect(roleMemberCount(base, roster)).toBe(2);
+describe('roleRow: one role as the list shows it', () => {
+	it('names the role, its level and how many permissions it grants', () => {
+		expect(roleRow(base)).toEqual({
+			id: 'r1',
+			title: 'SalesExecutive',
+			sub: 'Level 3 · 2 permissions'
+		});
 	});
-
-	it('counts active members for a different role', () => {
-		// r2 has 1 active member
-		expect(roleMemberCount(systemRole, roster)).toBe(1);
+	it('says "1 permission" in the singular and "all permissions" for the super admin', () => {
+		expect(roleRow({ ...base, permissions: ['crm.leads.read'] }).sub).toBe(
+			'Level 3 · 1 permission'
+		);
+		expect(roleRow({ ...superAdminRole, permissions: ['*'] }).sub).toBe(
+			'Level 3 · all permissions'
+		);
 	});
+});
 
-	it('returns 0 when no members are assigned to the role', () => {
-		expect(roleMemberCount(superAdminRole, roster)).toBe(0);
-	});
-
-	it('returns 0 for an empty roster', () => {
-		expect(roleMemberCount(base, [])).toBe(0);
+describe('matchesRoleSearch', () => {
+	it('matches the name, in any case, anywhere in it', () => {
+		expect(matchesRoleSearch(base, 'sales')).toBe(true);
+		expect(matchesRoleSearch(base, 'EXEC')).toBe(true);
+		expect(matchesRoleSearch(base, 'dispatch')).toBe(false);
 	});
 });
 

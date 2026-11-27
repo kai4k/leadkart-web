@@ -27,6 +27,8 @@ export {
 	type InfiniteListQuery
 } from './use-infinite-list.svelte';
 
+export { narrowList } from './use-narrowed-list.svelte';
+
 export {
 	createKeyboardListNav,
 	type KeyboardListNav,

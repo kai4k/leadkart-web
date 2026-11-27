@@ -17,7 +17,8 @@ export function createRolePermissions() {
 		get update() {
 			return may(ACTION.roleUpdate);
 		},
-		get delete() {
+		/** Deactivate and reactivate: roles are never deleted (ADR 0073), one Go permission covers both. */
+		get lifecycle() {
 			return may(ACTION.roleDelete);
 		}
 	};

@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { transferReports } from '#lib/features/users/api.ts';
 import { transferReportsRequestSchema } from '#lib/features/users/schemas.ts';
 import {
-	directReportsOf,
 	reportsToInactiveManagerIn,
 	reportsTransferSummary,
 	stuckIdsOf,
@@ -79,11 +78,6 @@ describe('view model', () => {
 		member('r2', { reports_to: 'leaver' }),
 		member('x')
 	];
-
-	it('finds the direct reports', () => {
-		expect(directReportsOf(roster[1]!, roster).map((u) => u.membership_id)).toEqual(['r1', 'r2']);
-		expect(directReportsOf(roster[4]!, roster)).toEqual([]);
-	});
 
 	it('flags exactly the members Go lists under manager=inactive (no guess from a roster)', () => {
 		const stuck = stuckIdsOf([roster[2]!]);

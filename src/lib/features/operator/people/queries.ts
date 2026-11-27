@@ -1,9 +1,11 @@
 /**
  * TanStack Query hooks for the operator people surface.
  */
-import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
+import { createQuery } from '@tanstack/svelte-query';
 import * as api from './api';
 import { createResourceMutation } from '#lib/api/mutations.ts';
+import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import type { SearchPersonHit } from '#lib/features/search/schemas.ts';
 
 // ── Query key factory ──────────────────────────────────────────────
 
@@ -20,19 +22,18 @@ const peopleKeys = {
 export const PERSON_SEARCH_MIN = 2;
 
 /**
- * Persons that match a search: email or name. Go has no "list every person" route, so nothing is
- * asked until there is a query of at least 2 characters (`GET /v1/search?include=persons`).
+ * The people a search found, read as the list pane reads a list. Go searches, it does not list: ONE page that says
+ * it is the last (20 hits at most), switched off until there are two characters to ask with. `partial` carries
+ * Go's "gave up at its time limit" so a list that came back short is never read as "nobody matches".
  */
-export function personsSearchQuery(getQuery: () => string) {
-	return createQuery(() => {
-		const q = getQuery();
-		return {
-			queryKey: peopleKeys.search(q),
-			queryFn: ({ signal }) => api.searchPersons(q, signal),
-			enabled: q.length >= PERSON_SEARCH_MIN,
-			placeholderData: keepPreviousData,
-			staleTime: 30_000
-		};
+export function personsList(getQuery: () => string): InfiniteList<SearchPersonHit> {
+	return createInfiniteList<SearchPersonHit>({
+		queryKey: () => peopleKeys.search(getQuery()),
+		queryFn: async ({ signal }) => {
+			const found = await api.searchPersons(getQuery(), signal);
+			return { items: found.persons, has_more: false, partial: found.has_partial };
+		},
+		enabled: () => getQuery().length >= PERSON_SEARCH_MIN
 	});
 }
 
@@ -40,7 +41,7 @@ export function personsSearchQuery(getQuery: () => string) {
 export function personDetailQuery(personId: () => string) {
 	return createQuery(() => ({
 		queryKey: peopleKeys.detail(personId()),
-		queryFn: () => api.getPerson(personId()),
+		queryFn: ({ signal }) => api.getPerson(personId(), signal),
 		enabled: Boolean(personId())
 	}));
 }
@@ -49,7 +50,7 @@ export function personDetailQuery(personId: () => string) {
 export function personMembershipsQuery(personId: () => string) {
 	return createQuery(() => ({
 		queryKey: peopleKeys.memberships(personId()),
-		queryFn: () => api.listPersonMemberships(personId()),
+		queryFn: ({ signal }) => api.listPersonMemberships(personId(), signal),
 		enabled: Boolean(personId())
 	}));
 }

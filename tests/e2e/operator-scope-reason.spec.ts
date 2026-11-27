@@ -8,7 +8,7 @@ import {
 	TEST_TENANT_ID,
 	TEST_TENANT_SLUG
 } from './helpers/fake-jwt';
-import { E2E_SCOPE_REASON, giveScopeReason } from './helpers/enter-scope';
+import { E2E_SCOPE_REASON, giveScopeReason, openCompany, pickCompany } from './helpers/enter-scope';
 
 /**
  * ADR 0076 P3: LeadKart staff give a reason before acting inside a company. Go refuses a foreign X-Tenant-Id
@@ -60,7 +60,7 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 
 	test('the reason dialog opens first; Cancel enters nothing', async ({ page, context }) => {
 		await operator(page);
-		await page.getByRole('button', { name: 'Acme Pharma', exact: true }).click();
+		await openCompany(page, 'Acme Pharma');
 		await expect(reasonDialog(page)).toBeVisible();
 		await reasonDialog(page).getByRole('button', { name: 'Cancel' }).click();
 		await expect(reasonDialog(page)).toHaveCount(0);
@@ -168,7 +168,7 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 			if (route.request().method() === 'POST') await new Promise((r) => setTimeout(r, 1200));
 			await route.continue();
 		});
-		await page.getByRole('button', { name: 'Acme Pharma', exact: true }).click();
+		await openCompany(page, 'Acme Pharma');
 		// in the page before anything runs, so assistive technology announces the text when it appears
 		await expect(reasonDialog(page).getByTestId('enter-scope-status')).toHaveAttribute(
 			'role',
@@ -186,7 +186,7 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 
 	test('"Other" without details is refused in the dialog and nothing is sent', async ({ page }) => {
 		await operator(page);
-		await page.getByRole('button', { name: 'Acme Pharma', exact: true }).click();
+		await openCompany(page, 'Acme Pharma');
 		await reasonDialog(page)
 			.getByLabel(/^Reason/)
 			.selectOption({ label: 'Other' });
@@ -200,7 +200,7 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 		context
 	}) => {
 		await operator(page);
-		await page.getByRole('button', { name: 'Acme Pharma', exact: true }).click();
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		expect(page.url()).not.toContain('support');
@@ -238,7 +238,7 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 		expect(await spoof({ 'X-Tenant-Scope-Reason': 'spoofed reason' })).toBe(200);
 		expect((await listMockCalls()).some((c) => c['x-tenant-scope-reason'] !== null)).toBe(false);
 
-		await page.getByRole('button', { name: 'Acme Pharma', exact: true }).click();
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		expect(
@@ -316,8 +316,8 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 		await registerMocks([
 			{ method: 'POST', path: suspendPath, status: 200, body: { ...ACME, status: 'suspended' } }
 		]);
-		await page.getByRole('button', { name: 'Actions for Acme Pharma' }).click();
-		await page.getByRole('menuitem', { name: 'Manage lifecycle' }).click();
+		await pickCompany(page, 'Acme Pharma');
+		await page.getByRole('button', { name: 'Manage lifecycle' }).click();
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/settings$/);
 		expect(new URL(page.url()).search).toBe('');
@@ -355,7 +355,7 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 
 	test('the reason dialog has no serious or critical a11y violations', async ({ page }) => {
 		await operator(page);
-		await page.getByRole('button', { name: 'Acme Pharma', exact: true }).click();
+		await openCompany(page, 'Acme Pharma');
 		await expect(reasonDialog(page)).toBeVisible();
 		const results = await new AxeBuilder({ page })
 			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])

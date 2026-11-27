@@ -9,7 +9,7 @@ import {
 } from './helpers/mock';
 
 /**
- * Operator people management e2e — /operator/persons + /operator/persons/[id]
+ * Operator people management e2e — /operator/persons (the People app: the list, the person beside it)
  *
  *   Positive:
  *     The list asks nothing until there is a search; a search of 2+ characters lists the hits of
@@ -34,6 +34,8 @@ const PERSON_AAA = {
 	global_suspension_reason: '',
 	created_at: '2026-01-01T00:00:00Z'
 };
+
+const UNKNOWN_PERSON_ID = '00000000-0000-4000-8000-0000000000f9';
 
 async function signInAsOperator(page: Page) {
 	await signInAsTier(page, {
@@ -109,7 +111,8 @@ test.describe('People list — positive', () => {
 		// Person header shows email and name
 		await expect(page.getByText('alice@acme.test').first()).toBeVisible({ timeout: 5000 });
 		// No activity card: Go has no per-person audit feed, so the page asks for none and shows no failure.
-		await expect(page.getByText('Lifecycle')).toBeVisible();
+		await expect(page.getByTestId('person-detail')).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Companies' })).toBeVisible();
 		await expect(page.getByText(/couldn.t load activity/i)).toHaveCount(0);
 		expect((await listMockCalls()).filter((c) => c.path.endsWith('/activity'))).toHaveLength(0);
 		expect(await listUnregisteredCalls()).toEqual([]);
@@ -201,13 +204,13 @@ test.describe('People list — negative', () => {
 		await registerMocks([
 			{
 				method: 'GET',
-				path: '/api/v1/platform/persons/nonexistent-id',
+				path: `/api/v1/platform/persons/${UNKNOWN_PERSON_ID}`,
 				status: 404,
 				body: { error: 'not_found', message: 'person not found' }
 			},
 			{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [] } }
 		]);
-		await page.goto('/operator/persons/nonexistent-id');
+		await page.goto(`/operator/persons/${UNKNOWN_PERSON_ID}`);
 		await expect(page.locator('[role="alert"]').first()).toBeVisible({ timeout: 5000 });
 	});
 });
@@ -275,7 +278,7 @@ test.describe('People search after sign-out', () => {
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await page.getByRole('searchbox', { name: /search people/i }).fill(SECRET);
 		await page.getByRole('link', { name: /Alice Anderson/ }).click();
-		await expect(page.getByText('Lifecycle')).toBeVisible();
+		await expect(page.getByTestId('person-detail')).toBeVisible();
 
 		const inStorage = () =>
 			page.evaluate((text) => {

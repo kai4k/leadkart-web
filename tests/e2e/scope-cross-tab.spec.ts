@@ -10,7 +10,7 @@ import {
 	TEST_TENANT_SLUG
 } from './helpers/fake-jwt';
 import { mintScopeCookie } from './helpers/scope-cookie';
-import { giveScopeReason } from './helpers/enter-scope';
+import { giveScopeReason, openCompany } from './helpers/enter-scope';
 
 /**
  * Two pages of ONE browser context share the scope cookie. A page that shows one tenant context
@@ -80,7 +80,7 @@ test('a tab that shows the own tenant cannot write once another tab entered a te
 	// Tab 2 enters Acme: the shared cookie now names it.
 	const second = await context.newPage();
 	await second.goto('/operator/tenants');
-	await second.getByText('Acme Pharma').first().click();
+	await openCompany(second, 'Acme Pharma');
 	await giveScopeReason(second);
 	await second.waitForURL(/\/operator\/scope\/profile$/);
 
@@ -131,7 +131,7 @@ test('the other tab is told at once and reloads: nothing is re-bound in place', 
 
 	const second = await context.newPage();
 	await second.goto('/operator/tenants');
-	await second.getByText('Acme Pharma').first().click();
+	await openCompany(second, 'Acme Pharma');
 	await giveScopeReason(second);
 	await second.waitForURL(/\/operator\/scope\/profile$/);
 	const after = await currentFingerprint(context);
@@ -153,7 +153,7 @@ async function openFilledDrawerInAcme(page: Page): Promise<void> {
 		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
 	]);
 	await page.goto('/operator/tenants');
-	await page.getByText('Acme Pharma').first().click();
+	await openCompany(page, 'Acme Pharma');
 	await giveScopeReason(page);
 	await page.waitForURL(/\/operator\/scope\/profile$/);
 	await page.goto('/operator/scope/members');

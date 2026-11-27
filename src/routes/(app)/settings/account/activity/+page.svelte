@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { myActivityQuery } from '#lib/features/audit/queries.ts';
+	import { myActivityList } from '#lib/features/audit/queries.ts';
 	import { ActivityTimeline } from '#lib/features/audit/index.ts';
+
+	const list = myActivityList();
 </script>
 
 <svelte:head><title>My Activity · LeadKart</title></svelte:head>
@@ -11,10 +13,5 @@
 		<p class="caption text-muted-foreground">Your recent account actions and events.</p>
 	</header>
 
-	{#snippet activitySection()}
-		{@const q = myActivityQuery()}
-		<ActivityTimeline query={q} />
-	{/snippet}
-
-	{@render activitySection()}
+	<ActivityTimeline {list} />
 </div>

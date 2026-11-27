@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Tooltip } from '#lib/components/ui/index.ts';
+	import ScopeTierChip from './ScopeTierChip.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { Info, Icon } from '#lib/icons/index.ts';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -93,6 +94,7 @@
 								aria-describedby={entry.name in refused ? `refused-${entry.name}` : undefined}
 							/>
 							<span class="label text-foreground font-mono text-xs">{entry.name}</span>
+							<ScopeTierChip name={entry.name} />
 							{#if entry.name in refused}
 								<span id="refused-{entry.name}" class="caption text-muted-foreground"
 									>{refused[entry.name]}</span

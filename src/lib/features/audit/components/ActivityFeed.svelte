@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { memberFilterOptions, usersListQuery } from '#lib/features/users/index.ts';
 	import { dayRangeInstants, type DayRange } from '#lib/utils/day-range.ts';
-	import { tenantActivityQuery } from '../queries';
+	import { tenantActivityList } from '../queries';
 	import ActivityFilters from './ActivityFilters.svelte';
 	import ActivityTimeline from './ActivityTimeline.svelte';
 
@@ -22,7 +22,7 @@
 		() => 'all'
 	);
 	const actors = $derived(memberFilterOptions(rosterQuery.data ?? []));
-	const activityQuery = tenantActivityQuery(
+	const activity = tenantActivityList(
 		() => tenantId,
 		() => ({ actor: actor || undefined, ...dayRangeInstants(range) })
 	);
@@ -37,5 +37,5 @@
 		onRangeChange={(v) => (range = v)}
 		onActorsNeeded={() => (actorsWanted = true)}
 	/>
-	<ActivityTimeline query={activityQuery} />
+	<ActivityTimeline list={activity} />
 </div>
