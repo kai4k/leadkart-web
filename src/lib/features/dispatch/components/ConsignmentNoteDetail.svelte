@@ -121,8 +121,12 @@
 		{#snippet children(note)}
 			<header class="cluster">
 				<IdChip value={note.id} label="consignment note ID" />
-				<a class="link" href={resolve('/(app)/orders/[id=uuid]', { id: note.order_id })}
-					>Open order</a
+				<a
+					class="link"
+					href={resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', {
+						kind: 'orders',
+						id: note.order_id
+					})}>Open order</a
 				>
 			</header>
 
