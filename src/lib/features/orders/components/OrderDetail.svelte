@@ -28,7 +28,6 @@
 	import type { OrderDto } from '../schemas';
 	import {
 		balanceDue,
-		consignmentNoteHref,
 		nextOrderAction,
 		ORDER_STATE_LABEL,
 		orderActions,
@@ -139,7 +138,11 @@
 			...(o.consignment_note_id
 				? [
 						{
-							href: consignmentNoteHref(o.consignment_note_id),
+							// the Dispatch app owns the note: it opens beside the list of every note
+							href: resolve('/(app)/dispatch/[view=dispatchview]/[[id=uuid]]', {
+								view: 'all',
+								id: o.consignment_note_id
+							}),
 							label: 'Consignment note',
 							app: 'dispatch' as const
 						}

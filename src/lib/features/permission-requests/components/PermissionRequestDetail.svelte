@@ -31,9 +31,9 @@
 		canDecide,
 		daysOrIndefinite,
 		decisionControls,
-		permissionLabel,
 		permissionRequestState
 	} from '../view-models';
+	import { permissionDescription } from '#lib/features/roles/index.ts';
 
 	let { id }: { id: string } = $props();
 
@@ -121,7 +121,7 @@
 			<div class="flex flex-1 flex-col gap-4 p-4">
 				<header class="flex items-start gap-3">
 					<div class="min-w-0 flex-1">
-						<h2 class="h5 truncate">{permissionLabel(req.permission)}</h2>
+						<h2 class="h5 truncate">{permissionDescription(req.permission)}</h2>
 						<p class="text-muted-foreground text-meta">
 							Asked for {daysOrIndefinite(req.duration_days)}
 						</p>
@@ -152,7 +152,7 @@
 			bind:open={approveDialog.open}
 			onOpenChange={approveDialog.onOpenChange}
 			title="Approve this request"
-			description="It grants {permissionLabel(
+			description="It grants {permissionDescription(
 				req.permission
 			)} ({req.permission}) for {daysOrIndefinite(req.duration_days)}."
 			submitLabel="Approve"

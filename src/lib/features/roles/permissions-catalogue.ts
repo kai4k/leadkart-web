@@ -365,6 +365,13 @@ export const isRequestable = (name: string): boolean =>
 	!PLATFORM_RESERVED.has(name) &&
 	!PLATFORM_MANAGED_ROLE.has(name);
 
+const DESCRIPTION: ReadonlyMap<string, string> = new Map(
+	PERMISSION_CATALOGUE.map((entry) => [entry.name, entry.description])
+);
+
+/** A permission as people read it: what it allows (its catalogue line), or its name when the catalogue has none. */
+export const permissionDescription = (name: string): string => DESCRIPTION.get(name) ?? name;
+
 /** The names a member may ask for in a permission request (Go's `IsRequestable`). */
 export const requestablePermissions = (): PermissionCatalogueEntry[] =>
 	PERMISSION_CATALOGUE.filter((entry) => isRequestable(entry.name));

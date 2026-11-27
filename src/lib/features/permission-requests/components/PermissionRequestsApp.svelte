@@ -17,6 +17,7 @@
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
+	import { permissionDescription } from '#lib/features/roles/index.ts';
 	import { permissionRequestDetailQuery, permissionRequestsList } from '../queries';
 	import {
 		PERMISSION_REQUEST_BOXES,
@@ -101,7 +102,11 @@
 					{/if}
 				{/snippet}
 				{#snippet row(request)}
-					{@const r = permissionRequestRow(request, requesterOf(request.requester_membership_id))}
+					{@const r = permissionRequestRow(
+						request,
+						permissionDescription(request.permission),
+						requesterOf(request.requester_membership_id)
+					)}
 					<ListRow href={openPath(r.id)} current={r.id === id}>
 						{#snippet title()}{r.title}{/snippet}
 						{#snippet sub()}{r.sub}{/snippet}

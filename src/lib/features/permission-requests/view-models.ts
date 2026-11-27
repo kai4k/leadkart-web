@@ -2,7 +2,6 @@
  * Pure view-model helpers for permission requests.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
-import { PERMISSION_CATALOGUE } from '#lib/features/roles/permissions-catalogue.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
 import type { PermissionRequestDto, PermissionRequestState } from './schemas';
 
@@ -20,11 +19,6 @@ export const PERMISSION_REQUEST_BOXES = {
 } as const satisfies Record<string, { label: string; role: 'requester' | 'approver' }>;
 export type PermissionRequestBox = keyof typeof PERMISSION_REQUEST_BOXES;
 
-const DESCRIPTION = new Map(PERMISSION_CATALOGUE.map((e) => [e.name, e.description]));
-
-/** A permission as people read it: what it allows (the catalogue's line), or its key when the catalogue has none. */
-export const permissionLabel = (name: string): string => DESCRIPTION.get(name) ?? name;
-
 export interface PermissionRequestRowVm {
 	id: string;
 	/** what the permission allows */
@@ -39,16 +33,20 @@ export interface PermissionRequestRowVm {
 	stateVariant: BadgeVariant;
 }
 
-/** One row of a box; `requester` is the name of who asked (the approver's box), absent in the caller's own box. */
+/**
+ * One row of a box. `label` is what the permission allows (the roles catalogue's line, `permissionDescription`);
+ * `requester` is the name of who asked (the approver's box), absent in the caller's own box.
+ */
 export function permissionRequestRow(
 	req: PermissionRequestDto,
+	label: string,
 	requester?: string
 ): PermissionRequestRowVm {
 	const state = permissionRequestState(req.state);
 	const duration = daysOrIndefinite(req.duration_days);
 	return {
 		id: req.id,
-		title: permissionLabel(req.permission),
+		title: label,
 		permission: req.permission,
 		sub: req.reason,
 		meta: requester ? `${requester} · ${duration}` : duration,

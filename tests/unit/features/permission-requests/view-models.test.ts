@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
 	decisionControls,
-	permissionLabel,
 	permissionRequestRow,
 	permissionRequestState
 } from '#lib/features/permission-requests/view-models.ts';
+import { permissionDescription } from '#lib/features/roles/permissions-catalogue.ts';
 
 describe('permissionRequestState', () => {
 	it.each([
@@ -35,18 +35,19 @@ describe('a request as people read it (RW2-I11, M20)', () => {
 	} as never;
 
 	it('names the permission by what it allows, not by its key', () => {
-		expect(permissionLabel('crm.leads.read_all')).toBe('View every lead in the tenant');
-		expect(permissionLabel('crm.unknown.thing')).toBe('crm.unknown.thing');
+		expect(permissionDescription('crm.leads.read_all')).toBe('View every lead in the tenant');
+		expect(permissionDescription('crm.unknown.thing')).toBe('crm.unknown.thing');
 	});
 
 	it('a row says what was asked for, why, for how long, and who asked', () => {
-		expect(permissionRequestRow(req, 'Ravi Kumar')).toMatchObject({
+		const label = permissionDescription('crm.leads.read_all');
+		expect(permissionRequestRow(req, label, 'Ravi Kumar')).toMatchObject({
 			title: 'View every lead in the tenant',
 			permission: 'crm.leads.read_all',
 			sub: 'Cover Indore',
 			meta: 'Ravi Kumar · 90 days'
 		});
-		expect(permissionRequestRow(req).meta).toBe('90 days');
+		expect(permissionRequestRow(req, label).meta).toBe('90 days');
 	});
 });
 

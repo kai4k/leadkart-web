@@ -31,7 +31,11 @@ describe('the boxes', () => {
 
 describe('a request as a list row', () => {
 	it('names the permission, the reason, how long it is for, and its state', () => {
-		expect(permissionRequestRow(request({ permission: 'crm.leads.read_all' }))).toEqual({
+		const row = permissionRequestRow(
+			request({ permission: 'crm.leads.read_all' }),
+			'View every lead in the tenant'
+		);
+		expect(row).toEqual({
 			id: '00000000-0000-4000-8000-000000000001',
 			title: 'View every lead in the tenant',
 			permission: 'crm.leads.read_all',
@@ -43,12 +47,12 @@ describe('a request as a list row', () => {
 	});
 
 	it('a request with no end says so, a one day request says one day', () => {
-		expect(permissionRequestRow(request({ duration_days: 0 })).meta).toBe('Indefinite');
-		expect(permissionRequestRow(request({ duration_days: 1 })).meta).toBe('1 day');
+		expect(permissionRequestRow(request({ duration_days: 0 }), 'x').meta).toBe('Indefinite');
+		expect(permissionRequestRow(request({ duration_days: 1 }), 'x').meta).toBe('1 day');
 	});
 
 	it('a decided request carries its state', () => {
-		expect(permissionRequestRow(request({ state: 'denied' }))).toMatchObject({
+		expect(permissionRequestRow(request({ state: 'denied' }), 'x')).toMatchObject({
 			stateLabel: 'Denied',
 			stateVariant: 'danger'
 		});
