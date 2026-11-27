@@ -78,7 +78,7 @@
 					{ label: 'Customer phone', value: q.customer_phone_e164 ?? null }
 				].filter((f) => f.value)}
 			/>
-			<LineItemsTable items={q.items} caption="Lines of this quotation" />
+			<LineItemsTable items={q.items} caption="Lines of this quotation" totals={q} />
 			<LinkedRecords
 				label="Related records"
 				items={session.canAny(P.crmLeadsRead)

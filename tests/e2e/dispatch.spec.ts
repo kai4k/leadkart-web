@@ -28,6 +28,8 @@ const note = (over: Record<string, unknown> = {}) => ({
 	id: NOTE_ID,
 	tenant_id: TENANT_ID,
 	order_id: ORDER_ID,
+	order_number_display: 'SO-0412',
+	customer_name: 'Gupta Pharma',
 	status: 'pending',
 	carrier_name: 'VRL Logistics',
 	box_count: 4,
@@ -65,7 +67,8 @@ test.describe('Dispatch', () => {
 		await expect(page).toHaveURL(/\/dispatch\/all$/);
 		await expect(page.getByRole('heading', { level: 1, name: 'Dispatch' })).toBeVisible();
 		const list = page.getByTestId('consignment-notes-list');
-		await expect(list.getByText('VRL Logistics')).toBeVisible();
+		// the row is titled by Go's own order number and customer: no per-row order read
+		await expect(list.getByText('SO-0412 · Gupta Pharma')).toBeVisible();
 		await page
 			.getByRole('navigation', { name: 'Dispatch views' })
 			.getByRole('link', { name: 'In transit' })

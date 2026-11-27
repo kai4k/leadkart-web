@@ -36,6 +36,7 @@
 		consignmentStatus,
 		formatWeight,
 		noteActions,
+		noteTitle,
 		stampLines,
 		transitionLabel,
 		type TransitionKind
@@ -115,7 +116,7 @@
 							kind: 'orders',
 							id: note.order_id
 						}),
-						label: 'The order it ships',
+						label: note.order_number_display || 'The order it ships',
 						app: 'orders' as const
 					}
 				]
@@ -134,7 +135,7 @@
 			testId="consignment-note-detail"
 			footer={mayManage && (steps.main || steps.fail) ? noteFooter : undefined}
 		>
-			{#snippet title()}{note.carrier_name}{/snippet}
+			{#snippet title()}{noteTitle(note)}{/snippet}
 			{#snippet meta()}<p>
 					{$_('pages.consignmentNote.title')} · {formatDate(note.created_at)}
 				</p>{/snippet}

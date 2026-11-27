@@ -12,6 +12,7 @@ import { listWorkItemsResponseSchema, type WorkItem } from '#lib/features/tasks/
 import {
 	assignLeadResponseSchema,
 	createLeadResponseSchema,
+	createLeadSchema,
 	createReminderResponseSchema,
 	crmLeadDtoSchema,
 	listCallLogsResponseSchema,
@@ -115,9 +116,15 @@ export function createLead(req: CreateLeadRequest): Promise<{ id: string }> {
 	return api.postJson('/v1/crm/leads', createLeadBody(req), createLeadResponseSchema);
 }
 
-/** Go's create takes the profile enums without the "not given" `''`, so a blank field is left out. */
+/**
+ * Go's create takes the profile enums without the "not given" `''`, so a blank field is left out; and only the fields
+ * of `CreateLeadRequest`: Go refuses any other field with 400 `invalid_body` (4t RG2-M3).
+ */
+const CREATE_LEAD_FIELDS: ReadonlySet<string> = new Set(Object.keys(createLeadSchema.shape));
 const createLeadBody = (req: CreateLeadRequest) =>
-	Object.fromEntries(Object.entries(req).filter(([, value]) => value !== ''));
+	Object.fromEntries(
+		Object.entries(req).filter(([key, value]) => CREATE_LEAD_FIELDS.has(key) && value !== '')
+	);
 
 /** `PATCH /crm/leads/{id}`, the contact and profile. 200 with the lead, 204 otherwise. */
 export function updateLead(id: string, req: UpdateLeadRequest): Promise<CrmLeadDto | null> {

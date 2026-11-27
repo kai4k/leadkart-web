@@ -59,10 +59,17 @@ describe('the code table', () => {
 			'reason_required',
 			'same_assignee',
 			'invalid_page_size',
+			// the G5 fix wave (BFF 4t): cursors, filters and the credit-note bound
+			'invalid_cursor',
+			'invalid_filter',
+			'credit_note_limit_reached',
 			'reminder_not_found'
 		]) {
 			expect(goCodeKey(code), code).toBe(`errors.code.${code}`);
 		}
+		expect(codeCopy('credit_note_limit_reached')).toBe(
+			'This invoice already has the most credit notes it can carry (50).'
+		);
 		expect(codeCopy('order_not_found')).toBe(
 			"This order isn't in your view any more. It may have been reassigned or removed. Refresh the list."
 		);

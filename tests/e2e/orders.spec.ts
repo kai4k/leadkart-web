@@ -63,6 +63,9 @@ const quotation = (n: number, state: string, over: Record<string, unknown> = {})
 	state,
 	revision_number: 2,
 	items: [item],
+	subtotal_paise: 125_000,
+	tax_paise: 15_000,
+	grand_total_paise: 140_000,
 	created_at: '2026-11-24T10:00:00Z',
 	...over
 });

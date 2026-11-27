@@ -315,6 +315,10 @@ describe('list rows', () => {
 			state: 'draft',
 			revision_number: 2,
 			items: [line()],
+			// Go's own totals; the row never adds the lines up again
+			subtotal_paise: 125_000,
+			tax_paise: 15_000,
+			grand_total_paise: 140_000,
 			created_at: '2026-11-24T10:00:00Z'
 		};
 		expect(quotationRow(q)).toMatchObject({

@@ -3,14 +3,13 @@
 	 * HomeScreen: Home, per role. Which Home the caller gets is a layout choice (`homeVariantOf`: the four Homes of
 	 * the design, or the staff Home); the cards are what Go sent (Go gates each one, a card Go left out is not drawn,
 	 * and nothing is shown locked). The page's one `<h1>` is the greeting; the date and company sit under it. Home is
-	 * everyone's landing page: no widget, or a refusal (403), is the quiet empty Home, never an access alert.
+	 * everyone's landing page: no widget (Go answers 200 with `widgets: {}`) is the quiet empty Home, never an access alert.
 	 *
 	 * Time is read after the page is on screen (the server cannot know the viewer's zone), so the first paint says
 	 * "Hello" and the greeting of the hour replaces it a moment later; nothing else on the page depends on the clock.
 	 */
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
-	import { AuthError } from '#lib/api/errors.ts';
 	import WidgetGrid from '#lib/components/data/WidgetGrid.svelte';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
@@ -59,9 +58,6 @@
 	);
 	const today = $derived(now ? formatLongDate(now) : '');
 
-	/** Go refused the summary: the caller may see no widget, which is an empty Home, not a failure. */
-	const refused = $derived(query.error instanceof AuthError && query.error.status === 403);
-
 	function slotsOf(summary: HomeSummary): WidgetSlot[] {
 		const slots = visibleSlots(summary.kind, summary.widgets);
 		return view === 'world' ? slots : slots.filter((s) => !WORLD_KEYS.has(s.key));
@@ -81,8 +77,6 @@
 
 	{#if variant === 'platform'}
 		<PlatformHome />
-	{:else if refused}
-		<HomeEmpty />
 	{:else}
 		<QueryState {query} noun={$_('home.noun')}>
 			{#snippet children(summary)}

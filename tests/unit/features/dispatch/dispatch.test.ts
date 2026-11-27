@@ -21,6 +21,7 @@ import {
 	nextTransitions,
 	noteActions,
 	noteRow,
+	noteTitle,
 	stampLines,
 	transitionLabel
 } from '#lib/features/dispatch/view-models.ts';
@@ -34,6 +35,8 @@ const note = (over: Record<string, unknown> = {}) => ({
 	id: U(1),
 	tenant_id: U(900),
 	order_id: U(20),
+	order_number_display: 'SO-0412',
+	customer_name: 'Gupta Pharma',
 	status: 'pending',
 	carrier_name: 'VRL Logistics',
 	box_count: 3,
@@ -151,14 +154,23 @@ describe('view-model', () => {
 		expect(noteActions('failed')).toEqual({ main: undefined, others: [], fail: false });
 	});
 
-	it('a row names the carrier, the docket and the load, with its status', () => {
+	it("a row is titled by the order and its customer (Go's own fields), then the carrier, docket and load", () => {
 		expect(noteRow(note({ docket_number: 'DKT-1' }) as never)).toMatchObject({
-			title: 'VRL Logistics',
-			sub: 'DKT-1 · 3 boxes · 12.5 kg',
+			title: 'SO-0412 · Gupta Pharma',
+			sub: 'VRL Logistics · DKT-1 · 3 boxes · 12.5 kg',
 			statusLabel: 'Pending',
 			statusVariant: 'warning'
 		});
-		expect(noteRow(note({ box_count: 1 }) as never).sub).toBe('No docket yet · 1 box · 12.5 kg');
+		expect(noteRow(note({ box_count: 1 }) as never).sub).toBe(
+			'VRL Logistics · No docket yet · 1 box · 12.5 kg'
+		);
+	});
+
+	it('a note whose lead is gone is titled by its order alone; one with neither by its carrier', () => {
+		expect(noteTitle(note({ customer_name: '' }) as never)).toBe('SO-0412');
+		expect(noteTitle(note({ customer_name: '', order_number_display: '' }) as never)).toBe(
+			'VRL Logistics'
+		);
 	});
 
 	it('the timeline lists only the moments reached, in order', () => {

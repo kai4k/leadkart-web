@@ -147,6 +147,22 @@ describe('creating a lead (LB-3)', () => {
 		});
 		expect(out).toEqual({ id: U(5) });
 	});
+
+	it('sends only the fields of CreateLeadRequest: Go refuses any other field with 400 invalid_body (4t RG2-M3)', async () => {
+		const m = stub(json({ id: U(5) }, 201));
+		await createLead({
+			contact_name: 'Mahesh Agarwal',
+			phone_e164: '+919876543210',
+			pincode: '452001',
+			email: 'm@example.com',
+			assignee: 'x'
+		} as never);
+		expect(call(m).body).toEqual({
+			contact_name: 'Mahesh Agarwal',
+			phone_e164: '+919876543210',
+			pincode: '452001'
+		});
+	});
 });
 
 describe('the lead history reads Go serves (LB-5, LB-6)', () => {
