@@ -37,7 +37,16 @@ export function roleRow(role: RoleDto): { id: string; title: string; sub: string
 	const granted = role.permissions.includes('*')
 		? 'all permissions'
 		: `${role.permissions.length} ${role.permissions.length === 1 ? 'permission' : 'permissions'}`;
-	return { id: role.id, title: role.name, sub: `Level ${role.hierarchy_level} · ${granted}` };
+	// Go leaves `member_count` out when the caller may not see the people (no `identity.users.view`); 0 is a real answer.
+	const held =
+		role.member_count === undefined
+			? ''
+			: ` · ${role.member_count} ${role.member_count === 1 ? 'person' : 'people'}`;
+	return {
+		id: role.id,
+		title: role.name,
+		sub: `Level ${role.hierarchy_level} · ${granted}${held}`
+	};
 }
 
 /** The list's search box narrows by name, whatever the case. */

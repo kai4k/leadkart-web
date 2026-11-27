@@ -15,6 +15,7 @@
 
 <TenantSectionForm
 	section="statutory"
+	version={tenant.version}
 	result={form}
 	successMessage={$_('pages.tenant.form.saved.statutory')}
 	tidy={STATUTORY_TIDY}

@@ -262,7 +262,7 @@ test.describe('security headers + CSP', () => {
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [acme] }
+			body: { tenants: [acme], has_more: false }
 		});
 		await page.goto('/operator/tenants');
 		await expect(page.locator('#main-content')).toBeVisible();

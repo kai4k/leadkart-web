@@ -44,8 +44,16 @@ export async function listProducts(
 	params: ListProductsParams = {},
 	signal?: AbortSignal
 ): Promise<Page<Product>> {
-	const { status, search, category, dosage_form, manufacturer, low_stock, expiring_within_days } =
-		params;
+	const {
+		status,
+		search,
+		category,
+		dosage_form,
+		manufacturer,
+		low_stock,
+		quarantined,
+		expiring_within_days
+	} = params;
 	return toPage(
 		await api.get('/v1/inventory/products', listProductsResponseSchema, {
 			query: {
@@ -55,6 +63,7 @@ export async function listProducts(
 				dosage_form,
 				manufacturer,
 				low_stock: low_stock ? 'true' : undefined,
+				quarantined: quarantined ? 'true' : undefined,
 				expiring_within_days,
 				...cursorQuery(params)
 			},
@@ -150,10 +159,7 @@ export async function listBatchMovements(
 	);
 }
 
-/**
- * The ledger of a whole product (every batch), newest first.
- * TODO(go-contract: C-5): drafted in contract-requests.md, not served yet.
- */
+/** The ledger of a whole product (every batch), newest first. */
 export async function listProductMovements(
 	productId: string,
 	params: CursorParams = {},

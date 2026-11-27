@@ -33,9 +33,6 @@ export function monthName(period: string): string {
 	return new Intl.DateTimeFormat('en-IN', { month: 'long' }).format(new Date(year, month - 1, 1));
 }
 
-const pct = (part: number, whole: number): number =>
-	whole > 0 ? Math.round((part / whole) * 100) : 0;
-
 /** An ageing bucket: its locale key and how worried the colour is (past a month it is at risk). */
 const BUCKETS: Record<string, { key: string; tone: Tone }> = {
 	'0-15': { key: 'b0', tone: 'neutral' },
@@ -96,33 +93,29 @@ const METER_WIDGETS: Builders = {
 			empty: t('home.topProducts.empty')
 		};
 	},
-	team_performance: (d, t) => ({
-		title: t('home.team.title'),
-		meta: t('home.team.meta', { month: monthName(d.period) }),
-		meters: d.items.map((i) => ({
-			id: i.person_id,
-			label: i.name,
-			valueLabel: t('home.team.value', {
-				amount: formatMoneyShort(i.sold_paise),
-				pct: pct(i.sold_paise, i.target_paise)
-			}),
-			value: i.sold_paise,
-			max: Math.max(1, i.target_paise),
-			person: true
-		})),
-		empty: t('home.team.empty')
-	}),
+	// Go stores no sales targets, so a member's bar is measured against the best seller of the month.
+	team_performance: (d, t) => {
+		const best = Math.max(1, ...d.items.map((i) => i.sold_paise));
+		return {
+			title: t('home.team.title'),
+			meta: t('home.team.meta', { month: monthName(d.period) }),
+			meters: d.items.map((i) => ({
+				id: i.person_id,
+				label: i.name,
+				valueLabel: formatMoneyShort(i.sold_paise),
+				value: i.sold_paise,
+				max: best,
+				person: true
+			})),
+			empty: t('home.team.empty')
+		};
+	},
+	// An order is packed whole: Go sends the count and no per-order items.
 	packing_progress: (d, t) => ({
 		title: t('home.packing.title'),
 		meta: t('home.packing.meta'),
 		headline: { value: t('home.packing.ratio', { packed: d.packed, total: d.total }), label: '' },
-		meters: d.items.map((i) => ({
-			id: i.id,
-			label: i.name,
-			valueLabel: t('home.packing.items', { ref: i.ref, packed: i.packed, of: i.of }),
-			value: i.packed,
-			max: Math.max(1, i.of)
-		})),
+		meters: [],
 		note: t('home.packing.note', { packed: d.packed, left: Math.max(0, d.total - d.packed) }),
 		empty: t('home.packing.empty')
 	})

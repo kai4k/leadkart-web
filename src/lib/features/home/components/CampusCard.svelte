@@ -127,7 +127,7 @@
 					>
 				</header>
 
-				{#if station.key === 'payments' && data.peeks.payments}
+				{#if station.key === 'payments' && data.peeks?.payments}
 					{@const p = data.peeks.payments}
 					<Alert variant="tray" tone="danger">
 						{$_('home.campus.peek.payments.overdue', {
@@ -153,7 +153,7 @@
 							values: { amount: formatMoneyWhole(p.came_in_today_paise) }
 						})}
 					</p>
-				{:else if station.key === 'dispatch' && data.peeks.dispatch}
+				{:else if station.key === 'dispatch' && data.peeks?.dispatch}
 					{@const p = data.peeks.dispatch}
 					{#if p.late > 0}
 						<Alert variant="tray" tone="danger">
@@ -174,13 +174,6 @@
 							</li>
 						{/each}
 					</ul>
-					{#if p.pickup_at}
-						<p class="text-muted-foreground text-meta">
-							{$_('home.campus.peek.dispatch.pickup', {
-								values: { time: formatClock(p.pickup_at), carrier: p.carrier ?? '' }
-							})}
-						</p>
-					{/if}
 				{/if}
 
 				{#if link(station.key)}

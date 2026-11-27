@@ -67,7 +67,7 @@
 		}
 		if (present.has('dispatch'))
 			for (const box of POSTS) out.push({ key: box.y, type: 'post', box });
-		vansOf(campus.vans).forEach((v, i) => {
+		vansOf(campus.vans ?? []).forEach((v, i) => {
 			const at = vanAt(i);
 			out.push({ key: at[1], type: 'van', at, late: v.late_days > 0 });
 		});

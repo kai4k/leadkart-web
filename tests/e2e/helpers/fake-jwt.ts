@@ -346,6 +346,7 @@ export function fakeTenantDto(overrides?: Partial<TenantDto>): TenantDto {
 	return omitEmptyStrings(
 		{
 			id: TEST_TENANT_ID,
+			version: 0,
 			slug: TEST_TENANT_SLUG,
 			legal_name: 'Test Tenant Pvt Ltd',
 			display_name: 'Test Tenant',

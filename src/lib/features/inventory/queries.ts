@@ -83,7 +83,7 @@ export function fefoBatchesQuery(getProductId: () => string, enabled: () => bool
 	}));
 }
 
-/** The ledger of one product, every batch. TODO(go-contract: C-5): the route is drafted, not served yet. */
+/** The ledger of one product, every batch. */
 export function productLedger(
 	getProductId: () => string,
 	enabled: () => boolean = () => true

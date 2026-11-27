@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	matchesMemberSearch,
-	memberRow,
-	teamListParams
-} from '#lib/features/users/view-models-team.ts';
+import { memberRow, teamListParams } from '#lib/features/users/view-models-team.ts';
 import type { RoleDto, UserDto } from '#lib/features/users/types.ts';
 
 const ROLE = '11111111-1111-4111-8111-111111111111';
@@ -53,26 +49,6 @@ describe('teamListParams', () => {
 			status: 'active',
 			filters: { manager: undefined, role: undefined }
 		});
-	});
-});
-
-describe('matchesMemberSearch', () => {
-	it('matches name, email, designation and department without regard to case', () => {
-		const m = member();
-		expect(matchesMemberSearch(m, 'MEERA')).toBe(true);
-		expect(matchesMemberSearch(m, 'sunrisepharma')).toBe(true);
-		expect(matchesMemberSearch(m, 'area sales')).toBe(true);
-		expect(matchesMemberSearch(m, 'sales')).toBe(true);
-		expect(matchesMemberSearch(m, 'dispatch')).toBe(false);
-	});
-
-	it('an empty search matches everyone', () => {
-		expect(matchesMemberSearch(member(), '   ')).toBe(true);
-	});
-
-	it('a member with no designation or department is still found by name', () => {
-		const m = member({ designation: undefined, department: undefined });
-		expect(matchesMemberSearch(m, 'iyer')).toBe(true);
 	});
 });
 

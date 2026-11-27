@@ -109,7 +109,12 @@ test.describe('@visual dock', () => {
 			mocks: []
 		});
 		await registerMocks([
-			{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [acme] } },
+			{
+				method: 'GET',
+				path: '/api/v1/platform/tenants',
+				status: 200,
+				body: { tenants: [acme], has_more: false }
+			},
 			{ method: 'GET', path: `/api/v1/tenants/${acme.id}`, status: 200, body: acme },
 			{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [acme] } },
 			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },

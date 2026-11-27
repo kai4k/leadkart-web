@@ -128,6 +128,36 @@ test.describe('Tenant settings — negative', () => {
 		await resetMock();
 	});
 
+	test('a save over a stale version: Go answers 409 tenant_version_conflict, the edit stays and the conflict is said (C5-1)', async ({
+		page
+	}) => {
+		await signInAsTenantAdmin(page);
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+				status: 200,
+				body: TENANT
+			},
+			{
+				method: 'PATCH',
+				path: `/api/v1/tenants/${TEST_TENANT_ID}/profile`,
+				status: 409,
+				body: { error: 'tenant_version_conflict', current_version: 5 }
+			}
+		]);
+		await page.goto('/settings/tenant/profile');
+		const displayName = page.getByLabel(/display name/i);
+		await displayName.fill('Acme New');
+		await page
+			.getByRole('button', { name: /save|update/i })
+			.first()
+			.click();
+		await expect(page.getByText(/Someone else saved these company settings/i)).toBeVisible();
+		// the person's edit is still on the form, never lost to the conflict
+		await expect(displayName).toHaveValue('Acme New');
+	});
+
 	test('tenant detail 500: layout surfaces error alert (no tabs render)', async ({ page }) => {
 		await signInAsTenantAdmin(page);
 		await registerMock({

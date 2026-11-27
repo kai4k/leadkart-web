@@ -33,8 +33,10 @@ function order(over: Partial<OrderDto> = {}): OrderDto {
 	return {
 		id: U(1),
 		tenant_id: U(2),
+		number_display: 'SO-0412',
 		approved_quotation_id: U(3),
 		customer_lead_id: U(4),
+		customer_name: 'Gupta Pharma, Indore',
 		state: 'quotation_approved',
 		items: [line()],
 		subtotal_paise: 125_000,
@@ -198,6 +200,14 @@ describe('the list query', () => {
 		});
 	});
 
+	it("sends the customer name typed as Go's `customer` (LB-10), for orders and quotations alike", () => {
+		expect(orderListParams({}, undefined, 'Gupta')).toEqual({ customer: 'Gupta' });
+		expect(quotationListParams({ status: 'draft' }, undefined, 'Gupta')).toEqual({
+			status: 'draft',
+			customer: 'Gupta'
+		});
+	});
+
 	it('reads a state that is no state, or a day that is no day, as absent', () => {
 		expect(orderListParams({ status: 'shipped', placed_from: 'yesterday' })).toEqual({});
 		expect(quotationListParams({ status: 'confirmed' })).toEqual({});
@@ -206,23 +216,24 @@ describe('the list query', () => {
 });
 
 describe('list rows', () => {
-	it('names an order by its customer and number, and falls back to a short id', () => {
+	it('names an order by its customer and its SO- number', () => {
 		expect(
-			orderRow(order({ customer_name: 'Gupta Pharma, Indore', number_display: 'ORD-1042' }))
+			orderRow(order({ customer_name: 'Gupta Pharma, Indore', number_display: 'SO-1042' }))
 		).toMatchObject({
 			title: 'Gupta Pharma, Indore',
-			sub: 'ORD-1042',
+			sub: 'SO-1042',
 			amount_paise: 140_000,
 			stateLabel: 'Quote approved'
 		});
-		expect(orderRow(order()).title).toBe('Order 00000000');
 	});
 
 	it('shows a quotation with its revision and total', () => {
 		const q: QuotationDto = {
 			id: U(7),
 			tenant_id: U(2),
+			number_display: 'QT-0935',
 			customer_lead_id: U(4),
+			customer_name: 'Gupta Pharma, Indore',
 			state: 'draft',
 			revision_number: 2,
 			items: [line()],
@@ -230,7 +241,8 @@ describe('list rows', () => {
 		};
 		expect(quotationRow(q)).toMatchObject({
 			stateLabel: 'Draft',
-			sub: 'Revision 2 · 1 line',
+			title: 'Gupta Pharma, Indore',
+			sub: 'QT-0935 · Revision 2 · 1 line',
 			amount_paise: 140_000
 		});
 	});

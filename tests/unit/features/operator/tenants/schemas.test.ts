@@ -162,6 +162,7 @@ describe('tenantDtoSchema re-export', () => {
 	it('is the same schema as the tenant feature tenantSchema (parses a valid DTO)', () => {
 		const result = tenantDtoSchema.safeParse({
 			id: '00000000-0000-4000-8000-000000000003',
+			version: 1,
 			slug: 'acme',
 			legal_name: 'Acme Ltd',
 			display_name: 'Acme',
@@ -189,6 +190,7 @@ describe('tenantDtoSchema re-export', () => {
 
 const VALID_TENANT_DTO = {
 	id: '00000000-0000-4000-8000-000000000003',
+	version: 1,
 	slug: 'acme',
 	legal_name: 'Acme Ltd',
 	display_name: 'Acme',
@@ -209,13 +211,23 @@ const VALID_TENANT_DTO = {
 
 describe('listAllTenantsResponseSchema', () => {
 	it('parses a response with an empty tenants array', () => {
-		expect(listAllTenantsResponseSchema.safeParse({ tenants: [] }).success).toBe(true);
-	});
-
-	it('parses a response with one valid tenant DTO', () => {
-		expect(listAllTenantsResponseSchema.safeParse({ tenants: [VALID_TENANT_DTO] }).success).toBe(
+		expect(listAllTenantsResponseSchema.safeParse({ tenants: [], has_more: false }).success).toBe(
 			true
 		);
+	});
+
+	it('parses a page with one valid tenant DTO, its cursor and the first page status counts', () => {
+		const page = {
+			tenants: [VALID_TENANT_DTO],
+			has_more: true,
+			next_cursor: 'c2',
+			status_counts: { active: 1, suspended: 0, pending: 0 }
+		};
+		expect(listAllTenantsResponseSchema.safeParse(page).success).toBe(true);
+	});
+
+	it('rejects a page that does not say whether more follow', () => {
+		expect(listAllTenantsResponseSchema.safeParse({ tenants: [] }).success).toBe(false);
 	});
 
 	it('rejects a response missing the tenants field', () => {

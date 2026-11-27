@@ -62,7 +62,7 @@ describe('the stock routes', () => {
 		expect(existsSync(route('[id=uuid]/+page.ts'))).toBe(true);
 		expect(existsSync(route('[id]'))).toBe(false);
 		const view = (v: string) => params.stockview['~standard'].validate(v) as { issues?: unknown };
-		for (const ok of ['medicines', 'low', 'expiring', 'inactive'])
+		for (const ok of ['medicines', 'low', 'expiring', 'held', 'inactive'])
 			expect(view(ok).issues, ok).toBeUndefined();
 		for (const bad of ['all', '', '0b2f6c1e-5d3a-4f7b-9c1d-2e8a7b6c5d4f', '../x'])
 			expect(view(bad).issues, bad).toBeDefined();

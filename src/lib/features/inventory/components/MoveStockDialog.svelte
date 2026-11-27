@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * Change the stock of one batch: stock in or out, hold some back, release it, write it off, or return it to the
+	 * Change the stock of one batch: stock in or out, correct the count up or down, hold some back, release it, write it off, or return it to the
 	 * maker. Every change is a line in the batch's ledger, with its reason, and cannot be edited afterwards. The kinds
 	 * offered follow what the batch holds; Go still decides (409 when the batch changed under the screen).
 	 */
@@ -22,6 +22,10 @@
 	const log = logMovementMutation();
 	useResetOnChange(() => open, log);
 	const options = $derived(movementOptions(batch));
+	const DIRECTION_OPTIONS = [
+		{ value: 'up', label: 'Up: more than the system shows' },
+		{ value: 'down', label: 'Down: fewer than the system shows' }
+	];
 </script>
 
 <FormDialog
@@ -33,6 +37,7 @@
 	schema={logMovementFormSchema}
 	initial={() => ({
 		type: options[0]?.value ?? 'inbound',
+		direction: undefined,
 		quantity: 0,
 		reason: '',
 		source_reference: ''
@@ -58,6 +63,16 @@
 			error={form.errors.type}
 			required
 		/>
+		{#if form.values.type === 'adjustment'}
+			<Select
+				label="Count moves"
+				name="direction"
+				bind:value={form.values.direction as string}
+				options={DIRECTION_OPTIONS}
+				error={form.errors.direction}
+				required
+			/>
+		{/if}
 		<NumberInput
 			label="Packs"
 			name="quantity"

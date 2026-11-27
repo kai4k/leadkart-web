@@ -18,6 +18,7 @@ import {
 
 const FULL_TENANT = {
 	id: '00000000-0000-4000-8000-000000000001',
+	version: 1,
 	slug: 'acme-pharma',
 	legal_name: 'Acme Pharma Pvt Ltd',
 	display_name: 'Acme',
@@ -64,6 +65,7 @@ describe('tenantSchema', () => {
 	it('parses a freshly-onboarded tenant with empty optional fields omitted', () => {
 		const minimal = {
 			id: '00000000-0000-4000-8000-000000000002',
+			version: 0,
 			slug: 'newco',
 			legal_name: 'NewCo',
 			display_name: 'NewCo',

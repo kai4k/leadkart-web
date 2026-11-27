@@ -45,6 +45,7 @@
 
 <TenantSectionForm
 	section="settings"
+	version={tenant.version}
 	result={form}
 	relaxed
 	successMessage={$_('pages.tenant.form.saved.security')}

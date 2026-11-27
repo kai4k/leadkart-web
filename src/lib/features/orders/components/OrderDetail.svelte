@@ -104,7 +104,7 @@
 				? [
 						{
 							href: resolve('/(app)/leads/[id=uuid]', { id: o.customer_lead_id }),
-							label: o.customer_name ?? 'Customer',
+							label: o.customer_name,
 							app: 'leads' as const
 						}
 					]
@@ -151,12 +151,10 @@
 				<header class="flex items-start gap-3">
 					<div class="min-w-0 flex-1">
 						<h2 class="h5 truncate" data-testid="order-title">
-							{order.customer_name ?? `Order ${order.id.slice(0, 8)}`}
+							{order.customer_name}
 						</h2>
 						<p class="text-muted-foreground text-meta">
-							{order.number_display ?? ''}{order.number_display ? ' · ' : ''}{formatDate(
-								order.created_at
-							)}
+							{order.number_display} · {formatDate(order.created_at)}
 						</p>
 					</div>
 					<Badge variant={orderStateVariant(order.state)}>{ORDER_STATE_LABEL[order.state]}</Badge>

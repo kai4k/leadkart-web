@@ -42,6 +42,8 @@ export interface MemberHandover {
 }
 
 export interface UserFilters {
+	/** Go's search over name, email, designation and department (2 to 100 characters). */
+	q?: string;
 	reports_to?: string;
 	manager?: 'none' | 'inactive';
 	role?: string;

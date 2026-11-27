@@ -62,6 +62,7 @@ describe('audit gateway: the tenant feed', () => {
 					id: EVENT.id,
 					event_type: 'identity.tenant.suspend',
 					actor_id: EVENT.actor_id,
+					actor_name: null,
 					occurred_at: EVENT.occurred_at,
 					succeeded: false,
 					failure_reason: 'tenant_already_suspended',
@@ -71,6 +72,18 @@ describe('audit gateway: the tenant feed', () => {
 			],
 			next_cursor: 'next'
 		});
+	});
+
+	it('names the actor Go names (C4-2): a member who left keeps their name, a support row names nobody', async () => {
+		answer({
+			events: [
+				{ ...EVENT, actor_name: 'Suresh Yadav' },
+				{ ...EVENT, id: '55555555-5555-4555-8555-555555555555', actor_id: undefined }
+			],
+			has_more: false
+		});
+		const page = await listTenantActivity(TENANT);
+		expect(page.items.map((e) => e.actor_name)).toEqual(['Suresh Yadav', null]);
 	});
 
 	it('an event with only the required fields: no actor, no reference, an empty payload', async () => {

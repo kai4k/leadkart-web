@@ -66,9 +66,9 @@ const LEAD_LISTS = {
 	reminderAssignments: { key: leadsKeys.reminderHistory, read: api.listLeadReminderAssignments },
 	/** The pending reminders (Go's `GET /crm/reminders?lead_id=`). */
 	reminders: { key: leadsKeys.reminders, read: api.listLeadReminders },
-	/** TODO(go-contract: LB-5) */
+	/** The sent and cancelled reminders (`GET /crm/leads/{id}/closed-reminders`). */
 	closedReminders: { key: leadsKeys.closedReminders, read: api.listLeadClosedReminders },
-	/** TODO(go-contract: LB-6) */
+	/** The open tasks about the lead (`GET /tasks/work-items?lead_id=&open=true`). */
 	tasks: { key: leadsKeys.tasks, read: api.listLeadTasks }
 } as const;
 
@@ -154,7 +154,7 @@ export function loseLeadMutation() {
 	);
 }
 
-/** TODO(go-contract: LB-4) */
+/** `PATCH /crm/leads/{id}`: the lead as `GET` returns it, or `204`. */
 export function updateLeadMutation() {
 	return leadWrite(
 		(v: { id: string; req: UpdateLeadRequest }) => api.updateLead(v.id, v.req),
@@ -163,7 +163,7 @@ export function updateLeadMutation() {
 	);
 }
 
-/** TODO(go-contract: LB-3): a create answers `{ id }`, never the lead. */
+/** A create answers `{ id }`, never the lead. */
 export function createLeadMutation() {
 	return createResourceMutation({
 		fn: (req: CreateLeadRequest) => api.createLead(req),

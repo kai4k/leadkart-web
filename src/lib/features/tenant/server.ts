@@ -15,7 +15,7 @@
  */
 import { error, type Cookies } from '@sveltejs/kit';
 import { callGoForAction, type GoActionCall } from '#lib/server/form-action.ts';
-import { goErrorStatus, goFetch, readGoJson } from '#lib/server/go.ts';
+import { goErrorStatus, goFetch, readGoError, readGoJson } from '#lib/server/go.ts';
 import { upstreamStatus } from '#lib/server/proxy.ts';
 import { ownPrincipal } from '#lib/server/principal.ts';
 import {
@@ -143,14 +143,26 @@ export function patchTenant<S extends TenantSection>(
 	cookies: Cookies,
 	id: string,
 	section: S,
-	body: TenantSectionBodies[S]
+	body: TenantSectionBodies[S],
+	expectedVersion?: number
 ): Promise<GoActionCall> {
-	const full = (TENANT_SECTIONS[section].full as (b: TenantSectionBodies[S]) => unknown)(body);
+	const full = (TENANT_SECTIONS[section].full as (b: TenantSectionBodies[S]) => object)(body);
+	// `expected_version` is the `TenantDto.version` the form was loaded at: Go refuses a stale write with 409
+	// `tenant_version_conflict` (C5-1). Absent, Go writes last-write-wins.
+	const sent =
+		expectedVersion === undefined ? full : { ...full, expected_version: expectedVersion };
 	return callGoForAction(() =>
 		goFetch(cookies, `/v1/tenants/${encodeURIComponent(id)}/${section}`, {
 			method: 'PATCH',
-			body: JSON.stringify(full),
+			body: JSON.stringify(sent),
 			scoped: false
 		})
 	);
+}
+
+/** The version Go says is current, from a 409 `tenant_version_conflict` answer; `null` for any other answer. */
+export async function tenantConflictVersion(resp: Response): Promise<number | null> {
+	const body = await readGoError(resp.clone());
+	const current = (body as { current_version?: unknown }).current_version;
+	return body.error === 'tenant_version_conflict' && typeof current === 'number' ? current : null;
 }

@@ -21,7 +21,12 @@ import {
 	updateProductBody
 } from '#lib/features/inventory/view-models.ts';
 import { formatExpiryMonth, parseExpiryMonth } from '#lib/features/inventory/expiry-month.ts';
-import { batchSchema, movementSchema, productSchema } from '#lib/features/inventory/schemas.ts';
+import {
+	batchSchema,
+	logMovementFormSchema,
+	movementSchema,
+	productSchema
+} from '#lib/features/inventory/schemas.ts';
 import { batch, movement, product, U } from './factories';
 
 const NOW = new Date('2026-11-26T09:00:00+05:30');
@@ -31,7 +36,13 @@ const m = (over = {}) => movementSchema.parse(movement(over));
 
 describe('views and the list query', () => {
 	it('the views are the section nav of the app, each with a label', () => {
-		expect(STOCK_VIEWS.map((v) => v.id)).toEqual(['medicines', 'low', 'expiring', 'inactive']);
+		expect(STOCK_VIEWS.map((v) => v.id)).toEqual([
+			'medicines',
+			'low',
+			'expiring',
+			'held',
+			'inactive'
+		]);
 	});
 
 	it('medicines asks for the active products, inactive for the inactive ones', () => {
@@ -45,6 +56,7 @@ describe('views and the list query', () => {
 			status: 'active',
 			expiring_within_days: EXPIRING_SOON_DAYS
 		});
+		expect(productListParams('held', {})).toEqual({ status: 'active', quarantined: true });
 	});
 
 	it('search and category go to Go trimmed; blanks and a hand-typed unknown key are absent', () => {
@@ -167,13 +179,14 @@ describe('moving stock', () => {
 	const types = (batchOver = {}) => movementOptions(b(batchOver)).map((o) => o.value);
 
 	it('a live batch with free stock may take stock in, out, or be set apart', () => {
-		expect(types()).toEqual(['inbound', 'outbound', 'quarantine']);
+		expect(types()).toEqual(['inbound', 'outbound', 'adjustment', 'quarantine']);
 	});
 
 	it('only stock set apart may be released, written off or returned to the maker', () => {
 		expect(types({ quantity_quarantined: 150 })).toEqual([
 			'inbound',
 			'outbound',
+			'adjustment',
 			'quarantine',
 			'release_quarantine',
 			'write_off',
@@ -183,11 +196,15 @@ describe('moving stock', () => {
 
 	it('an expired batch takes no stock in or out and releases none (Go: batch_expired); it can still be set apart, written off or returned', () => {
 		expect(types({ past_printed_expiry: true, quantity_quarantined: 10 })).toEqual([
+			'adjustment',
 			'quarantine',
 			'write_off',
 			'return_to_maker'
 		]);
-		expect(types({ quantity_available: 0, quantity_on_hand: 0 })).toEqual(['inbound']);
+		expect(types({ quantity_available: 0, quantity_on_hand: 0 })).toEqual([
+			'inbound',
+			'adjustment'
+		]);
 	});
 
 	it('each option says how many it can take', () => {
@@ -211,6 +228,34 @@ describe('moving stock', () => {
 			logMovementBody({ type: 'inbound', quantity: 5, reason: 'GRN', source_reference: 'GRN-88' })
 		).toEqual({ type: 'inbound', quantity: 5, reason: 'GRN', source_reference: 'GRN-88' });
 	});
+
+	it('an adjustment says its direction; every other movement refuses one (Go: direction_not_allowed)', () => {
+		expect(
+			logMovementBody({
+				type: 'adjustment',
+				direction: 'down',
+				quantity: 3,
+				reason: 'Count',
+				source_reference: ''
+			})
+		).toEqual({ type: 'adjustment', direction: 'down', quantity: 3, reason: 'Count' });
+		expect(
+			logMovementBody({
+				type: 'inbound',
+				direction: 'up',
+				quantity: 3,
+				reason: 'GRN',
+				source_reference: ''
+			})
+		).toEqual({ type: 'inbound', quantity: 3, reason: 'GRN' });
+	});
+
+	it('the form needs a direction for an adjustment', () => {
+		const base = { type: 'adjustment', quantity: 3, reason: 'Count', source_reference: '' };
+		expect(logMovementFormSchema.safeParse(base).success).toBe(false);
+		expect(logMovementFormSchema.safeParse({ ...base, direction: 'up' }).success).toBe(true);
+		expect(logMovementFormSchema.safeParse({ ...base, type: 'inbound' }).success).toBe(true);
+	});
 });
 
 describe('the ledger', () => {
@@ -223,6 +268,15 @@ describe('the ledger', () => {
 		expect(movementLine(m({ type: 'outbound', quantity: 300 }), nameOf).change).toBe('−300');
 		expect(movementLine(m({ type: 'write_off', quantity: 20 }), nameOf).change).toBe('−20');
 		expect(movementLine(m({ type: 'quarantine', quantity: 150 }), nameOf).change).toBe('150');
+	});
+
+	it('an adjustment reads + or - by its direction; its quantity stays positive (C-6)', () => {
+		expect(
+			movementLine(m({ type: 'adjustment', quantity: 4, direction: 'up' }), nameOf).change
+		).toBe('+4');
+		expect(
+			movementLine(m({ type: 'adjustment', quantity: 4, direction: 'down' }), nameOf).change
+		).toBe('−4');
 	});
 
 	it('a line names what happened, who did it, why, and the stock left on the batch', () => {

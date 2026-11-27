@@ -54,8 +54,8 @@
 	}
 
 	/**
-	 * What happened. No actor is named: Go does not record one for every event yet, and "System" for a
-	 * suspension a person performed would be a false statement.
+	 * What happened. The actor is named only when Go names one (`actor_name`): "System" for a suspension a person
+	 * performed would be a false statement, so a row without a name shows none.
 	 */
 	function summarise(ev: ActivityDto): string {
 		return ev.event_type.replace(/_/g, ' ');
@@ -107,6 +107,9 @@
 				time={relativeTime(ev.occurred_at)}
 				datetime={ev.occurred_at}
 			>
+				{#if ev.actor_name}
+					<p class="caption text-muted-foreground">{ev.actor_name}</p>
+				{/if}
 				{#if !ev.succeeded}
 					<!-- recorded, and it did not happen: an audit reader must not take a refused command for a change. Go's own error text is not shown: it can name a table or a constraint. -->
 					<p class="caption cluster cluster-tight">

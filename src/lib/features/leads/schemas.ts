@@ -3,8 +3,7 @@
  * `assignee_membership_id`, ...). A lead has no editable address, no notes and no PAN/GSTIN on Go's side; the
  * screens show what the DTO carries and nothing else.
  *
- * The request schemas here are the FORMS: what a person types, mapped to Go's body by the gateway. A request Go
- * does not serve yet is marked `TODO(go-contract: <id>)` (see `contract-requests.md`, lane B).
+ * The request schemas here are the FORMS: what a person types, mapped to Go's body by the gateway.
  */
 import { z } from 'zod';
 import {
@@ -12,6 +11,7 @@ import {
 	AssignLeadResponse,
 	type CreateReminderRequest,
 	CreateReminderResponse,
+	CreateLeadResponse,
 	CrmLeadDto,
 	type LeadAssignmentDto,
 	type LeadCallDto,
@@ -52,9 +52,9 @@ export interface ListLeadsParams {
 	assignee?: string;
 	/** `inactive`: the handover queue, the leads of members who left. */
 	assignee_status?: 'inactive';
-	/** TODO(go-contract: LB-1): the pool, leads nobody holds yet. */
+	/** The pool, leads nobody holds yet (empty for a caller whose scope lacks the pool; not combinable with `assignee`). */
 	unassigned?: boolean;
-	/** TODO(go-contract: LB-2): where the lead came from. */
+	/** Where the lead came from. */
 	source?: LeadSource;
 	city?: string;
 	pincode?: string;
@@ -64,8 +64,8 @@ export interface ListLeadsParams {
 	name?: string;
 }
 
-/** TODO(go-contract: LB-2): `purchased` from the marketplace, `manual` typed in by the company. */
-type LeadSource = 'purchased' | 'manual';
+/** `purchased` from the marketplace, `manual` typed in by the company. */
+type LeadSource = CrmLeadDto['source'];
 
 // ── Stage, temperature, lose ────────────────────────────────────────
 
@@ -78,7 +78,7 @@ export type ChangeStageRequest = {
 /** The reason is asked by `ReasonConfirmDialog` (required, audited). */
 export type LoseLeadRequest = { reason: string };
 
-// ── Create and edit (TODO(go-contract: LB-3, LB-4)) ─────────────────
+// ── Create and edit ─────────────────────────────────────────────────
 
 const PHONE_E164 = /^\+91[6-9][0-9]{9}$/;
 
@@ -93,12 +93,12 @@ const leadProfileFields = {
 	medicine_system: z.enum(['Allopathic', 'Ayurvedic', ''])
 };
 
-/** `POST /crm/leads` (TODO(go-contract: LB-3)): a lead the company found itself. Answers `201 { id }`. */
+/** `POST /crm/leads`: a lead the company found itself. Answers `201 { id }`. */
 export const createLeadSchema = z.object(leadProfileFields);
 export type CreateLeadRequest = z.output<typeof createLeadSchema>;
-export const createLeadResponseSchema = z.object({ id: z.string() });
+export const createLeadResponseSchema = CreateLeadResponse;
 
-/** `PATCH /crm/leads/{id}` (TODO(go-contract: LB-4)): the contact and profile of a lead; stage and owner have routes. */
+/** `PATCH /crm/leads/{id}`: the contact and profile of a lead; stage and owner have routes. */
 export const updateLeadSchema = createLeadSchema.partial();
 export type UpdateLeadRequest = z.output<typeof updateLeadSchema>;
 

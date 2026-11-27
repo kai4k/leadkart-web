@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * The Companies app (LeadKart staff): an AppFrame of the companies and the one picked beside the list. The
-	 * status chips and the search narrow the list; the picked company is page state, never the URL (a company's
+	 * status chips and the search are Go's filters (`status`, `q`), and the list pages as it scrolls; the picked company is page state, never the URL (a company's
 	 * identifier stays out of the address bar, CLAUDE.md rule 10). Opening a company is `createEnterScope`'s one
 	 * entry, with the reason it asks for; the company's lifecycle is acted on inside that scope.
 	 */
@@ -9,25 +9,19 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Building2, Icon, Plus, Shield } from '#lib/icons/index.ts';
-	import {
-		createDialogState,
-		createUrlFilters,
-		narrowList,
-		type ListSearch
-	} from '#lib/hooks/index.ts';
+	import { createDialogState, createUrlFilters, type ListSearch } from '#lib/hooks/index.ts';
+	import { serverSearchText } from '#lib/utils/search-text.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/scope/index.ts';
 	import { ImpersonateModal } from '../../impersonation';
-	import { companiesList } from '../queries';
+	import { companiesList, companyStatusCountsQuery } from '../queries';
 	import type { TenantDto } from '../types';
 	import {
 		COMPANY_SEARCH_MAX,
 		COMPANY_STATUSES,
-		companyFilter,
 		companyStatusOf,
-		statusCounts,
 		type CompanyStatus
 	} from '../view-models';
 	import CompanyDetail from './CompanyDetail.svelte';
@@ -47,14 +41,17 @@
 	const status = $derived(companyStatusOf(filters.filters.status));
 	const text = $derived(search.value.trim().slice(0, COMPANY_SEARCH_MAX));
 
-	const companies = companiesList();
-	const shown = narrowList(companies, () => companyFilter(status, text));
-	const counts = $derived(statusCounts(companies.items));
+	// Go filters and pages (`status`, `q` from two characters); the list shows what it answered
+	const companies = companiesList(() => ({
+		status: status ?? undefined,
+		q: serverSearchText(text)
+	}));
+	const counts = companyStatusCountsQuery();
 	const statusOptions = $derived(
 		COMPANY_STATUSES.map((s: CompanyStatus) => ({
 			value: s,
 			label: tenantStatus(s).label,
-			count: counts[s]
+			count: counts.data?.[s]
 		}))
 	);
 
@@ -78,7 +75,7 @@
 	>
 		{#snippet list()}
 			<ListPane
-				list={shown}
+				list={companies}
 				app="companies"
 				title="Companies"
 				noun="companies"

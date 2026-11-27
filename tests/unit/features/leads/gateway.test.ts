@@ -6,6 +6,7 @@ import {
 	changeStage,
 	changeTemperature,
 	convertLead,
+	createLead,
 	createReminder,
 	listLeadClosedReminders,
 	listLeadTasks,
@@ -23,6 +24,7 @@ const noBody = () => new Response(null, { status: 204 });
 const GO_LEAD = {
 	id: U(1),
 	tenant_id: U(2),
+	source: 'purchased',
 	stage: 'interested',
 	temperature: 'hot',
 	contact_name: 'Mahesh Agarwal',
@@ -120,14 +122,40 @@ describe('the list', () => {
 	});
 });
 
-describe('reads Go is still adding (lane B contract requests)', () => {
-	it('reads the closed reminders of a lead with lead_id and state=closed (LB-5)', async () => {
-		const m = stub(json({ items: [], has_more: false }));
-		await listLeadClosedReminders(U(1));
-		expect(Object.fromEntries(call(m).url.searchParams)).toEqual({
-			lead_id: U(1),
-			state: 'closed'
+describe('creating a lead (LB-3)', () => {
+	it('sends only what the person gave: Go refuses an empty business type or medicine system', async () => {
+		const m = stub(json({ id: U(5) }, 201));
+		const out = await createLead({
+			contact_name: 'Mahesh Agarwal',
+			phone_e164: '+919876543210',
+			city: '',
+			district: '',
+			state: 'Madhya Pradesh',
+			pincode: '452001',
+			business_type: '',
+			medicine_system: 'Allopathic'
 		});
+		const c = call(m);
+		expect(c.url.pathname).toBe('/api/v1/crm/leads');
+		expect(c.init.method).toBe('POST');
+		expect(c.body).toEqual({
+			contact_name: 'Mahesh Agarwal',
+			phone_e164: '+919876543210',
+			state: 'Madhya Pradesh',
+			pincode: '452001',
+			medicine_system: 'Allopathic'
+		});
+		expect(out).toEqual({ id: U(5) });
+	});
+});
+
+describe('the lead history reads Go serves (LB-5, LB-6)', () => {
+	it('reads the closed reminders of a lead from its own route, keyset-paged (LB-5)', async () => {
+		const m = stub(json({ items: [], has_more: false }));
+		await listLeadClosedReminders(U(1), { page_size: 20 });
+		const c = call(m);
+		expect(c.url.pathname).toBe(`/api/v1/crm/leads/${U(1)}/closed-reminders`);
+		expect(Object.fromEntries(c.url.searchParams)).toEqual({ page_size: '20' });
 	});
 
 	it('reads the open tasks of a lead with lead_id and open=true (LB-6)', async () => {

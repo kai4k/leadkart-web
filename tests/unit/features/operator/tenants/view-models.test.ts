@@ -15,6 +15,7 @@ import type { TenantDto } from '#lib/features/operator/tenants/types.ts';
 function makeTenant(status: TenantDto['status']): TenantDto {
 	return {
 		id: 'tid-001',
+		version: 0,
 		slug: 'acme',
 		legal_name: 'Acme Ltd',
 		display_name: 'Acme',

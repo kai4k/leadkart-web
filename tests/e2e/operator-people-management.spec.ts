@@ -120,7 +120,12 @@ test.describe('People list — positive', () => {
 				status: 200,
 				body: { memberships: [] }
 			},
-			{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [] } }
+			{
+				method: 'GET',
+				path: '/api/v1/platform/tenants',
+				status: 200,
+				body: { tenants: [], has_more: false }
+			}
 		]);
 		await openPerson(page, /Alice Anderson/);
 		// Person header shows email and name
@@ -159,7 +164,12 @@ test.describe('Global suspend dialog on a phone', () => {
 				status: 200,
 				body: { memberships: [] }
 			},
-			{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [] } }
+			{
+				method: 'GET',
+				path: '/api/v1/platform/tenants',
+				status: 200,
+				body: { tenants: [], has_more: false }
+			}
 		]);
 		await openPerson(page, /Alice Anderson/);
 		await page.getByRole('button', { name: 'Globally suspend' }).first().click();
@@ -225,7 +235,12 @@ test.describe('People list — negative', () => {
 				status: 404,
 				body: { error: 'not_found', message: 'person not found' }
 			},
-			{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [] } }
+			{
+				method: 'GET',
+				path: '/api/v1/platform/tenants',
+				status: 200,
+				body: { tenants: [], has_more: false }
+			}
 		]);
 		await openPerson(page, /Alice Anderson/);
 		await expect(page.locator('[role="alert"]').first()).toBeVisible({ timeout: 5000 });
@@ -288,7 +303,12 @@ test.describe('People search after sign-out', () => {
 				status: 200,
 				body: { memberships: [] }
 			},
-			{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [] } },
+			{
+				method: 'GET',
+				path: '/api/v1/platform/tenants',
+				status: 200,
+				body: { tenants: [], has_more: false }
+			},
 			{ method: 'POST', path: '/api/v1/auth/logout', status: 204 }
 		]);
 		await page.goto('/operator/persons');

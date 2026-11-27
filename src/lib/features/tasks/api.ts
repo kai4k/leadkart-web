@@ -29,7 +29,6 @@ export async function listOpenTasksOf(
 ): Promise<Page<WorkItem>> {
 	return toPage(
 		await api.get('/v1/tasks/work-items', listWorkItemsResponseSchema, {
-			// TODO(go-contract: C-2): the `open` filter is drafted, not served yet
 			query: { assignee: assigneeId, open: true, ...cursorQuery(params) },
 			signal
 		}),

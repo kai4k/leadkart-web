@@ -17,6 +17,7 @@ const event = (over: Partial<ActivityDto> = {}): ActivityDto => ({
 	id: 'e-1',
 	event_type: 'identity.user.role_assigned',
 	actor_id: 'p-1',
+	actor_name: null,
 	occurred_at: '2026-11-20T10:00:00Z',
 	succeeded: true,
 	failure_reason: null,
@@ -131,6 +132,12 @@ describe('ActivityTimeline: the events', () => {
 		expect(text()).toContain('identity.user.role assigned');
 		expect(text()).toContain('outbox.dispatch');
 		expect(text()).not.toContain('System');
+	});
+
+	it('names who did it when Go names them (a member who left keeps their name)', () => {
+		render(loaded([event({ actor_name: 'Suresh Yadav' }), event({ id: 'e-2' })]));
+		expect(text()).toContain('Suresh Yadav');
+		expect(text().match(/Suresh Yadav/g)).toHaveLength(1);
 	});
 
 	it('a command that did not go through says so, and never shows Go’s raw reason', () => {

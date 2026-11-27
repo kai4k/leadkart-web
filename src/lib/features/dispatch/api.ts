@@ -19,7 +19,6 @@ export interface ListNotesParams extends CursorParams {
 
 /**
  * One keyset page of consignment notes, newest first, in the caller's orders scope (ADR 0076 N-9).
- * TODO(go-contract: C-3): drafted, not served yet.
  */
 export async function listConsignmentNotes(
 	params: ListNotesParams = {},

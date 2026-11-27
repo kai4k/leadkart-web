@@ -81,6 +81,10 @@ body = body.replace(/z\.record\(((?:[^()]|\([^)]*\))*?)\)/g, (match, inner) => {
 	return `z.record(z.string(), ${inner})`;
 });
 
+// Zod 4 compat: a nullable enum lists `null` among its values; `z.enum` takes strings only and the
+// generator already wraps the enum in `z.union([..., z.null()])`, so the stray `null` is dropped.
+body = body.replace(/z\.enum\(\[([^\]]*?),\s*null\]\)/g, 'z.enum([$1])');
+
 const cleaned = `/**
  * AUTO-GENERATED — do not edit by hand.
  *

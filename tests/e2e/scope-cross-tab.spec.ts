@@ -38,7 +38,12 @@ test.beforeEach(async ({ page }) => {
 		tenant_slug: TEST_TENANT_SLUG
 	});
 	await registerMocks([
-		{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [ACME] } },
+		{
+			method: 'GET',
+			path: '/api/v1/platform/tenants',
+			status: 200,
+			body: { tenants: [ACME], has_more: false }
+		},
 		{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
 		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },
 		{

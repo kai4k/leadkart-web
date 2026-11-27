@@ -17,6 +17,7 @@ import type { Tenant } from '#lib/features/tenant/types.ts';
 
 const BASE_TENANT: Tenant = {
 	id: 'tid-1',
+	version: 0,
 	slug: 'acme',
 	legal_name: 'Acme Pharma Pvt Ltd',
 	display_name: 'Acme',

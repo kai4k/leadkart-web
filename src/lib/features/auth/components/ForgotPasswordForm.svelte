@@ -29,13 +29,26 @@
 	let again = $state(false);
 	const resend = createCountdown();
 
+	/** The seconds Go asked to wait (`Retry-After`, passed by the action as `retryAfterSeconds`), when a real number. */
+	const waitOf = (answer: unknown): number => {
+		const seconds = (answer as { retryAfterSeconds?: unknown } | null | undefined)
+			?.retryAfterSeconds;
+		return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0
+			? Math.ceil(seconds)
+			: 0;
+	};
+	// a refused request (rate limited) waits out Go's number on the form itself
+	const refusal = createCountdown();
+
 	const submitted = $derived(Boolean(form && 'submitted' in form && form.submitted));
 	// every answer that says "sent" (the first and each resend) restarts the pause and shows the screen
 	$effect(() => {
 		// reads `form` itself (a new object per answer), not `submitted`, which stays true across a resend
 		if (form && 'submitted' in form && form.submitted) {
 			again = false;
-			resend.start(RESEND_SECONDS);
+			resend.start(waitOf(form) || RESEND_SECONDS);
+		} else {
+			refusal.start(waitOf(form));
 		}
 	});
 </script>
@@ -76,6 +89,8 @@
 			scoped={false}
 			wide
 			submitLabel={$_('auth.forgotPassword.submit')}
+			submitDisabled={refusal.remaining > 0}
+			bannerValues={{ seconds: refusal.remaining }}
 		>
 			{#snippet children({ fieldError })}
 				<TextField

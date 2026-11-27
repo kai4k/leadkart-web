@@ -100,7 +100,7 @@ export function invoiceQuery(getId: () => string, enabled: () => boolean) {
 	}));
 }
 
-/** TODO(go-contract: LB-9) */
+/** The credit notes of an order. */
 export function creditNotesQuery(getId: () => string, enabled: () => boolean) {
 	return createQuery(() => ({
 		queryKey: ordersKeys.creditNotes(getId()),

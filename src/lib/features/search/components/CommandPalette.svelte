@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Button, Command } from '#lib/components/ui/index.ts';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
 	import { Building2, User, Icon } from '#lib/icons/index.ts';
 	import { omniSearchQuery } from '#lib/features/search/queries.ts';
 	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/index.ts';
@@ -56,6 +58,15 @@
 	const enter = createEnterScope();
 	function enterTenantScope(tenant: SearchTenantHit) {
 		if (enter.start(tenant)) onOpenChange(false);
+	}
+
+	// A person opens in the People app as HISTORY STATE, never as an id in the URL (rule 10). `goto` is invisible to the
+	// leave guard, so unsaved input is asked about first; declining leaves the palette and the page as they are.
+	async function openPerson(person: SearchPersonHit) {
+		if (!confirmLeave()) return;
+		onOpenChange(false);
+		// not-a-guard: the person came from a directory search the platform operator is already allowed to run
+		await goto(resolve('/(app)/operator/persons'), { state: { openPersonId: person.id } });
 	}
 </script>
 
@@ -123,19 +134,13 @@
 				{#if persons.length > 0}
 					<Command.Group heading="People">
 						{#each persons as p (p.id)}
-							<!-- a real link: open-in-new-tab works, and the leave guard sees a `link` navigation (keyboard Enter clicks the anchor).
-							     It opens the People app, never one person: a person's identifier stays out of the URL (rule 10). -->
-							<Command.LinkItem
-								value={`person:${p.id}`}
-								href={resolve('/(app)/operator/persons')}
-								onSelect={() => onOpenChange(false)}
-							>
+							<Command.Item value={`person:${p.id}`} onSelect={() => openPerson(p)}>
 								<Icon icon={User} size="sm" class="text-muted-foreground" />
 								<span class="flex min-w-0 flex-1 flex-col">
 									<span class="truncate font-medium">{p.first_name} {p.last_name}</span>
 									<span class="caption text-muted-foreground truncate">{p.email}</span>
 								</span>
-							</Command.LinkItem>
+							</Command.Item>
 						{/each}
 					</Command.Group>
 				{/if}

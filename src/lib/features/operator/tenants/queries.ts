@@ -23,10 +23,8 @@ import { refreshAll } from '$app/navigation';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
-import { isPlatformTenant } from '#lib/features/tenant/index.ts';
 import * as api from './api';
 import type { RegisterTenantRequest, TenantDto } from './types';
-import { platformFirst } from './view-models';
 
 const tenantsKeys = {
 	all: queryRoots.tenants,
@@ -41,18 +39,28 @@ export function tenantsListQuery() {
 }
 
 /**
- * Every company, as the list pane reads a list. Go answers the whole collection today (request C3-3), so it is ONE
- * page that says it is the last; the pane, its states and its footer are the same the day Go pages it. Same key
- * as `tenantsListQuery`, under `list()`, so a lifecycle change re-reads both.
+ * The companies as the list pane reads them: Go's keyset page (C3-3) with its `status` and `q`, the platform company
+ * on top of the first page, more pages as the list scrolls. `getParams` is read reactively: another filter is another
+ * list. Under `list()`, so a lifecycle change re-reads it with the rest.
  */
-export function companiesList(): InfiniteList<TenantDto> {
+export function companiesList(
+	getParams: () => Pick<api.ListTenantsParams, 'status' | 'q'>
+): InfiniteList<TenantDto> {
 	return createInfiniteList<TenantDto>({
-		queryKey: () => [...tenantsKeys.list(), 'pages'] as const,
-		queryFn: async ({ signal }) => ({
-			items: platformFirst((await api.listTenants(signal)).tenants, isPlatformTenant),
-			has_more: false
-		})
+		queryKey: () => [...tenantsKeys.list(), 'pages', getParams()] as const,
+		queryFn: async ({ cursor, signal }) =>
+			(await api.listTenantsPage({ ...getParams(), cursor }, signal)).page
 	});
+}
+
+/** The chips' counts: the whole platform per status, whatever the filters (the first page, cut to one row). */
+export function companyStatusCountsQuery() {
+	return createQuery(() => ({
+		queryKey: [...tenantsKeys.list(), 'counts'] as const,
+		queryFn: async ({ signal }) =>
+			(await api.listTenantsPage({ page_size: 1 }, signal)).counts ?? null,
+		staleTime: 30_000
+	}));
 }
 
 export function registerTenantMutation() {

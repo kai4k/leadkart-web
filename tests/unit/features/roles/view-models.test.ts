@@ -98,6 +98,12 @@ describe('roleRow: one role as the list shows it', () => {
 			sub: 'Level 3 · 2 permissions'
 		});
 	});
+	it('adds how many people hold the role when Go says (C4-1); 0 is an answer, absent is not', () => {
+		expect(roleRow({ ...base, member_count: 12 }).sub).toBe('Level 3 · 2 permissions · 12 people');
+		expect(roleRow({ ...base, member_count: 1 }).sub).toBe('Level 3 · 2 permissions · 1 person');
+		expect(roleRow({ ...base, member_count: 0 }).sub).toBe('Level 3 · 2 permissions · 0 people');
+		expect(roleRow(base).sub).toBe('Level 3 · 2 permissions');
+	});
 	it('says "1 permission" in the singular and "all permissions" for the super admin', () => {
 		expect(roleRow({ ...base, permissions: ['crm.leads.read'] }).sub).toBe(
 			'Level 3 · 1 permission'

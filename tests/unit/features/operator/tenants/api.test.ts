@@ -1,9 +1,94 @@
 import { SchemaError } from '#lib/api/errors.ts';
 import { getListErrorMessage } from '#lib/api/error-messages.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { activateTenant, listTenants, suspendTenant } from '#lib/features/operator/tenants/api.ts';
+import {
+	activateTenant,
+	listTenants,
+	listTenantsPage,
+	suspendTenant
+} from '#lib/features/operator/tenants/api.ts';
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('the company list is a keyset page (C3-3)', () => {
+	const company = (n: number) => ({
+		id: `00000000-0000-4000-8000-00000000000${n}`,
+		version: 1,
+		slug: `co-${n}`,
+		legal_name: `Co ${n} Pvt Ltd`,
+		display_name: `Co ${n}`,
+		status: 'active',
+		created_at: '2026-01-01T00:00:00Z',
+		admin_address: {},
+		password_policy: {
+			min_length: 8,
+			require_uppercase: true,
+			require_lowercase: true,
+			require_digit: true,
+			require_symbol: true,
+			max_failed_attempts: 5,
+			lockout_minutes: 15
+		}
+	});
+	const reply = (body: object) =>
+		Promise.resolve(
+			new Response(JSON.stringify(body), {
+				status: 200,
+				headers: { 'content-type': 'application/json' }
+			})
+		);
+
+	it('follows the cursor to the last page, so a person is never missing from a lookup', async () => {
+		const fetchMock = vi
+			.fn()
+			.mockImplementationOnce(() =>
+				reply({ tenants: [company(1)], has_more: true, next_cursor: 'c2' })
+			)
+			.mockImplementationOnce(() => reply({ tenants: [company(2)], has_more: false }));
+		vi.stubGlobal('fetch', fetchMock);
+		const all = await listTenants();
+		expect(all.tenants.map((t) => t.slug)).toEqual(['co-1', 'co-2']);
+		const urls = fetchMock.mock.calls.map((c) => new URL(c[0] as string, 'http://x'));
+		expect(urls.map((u) => u.searchParams.get('cursor'))).toEqual([null, 'c2']);
+	});
+});
+
+describe('the company list asks Go for status, search and counts (C3-3)', () => {
+	const page = (body: object) =>
+		vi.fn().mockResolvedValue(
+			new Response(JSON.stringify(body), {
+				status: 200,
+				headers: { 'content-type': 'application/json' }
+			})
+		);
+
+	it('sends status, q and the cursor, and answers the page with the first page counts', async () => {
+		const fetchMock = page({
+			tenants: [],
+			has_more: true,
+			next_cursor: 'c3',
+			status_counts: { active: 4, suspended: 1, pending: 2 }
+		});
+		vi.stubGlobal('fetch', fetchMock);
+		const out = await listTenantsPage({ status: 'suspended', q: 'sun', cursor: 'c2' });
+		const url = new URL(fetchMock.mock.calls[0]![0] as string, 'http://x');
+		expect(Object.fromEntries(url.searchParams)).toEqual({
+			status: 'suspended',
+			q: 'sun',
+			cursor: 'c2'
+		});
+		expect(out.page).toEqual({ items: [], has_more: true, next_cursor: 'c3' });
+		expect(out.counts).toEqual({ active: 4, suspended: 1, pending: 2 });
+	});
+
+	it('asks for nothing it was not given', async () => {
+		const fetchMock = page({ tenants: [], has_more: false });
+		vi.stubGlobal('fetch', fetchMock);
+		const out = await listTenantsPage({});
+		expect(new URL(fetchMock.mock.calls[0]![0] as string, 'http://x').search).toBe('');
+		expect(out.counts).toBeUndefined();
+	});
+});
 
 describe('operator tenants gateway', () => {
 	// ADR 0074: a lifecycle write answers the tenant as GET returns it, or 204 when the caller cannot read it
@@ -23,6 +108,7 @@ describe('operator tenants gateway', () => {
 	it('lifecycle mutations answer the tenant on 200, parsed', async () => {
 		const tenantBody = {
 			id: '00000000-0000-4000-8000-000000000001',
+			version: 1,
 			slug: 'acme',
 			legal_name: 'Acme Pvt Ltd',
 			display_name: 'Acme',
@@ -60,6 +146,7 @@ describe('operator tenants gateway', () => {
 	it('one tenant that breaks the contract fails the whole list with a typed contract error the page can name', async () => {
 		const tenant = (id: string, minLength: number) => ({
 			id,
+			version: 1,
 			slug: `t-${id}`,
 			legal_name: 'Legal Pvt Ltd',
 			display_name: 'Legal',

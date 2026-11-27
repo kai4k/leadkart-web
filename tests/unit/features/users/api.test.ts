@@ -6,6 +6,7 @@ import {
 	createUser,
 	deactivateUser,
 	listAllUsers,
+	listUsersPage,
 	reactivateUser,
 	removeManager,
 	replacePermissionOverrides,
@@ -32,6 +33,16 @@ const json = (body: unknown, status = 200) =>
 	});
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("the directory search is Go's (C3-2)", () => {
+	it('sends q with the page, so the search reaches every member, not the rows loaded', async () => {
+		const fetchMock = vi.fn().mockResolvedValue(json({ users: [], has_more: false }));
+		vi.stubGlobal('fetch', fetchMock);
+		await listUsersPage({ page_size: 50 }, undefined, 'active', { q: 'meera' });
+		const url = new URL(fetchMock.mock.calls[0]![0] as string, 'http://x');
+		expect(url.searchParams.get('q')).toBe('meera');
+	});
+});
 
 describe('createUser: Go answers the DTO, an id, or nothing (204), by what the caller may read', () => {
 	const req = { email: 'a@b.co', first_name: 'A', last_name: 'B', password: 'Str0ng-Passw0rd!' };

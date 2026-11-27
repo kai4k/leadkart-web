@@ -65,7 +65,7 @@
 >
 	{#snippet fields(form)}
 		{#if quotation}
-			<p class="text-sm">Customer: <strong>{quotation.customer_name ?? 'this lead'}</strong></p>
+			<p class="text-sm">Customer: <strong>{quotation.customer_name}</strong></p>
 		{:else}
 			<Combobox
 				label="Customer (a lead)"

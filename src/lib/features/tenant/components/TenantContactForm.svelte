@@ -17,6 +17,7 @@
 
 <TenantSectionForm
 	section="admin-contact"
+	version={tenant.version}
 	result={form}
 	successMessage={$_('pages.tenant.form.saved.contact')}
 	tidy={CONTACT_TIDY}

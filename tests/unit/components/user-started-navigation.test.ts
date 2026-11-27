@@ -8,11 +8,11 @@ import { fakeRouter } from '../helpers/fake-router.svelte.ts';
 import { guardInRoot } from '../helpers/guard-root.svelte.ts';
 
 const router = vi.hoisted(() => ({ beforeNavigate: undefined as unknown as (cb: never) => void }));
+const gotoSpy = vi.hoisted(() => vi.fn());
 vi.mock('$app/navigation', () => ({
 	beforeNavigate: (cb: never) => router.beforeNavigate(cb),
-	goto: vi.fn(() => {
-		throw new Error('a user-started navigation must not use goto');
-	}),
+	// a menu link must never use goto; the one that does is the palette person hit, which carries page state
+	goto: gotoSpy,
 	invalidate: vi.fn()
 }));
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
@@ -118,7 +118,9 @@ async function openPalette() {
 	await tick();
 	return {
 		onOpenChange,
-		link: document.querySelector<HTMLAnchorElement>('a[href*="operator/persons"]')
+		hit: [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) =>
+			el.textContent?.includes('Ravi Kumar')
+		)
 	};
 }
 
@@ -156,26 +158,42 @@ describe('the user menu "Account" entry', () => {
 });
 
 describe('the command palette person hits', () => {
-	it('is a real link to the person page', async () => {
-		const { link } = await openPalette();
-		expect(link, 'a person hit rendered as <a href>').not.toBeNull();
-		expect(link!.getAttribute('href')).toContain('operator/persons');
-	});
+	// A person's id never reaches the URL (CLAUDE.md rule 10): the hit opens the People app with the person selected
+	// as history state. That is a `goto`, which the leave guard ignores, so the hit asks `confirmLeave` first.
+	beforeEach(() => gotoSpy.mockReset());
 
-	it('dirty form: asks once and stays when declined', async () => {
-		dirty = true;
-		const { link } = await openPalette();
-		link!.click();
-		expect(ask).toHaveBeenCalledTimes(1);
-		expect(r.navigated).toEqual([]);
-	});
-
-	it('clean form: navigates without asking, and the palette closes', async () => {
-		const { link, onOpenChange } = await openPalette();
-		link!.click();
+	it('opens the People app with the person as page state, the URL carrying no id', async () => {
+		const { hit, onOpenChange } = await openPalette();
+		expect(hit, 'the person hit').toBeDefined();
+		hit!.click();
+		await settle();
 		expect(ask).not.toHaveBeenCalled();
-		expect(r.navigated).toHaveLength(1);
+		expect(gotoSpy).toHaveBeenCalledTimes(1);
+		const [href, options] = gotoSpy.mock.calls[0] as [string, { state: unknown }];
+		expect(href).toContain('operator/persons');
+		expect(href).not.toContain('p1');
+		expect(options).toEqual({ state: { openPersonId: 'p1' } });
 		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+
+	it('dirty form: asks once, and goes nowhere when declined', async () => {
+		dirty = true;
+		const { hit, onOpenChange } = await openPalette();
+		hit!.click();
+		await settle();
+		expect(ask).toHaveBeenCalledTimes(1);
+		expect(gotoSpy).not.toHaveBeenCalled();
+		expect(onOpenChange).not.toHaveBeenCalledWith(false);
+	});
+
+	it('dirty form, confirmed: goes with the person as state', async () => {
+		dirty = true;
+		ask.mockReturnValue(true);
+		const { hit } = await openPalette();
+		hit!.click();
+		await settle();
+		expect(ask).toHaveBeenCalledTimes(1);
+		expect(gotoSpy).toHaveBeenCalledTimes(1);
 	});
 });
 

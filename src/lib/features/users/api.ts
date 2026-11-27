@@ -62,6 +62,7 @@ async function readUsersPage(
 			...cursorQuery(p),
 			// Go lists EVERY status for `reports_to` when none is named; the web always names the one it wants.
 			status: status === 'active' && !filters.reports_to ? undefined : status,
+			q: filters.q,
 			reports_to: filters.reports_to,
 			manager: filters.manager,
 			role: filters.role
@@ -90,7 +91,7 @@ export async function getUserStatusCounts(signal?: AbortSignal): Promise<UserSta
 }
 
 /**
- * Every member with `status`, following next_cursor (the directory has no server-side search), and the
+ * Every member with `status`, following next_cursor, and the
  * first page's counts for the status chips. `truncated` = the page cap stopped the read.
  */
 export async function listAllUsers(

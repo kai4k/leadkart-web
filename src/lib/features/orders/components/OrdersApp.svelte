@@ -15,12 +15,14 @@
 		FilterChips,
 		filterAccept,
 		ListPane,
-		ListRow
+		ListRow,
+		SearchInput
 	} from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { ClipboardList, Filter, Icon, Plus, X } from '#lib/icons/index.ts';
-	import { createUrlFilters } from '#lib/hooks/index.ts';
+	import { createListSearch, createUrlFilters } from '#lib/hooks/index.ts';
+	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
@@ -41,6 +43,9 @@
 	import OrderDetail from './OrderDetail.svelte';
 	import QuotationDetail from './QuotationDetail.svelte';
 	import QuotationFormSheet from './QuotationFormSheet.svelte';
+
+	/** Go's customer search starts at three characters (LB-10). */
+	const CUSTOMER_SEARCH_MIN = 3;
 
 	type Kind = 'orders' | 'quotations';
 	let { kind, id }: { kind: Kind; id?: string } = $props();
@@ -73,12 +78,16 @@
 	// a link from a lead narrows the list to that customer; it is not a chip (an id is no label), it has its own row
 	const customerLeadId = $derived(page.url.searchParams.get('customer_lead_id') ?? undefined);
 
+	// the customer's name, searched by Go (starts with, from three characters); the text is the page's, not the URL's
+	const search = createListSearch();
+	const customer = $derived(serverSearchText(search.value, CUSTOMER_SEARCH_MIN));
+
 	const orders = ordersList(
-		() => orderListParams(filters.filters, customerLeadId),
+		() => orderListParams(filters.filters, customerLeadId, customer),
 		() => available && kind === 'orders'
 	);
 	const quotations = quotationsList(
-		() => quotationListParams(filters.filters, customerLeadId),
+		() => quotationListParams(filters.filters, customerLeadId, customer),
 		() => available && kind === 'quotations'
 	);
 
@@ -119,6 +128,13 @@
 {/snippet}
 
 {#snippet toolbar()}
+	<SearchInput
+		value={search.value}
+		onSearch={(q) => (search.value = q)}
+		label="Search by customer name"
+		placeholder="Search by customer name"
+		maxlength={SEARCH_MAX}
+	/>
 	<div class="flex items-center gap-2">
 		<Button
 			variant="secondary"
@@ -178,7 +194,7 @@
 						rowKey={(o) => o.id}
 						action={newQuote}
 						{toolbar}
-						empty={filters.hasActive || customerLeadId
+						empty={filters.hasActive || customerLeadId || customer
 							? { title: 'No order matches', description: 'Try a different filter.' }
 							: {
 									title: 'No orders yet',
@@ -197,7 +213,7 @@
 						rowKey={(q) => q.id}
 						action={newQuote}
 						{toolbar}
-						empty={filters.hasActive || customerLeadId
+						empty={filters.hasActive || customerLeadId || customer
 							? { title: 'No quotation matches', description: 'Try a different filter.' }
 							: { title: 'No quotations yet', description: 'Quote a lead to start an order.' }}
 					>

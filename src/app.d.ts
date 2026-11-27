@@ -33,7 +33,13 @@ declare global {
 			/** The decoded `lk_ui` cookie from the root layout server load (presentation only). */
 			preferences?: Preferences;
 		}
-		// interface PageState {}
+		interface PageState {
+			/**
+			 * The person the People app opens with (set by the command palette). History state, never the URL: a
+			 * person's identifier stays out of the address bar (CLAUDE.md rule 10).
+			 */
+			openPersonId?: string;
+		}
 		// interface Platform {}
 	}
 }

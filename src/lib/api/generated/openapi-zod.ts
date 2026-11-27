@@ -28,8 +28,10 @@ export const ErrorResponse = z
 		detail: z.string().optional(),
 		error: z.string(),
 		message: z.string().optional(),
+		existing_lead_id: z.string().uuid().optional(),
 		holders: z.number().int().gte(0).optional(),
 		holder_names: z.array(z.string()).max(5).optional(),
+		attempts_left: z.number().int().gte(0).optional(),
 		reason: z.string().optional(),
 		current_version: z.number().int().optional(),
 		errors: z.record(z.string(), z.array(z.string())).optional()
@@ -103,6 +105,8 @@ export const AuditEventDto = z
 		id: z.string().uuid(),
 		action: z.string(),
 		actor_id: z.string().uuid().optional(),
+		actor_membership_id: z.string().uuid().optional(),
+		actor_name: z.string().optional(),
 		changed_by_support: z.boolean().optional(),
 		tenant_id: z.string().uuid().optional(),
 		correlation_id: z.string().uuid().optional(),
@@ -163,6 +167,7 @@ export const PasswordPolicyDto = z
 export const TenantDto = z
 	.object({
 		id: z.string().uuid(),
+		version: z.number().int().gte(0),
 		slug: z.string(),
 		legal_name: z.string(),
 		display_name: z.string(),
@@ -206,10 +211,19 @@ export const RegisterTenantResponse = z
 	})
 	.passthrough();
 export const UpdateTenantProfileRequest = z
-	.object({ legal_name: z.string().max(200), display_name: z.string().max(200) })
+	.object({
+		legal_name: z.string().max(200),
+		display_name: z.string().max(200),
+		expected_version: z.number().int().gte(0).optional()
+	})
 	.passthrough();
 export const UpdateTenantStatutoryRequest = z
-	.object({ gst_number: z.string(), pan_number: z.string(), drug_licence_number: z.string() })
+	.object({
+		gst_number: z.string(),
+		pan_number: z.string(),
+		drug_licence_number: z.string(),
+		expected_version: z.number().int().gte(0).optional()
+	})
 	.passthrough();
 export const AdminAddressInput = z
 	.object({
@@ -222,17 +236,25 @@ export const AdminAddressInput = z
 	})
 	.passthrough();
 export const UpdateTenantAdminContactRequest = z
-	.object({ phone: z.string(), address: AdminAddressInput })
+	.object({
+		phone: z.string(),
+		address: AdminAddressInput,
+		expected_version: z.number().int().gte(0).optional()
+	})
 	.passthrough();
 export const UpdateTenantSettingsRequest = z
-	.object({ password_policy: PasswordPolicyDto })
+	.object({
+		password_policy: PasswordPolicyDto,
+		expected_version: z.number().int().gte(0).optional()
+	})
 	.passthrough();
 export const UpdateTenantDisplayPreferencesRequest = z
 	.object({
 		locale: z.string(),
 		time_zone: z.string(),
 		date_format: z.string(),
-		currency: z.string()
+		currency: z.string(),
+		expected_version: z.number().int().gte(0).optional()
 	})
 	.passthrough();
 export const SuspendTenantRequest = z.object({ reason: z.string().min(1) }).passthrough();
@@ -368,6 +390,7 @@ export const RoleDto = z
 		hierarchy_level: z.number().int(),
 		permissions: z.array(z.string()),
 		created_at: z.string().datetime({ offset: true }),
+		member_count: z.number().int().gte(0).optional(),
 		parent_role_id: z.string().uuid().optional()
 	})
 	.passthrough();
@@ -401,7 +424,17 @@ export const ReplaceRolePermissionsRequest = z
 	.object({ permissions: z.array(z.string()) })
 	.passthrough();
 export const RolePermissionRequest = z.object({ permission: z.string() }).passthrough();
-export const ListAllTenantsResponse = z.object({ tenants: z.array(TenantDto) }).passthrough();
+export const ListAllTenantsResponse = z
+	.object({
+		tenants: z.array(TenantDto),
+		has_more: z.boolean(),
+		next_cursor: z.string().optional(),
+		status_counts: z
+			.object({ active: z.number().int(), suspended: z.number().int(), pending: z.number().int() })
+			.passthrough()
+			.optional()
+	})
+	.passthrough();
 export const PersonDto = z
 	.object({
 		id: z.string().uuid(),
@@ -428,6 +461,7 @@ export const PlatformAccessDto = z
 		id: z.string().uuid(),
 		kind: z.enum(['read', 'write']),
 		operator_person_id: z.string().uuid(),
+		operator_name: z.string().optional(),
 		tenant_id: z.string().uuid(),
 		method: z.string(),
 		route: z.string(),
@@ -757,6 +791,42 @@ export const ProductCategoryDto = z.object({ category: z.string().min(1).max(64)
 export const ListProductCategoriesResponse = z
 	.object({ items: z.array(ProductCategoryDto) })
 	.passthrough();
+export const MovementDto = z
+	.object({
+		id: z.string().uuid(),
+		batch_id: z.string().uuid(),
+		product_id: z.string().uuid(),
+		tenant_id: z.string().uuid(),
+		type: z.enum([
+			'inbound',
+			'outbound',
+			'adjustment',
+			'reservation',
+			'release',
+			'quarantine',
+			'release_quarantine',
+			'write_off',
+			'return_to_maker'
+		]),
+		quantity: z.number().int(),
+		quantity_on_hand_after: z.number().int().gte(0),
+		reason: z.string().min(1).max(500),
+		actor_membership_id: z.string().uuid(),
+		source_reference: z.string().max(200).optional(),
+		occurred_at: z.string().datetime({ offset: true }),
+		direction: z.enum(['up', 'down']).optional()
+	})
+	.passthrough();
+export const ProductMovementDto = MovementDto.and(
+	z.object({ batch_number: z.string() }).passthrough()
+);
+export const ListProductMovementsResponse = z
+	.object({
+		items: z.array(ProductMovementDto),
+		has_more: z.boolean(),
+		next_cursor: z.string().optional()
+	})
+	.passthrough();
 export const AddBatchRequest = z
 	.object({
 		batch_number: z.string().min(1).max(100),
@@ -814,6 +884,7 @@ export const LogMovementRequest = z
 			'return_to_maker'
 		]),
 		quantity: z.number().int().gte(1),
+		direction: z.enum(['up', 'down']).optional(),
 		reason: z.string().min(1).max(500),
 		source_reference: z.string().max(200).optional()
 	})
@@ -826,31 +897,6 @@ export const LogMovementResponse = z
 		warnings: z.array(z.literal('past_sellable_cutoff'))
 	})
 	.passthrough();
-export const MovementDto = z
-	.object({
-		id: z.string().uuid(),
-		batch_id: z.string().uuid(),
-		product_id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		type: z.enum([
-			'inbound',
-			'outbound',
-			'adjustment',
-			'reservation',
-			'release',
-			'quarantine',
-			'release_quarantine',
-			'write_off',
-			'return_to_maker'
-		]),
-		quantity: z.number().int(),
-		quantity_on_hand_after: z.number().int().gte(0),
-		reason: z.string().min(1).max(500),
-		actor_membership_id: z.string().uuid(),
-		source_reference: z.string().max(200).optional(),
-		occurred_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
 export const ListMovementsResponse = z
 	.object({
 		items: z.array(MovementDto),
@@ -858,10 +904,25 @@ export const ListMovementsResponse = z
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
+export const CreateLeadRequest = z
+	.object({
+		contact_name: z.string().max(200),
+		phone_e164: z.string(),
+		city: z.string().optional(),
+		district: z.string().optional(),
+		state: z.string().optional(),
+		pincode: z.string(),
+		business_type: z.enum(['PCD', 'ThirdParty']).optional(),
+		medicine_system: z.enum(['Allopathic', 'Ayurvedic']).optional(),
+		assignee_membership_id: z.string().uuid().optional()
+	})
+	.passthrough();
+export const CreateLeadResponse = z.object({ id: z.string().uuid() }).passthrough();
 export const CrmLeadDto = z
 	.object({
 		id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
+		source: z.enum(['purchased', 'manual']),
 		stage: z.enum(['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost']),
 		temperature: z.enum(['hot', 'warm', 'cold', 'dead']),
 		contact_name: z.string(),
@@ -890,12 +951,26 @@ export const CrmLeadDto = z
 		lost_by_membership_id: z.string().uuid().optional(),
 		lost_reason: z.string().optional(),
 		created_at: z.string().datetime({ offset: true }),
-		created_by_membership_id: z.string().uuid().optional()
+		created_by_membership_id: z.string().uuid().optional(),
+		profile_updated_at: z.string().datetime({ offset: true }).optional(),
+		profile_updated_by_membership_id: z.string().uuid().optional()
 	})
 	.passthrough();
 export const ListLeadsResponse = z
 	.object({ items: z.array(CrmLeadDto), has_more: z.boolean(), next_cursor: z.string().optional() })
 	.passthrough();
+export const UpdateLeadRequest = z
+	.object({
+		contact_name: z.string().max(200),
+		phone_e164: z.string(),
+		city: z.string(),
+		district: z.string(),
+		state: z.string(),
+		pincode: z.string(),
+		business_type: z.enum(['', 'PCD', 'ThirdParty']),
+		medicine_system: z.enum(['', 'Allopathic', 'Ayurvedic'])
+	})
+	.partial();
 export const AssignLeadRequest = z
 	.object({ assignee_membership_id: z.string().uuid(), reason: z.string().optional() })
 	.passthrough();
@@ -979,6 +1054,34 @@ export const LeadReminderAssignmentDto = z
 export const ListLeadReminderAssignmentsResponse = z
 	.object({
 		items: z.array(LeadReminderAssignmentDto),
+		has_more: z.boolean(),
+		next_cursor: z.string().optional()
+	})
+	.passthrough();
+export const ReminderDto = z
+	.object({
+		id: z.string().uuid(),
+		tenant_id: z.string().uuid(),
+		lead_id: z.string().uuid(),
+		assigned_to_membership_id: z.string().uuid(),
+		responsible_membership_id: z.string().uuid().optional(),
+		created_by_membership_id: z.string().uuid().optional(),
+		source_call_log_id: z.string().uuid().optional(),
+		type: z.enum(['callback', 'mature_lead', 'manual']),
+		state: z.enum(['pending', 'sent', 'cancelled']),
+		due_at: z.string().datetime({ offset: true }),
+		notes: z.string().optional(),
+		sent_at: z.string().datetime({ offset: true }).optional(),
+		marked_sent_by_membership_id: z.string().uuid().optional(),
+		cancelled_at: z.string().datetime({ offset: true }).optional(),
+		cancelled_by_membership_id: z.string().uuid().optional(),
+		cancel_reason: z.string().optional(),
+		created_at: z.string().datetime({ offset: true })
+	})
+	.passthrough();
+export const ListRemindersResponse = z
+	.object({
+		items: z.array(ReminderDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
@@ -1164,6 +1267,13 @@ export const ConsignmentNoteDto = z
 		created_by_membership_id: z.string().uuid()
 	})
 	.passthrough();
+export const ListConsignmentNotesResponse = z
+	.object({
+		items: z.array(ConsignmentNoteDto),
+		has_more: z.boolean(),
+		next_cursor: z.string().optional()
+	})
+	.passthrough();
 export const MarkDispatchedRequest = z.object({ docket_number: z.string().min(1) }).passthrough();
 export const MarkFailedRequest = z.object({ reason: z.string().min(1) }).passthrough();
 export const OrderLineItemDto = z
@@ -1189,7 +1299,10 @@ export const QuotationDto = z
 	.object({
 		id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
+		number_display: z.string(),
 		customer_lead_id: z.string().uuid(),
+		customer_name: z.string(),
+		customer_phone_e164: z.string().optional(),
 		state: z.enum(['draft', 'approved', 'rejected']),
 		revision_number: z.number().int(),
 		items: z.array(OrderLineItemDto),
@@ -1209,12 +1322,337 @@ export const ReviseQuotationRequest = z
 	.passthrough();
 export const ApproveQuotationResponse = z.object({ order_id: z.string().uuid() }).passthrough();
 export const RejectQuotationRequest = z.object({ reason: z.string().min(1) }).passthrough();
+export const HomePeekRow = z
+	.object({
+		id: z.string(),
+		name: z.string(),
+		ref: z.string().optional(),
+		place: z.string().optional(),
+		days: z.number().int().optional(),
+		items: z.number().int().optional(),
+		amount_paise: z.number().int().optional()
+	})
+	.passthrough();
+export const HomeSubject = z
+	.object({
+		name: z.string(),
+		ref: z.string(),
+		place: z.string(),
+		at: z.string().datetime({ offset: true }),
+		minutes: z.number().int(),
+		days: z.number().int(),
+		product: z.string(),
+		batch: z.string(),
+		boxes: z.number().int(),
+		carrier: z.string(),
+		items: z.number().int(),
+		stage: z.string()
+	})
+	.partial()
+	.passthrough();
+export const HomeRow = z
+	.object({
+		id: z.string(),
+		kind: z.string(),
+		flag: z.union([
+			z.enum(['overdue', 'expiring', 'expired', 'late', 'over_24h', 'held', 'low']),
+			z.null()
+		]),
+		subject: HomeSubject,
+		amount_paise: z.union([z.number(), z.null()])
+	})
+	.passthrough();
+export const HomeSummary = z
+	.object({
+		kind: z.enum(['owner', 'office', 'rep', 'accounts']),
+		as_of: z.string().datetime({ offset: true }),
+		company_name: z.string(),
+		scope: z.enum(['own', 'team', 'all']),
+		widgets: z
+			.object({
+				orders_month: z
+					.object({
+						period: z.string(),
+						total: z.number().int(),
+						by_state: z.array(
+							z.object({ state: z.string(), count: z.number().int().gte(1) }).passthrough()
+						),
+						open: z.number().int(),
+						waiting_over_24h_for_invoice: z.number().int()
+					})
+					.passthrough(),
+				my_orders: z
+					.object({
+						items: z
+							.array(
+								z
+									.object({
+										id: z.string().uuid(),
+										ref: z.string(),
+										name: z.string(),
+										total_paise: z.number().int(),
+										state: z.string()
+									})
+									.passthrough()
+							)
+							.max(4)
+					})
+					.passthrough(),
+				invoices_to_raise: z
+					.object({
+						count: z.number().int(),
+						items: z
+							.array(
+								z
+									.object({
+										id: z.string().uuid(),
+										ref: z.string(),
+										name: z.string(),
+										place: z.string(),
+										items: z.number().int(),
+										flag: z.union([z.enum(['over_24h']), z.null()]),
+										amount_paise: z.number().int()
+									})
+									.passthrough()
+							)
+							.max(4)
+					})
+					.passthrough(),
+				campus: z
+					.object({
+						stations: z.array(
+							z
+								.object({
+									key: z.enum(['leads', 'orders', 'stock', 'dispatch', 'team', 'payments']),
+									count: z.number().int(),
+									attention: z.number().int(),
+									amount_paise: z.number().int().optional(),
+									queue: z
+										.object({
+											waiting: z.number().int(),
+											over_24h: z.number().int(),
+											late: z.number().int()
+										})
+										.passthrough()
+								})
+								.passthrough()
+						),
+						vans: z
+							.array(
+								z
+									.object({
+										id: z.string().uuid(),
+										ref: z.string().optional(),
+										city: z.string(),
+										late_days: z.number().int()
+									})
+									.passthrough()
+							)
+							.max(8)
+							.optional(),
+						orders_in_today: z.number().int().optional(),
+						peeks: z
+							.object({
+								payments: z
+									.object({
+										amount_paise: z.number().int(),
+										overdue_paise: z.number().int(),
+										overdue_customers: z.number().int(),
+										came_in_today_paise: z.number().int(),
+										rows: z.array(HomePeekRow).max(3)
+									})
+									.passthrough(),
+								dispatch: z
+									.object({
+										to_send: z.number().int(),
+										late: z.number().int(),
+										rows: z.array(HomePeekRow).max(3)
+									})
+									.passthrough()
+							})
+							.partial()
+							.passthrough()
+							.optional()
+					})
+					.passthrough(),
+				today: z.object({ items: z.array(HomeRow), count: z.number().int() }).passthrough(),
+				payments_age: z
+					.object({
+						to_collect_paise: z.number().int(),
+						overdue_paise: z.number().int(),
+						buckets: z.array(
+							z
+								.object({ id: z.enum(['0-15', '16-30', '31-60', '60+']), paise: z.number().int() })
+								.passthrough()
+						),
+						customers_over_30: z.number().int()
+					})
+					.passthrough(),
+				approvals: z
+					.object({
+						count: z.number().int(),
+						oldest_at: z.string().datetime({ offset: true }).optional(),
+						items: z
+							.array(
+								z
+									.object({
+										id: z.string().uuid(),
+										kind: z.literal('permission'),
+										requester_name: z.string()
+									})
+									.passthrough()
+							)
+							.max(5)
+					})
+					.passthrough(),
+				top_products: z
+					.object({
+						period: z.string(),
+						items: z
+							.array(
+								z
+									.object({
+										id: z.string().uuid(),
+										label: z.string(),
+										value_paise: z.number().int(),
+										of_paise: z.union([z.number(), z.null()])
+									})
+									.passthrough()
+							)
+							.max(5)
+					})
+					.passthrough(),
+				team_performance: z
+					.object({
+						period: z.string(),
+						items: z
+							.array(
+								z
+									.object({
+										person_id: z.string().uuid(),
+										name: z.string(),
+										sold_paise: z.number().int()
+									})
+									.passthrough()
+							)
+							.max(5)
+					})
+					.passthrough(),
+				recent_activity: z
+					.object({
+						items: z
+							.array(
+								z
+									.object({
+										id: z.string().uuid(),
+										kind: z.literal('payment_received'),
+										at: z.string().datetime({ offset: true }),
+										subject: HomeSubject,
+										amount_paise: z.union([z.number(), z.null()])
+									})
+									.passthrough()
+							)
+							.max(6)
+					})
+					.passthrough(),
+				packing_progress: z
+					.object({
+						packed: z.number().int(),
+						total: z.number().int(),
+						items: z.array(z.object({}).partial().passthrough())
+					})
+					.passthrough(),
+				stock_alerts: z.object({ items: z.array(HomeRow) }).passthrough(),
+				on_the_road: z
+					.object({
+						items: z
+							.array(
+								z
+									.object({
+										id: z.string().uuid(),
+										ref: z.string().optional(),
+										name: z.string(),
+										city: z.string(),
+										late_days: z.number().int(),
+										eta: z.string().optional()
+									})
+									.passthrough()
+							)
+							.max(8)
+					})
+					.passthrough(),
+				next_visit: z
+					.object({
+						id: z.string().uuid(),
+						name: z.string(),
+						area: z.string().optional(),
+						city: z.string().optional(),
+						at: z.string().datetime({ offset: true }),
+						note: z.string().optional(),
+						lead_id: z.string().uuid()
+					})
+					.passthrough(),
+				follow_ups: z
+					.object({
+						count: z.number().int(),
+						items: z
+							.array(
+								z
+									.object({
+										id: z.string().uuid(),
+										name: z.string(),
+										at: z.string().datetime({ offset: true }),
+										stage: z.string(),
+										temperature: z.string()
+									})
+									.passthrough()
+							)
+							.max(3)
+					})
+					.passthrough(),
+				collections: z
+					.object({
+						today_paise: z.number().int(),
+						week_paise: z.number().int(),
+						days: z
+							.array(z.object({ date: z.string(), paise: z.number().int() }).passthrough())
+							.min(7)
+							.max(7)
+					})
+					.passthrough(),
+				payment_reminders: z
+					.object({
+						count: z.number().int(),
+						items: z
+							.array(
+								z
+									.object({
+										id: z.string().uuid(),
+										ref: z.string(),
+										name: z.string(),
+										due: z.string(),
+										days: z.number().int(),
+										amount_paise: z.number().int()
+									})
+									.passthrough()
+							)
+							.max(4)
+					})
+					.passthrough()
+			})
+			.partial()
+			.passthrough()
+	})
+	.passthrough();
 export const OrderDto = z
 	.object({
 		id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
+		number_display: z.string(),
 		approved_quotation_id: z.string().uuid(),
 		customer_lead_id: z.string().uuid(),
+		customer_name: z.string(),
+		customer_phone_e164: z.string().optional(),
 		state: z.enum([
 			'quotation_draft',
 			'quotation_approved',
@@ -1302,6 +1740,20 @@ export const RecordPaymentRequest = z
 	})
 	.passthrough();
 export const RecordPaymentResponse = z.object({ payment_id: z.string().uuid() }).passthrough();
+export const CreditNoteDto = z
+	.object({
+		id: z.string().uuid(),
+		order_id: z.string().uuid(),
+		invoice_id: z.string().uuid(),
+		number_display: z.string(),
+		reason: z.string(),
+		amount_paise: z.number().int(),
+		issued_at: z.string().datetime({ offset: true })
+	})
+	.passthrough();
+export const ListCreditNotesResponse = z
+	.object({ credit_notes: z.array(CreditNoteDto) })
+	.passthrough();
 export const MintCreditNoteRequest = z
 	.object({ reason: z.string().min(1), amount_paise: z.number().int().gte(1) })
 	.passthrough();
@@ -1317,34 +1769,6 @@ export const CreateReminderRequest = z
 	})
 	.passthrough();
 export const CreateReminderResponse = z.object({ reminder_id: z.string().uuid() }).passthrough();
-export const ReminderDto = z
-	.object({
-		id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		lead_id: z.string().uuid(),
-		assigned_to_membership_id: z.string().uuid(),
-		responsible_membership_id: z.string().uuid().optional(),
-		created_by_membership_id: z.string().uuid().optional(),
-		source_call_log_id: z.string().uuid().optional(),
-		type: z.enum(['callback', 'mature_lead', 'manual']),
-		state: z.enum(['pending', 'sent', 'cancelled']),
-		due_at: z.string().datetime({ offset: true }),
-		notes: z.string().optional(),
-		sent_at: z.string().datetime({ offset: true }).optional(),
-		marked_sent_by_membership_id: z.string().uuid().optional(),
-		cancelled_at: z.string().datetime({ offset: true }).optional(),
-		cancelled_by_membership_id: z.string().uuid().optional(),
-		cancel_reason: z.string().optional(),
-		created_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ListRemindersResponse = z
-	.object({
-		items: z.array(ReminderDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
 export const CancelReminderRequest = z.object({ reason: z.string() }).passthrough();
 export const NotificationDto = z
 	.object({
@@ -1663,6 +2087,9 @@ export const schemas = {
 	UpdateProductRequest,
 	ProductCategoryDto,
 	ListProductCategoriesResponse,
+	MovementDto,
+	ProductMovementDto,
+	ListProductMovementsResponse,
 	AddBatchRequest,
 	AddBatchResponse,
 	BatchDto,
@@ -1670,10 +2097,12 @@ export const schemas = {
 	FefoBatchesResponse,
 	LogMovementRequest,
 	LogMovementResponse,
-	MovementDto,
 	ListMovementsResponse,
+	CreateLeadRequest,
+	CreateLeadResponse,
 	CrmLeadDto,
 	ListLeadsResponse,
+	UpdateLeadRequest,
 	AssignLeadRequest,
 	AssignLeadResponse,
 	HandoverSummaryResponse,
@@ -1685,6 +2114,8 @@ export const schemas = {
 	ListLeadAssignmentsResponse,
 	LeadReminderAssignmentDto,
 	ListLeadReminderAssignmentsResponse,
+	ReminderDto,
+	ListRemindersResponse,
 	LeadCallDto,
 	ListLeadCallsResponse,
 	LogCallRequest,
@@ -1704,6 +2135,7 @@ export const schemas = {
 	CreateConsignmentNoteRequest,
 	CreateConsignmentNoteResponse,
 	ConsignmentNoteDto,
+	ListConsignmentNotesResponse,
 	MarkDispatchedRequest,
 	MarkFailedRequest,
 	OrderLineItemDto,
@@ -1714,6 +2146,10 @@ export const schemas = {
 	ReviseQuotationRequest,
 	ApproveQuotationResponse,
 	RejectQuotationRequest,
+	HomePeekRow,
+	HomeSubject,
+	HomeRow,
+	HomeSummary,
 	OrderDto,
 	ListOrdersResponse,
 	RecordTokenPaymentRequest,
@@ -1725,13 +2161,13 @@ export const schemas = {
 	ListPaymentsResponse,
 	RecordPaymentRequest,
 	RecordPaymentResponse,
+	CreditNoteDto,
+	ListCreditNotesResponse,
 	MintCreditNoteRequest,
 	MintCreditNoteResponse,
 	LoseLeadRequest,
 	CreateReminderRequest,
 	CreateReminderResponse,
-	ReminderDto,
-	ListRemindersResponse,
 	CancelReminderRequest,
 	NotificationDto,
 	ListNotificationsResponse,
@@ -1908,12 +2344,29 @@ minute, burst 5, whichever address the requests come from).
 			},
 			{
 				status: 401,
-				description: `Missing or invalid bearer token`,
+				description: `&#x60;invalid_credentials&#x60;: a wrong password, an unknown or malformed email, a person
+with no usable membership, all in the same shape. The body carries
+&#x60;attempts_left&#x60;: how many more wrong passwords this address may try before the
+account pauses (&#x60;423&#x60;), counted from the attempt just refused (&#x60;9&#x60; after the
+first of ten). It is present for EVERY address, with the same countdown (a
+real account keeps its own counter, an address with no account a counter keyed
+by a hash of the email, and a malformed email always answers &#x60;9&#x60;), so it says
+nothing about whether an account exists. The attempt that crosses the threshold
+is the &#x60;423&#x60;, never a &#x60;401&#x60; with &#x60;0&#x60;.
+`,
 				schema: ErrorResponse
 			},
 			{
 				status: 403,
-				description: `&#x60;tenant_suspended&#x60;: the password was CORRECT but the person&#x27;s company is
+				description: `&#x60;account_suspended&#x60;: the password was CORRECT but the person is deactivated or
+globally suspended (an administrator turned the sign-in off). Answered only
+after the password was verified, exactly like &#x60;tenant_suspended&#x60;: a wrong
+password for the same person is the ordinary &#x60;401 invalid_credentials&#x60;, and
+counts toward the same pause as an unknown email&#x27;s. The web says &quot;Your sign-in
+at your company has been turned off. Ask your company&#x27;s admin to turn it back
+on.&quot; and never names the reason.
+
+&#x60;tenant_suspended&#x60;: the password was CORRECT but the person&#x27;s company is
 suspended (an operator suspended it; reactivation restores sign-in). It is
 answered only after the password was verified, so a wrong password or an unknown
 email still answers &#x60;401 invalid_credentials&#x60; and the code tells a stranger
@@ -2320,6 +2773,11 @@ minute, burst 5, whichever address the requests come from).
 enumeration). The answer is released no earlier than a fixed 300 ms after the handler starts, so
 response time does not reveal whether the address has an account either. The 300 ms is measured
 from when the handler starts: the limiters and middleware before it are not included.
+
+The link the person receives works for one hour (a fixed product rule, not data). Asking
+again too soon is refused with &#x60;429&#x60; and &#x60;Retry-After&#x60; in whole seconds (5 requests a
+minute per client, so at most 12 s): that is the resend pause the &quot;check your email&quot;
+screen counts down. The &#x60;204&#x60; stays empty and is never refused by a rule about the address.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -2551,7 +3009,11 @@ minute, burst 5, whichever address the requests come from).
 		method: 'get',
 		path: '/api/v1/company/commerce-settings',
 		alias: 'getApiv1companycommerceSettings',
-		description: `Requires &#x60;company_settings.read&#x60;. The company&#x27;s versioned commerce policy:
+		description: `Requires &#x60;company_settings.read&#x60;. A LeadKart operator reading INSIDE a company
+(&#x60;X-Tenant-Id&#x60; read scope) is admitted by &#x60;platform.tenants.view&#x60; or
+&#x60;platform.tenants.manage&#x60; (C5-2); no platform permission writes the policy
+there (&#x60;manage&#x60; / &#x60;tax.manage&#x60; have no platform twin, and a write under the
+scope header is 403 &#x60;tenant_scope_read_only&#x60;). The company&#x27;s versioned commerce policy:
 every business rule a company may choose (expiry, shortage handling, pricing,
 tax and documents, payments and credit, drug schedule), the &#x60;version&#x60; the next
 save must send as &#x60;expected_version&#x60;, and the option metadata of every
@@ -3388,6 +3850,84 @@ minute, burst 5, whichever address the requests come from).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/crm/leads',
+		alias: 'postApiv1crmleads',
+		description: `The lead starts in &#x60;new&#x60;, &#x60;source: manual&#x60;, assigned to its creator unless
+&#x60;assignee_membership_id&#x60; names someone else; then the &#x60;assignee_not_eligible&#x60; rule of &#x60;/assign&#x60;
+applies (ADR 0076 W5). The first assignment writes its history row like any assignment. A phone
+already held by another lead of the company is 409 &#x60;duplicate_phone&#x60;; the body carries
+&#x60;existing_lead_id&#x60; only when the caller may read that lead (holds &#x60;crm.leads.read&#x60; and has it in
+scope), otherwise only the code. Gate &#x60;crm.leads.manage&#x60;. Retried with the same &#x60;X-Command-Id&#x60; it
+replays the first &#x60;201&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: CreateLeadRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;duplicate_phone&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;phone_invalid&#x60;, &#x60;pincode_invalid&#x60;, &#x60;contact_name_required&#x60;, &#x60;business_type_invalid&#x60;, &#x60;medicine_system_invalid&#x60;, &#x60;assignee_not_eligible&#x60;, or &#x60;&lt;field&gt;_too_long&#x60; / &#x60;&lt;field&gt;_invalid_characters&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/crm/leads',
 		alias: 'getApiv1crmleads',
@@ -3440,6 +3980,16 @@ the holder may assign (within the assignment target rule).
 				name: 'assignee_status',
 				type: 'Query',
 				schema: z.literal('inactive').optional()
+			},
+			{
+				name: 'unassigned',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'source',
+				type: 'Query',
+				schema: z.enum(['purchased', 'manual']).optional()
 			},
 			{
 				name: 'city',
@@ -3530,6 +4080,95 @@ minute, burst 5, whichever address the requests come from).
 			{
 				status: 500,
 				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'patch',
+		path: '/api/v1/crm/leads/:leadId',
+		alias: 'patchApiv1crmleadsLeadId',
+		description: `A partial edit: any of &#x60;contact_name&#x60;, &#x60;phone_e164&#x60;, &#x60;city&#x60;, &#x60;district&#x60;, &#x60;state&#x60;, &#x60;pincode&#x60;,
+&#x60;business_type&#x60;, &#x60;medicine_system&#x60;; a field that is absent stays, an optional text field is
+cleared by sending &#x60;&quot;&quot;&#x60;. Stage, temperature and owner keep their own routes; a body that names any
+other field is 400 &#x60;invalid_body&#x60;, and so is an empty one. Allowed in every stage (a converted lead
+is a customer whose phone still needs correcting). The edit is stamped with who and when
+(&#x60;profile_updated_at&#x60;, &#x60;profile_updated_by_membership_id&#x60; on the lead). Single-lead access follows
+the list rule: a lead outside the caller&#x27;s scope is 404 &#x60;lead_not_found&#x60; before any 409 or 422.
+A phone already held by another lead of the company is 409 &#x60;duplicate_phone&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: UpdateLeadRequest
+			},
+			{
+				name: 'leadId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: CrmLeadDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;duplicate_phone&#x60;: another lead of the company holds this phone; &#x60;existing_lead_id&#x60; names it only when the caller may read that lead`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;phone_invalid&#x60;, &#x60;pincode_invalid&#x60;, &#x60;contact_name_required&#x60;, &#x60;business_type_invalid&#x60;, &#x60;medicine_system_invalid&#x60;, or &#x60;&lt;field&gt;_too_long&#x60; / &#x60;&lt;field&gt;_invalid_characters&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
 				schema: ErrorResponse
 			}
 		]
@@ -3944,6 +4583,95 @@ request-password-reset, reset-password, confirm-email-change and tenant registra
 carry their own tighter per-client limit. change-password is limited per PERSON (5 per
 minute, burst 5, whichever address the requests come from).
 `,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/crm/leads/:leadId/closed-reminders',
+		alias: 'getApiv1crmleadsLeadIdclosedReminders',
+		description: `The history beside the pending reminders (&#x60;GET /api/v1/crm/reminders?lead_id&#x3D;&#x60;): the
+lead&#x27;s reminders that were sent or cancelled, newest closed first, cursor-paginated on an
+SQL keyset over (the instant it was sent or cancelled, id) served by an index (ADR 0038).
+Each row is the reminder as the pending list returns it, with &#x60;state&#x60; &#x60;sent&#x60; or &#x60;cancelled&#x60;
+and how it closed (&#x60;sent_at&#x60; and &#x60;marked_sent_by_membership_id&#x60;, or &#x60;cancelled_at&#x60;,
+&#x60;cancelled_by_membership_id&#x60; and &#x60;cancel_reason&#x60;). A reminder is visible exactly when its
+lead is: gate &#x60;crm.leads.read&#x60;; a lead outside the caller&#x27;s lead scope is 404
+&#x60;lead_not_found&#x60;. A &#x60;page_size&#x60; that is not a positive integer is 400 &#x60;invalid_page_size&#x60;.
+A read, so ADR 0074&#x27;s mutation answers do not apply; it carries no &#x60;X-Command-Id&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'leadId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListRemindersResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
 				schema: ErrorResponse
 			}
 		]
@@ -5000,13 +5728,37 @@ minute, burst 5, whichever address the requests come from).
 		method: 'get',
 		path: '/api/v1/dispatch/consignment-notes',
 		alias: 'getApiv1dispatchconsignmentNotes',
-		description: `Returns the single note for the given &#x60;order_id&#x60;, or 404.`,
+		description: `With &#x60;order_id&#x60;: the single note of that order (404 &#x60;consignment_note_not_found&#x60; when it has
+none, or when the order is outside the caller&#x27;s orders scope).
+
+Without &#x60;order_id&#x60;: the list of notes, newest first (keyset on &#x60;(created_at, id)&#x60; DESC,
+ADR 0038), optionally of one &#x60;status&#x60;. A note follows its order&#x27;s lead scope (ADR 0076 N-9):
+&#x60;orders.orders.read_all&#x60; (dispatch, accounts, owners) lists every note of the company,
+&#x60;read_team&#x60; the notes of the orders of the caller&#x27;s team&#x27;s leads, otherwise those of the
+caller&#x27;s own leads; a note outside the scope is not listed. A read, never &#x60;204&#x60;. Gate
+&#x60;dispatch.consignment_notes.read&#x60;.
+`,
 		requestFormat: 'json',
 		parameters: [
 			{
 				name: 'order_id',
 				type: 'Query',
-				schema: z.string().uuid()
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z.enum(['pending', 'dispatched', 'in_transit', 'delivered', 'failed']).optional()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -5014,7 +5766,7 @@ minute, burst 5, whichever address the requests come from).
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: ConsignmentNoteDto,
+		response: z.union([ConsignmentNoteDto, ListConsignmentNotesResponse]),
 		errors: [
 			{
 				status: 400,
@@ -5455,6 +6207,82 @@ the cap is full). The bucket is the client address (the end client the BFF forwa
 request-password-reset, reset-password, confirm-email-change and tenant registration also
 carry their own tighter per-client limit. change-password is limited per PERSON (5 per
 minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/home/summary',
+		alias: 'getApiv1homesummary',
+		description: `One call per Home. &#x60;kind&#x60; is the Home the web renders (&#x60;owner&#x60;, &#x60;office&#x60;, &#x60;rep&#x60; or
+&#x60;accounts&#x60;); an unknown kind is &#x60;400 invalid_kind&#x60;. Go answers only that kind&#x27;s widgets, and
+only the ones the caller may see: a widget the caller lacks the permission for is ABSENT from
+&#x60;widgets&#x60; (never &#x60;null&#x60;, never a locked placeholder). The route itself needs any one of the
+permissions a widget needs (&#x60;x-required-permissions&#x60;), else 403.
+
+&#x60;scope&#x60; is the widest of &#x60;own&#x60;, &#x60;team&#x60;, &#x60;all&#x60; the caller&#x27;s orders permissions grant
+(&#x60;orders.orders.read_all&#x60; is &#x60;all&#x60;, &#x60;read_team&#x60; is &#x60;team&#x60;), resolved ONCE per request; every
+widget is computed inside it (ADR 0075/0076). &#x60;as_of&#x60; is the instant the request began, with the
+company&#x27;s own offset (its commerce policy&#x27;s business-day offset). Widgets are read concurrently,
+each in its own short tenant transaction: they can differ by the milliseconds the request took.
+
+Every widget is described under &#x60;HomeSummary.widgets&#x60;. NOT answered (and never sent as &#x60;null&#x60;):
+&#x60;sales_target&#x60; and &#x60;target&#x60; (Go stores no sales goals), &#x60;route&#x60; (no geo data), &#x60;cheques_to_deposit&#x60;
+(no deposit state), the &#x60;discount_override&#x60; and &#x60;write_off&#x60; kinds of &#x60;approvals&#x60;, and
+&#x60;team_performance.target_paise&#x60;. &quot;Overdue&quot; means past the company&#x27;s default credit terms
+(&#x60;credit.default_terms_days&#x60;): invoices carry no due date of their own. Money owed is read from
+a projection kept in the transaction of every invoice, payment and credit note, never a scan
+of the invoices.
+
+Widgets, in the order they were built:
+&#x60;orders_month&#x60; (owner, &#x60;orders.orders.read_all&#x60;): the month&#x27;s orders by state (&#x60;cancelled&#x60; and
+empty states left out, in lifecycle order), &#x60;open&#x60; &#x3D; everything not &#x60;complete&#x60;,
+&#x60;waiting_over_24h_for_invoice&#x60; &#x3D; packed orders waiting longer than a day.
+&#x60;my_orders&#x60; (rep, &#x60;orders.orders.read&#x60;): the caller&#x27;s four newest orders in their scope; &#x60;name&#x60;
+is the customer&#x27;s name, &#x60;state&#x60; Go&#x27;s order state.
+&#x60;invoices_to_raise&#x60; (accounts, &#x60;orders.invoices.read&#x60;): packed orders waiting for an invoice,
+oldest first, at most four, &#x60;flag&#x60; &#x60;over_24h&#x60; when waiting longer than a day; &#x60;id&#x60; is the order id.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'kind',
+				type: 'Query',
+				schema: z.enum(['owner', 'office', 'rep', 'accounts'])
+			}
+		],
+		response: HomeSummary,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_kind&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
 `,
 				schema: ErrorResponse
 			},
@@ -5932,6 +6760,11 @@ earlier.
 			},
 			{
 				name: 'low_stock',
+				type: 'Query',
+				schema: z.enum(['true', 'false']).optional()
+			},
+			{
+				name: 'quarantined',
 				type: 'Query',
 				schema: z.enum(['true', 'false']).optional()
 			},
@@ -6473,6 +7306,108 @@ minute, burst 5, whichever address the requests come from).
 		]
 	},
 	{
+		method: 'get',
+		path: '/api/v1/inventory/products/:productId/movements',
+		alias: 'getApiv1inventoryproductsProductIdmovements',
+		description: `&quot;What happened to this medicine&#x27;s stock&quot;: every movement of every batch of the product, newest
+first (keyset on &#x60;(occurred_at, id)&#x60; DESC, ADR 0038, served by a (tenant, product, occurred_at,
+id) index), each row with the &#x60;batch_number&#x60; of its batch (one join, never a lookup per line).
+Optionally one movement &#x60;type&#x60;. The company&#x27;s stock has no own/team/all scope (ADR 0076).
+Gate &#x60;inventory.stock.read&#x60; or &#x60;.manage&#x60;, as the per-batch ledger.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'productId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'type',
+				type: 'Query',
+				schema: z
+					.enum([
+						'inbound',
+						'outbound',
+						'adjustment',
+						'reservation',
+						'release',
+						'quarantine',
+						'release_quarantine',
+						'write_off',
+						'return_to_maker'
+					])
+					.optional()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListProductMovementsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;product_not_found&#x60;: the product is not in the company`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'post',
 		path: '/api/v1/inventory/products/:productId/reactivate',
 		alias: 'postApiv1inventoryproductsProductIdreactivate',
@@ -6914,6 +7849,11 @@ item is the same shape as &#x60;GET /orders/orders/{orderId}&#x60;.
 				schema: z.string().uuid().optional()
 			},
 			{
+				name: 'customer',
+				type: 'Query',
+				schema: z.string().min(3).max(100).optional()
+			},
+			{
 				name: 'placed_from',
 				type: 'Query',
 				schema: z.string().optional()
@@ -7275,6 +8215,79 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 422,
 				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit. change-password is limited per PERSON (5 per
+minute, burst 5, whichever address the requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/orders/:orderId/credit-notes',
+		alias: 'getApiv1ordersordersOrderIdcreditNotes',
+		description: `The credit notes minted against the order&#x27;s invoice, oldest first. An order with no invoice
+yet has none (an empty list). Follows the order&#x27;s lead scope (ADR 0075): an order outside the
+caller&#x27;s scope, or that does not exist, is 404 &#x60;order_not_found&#x60;. Gate &#x60;orders.invoices.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'orderId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListCreditNotesResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
 				schema: ErrorResponse
 			},
 			{
@@ -8026,6 +9039,11 @@ Ordered by the placed instant (&#x60;created_at&#x60;) descending, then id. Filt
 				name: 'customer_lead_id',
 				type: 'Query',
 				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'customer',
+				type: 'Query',
+				schema: z.string().min(3).max(100).optional()
 			},
 			{
 				name: 'placed_from',
@@ -9879,10 +10897,44 @@ minute, burst 5, whichever address the requests come from).
 		path: '/api/v1/platform/tenants',
 		alias: 'getApiv1platformtenants',
 		description: `Requires &#x60;platform.tenants.view&#x60; held by a platform-tenant operator; platform-tenant membership alone is refused with 403 &#x60;forbidden&#x60;.
+
+A keyset page (ADR 0038), newest first on &#x60;(created_at, id)&#x60; DESC. The platform company itself rides on
+top of the FIRST page (it does not count toward &#x60;page_size&#x60;, and is on no other page) when it matches the
+filters. &#x60;status&#x60; keeps one lifecycle status; &#x60;q&#x60; keeps the companies whose slug, legal name or display
+name contains it (case-insensitive, served by the trigram index: the table is not behind row-level
+security). &#x60;status_counts&#x60; ride the first page only and are the whole platform&#x27;s per status, whatever
+the filters are (the status chips).
 `,
 		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'status',
+				type: 'Query',
+				schema: z.enum(['active', 'suspended', 'pending']).optional()
+			},
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			}
+		],
 		response: ListAllTenantsResponse,
 		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_status_filter&#x60;, &#x60;invalid_cursor&#x60;, &#x60;search_query_too_short&#x60;, &#x60;search_query_too_long&#x60;`,
+				schema: ErrorResponse
+			},
 			{
 				status: 403,
 				description: `Authenticated but missing the required permission. Every authenticated operation
@@ -11269,6 +12321,14 @@ to someone else. &#x60;tasks.work_items.read_team&#x60; adds the caller&#x27;s w
 at any depth, leavers included. &#x60;tasks.work_items.read_all&#x60; (or &#x60;tenant.admin&#x60;,
 operator reach) sees the company. A &#x60;?assignee&#x3D;&#x60; outside the caller&#x27;s scope is 403.
 A scope that cannot be resolved is 500, never an empty list.
+
+&#x60;lead_id&#x60; keeps the tasks raised for one CRM lead and &#x60;open&#x3D;true&#x60; keeps only the tasks that are
+not finished (pending, in progress or overdue). Both only narrow: they never widen what the
+caller&#x27;s scope shows (a task on the lead assigned outside the scope stays hidden), and both
+are served by an index with the keyset order (&#x60;due_at&#x60;, &#x60;id&#x60;, newest first) unchanged, so a
+handover page never receives pages of finished tasks. A &#x60;lead_id&#x60; that is not a UUID or an
+&#x60;open&#x60; that is not &#x60;true&#x60; or &#x60;false&#x60; is 400. A &#x60;page_size&#x60; that is not a positive integer is
+400 &#x60;invalid_page_size&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -11281,6 +12341,16 @@ A scope that cannot be resolved is 500, never an empty list.
 				name: 'page_size',
 				type: 'Query',
 				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'lead_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'open',
+				type: 'Query',
+				schema: z.boolean().optional()
 			},
 			{
 				name: 'state',
@@ -13029,13 +14099,18 @@ minute, burst 5, whichever address the requests come from).
 				name: 'role',
 				type: 'Query',
 				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
 			}
 		],
 		response: ListUsersResponse,
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_status_filter&#x60; — &#x60;status&#x60; is not active, inactive or all; &#x60;invalid_filter&#x60; — &#x60;reports_to&#x60; or &#x60;role&#x60; is not a UUID, or &#x60;manager&#x60; is not &#x60;none&#x60; or &#x60;inactive&#x60;; &#x60;invalid_cursor&#x60;`,
+				description: `&#x60;invalid_status_filter&#x60; — &#x60;status&#x60; is not active, inactive or all; &#x60;invalid_filter&#x60; — &#x60;reports_to&#x60; or &#x60;role&#x60; is not a UUID, or &#x60;manager&#x60; is not &#x60;none&#x60; or &#x60;inactive&#x60;; &#x60;search_query_too_short&#x60;, &#x60;search_query_too_long&#x60; — &#x60;q&#x60;; &#x60;invalid_cursor&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -14167,9 +15242,9 @@ minute, burst 5, whichever address the requests come from).
 		method: 'get',
 		path: '/api/v1/users/search',
 		alias: 'getApiv1userssearch',
-		description: `The picker behind lead reassignment. Requires &#x60;crm.leads.assign&#x60; (satisfied by &#x60;tenant.admin&#x60; in the caller&#x27;s own tenant, or by &#x60;platform.*&#x60; equivalents for platform operators; ADR 0068), and searches the caller&#x27;s effective tenant only.
+		description: `The picker behind reassignment, of leads or of tasks (&#x60;for&#x60;). The route is open to whoever holds &#x60;crm.leads.assign&#x60; OR &#x60;tasks.work_items.reassign&#x60; (satisfied by &#x60;tenant.admin&#x60; in the caller&#x27;s own tenant, or by &#x60;platform.*&#x60; equivalents for platform operators; ADR 0068); the permission that is then required is the one of the purpose asked for: &#x60;for&#x3D;leads&#x60; (the default) needs &#x60;crm.leads.assign&#x60;, &#x60;for&#x3D;tasks&#x60; needs &#x60;tasks.work_items.reassign&#x60;, otherwise 403 &#x60;forbidden&#x60; (an Accounts, Purchase, Dispatch or HR manager hands tasks over but never leads). An unknown &#x60;for&#x60; is 400 &#x60;invalid_search_purpose&#x60;. It searches the caller&#x27;s effective tenant only.
 
-Returns ACTIVE members whose display name (first name, a space, last name) contains &#x60;q&#x60;, case-insensitively, best first (by name), at most &#x60;limit&#x60;, among the members the caller may assign a lead to (ADR 0076 W5): the whole company for a caller who reads all leads (the Owner, the Administrator tier, platform staff in the company, or &#x60;crm.leads.read_all&#x60;); the caller and everyone under them in the reporting tree for a holder of &#x60;crm.leads.read_team&#x60; (a Team Lead, a manager); the caller alone otherwise. The bound is part of the search itself, so &#x60;limit&#x60; and &quot;no match&quot; mean what they say. A hit carries &#x60;membership_id&#x60;, &#x60;display_name&#x60; and &#x60;designation&#x60; only: no email, no phone, no person id. A deactivated or globally suspended person is never offered. &#x60;q&#x60; is trimmed and measured in characters: under 2 is 400 &#x60;search_query_too_short&#x60;, over 100 is 400 &#x60;search_query_too_long&#x60;. An empty match is 200 with &#x60;members: []&#x60;, which a client shows as &quot;no match&quot; and keeps apart from a failed call.
+Returns ACTIVE members whose display name (first name, a space, last name) contains &#x60;q&#x60;, case-insensitively, best first (by name), at most &#x60;limit&#x60;, among the members the caller may assign THAT KIND of work to (ADR 0076 W5), by the scope of that module: for leads the whole company for a caller who reads all leads (the Owner, the Administrator tier, platform staff in the company, or &#x60;crm.leads.read_all&#x60;), the caller and everyone under them in the reporting tree for a holder of &#x60;crm.leads.read_team&#x60; (a Team Lead, a manager), the caller alone otherwise; for tasks the same three tiers through &#x60;tasks.work_items.read_all&#x60;, &#x60;tasks.work_items.read_team&#x60; and own. The bound is part of the search itself, so &#x60;limit&#x60; and &quot;no match&quot; mean what they say. A hit carries &#x60;membership_id&#x60;, &#x60;display_name&#x60; and &#x60;designation&#x60; only: no email, no phone, no person id. A deactivated or globally suspended person is never offered. &#x60;q&#x60; is trimmed and measured in characters: under 2 is 400 &#x60;search_query_too_short&#x60;, over 100 is 400 &#x60;search_query_too_long&#x60;. An empty match is 200 with &#x60;members: []&#x60;, which a client shows as &quot;no match&quot; and keeps apart from a failed call.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -14177,6 +15252,11 @@ Returns ACTIVE members whose display name (first name, a space, last name) conta
 				name: 'q',
 				type: 'Query',
 				schema: z.string().min(2).max(100)
+			},
+			{
+				name: 'for',
+				type: 'Query',
+				schema: z.enum(['leads', 'tasks']).optional().default('leads')
 			},
 			{
 				name: 'limit',
@@ -14193,7 +15273,7 @@ Returns ACTIVE members whose display name (first name, a space, last name) conta
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `&#x60;search_query_too_short&#x60;, &#x60;search_query_too_long&#x60; or &#x60;invalid_search_purpose&#x60;`,
 				schema: ErrorResponse
 			},
 			{

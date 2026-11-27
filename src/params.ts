@@ -14,7 +14,7 @@ export const params = defineParams({
 	orderkind: (param: string) => (['orders', 'quotations'].includes(param) ? param : undefined),
 	/** The views of the Stock app (`/inventory/low`): a section of its nav, so the open product keeps its view in the path. */
 	stockview: (param: string) =>
-		['medicines', 'low', 'expiring', 'inactive'].includes(param) ? param : undefined,
+		['medicines', 'low', 'expiring', 'held', 'inactive'].includes(param) ? param : undefined,
 	/** The two boxes of the Permission requests app: `/permission-requests/mine` and `/permission-requests/queue`. */
 	requestbox: (param: string) => (['mine', 'queue'].includes(param) ? param : undefined)
 });

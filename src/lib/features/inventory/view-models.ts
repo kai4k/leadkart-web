@@ -28,13 +28,14 @@ import type {
 
 // ── Views and the list query ────────────────────────────────────────
 
-export type StockView = 'medicines' | 'low' | 'expiring' | 'inactive';
+export type StockView = 'medicines' | 'low' | 'expiring' | 'held' | 'inactive';
 
 /** The app's section nav, in order. */
 export const STOCK_VIEWS: ReadonlyArray<{ id: StockView; label: string }> = [
 	{ id: 'medicines', label: 'Medicines' },
 	{ id: 'low', label: 'Running low' },
 	{ id: 'expiring', label: 'Expiring soon' },
+	{ id: 'held', label: 'Held back' },
 	{ id: 'inactive', label: 'Inactive' }
 ];
 
@@ -55,6 +56,7 @@ export function productListParams(view: StockView, filters: ProductUrlFilters): 
 	const params: ListProductsParams = { status: view === 'inactive' ? 'inactive' : 'active' };
 	if (view === 'low') params.low_stock = true;
 	if (view === 'expiring') params.expiring_within_days = EXPIRING_SOON_DAYS;
+	if (view === 'held') params.quarantined = true;
 	const search = present(filters.q);
 	const category = present(filters.category);
 	const dosageForm = present(filters.dosage_form);
@@ -188,6 +190,7 @@ const MOVEMENT: Readonly<Record<MovementType, { label: string; variant: BadgeVar
 const ACTION_LABEL: Readonly<Record<LoggableMovement, string>> = {
 	inbound: 'Stock in',
 	outbound: 'Stock out',
+	adjustment: 'Correct the count',
 	quarantine: 'Hold back',
 	release_quarantine: 'Release held stock',
 	write_off: 'Write off',
@@ -213,6 +216,7 @@ export function movementOptions(b: Batch): MovementOption[] {
 	const offered: Array<[LoggableMovement, boolean, number | undefined]> = [
 		['inbound', live, undefined],
 		['outbound', live && free > 0, free],
+		['adjustment', live || free > 0, undefined],
 		['quarantine', free > 0, free],
 		['release_quarantine', live && held > 0, held],
 		['write_off', held > 0, held],
@@ -255,7 +259,7 @@ export function movementLine(
 			: OUTFLOW.has(m.type)
 				? `${MINUS}${size}`
 				: m.type === 'adjustment'
-					? `${m.quantity < 0 ? MINUS : '+'}${size}`
+					? `${m.direction === 'down' ? MINUS : '+'}${size}`
 					: size;
 	return {
 		id: m.id,
@@ -335,6 +339,7 @@ export function addBatchBody(v: AddBatchForm): AddBatchBody {
 export function logMovementBody(v: LogMovementForm): LogMovementBody {
 	return {
 		type: v.type,
+		...(v.type === 'adjustment' && { direction: v.direction }),
 		quantity: v.quantity,
 		reason: v.reason,
 		...(v.source_reference && { source_reference: v.source_reference })

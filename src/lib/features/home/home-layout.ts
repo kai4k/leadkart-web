@@ -46,7 +46,6 @@ export const HOME_LAYOUT: Record<HomeKind, readonly WidgetSlot[]> = {
 	owner: [
 		slot('campus', 'home', 8, [P.ordersOrdersRead, P.crmLeadsRead, P.inventoryStockRead]),
 		slot('today', 'home', 4, [P.crmLeadsRead, P.ordersOrdersRead, P.inventoryStockRead], true),
-		slot('sales_target', 'reports', 5, [P.ordersOrdersReadAll]),
 		slot('payments_age', 'payments', 4, [P.ordersPaymentsRead]),
 		slot('approvals', 'team', 3, [P.identityRolesApprove]),
 		slot('top_products', 'stock', 4, [P.inventoryCatalogRead]),
@@ -62,10 +61,8 @@ export const HOME_LAYOUT: Record<HomeKind, readonly WidgetSlot[]> = {
 		slot('on_the_road', 'dispatch', 3, [P.dispatchRead])
 	],
 	rep: [
-		slot('route', 'leads', 8, [P.crmLeadsRead]),
 		slot('next_visit', 'leads', 4, [P.crmLeadsRead]),
 		slot('follow_ups', 'leads', 4, [P.crmLeadsRead]),
-		slot('target', 'reports', 4, [P.ordersOrdersRead]),
 		slot('my_orders', 'orders', 4, [P.ordersOrdersRead])
 	],
 	accounts: [

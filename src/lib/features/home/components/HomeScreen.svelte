@@ -60,8 +60,8 @@
 			: ''
 	);
 
-	/** The world cards (the campus, the route) are the "world" view; the rest are the widgets. */
-	const WORLD: ReadonlySet<string> = new Set(['campus', 'route']);
+	/** The world card (the campus) is the "world" view; the rest are the widgets. */
+	const WORLD: ReadonlySet<string> = new Set(['campus']);
 
 	function slotsOf(summary: HomeSummary): WidgetSlot[] {
 		const slots = visibleSlots(

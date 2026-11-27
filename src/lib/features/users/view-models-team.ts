@@ -48,15 +48,6 @@ export function teamListParams(f: TeamUrlFilters): {
 	};
 }
 
-/** The text a search matches: name, email, designation and department, case-insensitively. */
-export function matchesMemberSearch(user: UserDto, query: string): boolean {
-	const q = query.trim().toLowerCase();
-	if (!q) return true;
-	return [displayName(user), user.email, user.designation, user.department].some((field) =>
-		field?.toLowerCase().includes(q)
-	);
-}
-
 export interface MemberRow {
 	id: string;
 	title: string;

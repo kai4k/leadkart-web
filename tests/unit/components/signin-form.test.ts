@@ -62,6 +62,39 @@ const submitResult = async (type: string, data?: unknown) => {
 	await tick();
 };
 
+describe('attempts left (A-3)', () => {
+	const WRONG = {
+		values: { email: 'a@b.co' },
+		fieldKeys: {},
+		fieldMessages: {},
+		formErrorKey: 'auth.errors.invalidCredentials'
+	};
+	const remountWith = (form: Record<string, unknown>) => {
+		unmount(component!);
+		target.remove();
+		target = document.body.appendChild(document.createElement('div'));
+		component = mount(SigninForm, { target, props: { form } as never });
+		flushSync();
+	};
+
+	it('a wrong password says how many tries are left before the lockout', () => {
+		remountWith({ ...WRONG, attemptsLeft: 3 });
+		expect(target.textContent).toContain('Email or password is incorrect.');
+		expect(target.textContent).toContain('3 attempts left');
+	});
+
+	it('one try left is said in the singular', () => {
+		remountWith({ ...WRONG, attemptsLeft: 1 });
+		expect(target.textContent).toContain('1 attempt left');
+	});
+
+	it('without a number from Go the plain line stands alone', () => {
+		remountWith(WRONG);
+		expect(target.textContent).toContain('Email or password is incorrect.');
+		expect(target.textContent).not.toMatch(/attempts? left/);
+	});
+});
+
 describe('lockout countdown', () => {
 	it('a 423 result disables the submit button, shows the seconds left, counts down, and re-enables', async () => {
 		props.form = {

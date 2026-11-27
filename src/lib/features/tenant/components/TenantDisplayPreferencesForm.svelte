@@ -42,6 +42,7 @@
 
 <TenantSectionForm
 	section="display-preferences"
+	version={tenant.version}
 	result={form}
 	successMessage={$_('pages.tenant.form.saved.preferences')}
 >

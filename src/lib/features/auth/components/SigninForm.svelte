@@ -67,6 +67,14 @@
 	]);
 	// What a waiting line says: the seconds while they count, "try again now" after, and the plain line without a number.
 	const shown = $derived.by(() => {
+		// A wrong password carries the tries left before the lockout (Go: `attempts_left`, 9..1, never 0).
+		const left = (form as { attemptsLeft?: unknown } | undefined)?.attemptsLeft;
+		if (
+			form?.formErrorKey === 'auth.errors.invalidCredentials' &&
+			typeof left === 'number' &&
+			left > 0
+		)
+			return { ...form, formErrorKey: 'auth.errors.invalidCredentialsLeft' };
 		const plain = form?.formErrorKey ? WAIT_LINES.get(form.formErrorKey) : undefined;
 		if (!form || plain === undefined || wait.remaining > 0) return form;
 		return { ...form, formErrorKey: wait.elapsed ? 'auth.signin.canRetryNow' : plain };
@@ -121,7 +129,10 @@
 			wide
 			submitLabel={$_('auth.signin.submit')}
 			submitDisabled={wait.remaining > 0}
-			bannerValues={{ seconds: wait.remaining }}
+			bannerValues={{
+				seconds: wait.remaining,
+				attempts: (form as { attemptsLeft?: number } | undefined)?.attemptsLeft ?? 0
+			}}
 			{onResult}
 		>
 			{#snippet children({ fieldError, value })}

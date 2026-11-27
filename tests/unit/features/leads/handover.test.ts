@@ -19,6 +19,7 @@ const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}
 const lead = (n: number) => ({
 	id: U(n),
 	tenant_id: U(900),
+	source: 'purchased',
 	stage: 'new',
 	temperature: 'warm',
 	contact_name: `Lead ${n}`,

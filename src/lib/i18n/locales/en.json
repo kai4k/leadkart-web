@@ -105,6 +105,7 @@
 		},
 		"errors": {
 			"invalidCredentials": "Email or password is incorrect.",
+			"invalidCredentialsLeft": "Email or password is incorrect. {attempts, plural, one {# attempt left} other {# attempts left}} before this sign-in is locked for a while.",
 			"accountLocked": "Account locked after too many failed attempts. Try again in {seconds, plural, one {# second} other {# seconds}}.",
 			"mustChangePassword": "Set a new password to continue.",
 			"tenantSuspended": "Your company's account is suspended. Contact your administrator or LeadKart support.",
@@ -410,11 +411,13 @@
 			"role_hierarchy_cycle": "That reporting line would make a role report to itself, directly or through others.",
 			"role_hierarchy_self_reference": "A role can't report to itself.",
 			"role_hierarchy_edge_already_exists": "That reporting line already exists.",
+			"customer_query_too_broad": "That matches too many customers. Type more of the name.",
 			"invalid_email": "That email address is not valid. Check it and try again.",
 			"invalid_slug": "That address is not valid. Use 3 to 63 lowercase letters, digits and single dashes, starting and ending with a letter or digit.",
 			"email_already_taken": "That email address is already in use.",
 			"email_has_active_membership": "This email is active in another company. It must be deactivated there before it can be added here.",
 			"person_active_elsewhere": "This person is active in another company. They must be deactivated there before they can be reactivated here.",
+			"tenant_version_conflict": "Someone else saved these company settings after you opened them. Your changes are still here. Reload to see theirs, or save again to replace them.",
 			"concurrency_conflict": "Someone else changed this at the same time. Reload the page and try again.",
 			"platform_tenant_undeletable": "The platform's own company can't be suspended.",
 			"permission_request_pending_exists": "You already have a pending request for this permission.",
@@ -462,6 +465,7 @@
 			"manager_reason_too_long": "The reason is too long. Keep it to 500 characters.",
 			"manager_reason_invalid_characters": "The reason has characters that can't be saved. Use plain text.",
 			"lead_not_found": "This lead isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
+			"duplicate_phone": "Another lead of your company already has this phone number.",
 			"reminder_not_found": "This reminder isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"reason_required": "Give a reason: it is kept on the record.",
 			"same_assignee": "Pick a different person: the work is already with them.",
@@ -674,8 +678,8 @@
 			"meta": "{count, plural, one {# to do} other {# to do}}",
 			"empty": "Nothing is waiting for you today.",
 			"line": {
-				"title": "{kind, select, follow_ups_to_call {{n, plural, one {# follow-up} other {# follow-ups}} to call} orders_to_pack {{n, plural, one {# order} other {# orders}} to pack} parcels_need_note {{n, plural, one {# parcel needs} other {# parcels need}} a note} overdue_to_collect {{amount} overdue to collect} batch_expiring {{batch} expires in {month}} permission_requests {{n, plural, one {# permission request} other {# permission requests}}} late_deliveries {{n, plural, one {# delivery is} other {# deliveries are}} late} orders_wait_for_invoice {{n, plural, one {# order waits} other {# orders wait}} for an invoice} batches_held {{n, plural, one {# batch is} other {# batches are}} held back} invoices_to_raise {{n, plural, one {# invoice} other {# invoices}} to raise} reminders_to_send {{n, plural, one {# reminder} other {# reminders}} to send} cheques_to_deposit {{n, plural, one {# cheque} other {# cheques}} to deposit} other {}}",
-				"sub": "{kind, select, follow_ups_to_call {First: {name}, {place} at {time}} orders_to_pack {Oldest: {ref}, waiting {waited}} parcels_need_note {{carrier} pickup at {time}} overdue_to_collect {{name}, {days, plural, one {# day} other {# days}} late} batch_expiring {{product} · {boxes, number} boxes left} permission_requests {Latest from {name}} late_deliveries {Latest: {place}, {days, plural, one {# day} other {# days}} late} orders_wait_for_invoice {Over 24 hours · with Accounts} batches_held {{batch} · waiting for QC} invoices_to_raise {Oldest: {name}, {ref}} reminders_to_send {Oldest: {name}, {days, plural, one {# day} other {# days}}} cheques_to_deposit {{name} · {amount}} other {}}"
+				"title": "{kind, select, follow_ups_to_call {{n, plural, one {# follow-up} other {# follow-ups}} to call} orders_to_pack {{n, plural, one {# order} other {# orders}} to pack} parcels_need_note {{n, plural, one {# parcel needs} other {# parcels need}} a note} overdue_to_collect {{amount} overdue to collect} batch_expiring {{batch} expires in {month}} permission_requests {{n, plural, one {# permission request} other {# permission requests}}} late_deliveries {{n, plural, one {# delivery is} other {# deliveries are}} late} orders_wait_for_invoice {{n, plural, one {# order waits} other {# orders wait}} for an invoice} batches_held {{n, plural, one {# batch is} other {# batches are}} held back} invoices_to_raise {{n, plural, one {# invoice} other {# invoices}} to raise} reminders_to_send {{n, plural, one {# reminder} other {# reminders}} to send} other {}}",
+				"sub": "{kind, select, follow_ups_to_call {First: {name}, {place} at {time}} orders_to_pack {Oldest: {ref}, waiting {waited}} parcels_need_note {{carrier} pickup at {time}} overdue_to_collect {{name}, {days, plural, one {# day} other {# days}} late} batch_expiring {{product} · {boxes, number} boxes left} permission_requests {Latest from {name}} late_deliveries {Latest: {place}, {days, plural, one {# day} other {# days}} late} orders_wait_for_invoice {Over 24 hours · with Accounts} batches_held {{batch} · waiting for QC} invoices_to_raise {Oldest: {name}, {ref}} reminders_to_send {Oldest: {name}, {days, plural, one {# day} other {# days}}} other {}}"
 			}
 		},
 		"approvals": {
@@ -685,8 +689,8 @@
 			"oldest": "Oldest: {when}",
 			"review": "Review",
 			"line": {
-				"title": "{kind, select, discount_override {{name}: discount override up to {pct}%} write_off {{name}: write off batch {ref}} permission {{name}: permission request} other {}}",
-				"sub": "{kind, select, discount_override {Quotation {ref} · their limit is {limit}%} write_off {Write-offs need the owner} permission {Waiting for you} other {}}"
+				"title": "{name}: permission request",
+				"sub": "Waiting for you"
 			}
 		},
 		"stock": {
@@ -734,8 +738,8 @@
 			"meta": "today",
 			"empty": "Nothing has happened yet today.",
 			"line": {
-				"title": "{kind, select, payment_received {{name} paid {amount}} discount_requested {{name} asks for a discount override} batch_expiring {Batch {batch} expires in {days, plural, one {# day} other {# days}}} order_ready {{ref} is ready to pack} other {}}",
-				"sub": "{kind, select, payment_received {Payment on {ref}} discount_requested {{ref}} batch_expiring {{boxes, number} boxes of {product} left} order_ready {{name} · {n, plural, one {# item} other {# items}} · {amount}} other {}}"
+				"title": "{name} paid {amount}",
+				"sub": "Payment on {ref}"
 			}
 		},
 		"paymentsAge": {
@@ -754,27 +758,15 @@
 		},
 		"team": {
 			"title": "Team performance",
-			"meta": "{month}, against target",
-			"value": "{amount} · {pct}%",
-			"empty": "No one has a target this month."
+			"meta": "{month}, sales so far",
+			"empty": "No one has sold anything this month."
 		},
 		"packing": {
 			"title": "Packing progress",
 			"meta": "today",
 			"ratio": "{packed} of {total}",
-			"items": "{ref} · {packed} of {of} items",
 			"note": "{packed, plural, one {# order} other {# orders}} packed today · {left} to go",
 			"empty": "Nothing to pack."
-		},
-		"sales": {
-			"title": "Sales against target",
-			"meta": "{month} · day {day} of {days}",
-			"of": "of {goal}",
-			"ahead": "{pct}% ahead of last month",
-			"behind": "{pct}% behind last month",
-			"chart": "Sales this month: {sold} sold against a goal of {goal}",
-			"caption": "{pct}% of the goal",
-			"needs": "needs {amount} a day for the {left, plural, one {# day} other {# days}} left"
 		},
 		"collections": {
 			"title": "Collections",
@@ -790,24 +782,10 @@
 			"waiting": "{count} waiting over 24 hours for an invoice",
 			"stage": "{stage, select, quote {Quote} pack {To pack} invoice {To invoice} send {To send} sent {Sent} other {}}"
 		},
-		"target": {
-			"title": "My target",
-			"meter": "Sold this month",
-			"value": "{sold} of {target}",
-			"togo": "{amount} to go",
-			"days": "{days, plural, one {# day left} other {# days left}}",
-			"pace": "about {amount} a day"
-		},
 		"nextVisit": {
 			"title": "Next visit",
 			"directions": "Directions",
 			"openLead": "Open lead"
-		},
-		"route": {
-			"title": "My route today",
-			"meta": "{visits, plural, one {# visit} other {# visits}} · {done} done",
-			"art": "Today's route: {visits} visits, {done} done. The stops are drawn in order along a curve, not on a map.",
-			"state": "{state, select, done {Visited} next {Next} todo {To go} other {}}"
 		},
 		"campus": {
 			"art": "The campus: leads come in at the gate, orders are taken in the hall, stock waits in the godown and dispatch loads the vans on the road out. Parcels queue in front of each station.",
@@ -833,8 +811,7 @@
 				},
 				"dispatch": {
 					"late": "{count, plural, one {# late on the road} other {# late on the road}}",
-					"row": "{ref} · {place} · {n, plural, one {# carton} other {# cartons}}",
-					"pickup": "Pickup at {time} · {carrier}"
+					"row": "{ref} · {place} · {n, plural, one {# carton} other {# cartons}}"
 				}
 			}
 		},

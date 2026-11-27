@@ -105,7 +105,6 @@ describe('Home for the owner', () => {
 		expect(cards()).toEqual([
 			'campus',
 			'today',
-			'sales_target',
 			'payments_age',
 			'approvals',
 			'top_products',
@@ -119,7 +118,7 @@ describe('Home for the owner', () => {
 		await render(OWNER, homeSummary('owner'));
 		const titles = [...target.querySelectorAll('[data-widget] h2')].map((h) => h.textContent);
 		expect(titles).toContain('Campus');
-		expect(titles).toContain('Sales against target');
+		expect(titles).not.toContain('Sales against target');
 		expect(target.querySelectorAll('.pin')).toHaveLength(6);
 		expect(target.querySelector('svg[role="img"]')).not.toBeNull();
 	});
@@ -134,7 +133,7 @@ describe('Home for the owner', () => {
 		dispatch.click();
 		flushSync();
 		expect(target.querySelector('.peek')?.textContent).toContain('Mahalaxmi Medical');
-		expect(target.querySelector('.peek')?.textContent).toContain('Pickup at');
+		expect(target.querySelector('.peek')?.textContent).not.toContain('Pickup at');
 		dispatch.click();
 		flushSync();
 		expect(target.querySelector('.peek')).toBeNull();
@@ -173,14 +172,12 @@ describe('Home for the owner', () => {
 });
 
 describe('Home for the other roles', () => {
-	it('gives a sales executive the route, the next visit, follow-ups, target and orders', async () => {
+	it('gives a sales executive the next visit, follow-ups and orders, and no route or target', async () => {
 		await render(SALES_EXECUTIVE, homeSummary('rep'));
 		expect(state.kinds).toContain('rep');
-		expect(cards()).toEqual(['route', 'next_visit', 'follow_ups', 'target', 'my_orders']);
-		// the route is also a list in words, with the next stop marked
-		expect(
-			target.querySelector('[data-widget="route"] li[aria-current="step"]')?.textContent
-		).toContain('Dr. Mehta Clinic');
+		expect(cards()).toEqual(['next_visit', 'follow_ups', 'my_orders']);
+		expect(target.querySelector('[data-widget="route"]')).toBeNull();
+		expect(target.querySelector('[data-widget="target"]')).toBeNull();
 	});
 
 	it('gives accounts its four cards and no choice of view (it has no world)', async () => {
@@ -196,8 +193,8 @@ describe('Home for the other roles', () => {
 	});
 
 	it('draws no card Go left out, and never a locked placeholder', async () => {
-		await render(SALES_EXECUTIVE, homeSummary('rep', ['target', 'my_orders']));
-		expect(cards()).toEqual(['route', 'next_visit', 'follow_ups']);
+		await render(SALES_EXECUTIVE, homeSummary('rep', ['my_orders']));
+		expect(cards()).toEqual(['next_visit', 'follow_ups']);
 		expect(text()).not.toMatch(/locked|upgrade|no access/i);
 	});
 
