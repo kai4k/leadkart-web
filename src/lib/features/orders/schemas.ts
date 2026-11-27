@@ -8,6 +8,9 @@
  */
 import { z } from 'zod';
 import {
+	ApproveQuotationResponse,
+	CreateQuotationResponse,
+	type CreateQuotationRequest,
 	type CreditNoteDto,
 	InvoiceDto,
 	ListCreditNotesResponse,
@@ -16,11 +19,16 @@ import {
 	ListPaymentsResponse,
 	ListQuotationsResponse as GoListQuotationsResponse,
 	MintCreditNoteResponse,
+	type MintCreditNoteRequest,
 	OrderDto as GoOrder,
 	type OrderLineItemDto,
+	type PackOrderRequest,
 	type PaymentDto,
 	QuotationDto as GoQuotation,
-	RecordPaymentResponse
+	RecordPaymentRequest,
+	RecordPaymentResponse,
+	type RecordTokenPaymentRequest,
+	type ReviseQuotationRequest
 } from '#lib/api/generated/index.ts';
 
 // ── Records ─────────────────────────────────────────────────────────
@@ -48,6 +56,21 @@ export type Invoice = z.output<typeof invoiceSchema>;
 export const invoiceOrderResponseSchema = InvoiceOrderResponse;
 export const recordPaymentResponseSchema = RecordPaymentResponse;
 export const mintCreditNoteResponseSchema = MintCreditNoteResponse;
+export const createQuotationResponseSchema = CreateQuotationResponse;
+export const approveQuotationResponseSchema = ApproveQuotationResponse;
+
+/** Go's request bodies, as generated (what the gateway sends; the forms below are what a person types). */
+export type CreateQuotationBody = z.input<typeof CreateQuotationRequest>;
+export type ReviseQuotationBody = z.input<typeof ReviseQuotationRequest>;
+export type RecordTokenPaymentBody = z.input<typeof RecordTokenPaymentRequest>;
+export type PackOrderBody = z.input<typeof PackOrderRequest>;
+/** The balance (`full`) or a refund; a token has its own route (422 `token_payment_route_required`). */
+export type RecordPaymentBody = z.input<typeof RecordPaymentRequest> & { kind: 'full' | 'refund' };
+export type MintCreditNoteBody = z.input<typeof MintCreditNoteRequest>;
+
+/** The ways a payment is received, in Go's order. */
+export const PAYMENT_METHODS = RecordPaymentRequest.shape.method.options;
+export type PaymentMethod = Payment['method'];
 
 /** `GET /orders/orders/{id}/credit-notes`: what was minted, newest first. */
 export type CreditNote = z.output<typeof CreditNoteDto>;
@@ -101,20 +124,9 @@ export const reasonSchema = z.object({
 	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(1000)
 });
 
-export const PAYMENT_METHODS = [
-	'upi',
-	'neft',
-	'rtgs',
-	'imps',
-	'cheque',
-	'cash',
-	'card_offline'
-] as const;
-const paymentMethodSchema = z.enum(PAYMENT_METHODS);
-
 /** A receipt: the token on a quoted order, or the balance (full) after delivery. */
 export const recordPaymentSchema = z.object({
-	method: paymentMethodSchema,
+	method: RecordPaymentRequest.shape.method,
 	amount_rupees: rupees,
 	external_reference: z.string().max(100).optional(),
 	notes: z.string().max(2000).optional()

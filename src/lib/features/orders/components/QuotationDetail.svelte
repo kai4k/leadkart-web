@@ -13,7 +13,12 @@
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
 	import { approveQuotationMutation, quotationQuery, rejectQuotationMutation } from '../queries';
-	import { isOpenQuotation, QUOTATION_STATE_LABEL, quotationStateVariant } from '../view-models';
+	import {
+		isOpenQuotation,
+		QUOTATION_STATE_LABEL,
+		quotationStateVariant,
+		recordTitle
+	} from '../view-models';
 	import LineItemsTable from './LineItemsTable.svelte';
 	import QuotationFormSheet from './QuotationFormSheet.svelte';
 
@@ -54,7 +59,7 @@
 			<div class="flex flex-1 flex-col gap-4 p-4">
 				<header class="flex items-start gap-3">
 					<div class="min-w-0 flex-1">
-						<h2 class="h5 truncate">{q.customer_name}</h2>
+						<h2 class="h5 truncate" data-testid="quotation-title">{recordTitle(q)}</h2>
 						<p class="text-muted-foreground text-meta">
 							Revision {q.revision_number} · {formatDateTime(q.created_at)}
 						</p>
@@ -65,11 +70,12 @@
 				{#if q.state === 'rejected'}
 					<Alert variant="warning" title="Rejected">{q.rejection_reason}</Alert>
 				{/if}
+				<!-- the revision and the day are the header's; the facts add what it does not say -->
 				<DescriptionList
 					items={[
-						{ label: 'Revision', value: q.revision_number },
-						{ label: 'Created', value: formatDateTime(q.created_at) }
-					]}
+						{ label: 'Quotation', value: q.number_display, mono: true },
+						{ label: 'Customer phone', value: q.customer_phone_e164 ?? null }
+					].filter((f) => f.value)}
 				/>
 				<LineItemsTable items={q.items} caption="Lines of this quotation" />
 				<LinkedRecords

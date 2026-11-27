@@ -107,7 +107,9 @@ const CODES = [
 	'current_session_unknown',
 	'overrides_changed',
 	'search_category_forbidden',
-	'invalid_search_include'
+	'invalid_search_include',
+	// LB-10 customer search on the orders and quotations lists
+	'customer_query_too_broad'
 ] as const;
 
 export const GO_CODE_KEYS: ReadonlyMap<string, string> = new Map(

@@ -13,9 +13,14 @@ import {
 	orderStones,
 	packBody,
 	paidTotal,
-	quotationRow
+	PAYMENT_METHOD_OPTIONS,
+	paymentKindLabel,
+	paymentMethodLabel,
+	quotationRow,
+	recordTitle
 } from '#lib/features/orders/view-models.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
+import { ORDER_FILTER_FIELDS } from '#lib/features/orders/filter-fields.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -63,13 +68,14 @@ describe('money', () => {
 		expect(rupeesToPaise(19.99)).toBe(1_999);
 	});
 
-	it('totals a quote: GST per line on the taxable value, rounded to the paisa', () => {
+	it("totals a quote as Go's computeTotals does: GST per line on the taxable value, the paisa floored", () => {
 		const t = lineTotals([
 			line(),
+			// 3 x 99.99 at 5% is 1499.85 paise of tax: Go's integer division keeps 1499, the order it makes says so
 			line({ quantity: 3, unit_sale_paise: 9_999, gst_rate_bps: 500 })
 		]);
 		expect(t.subtotal_paise).toBe(125_000 + 29_997);
-		expect(t.tax_paise).toBe(15_000 + 1_500);
+		expect(t.tax_paise).toBe(15_000 + 1_499);
 		expect(t.grand_total_paise).toBe(t.subtotal_paise + t.tax_paise);
 	});
 
@@ -157,8 +163,36 @@ describe('payments', () => {
 	});
 
 	it('says what is still due, and never less than nothing', () => {
-		expect(balanceDue(order(), [pay('token', 50_000)])).toBe(90_000);
-		expect(balanceDue(order(), [pay('full', 200_000)])).toBe(0);
+		expect(balanceDue(order(), [pay('token', 50_000)], [])).toBe(90_000);
+		expect(balanceDue(order(), [pay('full', 200_000)], [])).toBe(0);
+	});
+
+	it('takes the credit notes off what is due, as Go counts receivables', () => {
+		expect(balanceDue(order(), [pay('token', 50_000)], [{ amount_paise: 20_000 }])).toBe(70_000);
+		expect(
+			balanceDue(
+				order(),
+				[pay('token', 50_000)],
+				[{ amount_paise: 20_000 }, { amount_paise: 80_000 }]
+			)
+		).toBe(0);
+	});
+
+	it('names a payment by its kind and its method as people say them', () => {
+		expect(paymentKindLabel('token')).toBe('Token');
+		expect(paymentKindLabel('full')).toBe('Payment');
+		expect(paymentKindLabel('refund')).toBe('Refund');
+		expect(paymentMethodLabel('card_offline')).toBe('Card (machine)');
+		expect(paymentMethodLabel('neft')).toBe('NEFT');
+		expect(PAYMENT_METHOD_OPTIONS.map((o) => o.value)).toEqual([
+			'upi',
+			'neft',
+			'rtgs',
+			'imps',
+			'cheque',
+			'cash',
+			'card_offline'
+		]);
 	});
 });
 
@@ -208,6 +242,28 @@ describe('the list query', () => {
 		});
 	});
 
+	it('reads a hand-edited customer link that is no id as absent (Go: 400 invalid_customer_lead_id)', () => {
+		expect(orderListParams({}, 'abc')).toEqual({});
+		expect(quotationListParams({}, 'abc')).toEqual({});
+	});
+
+	it('drops a placed range that ends before it starts (Go: 400 invalid_placed_range)', () => {
+		expect(orderListParams({ placed_from: '2026-11-25', placed_to: '2026-11-01' })).toEqual({});
+		expect(quotationListParams({ placed_from: '2026-11-25', placed_to: '2026-11-01' })).toEqual({});
+		expect(orderListParams({ placed_from: '2026-11-25', placed_to: '2026-11-25' })).toEqual({
+			placed_from: '2026-11-25',
+			placed_to: '2026-11-25'
+		});
+	});
+
+	it('offers no order state no order is ever in (quotation_draft)', () => {
+		const values = ORDER_FILTER_FIELDS.find((f) => f.key === 'status')?.options?.map(
+			(o) => o.value
+		);
+		expect(values).not.toContain('quotation_draft');
+		expect(values).toContain('quotation_approved');
+	});
+
 	it('reads a state that is no state, or a day that is no day, as absent', () => {
 		expect(orderListParams({ status: 'shipped', placed_from: 'yesterday' })).toEqual({});
 		expect(quotationListParams({ status: 'confirmed' })).toEqual({});
@@ -225,6 +281,14 @@ describe('list rows', () => {
 			amount_paise: 140_000,
 			stateLabel: 'Quote approved'
 		});
+	});
+
+	it("names a record whose lead is gone (Go sends customer_name: '') by its number", () => {
+		expect(orderRow(order({ customer_name: '', number_display: 'SO-1042' })).title).toBe('SO-1042');
+		expect(recordTitle({ customer_name: '', number_display: 'QT-0935' })).toBe('QT-0935');
+		expect(recordTitle({ customer_name: 'Gupta Pharma', number_display: 'QT-0935' })).toBe(
+			'Gupta Pharma'
+		);
 	});
 
 	it('shows a quotation with its revision and total', () => {

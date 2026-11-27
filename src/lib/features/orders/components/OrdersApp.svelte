@@ -34,6 +34,7 @@
 	} from '../filter-fields';
 	import { ordersList, quotationsList } from '../queries';
 	import {
+		customerLink,
 		orderListParams,
 		orderRow,
 		quotationListParams,
@@ -76,7 +77,7 @@
 	const fields = $derived(kind === 'orders' ? ORDER_FILTER_FIELDS : QUOTATION_FILTER_FIELDS);
 
 	// a link from a lead narrows the list to that customer; it is not a chip (an id is no label), it has its own row
-	const customerLeadId = $derived(page.url.searchParams.get('customer_lead_id') ?? undefined);
+	const customerLeadId = $derived(customerLink(page.url.searchParams.get('customer_lead_id')));
 
 	// the customer's name, searched by Go (starts with, from three characters); the text is the page's, not the URL's
 	const search = createListSearch();

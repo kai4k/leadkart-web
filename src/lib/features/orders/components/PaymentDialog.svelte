@@ -12,7 +12,8 @@
 	} from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { recordPaymentMutation, recordTokenPaymentMutation } from '../queries';
-	import { PAYMENT_METHODS, recordPaymentSchema } from '../schemas';
+	import { recordPaymentSchema } from '../schemas';
+	import { PAYMENT_METHOD_OPTIONS } from '../view-models';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 
 	type Props = {
@@ -28,17 +29,6 @@
 	const token = recordTokenPaymentMutation();
 	const balance = recordPaymentMutation();
 	useResetOnChange(() => open, token, balance);
-
-	const METHOD_LABEL: Record<(typeof PAYMENT_METHODS)[number], string> = {
-		upi: 'UPI',
-		neft: 'NEFT',
-		rtgs: 'RTGS',
-		imps: 'IMPS',
-		cheque: 'Cheque',
-		cash: 'Cash',
-		card_offline: 'Card (machine)'
-	};
-	const methods = PAYMENT_METHODS.map((value) => ({ value, label: METHOD_LABEL[value] }));
 </script>
 
 <FormDialog
@@ -74,7 +64,7 @@
 			label="Method"
 			name="method"
 			bind:value={form.values.method as string}
-			options={methods}
+			options={PAYMENT_METHOD_OPTIONS}
 			required
 			error={form.errors.method}
 		/>

@@ -13,7 +13,14 @@ import { isApiError } from '#lib/api/errors.ts';
 import { listProducts } from '#lib/features/inventory/index.ts';
 import type { Product } from '#lib/features/inventory/schemas.ts';
 import * as api from './api';
-import type { ListOrdersParams, ListQuotationsParams, OrderDto, QuotationDto } from './schemas';
+import type {
+	ListOrdersParams,
+	ListQuotationsParams,
+	MintCreditNoteBody,
+	OrderDto,
+	QuotationDto,
+	RecordPaymentBody
+} from './schemas';
 
 /** The typeahead shows the first few matches; the person narrows by typing more. */
 const PRODUCT_HITS = 20;
@@ -76,11 +83,12 @@ export function quotationQuery(getId: () => string) {
 	}));
 }
 
-export function paymentsQuery(getId: () => string) {
+/** What was received on an order; `enabled` holds it back from a caller who may not read payments (Go: 403). */
+export function paymentsQuery(getId: () => string, enabled: () => boolean) {
 	return createQuery(() => ({
 		queryKey: ordersKeys.payments(getId()),
 		queryFn: ({ signal }) => api.listPayments(getId(), signal),
-		enabled: Boolean(getId())
+		enabled: enabled() && Boolean(getId())
 	}));
 }
 
@@ -180,21 +188,36 @@ export const completeOrderMutation = () =>
 		false
 	);
 
-/** Go answers `{ invoice_id, number_display }`, not the order: the order and its invoice are re-read. */
+/**
+ * Everything an invoice, a payment or a credit note changes on its order: the order (state, totals), what was received,
+ * the invoice, the credit notes, and the lists that show the order. Go answers these writes with their own envelope,
+ * never the order, or 204 once the write committed: either way all of it is re-read.
+ */
+const orderRecords = (id: string) => [
+	ordersKeys.order(id),
+	ordersKeys.payments(id),
+	ordersKeys.invoice(id),
+	ordersKeys.creditNotes(id),
+	ordersKeys.orderLists()
+];
+
+/** The toast of a write Go may answer with a number, or with nothing (204: committed, number not shown to this caller). */
+const issued = (what: string, answer: { number_display: string } | null) =>
+	answer ? `${what} ${answer.number_display} issued` : `${what} issued`;
+
 export function generateInvoiceMutation() {
 	return createResourceMutation({
 		fn: (v: { id: string }) => api.generateInvoice(v.id),
-		invalidate: (v) => [ordersKeys.order(v.id), ordersKeys.invoice(v.id), ordersKeys.orderLists()],
-		successToast: (_v, r) => `Invoice ${r.number_display} issued`,
+		invalidate: (v) => orderRecords(v.id),
+		successToast: (_v, r) => issued('Invoice', r),
 		inlineErrors: false
 	});
 }
 
 export function recordPaymentMutation() {
 	return createResourceMutation({
-		fn: (v: { id: string; req: Parameters<typeof api.recordPayment>[1] }) =>
-			api.recordPayment(v.id, v.req),
-		invalidate: (v) => [ordersKeys.payments(v.id), ordersKeys.order(v.id)],
+		fn: (v: { id: string; req: RecordPaymentBody }) => api.recordPayment(v.id, v.req),
+		invalidate: (v) => orderRecords(v.id),
 		successToast: 'Payment recorded',
 		inlineErrors: true
 	});
@@ -202,10 +225,9 @@ export function recordPaymentMutation() {
 
 export function mintCreditNoteMutation() {
 	return createResourceMutation({
-		fn: (v: { id: string; req: { reason: string; amount_paise: number } }) =>
-			api.mintCreditNote(v.id, v.req),
-		invalidate: (v) => [ordersKeys.creditNotes(v.id), ordersKeys.order(v.id)],
-		successToast: (_v, r) => `Credit note ${r.number_display} issued`,
+		fn: (v: { id: string; req: MintCreditNoteBody }) => api.mintCreditNote(v.id, v.req),
+		invalidate: (v) => orderRecords(v.id),
+		successToast: (_v, r) => issued('Credit note', r),
 		inlineErrors: true
 	});
 }

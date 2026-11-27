@@ -17,7 +17,10 @@ export const ORDER_FILTER_FIELDS: FilterBarField[] = [
 		key: 'status',
 		label: 'Status',
 		type: 'select',
-		options: orderStateSchema.options.map((s) => ({ value: s, label: ORDER_STATE_LABEL[s] }))
+		// `quotation_draft` is a state of Go's enum no order is ever in (an order starts approved)
+		options: orderStateSchema.options
+			.filter((s) => s !== 'quotation_draft')
+			.map((s) => ({ value: s, label: ORDER_STATE_LABEL[s] }))
 	},
 	placed
 ];
