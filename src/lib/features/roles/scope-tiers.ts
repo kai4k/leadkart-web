@@ -52,10 +52,29 @@ export function scopeTierOf(name: string): { family: string; tier: ScopeTier } |
 
 /** `tenant.admin` implies every non-reserved name of its company and `*` is the super admin's: both see everything. */
 const SEES_EVERYTHING: ReadonlySet<string> = new Set(['tenant.admin', '*']);
+/** Go's lead scope also lets a LeadKart platform user holding it see everything (leadscope: all-scope). */
+const PLATFORM_SEES_EVERYTHING = 'platform.tenants.view';
+
+/** Whose role is read: LeadKart's own company's (`platformCompany`), where the platform names reach. */
+export interface ScopeContext {
+	platformCompany?: boolean;
+}
+
+function seesEverything(held: readonly string[], ctx: ScopeContext): boolean {
+	return held.some(
+		(name) =>
+			SEES_EVERYTHING.has(name) ||
+			(ctx.platformCompany === true && name === PLATFORM_SEES_EVERYTHING)
+	);
+}
 
 /** How far the held permissions reach in one family: the widest tier held (Go resolves the widest). */
-export function scopeReach(family: string, held: readonly string[]): ScopeReach {
-	if (held.some((name) => SEES_EVERYTHING.has(name))) return 'all';
+export function scopeReach(
+	family: string,
+	held: readonly string[],
+	ctx: ScopeContext = {}
+): ScopeReach {
+	if (seesEverything(held, ctx)) return 'all';
 	let reach: ScopeReach = 'none';
 	for (const name of held) {
 		const found = scopeTierOf(name);
@@ -73,9 +92,21 @@ export interface ScopeRow {
 }
 
 /** One row per scoped family: what the role's holders see there, for the role's summary. */
-export function scopeSummary(held: readonly string[]): ScopeRow[] {
+export function scopeSummary(held: readonly string[], ctx: ScopeContext = {}): ScopeRow[] {
 	return SCOPED_FAMILIES.map((family) => {
 		const resource = family.slice(family.lastIndexOf('.') + 1);
-		return { family, label: RESOURCE_LABEL[resource] ?? resource, reach: scopeReach(family, held) };
+		return {
+			family,
+			label: RESOURCE_LABEL[resource] ?? resource,
+			reach: scopeReach(family, held, ctx)
+		};
 	});
+}
+
+/**
+ * Whether the holders see the leads nobody holds yet (V5's pool): `crm.leads.read_unassigned`, or a reach of the
+ * whole company (Go's `SeesUnassigned`: all-scope or the pool's permission).
+ */
+export function seesUnassignedLeads(held: readonly string[], ctx: ScopeContext = {}): boolean {
+	return held.includes('crm.leads.read_unassigned') || scopeReach('crm.leads', held, ctx) === 'all';
 }
