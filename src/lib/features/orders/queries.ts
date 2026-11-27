@@ -10,7 +10,12 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { isApiError } from '#lib/api/errors.ts';
+import { listProducts } from '#lib/features/inventory/index.ts';
+import type { Product } from '#lib/features/inventory/schemas.ts';
 import * as api from './api';
+
+/** The typeahead shows the first few matches; the person narrows by typing more. */
+const PRODUCT_HITS = 20;
 import type { ListOrdersParams, ListQuotationsParams, OrderDto, QuotationDto } from './schemas';
 
 /** Orders and quotations share a root so a quote approved into an order refreshes both lists. */
@@ -109,11 +114,15 @@ export function creditNotesQuery(getId: () => string, enabled: () => boolean) {
 export function productSearchQuery(getSearch: () => string) {
 	return createQuery(() => ({
 		queryKey: ordersKeys.products(getSearch().trim()),
-		queryFn: ({ signal }) => api.searchProducts(getSearch().trim(), signal),
+		queryFn: async ({ signal }) =>
+			(await listProducts({ search: getSearch().trim(), page_size: PRODUCT_HITS }, signal)).items,
 		enabled: getSearch().trim().length >= 2,
 		staleTime: 30_000
 	}));
 }
+
+/** What a quote line's typeahead shows: a product row as the catalogue reads it. */
+export type ProductHit = Product;
 
 // ── Writes ──────────────────────────────────────────────────────────
 

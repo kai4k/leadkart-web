@@ -8,13 +8,14 @@ import {
 	orderActions,
 	orderListParams,
 	orderRow,
+	orderStateLabel,
 	quotationListParams,
 	orderStones,
 	packBody,
 	paidTotal,
-	quotationRow,
-	rupeesToPaise
+	quotationRow
 } from '#lib/features/orders/view-models.ts';
+import { rupeesToPaise } from '#lib/utils/money.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -43,6 +44,15 @@ function order(over: Partial<OrderDto> = {}): OrderDto {
 		...over
 	};
 }
+
+describe('order state label from the wire string (Home)', () => {
+	it('names a known state, and shows an unknown one as Go sent it', () => {
+		expect(orderStateLabel('quotation_approved')).toBe('Quote approved');
+		expect(orderStateLabel('complete')).toBe('Complete');
+		expect(orderStateLabel('on_hold')).toBe('on_hold');
+		expect(orderStateLabel('constructor')).toBe('constructor');
+	});
+});
 
 describe('money', () => {
 	it('turns typed rupees into whole paise without float drift', () => {

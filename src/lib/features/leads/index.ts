@@ -5,5 +5,6 @@
  */
 export { HandoverLeadsPanel } from './handover/index.ts';
 export { createLeadPicker } from './lead-picker.svelte.ts';
+export { stageLabel } from './view-models';
 export { default as LeadsApp } from './components/LeadsApp.svelte';
 export { default as MyReminders } from './components/MyReminders.svelte';

@@ -10,7 +10,6 @@ import { z } from 'zod';
 import { api } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
-import { ListProductsResponse } from '#lib/api/generated/index.ts';
 import {
 	invoiceOrderResponseSchema,
 	invoiceSchema,
@@ -178,19 +177,3 @@ export const recordPayment = (
 /** The credit notes on an invoice may not add up to more than its total (422). */
 export const mintCreditNote = (id: string, req: { reason: string; amount_paise: number }) =>
 	api.postJson(`/v1/orders/orders/${seg(id)}/credit-notes`, req, mintCreditNoteResponseSchema);
-
-// ── Lookups the quote form needs ────────────────────────────────────
-
-/** The products a quote line can name (`GET /inventory/products?search=`, active ones). */
-export async function searchProducts(
-	search: string,
-	signal?: AbortSignal
-): Promise<z.output<typeof ListProductsResponse>['items']> {
-	return (
-		await api.get('/v1/inventory/products', ListProductsResponse, {
-			query: { search, page_size: 20 },
-			signal
-		})
-	).items;
-}
-export type ProductHit = Awaited<ReturnType<typeof searchProducts>>[number];

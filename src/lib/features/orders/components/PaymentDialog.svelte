@@ -13,7 +13,7 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { recordPaymentMutation, recordTokenPaymentMutation } from '../queries';
 	import { PAYMENT_METHODS, recordPaymentSchema } from '../schemas';
-	import { paiseToRupees, rupeesToPaise } from '../view-models';
+	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 
 	type Props = {
 		orderId: string;

@@ -1,16 +1,10 @@
 /** Pure display shapes for the leaver handover. No async, no DOM. */
 import { transferSummary, type TransferSummary } from '#lib/utils/transfer-summary.ts';
+import { STAGE_LABEL, stageLabel } from '../view-models';
 import type { BulkAssignResult, HandoverLead, HandoverSummary } from './schemas';
 
-const STAGE_LABEL: Readonly<Record<string, string>> = {
-	new: 'New',
-	contacted: 'Contacted',
-	interested: 'Interested',
-	negotiation: 'Negotiation',
-	converted: 'Converted',
-	lost: 'Lost'
-};
-const STAGE_ORDER = Object.keys(STAGE_LABEL);
+/** The funnel order (the label table's key order). */
+const STAGE_ORDER: readonly string[] = Object.keys(STAGE_LABEL);
 
 /** The summary as rows: stages in funnel order, empty ones left out, with the total and the reminders waiting. */
 export function handoverCounts(summary: HandoverSummary): {
@@ -21,7 +15,7 @@ export function handoverCounts(summary: HandoverSummary): {
 	const stages = Object.entries(summary.leads_by_stage)
 		.filter(([, count]) => count > 0)
 		.sort(([a], [b]) => stageRank(a) - stageRank(b))
-		.map(([stage, count]) => ({ stage, label: STAGE_LABEL[stage] ?? stage, count }));
+		.map(([stage, count]) => ({ stage, label: stageLabel(stage), count }));
 	return {
 		total: stages.reduce((n, s) => n + s.count, 0),
 		stages,

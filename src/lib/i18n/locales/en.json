@@ -669,8 +669,6 @@
 			"yesterday": "yesterday, {time}",
 			"earlier": "{date}, {time}"
 		},
-		"leadStage": "{stage, select, new {New} contacted {Contacted} interested {Interested} negotiation {Negotiation} converted {Converted} lost {Lost} other {}}",
-		"orderState": "{state, select, quotation_draft {Draft quote} quotation_approved {Quote sent} token_paid {Token paid} confirmed {Confirmed} packed {Packed} invoiced {Invoiced} dispatched {Dispatched} delivered {Delivered} complete {Paid} cancelled {Cancelled} other {}}",
 		"today": {
 			"title": "Today",
 			"meta": "{count, plural, one {# to do} other {# to do}}",

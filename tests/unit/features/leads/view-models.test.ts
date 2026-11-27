@@ -11,6 +11,7 @@ import {
 	REMINDER_TIMES,
 	reminderDueAt,
 	reminderRow,
+	stageLabel,
 	stageStones,
 	stageTargets,
 	stageVariant
@@ -36,6 +37,14 @@ function lead(over: Partial<CrmLeadDto> = {}): CrmLeadDto {
 		...over
 	};
 }
+
+describe('stage label from the wire string (Home, the handover)', () => {
+	it('names a known stage, and shows an unknown one as Go sent it', () => {
+		expect(stageLabel('negotiation')).toBe('Negotiation');
+		expect(stageLabel('someday')).toBe('someday');
+		expect(stageLabel('toString')).toBe('toString');
+	});
+});
 
 describe('stage stones', () => {
 	it('marks the stages before the current one done and the later ones pending', () => {

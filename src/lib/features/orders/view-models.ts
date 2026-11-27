@@ -3,6 +3,7 @@
  * no stores. Money is integer paise everywhere except the form fields, which a person types in rupees.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 import {
 	orderStateSchema,
 	quotationStateSchema,
@@ -19,10 +20,6 @@ import {
 } from './schemas';
 
 // ── Money ───────────────────────────────────────────────────────────
-
-/** Rupees typed by a person to whole paise (2 decimals at most are typed, so rounding only absorbs float noise). */
-export const rupeesToPaise = (rupees: number): number => Math.round(rupees * 100);
-export const paiseToRupees = (paise: number): number => paise / 100;
 
 export interface Totals {
 	subtotal_paise: number;
@@ -103,6 +100,10 @@ export const ORDER_STATE_LABEL: Record<OrderState, string> = {
 	complete: 'Complete',
 	cancelled: 'Cancelled'
 };
+
+/** The label of an order state Go named, for a reader that only has the wire string (Home): an unknown state shows as sent. */
+export const orderStateLabel = (state: string): string =>
+	Object.hasOwn(ORDER_STATE_LABEL, state) ? ORDER_STATE_LABEL[state as OrderState] : state;
 
 const ORDER_STATE_VARIANT: Record<OrderState, BadgeVariant> = {
 	quotation_draft: 'neutral',

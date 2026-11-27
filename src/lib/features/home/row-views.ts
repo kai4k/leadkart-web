@@ -4,6 +4,8 @@
  * translator the caller passes (so this stays a pure module the tests drive with a stub).
  */
 import type { AppKey } from '#lib/config/nav.ts';
+import { stageLabel } from '#lib/features/leads/index.ts';
+import { orderStateLabel } from '#lib/features/orders/index.ts';
 import { formatClock, formatDate, formatMoneyWhole, relativeTime } from '#lib/utils/format.ts';
 import type { HomeWidgets, Row, RowFlag, Subject } from './schemas.ts';
 
@@ -149,7 +151,7 @@ export function followUpRow(item: Widget<'follow_ups'>['items'][number], t: Tran
 		title: item.name,
 		sub: t('home.followUps.sub', {
 			when: formatClock(item.at),
-			stage: t('home.leadStage', { stage: item.stage })
+			stage: stageLabel(item.stage)
 		}),
 		chip:
 			item.temperature === 'hot' ? { tone: 'danger', label: t('home.followUps.hot') } : undefined
@@ -161,7 +163,7 @@ export function myOrderRow(item: Widget<'my_orders'>['items'][number], t: Transl
 		id: item.id,
 		title: item.name,
 		sub: t('home.myOrders.sub', { ref: item.ref, amount: formatMoneyWhole(item.total_paise) }),
-		chip: { tone: 'neutral', label: t('home.orderState', { state: item.state }) }
+		chip: { tone: 'neutral', label: orderStateLabel(item.state) }
 	};
 }
 

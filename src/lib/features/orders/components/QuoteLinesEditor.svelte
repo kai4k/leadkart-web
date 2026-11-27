@@ -8,10 +8,10 @@
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { Icon, X } from '#lib/icons/index.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
-	import { productSearchQuery } from '../queries';
-	import type { ProductHit } from '../api';
+	import { paiseToRupees } from '#lib/utils/money.ts';
+	import { productSearchQuery, type ProductHit } from '../queries';
 	import type { QuotationLineForm } from '../schemas';
-	import { lineFormToItem, lineTotals, paiseToRupees } from '../view-models';
+	import { lineFormToItem, lineTotals } from '../view-models';
 
 	type Props = { lines: QuotationLineForm[]; error?: string | null };
 	let { lines = $bindable(), error }: Props = $props();

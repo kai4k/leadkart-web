@@ -4,7 +4,7 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { mintCreditNoteMutation } from '../queries';
 	import { creditNoteFormSchema } from '../schemas';
-	import { rupeesToPaise } from '../view-models';
+	import { rupeesToPaise } from '#lib/utils/money.ts';
 
 	type Props = { orderId: string; open: boolean; onOpenChange: (open: boolean) => void };
 	let { orderId, open = $bindable(false), onOpenChange }: Props = $props();

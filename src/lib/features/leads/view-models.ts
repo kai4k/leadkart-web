@@ -30,6 +30,10 @@ export const STAGE_LABEL: Record<LeadStage, string> = {
 	lost: 'Lost'
 };
 
+/** The label of a stage Go named, for a reader that only has the wire string (Home, the handover): an unknown stage shows as sent. */
+export const stageLabel = (stage: string): string =>
+	Object.hasOwn(STAGE_LABEL, stage) ? STAGE_LABEL[stage as LeadStage] : stage;
+
 const STAGE_VARIANT: Record<LeadStage, BadgeVariant> = {
 	new: 'info',
 	contacted: 'brand',
