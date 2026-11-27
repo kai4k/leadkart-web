@@ -56,11 +56,19 @@ describe('AuthShell landmarks', () => {
 		]);
 	});
 
-	it('draws the panel art as decoration: hidden from assistive technology and carrying no words', () => {
-		const art = document.querySelector('aside svg');
+	it('draws the panel art as decoration (hidden from assistive technology) that names its places in words', () => {
+		const art = document.querySelector('aside svg[data-auth-art]');
 		expect(art).not.toBeNull();
 		expect(art!.getAttribute('aria-hidden')).toBe('true');
-		expect(art!.textContent?.trim()).toBe('');
+		// owner, 2026-11-28: a living world with its places labelled; the panel's text still carries the meaning
+		const words = [...art!.querySelectorAll('text')].map((t) => t.textContent).sort();
+		expect(words).toEqual(Object.values(en.auth.brand.scene).sort());
+	});
+
+	it('the world moves: vans and a field rep on the roads between the places', () => {
+		const vehicles = [...document.querySelectorAll<SVGGElement>('aside svg .world-vehicle')];
+		expect(vehicles.length).toBeGreaterThanOrEqual(3);
+		expect(vehicles.some((v) => v.textContent?.includes(en.auth.brand.scene.rep))).toBe(true);
 	});
 
 	it('the drawing takes only the room the panel has left, never sizes the frame (HP-4 screen fit)', () => {
