@@ -43,11 +43,15 @@ export const leadsKeys = {
 
 // ── Reads ───────────────────────────────────────────────────────────
 
-/** The leads of one view, loaded as the list scrolls (keyset, newest first). */
-export function leadsList(getParams: () => ListLeadsParams): InfiniteList<CrmLeadDto> {
+/** The leads of one view, loaded as the list scrolls (keyset, newest first); `enabled` holds it back. */
+export function leadsList(
+	getParams: () => ListLeadsParams,
+	enabled: () => boolean = () => true
+): InfiniteList<CrmLeadDto> {
 	return createInfiniteList<CrmLeadDto>({
 		queryKey: () => leadsKeys.list(getParams()),
-		queryFn: ({ cursor, signal }) => api.listLeads({ ...getParams(), cursor }, signal)
+		queryFn: ({ cursor, signal }) => api.listLeads({ ...getParams(), cursor }, signal),
+		enabled
 	});
 }
 

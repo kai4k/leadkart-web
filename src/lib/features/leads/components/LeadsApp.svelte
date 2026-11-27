@@ -85,8 +85,9 @@
 			: []
 	);
 
-	const leads = leadsList(() =>
-		leadListParams(view, filters.filters, me, ownerOffered ? owner : undefined)
+	const leads = leadsList(
+		() => leadListParams(view, filters.filters, me, ownerOffered ? owner : undefined),
+		() => available
 	);
 	const names = memberNamesQuery(() =>
 		leads.items.map((l) => l.assignee_membership_id).filter((m): m is string => Boolean(m))

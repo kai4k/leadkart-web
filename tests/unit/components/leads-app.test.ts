@@ -137,3 +137,16 @@ describe('the owner filter', () => {
 		expect(target.textContent).not.toContain('000000000004');
 	});
 });
+
+describe('a view the person may not read', () => {
+	it('sends no list request (RW2-M23)', () => {
+		render('unassigned');
+		expect(target.textContent).toContain("This view isn't available");
+		expect(h.enabledFn()).toBe(false);
+	});
+
+	it('a view they may read does', () => {
+		render('all');
+		expect(h.enabledFn()).toBe(true);
+	});
+});
