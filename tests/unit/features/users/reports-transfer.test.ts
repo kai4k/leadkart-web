@@ -10,7 +10,7 @@ import {
 	reportsToInactiveManagerIn,
 	reportsTransferSummary,
 	stuckIdsOf,
-	transferTargets
+	isTransferTarget
 } from '#lib/features/users/view-models-lifecycle.ts';
 import type { UserDto } from '#lib/features/users/types.ts';
 
@@ -87,7 +87,8 @@ describe('view model', () => {
 	});
 
 	it('offers every active member except the leaver as the new manager', () => {
-		expect(transferTargets(roster[1]!, roster).map((u) => u.membership_id)).toEqual([
+		// a predicate over the directory's hits (the picker's `keep`), never a whole roster
+		expect(roster.filter(isTransferTarget(roster[1]!)).map((u) => u.membership_id)).toEqual([
 			'boss',
 			'r1',
 			'r2',

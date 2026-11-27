@@ -94,9 +94,12 @@ export function historyEntry(
 	};
 }
 
-/** Who a leaver's reports may move under: any ACTIVE member but the leaver (Go decides each report). */
-export function transferTargets(leaver: UserDto, roster: ReadonlyArray<UserDto>): UserDto[] {
-	return roster.filter((u) => u.membership_id !== leaver.membership_id && u.status === 'active');
+/**
+ * Who a leaver's reports may move under: any ACTIVE member but the leaver (Go decides each report). A predicate over
+ * the directory search's hits (the transfer picker's `keep`), never over a whole roster.
+ */
+export function isTransferTarget(leaver: UserDto): (member: UserDto) => boolean {
+	return (u) => u.membership_id !== leaver.membership_id && u.status === 'active';
 }
 
 /** Why a report stayed where it was, by Go's `skipped[].code`. */

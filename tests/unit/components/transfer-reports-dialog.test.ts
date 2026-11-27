@@ -10,7 +10,9 @@ import type { QueryClient } from '@tanstack/svelte-query';
 const h = vi.hoisted(() => ({
 	qc: undefined as unknown as QueryClient,
 	/** What `GET /users?reports_to=` answers: the leaver's direct reports, any status. */
-	reports: [] as unknown[]
+	reports: [] as unknown[],
+	/** What the directory search (`GET /users?q=`, the new-manager picker) answers. */
+	directory: [] as unknown[]
 }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 	(await import('../helpers/real-mutations.svelte.ts')).withRealMutations(
@@ -19,11 +21,13 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 		{
 			createQuery: (options: () => { queryKey: readonly unknown[] }) => ({
 				get data() {
-					return options().queryKey[3] && 'reports_to' in (options().queryKey[3] as object)
-						? h.reports
-						: undefined;
+					const key = options().queryKey;
+					if (key.includes('search')) return h.directory;
+					return key[3] && 'reports_to' in (key[3] as object) ? h.reports : undefined;
 				},
-				isPending: false
+				isPending: false,
+				isFetching: false,
+				isError: false
 			})
 		}
 	)
@@ -42,6 +46,12 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 
 import { ApiError } from '#lib/api/errors.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import {
+	comboboxOptions,
+	comboboxTrigger,
+	pickComboboxOption,
+	searchCombobox
+} from '../helpers/combobox.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import TransferReportsDialog from '#lib/features/users/components/TransferReportsDialog.svelte';
 import type { UserDto } from '#lib/features/users/types.ts';
@@ -79,6 +89,8 @@ const onOpenChange = vi.fn();
 beforeEach(() => {
 	vi.clearAllMocks();
 	h.reports = [R1, R2];
+	// Go's directory answers everyone the text matches; the picker offers the active members but the leaver
+	h.directory = ROSTER;
 	h.qc = createQueryClient();
 	vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
 	target = document.body.appendChild(document.createElement('div'));
@@ -95,13 +107,13 @@ function open(extra: Partial<ComponentProps<typeof TransferReportsDialog>> = {})
 		open: true,
 		onOpenChange,
 		user: LEAVER,
-		roster: ROSTER,
+		manager: { display_name: 'Boss Test', is_active: true },
 		...extra
 	});
 	component = mount(TransferReportsDialog, { target, props });
 	flushSync();
 }
-const select = () => document.querySelector<HTMLSelectElement>('select[name="manager"]')!;
+const field = () => comboboxTrigger('New manager');
 const reason = () => document.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!;
 const type = (el: HTMLTextAreaElement, value: string) => {
 	el.value = value;
@@ -117,11 +129,21 @@ describe('TransferReportsDialog', () => {
 	it('names how many people report to the leaver and defaults to their own manager', () => {
 		open();
 		expect(document.body.textContent).toContain('2 people report to Leaver Test');
-		expect(select().value).toBe('');
-		const first = select().options[0]!;
-		expect(first.textContent).toContain('Boss Test');
-		// the leaver is not offered as their own reports' new manager
-		expect([...select().options].some((o) => o.value === LEAVER.membership_id)).toBe(false);
+		expect(field().textContent).toContain('Boss Test (their manager)');
+	});
+
+	it('a leaver whose own manager left defaults to Go`s nearest active manager', () => {
+		open({ manager: { display_name: 'Boss Test', is_active: false } });
+		expect(field().textContent).toContain('Their nearest active manager (default)');
+	});
+
+	it('the new manager is a typeahead over the directory: active members, never the leaver (RW3-M4)', async () => {
+		open();
+		expect(document.querySelector('select[name="manager"]')).toBeNull();
+		await searchCombobox(field(), 'Te');
+		await vi.waitFor(() =>
+			expect(comboboxOptions()).toEqual(['Boss Test', 'Ravi Test', 'Sana Test', 'Other Test'])
+		);
 	});
 
 	it('moving to the default sends no manager_id and the typed reason', async () => {
@@ -143,8 +165,8 @@ describe('TransferReportsDialog', () => {
 	it('a chosen manager is sent', async () => {
 		gw.transferReports.mockResolvedValue({ moved: [R1.membership_id], skipped: [] });
 		open();
-		select().value = OTHER.membership_id;
-		select().dispatchEvent(new Event('change', { bubbles: true }));
+		await searchCombobox(field(), 'Oth');
+		await pickComboboxOption('Other Test');
 		type(reason(), 'Team reshuffle');
 		submit();
 		await vi.waitFor(() => expect(gw.transferReports).toHaveBeenCalled());

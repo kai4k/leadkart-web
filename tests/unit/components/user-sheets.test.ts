@@ -26,7 +26,9 @@ const h = vi.hoisted(() => ({
 	live: undefined as unknown as { v: unknown },
 	refetch: undefined as unknown as () => unknown,
 	// the options each `createQuery` was given (a function, read at the moment of the call)
-	queryOptions: [] as Array<() => Record<string, unknown>>
+	queryOptions: [] as Array<() => Record<string, unknown>>,
+	// the members the directory search answers (the manager picker's hits)
+	directory: [] as unknown[]
 }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) => {
 	const { reactiveProps } = await import('../helpers/reactive-props.svelte.ts');
@@ -38,10 +40,13 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => {
 			createQuery: (options: () => Record<string, unknown>) => {
 				// recorded at creation, read by the tests at the moment they ask
 				h.queryOptions.push(options);
+				// the directory search (`GET /users?q=`, the manager picker): what Go answered for the typed text
+				const isSearch = () => (options().queryKey as unknown[]).includes('search');
 				return {
 					get data() {
-						return h.live.v ?? h.detail;
+						return isSearch() ? h.directory : (h.live.v ?? h.detail);
 					},
+					isFetching: false,
 					get isPending() {
 						return h.detail === undefined && !h.detailError;
 					},
@@ -102,6 +107,13 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 }));
 
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import {
+	clearCombobox,
+	comboboxOptions,
+	comboboxTrigger,
+	pickComboboxOption,
+	searchCombobox
+} from '../helpers/combobox.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import en from '../../../src/lib/i18n/locales/en.json';
 import {
@@ -184,74 +196,82 @@ describe('ManagerSelectorDrawer', () => {
 		person(5, { role_ids: ['r-user'] }), // a peer: Go refuses a lateral link
 		person(6) // no role: the least senior rank
 	];
-	function open(user = users[0]!) {
+	// User1's manager on record, as the names read has them
+	const M2 = { display_name: 'User2 Test', is_active: true };
+	function open(user = users[0]!, currentManager = user === users[0] ? M2 : undefined) {
 		const props = reactiveProps<ComponentProps<typeof ManagerSelectorDrawer>>({
 			open: true,
 			user,
-			userList: users as never,
+			currentManager,
 			roleList: levels as never,
 			onOpenChange
 		});
 		component = mount(ManagerSelectorDrawer, { target, props });
 		flushSync();
 	}
-	const select = () => document.querySelector<HTMLSelectElement>('select[name="manager"]')!;
-	const choose = (value: string) => {
-		select().value = value;
-		select().dispatchEvent(new Event('change', { bubbles: true }));
-		flushSync();
+	const field = () => comboboxTrigger('Reports to');
+	const choose = async (name: string) => {
+		await searchCombobox(field(), 'User');
+		await pickComboboxOption(name);
 	};
 	const save = () => {
 		document.querySelector<HTMLFormElement>('#manager-form')!.requestSubmit();
 		flushSync();
 	};
 
-	it('offers "no manager" and only the ACTIVE members more senior than the user, and starts on the current manager', () => {
+	beforeEach(() => {
+		h.directory = users;
+	});
+
+	it('is a typeahead over the directory: never a list of the whole company (RW3-M4)', () => {
 		open();
-		// not m4 (inactive), not m5 (a peer), not m6 (no role), not the user
-		expect([...select().options].map((o) => o.value)).toEqual(['', 'm2', 'm3']);
-		expect(select().options[0]!.textContent).toBe('— No manager —');
-		expect(select().value).toBe('m2');
+		expect(document.querySelector('select[name="manager"]')).toBeNull();
+		expect(field().textContent).toContain('User2 Test');
 		expect(document.body.textContent).toContain('Manager for User1 Test');
 	});
 
-	it('a team lead is offered the manager only: nobody at their own level or below', () => {
-		open(users[2]);
-		expect([...select().options].map((o) => o.value)).toEqual(['', 'm2']);
+	it('offers only the ACTIVE members more senior than the user, from what the search answers', async () => {
+		open();
+		await searchCombobox(field(), 'User');
+		// not m4 (inactive), not m5 (a peer), not m6 (no role), not the user
+		await vi.waitFor(() => expect(comboboxOptions()).toEqual(['User2 Test', 'User3 Test']));
 	});
 
-	it('a manager who left stays visible, and saving without a change sends nothing', async () => {
+	it('a team lead is offered the manager only: nobody at their own level or below', async () => {
+		open(users[2]);
+		await searchCombobox(field(), 'User');
+		await vi.waitFor(() => expect(comboboxOptions()).toEqual(['User2 Test']));
+	});
+
+	it('a manager no longer known stays visible, and saving without a change sends nothing', async () => {
 		open(person(7, { reports_to: 'gone', role_ids: ['r-user'] }) as never);
-		expect(select().value).toBe('gone');
-		expect(select().selectedOptions[0]!.textContent).toBe(
-			'Current manager (no longer an active member)'
-		);
+		expect(field().textContent).toContain('Current manager (no longer an active member)');
 		save();
 		await tick();
 		expect(gw.assignManager).not.toHaveBeenCalled();
 		expect(gw.removeManager).not.toHaveBeenCalled();
 	});
 
-	it('a current manager Go would no longer accept is named, not dropped', () => {
-		open(person(8, { reports_to: 'm5', role_ids: ['r-user'] }) as never);
-		expect(select().value).toBe('m5');
-		expect(select().selectedOptions[0]!.textContent).toBe(
-			'User5 Test (current, can no longer be assigned)'
-		);
+	it('a current manager who left is named, not dropped', () => {
+		open(person(8, { reports_to: 'm4', role_ids: ['r-user'] }) as never, {
+			display_name: 'User4 Test',
+			is_active: false
+		});
+		expect(field().textContent).toContain('User4 Test (left, can no longer be assigned)');
 	});
 
 	it('a blur says nothing: the form has no validator', () => {
 		open();
-		select().dispatchEvent(new FocusEvent('blur'));
+		field().dispatchEvent(new FocusEvent('blur'));
 		flushSync();
-		expect(select().getAttribute('aria-invalid')).not.toBe('true');
+		expect(field().getAttribute('aria-invalid')).not.toBe('true');
 		expect(banner()).toBeUndefined();
 	});
 
 	it('Save with another manager sends { manager_id } for this membership, then closes', async () => {
 		gw.assignManager.mockResolvedValue(undefined);
 		open();
-		choose('m3');
+		await choose('User3 Test');
 		save();
 		await vi.waitFor(() => expect(gw.assignManager).toHaveBeenCalledTimes(1));
 		expect(gw.assignManager).toHaveBeenCalledWith('m1', { manager_id: 'm3' });
@@ -259,16 +279,16 @@ describe('ManagerSelectorDrawer', () => {
 		await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
 	});
 
-	it('choosing "no manager" for a user who has one removes it', async () => {
+	it('clearing the manager of a user who has one removes it', async () => {
 		gw.removeManager.mockResolvedValue(undefined);
 		open();
-		choose('');
+		clearCombobox();
 		save();
 		await vi.waitFor(() => expect(gw.removeManager).toHaveBeenCalledWith('m1'));
 		expect(gw.assignManager).not.toHaveBeenCalled();
 	});
 
-	it('"no manager" for a user who has none sends nothing', async () => {
+	it('no manager for a user who has none sends nothing', async () => {
 		open(users[1]);
 		save();
 		await tick();
@@ -283,7 +303,7 @@ describe('ManagerSelectorDrawer', () => {
 	])('a %s answer is the sheet`s own banner line', async (_s, make, line) => {
 		gw.assignManager.mockRejectedValue(make());
 		open();
-		choose('m3');
+		await choose('User3 Test');
 		save();
 		await vi.waitFor(() => expect(banner()).toBe(line));
 		expect(onOpenChange).not.toHaveBeenCalledWith(false);
@@ -292,9 +312,9 @@ describe('ManagerSelectorDrawer', () => {
 	it('a field error on manager_id lands on the one field the form has', async () => {
 		gw.assignManager.mockRejectedValue(new ValidationError({ manager_id: 'required' }, 422));
 		open();
-		choose('m3');
+		await choose('User3 Test');
 		save();
-		await vi.waitFor(() => expect(select().getAttribute('aria-invalid')).toBe('true'));
+		await vi.waitFor(() => expect(field().getAttribute('aria-invalid')).toBe('true'));
 	});
 });
 

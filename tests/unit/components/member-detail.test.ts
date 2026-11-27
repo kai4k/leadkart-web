@@ -1,9 +1,10 @@
 /**
- * MemberDetail: the member's pane. The full roster is read only when a surface that needs it opens; the Hand over
+ * MemberDetail: the member's pane. It never reads the whole company (its pickers search the directory); the Hand over
  * tab is offered only for a leaver, in the company's own app, to a caller who may hand work over; "Move reports"
  * only with reports; each footer action by its permission, and no footer at all when none is offered; a direct
  * report opens through `onOpen` (RW3-M10, RW3-M1, RW3-M11).
  */
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
@@ -11,7 +12,7 @@ const h = vi.hoisted(() => ({
 	member: undefined as unknown as Record<string, unknown>,
 	reports: [] as unknown[],
 	held: [] as string[],
-	rosterEnabled: (() => false) as () => boolean
+	rosterAsked: false
 }));
 
 vi.mock('#lib/features/users/queries.ts', () => ({
@@ -31,8 +32,8 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 		isSuccess: true
 	}),
 	memberNamesQuery: () => ({ data: new Map() }),
-	usersListQuery: (enabled: () => boolean) => {
-		h.rosterEnabled = enabled;
+	usersListQuery: () => {
+		h.rosterAsked = true;
 		return { data: [] };
 	},
 	reactivateUserMutation: () => ({ isPending: false, mutate: vi.fn() }),
@@ -102,7 +103,7 @@ beforeEach(() => {
 	h.member = member();
 	h.reports = [];
 	h.held = [];
-	h.rosterEnabled = () => false;
+	h.rosterAsked = false;
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -113,15 +114,19 @@ afterEach(() => {
 });
 
 describe('MemberDetail', () => {
-	it('asks for the roster only when a surface that needs it opens, never on a plain look', async () => {
+	it('never reads the whole company, not even when the manager picker opens (RW3-M4)', async () => {
 		h.held = [...ACTION.userUpdate];
 		await open();
-		expect(h.rosterEnabled()).toBe(false);
 		[...document.querySelectorAll('button')]
 			.find((b) => b.textContent?.trim() === 'Assign manager')!
 			.click();
 		flushSync();
-		expect(h.rosterEnabled()).toBe(true);
+		// the pickers search the directory (`GET /users?q=`) as the person types
+		expect(h.rosterAsked).toBe(false);
+		// and the users feature keeps no whole-company read: every `listAllUsers` names its filter
+		const queries = readFileSync('src/lib/features/users/queries.ts', 'utf8');
+		expect(queries).not.toMatch(/listAllUsers\(\s*\w+,\s*signal\s*\)/);
+		expect(queries).not.toContain('usersListQuery');
 	});
 
 	it('a caller who may only read sees no footer bar at all (RW3-M1)', async () => {

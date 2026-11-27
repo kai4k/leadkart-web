@@ -204,7 +204,8 @@ test.describe('A leaver who managed people', () => {
 		});
 		await openMoveReports(page);
 		await expect(page.getByText('2 people report to Ravi Kumar')).toBeVisible();
-		await expect(page.getByLabel('New manager')).toHaveValue('');
+		// nothing picked: the field reads the default (their manager, or Go's nearest active one)
+		await expect(page.getByRole('combobox', { name: 'New manager' })).toContainText(/manager/);
 		await page.getByLabel(/reason/i).fill('Left the company');
 		await page.getByRole('button', { name: 'Move reports' }).last().click();
 		await expect(page.getByText('1 report moved, 1 could not be moved')).toBeVisible();

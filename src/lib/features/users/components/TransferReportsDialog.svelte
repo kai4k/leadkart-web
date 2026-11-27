@@ -1,30 +1,32 @@
 <script lang="ts">
 	import { z } from 'zod';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { FormDialog, Select, TextareaField } from '#lib/components/form/index.ts';
+	import { Combobox, FormDialog, TextareaField } from '#lib/components/form/index.ts';
 	import TransferResult from '#lib/components/data/TransferResult.svelte';
 	import { reasonField } from '#lib/api/request-schema.ts';
 	import { displayName } from '#lib/features/auth/index.ts';
 	import type { TransferSummary } from '#lib/utils/transfer-summary.ts';
 	import { directReportsQuery, transferReportsMutation } from '../queries';
-	import { reportsTransferSummary, transferTargets } from '../view-models-lifecycle';
+	import { createDirectoryPicker } from '../directory-picker.svelte';
+	import { isTransferTarget, reportsTransferSummary } from '../view-models-lifecycle';
 	import type { UserDto } from '../types';
 
 	/**
 	 * TransferReportsDialog: the prompt a leaver who managed people gets (ADR 0076 L8). Deactivation is already
 	 * done and was never blocked by this; the reports keep their link until someone moves them here.
 	 * Defaults to the leaver's own manager (Go's effective manager: no `manager_id` is sent). Each report is
-	 * decided as a single manager change, so some can stay: the dialog names them and why.
+	 * decided as a single manager change, so some can stay: the dialog names them and why. The new manager is a
+	 * typeahead over the directory (`GET /users?q=`), never the whole company read into a list.
 	 */
 	type Props = {
 		open: boolean;
 		/** The leaver (active or inactive). */
 		user: UserDto | null;
-		/** Every member of the company, inactive included: reports and the new manager are read from it. */
-		roster: ReadonlyArray<UserDto>;
+		/** The leaver's own manager, as the names read has them (`undefined` when none or unknown). */
+		manager?: { display_name: string; is_active: boolean };
 		onOpenChange: (open: boolean) => void;
 	};
-	let { open = $bindable(false), user, roster, onOpenChange }: Props = $props();
+	let { open = $bindable(false), user, manager, onOpenChange }: Props = $props();
 
 	const schema = z.object({ manager: z.string(), reason: reasonField });
 
@@ -35,16 +37,13 @@
 	// Go's own list of who reports to the leaver, any status (`GET /users?reports_to=`), read while the dialog is open.
 	const reportsQuery = directReportsQuery(() => (open ? user?.membership_id : undefined));
 	const reports = $derived(reportsQuery.data ?? []);
-	const targets = $derived(user ? transferTargets(user, roster) : []);
+	const picker = createDirectoryPicker(() => ({
+		keep: user ? isTransferTarget(user) : () => false
+	}));
 	// the default is the leaver's own manager when they are active; otherwise Go walks up to the nearest active one
-	const ownManager = $derived(
-		user?.reports_to
-			? roster.find((m) => m.membership_id === user.reports_to && m.status === 'active')
-			: undefined
-	);
 	const defaultLabel = $derived(
-		ownManager
-			? `${displayName(ownManager)} (their manager)`
+		user?.reports_to && manager?.is_active
+			? `${manager.display_name} (their manager)`
 			: 'Their nearest active manager (default)'
 	);
 
@@ -55,7 +54,8 @@
 			managerId: values.manager || undefined,
 			reason: values.reason
 		});
-		return reportsTransferSummary(result, [...reports, ...roster]);
+		// a report that stayed is one of the leaver's reports: Go's own list names it
+		return reportsTransferSummary(result, reports);
 	}
 
 	const count = $derived(
@@ -84,15 +84,18 @@
 	}}
 >
 	{#snippet fields(form)}
-		<Select
+		<Combobox
 			label="New manager"
 			name="manager"
-			bind:value={form.values.manager}
+			placeholder={defaultLabel}
+			options={picker.options}
+			value={form.values.manager}
+			onValueChange={(v) => (form.values.manager = v)}
+			onInput={picker.setQuery}
+			loading={picker.loading}
+			emptyState={picker.emptyState}
 			error={form.errors.manager}
-			options={[
-				{ value: '', label: defaultLabel },
-				...targets.map((m) => ({ value: m.membership_id, label: displayName(m) }))
-			]}
+			clearable
 		/>
 		<TextareaField
 			label="Reason (required, audited)"

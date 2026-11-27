@@ -39,20 +39,20 @@ function memberRank(user: UserDto, roles: ReadonlyArray<RoleDto>): number | null
 /**
  * Who may be picked as `user`'s manager: Go's `maySetManager` takes an ACTIVE member of the same tenant who is
  * STRICTLY more senior (no lateral or upward link). Offering anyone else is offering a refusal
- * (`manager_not_eligible`). When either rank is unknown the member stays in the list and Go decides.
+ * (`manager_not_eligible`). When either rank is unknown the member stays in the list and Go decides. A predicate
+ * over the directory search's hits (the manager picker's `keep`), never over a whole roster.
  */
-export function eligibleManagers(
+export function isEligibleManager(
 	user: UserDto,
-	roster: ReadonlyArray<UserDto>,
 	roles: ReadonlyArray<RoleDto>
-): UserDto[] {
+): (candidate: UserDto) => boolean {
 	const own = memberRank(user, roles);
-	return roster.filter((candidate) => {
+	return (candidate) => {
 		if (candidate.membership_id === user.membership_id || candidate.status !== 'active')
 			return false;
 		const rank = memberRank(candidate, roles);
 		return own === null || rank === null || rank < own;
-	});
+	};
 }
 
 /** The picker's rows: the value POSTed is the membership id, never the name. */

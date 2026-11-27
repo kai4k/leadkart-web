@@ -98,23 +98,6 @@ export function directorySearchQuery(
 }
 const DIRECTORY_HITS = 20;
 
-const usersListOptions = (status: UserStatusFilter) => ({
-	queryKey: usersKeys.list(status),
-	queryFn: ({ signal }: { signal: AbortSignal }) => api.listAllUsers(status, signal)
-});
-
-/** Every member with `status` (default active: the roster other screens read) — `data: UserDto[]`. */
-export function usersListQuery(
-	enabled: () => boolean = () => true,
-	getStatus: () => UserStatusFilter = () => 'active'
-) {
-	return createQuery(() => ({
-		...usersListOptions(getStatus()),
-		enabled: enabled(),
-		select: (r) => r.items
-	}));
-}
-
 /**
  * The members the Team list shows, keyset-paged (Go's `status`, `reports_to`, `manager`, `role`), loaded a page at a
  * time as the list scrolls. `getParams` is read reactively: another filter is another list. Under `list(status)`,

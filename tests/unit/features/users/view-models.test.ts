@@ -4,7 +4,7 @@ import {
 	userRoleBadges,
 	managerLabel,
 	canRevokeRole,
-	eligibleManagers
+	isEligibleManager
 } from '#lib/features/users/view-models.ts';
 import type { UserDto, RoleDto } from '#lib/features/users/types.ts';
 
@@ -55,7 +55,7 @@ describe('managerLabel', () => {
 	});
 });
 
-describe("eligibleManagers (Go's maySetManager: active, strictly more senior)", () => {
+describe("isEligibleManager (Go's maySetManager: active, strictly more senior)", () => {
 	const level = (id: string, hierarchy_level: number): RoleDto => ({
 		...role,
 		id,
@@ -77,7 +77,9 @@ describe("eligibleManagers (Go's maySetManager: active, strictly more senior)", 
 		member('none', []),
 		member('boss', ['owner'])
 	];
-	const ids = (who: UserDto) => eligibleManagers(who, roster, roles).map((m) => m.membership_id);
+	// a predicate over the directory's hits (the picker's `keep`), never a whole roster
+	const ids = (who: UserDto) =>
+		roster.filter(isEligibleManager(who, roles)).map((m) => m.membership_id);
 
 	it('offers only active members with a lower level number, never the member', () => {
 		expect(ids(roster[2]!)).toEqual(['admin', 'lead', 'boss']);
@@ -101,7 +103,7 @@ describe("eligibleManagers (Go's maySetManager: active, strictly more senior)", 
 			'none',
 			'boss'
 		]);
-		expect(eligibleManagers(roster[2]!, roster, []).map((m) => m.membership_id)).toEqual([
+		expect(roster.filter(isEligibleManager(roster[2]!, [])).map((m) => m.membership_id)).toEqual([
 			'admin',
 			'lead',
 			'peer',

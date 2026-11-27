@@ -32,8 +32,7 @@
 		memberNamesQuery,
 		reactivateUserMutation,
 		removeManagerMutation,
-		userDetailQuery,
-		usersListQuery
+		userDetailQuery
 	} from '../queries';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import type { MemberHandover } from '../types';
@@ -81,13 +80,11 @@
 	let overridesOpen = $state(false);
 	let transferring = $state(false);
 
-	// the full roster (inactive too: the manager picker offers the active ones, the transfer names the reports) is
-	// read only when a surface that needs it opens, never for a plain look at a member
-	const rosterQuery = usersListQuery(
-		() => managerOpen || transferring,
-		() => 'all'
+	// the manager on record, named for the manager picker and the transfer's default (the pickers search the
+	// directory; nobody reads the whole company)
+	const currentManager = $derived(
+		user?.reports_to ? manager.data?.get(user.reports_to) : undefined
 	);
-	const roster = $derived(rosterQuery.data ?? []);
 
 	// a leaver's reports wait for someone to move them: only a caller who may do it is offered it
 	const canMoveReports = $derived(
@@ -319,7 +316,7 @@
 			}}
 		/>
 		<TransferReportsDialog
-			{roster}
+			manager={currentManager}
 			bind:open={transferring}
 			user={member}
 			onOpenChange={(o) => (transferring = o)}
@@ -331,7 +328,7 @@
 			onOpenChange={(o) => (rolesOpen = o)}
 		/>
 		<ManagerSelectorDrawer
-			userList={roster}
+			{currentManager}
 			roleList={roles}
 			bind:open={managerOpen}
 			user={member}

@@ -7,11 +7,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import type { QueryClient } from '@tanstack/svelte-query';
 
-const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
+const h = vi.hoisted(() => ({
+	qc: undefined as unknown as QueryClient,
+	// what the directory search (`GET /users?q=`, the manager picker) answers
+	directory: [] as unknown[]
+}));
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 	(await import('../helpers/real-mutations.svelte.ts')).withRealMutations(
 		await importOriginal(),
-		() => h.qc
+		() => h.qc,
+		{
+			createQuery: () => ({
+				get data() {
+					return h.directory;
+				},
+				isFetching: false,
+				isError: false
+			})
+		}
 	)
 );
 vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), invalidate: vi.fn() }));
@@ -28,6 +41,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 
 import { ApiError } from '#lib/api/errors.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { comboboxTrigger, pickComboboxOption, searchCombobox } from '../helpers/combobox.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import ManagerSelectorDrawer from '#lib/features/users/components/ManagerSelectorDrawer.svelte';
 import type { UserDto } from '#lib/features/users/types.ts';
@@ -72,22 +86,22 @@ afterEach(() => {
 });
 
 function open() {
+	h.directory = [BOSS, NEW_BOSS, REPORT];
 	const props = reactiveProps<ComponentProps<typeof ManagerSelectorDrawer>>({
 		open: true,
 		onOpenChange: vi.fn(),
 		user: REPORT,
-		userList: [BOSS, NEW_BOSS, REPORT],
+		currentManager: { display_name: 'Boss Test', is_active: true },
 		roleList: [SENIOR, JUNIOR] as never
 	});
 	component = mount(ManagerSelectorDrawer, { target, props });
 	flushSync();
 }
-const select = () => document.querySelector<HTMLSelectElement>('select[name="manager"]')!;
 const reason = () => document.querySelector<HTMLTextAreaElement>('textarea[name="reason"]');
-const choose = (value: string) => {
-	select().value = value;
-	select().dispatchEvent(new Event('change', { bubbles: true }));
-	flushSync();
+// the picker searches the directory as the person types, then they pick the new manager
+const choose = async () => {
+	await searchCombobox(comboboxTrigger('Reports to'), 'Newb');
+	await pickComboboxOption('Newboss Test');
 };
 const submit = () => {
 	document.querySelector<HTMLFormElement>('#manager-form')!.requestSubmit();
@@ -95,17 +109,17 @@ const submit = () => {
 };
 
 describe('ManagerSelectorDrawer reason', () => {
-	it('asks for a reason only once the manager is changed', () => {
+	it('asks for a reason only once the manager is changed', async () => {
 		open();
 		expect(reason()).toBeNull();
-		choose(NEW_BOSS.membership_id);
+		await choose();
 		expect(reason()).not.toBeNull();
 	});
 
 	it('sends the typed reason with the new manager', async () => {
 		gw.assignManager.mockResolvedValue(null);
 		open();
-		choose(NEW_BOSS.membership_id);
+		await choose();
 		reason()!.value = 'Reorg of the north team';
 		reason()!.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
@@ -120,7 +134,7 @@ describe('ManagerSelectorDrawer reason', () => {
 	it('no reason typed sends none', async () => {
 		gw.assignManager.mockResolvedValue(null);
 		open();
-		choose(NEW_BOSS.membership_id);
+		await choose();
 		submit();
 		await vi.waitFor(() => expect(gw.assignManager).toHaveBeenCalledTimes(1));
 		expect(gw.assignManager.mock.calls[0]![1]).toEqual({
@@ -136,7 +150,7 @@ describe('ManagerSelectorDrawer reason', () => {
 			})
 		);
 		open();
-		choose(NEW_BOSS.membership_id);
+		await choose();
 		submit();
 		await vi.waitFor(() =>
 			expect(document.body.textContent).toContain("characters that can't be saved")
