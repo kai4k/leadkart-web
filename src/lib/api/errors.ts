@@ -1,3 +1,4 @@
+import { isUuid } from '#lib/utils/uuid.ts';
 import { codeCopy } from './code-copy.ts';
 import {
 	SCOPE_CHANGED_CODE,
@@ -24,6 +25,8 @@ export interface ApiErrorBody {
 	/** 409 `role_in_use` only: how many members hold the role, and up to 5 of their display names. */
 	holders?: number;
 	holder_names?: readonly string[];
+	/** 409 `duplicate_phone` only, and only to a caller who may read it: the lead that already holds the number. */
+	existing_lead_id?: string;
 	/** 401 `invalid_credentials` on login only: wrong passwords left before the pause (Go: 1..9; the reader validates). */
 	attempts_left?: number;
 }
@@ -148,7 +151,7 @@ export class ApiError extends Error {
 			case 409:
 				if (code === SCOPE_INVALID_CODE) err = new ScopeInvalidError(text, traceId);
 				else if (code === SCOPE_CHANGED_CODE) err = new ScopeChangedError(text, traceId);
-				else err = new ConflictError(copy, traceId, text, holdersOf(body));
+				else err = new ConflictError(copy, traceId, text, holdersOf(body), existingLeadOf(body));
 				break;
 			case 429:
 				err = new RateLimitError(retryAfter, traceId);
@@ -338,20 +341,30 @@ export class ConflictError extends ApiError {
 	readonly holders: number | undefined;
 	/** 409 `role_in_use`: display names of up to 5 holders. Empty for any other conflict. */
 	readonly holderNames: readonly string[];
+	/** 409 `duplicate_phone`: the lead that already holds the number, when the caller may read it; else undefined. */
+	readonly existingLeadId: string | undefined;
 
 	constructor(
 		copy?: string,
 		traceId?: string,
 		detail?: string,
-		holders?: { count?: number; names?: readonly string[] }
+		holders?: { count?: number; names?: readonly string[] },
+		existingLeadId?: string
 	) {
 		super(409, traceId);
 		this.name = 'ConflictError';
 		this.detail = detail;
 		this.holders = holders?.count;
 		this.holderNames = holders?.names ?? [];
+		this.existingLeadId = existingLeadId;
 		this.message = copy ?? CONFLICT_COPY;
 	}
+}
+
+/** The lead a `duplicate_phone` body names, when it is a real id; anything else is dropped. */
+function existingLeadOf(body: ApiErrorBody | null): string | undefined {
+	const id = body?.existing_lead_id;
+	return typeof id === 'string' && isUuid(id) ? id : undefined;
 }
 
 /** The holder fields of a `role_in_use` body, typed; anything malformed is dropped. */

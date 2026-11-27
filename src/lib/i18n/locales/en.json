@@ -475,6 +475,7 @@
 			"consignment_note_not_found": "This consignment note isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"work_item_not_found": "This task isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"role_in_use": "People still hold this role. Remove it from them first.",
+			"duplicate_phone": "Another lead already has this mobile number.",
 			"role_name_taken": "A role with this name already exists.",
 			"schedule_class_name_taken": "A drug schedule class with this name already exists.",
 			"product_sku_taken_by_inactive": "A deleted product used this SKU. Pick another.",

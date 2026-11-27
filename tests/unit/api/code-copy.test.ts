@@ -182,7 +182,9 @@ describe('the code table', () => {
 		['role_in_use', 409, 'People still hold this role. Remove it from them first.'],
 		['role_name_taken', 409, 'A role with this name already exists.'],
 		['schedule_class_name_taken', 409, 'A drug schedule class with this name already exists.'],
-		['product_sku_taken_by_inactive', 409, 'A deleted product used this SKU. Pick another.']
+		['product_sku_taken_by_inactive', 409, 'A deleted product used this SKU. Pick another.'],
+		// RW2-M2: LB-3 / LB-4, another lead of the company holds the mobile number
+		['duplicate_phone', 409, 'Another lead already has this mobile number.']
 	])('%s says what to do, to the client and to a server action alike', (code, status, copy) => {
 		expect(goCodeKey(code)).toBe(`errors.code.${code}`);
 		expect(goFailureKey(status, code)).toBe(`errors.code.${code}`);

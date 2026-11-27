@@ -146,6 +146,19 @@ describe('ApiError.fromResponse — status mapping', () => {
 		expect((err as ConflictError).holderNames).toEqual(['Asha', 'Ravi']);
 	});
 
+	it('a 409 duplicate_phone names the lead that holds the number, only when Go sends a real id (RW2-M2)', () => {
+		const id = '0b2f6c1e-5d3a-4f7b-9c1d-2e8a7b6c5d4f';
+		const err = ApiError.fromResponse(res(409), { error: 'duplicate_phone', existing_lead_id: id });
+		expect((err as ConflictError).existingLeadId).toBe(id);
+		const hidden = ApiError.fromResponse(res(409), { error: 'duplicate_phone' });
+		expect((hidden as ConflictError).existingLeadId).toBeUndefined();
+		const bogus = ApiError.fromResponse(res(409), {
+			error: 'duplicate_phone',
+			existing_lead_id: '../x'
+		});
+		expect((bogus as ConflictError).existingLeadId).toBeUndefined();
+	});
+
 	it('any other 409 has no holders', () => {
 		const err = ApiError.fromResponse(res(409), { error: 'slug_taken', holders: -3 });
 		expect((err as ConflictError).holders).toBeUndefined();
