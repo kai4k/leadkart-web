@@ -449,7 +449,7 @@
 			"impersonation_invalid": "This session can't be started. LeadKart's own company can't be impersonated, and the reason must be at least 10 characters.",
 			"already_exists": "This already exists.",
 			"insufficient_stock": "There is not enough stock for this change.",
-			"batch_expired": "This batch has expired, so stock can't be added to it.",
+			"batch_expired": "A batch has expired: its stock can't be received, shipped or packed.",
 			"product_inactive": "This medicine is inactive. Make it active again to add a batch.",
 			"insufficient_quarantined": "That is more than the stock held back on this batch.",
 			"invalid_movement_type": "That kind of stock change isn't available.",

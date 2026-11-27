@@ -141,10 +141,18 @@ test.describe('Orders: the list', () => {
 				path: `/api/v1/orders/orders/${U(9)}`,
 				status: 404,
 				body: { error: 'order_not_found', message: 'raw' }
+			},
+			// the payments are read beside the order (in parallel): the same 404
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(9)}/payments`,
+				status: 404,
+				body: { error: 'order_not_found', message: 'raw' }
 			}
 		]);
 		await open(page, `/orders/orders/${U(9)}`);
-		await expect(page.getByText('This order is no longer available to you.')).toBeVisible();
+		// Go's code has its own line (code-copy wins over the pane's generic 404 line)
+		await expect(page.getByText(/This order isn't in your view any more/)).toBeVisible();
 	});
 });
 
@@ -225,7 +233,8 @@ test.describe('Orders: one order', () => {
 		await page.getByLabel('Carrier').fill('DTDC');
 		await page.getByLabel('Weight').fill('3');
 		await page.getByRole('button', { name: 'Mark packed' }).click();
-		await expect(page.getByText(/no batch on the order has expired/)).toBeVisible();
+		// Go's code has its own line, one that reads right for a pack as for stock received (code-copy)
+		await expect(page.getByText(/A batch has expired/)).toBeVisible();
 		await expect(page.getByTestId('order-detail').getByText('Confirmed').first()).toBeVisible();
 	});
 
@@ -626,9 +635,12 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		]);
 		await open(page, '/orders/quotations');
 		await page.getByRole('button', { name: 'New quotation' }).click();
-		await page.getByRole('combobox', { name: /Customer/ }).fill('Gup');
+		// both pickers are typeaheads: open the field, type in its filter box, pick the hit
+		await page.getByRole('combobox', { name: /Customer/ }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Gup', { delay: 30 });
 		await page.getByRole('option', { name: /Gupta Pharma/ }).click();
-		await page.getByRole('combobox', { name: 'Add a product' }).fill('Amox');
+		await page.getByRole('combobox', { name: 'Add a product' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Amox', { delay: 30 });
 		await page.getByRole('option', { name: /Amoxil 500/ }).click();
 		await page.getByRole('button', { name: 'Create quotation' }).click();
 		await expect(page.getByText('Quotation created')).toBeVisible();
