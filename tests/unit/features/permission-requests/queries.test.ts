@@ -28,7 +28,7 @@ const gw = vi.hoisted(() => ({
 vi.mock('#lib/features/permission-requests/api.ts', () => gw);
 vi.mock('#lib/features/permission-requests/api', () => gw);
 
-import { QueryClient } from '@tanstack/query-core';
+import { QueryClient } from '@tanstack/svelte-query';
 import {
 	permissionRequestDetailQuery,
 	permissionRequestQueueItemQuery,

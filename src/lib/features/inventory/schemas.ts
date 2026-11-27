@@ -142,7 +142,7 @@ export function withScheduleMode<S extends z.ZodType<{ drug_schedule: string }>>
 	mode: ScheduleClasses['mode']
 ): S {
 	return mode === 'required'
-		? schema.refine((v) => v.drug_schedule.trim() !== '', {
+		? schema.refine((v) => v.drug_schedule.trim().length > 0, {
 				path: ['drug_schedule'],
 				message: 'form.required'
 			})
