@@ -1,7 +1,12 @@
 import { SchemaError } from '#lib/api/errors.ts';
 import { getListErrorMessage } from '#lib/api/error-messages.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { activateTenant, listTenants, suspendTenant } from '#lib/features/operator/tenants/api.ts';
+import {
+	activateTenant,
+	listTenants,
+	listTenantsPage,
+	suspendTenant
+} from '#lib/features/operator/tenants/api.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -45,6 +50,43 @@ describe('the company list is a keyset page (C3-3)', () => {
 		expect(all.tenants.map((t) => t.slug)).toEqual(['co-1', 'co-2']);
 		const urls = fetchMock.mock.calls.map((c) => new URL(c[0] as string, 'http://x'));
 		expect(urls.map((u) => u.searchParams.get('cursor'))).toEqual([null, 'c2']);
+	});
+});
+
+describe('the company list asks Go for status, search and counts (C3-3)', () => {
+	const page = (body: object) =>
+		vi.fn().mockResolvedValue(
+			new Response(JSON.stringify(body), {
+				status: 200,
+				headers: { 'content-type': 'application/json' }
+			})
+		);
+
+	it('sends status, q and the cursor, and answers the page with the first page counts', async () => {
+		const fetchMock = page({
+			tenants: [],
+			has_more: true,
+			next_cursor: 'c3',
+			status_counts: { active: 4, suspended: 1, pending: 2 }
+		});
+		vi.stubGlobal('fetch', fetchMock);
+		const out = await listTenantsPage({ status: 'suspended', q: 'sun', cursor: 'c2' });
+		const url = new URL(fetchMock.mock.calls[0]![0] as string, 'http://x');
+		expect(Object.fromEntries(url.searchParams)).toEqual({
+			status: 'suspended',
+			q: 'sun',
+			cursor: 'c2'
+		});
+		expect(out.page).toEqual({ items: [], has_more: true, next_cursor: 'c3' });
+		expect(out.counts).toEqual({ active: 4, suspended: 1, pending: 2 });
+	});
+
+	it('asks for nothing it was not given', async () => {
+		const fetchMock = page({ tenants: [], has_more: false });
+		vi.stubGlobal('fetch', fetchMock);
+		const out = await listTenantsPage({});
+		expect(new URL(fetchMock.mock.calls[0]![0] as string, 'http://x').search).toBe('');
+		expect(out.counts).toBeUndefined();
 	});
 });
 

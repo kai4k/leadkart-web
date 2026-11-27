@@ -24,7 +24,6 @@ export type TeamLine = (typeof TEAM_LINES)[number];
 
 /** Go reads 100 bytes of a search; the box stops there. */
 export const TEAM_SEARCH_MAX = 100;
-const TEAM_SEARCH_MIN = 2;
 
 /** The most members a page of the directory holds: a company is read in one page, then as the list scrolls. */
 export const TEAM_PAGE_SIZE = 200;
@@ -47,15 +46,6 @@ export function teamListParams(f: TeamUrlFilters): {
 			role: f.role && isUuid(f.role) ? f.role : undefined
 		}
 	};
-}
-
-/**
- * What the search box asks Go (`GET /users?q=`: name, email, designation and department, contains, 2 to 100
- * characters): the trimmed text, cut at the longest Go takes, or nothing while it is under the shortest.
- */
-export function memberSearchText(typed: string): string | undefined {
-	const text = [...typed.trim()].slice(0, TEAM_SEARCH_MAX).join('');
-	return [...text].length >= TEAM_SEARCH_MIN ? text : undefined;
 }
 
 export interface MemberRow {

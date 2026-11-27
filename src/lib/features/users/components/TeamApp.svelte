@@ -17,6 +17,7 @@
 	import { userStatus } from '#lib/features/auth/index.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import type { PolicyRules } from '#lib/utils/password-policy.ts';
+	import { serverSearchText } from '#lib/utils/search-text.ts';
 	import type { Snippet } from 'svelte';
 	import type { MemberHandover } from '../types';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
@@ -25,7 +26,6 @@
 	import { reportsToInactiveManagerIn, stuckIdsOf } from '../view-models-lifecycle';
 	import {
 		memberRow,
-		memberSearchText,
 		teamListParams,
 		TEAM_SEARCH_MAX,
 		type TeamUrlFilters
@@ -61,7 +61,7 @@
 	const text = $derived(search.value.trim().slice(0, TEAM_SEARCH_MAX));
 	const members = membersList(() => ({
 		status: params.status,
-		filters: { ...params.filters, q: memberSearchText(text) }
+		filters: { ...params.filters, q: serverSearchText(text) }
 	}));
 	const counts = userStatusCountsQuery();
 	const rolesQuery = rolesListQuery();

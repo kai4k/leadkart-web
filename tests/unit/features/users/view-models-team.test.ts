@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	memberRow,
-	memberSearchText,
-	teamListParams
-} from '#lib/features/users/view-models-team.ts';
+import { memberRow, teamListParams } from '#lib/features/users/view-models-team.ts';
 import type { RoleDto, UserDto } from '#lib/features/users/types.ts';
 
 const ROLE = '11111111-1111-4111-8111-111111111111';
@@ -53,19 +49,6 @@ describe('teamListParams', () => {
 			status: 'active',
 			filters: { manager: undefined, role: undefined }
 		});
-	});
-});
-
-describe('memberSearchText: the search Go runs (GET /users?q=, C3-2)', () => {
-	it('sends the trimmed text from two characters, never less (Go: search_query_too_short)', () => {
-		expect(memberSearchText('  meera ')).toBe('meera');
-		expect(memberSearchText('me')).toBe('me');
-		expect(memberSearchText('m')).toBeUndefined();
-		expect(memberSearchText('   ')).toBeUndefined();
-	});
-
-	it('stops at 100 characters (Go: search_query_too_long)', () => {
-		expect(memberSearchText('a'.repeat(150))).toBe('a'.repeat(100));
 	});
 });
 

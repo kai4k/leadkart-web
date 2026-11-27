@@ -1,6 +1,12 @@
 import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';
-import { cursorQuery, fetchAllPages, toPage } from '#lib/api/pagination.ts';
+import {
+	cursorQuery,
+	fetchAllPages,
+	toPage,
+	type CursorParams,
+	type Page
+} from '#lib/api/pagination.ts';
 import {
 	registerTenantResponseSchema,
 	listAllTenantsResponseSchema,
@@ -34,24 +40,39 @@ export function activateTenant(tenantId: string): Promise<TenantDto | null> {
 	return api.postResource(`/v1/tenants/${seg(tenantId)}/activate`, {}, tenantDtoSchema);
 }
 
+/** The companies per lifecycle status over the whole platform, whatever the filters (first page only). */
+export type TenantStatusCounts = NonNullable<ListAllTenantsResponse['status_counts']>;
+
+export interface ListTenantsParams extends CursorParams {
+	status?: TenantDto['status'];
+	/** 2 to 100 characters: slug, legal name or display name (Go: 400 `search_query_too_short` / `_too_long`). */
+	q?: string;
+}
+
 /**
- * Every company, operator-scoped (platform.tenants.view). `GET /v1/platform/tenants` is a keyset page (C3-3, default
- * 50, the platform company on top of the first), so this follows the cursor to the last page: the list pane filters
- * and counts over all of them, and a person's memberships name their company from this list. Go's own `status`, `q`
- * and `status_counts` are for a pane that filters on the server.
+ * One keyset page of companies, operator-scoped (platform.tenants.view; C3-3): the platform company on top of the
+ * first page, `status` and `q` applied by Go, and `status_counts` (the chips) riding the first page.
+ */
+export async function listTenantsPage(
+	params: ListTenantsParams,
+	signal?: AbortSignal
+): Promise<{ page: Page<TenantDto>; counts?: TenantStatusCounts }> {
+	const envelope = await api.get('/v1/platform/tenants', listAllTenantsResponseSchema, {
+		query: { status: params.status, q: params.q, ...cursorQuery(params) },
+		signal
+	});
+	return { page: toPage(envelope, 'tenants'), counts: envelope.status_counts };
+}
+
+/**
+ * Every company, following the cursor to the last page: for a lookup that must not miss one (a person's memberships
+ * name their company from this list). The list pane pages and filters on the server instead (`listTenantsPage`).
  */
 export async function listTenants(
 	signal?: AbortSignal
 ): Promise<Pick<ListAllTenantsResponse, 'tenants'>> {
 	const all = await fetchAllPages<TenantDto>(
-		async (cursor) =>
-			toPage(
-				await api.get('/v1/platform/tenants', listAllTenantsResponseSchema, {
-					query: cursorQuery({ cursor }),
-					signal
-				}),
-				'tenants'
-			),
+		async (cursor) => (await listTenantsPage({ cursor }, signal)).page,
 		{ signal }
 	);
 	return { tenants: all.items };

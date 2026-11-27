@@ -8,15 +8,20 @@ import { flushSync, mount, unmount } from 'svelte';
 const h = vi.hoisted(() => ({
 	items: [] as unknown[],
 	held: [] as string[],
-	started: [] as unknown[]
+	started: [] as unknown[],
+	asked: [] as Array<{ status?: string; q?: string }>,
+	counts: undefined as { active: number; suspended: number; pending: number } | undefined
 }));
 
 vi.mock('#lib/features/operator/tenants/queries.ts', () => ({
-	companiesList: () => ({
+	companyStatusCountsQuery: () => ({ data: h.counts }),
+	companiesList: (getParams: () => { status?: string; q?: string }) => ({
 		query: {},
 		sentinelRef: null,
 		rootRef: null,
 		get items() {
+			// the page reads the list on every change: the params it asks with are the latest
+			h.asked.push(getParams());
 			return h.items;
 		},
 		get state() {
@@ -116,6 +121,8 @@ beforeEach(() => {
 	];
 	h.held = [];
 	h.started = [];
+	h.asked = [];
+	h.counts = undefined;
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -133,28 +140,33 @@ describe('CompaniesApp', () => {
 		expect(row('Ganga Remedies').textContent).toContain('Suspended');
 	});
 
-	it('shows the counts of each status on the chips', () => {
+	it('shows the counts Go sends of each status on the chips, whatever the filters', () => {
+		h.counts = { active: 40, suspended: 3, pending: 1 };
 		open();
 		const chips = [
 			...document.querySelectorAll(
 				'[role="group"][aria-label="Filter companies by lifecycle status"] button'
 			)
 		].map((b) => b.textContent?.replace(/\s+/g, ' ').trim());
-		expect(chips).toEqual(['All', 'Active 2', 'Suspended 1', 'Pending 0']);
+		expect(chips).toEqual(['All', 'Active 40', 'Suspended 3', 'Pending 1']);
 	});
 
-	it('a status in the URL narrows the list; a bogus one is the whole list', () => {
+	it("a status in the URL is Go's `status`; a bogus one asks for the whole list", () => {
 		open('?status=suspended');
-		expect(names()).toEqual(['Ganga Remedies']);
+		expect(h.asked.at(-1)).toEqual({ status: 'suspended', q: undefined });
 		open('?status=bogus');
-		expect(names()).toHaveLength(3);
+		expect(h.asked.at(-1)).toEqual({ status: undefined, q: undefined });
 	});
 
-	it('the search narrows by slug, name and legal name', () => {
+	it("the search is Go's `q` from two characters; what Go answered is shown as it came", () => {
 		open();
-		search.value = 'pharmaceuticals';
+		search.value = 'p';
 		flushSync();
-		expect(names()).toEqual(['Sunrise Pharma']);
+		expect(h.asked.at(-1)?.q).toBeUndefined();
+		search.value = ' pharmaceuticals ';
+		flushSync();
+		expect(h.asked.at(-1)?.q).toBe('pharmaceuticals');
+		expect(names()).toHaveLength(h.items.length);
 	});
 
 	it('a picked company opens beside the list and the URL never names it', () => {
