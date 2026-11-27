@@ -1,12 +1,12 @@
 import { expect, test, type Page } from './helpers/test';
 import { HOME_GREETING, signInAsTier, type SignInOpts } from './helpers/sign-in';
-import { registerMock, resetMock } from './helpers/mock';
+import { resetMock } from './helpers/mock';
 import { FIT_SCREENS } from './helpers/screens';
 
 /**
  * Home (/home), per role, against the mock's Go answers (`tests/support/home-fixtures.ts`, registered by the
  * sign-in for the Home the caller gets): the cards each Home draws, the campus pin that opens its station card,
- * the choice between the world and the widgets, the quiet empty Home (no widget, or a refusal), and the screen
+ * the choice between the world and the widgets, the quiet empty Home (Go answers 200 with `widgets: {}`), and the screen
  * fit over every FIT_SCREENS sample (the shell's one scroller does not scroll).
  */
 
@@ -117,20 +117,6 @@ test.describe('Home per role', () => {
 		page
 	}) => {
 		await home(page, { tier: 'tenant-user' });
-		await expect(page.getByText('Nothing to show yet')).toBeVisible();
-		await expect(page.getByRole('alert')).toHaveCount(0);
-	});
-
-	// (that a refusal is not re-polled every 60 s is unit-tested: homeRefetchInterval in queries.test.ts)
-	test('a refusal (403) is the same empty Home, never an access alert', async ({ page }) => {
-		await signInAsTier(page, OFFICE);
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/home/summary',
-			status: 403,
-			body: { error: 'forbidden' }
-		});
-		await page.reload();
 		await expect(page.getByText('Nothing to show yet')).toBeVisible();
 		await expect(page.getByRole('alert')).toHaveCount(0);
 	});

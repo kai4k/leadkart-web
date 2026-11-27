@@ -116,13 +116,25 @@ export interface NoteRowVm {
 	statusVariant: BadgeVariant;
 }
 
-/** One row of the notes list: the carrier, then the docket and the load, with the note's status. */
+/**
+ * A note is named by the order it ships and that order's customer, both Go's own fields (`SO-0412 · Gupta Pharma`).
+ * Go sends `customer_name: ""` when the lead is gone and an empty number when the order is not found; the carrier names
+ * the note then.
+ */
+export function noteTitle(
+	n: Pick<ConsignmentNote, 'order_number_display' | 'customer_name' | 'carrier_name'>
+): string {
+	return [n.order_number_display, n.customer_name].filter(Boolean).join(' · ') || n.carrier_name;
+}
+
+/** One row of the notes list: the order and its customer, then the carrier, docket and load, with the status. */
 export function noteRow(n: ConsignmentNote): NoteRowVm {
 	const s = consignmentStatus(n.status);
 	return {
 		id: n.id,
-		title: n.carrier_name,
+		title: noteTitle(n),
 		sub: [
+			n.carrier_name,
 			n.docket_number ?? 'No docket yet',
 			`${n.box_count} ${n.box_count === 1 ? 'box' : 'boxes'}`,
 			formatWeight(n.weight_grams)

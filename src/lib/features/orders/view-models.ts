@@ -36,9 +36,9 @@ export interface Totals {
 }
 
 /**
- * A quote's totals exactly as Go's `computeTotals` makes the order's (ADR 0061): GST per line on the taxable value,
- * integer division, so the paisa is floored. Go sends no totals on a quotation (contract request filed), so the quote
- * list, the quote detail and the editor's preview add the lines up here, the same way Go will.
+ * The editor's LIVE PREVIEW of a quote's totals, by Go's rule (ADR 0061): GST per line on the taxable value, integer
+ * division, so the paisa is floored. Every saved quotation carries Go's own totals (`QuotationDto`), which the list and
+ * the detail show; this sum is only for lines still being typed.
  */
 export function lineTotals(
 	lines: ReadonlyArray<Pick<LineItem, 'quantity' | 'unit_sale_paise' | 'gst_rate_bps'>>
@@ -345,7 +345,7 @@ export function quotationRow(q: QuotationDto): RecordRowVm {
 		sub: `${q.number_display} · Revision ${q.revision_number} · ${plural(q.items.length, 'line')}`,
 		stateLabel: QUOTATION_STATE_LABEL[q.state],
 		stateVariant: QUOTATION_STATE_VARIANT[q.state],
-		amount_paise: lineTotals(q.items).grand_total_paise,
+		amount_paise: q.grand_total_paise,
 		createdAt: q.created_at
 	};
 }

@@ -233,13 +233,11 @@ describe('Home for the other roles', () => {
 		expect(cards()).toEqual(['campus', 'stock_alerts', 'on_the_road']);
 	});
 
-	it('shows the greeting and the empty Home, never an access alert, when Go refuses the summary (403)', async () => {
+	it('a 403 is no longer a quiet empty Home: Go answers 200 with no widgets, so a refusal is said as one', async () => {
 		state.error = new AuthError(403);
 		await render(NO_PERMISSIONS, null);
-		expect(target.querySelector('h1')?.textContent).toMatch(/Rohan/);
-		expect(text()).toContain('Nothing to show yet');
-		expect(text()).not.toMatch(/access|permission/i);
-		expect(target.querySelector('[role="alert"]')).toBeNull();
+		expect(text()).not.toContain('Nothing to show yet');
+		expect(text()).toMatch(/permission/i);
 	});
 
 	it('still shows a real failure (5xx) as one, with a retry', async () => {

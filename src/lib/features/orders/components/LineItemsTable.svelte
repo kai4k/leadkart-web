@@ -2,16 +2,11 @@
 	/** The lines of an order, a quotation or an invoice: what, how many, at what price, and the GST on it. */
 	import * as Table from '#lib/components/ui/table/index.ts';
 	import { formatBps, formatMoney } from '#lib/utils/format.ts';
-	import { lineTotals, type Totals } from '../view-models';
+	import type { Totals } from '../view-models';
 	import type { LineItem } from '../schemas';
 
-	/** `totals` are Go's own figures when the record has them; a quote adds its lines up here. */
-	let {
-		items,
-		caption,
-		totals: given
-	}: { items: LineItem[]; caption: string; totals?: Totals } = $props();
-	const totals = $derived(given ?? lineTotals(items));
+	/** `totals` are Go's own figures: the record (order, quotation, invoice) carries them. */
+	let { items, caption, totals }: { items: LineItem[]; caption: string; totals: Totals } = $props();
 </script>
 
 <Table.Root data-testid="line-items">

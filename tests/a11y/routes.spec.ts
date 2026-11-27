@@ -724,12 +724,17 @@ function defineRoutes() {
 			state: 'draft',
 			revision_number: 2,
 			items: [LINE],
+			subtotal_paise: 125_000,
+			tax_paise: 15_000,
+			grand_total_paise: 140_000,
 			created_at: '2026-11-24T10:00:00Z'
 		};
 		const NOTE = {
 			id: RECORD(5),
 			tenant_id: TEST_TENANT_ID,
 			order_id: RECORD(1),
+			order_number_display: 'SO-0412',
+			customer_name: 'Gupta Pharma, Indore',
 			status: 'dispatched',
 			carrier_name: 'VRL Logistics',
 			docket_number: 'DKT-1',

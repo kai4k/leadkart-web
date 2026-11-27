@@ -198,7 +198,8 @@ describe('the keyed cards', () => {
 			person: true
 		});
 		expect(card.meters[3]).toMatchObject({ label: 'Sneha Kulkarni', max: 69_000_000 });
-		expect(card.meta).toBe('November, sales so far');
+		// Go's sold_paise is the value of the lines before tax, as top_products' is: both say so
+		expect(card.meta).toBe('November, sold so far (before tax)');
 	});
 
 	it('shows the packing count and no per-order meters: an order is packed whole', () => {

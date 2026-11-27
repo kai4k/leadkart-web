@@ -1,7 +1,8 @@
 /**
  * Home query hook. `homeSummaryQuery` refetches every 60 s while the tab is in front, so the campus and the
- * numbers stay live without a manual refresh (the reference shows a "Live" stamp). A refusal (403) or another answer
- * about the access is final: it is not asked again every minute, nor on every return to the tab.
+ * numbers stay live without a manual refresh (the reference shows a "Live" stamp). An answer
+ * about the access (Go's only 403 here is `tenant_scope_not_supported`; a member who may see nothing gets 200 with
+ * `widgets: {}`) is final: it is not asked again every minute, nor on every return to the tab.
  */
 import { createQuery } from '@tanstack/svelte-query';
 import { isTransientError } from '#lib/api/errors.ts';

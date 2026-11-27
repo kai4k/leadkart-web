@@ -26,9 +26,15 @@ describe('LineItemsTable', () => {
 		const target = document.body.appendChild(document.createElement('div'));
 		component = mount(LineItemsTable, {
 			target,
-			props: { items: [line, { ...line, quantity: 2 }], caption: 'Lines' }
+			props: {
+				items: [line, { ...line, quantity: 2 }],
+				caption: 'Lines',
+				totals: { subtotal_paise: 150_000, tax_paise: 18_000, grand_total_paise: 168_000 }
+			}
 		});
 		flushSync();
 		expect(target.querySelectorAll('tbody tr')).toHaveLength(2);
+		// Go's totals are shown as sent, never re-added from the lines
+		expect(target.querySelector('tfoot')?.textContent).toContain('1,680');
 	});
 });
