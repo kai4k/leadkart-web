@@ -39,10 +39,13 @@ export function consignmentNoteQuery(getId: () => string) {
 	});
 }
 
-/** What every transition changes: the note's detail (the answer, or a re-read after a 204) and the lists. */
+/**
+ * What every transition changes: the note's detail (the answer, or a re-read after a 204), the lists, its order (Go
+ * moves it along) and the stock (dispatching deducts the order's stock in the same transaction, ADR 0072).
+ */
 const transitionCache = {
 	writes: (id: string, note: unknown) => [[dispatchKeys.detail(id), note]] as const,
-	invalidate: () => [dispatchKeys.lists(), queryRoots.orders]
+	invalidate: () => [dispatchKeys.lists(), queryRoots.orders, queryRoots.inventory]
 };
 
 export function markDispatchedMutation() {

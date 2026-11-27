@@ -2,6 +2,7 @@
  * Pure view-model helpers for the orders and quotations screens: DTO in, render-ready shape out. No fetch, no DOM,
  * no stores. Money is integer paise everywhere except the form fields, which a person types in rupees.
  */
+import { resolve } from '$app/paths';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -231,11 +232,9 @@ export function orderActions(state: OrderState): OrderActions {
 	};
 }
 
-/**
- * Where a consignment note opens: the Dispatch app, which owns it. The order only knows its id.
- * TODO(integration): follow the Dispatch route the dispatch lane ships (`/dispatch/{id}` assumed).
- */
-export const consignmentNoteHref = (id: string): string => `/dispatch/${id}`;
+/** Where a consignment note opens: the Dispatch app, which owns it, beside the list of every note. */
+export const consignmentNoteHref = (id: string): string =>
+	resolve('/(app)/dispatch/[view=dispatchview]/[[id=uuid]]', { view: 'all', id });
 
 // ── Packing ─────────────────────────────────────────────────────────
 

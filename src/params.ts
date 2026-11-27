@@ -15,6 +15,11 @@ export const params = defineParams({
 	/** The views of the Stock app (`/inventory/low`): a section of its nav, so the open product keeps its view in the path. */
 	stockview: (param: string) =>
 		['medicines', 'low', 'expiring', 'held', 'inactive'].includes(param) ? param : undefined,
+	/** The views of the Dispatch app (`/dispatch/in-transit`): a section of its nav, so the open note keeps its view in the path. */
+	dispatchview: (param: string) =>
+		['all', 'pending', 'dispatched', 'in-transit', 'delivered', 'failed'].includes(param)
+			? param
+			: undefined,
 	/** The two boxes of the Permission requests app: `/permission-requests/mine` and `/permission-requests/queue`. */
 	requestbox: (param: string) => (['mine', 'queue'].includes(param) ? param : undefined)
 });

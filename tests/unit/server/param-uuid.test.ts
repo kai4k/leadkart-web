@@ -69,6 +69,23 @@ describe('the stock routes', () => {
 	});
 });
 
+describe('the dispatch routes', () => {
+	// RW2-I9: Dispatch is an AppFrame app like its siblings: `/dispatch/{view}/{id?}`, the old `/dispatch/{id}` a redirect
+	it('take a UUID id, and a view name only from the view matcher', () => {
+		const route = (...name: string[]) =>
+			resolve(import.meta.dirname, '../../../src/routes/(app)/dispatch', ...name);
+		expect(existsSync(route('[view=dispatchview]/[[id=uuid]]/+page.svelte'))).toBe(true);
+		expect(existsSync(route('[id=uuid]/+page.ts'))).toBe(true);
+		expect(existsSync(route('+page.ts'))).toBe(true);
+		const view = (v: string) =>
+			params.dispatchview['~standard'].validate(v) as { issues?: unknown };
+		for (const ok of ['all', 'pending', 'dispatched', 'in-transit', 'delivered', 'failed'])
+			expect(view(ok).issues, ok).toBeUndefined();
+		for (const bad of ['in_transit', '', '0b2f6c1e-5d3a-4f7b-9c1d-2e8a7b6c5d4f'])
+			expect(view(bad).issues, bad).toBeDefined();
+	});
+});
+
 describe('the permission request routes', () => {
 	it('take a UUID id, and a box name only from the box matcher', () => {
 		const route = (...name: string[]) =>
