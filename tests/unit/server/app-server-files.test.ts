@@ -109,7 +109,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 	'(auth)/signin/+page.server.ts': {
 		'src/lib/server/proxy.ts#goAuthFetch': 'The login call: the only call this page makes to Go.',
 		'src/lib/server/go.ts#readGoError':
-			'Reads the code of a refused login (tenant_suspended, tenant_not_active, service_busy).',
+			'Reads the body of a refused login: its code (tenant_suspended, tenant_not_active, account_suspended, service_busy) and the attempts_left of a wrong password.',
 		'src/lib/server/form-action.ts#goFailureKey':
 			'The key of the busy line when Go sent no Retry-After.',
 		'src/lib/server/auth-refresh.ts#establishSession':
@@ -229,6 +229,8 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
 		'src/lib/features/auth/schemas.ts': 'Zod schemas of the login form and answer: no I/O.'
 	},
 	'(auth)/forgot-password/+page.server.ts': {
+		'src/lib/api/errors.ts':
+			'Only parseRetryAfter (a pure header parse with its 24 h ceiling): no I/O.',
 		'src/lib/api/request-schema.ts': 'Zod request schemas: no I/O.'
 	},
 	'(auth)/reset-password/+page.server.ts': {
@@ -273,8 +275,19 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// /home fallback) goes to the bare /must-change-password. Go call unchanged (the one login via
 	// goAuthFetch); cookies unchanged (establishSession on success, takeSigninNotice in the load).
 	// Re-read in full.
-	'(auth)/signin/+page.server.ts': '313429bd54233fd141817959',
-	'(auth)/forgot-password/+page.server.ts': '234d7157d19409c9ddf6ad3b',
+	// Go answers review (2026-11-27, BFF_API_CHANGES 4p A-2/A-3): 403 account_suspended joins the
+	// after-the-password refusals (the form's suspended screen); a 401 now reads Go's body once
+	// (readGoError, already pinned) and passes attempts_left only when it is an integer 1..9 (Go sends
+	// it for every address, so it tells nothing Go did not; nothing logged). Go call unchanged (the one
+	// login via goAuthFetch); cookies unchanged (establishSession on success, takeSigninNotice in the
+	// load); no new import. Re-read in full.
+	'(auth)/signin/+page.server.ts': '00c6fe182e86d7ac147b865e',
+	// Go answers review (2026-11-27, BFF_API_CHANGES 4p A-4): a 429 passes Go's Retry-After as
+	// retryAfterSeconds (parseRetryAfter from src/lib/api/errors.ts, new pinned local import, pure; 24 h
+	// ceiling; no usable number is no key); 5xx unchanged, still the same 204 answer for every address.
+	// Go call unchanged (the one reset request via goAuthFetch); no cookie read or set; nothing logged.
+	// Re-read in full.
+	'(auth)/forgot-password/+page.server.ts': '4cbb0384820d094189fa962a',
 	'(auth)/reset-password/+page.server.ts': '7dc42171f7e675b737865207',
 	'(dev)/+layout.server.ts': '27bb3985dd4fd968ce81e3f9',
 	'auth/logout/+server.ts': 'bcd677fad56c1d16ab658be0',
