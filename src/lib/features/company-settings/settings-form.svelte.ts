@@ -7,6 +7,9 @@
 import { describeError, ValidationError } from '#lib/api/errors.ts';
 import type { CompanySettings, PatchCompanySettings } from './schemas';
 import {
+	ADVANCE_MODE,
+	ADVANCE_VALUE,
+	advanceValueAfterMode,
 	changesOf,
 	draftOf,
 	REASON_MAX,
@@ -52,6 +55,12 @@ export function createSettingsForm(o: SettingsFormOptions) {
 		return errors;
 	});
 
+	function edit(key: string, value: DraftValue): void {
+		if (sameSetting(value, saved[key])) delete edits[key];
+		else edits[key] = value;
+		delete serverErrors[key];
+	}
+
 	/** Go's refusals by field: a field it names that the form draws, else the one banner. */
 	function takeRefusal(error: ValidationError): boolean {
 		const fields = Object.entries(error.fields).filter(([key]) => key in saved || key === 'reason');
@@ -71,9 +80,14 @@ export function createSettingsForm(o: SettingsFormOptions) {
 		},
 		value: (key: string): DraftValue | undefined => draft[key],
 		set(key: string, value: DraftValue): void {
-			if (sameSetting(value, saved[key])) delete edits[key];
-			else edits[key] = value;
-			delete serverErrors[key];
+			edit(key, value);
+			// the advance asked follows its mode (same integer, another unit): never carried across a switch
+			if (key === ADVANCE_MODE && typeof value === 'string' && ADVANCE_VALUE in saved) {
+				edit(
+					ADVANCE_VALUE,
+					advanceValueAfterMode(value, { mode: saved[ADVANCE_MODE], value: saved[ADVANCE_VALUE] })
+				);
+			}
 		},
 		get reason(): string {
 			return reason;

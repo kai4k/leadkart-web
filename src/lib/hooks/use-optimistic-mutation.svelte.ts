@@ -20,7 +20,8 @@
  *      d. If `projectInLists` is set, every cached list page matching the
  *         queryKey prefix is snapshotted and rewritten with `project(page, vars)`.
  *   2. onError: `rollback(vars, ctx)` restores the snapshot, then each list-page
- *      snapshot; the keys in `cancelKeys(vars)` are invalidated to reconcile.
+ *      snapshot; the keys in `cancelKeys(vars)` are invalidated to reconcile, then the
+ *      shared failure path runs (`invalidateOnError`, awaited).
  *   3. onSuccess (shared): `invalidate(vars, data)` awaited, then toast (+ Undo), then
  *      the caller's `onSuccess`.
  *
@@ -81,8 +82,11 @@ export function useOptimisticMutation<TVars, TData = unknown, TContext = unknown
 ): OptimisticMutationHandle<TVars, TData, TContext> {
 	const qc = useQueryClient();
 
+	// the options object is fixed for the mutation's life: the shared half is built once
+	const shared = resourceMutationOptions(qc, options);
+
 	return createMutation<TData, Error, TVars, OptimisticContext<TContext>>(() => ({
-		...resourceMutationOptions(qc, options),
+		...shared,
 		onMutate: async (vars: TVars) => {
 			await Promise.all(options.cancelKeys(vars).map((key) => qc.cancelQueries({ queryKey: key })));
 
@@ -109,12 +113,14 @@ export function useOptimisticMutation<TVars, TData = unknown, TContext = unknown
 
 			return { user: userCtx, listSnapshots };
 		},
-		onError: (_err: Error, vars: TVars, ctx: OptimisticContext<TContext> | undefined) => {
+		onError: async (err: Error, vars: TVars, ctx: OptimisticContext<TContext> | undefined) => {
 			if (ctx) {
 				options.rollback(vars, ctx.user);
 				for (const [key, snapshot] of ctx.listSnapshots) qc.setQueryData(key, snapshot);
 			}
 			for (const key of options.cancelKeys(vars)) void qc.invalidateQueries({ queryKey: key });
+			// the shared failure path (`invalidateOnError`), after the rollback: never dropped by the override
+			await shared.onError(err, vars);
 		}
 	}));
 }

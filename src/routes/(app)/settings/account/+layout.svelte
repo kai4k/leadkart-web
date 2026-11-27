@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import PageHeader from '#lib/layouts/PageHeader.svelte';
+	import { resolve } from '$app/paths';
 	import SettingsFrame from '#lib/layouts/SettingsFrame.svelte';
-	import { page } from '$app/state';
 	import { Skeleton } from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { myProfileQuery } from '#lib/features/auth/queries.ts';
@@ -21,16 +20,19 @@
 	const profileData = $derived(profileQuery.data ?? null);
 
 	const tabs = $derived([
-		{ href: '/settings/account/profile', label: $_('pages.account.tabs.profile') },
-		{ href: '/settings/account/security', label: $_('pages.account.tabs.security') },
-		{ href: '/settings/account/sessions', label: $_('pages.account.tabs.sessions') }
+		{ href: resolve('/(app)/settings/account/profile'), label: $_('pages.account.tabs.profile') },
+		{
+			href: resolve('/(app)/settings/account/security'),
+			label: $_('pages.account.tabs.security')
+		},
+		{
+			href: resolve('/(app)/settings/account/sessions'),
+			label: $_('pages.account.tabs.sessions')
+		}
 	]);
-
-	const activeTab = $derived(tabs.find((t) => page.url.pathname.startsWith(`${t.href}`)));
 	const crumbs = $derived([
 		{ label: $_('pages.crumbs.settings') },
-		{ href: '/settings/account', label: $_('nav.items.account') },
-		...(activeTab ? [{ label: activeTab.label }] : [])
+		{ href: resolve('/(app)/settings/account'), label: $_('nav.items.account') }
 	]);
 </script>
 
@@ -38,13 +40,13 @@
 	<title>Account · LeadKart</title>
 </svelte:head>
 
-<PageHeader
+<SettingsFrame
+	items={tabs}
+	label={$_('pages.account.sections')}
 	title={profileData ? displayName(profileData) : $_('pages.account.title')}
 	description={profileData?.email}
 	{crumbs}
-/>
-
-<SettingsFrame items={tabs} label={$_('pages.account.sections')}>
+>
 	<QueryState query={profileQuery} noun="account settings">
 		{#snippet skeleton()}
 			<Skeleton class="h-6 w-1/2" />

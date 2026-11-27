@@ -287,7 +287,13 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// ceiling; no usable number is no key); 5xx unchanged, still the same 204 answer for every address.
 	// Go call unchanged (the one reset request via goAuthFetch); no cookie read or set; nothing logged.
 	// Re-read in full.
-	'(auth)/forgot-password/+page.server.ts': '4cbb0384820d094189fa962a',
+	// Page-review fix (2026-11-27, RW1-M2 / RW4-M4): a 429 with Go's number answers
+	// auth.errors.rateLimitedWait + retryAfterSeconds through failForm (already pinned), without one
+	// failFromStatus as before; the success answer echoes the address AS TYPED (`values`, never anything
+	// Go knows; the same for every address, so no enumeration) so the no-JS "Check your email" names it.
+	// Go call unchanged (the one reset request via goAuthFetch); no cookie read or set; no new import or
+	// callee; nothing logged. Re-read in full; hash computed from the file (sha256, CRLF normalised).
+	'(auth)/forgot-password/+page.server.ts': '62a9a62029aa45b88f5175f1',
 	'(auth)/reset-password/+page.server.ts': '7dc42171f7e675b737865207',
 	'(dev)/+layout.server.ts': '27bb3985dd4fd968ce81e3f9',
 	'auth/logout/+server.ts': 'bcd677fad56c1d16ab658be0',

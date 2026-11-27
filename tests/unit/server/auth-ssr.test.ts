@@ -58,20 +58,66 @@ describe('server render of the frame and the screens', () => {
 		expect(body).toContain(en.auth.signin.note);
 	});
 
-	it('a first paint after a lockout already shows the number the server gave (no script needed)', () => {
-		const { body } = render(SigninForm, {
+	/** The opening tag of the form's submit button. */
+	const submitTag = (body: string): string =>
+		/<button[^>]*type="submit"[^>]*>/.exec(body)?.[0] ?? '';
+	/** The `disabled` attribute (not a `disabled:` utility class). */
+	const DISABLED_ATTR = /\sdisabled(=""|\s|>)/;
+
+	it.each([
+		['auth.errors.accountLocked', 423],
+		['auth.errors.rateLimitedWait', 429],
+		['auth.errors.serviceBusyWait', 503]
+	])(
+		'a first paint after %s says the wait in words and leaves the button on (no script would ever turn it back on)',
+		(formErrorKey) => {
+			const { body } = render(SigninForm, {
+				props: {
+					form: {
+						values: { email: 'a@b.co' },
+						fieldKeys: {},
+						fieldMessages: {},
+						formErrorKey,
+						retryAfterSeconds: 90
+					} as never
+				}
+			});
+			expect(body).toContain('90 seconds');
+			expect(submitTag(body)).not.toMatch(DISABLED_ATTR);
+		}
+	);
+
+	it('forgot password, answered without JavaScript, names the address typed (the answer echoes it)', () => {
+		const { body } = render(ForgotPasswordForm, {
+			props: { form: { submitted: true, values: { email: 'priya@shreelifecare.in' } } }
+		});
+		expect(body).toContain('If priya@shreelifecare.in has a LeadKart account');
+		expect(body).not.toContain('If  has');
+	});
+
+	it('"Send it again" is a link, so it works without JavaScript', () => {
+		const { body } = render(ForgotPasswordForm, {
+			props: { form: { submitted: true, values: { email: 'priya@shreelifecare.in' } } }
+		});
+		expect(body).toMatch(
+			new RegExp(`<a[^>]*href="[^"]*forgot-password"[^>]*>${en.auth.checkEmail.again}</a>`)
+		);
+	});
+
+	it('forgot password, refused (429) without JavaScript: the wait in words, the button on', () => {
+		const { body } = render(ForgotPasswordForm, {
 			props: {
 				form: {
-					values: { email: 'a@b.co' },
+					values: { email: 'priya@shreelifecare.in' },
 					fieldKeys: {},
 					fieldMessages: {},
-					formErrorKey: 'auth.errors.accountLocked',
-					retryAfterSeconds: 90
+					formErrorKey: 'auth.errors.rateLimitedWait',
+					retryAfterSeconds: 30
 				} as never
 			}
 		});
-		expect(body).toContain('90 seconds');
-		expect(body).toContain('disabled');
+		expect(body).toContain('30 seconds');
+		expect(submitTag(body)).not.toMatch(DISABLED_ATTR);
 	});
 
 	it('a suspended company is told on the server too, with no form', () => {

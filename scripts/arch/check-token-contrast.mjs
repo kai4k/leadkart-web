@@ -522,7 +522,7 @@ const MILK = {
 	contrast: 'material-milk-contrast',
 	solid: true
 };
-/** Large glass (the auth card, the palette and notification overlays): the old pane recipe, opaque on touch. */
+/** Large glass (the palette, notification and New overlays of the bar): the old pane recipe, opaque on touch. */
 const GLASS = {
 	fill: 'material-glass-fill',
 	surface: 'popover',
@@ -578,9 +578,12 @@ export const MATERIAL_LAYERS = [
 		marks: ['material-ring', 'primary-indicator'],
 		onControl: OVERLAY_CONTROLS
 	},
-	// the auth card is large glass (spec 4.3) over the decorative backdrop
+	// Large glass: the ⌘K palette, the notifications and the New menu (`material-glass`), over whatever is under
+	// them (any surface from the page background to the darkest ramp step). The auth card is no longer glass: it
+	// is an opaque `material-sheet`, and its text on the wallpaper is the wall-* pairs. This layer is the one proof
+	// of the glass fill still in use, so it is renamed for what it measures, not dropped.
 	{
-		layer: 'auth-card',
+		layer: 'glass-overlay',
 		...GLASS,
 		backdrops: [
 			'background',

@@ -3,6 +3,7 @@
 	import { TextField, type ActionFormResult } from '#lib/components/form/index.ts';
 	import TenantSectionForm from './TenantSectionForm.svelte';
 	import type { Tenant } from '../types';
+	import { tenantSectionValues } from '../view-models.ts';
 
 	/**
 	 * TenantProfileForm — edits legal_name + display_name via the tenant profile form action.
@@ -10,11 +11,12 @@
 	 */
 	type Props = { tenant: Tenant; form?: ActionFormResult };
 	let { tenant, form }: Props = $props();
+	const base = $derived(tenantSectionValues('profile', tenant));
 </script>
 
 <TenantSectionForm
 	section="profile"
-	version={tenant.version}
+	{tenant}
 	result={form}
 	successMessage={$_('pages.tenant.form.saved.profile')}
 >
@@ -24,7 +26,7 @@
 			name="legal_name"
 			hint="The registered name on the tenant's drug-licence and tax filings."
 			required
-			value={String(value('legal_name') ?? tenant.legal_name)}
+			value={String(value('legal_name') ?? base.legal_name)}
 			error={fieldError('legal_name')}
 		/>
 
@@ -33,7 +35,7 @@
 			name="display_name"
 			hint="The friendly name shown in the topbar and on emailed documents."
 			required
-			value={String(value('display_name') ?? tenant.display_name)}
+			value={String(value('display_name') ?? base.display_name)}
 			error={fieldError('display_name')}
 		/>
 	{/snippet}

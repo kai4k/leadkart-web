@@ -50,7 +50,7 @@
 			"back": "Back to sign in",
 			"account": {
 				"title": "Your account is suspended",
-				"body": "Your sign-in at your company has been turned off. Ask your company's admin to turn it back on."
+				"body": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted. Contact LeadKart support to have it turned back on (your company's admin can ask on your behalf)."
 			},
 			"company": {
 				"title": "Your company is suspended",
@@ -110,7 +110,7 @@
 			"mustChangePassword": "Set a new password to continue.",
 			"tenantSuspended": "Your company's account is suspended. Contact your administrator or LeadKart support.",
 			"tenantNotActive": "Your company's account is not active. Contact your administrator or LeadKart support.",
-			"accountSuspended": "Your sign-in has been turned off. Ask your company's admin to turn it back on.",
+			"accountSuspended": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted. Contact LeadKart support to have it turned back on.",
 			"unexpected": "Something went wrong. Please try again.",
 			"rateLimited": "Too many attempts. Wait a moment and try again.",
 			"rateLimitedWait": "Too many requests. Try again in {seconds, plural, one {# second} other {# seconds}}.",
@@ -168,7 +168,11 @@
 			"waiting": "Waiting on a new owner",
 			"reassignSelected": "Reassign selected ({count})",
 			"reassignAll": "Reassign all",
-			"submit": "Reassign"
+			"submit": "Reassign",
+			"handover": {
+				"title": "Reassign {nouns}",
+				"description": "Give {scope, select, all {every {noun}} other {{count, plural, one {# selected {noun}} other {# selected {nouns}}}}} of {name} to a new owner. Each {noun} keeps its history, and the move is recorded."
+			}
 		},
 		"cancel": "Cancel",
 		"save": "Save",
@@ -375,6 +379,7 @@
 			"scopeActivity": "Activity",
 			"scopeSettings": "Settings",
 			"tenantSettings": "Tenant Settings",
+			"tenantRules": "Business rules",
 			"team": "Team",
 			"roles": "Roles",
 			"leads": "Leads",
@@ -417,7 +422,7 @@
 			"email_already_taken": "That email address is already in use.",
 			"email_has_active_membership": "This email is active in another company. It must be deactivated there before it can be added here.",
 			"person_active_elsewhere": "This person is active in another company. They must be deactivated there before they can be reactivated here.",
-			"tenant_version_conflict": "Someone else saved these company settings after you opened them. Your changes are still here. Reload to see theirs, or save again to replace them.",
+			"tenant_version_conflict": "Someone else saved these company settings after you opened them. Their changes are now on the form and yours are kept; the fields that moved say so. Check them, then save again.",
 			"concurrency_conflict": "Someone else changed this at the same time. Reload the page and try again.",
 			"platform_tenant_undeletable": "The platform's own company can't be suspended.",
 			"permission_request_pending_exists": "You already have a pending request for this permission.",
@@ -732,7 +737,7 @@
 			"title": "On the road",
 			"meta": "{count, plural, one {# van} other {# vans}} · now",
 			"empty": "No van is on the road.",
-			"sub": "{ref} · {name}"
+			"sub": "{hasRef, select, yes {{ref} · {name}} other {{name}}}"
 		},
 		"activity": {
 			"title": "Recent activity",
@@ -948,6 +953,11 @@
 					"security": "Security settings saved.",
 					"preferences": "Preferences saved."
 				}
+			},
+			"conflict": {
+				"changedElsewhere": "Someone else changed this while you were editing. Their value is shown.",
+				"bothChanged": "Someone else changed this too. Your value is kept: check it before you save.",
+				"reload": "This form is out of date. Reload the page to see the latest values, then make your change again."
 			},
 			"rules": {
 				"defaults": "Showing the defaults: nothing has been saved yet.",

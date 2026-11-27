@@ -49,17 +49,17 @@
 
 <section
 	class={cn(
-		'lk-auth-card material-sheet rounded-sheet flex flex-1 flex-col gap-(--space-fit-md) px-[clamp(1.25rem,3.5vw,2.5rem)] py-(--space-fit-lg)',
+		'lk-auth-card material-sheet rounded-sheet flex flex-1 flex-col gap-(--space-fit-md) px-(--space-fluid-card) py-(--space-fit-lg)',
 		className
 	)}
 >
-	<div class={cn('m-auto w-full max-w-[min(26rem,100%)]', layoutClass)}>
+	<div class={cn('m-auto w-full max-w-(--size-auth-card)', layoutClass)}>
 		<header class={cn('stack stack-tight', icon ? 'items-center text-center' : 'text-start')}>
 			{#if icon}
 				<span
 					data-tone={tone}
 					class={cn(
-						'mb-1 inline-grid size-[clamp(2.5rem,6svh,3.5rem)] shrink-0 place-items-center rounded-full',
+						'mb-1 inline-grid size-(--size-fit-icon) shrink-0 place-items-center rounded-full',
 						tone === 'danger'
 							? 'bg-destructive-soft text-destructive'
 							: 'bg-tray text-muted-foreground'

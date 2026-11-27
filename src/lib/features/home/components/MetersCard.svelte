@@ -36,9 +36,9 @@
 				{/if}
 			</p>
 		{/if}
-		{#if card.meters.length === 0}
+		{#if card.isEmpty}
 			<p class="text-muted-foreground text-meta py-6 text-center">{card.empty}</p>
-		{:else}
+		{:else if card.meters.length > 0}
 			<MeterList items={card.meters} />
 		{/if}
 	</Widget>

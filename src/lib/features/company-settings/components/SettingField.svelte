@@ -22,6 +22,7 @@
 	const key = $derived(field.option.key);
 	const error = $derived(form.errors[key] ?? null);
 	const current = $derived(form.value(key));
+	const max = $derived(field.max ?? field.option.max);
 
 	// a list of whole numbers is typed as text: the draft takes it once it reads as the list Go accepts
 	const rule = $derived({
@@ -65,22 +66,25 @@
 		onCheckedChange={(on) => form.set(key, on)}
 	/>
 {:else if field.option.kind === 'int'}
-	<NumberInput
-		label={field.label}
-		hint={field.hint}
-		{error}
-		{disabled}
-		name={key}
-		prefix={field.prefix}
-		suffix={field.suffix}
-		precision={field.unit ? 2 : 0}
-		min={fromWire(field.unit, field.option.min ?? 0)}
-		max={field.option.max === undefined ? undefined : fromWire(field.unit, field.option.max)}
-		bind:value={
-			() => (typeof current === 'number' ? fromWire(field.unit, current) : null),
-			(shown) => form.set(key, shown === null ? null : toWire(field.unit, shown))
-		}
-	/>
+	<!-- a change of unit (the advance asked under percent or fixed) is a new field, never a re-read of the old text -->
+	{#key field.unit}
+		<NumberInput
+			label={field.label}
+			hint={field.hint}
+			{error}
+			{disabled}
+			name={key}
+			prefix={field.prefix}
+			suffix={field.suffix}
+			precision={field.unit ? 2 : 0}
+			min={fromWire(field.unit, field.option.min ?? 0)}
+			max={max === undefined ? undefined : fromWire(field.unit, max)}
+			bind:value={
+				() => (typeof current === 'number' ? fromWire(field.unit, current) : null),
+				(shown) => form.set(key, shown === null ? null : toWire(field.unit, shown))
+			}
+		/>
+	{/key}
 {:else if field.option.kind === 'enum'}
 	<Select
 		label={field.label}

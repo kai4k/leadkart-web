@@ -12,7 +12,8 @@ import { describe, expect, it } from 'vitest';
  */
 const layouts = globSync('src/routes/**/+layout.svelte').map((p) => p.replaceAll('\\', '/'));
 
-const RENDERS_HEADER = /<PageHeader[\s>]|import\s+PageHeader\b|<h1[\s>]/;
+/** `SettingsFrame` renders the area's PageHeader itself, so a layout that uses it renders a header. */
+const RENDERS_HEADER = /<PageHeader[\s>]|import\s+PageHeader\b|<h1[\s>]|<SettingsFrame[\s>]/;
 /**
  * `SettingsFrame` wraps its content in `NestedPageHeaders` itself (checked below), so a layout that
  * renders its children inside it is wrapped too.
@@ -54,6 +55,8 @@ describe('the fence itself', () => {
 		expect(unwrappedHeaderLayouts(new Map([['a', framed]]))).toEqual([]);
 		const frame = readFileSync('src/lib/layouts/SettingsFrame.svelte', 'utf8');
 		expect(frame).toMatch(/<NestedPageHeaders>[\s\S]*<\/NestedPageHeaders>/);
+		// its own PageHeader sits outside the nested region: the area's one <h1>
+		expect(frame).toMatch(/<PageHeader[\s\S]*<NestedPageHeaders>/);
 	});
 	it('fails a layout that renders a PageHeader and its children bare', () => {
 		const bare = `<PageHeader title="x" />{@render children()}`;

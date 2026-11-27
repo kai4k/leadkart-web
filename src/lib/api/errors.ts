@@ -1,4 +1,5 @@
 import { isUuid } from '#lib/utils/uuid.ts';
+import type { components } from './generated/index.ts';
 import { codeCopy } from './code-copy.ts';
 import {
 	SCOPE_CHANGED_CODE,
@@ -13,23 +14,16 @@ import {
  *     are often empty (enumeration safety). Field errors use `errors`.
  *   BFF (lib/server/http.ts jsonError): { error: <code>, message }.
  * Go never sends `code`, `fields` or `trace_id`; the correlation id is the X-Correlation-ID header.
+ *
+ * The body is Go's generated `ErrorResponse` (its field docs say which answer carries `holders`, `attempts_left`,
+ * `reason`, `current_version`, ...), every field optional: the BFF's own envelope, an empty body and an unreadable
+ * one all read as this shape. Values are untrusted input: readers validate before they use one.
  */
-export interface ApiErrorBody {
-	error?: string;
-	message?: string;
-	detail?: string;
-	title?: string;
-	type?: string;
-	status?: number;
+type GoErrorResponse = components['schemas']['ErrorResponse'];
+export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_names'>> & {
 	errors?: Record<string, readonly string[] | undefined>;
-	/** 409 `role_in_use` only: how many members hold the role, and up to 5 of their display names. */
-	holders?: number;
 	holder_names?: readonly string[];
-	/** 409 `duplicate_phone` only, and only to a caller who may read it: the lead that already holds the number. */
-	existing_lead_id?: string;
-	/** 401 `invalid_credentials` on login only: wrong passwords left before the pause (Go: 1..9; the reader validates). */
-	attempts_left?: number;
-}
+};
 
 export const CORRELATION_ID_HEADER = 'x-correlation-id';
 export const SESSION_EXPIRED_CODE = 'session_expired';

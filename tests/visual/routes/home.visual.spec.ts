@@ -8,7 +8,7 @@ import { VIEWPORTS } from '../fixtures/viewports';
  * Visual regression: /home for every Home (the owner's campus, the office's control room, the field rep's route,
  * accounts, and the staff Home). Baselines come from CI only (`[regen-visuals]`); the first run writes them.
  *
- * The role Homes read `GET /v1/home/summary` (draft contract A-1), answered from the shared fixtures so the shots show
+ * The role Homes read `GET /v1/home/summary`, answered from the shared fixtures so the shots show
  * the same Shree Lifecare numbers the design reference does. The staff Home reads `/v1/platform/stats`.
  */
 

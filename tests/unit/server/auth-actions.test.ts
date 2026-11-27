@@ -294,15 +294,23 @@ describe('signin action', () => {
 describe('forgot-password action', () => {
 	const forgot = (email: string) => run(forgotActions.default, { request: form({ email }) });
 
-	it('sends a trimmed, Go-valid address and answers submitted', async () => {
+	// The answer echoes what was typed (never what Go knows), so "Check your email" names it without JavaScript too;
+	// it is the same for every address, registered or not (no enumeration).
+	it('sends a trimmed, Go-valid address and answers submitted, echoing what was typed', async () => {
 		const f = stubFetch(() => Promise.resolve(new Response(null, { status: 204 })));
-		expect(await forgot(' josé@example.com ')).toEqual({ submitted: true });
+		expect(await forgot(' josé@example.com ')).toEqual({
+			submitted: true,
+			values: { email: ' josé@example.com ' }
+		});
 		expect(sentBody(f).email).toBe('josé@example.com');
 	});
 
 	it('a malformed address is not rejected (the answer is the same as for an unknown one)', async () => {
 		const f = stubFetch(() => Promise.resolve(new Response(null, { status: 204 })));
-		expect(await forgot('not-an-email')).toEqual({ submitted: true });
+		expect(await forgot('not-an-email')).toEqual({
+			submitted: true,
+			values: { email: 'not-an-email' }
+		});
 		expect(f).toHaveBeenCalledTimes(1);
 	});
 
@@ -347,7 +355,11 @@ describe('forgot-password action', () => {
 			)
 		);
 		const r = asFail(await forgot('a@b.co'));
-		expect([r.status, r.data.formErrorKey]).toEqual([429, 'auth.errors.rateLimited']);
+		// with Go's number the line counts it (the words sign-in uses); without one it is the plain line
+		expect([r.status, r.data.formErrorKey]).toEqual([
+			429,
+			seconds === undefined ? 'auth.errors.rateLimited' : 'auth.errors.rateLimitedWait'
+		]);
 		expect('retryAfterSeconds' in r.data).toBe(seconds !== undefined);
 		expect(r.data.retryAfterSeconds).toBe(seconds);
 		expect(r.data.values).toEqual({ email: 'a@b.co' });

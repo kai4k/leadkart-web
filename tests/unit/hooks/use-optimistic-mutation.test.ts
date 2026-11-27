@@ -19,7 +19,7 @@ interface Opts {
 	meta?: unknown;
 	mutationKey?: unknown;
 	onMutate: (v: { id: string }) => Promise<unknown>;
-	onError: (e: Error, v: { id: string }, ctx: unknown) => void;
+	onError: (e: Error, v: { id: string }, ctx: unknown) => Promise<void>;
 	onSuccess: (d: { n: number }, v: { id: string }) => Promise<void>;
 }
 
@@ -73,6 +73,15 @@ describe('useOptimisticMutation', () => {
 		expect(rollback).toHaveBeenCalledWith({ id: 'a' }, { prev: 1 });
 		expect(qc.getQueryData(['x', 'list', 'p1'])).toEqual({ rows: [1] });
 		expect(spy).toHaveBeenCalledWith({ queryKey: ['x', 'detail', 'a'] });
+	});
+
+	it('keeps the shared invalidateOnError: a failure still re-reads what the caller named, after the rollback', async () => {
+		const { opts, rollback } = build({ invalidateOnError: () => [['x', 'moved']] });
+		const ctx = await opts.onMutate({ id: 'a' });
+		const spy = vi.spyOn(qc, 'invalidateQueries');
+		await opts.onError(new Error('no'), { id: 'a' }, ctx);
+		expect(rollback).toHaveBeenCalled();
+		expect(spy).toHaveBeenCalledWith({ queryKey: ['x', 'moved'] });
 	});
 
 	it('snapshots lists before applyOptimistic, so rollback is not overwritten by an optimistic snapshot', async () => {

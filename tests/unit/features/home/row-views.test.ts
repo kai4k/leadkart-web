@@ -12,6 +12,7 @@ import {
 	activityRow,
 	flagChip,
 	invoiceToRaiseRow,
+	roadRow,
 	stockAlertRow,
 	todayRow,
 	translator,
@@ -103,6 +104,23 @@ describe('flagChip and waited', () => {
 	});
 });
 
+describe('roadRow', () => {
+	const [first] = homeSummary('office').widgets.on_the_road!.items;
+
+	it('reads the docket number and the customer, never the note’s uuid', () => {
+		const row = roadRow(first!, t());
+		expect(row.title).toBe('Latur');
+		expect(row.sub).toBe('CN-5507 · Sanjivani Medicals');
+		expect(row.sub).not.toContain(first!.id);
+		expect(row.chip).toEqual({ tone: 'danger', label: '2 days late' });
+	});
+
+	it('is just the customer when the note has no docket number yet', () => {
+		const { ref: _ref, ...noDocket } = first!;
+		expect(roadRow(noDocket, t()).sub).toBe('Sanjivani Medicals');
+	});
+});
+
 describe('invoiceToRaiseRow', () => {
 	it('carries the amount whole, the place and the item count, and 24 h+ when it waited', () => {
 		const item = homeSummary('accounts').widgets.invoices_to_raise!.items[0]!;
@@ -191,5 +209,19 @@ describe('the keyed cards', () => {
 		)!;
 		expect(card.headline?.value).toBe('9 of 16');
 		expect(card.meters).toEqual([]);
+		expect(card.isEmpty).toBe(false);
+	});
+
+	it('says "Nothing to pack" only when there is nothing to pack, with no "0 of 0" above it', () => {
+		const card = meterWidgetOf('packing_progress', { packed: 0, total: 0, items: [] }, t())!;
+		expect(card.isEmpty).toBe(true);
+		expect(card.headline).toBeUndefined();
+	});
+
+	it('calls a bar card empty when it has no bar', () => {
+		const card = meterWidgetOf('top_products', { period: '2026-11', items: [] }, t())!;
+		expect(card.isEmpty).toBe(true);
+		const full = meterWidgetOf('top_products', homeSummary('owner').widgets.top_products, t())!;
+		expect(full.isEmpty).toBe(false);
 	});
 });

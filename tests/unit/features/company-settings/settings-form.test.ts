@@ -38,6 +38,42 @@ describe('createSettingsForm', () => {
 		});
 	});
 
+	it('a switch to a percent advance clears the amount, wants it typed, and sends both', async () => {
+		const { form, save } = setup();
+		form.set('payment.advance_mode', 'percent');
+		expect(form.value('payment.advance_value')).toBeNull();
+		expect(await form.submit()).toBe(false);
+		expect(save).not.toHaveBeenCalled();
+		expect(form.errors['payment.advance_value']).toBe('Enter the advance asked.');
+		form.set('payment.advance_value', 2500);
+		expect(await form.submit()).toBe(true);
+		expect(save).toHaveBeenCalledWith({
+			expected_version: 3,
+			changes: { payment: { advance_mode: 'percent', advance_value: 2500 } }
+		});
+	});
+
+	it('a switch back to an advance that takes no amount sets it to 0, so Go accepts it', async () => {
+		const settings = settingsFixture();
+		settings.policy.payment.advance_mode = 'fixed';
+		settings.policy.payment.advance_value = 50_000;
+		const save = vi.fn().mockResolvedValue(undefined);
+		const props = reactiveProps({ settings });
+		const { value: form } = inRoot(() =>
+			createSettingsForm({ settings: () => props.settings, save })
+		);
+		form.set('payment.advance_mode', 'any_amount');
+		expect(form.value('payment.advance_value')).toBe(0);
+		expect(await form.submit()).toBe(true);
+		expect(save).toHaveBeenCalledWith({
+			expected_version: 3,
+			changes: { payment: { advance_mode: 'any_amount', advance_value: 0 } }
+		});
+		// and back to the saved mode: the saved amount, nothing moved
+		form.set('payment.advance_mode', 'fixed');
+		expect(form.value('payment.advance_value')).toBe(50_000);
+	});
+
 	it('does not call Go for what it would refuse, and says which field', async () => {
 		const { form, save } = setup();
 		form.set('doc.credit_note_prefix', 'INV');

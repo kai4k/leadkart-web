@@ -48,7 +48,12 @@ const answer = () => {
 	props.form = { submitted: true };
 	flushSync();
 };
-const buttons = () => [...target.querySelectorAll('button')].map((b) => b.textContent?.trim());
+const controls = () => [...target.querySelectorAll('button, a')].map((b) => b.textContent?.trim());
+/** "Send it again": a link (it works without JavaScript); with JavaScript it returns to the form. */
+const sendAgain = () =>
+	[...target.querySelectorAll<HTMLAnchorElement>('a')].find(
+		(a) => a.textContent?.trim() === en.auth.checkEmail.again
+	)!;
 
 describe('the form', () => {
 	it('is the forgot-password screen with its key icon, one field and one button', () => {
@@ -88,25 +93,27 @@ describe('Check your email', () => {
 		vi.advanceTimersByTime(20_000);
 		flushSync();
 		expect(status()).toBe('Nothing yet? You can send it again in 40 seconds.');
-		expect(buttons()).not.toContain(en.auth.checkEmail.again);
+		expect(controls()).not.toContain(en.auth.checkEmail.again);
 		vi.advanceTimersByTime(40_000);
 		flushSync();
-		expect(buttons()).toContain(en.auth.checkEmail.again);
+		expect(controls()).toContain(en.auth.checkEmail.again);
 		expect(target.querySelector('[role="status"]')).toBeNull();
 	});
 
-	it('the pause is the Retry-After Go sent (`retryAfterSeconds`), not a guess', () => {
-		type('priya@shreelifecare.in');
-		props.form = { submitted: true, retryAfterSeconds: 90 };
+	it('names the address the answer echoes (the page reached without JavaScript holds nothing else)', () => {
+		props.form = { submitted: true, values: { email: 'priya@shreelifecare.in' } };
+		unmount(component!);
+		component = mount(ForgotPasswordForm, { target, props: props as never });
 		flushSync();
-		expect(target.querySelector('[role="status"]')?.textContent).toContain('90 seconds');
+		expect(target.textContent).toContain('If priya@shreelifecare.in has a LeadKart account');
 	});
 
-	it('a number that is not a positive count falls back to the default pause', () => {
+	it('"Send it again" is a link to this page, so it works without JavaScript', () => {
 		type('priya@shreelifecare.in');
-		props.form = { submitted: true, retryAfterSeconds: 0 };
+		answer();
+		vi.advanceTimersByTime(60_000);
 		flushSync();
-		expect(target.querySelector('[role="status"]')?.textContent).toContain('60 seconds');
+		expect(sendAgain().getAttribute('href')).toBe('/forgot-password');
 	});
 
 	it("a refused request (too many) waits out Go's Retry-After on the form: the button is off, the seconds count", () => {
@@ -123,6 +130,8 @@ describe('Check your email', () => {
 		vi.advanceTimersByTime(30_000);
 		flushSync();
 		expect(target.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
+		// then says it, as sign-in does (the shared wait)
+		expect(target.textContent).toContain(en.auth.signin.canRetryNow);
 	});
 
 	it('"Send it again" goes back to the form with the address already in it', () => {
@@ -130,9 +139,7 @@ describe('Check your email', () => {
 		answer();
 		vi.advanceTimersByTime(60_000);
 		flushSync();
-		[...target.querySelectorAll('button')]
-			.find((b) => b.textContent?.trim() === en.auth.checkEmail.again)!
-			.click();
+		sendAgain().click();
 		flushSync();
 		expect(h1()).toBe(en.auth.forgotPassword.title);
 		expect(emailInput().value).toBe('priya@shreelifecare.in');
@@ -143,9 +150,7 @@ describe('Check your email', () => {
 		answer();
 		vi.advanceTimersByTime(60_000);
 		flushSync();
-		[...target.querySelectorAll('button')]
-			.find((b) => b.textContent?.trim() === en.auth.checkEmail.again)!
-			.click();
+		sendAgain().click();
 		flushSync();
 		answer();
 		expect(h1()).toBe(en.auth.checkEmail.title);

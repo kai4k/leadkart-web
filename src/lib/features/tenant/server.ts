@@ -160,9 +160,12 @@ export function patchTenant<S extends TenantSection>(
 	);
 }
 
-/** The version Go says is current, from a 409 `tenant_version_conflict` answer; `null` for any other answer. */
+/**
+ * The version Go says is current, from a 409 `tenant_version_conflict` answer; `null` for any other answer. Called
+ * on a 409 only; it reads a copy, so another 409 still reaches `failFromGo` whole.
+ */
 export async function tenantConflictVersion(resp: Response): Promise<number | null> {
 	const body = await readGoError(resp.clone());
-	const current = (body as { current_version?: unknown }).current_version;
+	const current = body.current_version;
 	return body.error === 'tenant_version_conflict' && typeof current === 'number' ? current : null;
 }

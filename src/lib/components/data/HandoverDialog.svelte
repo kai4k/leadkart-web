@@ -58,18 +58,21 @@
 		}
 	}
 
-	const what = $derived(
-		ids.length === 0
-			? `every ${noun.one} of ${fromName}`
-			: `${ids.length} selected ${ids.length === 1 ? noun.one : noun.other} of ${fromName}`
-	);
+	// English only (L46): the noun is an English word passed as an argument; a second locale makes it a key
+	const words = $derived({
+		noun: noun.one,
+		nouns: noun.other,
+		name: fromName,
+		scope: ids.length === 0 ? 'all' : 'selected',
+		count: ids.length
+	});
 </script>
 
 <TransferDialog
 	bind:open
 	{onOpenChange}
-	title={`Reassign ${noun.other}`}
-	description={`Give ${what} to a new owner. Each ${noun.one} keeps its history, and the move is recorded.`}
+	title={$_('common.transfer.handover.title', { values: words })}
+	description={$_('common.transfer.handover.description', { values: words })}
 	submitLabel={$_('common.transfer.submit')}
 	{formId}
 	{errorLines}

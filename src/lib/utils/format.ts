@@ -144,17 +144,44 @@ function trimmed(value: number): string {
 /**
  * Integer paise as a short Indian amount for a tile or a bar: "₹18.4L", "₹6.2Cr", "₹93K", "₹950". Whole
  * rupees below a thousand; lakh and crore above, the way owners say them. Lossy by design (one decimal): the
- * exact amount stays `formatMoney`, and a row that is acted on shows that one.
+ * exact amount stays `formatMoney`, and a row that is acted on shows that one. A value that rounds up to the next
+ * unit is said in it: ₹99,950 is "₹1L", never "₹100K"; ₹999.60 is "₹1K", never "₹1,000".
  */
 export function formatMoneyShort(paise: number | null | undefined): string {
 	if (paise == null || !Number.isSafeInteger(paise)) return EMPTY;
 	const sign = paise < 0 ? '-' : '';
 	const abs = Math.abs(paise);
 	if (abs >= CRORE) return `${sign}₹${trimmed(abs / CRORE)}Cr`;
-	if (abs >= LAKH) return `${sign}₹${trimmed(abs / LAKH)}L`;
-	if (abs >= THOUSAND) return `${sign}₹${Math.round(abs / THOUSAND)}K`;
-	return `${sign}₹${grouped.format(Math.round(abs / 100))}`;
+	const lakhs = trimmed(abs / LAKH);
+	if (abs >= LAKH) return Number(lakhs) >= 100 ? `${sign}₹1Cr` : `${sign}₹${lakhs}L`;
+	const thousands = Math.round(abs / THOUSAND);
+	if (abs >= THOUSAND) return thousands >= 100 ? `${sign}₹1L` : `${sign}₹${thousands}K`;
+	const rupees = Math.round(abs / 100);
+	return rupees >= 1000 ? `${sign}₹1K` : `${sign}₹${grouped.format(rupees)}`;
 }
+
+/** One cached formatter per calendar shape, in the business locale (never built per row or per render). */
+const longDateFmt = new Intl.DateTimeFormat(LOCALE, {
+	weekday: 'long',
+	day: 'numeric',
+	month: 'long',
+	year: 'numeric'
+});
+const monthShortFmt = new Intl.DateTimeFormat(LOCALE, { month: 'short' });
+const monthLongFmt = new Intl.DateTimeFormat(LOCALE, { month: 'long' });
+const dayMonthFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
+const weekdayShortFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' });
+
+/** "Tuesday, 24 November 2026". */
+export const formatLongDate = (date: Date): string => longDateFmt.format(date);
+/** "Nov". */
+export const formatMonthShort = (date: Date): string => monthShortFmt.format(date);
+/** "November". */
+export const formatMonthLong = (date: Date): string => monthLongFmt.format(date);
+/** "24 Nov". */
+export const formatDayMonth = (date: Date): string => dayMonthFmt.format(date);
+/** "Tue". */
+export const formatWeekdayShort = (date: Date): string => weekdayShortFmt.format(date);
 
 const clockFmt = new Intl.DateTimeFormat(LOCALE, {
 	hour: '2-digit',

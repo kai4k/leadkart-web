@@ -2,7 +2,8 @@
 	/**
 	 * PlatformHome: Home for LeadKart staff (the operator tier). There is no campus: their world is the companies
 	 * LeadKart serves, so Home is the company and people counts (`GET /v1/platform/stats`, refreshed every minute) as
-	 * KPI tiles on the widget grid. The tiles show only for a caller who may read them (`platform.tenants.view`).
+	 * KPI tiles on the widget grid. The tiles show only for a caller who may read them (`platform.tenants.view`); anyone
+	 * else gets the empty Home.
 	 */
 	import { _ } from 'svelte-i18n';
 	import WidgetGrid from '#lib/components/data/WidgetGrid.svelte';
@@ -11,6 +12,7 @@
 	import { Activity, Ban, Building2, UserCheck, Users } from '#lib/icons/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { platformStatsQuery } from '#lib/features/operator/index.ts';
+	import HomeEmpty from './HomeEmpty.svelte';
 
 	const canView = $derived(session.can(P.platformTenantsView));
 	const query = platformStatsQuery(() => canView);
@@ -88,4 +90,6 @@
 			</WidgetGrid>
 		{/snippet}
 	</QueryState>
+{:else}
+	<HomeEmpty />
 {/if}

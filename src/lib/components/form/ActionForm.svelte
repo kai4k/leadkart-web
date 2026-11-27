@@ -1,15 +1,17 @@
 <script lang="ts" module>
 	/**
 	 * What a form action returned, as `failForm` (`src/lib/server/form-action.ts`) and a success return
-	 * shape it. The page's `form` prop is passed as is; nothing here changes the action's contract.
+	 * shape it. The page's `form` prop is passed as is; nothing here changes the action's contract. `X` types the
+	 * extras an action adds with `failForm`'s third argument (the 409 rebase of a tenant section, a wait in seconds),
+	 * so a form reads them without a cast.
 	 */
-	export type ActionFormResult = {
+	export type ActionFormResult<X extends object = Record<never, never>> = {
 		values?: Record<string, unknown>;
 		fieldKeys?: Record<string, string>;
 		fieldMessages?: Record<string, string>;
 		formErrorKey?: string | null;
 		success?: boolean;
-	};
+	} & Partial<X>;
 
 	/** What the form's fields get: the busy flag, the translated error of a field, the value a failed submit typed. */
 	export type ActionFormSlot = {

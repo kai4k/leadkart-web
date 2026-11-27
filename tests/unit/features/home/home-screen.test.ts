@@ -8,11 +8,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	ACCOUNTS_EXECUTIVE,
 	NO_PERMISSIONS,
+	OFFICE_EXECUTIVE,
 	OWNER,
 	SALES_EXECUTIVE
 } from '../../../support/go-personas.ts';
 import { homeSummary } from '../../../support/home-fixtures.ts';
+import { AuthError, ServerError } from '#lib/api/errors.ts';
 import type { Capabilities } from '#lib/features/auth/capabilities.ts';
+import { P } from '#lib/features/auth/permissions.ts';
 import type { HomeKind, HomeSummary } from '#lib/features/home/schemas.ts';
 
 vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://localhost/home') } }));
@@ -21,6 +24,7 @@ vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), goto: vi.fn(), inva
 const state = vi.hoisted(() => ({
 	capabilities: null as unknown,
 	summary: null as unknown,
+	error: null as unknown,
 	kinds: [] as Array<string | null>
 }));
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
@@ -39,11 +43,15 @@ vi.mock('#lib/features/home/queries.ts', () => ({
 		state.kinds.push(read());
 		return {
 			get data() {
-				return state.summary;
+				return state.summary ?? undefined;
 			},
 			isPending: false,
-			isError: false,
-			error: null,
+			get isError() {
+				return state.error !== null;
+			},
+			get error() {
+				return state.error;
+			},
 			refetch: () => undefined
 		};
 	}
@@ -83,6 +91,7 @@ const text = () => target.textContent?.replace(/\s+/g, ' ') ?? '';
 beforeEach(() => {
 	target = document.body.appendChild(document.createElement('div'));
 	state.kinds = [];
+	state.error = null;
 });
 afterEach(() => {
 	if (component) unmount(component);
@@ -178,6 +187,15 @@ describe('Home for the other roles', () => {
 		expect(cards()).toEqual(['next_visit', 'follow_ups', 'my_orders']);
 		expect(target.querySelector('[data-widget="route"]')).toBeNull();
 		expect(target.querySelector('[data-widget="target"]')).toBeNull();
+		// no world card behind it, so no World / Widgets switch that changes nothing
+		expect(target.querySelector('[data-testid="home-view"]')).toBeNull();
+	});
+
+	it('draws the packing count without a "Nothing to pack" line under it', async () => {
+		await render(OFFICE_EXECUTIVE, homeSummary('office'));
+		const packing = target.querySelector('[data-widget="packing_progress"]')!;
+		expect(packing.textContent).toContain('9 of 16');
+		expect(packing.textContent).not.toContain('Nothing to pack');
 	});
 
 	it('gives accounts its four cards and no choice of view (it has no world)', async () => {
@@ -198,10 +216,37 @@ describe('Home for the other roles', () => {
 		expect(text()).not.toMatch(/locked|upgrade|no access/i);
 	});
 
-	it('says so, once, when there is nothing for the caller to see', async () => {
-		await render(NO_PERMISSIONS, homeSummary('office'));
+	it('says so, once, when Go sent no widget (a member who may see none)', async () => {
+		await render(NO_PERMISSIONS, { ...homeSummary('office'), widgets: {} });
 		expect(cards()).toEqual([]);
+		expect(text().match(/Nothing to show yet/g)).toHaveLength(1);
+		expect(target.querySelectorAll('h1')).toHaveLength(1);
+		expect(target.querySelector('[role="alert"]')).toBeNull();
+	});
+
+	it('draws a card Go sent even when the web would not have guessed the permission', async () => {
+		const dispatchOnly = { ...NO_PERMISSIONS, effective_permissions: [P.dispatchRead] };
+		await render(
+			dispatchOnly as Capabilities,
+			homeSummary('office', ['today', 'packing_progress'])
+		);
+		expect(cards()).toEqual(['campus', 'stock_alerts', 'on_the_road']);
+	});
+
+	it('shows the greeting and the empty Home, never an access alert, when Go refuses the summary (403)', async () => {
+		state.error = new AuthError(403);
+		await render(NO_PERMISSIONS, null);
+		expect(target.querySelector('h1')?.textContent).toMatch(/Rohan/);
 		expect(text()).toContain('Nothing to show yet');
+		expect(text()).not.toMatch(/access|permission/i);
+		expect(target.querySelector('[role="alert"]')).toBeNull();
+	});
+
+	it('still shows a real failure (5xx) as one, with a retry', async () => {
+		state.error = new ServerError(500, null);
+		await render(NO_PERMISSIONS, null);
+		expect(text()).not.toContain('Nothing to show yet');
+		expect(text()).toMatch(/Try again/);
 	});
 });
 
@@ -213,6 +258,13 @@ describe('Home for LeadKart staff', () => {
 		expect(text()).toContain('Companies');
 		expect(text()).toContain('12');
 		expect(target.querySelector('[data-widget]')).toBeNull();
+	});
+
+	it('gives a staff member who may not read the company counts the empty Home, not a bare greeting', async () => {
+		const staff = { ...OWNER, is_platform: true, effective_permissions: [] };
+		await render(staff as Capabilities, null);
+		expect(text()).not.toContain('Companies');
+		expect(text()).toContain('Nothing to show yet');
 	});
 });
 

@@ -33,17 +33,23 @@ import { actions as security } from '../../../src/routes/(app)/settings/tenant/s
 
 const cookies = { get: () => 'token' } as never;
 const route = { id: '/(app)/settings/tenant/profile' };
-const form = (fields: Record<string, string>) =>
+// every section form posts the version it was loaded at (`TenantSectionForm`); `withVersion: false` models one that
+// does not
+const form = (fields: Record<string, string>, withVersion = true) =>
 	({
 		request: new Request('http://x/', {
 			method: 'POST',
-			body: new URLSearchParams({ scope_context: 'none', ...fields })
+			body: new URLSearchParams({
+				scope_context: 'none',
+				...(withVersion ? { expected_version: '0' } : {}),
+				...fields
+			})
 		}),
 		cookies,
 		route
 	}) as never;
-const run = (a: { default?: unknown }, fields: Record<string, string>) =>
-	(a.default as (e: never) => Promise<unknown>)(form(fields));
+const run = (a: { default?: unknown }, fields: Record<string, string>, withVersion = true) =>
+	(a.default as (e: never) => Promise<unknown>)(form(fields, withVersion));
 
 interface SectionCase {
 	name: string;
@@ -155,7 +161,7 @@ describe.each(SECTIONS)('$name action', ({ actions, path, permission, fields, se
 		];
 		expect(p).toBe(path);
 		expect(init.method).toBe('PATCH');
-		expect(JSON.parse(init.body)).toEqual(sent);
+		expect(JSON.parse(init.body)).toEqual({ ...(sent as object), expected_version: 0 });
 	});
 });
 
@@ -296,6 +302,158 @@ describe('a number field is digits only, or nothing is saved', () => {
 			lockout_minutes: 15
 		});
 	});
+});
+
+// RW4-I1 / RW1-M11: the five PATCHes are full-replace. A 409 must never adopt Go's version over the person's whole
+// stale form: the action re-reads the company, keeps only the fields the person changed, and says what moved.
+describe('a save that met another admin’s save (409 tenant_version_conflict)', () => {
+	const LOADED = { legal_name: 'Acme Pharma', display_name: 'Acme' };
+	const tenantDto = (over: Record<string, unknown> = {}) => ({
+		id: '6f1d0a52-6a56-4c43-9b56-1b8a54f1c3aa',
+		version: 4,
+		slug: 'acme',
+		legal_name: 'Acme Pharma Pvt Ltd',
+		display_name: 'Acme',
+		status: 'active',
+		created_at: '2026-01-15T10:30:00Z',
+		admin_address: {},
+		password_policy: {
+			min_length: 8,
+			require_uppercase: true,
+			require_lowercase: true,
+			require_digit: true,
+			require_symbol: true,
+			max_failed_attempts: 5,
+			lockout_minutes: 15
+		},
+		...over
+	});
+	const json = (body: unknown, status: number) =>
+		new Response(JSON.stringify(body), {
+			status,
+			headers: { 'content-type': 'application/json' }
+		});
+	const conflict = () => json({ error: 'tenant_version_conflict', current_version: 4 }, 409);
+	// admin A opened at v3 and changed only the display name
+	const save = (extra: Record<string, string> = {}) =>
+		run(profile, {
+			legal_name: 'Acme Pharma',
+			display_name: 'Acme Labs',
+			expected_version: '3',
+			loaded_values: JSON.stringify(LOADED),
+			...extra
+		});
+	beforeEach(() => {
+		loadCapabilities.mockResolvedValue(caps([P.identityTenantsUpdate]));
+	});
+
+	it('sends the version the form was loaded at', async () => {
+		goFetch.mockResolvedValue(new Response(null, { status: 204 }));
+		await save();
+		const body = JSON.parse((goFetch.mock.calls[0]![2] as { body: string }).body);
+		expect(body).toEqual({
+			legal_name: 'Acme Pharma',
+			display_name: 'Acme Labs',
+			expected_version: 3
+		});
+	});
+
+	it('re-reads the company, keeps only the edit, takes the other admin’s fields, and rebases on what it read', async () => {
+		goFetch.mockResolvedValueOnce(conflict()).mockResolvedValueOnce(json(tenantDto(), 200));
+		const r = (await save()) as { status: number; data: Record<string, unknown> };
+		expect(goFetch).toHaveBeenCalledTimes(2);
+		expect(goFetch.mock.calls[1]![1]).toBe('/v1/tenants/t-1');
+		expect(r.status).toBe(409);
+		expect(r.data).toMatchObject({
+			formErrorKey: 'errors.code.tenant_version_conflict',
+			// B's legal name is on the form, A's display name is kept
+			values: { legal_name: 'Acme Pharma Pvt Ltd', display_name: 'Acme Labs' },
+			// the field B changed says so, where it is
+			fieldKeys: { legal_name: 'pages.tenant.conflict.changedElsewhere' },
+			// the next save is against the company as re-read, with that as its loaded values
+			rebase: { version: 4, values: { legal_name: 'Acme Pharma Pvt Ltd', display_name: 'Acme' } }
+		});
+		expect(r.data).not.toHaveProperty('currentVersion');
+	});
+
+	it('marks a field both admins changed, keeping the person’s value', async () => {
+		goFetch
+			.mockResolvedValueOnce(conflict())
+			.mockResolvedValueOnce(json(tenantDto({ display_name: 'Acme Health' }), 200));
+		const r = (await save()) as { data: { values: unknown; fieldKeys: unknown } };
+		expect(r.data.values).toMatchObject({ display_name: 'Acme Labs' });
+		expect(r.data.fieldKeys).toMatchObject({
+			display_name: 'pages.tenant.conflict.bothChanged'
+		});
+	});
+
+	it('without the loaded values it cannot tell an edit: no rebase, so a second save is refused again', async () => {
+		goFetch.mockResolvedValueOnce(conflict()).mockResolvedValueOnce(json(tenantDto(), 200));
+		const r = (await save({ loaded_values: 'not json' })) as { data: Record<string, unknown> };
+		expect(r.data).toMatchObject({ formErrorKey: 'pages.tenant.conflict.reload' });
+		expect(r.data).not.toHaveProperty('rebase');
+	});
+
+	it('when the re-read fails it does not rebase either, and asks for a reload', async () => {
+		goFetch.mockResolvedValueOnce(conflict()).mockResolvedValueOnce(json({ error: 'boom' }, 500));
+		const r = (await save()) as { status: number; data: Record<string, unknown> };
+		expect(r.status).toBe(409);
+		expect(r.data).toMatchObject({ formErrorKey: 'pages.tenant.conflict.reload' });
+		expect(r.data).not.toHaveProperty('rebase');
+	});
+
+	it('a form without its version is refused (422) before Go: never a silent last-write-wins', async () => {
+		const r = await run(profile, { legal_name: 'Acme', display_name: 'A' }, false);
+		expect(r).toMatchObject({
+			status: 422,
+			data: { formErrorKey: 'pages.tenant.conflict.reload' }
+		});
+		expect(goFetch).not.toHaveBeenCalled();
+	});
+
+	it('reads a failure body once: only a 409 is looked at for a version', async () => {
+		const refused = json({ error: 'validation_failed', errors: { legal_name: ['bad'] } }, 422);
+		refused.clone = () => {
+			throw new Error('the body was read twice');
+		};
+		goFetch.mockResolvedValue(refused);
+		expect(await save()).toMatchObject({
+			status: 422,
+			data: { fieldMessages: { legal_name: 'bad' } }
+		});
+	});
+});
+
+describe('what a form loads is the shape its action sends (the 409 rebase compares the two)', () => {
+	it.each(Object.keys(TENANT_SECTION_PERMISSION) as Array<keyof typeof TENANT_SECTION_PERMISSION>)(
+		'%s',
+		async (section) => {
+			const { TENANT_SECTIONS } = await import('#lib/features/tenant/server.ts');
+			const { tenantSectionValues } = await import('#lib/features/tenant/view-models.ts');
+			const tenant = {
+				id: 'x',
+				version: 1,
+				slug: 'acme',
+				legal_name: 'Acme',
+				display_name: 'A',
+				status: 'active',
+				created_at: '2026-01-01T00:00:00Z',
+				admin_address: { city: 'Pune' },
+				password_policy: {
+					min_length: 8,
+					require_uppercase: true,
+					require_lowercase: true,
+					require_digit: true,
+					require_symbol: true,
+					max_failed_attempts: 5,
+					lockout_minutes: 15
+				}
+			} as never;
+			const loaded = tenantSectionValues(section, tenant);
+			const full = TENANT_SECTIONS[section].full as (b: unknown) => unknown;
+			expect(full(loaded)).toEqual(loaded);
+		}
+	);
 });
 
 describe('the section permission table covers exactly the gateway sections', () => {

@@ -5,7 +5,7 @@
 	 * words; the bar heights are relative to the best day.
 	 */
 	import { _ } from 'svelte-i18n';
-	import { formatMoneyShort, parseApiDate } from '#lib/utils/format.ts';
+	import { formatMoneyShort, formatWeekdayShort, parseApiDate } from '#lib/utils/format.ts';
 	import { barHeights } from '../charts.ts';
 	import type { WidgetProps } from '../widget-props.ts';
 	import Widget from './Widget.svelte';
@@ -15,7 +15,7 @@
 	const heights = $derived(barHeights(data.days.map((d) => d.paise)));
 	const weekday = (date: string): string => {
 		const d = parseApiDate(date);
-		return d ? new Intl.DateTimeFormat('en-IN', { weekday: 'short' }).format(d) : '';
+		return d ? formatWeekdayShort(d) : '';
 	};
 </script>
 

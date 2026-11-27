@@ -218,7 +218,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/tenant/contact',
 				'/settings/tenant/preferences',
 				'/settings/tenant/profile',
-				'/settings/tenant/rules',
+				// no business rules: the bundle has no company_settings.read (Go's commerce-settings gate)
 				'/settings/tenant/security',
 				'/settings/tenant/statutory',
 				// no member, person or staff id is ever in a path (rule 10): a member opens as page state
@@ -239,7 +239,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/tenant/contact',
 				'/settings/tenant/preferences',
 				'/settings/tenant/profile',
-				'/settings/tenant/rules',
+				// no business rules: platform.tenants.view does not carry company_settings.read
 				'/settings/tenant/security',
 				'/settings/tenant/statutory',
 				'/operator/tenants',
@@ -296,5 +296,15 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				...ACCOUNT
 			].sort()
 		);
+	});
+
+	// RW1-M16: the Business rules tab shows only with company_settings.read (Go's GET commerce-settings gate);
+	// a direct URL without it is refused by the guard like every other section, not a "No access" page.
+	it('business rules need company_settings.read: the other company sections do not', async () => {
+		const settingsOnly = caps(['identity.tenants.view']);
+		expect(await outcome('/(app)/settings/tenant/profile', settingsOnly, false)).toBe('allowed');
+		expect(await outcome('/(app)/settings/tenant/rules', settingsOnly, false)).toBe('303 /home');
+		const reader = caps(['identity.tenants.view', 'company_settings.read']);
+		expect(await outcome('/(app)/settings/tenant/rules', reader, false)).toBe('allowed');
 	});
 });

@@ -35,6 +35,8 @@ beforeEach(() => {
 		props: {
 			items,
 			label: 'Account settings sections',
+			title: 'Priya Nair',
+			crumbs: [{ label: 'Settings' }, { href: '/settings/account', label: 'Account' }],
 			children: createRawSnippet(() => ({ render: () => '<p>Change password</p>' }))
 		}
 	});
@@ -49,6 +51,16 @@ afterEach(() => {
 });
 
 describe('SettingsFrame', () => {
+	it('heads the area: the one h1, and the trail ends at the open section (one derivation for every area)', () => {
+		expect([...target.querySelectorAll('h1')].map((h) => h.textContent?.trim())).toEqual([
+			'Priya Nair'
+		]);
+		const trail = [...target.querySelectorAll('[data-page-heading] nav li')].map((li) =>
+			li.textContent?.trim()
+		);
+		expect(trail).toEqual(['Settings', 'Account', 'Security']);
+	});
+
 	it('is one screen-fitting sheet', () => {
 		expect(target.querySelector('[data-app-fit] [data-slot="app-frame"]')).not.toBeNull();
 	});
