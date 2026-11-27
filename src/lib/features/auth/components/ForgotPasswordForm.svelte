@@ -3,17 +3,20 @@
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
 	import { AuthCard, Button } from '#lib/components/ui/index.ts';
-	import { ActionForm, TextField } from '#lib/components/form/index.ts';
+	import { ActionForm, TextField, type ActionFormResult } from '#lib/components/form/index.ts';
 	import { createCountdown } from '#lib/hooks/index.ts';
 	import { KeyRound, Mail } from '#lib/icons/index.ts';
 	import type { ActionData } from '../../../../routes/(auth)/forgot-password/$types';
+	import { createActionWait, type WaitExtras } from '../action-wait.svelte.ts';
 
 	/**
 	 * ForgotPasswordForm: the action lives at (auth)/forgot-password/+page.server.ts. The answer is identical for
 	 * "email exists" and "email doesn't" (Auth0 / Okta canon: no account enumeration), so the "Check your email" screen
-	 * that follows says "if" and never "we sent it to your account". It names the address the person typed (the page
-	 * holds it; nothing comes back from the server), counts a pause before the link may be sent again, and offers the
-	 * way back to sign-in. "Send it again" returns to the form with the address filled in.
+	 * that follows says "if" and never "we sent it to your account". It names the address the person typed (the
+	 * answer echoes what was typed, so a page without JavaScript names it too), counts a pause before the link may be
+	 * sent again, and offers the way back to sign-in. "Send it again" is a link to this page; with JavaScript it
+	 * returns to the form with the address filled in. A refused request (too many) counts Go's wait down on the form,
+	 * in the words sign-in uses (`createActionWait`).
 	 */
 	type Props = { form?: ActionData };
 	let { form }: Props = $props();
@@ -21,34 +24,25 @@
 	/** The pause before "send it again" (the link itself works for an hour). */
 	const RESEND_SECONDS = 60;
 
-	let email = $state(
-		untrack(() =>
-			String((form as { values?: { email?: unknown } } | undefined)?.values?.email ?? '')
-		)
-	);
+	// the action's answer, typed with the extras it may carry: no cast to read them
+	const answer = $derived<
+		(ActionFormResult<WaitExtras> & { submitted?: boolean }) | null | undefined
+	>(form);
+
+	let email = $state(untrack(() => String(answer?.values?.email ?? '')));
 	let again = $state(false);
 	const resend = createCountdown();
+	const refusal = createActionWait(() => answer);
 
-	/** The seconds Go asked to wait (`Retry-After`, passed by the action as `retryAfterSeconds`), when a real number. */
-	const waitOf = (answer: unknown): number => {
-		const seconds = (answer as { retryAfterSeconds?: unknown } | null | undefined)
-			?.retryAfterSeconds;
-		return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0
-			? Math.ceil(seconds)
-			: 0;
-	};
-	// a refused request (rate limited) waits out Go's number on the form itself
-	const refusal = createCountdown();
-
-	const submitted = $derived(Boolean(form && 'submitted' in form && form.submitted));
+	const submitted = $derived(answer?.submitted === true);
 	// every answer that says "sent" (the first and each resend) restarts the pause and shows the screen
 	$effect(() => {
-		// reads `form` itself (a new object per answer), not `submitted`, which stays true across a resend
-		if (form && 'submitted' in form && form.submitted) {
+		// reads the answer itself (a new object per answer), not `submitted`, which stays true across a resend
+		if (answer?.submitted === true) {
 			again = false;
-			resend.start(waitOf(form) || RESEND_SECONDS);
+			resend.start(RESEND_SECONDS);
 		} else {
-			refusal.start(waitOf(form));
+			refusal.restart(answer);
 		}
 	});
 </script>
@@ -69,10 +63,14 @@
 				>
 			{:else}
 				{$_('auth.checkEmail.nothing')}
-				<button
-					type="button"
+				<!-- a link, so it works without JavaScript; with it, back to the form with the address kept -->
+				<a
+					href={resolve('forgot-password')}
 					class="text-primary-text underline underline-offset-2 hover:no-underline"
-					onclick={() => (again = true)}>{$_('auth.checkEmail.again')}</button
+					onclick={(e) => {
+						e.preventDefault();
+						again = true;
+					}}>{$_('auth.checkEmail.again')}</a
 				>
 			{/if}
 		{/snippet}
@@ -85,11 +83,11 @@
 	>
 		<ActionForm
 			id="forgot-password-form"
-			result={form}
+			result={refusal.shown(answer)}
 			scoped={false}
 			wide
 			submitLabel={$_('auth.forgotPassword.submit')}
-			submitDisabled={refusal.remaining > 0}
+			submitDisabled={refusal.blocks}
 			bannerValues={{ seconds: refusal.remaining }}
 		>
 			{#snippet children({ fieldError })}

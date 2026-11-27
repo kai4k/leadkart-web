@@ -8,11 +8,13 @@
  *
  * Anti-enumeration: Go returns 204 regardless of whether the email is
  * registered (Auth0/Okta canon). The action returns `submitted: true`
- * on any 2xx so the form shows identical success copy either way.
+ * (with the address as typed) on any 2xx so the form shows identical
+ * success copy either way.
  *
- * Resend pause: Go's 429 carries Retry-After (whole seconds, at most 12; BFF_API_CHANGES 4p A-4).
- * The action passes it on as `retryAfterSeconds` (parseRetryAfter: seconds or an HTTP-date, held to
- * its 24 h ceiling); no usable number is no key.
+ * Wait: Go's 429 carries Retry-After (whole seconds, at most 12; BFF_API_CHANGES 4p A-4). The action
+ * answers `auth.errors.rateLimitedWait` with it as `retryAfterSeconds` (parseRetryAfter: seconds or an
+ * HTTP-date, held to its 24 h ceiling), the countdown sign-in shows; no usable number is the plain
+ * rate-limited line and no key.
  */
 import { parseRetryAfter } from '#lib/api/errors.ts';
 import { lookupEmailField } from '#lib/api/request-schema.ts';
@@ -44,12 +46,21 @@ export const actions: Actions = {
 		// the IP rate limiter (429) or a gateway fault. Anything else reads as sent.
 		if (resp.status === 429) {
 			const retryAfterSeconds = parseRetryAfter(resp.headers.get('retry-after'));
-			return failFromStatus(resp, values, retryAfterSeconds ? { retryAfterSeconds } : undefined);
+			// with Go's number the form counts it down in the words sign-in uses; without one, the plain line
+			return retryAfterSeconds
+				? failForm(
+						429,
+						{ values, formErrorKey: 'auth.errors.rateLimitedWait' },
+						{ retryAfterSeconds }
+					)
+				: failFromStatus(resp, values);
 		}
 		if (resp.status >= 500) {
 			return failFromStatus(resp, values);
 		}
 
-		return { submitted: true };
+		// The address as typed goes back (never anything Go knows): the "Check your email" screen names it on a page
+		// reached without JavaScript too. The same answer for every address, so it tells nothing.
+		return { submitted: true, values };
 	}
 };

@@ -6,9 +6,14 @@
 	import { announceSessionChange } from '#lib/features/auth/session-change.ts';
 	import { SIGNIN_NOTICE_KEYS, signinNoticeOf, type SigninNotice } from '#lib/api/signin-notice.ts';
 	import { Alert, AuthCard } from '#lib/components/ui/index.ts';
-	import { ActionForm, PasswordField, TextField } from '#lib/components/form/index.ts';
-	import { createCountdown } from '#lib/hooks/index.ts';
+	import {
+		ActionForm,
+		PasswordField,
+		TextField,
+		type ActionFormResult
+	} from '#lib/components/form/index.ts';
 	import { Clock } from '#lib/icons/index.ts';
+	import { createActionWait, type WaitExtras } from '../action-wait.svelte.ts';
 	import type { ActionData } from '../../../../routes/(auth)/signin/$types';
 	import SuspendedCard, { type Suspension } from './SuspendedCard.svelte';
 
@@ -35,14 +40,11 @@
 	const expired = first === 'session_expired';
 	let dismissed = $state(false);
 
-	/** The seconds Go asked to wait, when it said a real number (never zero, negative or NaN). */
-	const waitOf = (seconds: unknown): number =>
-		typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 0;
-
-	// A first paint (no JavaScript yet, or a native POST) already shows the server's number: seeded from the form.
-	const wait = createCountdown(
-		untrack(() => waitOf((form as { retryAfterSeconds?: unknown } | undefined)?.retryAfterSeconds))
-	);
+	// the action's answer, typed with the extras it may carry (`failForm`'s third argument): no cast to read them
+	const answer = $derived<
+		ActionFormResult<WaitExtras & { attemptsLeft: number }> | null | undefined
+	>(form);
+	const wait = createActionWait(() => answer);
 
 	/** After the page applied the result: a lockout starts (or restarts) the countdown, any other result ends it. */
 	function onResult(result: ActionResult) {
@@ -51,34 +53,19 @@
 		dismissed = false;
 		// A sign-in changes the person the browser holds: the other tabs reload instead of collecting 409s.
 		announceSessionChange(result);
-		wait.start(
-			result.type === 'failure'
-				? waitOf((result.data as { retryAfterSeconds?: unknown })?.retryAfterSeconds)
-				: 0
-		);
+		wait.restart(result.type === 'failure' ? result.data : null);
 	}
 
-	// The lines that count seconds (a lockout, too many requests, a busy service), each with the plain line it
-	// gives way to when Go sent no usable number.
-	const WAIT_LINES: ReadonlyMap<string, string> = new Map([
-		['auth.errors.accountLocked', 'auth.signin.lockedLater'],
-		['auth.errors.rateLimitedWait', 'auth.errors.rateLimited'],
-		['auth.errors.serviceBusyWait', 'errors.code.service_busy']
-	]);
+	// A wrong password carries the tries left before the lockout (Go: `attempts_left`, 9..1, never 0).
+	const attemptsLeft = $derived(
+		typeof answer?.attemptsLeft === 'number' && answer.attemptsLeft > 0 ? answer.attemptsLeft : 0
+	);
 	// What a waiting line says: the seconds while they count, "try again now" after, and the plain line without a number.
-	const shown = $derived.by(() => {
-		// A wrong password carries the tries left before the lockout (Go: `attempts_left`, 9..1, never 0).
-		const left = (form as { attemptsLeft?: unknown } | undefined)?.attemptsLeft;
-		if (
-			form?.formErrorKey === 'auth.errors.invalidCredentials' &&
-			typeof left === 'number' &&
-			left > 0
-		)
-			return { ...form, formErrorKey: 'auth.errors.invalidCredentialsLeft' };
-		const plain = form?.formErrorKey ? WAIT_LINES.get(form.formErrorKey) : undefined;
-		if (!form || plain === undefined || wait.remaining > 0) return form;
-		return { ...form, formErrorKey: wait.elapsed ? 'auth.signin.canRetryNow' : plain };
-	});
+	const shown = $derived(
+		answer?.formErrorKey === 'auth.errors.invalidCredentials' && attemptsLeft > 0
+			? { ...answer, formErrorKey: 'auth.errors.invalidCredentialsLeft' }
+			: wait.shown(answer)
+	);
 
 	// Go refuses a person whose company (or own sign-in) is off only AFTER the password verified: the form's answer
 	// or the notice then becomes the screen (never a line that reads like a wrong password).
@@ -128,11 +115,8 @@
 			scoped={false}
 			wide
 			submitLabel={$_('auth.signin.submit')}
-			submitDisabled={wait.remaining > 0}
-			bannerValues={{
-				seconds: wait.remaining,
-				attempts: (form as { attemptsLeft?: number } | undefined)?.attemptsLeft ?? 0
-			}}
+			submitDisabled={wait.blocks}
+			bannerValues={{ seconds: wait.remaining, attempts: attemptsLeft }}
 			{onResult}
 		>
 			{#snippet children({ fieldError, value })}
