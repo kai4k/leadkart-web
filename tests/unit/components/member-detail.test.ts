@@ -167,6 +167,18 @@ describe('MemberDetail', () => {
 		expect(tab('Hand over work')).toBeUndefined();
 	});
 
+	it('a leaver’s work is read only once Hand over work is opened, not on every look at them', async () => {
+		// the panels read the leaver's leads and tasks (two lists, two summaries): a closed tab draws nothing
+		h.member = member({ status: 'inactive' });
+		h.held = [...ACTION.leadAssign, ...ACTION.leadRead];
+		await open();
+		expect(document.body.textContent).not.toContain('handover panels');
+		tab('Hand over work')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+		(tab('Hand over work') as HTMLElement).click();
+		flushSync();
+		expect(document.body.textContent).toContain('handover panels');
+	});
+
 	it('"Move reports" only for a leaver with reports, to a caller who may update', async () => {
 		h.member = member({ status: 'inactive' });
 		h.held = [...ACTION.userUpdate];

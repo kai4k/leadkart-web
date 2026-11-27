@@ -262,15 +262,19 @@
 
 				{#if canHandOver}
 					<Tabs.Content value="work">
-						<div class="flex flex-col gap-4 pt-4">
-							<p class="text-muted-foreground text-sm">{$_('pages.handover.description')}</p>
-							{@render handover?.({
-								membershipId: member.membership_id,
-								name: displayName(member),
-								leads: may.handoverLeads,
-								tasks: may.handoverTasks
-							})}
-						</div>
+						<!-- drawn only while open: the panels read the leaver's leads and tasks, and bits-ui renders every
+							 panel's children, so a closed tab would read them on every look at the member -->
+						{#if shownTab === 'work'}
+							<div class="flex flex-col gap-4 pt-4">
+								<p class="text-muted-foreground text-sm">{$_('pages.handover.description')}</p>
+								{@render handover?.({
+									membershipId: member.membership_id,
+									name: displayName(member),
+									leads: may.handoverLeads,
+									tasks: may.handoverTasks
+								})}
+							</div>
+						{/if}
 					</Tabs.Content>
 				{/if}
 			</Tabs.Root>
