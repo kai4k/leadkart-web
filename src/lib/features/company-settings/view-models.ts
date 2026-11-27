@@ -6,6 +6,7 @@
  *
  * Strict purity: no async, no side effects, no DOM, no i18n calls.
  */
+import { bpsToPercent, paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
 import type { CompanyPolicy, CompanySettingOptionDto } from './schemas';
 
 /** A value the form holds for one setting (an empty number field is `null`, never sent). */
@@ -13,6 +14,8 @@ export type DraftValue = number | boolean | string | number[] | string[] | null;
 export type Draft = Record<string, DraftValue>;
 /** Money in paise and rates in basis points travel whole; people read rupees and percent. */
 export type WireUnit = 'bps' | 'paise';
+/** 100 %: the largest rate Go takes in basis points. */
+const MAX_BPS = 10_000;
 
 interface SettingChoice {
 	value: string;
@@ -25,6 +28,8 @@ export interface SettingField {
 	unit?: WireUnit;
 	prefix?: string;
 	suffix?: string;
+	/** A tighter upper bound than the option's, on the wire (the advance asked under percent: 100 %). */
+	max?: number;
 	choices: SettingChoice[];
 }
 export interface SettingGroup {
@@ -133,7 +138,7 @@ const SETTING_COPY: Record<string, Copy> = {
 	},
 	'payment.advance_value': {
 		label: 'Advance asked',
-		hint: 'A percent of the order, or a sum in rupees, by the advance above.'
+		hint: 'In percent of the order or in rupees, by the advance above. A change of advance asks for it again.'
 	},
 	'payment.part_payments': { label: 'Allow part payments' },
 	'payment.overpayment': {
@@ -258,10 +263,13 @@ export function changesOf(
 	draft: Draft
 ): Changes {
 	const out: Changes = { changes: {}, keys: [] };
+	// Go: a change of the advance mode must bring its own amount, even one equal to the stored integer
+	const modeMoved = !sameSetting(draft[ADVANCE_MODE], settingValue(policy, ADVANCE_MODE));
 	for (const option of options) {
 		const next = draft[option.key];
 		if (next === undefined || next === null) continue;
-		if (sameSetting(next, settingValue(policy, option.key))) continue;
+		const forced = modeMoved && option.key === ADVANCE_VALUE;
+		if (!forced && sameSetting(next, settingValue(policy, option.key))) continue;
 		const [group = '', ...rest] = option.key.split('.');
 		(out.changes[group] ??= {})[rest.join('.')] = next;
 		out.keys.push(option.key);
@@ -291,10 +299,52 @@ export function mayChange(
 	return option.permission === 'tax.manage' ? held.taxManage : held.manage;
 }
 
+const FROM_WIRE: Record<WireUnit, (wire: number) => number> = {
+	bps: bpsToPercent,
+	paise: paiseToRupees
+};
+const TO_WIRE: Record<WireUnit, (shown: number) => number> = {
+	bps: percentToBps,
+	paise: rupeesToPaise
+};
 export const fromWire = (unit: WireUnit | undefined, wire: number): number =>
-	unit ? wire / 100 : wire;
+	unit ? FROM_WIRE[unit](wire) : wire;
 export const toWire = (unit: WireUnit | undefined, shown: number): number =>
-	unit ? Math.round(shown * 100) : shown;
+	unit ? TO_WIRE[unit](shown) : shown;
+
+export const ADVANCE_MODE = 'payment.advance_mode';
+export const ADVANCE_VALUE = 'payment.advance_value';
+/** The advance modes whose amount is a number Go needs: basis points under percent, paise under fixed. */
+const ADVANCE_UNIT: Record<string, Pick<SettingField, 'unit' | 'prefix' | 'suffix' | 'max'>> = {
+	percent: { unit: 'bps', suffix: '%', max: MAX_BPS },
+	fixed: { unit: 'paise', prefix: '₹' }
+};
+
+/** A field as the draft shows it: the advance asked takes its unit from the advance mode, or does not apply. */
+export function advanceFieldOf(
+	field: SettingField,
+	draft: Draft
+): SettingField & { applies: boolean } {
+	if (field.option.key !== ADVANCE_VALUE) return { ...field, applies: true };
+	const mode = draft[ADVANCE_MODE];
+	const unit = typeof mode === 'string' ? ADVANCE_UNIT[mode] : undefined;
+	const { unit: _u, prefix: _p, suffix: _s, max: _m, ...rest } = field;
+	return unit ? { ...rest, ...unit, applies: true } : { ...rest, applies: false };
+}
+
+/**
+ * The advance asked once the mode moves to `next` (Go: "a change of mode must bring its own value", and a mode with
+ * no amount must hold 0): none and any amount hold 0; percent and fixed want it typed again (null), because the same
+ * integer is basis points under one and paise under the other; back to the saved mode is the saved amount.
+ */
+export function advanceValueAfterMode(
+	next: string,
+	saved: { mode: unknown; value: unknown }
+): DraftValue {
+	if (!(next in ADVANCE_UNIT)) return 0;
+	if (next === saved.mode && typeof saved.value === 'number') return saved.value;
+	return null;
+}
 
 export interface IntListRule {
 	min?: number;
@@ -320,7 +370,6 @@ export function parseIntList(text: string, rule: IntListRule): IntListResult {
 export const formatIntList = (values: readonly number[]): string => values.join(', ');
 
 const PREFIX = /^[A-Z0-9]{1,4}$/;
-const MAX_BPS = 10_000;
 
 /**
  * The refusals Go would answer, found before the request (a field's code, as Go names it), so the form
@@ -368,13 +417,17 @@ export function validateDraft(
 	) {
 		errors['fulfilment.shortage_default'] = 'not_in_allowed';
 	}
-	const mode = draft['payment.advance_mode'];
-	const advance = draft['payment.advance_value'];
-	if ((mode === 'percent' || mode === 'fixed') && !errors['payment.advance_value']) {
-		if (typeof advance !== 'number' || advance <= 0)
-			errors['payment.advance_value'] = 'value_required';
-		else if (mode === 'percent' && advance > MAX_BPS)
-			errors['payment.advance_value'] = 'out_of_range';
+	// Go's advance rules (registry.go Validate): percent 1..10000 bps, fixed at least 1 paisa, any other mode 0
+	const mode = draft[ADVANCE_MODE];
+	const advance = draft[ADVANCE_VALUE];
+	if (typeof mode === 'string' && advance !== undefined) {
+		if (!(mode in ADVANCE_UNIT)) {
+			if (advance !== 0 && advance !== null) errors[ADVANCE_VALUE] = 'value_not_allowed';
+		} else if (typeof advance !== 'number' || advance <= 0) {
+			errors[ADVANCE_VALUE] = 'value_required';
+		} else if (mode === 'percent' && advance > MAX_BPS) {
+			errors[ADVANCE_VALUE] = 'out_of_range';
+		}
 	}
 	if (
 		draft['doc.invoice_prefix'] !== undefined &&

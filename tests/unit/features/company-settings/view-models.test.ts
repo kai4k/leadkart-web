@@ -1,6 +1,8 @@
 /** Pure tests for the company-settings view-models: tables in, shapes out. */
 import { describe, expect, it } from 'vitest';
 import {
+	advanceFieldOf,
+	advanceValueAfterMode,
 	changesOf,
 	draftOf,
 	formatIntList,
@@ -199,5 +201,75 @@ describe('validateDraft', () => {
 				'fulfilment.shortage_allowed'
 			]
 		).toBe('required');
+	});
+	it('refuses an advance amount for an advance that takes none (Go: value_not_allowed)', () => {
+		for (const mode of ['none', 'any_amount']) {
+			const draft = { ...base(), 'payment.advance_mode': mode, 'payment.advance_value': 500 };
+			expect(validateDraft(OPTIONS, draft)['payment.advance_value'], mode).toBe(
+				'value_not_allowed'
+			);
+		}
+	});
+	it('wants the advance re-entered after a switch to a percent or a fixed sum (null until typed)', () => {
+		for (const mode of ['percent', 'fixed']) {
+			const draft = { ...base(), 'payment.advance_mode': mode, 'payment.advance_value': null };
+			expect(validateDraft(OPTIONS, draft)['payment.advance_value'], mode).toBe('value_required');
+		}
+	});
+});
+
+describe('the advance asked follows the advance mode (Go: bps under percent, paise under fixed)', () => {
+	const advance = settingGroups(OPTIONS)
+		.flatMap((g) => g.fields)
+		.find((f) => f.option.key === 'payment.advance_value')!;
+	const withMode = (mode: string) => ({
+		...draftOf(OPTIONS, policy),
+		'payment.advance_mode': mode
+	});
+
+	it('a percent of the order is typed in percent and travels as basis points', () => {
+		const field = advanceFieldOf(advance, withMode('percent'));
+		expect(field).toMatchObject({ unit: 'bps', suffix: '%', applies: true, max: 10_000 });
+		expect(field.prefix).toBeUndefined();
+		expect(toWire(field.unit, 25)).toBe(2500); // 25 % is 2500 bps, not 25 bps (0.25 %)
+	});
+	it('a fixed sum is typed in rupees and travels as paise', () => {
+		const field = advanceFieldOf(advance, withMode('fixed'));
+		expect(field).toMatchObject({ unit: 'paise', prefix: '₹', applies: true });
+		expect(field.suffix).toBeUndefined();
+		expect(toWire(field.unit, 500)).toBe(50_000); // ₹500 is 50,000 paise, not ₹5
+	});
+	it.each(['none', 'any_amount'])('%s takes no amount: the field does not apply', (mode) => {
+		expect(advanceFieldOf(advance, withMode(mode)).applies).toBe(false);
+	});
+	it('leaves every other field as it is', () => {
+		const other = settingGroups(OPTIONS)[0]!.fields[0]!;
+		expect(advanceFieldOf(other, withMode('fixed'))).toEqual({ ...other, applies: true });
+	});
+
+	it('a switch to none or any amount sets the amount to 0', () => {
+		expect(advanceValueAfterMode('none', { mode: 'percent', value: 2500 })).toBe(0);
+		expect(advanceValueAfterMode('any_amount', { mode: 'fixed', value: 50_000 })).toBe(0);
+	});
+	it('a switch to percent or fixed clears the amount: the same integer means another thing', () => {
+		expect(advanceValueAfterMode('fixed', { mode: 'percent', value: 2500 })).toBeNull();
+		expect(advanceValueAfterMode('percent', { mode: 'none', value: 0 })).toBeNull();
+	});
+	it('back to the saved mode restores the saved amount', () => {
+		expect(advanceValueAfterMode('percent', { mode: 'percent', value: 2500 })).toBe(2500);
+	});
+
+	it('sends the amount with a change of mode even when the number typed equals the stored one', () => {
+		const pct = settingsFixture();
+		pct.policy.payment.advance_mode = 'percent';
+		pct.policy.payment.advance_value = 2500;
+		const draft = {
+			...draftOf(OPTIONS, pct.policy),
+			'payment.advance_mode': 'fixed',
+			'payment.advance_value': 2500
+		};
+		expect(changesOf(OPTIONS, pct.policy, draft).changes).toEqual({
+			payment: { advance_mode: 'fixed', advance_value: 2500 }
+		});
 	});
 });
