@@ -6,8 +6,8 @@
  * `createMemberPicker`, so a `Combobox` binds either. Call it while a component initialises (it creates a query).
  */
 import { searchReady } from '#lib/utils/search-text.ts';
-import { displayName } from '#lib/utils/person-name.ts';
 import { directorySearchQuery } from './queries';
+import { memberFilterOptions } from './view-models-lifecycle';
 import type { UserDto, UserStatusFilter } from './types';
 
 export interface DirectoryPickerOptions {
@@ -24,13 +24,8 @@ export function createDirectoryPicker(opts: () => DirectoryPickerOptions = () =>
 		() => opts().status ?? 'active'
 	);
 	const hits = $derived((search.data ?? []).filter((m) => opts().keep?.(m) ?? true));
-	const options = $derived(
-		hits.map((m) => ({
-			value: m.membership_id,
-			label: m.status === 'inactive' ? `${displayName(m)} (left)` : displayName(m),
-			description: m.designation || undefined
-		}))
-	);
+	// a member who left reads "(left)", as every member pick-list does
+	const options = $derived(memberFilterOptions(hits));
 	return {
 		setQuery(q: string): void {
 			typed = q;

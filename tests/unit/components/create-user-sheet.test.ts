@@ -3,7 +3,7 @@
  * own company (their capabilities policy); an operator acting in a tenant scope adds into the SCOPED company
  * (Go user_create.go uses the target company's effective policy), whose policy the scope's tenant read carries.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import type { QueryClient } from '@tanstack/svelte-query';
 
@@ -143,14 +143,29 @@ describe('Add user: the optional "Reports to" (ADR 0076 G4d)', () => {
 		];
 	});
 
-	it('offers the active members, and sends no manager when none is picked', async () => {
+	// jsdom has no scrollIntoView; bits Command scrolls the highlighted item into view
+	beforeAll(() => {
+		Element.prototype.scrollIntoView = vi.fn();
+	});
+	// the form's one typeahead
+	const openReportsTo = async () => {
+		document.querySelector<HTMLButtonElement>('button[role="combobox"]')!.click();
+		flushSync();
+		await vi.waitFor(() => expect(document.querySelector('[role="option"]')).not.toBeNull());
+	};
+
+	it('is a typeahead over the directory, not the whole company read into a list (RW3-M4)', async () => {
+		mountDrawer();
+		expect(document.querySelector('select[name="manager_id"]')).toBeNull();
+		await openReportsTo();
+		expect(
+			[...document.querySelectorAll('[role="option"]')].map((o) => o.textContent?.trim())
+		).toEqual(['Boss Person']);
+	});
+
+	it('sends no manager when none is picked', async () => {
 		gw.createUser.mockResolvedValue(null);
 		mountDrawer();
-		const select = document.querySelector<HTMLSelectElement>('select[name="manager_id"]')!;
-		expect([...select.options].map((o) => o.textContent?.trim())).toEqual([
-			'— No manager —',
-			'Boss Person'
-		]);
 		expect(document.querySelector('[name="manager_reason"]')).toBeNull();
 		fillRequired();
 		submit();
@@ -164,9 +179,8 @@ describe('Add user: the optional "Reports to" (ADR 0076 G4d)', () => {
 	it('a picked manager and the reason travel with the new member', async () => {
 		gw.createUser.mockResolvedValue(null);
 		mountDrawer();
-		const select = document.querySelector<HTMLSelectElement>('select[name="manager_id"]')!;
-		select.value = BOSS;
-		select.dispatchEvent(new Event('change', { bubbles: true }));
+		await openReportsTo();
+		document.querySelector<HTMLElement>('[role="option"]')!.click();
 		flushSync();
 		fillRequired();
 		fill('manager_reason', 'Joins the north team');
