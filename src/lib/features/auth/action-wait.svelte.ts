@@ -17,7 +17,7 @@ import { createCountdown } from '#lib/hooks/index.ts';
 export type WaitExtras = { retryAfterSeconds: number };
 
 /** The seconds Go asked to wait, when it said a real number (never zero, negative or NaN). */
-export const waitOf = (seconds: unknown): number =>
+const waitOf = (seconds: unknown): number =>
 	typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 0;
 
 /** The lines that count seconds, each with the plain line it gives way to when Go sent no usable number. */
