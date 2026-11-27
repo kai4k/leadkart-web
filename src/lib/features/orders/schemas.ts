@@ -76,6 +76,12 @@ export type PaymentMethod = Payment['method'];
 export type CreditNote = z.output<typeof CreditNoteDto>;
 export const listCreditNotesSchema = ListCreditNotesResponse;
 
+/**
+ * Go's customer search starts at three characters (LB-10), not the two of every other search box; the rest of the
+ * rule (trimmed, counted as Go counts them, up to 100) is the shared `serverSearchText`.
+ */
+export const CUSTOMER_SEARCH_MIN = 3;
+
 /** What the order and quotation lists filter by (Go: newest first; no search, no totals). Dates are `YYYY-MM-DD`. */
 interface ListRecordsParams {
 	customer_lead_id?: string;

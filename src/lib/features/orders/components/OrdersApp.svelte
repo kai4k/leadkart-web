@@ -15,7 +15,7 @@
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { ClipboardList, Icon, Plus, X } from '#lib/icons/index.ts';
 	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
-	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
+	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
@@ -37,9 +37,6 @@
 	import OrderDetail from './OrderDetail.svelte';
 	import QuotationDetail from './QuotationDetail.svelte';
 	import QuotationFormSheet from './QuotationFormSheet.svelte';
-
-	/** Go's customer search starts at three characters (LB-10). */
-	const CUSTOMER_SEARCH_MIN = 3;
 
 	type Kind = 'orders' | 'quotations';
 	let { kind, id }: { kind: Kind; id?: string } = $props();
@@ -72,16 +69,16 @@
 	// a link from a lead narrows the list to that customer; it is not a chip (an id is no label), it has its own row
 	const customerLeadId = $derived(customerLink(page.url.searchParams.get('customer_lead_id')));
 
-	// the customer's name, searched by Go (starts with, from three characters); the text is the page's, not the URL's
+	// the customer's name, searched by Go (starts with, from three characters: the list query applies Go's rule); the
+	// text is the page's, not the URL's
 	const search = createListSearch();
-	const customer = $derived(serverSearchText(search.value, CUSTOMER_SEARCH_MIN));
 
 	const orders = ordersList(
-		() => orderListParams(filters.filters, customerLeadId, customer),
+		() => orderListParams(filters.filters, customerLeadId, search.value),
 		() => available && kind === 'orders'
 	);
 	const quotations = quotationsList(
-		() => quotationListParams(filters.filters, customerLeadId, customer),
+		() => quotationListParams(filters.filters, customerLeadId, search.value),
 		() => available && kind === 'quotations'
 	);
 
@@ -186,7 +183,7 @@
 						rowKey={(o) => o.id}
 						action={newQuote}
 						{toolbar}
-						empty={filters.hasActive || customerLeadId || customer
+						empty={filters.hasActive || customerLeadId || search.value
 							? { title: 'No order matches', description: 'Try a different filter.' }
 							: {
 									title: 'No orders yet',
@@ -205,7 +202,7 @@
 						rowKey={(q) => q.id}
 						action={newQuote}
 						{toolbar}
-						empty={filters.hasActive || customerLeadId || customer
+						empty={filters.hasActive || customerLeadId || search.value
 							? { title: 'No quotation matches', description: 'Try a different filter.' }
 							: { title: 'No quotations yet', description: 'Quote a lead to start an order.' }}
 					>

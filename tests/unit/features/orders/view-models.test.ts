@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { OrderDto, Payment, QuotationDto } from '#lib/features/orders/schemas.ts';
+import {
+	CUSTOMER_SEARCH_MIN,
+	type OrderDto,
+	type Payment,
+	type QuotationDto
+} from '#lib/features/orders/schemas.ts';
 import {
 	balanceDue,
 	lineFormToItem,
@@ -236,11 +241,19 @@ describe('the list query', () => {
 	});
 
 	it("sends the customer name typed as Go's `customer` (LB-10), for orders and quotations alike", () => {
-		expect(orderListParams({}, undefined, 'Gupta')).toEqual({ customer: 'Gupta' });
+		expect(orderListParams({}, undefined, ' Gupta ')).toEqual({ customer: 'Gupta' });
 		expect(quotationListParams({ status: 'draft' }, undefined, 'Gupta')).toEqual({
 			status: 'draft',
 			customer: 'Gupta'
 		});
+	});
+
+	it('asks Go by name only from its own minimum (LB-10: 3 characters, as Go counts them), up to 100', () => {
+		expect(CUSTOMER_SEARCH_MIN).toBe(3);
+		expect(orderListParams({}, undefined, 'Gu')).toEqual({});
+		// one emoji is one character for Go, not two UTF-16 units
+		expect(orderListParams({}, undefined, 'G😀')).toEqual({});
+		expect(orderListParams({}, undefined, 'x'.repeat(120))).toEqual({ customer: 'x'.repeat(100) });
 	});
 
 	it('reads a hand-edited customer link that is no id as absent (Go: 400 invalid_customer_lead_id)', () => {

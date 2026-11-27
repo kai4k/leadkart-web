@@ -6,8 +6,10 @@ import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
+import { serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import {
+	CUSTOMER_SEARCH_MIN,
 	orderStateSchema,
 	PAYMENT_METHODS,
 	quotationStateSchema,
@@ -264,40 +266,41 @@ export const customerLink = (raw: string | null | undefined): string | undefined
 /**
  * What both lists send besides the state. A value Go would answer with a 400 is read as absent (a hand-edited link):
  * a customer link that is no id, a day that is no day, a range that ends before it starts. Go's placed days are UTC
- * days (openapi), so a day picked in India starts at 05:30 local time.
+ * days (openapi), so a day picked in India starts at 05:30 local time. The customer name typed is asked only once
+ * it meets Go's customer-search rule (`CUSTOMER_SEARCH_MIN`, the shared `serverSearchText`).
  */
-function recordParams(f: RecordFilterValues, customerLeadId?: string, customer?: string) {
+function recordParams(f: RecordFilterValues, customerLeadId?: string, typed = '') {
 	let placed_from = day(f.placed_from);
 	let placed_to = day(f.placed_to);
 	if (placed_from && placed_to && placed_from > placed_to) placed_from = placed_to = undefined;
 	return {
 		customer_lead_id: customerLink(customerLeadId),
-		customer,
+		customer: serverSearchText(typed, CUSTOMER_SEARCH_MIN),
 		placed_from,
 		placed_to
 	};
 }
 
-/** The Go query of the orders list. */
+/** The Go query of the orders list: its URL filters, a customer link, and the customer name typed (page state). */
 export function orderListParams(
 	f: RecordFilterValues,
 	customerLeadId?: string,
-	customer?: string
+	typed?: string
 ): ListOrdersParams {
 	return clean({
 		status: orderStateSchema.safeParse(f.status).data,
-		...recordParams(f, customerLeadId, customer)
+		...recordParams(f, customerLeadId, typed)
 	});
 }
 
 export function quotationListParams(
 	f: RecordFilterValues,
 	customerLeadId?: string,
-	customer?: string
+	typed?: string
 ): ListQuotationsParams {
 	return clean({
 		status: quotationStateSchema.safeParse(f.status).data,
-		...recordParams(f, customerLeadId, customer)
+		...recordParams(f, customerLeadId, typed)
 	});
 }
 

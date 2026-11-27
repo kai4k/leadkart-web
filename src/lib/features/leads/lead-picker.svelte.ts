@@ -4,20 +4,23 @@
  * never offered). Call it while a component initialises (it creates a query).
  */
 import { createQuery } from '@tanstack/svelte-query';
+import { searchReady, serverSearchText } from '#lib/utils/search-text.ts';
 import { listLeads } from './api';
 import { leadsKeys } from './queries';
 import { locationLabel, phoneLabel } from './view-models';
 
-const MIN_CHARS = 2;
-
+/**
+ * Go's `name=` filter takes any text (a contains match), so the typeahead's rule is the one every picker uses:
+ * asked from two characters, counted as Go counts them, cut at 100 (`serverSearchText`).
+ */
 export function createLeadPicker() {
 	let typed = $state('');
 	const search = createQuery(() => {
-		const name = typed.trim();
+		const name = serverSearchText(typed) ?? '';
 		return {
 			queryKey: [...leadsKeys.all, 'picker', name] as const,
 			queryFn: ({ signal }: { signal: AbortSignal }) => listLeads({ name, page_size: 20 }, signal),
-			enabled: name.length >= MIN_CHARS,
+			enabled: name !== '',
 			staleTime: 30_000
 		};
 	});
@@ -42,7 +45,7 @@ export function createLeadPicker() {
 			return search.isError;
 		},
 		get emptyState() {
-			return typed.trim().length >= MIN_CHARS ? 'No lead matches' : 'Type at least two characters';
+			return searchReady(typed) ? 'No lead matches' : 'Type at least two characters';
 		}
 	};
 }

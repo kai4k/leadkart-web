@@ -46,10 +46,15 @@ describe('searchReady: the one "may this be asked" rule of every search box (RW4
 				return statSync(p).isDirectory() ? walk(p) : /\.(ts|svelte)$/.test(p) ? [p] : [];
 			});
 		const copies = walk('src/lib/features').filter((f) =>
-			/(MEMBER|PERSON|TEAM|COMPANY|ROLE)_SEARCH_(MIN|MAX)|memberSearchReady|\.trim\(\)\.length\s*(>=|<)\s*2\b|\.length >= PERSON/.test(
+			/(MEMBER|PERSON|TEAM|COMPANY|ROLE)_SEARCH_(MIN|MAX)|memberSearchReady|MIN_CHARS|\.trim\(\)\.length\s*(>=|<)\s*2\b|\.length >= PERSON/.test(
 				readFileSync(f, 'utf8')
 			)
 		);
 		expect(copies).toEqual([]);
+		// a route whose Go minimum differs names it beside its gateway param (orders/schemas.ts), never in a component
+		const inComponents = walk('src/lib/features').filter(
+			(f) => f.endsWith('.svelte') && /const \w*SEARCH_(MIN|MAX)\b/.test(readFileSync(f, 'utf8'))
+		);
+		expect(inComponents).toEqual([]);
 	});
 });
