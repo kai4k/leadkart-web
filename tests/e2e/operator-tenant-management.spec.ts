@@ -85,6 +85,14 @@ test.describe('Operator tenants list', () => {
 
 	test('the search text stays out of the URL and Back brings it back', async ({ page }) => {
 		await setupOperator(page);
+		// Go filters (`q`, C3-3): a call with the text answers the matching companies only
+		await registerMock({
+			method: 'GET',
+			path: '/api/v1/platform/tenants',
+			query: { q: 'acme' },
+			status: 200,
+			body: { tenants: [ACME], has_more: false }
+		});
 		await page.goto('/operator/tenants');
 		const box = page.getByRole('searchbox', { name: 'Filter companies' });
 		await expect(page.getByText('Beta Meds').first()).toBeVisible();
