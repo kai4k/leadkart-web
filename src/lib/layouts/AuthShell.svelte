@@ -33,7 +33,7 @@
 
 		<aside
 			aria-label={$_('common.brandName')}
-			class="hidden min-h-0 px-[clamp(1rem,3vw,3rem)] lg:flex lg:flex-col"
+			class="hidden min-h-0 px-(--space-fluid-frame) lg:flex lg:flex-col"
 		>
 			<AuthBrandPanel />
 		</aside>

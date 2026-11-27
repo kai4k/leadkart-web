@@ -56,7 +56,7 @@
 		<div
 			class="campus-map relative mx-auto w-full"
 			style:aspect-ratio="{rect.w} / {rect.h}"
-			style:max-inline-size="calc((60svh) * {rect.w / rect.h})"
+			style:max-inline-size="calc(var(--size-fit-world) * {rect.w / rect.h})"
 			data-scene="{SCENE.width}x{SCENE.height}"
 		>
 			<CampusArt campus={data} />
@@ -204,21 +204,21 @@
 		transform: translate(-50%, -100%);
 		display: inline-flex;
 		align-items: center;
-		gap: 0.375rem;
-		padding-block: 0.125rem;
-		padding-inline: 0.25rem 0.5rem;
-		border-radius: 9999px;
+		gap: var(--spacing-1_5);
+		padding-block: var(--spacing-0_5);
+		padding-inline: var(--spacing-1) var(--spacing-2);
+		border-radius: var(--radius-full);
 		white-space: nowrap;
 		font-size: var(--text-meta);
 		color: var(--foreground);
 	}
 	.pin[aria-pressed='true'] {
-		outline: 2.5px solid var(--primary-indicator);
-		outline-offset: 1px;
+		outline: var(--border-medium) solid var(--primary-indicator);
+		outline-offset: var(--spacing-px);
 	}
 	.pin:focus-visible {
-		outline: 2px solid var(--ring);
-		outline-offset: 2px;
+		outline: var(--border-medium) solid var(--ring);
+		outline-offset: var(--spacing-0_5);
 	}
 	.pin-count {
 		color: var(--foreground);
@@ -227,10 +227,10 @@
 	.pin-chip {
 		display: inline-flex;
 		align-items: center;
-		min-inline-size: 1rem;
-		min-block-size: 1rem;
-		padding-inline: 0.375rem;
-		border-radius: 9999px;
+		min-inline-size: var(--spacing-4);
+		min-block-size: var(--spacing-4);
+		padding-inline: var(--spacing-1_5);
+		border-radius: var(--radius-full);
 	}
 	.pin-chip.warning {
 		background: var(--warning-soft);
@@ -242,7 +242,7 @@
 	}
 	.van-pin {
 		transform: translate(-50%, 0);
-		padding-inline: 0.5rem;
+		padding-inline: var(--spacing-2);
 		pointer-events: none;
 	}
 	.van-pin.late {
@@ -255,10 +255,10 @@
 	.peek {
 		display: flex;
 		flex-direction: column;
-		gap: 0.75rem;
-		padding: 0.75rem;
+		gap: var(--spacing-3);
+		padding: var(--spacing-3);
 		border-radius: var(--radius-card);
-		margin-block-start: 0.75rem;
+		margin-block-start: var(--spacing-3);
 	}
 	.peek-rows {
 		margin: 0;
@@ -268,8 +268,8 @@
 		flex-direction: column;
 	}
 	.peek-rows li {
-		padding-block: 0.5rem;
-		border-block-end: 1px solid var(--border);
+		padding-block: var(--spacing-2);
+		border-block-end: var(--border-thin) solid var(--border);
 	}
 	.peek-rows li:last-child {
 		border-block-end: 0;
@@ -282,7 +282,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.25rem 0.75rem;
+		gap: var(--spacing-1) var(--spacing-3);
 		inline-size: 100%;
 		font-size: var(--text-meta);
 		color: var(--muted-foreground);
@@ -290,7 +290,7 @@
 	.legend li {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.375rem;
+		gap: var(--spacing-1_5);
 	}
 	.swatch {
 		display: inline-block;
