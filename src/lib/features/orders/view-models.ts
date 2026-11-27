@@ -288,14 +288,13 @@ export interface RecordRowVm {
 	createdAt: string;
 }
 
-const shortId = (id: string) => id.slice(0, 8);
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export function orderRow(o: OrderDto): RecordRowVm {
 	return {
 		id: o.id,
-		title: o.customer_name ?? `Order ${shortId(o.id)}`,
-		sub: o.number_display ?? plural(o.items.length, 'line'),
+		title: o.customer_name,
+		sub: o.number_display,
 		stateLabel: ORDER_STATE_LABEL[o.state],
 		stateVariant: ORDER_STATE_VARIANT[o.state],
 		amount_paise: o.grand_total_paise,
@@ -306,8 +305,8 @@ export function orderRow(o: OrderDto): RecordRowVm {
 export function quotationRow(q: QuotationDto): RecordRowVm {
 	return {
 		id: q.id,
-		title: q.customer_name ?? `Quotation ${shortId(q.id)}`,
-		sub: `Revision ${q.revision_number} · ${plural(q.items.length, 'line')}`,
+		title: q.customer_name,
+		sub: `${q.number_display} · Revision ${q.revision_number} · ${plural(q.items.length, 'line')}`,
 		stateLabel: QUOTATION_STATE_LABEL[q.state],
 		stateVariant: QUOTATION_STATE_VARIANT[q.state],
 		amount_paise: lineTotals(q.items).grand_total_paise,

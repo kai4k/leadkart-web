@@ -162,6 +162,7 @@ describe('tenantDtoSchema re-export', () => {
 	it('is the same schema as the tenant feature tenantSchema (parses a valid DTO)', () => {
 		const result = tenantDtoSchema.safeParse({
 			id: '00000000-0000-4000-8000-000000000003',
+			version: 1,
 			slug: 'acme',
 			legal_name: 'Acme Ltd',
 			display_name: 'Acme',
@@ -189,6 +190,7 @@ describe('tenantDtoSchema re-export', () => {
 
 const VALID_TENANT_DTO = {
 	id: '00000000-0000-4000-8000-000000000003',
+	version: 1,
 	slug: 'acme',
 	legal_name: 'Acme Ltd',
 	display_name: 'Acme',

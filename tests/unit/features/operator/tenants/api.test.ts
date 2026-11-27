@@ -23,6 +23,7 @@ describe('operator tenants gateway', () => {
 	it('lifecycle mutations answer the tenant on 200, parsed', async () => {
 		const tenantBody = {
 			id: '00000000-0000-4000-8000-000000000001',
+			version: 1,
 			slug: 'acme',
 			legal_name: 'Acme Pvt Ltd',
 			display_name: 'Acme',
@@ -60,6 +61,7 @@ describe('operator tenants gateway', () => {
 	it('one tenant that breaks the contract fails the whole list with a typed contract error the page can name', async () => {
 		const tenant = (id: string, minLength: number) => ({
 			id,
+			version: 1,
 			slug: `t-${id}`,
 			legal_name: 'Legal Pvt Ltd',
 			display_name: 'Legal',

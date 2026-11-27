@@ -4,11 +4,13 @@
  * `invoiced` > `dispatched` > `delivered` > `complete`, and `cancelled` from any state that is not terminal).
  *
  * The request schemas are the FORMS (what a person types, in rupees); the gateway turns them into Go's bodies
- * (paise). A field Go does not send yet is marked `TODO(go-contract: <id>)` (lane B of `contract-requests.md`).
+ * (paise).
  */
 import { z } from 'zod';
 import {
+	type CreditNoteDto,
 	InvoiceDto,
+	ListCreditNotesResponse,
 	InvoiceOrderResponse,
 	ListOrdersResponse as GoListOrdersResponse,
 	ListPaymentsResponse,
@@ -23,23 +25,14 @@ import {
 
 // ── Records ─────────────────────────────────────────────────────────
 
-/** TODO(go-contract: LB-7, LB-8): the customer's name and the human number ride on the record. */
-const named = {
-	customer_name: z.string().optional(),
-	number_display: z.string().optional()
-};
-
-export const orderSchema = GoOrder.extend(named);
+/** Every order and quotation carries the customer's name and its human number (`SO-0412`, `QT-0935`). */
+export const orderSchema = GoOrder;
 export type OrderDto = z.output<typeof orderSchema>;
-export const quotationSchema = GoQuotation.extend(named);
+export const quotationSchema = GoQuotation;
 export type QuotationDto = z.output<typeof quotationSchema>;
 
-export const listOrdersResponseSchema = GoListOrdersResponse.extend({
-	items: z.array(orderSchema)
-});
-export const listQuotationsResponseSchema = GoListQuotationsResponse.extend({
-	items: z.array(quotationSchema)
-});
+export const listOrdersResponseSchema = GoListOrdersResponse;
+export const listQuotationsResponseSchema = GoListQuotationsResponse;
 
 export const orderStateSchema = GoOrder.shape.state;
 export type OrderState = z.output<typeof orderStateSchema>;
@@ -56,17 +49,9 @@ export const invoiceOrderResponseSchema = InvoiceOrderResponse;
 export const recordPaymentResponseSchema = RecordPaymentResponse;
 export const mintCreditNoteResponseSchema = MintCreditNoteResponse;
 
-/** TODO(go-contract: LB-9): `GET /orders/orders/{id}/credit-notes` lists what was minted; Go only mints today. */
-const creditNoteSchema = z.object({
-	id: z.string(),
-	order_id: z.string(),
-	number_display: z.string(),
-	reason: z.string(),
-	amount_paise: z.number().int(),
-	issued_at: z.string()
-});
-export type CreditNote = z.output<typeof creditNoteSchema>;
-export const listCreditNotesSchema = z.object({ credit_notes: z.array(creditNoteSchema) });
+/** `GET /orders/orders/{id}/credit-notes`: what was minted, newest first. */
+export type CreditNote = z.output<typeof CreditNoteDto>;
+export const listCreditNotesSchema = ListCreditNotesResponse;
 
 /** What the order and quotation lists filter by (Go: newest first; no search, no totals). Dates are `YYYY-MM-DD`. */
 interface ListRecordsParams {

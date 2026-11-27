@@ -2,10 +2,11 @@
  * Dispatch (consignment notes) as Go sends them: the generated contract, unchanged. A note is the shipping slot of
  * one packed order; it moves `pending` -> `dispatched` -> `in_transit` -> `delivered`, or ends `failed`.
  */
-import { z } from 'zod';
+import type { z } from 'zod';
 import { requiredText } from '#lib/api/request-schema.ts';
 import {
 	ConsignmentNoteDto,
+	ListConsignmentNotesResponse,
 	MarkDispatchedRequest,
 	MarkFailedRequest
 } from '#lib/api/generated/index.ts';
@@ -33,10 +34,6 @@ export const markFailedSchema = MarkFailedRequest.extend({ reason: requiredText(
 
 /**
  * `GET /dispatch/consignment-notes?status=&cursor=&page_size=`: the keyset page of the notes the caller may work.
- * TODO(go-contract: C-3): Go serves only the note of one order today; this list is drafted in contract-requests.md.
+ * Without `order_id` Go answers this list (C-3); with it, the one note of that order.
  */
-export const listConsignmentNotesResponseSchema = z.object({
-	items: z.array(consignmentNoteSchema),
-	has_more: z.boolean(),
-	next_cursor: z.string().optional()
-});
+export const listConsignmentNotesResponseSchema = ListConsignmentNotesResponse;

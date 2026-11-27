@@ -1,7 +1,6 @@
 <script lang="ts">
 	/**
 	 * Add or edit a lead's contact and profile. One form, two modes: `lead` set = edit that lead.
-	 * TODO(go-contract: LB-3, LB-4): Go has no create or edit for a lead yet; both are drafted in contract-requests.md.
 	 * Stage, temperature and owner are not here: each has its own control on the lead.
 	 */
 	import { FormSheet, Select, TextField } from '#lib/components/form/index.ts';

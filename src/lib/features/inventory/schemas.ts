@@ -17,9 +17,11 @@ import {
 	ListCompanyGstRatesResponse,
 	ListMovementsResponse,
 	ListProductCategoriesResponse,
+	ListProductMovementsResponse,
 	ListProductsResponse,
 	MovementDto,
 	ProductDto,
+	type ProductMovementDto,
 	type AddBatchRequest,
 	type CompanyGstRateDto,
 	type CreateProductRequest,
@@ -45,17 +47,9 @@ export const listBatchesResponseSchema = ListBatchesResponse;
 export const fefoBatchesResponseSchema = FefoBatchesResponse;
 export const listMovementsResponseSchema = ListMovementsResponse;
 
-/**
- * A line of the product-wide ledger: the batch line plus the number of its batch, so a line names its batch without
- * a lookup. TODO(go-contract: C-5): drafted in contract-requests.md; Go serves only the ledger of one batch today.
- */
-const productMovementSchema = movementSchema.extend({ batch_number: z.string().min(1) });
-export type ProductMovement = z.output<typeof productMovementSchema>;
-export const listProductMovementsResponseSchema = z.object({
-	items: z.array(productMovementSchema),
-	has_more: z.boolean(),
-	next_cursor: z.string().optional()
-});
+/** A line of the product-wide ledger: the batch line plus the number of its batch, so a line names its batch without a lookup. */
+export type ProductMovement = z.output<typeof ProductMovementDto>;
+export const listProductMovementsResponseSchema = ListProductMovementsResponse;
 
 /** What Go's `GET /inventory/product-categories` answers: `{ items: [{ category }] }`. */
 export const productCategoriesResponseSchema = ListProductCategoriesResponse;
@@ -80,6 +74,8 @@ export interface ListProductsParams extends CursorParams {
 	dosage_form?: string;
 	manufacturer?: string;
 	low_stock?: boolean;
+	/** Only products with stock held back (C-7). */
+	quarantined?: boolean;
 	expiring_within_days?: number;
 }
 
@@ -157,10 +153,11 @@ export const addBatchFormSchema = z.object({
 export type AddBatchForm = z.output<typeof addBatchFormSchema>;
 export type AddBatchBody = z.input<typeof AddBatchRequest>;
 
-/** The movements a person may log by hand: the order saga's `reservation` and `release`, and `adjustment` (no direction in Go), are not offered. */
+/** The movements a person may log by hand: the order saga's `reservation` and `release` are not offered. */
 const LOGGABLE_MOVEMENTS = [
 	'inbound',
 	'outbound',
+	'adjustment',
 	'quarantine',
 	'release_quarantine',
 	'write_off',
@@ -168,15 +165,25 @@ const LOGGABLE_MOVEMENTS = [
 ] as const satisfies readonly MovementType[];
 export type LoggableMovement = (typeof LOGGABLE_MOVEMENTS)[number];
 
-export const logMovementFormSchema = z.object({
-	type: z.enum(LOGGABLE_MOVEMENTS, 'form.required'),
-	quantity: z
-		.number('form.required')
-		.int('form.errors.wholeNumber')
-		.min(1, 'form.errors.atLeastOne')
-		.max(MAX_COUNT),
-	reason: requiredText(500, 'form.errors.reasonRequired'),
-	source_reference: optionalText(200)
-});
+/** An adjustment says which way the count moves; the quantity stays positive (Go: `direction_required`). */
+const ADJUSTMENT_DIRECTIONS = ['up', 'down'] as const;
+const ADJUSTMENT = 'adjustment';
+
+const hasDirectionWhenAdjusting = (v: { type: string; direction?: string }) =>
+	v.type !== ADJUSTMENT || v.direction !== undefined;
+
+export const logMovementFormSchema = z
+	.object({
+		type: z.enum(LOGGABLE_MOVEMENTS, 'form.required'),
+		direction: z.enum(ADJUSTMENT_DIRECTIONS).optional(),
+		quantity: z
+			.number('form.required')
+			.int('form.errors.wholeNumber')
+			.min(1, 'form.errors.atLeastOne')
+			.max(MAX_COUNT),
+		reason: requiredText(500, 'form.errors.reasonRequired'),
+		source_reference: optionalText(200)
+	})
+	.refine(hasDirectionWhenAdjusting, { path: ['direction'], message: 'form.required' });
 export type LogMovementForm = z.output<typeof logMovementFormSchema>;
 export type LogMovementBody = z.input<typeof LogMovementRequest>;

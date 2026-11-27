@@ -98,15 +98,20 @@
 									title: 'Nothing is expiring soon',
 									description: 'No batch is close to its last sale day.'
 								}
-							: view === 'inactive'
+							: view === 'held'
 								? {
-										title: 'No inactive medicines',
-										description: 'A medicine you make inactive is kept here.'
+										title: 'Nothing is held back',
+										description: 'No medicine has stock set apart.'
 									}
-								: {
-										title: 'No medicines yet',
-										description: 'Add what you sell to start tracking its stock.'
-									}}
+								: view === 'inactive'
+									? {
+											title: 'No inactive medicines',
+											description: 'A medicine you make inactive is kept here.'
+										}
+									: {
+											title: 'No medicines yet',
+											description: 'Add what you sell to start tracking its stock.'
+										}}
 			>
 				{#snippet action()}
 					{#if canAdd}

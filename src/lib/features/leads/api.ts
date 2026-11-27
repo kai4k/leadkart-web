@@ -4,8 +4,6 @@
  * Layer rule (CLAUDE.md): components NEVER fetch directly; they go through `queries.ts`. Every response is parsed
  * at this boundary against Go's generated contract. A write answers the lead as `GET` would (200) or `204` when
  * the caller may write but not read it (ADR 0074), so the lead writes return `CrmLeadDto | null`.
- *
- * A call Go does not serve yet carries `TODO(go-contract: <id>)` (lane B of `contract-requests.md`).
  */
 import { api } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
@@ -41,15 +39,15 @@ import {
 
 // ── Reads ───────────────────────────────────────────────────────────
 
-/** The `GET /crm/leads` query: Go's names (`pincode`, `name`, `page_size`), nothing the web invented but the marked TODOs. */
+/** The `GET /crm/leads` query: Go's names (`pincode`, `name`, `page_size`). */
 function leadsQuery(params: ListLeadsParams & CursorParams = {}) {
 	return {
 		stage: params.stage,
 		temperature: params.temperature,
 		assignee: params.assignee,
 		assignee_status: params.assignee_status,
-		unassigned: params.unassigned || undefined, // TODO(go-contract: LB-1)
-		source: params.source, // TODO(go-contract: LB-2)
+		unassigned: params.unassigned || undefined,
+		source: params.source,
 		city: params.city,
 		pincode: params.pincode,
 		business_type: params.business_type,
@@ -112,12 +110,16 @@ export function reassignLead(id: string, req: ReassignLeadRequest): Promise<Assi
 	return api.postJson(`/v1/crm/leads/${seg(id)}/assign`, req, assignLeadResponseSchema);
 }
 
-/** TODO(go-contract: LB-3): `POST /crm/leads`, a lead the company found itself. `201 { id }`. */
+/** `POST /crm/leads`, a lead the company found itself (`source: manual`). `201 { id }`; a phone held once is 409 `duplicate_phone`. */
 export function createLead(req: CreateLeadRequest): Promise<{ id: string }> {
-	return api.postJson('/v1/crm/leads', req, createLeadResponseSchema);
+	return api.postJson('/v1/crm/leads', createLeadBody(req), createLeadResponseSchema);
 }
 
-/** TODO(go-contract: LB-4): `PATCH /crm/leads/{id}`, the contact and profile. 200 with the lead, 204 otherwise. */
+/** Go's create takes the profile enums without the "not given" `''`, so a blank field is left out. */
+const createLeadBody = (req: CreateLeadRequest) =>
+	Object.fromEntries(Object.entries(req).filter(([, value]) => value !== ''));
+
+/** `PATCH /crm/leads/{id}`, the contact and profile. 200 with the lead, 204 otherwise. */
 export function updateLead(id: string, req: UpdateLeadRequest): Promise<CrmLeadDto | null> {
 	return api.patchResource(`/v1/crm/leads/${seg(id)}`, req, crmLeadDtoSchema);
 }
@@ -156,8 +158,6 @@ export interface CrossReminderParams {
 	assignee?: string;
 	lead_id?: string;
 	type?: 'callback' | 'mature_lead' | 'manual';
-	/** TODO(go-contract: LB-5): `closed` lists the sent and cancelled ones; the default is the pending ones. */
-	state?: 'closed';
 }
 
 export function listReminders(
@@ -170,7 +170,6 @@ export function listReminders(
 			assignee: params.assignee,
 			lead_id: params.lead_id,
 			type: params.type,
-			state: params.state,
 			...cursorQuery(params)
 		},
 		signal
@@ -186,14 +185,17 @@ export async function listLeadReminders(
 	return toPage(await listReminders({ lead_id: leadId, ...params }, signal), 'items');
 }
 
-/** TODO(go-contract: LB-5): the sent and cancelled reminders of a lead, newest first. */
+/** The sent and cancelled reminders of a lead, newest closed first (`GET /crm/leads/{id}/closed-reminders`). */
 export async function listLeadClosedReminders(
 	leadId: string,
 	params: CursorParams = {},
 	signal?: AbortSignal
 ): Promise<Page<ReminderDto>> {
 	return toPage(
-		await listReminders({ lead_id: leadId, state: 'closed', ...params }, signal),
+		await api.get(`/v1/crm/leads/${seg(leadId)}/closed-reminders`, listRemindersResponseSchema, {
+			query: cursorQuery(params),
+			signal
+		}),
 		'items'
 	);
 }
@@ -218,7 +220,7 @@ export function cancelReminder(id: string, reason: string): Promise<void> {
 
 // ── Tasks of a lead ─────────────────────────────────────────────────
 
-/** TODO(go-contract: LB-6): the open tasks about one lead (`GET /tasks/work-items?lead_id=&open=true`), in the caller's task scope. */
+/** The open tasks about one lead (`GET /tasks/work-items?lead_id=&open=true`), in the caller's task scope. */
 export async function listLeadTasks(
 	leadId: string,
 	params: CursorParams = {},

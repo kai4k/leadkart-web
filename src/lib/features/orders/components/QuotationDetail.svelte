@@ -54,7 +54,7 @@
 			<div class="flex flex-1 flex-col gap-4 p-4">
 				<header class="flex items-start gap-3">
 					<div class="min-w-0 flex-1">
-						<h2 class="h5 truncate">{q.customer_name ?? `Quotation ${q.id.slice(0, 8)}`}</h2>
+						<h2 class="h5 truncate">{q.customer_name}</h2>
 						<p class="text-muted-foreground text-meta">
 							Revision {q.revision_number} · {formatDateTime(q.created_at)}
 						</p>
@@ -78,7 +78,7 @@
 						? [
 								{
 									href: resolve('/(app)/leads/[id=uuid]', { id: q.customer_lead_id }),
-									label: q.customer_name ?? 'Customer',
+									label: q.customer_name,
 									app: 'leads'
 								}
 							]

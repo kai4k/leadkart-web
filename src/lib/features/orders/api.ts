@@ -79,7 +79,7 @@ export async function listPayments(orderId: string, signal?: AbortSignal): Promi
 export const getInvoice = (orderId: string, signal?: AbortSignal): Promise<Invoice> =>
 	api.get(`/v1/orders/orders/${seg(orderId)}/invoice`, invoiceSchema, { signal });
 
-/** TODO(go-contract: LB-9): Go mints credit notes but has no list of them. */
+/** The credit notes minted against an order, newest first. */
 export async function listCreditNotes(
 	orderId: string,
 	signal?: AbortSignal
