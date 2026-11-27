@@ -15,8 +15,18 @@
  * + future Tenant List rows stays consistent without duplication.
  */
 
+import type { TenantSectionId } from '#lib/config/tenant-sections.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
-import type { AdminAddress, Tenant, TenantStatus } from './types';
+import type {
+	AdminAddress,
+	Tenant,
+	TenantStatus,
+	UpdateTenantAdminContactRequest,
+	UpdateTenantDisplayPreferencesRequest,
+	UpdateTenantProfileRequest,
+	UpdateTenantSettingsRequest,
+	UpdateTenantStatutoryRequest
+} from './types';
 
 /**
  * LeadKart's own tenant (slug `platform`). Go refuses an impersonation session into it
@@ -112,4 +122,113 @@ export function formattedAddressLines(address: AdminAddress | undefined): string
 	if (stateAndPin.length > 0) lines.push(stateAndPin.join(' — '));
 
 	return lines;
+}
+
+/** The body each tenant section's form sends (`TenantSectionBodies` of the server gateway, for the browser). */
+export interface TenantSectionValues {
+	profile: Required<UpdateTenantProfileRequest>;
+	statutory: Required<UpdateTenantStatutoryRequest>;
+	'admin-contact': Required<UpdateTenantAdminContactRequest>;
+	settings: UpdateTenantSettingsRequest;
+	'display-preferences': Required<UpdateTenantDisplayPreferencesRequest>;
+}
+
+const text = (v: string | undefined): string => v ?? '';
+
+const SECTION_VALUES: { [S in TenantSectionId]: (t: Tenant) => TenantSectionValues[S] } = {
+	profile: (t) => ({ legal_name: t.legal_name, display_name: t.display_name }),
+	statutory: (t) => ({
+		gst_number: text(t.gst_number),
+		pan_number: text(t.pan_number),
+		drug_licence_number: text(t.drug_licence_number)
+	}),
+	'admin-contact': (t) => ({
+		phone: text(t.admin_phone),
+		address: {
+			street: text(t.admin_address.street),
+			city: text(t.admin_address.city),
+			district: text(t.admin_address.district),
+			state: text(t.admin_address.state),
+			state_code: text(t.admin_address.state_code),
+			pincode: text(t.admin_address.pincode)
+		}
+	}),
+	settings: (t) => ({ password_policy: t.password_policy }),
+	// the defaults the form shows for a company that never chose (India first)
+	'display-preferences': (t) => ({
+		locale: t.locale ?? 'en-IN',
+		time_zone: t.time_zone ?? 'Asia/Kolkata',
+		date_format: t.date_format ?? 'dd-MM-yyyy',
+		currency: t.currency ?? 'INR'
+	})
+};
+
+/**
+ * What a section's form shows for this company, as the body its action sends: the ONE mapping the five forms read
+ * their fields from and post back as the values they were loaded with (the base of a 409 rebase).
+ */
+export function tenantSectionValues<S extends TenantSectionId>(
+	section: S,
+	tenant: Tenant
+): TenantSectionValues[S] {
+	return SECTION_VALUES[section](tenant);
+}
+
+type Leaves = Map<string, unknown>;
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+	typeof v === 'object' && v !== null && !Array.isArray(v);
+function leavesOf(value: unknown, prefix = '', out: Leaves = new Map()): Leaves {
+	if (!isRecord(value)) {
+		out.set(prefix, value);
+		return out;
+	}
+	for (const [key, v] of Object.entries(value)) leavesOf(v, prefix ? `${prefix}.${key}` : key, out);
+	return out;
+}
+function setLeaf(target: Record<string, unknown>, path: string, value: unknown): void {
+	const parts = path.split('.');
+	const last = parts.pop() ?? path;
+	let at = target;
+	for (const part of parts) {
+		if (!isRecord(at[part])) at[part] = {};
+		at = at[part] as Record<string, unknown>;
+	}
+	at[last] = value;
+}
+
+export interface SectionRebase<T> {
+	/** What the form shows next: the person's edits over the company as it is now. */
+	values: T;
+	/** The fields (dotted) the person changed from what the form loaded. */
+	edited: string[];
+	/** The fields someone else changed, that the person did not: now showing their value. */
+	changedElsewhere: string[];
+	/** The fields both changed: the person's value is kept, and they are told. */
+	bothChanged: string[];
+}
+
+/**
+ * A full-replace save met another admin's save (409): keep only what the person changed from what the form loaded,
+ * and take every other field from the company as it is now, so a second save cannot silently revert the other
+ * admin's fields. Fields compare by value, nested ones by their dotted path.
+ */
+export function rebaseSection<T extends object>(loaded: T, typed: T, current: T): SectionRebase<T> {
+	const base = leavesOf(loaded);
+	const mine = leavesOf(typed);
+	const now = leavesOf(current);
+	const values: Record<string, unknown> = {};
+	const out: Omit<SectionRebase<T>, 'values'> = {
+		edited: [],
+		changedElsewhere: [],
+		bothChanged: []
+	};
+	for (const [path, theirs] of now) {
+		const edited = mine.has(path) && mine.get(path) !== base.get(path);
+		const moved = theirs !== base.get(path);
+		setLeaf(values, path, edited ? mine.get(path) : theirs);
+		if (edited) out.edited.push(path);
+		if (moved && edited && mine.get(path) !== theirs) out.bothChanged.push(path);
+		else if (moved && !edited) out.changedElsewhere.push(path);
+	}
+	return { values: values as T, ...out };
 }

@@ -417,7 +417,7 @@
 			"email_already_taken": "That email address is already in use.",
 			"email_has_active_membership": "This email is active in another company. It must be deactivated there before it can be added here.",
 			"person_active_elsewhere": "This person is active in another company. They must be deactivated there before they can be reactivated here.",
-			"tenant_version_conflict": "Someone else saved these company settings after you opened them. Your changes are still here. Reload to see theirs, or save again to replace them.",
+			"tenant_version_conflict": "Someone else saved these company settings after you opened them. Their changes are now on the form and yours are kept; the fields that moved say so. Check them, then save again.",
 			"concurrency_conflict": "Someone else changed this at the same time. Reload the page and try again.",
 			"platform_tenant_undeletable": "The platform's own company can't be suspended.",
 			"permission_request_pending_exists": "You already have a pending request for this permission.",
@@ -947,6 +947,11 @@
 					"security": "Security settings saved.",
 					"preferences": "Preferences saved."
 				}
+			},
+			"conflict": {
+				"changedElsewhere": "Someone else changed this while you were editing. Their value is shown.",
+				"bothChanged": "Someone else changed this too. Your value is kept: check it before you save.",
+				"reload": "This form is out of date. Reload the page to see the latest values, then make your change again."
 			},
 			"rules": {
 				"defaults": "Showing the defaults: nothing has been saved yet.",

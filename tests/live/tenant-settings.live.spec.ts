@@ -1,0 +1,66 @@
+import { cleanup, expect, expectClean, liveName, signedInAsSuperAdmin, test } from './helpers.ts';
+import { hydrated } from './flows.ts';
+
+/**
+ * C5-1 against the real Go (RW4-M9): two admins save the same company section from the version they opened. Go
+ * refuses the second save (409 `tenant_version_conflict` with `current_version`); the form shows the first admin's
+ * field, keeps the second admin's edit, and the second save writes both: nothing the first admin saved is reverted.
+ * The two tabs are the Super Admin's own company (one session, two pages: two admins as far as the version goes).
+ * The section is restored at the end.
+ */
+signedInAsSuperAdmin(import.meta.filename);
+
+const PROFILE = '/settings/tenant/profile';
+
+test('two saves from the same version: the second is refused, merged, and saved without reverting the first', async ({
+	page,
+	diag
+}) => {
+	const legal = () => page.getByLabel(/legal name/i);
+	const display = () => page.getByLabel(/display name/i);
+	await page.goto(PROFILE);
+	await hydrated(page);
+	const original = { legal: await legal().inputValue(), display: await display().inputValue() };
+
+	// the second admin opens the same section, at the same version
+	const other = await page.context().newPage();
+	await other.goto(PROFILE);
+	await hydrated(other);
+
+	const theirLegal = liveName('legal');
+	const myDisplay = liveName('display');
+	try {
+		// admin A saves a new legal name
+		await legal().fill(theirLegal);
+		await page.getByRole('button', { name: 'Save changes' }).click();
+		await expect(page.getByText('Profile saved.')).toBeVisible();
+
+		// admin B, still at the old version, changes only the display name
+		await other.getByLabel(/display name/i).fill(myDisplay);
+		await other.getByRole('button', { name: 'Save changes' }).click();
+		await expect(other.getByText(/Someone else saved these company settings/i)).toBeVisible();
+		await expect(other.getByLabel(/legal name/i)).toHaveValue(theirLegal);
+		await expect(other.getByLabel(/display name/i)).toHaveValue(myDisplay);
+
+		// the second save is against the company as re-read
+		await other.getByRole('button', { name: 'Save changes' }).click();
+		await expect(other.getByText('Profile saved.')).toBeVisible();
+
+		// what Go kept: both changes, A's legal name not reverted
+		await page.reload();
+		await hydrated(page);
+		await expect(legal()).toHaveValue(theirLegal);
+		await expect(display()).toHaveValue(myDisplay);
+		expectClean(diag);
+	} finally {
+		await cleanup('the Super Admin company profile', async () => {
+			await page.goto(PROFILE);
+			await hydrated(page);
+			await legal().fill(original.legal);
+			await display().fill(original.display);
+			await page.getByRole('button', { name: 'Save changes' }).click();
+			await expect(page.getByText('Profile saved.')).toBeVisible();
+		});
+		await other.close();
+	}
+});
