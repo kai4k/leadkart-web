@@ -270,6 +270,21 @@ describe('FilterBar', () => {
 describe('filterAccept: what the URL may hold for a set of fields', () => {
 	const accept = filterAccept(FIELDS);
 
+	it('two bars sharing a key (an order status and a quotation status) accept the options of either (HP-11)', () => {
+		const shared = filterAccept([
+			{
+				key: 'status',
+				label: 'Status',
+				type: 'select',
+				options: [{ value: 'confirmed', label: 'C' }]
+			},
+			{ key: 'status', label: 'Status', type: 'select', options: [{ value: 'draft', label: 'D' }] }
+		]);
+		expect(shared.status!('confirmed')).toBe(true);
+		expect(shared.status!('draft')).toBe(true);
+		expect(shared.status!('bogus')).toBe(false);
+	});
+
 	it('a select or multi-select accepts its options only', () => {
 		expect(accept.stage!('new')).toBe(true);
 		expect(accept.stage!('bogus')).toBe(false);

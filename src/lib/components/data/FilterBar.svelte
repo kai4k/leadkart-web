@@ -28,15 +28,20 @@
 		fields: FilterBarField[]
 	): Record<string, (value: string) => boolean> {
 		const accept: Record<string, (value: string) => boolean> = {};
+		// two bars of one page may share a key (the orders and the quotations status): a value either takes is kept
+		const add = (key: string, test: (value: string) => boolean) => {
+			const before = accept[key];
+			accept[key] = before ? (value) => before(value) || test(value) : test;
+		};
 		for (const field of fields) {
 			if (field.type === 'date-range') {
-				accept[`${field.key}_from`] = isDateOnly;
-				accept[`${field.key}_to`] = isDateOnly;
+				add(`${field.key}_from`, isDateOnly);
+				add(`${field.key}_to`, isDateOnly);
 			} else if ((field.type === 'select' || field.type === 'multi-select') && field.options) {
 				const values = new Set(field.options.map((o) => o.value));
-				accept[field.key] = (value) => values.has(value);
+				add(field.key, (value) => values.has(value));
 			} else if (field.type === 'boolean') {
-				accept[field.key] = (value) => value === 'true';
+				add(field.key, (value) => value === 'true');
 			}
 		}
 		return accept;
