@@ -3,8 +3,24 @@ import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { FIT_SCREENS } from './helpers/screens';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
-import { stockProduct } from './helpers/stock-fixtures';
-import { crmLead } from './helpers/lead-fixtures';
+import {
+	fakeCreditNote,
+	fakeInvoice,
+	fakeLead,
+	fakeOrder,
+	fakeOrderLine,
+	fakePage,
+	fakePayment,
+	fakeProduct,
+	fakeQuotation,
+	type Overrides
+} from '../support/fake/playwright.ts';
+import type { z } from 'zod';
+import type {
+	OrderDto,
+	PaymentDto,
+	QuotationDto
+} from '../../src/lib/api/generated/openapi-zod.ts';
 
 /**
  * Orders and Quotations (/orders/{orders|quotations}/{id?}): Go's keyset lists, the order's state machine and its
@@ -31,45 +47,31 @@ const PERMS = [
 	'crm.leads.read'
 ];
 
-const item = {
-	product_id: U(50),
-	sku: 'AMX-500',
-	description: 'Amoxicillin 500 mg capsule, strip of 10',
-	quantity: 10,
-	unit_sale_paise: 12_500,
-	gst_rate_bps: 1200
-};
-const order = (n: number, state: string, over: Record<string, unknown> = {}) => ({
-	id: U(n),
-	tenant_id: TEST_TENANT_ID,
-	number_display: `SO-04${String(n).padStart(2, '0')}`,
-	approved_quotation_id: U(30 + n),
-	customer_lead_id: U(40),
-	customer_name: 'Gupta Pharma, Indore',
-	state,
-	items: [item],
-	subtotal_paise: 125_000,
-	tax_paise: 15_000,
-	grand_total_paise: 140_000,
-	created_at: '2026-11-24T10:00:00Z',
-	...over
-});
-const quotation = (n: number, state: string, over: Record<string, unknown> = {}) => ({
-	id: U(n),
-	tenant_id: TEST_TENANT_ID,
-	number_display: `QT-09${String(n).padStart(2, '0')}`,
-	customer_lead_id: U(40),
-	customer_name: 'Gupta Pharma, Indore',
-	state,
-	revision_number: 2,
-	items: [item],
-	subtotal_paise: 125_000,
-	tax_paise: 15_000,
-	grand_total_paise: 140_000,
-	created_at: '2026-11-24T10:00:00Z',
-	...over
-});
-const empty = { items: [], has_more: false };
+/**
+ * The one line every bill here carries: product 50, ten strips at ₹125 with 12% GST. So an order's money is
+ * ₹1,250 + ₹150 = ₹1,400 (the generator totals the lines), which the balance test below counts down from.
+ */
+const item = fakeOrderLine(
+	{ product_id: U(50), quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1200 },
+	{ seed: 'orders.spec: the one line' }
+);
+/** Order `n` of the signed-in company in `state`, with the one line; the rest is generated from Go's contract. */
+const order = (
+	n: number,
+	state: z.output<typeof OrderDto>['state'],
+	over: Overrides<typeof OrderDto> = {}
+) => fakeOrder({ id: U(n), tenant_id: TEST_TENANT_ID, state, items: [item], ...over });
+const quotation = (
+	n: number,
+	state: z.output<typeof QuotationDto>['state'],
+	over: Overrides<typeof QuotationDto> = {}
+) => fakeQuotation({ id: U(n), tenant_id: TEST_TENANT_ID, state, items: [item], ...over });
+/** Go's keyset page of exactly these rows. */
+const listOf = <T>(...rows: T[]) => fakePage((i) => rows[i] as T, rows.length);
+const empty = listOf();
+/** The invoice of order `orderId`: INV-2041, the one line (the generator totals it as the order does). */
+const invoice = (orderId: string) =>
+	fakeInvoice({ id: U(70), order_id: orderId, number_display: 'INV-2041', items: [item] });
 
 async function open(page: Page, path: string, permissions = PERMS) {
 	await signInAsTier(page, { tier: 'tenant-user', permissions });
@@ -86,7 +88,7 @@ test.describe('Orders: the list', () => {
 				method: 'GET',
 				path: '/api/v1/orders/orders',
 				status: 200,
-				body: { items: [order(1, 'confirmed'), order(2, 'packed')], has_more: false }
+				body: listOf(order(1, 'confirmed'), order(2, 'packed'))
 			},
 			{
 				method: 'GET',
@@ -167,7 +169,7 @@ test.describe('Orders: one order', () => {
 				method: 'GET',
 				path: '/api/v1/orders/orders',
 				status: 200,
-				body: { items: [order(1, 'confirmed')], has_more: false }
+				body: listOf(order(1, 'confirmed'))
 			},
 			{
 				method: 'GET',
@@ -192,7 +194,7 @@ test.describe('Orders: one order', () => {
 				method: 'POST',
 				path: `/api/v1/orders/orders/${U(1)}/pack`,
 				status: 200,
-				body: order(1, 'packed', { packed_at: '2026-11-25T10:00:00Z' })
+				body: order(1, 'packed')
 			}
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
@@ -285,16 +287,7 @@ test.describe('Orders: one order', () => {
 				method: 'GET',
 				path: `/api/v1/orders/orders/${U(1)}/invoice`,
 				status: 200,
-				body: {
-					id: U(70),
-					order_id: U(1),
-					number_display: 'INV-2041',
-					items: [item],
-					subtotal_paise: 125_000,
-					tax_paise: 15_000,
-					grand_total_paise: 140_000,
-					issued_at: '2026-11-25T10:00:00Z'
-				}
+				body: invoice(U(1))
 			}
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
@@ -318,7 +311,7 @@ test.describe('Quotations', () => {
 				method: 'GET',
 				path: '/api/v1/orders/quotations',
 				status: 200,
-				body: { items: [quotation(1, 'draft')], has_more: false }
+				body: listOf(quotation(1, 'draft'))
 			},
 			{
 				method: 'GET',
@@ -389,16 +382,16 @@ test.describe('Quotations', () => {
 
 /** An order open beside its list, with what was received and what was credited. */
 async function serveOrder(
-	o: Record<string, unknown>,
+	o: z.output<typeof OrderDto>,
 	extra: { payments?: unknown[]; credit_notes?: unknown[] } = {}
 ) {
-	const id = o.id as string;
+	const id = o.id;
 	await registerMocks([
 		{
 			method: 'GET',
 			path: '/api/v1/orders/orders',
 			status: 200,
-			body: { items: [o], has_more: false }
+			body: listOf(o)
 		},
 		{ method: 'GET', path: `/api/v1/orders/orders/${id}`, status: 200, body: o },
 		{
@@ -411,16 +404,7 @@ async function serveOrder(
 			method: 'GET',
 			path: `/api/v1/orders/orders/${id}/invoice`,
 			status: 200,
-			body: {
-				id: U(70),
-				order_id: id,
-				number_display: 'INV-2041',
-				items: [item],
-				subtotal_paise: 125_000,
-				tax_paise: 15_000,
-				grand_total_paise: 140_000,
-				issued_at: '2026-11-25T10:00:00Z'
-			}
+			body: invoice(id)
 		},
 		{
 			method: 'GET',
@@ -430,23 +414,12 @@ async function serveOrder(
 		}
 	]);
 }
-const payment = (kind: string, amount: number) => ({
-	id: U(80),
-	order_id: U(1),
-	kind,
-	method: 'upi',
-	amount_paise: amount,
-	received_at: '2026-11-25T10:00:00Z'
-});
-const creditNote = (amount: number) => ({
-	id: U(81),
-	order_id: U(1),
-	invoice_id: U(70),
-	number_display: 'CN-0007',
-	reason: 'Two strips returned',
-	amount_paise: amount,
-	issued_at: '2026-11-26T10:00:00Z'
-});
+/** What order 1 received: its kind and amount are what the balance counts. */
+const payment = (kind: z.output<typeof PaymentDto>['kind'], amount: number) =>
+	fakePayment({ id: U(80), order_id: U(1), kind, amount_paise: amount });
+/** A credit note against order 1's invoice, for `amount`. */
+const creditNote = (amount: number) =>
+	fakeCreditNote({ id: U(81), order_id: U(1), invoice_id: U(70), amount_paise: amount });
 const sentTo = async (suffix: string) =>
 	JSON.parse(
 		(await listMockCalls()).find((c) => c.method === 'POST' && c.path.endsWith(suffix))!.body
@@ -489,7 +462,7 @@ test.describe('Orders: the money writes', () => {
 				method: 'POST',
 				path: `/api/v1/orders/orders/${U(1)}/confirm`,
 				status: 200,
-				body: order(1, 'confirmed', { confirmed_at: '2026-11-25T11:00:00Z' })
+				body: order(1, 'confirmed')
 			}
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
@@ -597,13 +570,20 @@ test.describe('Orders: the money writes', () => {
 test.describe('Quotations: the one create action, and a revision', () => {
 	test.beforeEach(async () => resetMock());
 
-	const lead = crmLead({
+	/** The customer the quotation names: an open lead of the company, picked by its name. */
+	const lead = fakeLead({
 		id: U(40),
+		tenant_id: TEST_TENANT_ID,
 		stage: 'contacted',
-		contact_name: 'Gupta Pharma',
-		city: 'Indore',
-		has_drug_licence: true,
-		has_gst: true
+		contact_name: 'Gupta Pharma'
+	});
+	/** The product it adds: its rate and GST are what the quotation sends. */
+	const product = fakeProduct({
+		id: U(50),
+		tenant_id: TEST_TENANT_ID,
+		name: 'Amoxil 500',
+		default_sale_rate_paise: 4500,
+		gst_rate_bps: 1200
 	});
 
 	test('a new quotation names a lead and a product, and Go answers its id, which opens', async ({
@@ -615,13 +595,13 @@ test.describe('Quotations: the one create action, and a revision', () => {
 				method: 'GET',
 				path: '/api/v1/crm/leads',
 				status: 200,
-				body: { items: [lead], has_more: false }
+				body: listOf(lead)
 			},
 			{
 				method: 'GET',
 				path: '/api/v1/inventory/products',
 				status: 200,
-				body: { items: [stockProduct(1, { id: U(50), name: 'Amoxil 500' })], has_more: false }
+				body: listOf(product)
 			},
 			{
 				method: 'POST',
@@ -662,7 +642,7 @@ test.describe('Quotations: the one create action, and a revision', () => {
 				method: 'GET',
 				path: '/api/v1/orders/quotations',
 				status: 200,
-				body: { items: [quotation(1, 'draft')], has_more: false }
+				body: listOf(quotation(1, 'draft'))
 			},
 			{
 				method: 'GET',
@@ -698,10 +678,7 @@ test.describe('Orders: fit', () => {
 					method: 'GET',
 					path: '/api/v1/orders/orders',
 					status: 200,
-					body: {
-						items: Array.from({ length: 30 }, (_, i) => order(i + 1, 'confirmed')),
-						has_more: false
-					}
+					body: fakePage((i) => order(i + 1, 'confirmed'), 30)
 				},
 				{
 					method: 'GET',

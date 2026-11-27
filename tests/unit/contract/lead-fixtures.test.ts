@@ -26,13 +26,17 @@ describe('the lead fixture', () => {
 				return statSync(p).isDirectory() ? walk(p) : /\.ts$/.test(p) ? [p] : [];
 			});
 		const specs = ['tests/e2e', 'tests/a11y', 'tests/visual', 'tests/live'].flatMap(walk);
-		// a lead literal: one object with Go's lead fields and its tenant (the factory fills the tenant, so an override
-		// passed to `crmLead` never names it; a request body has no tenant either)
+		// a lead literal: one object with Go's lead fields and its tenant (a request body has no tenant). The overrides
+		// passed to a factory (`fakeLead({ ... })`, `crmLead({ ... })`) are not a literal: the factory makes the lead.
 		const literals = specs.filter((f) => {
 			if (f.replaceAll('\\', '/').endsWith('helpers/lead-fixtures.ts')) return false;
+			const src = readFileSync(f, 'utf8');
 			// an object literal, one level of nesting allowed (an old lead carried an `address: { ... }`)
-			return [...readFileSync(f, 'utf8').matchAll(/\{(?:[^{}]|\{[^{}]*\})*\}/g)].some(
-				([block]) => /\bcontact_name:/.test(block) && /\btenant_id:/.test(block)
+			return [...src.matchAll(/\{(?:[^{}]|\{[^{}]*\})*\}/g)].some(
+				({ 0: block, index }) =>
+					!/\b(fakeLead|crmLead)\(\s*$/.test(src.slice(0, index)) &&
+					/\bcontact_name:/.test(block) &&
+					/\btenant_id:/.test(block)
 			);
 		});
 		expect(literals).toEqual([]);

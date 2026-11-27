@@ -3,7 +3,14 @@ import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
-import { crmLead, type CrmLeadFixture } from './helpers/lead-fixtures';
+import {
+	fakeLead,
+	fakePage,
+	fakeReminder,
+	fakeWorkItem,
+	type Overrides
+} from '../support/fake/playwright.ts';
+import type { CrmLeadDto, ReminderDto } from '../../src/lib/api/generated/openapi-zod.ts';
 
 /**
  * Leads (/leads/{view}/{id?}): one AppFrame of section nav, list and lead. Every fixture is a Go contract answer
@@ -20,22 +27,21 @@ import { crmLead, type CrmLeadFixture } from './helpers/lead-fixtures';
 const U = (n: number) => `00000000-0000-4000-8000-0000000005${String(n).padStart(2, '0')}`;
 const MANAGE = ['crm.leads.read', 'crm.leads.manage', 'crm.leads.assign'];
 
-const lead = (n: number, over: Partial<CrmLeadFixture> = {}) =>
-	crmLead({
+/**
+ * Lead `n` of the signed-in company, held by the signed-in member (named "Neha Verma" by `names`): the stage the
+ * stones start from and the name the list shows are set here; the rest of the lead is generated from Go's contract.
+ */
+const lead = (n: number, over: Overrides<typeof CrmLeadDto> = {}) =>
+	fakeLead({
 		id: U(n),
+		tenant_id: TEST_TENANT_ID,
 		stage: 'contacted',
 		contact_name: `${['Mahesh Agarwal', 'Sunita Jain', 'Rakesh Gupta'][n % 3]} ${n}`,
-		phone_e164: `+9198765432${String(10 + n).padStart(2, '0')}`,
-		city: 'Indore',
-		state: 'Madhya Pradesh',
-		pincode: '452001',
-		business_type: 'PCD',
-		medicine_system: 'Allopathic',
-		has_drug_licence: true,
-		has_gst: true,
 		assignee_membership_id: TEST_MEMBERSHIP_ID,
 		...over
 	});
+/** A page of leads 1..n, as Go's keyset list answers it. */
+const leads = (n: number) => fakePage((i) => lead(i + 1), n);
 
 const names = {
 	method: 'GET' as const,
@@ -62,7 +68,7 @@ test.describe('Leads: the list', () => {
 				method: 'GET',
 				path: '/api/v1/crm/leads',
 				status: 200,
-				body: { items: [lead(1), lead(2)], has_more: false }
+				body: leads(2)
 			},
 			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
 			// the open lead's first tab, its calls
@@ -136,7 +142,7 @@ test.describe('Leads: one lead', () => {
 				method: 'GET',
 				path: '/api/v1/crm/leads',
 				status: 200,
-				body: { items: [lead(1)], has_more: false }
+				body: leads(1)
 			},
 			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
 			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}/calls`, status: 200, body: empty },
@@ -211,19 +217,22 @@ test.describe('Leads: one lead', () => {
 	});
 });
 
-/** A reminder on lead 1, as Go's `ReminderDto`. */
-const reminder = (n: number, over: Record<string, unknown> = {}) => ({
-	id: U(n),
-	tenant_id: TEST_TENANT_ID,
-	lead_id: U(1),
-	assigned_to_membership_id: TEST_MEMBERSHIP_ID,
-	type: 'manual',
-	state: 'pending',
-	due_at: '2099-01-10T04:30:00Z',
-	notes: `Reminder ${n}`,
-	created_at: '2026-11-20T10:00:00Z',
-	...over
-});
+/**
+ * A manual reminder on lead 1 for the signed-in member, named by its notes. Due in 2099: the app reads the real
+ * clock, the generator a fixed one, so a reminder that must not be overdue says so itself.
+ */
+const reminder = (n: number, over: Overrides<typeof ReminderDto> = {}) =>
+	fakeReminder({
+		id: U(n),
+		tenant_id: TEST_TENANT_ID,
+		lead_id: U(1),
+		assigned_to_membership_id: TEST_MEMBERSHIP_ID,
+		type: 'manual',
+		state: 'pending',
+		due_at: '2099-01-10T04:30:00Z',
+		notes: `Reminder ${n}`,
+		...over
+	});
 const OTHER = U(61);
 const search = {
 	method: 'GET' as const,
@@ -250,7 +259,7 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 				method: 'GET',
 				path: '/api/v1/crm/leads',
 				status: 200,
-				body: { items: [lead(1)], has_more: false }
+				body: leads(1)
 			},
 			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
 			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}/calls`, status: 200, body: empty },
@@ -368,7 +377,7 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 				method: 'POST',
 				path: `/api/v1/crm/leads/${U(1)}/convert`,
 				status: 200,
-				body: lead(1, { stage: 'converted', converted_at: '2026-11-27T10:00:00Z' })
+				body: lead(1, { stage: 'converted' })
 			}
 		]);
 		await open(page, `/leads/all/${U(1)}`);
@@ -385,16 +394,13 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 					method: 'GET',
 					path: '/api/v1/crm/reminders',
 					status: 200,
-					body: { items: [reminder(40)], has_more: false }
+					body: fakePage(() => reminder(40), 1)
 				},
 				{
 					method: 'GET',
 					path: `/api/v1/crm/leads/${U(1)}/closed-reminders`,
 					status: 200,
-					body: {
-						items: [reminder(41, { state: 'sent', sent_at: '2026-11-25T05:00:00Z' })],
-						has_more: false
-					}
+					body: fakePage(() => reminder(41, { state: 'sent' }), 1)
 				},
 				{
 					method: 'GET',
@@ -484,25 +490,20 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 				method: 'GET',
 				path: '/api/v1/tasks/work-items',
 				status: 200,
-				body: {
-					items: [
-						{
+				body: fakePage(
+					() =>
+						fakeWorkItem({
 							id: U(70),
 							tenant_id: TEST_TENANT_ID,
-							type: 'follow_up',
-							priority: 'medium',
 							state: 'in_progress',
 							title: 'Send the price list',
 							assigned_to_membership_id: TEST_MEMBERSHIP_ID,
-							assigned_by_membership_id: TEST_MEMBERSHIP_ID,
+							// the app reads the real clock: an open task due in 2099 is never overdue
 							due_at: '2099-01-10T04:30:00Z',
-							lead_id: U(1),
-							created_at: '2026-11-20T10:00:00Z',
-							created_by_membership_id: TEST_MEMBERSHIP_ID
-						}
-					],
-					has_more: false
-				}
+							lead_id: U(1)
+						}),
+					1
+				)
 			}
 		]);
 		await open(page, `/leads/all/${U(1)}`, [...MANAGE, 'tasks.work_items.read']);
@@ -553,7 +554,7 @@ test.describe('Leads: fit', () => {
 					method: 'GET',
 					path: '/api/v1/crm/leads',
 					status: 200,
-					body: { items: Array.from({ length: 30 }, (_, i) => lead(i + 1)), has_more: false }
+					body: leads(30)
 				},
 				{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
 				{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}/calls`, status: 200, body: empty },
