@@ -4,5 +4,4 @@
  * everything else is reached through the gateway files.
  */
 export { listProducts } from './api';
-export { STOCK_VIEWS, type StockView } from './view-models';
 export { default as StockApp } from './components/StockApp.svelte';

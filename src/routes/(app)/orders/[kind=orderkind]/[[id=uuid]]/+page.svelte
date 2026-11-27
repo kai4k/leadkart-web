@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { page } from '$app/state';
 	import { OrdersApp } from '#lib/features/orders/index.ts';
+	import type { PageProps } from './$types';
+
+	let { params }: PageProps = $props();
 </script>
 
-<OrdersApp kind={page.params.kind === 'quotations' ? 'quotations' : 'orders'} id={page.params.id} />
+<OrdersApp kind={params.kind} id={params.id} />
