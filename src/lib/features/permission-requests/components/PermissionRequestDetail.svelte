@@ -12,6 +12,7 @@
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { session } from '#lib/features/auth/index.ts';
+	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
 	import {
 		approvePermissionRequestMutation,
@@ -30,6 +31,7 @@
 		canDecide,
 		daysOrIndefinite,
 		decisionControls,
+		permissionLabel,
 		permissionRequestState
 	} from '../view-models';
 
@@ -64,8 +66,26 @@
 		}
 	}
 
+	// who asked: a request someone else submitted is the approver's to weigh, so it names them (the caller's own does not)
+	const names = memberNamesQuery(
+		() =>
+			query.data && query.data.requester_membership_id !== callerMembershipId
+				? [query.data.requester_membership_id]
+				: [],
+		() => query.data !== undefined
+	);
+
 	function facts(req: PermissionRequestDto) {
+		const theirs = req.requester_membership_id !== callerMembershipId;
 		return [
+			...(theirs
+				? [
+						{
+							label: 'Requested by',
+							value: attributionName(names.data ?? new Map(), req.requester_membership_id)
+						}
+					]
+				: []),
 			{ label: 'Permission', value: req.permission, mono: true },
 			{ label: 'Duration', value: daysOrIndefinite(req.duration_days) },
 			{ label: 'Reason', value: req.reason, span: 2 as const, multiline: true },
@@ -101,7 +121,7 @@
 			<div class="flex flex-1 flex-col gap-4 p-4">
 				<header class="flex items-start gap-3">
 					<div class="min-w-0 flex-1">
-						<h2 class="h5 truncate font-mono">{req.permission}</h2>
+						<h2 class="h5 truncate">{permissionLabel(req.permission)}</h2>
 						<p class="text-muted-foreground text-meta">
 							Asked for {daysOrIndefinite(req.duration_days)}
 						</p>
@@ -132,7 +152,9 @@
 			bind:open={approveDialog.open}
 			onOpenChange={approveDialog.onOpenChange}
 			title="Approve this request"
-			description="It grants {req.permission} for {daysOrIndefinite(req.duration_days)}."
+			description="It grants {permissionLabel(
+				req.permission
+			)} ({req.permission}) for {daysOrIndefinite(req.duration_days)}."
 			submitLabel="Approve"
 			schema={approvePermissionRequestSchema}
 			initial={() => ({ decision_reason: '' })}

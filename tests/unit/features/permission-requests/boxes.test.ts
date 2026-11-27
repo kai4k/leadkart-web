@@ -31,19 +31,20 @@ describe('the boxes', () => {
 
 describe('a request as a list row', () => {
 	it('names the permission, the reason, how long it is for, and its state', () => {
-		expect(permissionRequestRow(request())).toEqual({
+		expect(permissionRequestRow(request({ permission: 'crm.leads.read_all' }))).toEqual({
 			id: '00000000-0000-4000-8000-000000000001',
-			permission: 'crm.leads.reassign',
-			reason: 'Cover the Indore leads while Ravi is on leave',
-			duration: '30 days',
+			title: 'View every lead in the tenant',
+			permission: 'crm.leads.read_all',
+			sub: 'Cover the Indore leads while Ravi is on leave',
+			meta: '30 days',
 			stateLabel: 'Pending',
 			stateVariant: 'warning'
 		});
 	});
 
 	it('a request with no end says so, a one day request says one day', () => {
-		expect(permissionRequestRow(request({ duration_days: 0 })).duration).toBe('Indefinite');
-		expect(permissionRequestRow(request({ duration_days: 1 })).duration).toBe('1 day');
+		expect(permissionRequestRow(request({ duration_days: 0 })).meta).toBe('Indefinite');
+		expect(permissionRequestRow(request({ duration_days: 1 })).meta).toBe('1 day');
 	});
 
 	it('a decided request carries its state', () => {

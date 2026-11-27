@@ -1,6 +1,7 @@
 /**
- * Gateway for permission-elevation requests (ADR 0055). Go answers
- * approve / deny / cancel with 204 and create with 201 + ids.
+ * Gateway for permission-elevation requests (ADR 0055). Approve, deny and cancel answer the request
+ * as GET returns it (200), or 204 (`null`) when the caller may not read it (ADR 0074); create answers
+ * 201 with the request or its id, or 204.
  */
 import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';

@@ -16,18 +16,40 @@
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
-	import { permissionRequestsList } from '../queries';
+	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
+	import { permissionRequestDetailQuery, permissionRequestsList } from '../queries';
 	import {
 		PERMISSION_REQUEST_BOXES,
 		permissionRequestRow,
 		type PermissionRequestBox
 	} from '../view-models';
-	import CreatePermissionRequestDrawer from './CreatePermissionRequestDrawer.svelte';
+	import CreatePermissionRequestSheet from './CreatePermissionRequestSheet.svelte';
 	import PermissionRequestDetail from './PermissionRequestDetail.svelte';
 
 	let { box, id }: { box: PermissionRequestBox; id?: string } = $props();
 
 	const requests = permissionRequestsList(() => PERMISSION_REQUEST_BOXES[box].role);
+	// who asked, for the approver's box: one names read for the page (a member who left still resolves)
+	const names = memberNamesQuery(
+		() => (box === 'queue' ? requests.items.map((r) => r.requester_membership_id) : []),
+		() => box === 'queue'
+	);
+	const requesterOf = (membershipId: string) =>
+		box === 'queue' ? attributionName(names.data ?? new Map(), membershipId) : undefined;
+
+	// A link to one request opens in "My requests" (the route cannot know whose it is). The open request's own read
+	// (the detail's, the same cache entry) says: someone else's request is the approver's, so it moves to that box.
+	const open = permissionRequestDetailQuery(() => id ?? '');
+	const me = $derived(session.principal?.membershipId);
+	$effect(() => {
+		const req = open.data;
+		if (box !== 'mine' || !id || !req || !me || req.requester_membership_id === me) return;
+		// not-a-guard: the request is someone else's, so it belongs in the approver's box
+		void goto(
+			resolve('/(app)/permission-requests/[box=requestbox]/[[id=uuid]]', { box: 'queue', id }),
+			{ replaceState: true }
+		);
+	});
 	const create = createDialogState();
 	// Go: submitting needs identity.meta.request_permission_elevation.
 	const maySubmit = $derived(session.canAny(...ACTION.requestSubmit));
@@ -79,11 +101,11 @@
 					{/if}
 				{/snippet}
 				{#snippet row(request)}
-					{@const r = permissionRequestRow(request)}
+					{@const r = permissionRequestRow(request, requesterOf(request.requester_membership_id))}
 					<ListRow href={openPath(r.id)} current={r.id === id}>
-						{#snippet title()}<span class="font-mono">{r.permission}</span>{/snippet}
-						{#snippet sub()}{r.reason}{/snippet}
-						{#snippet meta()}{r.duration}{/snippet}
+						{#snippet title()}{r.title}{/snippet}
+						{#snippet sub()}{r.sub}{/snippet}
+						{#snippet meta()}{r.meta}{/snippet}
 						{#snippet amount()}<Badge variant={r.stateVariant} size="sm">{r.stateLabel}</Badge
 							>{/snippet}
 					</ListRow>
@@ -105,7 +127,7 @@
 	</AppFrame>
 </div>
 
-<CreatePermissionRequestDrawer
+<CreatePermissionRequestSheet
 	bind:open={create.open}
 	onOpenChange={create.onOpenChange}
 	onCreated={(requestId) =>

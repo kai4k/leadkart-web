@@ -3,13 +3,16 @@
  * each box asks Go for its own role, the empty boxes say what they are, and "Request permission" is offered only to a
  * caller who may submit.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 const h = vi.hoisted(() => ({
 	asked: [] as string[],
 	requests: [] as unknown[],
-	maySubmit: true
+	maySubmit: true,
+	open: undefined as unknown,
+	namesAsked: [] as string[][],
+	goto: undefined as unknown as Mock
 }));
 
 vi.mock('$app/state', async () => {
@@ -27,11 +30,28 @@ vi.mock('$app/paths', () => ({
 			})
 			.replace(/\/+$/, '')
 }));
-vi.mock('$app/navigation', async (importOriginal) => ({
-	...(await importOriginal<Record<string, unknown>>()),
-	goto: vi.fn(() => Promise.resolve())
+vi.mock('$app/navigation', async (importOriginal) => {
+	h.goto = vi.fn(() => Promise.resolve());
+	return { ...(await importOriginal<Record<string, unknown>>()), goto: h.goto };
+});
+vi.mock('#lib/features/users/index.ts', () => ({
+	memberNamesQuery: (getIds: () => string[]) => {
+		h.namesAsked.push(getIds());
+		return {
+			data: new Map([
+				['00000000-0000-4000-8000-000000000005', { display_name: 'Ravi Kumar', is_active: true }]
+			])
+		};
+	},
+	attributionName: (names: Map<string, { display_name: string }>, id: string) =>
+		names.get(id)?.display_name ?? 'Unknown member'
 }));
 vi.mock('#lib/features/permission-requests/queries.ts', () => ({
+	permissionRequestDetailQuery: () => ({
+		get data() {
+			return h.open;
+		}
+	}),
 	permissionRequestsList: (getRole: () => string) => {
 		// the role the app asks Go for, read once as the list is made
 		h.asked.push(getRole());
@@ -54,7 +74,14 @@ vi.mock('#lib/features/permission-requests/queries.ts', () => ({
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
 	const { ACTION } = await import('#lib/features/auth/permissions.ts');
-	return { ACTION, session: { canAny: () => h.maySubmit, can: () => h.maySubmit } };
+	return {
+		ACTION,
+		session: {
+			canAny: () => h.maySubmit,
+			can: () => h.maySubmit,
+			principal: { membershipId: '00000000-0000-4000-8000-000000000777' }
+		}
+	};
 });
 vi.mock(
 	'#lib/features/permission-requests/components/PermissionRequestDetail.svelte',
@@ -63,7 +90,7 @@ vi.mock(
 	})
 );
 vi.mock(
-	'#lib/features/permission-requests/components/CreatePermissionRequestDrawer.svelte',
+	'#lib/features/permission-requests/components/CreatePermissionRequestSheet.svelte',
 	async () => ({ default: (await import('../stubs/Empty.svelte')).default })
 );
 
@@ -88,6 +115,9 @@ beforeEach(() => {
 	h.asked = [];
 	h.requests = [];
 	h.maySubmit = true;
+	h.open = undefined;
+	h.namesAsked = [];
+	h.goto?.mockClear();
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -138,6 +168,38 @@ describe('the list', () => {
 		unmount(component!);
 		open({ box: 'mine' });
 		expect(target.textContent).toContain('No requests yet');
+	});
+});
+
+describe('who asked (RW2-I11)', () => {
+	it('the approver box names the requester on each row, from one names read for the page', () => {
+		h.requests = [request];
+		open({ box: 'queue' });
+		const link = target.querySelector('[data-testid="permission-requests-list"] a')!;
+		expect(link.textContent).toContain('Ravi Kumar');
+		expect(h.namesAsked.at(-1)).toEqual([request.requester_membership_id]);
+	});
+
+	it("the caller's own box asks for no names", () => {
+		h.requests = [request];
+		open({ box: 'mine' });
+		expect(h.namesAsked.every((ids) => ids.length === 0)).toBe(true);
+	});
+});
+
+describe('a link to a request (RW2-M20)', () => {
+	it("someone else's request opened in My requests moves to the approver's box", () => {
+		h.open = request;
+		open({ box: 'mine', id: REQUEST_ID });
+		expect(h.goto).toHaveBeenCalledWith(`/permission-requests/queue/${REQUEST_ID}`, {
+			replaceState: true
+		});
+	});
+
+	it("the caller's own request stays in My requests", () => {
+		h.open = { ...request, requester_membership_id: '00000000-0000-4000-8000-000000000777' };
+		open({ box: 'mine', id: REQUEST_ID });
+		expect(h.goto).not.toHaveBeenCalled();
 	});
 });
 

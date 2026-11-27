@@ -5,7 +5,13 @@
  *   role=requester (default) — the caller's own history
  *   role=approver           — the caller's approval queue
  */
-import { createQuery } from '@tanstack/svelte-query';
+import {
+	createQuery,
+	useQueryClient,
+	type InfiniteData,
+	type QueryClient
+} from '@tanstack/svelte-query';
+import type { Page } from '#lib/api/pagination.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -56,16 +62,32 @@ export function permissionRequestDetailQuery(getId: () => string) {
 /**
  * The request as the approver queue lists it (null = not listed: no say over it). Only fetched once
  * the detail says it is a pending request someone else submitted; this is where `can_approve` lives.
+ * A request opened from the "Awaiting my decision" box is already on a loaded page of that list, so
+ * it is taken from there; only a request opened another way (a notification link) scans the queue.
  */
 export function permissionRequestQueueItemQuery(getId: () => string, getEnabled: () => boolean) {
+	const qc = useQueryClient();
 	return createQuery(() => {
 		const id = getId();
 		return {
 			queryKey: permissionRequestsKeys.queueItem(id),
-			queryFn: ({ signal }) => api.findInApproverQueue(id, signal),
+			queryFn: ({ signal }: { signal: AbortSignal }) =>
+				Promise.resolve(loadedInQueue(qc, id) ?? api.findInApproverQueue(id, signal)),
 			enabled: Boolean(id) && getEnabled()
 		};
 	});
+}
+
+/** The request on a page of the approver queue already in the cache, if any. */
+function loadedInQueue(qc: QueryClient, id: string): PermissionRequestDto | undefined {
+	const queue = qc.getQueryData<InfiniteData<Page<PermissionRequestDto>>>(
+		permissionRequestsKeys.list('approver')
+	);
+	for (const page of queue?.pages ?? []) {
+		const hit = page.items.find((r) => r.id === id);
+		if (hit) return hit;
+	}
+	return undefined;
 }
 
 export function createPermissionRequestMutation() {

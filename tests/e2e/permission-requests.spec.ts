@@ -124,8 +124,9 @@ test.describe('Permission requests — requester flow', () => {
 		await page.goto('/permission-requests');
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await expect(page.getByText('identity.users.create')).toBeVisible();
-		await page.getByText('identity.users.create').click();
+		// a row names the permission by what it allows (RW2-M20), not by its key
+		await expect(page.getByText('Invite new members')).toBeVisible();
+		await page.getByText('Invite new members').click();
 		await page.waitForURL(new RegExp(`/permission-requests/mine/${r.id}$`));
 		await expect(page.getByTestId('permission-request-detail')).toBeVisible();
 	});
@@ -192,6 +193,13 @@ test.describe('Permission requests — requester flow', () => {
 test.describe('Permission requests — approver flow', () => {
 	test.beforeEach(async () => {
 		await resetMock();
+		// who asked: one names read for the queue page, and one for an open request (RW2-I11)
+		await registerMock({
+			method: 'GET',
+			path: '/api/v1/users/names',
+			status: 200,
+			body: { names: [{ id: ANOTHER_MEMBERSHIP, display_name: 'Ravi Kumar', is_active: true }] }
+		});
 	});
 
 	test('switching to approver tab fetches the approval queue', async ({ page }) => {
@@ -212,7 +220,31 @@ test.describe('Permission requests — approver flow', () => {
 		await page.goto('/permission-requests/queue');
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await expect(page.getByText('identity.users.create')).toBeVisible();
+		const row = page.getByTestId('permission-requests-list').getByRole('link').first();
+		await expect(row).toContainText('Invite new members');
+		// the approver sees who asked (RW2-I11)
+		await expect(row).toContainText('Ravi Kumar');
+	});
+
+	test("a link to someone else's request opens it in the approver's box, naming who asked", async ({
+		page
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
+		const req = makeRequest({ requester_membership_id: ANOTHER_MEMBERSHIP, id: REQUEST_ID_ALT });
+		await registerMocks([
+			{ method: 'GET', path: `/api/v1/permission-requests/${req.id}`, status: 200, body: req },
+			{
+				method: 'GET',
+				path: '/api/v1/permission-requests',
+				status: 200,
+				body: { requests: [{ ...req, can_approve: true }], has_more: false }
+			}
+		]);
+		await page.goto(`/permission-requests/${req.id}`);
+		await expect(page).toHaveURL(new RegExp(`/permission-requests/queue/${req.id}$`));
+		const detail = page.getByTestId('permission-request-detail');
+		await expect(detail.getByText('Requested by')).toBeVisible();
+		await expect(detail.getByText('Ravi Kumar')).toBeVisible();
 	});
 
 	test('detail page surfaces Approve and Deny actions for the approver', async ({ page }) => {
