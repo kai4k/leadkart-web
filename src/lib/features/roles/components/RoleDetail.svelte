@@ -132,6 +132,10 @@
 	const holds = (permission: string): boolean =>
 		(session.capabilities?.effective_permissions.includes(permission) ?? false) ||
 		(session.inTenantContext && !PLATFORM_RESERVED.has(permission));
+	// the role is LeadKart's own company's (not a company the operator is inside): its platform names reach everything
+	const platformCompanyRole = $derived(
+		session.capabilities?.is_platform === true && !session.inCompanyScope
+	);
 	// Go lets a platform-managed name go from a COMPANY's role (a removal is outside the ceiling there): one a company
 	// role still carries can be unticked, though never added again. LeadKart's own tenant keeps the ceiling.
 	const removableManaged = (name: string): boolean =>
@@ -293,7 +297,10 @@
 								>
 							</Card.Header>
 							<Card.Content>
-								<ScopeSummary permissions={canUpdate ? perms.value : role.permissions} />
+								<ScopeSummary
+									permissions={canUpdate ? perms.value : role.permissions}
+									platformCompany={platformCompanyRole}
+								/>
 							</Card.Content>
 						</Card.Root>
 					</div>

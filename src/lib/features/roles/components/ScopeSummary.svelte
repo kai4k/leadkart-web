@@ -6,7 +6,6 @@
 	 * names. A role of LeadKart's own company reaches everything by `platform.tenants.view`, as Go's lead scope says.
 	 */
 	import { Badge, type BadgeVariant } from '#lib/components/ui/index.ts';
-	import { session } from '#lib/features/auth/index.ts';
 	import {
 		SCOPE_TIER_LABEL,
 		scopeSummary,
@@ -14,12 +13,14 @@
 		type ScopeReach
 	} from '../scope-tiers';
 
-	let { permissions }: { permissions: readonly string[] } = $props();
+	type Props = {
+		permissions: readonly string[];
+		/** The role is LeadKart's own company's (not a company the operator is inside). */
+		platformCompany?: boolean;
+	};
+	let { permissions, platformCompany = false }: Props = $props();
 
-	// the role is LeadKart's own company's (not a company the operator is inside)
-	const ctx = $derived({
-		platformCompany: session.capabilities?.is_platform === true && !session.inCompanyScope
-	});
+	const ctx = $derived({ platformCompany });
 	const rows = $derived(scopeSummary(permissions, ctx));
 	const unassigned = $derived(seesUnassignedLeads(permissions, ctx));
 	/** The wider the reach, the stronger the chip; no access is the quietest. */

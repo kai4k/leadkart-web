@@ -35,6 +35,22 @@ describe('ScopeSummary', () => {
 	it('is a list a screen reader can walk, named for what it is', () => {
 		render([]);
 		expect(document.querySelector('ul[aria-label="Records this role reaches"]')).toBeTruthy();
-		expect(document.querySelectorAll('li')).toHaveLength(4);
+		// four families and the unassigned lead pool
+		expect(document.querySelectorAll('li')).toHaveLength(5);
+	});
+	it('says whether the holders see the unassigned leads (RW3-M9)', () => {
+		render(['crm.leads.read']);
+		expect(line('Unassigned leads')).toContain('No');
+		unmount(component!);
+		render(['crm.leads.read', 'crm.leads.read_unassigned']);
+		expect(line('Unassigned leads')).toContain('Yes');
+	});
+	it('a LeadKart platform role holding platform.tenants.view reaches the whole company', () => {
+		component = mount(ScopeSummary, {
+			target: document.body,
+			props: { permissions: ['platform.tenants.view'], platformCompany: true }
+		});
+		flushSync();
+		expect(line('Leads')).toContain('Whole company');
 	});
 });
