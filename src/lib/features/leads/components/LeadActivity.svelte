@@ -2,14 +2,18 @@
 	/**
 	 * The tabs under a lead: calls, reminders (pending, then closed), tasks and who has held the lead. Each list is
 	 * asked for only while its tab is open, and everyone a tab names is resolved in ONE `GET /users/names` call.
+	 * Every list is a `PagedList` / `PagedTimeline`, so each has its loading, failed and empty states. The Tasks tab
+	 * is offered only with `tasks.work_items.read` (Go's gate on the task list).
 	 */
 	import { Bell, Icon, ListTodo, Phone, Plus, UserCheck } from '#lib/icons/index.ts';
+	import PagedList from '#lib/components/data/PagedList.svelte';
 	import PagedTimeline from '#lib/components/data/PagedTimeline.svelte';
-	import InfiniteListFooter from '#lib/components/data/InfiniteListFooter.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
-	import { Badge, Button, EmptyState, Skeleton, Tabs } from '#lib/components/ui/index.ts';
+	import { Badge, Button, Tabs } from '#lib/components/ui/index.ts';
 	import { useUrlTab } from '#lib/hooks/index.ts';
+	import { P, session } from '#lib/features/auth/index.ts';
+	import { taskStateLabel } from '#lib/features/tasks/index.ts';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 
 	import { formatDateTime } from '#lib/utils/format.ts';
@@ -28,8 +32,11 @@
 	};
 	let { leadId, canManage, canLogCall, onLogCall, onSetReminder }: Props = $props();
 
+	const canSeeTasks = $derived(session.canAny(P.tasksRead));
 	const tab = useUrlTab('activity', ['activity', 'reminders', 'tasks', 'history']);
-	const on = (name: string) => () => tab.value === name;
+	// a `?tab=tasks` link opened by someone who may not read tasks shows the default tab
+	const current = $derived(tab.value === 'tasks' && !canSeeTasks ? 'activity' : tab.value);
+	const on = (name: string) => () => current === name;
 
 	const calls = leadList('calls', () => leadId, on('activity'));
 	const reminders = leadList('reminders', () => leadId, on('reminders'));
@@ -59,51 +66,36 @@
 	let cancelling = $state<ReminderRowVm | null>(null);
 </script>
 
-{#snippet reminderList(list: typeof reminders, emptyTitle: string, emptyDescription: string)}
-	{#if list.state === 'pending'}
-		<Skeleton class="h-12 w-full rounded-md" />
-	{:else if list.state === 'empty'}
-		<EmptyState icon={Bell} title={emptyTitle} description={emptyDescription} />
-	{:else if list.state === 'ready'}
-		<ul class="m-0 flex list-none flex-col p-0">
-			{#each list.items as r (r.id)}
-				{@const row = reminderRow(r, nameOf)}
-				<li>
-					<ListRow>
-						{#snippet title()}{row.kind} · {formatDateTime(row.dueAt)}{/snippet}
-						{#snippet sub()}{row.notes ?? row.holder}{/snippet}
-						{#snippet meta()}
-							{#if row.overdue}<Badge variant="danger">Overdue</Badge>
-							{:else if row.closed}{row.outcome}{:else}{row.holder}{/if}
-						{/snippet}
-						{#snippet trailing()}
-							{#if canManage && !row.closed}
-								<span class="flex gap-1">
-									<Button
-										size="sm"
-										variant="ghost"
-										loading={reminderAction.isPending && reminderAction.variables?.id === row.id}
-										onclick={() => reminderAction.mutate({ id: row.id })}>Mark sent</Button
-									>
-									<Button size="sm" variant="ghost" onclick={() => (cancelling = row)}
-										>Cancel</Button
-									>
-								</span>
-							{/if}
-						{/snippet}
-					</ListRow>
-				</li>
-			{/each}
-		</ul>
-		<InfiniteListFooter {list} />
-	{/if}
+{#snippet reminderItem(r: (typeof reminders.items)[number])}
+	{@const row = reminderRow(r, nameOf)}
+	<ListRow>
+		{#snippet title()}{row.kind} · {formatDateTime(row.dueAt)}{/snippet}
+		{#snippet sub()}{row.notes ?? row.holder}{/snippet}
+		{#snippet meta()}
+			{#if row.overdue}<Badge variant="danger">Overdue</Badge>
+			{:else if row.closed}{row.outcome}{:else}{row.holder}{/if}
+		{/snippet}
+		{#snippet trailing()}
+			{#if canManage && !row.closed}
+				<span class="flex gap-1">
+					<Button
+						size="sm"
+						variant="ghost"
+						loading={reminderAction.isPending && reminderAction.variables?.id === row.id}
+						onclick={() => reminderAction.mutate({ id: row.id })}>Mark sent</Button
+					>
+					<Button size="sm" variant="ghost" onclick={() => (cancelling = row)}>Cancel</Button>
+				</span>
+			{/if}
+		{/snippet}
+	</ListRow>
 {/snippet}
 
-<Tabs.Root value={tab.value} onValueChange={tab.set}>
+<Tabs.Root value={current} onValueChange={tab.set}>
 	<Tabs.List>
 		<Tabs.Trigger value="activity">Calls</Tabs.Trigger>
 		<Tabs.Trigger value="reminders">Reminders</Tabs.Trigger>
-		<Tabs.Trigger value="tasks">Tasks</Tabs.Trigger>
+		{#if canSeeTasks}<Tabs.Trigger value="tasks">Tasks</Tabs.Trigger>{/if}
 		<Tabs.Trigger value="history">History</Tabs.Trigger>
 	</Tabs.List>
 
@@ -139,17 +131,33 @@
 			{/if}
 			<div data-testid="pending-reminders">
 				<h3 class="h6">Pending</h3>
-				{@render reminderList(reminders, 'Nothing pending', 'No reminder is waiting on this lead.')}
+				<PagedList
+					list={reminders}
+					noun="this lead's reminders"
+					empty={{
+						icon: Bell,
+						title: 'Nothing pending',
+						description: 'No reminder is waiting on this lead.'
+					}}
+					rowKey={(r) => r.id}
+					row={reminderItem}
+				/>
 			</div>
 			<div data-testid="closed-reminders">
 				<h3 class="h6">Closed</h3>
-				{@render reminderList(
-					closed,
-					'Nothing closed yet',
-					'Sent and cancelled reminders show here.'
-				)}
+				<PagedList
+					list={closed}
+					noun="this lead's closed reminders"
+					empty={{
+						icon: Bell,
+						title: 'Nothing closed yet',
+						description: 'Sent and cancelled reminders show here.'
+					}}
+					rowKey={(r) => r.id}
+					row={reminderItem}
+				/>
 			</div>
-			{#if reminderTrail.items.length > 0}
+			<div>
 				<h3 class="h6">Moves between people</h3>
 				<PagedTimeline
 					list={reminderTrail}
@@ -160,40 +168,39 @@
 					emptyDescription="Reminders have stayed with their first holder."
 					testId="reminder-assignment-timeline"
 				/>
-			{/if}
+			</div>
 		</div>
 	</Tabs.Content>
 
-	<Tabs.Content value="tasks">
-		{#if tasks.state === 'pending'}
-			<Skeleton class="h-12 w-full rounded-md" />
-		{:else if tasks.state === 'empty'}
-			<EmptyState
-				icon={ListTodo}
-				title="No open tasks"
-				description="Tasks about this lead show here until they are done."
-			/>
-		{:else if tasks.state === 'ready'}
-			<ul class="m-0 flex list-none flex-col p-0" data-testid="lead-tasks">
-				{#each tasks.items as t (t.id)}
-					<li>
-						<ListRow>
-							{#snippet title()}{t.title}{/snippet}
-							{#snippet sub()}{nameOf(t.assigned_to_membership_id)} · due {formatDateTime(
-									t.due_at
-								)}{/snippet}
-							{#snippet meta()}
-								<Badge variant={t.state === 'overdue' ? 'danger' : 'neutral'}
-									>{t.state.replace('_', ' ')}</Badge
-								>
-							{/snippet}
-						</ListRow>
-					</li>
-				{/each}
-			</ul>
-			<InfiniteListFooter list={tasks} />
-		{/if}
-	</Tabs.Content>
+	{#if canSeeTasks}
+		<Tabs.Content value="tasks">
+			<PagedList
+				list={tasks}
+				noun="this lead's tasks"
+				empty={{
+					icon: ListTodo,
+					title: 'No open tasks',
+					description: 'Tasks about this lead show here until they are done.'
+				}}
+				rowKey={(t) => t.id}
+				testId="lead-tasks"
+			>
+				{#snippet row(t)}
+					<ListRow>
+						{#snippet title()}{t.title}{/snippet}
+						{#snippet sub()}{nameOf(t.assigned_to_membership_id)} · due {formatDateTime(
+								t.due_at
+							)}{/snippet}
+						{#snippet meta()}
+							<Badge variant={t.state === 'overdue' ? 'danger' : 'neutral'}
+								>{taskStateLabel(t.state)}</Badge
+							>
+						{/snippet}
+					</ListRow>
+				{/snippet}
+			</PagedList>
+		</Tabs.Content>
+	{/if}
 
 	<Tabs.Content value="history">
 		<PagedTimeline
