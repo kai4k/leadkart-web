@@ -3,7 +3,8 @@
 	 * The Team app: an AppFrame of the members list and the member beside it. The list is the company's
 	 * directory, keyset-paged by Go and narrowed in the URL (status, role, reporting line); the search box is the
 	 * page's own text (a name stays out of the URL bar; Back restores it) and is Go's `?q=` search. The open
-	 * member is page state, never the URL (a member's identifier stays out of the address bar, CLAUDE.md rule 10).
+	 * member is a history entry (`createPaneSelection`: Back closes it), never the URL (a member's identifier stays
+	 * out of the address bar, CLAUDE.md rule 10).
 	 * One pane on a phone: the member opens as the milk sheet. The same app serves an operator inside a company
 	 * (`scope="operator"`), under the scope tree.
 	 */
@@ -13,7 +14,12 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, buttonVariants, EmptyState } from '#lib/components/ui/index.ts';
 	import { Filter, Icon, UserPlus, Users } from '#lib/icons/index.ts';
-	import { createDialogState, createUrlFilters, type ListSearch } from '#lib/hooks/index.ts';
+	import {
+		createDialogState,
+		createPaneSelection,
+		createUrlFilters,
+		type ListSearch
+	} from '#lib/hooks/index.ts';
 	import { userStatus } from '#lib/features/auth/index.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import type { PolicyRules } from '#lib/utils/password-policy.ts';
@@ -49,8 +55,8 @@
 		role: { type: 'string', label: 'Role' }
 	});
 
-	// the open member: page state (read back by the detail from its own id)
-	let openId = $state<string | null>(null);
+	// the open member: a history entry whose state holds the id, never the URL (Back closes it)
+	const selection = createPaneSelection('member');
 
 	const may = createMemberPermissions();
 	const createDialog = createDialogState();
@@ -102,10 +108,7 @@
 <PageHeader title="Team" />
 
 <div data-app-fit>
-	<AppFrame
-		bind:detailOpen={() => openId !== null, (open) => !open && (openId = null)}
-		detailTitle="Member"
-	>
+	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Member">
 		{#snippet list()}
 			<ListPane
 				list={members}
@@ -179,7 +182,7 @@
 				{#snippet row(member)}
 					{@const r = memberRow(member, roles)}
 					{@const s = userStatus(member.status)}
-					<ListRow onclick={() => (openId = r.id)} current={r.id === openId}>
+					<ListRow onclick={() => selection.open(r.id)} current={r.id === selection.id}>
 						{#snippet title()}{r.title}{/snippet}
 						{#snippet sub()}{r.sub}{/snippet}
 						{#snippet meta()}{r.roles}{/snippet}
@@ -197,10 +200,10 @@
 		{/snippet}
 
 		{#snippet detail()}
-			{#if openId}
-				{#key openId}<MemberDetail
-						id={openId}
-						onOpen={(next) => (openId = next)}
+			{#if selection.id}
+				{#key selection.id}<MemberDetail
+						id={selection.id}
+						onOpen={selection.drill}
 						{scope}
 						{handover}
 					/>{/key}

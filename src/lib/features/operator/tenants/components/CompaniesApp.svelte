@@ -1,15 +1,21 @@
 <script lang="ts">
 	/**
 	 * The Companies app (LeadKart staff): an AppFrame of the companies and the one picked beside the list. The
-	 * status chips and the search are Go's filters (`status`, `q`), and the list pages as it scrolls; the picked company is page state, never the URL (a company's
-	 * identifier stays out of the address bar, CLAUDE.md rule 10). Opening a company is `createEnterScope`'s one
+	 * status chips and the search are Go's filters (`status`, `q`), and the list pages as it scrolls. The picked
+	 * company is a history entry (Back closes it), never the URL (a company's identifier stays out of the address
+	 * bar, CLAUDE.md rule 10). Opening a company is `createEnterScope`'s one
 	 * entry, with the reason it asks for; the company's lifecycle is acted on inside that scope.
 	 */
 	import { ListPane, ListRow, SearchInput, StatusChips } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Building2, Icon, Plus, Shield } from '#lib/icons/index.ts';
-	import { createDialogState, createUrlFilters, type ListSearch } from '#lib/hooks/index.ts';
+	import {
+		createDialogState,
+		createPaneSelection,
+		createUrlFilters,
+		type ListSearch
+	} from '#lib/hooks/index.ts';
 	import { serverSearchText } from '#lib/utils/search-text.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { P, session } from '#lib/features/auth/index.ts';
@@ -55,9 +61,18 @@
 		}))
 	);
 
-	// the picked company: page state, read back from the loaded list so it follows a lifecycle change
-	let pickedId = $state<string | null>(null);
-	const picked = $derived(companies.items.find((t) => t.id === pickedId) ?? null);
+	// the picked company: a history entry (Back closes it), its id never in the URL. It is read from the loaded list
+	// (so it follows a lifecycle change) and, when a search or a status leaves it out, from the row it was picked on.
+	const selection = createPaneSelection('company');
+	let pickedRow = $state.raw<TenantDto | null>(null);
+	const picked = $derived(
+		companies.items.find((t) => t.id === selection.id) ??
+			(pickedRow?.id === selection.id ? pickedRow : null)
+	);
+	function pick(company: TenantDto) {
+		pickedRow = company;
+		selection.open(company.id);
+	}
 
 	const empty = $derived(
 		text || status
@@ -70,7 +85,7 @@
 
 <div data-app-fit>
 	<AppFrame
-		bind:detailOpen={() => picked !== null, (open) => !open && (pickedId = null)}
+		bind:detailOpen={() => picked !== null, (open) => !open && selection.close()}
 		detailTitle="Company"
 	>
 		{#snippet list()}
@@ -107,7 +122,7 @@
 				{/snippet}
 				{#snippet row(company)}
 					{@const s = tenantStatus(company.status)}
-					<ListRow current={company.id === pickedId} onclick={() => (pickedId = company.id)}>
+					<ListRow current={company.id === selection.id} onclick={() => pick(company)}>
 						{#snippet leading()}
 							<Icon
 								icon={isPlatformTenant(company) ? Shield : Building2}

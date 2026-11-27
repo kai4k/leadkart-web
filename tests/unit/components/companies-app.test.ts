@@ -66,7 +66,10 @@ vi.mock('#lib/features/operator/impersonation', async () => ({
 	ImpersonateModal: (await import('../stubs/Empty.svelte')).default,
 	impersonation: { active: null, status: 'idle' }
 }));
-const nav = vi.hoisted(() => ({ page: undefined as unknown as { url: URL } }));
+const nav = vi.hoisted(() => ({
+	page: undefined as unknown as TestPage,
+	history: undefined as unknown as FakeHistory
+}));
 vi.mock('$app/state', async () => {
 	const { createReactiveUrlPage } = await import('../helpers/reactive-page.svelte.ts');
 	nav.page = createReactiveUrlPage(new URL('http://localhost/operator/tenants'));
@@ -74,11 +77,10 @@ vi.mock('$app/state', async () => {
 });
 vi.mock('$app/navigation', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	goto: vi.fn((to: string) => {
-		nav.page.url = new URL(to, 'http://localhost');
-		return Promise.resolve();
-	})
+	goto: (to: string, opts?: { state?: App.PageState; replace?: boolean }) =>
+		nav.history.goto(to, opts)
 }));
+import { createFakeHistory, type FakeHistory, type TestPage } from '../helpers/fake-history.ts';
 
 import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
 import { P } from '#lib/features/auth/permissions.ts';
@@ -100,6 +102,9 @@ let search = createListSearch();
 function open(query = '') {
 	if (component) unmount(component);
 	nav.page.url = new URL(`http://localhost/operator/tenants${query}`);
+	nav.page.state = {};
+	nav.history?.restore();
+	nav.history = createFakeHistory(nav.page);
 	search = createListSearch();
 	component = mount(CompaniesApp, { target, props: { search } });
 	flushSync();
@@ -177,6 +182,34 @@ describe('CompaniesApp', () => {
 		expect(document.querySelector('[data-testid="company-detail"]')).not.toBeNull();
 		expect(nav.page.url.search).toBe('');
 		expect(nav.page.url.pathname).toBe('/operator/tenants');
+	});
+
+	it('a picked company is a history entry: Back closes it, Forward opens it again (RW3-I1)', () => {
+		open();
+		row('Sunrise Pharma').click();
+		flushSync();
+		expect(nav.history.length).toBe(2);
+		nav.history.back();
+		flushSync();
+		expect(document.querySelector('[data-testid="company-detail"]')).toBeNull();
+		nav.history.forward();
+		flushSync();
+		expect(document.querySelector('[data-testid="company-detail"]')?.textContent).toContain(
+			'Sunrise Pharma'
+		);
+	});
+
+	it('the picked company stays open when a search or a filter leaves it out of the list (RW3-M14)', () => {
+		open();
+		row('Sunrise Pharma').click();
+		flushSync();
+		h.items = [company('ganga', 'Ganga Remedies', 'suspended')];
+		search.value = 'ganga';
+		flushSync();
+		expect(names()).toEqual(['Ganga Remedies']);
+		expect(document.querySelector('[data-testid="company-detail"]')?.textContent).toContain(
+			'Sunrise Pharma'
+		);
 	});
 
 	it('"Open company" is the entry: it asks the scope entry for that company', () => {

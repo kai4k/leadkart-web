@@ -6,28 +6,23 @@
 	 * said so, never read as "nobody matches". The open person is page state, never the URL (a person's identifier
 	 * stays out of the address bar, CLAUDE.md rule 10). One pane on a phone: the person opens as the milk sheet.
 	 */
-	import { page } from '$app/state';
 	import { _ } from 'svelte-i18n';
 	import { ListPane, ListRow, SearchInput } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Alert, EmptyState } from '#lib/components/ui/index.ts';
 	import { Users } from '#lib/icons/index.ts';
-	import type { ListSearch } from '#lib/hooks/index.ts';
+	import { createPaneSelection, type ListSearch } from '#lib/hooks/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { limitSearchBytes } from '../api';
 	import { PERSON_SEARCH_MIN, personsList } from '../queries';
-	import { personDisplayName } from '../view-models';
+	import { PERSON_PANE, personDisplayName } from '../view-models';
 	import PersonDetail from './PersonDetail.svelte';
 
 	let { search }: { search: ListSearch } = $props();
 
-	// The command palette opens the People app with a person as history state (never an id in the URL); a row picked
-	// here sets the same value, so the list and the palette agree on who is open.
-	let openId = $state<string | null>(page.state.openPersonId ?? null);
-	$effect(() => {
-		const fromHistory = page.state.openPersonId;
-		if (fromHistory) openId = fromHistory;
-	});
+	// The open person is a history entry (Back closes it), never an id in the URL. The command palette opens the
+	// app with `paneEntryState('person', id)`, a row picked here goes through the same selection.
+	const selection = createPaneSelection(PERSON_PANE);
 
 	const text = $derived(search.value.trim());
 	const asked = $derived(text.length >= PERSON_SEARCH_MIN);
@@ -53,10 +48,7 @@
 <PageHeader title="People" />
 
 <div data-app-fit>
-	<AppFrame
-		bind:detailOpen={() => openId !== null, (open) => !open && (openId = null)}
-		detailTitle="Person"
-	>
+	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Person">
 		{#snippet list()}
 			<ListPane
 				list={people}
@@ -82,7 +74,7 @@
 					{/if}
 				{/snippet}
 				{#snippet row(person)}
-					<ListRow onclick={() => (openId = person.id)} current={person.id === openId}>
+					<ListRow onclick={() => selection.open(person.id)} current={person.id === selection.id}>
 						{#snippet title()}{personDisplayName(person)}{/snippet}
 						{#snippet sub()}{person.email}{/snippet}
 					</ListRow>
@@ -91,8 +83,8 @@
 		{/snippet}
 
 		{#snippet detail()}
-			{#if openId}
-				{#key openId}<PersonDetail personId={openId} />{/key}
+			{#if selection.id}
+				{#key selection.id}<PersonDetail personId={selection.id} />{/key}
 			{:else}
 				<EmptyState
 					icon={Users}

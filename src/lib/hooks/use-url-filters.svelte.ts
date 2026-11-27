@@ -97,9 +97,11 @@ export function createUrlFilters<TFilters extends UrlFiltersBase>(
 	function commit(next: SvelteURLSearchParams): void {
 		const url = new SvelteURL(page.url.href);
 		url.search = next.toString();
+		// the entry's history state (the record open in the pane) stays with it
 		void goto(`${url.pathname}${url.search}` as ResolvedPathname, {
 			reset: false,
-			replace: true
+			replace: true,
+			state: page.state
 		});
 	}
 

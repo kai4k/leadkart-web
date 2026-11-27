@@ -21,7 +21,7 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { ClipboardList, Filter, Icon, Plus, X } from '#lib/icons/index.ts';
-	import { createListSearch, createUrlFilters } from '#lib/hooks/index.ts';
+	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
 	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
@@ -97,14 +97,18 @@
 	const pathOf = (k: Kind, recordId?: string) =>
 		resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', { kind: k, id: recordId });
 	const openPath = (recordId: string) => `${pathOf(kind, recordId)}${page.url.search}`;
-	// not-a-guard: closing the open record returns to its list
-	const closeDetail = () => void goto(`${pathOf(kind)}${page.url.search}` as ResolvedPathname);
+	// the open record is the route's id; opening and closing it are history entries (Back closes it)
+	const selection = createPaneSelection('order', {
+		id: () => id,
+		path: (recordId) => `${pathOf(kind, recordId)}${page.url.search}`
+	});
 	const clearCustomer = () => {
 		const q = new SvelteURLSearchParams(page.url.search);
 		q.delete('customer_lead_id');
 		// not-a-guard: drops the customer filter from the URL
 		void goto(`${pathOf(kind, id)}${q.size ? `?${q}` : ''}` as ResolvedPathname, {
-			replaceState: true
+			replace: true,
+			state: page.state
 		});
 	};
 	const title = $derived(kind === 'orders' ? 'Orders' : 'Quotations');
@@ -114,7 +118,7 @@
 <PageHeader {title} />
 
 {#snippet recordRow(r: RecordRowVm)}
-	<ListRow href={openPath(r.id)} current={r.id === id}>
+	<ListRow href={openPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
 		{#snippet title()}{r.title}{/snippet}
 		{#snippet sub()}{r.sub}{/snippet}
 		{#snippet meta()}{formatDate(r.createdAt)}{/snippet}
@@ -173,7 +177,7 @@
 		/>
 	{:else}
 		<AppFrame
-			bind:detailOpen={() => id !== undefined, (open) => !open && closeDetail()}
+			bind:detailOpen={selection.detailOpen}
 			detailTitle={kind === 'orders' ? 'Order' : 'Quotation'}
 		>
 			{#snippet nav()}

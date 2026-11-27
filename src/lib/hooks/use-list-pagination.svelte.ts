@@ -68,7 +68,11 @@ export function createListPagination<TItem>(
 		const next = new SvelteURL(page.url.href);
 		if (p > 1) next.searchParams.set(paramKey, String(p));
 		else next.searchParams.delete(paramKey);
-		void goto(`${next.pathname}${next.search}` as ResolvedPathname, { replace: true });
+		// the entry's history state (the record open in the pane) stays with it
+		void goto(`${next.pathname}${next.search}` as ResolvedPathname, {
+			replace: true,
+			state: page.state
+		});
 	}
 
 	return {

@@ -77,4 +77,12 @@ export { useLeaveGuard, releaseLeaveGuards } from './use-leave-guard.svelte';
 
 export { createListSearch, type ListSearch } from './use-list-search.svelte';
 
+export {
+	createPaneSelection,
+	paneEntryState,
+	type PaneSelection,
+	type PaneState,
+	type PathPane
+} from './use-pane-selection.svelte';
+
 export { createCountdown } from './use-countdown.svelte';

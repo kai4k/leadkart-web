@@ -37,7 +37,8 @@ vi.mock('#lib/features/operator/people/components/PersonDetail.svelte', async ()
 	default: (await import('../stubs/Empty.svelte')).default
 }));
 const nav = vi.hoisted(() => ({
-	page: undefined as unknown as { url: URL; state: App.PageState }
+	page: undefined as unknown as TestPage,
+	history: undefined as unknown as FakeHistory
 }));
 vi.mock('$app/state', async () => {
 	const { createReactiveUrlPage } = await import('../helpers/reactive-page.svelte.ts');
@@ -46,10 +47,13 @@ vi.mock('$app/state', async () => {
 });
 vi.mock('$app/navigation', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	goto: vi.fn()
+	goto: (to: string, opts?: { state?: App.PageState; replace?: boolean }) =>
+		nav.history.goto(to, opts)
 }));
 
+import { createFakeHistory, type FakeHistory, type TestPage } from '../helpers/fake-history.ts';
 import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
+import { paneEntryState } from '#lib/hooks/use-pane-selection.svelte.ts';
 import PeopleApp from '#lib/features/operator/people/components/PeopleApp.svelte';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -67,6 +71,8 @@ let search = createListSearch();
 
 function open(_props: Record<string, never> = {}, typed = '') {
 	if (component) unmount(component);
+	nav.history?.restore();
+	nav.history = createFakeHistory(nav.page);
 	search = createListSearch();
 	search.value = typed;
 	component = mount(PeopleApp, { target, props: { search } });
@@ -120,11 +126,33 @@ describe('PeopleApp', () => {
 
 	it('opens the person the command palette named as history state, the URL unchanged', () => {
 		const before = nav.page.url.href;
-		nav.page.state = { openPersonId: U(1) };
+		nav.page.state = paneEntryState('person', U(1));
 		open({}, 'sunrise');
 		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Ravi Sharma');
 		expect(nav.page.url.href).toBe(before);
 		expect(before).not.toContain(U(1));
+	});
+
+	it('a picked person is a history entry: Back closes them, Forward opens them again (RW3-I1)', () => {
+		open({}, 'sunrise');
+		document.querySelectorAll<HTMLButtonElement>('[data-slot="list-row"] button')[1]!.click();
+		flushSync();
+		expect(nav.history.length).toBe(2);
+		nav.history.back();
+		flushSync();
+		expect(document.querySelector('[aria-current="true"]')).toBeNull();
+		nav.history.forward();
+		flushSync();
+		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Ravi Sharma');
+	});
+
+	it('the palette and a row share one mechanism: a palette person then a row is still one entry', () => {
+		nav.page.state = paneEntryState('person', U(1));
+		open({}, 'sunrise');
+		document.querySelectorAll<HTMLButtonElement>('[data-slot="list-row"] button')[2]!.click();
+		flushSync();
+		expect(nav.history.length).toBe(1);
+		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Kiran Rao');
 	});
 
 	it('a search that found no one says so; one that timed out never does', () => {

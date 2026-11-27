@@ -4,10 +4,8 @@
 	 * lead beside it. The route is `/leads/{view}/{id?}`: the view is a path segment so the section nav can mark it,
 	 * and the open lead keeps its view when it opens. The list is keyset paged; its filters live in the URL.
 	 */
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import type { ResolvedPathname } from '$app/types';
 	import {
 		FilterBar,
 		FilterChips,
@@ -20,7 +18,7 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Filter, Icon, Plus, Users } from '#lib/icons/index.ts';
-	import { createUrlFilters } from '#lib/hooks/index.ts';
+	import { createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import {
 		attributionName,
@@ -84,8 +82,11 @@
 	const listPath = $derived(resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view }));
 	const openPath = (leadId: string) =>
 		`${resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view, id: leadId })}${page.url.search}`;
-	// not-a-guard: closing the open lead returns to its list
-	const closeDetail = () => void goto(`${listPath}${page.url.search}` as ResolvedPathname);
+	// the open lead is the route's id; opening and closing it are history entries (Back closes it)
+	const selection = createPaneSelection('lead', {
+		id: () => id,
+		path: (leadId) => (leadId ? openPath(leadId) : `${listPath}${page.url.search}`)
+	});
 </script>
 
 <svelte:head><title>Leads · LeadKart</title></svelte:head>
@@ -99,10 +100,7 @@
 			description="Pick another view of Leads from the list."
 		/>
 	{:else}
-		<AppFrame
-			bind:detailOpen={() => id !== undefined, (open) => !open && closeDetail()}
-			detailTitle="Lead"
-		>
+		<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Lead">
 			{#snippet nav()}<SectionNav items={views} label="Lead views" />{/snippet}
 
 			{#snippet list()}
@@ -168,7 +166,11 @@
 					{/snippet}
 					{#snippet row(lead)}
 						{@const r = leadRow(lead, nameOf)}
-						<ListRow href={openPath(r.id)} current={r.id === id}>
+						<ListRow
+							href={openPath(r.id)}
+							onclick={selection.linkClick(r.id)}
+							current={r.id === id}
+						>
 							{#snippet title()}{r.title}{/snippet}
 							{#snippet sub()}{r.sub}{/snippet}
 							{#snippet meta()}{r.owner}{/snippet}
@@ -198,5 +200,5 @@
 	onOpenChange={(o) => (adding = o)}
 	onCreated={(newId) =>
 		// not-a-guard: opens the lead that was just added
-		void goto(openPath(newId) as ResolvedPathname)}
+		selection.open(newId)}
 />

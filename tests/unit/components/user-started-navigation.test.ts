@@ -43,7 +43,8 @@ vi.mock('#lib/features/operator/index.ts', async () => ({
 	// entering asks for a reason first (ADR 0076 P3): the palette starts the real entry, which opens the dialog
 	EnterScopeDialog: (await import('../stubs/EnterScopeDialogStub.svelte')).default,
 	createEnterScope: (await import('#lib/features/operator/scope/enter-scope.svelte.ts'))
-		.createEnterScope
+		.createEnterScope,
+	PERSON_PANE: 'person'
 }));
 vi.mock('#lib/features/operator/scope/queries.ts', () => import('../stubs/scope-queries-stub.ts'));
 vi.mock('#lib/features/operator/scope/index.ts', () => ({
@@ -172,7 +173,8 @@ describe('the command palette person hits', () => {
 		const [href, options] = gotoSpy.mock.calls[0] as [string, { state: unknown }];
 		expect(href).toContain('operator/persons');
 		expect(href).not.toContain('p1');
-		expect(options).toEqual({ state: { openPersonId: 'p1' } });
+		// the entry the People app's pane reads, added by the palette: closing it never goes Back off the page
+		expect(options).toEqual({ state: { pane: { key: 'person', id: 'p1', depth: 0 } } });
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});
 

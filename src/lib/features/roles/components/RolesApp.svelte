@@ -5,16 +5,19 @@
 	 * role opens as the milk sheet. The same app serves an operator inside a company (`scope="operator"`) under the
 	 * scope tree, where LeadKart staff create and change roles; a company's own admin reads them.
 	 */
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import type { ResolvedPathname } from '$app/types';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { ListPane, ListRow, SearchInput, StatusChips } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, buttonVariants, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Plus, Shield } from '#lib/icons/index.ts';
-	import { createUrlFilters, narrowList, type ListSearch } from '#lib/hooks/index.ts';
+	import {
+		createPaneSelection,
+		createUrlFilters,
+		narrowList,
+		type ListSearch
+	} from '#lib/hooks/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { rolesList, rolesListQuery } from '../queries';
 	import { createRolePermissions } from '../role-permissions.svelte.ts';
@@ -64,9 +67,9 @@
 		const query = keep.toString();
 		return query ? `?${query}` : '';
 	}
-	const openPath = (roleId: string) => `${pathOf(roleId)}${filterQuery()}`;
-	// not-a-guard: closing the open role returns to the list
-	const closeDetail = () => void goto(`${pathOf()}${filterQuery()}` as ResolvedPathname);
+	const openPath = (roleId?: string) => `${pathOf(roleId)}${filterQuery()}`;
+	// the open role is the route's id; opening and closing it are history entries (Back closes it)
+	const selection = createPaneSelection('role', { id: () => id, path: openPath });
 
 	const empty = $derived(
 		text
@@ -80,10 +83,7 @@
 <PageHeader title="Roles" />
 
 <div data-app-fit>
-	<AppFrame
-		bind:detailOpen={() => id !== undefined, (open) => !open && closeDetail()}
-		detailTitle="Role"
-	>
+	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Role">
 		{#snippet list()}
 			<ListPane
 				list={shown}
@@ -122,7 +122,7 @@
 				{#snippet row(role)}
 					{@const r = roleRow(role)}
 					{@const kind = roleKind(roleKindKey(role))}
-					<ListRow href={openPath(r.id)} current={r.id === id}>
+					<ListRow href={openPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
 						{#snippet title()}{r.title}{/snippet}
 						{#snippet sub()}{r.sub}{/snippet}
 						{#snippet amount()}

@@ -58,7 +58,10 @@ vi.mock('#lib/features/users/components/MemberDetail.svelte', async () => ({
 vi.mock('#lib/features/users/components/CreateUserDrawer.svelte', async () => ({
 	default: (await import('../stubs/Empty.svelte')).default
 }));
-const nav = vi.hoisted(() => ({ page: undefined as unknown as { url: URL } }));
+const nav = vi.hoisted(() => ({
+	page: undefined as unknown as TestPage,
+	history: undefined as unknown as FakeHistory
+}));
 vi.mock('$app/state', async () => {
 	const { createReactiveUrlPage } = await import('../helpers/reactive-page.svelte.ts');
 	nav.page = createReactiveUrlPage(new URL('http://localhost/settings/users'));
@@ -66,12 +69,11 @@ vi.mock('$app/state', async () => {
 });
 vi.mock('$app/navigation', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	goto: vi.fn((to: string) => {
-		nav.page.url = new URL(to, 'http://localhost');
-		return Promise.resolve();
-	})
+	goto: (to: string, opts?: { state?: App.PageState; replace?: boolean }) =>
+		nav.history.goto(to, opts)
 }));
 
+import { createFakeHistory, type FakeHistory, type TestPage } from '../helpers/fake-history.ts';
 import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import TeamApp from '#lib/features/users/components/TeamApp.svelte';
@@ -98,6 +100,9 @@ let search = createListSearch();
 function open(_props: Record<string, never> = {}, query = '') {
 	if (component) unmount(component);
 	nav.page.url = new URL(`http://localhost/settings/users${query}`);
+	nav.page.state = {};
+	nav.history?.restore();
+	nav.history = createFakeHistory(nav.page);
 	search = createListSearch();
 	component = mount(TeamApp, { target, props: { search } });
 	flushSync();
@@ -209,5 +214,32 @@ describe('TeamApp', () => {
 		expect(document.querySelector('[data-slot="app-frame"]')).not.toBeNull();
 		expect(nav.page.url.href).toBe(before);
 		expect(document.body.innerHTML).not.toContain(U(2));
+	});
+
+	it('an open member is a history entry: Back closes it, Forward opens it again (RW3-I1)', () => {
+		open();
+		document.querySelectorAll<HTMLButtonElement>('[data-slot="list-row"] button')[2]!.click();
+		flushSync();
+		expect(nav.history.length).toBe(2);
+		nav.history.back();
+		flushSync();
+		expect(document.querySelector('[aria-current="true"]')).toBeNull();
+		nav.history.forward();
+		flushSync();
+		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Kiran Rao');
+	});
+
+	it('changing a filter keeps the open member open', () => {
+		open();
+		document.querySelectorAll<HTMLButtonElement>('[data-slot="list-row"] button')[2]!.click();
+		flushSync();
+		document
+			.querySelector<HTMLButtonElement>(
+				'[role="group"][aria-label="Filter members by status"] button:last-child'
+			)!
+			.click();
+		flushSync();
+		expect(nav.page.url.search).toContain('status=inactive');
+		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Kiran Rao');
 	});
 });
