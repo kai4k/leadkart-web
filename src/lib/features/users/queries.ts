@@ -17,6 +17,7 @@ import {
 	type QueryClient
 } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
+import { searchReady } from '#lib/utils/search-text.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -56,7 +57,7 @@ export const usersKeys = {
 
 /**
  * Typeahead search for memberships in the current tenant. Used by the
- * lead reassignment Combobox. Gated by `memberSearchReady` (2 to 100 characters, as Go counts them) so the picker
+ * lead reassignment Combobox. Gated by `searchReady` (2 to 100 characters, as Go counts them) so the picker
  * doesn't blast the API on every keystroke. TanStack's stale-time
  * cache + `placeholderData: keepPreviousData` deliver the implicit
  * debounce — re-issuing the same key while typing returns instantly
@@ -71,7 +72,7 @@ export function membershipSearchQuery(
 		return {
 			queryKey: usersKeys.membershipSearch(q, purpose),
 			queryFn: ({ signal }) => api.searchMembers(q, signal, purpose),
-			enabled: api.memberSearchReady(q),
+			enabled: searchReady(q),
 			staleTime: 30_000
 		};
 	});

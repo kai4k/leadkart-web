@@ -7,6 +7,7 @@
 	import { omniSearchQuery } from '#lib/features/search/queries.ts';
 	import { createEnterScope, EnterScopeDialog, PERSON_PANE } from '#lib/features/operator/index.ts';
 	import { paneEntryState } from '#lib/hooks/index.ts';
+	import { searchReady } from '#lib/utils/search-text.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { visibleNav } from '#lib/config/nav.ts';
 	import { NAV_ICONS } from '#lib/config/nav-icons.ts';
@@ -100,7 +101,7 @@
 			</Command.Group>
 		{/if}
 		{#if canSearchDirectory}
-			{#if q.trim().length < 2}
+			{#if !searchReady(q)}
 				<p class="caption text-muted-foreground p-4">Type at least 2 characters.</p>
 			{:else if query.isPending}
 				<p class="caption text-muted-foreground p-4">Searching…</p>

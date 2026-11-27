@@ -14,7 +14,8 @@
 	import { createPaneSelection, type ListSearch } from '#lib/hooks/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { limitSearchBytes } from '../api';
-	import { PERSON_SEARCH_MIN, personsList } from '../queries';
+	import { personsList } from '../queries';
+	import { SEARCH_MAX, searchReady } from '#lib/utils/search-text.ts';
 	import { PERSON_PANE, personDisplayName } from '../view-models';
 	import PersonDetail from './PersonDetail.svelte';
 
@@ -25,7 +26,7 @@
 	const selection = createPaneSelection(PERSON_PANE);
 
 	const text = $derived(search.value.trim());
-	const asked = $derived(text.length >= PERSON_SEARCH_MIN);
+	const asked = $derived(searchReady(text));
 	const people = personsList(() => text);
 	// Go gave up on the search after its time limit: what is listed (often nothing) is not the whole answer.
 	const partial = $derived(asked && people.query.data?.pages.at(-1)?.partial === true);
@@ -65,7 +66,7 @@
 						onSearch={(q) => (search.value = limitSearchBytes(q))}
 						label="Search people by email or name"
 						placeholder="Search by email or name"
-						maxlength={100}
+						maxlength={SEARCH_MAX}
 					/>
 					{#if partial && people.items.length > 0}
 						<Alert variant="warning" title={$_('pages.platformUsers.searchSlow.title')}>

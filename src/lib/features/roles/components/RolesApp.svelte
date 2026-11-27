@@ -19,16 +19,10 @@
 		type ListSearch
 	} from '#lib/hooks/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
+	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { rolesList } from '../queries';
 	import { createRolePermissions } from '../role-permissions.svelte.ts';
-	import {
-		matchesRoleSearch,
-		ROLE_SEARCH_MAX,
-		roleKind,
-		roleKindKey,
-		roleRow,
-		roleStatusOf
-	} from '../view-models';
+	import { matchesRoleSearch, roleKind, roleKindKey, roleRow, roleStatusOf } from '../view-models';
 	import RoleDetail from './RoleDetail.svelte';
 
 	type Props = { id?: string; search: ListSearch; scope?: 'own' | 'operator' };
@@ -43,7 +37,8 @@
 	// Go sends the counts with every listing, whatever its status: the chips read the list's own (one read)
 	const roles = rolesList(() => status);
 
-	const text = $derived(search.value.trim().slice(0, ROLE_SEARCH_MAX));
+	// a few dozen roles, Go answers them whole: the box narrows them here (the box stops at SEARCH_MAX)
+	const text = $derived(search.value.trim());
 	const shown = narrowList(roles, () => (text ? (r) => matchesRoleSearch(r, text) : null));
 
 	const statusOptions = $derived([
@@ -109,7 +104,7 @@
 						onSearch={(q) => (search.value = q)}
 						label="Search roles"
 						placeholder="Search by name"
-						maxlength={ROLE_SEARCH_MAX}
+						maxlength={SEARCH_MAX}
 					/>
 					<StatusChips
 						label="Filter roles by status"

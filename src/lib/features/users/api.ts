@@ -247,16 +247,10 @@ export async function listReportingHistory(
  * The ASSIGNEE picker (`GET /v1/users/search`, needs crm.leads.assign): the ACTIVE members the caller may assign a
  * lead to (ADR 0076 W5: everyone for a caller who reads all leads, their reporting tree for a team lead or manager,
  * themself otherwise; the bound is inside Go's search, so "no match" is true), whose name contains `q`
- * (2 to 100 characters), best first, at most 20. Every lead and task assignee picker uses it. A hit is `membership_id`,
- * `display_name` and `designation` only: no email, no person id. An empty match is 200 with `members: []`.
+ * (2 to 100 characters, `searchReady` in `#lib/utils/search-text.ts`), best first, at most 20. Every lead and task
+ * assignee picker uses it. A hit is `membership_id`, `display_name` and `designation` only: no email, no person id.
+ * An empty match is 200 with `members: []`.
  */
-export const MEMBER_SEARCH_MIN = 2;
-export const MEMBER_SEARCH_MAX = 100;
-/** Go measures the text in characters, trimmed: one emoji is one. */
-export function memberSearchReady(q: string): boolean {
-	const n = [...q.trim()].length;
-	return n >= MEMBER_SEARCH_MIN && n <= MEMBER_SEARCH_MAX;
-}
 
 /**
  * Who the picker is for: a LEAD's owner (Go's default, gated by `crm.leads.assign`) or a TASK's owner (gated by

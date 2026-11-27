@@ -9,6 +9,7 @@
 	import { Icon, X } from '#lib/icons/index.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { paiseToRupees } from '#lib/utils/money.ts';
+	import { searchReady } from '#lib/utils/search-text.ts';
 	import { productSearchQuery, type ProductHit } from '../queries';
 	import type { QuotationLineForm } from '../schemas';
 	import { lineFormToItem, lineTotals } from '../view-models';
@@ -56,7 +57,7 @@
 		onValueChange={add}
 		onInput={(q) => (typed = q)}
 		loading={search.isFetching}
-		emptyState={typed.trim().length >= 2 ? 'No product matches' : 'Type at least two characters'}
+		emptyState={searchReady(typed) ? 'No product matches' : 'Type at least two characters'}
 		{error}
 	/>
 	{#if search.isError}

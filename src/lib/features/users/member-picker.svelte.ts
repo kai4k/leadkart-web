@@ -4,7 +4,8 @@
  * One factory for the lead handover, the task handover and any later picker. Call it while a component initialises
  * (it creates a query).
  */
-import { memberSearchReady, type MemberSearchPurpose } from './api';
+import { searchReady } from '#lib/utils/search-text.ts';
+import type { MemberSearchPurpose } from './api';
 import { membershipSearchQuery } from './queries';
 import { memberSearchOptions } from './view-models';
 
@@ -27,7 +28,7 @@ export function createMemberPicker(purpose: MemberSearchPurpose = 'lead') {
 			return search.isError;
 		},
 		get emptyState() {
-			return memberSearchReady(typed) ? 'No team member matches' : 'Type at least two characters';
+			return searchReady(typed) ? 'No team member matches' : 'Type at least two characters';
 		}
 	};
 }

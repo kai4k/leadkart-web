@@ -16,7 +16,7 @@
 		createUrlFilters,
 		type ListSearch
 	} from '#lib/hooks/index.ts';
-	import { serverSearchText } from '#lib/utils/search-text.ts';
+	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
@@ -24,12 +24,7 @@
 	import { ImpersonateModal } from '../../impersonation';
 	import { companiesList } from '../queries';
 	import type { TenantDto } from '../types';
-	import {
-		COMPANY_SEARCH_MAX,
-		COMPANY_STATUSES,
-		companyStatusOf,
-		type CompanyStatus
-	} from '../view-models';
+	import { COMPANY_STATUSES, companyStatusOf, type CompanyStatus } from '../view-models';
 	import CompanyDetail from './CompanyDetail.svelte';
 	import CreateTenantDrawer from './CreateTenantDrawer.svelte';
 
@@ -45,12 +40,12 @@
 
 	const canCreate = $derived(session.can(P.platformTenantsCreate));
 	const status = $derived(companyStatusOf(filters.filters.status));
-	const text = $derived(search.value.trim().slice(0, COMPANY_SEARCH_MAX));
+	const q = $derived(serverSearchText(search.value));
 
 	// Go filters and pages (`status`, `q` from two characters); the list shows what it answered
 	const companies = companiesList(() => ({
 		status: status ?? undefined,
-		q: serverSearchText(text)
+		q
 	}));
 	const statusOptions = $derived(
 		COMPANY_STATUSES.map((s: CompanyStatus) => ({
@@ -75,7 +70,7 @@
 	}
 
 	const empty = $derived(
-		text || status
+		q || status
 			? { title: 'No company matches', description: 'Try a different name, slug or status.' }
 			: { title: 'No companies yet', description: 'Register the first one.' }
 	);
@@ -111,7 +106,7 @@
 						onSearch={(q) => (search.value = q)}
 						label="Filter companies"
 						placeholder="Filter by name, slug or legal name"
-						maxlength={COMPANY_SEARCH_MAX}
+						maxlength={SEARCH_MAX}
 					/>
 					<StatusChips
 						label="Filter companies by lifecycle status"

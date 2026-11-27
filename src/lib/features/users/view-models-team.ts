@@ -22,9 +22,6 @@ export const TEAM_STATUSES: readonly UserStatusFilter[] = ['active', 'inactive',
 export const TEAM_LINES = ['none', 'inactive'] as const;
 export type TeamLine = (typeof TEAM_LINES)[number];
 
-/** Go reads 100 bytes of a search; the box stops there. */
-export const TEAM_SEARCH_MAX = 100;
-
 /** The most members a page of the directory holds: a company is read in one page, then as the list scrolls. */
 export const TEAM_PAGE_SIZE = 200;
 

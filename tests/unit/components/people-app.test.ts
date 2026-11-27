@@ -12,7 +12,6 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('#lib/features/operator/people/queries.ts', () => ({
-	PERSON_SEARCH_MIN: 2,
 	personsList: (getQuery: () => string) => ({
 		get query() {
 			return { data: { pages: [{ items: h.items, has_more: false, partial: h.partial }] } };

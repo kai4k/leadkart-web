@@ -10,6 +10,7 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { isApiError } from '#lib/api/errors.ts';
+import { searchReady } from '#lib/utils/search-text.ts';
 import { listProducts } from '#lib/features/inventory/index.ts';
 import type { Product } from '#lib/features/inventory/schemas.ts';
 import * as api from './api';
@@ -116,7 +117,7 @@ export function productSearchQuery(getSearch: () => string) {
 		queryKey: ordersKeys.products(getSearch().trim()),
 		queryFn: async ({ signal }) =>
 			(await listProducts({ search: getSearch().trim(), page_size: PRODUCT_HITS }, signal)).items,
-		enabled: getSearch().trim().length >= 2,
+		enabled: searchReady(getSearch()),
 		staleTime: 30_000
 	}));
 }

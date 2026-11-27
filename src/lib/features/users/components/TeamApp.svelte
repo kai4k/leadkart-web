@@ -23,19 +23,14 @@
 	import { userStatus } from '#lib/features/auth/index.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import type { PolicyRules } from '#lib/utils/password-policy.ts';
-	import { serverSearchText } from '#lib/utils/search-text.ts';
+	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
 	import type { Snippet } from 'svelte';
 	import type { MemberHandover } from '../types';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { leaverReportsQuery, membersList } from '../queries';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import { reportsToInactiveManagerIn, stuckIdsOf } from '../view-models-lifecycle';
-	import {
-		memberRow,
-		teamListParams,
-		TEAM_SEARCH_MAX,
-		type TeamUrlFilters
-	} from '../view-models-team';
+	import { memberRow, teamListParams, type TeamUrlFilters } from '../view-models-team';
 	import CreateUserDrawer from './CreateUserDrawer.svelte';
 	import MemberDetail from './MemberDetail.svelte';
 
@@ -64,10 +59,10 @@
 
 	const params = $derived(teamListParams(filters.filters));
 	// the search is Go's (`?q=`, 2 to 100 characters): it reaches every member, and a page of hits pages like any list
-	const text = $derived(search.value.trim().slice(0, TEAM_SEARCH_MAX));
+	const q = $derived(serverSearchText(search.value));
 	const members = membersList(() => ({
 		status: params.status,
-		filters: { ...params.filters, q: serverSearchText(text) }
+		filters: { ...params.filters, q }
 	}));
 	const rolesQuery = rolesListQuery();
 	const roles = $derived(rolesQuery.data?.roles ?? []);
@@ -76,7 +71,7 @@
 	const stuckIds = $derived(stuckIdsOf(stuck.data ?? []));
 
 	const hasNarrowing = $derived(
-		Boolean(text) ||
+		Boolean(q) ||
 			params.status !== 'active' ||
 			Boolean(params.filters.manager || params.filters.role)
 	);
@@ -142,7 +137,7 @@
 								onSearch={(q) => (search.value = q)}
 								label="Search team members"
 								placeholder="Search by name, email, role…"
-								maxlength={TEAM_SEARCH_MAX}
+								maxlength={SEARCH_MAX}
 							/>
 						</div>
 						<Button
