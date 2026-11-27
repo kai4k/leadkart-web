@@ -46,6 +46,16 @@ describe('DetailPane', () => {
 		expect(footer.querySelector('[data-slot="action-footer"]')?.textContent).toBe('Approve');
 	});
 
+	it('the scrolling body is reachable by keyboard and named by the record (axe scrollable-region-focusable)', () => {
+		// a read-only record (text only) taller than the pane must still scroll for a keyboard user
+		render({});
+		const body = target.querySelector<HTMLElement>('[data-part="body"]')!;
+		expect(body.tabIndex).toBe(0);
+		expect(body.getAttribute('role')).toBe('region');
+		const label = document.getElementById(body.getAttribute('aria-labelledby')!);
+		expect(label?.textContent).toBe('Sunrise Pharma');
+	});
+
 	it('has no footer row when no action is offered', () => {
 		render({});
 		expect(target.querySelector('[data-part="footer"]')).toBeNull();

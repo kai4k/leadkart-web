@@ -35,6 +35,10 @@
 		testId?: string;
 	};
 	let { title, meta, leading, badge, children, footer, footerNote, testId }: Props = $props();
+	// the body scrolls: a record with no control in it (read-only facts) is still scrolled by keyboard, so the body
+	// takes focus itself, as a region named by the record (WCAG 2.1.1; axe scrollable-region-focusable)
+	const uid = $props.id();
+	const titleId = `${uid}-title`;
 </script>
 
 {#snippet detailSkeleton()}
@@ -45,11 +49,18 @@
 {/snippet}
 
 <div data-slot="detail-pane" data-testid={testId} class="flex h-full min-h-0 flex-1 flex-col">
-	<div data-part="body" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex (a scroll region a keyboard user must be able to scroll) -->
+	<div
+		data-part="body"
+		role="region"
+		aria-labelledby={titleId}
+		tabindex="0"
+		class="focus-visible:ring-ring flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+	>
 		<header class="flex items-start gap-3">
 			{#if leading}<span class="shrink-0">{@render leading()}</span>{/if}
 			<div class="min-w-0 flex-1">
-				<h2 class="h5 truncate">{@render title()}</h2>
+				<h2 id={titleId} class="h5 truncate">{@render title()}</h2>
 				{#if meta}<div class="text-muted-foreground text-meta">{@render meta()}</div>{/if}
 			</div>
 			{#if badge}<div class="flex shrink-0 items-center gap-2">{@render badge()}</div>{/if}
