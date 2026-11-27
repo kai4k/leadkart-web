@@ -13,8 +13,12 @@ import { describe, expect, it } from 'vitest';
 const layouts = globSync('src/routes/**/+layout.svelte').map((p) => p.replaceAll('\\', '/'));
 
 const RENDERS_HEADER = /<PageHeader[\s>]|import\s+PageHeader\b|<h1[\s>]/;
+/**
+ * `SettingsFrame` wraps its content in `NestedPageHeaders` itself (checked below), so a layout that
+ * renders its children inside it is wrapped too.
+ */
 const WRAPS_CHILDREN =
-	/<NestedPageHeaders>[\s\S]*\{@render children\(\)\}[\s\S]*<\/NestedPageHeaders>/;
+	/<(NestedPageHeaders|SettingsFrame)\b[^>]*>[\s\S]*\{@render children\(\)\}[\s\S]*<\/\1>/;
 
 /** The layouts that render a header but do not wrap their children in NestedPageHeaders. */
 export function unwrappedHeaderLayouts(files: Map<string, string>): string[] {
@@ -44,6 +48,12 @@ describe('the fence itself', () => {
 	const wrapped = `<script>import PageHeader from 'x';</script><PageHeader/><NestedPageHeaders>{@render children()}</NestedPageHeaders>`;
 	it('passes a wrapped layout', () => {
 		expect(unwrappedHeaderLayouts(new Map([['a', wrapped]]))).toEqual([]);
+	});
+	it('passes a layout that renders its children inside SettingsFrame, which wraps them', () => {
+		const framed = `<PageHeader/><SettingsFrame items={tabs} label="x">{@render children()}</SettingsFrame>`;
+		expect(unwrappedHeaderLayouts(new Map([['a', framed]]))).toEqual([]);
+		const frame = readFileSync('src/lib/layouts/SettingsFrame.svelte', 'utf8');
+		expect(frame).toMatch(/<NestedPageHeaders>[\s\S]*<\/NestedPageHeaders>/);
 	});
 	it('fails a layout that renders a PageHeader and its children bare', () => {
 		const bare = `<PageHeader title="x" />{@render children()}`;
