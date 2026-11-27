@@ -5,6 +5,7 @@ import { resetMock, registerMocks } from '../e2e/helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';
 import { settleForScan } from '../e2e/helpers/settle';
 import { stockProduct } from '../e2e/helpers/stock-fixtures';
+import { crmLead } from '../e2e/helpers/lead-fixtures';
 
 /** The records the "record open" scans open (RW3-I6): Go answers, as the apps read them. */
 const ALICE = fakeUserDto({
@@ -613,21 +614,14 @@ function defineRoutes() {
 
 		test('leads — with a lead open', async ({ page }) => {
 			const id = '00000000-0000-4000-8000-0000000007aa';
-			const lead = {
+			const lead = crmLead({
 				id,
-				tenant_id: TEST_TENANT_ID,
-				source: 'manual',
 				stage: 'contacted',
-				temperature: 'warm',
-				contact_name: 'Mahesh Agarwal',
-				phone_e164: '+919876543210',
 				city: 'Indore',
 				pincode: '452001',
 				has_drug_licence: true,
-				has_gst: true,
-				gst_verified: false,
-				created_at: '2026-11-20T10:00:00Z'
-			};
+				has_gst: true
+			});
 			await signInAsTier(page, TENANT_CRM);
 			await registerMocks([
 				{

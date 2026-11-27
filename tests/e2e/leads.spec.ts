@@ -3,6 +3,7 @@ import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
+import { crmLead, type CrmLeadFixture } from './helpers/lead-fixtures';
 
 /**
  * Leads (/leads/{view}/{id?}): one AppFrame of section nav, list and lead. Every fixture is a Go contract answer
@@ -19,26 +20,22 @@ import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 const U = (n: number) => `00000000-0000-4000-8000-0000000005${String(n).padStart(2, '0')}`;
 const MANAGE = ['crm.leads.read', 'crm.leads.manage', 'crm.leads.assign'];
 
-const lead = (n: number, over: Record<string, unknown> = {}) => ({
-	id: U(n),
-	tenant_id: TEST_TENANT_ID,
-	source: 'manual',
-	stage: 'contacted',
-	temperature: 'warm',
-	contact_name: `${['Mahesh Agarwal', 'Sunita Jain', 'Rakesh Gupta'][n % 3]} ${n}`,
-	phone_e164: `+9198765432${String(10 + n).padStart(2, '0')}`,
-	city: 'Indore',
-	state: 'Madhya Pradesh',
-	pincode: '452001',
-	business_type: 'PCD',
-	medicine_system: 'Allopathic',
-	has_drug_licence: true,
-	has_gst: true,
-	gst_verified: false,
-	assignee_membership_id: TEST_MEMBERSHIP_ID,
-	created_at: '2026-11-20T10:00:00Z',
-	...over
-});
+const lead = (n: number, over: Partial<CrmLeadFixture> = {}) =>
+	crmLead({
+		id: U(n),
+		stage: 'contacted',
+		contact_name: `${['Mahesh Agarwal', 'Sunita Jain', 'Rakesh Gupta'][n % 3]} ${n}`,
+		phone_e164: `+9198765432${String(10 + n).padStart(2, '0')}`,
+		city: 'Indore',
+		state: 'Madhya Pradesh',
+		pincode: '452001',
+		business_type: 'PCD',
+		medicine_system: 'Allopathic',
+		has_drug_licence: true,
+		has_gst: true,
+		assignee_membership_id: TEST_MEMBERSHIP_ID,
+		...over
+	});
 
 const names = {
 	method: 'GET' as const,

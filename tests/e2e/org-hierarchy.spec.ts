@@ -3,6 +3,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { registerMock, registerMocks, resetMock, listMockCalls } from './helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { persona, TEAM_LEAD } from '../support/go-personas';
+import { crmLead } from './helpers/lead-fixtures';
 
 // Go's seeded roles, built by the one persona builder (checked against Go's role catalogue by go-personas-pinned)
 const HR_EXECUTIVE = persona({ roles: ['HR Executive'] });
@@ -350,20 +351,12 @@ test.describe('Leaver handover', () => {
 				status: 200,
 				body: {
 					items: [
-						{
+						crmLead({
 							id: U(70),
-							tenant_id: TEST_TENANT_ID,
-							source: 'manual',
-							stage: 'new',
-							temperature: 'warm',
 							contact_name: 'Dr. Anand Clinic',
-							phone_e164: '+919876543210',
-							has_drug_licence: false,
-							has_gst: false,
-							gst_verified: false,
 							created_at: '2026-01-01T00:00:00Z',
 							assignee_membership_id: LEAVER.membership_id
-						}
+						})
 					],
 					has_more: false
 				}
@@ -385,20 +378,13 @@ test.describe('Leaver handover', () => {
 		await expect(page.getByRole('button', { name: /Reassign all/ })).toBeVisible();
 	});
 
-	const LEAD = {
+	const LEAD = crmLead({
 		id: U(70),
-		tenant_id: TEST_TENANT_ID,
-		source: 'manual',
 		stage: 'converted',
-		temperature: 'warm',
 		contact_name: 'Dr. Anand Clinic',
-		phone_e164: '+919876543210',
-		has_drug_licence: false,
-		has_gst: false,
-		gst_verified: false,
 		created_at: '2026-01-01T00:00:00Z',
 		assignee_membership_id: LEAVER.membership_id
-	};
+	});
 	const handoverMocks = [
 		{ method: 'GET', path: `/api/v1/users/${LEAVER.membership_id}`, status: 200, body: LEAVER },
 		{

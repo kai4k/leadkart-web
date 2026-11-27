@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { signInAsTier } from './sign-in';
 import { registerMock } from './mock';
-import { TEST_TENANT_ID } from './fake-jwt';
+import { crmLead } from './lead-fixtures';
 
 /**
  * Filtered layers of the page (plan section 5): every element whose computed `backdrop-filter` is not `none`, whatever
@@ -139,26 +139,23 @@ export const prefs = (extra: Record<string, string>) =>
 		})
 	);
 
-/** A lead as Go sends it (the generated `CrmLeadDto`). */
-export const LEAD = (id: string, name: string) => ({
-	id,
-	tenant_id: TEST_TENANT_ID,
-	stage: 'new',
-	temperature: 'warm',
-	contact_name: name,
-	phone_e164: '+919876543210',
-	city: 'Mumbai',
-	district: 'Mumbai',
-	state: 'Maharashtra',
-	pincode: '400001',
-	business_type: 'PCD',
-	medicine_system: 'Allopathic',
-	has_drug_licence: true,
-	has_gst: true,
-	gst_verified: true,
-	assignee_membership_id: '00000000-0000-4000-8000-0000000000b1',
-	created_at: '2026-05-01T10:00:00Z'
-});
+/** A full lead of the list the material specs scroll (the one lead factory, `crmLead`). */
+export const LEAD = (id: string, name: string) =>
+	crmLead({
+		id,
+		contact_name: name,
+		city: 'Mumbai',
+		district: 'Mumbai',
+		state: 'Maharashtra',
+		pincode: '400001',
+		business_type: 'PCD',
+		medicine_system: 'Allopathic',
+		has_drug_licence: true,
+		has_gst: true,
+		gst_verified: true,
+		assignee_membership_id: '00000000-0000-4000-8000-0000000000b1',
+		created_at: '2026-05-01T10:00:00Z'
+	});
 
 export async function setPrefs(page: Page, extra: Record<string, string>) {
 	await page

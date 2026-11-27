@@ -4,6 +4,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { FIT_SCREENS } from './helpers/screens';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
 import { stockProduct } from './helpers/stock-fixtures';
+import { crmLead } from './helpers/lead-fixtures';
 
 /**
  * Orders and Quotations (/orders/{orders|quotations}/{id?}): Go's keyset lists, the order's state machine and its
@@ -584,19 +585,14 @@ test.describe('Orders: the money writes', () => {
 test.describe('Quotations: the one create action, and a revision', () => {
 	test.beforeEach(async () => resetMock());
 
-	const lead = {
+	const lead = crmLead({
 		id: U(40),
-		tenant_id: TEST_TENANT_ID,
 		stage: 'contacted',
-		temperature: 'warm',
 		contact_name: 'Gupta Pharma',
-		phone_e164: '+919876543210',
 		city: 'Indore',
 		has_drug_licence: true,
-		has_gst: true,
-		gst_verified: false,
-		created_at: '2026-11-20T10:00:00Z'
-	};
+		has_gst: true
+	});
 
 	test('a new quotation names a lead and a product, and Go answers its id, which opens', async ({
 		page

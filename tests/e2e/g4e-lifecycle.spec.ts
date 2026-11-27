@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { registerMocks, resetMock, listMockCalls } from './helpers/mock';
+import { crmLead } from './helpers/lead-fixtures';
 import { fakeTenantDto, fakeUserDto, TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 
 /**
@@ -212,20 +213,12 @@ test.describe('G4e: a leaver’s tasks', () => {
 });
 
 const LEAD_ID = U(70);
-const LEAD = {
+const LEAD = crmLead({
 	id: LEAD_ID,
-	tenant_id: TEST_TENANT_ID,
-	source: 'manual',
-	stage: 'new',
-	temperature: 'warm',
 	contact_name: 'Dr. Anand Clinic',
-	phone_e164: '+919876543210',
-	has_drug_licence: false,
-	has_gst: false,
-	gst_verified: false,
 	created_at: '2026-01-01T00:00:00Z',
 	assignee_membership_id: BOSS.membership_id
-};
+});
 const LEAD_PERMS = ['tenant.admin', 'crm.leads.read', 'crm.leads.manage', 'crm.leads.assign'];
 const assignment = (n: number, over: Record<string, unknown> = {}) => ({
 	id: U(80 + n),

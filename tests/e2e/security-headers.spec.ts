@@ -2,6 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { registerMock, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
+import { crmLead } from './helpers/lead-fixtures';
 
 /**
  * Security headers + CSP. Any CSP refusal (console message, pageerror, or a
@@ -10,42 +11,27 @@ import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-
  */
 
 const LEAD_ID = '00000000-0000-4000-8000-000000000001';
-const LEAD = {
+// a full purchased lead (the one factory: the shape is Go's `CrmLeadDto`, so the mock's contract check accepts it)
+const LEAD = crmLead({
 	id: LEAD_ID,
-	tenant_id: TEST_TENANT_ID,
-	platform_lead_id: '00000000-0000-4000-8000-0000000000ff',
-	purchased_at: '2026-05-01T10:00:00Z',
+	source: 'purchased',
 	contact_name: 'Mahesh Pharma',
-	mobile_number: '+919876543210',
-	email: 'contact@maheshpharma.in',
-	address: {
-		pin_code: '400001',
-		city: 'Mumbai',
-		district: 'Mumbai',
-		state: 'Maharashtra',
-		street: 'Shop 12, Main Bazar'
-	},
+	city: 'Mumbai',
+	district: 'Mumbai',
+	state: 'Maharashtra',
+	pincode: '400001',
+	business_type: 'PCD',
+	medicine_system: 'Allopathic',
+	order_value: 'Upto25000',
+	buy_timeline: 'Within15Days',
 	has_drug_licence: true,
 	has_gst: true,
-	gst_number: '27AAAAA0000A1Z5',
 	gst_verified: true,
-	has_pan: true,
-	pan_number: 'AAAAA1234A',
-	business_type: 'pcd',
-	medicine_system: 'allopathic',
 	product_ranges: ['Antibiotics'],
 	dosage_forms: ['Tablet'],
-	order_value_band: 'upto_25000',
-	buy_timeline: 'within_15_days',
-	stage: 'new',
-	temperature: 'warm',
-	last_contacted_at: '2026-05-20T10:00:00Z',
-	next_followup_at: null,
 	assignee_membership_id: '00000000-0000-4000-8000-0000000000bb',
-	notes: null,
-	created_at: '2026-05-01T10:00:00Z',
-	updated_at: '2026-05-20T10:00:00Z'
-};
+	created_at: '2026-05-01T10:00:00Z'
+});
 
 const ROLE = {
 	id: '00000000-0000-4000-8000-000000000108',
