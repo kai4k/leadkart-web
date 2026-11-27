@@ -18,7 +18,15 @@
 	];
 </script>
 
-<svg viewBox="0 0 420 250" aria-hidden="true" focusable="false" class="block size-full">
+<!-- Out of flow: its aspect ratio would otherwise give it a height of its own (the column's width x 250/420) and
+	make the panel, and the frame, taller than the screen. It fills the box the panel has left, `meet`-scaled. -->
+<svg
+	viewBox="0 0 420 250"
+	aria-hidden="true"
+	focusable="false"
+	data-auth-art
+	class="absolute inset-0 block size-full"
+>
 	<IsoBox box={PLATE} fill="var(--card)" />
 	{#each BUILDINGS as b (b.app)}
 		<IsoBox box={b.wall} />

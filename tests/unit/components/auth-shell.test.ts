@@ -63,6 +63,25 @@ describe('AuthShell landmarks', () => {
 		expect(art!.textContent?.trim()).toBe('');
 	});
 
+	it('the drawing takes only the room the panel has left, never sizes the frame (HP-4 screen fit)', () => {
+		// An SVG at the column's width has an intrinsic height from its aspect ratio (333 px at 1280 wide): in flow,
+		// it made the brand side, and so the whole frame, taller than a 585 px screen. Out of flow in a box that grows
+		// into what is left, it contributes no height of its own.
+		const art = document.querySelector<SVGElement>('aside svg[data-auth-art]')!;
+		const box = art.parentElement!;
+		expect(art.classList.contains('absolute')).toBe(true);
+		expect(art.classList.contains('inset-0')).toBe(true);
+		expect(box.classList.contains('relative')).toBe(true);
+		expect(box.classList.contains('flex-1')).toBe(true);
+	});
+
+	it('the frame takes the screen`s block size once: no nested full-height box under it', () => {
+		const tall = [...document.querySelectorAll('[data-auth-frame], [data-auth-frame] *')].filter(
+			(el) => /\bmin-h-dvh\b|\bh-dvh\b|\bmin-h-screen\b/.test(el.getAttribute('class') ?? '')
+		);
+		expect(tall).toHaveLength(1);
+	});
+
 	it('renders no heading: the page form owns the h1', () => {
 		expect(document.querySelectorAll('h1,h2,h3,h4,h5,h6')).toHaveLength(0);
 	});

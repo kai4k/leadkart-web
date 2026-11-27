@@ -40,7 +40,8 @@
 		{/each}
 	</ul>
 
-	<div class="min-h-0 flex-1">
+	<!-- the drawing takes what room is left (none on a short screen): it never sets the panel's height -->
+	<div class="relative min-h-0 flex-1">
 		<AuthArt />
 	</div>
 

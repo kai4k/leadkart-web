@@ -22,7 +22,9 @@
 	let { children }: { children: Snippet } = $props();
 </script>
 
-<div class="text-foreground min-h-dvh bg-(image:--wallpaper) bg-fixed" data-auth-frame>
+<!-- One full-height box: the grid's `min-h-dvh` (border-box, so its padding is inside it); the wallpaper box grows
+	with it. A second `min-h-dvh` around it would only add a box to keep in step. -->
+<div class="text-foreground bg-(image:--wallpaper) bg-fixed" data-auth-frame>
 	<div
 		class="grid min-h-dvh grid-cols-1 grid-rows-[auto_1fr] gap-(--space-fit-md) p-(--space-fit-md) lg:grid-cols-2 lg:grid-rows-1 lg:gap-(--space-fit-lg) lg:p-(--space-fit-lg)"
 	>
