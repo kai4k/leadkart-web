@@ -7,7 +7,7 @@
  */
 
 /** The same four states as the Stepper's steps. */
-export type StoneState = 'pending' | 'current' | 'complete' | 'error';
+type StoneState = 'pending' | 'current' | 'complete' | 'error';
 
 export interface Stone<K extends string> {
 	key: K;
