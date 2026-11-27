@@ -80,7 +80,8 @@ test.describe('the Split desk frame', () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await open(page, '/signin');
 		await expect(page.getByRole('complementary')).toBeHidden();
-		const header = page.locator('[data-auth-frame] header');
+		// the frame's own header (the phone logo), not the sheet's `<header>` around its title
+		const header = page.locator('[data-auth-frame] > div > header');
 		await expect(header).toBeVisible();
 		const [top, sheet] = await Promise.all([
 			header.boundingBox(),

@@ -188,7 +188,16 @@ test.describe('security headers + CSP', () => {
 			},
 			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
 			{ method: 'GET', path: `/api/v1/roles/${ROLE.id}`, status: 200, body: ROLE },
-			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } }
+			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
+			// the lead's owner is named from one names read (on the list and on the lead)
+			{
+				method: 'GET',
+				path: '/api/v1/users/names',
+				status: 200,
+				body: {
+					names: [{ id: LEAD.assignee_membership_id!, display_name: 'Neha Verma', is_active: true }]
+				}
+			}
 		]);
 
 		// signInAsTier already landed on /home; reload to read its headers.
@@ -214,8 +223,12 @@ test.describe('security headers + CSP', () => {
 
 		// Dialog + toast: log a call from the lead detail page.
 		await page.goto(`/leads/${LEAD_ID}`);
-		await page.getByRole('tab', { name: 'Activity' }).click();
-		await page.getByRole('button', { name: /log call/i }).click();
+		// the lead's one primary, in its pane's footer (the Calls tab offers the same dialog)
+		await page
+			.getByTestId('lead-detail')
+			.locator('[data-part="footer"]')
+			.getByRole('button', { name: 'Log call' })
+			.click();
 		await expect(page.getByRole('heading', { name: 'Log call' })).toBeVisible();
 		await assertClean('log-call dialog');
 		await page.locator('button[type="submit"][form="log-call-form"]').click();

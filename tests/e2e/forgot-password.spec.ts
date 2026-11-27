@@ -64,7 +64,7 @@ test.describe('Forgot password — request', () => {
 		});
 		await page.goto('/forgot-password');
 		await page.getByLabel(/email/i).fill('user@acme.test');
-		await page.getByRole('button', { name: /send reset link/i }).click();
+		await page.getByRole('button', { name: 'Send the link' }).click();
 		await expect(
 			page.getByText(/we've sent a password-reset link|that email is registered/i)
 		).toBeVisible({ timeout: 5000 });
@@ -75,7 +75,7 @@ test.describe('Forgot password — request', () => {
 	test('empty email: field error, no POST fires', async ({ page }) => {
 		await page.goto('/forgot-password');
 		await page.getByLabel(/email/i).fill('   ');
-		await page.getByRole('button', { name: /send reset link/i }).click();
+		await page.getByRole('button', { name: 'Send the link' }).click();
 		await expect(page.locator('input[aria-invalid="true"]').first()).toBeVisible({
 			timeout: 3000
 		});

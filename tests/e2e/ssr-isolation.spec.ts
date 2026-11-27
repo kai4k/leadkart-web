@@ -42,7 +42,8 @@ test.describe('SSR isolation between users', () => {
 			expect(htmlB).not.toContain(ALICE);
 			expect(htmlB).toContain(BOB);
 			// B's own Home: the heading is rendered on the server from B's capabilities, not A's
-			expect(htmlB).toContain('Hello, Test');
+			// the greeting follows the time of day (HOME_GREETING): "Good evening, Test" at night
+			expect(htmlB).toMatch(/(Hello|Good (morning|afternoon|evening)), Test/);
 		} finally {
 			await contextA.close();
 			await contextB.close();
@@ -67,7 +68,10 @@ test.describe('SSR isolation between users', () => {
 		await expect(tab.getByRole('heading', { level: 1, name: HOME_GREETING })).toBeVisible({
 			timeout: 100
 		});
-		await expect(tab.getByText(BOB, { exact: true })).toBeVisible({ timeout: 100 });
+		// the shell's identity is the user menu's name (the email lives inside the closed menu since the Pebble shell)
+		await expect(tab.getByRole('button', { name: 'User menu' })).toContainText('Test', {
+			timeout: 100
+		});
 		// At most the one deliberate background refresh (initialDataUpdatedAt: 0), shared by every observer.
 		await tab.waitForLoadState('networkidle');
 		expect(capabilityFetches.length).toBeLessThanOrEqual(1);

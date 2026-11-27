@@ -576,7 +576,8 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 		await page.goto('/settings/users');
 
 		await expect(page).toHaveURL(/\/signin\?next=%2Fsettings%2Fusers$/);
-		await expect(page.getByRole('status').filter({ hasText: NOT_ACTIVE })).toBeVisible();
+		// the notice is a screen of the sign-in family: its h1
+		await expect(page.getByRole('heading', { level: 1, name: NOT_ACTIVE })).toBeVisible();
 	});
 
 	test('signing out sets no notice', async ({ page, context }) => {

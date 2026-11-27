@@ -76,7 +76,7 @@ const COMPANIES = {
  *
  * Coverage:
  *   - 5 unauthenticated routes
- *   - Home: the staff Home, the owner's campus (and widgets only) and the field rep's route
+ *   - Home: the staff Home, the owner's campus (and widgets only) and the field rep's next visit
  *   - 9 settings routes
  *   - 3 operator routes (Companies with a company open, People with a search and a person open)
  *   - Team, Roles and the Hierarchy with a record open (every member tab, the permission grid, a level expanded)
@@ -280,7 +280,8 @@ function defineRoutes() {
 				permissions: ['crm.leads.read', 'orders.orders.read']
 			});
 			await page.goto('/home');
-			await expect(page.locator('[data-widget="route"]')).toBeVisible();
+			// what Go sends a field rep now (no route widget: Go does not build one, see tests/support/home-fixtures.ts)
+			await expect(page.locator('[data-widget="next_visit"]')).toBeVisible();
 			await expectClean(page, 'main');
 		});
 

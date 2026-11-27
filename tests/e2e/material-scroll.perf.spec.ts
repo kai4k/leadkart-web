@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMock } from './helpers/mock';
-import { LEAD, setPrefs } from './helpers/materials';
+import { LEAD, LEAD_OWNER_NAMES, setPrefs } from './helpers/materials';
 
 /**
  * @perf  Annotation, Chromium only (CDP CPU throttling is not a GPU model: the owner repeats this on a real
@@ -70,6 +70,7 @@ async function leadsPage(page: Page, transparency: string) {
 		status: 200,
 		body: { items, has_more: false }
 	});
+	await registerMock(LEAD_OWNER_NAMES);
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/leads/all');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();

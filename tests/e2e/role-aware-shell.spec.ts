@@ -2,6 +2,7 @@ import { expect, test } from './helpers/test';
 import { HOME_GREETING, signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMock, registerMocks } from './helpers/mock';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
+import { DOCK_APP_KEYS } from './helpers/dock-apps';
 
 /**
  * Tier-aware shell smoke tests + auth negative paths.
@@ -48,7 +49,7 @@ test.describe('Role-aware shell — happy paths', () => {
 		await expect(dock.getByRole('link', { name: 'Companies' })).toBeVisible();
 		await expect(dock.getByRole('link', { name: 'People' })).toBeVisible();
 		await expect(dock.getByRole('link', { name: 'Settings' })).toBeVisible();
-		await expect(dock.getByRole('link')).toHaveCount(8);
+		await expect(dock.getByRole('link')).toHaveCount(DOCK_APP_KEYS.length);
 		expect(await dock.getByRole('link').last().getAttribute('data-app')).toBe('settings');
 		// Account is in the user menu now
 		await page.getByRole('button', { name: 'User menu' }).click();

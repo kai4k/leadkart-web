@@ -65,6 +65,8 @@ test.describe('Leads: the list', () => {
 				body: { items: [lead(1), lead(2)], has_more: false }
 			},
 			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
+			// the open lead's first tab, its calls
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}/calls`, status: 200, body: empty },
 			names
 		]);
 		await open(page, '/leads');
@@ -121,7 +123,8 @@ test.describe('Leads: the list', () => {
 		]);
 		await open(page, `/leads/${U(9)}`);
 		await expect(page).toHaveURL(new RegExp(`/leads/all/${U(9)}$`));
-		await expect(page.getByText('This lead is no longer available to you.')).toBeVisible();
+		// Go's code has its own line (code-copy wins over the pane's generic 404 line)
+		await expect(page.getByText(/This lead isn't in your view any more/)).toBeVisible();
 	});
 });
 
@@ -442,14 +445,15 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 			// the Day field is typed day / month / year into its segments
 			const dialog = page.getByRole('dialog');
 			await dialog.locator('[data-segment]:not([data-segment="literal"])').first().click();
-			await page.keyboard.type('10012099');
+			// (a day the field offers: its years run to ten years ahead, so 2099 is no date it takes)
+			await page.keyboard.type('10012030');
 			await page.getByLabel('Time').selectOption('10:00');
 			await page.getByRole('button', { name: 'Set reminder' }).last().click();
 			await expect(page.getByText('Reminder set')).toBeVisible();
 			const sent = await sentTo('POST', '/reminders');
 			expect(JSON.parse(sent!.body)).toMatchObject({
 				assigned_to_membership_id: TEST_MEMBERSHIP_ID,
-				due_at: '2099-01-10T04:30:00.000Z'
+				due_at: '2030-01-10T04:30:00.000Z'
 			});
 		});
 

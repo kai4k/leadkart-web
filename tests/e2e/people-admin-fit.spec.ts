@@ -3,6 +3,7 @@ import { registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { ACME, enterAcme } from './helpers/enter-scope';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { memberReads } from './helpers/member-reads';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 
 /**
@@ -48,7 +49,7 @@ const rolesList = {
 	status: 200,
 	body: { roles: ROLES, status_counts: { active: ROLES.length, inactive: 0 } }
 };
-const memberReads = (m: ReturnType<typeof member>) => [
+const openMember = (m: ReturnType<typeof member>) => [
 	{ method: 'GET' as const, path: `/api/v1/users/${m.membership_id}`, status: 200, body: m },
 	{
 		method: 'GET' as const,
@@ -56,7 +57,9 @@ const memberReads = (m: ReturnType<typeof member>) => [
 		query: { reports_to: m.membership_id },
 		status: 200,
 		body: { users: [], has_more: false }
-	}
+	},
+	// the pane's own reads (names, reporting-line history): the one shared fixture
+	...memberReads(m.membership_id)
 ];
 const leavers = {
 	method: 'GET' as const,
@@ -194,7 +197,7 @@ for (const screen of FIT_SCREENS) {
 					status: 200,
 					body: { users: MEMBERS.slice(12, 20), has_more: false }
 				},
-				...memberReads(boss),
+				...openMember(boss),
 				{
 					method: 'GET',
 					path: '/api/v1/users',
@@ -205,7 +208,11 @@ for (const screen of FIT_SCREENS) {
 			]);
 			await settle(page, '/settings/users/hierarchy');
 			const tree = page.getByTestId('org-tree');
-			await tree.getByRole('button', { name: /Show the reports of Ravi Sharma/ }).click();
+			// the names repeat every fourth member: the boss (member 1) is the first Ravi Sharma of the top level
+			await tree
+				.getByRole('button', { name: /Show the reports of Ravi Sharma/ })
+				.first()
+				.click();
 			await tree
 				.locator('[data-slot="list-row"]')
 				.filter({ hasText: 'Ravi Sharma' })
@@ -227,7 +234,7 @@ for (const screen of FIT_SCREENS) {
 					body: { users: MEMBERS, has_more: false, status_counts: { active: 30, inactive: 0 } }
 				},
 				leavers,
-				...memberReads(MEMBERS[0]!)
+				...openMember(MEMBERS[0]!)
 			]);
 			await settle(page, '/operator/scope/members');
 			await page

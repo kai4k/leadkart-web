@@ -22,7 +22,7 @@ import { listMockCalls, resetMock, registerMocks, registerMock } from './helpers
  */
 
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
-import { giveScopeReason } from './helpers/enter-scope';
+import { giveScopeReason, openCompany } from './helpers/enter-scope';
 
 const MANAGED_NAMES = ['identity.roles.create', 'identity.roles.update', 'identity.roles.manage'];
 
@@ -116,7 +116,12 @@ async function enterAcmeRoles(
 		tenant_slug: TEST_TENANT_SLUG
 	});
 	await registerMocks([
-		{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [T] } },
+		{
+			method: 'GET',
+			path: '/api/v1/platform/tenants',
+			status: 200,
+			body: { tenants: [T], has_more: false }
+		},
 		{ method: 'GET', path: `/api/v1/tenants/${T.id}`, status: 200, body: T },
 		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [T] } },
 		{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
@@ -135,7 +140,8 @@ async function enterAcmeRoles(
 	]);
 	await page.goto('/operator/tenants');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-	await page.getByRole('button', { name: T.display_name, exact: true }).click();
+	// a row opens the company beside the list; "Open company" is the one entry
+	await openCompany(page, T.display_name);
 	await giveScopeReason(page);
 	await page.waitForURL(/\/operator\/scope\/profile$/);
 	await page.goto('/operator/scope/roles');
@@ -152,6 +158,9 @@ async function openDeactivate(page: Page, name: string) {
 
 /** The role's permission grid is its own tab; the URL names it. */
 const permissionsPath = (path: string) => `${path}?tab=permissions`;
+// the role's header line (its level also appears in the Overview, so an unscoped text match finds two)
+const roleHeader = (page: Page) =>
+	page.getByTestId('role-detail').locator('[data-part="body"] > header');
 
 async function axe(page: Page, scope: string) {
 	await settleForScan(page);
@@ -217,7 +226,7 @@ test.describe('Roles: a company admin sees them read-only', () => {
 		]);
 		await page.goto(permissionsPath(`/settings/roles/${CUSTOM_ROLE.id}`));
 		const detail = page.getByTestId('role-detail');
-		await expect(detail.getByText('Hierarchy level 5')).toBeVisible();
+		await expect(roleHeader(page).getByText('Hierarchy level 5')).toBeVisible();
 		await expect(page.getByText(READ_ONLY_LINE)).toBeVisible();
 		// the role as it is: the permissions it grants, each tier in words
 		await expect(detail.getByText('crm.leads.read', { exact: true })).toBeVisible();
@@ -236,7 +245,7 @@ test.describe('Roles: a company admin sees them read-only', () => {
 			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE }
 		]);
 		await page.goto(`/settings/roles/${CUSTOM_ROLE.id}`);
-		await expect(page.getByText('Hierarchy level 5')).toBeVisible();
+		await expect(roleHeader(page).getByText('Hierarchy level 5')).toBeVisible();
 		await axe(page, '#main-content');
 	});
 });
@@ -424,7 +433,7 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 		await expect(page.getByRole('link', { name: /create role/i })).toHaveCount(0);
 		await page.getByRole('link', { name: 'Sales Lead' }).click();
 		await page.waitForURL(new RegExp(`/operator/scope/roles/${CUSTOM_ROLE.id}$`));
-		await expect(page.getByText('Hierarchy level 5')).toBeVisible();
+		await expect(roleHeader(page).getByText('Hierarchy level 5')).toBeVisible();
 		await expect(page.getByText(READ_ONLY_LINE)).toHaveCount(0);
 		await page.getByRole('tab', { name: 'Permissions' }).click();
 		await expect(page.getByText('crm.leads.read', { exact: true })).toBeVisible();
@@ -499,7 +508,7 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 			// the row opens the role beside the list, on the scope tree (the own-tenant one is closed in a tenant context)
 			await page.getByRole('link', { name: 'Sales Lead' }).click();
 			await page.waitForURL(new RegExp(`/operator/scope/roles/${CUSTOM_ROLE.id}$`));
-			await expect(page.getByText('Hierarchy level 5')).toBeVisible();
+			await expect(roleHeader(page).getByText('Hierarchy level 5')).toBeVisible();
 			await expect(page.getByText(READ_ONLY_LINE)).toHaveCount(0);
 
 			await page.getByLabel('Name').fill('Sales Head');
@@ -712,7 +721,7 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 			body: CUSTOM_ROLE
 		});
 		await page.goto(`/operator/scope/roles/${CUSTOM_ROLE.id}`);
-		await expect(page.getByText('Hierarchy level 5')).toBeVisible();
+		await expect(roleHeader(page).getByText('Hierarchy level 5')).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Save properties' })).toBeVisible();
 		await axe(page, '#main-content');
 		await page.getByRole('tab', { name: 'Permissions' }).click();

@@ -244,6 +244,13 @@ test.describe('Stock: a medicine', () => {
 				path: `/api/v1/inventory/batches/${stockId(B1)}/movements`,
 				status: 200,
 				body: listOf(stockMovement(21, B1, P1))
+			},
+			// who moved the stock, named from one names read
+			{
+				method: 'GET',
+				path: '/api/v1/users/names',
+				status: 200,
+				body: { names: [{ id: ACTOR_ID, display_name: 'Suresh Yadav', is_active: true }] }
 			}
 		]);
 		await open(page, `/inventory/medicines/${stockId(P1)}`);
@@ -416,7 +423,14 @@ test.describe('Stock: writes', () => {
 		await page.getByRole('button', { name: 'Add batch' }).click();
 		const sheet = page.getByRole('dialog', { name: /Add a batch of Paracip 500/ });
 		await sheet.getByLabel('Batch number').fill('PCM-2305');
-		await sheet.getByLabel('Manufactured on').fill('01/03/2026');
+		// the date field is typed day / month / year into its segments (the label also names them and the calendar)
+		// (the sheet's one date field: "Manufactured on"; the printed expiry is a typed month)
+		await sheet
+			.locator('[data-slot="date-field-input"]')
+			.locator('[data-segment]:not([data-segment="literal"])')
+			.first()
+			.click();
+		await page.keyboard.type('01032026');
 		await sheet.getByLabel('Expiry (as printed)').fill('09/2027');
 		await sheet.getByLabel('Manufacturing licence number').fill('HP/MNB/2019/0457');
 		await sheet.getByLabel('MRP per pack').fill('52');
@@ -429,6 +443,8 @@ test.describe('Stock: writes', () => {
 		);
 		expect(JSON.parse(sent!.body)).toMatchObject({
 			batch_number: 'PCM-2305',
+			// the start of 1 March in India
+			manufacture_date: '2026-02-28T18:30:00.000Z',
 			expiry_month: '2027-09',
 			mrp_paise: 5200,
 			purchase_price_paise: 3125,

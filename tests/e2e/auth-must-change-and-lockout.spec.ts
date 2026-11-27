@@ -2,6 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { expectCookiesGone } from './helpers/cookies';
 import { listMockCalls, resetMock, registerMocks } from './helpers/mock';
 import { passwordChangePendingLookMocks } from './helpers/preferences-mock';
+import { homeSummaryFor } from '../support/home-fixtures';
 import {
 	fakeAccessToken,
 	fakeRefreshToken,
@@ -37,6 +38,17 @@ const baseLoginBody = {
  */
 const authMocks = ({ mustChange = false }: { mustChange?: boolean } = {}) => [
 	...(mustChange ? [] : passwordChangePendingLookMocks()),
+	// the signed-in landing is Home: Go answers a member who holds no Home permission 200 with no widgets
+	...(mustChange
+		? []
+		: [
+				{
+					method: 'GET' as const,
+					path: '/api/v1/home/summary',
+					status: 200,
+					body: homeSummaryFor(null, 'office')
+				}
+			]),
 	{
 		method: 'GET' as const,
 		path: '/api/v1/auth/me/capabilities',

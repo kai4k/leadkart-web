@@ -25,8 +25,9 @@ const WRITER = [
 ] as const;
 
 async function open(page: Page, permissions: readonly string[] = WRITER) {
+	// the writer holds `tenant.admin` (WRITER); a reader is a member, since `tenant.admin` carries every permission
 	await signInAsTier(page, {
-		tier: 'tenant-admin',
+		tier: permissions.includes('tenant.admin') ? 'tenant-admin' : 'tenant-user',
 		permissions: [...permissions] as never
 	});
 	await registerMocks([

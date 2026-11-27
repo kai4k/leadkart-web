@@ -9,6 +9,7 @@ import {
 	TEST_TENANT_SLUG
 } from './helpers/fake-jwt';
 import { E2E_SCOPE_REASON, giveScopeReason, openCompany, pickCompany } from './helpers/enter-scope';
+import { settingsFixture } from '../unit/features/company-settings/fixtures';
 
 /**
  * ADR 0076 P3: LeadKart staff give a reason before acting inside a company. Go refuses a foreign X-Tenant-Id
@@ -104,7 +105,8 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 		const entry = page.waitForRequest(
 			(r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/operator/scope'
 		);
-		await page.getByRole('button', { name: 'LeadKart HQ', exact: true }).click();
+		// a row opens the company beside the list; "Open company" is the one entry
+		await openCompany(page, 'LeadKart HQ');
 		// the slug alone: no placeholder reason is invented for the own company
 		expect((await entry).postDataJSON()).toEqual({ slug: OWN.slug });
 		await page.waitForURL(/\/operator\/scope\/profile$/);
@@ -319,7 +321,14 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 		await operator(page);
 		const suspendPath = `/api/v1/tenants/${ACME.id}/suspend`;
 		await registerMocks([
-			{ method: 'POST', path: suspendPath, status: 200, body: { ...ACME, status: 'suspended' } }
+			{ method: 'POST', path: suspendPath, status: 200, body: { ...ACME, status: 'suspended' } },
+			// the company's settings page reads its business rules beside the lifecycle (W6b operator read)
+			{
+				method: 'GET',
+				path: '/api/v1/company/commerce-settings',
+				status: 200,
+				body: settingsFixture()
+			}
 		]);
 		await pickCompany(page, 'Acme Pharma');
 		await page.getByRole('button', { name: 'Manage lifecycle' }).click();
@@ -328,7 +337,8 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 		expect(new URL(page.url()).search).toBe('');
 
 		await page.getByRole('button', { name: 'Suspend', exact: true }).click();
-		const dialog = page.getByRole('dialog', { name: 'Suspend Acme Pharma' });
+		// a confirmation is an alertdialog (ConfirmDialog on the alert-dialog primitive)
+		const dialog = page.getByRole('alertdialog', { name: 'Suspend Acme Pharma' });
 		await dialog.getByLabel(/^Reason/).fill('Unpaid invoices');
 		await dialog.getByRole('button', { name: 'Suspend tenant' }).click();
 		await expect(page.getByText('Tenant suspended').first()).toBeVisible();

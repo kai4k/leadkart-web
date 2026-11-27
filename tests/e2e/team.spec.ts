@@ -3,6 +3,7 @@ import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
+import { memberReads } from './helpers/member-reads';
 
 /**
  * Team (/settings/users): one AppFrame of the members list and the member beside it. Every fixture is a Go
@@ -75,6 +76,7 @@ test.describe('Team: the list', () => {
 				body: { users: [meera, member(1), member(2)], has_more: false, status_counts: COUNTS }
 			},
 			{ method: 'GET', path: `/api/v1/users/${U(0)}`, status: 200, body: meera },
+			...memberReads(U(0)),
 			{
 				method: 'GET',
 				path: '/api/v1/users',
@@ -85,7 +87,8 @@ test.describe('Team: the list', () => {
 		]);
 		await open(page, '/settings/users');
 		await expect(page.getByRole('button', { name: /Meera Iyer/ })).toBeVisible();
-		await expect(page.getByRole('button', { name: /Active 3/ })).toBeVisible();
+		// the status chips are one radio group
+		await expect(page.getByRole('radio', { name: /Active 3/ })).toBeVisible();
 		await page.getByRole('button', { name: /Meera Iyer/ }).click();
 		await expect(page.getByTestId('member-detail')).toBeVisible();
 		// the member is page state: the address bar never carries a member id (CLAUDE.md rule 10)
@@ -107,7 +110,10 @@ test.describe('Team: the list', () => {
 		]);
 		await open(page, `/settings/users?status=inactive&line=none&role=${U(90)}`);
 		await expect(page.getByRole('button', { name: /Ravi Sharma/ })).toBeVisible();
-		const asked = (await listMockCalls()).filter((c) => c.path === '/api/v1/users');
+		// the list's own read (beside it, the "Manager left" flags read `manager=inactive` in no fixed order)
+		const asked = (await listMockCalls()).filter(
+			(c) => c.path === '/api/v1/users' && c.query.includes('role=')
+		);
 		const query = new URLSearchParams(asked.at(-1)!.query);
 		expect(query.get('status')).toBe('inactive');
 		expect(query.get('manager')).toBe('none');
@@ -154,6 +160,7 @@ test.describe('Team: fit', () => {
 					}
 				},
 				{ method: 'GET', path: `/api/v1/users/${U(0)}`, status: 200, body: meera },
+				...memberReads(U(0)),
 				{
 					method: 'GET',
 					path: '/api/v1/users',
@@ -189,6 +196,7 @@ test.describe('Team: the open member is a history entry (RW3-I1)', () => {
 				body: { users: [meera, member(1)], has_more: false, status_counts: COUNTS }
 			},
 			{ method: 'GET', path: `/api/v1/users/${U(0)}`, status: 200, body: meera },
+			...memberReads(U(0)),
 			{
 				method: 'GET',
 				path: '/api/v1/users',

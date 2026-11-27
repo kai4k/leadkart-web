@@ -139,6 +139,8 @@ export const prefs = (extra: Record<string, string>) =>
 		})
 	);
 
+const LEAD_OWNER = '00000000-0000-4000-8000-0000000000b1';
+
 /** A full lead of the list the material specs scroll (the one lead factory, `crmLead`). */
 export const LEAD = (id: string, name: string) =>
 	crmLead({
@@ -153,9 +155,17 @@ export const LEAD = (id: string, name: string) =>
 		has_drug_licence: true,
 		has_gst: true,
 		gst_verified: true,
-		assignee_membership_id: '00000000-0000-4000-8000-0000000000b1',
+		assignee_membership_id: LEAD_OWNER,
 		created_at: '2026-05-01T10:00:00Z'
 	});
+
+/** The leads list names each lead's owner from one names read. */
+export const LEAD_OWNER_NAMES = {
+	method: 'GET' as const,
+	path: '/api/v1/users/names',
+	status: 200,
+	body: { names: [{ id: LEAD_OWNER, display_name: 'Neha Verma', is_active: true }] }
+};
 
 export async function setPrefs(page: Page, extra: Record<string, string>) {
 	await page
@@ -181,6 +191,7 @@ export async function leads(page: Page, extra: Record<string, string>) {
 			has_more: false
 		}
 	});
+	await registerMock(LEAD_OWNER_NAMES);
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/leads/all');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();

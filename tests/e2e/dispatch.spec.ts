@@ -185,8 +185,9 @@ test.describe('Dispatch', () => {
 	});
 
 	test('without the manage permission the steps are not offered', async ({ page }) => {
+		// a member, not a tenant admin: `tenant.admin` would carry every company permission (Go's persona rules)
 		await signInAsTier(page, {
-			tier: 'tenant-admin',
+			tier: 'tenant-user',
 			permissions: ['dispatch.consignment_notes.read']
 		});
 		await serve();
@@ -207,7 +208,8 @@ test.describe('Dispatch', () => {
 			}
 		]);
 		await page.goto(`/dispatch/all/${NOTE_ID}`);
-		await expect(page.getByText(/doesn't exist or you don't have access/i)).toBeVisible();
+		// Go's code has its own line (code-copy wins over the pane's generic 404 line, errors.ts describeError)
+		await expect(page.getByText(/isn't in your view any more/i)).toBeVisible();
 	});
 
 	test('list and open note have no critical or serious accessibility violations', async ({

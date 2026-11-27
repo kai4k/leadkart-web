@@ -145,6 +145,16 @@ test.describe('Permission requests — requester flow', () => {
 				path: '/api/v1/permission-requests',
 				status: 201,
 				body: { request_id: '00000000-0000-4000-8000-000000000104', status: 'pending' }
+			},
+			// the request just made opens beside the list
+			{
+				method: 'GET',
+				path: '/api/v1/permission-requests/00000000-0000-4000-8000-000000000104',
+				status: 200,
+				body: makeRequest({
+					id: '00000000-0000-4000-8000-000000000104',
+					requester_membership_id: TEST_MEMBERSHIP_ID
+				})
 			}
 		]);
 		await page.goto('/permission-requests');
@@ -341,6 +351,13 @@ test.describe('Permission requests — approver flow', () => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
 		const myReq = makeRequest({ id: REQUEST_ID, requester_membership_id: TEST_MEMBERSHIP_ID });
 		await registerMocks([
+			// the box beside the request (and the approver queue the detail looks the request up in)
+			{
+				method: 'GET',
+				path: '/api/v1/permission-requests',
+				status: 200,
+				body: { requests: [myReq], has_more: false }
+			},
 			{
 				method: 'GET',
 				path: `/api/v1/permission-requests/${myReq.id}`,
@@ -406,7 +423,8 @@ test.describe('Permission requests — approver flow', () => {
 			.click();
 		const dialog = page.getByRole('dialog', { name: 'Deny this request' });
 		await dialog.getByRole('button', { name: /^deny$/i }).click();
-		await expect(dialog.getByText(/required/i)).toBeVisible(); // no POST without a reason
+		// the field's error, not its label "Reason (required)": no POST without a reason
+		await expect(dialog.locator('[data-slot="field-error"]')).toContainText(/required/i);
 		await dialog.getByLabel('Reason (required)').fill('Ask your manager first');
 		await dialog.getByRole('button', { name: /^deny$/i }).click();
 		await expect(

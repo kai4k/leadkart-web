@@ -2,6 +2,7 @@ import type { Locator } from '@playwright/test';
 import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { countFilteredLayers, setPrefs } from './helpers/materials';
+import { DOCK_APP_KEYS } from './helpers/dock-apps';
 
 /**
  * The dock on the catalogue fixture `/styleguide/shell` (the dock is mounted in AppShell by Task 18; the same
@@ -101,21 +102,12 @@ test.describe('dock', () => {
 			await open(page, '?app=home&apps=all', { prefs: { dock: position } });
 			await expect(page.locator('[data-screen="home"]')).toBeVisible();
 			const baseline = await shape(page);
-			expect(baseline.widths.length).toBe(8);
+			expect(baseline.widths.length).toBe(DOCK_APP_KEYS.length);
 			// every item is as wide as every other
 			expect(new Set(baseline.widths.map((w) => w.cw)).size).toBe(1);
 
 			// open EVERY app in turn (a very different, long scrolling screen for all but Home), and scroll it
-			const everyApp = [
-				'leads',
-				'orders',
-				'stock',
-				'team',
-				'companies',
-				'people',
-				'settings',
-				'home'
-			];
+			const everyApp = [...DOCK_APP_KEYS.filter((k) => k !== 'home'), 'home'];
 			for (const key of everyApp) {
 				await dockNav(page).locator(`a[data-app="${key}"]`).click();
 				await expect(page.locator(`[data-screen="${key}"]`)).toBeVisible();
@@ -390,7 +382,7 @@ test.describe('dock', () => {
 	}) => {
 		// 360 px is the phone shell now (the tab bar replaces the dock); the narrowest desk that keeps the dock is 641 px
 		await open(page, '?apps=all', { size: { width: 641, height: 700 } });
-		await expect(items(page)).toHaveCount(8);
+		await expect(items(page)).toHaveCount(DOCK_APP_KEYS.length);
 		const m = await dockNav(page).evaluate((e) => ({
 			overflowX: getComputedStyle(e).overflowX
 		}));

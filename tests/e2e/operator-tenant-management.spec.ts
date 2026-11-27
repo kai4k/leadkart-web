@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock, listMockCalls } from './helpers/mock';
 import { mintScopeCookie } from './helpers/scope-cookie';
-import { giveScopeReason, openCompany } from './helpers/enter-scope';
+import { giveScopeReason, openCompany, pickCompany } from './helpers/enter-scope';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 
 /**
@@ -315,7 +315,10 @@ test.describe('Operator scope flow', () => {
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.getByRole('link', { name: 'Members' }).click();
 		await page.waitForURL(/\/operator\/scope\/members$/);
-		await expect(page.getByRole('heading', { level: 2, name: 'Team', exact: true })).toBeVisible();
+		// the scope page's heading (the Team list pane is headed "Team" too)
+		await expect(
+			page.getByRole('heading', { level: 2, name: 'Team', exact: true }).first()
+		).toBeVisible();
 		// The heading renders before the list's own client query reaches Go: wait for that call, do not race it.
 		await expect
 			.poll(async () =>
@@ -476,7 +479,10 @@ test.describe('Operator scope flow', () => {
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.getByRole('link', { name: 'Members' }).click();
 		await page.waitForURL(/\/operator\/scope\/members$/);
-		await expect(page.getByRole('heading', { level: 2, name: 'Team', exact: true })).toBeVisible();
+		// the scope page's heading (the Team list pane is headed "Team" too)
+		await expect(
+			page.getByRole('heading', { level: 2, name: 'Team', exact: true }).first()
+		).toBeVisible();
 
 		// Wait for the list's own data first: clearCookies({ name }) clears ALL cookies and re-adds the rest, so a list
 		// call still in flight would leave without cookies, get a 401 and bounce the app to /signin.
@@ -629,8 +635,8 @@ test.describe('Lifecycle: platform-tenant guard', () => {
 			}
 		]);
 		await page.goto('/operator/tenants');
-		// The row is not clickable: the tenant's name is the control that opens it
-		await page.getByRole('button', { name: PLATFORM.display_name }).click();
+		// a row opens the company beside the list; "Open company" is the one entry
+		await openCompany(page, PLATFORM.display_name);
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.getByRole('link', { name: 'Settings' }).click();
@@ -669,14 +675,17 @@ test.describe('Lifecycle: platform-tenant guard', () => {
 			{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [PLATFORM] } }
 		]);
 		await page.goto('/operator/tenants');
+		// the actions are the open company's (its detail beside the list), not the rows'
+		await pickCompany(page, ACME.display_name);
 		await expect(
-			page.getByRole('button', { name: `Impersonate ${ACME.display_name}` })
+			page.getByTestId('company-detail').getByRole('button', { name: 'Impersonate' })
 		).toBeVisible();
+		await pickCompany(page, PLATFORM.display_name);
 		await expect(
-			page.getByRole('button', { name: `Impersonate ${PLATFORM.display_name}` })
+			page.getByTestId('company-detail').getByRole('button', { name: 'Impersonate' })
 		).toHaveCount(0);
 
-		await page.getByRole('button', { name: PLATFORM.display_name, exact: true }).click();
+		await page.getByRole('button', { name: 'Open company' }).click();
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();

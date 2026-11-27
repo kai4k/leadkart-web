@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock } from './helpers/mock';
+import { memberReads } from './helpers/member-reads';
 import {
 	fakeCreateUserResponse,
 	fakeUserDto,
@@ -108,6 +109,7 @@ test.describe('Tenant user management — positive', () => {
 				status: 200,
 				body: { users: [], has_more: false }
 			},
+			...memberReads(OTHER_USER.membership_id),
 			{
 				method: 'POST',
 				path: `/api/v1/users/${OTHER_USER.membership_id}/deactivate`,

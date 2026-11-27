@@ -5,7 +5,7 @@
 	 * AppShell mounts the same parts.
 	 *
 	 *   ?app=<key>             the current app (its fake screen: Home is short, the rest are long)
-	 *   ?apps=few|six|all      who is looking: 2 apps (a new member), 6 (the default), or all 8
+	 *   ?apps=few|six|all      who is looking: 2 apps (a new member), 6 (the default), or every app
 	 *   ?counts=1              Orders 7 and Leads 3 (urgent)
 	 *   ?new=0                 a viewer who may create nothing (no New in the tab bar)
 	 *   ?bar=1                 the real top bar above the screen (on a phone: title, search and bell)

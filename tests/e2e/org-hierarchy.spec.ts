@@ -4,6 +4,7 @@ import { registerMock, registerMocks, resetMock, listMockCalls } from './helpers
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { persona, TEAM_LEAD } from '../support/go-personas';
 import { crmLead } from './helpers/lead-fixtures';
+import { memberReads } from './helpers/member-reads';
 
 // Go's seeded roles, built by the one persona builder (checked against Go's role catalogue by go-personas-pinned)
 const HR_EXECUTIVE = persona({ roles: ['HR Executive'] });
@@ -47,6 +48,10 @@ const LEAVER = fakeUserDto({
 	status: 'inactive',
 	reports_to: BOSS.membership_id
 });
+/** The leaver's pane reads beside their detail (their manager's name, their reporting-line history). */
+const LEAVER_READS = memberReads(LEAVER.membership_id, [
+	{ membership_id: BOSS.membership_id, display_name: 'Bina Boss' }
+]);
 const SANA = fakeUserDto({
 	membership_id: U(3),
 	person_id: U(13),
@@ -185,6 +190,7 @@ test.describe('A leaver who managed people', () => {
 			status: 200,
 			body: LEAVER
 		});
+		await registerMocks(LEAVER_READS);
 		await page.goto('/settings/users?status=inactive');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		// the leaver opens beside the list; "Move reports" is in its footer (its reports are Go's reports_to answer)
@@ -329,7 +335,8 @@ test.describe('Leaver handover', () => {
 				query: { manager: 'inactive' },
 				status: 200,
 				body: { users: [], has_more: false }
-			}
+			},
+			...LEAVER_READS
 		]);
 		await page.goto('/settings/users?status=inactive');
 		await page.waitForSelector('html[data-hydrated="true"]');
@@ -525,6 +532,7 @@ test.describe('Leaver handover', () => {
 				status: 200,
 				body: LEAVER
 			});
+			await registerMocks(LEAVER_READS);
 			await page.goto('/settings/users?status=inactive');
 			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('button', { name: /ravi kumar/i }).click();

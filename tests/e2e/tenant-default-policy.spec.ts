@@ -7,7 +7,7 @@ import {
 	TEST_TENANT_ID,
 	TEST_TENANT_SLUG
 } from './helpers/fake-jwt';
-import { giveScopeReason } from './helpers/enter-scope';
+import { giveScopeReason, openCompany } from './helpers/enter-scope';
 
 /**
  * A company that never saved a security policy, as the FIXED Go API returns it (leadkart-go 6ebcddf):
@@ -56,7 +56,7 @@ test.describe('A company that never saved a security policy', () => {
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [FRESH, SAVED] }
+				body: { tenants: [FRESH, SAVED], has_more: false }
 			},
 			{ method: 'GET', path: `/api/v1/tenants/${FRESH.id}`, status: 200, body: FRESH },
 			{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [FRESH] } }
@@ -65,7 +65,8 @@ test.describe('A company that never saved a security policy', () => {
 		await expect(page.getByText('Fresh Pharma').first()).toBeVisible();
 		await expect(page.getByText('Saved Meds').first()).toBeVisible();
 
-		await page.getByText('Fresh Pharma').first().click();
+		// a row opens the company beside the list; "Open company" is the one entry
+		await openCompany(page, 'Fresh Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await expect(page.getByRole('heading', { level: 1, name: 'Fresh Pharma' })).toBeVisible();
@@ -109,7 +110,11 @@ test.describe('A company that never saved a security policy', () => {
 		const patch = (await listMockCalls()).find(
 			(c) => c.method === 'PATCH' && c.path === `/api/v1/tenants/${TEST_TENANT_ID}/settings`
 		);
-		expect(JSON.parse(patch!.body)).toEqual({ password_policy: DEFAULT_PASSWORD_POLICY });
+		// every section save carries the version it was loaded at (C5-1, RW4-I1): Go refuses a stale one with 409
+		expect(JSON.parse(patch!.body)).toEqual({
+			expected_version: 0, // fakeTenantDto's version: the version the form was loaded at
+			password_policy: DEFAULT_PASSWORD_POLICY
+		});
 	});
 });
 
@@ -131,14 +136,16 @@ test.describe('One tenant in the list breaks the contract', () => {
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [broken, SAVED] }
+			body: { tenants: [broken, SAVED], has_more: false }
 		});
 		await page.goto('/operator/tenants');
 		const main = page.locator('#main-content');
 		await expect(
 			main.getByText(/the server sent data this page does not understand/i)
 		).toBeVisible();
-		await expect(main.getByRole('heading', { name: 'Tenants', exact: true })).toBeVisible();
+		await expect(
+			main.getByRole('heading', { level: 1, name: 'Companies', exact: true })
+		).toBeVisible();
 		// nothing of the list is shown as if it were whole
 		await expect(page.getByText('Saved Meds')).toHaveCount(0);
 	});
