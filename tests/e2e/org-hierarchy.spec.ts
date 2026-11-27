@@ -80,7 +80,7 @@ test.describe('Platform access trail', () => {
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [ACME] }
+				body: { tenants: [ACME], has_more: false }
 			},
 			{
 				method: 'GET',

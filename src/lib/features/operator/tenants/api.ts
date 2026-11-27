@@ -1,5 +1,6 @@
 import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';
+import { cursorQuery, fetchAllPages, toPage } from '#lib/api/pagination.ts';
 import {
 	registerTenantResponseSchema,
 	listAllTenantsResponseSchema,
@@ -33,8 +34,25 @@ export function activateTenant(tenantId: string): Promise<TenantDto | null> {
 	return api.postResource(`/v1/tenants/${seg(tenantId)}/activate`, {}, tenantDtoSchema);
 }
 
-/** List all tenants — operator-scoped (platform.tenants.view).
- *  Calls GET /v1/platform/tenants which returns the full collection. */
-export function listTenants(signal?: AbortSignal): Promise<ListAllTenantsResponse> {
-	return api.get('/v1/platform/tenants', listAllTenantsResponseSchema, { signal });
+/**
+ * Every company, operator-scoped (platform.tenants.view). `GET /v1/platform/tenants` is a keyset page (C3-3, default
+ * 50, the platform company on top of the first), so this follows the cursor to the last page: the list pane filters
+ * and counts over all of them, and a person's memberships name their company from this list. Go's own `status`, `q`
+ * and `status_counts` are for a pane that filters on the server.
+ */
+export async function listTenants(
+	signal?: AbortSignal
+): Promise<Pick<ListAllTenantsResponse, 'tenants'>> {
+	const all = await fetchAllPages<TenantDto>(
+		async (cursor) =>
+			toPage(
+				await api.get('/v1/platform/tenants', listAllTenantsResponseSchema, {
+					query: cursorQuery({ cursor }),
+					signal
+				}),
+				'tenants'
+			),
+		{ signal }
+	);
+	return { tenants: all.items };
 }

@@ -41,8 +41,8 @@ export function tenantsListQuery() {
 }
 
 /**
- * Every company, as the list pane reads a list. Go answers the whole collection today (request C3-3), so it is ONE
- * page that says it is the last; the pane, its states and its footer are the same the day Go pages it. Same key
+ * Every company, as the list pane reads a list. Go pages the collection (C3-3); the gateway follows the cursor, so
+ * the pane filters and counts over all of them and it is ONE page that says it is the last. Same key
  * as `tenantsListQuery`, under `list()`, so a lifecycle change re-reads both.
  */
 export function companiesList(): InfiniteList<TenantDto> {

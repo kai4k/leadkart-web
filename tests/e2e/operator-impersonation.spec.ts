@@ -34,7 +34,7 @@ async function signInAsOperator(page: Page) {
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [TARGET] }
+			body: { tenants: [TARGET], has_more: false }
 		},
 		{
 			method: 'GET',

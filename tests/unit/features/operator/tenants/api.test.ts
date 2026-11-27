@@ -5,6 +5,49 @@ import { activateTenant, listTenants, suspendTenant } from '#lib/features/operat
 
 afterEach(() => vi.unstubAllGlobals());
 
+describe('the company list is a keyset page (C3-3)', () => {
+	const company = (n: number) => ({
+		id: `00000000-0000-4000-8000-00000000000${n}`,
+		version: 1,
+		slug: `co-${n}`,
+		legal_name: `Co ${n} Pvt Ltd`,
+		display_name: `Co ${n}`,
+		status: 'active',
+		created_at: '2026-01-01T00:00:00Z',
+		admin_address: {},
+		password_policy: {
+			min_length: 8,
+			require_uppercase: true,
+			require_lowercase: true,
+			require_digit: true,
+			require_symbol: true,
+			max_failed_attempts: 5,
+			lockout_minutes: 15
+		}
+	});
+	const reply = (body: object) =>
+		Promise.resolve(
+			new Response(JSON.stringify(body), {
+				status: 200,
+				headers: { 'content-type': 'application/json' }
+			})
+		);
+
+	it('follows the cursor to the last page, so a person is never missing from a lookup', async () => {
+		const fetchMock = vi
+			.fn()
+			.mockImplementationOnce(() =>
+				reply({ tenants: [company(1)], has_more: true, next_cursor: 'c2' })
+			)
+			.mockImplementationOnce(() => reply({ tenants: [company(2)], has_more: false }));
+		vi.stubGlobal('fetch', fetchMock);
+		const all = await listTenants();
+		expect(all.tenants.map((t) => t.slug)).toEqual(['co-1', 'co-2']);
+		const urls = fetchMock.mock.calls.map((c) => new URL(c[0] as string, 'http://x'));
+		expect(urls.map((u) => u.searchParams.get('cursor'))).toEqual([null, 'c2']);
+	});
+});
+
 describe('operator tenants gateway', () => {
 	// ADR 0074: a lifecycle write answers the tenant as GET returns it, or 204 when the caller cannot read it
 	it('lifecycle mutations resolve null on 204', async () => {

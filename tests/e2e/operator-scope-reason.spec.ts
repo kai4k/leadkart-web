@@ -42,7 +42,12 @@ async function operator(page: Page) {
 		tenant_slug: TEST_TENANT_SLUG
 	});
 	await registerMocks([
-		{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [ACME] } },
+		{
+			method: 'GET',
+			path: '/api/v1/platform/tenants',
+			status: 200,
+			body: { tenants: [ACME], has_more: false }
+		},
 		{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
 		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },
 		{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } }
@@ -83,7 +88,7 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [OWN, ACME] }
+				body: { tenants: [OWN, ACME], has_more: false }
 			},
 			{
 				method: 'GET',

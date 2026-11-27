@@ -9,8 +9,8 @@
  * re-export it here as `tenantDtoSchema` to match the operator module's
  * naming convention (dto suffix makes the gateway-boundary role explicit).
  */
-import { z } from 'zod';
 import {
+	ListAllTenantsResponse,
 	RegisterTenantRequest,
 	SuspendTenantRequest,
 	RegisterTenantResponse
@@ -24,7 +24,6 @@ import {
 	slugField
 } from '#lib/api/request-schema.ts';
 import { DEFAULT_PASSWORD_RULES, unmetPasswordRules } from '#lib/utils/password-policy.ts';
-import { tenantSchema } from '#lib/features/tenant/schemas.ts';
 
 export { tenantSchema as tenantDtoSchema } from '#lib/features/tenant/schemas.ts';
 
@@ -55,6 +54,5 @@ export const suspendTenantRequestSchema = SuspendTenantRequest.extend({
 	reason: reasonField
 }).strict();
 
-export const listAllTenantsResponseSchema = z.object({
-	tenants: z.array(tenantSchema)
-});
+/** A keyset page of companies with the status counts of the first (C3-3). */
+export const listAllTenantsResponseSchema = ListAllTenantsResponse;

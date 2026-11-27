@@ -56,7 +56,7 @@ async function setupOperator(page: Page, opts?: { canManage?: boolean }) {
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [ACME, BETA] }
+			body: { tenants: [ACME, BETA], has_more: false }
 		},
 		{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
 		// Slug lookup is now `GET /v1/tenants?slug=…` returning ListTenantsResponse.
@@ -584,7 +584,7 @@ test.describe('Lifecycle: platform-tenant guard', () => {
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [PLATFORM] }
+				body: { tenants: [PLATFORM], has_more: false }
 			},
 			{ method: 'GET', path: `/api/v1/tenants/${PLATFORM.id}`, status: 200, body: PLATFORM },
 			// Slug lookup → `GET /v1/tenants?slug=…` returning ListTenantsResponse.
@@ -630,7 +630,7 @@ test.describe('Lifecycle: platform-tenant guard', () => {
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [PLATFORM, ACME] }
+				body: { tenants: [PLATFORM, ACME], has_more: false }
 			},
 			{ method: 'GET', path: `/api/v1/tenants/${PLATFORM.id}`, status: 200, body: PLATFORM },
 			{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [PLATFORM] } }
