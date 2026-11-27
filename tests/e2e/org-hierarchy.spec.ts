@@ -14,7 +14,7 @@ const HR_EXECUTIVE = persona({ roles: ['HR Executive'] });
  *              tenant-view operator without platform.audit.view is sent away.
  *   Team:      an inactive member who managed people offers "Move reports"; the dialog defaults to their own
  *              manager (no manager_id sent), names a report that could not move, and shows a 422 inline.
- *   Handover:  /settings/users/{id}/handover lists the leaver's leads and reassigns the ticked ones.
+ *   Handover:  a leaver's "Hand over work" tab (beside the Team list) lists their leads and reassigns the ticked ones.
  *
  * The CRM routes are an unvalidated area of the fixture contract until the leads rebuild (Tasks 16-19); the
  * trail / transfer answers are checked against the generated contract (pinned to leadkart-go int/g4-staging).
@@ -187,7 +187,7 @@ test.describe('A leaver who managed people', () => {
 		await page.goto('/settings/users?status=inactive');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		// the leaver opens beside the list; "Move reports" is in its footer (its reports are Go's reports_to answer)
-		await page.getByRole('link', { name: /ravi kumar/i }).click();
+		await page.getByRole('button', { name: /ravi kumar/i }).click();
 		await page.getByRole('button', { name: 'Move reports' }).click();
 	}
 
@@ -273,8 +273,11 @@ test.describe('A leaver who managed people', () => {
 				}
 			}
 		]);
-		await page.goto(`/settings/users/${SANA.membership_id}?tab=team`);
+		await page.goto('/settings/users');
 		await page.waitForSelector('html[data-hydrated="true"]');
+		// the member and the tab are page state, never part of the address
+		await page.getByRole('button', { name: /sana shah/i }).click();
+		await page.getByRole('tab', { name: 'Reports' }).click();
 		await expect(page.getByText('Moved from Ravi Kumar (left) to Bina Boss')).toBeVisible();
 		await expect(page.getByText('By Bina Boss · part of a bulk move')).toBeVisible();
 		await expect(page.getByText('Ravi left')).toBeVisible();
@@ -304,6 +307,34 @@ test.describe('Leaver handover', () => {
 	test.beforeEach(async () => {
 		await resetMock();
 	});
+
+	/**
+	 * A leaver's work is a tab of the member beside the Team list (no page, no member id in the address): pick the
+	 * leaver in the inactive list, then "Hand over work".
+	 */
+	async function openHandover(page: Page) {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				status: 200,
+				body: { users: [LEAVER], has_more: false, status_counts: { active: 3, inactive: 1 } }
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				query: { manager: 'inactive' },
+				status: 200,
+				body: { users: [], has_more: false }
+			}
+		]);
+		await page.goto('/settings/users?status=inactive');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await page.getByRole('button', { name: /ravi kumar/i }).click();
+		await page.getByRole('button', { name: 'Hand over work' }).click();
+		expect(new URL(page.url()).pathname).toBe('/settings/users');
+	}
 
 	test('lists the leaver’s leads for someone who may assign them', async ({ page }) => {
 		await signInAsTier(page, {
@@ -346,9 +377,8 @@ test.describe('Leaver handover', () => {
 				}
 			}
 		]);
-		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);
-		await page.waitForSelector('html[data-hydrated="true"]');
-		await expect(page.getByRole('heading', { name: 'Hand over work' })).toBeVisible();
+		await openHandover(page);
+		await expect(page.getByRole('tab', { name: 'Hand over work' })).toBeVisible();
 		await expect(page.getByText('Dr. Anand Clinic')).toBeVisible();
 		await expect(page.getByRole('button', { name: /Reassign all/ })).toBeVisible();
 	});
@@ -408,8 +438,7 @@ test.describe('Leaver handover', () => {
 				body: { batch_id: U(95), assigned: 1, skipped: [], remaining: 0 }
 			}
 		]);
-		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);
-		await page.waitForSelector('html[data-hydrated="true"]');
+		await openHandover(page);
 		await page.getByRole('button', { name: /Reassign all/ }).click();
 		await page.getByRole('combobox', { name: 'New owner' }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Bina', { delay: 30 });
@@ -441,8 +470,7 @@ test.describe('Leaver handover', () => {
 				body: { error: 'assignee_not_eligible', message: 'raw' }
 			}
 		]);
-		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);
-		await page.waitForSelector('html[data-hydrated="true"]');
+		await openHandover(page);
 		await page.getByRole('button', { name: /Reassign all/ }).click();
 		await page.getByRole('combobox', { name: 'New owner' }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Bina', { delay: 30 });
@@ -460,12 +488,23 @@ test.describe('Leaver handover', () => {
 			tier: 'tenant-user',
 			permissions: ['identity.users.view', 'crm.leads.assign']
 		});
-		await registerMocks([...handoverMocks]);
-		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);
+		await registerMocks([
+			...handoverMocks,
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				status: 200,
+				body: { users: [LEAVER], has_more: false, status_counts: { active: 3, inactive: 1 } }
+			}
+		]);
+		await page.goto('/settings/users?status=inactive');
 		await page.waitForSelector('html[data-hydrated="true"]');
-		await expect(
-			page.getByText(/needs permission to view and to reassign leads or tasks/)
-		).toBeVisible();
+		await page.getByRole('button', { name: /ravi kumar/i }).click();
+		await expect(page.getByTestId('member-detail')).toBeVisible();
+		// the member's pane offers no handover to a caller who may not read the work
+		await expect(page.getByRole('button', { name: 'Hand over work' })).toHaveCount(0);
+		await expect(page.getByRole('tab', { name: 'Hand over work' })).toHaveCount(0);
 		expect((await listMockCalls()).some((c) => c.path === '/api/v1/crm/leads')).toBe(false);
 	});
 
@@ -499,7 +538,7 @@ test.describe('Leaver handover', () => {
 			});
 			await page.goto('/settings/users?status=inactive');
 			await page.waitForSelector('html[data-hydrated="true"]');
-			await page.getByRole('link', { name: /ravi kumar/i }).click();
+			await page.getByRole('button', { name: /ravi kumar/i }).click();
 			await expect(page.getByTestId('member-detail')).toBeVisible();
 			return page.getByRole('button', { name: 'Hand over work' }).count();
 		};

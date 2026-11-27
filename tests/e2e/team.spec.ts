@@ -5,7 +5,7 @@ import { FIT_SCREENS } from './helpers/screens';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 
 /**
- * Team (/settings/users/{id?}): one AppFrame of the members list and the member beside it. Every fixture is a Go
+ * Team (/settings/users): one AppFrame of the members list and the member beside it. Every fixture is a Go
  * contract answer (the mock refuses one Go could not send); what the web asks Go for is read back from the call log.
  *
  *   List:    Go's keyset page, the status counts on the chips, the filters in the URL and on the request
@@ -84,13 +84,15 @@ test.describe('Team: the list', () => {
 			}
 		]);
 		await open(page, '/settings/users');
-		await expect(page.getByRole('link', { name: /Meera Iyer/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: /Meera Iyer/ })).toBeVisible();
 		await expect(page.getByRole('button', { name: /Active 3/ })).toBeVisible();
-		await page.getByRole('link', { name: /Meera Iyer/ }).click();
-		await expect(page).toHaveURL(new RegExp(`/settings/users/${U(0)}`));
+		await page.getByRole('button', { name: /Meera Iyer/ }).click();
 		await expect(page.getByTestId('member-detail')).toBeVisible();
+		// the member is page state: the address bar never carries a member id (CLAUDE.md rule 10)
+		expect(new URL(page.url()).pathname).toBe('/settings/users');
+		expect(page.url()).not.toContain(U(0));
 		// the list stays on screen beside the member
-		await expect(page.getByRole('link', { name: /Ravi Sharma/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: /Ravi Sharma/ })).toBeVisible();
 	});
 
 	test('the filters are Go’s own parameters', async ({ page }) => {
@@ -104,7 +106,7 @@ test.describe('Team: the list', () => {
 			}
 		]);
 		await open(page, `/settings/users?status=inactive&line=none&role=${U(90)}`);
-		await expect(page.getByRole('link', { name: /Ravi Sharma/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: /Ravi Sharma/ })).toBeVisible();
 		const asked = (await listMockCalls()).filter((c) => c.path === '/api/v1/users');
 		const query = new URLSearchParams(asked.at(-1)!.query);
 		expect(query.get('status')).toBe('inactive');
@@ -119,7 +121,7 @@ test.describe('Team: the list', () => {
 				method: 'GET',
 				path: '/api/v1/users',
 				status: 200,
-				body: { users: [member(1)], has_more: false, status_counts: COUNTS }
+				body: { users: [member(9)], has_more: false, status_counts: COUNTS }
 			},
 			{
 				method: 'GET',
@@ -128,7 +130,8 @@ test.describe('Team: the list', () => {
 				body: { error: 'user_not_found', message: 'raw' }
 			}
 		]);
-		await open(page, `/settings/users/${U(9)}`);
+		await open(page, '/settings/users');
+		await page.getByRole('button', { name: /Ravi Sharma/ }).click();
 		await expect(page.getByText(/no longer available to you/i)).toBeVisible();
 	});
 });
@@ -160,7 +163,11 @@ test.describe('Team: fit', () => {
 				}
 			]);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
-			await open(page, `/settings/users/${U(0)}`);
+			await open(page, '/settings/users');
+			await page
+				.getByRole('button', { name: /Meera Iyer/ })
+				.first()
+				.click();
 			await expect(page.getByTestId('member-detail')).toBeVisible();
 			const m = await page.evaluate(() => {
 				const s = document.querySelector('[data-shell="screen"]')!;

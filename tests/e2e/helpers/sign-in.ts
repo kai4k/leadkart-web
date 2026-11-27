@@ -34,8 +34,7 @@ import {
 import { registerMocks } from './mock';
 import { preferencesMocks } from './preferences-mock';
 import { effectivePermissions, tierOfRank } from '../../support/go-personas';
-import { homeSummary } from '../../support/home-fixtures';
-import { homeVariantOf } from '../../../src/lib/features/home/home-layout';
+import { homeKindFor, homeSummary } from '../../support/home-fixtures';
 
 /** The name of Home's `<h1>`: the greeting ("Hello, Asha" before the clock is read, "Good morning, Asha" after). */
 export const HOME_GREETING = /^(Hello|Good (morning|afternoon|evening)), /;
@@ -109,6 +108,7 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 	});
 	const tenant = fakeTenantDto({ id: tenantId, slug: tenantSlug });
 	const session = fakeSessionDto({ tenant_id: tenantId });
+	const homeKind = homeKindFor(capabilities);
 
 	await registerMocks([
 		{
@@ -120,16 +120,14 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 		{ method: 'GET', path: '/api/v1/auth/me/capabilities', status: 200, body: capabilities },
 		// Home asks for the summary of the Home this caller gets (the mock matches the path, not the `kind`
 		// query, so the right kind is registered here); LeadKart staff read the platform stats instead.
-		...(homeVariantOf(capabilities) === 'platform'
+		...(homeKind === 'platform'
 			? []
 			: [
 					{
 						method: 'GET' as const,
 						path: '/api/v1/home/summary',
 						status: 200,
-						body: homeSummary(
-							homeVariantOf(capabilities) as Exclude<ReturnType<typeof homeVariantOf>, 'platform'>
-						)
+						body: homeSummary(homeKind)
 					}
 				]),
 		// the signed-in shell reads (and, on a panel change, saves) the person's look

@@ -1,4 +1,4 @@
-import { expect, test } from './helpers/test';
+import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { registerMocks, resetMock, listMockCalls } from './helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
@@ -47,6 +47,34 @@ const task = (n: number, over: Record<string, unknown> = {}) => ({
 	created_by_membership_id: BOSS.membership_id,
 	...over
 });
+
+/**
+ * A leaver's work is a tab of the member beside the Team list (never a page, never a member id in the address):
+ * pick the leaver in the inactive list, then "Hand over work".
+ */
+async function openHandover(page: Page) {
+	await registerMocks([
+		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+		{
+			method: 'GET',
+			path: '/api/v1/users',
+			status: 200,
+			body: { users: [LEAVER], has_more: false, status_counts: { active: 3, inactive: 1 } }
+		},
+		{
+			method: 'GET',
+			path: '/api/v1/users',
+			query: { manager: 'inactive' },
+			status: 200,
+			body: { users: [], has_more: false }
+		}
+	]);
+	await page.goto('/settings/users?status=inactive');
+	await page.waitForSelector('html[data-hydrated="true"]');
+	await page.getByRole('button', { name: /ravi kumar/i }).click();
+	await page.getByRole('button', { name: 'Hand over work' }).click();
+	expect(new URL(page.url()).pathname).toBe('/settings/users');
+}
 
 test.describe('G4e: a leaver’s tasks', () => {
 	test.beforeEach(async () => {
@@ -100,8 +128,7 @@ test.describe('G4e: a leaver’s tasks', () => {
 				body: { batch_id: U(95), assigned: 1, skipped: [], remaining: 0 }
 			}
 		]);
-		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);
-		await page.waitForSelector('html[data-hydrated="true"]');
+		await openHandover(page);
 		await expect(page.getByText('Call back clinic 1')).toBeVisible();
 		// the web asks Go for the open ones (it does not page full lists and filter them away)
 		const listed = (await listMockCalls()).find((c) => c.path === '/api/v1/tasks/work-items');
@@ -172,8 +199,7 @@ test.describe('G4e: a leaver’s tasks', () => {
 				body: { error: 'same_assignee', message: 'raw' }
 			}
 		]);
-		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);
-		await page.waitForSelector('html[data-hydrated="true"]');
+		await openHandover(page);
 		await page.getByRole('button', { name: /Reassign all/ }).click();
 		await page.getByRole('combobox', { name: 'New owner' }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Bina', { delay: 30 });

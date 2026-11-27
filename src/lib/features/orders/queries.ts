@@ -13,10 +13,10 @@ import { isApiError } from '#lib/api/errors.ts';
 import { listProducts } from '#lib/features/inventory/index.ts';
 import type { Product } from '#lib/features/inventory/schemas.ts';
 import * as api from './api';
+import type { ListOrdersParams, ListQuotationsParams, OrderDto, QuotationDto } from './schemas';
 
 /** The typeahead shows the first few matches; the person narrows by typing more. */
 const PRODUCT_HITS = 20;
-import type { ListOrdersParams, ListQuotationsParams, OrderDto, QuotationDto } from './schemas';
 
 /** Orders and quotations share a root so a quote approved into an order refreshes both lists. */
 const root = queryRoots.orders;

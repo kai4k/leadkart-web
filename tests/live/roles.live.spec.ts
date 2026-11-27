@@ -51,6 +51,7 @@ test('create a role, edit its name and permissions, see it in the list', async (
 	await page.reload();
 	await hydrated(page);
 	await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(renamed);
+	await page.getByRole('tab', { name: 'Permissions' }).click();
 	await expect(page.getByRole('checkbox', { name: 'crm.leads.read', exact: true })).toBeChecked();
 
 	expect(await findRoleLink(page, renamed), 'the renamed role is in the list').not.toBeNull();
@@ -134,7 +135,7 @@ test('only LeadKart staff create roles: a company administrator is not offered C
 		await admin.goto('/settings/roles');
 		await hydrated(admin);
 		await expect(admin.getByRole('heading', { level: 1, name: 'Roles' })).toBeVisible();
-		await expect(admin.getByRole('link', { name: 'Company Owner' })).toBeVisible();
+		await expect(admin.getByRole('link', { name: /Company Owner/ })).toBeVisible();
 		await expect(admin.getByRole('link', { name: 'Create role' })).toHaveCount(0);
 		await expect(admin.getByRole('button', { name: 'Create role' })).toHaveCount(0);
 

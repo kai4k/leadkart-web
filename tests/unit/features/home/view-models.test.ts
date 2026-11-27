@@ -13,7 +13,7 @@ import {
 	SUPER_USER,
 	caps
 } from '../../../support/go-personas.ts';
-import { homeSummary } from '../../../support/home-fixtures.ts';
+import { homeKindFor, homeSummary } from '../../../support/home-fixtures.ts';
 import { P } from '#lib/features/auth/permissions.ts';
 import { HOME_LAYOUT, homeVariantOf, visibleSlots } from '#lib/features/home/home-layout.ts';
 import { dayPeriodOf, hasWorld, stoneCounts } from '#lib/features/home/view-models.ts';
@@ -36,6 +36,19 @@ describe('homeVariantOf', () => {
 		expect(homeVariantOf(OFFICE_EXECUTIVE)).toBe('office');
 		expect(homeVariantOf(NO_PERMISSIONS)).toBe('office');
 		expect(homeVariantOf(undefined)).toBe('office');
+	});
+	it('agrees with the e2e fixtures’ own choice of Home, persona by persona (they cannot import this module)', () => {
+		for (const persona of [
+			SUPER_USER,
+			OWNER,
+			SALES_EXECUTIVE,
+			SALES_MANAGER,
+			ACCOUNTS_EXECUTIVE,
+			OFFICE_EXECUTIVE,
+			NO_PERMISSIONS,
+			undefined
+		])
+			expect(homeKindFor(persona)).toBe(homeVariantOf(persona));
 	});
 });
 

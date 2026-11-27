@@ -10,8 +10,8 @@ import { homeSummary } from '../../support/home-fixtures';
  *
  * Every route's light and dark shots live in the route specs. Here the Look and feel axes are covered
  * pairwise, not as a cross product: one shot per non-default value of an axis, on the anchor routes
- * (`/home`, `/settings/users`, `/settings/users/[id]`) until the leads rebuild moves them to the
- * leads list and detail.
+ * (`/home`, `/settings/users`, and `/settings/users` with a member open beside the list: a member is page
+ * state, never a path of its own).
  *
  *   structural axes (dock, hide the dock, density, mode auto)  : all 3 anchors
  *   palette, transparency (reduced, off)                       : /home only
@@ -36,6 +36,8 @@ interface Anchor {
 	name: string;
 	path: string;
 	mocks: Parameters<typeof signInForVisual>[1]['mocks'];
+	/** Steps after the page has loaded (open the record beside the list). */
+	open?: (page: Page) => Promise<void>;
 }
 const USERS = { method: 'GET', path: '/api/v1/users', status: 200 } as const;
 const ROLES = { method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } } as const;
@@ -52,7 +54,11 @@ const USERS_LIST: Anchor = {
 };
 const USER_DETAIL: Anchor = {
 	name: 'user-detail',
-	path: `/settings/users/${MEMBER.membership_id}`,
+	path: '/settings/users',
+	open: async (page) => {
+		await page.getByTestId('team-list').getByRole('button').first().click();
+		await expect(page.getByTestId('member-detail')).toBeVisible();
+	},
 	mocks: [
 		{ method: 'GET', path: `/api/v1/users/${MEMBER.membership_id}`, status: 200, body: MEMBER },
 		{ ...USERS, body: { users: [MEMBER], has_more: false } },
@@ -73,6 +79,7 @@ async function shoot(
 	if (before) await before();
 	await page.goto(anchor.path);
 	await page.waitForLoadState('networkidle');
+	await anchor.open?.(page);
 	await stabilise(page);
 	await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true, ...SNAPSHOT_OPTIONS });
 }

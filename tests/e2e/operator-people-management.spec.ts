@@ -37,6 +37,27 @@ const PERSON_AAA = {
 
 const UNKNOWN_PERSON_ID = '00000000-0000-4000-8000-0000000000f9';
 
+/** What GET /v1/search answers for a person (Go has no list-every-person route). */
+const searchHit = (p: { id: string; email: string; first_name: string; last_name: string }) => ({
+	method: 'GET' as const,
+	path: '/api/v1/search',
+	status: 200,
+	body: {
+		persons: [{ ...p, created_at: PERSON_AAA.created_at }],
+		tenants: [],
+		has_partial: false
+	}
+});
+
+/** Search, then pick the person in the list: they open beside it as page state, never at a URL of their own. */
+async function openPerson(page: Page, name: RegExp) {
+	await page.goto('/operator/persons');
+	await page.waitForSelector('html[data-hydrated="true"]');
+	await page.getByRole('searchbox', { name: /search people/i }).fill('ali');
+	await page.getByRole('button', { name }).click();
+	expect(new URL(page.url()).pathname).toBe('/operator/persons');
+}
+
 async function signInAsOperator(page: Page) {
 	await signInAsTier(page, {
 		tier: 'platform-super',
@@ -77,22 +98,16 @@ test.describe('People list — positive', () => {
 		await page.getByRole('searchbox', { name: /search people/i }).fill('ali');
 		await expect(page.getByText('Alice Anderson')).toBeVisible();
 		await expect(page.getByText('alice@acme.test')).toBeVisible();
-		await expect(page.getByRole('link', { name: /Alice Anderson/ })).toHaveAttribute(
-			'href',
-			`/operator/persons/${PERSON_AAA.id}`
-		);
+		// a person is not linked by id: the row is a button, and the address bar keeps no person identifier
+		await expect(page.getByRole('link', { name: /Alice Anderson/ })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: /Alice Anderson/ })).toBeVisible();
 		expect(new URL(page.url()).search).toBe('');
 	});
 
 	test('person detail loads + memberships render', async ({ page }) => {
 		await signInAsOperator(page);
 		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/platform/persons',
-				status: 200,
-				body: { persons: [PERSON_AAA], next_cursor: null }
-			},
+			searchHit(PERSON_AAA),
 			{
 				method: 'GET',
 				path: `/api/v1/platform/persons/${PERSON_AAA.id}`,
@@ -107,7 +122,7 @@ test.describe('People list — positive', () => {
 			},
 			{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [] } }
 		]);
-		await page.goto(`/operator/persons/${PERSON_AAA.id}`);
+		await openPerson(page, /Alice Anderson/);
 		// Person header shows email and name
 		await expect(page.getByText('alice@acme.test').first()).toBeVisible({ timeout: 5000 });
 		// No activity card: Go has no per-person audit feed, so the page asks for none and shows no failure.
@@ -131,6 +146,7 @@ test.describe('Global suspend dialog on a phone', () => {
 		await page.setViewportSize({ width: 360, height: 640 });
 		await signInAsOperator(page);
 		await registerMocks([
+			searchHit(PERSON_AAA),
 			{
 				method: 'GET',
 				path: `/api/v1/platform/persons/${PERSON_AAA.id}`,
@@ -145,7 +161,7 @@ test.describe('Global suspend dialog on a phone', () => {
 			},
 			{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [] } }
 		]);
-		await page.goto(`/operator/persons/${PERSON_AAA.id}`);
+		await openPerson(page, /Alice Anderson/);
 		await page.getByRole('button', { name: 'Globally suspend' }).first().click();
 		const dialog = page.locator('[data-slot="alert-dialog-content"]');
 		await expect(dialog).toBeVisible();
@@ -202,6 +218,7 @@ test.describe('People list — negative', () => {
 	test('person detail 404: not-found alert', async ({ page }) => {
 		await signInAsOperator(page);
 		await registerMocks([
+			searchHit({ ...PERSON_AAA, id: UNKNOWN_PERSON_ID }),
 			{
 				method: 'GET',
 				path: `/api/v1/platform/persons/${UNKNOWN_PERSON_ID}`,
@@ -210,7 +227,7 @@ test.describe('People list — negative', () => {
 			},
 			{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [] } }
 		]);
-		await page.goto(`/operator/persons/${UNKNOWN_PERSON_ID}`);
+		await openPerson(page, /Alice Anderson/);
 		await expect(page.locator('[role="alert"]').first()).toBeVisible({ timeout: 5000 });
 	});
 });
@@ -277,7 +294,7 @@ test.describe('People search after sign-out', () => {
 		await page.goto('/operator/persons');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await page.getByRole('searchbox', { name: /search people/i }).fill(SECRET);
-		await page.getByRole('link', { name: /Alice Anderson/ }).click();
+		await page.getByRole('button', { name: /Alice Anderson/ }).click();
 		await expect(page.getByTestId('person-detail')).toBeVisible();
 
 		const inStorage = () =>

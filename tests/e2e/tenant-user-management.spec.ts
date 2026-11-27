@@ -117,7 +117,7 @@ test.describe('Tenant user management — positive', () => {
 		]);
 		await page.goto('/settings/users');
 		// the member opens beside the list; its footer carries Deactivate
-		await page.getByRole('link', { name: /Alice Anderson/ }).click();
+		await page.getByRole('button', { name: /Alice Anderson/ }).click();
 		await expect(page.getByTestId('member-detail')).toBeVisible();
 		await page.getByRole('button', { name: /^deactivate$/i }).click();
 		await page.getByLabel(/reason/i).fill('Left the company');

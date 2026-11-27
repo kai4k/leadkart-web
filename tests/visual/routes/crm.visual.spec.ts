@@ -36,9 +36,9 @@ for (const vp of VIEWPORTS) {
 				mocks: [
 					{
 						method: 'GET',
-						path: '/api/v1/crm/leads', // unvalidated until Tasks 16-19
+						path: '/api/v1/crm/leads',
 						status: 200,
-						body: { leads: [], next_cursor: null }
+						body: { items: [], has_more: false }
 					}
 				]
 			});

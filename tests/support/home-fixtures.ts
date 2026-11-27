@@ -4,6 +4,8 @@
  * ONE source for the unit tests and the e2e mock server, so a field added to the contract is added here once.
  * The date is the reference's: Tuesday 24 November 2026, 10:42 IST.
  */
+import { canAny, type Capabilities } from '../../src/lib/features/auth/capabilities.ts';
+import { P } from '../../src/lib/features/auth/permissions.ts';
 import type { HomeKind, HomeSummary, HomeWidgets } from '../../src/lib/features/home/schemas.ts';
 
 const rupees = (n: number): number => n * 100;
@@ -563,6 +565,20 @@ const accounts: HomeWidgets = {
 };
 
 const WIDGETS: Record<HomeKind, HomeWidgets> = { owner, office, rep, accounts };
+
+/**
+ * The Home a caller is sent (`platform` for LeadKart staff, who read platform stats instead of a summary). The e2e
+ * sign-in registers the summary of this kind. It is written here, from the two light auth modules, and not taken from
+ * the web's `homeVariantOf`: that one reaches the whole auth barrel, which Playwright's TypeScript transform cannot
+ * load (class `declare` fields). A unit test pins that the two agree, persona by persona.
+ */
+export function homeKindFor(caps: Capabilities | null | undefined): HomeKind | 'platform' {
+	if (caps?.is_platform) return 'platform';
+	if (caps?.tier === 'owner' || caps?.tier === 'admin') return 'owner';
+	if (canAny(caps, [P.crmLeadsRead])) return 'rep';
+	if (canAny(caps, [P.ordersPaymentsRead, P.ordersInvoicesRead])) return 'accounts';
+	return 'office';
+}
 
 /** The summary Go would send for a Home (a widget the role cannot see is simply absent). */
 export function homeSummary(
