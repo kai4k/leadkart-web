@@ -90,8 +90,7 @@ const TODAY_APP: Record<string, AppKey> = {
 	orders_wait_for_invoice: 'orders',
 	batches_held: 'stock',
 	invoices_to_raise: 'orders',
-	reminders_to_send: 'payments',
-	cheques_to_deposit: 'payments'
+	reminders_to_send: 'payments'
 };
 
 /** One "Today" line. A kind the web has no words for is dropped by the caller (`undefined`), never shown raw. */
@@ -204,13 +203,13 @@ export function activityRow(
 	item: Widget<'recent_activity'>['items'][number],
 	t: Translate
 ): RowView | undefined {
-	const known = ['payment_received', 'discount_requested', 'batch_expiring', 'order_ready'];
-	if (!known.includes(item.kind)) return undefined;
+	// Go sends one kind of activity today: a payment received.
+	if (item.kind !== 'payment_received') return undefined;
 	const v = values(item.subject, { amount: formatMoneyWhole(item.amount_paise) });
 	return {
 		id: item.id,
-		title: t('home.activity.line.title', { ...v, kind: item.kind }),
-		sub: t('home.activity.line.sub', { ...v, kind: item.kind }),
+		title: t('home.activity.line.title', v),
+		sub: t('home.activity.line.sub', v),
 		meta: relativeTime(item.at)
 	};
 }

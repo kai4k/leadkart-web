@@ -9,6 +9,7 @@ import { homeSummary } from '../../../support/home-fixtures.ts';
 import { meterWidgetOf } from '#lib/features/home/meter-widgets.ts';
 import { rowWidgetOf } from '#lib/features/home/row-widgets.ts';
 import {
+	activityRow,
 	flagChip,
 	invoiceToRaiseRow,
 	stockAlertRow,
@@ -46,6 +47,21 @@ describe('todayRow', () => {
 		expect(row.title).toBe('PCM-2211 expires in Dec');
 		expect(row.sub).toBe('Paracip 500 · 1,240 boxes left');
 		expect(row.chip).toEqual({ tone: 'warning', label: '37 days' });
+	});
+
+	it('drops a kind Go cannot send: there is no cheque deposit state', () => {
+		expect(
+			todayRow(
+				{ id: 'x', kind: 'cheques_to_deposit', flag: null, subject: { items: 1 }, amount_paise: 1 },
+				t()
+			)
+		).toBeUndefined();
+	});
+
+	it('recent activity is a payment received, the one kind Go sends', () => {
+		const item = homeSummary('owner').widgets.recent_activity!.items[0]!;
+		expect(activityRow(item, t())).toMatchObject({ title: 'Ravi Pharma paid ₹12,000' });
+		expect(activityRow({ ...item, kind: 'discount_requested' } as never, t())).toBeUndefined();
 	});
 
 	it('drops a kind it has no words for', () => {
