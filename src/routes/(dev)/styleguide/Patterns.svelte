@@ -7,16 +7,20 @@
 	 * Static demo content, no API calls; English like the rest of the styleguide.
 	 */
 	import {
+		filterAccept,
 		IdChip,
 		IdentityCell,
 		LinkedRecords,
 		ListRow,
+		ListToolbar,
 		PagedList,
 		Pagination,
 		SearchInput,
-		StatusChips
+		StatusChips,
+		type FilterBarField,
+		type PageFilterChip
 	} from '#lib/components/data/index.ts';
-	import type { InfiniteList } from '#lib/hooks/index.ts';
+	import { createUrlFilters, type InfiniteList } from '#lib/hooks/index.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import IsoBox from '#lib/components/world/IsoBox.svelte';
 	import {
@@ -58,6 +62,28 @@
 			span: 2 as const
 		}
 	];
+	const toolbarFields: FilterBarField[] = [
+		{
+			key: 'stage',
+			label: 'Stage',
+			type: 'select',
+			options: [
+				{ value: 'new', label: 'New' },
+				{ value: 'contacted', label: 'Contacted' }
+			]
+		}
+	];
+	const toolbarFilters = createUrlFilters<{ stage?: string }>(
+		{ stage: { type: 'string', label: 'Stage' } },
+		{ accept: filterAccept(toolbarFields) }
+	);
+	let ownerChip = $state<PageFilterChip | null>({
+		key: 'owner',
+		label: 'Owner',
+		value: 'Asha Rao',
+		onRemove: () => (ownerChip = null)
+	});
+
 	// static stand-ins for a keyset-paged list in each of its states (no query behind them)
 	type DemoRow = { id: string; title: string };
 	const pagedStates = (['pending', 'error', 'empty', 'ready'] as const).map(
@@ -201,6 +227,17 @@
 
 	{@render row('LinkedRecords')}
 	<LinkedRecords items={related} label="Related records" />
+
+	{@render row(
+		'ListToolbar',
+		"The list pane's toolbar in every app: search, the Filters toggle, the filter bar and the chips (a page-state chip like Owner too)."
+	)}
+	<ListToolbar
+		search={{ value: search, onSearch: (q) => (search = q), label: 'Search leads by name' }}
+		fields={toolbarFields}
+		urlFilters={toolbarFilters}
+		chips={ownerChip ? [ownerChip] : []}
+	/>
 
 	{@render row('SearchInput and StatusChips and Pagination')}
 	<div class="stack stack-tight">

@@ -9,16 +9,10 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
-	import {
-		FilterBar,
-		FilterChips,
-		ListPane,
-		ListRow,
-		SearchInput
-	} from '#lib/components/data/index.ts';
+	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
-	import { Filter, Icon, Package, Plus } from '#lib/icons/index.ts';
+	import { Icon, Package, Plus } from '#lib/icons/index.ts';
 	import { createUrlFilters } from '#lib/hooks/index.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
@@ -121,29 +115,18 @@
 					{/if}
 				{/snippet}
 				{#snippet toolbar()}
-					<div class="flex items-center gap-2">
-						<div class="min-w-0 flex-1">
-							<SearchInput
-								value={filters.filters.q ?? ''}
-								onSearch={(q) => filters.setFilter('q', q || undefined)}
-								label="Search medicines"
-								placeholder="Search by SKU or name"
-								maxlength={100}
-							/>
-						</div>
-						<Button
-							variant="secondary"
-							size="sm"
-							aria-expanded={filtersOpen}
-							onclick={() => (filtersOpen = !filtersOpen)}
-						>
-							<Icon icon={Filter} size="xs" /> Filters
-						</Button>
-					</div>
-					{#if filtersOpen}
-						<FilterBar {fields} urlFilters={filters} bind:open={filtersOpen} />
-					{/if}
-					<FilterChips urlFilters={filters} />
+					<ListToolbar
+						search={{
+							value: filters.filters.q ?? '',
+							onSearch: (q) => filters.setFilter('q', q || undefined),
+							label: 'Search medicines',
+							placeholder: 'Search by SKU or name',
+							maxlength: 100
+						}}
+						{fields}
+						urlFilters={filters}
+						bind:filtersOpen
+					/>
 				{/snippet}
 				{#snippet row(product)}
 					{@const r = productRow(product, now)}

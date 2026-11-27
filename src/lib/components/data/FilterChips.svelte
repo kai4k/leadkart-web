@@ -1,4 +1,17 @@
 <!-- src/lib/components/data/FilterChips.svelte -->
+<script lang="ts" module>
+	/**
+	 * A chip of a filter the page keeps in its own state, not in the URL (a person picked as the owner: a member's
+	 * id never goes into the address bar, CLAUDE.md rule 10). `value` is what the chip reads (the name).
+	 */
+	export interface PageFilterChip {
+		key: string;
+		label: string;
+		value: string;
+		onRemove: () => void;
+	}
+</script>
+
 <script lang="ts" generics="TFilters extends import('#lib/hooks/index.ts').UrlFiltersBase">
 	import { _ } from 'svelte-i18n';
 	import type { UrlFilters } from '#lib/hooks/index.ts';
@@ -11,19 +24,42 @@
 	 * filter value. Multi-value filters expand to one chip per value
 	 * so each is independently removable.
 	 *
-	 * Pure projection of `urlFilters.activeChips`; no state of its own.
+	 * A projection of `urlFilters.activeChips` plus the page's own `extra` chips (page state, see
+	 * `PageFilterChip`); "Clear all" clears both. No state of its own.
 	 */
 	type Props = {
 		urlFilters: UrlFilters<TFilters>;
+		/** chips of filters kept in page state, not the URL */
+		extra?: readonly PageFilterChip[];
 		class?: string;
 	};
 
-	let { urlFilters, class: className = '' }: Props = $props();
+	let { urlFilters, extra = [], class: className = '' }: Props = $props();
+
+	const chips = $derived([
+		...urlFilters.activeChips.map((chip) => ({
+			id: `${chip.key}:${chip.value}`,
+			label: chip.label,
+			value: chip.value,
+			remove: () => urlFilters.clearValue(chip.key as keyof TFilters & string, chip.value)
+		})),
+		...extra.map((chip) => ({
+			id: `page:${chip.key}`,
+			label: chip.label,
+			value: chip.value,
+			remove: chip.onRemove
+		}))
+	]);
+
+	function clearAll() {
+		urlFilters.clearAll();
+		for (const chip of extra) chip.onRemove();
+	}
 </script>
 
-{#if urlFilters.activeChips.length > 0}
+{#if chips.length > 0}
 	<div class={cn('cluster cluster-tight items-center', className)}>
-		{#each urlFilters.activeChips as chip (`${chip.key}:${chip.value}`)}
+		{#each chips as chip (chip.id)}
 			<span
 				class={cn(
 					'cluster cluster-tight items-center',
@@ -38,15 +74,15 @@
 					aria-label={$_('common.filter.remove', {
 						values: { label: chip.label, value: chip.value }
 					})}
-					onclick={() => urlFilters.clearValue(chip.key as keyof TFilters & string, chip.value)}
+					onclick={chip.remove}
 				>
 					<Icon icon={X} size="xs" />
 				</button>
 			</span>
 		{/each}
 
-		{#if urlFilters.activeChips.length >= 2}
-			<Button variant="ghost" size="sm" onclick={() => urlFilters.clearAll()}>
+		{#if chips.length >= 2}
+			<Button variant="ghost" size="sm" onclick={clearAll}>
 				{$_('dataList.clearAll')}
 			</Button>
 		{/if}

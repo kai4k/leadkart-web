@@ -1,0 +1,70 @@
+<script lang="ts" generics="TFilters extends import('#lib/hooks/index.ts').UrlFiltersBase">
+	/**
+	 * ListToolbar: the toolbar of an app's list pane (`ListPane`'s `toolbar`), the same in every app: the search
+	 * box, a "Filters" toggle (`aria-expanded`), the filter bar under it with any filter of the page's own
+	 * (`extraFilters`, a typeahead), and the chips of what is on, URL filters and page-state chips alike. `actions`
+	 * sits beside the toggle (a narrowing that is not a chip, "One customer"). The row wraps in a narrow pane.
+	 */
+	import type { Snippet } from 'svelte';
+	import type { UrlFilters } from '#lib/hooks/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import { Filter, Icon } from '#lib/icons/index.ts';
+	import FilterBar, { type FilterBarField } from './FilterBar.svelte';
+	import FilterChips, { type PageFilterChip } from './FilterChips.svelte';
+	import SearchInput from './SearchInput.svelte';
+
+	type Props = {
+		search: {
+			value: string;
+			onSearch: (query: string) => void;
+			label: string;
+			placeholder?: string;
+			maxlength?: number;
+		};
+		fields: FilterBarField[];
+		urlFilters: UrlFilters<TFilters>;
+		/** whether the filter bar is open (the page may read reference data only once it is) */
+		filtersOpen?: boolean;
+		/** a filter of the page's own, under the filter bar while it is open */
+		extraFilters?: Snippet;
+		/** chips of filters kept in page state, not the URL */
+		chips?: readonly PageFilterChip[];
+		/** beside the Filters toggle */
+		actions?: Snippet;
+	};
+	let {
+		search,
+		fields,
+		urlFilters,
+		filtersOpen = $bindable(false),
+		extraFilters,
+		chips,
+		actions
+	}: Props = $props();
+</script>
+
+<div class="flex flex-wrap items-center gap-2">
+	<div class="min-w-40 flex-1">
+		<SearchInput
+			value={search.value}
+			onSearch={search.onSearch}
+			label={search.label}
+			placeholder={search.placeholder}
+			maxlength={search.maxlength}
+		/>
+	</div>
+	<Button
+		variant="secondary"
+		size="sm"
+		aria-expanded={filtersOpen}
+		onclick={() => (filtersOpen = !filtersOpen)}
+	>
+		<Icon icon={Filter} size="xs" /> Filters
+	</Button>
+	{#if actions}{@render actions()}{/if}
+</div>
+{#if filtersOpen}
+	<FilterBar {fields} {urlFilters} bind:open={filtersOpen} />
+	{#if extraFilters}{@render extraFilters()}{/if}
+{/if}
+<FilterChips {urlFilters} extra={chips} />

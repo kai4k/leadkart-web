@@ -14,7 +14,8 @@
 export { default as Toolbar } from './Toolbar.svelte';
 export { default as FilterBar, filterAccept } from './FilterBar.svelte';
 export type { FilterBarField, FilterBarFieldType, FilterBarOption } from './FilterBar.svelte';
-export { default as FilterChips } from './FilterChips.svelte';
+export { default as FilterChips, type PageFilterChip } from './FilterChips.svelte';
+export { default as ListToolbar } from './ListToolbar.svelte';
 export { default as SearchInput } from './SearchInput.svelte';
 export { default as StatusChips } from './StatusChips.svelte';
 export { default as BulkActionBar } from './BulkActionBar.svelte';

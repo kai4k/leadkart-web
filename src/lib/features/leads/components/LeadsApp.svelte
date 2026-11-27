@@ -8,18 +8,11 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
-	import {
-		FilterBar,
-		FilterChips,
-		filterAccept,
-		ListPane,
-		ListRow,
-		SearchInput
-	} from '#lib/components/data/index.ts';
+	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import { Combobox } from '#lib/components/form/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
-	import { Filter, Icon, Plus, Users } from '#lib/icons/index.ts';
+	import { Icon, Plus, Users } from '#lib/icons/index.ts';
 	import { createUrlFilters } from '#lib/hooks/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import {
@@ -130,41 +123,34 @@
 						{/if}
 					{/snippet}
 					{#snippet toolbar()}
-						<div class="flex items-center gap-2">
-							<div class="min-w-0 flex-1">
-								<SearchInput
-									value={filters.filters.q ?? ''}
-									onSearch={(q) => filters.setFilter('q', q || undefined)}
-									label="Search leads by name"
-									placeholder="Search by name"
-									maxlength={100}
+						<ListToolbar
+							search={{
+								value: filters.filters.q ?? '',
+								onSearch: (q) => filters.setFilter('q', q || undefined),
+								label: 'Search leads by name',
+								placeholder: 'Search by name',
+								maxlength: 100
+							}}
+							fields={LEAD_FILTER_FIELDS}
+							urlFilters={filters}
+							bind:filtersOpen
+						>
+							{#snippet extraFilters()}
+								<Combobox
+									label="Owner"
+									placeholder="Type a name"
+									options={picker.options}
+									value={filters.filters.assignee ?? ''}
+									selectedLabel={chosenOwner.data?.get(filters.filters.assignee ?? '')
+										?.display_name}
+									clearable
+									onValueChange={(v) => filters.setFilter('assignee', v || undefined)}
+									onInput={(q) => picker.setQuery(q)}
+									loading={picker.loading}
+									emptyState={picker.emptyState}
 								/>
-							</div>
-							<Button
-								variant="secondary"
-								size="sm"
-								aria-expanded={filtersOpen}
-								onclick={() => (filtersOpen = !filtersOpen)}
-							>
-								<Icon icon={Filter} size="xs" /> Filters
-							</Button>
-						</div>
-						{#if filtersOpen}
-							<FilterBar fields={LEAD_FILTER_FIELDS} urlFilters={filters} bind:open={filtersOpen} />
-							<Combobox
-								label="Owner"
-								placeholder="Type a name"
-								options={picker.options}
-								value={filters.filters.assignee ?? ''}
-								selectedLabel={chosenOwner.data?.get(filters.filters.assignee ?? '')?.display_name}
-								clearable
-								onValueChange={(v) => filters.setFilter('assignee', v || undefined)}
-								onInput={(q) => picker.setQuery(q)}
-								loading={picker.loading}
-								emptyState={picker.emptyState}
-							/>
-						{/if}
-						<FilterChips urlFilters={filters} />
+							{/snippet}
+						</ListToolbar>
 					{/snippet}
 					{#snippet row(lead)}
 						{@const r = leadRow(lead, nameOf)}
