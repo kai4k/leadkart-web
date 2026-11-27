@@ -36,7 +36,9 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 vi.mock('#lib/features/operator/people/components/PersonDetail.svelte', async () => ({
 	default: (await import('../stubs/Empty.svelte')).default
 }));
-const nav = vi.hoisted(() => ({ page: undefined as unknown as { url: URL } }));
+const nav = vi.hoisted(() => ({
+	page: undefined as unknown as { url: URL; state: App.PageState }
+}));
 vi.mock('$app/state', async () => {
 	const { createReactiveUrlPage } = await import('../helpers/reactive-page.svelte.ts');
 	nav.page = createReactiveUrlPage(new URL('http://localhost/operator/persons'));
@@ -75,6 +77,7 @@ beforeEach(() => {
 	h.items = [hit(0), hit(1), hit(2)];
 	h.partial = false;
 	h.asked = [];
+	nav.page.state = {};
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -113,6 +116,15 @@ describe('PeopleApp', () => {
 		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Ravi Sharma');
 		expect(nav.page.url.href).toBe(before);
 		expect(document.body.innerHTML).not.toContain(U(1));
+	});
+
+	it('opens the person the command palette named as history state, the URL unchanged', () => {
+		const before = nav.page.url.href;
+		nav.page.state = { openPersonId: U(1) };
+		open({}, 'sunrise');
+		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Ravi Sharma');
+		expect(nav.page.url.href).toBe(before);
+		expect(before).not.toContain(U(1));
 	});
 
 	it('a search that found no one says so; one that timed out never does', () => {
