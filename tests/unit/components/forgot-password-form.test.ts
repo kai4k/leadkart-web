@@ -95,6 +95,36 @@ describe('Check your email', () => {
 		expect(target.querySelector('[role="status"]')).toBeNull();
 	});
 
+	it('the pause is the Retry-After Go sent (`retryAfterSeconds`), not a guess', () => {
+		type('priya@shreelifecare.in');
+		props.form = { submitted: true, retryAfterSeconds: 90 };
+		flushSync();
+		expect(target.querySelector('[role="status"]')?.textContent).toContain('90 seconds');
+	});
+
+	it('a number that is not a positive count falls back to the default pause', () => {
+		type('priya@shreelifecare.in');
+		props.form = { submitted: true, retryAfterSeconds: 0 };
+		flushSync();
+		expect(target.querySelector('[role="status"]')?.textContent).toContain('60 seconds');
+	});
+
+	it("a refused request (too many) waits out Go's Retry-After on the form: the button is off, the seconds count", () => {
+		props.form = {
+			values: { email: 'priya@shreelifecare.in' },
+			fieldKeys: {},
+			fieldMessages: {},
+			formErrorKey: 'auth.errors.rateLimitedWait',
+			retryAfterSeconds: 30
+		};
+		flushSync();
+		expect(target.textContent).toContain('30 seconds');
+		expect(target.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+		vi.advanceTimersByTime(30_000);
+		flushSync();
+		expect(target.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
+	});
+
 	it('"Send it again" goes back to the form with the address already in it', () => {
 		type('priya@shreelifecare.in');
 		answer();
