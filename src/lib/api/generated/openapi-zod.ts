@@ -904,19 +904,17 @@ export const ListMovementsResponse = z
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const CreateLeadRequest = z
-	.object({
-		contact_name: z.string().max(200),
-		phone_e164: z.string(),
-		city: z.string().optional(),
-		district: z.string().optional(),
-		state: z.string().optional(),
-		pincode: z.string(),
-		business_type: z.enum(['PCD', 'ThirdParty']).optional(),
-		medicine_system: z.enum(['Allopathic', 'Ayurvedic']).optional(),
-		assignee_membership_id: z.string().uuid().optional()
-	})
-	.passthrough();
+export const CreateLeadRequest = z.object({
+	contact_name: z.string().max(200),
+	phone_e164: z.string(),
+	city: z.string().optional(),
+	district: z.string().optional(),
+	state: z.string().optional(),
+	pincode: z.string(),
+	business_type: z.enum(['PCD', 'ThirdParty']).optional(),
+	medicine_system: z.enum(['Allopathic', 'Ayurvedic']).optional(),
+	assignee_membership_id: z.string().uuid().optional()
+});
 export const CreateLeadResponse = z.object({ id: z.string().uuid() }).passthrough();
 export const CrmLeadDto = z
 	.object({
@@ -1252,6 +1250,8 @@ export const ConsignmentNoteDto = z
 		id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
 		order_id: z.string().uuid(),
+		order_number_display: z.string(),
+		customer_name: z.string(),
 		status: z.enum(['pending', 'dispatched', 'in_transit', 'delivered', 'failed']),
 		carrier_name: z.string(),
 		docket_number: z.string().optional(),
@@ -1297,6 +1297,9 @@ export const CreateQuotationRequest = z
 export const CreateQuotationResponse = z.object({ quotation_id: z.string().uuid() }).passthrough();
 export const QuotationDto = z
 	.object({
+		subtotal_paise: z.number().int(),
+		tax_paise: z.number().int(),
+		grand_total_paise: z.number().int(),
 		id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
 		number_display: z.string(),
@@ -1410,7 +1413,7 @@ export const HomeSummary = z
 										name: z.string(),
 										place: z.string(),
 										items: z.number().int(),
-										flag: z.union([z.enum(['over_24h']), z.null()]),
+										flag: z.union([z.literal('over_24h'), z.null()]),
 										amount_paise: z.number().int()
 									})
 									.passthrough()
@@ -1559,7 +1562,16 @@ export const HomeSummary = z
 					.object({
 						packed: z.number().int(),
 						total: z.number().int(),
-						items: z.array(z.object({}).partial().passthrough())
+						items: z.array(
+							z
+								.object({
+									id: z.string(),
+									name: z.string(),
+									packed: z.number().int(),
+									of: z.number().int()
+								})
+								.passthrough()
+						)
 					})
 					.passthrough(),
 				stock_alerts: z.object({ items: z.array(HomeRow) }).passthrough(),
@@ -2233,7 +2245,7 @@ password over 1024 bytes is answered as an incorrect one without being hashed.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -2305,7 +2317,7 @@ target-email collisions.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -2339,7 +2351,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -2352,7 +2364,10 @@ first of ten). It is present for EVERY address, with the same countdown (a
 real account keeps its own counter, an address with no account a counter keyed
 by a hash of the email, and a malformed email always answers &#x60;9&#x60;), so it says
 nothing about whether an account exists. The attempt that crosses the threshold
-is the &#x60;423&#x60;, never a &#x60;401&#x60; with &#x60;0&#x60;.
+is the &#x60;423&#x60;, never a &#x60;401&#x60; with &#x60;0&#x60;. A person with no usable membership who
+sends the RIGHT password gets exactly the answer of a wrong one: the attempt
+counts, the countdown goes on, and on the tenth try it is the &#x60;423&#x60;. Only a
+sign-in that opens a session clears the count.
 `,
 				schema: ErrorResponse
 			},
@@ -2364,7 +2379,8 @@ after the password was verified, exactly like &#x60;tenant_suspended&#x60;: a wr
 password for the same person is the ordinary &#x60;401 invalid_credentials&#x60;, and
 counts toward the same pause as an unknown email&#x27;s. The web says &quot;Your sign-in
 at your company has been turned off. Ask your company&#x27;s admin to turn it back
-on.&quot; and never names the reason.
+on.&quot; and never names the reason. It is also the answer when the person is
+deactivated or suspended while the sign-in is being completed.
 
 &#x60;tenant_suspended&#x60;: the password was CORRECT but the person&#x27;s company is
 suspended (an operator suspended it; reactivation restores sign-in). It is
@@ -2442,7 +2458,7 @@ account, unknown email, locked account) answers this the same way.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -2481,7 +2497,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -2627,7 +2643,7 @@ save and updated after; it is never deleted.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -2687,7 +2703,7 @@ A session ends &#x60;Refresh.AbsoluteTTL&#x60; (default 14 days, &#x60;LEADKART_
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -2739,7 +2755,7 @@ A malformed new email is 400 &#x60;invalid_email&#x60; with &#x60;errors{new_ema
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -2791,7 +2807,7 @@ screen counts down. The &#x60;204&#x60; stays empty and is never refused by a ru
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -2838,7 +2854,7 @@ succeeds.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -2924,7 +2940,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -2971,7 +2987,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -3039,7 +3055,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -3126,7 +3142,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -3202,7 +3218,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -3272,7 +3288,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -3343,7 +3359,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -3418,7 +3434,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -3501,7 +3517,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -3582,7 +3598,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -3659,7 +3675,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -3731,7 +3747,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -3809,7 +3825,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -3854,8 +3870,9 @@ minute, burst 5, whichever address the requests come from).
 		path: '/api/v1/crm/leads',
 		alias: 'postApiv1crmleads',
 		description: `The lead starts in &#x60;new&#x60;, &#x60;source: manual&#x60;, assigned to its creator unless
-&#x60;assignee_membership_id&#x60; names someone else; then the &#x60;assignee_not_eligible&#x60; rule of &#x60;/assign&#x60;
-applies (ADR 0076 W5). The first assignment writes its history row like any assignment. A phone
+&#x60;assignee_membership_id&#x60; names someone else; that is an assignment, so it also needs
+&#x60;crm.leads.assign&#x60; (403 &#x60;forbidden&#x60; without it, as &#x60;/assign&#x60;), and then the
+&#x60;assignee_not_eligible&#x60; rule of &#x60;/assign&#x60; applies (ADR 0076 W5). The first assignment writes its history row like any assignment. A phone
 already held by another lead of the company is 409 &#x60;duplicate_phone&#x60;; the body carries
 &#x60;existing_lead_id&#x60; only when the caller may read that lead (holds &#x60;crm.leads.read&#x60; and has it in
 scope), otherwise only the code. Gate &#x60;crm.leads.manage&#x60;. Retried with the same &#x60;X-Command-Id&#x60; it
@@ -3883,7 +3900,7 @@ replays the first &#x60;201&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -4036,7 +4053,7 @@ the holder may assign (within the assignment target rule).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -4124,7 +4141,7 @@ A phone already held by another lead of the company is 409 &#x60;duplicate_phone
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -4199,7 +4216,7 @@ does not exist.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -4281,7 +4298,7 @@ The response echoes the canonical (lower-case, hyphenated) &#x60;assignee_member
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -4367,7 +4384,7 @@ keyset, never loaded whole; a &#x60;page_size&#x60; that is not a positive integ
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -4452,7 +4469,7 @@ page is cut by an SQL keyset; a &#x60;page_size&#x60; that is not a positive int
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -4538,7 +4555,7 @@ does not exist.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -4628,7 +4645,7 @@ A read, so ADR 0074&#x27;s mutation answers do not apply; it carries no &#x60;X-
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -4709,7 +4726,7 @@ does not exist.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -4796,7 +4813,7 @@ does not exist.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -4883,7 +4900,7 @@ integer is 400 &#x60;invalid_page_size&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -4972,7 +4989,7 @@ does not exist.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -5064,7 +5081,7 @@ does not exist.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -5151,7 +5168,7 @@ does not exist.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -5246,7 +5263,7 @@ The answer is its own envelope (ADR 0074 section 4), not a lead; the count field
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -5309,7 +5326,7 @@ member outside the caller&#x27;s lead scope is 403 &#x60;forbidden&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -5413,7 +5430,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -5500,7 +5517,7 @@ reminder assigned to their own membership; any other reminder answers 404
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -5581,7 +5598,7 @@ reminder assigned to their own membership; any other reminder answers 404
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -5666,7 +5683,7 @@ and the four transitions; nothing is written.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -5729,7 +5746,8 @@ minute, burst 5, whichever address the requests come from).
 		path: '/api/v1/dispatch/consignment-notes',
 		alias: 'getApiv1dispatchconsignmentNotes',
 		description: `With &#x60;order_id&#x60;: the single note of that order (404 &#x60;consignment_note_not_found&#x60; when it has
-none, or when the order is outside the caller&#x27;s orders scope).
+none, or when the order is outside the caller&#x27;s orders scope). &#x60;order_id&#x60; with any list
+parameter (&#x60;status&#x60;, &#x60;cursor&#x60;, &#x60;page_size&#x60;, even empty) is 400 &#x60;invalid_filter&#x60;.
 
 Without &#x60;order_id&#x60;: the list of notes, newest first (keyset on &#x60;(created_at, id)&#x60; DESC,
 ADR 0038), optionally of one &#x60;status&#x60;. A note follows its order&#x27;s lead scope (ADR 0076 N-9):
@@ -5770,7 +5788,7 @@ caller&#x27;s own leads; a note outside the scope is not listed. A read, never &
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -5839,7 +5857,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -5913,7 +5931,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -5998,7 +6016,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -6083,7 +6101,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -6163,7 +6181,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -6224,8 +6242,9 @@ minute, burst 5, whichever address the requests come from).
 		description: `One call per Home. &#x60;kind&#x60; is the Home the web renders (&#x60;owner&#x60;, &#x60;office&#x60;, &#x60;rep&#x60; or
 &#x60;accounts&#x60;); an unknown kind is &#x60;400 invalid_kind&#x60;. Go answers only that kind&#x27;s widgets, and
 only the ones the caller may see: a widget the caller lacks the permission for is ABSENT from
-&#x60;widgets&#x60; (never &#x60;null&#x60;, never a locked placeholder). The route itself needs any one of the
-permissions a widget needs (&#x60;x-required-permissions&#x60;), else 403.
+&#x60;widgets&#x60; (never &#x60;null&#x60;, never a locked placeholder). The Home is every member&#x27;s landing
+page: the route needs only a signed-in member, and a member who may see no widget gets a
+&#x60;200&#x60; whose &#x60;widgets&#x60; is &#x60;{}&#x60; (never a &#x60;403&#x60;).
 
 &#x60;scope&#x60; is the widest of &#x60;own&#x60;, &#x60;team&#x60;, &#x60;all&#x60; the caller&#x27;s orders permissions grant
 (&#x60;orders.orders.read_all&#x60; is &#x60;all&#x60;, &#x60;read_team&#x60; is &#x60;team&#x60;), resolved ONCE per request; every
@@ -6240,15 +6259,6 @@ Every widget is described under &#x60;HomeSummary.widgets&#x60;. NOT answered (a
 (&#x60;credit.default_terms_days&#x60;): invoices carry no due date of their own. Money owed is read from
 a projection kept in the transaction of every invoice, payment and credit note, never a scan
 of the invoices.
-
-Widgets, in the order they were built:
-&#x60;orders_month&#x60; (owner, &#x60;orders.orders.read_all&#x60;): the month&#x27;s orders by state (&#x60;cancelled&#x60; and
-empty states left out, in lifecycle order), &#x60;open&#x60; &#x3D; everything not &#x60;complete&#x60;,
-&#x60;waiting_over_24h_for_invoice&#x60; &#x3D; packed orders waiting longer than a day.
-&#x60;my_orders&#x60; (rep, &#x60;orders.orders.read&#x60;): the caller&#x27;s four newest orders in their scope; &#x60;name&#x60;
-is the customer&#x27;s name, &#x60;state&#x60; Go&#x27;s order state.
-&#x60;invoices_to_raise&#x60; (accounts, &#x60;orders.invoices.read&#x60;): packed orders waiting for an invoice,
-oldest first, at most four, &#x60;flag&#x60; &#x60;over_24h&#x60; when waiting longer than a day; &#x60;id&#x60; is the order id.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -6277,13 +6287,7 @@ oldest first, at most four, &#x60;flag&#x60; &#x60;over_24h&#x60; when waiting l
 			},
 			{
 				status: 403,
-				description: `Authenticated but missing the required permission. Every authenticated operation
-outside the forced-change allowlist can also answer &#x60;403&#x60; with
-&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
-(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
-impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
-not reach (platform plane, tenant lifecycle, search, self-service).
-`,
+				description: `&#x60;tenant_scope_not_supported&#x60; only: the Home is the caller&#x27;s own company&#x27;s; an operator&#x27;s &#x60;X-Tenant-Id&#x60; scope is refused. Never for missing permissions.`,
 				schema: ErrorResponse
 			},
 			{
@@ -6322,7 +6326,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -6419,7 +6423,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -6516,7 +6520,7 @@ Append-only ledger ordered (occurred_at, id) DESC. Optional
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -6583,7 +6587,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -6656,7 +6660,7 @@ other fields still answer &#x60;validation_failed&#x60; with a message only.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -6783,7 +6787,7 @@ earlier.
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_status_filter&#x60; — &#x60;status&#x60; is not active, inactive or all; &#x60;invalid_query&#x60; — a malformed cursor, or a &#x60;search&#x60;, &#x60;dosage_form&#x60; or &#x60;manufacturer&#x60; filter holding the NUL character (&#x60;%00&#x60;; it used to be a 500); or a &#x60;category&#x60;, &#x60;low_stock&#x60; or &#x60;expiring_within_days&#x60; value the server cannot read, named in &#x60;errors{&lt;param&gt;: [&lt;rule&gt;]}&#x60; (rules on each parameter)`,
+				description: `&#x60;invalid_status_filter&#x60; — &#x60;status&#x60; is not active, inactive or all; &#x60;invalid_query&#x60; — a malformed cursor, or a &#x60;search&#x60;, &#x60;dosage_form&#x60; or &#x60;manufacturer&#x60; filter holding the NUL character (&#x60;%00&#x60;; it used to be a 500); or a &#x60;category&#x60;, &#x60;low_stock&#x60; or &#x60;expiring_within_days&#x60; value the server cannot read, named in &#x60;errors{&lt;param&gt;: [&lt;rule&gt;]}&#x60; (rules on each parameter); &#x60;invalid_page_size&#x60; — &#x60;page_size&#x60; is not a positive integer`,
 				schema: ErrorResponse
 			},
 			{
@@ -6855,7 +6859,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -6941,7 +6945,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -7031,7 +7035,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -7122,7 +7126,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -7198,7 +7202,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -7266,7 +7270,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -7359,7 +7363,7 @@ Gate &#x60;inventory.stock.read&#x60; or &#x60;.manage&#x60;, as the per-batch l
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -7441,7 +7445,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -7523,7 +7527,7 @@ enforced server-side — a caller only ever sees their own inbox.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -7584,7 +7588,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -7650,7 +7654,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -7803,10 +7807,12 @@ answers 404 outside it, and the &#x60;customer_lead_id&#x60; filter cannot reach
 
 Ordered by the placed instant (&#x60;created_at&#x60;) descending, then id. Filters (all optional):
 &#x60;status&#x60; (an order state; anything else is 400 &#x60;invalid_status_filter&#x60;), &#x60;customer_lead_id&#x60;
-(a UUID; 400 &#x60;invalid_customer_lead_id&#x60;), &#x60;placed_from&#x60; and &#x60;placed_to&#x60; (UTC dates,
-&#x60;YYYY-MM-DD&#x60;, each inclusive of its day; 400 &#x60;invalid_placed_from&#x60;, &#x60;invalid_placed_to&#x60;, or
-&#x60;invalid_placed_range&#x60; when from is after to). A bad &#x60;cursor&#x60; is 400 &#x60;invalid_cursor&#x60;. Each
-item is the same shape as &#x60;GET /orders/orders/{orderId}&#x60;.
+(a UUID; 400 &#x60;invalid_customer_lead_id&#x60;), &#x60;placed_from&#x60; and &#x60;placed_to&#x60; (calendar days,
+&#x60;YYYY-MM-DD&#x60;, of the company&#x27;s business day: its UTC offset in the commerce policy,
+&#x60;expiry.business_day_utc_offset_minutes&#x60;, +05:30 by default; each inclusive of its day; 400
+&#x60;invalid_placed_from&#x60;, &#x60;invalid_placed_to&#x60;, or &#x60;invalid_placed_range&#x60; when from is after to).
+A bad &#x60;cursor&#x60; is 400 &#x60;invalid_cursor&#x60;, a &#x60;page_size&#x60; that is not a positive integer 400
+&#x60;invalid_page_size&#x60;. Each item is the same shape as &#x60;GET /orders/orders/{orderId}&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -7868,7 +7874,7 @@ item is the same shape as &#x60;GET /orders/orders/{orderId}&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -7932,7 +7938,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -8011,7 +8017,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -8096,7 +8102,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -8182,7 +8188,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -8262,7 +8268,7 @@ caller&#x27;s scope, or that does not exist, is 404 &#x60;order_not_found&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -8357,7 +8363,7 @@ under a lock, so two concurrent notes cannot both fit.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -8392,7 +8398,7 @@ exempt: the path is authoritative there, with or without the header.
 			},
 			{
 				status: 422,
-				description: `&#x60;credit_note_exceeds_invoice&#x60; — the notes on the invoice, this one included, would pass its grand total; &#x60;reason_too_long&#x60; — over 1000 characters; &#x60;credit_note_invalid&#x60; — a field is invalid; &#x60;reason_invalid_characters&#x60; — the reason holds the NUL character (U+0000)`,
+				description: `&#x60;credit_note_exceeds_invoice&#x60; — the notes on the invoice, this one included, would pass its grand total; &#x60;credit_note_limit_reached&#x60; — the invoice already carries 50 credit notes (the most allowed); &#x60;reason_too_long&#x60; — over 1000 characters; &#x60;credit_note_invalid&#x60; — a field is invalid; &#x60;reason_invalid_characters&#x60; — the reason holds the NUL character (U+0000)`,
 				schema: ErrorResponse
 			},
 			{
@@ -8440,7 +8446,7 @@ An order in scope with no invoice is 404 &#x60;invoice_not_found&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -8519,7 +8525,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -8600,7 +8606,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -8679,7 +8685,7 @@ order outside the caller&#x27;s scope, or that does not exist, is 404 &#x60;orde
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -8767,7 +8773,7 @@ check) are not enforced yet: they wait for an owner decision.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -8852,7 +8858,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -8939,7 +8945,7 @@ whatever the caller may read.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -9009,9 +9015,11 @@ caller&#x27;s company; an operator acting in a company through &#x60;X-Tenant-Id
 Ordered by the placed instant (&#x60;created_at&#x60;) descending, then id. Filters (all optional):
 &#x60;status&#x60; (&#x60;draft&#x60;, &#x60;approved&#x60;, &#x60;rejected&#x60;; anything else is 400 &#x60;invalid_status_filter&#x60;),
 &#x60;customer_lead_id&#x60; (a UUID; 400 &#x60;invalid_customer_lead_id&#x60;), &#x60;placed_from&#x60; and &#x60;placed_to&#x60;
-(UTC dates, &#x60;YYYY-MM-DD&#x60;, each inclusive of its day; 400 &#x60;invalid_placed_from&#x60;,
-&#x60;invalid_placed_to&#x60;, or &#x60;invalid_placed_range&#x60; when from is after to). A bad &#x60;cursor&#x60; is
-400 &#x60;invalid_cursor&#x60;. Each item is the same shape as &#x60;GET /orders/quotations/{quotationId}&#x60;.
+(calendar days, &#x60;YYYY-MM-DD&#x60;, of the company&#x27;s business day: its UTC offset in the commerce
+policy, &#x60;expiry.business_day_utc_offset_minutes&#x60;, +05:30 by default; each inclusive of its
+day; 400 &#x60;invalid_placed_from&#x60;, &#x60;invalid_placed_to&#x60;, or &#x60;invalid_placed_range&#x60; when from is
+after to). A bad &#x60;cursor&#x60; is 400 &#x60;invalid_cursor&#x60;, a &#x60;page_size&#x60; that is not a positive
+integer 400 &#x60;invalid_page_size&#x60;. Each item is the same shape as &#x60;GET /orders/quotations/{quotationId}&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -9060,7 +9068,7 @@ Ordered by the placed instant (&#x60;created_at&#x60;) descending, then id. Filt
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -9124,7 +9132,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -9203,7 +9211,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -9289,7 +9297,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -9377,7 +9385,7 @@ canonical form); a malformed one is 400 &#x60;invalid_body&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -9547,7 +9555,7 @@ below the Admin tier sees only the requests of members who report to them.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -9599,7 +9607,7 @@ enumeration-safety canon.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -9694,7 +9702,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -9769,7 +9777,7 @@ ADR 0044 enumeration-safety canon.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -9843,7 +9851,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -9934,7 +9942,7 @@ Requires &#x60;platform.audit.view&#x60;, a platform-reserved permission that &#
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_filter&#x60; (operator, tenant, from or to does not parse) or &#x60;invalid_cursor&#x60;`,
+				description: `&#x60;invalid_filter&#x60; (operator, tenant, from or to does not parse), &#x60;invalid_cursor&#x60;, or &#x60;invalid_page_size&#x60; (&#x60;page_size&#x60; is not a positive integer)`,
 				schema: ErrorResponse
 			},
 			{
@@ -9996,7 +10004,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -10101,7 +10109,7 @@ close the session they opened. Principals that are not platform operators are re
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -10151,7 +10159,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -10216,7 +10224,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -10345,7 +10353,7 @@ and match ANY-overlap via GIN.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -10408,7 +10416,7 @@ the lead to the tenant&#x27;s CRM (via the LeadPurchasedV1 event consumed by CRM
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -10473,7 +10481,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -10525,7 +10533,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -10592,7 +10600,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -10670,7 +10678,7 @@ An operator cannot change their own Person: the caller&#x27;s own &#x60;personId
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -10732,7 +10740,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -10801,7 +10809,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -10863,7 +10871,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -10932,7 +10940,7 @@ the filters are (the status chips).
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_status_filter&#x60;, &#x60;invalid_cursor&#x60;, &#x60;search_query_too_short&#x60;, &#x60;search_query_too_long&#x60;`,
+				description: `&#x60;invalid_status_filter&#x60;, &#x60;invalid_cursor&#x60; (also a cursor that decodes but was not issued by this API), &#x60;invalid_page_size&#x60; (not a positive integer), &#x60;search_query_too_short&#x60;, &#x60;search_query_too_long&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -10983,7 +10991,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -11049,7 +11057,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -11112,7 +11120,7 @@ callback window fields are required; otherwise they MUST be omitted.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -11182,7 +11190,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -11253,7 +11261,7 @@ H11.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -11391,7 +11399,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -11556,7 +11564,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -11645,7 +11653,7 @@ An inactive role confers nothing (no permission, no rank), takes no new holder (
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -11748,7 +11756,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -11852,7 +11860,7 @@ refresh succeeds with the new permissions and rank.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -11944,7 +11952,7 @@ refresh succeeds with the new permissions and rank.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -12036,7 +12044,7 @@ refresh succeeds with the new permissions and rank.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -12118,7 +12126,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -12253,7 +12261,7 @@ the same tenant (otherwise 422 &#x60;assignee_inactive&#x60;). Emits
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -12399,7 +12407,7 @@ handover page never receives pages of finished tasks. A &#x60;lead_id&#x60; that
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -12471,7 +12479,7 @@ exactly like an unknown id (ADR 0076 V10), and so is every write on it (W1).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -12560,7 +12568,7 @@ integer is 400 &#x60;invalid_page_size&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -12639,7 +12647,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -12719,7 +12727,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -12808,7 +12816,7 @@ team) is one answer, 422 &#x60;assignee_not_eligible&#x60; (ADR 0076 W5; it repl
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -12883,7 +12891,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -12976,7 +12984,7 @@ caller&#x27;s scope). The answer is its own envelope (ADR 0074 section 4), not a
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13045,7 +13053,7 @@ differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every pl
 member (is_platform with the platform slug anchor, not an impersonation token) can
 see it, whether or not they hold scope authority; every other caller has the header
 ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them.
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -13120,7 +13128,7 @@ overdue) the member holds, so a manager sees what needs a new owner. Gate
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13193,7 +13201,7 @@ caller&#x27;s own tenant) or &#x60;platform.tenants.view&#x60;; a caller holding
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13258,7 +13266,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13346,7 +13354,7 @@ account, unknown email, locked account) answers this the same way.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13414,7 +13422,7 @@ an error.         Requires &#x60;identity.tenants.activate&#x60; held by a platf
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13501,7 +13509,7 @@ Requires &#x60;identity.tenants.update&#x60; (satisfied by &#x60;tenant.admin&#x
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13599,7 +13607,7 @@ Optional filters (ADR 0076 A3), combined with AND: &#x60;actor&#x60; is a member
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_filter&#x60; — &#x60;actor&#x60; is not a UUID or &#x60;from&#x60; / &#x60;to&#x60; is not an RFC 3339 time; &#x60;invalid_cursor&#x60;; &#x60;invalid_tenant_id&#x60;`,
+				description: `&#x60;invalid_filter&#x60; — &#x60;actor&#x60; is not a UUID or &#x60;from&#x60; / &#x60;to&#x60; is not an RFC 3339 time; &#x60;invalid_cursor&#x60;; &#x60;invalid_page_size&#x60; — &#x60;page_size&#x60; is not a positive integer; &#x60;invalid_tenant_id&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -13665,7 +13673,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13748,7 +13756,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13831,7 +13839,7 @@ Requires &#x60;identity.tenants.update_settings&#x60; (satisfied by &#x60;tenant
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13922,7 +13930,7 @@ Requires &#x60;identity.tenants.update&#x60; (satisfied by &#x60;tenant.admin&#x
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -14007,7 +14015,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -14110,7 +14118,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_status_filter&#x60; — &#x60;status&#x60; is not active, inactive or all; &#x60;invalid_filter&#x60; — &#x60;reports_to&#x60; or &#x60;role&#x60; is not a UUID, or &#x60;manager&#x60; is not &#x60;none&#x60; or &#x60;inactive&#x60;; &#x60;search_query_too_short&#x60;, &#x60;search_query_too_long&#x60; — &#x60;q&#x60;; &#x60;invalid_cursor&#x60;`,
+				description: `&#x60;invalid_status_filter&#x60; — &#x60;status&#x60; is not active, inactive or all; &#x60;invalid_filter&#x60; — &#x60;reports_to&#x60; or &#x60;role&#x60; is not a UUID, or &#x60;manager&#x60; is not &#x60;none&#x60; or &#x60;inactive&#x60;; &#x60;search_query_too_short&#x60;, &#x60;search_query_too_long&#x60; — &#x60;q&#x60;; &#x60;invalid_cursor&#x60;; &#x60;invalid_page_size&#x60; — &#x60;page_size&#x60; is not a positive integer`,
 				schema: ErrorResponse
 			},
 			{
@@ -14260,7 +14268,7 @@ account, unknown email, locked account) answers this the same way.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -14333,7 +14341,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -14422,7 +14430,7 @@ Requires &#x60;identity.users.update&#x60; (satisfied by &#x60;tenant.admin&#x60
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -14499,7 +14507,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -14593,7 +14601,7 @@ Requires &#x60;identity.users.update_permissions&#x60; (satisfied by &#x60;tenan
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -14682,7 +14690,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -14764,7 +14772,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -14860,7 +14868,7 @@ operator. An unknown member (or one of another company) is 404 &#x60;user_not_fo
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{
@@ -15114,7 +15122,7 @@ minute, burst 5, whichever address the requests come from).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape)`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
 				schema: ErrorResponse
 			},
 			{

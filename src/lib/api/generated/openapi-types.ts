@@ -46,7 +46,10 @@ export interface paths {
 				 *     real account keeps its own counter, an address with no account a counter keyed
 				 *     by a hash of the email, and a malformed email always answers `9`), so it says
 				 *     nothing about whether an account exists. The attempt that crosses the threshold
-				 *     is the `423`, never a `401` with `0`.
+				 *     is the `423`, never a `401` with `0`. A person with no usable membership who
+				 *     sends the RIGHT password gets exactly the answer of a wrong one: the attempt
+				 *     counts, the countdown goes on, and on the tenth try it is the `423`. Only a
+				 *     sign-in that opens a session clears the count.
 				 */
 				401: {
 					headers: {
@@ -63,7 +66,8 @@ export interface paths {
 				 *     password for the same person is the ordinary `401 invalid_credentials`, and
 				 *     counts toward the same pause as an unknown email's. The web says "Your sign-in
 				 *     at your company has been turned off. Ask your company's admin to turn it back
-				 *     on." and never names the reason.
+				 *     on." and never names the reason. It is also the answer when the person is
+				 *     deactivated or suspended while the sign-in is being completed.
 				 *
 				 *     `tenant_suspended`: the password was CORRECT but the person's company is
 				 *     suspended (an operator suspended it; reactivation restores sign-in). It is
@@ -2249,7 +2253,7 @@ export interface paths {
 						'application/json': components['schemas']['ListAuditEventsResponse'];
 					};
 				};
-				/** @description `invalid_filter` — `actor` is not a UUID or `from` / `to` is not an RFC 3339 time; `invalid_cursor`; `invalid_tenant_id` */
+				/** @description `invalid_filter` — `actor` is not a UUID or `from` / `to` is not an RFC 3339 time; `invalid_cursor`; `invalid_page_size` — `page_size` is not a positive integer; `invalid_tenant_id` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -2377,7 +2381,7 @@ export interface paths {
 						'application/json': components['schemas']['ListUsersResponse'];
 					};
 				};
-				/** @description `invalid_status_filter` — `status` is not active, inactive or all; `invalid_filter` — `reports_to` or `role` is not a UUID, or `manager` is not `none` or `inactive`; `search_query_too_short`, `search_query_too_long` — `q`; `invalid_cursor` */
+				/** @description `invalid_status_filter` — `status` is not active, inactive or all; `invalid_filter` — `reports_to` or `role` is not a UUID, or `manager` is not `none` or `inactive`; `search_query_too_short`, `search_query_too_long` — `q`; `invalid_cursor`; `invalid_page_size` — `page_size` is not a positive integer */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -5700,7 +5704,7 @@ export interface paths {
 						'application/json': components['schemas']['ListAllTenantsResponse'];
 					};
 				};
-				/** @description `invalid_status_filter`, `invalid_cursor`, `search_query_too_short`, `search_query_too_long` */
+				/** @description `invalid_status_filter`, `invalid_cursor` (also a cursor that decodes but was not issued by this API), `invalid_page_size` (not a positive integer), `search_query_too_short`, `search_query_too_long` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -6145,7 +6149,7 @@ export interface paths {
 						'application/json': components['schemas']['ListPlatformAccessResponse'];
 					};
 				};
-				/** @description `invalid_filter` (operator, tenant, from or to does not parse) or `invalid_cursor` */
+				/** @description `invalid_filter` (operator, tenant, from or to does not parse), `invalid_cursor`, or `invalid_page_size` (`page_size` is not a positive integer) */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -8012,7 +8016,7 @@ export interface paths {
 						'application/json': components['schemas']['ListProductsResponse'];
 					};
 				};
-				/** @description `invalid_status_filter` — `status` is not active, inactive or all; `invalid_query` — a malformed cursor, or a `search`, `dosage_form` or `manufacturer` filter holding the NUL character (`%00`; it used to be a 500); or a `category`, `low_stock` or `expiring_within_days` value the server cannot read, named in `errors{<param>: [<rule>]}` (rules on each parameter) */
+				/** @description `invalid_status_filter` — `status` is not active, inactive or all; `invalid_query` — a malformed cursor, or a `search`, `dosage_form` or `manufacturer` filter holding the NUL character (`%00`; it used to be a 500); or a `category`, `low_stock` or `expiring_within_days` value the server cannot read, named in `errors{<param>: [<rule>]}` (rules on each parameter); `invalid_page_size` — `page_size` is not a positive integer */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -9784,8 +9788,9 @@ export interface paths {
 		/**
 		 * Create a lead by hand (LB-3)
 		 * @description The lead starts in `new`, `source: manual`, assigned to its creator unless
-		 *     `assignee_membership_id` names someone else; then the `assignee_not_eligible` rule of `/assign`
-		 *     applies (ADR 0076 W5). The first assignment writes its history row like any assignment. A phone
+		 *     `assignee_membership_id` names someone else; that is an assignment, so it also needs
+		 *     `crm.leads.assign` (403 `forbidden` without it, as `/assign`), and then the
+		 *     `assignee_not_eligible` rule of `/assign` applies (ADR 0076 W5). The first assignment writes its history row like any assignment. A phone
 		 *     already held by another lead of the company is 409 `duplicate_phone`; the body carries
 		 *     `existing_lead_id` only when the caller may read that lead (holds `crm.leads.read` and has it in
 		 *     scope), otherwise only the code. Gate `crm.leads.manage`. Retried with the same `X-Command-Id` it
@@ -13098,7 +13103,8 @@ export interface paths {
 		/**
 		 * Get the consignment note of an order, or list the notes (C-3)
 		 * @description With `order_id`: the single note of that order (404 `consignment_note_not_found` when it has
-		 *     none, or when the order is outside the caller's orders scope).
+		 *     none, or when the order is outside the caller's orders scope). `order_id` with any list
+		 *     parameter (`status`, `cursor`, `page_size`, even empty) is 400 `invalid_filter`.
 		 *
 		 *     Without `order_id`: the list of notes, newest first (keyset on `(created_at, id)` DESC,
 		 *     ADR 0038), optionally of one `status`. A note follows its order's lead scope (ADR 0076 N-9):
@@ -13111,7 +13117,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					order_id?: string;
-					/** @description List only. Any other value is 400 `invalid_status_filter`. */
+					/** @description List only (with `order_id`: 400 `invalid_filter`). Any other value is 400 `invalid_status_filter`. */
 					status?: 'pending' | 'dispatched' | 'in_transit' | 'delivered' | 'failed';
 					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
 					cursor?: components['parameters']['Cursor'];
@@ -14024,9 +14030,11 @@ export interface paths {
 		 *     Ordered by the placed instant (`created_at`) descending, then id. Filters (all optional):
 		 *     `status` (`draft`, `approved`, `rejected`; anything else is 400 `invalid_status_filter`),
 		 *     `customer_lead_id` (a UUID; 400 `invalid_customer_lead_id`), `placed_from` and `placed_to`
-		 *     (UTC dates, `YYYY-MM-DD`, each inclusive of its day; 400 `invalid_placed_from`,
-		 *     `invalid_placed_to`, or `invalid_placed_range` when from is after to). A bad `cursor` is
-		 *     400 `invalid_cursor`. Each item is the same shape as `GET /orders/quotations/{quotationId}`.
+		 *     (calendar days, `YYYY-MM-DD`, of the company's business day: its UTC offset in the commerce
+		 *     policy, `expiry.business_day_utc_offset_minutes`, +05:30 by default; each inclusive of its
+		 *     day; 400 `invalid_placed_from`, `invalid_placed_to`, or `invalid_placed_range` when from is
+		 *     after to). A bad `cursor` is 400 `invalid_cursor`, a `page_size` that is not a positive
+		 *     integer 400 `invalid_page_size`. Each item is the same shape as `GET /orders/quotations/{quotationId}`.
 		 */
 		get: {
 			parameters: {
@@ -14799,8 +14807,9 @@ export interface paths {
 		 * @description One call per Home. `kind` is the Home the web renders (`owner`, `office`, `rep` or
 		 *     `accounts`); an unknown kind is `400 invalid_kind`. Go answers only that kind's widgets, and
 		 *     only the ones the caller may see: a widget the caller lacks the permission for is ABSENT from
-		 *     `widgets` (never `null`, never a locked placeholder). The route itself needs any one of the
-		 *     permissions a widget needs (`x-required-permissions`), else 403.
+		 *     `widgets` (never `null`, never a locked placeholder). The Home is every member's landing
+		 *     page: the route needs only a signed-in member, and a member who may see no widget gets a
+		 *     `200` whose `widgets` is `{}` (never a `403`).
 		 *
 		 *     `scope` is the widest of `own`, `team`, `all` the caller's orders permissions grant
 		 *     (`orders.orders.read_all` is `all`, `read_team` is `team`), resolved ONCE per request; every
@@ -14815,15 +14824,6 @@ export interface paths {
 		 *     (`credit.default_terms_days`): invoices carry no due date of their own. Money owed is read from
 		 *     a projection kept in the transaction of every invoice, payment and credit note, never a scan
 		 *     of the invoices.
-		 *
-		 *     Widgets, in the order they were built:
-		 *     `orders_month` (owner, `orders.orders.read_all`): the month's orders by state (`cancelled` and
-		 *     empty states left out, in lifecycle order), `open` = everything not `complete`,
-		 *     `waiting_over_24h_for_invoice` = packed orders waiting longer than a day.
-		 *     `my_orders` (rep, `orders.orders.read`): the caller's four newest orders in their scope; `name`
-		 *     is the customer's name, `state` Go's order state.
-		 *     `invoices_to_raise` (accounts, `orders.invoices.read`): packed orders waiting for an invoice,
-		 *     oldest first, at most four, `flag` `over_24h` when waiting longer than a day; `id` is the order id.
 		 */
 		get: {
 			parameters: {
@@ -14898,7 +14898,7 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description The Home's widgets */
+				/** @description The Home's widgets (`{}` when the caller may see none) */
 				200: {
 					headers: {
 						[name: string]: unknown;
@@ -14917,7 +14917,15 @@ export interface paths {
 					};
 				};
 				401: components['responses']['Unauthorized'];
-				403: components['responses']['Forbidden'];
+				/** @description `tenant_scope_not_supported` only: the Home is the caller's own company's; an operator's `X-Tenant-Id` scope is refused. Never for missing permissions. */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				500: components['responses']['InternalServerError'];
 			};
 		};
@@ -14947,10 +14955,12 @@ export interface paths {
 		 *
 		 *     Ordered by the placed instant (`created_at`) descending, then id. Filters (all optional):
 		 *     `status` (an order state; anything else is 400 `invalid_status_filter`), `customer_lead_id`
-		 *     (a UUID; 400 `invalid_customer_lead_id`), `placed_from` and `placed_to` (UTC dates,
-		 *     `YYYY-MM-DD`, each inclusive of its day; 400 `invalid_placed_from`, `invalid_placed_to`, or
-		 *     `invalid_placed_range` when from is after to). A bad `cursor` is 400 `invalid_cursor`. Each
-		 *     item is the same shape as `GET /orders/orders/{orderId}`.
+		 *     (a UUID; 400 `invalid_customer_lead_id`), `placed_from` and `placed_to` (calendar days,
+		 *     `YYYY-MM-DD`, of the company's business day: its UTC offset in the commerce policy,
+		 *     `expiry.business_day_utc_offset_minutes`, +05:30 by default; each inclusive of its day; 400
+		 *     `invalid_placed_from`, `invalid_placed_to`, or `invalid_placed_range` when from is after to).
+		 *     A bad `cursor` is 400 `invalid_cursor`, a `page_size` that is not a positive integer 400
+		 *     `invalid_page_size`. Each item is the same shape as `GET /orders/orders/{orderId}`.
 		 */
 		get: {
 			parameters: {
@@ -16581,7 +16591,7 @@ export interface paths {
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
 				409: components['responses']['TenantNotActive'];
-				/** @description `credit_note_exceeds_invoice` — the notes on the invoice, this one included, would pass its grand total; `reason_too_long` — over 1000 characters; `credit_note_invalid` — a field is invalid; `reason_invalid_characters` — the reason holds the NUL character (U+0000) */
+				/** @description `credit_note_exceeds_invoice` — the notes on the invoice, this one included, would pass its grand total; `credit_note_limit_reached` — the invoice already carries 50 credit notes (the most allowed); `reason_too_long` — over 1000 characters; `credit_note_invalid` — a field is invalid; `reason_invalid_characters` — the reason holds the NUL character (U+0000) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -18990,8 +19000,10 @@ export interface components {
 			holder_names?: string[];
 			/**
 			 * @description Only on `401 invalid_credentials` of the login: how many more wrong passwords may be
-			 *     tried before the account pauses (`423`). Present for every address with the same
-			 *     countdown; absent on a refusal that is not a counted failed attempt.
+			 *     tried before the account pauses (`423`). Present on EVERY `401 invalid_credentials`
+			 *     of the login, for every address, with the same countdown. A right password that
+			 *     cannot become a session (no active membership, the credential changed meanwhile)
+			 *     counts exactly like a wrong one.
 			 */
 			attempts_left?: number;
 			/**
@@ -19004,7 +19016,7 @@ export interface components {
 			reason?: string;
 			/**
 			 * Format: int64
-			 * @description Present only on `409 settings_version_conflict`: the stored policy version to reload.
+			 * @description Present only on a version conflict, where it is the version to reload: `409 settings_version_conflict` (the stored commerce policy version, `PATCH /company/commerce-settings`) and `409 tenant_version_conflict` (the company's `TenantDto.version`, the five `PATCH /tenants/{tenantId}/...` section saves sent with a stale `expected_version`). Absent everywhere else.
 			 */
 			current_version?: number;
 			/** @description Field-level errors (RFC 9457 §3.1 extension). Key = JSON field name; value = list of error strings. */
@@ -20220,6 +20232,7 @@ export interface components {
 			/** Format: uuid */
 			profile_updated_by_membership_id?: string;
 		};
+		/** @description An unknown field is 400 `invalid_body`. contact_name, city, district and state are stored trimmed. */
 		CreateLeadRequest: {
 			contact_name: string;
 			/** @description +91 followed by 10 digits */
@@ -20415,7 +20428,7 @@ export interface components {
 		BulkReassignWorkItemsResponse: {
 			/** Format: uuid */
 			batch_id: string;
-			/** @description Tasks now with the target */
+			/** @description Tasks now with the target, including ones it already held */
 			assigned: number;
 			skipped: {
 				/** Format: uuid */
@@ -21056,6 +21069,13 @@ export interface components {
 			tenant_id: string;
 			/** Format: uuid */
 			order_id: string;
+			/**
+			 * @description RW2-2: the order's human number (one batched read per page); empty when the order is not found
+			 * @example SO-0412
+			 */
+			order_number_display: string;
+			/** @description RW2-2: the order's customer (the lead's contact name); empty when the lead is gone, as on OrderDto */
+			customer_name: string;
 			/** @enum {string} */
 			status: 'pending' | 'dispatched' | 'in_transit' | 'delivered' | 'failed';
 			carrier_name: string;
@@ -21150,6 +21170,15 @@ export interface components {
 			next_cursor?: string;
 		};
 		QuotationDto: {
+			/**
+			 * Format: int64
+			 * @description RW2-1: the current revision's totals, by the rule the order and the invoice use (ADR 0061: GST per line, floored)
+			 */
+			subtotal_paise: number;
+			/** Format: int64 */
+			tax_paise: number;
+			/** Format: int64 */
+			grand_total_paise: number;
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
@@ -21189,6 +21218,7 @@ export interface components {
 			 */
 			scope: 'own' | 'team' | 'all';
 			widgets: {
+				/** @description Owner, `orders.orders.read_all`. The month's orders by state (`cancelled` and empty states left out, in lifecycle order); `open` is everything not `complete`; `waiting_over_24h_for_invoice` is the packed orders waiting longer than a day. */
 				orders_month?: {
 					/** @example 2026-11 */
 					period: string;
@@ -21207,6 +21237,7 @@ export interface components {
 					/** Format: int64 */
 					waiting_over_24h_for_invoice: number;
 				};
+				/** @description Rep, `orders.orders.read`. The four newest orders in the caller's scope; `name` is the customer's name, `state` Go's order state. */
 				my_orders?: {
 					items: {
 						/** Format: uuid */
@@ -21219,6 +21250,7 @@ export interface components {
 						state: string;
 					}[];
 				};
+				/** @description Accounts, `orders.invoices.read`. Packed orders waiting for an invoice, oldest first, at most four; `id` is the order id. */
 				invoices_to_raise?: {
 					/** Format: int64 */
 					count: number;
@@ -21231,7 +21263,7 @@ export interface components {
 						place: string;
 						/** Format: int64 */
 						items: number;
-						/** @enum {string|null} */
+						/** @description `over_24h` when the order has waited more than a day for its invoice; null otherwise. */
 						flag: 'over_24h' | null;
 						/** Format: int64 */
 						amount_paise: number;
@@ -21317,7 +21349,7 @@ export interface components {
 					/** Format: int64 */
 					customers_over_30: number;
 				};
-				/** @description Owner, `identity.roles.approve`. Permission requests waiting for a decision, never the caller's own; `kind` is always `permission` (Go has no discount or write-off approvals). `oldest_at` is absent when none waits. */
+				/** @description Owner. Exactly the caller's approver queue (`GET /permission-requests?role=approver`): present when that queue lets the caller decide anything (Administrator rank and above for the whole company; a manager holding `identity.roles.approve` for the members who report to them; never an impersonation session), absent otherwise. `count` is that queue's length and `items` its longest-waiting five, oldest first, never the caller's own; `kind` is always `permission` (Go has no discount or write-off approvals). `oldest_at` is absent when none waits. The `permission_requests` row of `today` follows the same queue. */
 				approvals?: {
 					/** Format: int64 */
 					count: number;
@@ -21331,7 +21363,7 @@ export interface components {
 						requester_name: string;
 					}[];
 				};
-				/** @description Owner, `inventory.catalog.read` and `orders.orders.read_all`. This month's best sellers by quantity times sale price, at most five, best first; `of_paise` is null. */
+				/** @description Owner, `inventory.catalog.read` and `orders.orders.read_all`. This month's best sellers, at most five, best first; `value_paise` is what was sold, measured as the value of the lines before tax (quantity times sale price), the same measure as `team_performance.sold_paise`; `of_paise` is null. */
 				top_products?: {
 					/** @example 2026-11 */
 					period: string;
@@ -21344,7 +21376,7 @@ export interface components {
 						of_paise: number | null;
 					}[];
 				};
-				/** @description Owner, `identity.users.view`. What each member's orders sold this month, at most five. There is NO `target_paise`: Go stores no sales targets. */
+				/** @description Owner, `identity.users.view` AND `orders.orders.read` (the names are identity's, the numbers orders data, inside the caller's orders scope). What each member's orders sold this month, at most five; `sold_paise` is the value of the lines before tax (the orders' subtotal), the same measure as `top_products.value_paise`, so the two compare. There is NO `target_paise`: Go stores no sales targets. */
 				team_performance?: {
 					/** @example 2026-11 */
 					period: string;
@@ -21356,7 +21388,7 @@ export interface components {
 						sold_paise: number;
 					}[];
 				};
-				/** @description Owner, `identity.users.view`. The six newest payments received (`kind` `payment_received`); other kinds are not produced yet. */
+				/** @description Owner, `orders.payments.read` (the payments list's own permission). The six newest payments received (`kind` `payment_received`), inside the caller's orders scope; other kinds are not produced yet. */
 				recent_activity?: {
 					items: {
 						/** Format: uuid */
@@ -21376,7 +21408,15 @@ export interface components {
 					packed: number;
 					/** Format: int64 */
 					total: number;
-					items: Record<string, never>[];
+					/** @description Always empty today; the shape of a row is the contract's (A-1), kept for the day orders are packed in parts. */
+					items: {
+						id: string;
+						name: string;
+						/** Format: int64 */
+						packed: number;
+						/** Format: int64 */
+						of: number;
+					}[];
 				};
 				/** @description Office, `inventory.stock.read`. Rows of kind `batch_expiring`, `batch_expired`, `low_stock`, `batch_held`, at most three of each; `flag` is `expiring`, `expired`, `low` or `held`; `id` is the batch (the product for `low_stock`); `subject.days` is days left to the printed expiry (days past for an expired batch). */
 				stock_alerts?: {
@@ -21479,8 +21519,8 @@ export interface components {
 		HomeRow: {
 			id: string;
 			kind: string;
-			/** @enum {string|null} */
-			flag: 'overdue' | 'expiring' | 'expired' | 'late' | 'over_24h' | 'held' | 'low' | null;
+			/** @description What makes the row stand out; null when nothing does. */
+			flag: ('overdue' | 'expiring' | 'expired' | 'late' | 'over_24h' | 'held' | 'low') | null;
 			subject: components['schemas']['HomeSubject'];
 			/** Format: int64 */
 			amount_paise: number | null;
@@ -21709,7 +21749,7 @@ export interface components {
 			};
 			content?: never;
 		};
-		/** @description Malformed request (invalid body, bad param shape) */
+		/** @description Malformed request (invalid body, bad param shape). On a list: `invalid_cursor`, and `invalid_page_size` when `page_size` is not a positive integer. */
 		BadRequest: {
 			headers: {
 				[name: string]: unknown;
@@ -21886,7 +21926,7 @@ export interface components {
 		 *     member (is_platform with the platform slug anchor, not an impersonation token) can
 		 *     see it, whether or not they hold scope authority; every other caller has the header
 		 *     ignored. The same 400 also covers an invalid list filter or cursor on routes that
-		 *     take them.
+		 *     take them, and a `page_size` that is not a positive integer (`invalid_page_size`).
 		 */
 		TenantScopeInvalid: {
 			headers: {
