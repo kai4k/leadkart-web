@@ -19,6 +19,8 @@ const OFFICE: SignInOpts = {
 const REP: SignInOpts = { tier: 'tenant-user', permissions: ['crm.leads.read'] };
 const ACCOUNTS: SignInOpts = { tier: 'tenant-user', permissions: ['orders.payments.read'] };
 
+// The greeting can be on screen before every card is (a busy browser, a parallel run, showed part of the list): the
+// lists below are polled until they settle, not sampled once.
 const cards = (page: Page) =>
 	page.locator('[data-widget]').evaluateAll((els) => els.map((e) => e.getAttribute('data-widget')));
 
@@ -37,16 +39,18 @@ test.describe('Home per role', () => {
 	}) => {
 		await home(page, OWNER);
 		await expect(page.locator('[data-widget="campus"]')).toBeVisible();
-		expect(await cards(page)).toEqual([
-			'campus',
-			'today',
-			'payments_age',
-			'approvals',
-			'top_products',
-			'team_performance',
-			'orders_month',
-			'recent_activity'
-		]);
+		await expect
+			.poll(() => cards(page))
+			.toEqual([
+				'campus',
+				'today',
+				'payments_age',
+				'approvals',
+				'top_products',
+				'team_performance',
+				'orders_month',
+				'recent_activity'
+			]);
 	});
 
 	test('a campus pin opens its station card, and pressing it again closes it', async ({ page }) => {
@@ -70,13 +74,9 @@ test.describe('Home per role', () => {
 		page
 	}) => {
 		await home(page, OFFICE);
-		expect(await cards(page)).toEqual([
-			'campus',
-			'today',
-			'packing_progress',
-			'stock_alerts',
-			'on_the_road'
-		]);
+		await expect
+			.poll(() => cards(page))
+			.toEqual(['campus', 'today', 'packing_progress', 'stock_alerts', 'on_the_road']);
 		const packing = page.locator('[data-widget="packing_progress"]');
 		await expect(packing).toContainText('9 of 16');
 		await expect(packing).not.toContainText('Nothing to pack');
@@ -89,19 +89,15 @@ test.describe('Home per role', () => {
 		page
 	}) => {
 		await home(page, REP);
-		expect(await cards(page)).toEqual(['next_visit', 'follow_ups', 'my_orders']);
+		await expect.poll(() => cards(page)).toEqual(['next_visit', 'follow_ups', 'my_orders']);
 		await expect(page.getByTestId('home-view')).toHaveCount(0);
 	});
 
 	test('accounts gets its five cards and no world switch', async ({ page }) => {
 		await home(page, ACCOUNTS);
-		expect(await cards(page)).toEqual([
-			'payments_age',
-			'collections',
-			'today',
-			'invoices_to_raise',
-			'payment_reminders'
-		]);
+		await expect
+			.poll(() => cards(page))
+			.toEqual(['payments_age', 'collections', 'today', 'invoices_to_raise', 'payment_reminders']);
 		await expect(page.getByTestId('home-view')).toHaveCount(0);
 	});
 

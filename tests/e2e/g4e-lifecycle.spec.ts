@@ -276,9 +276,22 @@ test.describe('G4e: a lead’s histories', () => {
 			page.getByText('Reassigned · Ravi Kumar (left) → Bina Boss').first()
 		).toBeVisible();
 		await expect(page.getByText('Move 2')).toBeVisible();
-		await page.getByRole('button', { name: /load more/i }).click();
-		await expect(page.getByText('Move 1')).toBeVisible();
+		// The second page comes by its cursor: the list asks for it by itself once its end is in view (the infinite-list
+		// sentinel), and "Load more" asks for it from the keyboard. Which comes first depends on the browser and its load:
+		// a plain press waited 30 s for a button the sentinel had already replaced. So the button is pressed while it is
+		// still offered (it may go away under the press: then the sentinel won), and the page arriving is the check.
+		const more = page.getByRole('button', { name: /load more/i });
+		const secondPage = page.getByText('Move 1');
+		await expect(more.or(secondPage).first()).toBeVisible();
+		if (!(await secondPage.isVisible())) await more.click({ timeout: 5_000 }).catch(() => {});
+		await expect(secondPage).toBeVisible();
 		const calls = await listMockCalls();
+		expect(
+			calls.some(
+				(c) =>
+					c.path === `/api/v1/crm/leads/${LEAD_ID}/assignments` && c.query.includes('cursor=c2')
+			)
+		).toBe(true);
 		// no raw id is ever shown, and the legacy /history path is never asked
 		expect(calls.some((c) => c.path.endsWith('/history'))).toBe(false);
 		expect(calls.filter((c) => c.path === '/api/v1/users/names').length).toBeLessThanOrEqual(2);

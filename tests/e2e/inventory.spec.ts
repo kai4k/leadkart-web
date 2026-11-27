@@ -3,7 +3,7 @@ import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, resetMock, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
-import { FIT_SCREENS } from './helpers/screens';
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import {
 	ACTOR_ID,
 	EMPTY_STOCK_PAGE,
@@ -597,16 +597,7 @@ test.describe('Stock: accessibility and fit', () => {
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await open(page, `/inventory/medicines/${stockId(P1)}`);
 			await expect(page.getByTestId('product-detail')).toBeVisible();
-			const m = await page.evaluate(() => {
-				const s = document.querySelector('[data-shell="screen"]')!;
-				return {
-					scroll: s.scrollHeight,
-					client: s.clientHeight,
-					inline: s.scrollWidth - s.clientWidth
-				};
-			});
-			expect(m.scroll, 'screen scrollHeight').toBeLessThanOrEqual(m.client);
-			expect(m.inline, 'no sideways scroll').toBeLessThanOrEqual(0);
+			await expectScreenFits(page);
 		});
 	}
 });

@@ -24,16 +24,24 @@ export const FIT_SCREENS = [
 	{ name: '2560 x 1305', width: 2560, height: 1305 }
 ] as const;
 
-/** The screen fit promise on the page as it is now: the one scroller does not scroll, and nothing scrolls sideways. */
+/**
+ * The screen fit promise on the page once it has settled: the one scroller does not scroll, and nothing scrolls
+ * sideways. It is measured until it holds (the default expect timeout): a pane whose data or container query lands
+ * a frame after the element the spec waited for overflows for that frame, and a single early sample failed on it
+ * when the browser was busy (a parallel run). A page that settles overflowing still fails, with its overflow in px.
+ */
 export async function expectScreenFits(page: Page): Promise<void> {
-	const m = await page.evaluate(() => {
-		const s = document.querySelector('[data-shell="screen"]')!;
-		return {
-			scroll: s.scrollHeight,
-			client: s.clientHeight,
-			inline: s.scrollWidth - s.clientWidth
-		};
-	});
-	expect(m.scroll, 'screen scrollHeight').toBeLessThanOrEqual(m.client);
-	expect(m.inline, 'no sideways scroll').toBeLessThanOrEqual(0);
+	const overflow = () =>
+		page.evaluate(() => {
+			const s = document.querySelector('[data-shell="screen"]')!;
+			return { block: s.scrollHeight - s.clientHeight, inline: s.scrollWidth - s.clientWidth };
+		});
+	await expect
+		.poll(async () => (await overflow()).block, {
+			message: 'screen scrollHeight over clientHeight'
+		})
+		.toBeLessThanOrEqual(0);
+	await expect
+		.poll(async () => (await overflow()).inline, { message: 'no sideways scroll' })
+		.toBeLessThanOrEqual(0);
 }

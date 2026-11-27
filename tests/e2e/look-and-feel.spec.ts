@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from './helpers/test';
-import { resetMock } from './helpers/mock';
+import { registerMocks, resetMock } from './helpers/mock';
+import { savedLookMocks } from './helpers/preferences-mock';
+import { DEFAULT_PREFERENCES } from '../../src/lib/features/preferences/schema';
 import { signInAsTier } from './helpers/sign-in';
 import { openLookAndFeel } from './helpers/materials';
 
@@ -78,10 +80,15 @@ test.describe('Look and feel', () => {
 		page
 	}) => {
 		await open(page);
+		// Go as it is after the save: it holds Coral. With the sign-in look (Iris) still answered, the shell's read after
+		// the reload says "saved: Iris" and rightly wins, so the spec passed only when it looked before that read landed.
+		const [heldRead, heldSave] = savedLookMocks({ ...DEFAULT_PREFERENCES, palette: 'coral' });
+		await registerMocks([heldSave]);
 		await pick(page, 'Colour palette', 'Coral');
 		expect(await attr(page, 'data-palette')).toBe('coral');
 		const first = await page.request.get('/home');
 		expect(htmlTag(await first.text())).toContain('data-palette="coral"');
+		await registerMocks([heldRead]);
 		await page.reload();
 		await expect(page.locator('html')).toHaveAttribute('data-palette', 'coral');
 		// before any script ran: the server-rendered tag already said so
