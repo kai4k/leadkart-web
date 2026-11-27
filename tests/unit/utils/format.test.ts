@@ -10,7 +10,13 @@ import {
 	formatBps,
 	formatDate,
 	formatDateTime,
+	formatDayMonth,
+	formatLongDate,
 	formatMoney,
+	formatMoneyShort,
+	formatMonthLong,
+	formatMonthShort,
+	formatWeekdayShort,
 	parseApiDate,
 	relativeTime
 } from '#lib/utils/format.ts';
@@ -146,5 +152,57 @@ describe('relativeTime', () => {
 
 	it.each([null, undefined, '', 'nope'])('%s renders an em dash', (bad) => {
 		expect(relativeTime(bad, now)).toBe('—');
+	});
+});
+
+describe('formatMoneyShort (a glance: K, L, Cr)', () => {
+	it.each([
+		[0, '₹0'],
+		[95_000, '₹950'],
+		[9_300_000, '₹93K'],
+		[62_000_000, '₹6.2L'],
+		[620_000_000, '₹62L'],
+		[6_200_000_000, '₹6.2Cr'],
+		[-9_300_000, '-₹93K']
+	])('%i paise is %s', (paise, text) => {
+		expect(formatMoneyShort(paise)).toBe(text);
+	});
+
+	it('promotes to the next unit when rounding reaches 100 of it', () => {
+		expect(formatMoneyShort(9_995_000)).toBe('₹1L'); // ₹99,950 is not "₹100K"
+		expect(formatMoneyShort(9_999_900)).toBe('₹1L');
+		expect(formatMoneyShort(999_600_000)).toBe('₹1Cr'); // ₹99.96 L is not "₹100L"
+		expect(formatMoneyShort(9_949_900)).toBe('₹99K');
+		expect(formatMoneyShort(999_400_000)).toBe('₹99.9L');
+	});
+
+	it('promotes ₹999.6 to ₹1K, not "₹1,000"', () => {
+		expect(formatMoneyShort(99_960)).toBe('₹1K');
+	});
+});
+
+describe('the calendar formatters (one cached Intl formatter each, business locale)', () => {
+	const tuesday = new Date(2026, 10, 24, 10, 42);
+
+	it('reads the long date of a day', () => {
+		expect(formatLongDate(tuesday)).toBe('Tuesday, 24 November 2026');
+	});
+	it('reads the short and long month and the day and month', () => {
+		expect(formatMonthShort(tuesday)).toBe('Nov');
+		expect(formatMonthLong(tuesday)).toBe('November');
+		expect(formatDayMonth(tuesday)).toBe('24 Nov');
+	});
+	it('reads the short weekday', () => {
+		expect(formatWeekdayShort(tuesday)).toBe('Tue');
+	});
+	it('builds each formatter once, not once per call', () => {
+		const spy = vi.spyOn(Intl, 'DateTimeFormat');
+		formatLongDate(tuesday);
+		formatMonthShort(tuesday);
+		formatMonthLong(tuesday);
+		formatDayMonth(tuesday);
+		formatWeekdayShort(tuesday);
+		expect(spy).not.toHaveBeenCalled();
+		spy.mockRestore();
 	});
 });
