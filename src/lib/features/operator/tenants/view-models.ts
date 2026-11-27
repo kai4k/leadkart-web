@@ -16,6 +16,3 @@ export type CompanyStatus = (typeof COMPANY_STATUSES)[number];
 export function companyStatusOf(value: string | undefined): CompanyStatus | null {
 	return COMPANY_STATUSES.find((s) => s === value) ?? null;
 }
-
-/** Go cuts a search at 100 bytes; the box stops a little before. */
-export const COMPANY_SEARCH_MAX = 100;

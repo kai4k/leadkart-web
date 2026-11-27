@@ -8,7 +8,6 @@ import type { RoleDto, UserDto, UserFilters, UserStatusFilter } from './types';
 
 /** What the URL holds for the members list (every value a string; `teamListParams` reads them). */
 export type TeamUrlFilters = {
-	q?: string;
 	status?: string;
 	/** `none` = no manager, `inactive` = reports to a member who has left (Go's `manager=`). */
 	line?: string;
@@ -21,9 +20,6 @@ export const TEAM_STATUSES: readonly UserStatusFilter[] = ['active', 'inactive',
 /** The reporting-line filter Go accepts: members with no manager, or whose manager has left. */
 export const TEAM_LINES = ['none', 'inactive'] as const;
 export type TeamLine = (typeof TEAM_LINES)[number];
-
-/** Go reads 100 bytes of a search; the box stops there. */
-export const TEAM_SEARCH_MAX = 100;
 
 /** The most members a page of the directory holds: a company is read in one page, then as the list scrolls. */
 export const TEAM_PAGE_SIZE = 200;
@@ -57,12 +53,15 @@ export interface MemberRow {
 	roles: string;
 }
 
+/** The role catalogue as id → name: built once per catalogue, so a row looks its roles up instead of scanning. */
+export function roleNamesById(roleCatalogue: ReadonlyArray<RoleDto>): ReadonlyMap<string, string> {
+	return new Map(roleCatalogue.map((r) => [r.id, r.name]));
+}
+
 /** One member as a list row. A role the catalogue does not know reads as nothing, never as an id. */
-export function memberRow(user: UserDto, roleCatalogue: ReadonlyArray<RoleDto>): MemberRow {
+export function memberRow(user: UserDto, roleNames: ReadonlyMap<string, string>): MemberRow {
 	const work = [user.designation, user.department].filter(Boolean).join(' · ');
-	const names = user.role_ids
-		.map((id) => roleCatalogue.find((r) => r.id === id)?.name)
-		.filter((n): n is string => Boolean(n));
+	const names = user.role_ids.map((id) => roleNames.get(id)).filter((n): n is string => Boolean(n));
 	return {
 		id: user.membership_id,
 		title: displayName(user),

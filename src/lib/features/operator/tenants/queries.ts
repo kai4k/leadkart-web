@@ -41,26 +41,16 @@ export function tenantsListQuery() {
 /**
  * The companies as the list pane reads them: Go's keyset page (C3-3) with its `status` and `q`, the platform company
  * on top of the first page, more pages as the list scrolls. `getParams` is read reactively: another filter is another
- * list. Under `list()`, so a lifecycle change re-reads it with the rest.
+ * list. Under `list()`, so a lifecycle change re-reads it with the rest. The chips' counts are its `meta`: Go sends
+ * the whole platform's per status on every first page, whatever the filters, so they cost no request of their own.
  */
 export function companiesList(
 	getParams: () => Pick<api.ListTenantsParams, 'status' | 'q'>
-): InfiniteList<TenantDto> {
-	return createInfiniteList<TenantDto>({
+): InfiniteList<TenantDto, api.TenantStatusCounts> {
+	return createInfiniteList<TenantDto, api.TenantStatusCounts>({
 		queryKey: () => [...tenantsKeys.list(), 'pages', getParams()] as const,
-		queryFn: async ({ cursor, signal }) =>
-			(await api.listTenantsPage({ ...getParams(), cursor }, signal)).page
+		queryFn: ({ cursor, signal }) => api.listTenantsPage({ ...getParams(), cursor }, signal)
 	});
-}
-
-/** The chips' counts: the whole platform per status, whatever the filters (the first page, cut to one row). */
-export function companyStatusCountsQuery() {
-	return createQuery(() => ({
-		queryKey: [...tenantsKeys.list(), 'counts'] as const,
-		queryFn: async ({ signal }) =>
-			(await api.listTenantsPage({ page_size: 1 }, signal)).counts ?? null,
-		staleTime: 30_000
-	}));
 }
 
 export function registerTenantMutation() {

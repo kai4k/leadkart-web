@@ -1,3 +1,5 @@
+import { expect, type Page } from '@playwright/test';
+
 /**
  * Screen-fit samples (owner rule, 2026-11-26): at any viewport from 1280 x 585 up, a page needs no document scroll.
  * "FHD and above fit with no document scroll; smaller screens may scroll."
@@ -12,7 +14,7 @@
  *   2048 x 1010   2K 27" monitor at 125%
  *   2560 x 1305   4K 27" monitor at 150%
  *
- * Reuse this list in every page's fit test.
+ * Reuse this list in every page's fit test, with `expectScreenFits` below.
  */
 export const FIT_SCREENS = [
 	{ name: '1280 x 585', width: 1280, height: 585 },
@@ -21,3 +23,17 @@ export const FIT_SCREENS = [
 	{ name: '2048 x 1010', width: 2048, height: 1010 },
 	{ name: '2560 x 1305', width: 2560, height: 1305 }
 ] as const;
+
+/** The screen fit promise on the page as it is now: the one scroller does not scroll, and nothing scrolls sideways. */
+export async function expectScreenFits(page: Page): Promise<void> {
+	const m = await page.evaluate(() => {
+		const s = document.querySelector('[data-shell="screen"]')!;
+		return {
+			scroll: s.scrollHeight,
+			client: s.clientHeight,
+			inline: s.scrollWidth - s.clientWidth
+		};
+	});
+	expect(m.scroll, 'screen scrollHeight').toBeLessThanOrEqual(m.client);
+	expect(m.inline, 'no sideways scroll').toBeLessThanOrEqual(0);
+}

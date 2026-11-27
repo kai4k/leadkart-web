@@ -6,6 +6,54 @@ import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-
 import { settleForScan } from '../e2e/helpers/settle';
 import { stockProduct } from '../e2e/helpers/stock-fixtures';
 
+/** The records the "record open" scans open (RW3-I6): Go answers, as the apps read them. */
+const ALICE = fakeUserDto({
+	membership_id: '00000000-0000-4000-8000-0000000003a1',
+	first_name: 'Alice',
+	last_name: 'Anderson',
+	email: 'alice@acme.test',
+	designation: 'Sales Lead'
+});
+const ROLE = {
+	id: '00000000-0000-4000-8000-0000000003c1',
+	tenant_id: TEST_TENANT_ID,
+	name: 'Area Sales Manager',
+	hierarchy_level: 5,
+	permissions: ['crm.leads.read', 'crm.leads.read_team', 'orders.orders.read'],
+	is_active: true,
+	is_system_default: false,
+	is_super_admin: false,
+	created_at: '2026-01-01T00:00:00Z'
+};
+const PERSON = {
+	id: '00000000-0000-4000-8000-0000000003d1',
+	email: 'asha@acme.test',
+	first_name: 'Asha',
+	last_name: 'Rao',
+	is_active: true,
+	is_globally_suspended: false,
+	global_suspension_reason: '',
+	created_at: '2026-01-01T00:00:00Z'
+};
+/** The Companies app's read: `GET /platform/tenants`, a keyset page with the chips' counts. */
+const COMPANIES = {
+	method: 'GET' as const,
+	path: '/api/v1/platform/tenants',
+	status: 200,
+	body: {
+		tenants: [
+			fakeTenantDto({ slug: 'platform', display_name: 'LeadKart Platform' }),
+			fakeTenantDto({
+				id: '00000000-0000-4000-8000-000000000020',
+				slug: 'acme-pharma',
+				display_name: 'Acme Pharma'
+			})
+		],
+		has_more: false,
+		status_counts: { active: 2, suspended: 0, pending: 0 }
+	}
+};
+
 /**
  * Layer C of Session 0 — strict WCAG 2.2 AA enforcement on EVERY route.
  *
@@ -29,7 +77,8 @@ import { stockProduct } from '../e2e/helpers/stock-fixtures';
  *   - 5 unauthenticated routes
  *   - Home: the staff Home, the owner's campus (and widgets only) and the field rep's route
  *   - 9 settings routes
- *   - 3 operator routes
+ *   - 3 operator routes (Companies with a company open, People with a search and a person open)
+ *   - Team, Roles and the Hierarchy with a record open (every member tab, the permission grid, a level expanded)
  *   - 3 CRM list routes
  *   - 1 error route
  *   - 1 styleguide
@@ -382,6 +431,90 @@ function defineRoutes() {
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
+
+		test('users — a member open, every tab', async ({ page }) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					status: 200,
+					body: { users: [ALICE], has_more: false, status_counts: { active: 1, inactive: 0 } }
+				},
+				{ method: 'GET', path: `/api/v1/users/${ALICE.membership_id}`, status: 200, body: ALICE },
+				{
+					method: 'GET',
+					path: `/api/v1/users/${ALICE.membership_id}/reporting-history`,
+					status: 200,
+					body: { changes: [], has_more: false }
+				},
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } }
+			]);
+			await page.goto('/settings/users');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await page.getByRole('button', { name: /Alice Anderson/ }).click();
+			const detail = page.getByTestId('member-detail');
+			await expect(detail).toBeVisible();
+			for (const tab of ['Profile', 'Roles & permissions', 'Reports']) {
+				await detail.getByRole('tab', { name: tab }).click();
+				await expectClean(page, 'main');
+			}
+		});
+
+		test('roles — a role open, the permission grid', async ({ page }) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/roles',
+					status: 200,
+					body: { roles: [ROLE], status_counts: { active: 1, inactive: 0 } }
+				},
+				{ method: 'GET', path: `/api/v1/roles/${ROLE.id}`, status: 200, body: ROLE }
+			]);
+			await page.goto(`/settings/roles/${ROLE.id}?tab=permissions`);
+			await expect(page.getByTestId('role-detail')).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
+		test('hierarchy — one level expanded', async ({ page }) => {
+			const boss = fakeUserDto({
+				membership_id: '00000000-0000-4000-8000-0000000003b1',
+				first_name: 'Bina',
+				last_name: 'Boss',
+				email: 'bina@acme.test'
+			});
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					query: { manager: 'none' },
+					status: 200,
+					body: { users: [boss], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					query: { manager: 'inactive' },
+					status: 200,
+					body: { users: [], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					query: { reports_to: boss.membership_id },
+					status: 200,
+					body: { users: [{ ...ALICE, reports_to: boss.membership_id }], has_more: false }
+				}
+			]);
+			await page.goto('/settings/users/hierarchy');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await page.getByRole('button', { name: /Show the reports of Bina Boss/ }).click();
+			await expect(page.getByTestId('org-tree')).toContainText('Alice Anderson');
+			await expectClean(page, 'main');
+		});
 	});
 
 	test.describe('@a11y operator routes', () => {
@@ -395,44 +528,60 @@ function defineRoutes() {
 				is_super_user: true,
 				permissions: ['platform.tenants.view']
 			});
-			await registerMocks([
-				{
-					method: 'GET',
-					path: '/api/v1/tenants',
-					status: 200,
-					body: {
-						tenants: [
-							fakeTenantDto({ slug: 'platform', display_name: 'LeadKart Platform' }),
-							fakeTenantDto({
-								id: '00000000-0000-4000-8000-000000000020',
-								slug: 'acme-pharma',
-								display_name: 'Acme Pharma'
-							})
-						]
-					}
-				}
-			]);
+			// the list the Companies app reads (Go's keyset page with the chips' counts), not an error state
+			await registerMocks([COMPANIES]);
 			await page.goto('/operator/tenants');
-			await page.waitForLoadState('networkidle');
+			await expect(page.getByTestId('companies-list')).toContainText('Acme Pharma');
 			await expectClean(page, 'main');
 		});
 
-		test('persons directory', async ({ page }) => {
+		test('tenants list — a company open', async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'platform-super',
 				is_super_user: true,
-				permissions: ['platform.users.view']
+				permissions: ['platform.tenants.view', 'platform.impersonation.manage']
 			});
+			await registerMocks([COMPANIES]);
+			await page.goto('/operator/tenants');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await page
+				.getByTestId('companies-list')
+				.getByRole('button', { name: /Acme Pharma/ })
+				.click();
+			await expect(page.getByTestId('company-detail')).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
+		test('persons directory — a search and a person open', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'platform-super',
+				is_super_user: true,
+				permissions: ['platform.users.view', 'platform.users.manage']
+			});
+			// People asks nothing under 2 characters: the scan types a search Go answers (`GET /search`)
 			await registerMocks([
 				{
 					method: 'GET',
-					path: '/api/v1/platform/persons',
+					path: '/api/v1/search',
 					status: 200,
-					body: { persons: [], next_cursor: null }
-				}
+					body: { persons: [PERSON], tenants: [], has_partial: false }
+				},
+				{ method: 'GET', path: `/api/v1/platform/persons/${PERSON.id}`, status: 200, body: PERSON },
+				{
+					method: 'GET',
+					path: `/api/v1/platform/persons/${PERSON.id}/memberships`,
+					status: 200,
+					body: { memberships: [] }
+				},
+				COMPANIES
 			]);
 			await page.goto('/operator/persons');
-			await page.waitForLoadState('networkidle');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await page.getByRole('searchbox', { name: /search people/i }).fill('asha');
+			await expect(page.getByTestId('people-list')).toContainText('Asha Rao');
+			await expectClean(page, 'main');
+			await page.getByRole('button', { name: /Asha Rao/ }).click();
+			await expect(page.getByTestId('person-detail')).toBeVisible();
 			await expectClean(page, 'main');
 		});
 	});

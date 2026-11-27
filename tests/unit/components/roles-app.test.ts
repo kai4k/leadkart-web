@@ -16,6 +16,8 @@ vi.mock('#lib/features/roles/queries.ts', () => ({
 		h.asked.push(getStatus());
 		return {
 			query: {},
+			// the chips read the list's own first page: the active roles are not read twice (RW3-M3)
+			meta: { active: 4, inactive: 2 },
 			sentinelRef: null,
 			rootRef: null,
 			get items() {
@@ -30,8 +32,7 @@ vi.mock('#lib/features/roles/queries.ts', () => ({
 			hasNextPage: false,
 			truncated: false
 		};
-	},
-	rolesListQuery: () => ({ data: { roles: [], status_counts: { active: 4, inactive: 2 } } })
+	}
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
 	const { ACTION } = await import('#lib/features/auth/permissions.ts');
@@ -43,7 +44,10 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 vi.mock('#lib/features/roles/components/RoleDetail.svelte', async () => ({
 	default: (await import('../stubs/Empty.svelte')).default
 }));
-const nav = vi.hoisted(() => ({ page: undefined as unknown as { url: URL } }));
+const nav = vi.hoisted(() => ({
+	page: undefined as unknown as TestPage,
+	history: undefined as unknown as FakeHistory
+}));
 vi.mock('$app/state', async () => {
 	const { createReactiveUrlPage } = await import('../helpers/reactive-page.svelte.ts');
 	nav.page = createReactiveUrlPage(new URL('http://localhost/settings/roles'));
@@ -51,11 +55,10 @@ vi.mock('$app/state', async () => {
 });
 vi.mock('$app/navigation', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	goto: vi.fn((to: string) => {
-		nav.page.url = new URL(to, 'http://localhost');
-		return Promise.resolve();
-	})
+	goto: (to: string, opts?: { state?: App.PageState; replace?: boolean }) =>
+		nav.history.goto(to, opts)
 }));
+import { createFakeHistory, type FakeHistory, type TestPage } from '../helpers/fake-history.ts';
 
 import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
 import { ACTION } from '#lib/features/auth/permissions.ts';
@@ -82,6 +85,9 @@ let search = createListSearch();
 function open(props: { id?: string } = {}, query = '') {
 	if (component) unmount(component);
 	nav.page.url = new URL(`http://localhost/settings/roles${query}`);
+	nav.page.state = {};
+	nav.history?.restore();
+	nav.history = createFakeHistory(nav.page);
 	search = createListSearch();
 	component = mount(RolesApp, { target, props: { search, ...props } });
 	flushSync();
@@ -155,5 +161,24 @@ describe('RolesApp', () => {
 		open({ id: U(1) });
 		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Medical Rep');
 		expect(document.querySelector('[data-slot="app-frame"]')).not.toBeNull();
+	});
+
+	it('a row stays a link; a plain click opens the role as an entry the close can go back over (RW3-I1)', () => {
+		open({}, '?status=all');
+		const link = document.querySelectorAll<HTMLAnchorElement>('[data-slot="list-row"] a')[1]!;
+		const href = link.getAttribute('href');
+		expect(href).toContain('?status=all');
+		const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+		link.dispatchEvent(click);
+		expect(click.defaultPrevented).toBe(true);
+		expect(nav.history.calls).toEqual([
+			{
+				to: href,
+				opts: expect.objectContaining({
+					replace: false,
+					state: { pane: { key: 'role', depth: 1, rooted: true } }
+				})
+			}
+		]);
 	});
 });

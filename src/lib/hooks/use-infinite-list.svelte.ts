@@ -25,11 +25,11 @@ import { nextPageParam, stoppedEarly, type Page } from '#lib/api/pagination.ts';
 
 export type InfiniteListState = 'pending' | 'error' | 'empty' | 'ready';
 
-export interface InfiniteListOptions<T> {
+export interface InfiniteListOptions<T, M = unknown> {
 	/** Reactive query key — recomputed on every read for proper invalidation. */
 	queryKey: () => readonly unknown[];
-	/** Page fetcher. `cursor` is the pageParam threaded by TanStack. */
-	queryFn: (ctx: { cursor: string | undefined; signal: AbortSignal }) => Promise<Page<T>>;
+	/** Page fetcher. `cursor` is the pageParam threaded by TanStack; a first page may carry `meta`. */
+	queryFn: (ctx: { cursor: string | undefined; signal: AbortSignal }) => Promise<Page<T, M>>;
 	/** Gate the query on a reactive predicate. Defaults to `() => true`. */
 	enabled?: () => boolean;
 	/**
@@ -45,13 +45,18 @@ export interface InfiniteListOptions<T> {
  * `query` field so consumers can reach into `isFetching`, `isError`,
  * `data.pages`, etc. directly when the high-level wrapper isn't enough.
  */
-export type InfiniteListQuery<T> = CreateInfiniteQueryResult<
-	{ pages: Page<T>[]; pageParams: (string | undefined)[] },
+export type InfiniteListQuery<T, M = unknown> = CreateInfiniteQueryResult<
+	{ pages: Page<T, M>[]; pageParams: (string | undefined)[] },
 	Error
 >;
 
-export interface InfiniteList<T> {
-	readonly query: InfiniteListQuery<T>;
+export interface InfiniteList<T, M = unknown> {
+	readonly query: InfiniteListQuery<T, M>;
+	/**
+	 * What the first page carried beside its items (the status chips' counts): the last one known while another
+	 * filter's first page loads, so the chips do not blink.
+	 */
+	readonly meta: M | undefined;
 	sentinelRef: HTMLElement | null;
 	/** The element the sentinel scrolls in (a table's scroll container); the viewport when null, so `rootMargin` prefetches. */
 	rootRef: HTMLElement | null;
@@ -65,7 +70,9 @@ export interface InfiniteList<T> {
 	readonly truncated: boolean;
 }
 
-export function createInfiniteList<T>(options: InfiniteListOptions<T>): InfiniteList<T> {
+export function createInfiniteList<T, M = unknown>(
+	options: InfiniteListOptions<T, M>
+): InfiniteList<T, M> {
 	const enabled = options.enabled ?? (() => true);
 	const rootMargin = options.rootMargin ?? '200px';
 
@@ -78,10 +85,18 @@ export function createInfiniteList<T>(options: InfiniteListOptions<T>): Infinite
 		// instead of re-fetching the same page for as long as the sentinel stays in view.
 		getNextPageParam: nextPageParam,
 		enabled: enabled()
-	})) as InfiniteListQuery<T>;
+	})) as InfiniteListQuery<T, M>;
 
 	let sentinelRef = $state<HTMLElement | null>(null);
 	let rootRef = $state<HTMLElement | null>(null);
+
+	// the first page's meta, kept while the next key's first page loads
+	const firstMeta = () => query.data?.pages[0]?.meta;
+	let lastMeta = $state.raw<M | undefined>(undefined);
+	$effect(() => {
+		const meta = firstMeta();
+		if (meta !== undefined) lastMeta = meta;
+	});
 
 	$effect(() => {
 		const el = sentinelRef;
@@ -109,6 +124,9 @@ export function createInfiniteList<T>(options: InfiniteListOptions<T>): Infinite
 
 	return {
 		query,
+		get meta() {
+			return firstMeta() ?? lastMeta;
+		},
 		get sentinelRef() {
 			return sentinelRef;
 		},

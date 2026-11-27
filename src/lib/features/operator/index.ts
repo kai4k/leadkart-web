@@ -10,3 +10,4 @@
  */
 export { platformStatsQuery } from './dashboard/queries.ts';
 export { createEnterScope, EnterScopeDialog } from './scope';
+export { PERSON_PANE } from './people/view-models.ts';

@@ -5,27 +5,24 @@
 	 * role opens as the milk sheet. The same app serves an operator inside a company (`scope="operator"`) under the
 	 * scope tree, where LeadKart staff create and change roles; a company's own admin reads them.
 	 */
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import type { ResolvedPathname } from '$app/types';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { ListPane, ListRow, SearchInput, StatusChips } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, buttonVariants, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Plus, Shield } from '#lib/icons/index.ts';
-	import { createUrlFilters, narrowList, type ListSearch } from '#lib/hooks/index.ts';
-	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import { rolesList, rolesListQuery } from '../queries';
-	import { createRolePermissions } from '../role-permissions.svelte.ts';
 	import {
-		matchesRoleSearch,
-		ROLE_SEARCH_MAX,
-		roleKind,
-		roleKindKey,
-		roleRow,
-		roleStatusOf
-	} from '../view-models';
+		createPaneSelection,
+		createUrlFilters,
+		narrowList,
+		type ListSearch
+	} from '#lib/hooks/index.ts';
+	import PageHeader from '#lib/layouts/PageHeader.svelte';
+	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
+	import { rolesList } from '../queries';
+	import { createRolePermissions } from '../role-permissions.svelte.ts';
+	import { matchesRoleSearch, roleKind, roleKindKey, roleRow, roleStatusOf } from '../view-models';
 	import RoleDetail from './RoleDetail.svelte';
 
 	type Props = { id?: string; search: ListSearch; scope?: 'own' | 'operator' };
@@ -37,16 +34,16 @@
 	const may = createRolePermissions();
 
 	const status = $derived(roleStatusOf(filters.filters.status));
+	// Go sends the counts with every listing, whatever its status: the chips read the list's own (one read)
 	const roles = rolesList(() => status);
-	// Go sends the counts with every listing, whatever its status: the one read every picker shares
-	const counts = rolesListQuery();
 
-	const text = $derived(search.value.trim().slice(0, ROLE_SEARCH_MAX));
+	// a few dozen roles, Go answers them whole: the box narrows them here (the box stops at SEARCH_MAX)
+	const text = $derived(search.value.trim());
 	const shown = narrowList(roles, () => (text ? (r) => matchesRoleSearch(r, text) : null));
 
 	const statusOptions = $derived([
-		{ value: 'active', label: 'Active', count: counts.data?.status_counts?.active },
-		{ value: 'inactive', label: 'Inactive', count: counts.data?.status_counts?.inactive }
+		{ value: 'active', label: 'Active', count: roles.meta?.active },
+		{ value: 'inactive', label: 'Inactive', count: roles.meta?.inactive }
 	]);
 	/** The chip that is on is Active or Inactive; none on is All. */
 	const setStatus = (value: string | null) =>
@@ -64,9 +61,9 @@
 		const query = keep.toString();
 		return query ? `?${query}` : '';
 	}
-	const openPath = (roleId: string) => `${pathOf(roleId)}${filterQuery()}`;
-	// not-a-guard: closing the open role returns to the list
-	const closeDetail = () => void goto(`${pathOf()}${filterQuery()}` as ResolvedPathname);
+	const openPath = (roleId?: string) => `${pathOf(roleId)}${filterQuery()}`;
+	// the open role is the route's id; opening and closing it are history entries (Back closes it)
+	const selection = createPaneSelection('role', { id: () => id, path: openPath });
 
 	const empty = $derived(
 		text
@@ -80,10 +77,7 @@
 <PageHeader title="Roles" />
 
 <div data-app-fit>
-	<AppFrame
-		bind:detailOpen={() => id !== undefined, (open) => !open && closeDetail()}
-		detailTitle="Role"
-	>
+	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Role">
 		{#snippet list()}
 			<ListPane
 				list={shown}
@@ -110,7 +104,7 @@
 						onSearch={(q) => (search.value = q)}
 						label="Search roles"
 						placeholder="Search by name"
-						maxlength={ROLE_SEARCH_MAX}
+						maxlength={SEARCH_MAX}
 					/>
 					<StatusChips
 						label="Filter roles by status"
@@ -122,7 +116,7 @@
 				{#snippet row(role)}
 					{@const r = roleRow(role)}
 					{@const kind = roleKind(roleKindKey(role))}
-					<ListRow href={openPath(r.id)} current={r.id === id}>
+					<ListRow href={openPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
 						{#snippet title()}{r.title}{/snippet}
 						{#snippet sub()}{r.sub}{/snippet}
 						{#snippet amount()}

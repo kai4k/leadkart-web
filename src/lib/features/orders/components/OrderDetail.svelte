@@ -6,7 +6,7 @@
 	 * the last word (a stale screen is a 409 the dialog reads).
 	 */
 	import { resolve } from '$app/paths';
-	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
@@ -146,109 +146,100 @@
 		{@const next = nextOrderAction(order.state)}
 		{@const more = orderActions(order.state)}
 		{@const due = balanceDue(order, payments.data ?? [])}
-		<div class="flex min-h-full flex-col" data-testid="order-detail">
-			<div class="flex flex-1 flex-col gap-4 p-4">
-				<header class="flex items-start gap-3">
-					<div class="min-w-0 flex-1">
-						<h2 class="h5 truncate" data-testid="order-title">
-							{order.customer_name}
-						</h2>
-						<p class="text-muted-foreground text-meta">
-							{order.number_display} · {formatDate(order.created_at)}
-						</p>
+		<DetailPane
+			testId="order-detail"
+			footer={(canManage || canRecord) && (next || more.cancel) ? orderFooter : undefined}
+		>
+			{#snippet title()}<span data-testid="order-title">{order.customer_name}</span>{/snippet}
+			{#snippet meta()}<p>{order.number_display} · {formatDate(order.created_at)}</p>{/snippet}
+			{#snippet badge()}
+				<Badge variant={orderStateVariant(order.state)}>{ORDER_STATE_LABEL[order.state]}</Badge>
+			{/snippet}
+
+			<Stepper.Root variant="stones" ariaLabel="Order journey">
+				{#each orderStones(order.state) as stone, i (stone.key)}
+					<Stepper.Step
+						index={i + 1}
+						label={stone.label}
+						state={stone.state}
+						last={i === orderStones(order.state).length - 1}
+					/>
+				{/each}
+			</Stepper.Root>
+
+			<DescriptionList items={facts(order)} />
+			<LineItemsTable items={order.items} caption="Lines of this order" totals={order} />
+
+			{#if canSeePayments}
+				<section class="stack stack-tight" aria-label="Payments" data-testid="order-payments">
+					<div class="flex items-center gap-2">
+						<h3 class="h6 flex-1">Payments</h3>
+						<span class="text-muted-foreground text-meta">
+							Paid {formatMoney(paidTotal(payments.data ?? []))} · Due {formatMoney(due)}
+						</span>
+						{#if canRecord && more.balance}
+							<Button size="sm" variant="secondary" onclick={() => (dialog = 'balance')}>
+								<Icon icon={Plus} size="xs" /> Record payment
+							</Button>
+						{/if}
 					</div>
-					<Badge variant={orderStateVariant(order.state)}>{ORDER_STATE_LABEL[order.state]}</Badge>
-				</header>
-
-				<Stepper.Root variant="stones" ariaLabel="Order journey">
-					{#each orderStones(order.state) as stone, i (stone.key)}
-						<Stepper.Step
-							index={i + 1}
-							label={stone.label}
-							state={stone.state}
-							last={i === orderStones(order.state).length - 1}
-						/>
+					{#each payments.data ?? [] as p (p.id)}
+						<ListRow>
+							{#snippet title()}{p.kind === 'refund'
+									? 'Refund'
+									: p.kind === 'token'
+										? 'Token'
+										: 'Payment'} · {p.method.toUpperCase()}{/snippet}
+							{#snippet sub()}{formatDateTime(p.received_at)}{p.external_reference
+									? ` · ${p.external_reference}`
+									: ''}{/snippet}
+							{#snippet amount()}{formatMoney(p.amount_paise)}{/snippet}
+						</ListRow>
+					{:else}
+						<p class="text-muted-foreground text-sm">Nothing received yet.</p>
 					{/each}
-				</Stepper.Root>
-
-				<DescriptionList items={facts(order)} />
-				<LineItemsTable items={order.items} caption="Lines of this order" totals={order} />
-
-				{#if canSeePayments}
-					<section class="stack stack-tight" aria-label="Payments" data-testid="order-payments">
-						<div class="flex items-center gap-2">
-							<h3 class="h6 flex-1">Payments</h3>
-							<span class="text-muted-foreground text-meta">
-								Paid {formatMoney(paidTotal(payments.data ?? []))} · Due {formatMoney(due)}
-							</span>
-							{#if canRecord && more.balance}
-								<Button size="sm" variant="secondary" onclick={() => (dialog = 'balance')}>
-									<Icon icon={Plus} size="xs" /> Record payment
-								</Button>
-							{/if}
-						</div>
-						{#each payments.data ?? [] as p (p.id)}
-							<ListRow>
-								{#snippet title()}{p.kind === 'refund'
-										? 'Refund'
-										: p.kind === 'token'
-											? 'Token'
-											: 'Payment'} · {p.method.toUpperCase()}{/snippet}
-								{#snippet sub()}{formatDateTime(p.received_at)}{p.external_reference
-										? ` · ${p.external_reference}`
-										: ''}{/snippet}
-								{#snippet amount()}{formatMoney(p.amount_paise)}{/snippet}
-							</ListRow>
-						{:else}
-							<p class="text-muted-foreground text-sm">Nothing received yet.</p>
-						{/each}
-					</section>
-				{/if}
-
-				{#if invoiced && canSeeInvoice}
-					<section class="stack stack-tight" aria-label="Invoice" data-testid="order-invoice">
-						<div class="flex items-center gap-2">
-							<h3 class="h6 flex-1">Invoice</h3>
-							{#if canManage && more.creditNote}
-								<Button size="sm" variant="secondary" onclick={() => (dialog = 'credit')}>
-									<Icon icon={Plus} size="xs" /> Credit note
-								</Button>
-							{/if}
-						</div>
-						{#if invoice.data}
-							{@const inv = invoice.data}
-							<ListRow>
-								{#snippet title()}{inv.number_display}{/snippet}
-								{#snippet sub()}Issued {formatDate(inv.issued_at)}{/snippet}
-								{#snippet amount()}{formatMoney(inv.grand_total_paise)}{/snippet}
-							</ListRow>
-						{/if}
-						{#each creditNotes.data ?? [] as note (note.id)}
-							<ListRow>
-								{#snippet title()}Credit note {note.number_display}{/snippet}
-								{#snippet sub()}{note.reason}{/snippet}
-								{#snippet amount()}{formatMoney(note.amount_paise)}{/snippet}
-							</ListRow>
-						{/each}
-					</section>
-				{/if}
-
-				<LinkedRecords label="Related records" items={related(order)} />
-			</div>
-
-			{#if (canManage || canRecord) && (next || more.cancel)}
-				<div class="bg-card border-border sticky bottom-0 border-t px-4 py-3">
-					<ActionFooter align="between" stack="none">
-						{#if canManage && more.cancel}
-							<Button variant="ghost" onclick={() => (dialog = 'cancel')}>Cancel order</Button>
-						{:else}<span></span>{/if}
-						{#if next && (next.key === 'token' ? canRecord : canManage)}
-							<Button loading={busy} onclick={() => act(next.key)}>{next.label}</Button>
-						{/if}
-					</ActionFooter>
-				</div>
+				</section>
 			{/if}
-		</div>
+
+			{#if invoiced && canSeeInvoice}
+				<section class="stack stack-tight" aria-label="Invoice" data-testid="order-invoice">
+					<div class="flex items-center gap-2">
+						<h3 class="h6 flex-1">Invoice</h3>
+						{#if canManage && more.creditNote}
+							<Button size="sm" variant="secondary" onclick={() => (dialog = 'credit')}>
+								<Icon icon={Plus} size="xs" /> Credit note
+							</Button>
+						{/if}
+					</div>
+					{#if invoice.data}
+						{@const inv = invoice.data}
+						<ListRow>
+							{#snippet title()}{inv.number_display}{/snippet}
+							{#snippet sub()}Issued {formatDate(inv.issued_at)}{/snippet}
+							{#snippet amount()}{formatMoney(inv.grand_total_paise)}{/snippet}
+						</ListRow>
+					{/if}
+					{#each creditNotes.data ?? [] as note (note.id)}
+						<ListRow>
+							{#snippet title()}Credit note {note.number_display}{/snippet}
+							{#snippet sub()}{note.reason}{/snippet}
+							{#snippet amount()}{formatMoney(note.amount_paise)}{/snippet}
+						</ListRow>
+					{/each}
+				</section>
+			{/if}
+
+			<LinkedRecords label="Related records" items={related(order)} />
+		</DetailPane>
+
+		{#snippet orderFooter()}
+			{#if canManage && more.cancel}
+				<Button variant="ghost" onclick={() => (dialog = 'cancel')}>Cancel order</Button>
+			{/if}
+			{#if next && (next.key === 'token' ? canRecord : canManage)}
+				<Button loading={busy} onclick={() => act(next.key)}>{next.label}</Button>
+			{/if}
+		{/snippet}
 
 		<PaymentDialog
 			orderId={order.id}

@@ -17,6 +17,7 @@ import {
 	type QueryClient
 } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
+import { searchReady } from '#lib/utils/search-text.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -56,7 +57,7 @@ export const usersKeys = {
 
 /**
  * Typeahead search for memberships in the current tenant. Used by the
- * lead reassignment Combobox. Gated by `memberSearchReady` (2 to 100 characters, as Go counts them) so the picker
+ * lead reassignment Combobox. Gated by `searchReady` (2 to 100 characters, as Go counts them) so the picker
  * doesn't blast the API on every keystroke. TanStack's stale-time
  * cache + `placeholderData: keepPreviousData` deliver the implicit
  * debounce — re-issuing the same key while typing returns instantly
@@ -71,11 +72,31 @@ export function membershipSearchQuery(
 		return {
 			queryKey: usersKeys.membershipSearch(q, purpose),
 			queryFn: ({ signal }) => api.searchMembers(q, signal, purpose),
-			enabled: api.memberSearchReady(q),
+			enabled: searchReady(q),
 			staleTime: 30_000
 		};
 	});
 }
+
+/** Members of `status` whose name, email, designation or department holds `q` (Go's directory search, one page of 20). */
+export function directorySearchQuery(
+	getQuery: () => string,
+	getStatus: () => UserStatusFilter = () => 'active'
+) {
+	return createQuery(() => {
+		const q = getQuery().trim();
+		const status = getStatus();
+		return {
+			// under `list(status)`: a status change re-reads it with the rest
+			queryKey: [...usersKeys.list(status), 'search', q] as const,
+			queryFn: async ({ signal }: { signal: AbortSignal }) =>
+				(await api.listUsersPage({ page_size: DIRECTORY_HITS }, signal, status, { q })).items,
+			enabled: searchReady(q),
+			staleTime: 30_000
+		};
+	});
+}
+const DIRECTORY_HITS = 20;
 
 const usersListOptions = (status: UserStatusFilter) => ({
 	queryKey: usersKeys.list(status),
@@ -95,26 +116,15 @@ export function usersListQuery(
 }
 
 /**
- * The company's active / inactive member counts for the status chips: one row of the directory, whatever
- * the list shows. `null` when Go did not send them. Under `list()`, so a status change re-reads it.
- */
-export function userStatusCountsQuery() {
-	return createQuery(() => ({
-		queryKey: [...usersKeys.list(), 'counts'] as const,
-		queryFn: ({ signal }) => api.getUserStatusCounts(signal),
-		staleTime: 30_000
-	}));
-}
-
-/**
  * The members the Team list shows, keyset-paged (Go's `status`, `reports_to`, `manager`, `role`), loaded a page at a
  * time as the list scrolls. `getParams` is read reactively: another filter is another list. Under `list(status)`,
- * so one invalidation of `list()` re-reads it with the rest.
+ * so one invalidation of `list()` re-reads it with the rest. The status chips' counts are its `meta` (the whole
+ * company's, on every first page): no read of their own.
  */
 export function membersList(
 	getParams: () => { status: UserStatusFilter; filters: UserFilters }
-): InfiniteList<UserDto> {
-	return createInfiniteList<UserDto>({
+): InfiniteList<UserDto, api.UserStatusCounts> {
+	return createInfiniteList<UserDto, api.UserStatusCounts>({
 		queryKey: () => {
 			const { status, filters } = getParams();
 			return [...usersKeys.list(status), 'pages', filters] as const;
@@ -156,8 +166,8 @@ export function directReportsQuery(getId: () => string | undefined) {
 /**
  * Names for `ids`, cached PER ID (`['users','names','id',<id>]`, `null` for an id Go does not know, so it is not
  * asked twice): only the ids not cached yet are requested, so a screen that grows (load more, another tab) asks for
- * the new ids and nothing else. An entry the roster marked stale (a status change invalidates `names()`) is asked
- * again. Returns every requested id that resolved.
+ * the new ids and nothing else. An entry marked stale is asked again: deactivate, reactivate and a transfer of
+ * reports invalidate `names()` (the name carries the status). Returns every requested id that resolved.
  */
 export async function resolveMemberNames(
 	qc: QueryClient,
@@ -270,7 +280,8 @@ export function deactivateUserMutation() {
 	return createResourceMutation({
 		fn: ({ id, reason }: { id: string; reason: string }) => api.deactivateUser(id, { reason }),
 		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
-		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches()],
+		// `names()`: the attribution names carry the status ("(left)"), cached per id until marked stale here
+		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches(), usersKeys.names()],
 		successToast: 'Member deactivated',
 		inlineErrors: true
 	});
@@ -280,7 +291,7 @@ export function reactivateUserMutation() {
 	return createResourceMutation({
 		fn: (id: string) => api.reactivateUser(id),
 		writes: (id, member) => [[usersKeys.detail(id), member]],
-		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches()],
+		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches(), usersKeys.names()],
 		successToast: 'Member reactivated'
 	});
 }
@@ -294,7 +305,12 @@ export function transferReportsMutation() {
 	return createResourceMutation({
 		fn: ({ id, managerId, reason }: { id: string; managerId?: string; reason: string }) =>
 			api.transferReports(id, { manager_id: managerId, reason }),
-		invalidate: () => [usersKeys.list(), usersKeys.details(), usersKeys.reportingHistories()],
+		invalidate: () => [
+			usersKeys.list(),
+			usersKeys.details(),
+			usersKeys.reportingHistories(),
+			usersKeys.names()
+		],
 		successToast: '',
 		inlineErrors: true
 	});

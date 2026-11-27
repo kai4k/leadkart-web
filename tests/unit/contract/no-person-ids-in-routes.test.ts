@@ -1,4 +1,4 @@
-import { globSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -40,5 +40,47 @@ describe('no person, member, staff or company id in a route', () => {
 		expect(
 			routeDirs(PEOPLE_AREAS[0]!, sample).filter((d) => /\[/.test(d.slice(PEOPLE_AREAS[0]!.length)))
 		).toHaveLength(1);
+	});
+});
+
+/**
+ * Nor in the query string (RW3-M13): the people apps keep their URL filters to an allowlist that holds no
+ * identifier of a person, member or company (`role` is a role id, which may appear), and no component under them
+ * writes a query string of its own. The open record is history state (`createPaneSelection`).
+ */
+const PEOPLE_COMPONENTS = ['src/lib/features/users', 'src/lib/features/operator'];
+const ALLOWED_URL_FILTERS = new Set(['status', 'line', 'role']);
+
+/** The keys a `createUrlFilters({ ... })` call declares in a source file. */
+export function urlFilterKeys(source: string): string[] {
+	const keys: string[] = [];
+	for (const call of source.matchAll(
+		/createUrlFilters\s*(?:<[^>]*>)?\s*\(\s*\{([\s\S]*?)\n\t\}\s*[,)]/g
+	)) {
+		for (const key of call[1]!.matchAll(/^\s*([a-z_]+)\s*:\s*\{/gim)) keys.push(key[1]!);
+	}
+	return keys;
+}
+
+describe('no person, member or company id in a query string', () => {
+	const files = PEOPLE_COMPONENTS.flatMap((dir) => globSync(`${dir}/**/*.{svelte,ts}`));
+	const read = (f: string) => readFileSync(f, 'utf8');
+
+	it('the people apps declare URL filters from the allowlist only', () => {
+		const declared = files.flatMap((f) => urlFilterKeys(read(f)).map((k) => `${f}: ${k}`));
+		expect(declared.length, 'the fence reads the apps that declare filters').toBeGreaterThan(0);
+		expect(declared.filter((d) => !ALLOWED_URL_FILTERS.has(d.split(': ')[1]!))).toEqual([]);
+	});
+
+	it('no component under them writes a query string itself', () => {
+		const writes = files.filter((f) =>
+			/goto\(\s*[`'"]\?|searchParams\.set\(|[?&](member|person|tenant|company|id)=/.test(read(f))
+		);
+		expect(writes).toEqual([]);
+	});
+
+	it('the fence reads a declared key', () => {
+		const sample = `const f = createUrlFilters<X>({\n\t\tmember: { type: 'string', label: 'Member' }\n\t});`;
+		expect(urlFilterKeys(sample)).toEqual(['member']);
 	});
 });

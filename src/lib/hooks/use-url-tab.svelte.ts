@@ -37,9 +37,11 @@ export function useUrlTab(defaultTab: string, valid?: readonly string[], param =
 		const url = new SvelteURL(page.url.href);
 		if (next === defaultTab) url.searchParams.delete(param);
 		else url.searchParams.set(param, next);
+		// the entry's history state (the record open in the pane) stays with it
 		void goto(`${url.pathname}${url.search}` as ResolvedPathname, {
 			replace: true,
-			reset: false
+			reset: false,
+			state: page.state
 		});
 	}
 

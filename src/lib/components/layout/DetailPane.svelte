@@ -1,0 +1,65 @@
+<script lang="ts" module>
+	/** The placeholder a detail pane shows while its record loads (`QueryState`'s `skeleton`). */
+	export { detailSkeleton };
+</script>
+
+<script lang="ts">
+	/**
+	 * DetailPane: the one shape of a record in an `AppFrame` detail pane (or, in one pane, its milk sheet): a header
+	 * (an optional `leading` avatar, the `title`, a `meta` line, the `badge` cluster at the end), the body, and the
+	 * pane's reserved footer for the record's actions (spec 7.2 `ActionFooter`).
+	 *
+	 * The footer is a row of its own at the end of the pane, never sticky and never over the content: the body
+	 * scrolls above it. A pane with no `footer` has no row. Its actions sit in one `ActionFooter` (`between`, one
+	 * row): a destructive or secondary action first, the main one last at the end edge; a lone action holds the end
+	 * edge, so nobody pads the row with an empty spacer. `footerNote` is a line under the actions (an action's
+	 * failure).
+	 */
+	import type { Snippet } from 'svelte';
+	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import { Skeleton } from '#lib/components/ui/index.ts';
+
+	type Props = {
+		/** the record's name: the pane's heading */
+		title: Snippet;
+		/** the line under the name (number, date, contact) */
+		meta?: Snippet;
+		/** before the name: an avatar or a mark */
+		leading?: Snippet;
+		/** at the end of the header: the status badge, and a quiet action beside it (Edit, Copy) */
+		badge?: Snippet;
+		children: Snippet;
+		/** the record's actions; omit it when none is offered (no empty footer row) */
+		footer?: Snippet;
+		footerNote?: Snippet;
+		testId?: string;
+	};
+	let { title, meta, leading, badge, children, footer, footerNote, testId }: Props = $props();
+</script>
+
+{#snippet detailSkeleton()}
+	<div class="flex flex-col gap-3 p-4">
+		<Skeleton class="h-12 w-1/2" />
+		<Skeleton class="h-32 w-full rounded-md" />
+	</div>
+{/snippet}
+
+<div data-slot="detail-pane" data-testid={testId} class="flex h-full min-h-0 flex-1 flex-col">
+	<div data-part="body" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+		<header class="flex items-start gap-3">
+			{#if leading}<span class="shrink-0">{@render leading()}</span>{/if}
+			<div class="min-w-0 flex-1">
+				<h2 class="h5 truncate">{@render title()}</h2>
+				{#if meta}<div class="text-muted-foreground text-meta">{@render meta()}</div>{/if}
+			</div>
+			{#if badge}<div class="flex shrink-0 items-center gap-2">{@render badge()}</div>{/if}
+		</header>
+		{@render children()}
+	</div>
+	{#if footer}
+		<div data-part="footer" class="border-border shrink-0 border-t px-4 py-3">
+			<ActionFooter align="between" stack="none">{@render footer()}</ActionFooter>
+			{#if footerNote}{@render footerNote()}{/if}
+		</div>
+	{/if}
+</div>

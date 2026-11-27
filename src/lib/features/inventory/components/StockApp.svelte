@@ -19,7 +19,7 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Filter, Icon, Package, Plus } from '#lib/icons/index.ts';
-	import { createUrlFilters } from '#lib/hooks/index.ts';
+	import { createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
@@ -64,18 +64,18 @@
 	const listPath = $derived(resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', { view }));
 	const openPath = (productId: string) =>
 		`${resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', { view, id: productId })}${page.url.search}`;
-	// not-a-guard: closing the open medicine returns to its list
-	const closeDetail = () => void goto(`${listPath}${page.url.search}` as ResolvedPathname);
+	// the open medicine is the route's id; opening and closing it are history entries (Back closes it)
+	const selection = createPaneSelection('medicine', {
+		id: () => id,
+		path: (productId) => (productId ? openPath(productId) : `${listPath}${page.url.search}`)
+	});
 </script>
 
 <svelte:head><title>Stock · LeadKart</title></svelte:head>
 <PageHeader title="Stock" />
 
 <div data-app-fit>
-	<AppFrame
-		bind:detailOpen={() => id !== undefined, (open) => !open && closeDetail()}
-		detailTitle="Medicine"
-	>
+	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Medicine">
 		{#snippet nav()}<SectionNav items={views} label="Stock views" />{/snippet}
 
 		{#snippet list()}
@@ -147,7 +147,7 @@
 				{/snippet}
 				{#snippet row(product)}
 					{@const r = productRow(product, now)}
-					<ListRow href={openPath(r.id)} current={r.id === id}>
+					<ListRow href={openPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
 						{#snippet title()}{r.title}{/snippet}
 						{#snippet sub()}{r.sub}{/snippet}
 						{#snippet amount()}

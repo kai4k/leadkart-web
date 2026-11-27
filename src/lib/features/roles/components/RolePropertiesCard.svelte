@@ -1,5 +1,14 @@
+<script lang="ts" module>
+	/** What this card edits: the role's name and hierarchy level. */
+	export interface RoleProperties {
+		name: string;
+		hierarchy_level: number | null;
+	}
+</script>
+
 <script lang="ts">
 	import { Button, Card } from '#lib/components/ui/index.ts';
+	import type { Draft } from '#lib/hooks/index.ts';
 	import { NumberInput, TextField } from '#lib/components/form/index.ts';
 	import { ValidationError } from '#lib/api/errors.ts';
 	import { focusFirstInvalid } from '#lib/utils/focus-first-invalid.ts';
@@ -21,11 +30,13 @@
 	 * change" (it answers 204), so the page used to say "Saved." over a field that had not been saved, and `150`,
 	 * `0` or `1.5` only ever produced a banner that named no field.
 	 *
-	 * The page owns the mutation (it resets it when the role on screen changes) and the one banner: this card reports to
-	 * it through `onStart` / `onSaved` / `onFailed` / `onBanner`.
+	 * The page owns the mutation, the one banner and the draft (`createDraft`: a refetch never overwrites what is typed,
+	 * and a role saved elsewhere meanwhile is said by the page): this card reports to it through `onStart` /
+	 * `onSaved` / `onFailed` / `onBanner`.
 	 */
 	type Props = {
 		role: RoleDto;
+		draft: Draft<RoleProperties>;
 		/** A save of this page is running (any of its three). */
 		busy: boolean;
 		mutation: ReturnType<typeof updateRoleMutation>;
@@ -37,25 +48,15 @@
 		/** A refusal on something this card does not render. */
 		onBanner: (line: string | null) => void;
 	};
-	let { role, busy, mutation, onStart, onSaved, onFailed, onBanner }: Props = $props();
+	let { role, draft, busy, mutation, onStart, onSaved, onFailed, onBanner }: Props = $props();
 
-	let name = $state('');
-	let hierarchyLevel = $state<number | null>(0);
 	// what was refused, by field name: shown on the field, never as a banner over an unmarked form
 	let fieldErrors = $state<Record<string, string>>({});
 	let formEl: HTMLFormElement | undefined = $state();
 
-	$effect(() => {
-		name = role.name;
-		hierarchyLevel = role.hierarchy_level;
-	});
-	// the messages belong to the role on screen
-	$effect.pre(() => {
-		void role.id;
-		fieldErrors = {};
-	});
-
-	const dirty = $derived(name !== role.name || hierarchyLevel !== role.hierarchy_level);
+	const name = $derived(draft.value.name);
+	const hierarchyLevel = $derived(draft.value.hierarchy_level);
+	const dirty = $derived(draft.dirty);
 
 	function save(e: SubmitEvent) {
 		e.preventDefault();
@@ -116,7 +117,7 @@
 			<TextField
 				label="Name"
 				name="name"
-				bind:value={name}
+				bind:value={() => name, (next) => (draft.value = { ...draft.value, name: next })}
 				required
 				minlength={ROLE_NAME_MIN}
 				maxlength={ROLE_NAME_MAX}
@@ -125,7 +126,9 @@
 			<NumberInput
 				label="Hierarchy level"
 				name="hierarchy_level"
-				bind:value={hierarchyLevel}
+				bind:value={
+					() => hierarchyLevel, (next) => (draft.value = { ...draft.value, hierarchy_level: next })
+				}
 				required
 				min={ROLE_LEVEL_MIN}
 				max={ROLE_LEVEL_MAX}

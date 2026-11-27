@@ -5,6 +5,7 @@ import { createQuery } from '@tanstack/svelte-query';
 import * as api from './api';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import { searchReady } from '#lib/utils/search-text.ts';
 import type { SearchPersonHit } from '#lib/features/search/schemas.ts';
 
 // ── Query key factory ──────────────────────────────────────────────
@@ -18,9 +19,6 @@ const peopleKeys = {
 
 // ── Query hooks ────────────────────────────────────────────────────
 
-/** What the search box may send: Go reads 2 to 100 characters of `q`. */
-export const PERSON_SEARCH_MIN = 2;
-
 /**
  * The people a search found, read as the list pane reads a list. Go searches, it does not list: ONE page that says
  * it is the last (20 hits at most), switched off until there are two characters to ask with. `partial` carries
@@ -33,7 +31,8 @@ export function personsList(getQuery: () => string): InfiniteList<SearchPersonHi
 			const found = await api.searchPersons(getQuery(), signal);
 			return { items: found.persons, has_more: false, partial: found.has_partial };
 		},
-		enabled: () => getQuery().length >= PERSON_SEARCH_MIN
+		// the one search rule (2 to 100 characters, as Go counts them)
+		enabled: () => searchReady(getQuery())
 	});
 }
 

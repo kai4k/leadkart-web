@@ -1,6 +1,6 @@
 /**
- * `narrowList`: an infinite list seen through a test. A directory Go cannot search (the members of a company) is
- * paged by Go and narrowed here by what the person typed: the rows that pass are `items`, an empty result is
+ * `narrowList`: an infinite list seen through a test. A small list Go answers whole and does not search (a company's
+ * roles) is narrowed here by what the person typed: the rows that pass are `items`, an empty result is
  * `empty` (not `ready` with nothing in it), and everything else (the cursor, the sentinel, the failure) is the
  * list's own, so a `ListPane` and its footer read it like any other list. While the box narrows the rows and a next
  * page exists, the sentinel stays in view and loads it: the search reaches everyone, not only the first page.
@@ -9,10 +9,10 @@
  */
 import type { InfiniteList, InfiniteListState } from './use-infinite-list.svelte';
 
-export function narrowList<T>(
-	list: InfiniteList<T>,
+export function narrowList<T, M = unknown>(
+	list: InfiniteList<T, M>,
 	getKeep: () => ((item: T) => boolean) | null
-): InfiniteList<T> {
+): InfiniteList<T, M> {
 	const items = (): T[] => {
 		const keep = getKeep();
 		return keep ? list.items.filter(keep) : list.items;
@@ -20,6 +20,9 @@ export function narrowList<T>(
 	return {
 		get query() {
 			return list.query;
+		},
+		get meta() {
+			return list.meta;
 		},
 		get sentinelRef() {
 			return list.sentinelRef;

@@ -5,7 +5,9 @@
 	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
 	import { Building2, User, Icon } from '#lib/icons/index.ts';
 	import { omniSearchQuery } from '#lib/features/search/queries.ts';
-	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/index.ts';
+	import { createEnterScope, EnterScopeDialog, PERSON_PANE } from '#lib/features/operator/index.ts';
+	import { paneEntryState } from '#lib/hooks/index.ts';
+	import { searchReady } from '#lib/utils/search-text.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { visibleNav } from '#lib/config/nav.ts';
 	import { NAV_ICONS } from '#lib/config/nav-icons.ts';
@@ -66,7 +68,9 @@
 		if (!confirmLeave()) return;
 		onOpenChange(false);
 		// not-a-guard: the person came from a directory search the platform operator is already allowed to run
-		await goto(resolve('/(app)/operator/persons'), { state: { openPersonId: person.id } });
+		await goto(resolve('/(app)/operator/persons'), {
+			state: paneEntryState(PERSON_PANE, person.id)
+		});
 	}
 </script>
 
@@ -97,7 +101,7 @@
 			</Command.Group>
 		{/if}
 		{#if canSearchDirectory}
-			{#if q.trim().length < 2}
+			{#if !searchReady(q)}
 				<p class="caption text-muted-foreground p-4">Type at least 2 characters.</p>
 			{:else if query.isPending}
 				<p class="caption text-muted-foreground p-4">Searching…</p>

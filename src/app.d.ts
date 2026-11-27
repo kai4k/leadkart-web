@@ -3,6 +3,7 @@
 import type { Capabilities } from '#lib/features/auth/api.ts';
 import type { AppLocale } from '#lib/i18n/index.ts';
 import type { Preferences } from '#lib/features/preferences/schema.ts';
+import type { PaneState } from '#lib/hooks/use-pane-selection.svelte.ts';
 
 declare global {
 	namespace App {
@@ -35,10 +36,11 @@ declare global {
 		}
 		interface PageState {
 			/**
-			 * The person the People app opens with (set by the command palette). History state, never the URL: a
-			 * person's identifier stays out of the address bar (CLAUDE.md rule 10).
+			 * The record open in an app's detail pane (`createPaneSelection`, `#lib/hooks`): a history entry, so Back
+			 * closes it. A person's, member's or company's identifier lives only here, never in the URL (CLAUDE.md
+			 * rule 10).
 			 */
-			openPersonId?: string;
+			pane?: PaneState;
 		}
 		// interface Platform {}
 	}

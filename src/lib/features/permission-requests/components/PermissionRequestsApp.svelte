@@ -12,7 +12,7 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Inbox, Plus } from '#lib/icons/index.ts';
-	import { createDialogState } from '#lib/hooks/index.ts';
+	import { createDialogState, createPaneSelection } from '#lib/hooks/index.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
@@ -42,18 +42,18 @@
 	);
 	const openPath = (requestId: string) =>
 		resolve('/(app)/permission-requests/[box=requestbox]/[[id=uuid]]', { box, id: requestId });
-	// not-a-guard: closing the open request returns to its list
-	const closeDetail = () => void goto(listPath as ResolvedPathname);
+	// the open request is the route's id; opening and closing it are history entries (Back closes it)
+	const selection = createPaneSelection('permission-request', {
+		id: () => id,
+		path: (requestId) => (requestId ? openPath(requestId) : listPath)
+	});
 </script>
 
 <svelte:head><title>Permission requests · LeadKart</title></svelte:head>
 <PageHeader title="Permission requests" />
 
 <div data-app-fit>
-	<AppFrame
-		bind:detailOpen={() => id !== undefined, (open) => !open && closeDetail()}
-		detailTitle="Permission request"
-	>
+	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Permission request">
 		{#snippet nav()}<SectionNav items={boxes} label="Permission request boxes" />{/snippet}
 
 		{#snippet list()}
@@ -80,7 +80,7 @@
 				{/snippet}
 				{#snippet row(request)}
 					{@const r = permissionRequestRow(request)}
-					<ListRow href={openPath(r.id)} current={r.id === id}>
+					<ListRow href={openPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
 						{#snippet title()}<span class="font-mono">{r.permission}</span>{/snippet}
 						{#snippet sub()}{r.reason}{/snippet}
 						{#snippet meta()}{r.duration}{/snippet}

@@ -65,9 +65,16 @@ test.describe('Company activity filters', () => {
 		]);
 		await page.goto('/operator/scope/activity');
 		await page.waitForSelector('html[data-hydrated="true"]');
-		const who = page.getByLabel('Who did it');
-		await expect(who.locator('option', { hasText: 'Ravi Kumar (left)' })).toHaveCount(1);
-		await who.selectOption({ label: 'Ravi Kumar (left)' });
+		// a typeahead over Go's directory search (`q`), leavers included: never the whole company in a list
+		await page.getByRole('combobox', { name: 'Who did it' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Ravi', { delay: 30 });
+		await page.getByRole('option', { name: 'Ravi Kumar (left)' }).click();
+		expect(
+			(await listMockCalls()).some(
+				(c) =>
+					c.path === '/api/v1/users' && c.query.includes('q=Ravi') && c.query.includes('status=all')
+			)
+		).toBe(true);
 		await expect(page.getByText('identity.user.deactivate').first()).toBeVisible();
 		const asked = (await listMockCalls()).filter((c) => c.path.endsWith('/audit/events'));
 		expect(asked.some((c) => c.query.includes(`actor=${RAVI.membership_id}`))).toBe(true);

@@ -1,29 +1,30 @@
 <script lang="ts">
 	/**
 	 * The Companies app (LeadKart staff): an AppFrame of the companies and the one picked beside the list. The
-	 * status chips and the search are Go's filters (`status`, `q`), and the list pages as it scrolls; the picked company is page state, never the URL (a company's
-	 * identifier stays out of the address bar, CLAUDE.md rule 10). Opening a company is `createEnterScope`'s one
+	 * status chips and the search are Go's filters (`status`, `q`), and the list pages as it scrolls. The picked
+	 * company is a history entry (Back closes it), never the URL (a company's identifier stays out of the address
+	 * bar, CLAUDE.md rule 10). Opening a company is `createEnterScope`'s one
 	 * entry, with the reason it asks for; the company's lifecycle is acted on inside that scope.
 	 */
 	import { ListPane, ListRow, SearchInput, StatusChips } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Building2, Icon, Plus, Shield } from '#lib/icons/index.ts';
-	import { createDialogState, createUrlFilters, type ListSearch } from '#lib/hooks/index.ts';
-	import { serverSearchText } from '#lib/utils/search-text.ts';
+	import {
+		createDialogState,
+		createPaneSelection,
+		createUrlFilters,
+		type ListSearch
+	} from '#lib/hooks/index.ts';
+	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/scope/index.ts';
 	import { ImpersonateModal } from '../../impersonation';
-	import { companiesList, companyStatusCountsQuery } from '../queries';
+	import { companiesList } from '../queries';
 	import type { TenantDto } from '../types';
-	import {
-		COMPANY_SEARCH_MAX,
-		COMPANY_STATUSES,
-		companyStatusOf,
-		type CompanyStatus
-	} from '../view-models';
+	import { COMPANY_STATUSES, companyStatusOf, type CompanyStatus } from '../view-models';
 	import CompanyDetail from './CompanyDetail.svelte';
 	import CreateTenantDrawer from './CreateTenantDrawer.svelte';
 
@@ -39,28 +40,37 @@
 
 	const canCreate = $derived(session.can(P.platformTenantsCreate));
 	const status = $derived(companyStatusOf(filters.filters.status));
-	const text = $derived(search.value.trim().slice(0, COMPANY_SEARCH_MAX));
+	const q = $derived(serverSearchText(search.value));
 
 	// Go filters and pages (`status`, `q` from two characters); the list shows what it answered
 	const companies = companiesList(() => ({
 		status: status ?? undefined,
-		q: serverSearchText(text)
+		q
 	}));
-	const counts = companyStatusCountsQuery();
 	const statusOptions = $derived(
 		COMPANY_STATUSES.map((s: CompanyStatus) => ({
 			value: s,
 			label: tenantStatus(s).label,
-			count: counts.data?.[s]
+			// the counts ride the list's first page (whatever the filters): one read for the screen
+			count: companies.meta?.[s]
 		}))
 	);
 
-	// the picked company: page state, read back from the loaded list so it follows a lifecycle change
-	let pickedId = $state<string | null>(null);
-	const picked = $derived(companies.items.find((t) => t.id === pickedId) ?? null);
+	// the picked company: a history entry (Back closes it), its id never in the URL. It is read from the loaded list
+	// (so it follows a lifecycle change) and, when a search or a status leaves it out, from the row it was picked on.
+	const selection = createPaneSelection('company');
+	let pickedRow = $state.raw<TenantDto | null>(null);
+	const picked = $derived(
+		companies.items.find((t) => t.id === selection.id) ??
+			(pickedRow?.id === selection.id ? pickedRow : null)
+	);
+	function pick(company: TenantDto) {
+		pickedRow = company;
+		selection.open(company.id);
+	}
 
 	const empty = $derived(
-		text || status
+		q || status
 			? { title: 'No company matches', description: 'Try a different name, slug or status.' }
 			: { title: 'No companies yet', description: 'Register the first one.' }
 	);
@@ -70,7 +80,7 @@
 
 <div data-app-fit>
 	<AppFrame
-		bind:detailOpen={() => picked !== null, (open) => !open && (pickedId = null)}
+		bind:detailOpen={() => picked !== null, (open) => !open && selection.close()}
 		detailTitle="Company"
 	>
 		{#snippet list()}
@@ -96,7 +106,7 @@
 						onSearch={(q) => (search.value = q)}
 						label="Filter companies"
 						placeholder="Filter by name, slug or legal name"
-						maxlength={COMPANY_SEARCH_MAX}
+						maxlength={SEARCH_MAX}
 					/>
 					<StatusChips
 						label="Filter companies by lifecycle status"
@@ -107,7 +117,7 @@
 				{/snippet}
 				{#snippet row(company)}
 					{@const s = tenantStatus(company.status)}
-					<ListRow current={company.id === pickedId} onclick={() => (pickedId = company.id)}>
+					<ListRow current={company.id === selection.id} onclick={() => pick(company)}>
 						{#snippet leading()}
 							<Icon
 								icon={isPlatformTenant(company) ? Shield : Building2}

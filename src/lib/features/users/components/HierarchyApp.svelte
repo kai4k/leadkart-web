@@ -3,11 +3,12 @@
 	 * The reporting hierarchy: a lazy tree beside the member picked from it. The top level (members nobody manages)
 	 * is read first; a member's direct reports are read when it is expanded, each level keyset-paged by Go. Members
 	 * whose manager has left are their own section until someone moves them. The picked member opens in the pane
-	 * beside the tree as page state, never the URL (CLAUDE.md rule 10); on a phone it opens as the milk sheet.
+	 * beside the tree as a history entry (Back closes it), never the URL (CLAUDE.md rule 10); on a phone it opens as the milk sheet.
 	 */
 	import type { Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
+	import { createPaneSelection } from '#lib/hooks/index.ts';
 	import { EmptyState } from '#lib/components/ui/index.ts';
 	import { Users } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
@@ -18,7 +19,8 @@
 	/** A leaver's leads and tasks, drawn by the page (see `MemberDetail`). */
 	let { handover }: { handover?: Snippet<[MemberHandover]> } = $props();
 
-	let openId = $state<string | null>(null);
+	// the picked member: a history entry (Back closes it), the id never in the URL
+	const selection = createPaneSelection('member');
 
 	const crumbs = $derived([
 		{ label: $_('pages.crumbs.settings') },
@@ -38,10 +40,7 @@
 />
 
 <div data-app-fit>
-	<AppFrame
-		bind:detailOpen={() => openId !== null, (open) => !open && (openId = null)}
-		detailTitle="Member"
-	>
+	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Member">
 		{#snippet list()}
 			<div class="flex flex-col gap-4 p-3" data-testid="org-tree">
 				<section aria-label="Reporting hierarchy" class="flex flex-col gap-2">
@@ -50,16 +49,16 @@
 					</p>
 					<OrgTreeNode
 						level={{ kind: 'roots' }}
-						{openId}
-						onOpen={(id) => (openId = id)}
+						openId={selection.id}
+						onOpen={selection.open}
 						empty="No members at the top yet."
 					/>
 				</section>
 				<section aria-label="Members whose manager has left" class="flex flex-col gap-2">
 					<OrgTreeNode
 						level={{ kind: 'leavers' }}
-						{openId}
-						onOpen={(id) => (openId = id)}
+						openId={selection.id}
+						onOpen={selection.open}
 						empty={null}
 						heading={{
 							title: 'Manager has left',
@@ -71,10 +70,10 @@
 		{/snippet}
 
 		{#snippet detail()}
-			{#if openId}
-				{#key openId}<MemberDetail
-						id={openId}
-						onOpen={(next) => (openId = next)}
+			{#if selection.id}
+				{#key selection.id}<MemberDetail
+						id={selection.id}
+						onOpen={selection.drill}
 						{handover}
 					/>{/key}
 			{:else}

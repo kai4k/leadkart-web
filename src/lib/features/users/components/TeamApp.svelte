@@ -3,7 +3,8 @@
 	 * The Team app: an AppFrame of the members list and the member beside it. The list is the company's
 	 * directory, keyset-paged by Go and narrowed in the URL (status, role, reporting line); the search box is the
 	 * page's own text (a name stays out of the URL bar; Back restores it) and is Go's `?q=` search. The open
-	 * member is page state, never the URL (a member's identifier stays out of the address bar, CLAUDE.md rule 10).
+	 * member is a history entry (`createPaneSelection`: Back closes it), never the URL (a member's identifier stays
+	 * out of the address bar, CLAUDE.md rule 10).
 	 * One pane on a phone: the member opens as the milk sheet. The same app serves an operator inside a company
 	 * (`scope="operator"`), under the scope tree.
 	 */
@@ -13,21 +14,26 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, buttonVariants, EmptyState } from '#lib/components/ui/index.ts';
 	import { Filter, Icon, UserPlus, Users } from '#lib/icons/index.ts';
-	import { createDialogState, createUrlFilters, type ListSearch } from '#lib/hooks/index.ts';
+	import {
+		createDialogState,
+		createPaneSelection,
+		createUrlFilters,
+		type ListSearch
+	} from '#lib/hooks/index.ts';
 	import { userStatus } from '#lib/features/auth/index.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import type { PolicyRules } from '#lib/utils/password-policy.ts';
-	import { serverSearchText } from '#lib/utils/search-text.ts';
+	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
 	import type { Snippet } from 'svelte';
 	import type { MemberHandover } from '../types';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import { leaverReportsQuery, membersList, userStatusCountsQuery } from '../queries';
+	import { leaverReportsQuery, membersList } from '../queries';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import { reportsToInactiveManagerIn, stuckIdsOf } from '../view-models-lifecycle';
 	import {
 		memberRow,
+		roleNamesById,
 		teamListParams,
-		TEAM_SEARCH_MAX,
 		type TeamUrlFilters
 	} from '../view-models-team';
 	import CreateUserDrawer from './CreateUserDrawer.svelte';
@@ -49,8 +55,8 @@
 		role: { type: 'string', label: 'Role' }
 	});
 
-	// the open member: page state (read back by the detail from its own id)
-	let openId = $state<string | null>(null);
+	// the open member: a history entry whose state holds the id, never the URL (Back closes it)
+	const selection = createPaneSelection('member');
 
 	const may = createMemberPermissions();
 	const createDialog = createDialogState();
@@ -58,27 +64,29 @@
 
 	const params = $derived(teamListParams(filters.filters));
 	// the search is Go's (`?q=`, 2 to 100 characters): it reaches every member, and a page of hits pages like any list
-	const text = $derived(search.value.trim().slice(0, TEAM_SEARCH_MAX));
+	const q = $derived(serverSearchText(search.value));
 	const members = membersList(() => ({
 		status: params.status,
-		filters: { ...params.filters, q: serverSearchText(text) }
+		filters: { ...params.filters, q }
 	}));
-	const counts = userStatusCountsQuery();
 	const rolesQuery = rolesListQuery();
 	const roles = $derived(rolesQuery.data?.roles ?? []);
+	// built once per catalogue: a row looks its roles up, it does not scan the catalogue per role
+	const roleNames = $derived(roleNamesById(roles));
 	// who still reports to a leaver (Go's `manager=inactive`): the "Manager left" flag on a row
 	const stuck = leaverReportsQuery();
 	const stuckIds = $derived(stuckIdsOf(stuck.data ?? []));
 
 	const hasNarrowing = $derived(
-		Boolean(text) ||
+		Boolean(q) ||
 			params.status !== 'active' ||
 			Boolean(params.filters.manager || params.filters.role)
 	);
 
 	const statusOptions = $derived([
-		{ value: 'active', label: 'Active', count: counts.data?.active },
-		{ value: 'inactive', label: 'Inactive', count: counts.data?.inactive }
+		// the counts ride the list's first page (the whole company's, whatever the filters): one read for the screen
+		{ value: 'active', label: 'Active', count: members.meta?.active },
+		{ value: 'inactive', label: 'Inactive', count: members.meta?.inactive }
 	]);
 
 	const lineOptions = [
@@ -102,10 +110,7 @@
 <PageHeader title="Team" />
 
 <div data-app-fit>
-	<AppFrame
-		bind:detailOpen={() => openId !== null, (open) => !open && (openId = null)}
-		detailTitle="Member"
-	>
+	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Member">
 		{#snippet list()}
 			<ListPane
 				list={members}
@@ -139,7 +144,7 @@
 								onSearch={(q) => (search.value = q)}
 								label="Search team members"
 								placeholder="Search by name, email, role…"
-								maxlength={TEAM_SEARCH_MAX}
+								maxlength={SEARCH_MAX}
 							/>
 						</div>
 						<Button
@@ -177,9 +182,9 @@
 					{/if}
 				{/snippet}
 				{#snippet row(member)}
-					{@const r = memberRow(member, roles)}
+					{@const r = memberRow(member, roleNames)}
 					{@const s = userStatus(member.status)}
-					<ListRow onclick={() => (openId = r.id)} current={r.id === openId}>
+					<ListRow onclick={() => selection.open(r.id)} current={r.id === selection.id}>
 						{#snippet title()}{r.title}{/snippet}
 						{#snippet sub()}{r.sub}{/snippet}
 						{#snippet meta()}{r.roles}{/snippet}
@@ -197,10 +202,10 @@
 		{/snippet}
 
 		{#snippet detail()}
-			{#if openId}
-				{#key openId}<MemberDetail
-						id={openId}
-						onOpen={(next) => (openId = next)}
+			{#if selection.id}
+				{#key selection.id}<MemberDetail
+						id={selection.id}
+						onOpen={selection.drill}
 						{scope}
 						{handover}
 					/>{/key}

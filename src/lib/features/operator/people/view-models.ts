@@ -2,6 +2,9 @@ import type { PersonDto } from './types';
 import { displayName, type NamedPerson } from '#lib/utils/person-name.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
 
+/** The People app's pane key (`createPaneSelection`): the command palette opens a person under it. */
+export const PERSON_PANE = 'person';
+
 /** Display name for a Person (or a search hit); falls back to the full email when both names are blank. */
 export function personDisplayName(p: NamedPerson): string {
 	return displayName(p, { emailFallback: 'full' });

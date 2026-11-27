@@ -11,11 +11,17 @@ type Captured = {
 	) => string | undefined;
 	initialPageParam: undefined;
 };
-const captured = vi.hoisted(() => ({ opts: undefined as unknown }));
+const captured = vi.hoisted(() => ({ opts: undefined as unknown, data: undefined as unknown }));
 vi.mock('@tanstack/svelte-query', () => ({
 	createInfiniteQuery: (fn: () => unknown) => {
 		captured.opts = fn();
-		return { data: undefined, isPending: true, hasNextPage: false };
+		return {
+			get data() {
+				return captured.data;
+			},
+			isPending: true,
+			hasNextPage: false
+		};
 	}
 }));
 
@@ -31,6 +37,22 @@ describe('createInfiniteList', () => {
 		const signal = new AbortController().signal;
 		await opts.queryFn({ pageParam: 'c2', signal });
 		expect(queryFn).toHaveBeenCalledWith({ cursor: 'c2', signal });
+		dispose();
+	});
+
+	it("exposes the first page's meta (the chips' counts Go sends with it): no second request for them", () => {
+		const { value, dispose } = inRoot(() =>
+			createInfiniteList<number, { active: number }>({ queryKey: () => ['t'], queryFn: vi.fn() })
+		);
+		expect(value.meta).toBeUndefined();
+		captured.data = {
+			pages: [
+				{ items: [1], has_more: true, next_cursor: 'c', meta: { active: 40 } },
+				{ items: [2], has_more: false }
+			]
+		};
+		expect(value.meta).toEqual({ active: 40 });
+		captured.data = undefined;
 		dispose();
 	});
 

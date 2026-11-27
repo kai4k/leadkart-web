@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { FIT_SCREENS } from './helpers/screens';
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 
 /**
@@ -169,16 +169,51 @@ test.describe('Team: fit', () => {
 				.first()
 				.click();
 			await expect(page.getByTestId('member-detail')).toBeVisible();
-			const m = await page.evaluate(() => {
-				const s = document.querySelector('[data-shell="screen"]')!;
-				return {
-					scroll: s.scrollHeight,
-					client: s.clientHeight,
-					inline: s.scrollWidth - s.clientWidth
-				};
-			});
-			expect(m.scroll, 'screen scrollHeight').toBeLessThanOrEqual(m.client);
-			expect(m.inline, 'no sideways scroll').toBeLessThanOrEqual(0);
+			await expectScreenFits(page);
 		});
 	}
+});
+
+test.describe('Team: the open member is a history entry (RW3-I1)', () => {
+	test('on a phone, Back closes the member sheet and stays on the list; Forward opens it again', async ({
+		page
+	}) => {
+		await resetMock();
+		const meera = member(0);
+		await registerMocks([
+			...base,
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				status: 200,
+				body: { users: [meera, member(1)], has_more: false, status_counts: COUNTS }
+			},
+			{ method: 'GET', path: `/api/v1/users/${U(0)}`, status: 200, body: meera },
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				query: { reports_to: U(0) },
+				status: 200,
+				body: { users: [], has_more: false }
+			}
+		]);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await open(page, '/settings/users');
+		await page
+			.getByRole('button', { name: /Meera Iyer/ })
+			.first()
+			.click();
+		const sheet = page.getByRole('dialog', { name: 'Member' });
+		await expect(sheet.getByTestId('member-detail')).toBeVisible();
+		expect(page.url()).not.toContain(U(0));
+
+		await page.goBack();
+		await expect(sheet).toHaveCount(0);
+		expect(new URL(page.url()).pathname).toBe('/settings/users');
+
+		await page.goForward();
+		await expect(
+			page.getByRole('dialog', { name: 'Member' }).getByTestId('member-detail')
+		).toBeVisible();
+	});
 });

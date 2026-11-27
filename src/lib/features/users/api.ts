@@ -56,7 +56,7 @@ async function readUsersPage(
 	status: UserStatusFilter,
 	signal?: AbortSignal,
 	filters: UserFilters = {}
-): Promise<{ page: Page<UserDto>; counts?: UserStatusCounts }> {
+): Promise<{ page: Page<UserDto, UserStatusCounts>; counts?: UserStatusCounts }> {
 	const envelope = await api.get('/v1/users', listUsersResponseSchema, {
 		query: {
 			...cursorQuery(p),
@@ -76,18 +76,15 @@ async function readUsersPage(
 	};
 }
 
+/** One page of the directory; the first carries the whole company's status counts (whatever the filters) as `meta`. */
 export async function listUsersPage(
 	p: CursorParams,
 	signal?: AbortSignal,
 	status: UserStatusFilter = 'active',
 	filters: UserFilters = {}
-): Promise<Page<UserDto>> {
-	return (await readUsersPage(p, status, signal, filters)).page;
-}
-
-/** The whole company's active / inactive counts: the first page of the directory, cut to one row. */
-export async function getUserStatusCounts(signal?: AbortSignal): Promise<UserStatusCounts | null> {
-	return (await readUsersPage({ page_size: 1 }, 'active', signal)).counts ?? null;
+): Promise<Page<UserDto, UserStatusCounts>> {
+	const { page, counts } = await readUsersPage(p, status, signal, filters);
+	return counts ? { ...page, meta: counts } : page;
 }
 
 /**
@@ -250,16 +247,10 @@ export async function listReportingHistory(
  * The ASSIGNEE picker (`GET /v1/users/search`, needs crm.leads.assign): the ACTIVE members the caller may assign a
  * lead to (ADR 0076 W5: everyone for a caller who reads all leads, their reporting tree for a team lead or manager,
  * themself otherwise; the bound is inside Go's search, so "no match" is true), whose name contains `q`
- * (2 to 100 characters), best first, at most 20. Every lead and task assignee picker uses it. A hit is `membership_id`,
- * `display_name` and `designation` only: no email, no person id. An empty match is 200 with `members: []`.
+ * (2 to 100 characters, `searchReady` in `#lib/utils/search-text.ts`), best first, at most 20. Every lead and task
+ * assignee picker uses it. A hit is `membership_id`, `display_name` and `designation` only: no email, no person id.
+ * An empty match is 200 with `members: []`.
  */
-export const MEMBER_SEARCH_MIN = 2;
-export const MEMBER_SEARCH_MAX = 100;
-/** Go measures the text in characters, trimmed: one emoji is one. */
-export function memberSearchReady(q: string): boolean {
-	const n = [...q.trim()].length;
-	return n >= MEMBER_SEARCH_MIN && n <= MEMBER_SEARCH_MAX;
-}
 
 /**
  * Who the picker is for: a LEAD's owner (Go's default, gated by `crm.leads.assign`) or a TASK's owner (gated by

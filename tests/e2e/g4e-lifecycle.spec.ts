@@ -467,7 +467,9 @@ test.describe('G4e: Home and the company feed', () => {
 		await page.goto('/settings/tenant/activity');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await expect(page.getByRole('link', { name: 'Activity' })).toBeVisible();
-		await page.getByLabel('Who did it').selectOption({ label: 'Ravi Kumar (left)' });
+		await page.getByRole('combobox', { name: 'Who did it' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Ravi', { delay: 30 });
+		await page.getByRole('option', { name: 'Ravi Kumar (left)' }).click();
 		await expect
 			.poll(async () =>
 				(await listMockCalls()).some(

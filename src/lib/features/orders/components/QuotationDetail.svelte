@@ -5,7 +5,7 @@
 	 */
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
@@ -50,59 +50,55 @@
 	notFound="This quotation is no longer available to you."
 >
 	{#snippet children(q)}
-		<div class="flex min-h-full flex-col" data-testid="quotation-detail">
-			<div class="flex flex-1 flex-col gap-4 p-4">
-				<header class="flex items-start gap-3">
-					<div class="min-w-0 flex-1">
-						<h2 class="h5 truncate">{q.customer_name}</h2>
-						<p class="text-muted-foreground text-meta">
-							Revision {q.revision_number} · {formatDateTime(q.created_at)}
-						</p>
-					</div>
-					<Badge variant={quotationStateVariant(q.state)}>{QUOTATION_STATE_LABEL[q.state]}</Badge>
-				</header>
+		<DetailPane
+			testId="quotation-detail"
+			footer={canManage && isOpenQuotation(q) ? quotationActions : undefined}
+			footerNote={approve.isError ? approveFailed : undefined}
+		>
+			{#snippet title()}{q.customer_name}{/snippet}
+			{#snippet meta()}<p>
+					Revision {q.revision_number} · {formatDateTime(q.created_at)}
+				</p>{/snippet}
+			{#snippet badge()}
+				<Badge variant={quotationStateVariant(q.state)}>{QUOTATION_STATE_LABEL[q.state]}</Badge>
+			{/snippet}
 
-				{#if q.state === 'rejected'}
-					<Alert variant="warning" title="Rejected">{q.rejection_reason}</Alert>
-				{/if}
-				<DescriptionList
-					items={[
-						{ label: 'Revision', value: q.revision_number },
-						{ label: 'Created', value: formatDateTime(q.created_at) }
-					]}
-				/>
-				<LineItemsTable items={q.items} caption="Lines of this quotation" />
-				<LinkedRecords
-					label="Related records"
-					items={session.canAny(P.crmLeadsRead)
-						? [
-								{
-									href: resolve('/(app)/leads/[id=uuid]', { id: q.customer_lead_id }),
-									label: q.customer_name,
-									app: 'leads'
-								}
-							]
-						: []}
-				/>
-			</div>
-
-			{#if canManage && isOpenQuotation(q)}
-				<div class="bg-card border-border sticky bottom-0 border-t px-4 py-3">
-					<ActionFooter align="between" stack="none">
-						<Button variant="ghost" onclick={() => (rejecting = true)}>Reject</Button>
-						<span class="flex gap-2">
-							<Button variant="secondary" onclick={() => (revising = true)}>Revise</Button>
-							<Button loading={approve.isPending} onclick={onApprove}>Approve</Button>
-						</span>
-					</ActionFooter>
-					{#if approve.isError}
-						<p class="text-destructive mt-2 text-sm" role="alert">
-							The quotation could not be approved. It may have changed: reload and try again.
-						</p>
-					{/if}
-				</div>
+			{#if q.state === 'rejected'}
+				<Alert variant="warning" title="Rejected">{q.rejection_reason}</Alert>
 			{/if}
-		</div>
+			<DescriptionList
+				items={[
+					{ label: 'Revision', value: q.revision_number },
+					{ label: 'Created', value: formatDateTime(q.created_at) }
+				]}
+			/>
+			<LineItemsTable items={q.items} caption="Lines of this quotation" />
+			<LinkedRecords
+				label="Related records"
+				items={session.canAny(P.crmLeadsRead)
+					? [
+							{
+								href: resolve('/(app)/leads/[id=uuid]', { id: q.customer_lead_id }),
+								label: q.customer_name,
+								app: 'leads'
+							}
+						]
+					: []}
+			/>
+		</DetailPane>
+
+		{#snippet quotationActions()}
+			<Button variant="ghost" onclick={() => (rejecting = true)}>Reject</Button>
+			<span class="flex gap-2">
+				<Button variant="secondary" onclick={() => (revising = true)}>Revise</Button>
+				<Button loading={approve.isPending} onclick={onApprove}>Approve</Button>
+			</span>
+		{/snippet}
+		{#snippet approveFailed()}
+			<p class="text-destructive mt-2 text-sm" role="alert">
+				The quotation could not be approved. It may have changed: reload and try again.
+			</p>
+		{/snippet}
 
 		<QuotationFormSheet quotation={q} bind:open={revising} onOpenChange={(o) => (revising = o)} />
 		<ReasonConfirmDialog

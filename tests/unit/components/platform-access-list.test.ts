@@ -25,7 +25,8 @@ const row = (id: string, kind: 'read' | 'write', reason: string, status = 200) =
 
 const h = vi.hoisted(() => ({
 	items: [] as unknown[],
-	lastTenant: null as string | null | undefined
+	lastTenant: null as string | null | undefined,
+	tenantsTruncated: false
 }));
 vi.mock('#lib/features/operator/audit/queries.ts', () => ({
 	platformAccessInfiniteQuery: (getFilters: () => { tenant: string | null }) => ({
@@ -46,7 +47,12 @@ vi.mock('#lib/features/operator/audit/queries.ts', () => ({
 }));
 vi.mock('#lib/features/operator/tenants/index.ts', () => ({
 	tenantsListQuery: () => ({
-		data: { tenants: [{ id: T1, display_name: 'Acme Pharma', slug: 'acme' }] },
+		get data() {
+			return {
+				tenants: [{ id: T1, display_name: 'Acme Pharma', slug: 'acme' }],
+				truncated: h.tenantsTruncated
+			};
+		},
 		isPending: false,
 		isError: false
 	})
@@ -75,6 +81,28 @@ describe('PlatformAccessList', () => {
 		render();
 		expect(text()).toContain('Acme Pharma');
 		expect(text()).toContain('Support ticket 4411');
+	});
+
+	it('names the operator Go named (C4-2), the id chip only when no name came (RW4-M3)', () => {
+		h.items = [
+			{ ...row('a1', 'read', 'named'), operator_name: 'Priya Nair' },
+			row('a2', 'read', 'unnamed')
+		];
+		render();
+		expect(text()).toContain('Priya Nair');
+		// one id chip: the row Go sent no name for
+		expect(target.querySelectorAll('code[title]').length).toBe(1);
+	});
+
+	it('a company the directory does not list is said, never shown as its id; a cut-short directory says so', () => {
+		const T2 = '00000000-0000-4000-8000-0000000000c2';
+		h.items = [{ ...row('a1', 'read', 'elsewhere'), tenant_id: T2 }];
+		h.tenantsTruncated = true;
+		render();
+		expect(text()).toContain('Unknown company');
+		expect(text()).not.toContain(T2);
+		expect(text()).toContain('Some companies could not be named');
+		h.tenantsTruncated = false;
 	});
 
 	it('says so when nobody has entered a company yet', () => {

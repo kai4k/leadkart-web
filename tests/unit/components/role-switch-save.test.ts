@@ -151,14 +151,14 @@ describe('roles/[id]: the properties are checked before anything is sent', () =>
 });
 
 describe('roles/[id]: a save whose role is no longer on screen', () => {
-	it('role switched, then the save fails: exactly one toast', async () => {
+	it('role switched (the Roles app keys the pane by role: this pane goes), then the save fails: exactly one toast', async () => {
 		let reject!: (e: unknown) => void;
 		gw.updateRole.mockReturnValue(new Promise((_r, rej) => (reject = rej)));
 		saveProperties();
 		await vi.waitFor(() => expect(gw.updateRole).toHaveBeenCalledTimes(1));
 
-		props.roleId = 'r2';
-		flushSync();
+		unmount(component!);
+		component = undefined;
 		reject(new ServerError(500, null));
 
 		await vi.waitFor(() => expect(toastMock.error).toHaveBeenCalledTimes(1));

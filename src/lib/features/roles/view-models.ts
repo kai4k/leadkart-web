@@ -54,9 +54,6 @@ export function matchesRoleSearch(role: RoleDto, text: string): boolean {
 	return role.name.toLowerCase().includes(text.toLowerCase());
 }
 
-/** Go reads 100 bytes of a role name; the box stops there. */
-export const ROLE_SEARCH_MAX = 100;
-
 export interface RoleHoldersMessage {
 	/** An en.json key (ICU: plural on `count`, and on `more` for the names). */
 	key: 'reasonConfirm.deactivateRole.holders' | 'reasonConfirm.deactivateRole.holdersNamed';

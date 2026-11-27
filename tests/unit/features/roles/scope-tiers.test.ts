@@ -3,7 +3,8 @@ import {
 	SCOPE_TIER_LABEL,
 	scopeReach,
 	scopeSummary,
-	scopeTierOf
+	scopeTierOf,
+	seesUnassignedLeads
 } from '#lib/features/roles/scope-tiers.ts';
 
 describe('scopeTierOf: the tier a permission name stands for (ADR 0076)', () => {
@@ -49,6 +50,25 @@ describe('scopeSummary: one row per scoped family, named for people', () => {
 		const rows = scopeSummary(['crm.leads.read_team', 'orders.orders.read']);
 		expect(rows.map((r) => r.label)).toEqual(['Leads', 'Tasks', 'Quotations', 'Orders']);
 		expect(rows.map((r) => r.reach)).toEqual(['team', 'none', 'none', 'own']);
+	});
+	it("a LeadKart platform role holding platform.tenants.view sees everything, as Go's lead scope says (RW3-M9)", () => {
+		const held = ['platform.tenants.view'];
+		expect(scopeSummary(held, { platformCompany: true }).map((r) => r.reach)).toEqual([
+			'all',
+			'all',
+			'all',
+			'all'
+		]);
+		// a company's role cannot reach that far by it (the name is platform-reserved there)
+		expect(scopeSummary(held).every((r) => r.reach === 'none')).toBe(true);
+	});
+	it('says whether the holders see the unassigned lead pool (V5): its permission, or seeing everything', () => {
+		expect(seesUnassignedLeads(['crm.leads.read'])).toBe(false);
+		expect(seesUnassignedLeads(['crm.leads.read', 'crm.leads.read_unassigned'])).toBe(true);
+		expect(seesUnassignedLeads(['crm.leads.read_all'])).toBe(true);
+		expect(seesUnassignedLeads(['tenant.admin'])).toBe(true);
+		expect(seesUnassignedLeads(['platform.tenants.view'], { platformCompany: true })).toBe(true);
+		expect(seesUnassignedLeads(['platform.tenants.view'])).toBe(false);
 	});
 	it('every tier has a plain-words label', () => {
 		expect(SCOPE_TIER_LABEL).toEqual({
