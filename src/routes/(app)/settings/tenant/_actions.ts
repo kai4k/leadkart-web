@@ -20,9 +20,11 @@ import {
 	zodFieldMessages
 } from '#lib/server/form-action.ts';
 import { formInt } from '#lib/server/form-int.ts';
+import { EXPECTED_VERSION_FIELD } from '#lib/features/tenant/version-field.ts';
 import {
 	ownTenantId,
 	patchTenant,
+	tenantConflictVersion,
 	TENANT_SECTIONS,
 	type TenantSection,
 	type TenantSectionBodies
@@ -85,15 +87,28 @@ export function saveTenantSection<S extends TenantSection>(section: S) {
 			return failForm(422, { values: payload, fieldMessages: zodFieldMessages(parsed.error) });
 		}
 
-		// What was validated is what is sent.
+		// What was validated is what is sent, with the version the form was loaded at (a form without one writes
+		// last-write-wins, as Go does).
+		const loadedAt = formInt(form, EXPECTED_VERSION_FIELD);
 		const call = await patchTenant(
 			cookies,
 			ownTenantId(cookies),
 			section,
-			parsed.data as TenantSectionBodies[S]
+			parsed.data as TenantSectionBodies[S],
+			Number.isNaN(loadedAt) ? undefined : loadedAt
 		);
 		if (!call.ok) return failOutage(call, payload);
 		if (call.resp.ok) return { success: true as const };
+		// Someone saved this company since the form loaded: the person's edit stays on the form and the version
+		// Go names is the one the next save carries, so saving again is a choice made after reading the line.
+		const currentVersion = await tenantConflictVersion(call.resp);
+		if (currentVersion !== null) {
+			return failForm(
+				409,
+				{ values: payload, formErrorKey: 'errors.code.tenant_version_conflict' },
+				{ currentVersion }
+			);
+		}
 		return failFromGo(call.resp, payload);
 	};
 }

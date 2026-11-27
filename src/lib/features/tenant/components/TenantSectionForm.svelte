@@ -4,9 +4,11 @@
 	import { session } from '#lib/features/auth/index.ts';
 	import {
 		ActionForm,
+		HiddenField,
 		type ActionFormResult,
 		type ActionFormSlot
 	} from '#lib/components/form/index.ts';
+	import { EXPECTED_VERSION_FIELD } from '../version-field.ts';
 	import { TENANT_SECTION_PERMISSION, type TenantSectionId } from '#lib/config/tenant-sections.ts';
 
 	/**
@@ -17,14 +19,17 @@
 	 */
 	let {
 		section,
+		version,
 		result,
 		successMessage,
 		relaxed = false,
 		tidy,
 		validate,
-		children
+		children: content
 	}: {
 		section: TenantSectionId;
+		/** The `TenantDto.version` the form was loaded at: sent back so Go can refuse a stale save. */
+		version: number;
 		result: ActionFormResult | null | undefined;
 		successMessage: string;
 		relaxed?: boolean;
@@ -33,6 +38,11 @@
 		validate?: (values: Record<string, string>) => Record<string, string>;
 		children: Snippet<[ActionFormSlot]>;
 	} = $props();
+
+	// After a 409 the version Go names is the one the next save carries: saving again is then a choice.
+	const sentVersion = $derived(
+		(result as { currentVersion?: number } | null | undefined)?.currentVersion ?? version
+	);
 </script>
 
 <ActionForm
@@ -46,5 +56,9 @@
 	guardLeave
 	{tidy}
 	{validate}
-	{children}
-/>
+>
+	{#snippet children(slot)}
+		<HiddenField name={EXPECTED_VERSION_FIELD} value={sentVersion} />
+		{@render content(slot)}
+	{/snippet}
+</ActionForm>

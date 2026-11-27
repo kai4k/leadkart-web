@@ -15,6 +15,7 @@ import {
 	loadTenant,
 	ownTenantId,
 	patchTenant,
+	tenantConflictVersion,
 	TENANT_SECTIONS,
 	type TenantSection
 } from '#lib/features/tenant/server.ts';
@@ -135,6 +136,40 @@ const FULL_BODIES: Record<TenantSection, { sent: unknown; keys: string[] }> = {
 		keys: ['locale', 'time_zone', 'date_format', 'currency']
 	}
 };
+
+describe('patchTenant and the version the form was loaded at (C5-1)', () => {
+	it('sends expected_version beside the section fields when the form carries one', async () => {
+		goFetch.mockResolvedValue(new Response(null, { status: 204 }));
+		await patchTenant(cookies, ID, 'profile', { legal_name: 'A', display_name: 'B' }, 7);
+		const [, , init] = goFetch.mock.calls[0] as [unknown, string, Record<string, unknown>];
+		expect(JSON.parse(init.body as string)).toEqual({
+			legal_name: 'A',
+			display_name: 'B',
+			expected_version: 7
+		});
+	});
+
+	it('leaves it out without one: Go then writes last-write-wins', async () => {
+		goFetch.mockResolvedValue(new Response(null, { status: 204 }));
+		await patchTenant(cookies, ID, 'profile', { legal_name: 'A', display_name: 'B' });
+		const [, , init] = goFetch.mock.calls[0] as [unknown, string, Record<string, unknown>];
+		expect(JSON.parse(init.body as string)).not.toHaveProperty('expected_version');
+	});
+
+	it('reads the version Go says is current from a 409 tenant_version_conflict', async () => {
+		const conflict = new Response(
+			JSON.stringify({ error: 'tenant_version_conflict', current_version: 9 }),
+			{ status: 409 }
+		);
+		expect(await tenantConflictVersion(conflict)).toBe(9);
+		expect(await tenantConflictVersion(new Response('{}', { status: 409 }))).toBeNull();
+		expect(
+			await tenantConflictVersion(
+				new Response(JSON.stringify({ error: 'other', current_version: 9 }), { status: 409 })
+			)
+		).toBeNull();
+	});
+});
 
 describe('patchTenant', () => {
 	it.each(Object.keys(FULL_BODIES) as TenantSection[])(
