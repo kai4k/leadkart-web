@@ -6,7 +6,7 @@
 	 * note has already moved, with the order's own refusal for a dispatch).
 	 */
 	import { resolve } from '$app/paths';
-	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import {
 		Badge,
@@ -130,60 +130,51 @@
 	{#snippet children(note)}
 		{@const status = consignmentStatus(note.status)}
 		{@const steps = noteActions(note.status)}
-		<div class="flex min-h-full flex-col" data-testid="consignment-note-detail">
-			<div class="flex flex-1 flex-col gap-4 p-4">
-				<header class="flex items-start gap-3">
-					<div class="min-w-0 flex-1">
-						<h2 class="h5 truncate">{note.carrier_name}</h2>
-						<p class="text-muted-foreground text-meta">
-							{$_('pages.consignmentNote.title')} · {formatDate(note.created_at)}
-						</p>
-					</div>
-					<Badge variant={status.variant}>{status.label}</Badge>
-				</header>
+		<DetailPane
+			testId="consignment-note-detail"
+			footer={mayManage && (steps.main || steps.fail) ? noteFooter : undefined}
+		>
+			{#snippet title()}{note.carrier_name}{/snippet}
+			{#snippet meta()}<p>
+					{$_('pages.consignmentNote.title')} · {formatDate(note.created_at)}
+				</p>{/snippet}
+			{#snippet badge()}<Badge variant={status.variant}>{status.label}</Badge>{/snippet}
 
-				<DescriptionList items={facts(note)} />
+			<DescriptionList items={facts(note)} />
 
-				<section class="stack stack-tight" aria-label="Progress">
-					<h3 class="h6">Progress</h3>
-					<Timeline.Root data-testid="consignment-timeline">
-						{#each stampLines(note) as line (line.key)}
-							<Timeline.Item
-								icon={line.key === 'created' ? Check : Truck}
-								iconAccent={line.key === 'failed' ? 'danger' : 'primary'}
-								title={line.label}
-								time={formatDateTime(line.at)}
-								datetime={line.at}
-							/>
-						{/each}
-					</Timeline.Root>
-				</section>
+			<section class="stack stack-tight" aria-label="Progress">
+				<h3 class="h6">Progress</h3>
+				<Timeline.Root data-testid="consignment-timeline">
+					{#each stampLines(note) as line (line.key)}
+						<Timeline.Item
+							icon={line.key === 'created' ? Check : Truck}
+							iconAccent={line.key === 'failed' ? 'danger' : 'primary'}
+							title={line.label}
+							time={formatDateTime(line.at)}
+							datetime={line.at}
+						/>
+					{/each}
+				</Timeline.Root>
+			</section>
 
-				<LinkedRecords label="Related records" items={related(note)} />
-			</div>
+			<LinkedRecords label="Related records" items={related(note)} />
+		</DetailPane>
 
-			{#if mayManage && (steps.main || steps.fail)}
-				<div class="bg-card border-border sticky bottom-0 border-t px-4 py-3">
-					<ActionFooter align="between" stack="none">
-						{#if steps.fail}
-							<Button variant="ghost" onclick={OPEN_DIALOG.failed}
-								>{transitionLabel('failed')}</Button
-							>
-						{:else}<span></span>{/if}
-						<span class="flex gap-2">
-							{#each steps.others as step (step)}
-								<Button variant="secondary" onclick={OPEN_DIALOG[step]}
-									>{transitionLabel(step)}</Button
-								>
-							{/each}
-							{#if steps.main}
-								<Button onclick={OPEN_DIALOG[steps.main]}>{transitionLabel(steps.main)}</Button>
-							{/if}
-						</span>
-					</ActionFooter>
-				</div>
+		{#snippet noteFooter()}
+			{#if steps.fail}
+				<Button variant="ghost" onclick={OPEN_DIALOG.failed}>{transitionLabel('failed')}</Button>
 			{/if}
-		</div>
+			{#if steps.main || steps.others.length > 0}
+				<span class="flex gap-2">
+					{#each steps.others as step (step)}
+						<Button variant="secondary" onclick={OPEN_DIALOG[step]}>{transitionLabel(step)}</Button>
+					{/each}
+					{#if steps.main}
+						<Button onclick={OPEN_DIALOG[steps.main]}>{transitionLabel(steps.main)}</Button>
+					{/if}
+				</span>
+			{/if}
+		{/snippet}
 	{/snippet}
 </QueryState>
 

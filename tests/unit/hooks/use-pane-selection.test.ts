@@ -2,6 +2,8 @@
  * createPaneSelection: the open record is a history entry. Back closes it, Forward opens it again, closing never
  * leaves the app, and a state app's id never reaches the URL (CLAUDE.md rule 10).
  */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { createFakeHistory, type FakeHistory, type TestPage } from '../helpers/fake-history.ts';
@@ -157,5 +159,29 @@ describe('createPaneSelection (path app)', () => {
 		pane.linkClick(A)(plain);
 		expect(plain.defaultPrevented).toBe(true);
 		expect(nav.history.calls).toHaveLength(1);
+	});
+});
+
+describe('every list → detail app uses the one mechanism', () => {
+	const files = (dir: string): string[] =>
+		readdirSync(dir).flatMap((name) => {
+			const path = join(dir, name);
+			return statSync(path).isDirectory() ? files(path) : path.endsWith('.svelte') ? [path] : [];
+		});
+
+	it('an AppFrame app binds its detail to createPaneSelection, never a hand-written close', () => {
+		const apps = files('src/lib/features').filter((f) =>
+			/<AppFrame[\s\S]*?bind:detailOpen/.test(readFileSync(f, 'utf8'))
+		);
+		expect(apps.length, 'the fence reads the apps').toBeGreaterThan(5);
+		const offenders = apps.filter((f) => {
+			const src = readFileSync(f, 'utf8');
+			// the binding is the selection's own (`selection.detailOpen`), or a getter/setter pair that closes through it
+			return (
+				!src.includes('createPaneSelection(') ||
+				!/bind:detailOpen=\{(?:\w+\.detailOpen\}|[^}]*\w+\.close\(\)\})/.test(src)
+			);
+		});
+		expect(offenders).toEqual([]);
 	});
 });

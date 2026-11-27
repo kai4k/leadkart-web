@@ -6,12 +6,11 @@
 	 * packed, so the app has no create action.
 	 */
 	import { _ } from 'svelte-i18n';
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import type { ResolvedPathname } from '$app/types';
 	import { ListPane, ListRow } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, EmptyState } from '#lib/components/ui/index.ts';
+	import { createPaneSelection } from '#lib/hooks/index.ts';
 	import { Truck } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
@@ -34,18 +33,18 @@
 		resolve('/(app)/dispatch/[view=dispatchview]/[[id=uuid]]', { view: v, id: noteId });
 	const views = DISPATCH_VIEWS.map((v) => ({ href: pathOf(v.id), label: v.label }));
 	const title = $derived(DISPATCH_VIEWS.find((v) => v.id === view)?.label ?? 'All notes');
-	// not-a-guard: closing the open note returns to its list
-	const closeDetail = () => void goto(pathOf(view) as ResolvedPathname);
+	// the open note is the route's id; opening and closing it are history entries (Back closes it)
+	const selection = createPaneSelection('consignment-note', {
+		id: () => id,
+		path: (noteId) => pathOf(view, noteId)
+	});
 </script>
 
 <svelte:head><title>{$_('pages.dispatch.title')} · LeadKart</title></svelte:head>
 <PageHeader title={$_('pages.dispatch.title')} />
 
 <div data-app-fit>
-	<AppFrame
-		bind:detailOpen={() => id !== undefined, (open) => !open && closeDetail()}
-		detailTitle={$_('pages.consignmentNote.title')}
-	>
+	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle={$_('pages.consignmentNote.title')}>
 		{#snippet nav()}<SectionNav items={views} label="Dispatch views" />{/snippet}
 
 		{#snippet list()}
@@ -60,7 +59,11 @@
 			>
 				{#snippet row(note)}
 					{@const r = noteRow(note)}
-					<ListRow href={pathOf(view, r.id)} current={r.id === id}>
+					<ListRow
+						href={pathOf(view, r.id)}
+						onclick={selection.linkClick(r.id)}
+						current={r.id === id}
+					>
 						{#snippet title()}{r.title}{/snippet}
 						{#snippet sub()}{r.sub}{/snippet}
 						{#snippet meta()}{formatDate(r.createdAt)}{/snippet}

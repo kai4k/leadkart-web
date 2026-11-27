@@ -77,11 +77,11 @@ describe('detail panes use the one DetailPane', () => {
 
 	it('every *Detail pane of an AppFrame is a DetailPane', () => {
 		const panes = features.filter((f) =>
-			/(Member|Role|Person|Company|Lead|Order|Quotation|Product|PermissionRequest)Detail\.svelte$/.test(
+			/(Member|Role|Person|Company|Lead|Order|Quotation|Product|PermissionRequest|ConsignmentNote)Detail\.svelte$/.test(
 				f
 			)
 		);
-		expect(panes).toHaveLength(9);
+		expect(panes).toHaveLength(10);
 		const without = panes.filter((f) => !readFileSync(f, 'utf8').includes('<DetailPane'));
 		expect(without).toEqual([]);
 	});
