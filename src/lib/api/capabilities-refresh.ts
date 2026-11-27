@@ -10,7 +10,10 @@ import { invalidate } from '$app/navigation';
 /** SvelteKit dependency key the (app) layout load declares for the capabilities it returns. */
 export const CAPABILITIES_DEPENDENCY = 'app:capabilities';
 
-/** Re-run the (app) layout load: the nav, the guards and `session.can` follow what Go now says. */
+/**
+ * Re-run the (app) layout load: the nav, the guards and `session.can` follow what Go now says. `keepState`: SvelteKit
+ * resets `page.state` on an invalidate, and the open member, role or sheet of an app's pane lives there.
+ */
 export function refreshCapabilities(): Promise<void> {
-	return invalidate(CAPABILITIES_DEPENDENCY);
+	return invalidate(CAPABILITIES_DEPENDENCY, true);
 }
