@@ -23,17 +23,12 @@ export function journeyStones<K extends string>(
 ): Stone<K>[] {
 	const at = journey.indexOf(current);
 	const done = at === journey.length - 1;
-	const stones = journey.map((key, i) => ({
-		key,
-		label: label(key),
-		state: (at < 0
-			? 'pending'
-			: done || i < at
-				? 'complete'
-				: i === at
-					? 'current'
-					: 'pending') as StoneState
-	}));
+	const stateOf = (i: number): StoneState => {
+		if (at < 0) return 'pending';
+		if (done || i < at) return 'complete';
+		return i === at ? 'current' : 'pending';
+	};
+	const stones = journey.map((key, i) => ({ key, label: label(key), state: stateOf(i) }));
 	return current === errorStone
 		? [...stones, { key: current, label: label(current), state: 'error' }]
 		: stones;
