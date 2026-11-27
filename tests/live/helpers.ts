@@ -122,6 +122,8 @@ export function superAdminSessionFor(specFile: string): void {
 	test.beforeAll(async ({ browser }, testInfo) => {
 		const context = await browser.newContext({
 			baseURL: testInfo.project.use.baseURL,
+			// the file's `test.use({ storageState })` names the file this very hook creates: start empty, not from it
+			storageState: { cookies: [], origins: [] },
 			extraHTTPHeaders: ownClient()
 		});
 		try {
