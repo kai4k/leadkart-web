@@ -96,9 +96,9 @@ describe('row 54: the company name comes from the server', () => {
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records the integration branch head, leadkart-go int/g5-staging 5ed6e96 (G5a Home and auth, G5b CRM and commerce reads, G5c the Home widgets), not a merged feature branch', () => {
+	it('SOURCE.json records the integration branch head, leadkart-go fix/commerce-integrity 3a9675e (the integration branch: G5a Home and auth, G5b CRM and commerce reads, G5c the Home widgets), not a merged feature branch', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
-		expect(pin.branch).toBe('int/g5-staging');
-		expect(pin.commit.startsWith('5ed6e96')).toBe(true);
+		expect(pin.branch).toBe('fix/commerce-integrity');
+		expect(pin.commit.startsWith('3a9675e')).toBe(true);
 	});
 });
