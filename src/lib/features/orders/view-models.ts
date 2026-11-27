@@ -3,6 +3,7 @@
  * no stores. Money is integer paise everywhere except the form fields, which a person types in rupees.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { businessInstant } from '#lib/utils/business-time.ts';
 import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 import {
 	orderStateSchema,
@@ -204,7 +205,7 @@ export const consignmentNoteHref = (id: string): string => `/dispatch/${id}`;
 
 // ── Packing ─────────────────────────────────────────────────────────
 
-/** The pack form to Go's body: kilograms as grams, the delivery day as 6 pm that day in the person's zone. */
+/** The pack form to Go's body: kilograms as grams, the delivery day as 6 pm that day in India (the business clock). */
 export function packBody(f: PackOrderForm): {
 	carrier_name: string;
 	box_count: number;
@@ -216,7 +217,7 @@ export function packBody(f: PackOrderForm): {
 		box_count: f.box_count,
 		weight_grams: Math.round(f.weight_kg * 1000),
 		expected_delivery_at: f.expected_delivery_date
-			? new Date(`${f.expected_delivery_date}T18:00:00`).toISOString()
+			? businessInstant(f.expected_delivery_date, '18:00')
 			: undefined
 	};
 }

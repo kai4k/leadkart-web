@@ -4,6 +4,7 @@
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
+import { businessInstant } from '#lib/utils/business-time.ts';
 import { relativeTime } from '#lib/utils/format.ts';
 import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 import {
@@ -270,6 +271,9 @@ const REMINDER_KIND_LABEL: Record<ReminderKind, string> = {
 	manual: 'Manual'
 };
 
+/** The picked day and slot (`2026-11-28`, `09:30`) in India (the business clock), as the RFC 3339 instant Go stores. */
+export const reminderDueAt = (date: string, time: string): string => businessInstant(date, time);
+
 /** The half-hour slots of a working day a reminder can be set for. */
 export const REMINDER_TIMES: ReadonlyArray<{ value: string; label: string }> = Array.from(
 	{ length: 24 },
@@ -284,11 +288,6 @@ export const REMINDER_TIMES: ReadonlyArray<{ value: string; label: string }> = A
 		};
 	}
 );
-
-/** `2026-11-28` and `09:30` in the person's own zone, as the RFC 3339 instant Go stores. */
-export function reminderDueAt(date: string, time: string): string {
-	return new Date(`${date}T${time}:00`).toISOString();
-}
 
 export interface ReminderRowVm {
 	id: string;

@@ -163,7 +163,8 @@ describe('setting a reminder', () => {
 	});
 
 	it('turns the picked date and time into the instant Go stores', () => {
-		expect(reminderDueAt('2026-11-28', '09:30')).toBe(new Date(2026, 10, 28, 9, 30).toISOString());
+		// India's 09:30 (the business clock; any browser zone: tests/unit/utils/business-time.test.ts)
+		expect(reminderDueAt('2026-11-28', '09:30')).toBe('2026-11-28T04:00:00.000Z');
 	});
 });
 

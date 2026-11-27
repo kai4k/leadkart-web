@@ -175,7 +175,8 @@ describe('the packing form', () => {
 			box_count: 4,
 			weight_grams: 12_500
 		});
-		expect(body.expected_delivery_at).toBe(new Date(2099, 0, 10, 18, 0).toISOString());
+		// 6 pm in India (the business clock)
+		expect(body.expected_delivery_at).toBe('2099-01-10T12:30:00.000Z');
 	});
 
 	it('leaves the delivery date out when none was picked', () => {
