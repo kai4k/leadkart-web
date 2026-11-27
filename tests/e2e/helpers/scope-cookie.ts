@@ -12,7 +12,7 @@ import { E2E_SCOPE_COOKIE_SECRET } from './scope-fingerprint.ts';
  * and `reason`, why they entered (ADR 0076 P3; sent to Go as X-Tenant-Scope-Reason). `reason`
  * null is the caller's own company (no reason, no header): the app reads it as valid only while
  * the session's tenant is `scope.id`.
- * The secret must equal SCOPE_COOKIE_SECRET in playwright.config.ts.
+ * The secret is the SCOPE_COOKIE_SECRET helpers/servers.ts gives each worker's server.
  */
 export function mintScopeCookie(
 	scope: { id: string; slug: string; display_name: string },

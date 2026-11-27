@@ -1,4 +1,3 @@
-import { expect, test } from '@playwright/test';
 import {
 	portBound,
 	spawnBuiltServer,
@@ -6,6 +5,8 @@ import {
 	waitUntilUp as waitUp,
 	type BuiltServer as Run
 } from './helpers/built-server';
+import { e2eServerEnv, expect, test } from './helpers/servers';
+import { mockOrigin } from './helpers/worker-ports';
 
 /**
  * PUBLIC_SITE_URL is substituted unescaped into src/app.html, so a value that is not exactly an origin must STOP the
@@ -18,13 +19,10 @@ test.skip(
 	'no browser is used: one project is enough'
 );
 
-/** The shared e2e environment with one PUBLIC_SITE_URL (helpers/built-server.ts starts and watches the copy). */
+/** The e2e server's environment with one PUBLIC_SITE_URL (helpers/built-server.ts starts and watches the copy). */
 const spawnServer = (value: string): Promise<Run> =>
 	spawnBuiltServer((port) => ({
-		GO_API_URL: 'http://localhost:9999',
-		NODE_ENV: 'test',
-		SCOPE_COOKIE_SECRET: 'e2e-only-scope-cookie-secret-0123456789abcdef',
-		ORIGIN: `http://localhost:${port}`,
+		...e2eServerEnv(`http://localhost:${port}`, mockOrigin()),
 		PUBLIC_SITE_URL: value
 	}));
 
@@ -39,7 +37,7 @@ const MALFORMED = [
 ];
 
 test.describe('PUBLIC_SITE_URL at start-up and in the SSR link-preview tags', () => {
-	test.describe.configure({ mode: 'serial' });
+	// Each case starts (and its afterEach stops) its own copy on a free port: the cases run in any order, in any worker.
 	let run: Run | undefined;
 	test.afterEach(async () => {
 		if (run) await stop(run);

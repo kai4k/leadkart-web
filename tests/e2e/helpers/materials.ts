@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { signInAsTier } from './sign-in';
 import { registerMock } from './mock';
 import { crmLead } from './lead-fixtures';
+import { appOrigin } from './worker-ports';
 
 /**
  * Filtered layers of the page (plan section 5): every element whose computed `backdrop-filter` is not `none`, whatever
@@ -168,9 +169,7 @@ export const LEAD_OWNER_NAMES = {
 };
 
 export async function setPrefs(page: Page, extra: Record<string, string>) {
-	await page
-		.context()
-		.addCookies([{ name: 'lk_ui', value: prefs(extra), url: 'http://localhost:4173' }]);
+	await page.context().addCookies([{ name: 'lk_ui', value: prefs(extra), url: appOrigin() }]);
 }
 
 export async function leads(page: Page, extra: Record<string, string>) {

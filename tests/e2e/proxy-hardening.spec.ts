@@ -4,6 +4,7 @@ import { listMockCalls, registerMock, registerMocks, resetMock } from './helpers
 import { mintScopeCookie } from './helpers/scope-cookie';
 import { fakeCreateUserResponse, fakeTenantDto } from './helpers/fake-jwt';
 import { signInAsTier } from './helpers/sign-in';
+import { appOrigin, mockOrigin } from './helpers/worker-ports';
 
 // Real Go routes (a redirect fixture must still target a route Go has).
 const THING_ID = '00000000-0000-4000-8000-0000000000c1';
@@ -26,7 +27,7 @@ test.describe('proxy redirects', () => {
 			method: 'GET',
 			path: THING,
 			status: 302,
-			headers: { location: `http://localhost:9999${THING_2}` }
+			headers: { location: `${mockOrigin()}${THING_2}` } // the worker's GO_API_URL: same origin
 		});
 
 		const resp = await page.request.get(THING, {
@@ -74,7 +75,7 @@ test.describe('proxy redirects on writes', () => {
 				method: 'POST',
 				path: '/api/v1/roles',
 				status,
-				headers: { location: 'http://localhost:9999/api/v1/users' }
+				headers: { location: `${mockOrigin()}/api/v1/users` }
 			});
 			await registerMock({
 				method: 'POST',
@@ -134,7 +135,7 @@ test.describe('server-side Go calls never follow redirects', () => {
 				method: 'GET',
 				path: `/api/v1/tenants/${tenant.id}`,
 				status: 302,
-				headers: { location: `http://localhost:9999/api/v1/tenants/${OTHER_TENANT}` }
+				headers: { location: `${mockOrigin()}/api/v1/tenants/${OTHER_TENANT}` }
 			},
 			{ method: 'GET', path: `/api/v1/tenants/${OTHER_TENANT}`, status: 200, body: tenant }
 		]);
@@ -148,7 +149,7 @@ test.describe('server-side Go calls never follow redirects', () => {
 					{ id: tenant.id, slug: tenant.slug, display_name: tenant.display_name },
 					600
 				),
-				url: 'http://localhost:4173'
+				url: appOrigin()
 			}
 		]);
 

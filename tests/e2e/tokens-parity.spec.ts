@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './helpers/test';
+import { appOrigin } from './helpers/worker-ports';
 
 // The recorded values are Chromium's serialisations of computed colours (`color(srgb 0.99987 ...)`, `oklch(...)`): Firefox and
 // WebKit print the same colour with different digits, so a string comparison there fails without a real difference.
@@ -46,9 +47,7 @@ const b64url = (s: string) =>
 const withMode = (mode: string) => b64url(JSON.stringify({ v: 2, mode, palette: 'iris' }));
 
 async function setMode(page: Page, mode: string): Promise<void> {
-	await page
-		.context()
-		.addCookies([{ name: 'lk_ui', value: withMode(mode), url: 'http://localhost:4173' }]);
+	await page.context().addCookies([{ name: 'lk_ui', value: withMode(mode), url: appOrigin() }]);
 }
 
 // Chromium's computed values on the Pebble World tokens (re-pinned by hand where a role was deliberately changed,

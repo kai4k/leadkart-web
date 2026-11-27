@@ -3,7 +3,7 @@
  * (`scopeFingerprint` in src/lib/server/scope.ts): HMAC-SHA256 with the server's scope secret over
  * `scope-context:<person id>:<tenant id | none>`. Written out here on purpose: a spec that speaks to
  * the proxy needs a value it can trust independently of the code under test, and this pins the
- * format. The secret is the one playwright.config.ts gives the e2e server.
+ * format. The secret is the one helpers/servers.ts gives each worker's e2e server.
  *
  * It describes the COOKIES' current context (what the proxy compares against), read from the
  * browser context's cookies; a spec that wants "the context a tab showed earlier" calls this

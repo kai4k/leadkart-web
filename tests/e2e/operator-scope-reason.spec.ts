@@ -10,6 +10,7 @@ import {
 } from './helpers/fake-jwt';
 import { E2E_SCOPE_REASON, giveScopeReason, openCompany, pickCompany } from './helpers/enter-scope';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
+import { mockOrigin } from './helpers/worker-ports';
 
 /**
  * ADR 0076 P3: LeadKart staff give a reason before acting inside a company. Go refuses a foreign X-Tenant-Id
@@ -352,7 +353,7 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 	});
 
 	test('the path door is modelled: an operator call into another company without a reason is refused (400)', async () => {
-		const activate = `${process.env.MOCK_BASE ?? 'http://localhost:9999'}/api/v1/tenants/${ACME.id}/activate`;
+		const activate = `${mockOrigin()}/api/v1/tenants/${ACME.id}/activate`;
 		const operatorToken = fakeAccessToken({ is_platform: true });
 		const call = (headers: Record<string, string>) =>
 			fetch(activate, {

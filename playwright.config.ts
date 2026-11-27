@@ -13,15 +13,16 @@ import { defineConfig, devices } from '@playwright/test';
  *      one rendering engine and assume the others render visually
  *      similar (Playwright docs, Vercel Argos-CI, Chromatic all do this).
  *
- * Two backend servers run in parallel:
- *   1. Mock Go API (:9999) — programmatic fixtures via /_mock/* control
- *      plane. The BFF calls this for every server-to-server fetch.
- *   2. SvelteKit adapter-node build (:4173) — the same env as `npm run
- *      preview:e2e`, GO_API_URL pointing at the mock above. The e2e-only
- *      scope secret is rejected by config when NODE_ENV=production.
- *
- * `reuseExistingServer: !process.env.CI` — local dev reuses a running
- * server for fast iteration; CI always starts fresh.
+ * Every WORKER runs its own two backend servers (tests/e2e/helpers/servers.ts, a worker-scoped
+ * auto fixture; no `webServer` here):
+ *   1. Mock Go API (:E2E_MOCK_PORT_BASE + worker index, default 19000+) — programmatic fixtures via
+ *      the /_mock/* control plane. That worker's BFF calls it for every server-to-server fetch.
+ *   2. SvelteKit adapter-node build (:E2E_APP_PORT_BASE + worker index, default 14000+) — the same
+ *      env as `npm run preview:e2e`, GO_API_URL pointing at the worker's mock; `baseURL` is it.
+ * A test's fixtures and recorded calls are therefore its worker's alone, so the suite is fully
+ * parallel (Playwright's pattern for a stateful backend: one isolated backend per worker). Both
+ * servers die with their worker, even one Playwright had to kill (helpers/parent-watchdog.mjs).
+ * `npm run build` first: the servers run build/index.js.
  */
 export default defineConfig({
 	// A local run never writes a baseline (it would be a win32/darwin PNG next to the spec): a missing one fails.
@@ -39,13 +40,15 @@ export default defineConfig({
 			caret: 'hide'
 		}
 	},
-	fullyParallel: false,
+	fullyParallel: true,
 	forbidOnly: Boolean(process.env.CI),
 	retries: process.env.CI ? 1 : 0,
-	workers: 1,
+	// CI keeps its shards (_e2e.yml, _e2e-cross-browser.yml) and runs 2 workers in each, one per runner vCPU;
+	// a local run takes half the logical CPUs (each worker is a browser plus two node servers). `--workers` overrides.
+	workers: process.env.CI ? 2 : '50%',
 	reporter: process.env.CI ? [['html', { open: 'never' }], ['list']] : 'list',
 	use: {
-		baseURL: 'http://localhost:4173',
+		// baseURL is each worker's own BFF, set by the fixture in tests/e2e/helpers/servers.ts
 		trace: 'on-first-retry',
 		screenshot: 'only-on-failure',
 		video: 'retain-on-failure'
@@ -65,18 +68,25 @@ export default defineConfig({
 			name: 'perf',
 			testDir: './tests/e2e',
 			testMatch: /[.]perf[.]spec[.]ts$/,
+			// frame timings under CPU throttling: a second browser on the same CPUs would be in every sample
+			fullyParallel: false,
+			workers: 1,
 			use: { ...devices['Desktop Chrome'] }
 		},
+		// Gecko and WebKit cost about twice Chromium's CPU per worker: at half the cores the axe scans and the heavy pages
+		// ran past their timeout (a 10 s scan took over 30 s), so locally these two take a quarter. CI keeps its 2 per shard.
 		{
 			name: 'firefox',
 			testDir: './tests/e2e',
 			testIgnore: /[.]perf[.]spec[.]ts$/,
+			workers: process.env.CI ? undefined : '25%',
 			use: { ...devices['Desktop Firefox'] }
 		},
 		{
 			name: 'webkit',
 			testDir: './tests/e2e',
 			testIgnore: /[.]perf[.]spec[.]ts$/,
+			workers: process.env.CI ? undefined : '25%',
 			use: { ...devices['Desktop Safari'] }
 		},
 		// ── a11y deep (axe-core on every route, chromium only) ───────
@@ -100,6 +110,10 @@ export default defineConfig({
 		{
 			name: 'visual',
 			testDir: './tests/visual',
+			// pixel baselines of glass blur and font rasterising: one browser at a time, as the baselines were recorded
+			// (they are Linux CI-only, so a parallel run cannot be proven stable locally first)
+			fullyParallel: false,
+			workers: 1,
 			use: {
 				...devices['Desktop Chrome'],
 				// Override the viewport set by devices so each spec can
@@ -109,32 +123,6 @@ export default defineConfig({
 				viewport: { width: 1280, height: 800 },
 				// the `auto` mode shots emulate dark explicitly; everything else starts light
 				colorScheme: 'light'
-			}
-		}
-	],
-	webServer: [
-		{
-			command: 'node tests/e2e/mock-server/server.mjs',
-			port: 9999,
-			reuseExistingServer: !process.env.CI,
-			stdout: 'pipe',
-			stderr: 'pipe',
-			timeout: 10_000
-		},
-		{
-			command: 'node build/index.js',
-			port: 4173,
-			reuseExistingServer: !process.env.CI,
-			stdout: 'pipe',
-			stderr: 'pipe',
-			timeout: 60_000,
-			env: {
-				GO_API_URL: 'http://localhost:9999',
-				NODE_ENV: 'test',
-				SCOPE_COOKIE_SECRET: 'e2e-only-scope-cookie-secret-0123456789abcdef',
-				ORIGIN: 'http://localhost:4173',
-				PUBLIC_SITE_URL: 'http://localhost:4173',
-				PORT: '4173'
 			}
 		}
 	]

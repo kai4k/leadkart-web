@@ -16,7 +16,8 @@
  * Path matching: exact, then longest-prefix-with-trailing-* wildcard.
  * Go's own gate that runs before every handler is modelled where a spec must be able to fail on it: the operator
  * reason on the `/tenants/{tenantId}/...` path door (`pathDoorRefusal`).
- * Per-test isolation: every test calls /_mock/reset in beforeEach.
+ * Isolation: every Playwright worker runs its own copy on its own MOCK_PORT (tests/e2e/helpers/servers.ts), and the
+ * e2e `test` resets it before and after every test (helpers/isolation.ts).
  */
 
 import http from 'node:http';

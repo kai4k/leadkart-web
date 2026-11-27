@@ -1,19 +1,21 @@
 /**
  * Mock-server control plane client.
  *
- * Tests push fixtures into the Go-side mock (port 9999) via these helpers
- * before navigating. The BFF then hits the mock for every server-to-server
- * call, so what reaches the browser is identical to a real backend response.
+ * Tests push fixtures into the Go-side mock via these helpers before navigating. The mock is the
+ * CURRENT WORKER's own (helpers/servers.ts starts one per worker; worker-ports.ts says where), and
+ * that worker's BFF hits it for every server-to-server call, so what reaches the browser is identical
+ * to a real backend response and no other worker's test can see or wipe these fixtures.
  *
  * Every fixture is validated against Go's generated contract at registration
  * (see ./contract.ts): a fixture Go could not send throws here.
  *
- * Always call `resetMock()` in beforeEach to clear state from prior tests.
+ * The e2e `test` (helpers/test.ts) resets the mock before and after every test.
  */
 
 import { assertFixtures } from './contract.ts';
+import { mockOrigin } from './worker-ports.ts';
 
-const MOCK_BASE = process.env.MOCK_BASE ?? 'http://localhost:9999';
+const MOCK_BASE = mockOrigin();
 
 export interface MockFixture {
 	method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

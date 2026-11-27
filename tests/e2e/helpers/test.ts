@@ -9,8 +9,9 @@
  * A spec that deliberately lets calls go unanswered opts out for the whole file or a describe block:
  *   test.use({ allowUnregistered: true });   // say why next to it
  */
-import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { withFreshMock } from './isolation.ts';
+import { expect, test as base } from './servers.ts';
 import { listMockCalls, listUnregisteredCalls } from './mock.ts';
 import { currentFingerprint } from './scope-fingerprint.ts';
 
@@ -104,34 +105,17 @@ function waitsForHydration(page: Page): void {
 	}) as Page['goto'];
 }
 
-export const test = base.extend<
-	{
-		allowUnregistered: boolean;
-		waitForHydration: boolean;
-		hydrationAwareGoto: void;
-		specFetch: void;
-		noUnregisteredCalls: void;
-		freshMock: void;
-		noHoverPreload: void;
-	},
-	{ singleWorker: void }
->({
-	// The suite shares ONE mock Go API (:9999) and ONE BFF (:4173): every test resets and fills the mock's global
-	// fixtures and call list. A second worker would wipe the first one's fixtures mid-test and fail it for calls it never
-	// made, so a second worker is refused with this message, not left to show up as ~80 confusing flakes. CI runs
-	// `workers: 1` per shard (each shard has its own servers).
-	singleWorker: [
-		// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture dependencies from the first parameter
-		async ({}, use, workerInfo) => {
-			if (workerInfo.parallelIndex > 0) {
-				throw new Error(
-					'The e2e suite shares one mock Go API (:9999) and one BFF (:4173), so it needs `workers: 1`; run it with --workers=1 and shard it (--shard=n/m) to go faster.'
-				);
-			}
-			await use();
-		},
-		{ scope: 'worker', auto: true }
-	],
+// Each worker has its own mock Go API and BFF (`base` from servers.ts), so the fixtures and call list a test
+// resets and fills are its worker's alone: the suite runs fully parallel.
+export const test = base.extend<{
+	allowUnregistered: boolean;
+	waitForHydration: boolean;
+	hydrationAwareGoto: void;
+	specFetch: void;
+	noUnregisteredCalls: void;
+	freshMock: void;
+	noHoverPreload: void;
+}>({
 	allowUnregistered: [false, { option: true }],
 	waitForHydration: [true, { option: true }],
 	hydrationAwareGoto: [

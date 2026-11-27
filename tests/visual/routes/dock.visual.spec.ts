@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../../e2e/helpers/servers';
 import { signInForVisual } from '../fixtures/auth';
 import { SNAPSHOT_OPTIONS, setPreferencesCookie, stabilise } from '../fixtures/stability';
 import type { Preferences } from '../../../src/lib/features/preferences/schema';

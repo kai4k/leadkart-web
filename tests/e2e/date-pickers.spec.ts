@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { devices, expect, test, type Page } from '@playwright/test';
+import { devices, type Page } from '@playwright/test';
+import { expect, test } from './helpers/servers';
 import { milk, paint, setPrefs } from './helpers/materials';
 
 /**

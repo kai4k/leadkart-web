@@ -1,5 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { test, expect } from '../e2e/helpers/servers';
+import { appOrigin } from '../e2e/helpers/worker-ports';
 import { signInAsTier, type SignInOpts } from '../e2e/helpers/sign-in';
 import { resetMock, registerMocks } from '../e2e/helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';
@@ -183,7 +185,7 @@ for (const scheme of SCHEMES) {
 				{
 					name: 'lk_ui',
 					value: uiCookie(scheme.mode, scheme.palette, scheme.transparency, scheme.dock),
-					url: 'http://localhost:4173'
+					url: appOrigin()
 				}
 			]);
 		});
