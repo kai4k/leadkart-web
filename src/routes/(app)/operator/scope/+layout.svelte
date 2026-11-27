@@ -28,7 +28,9 @@
 	);
 </script>
 
-<div class="stack stack-relaxed">
+<!-- the gaps follow the block size (fit token): the headers carry their own bottom margin, and the app sheet under
+	 them gets the room left (data-app-fit) -->
+<div class="stack [--stack-gap:var(--space-fit-sm)]">
 	<PageHeader title={tenant.display_name} isolated {crumbs}>
 		{#snippet meta()}
 			{#if isPlatformTenant(tenant)}

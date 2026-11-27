@@ -1,7 +1,7 @@
 <script lang="ts" generics="T">
 	/**
-	 * ListPane: the list pane of an app's AppFrame. A sticky header (the app's pebble, the heading, the app's one
-	 * create action), the filters under it, then the keyset-paged rows with the states every list has: loading,
+	 * ListPane: the list pane of an app's AppFrame. A header that stays put (the app's pebble, the heading, the app's
+	 * one create action), the filters under it, then the keyset-paged rows, scrolling in a region of their own with the states every list has: loading,
 	 * failed (typed message, retry), empty, and the load-more footer (`PagedList`). The caller renders a row (a
 	 * `ListRow`); the pane never knows what a row is. Every app built on `AppFrame` has its list here.
 	 */
@@ -32,8 +32,10 @@
 	let { list, row, rowKey, app, title, noun, empty, action, toolbar, testId }: Props = $props();
 </script>
 
-<section aria-label={title} class="flex min-h-full flex-col" data-testid={testId}>
-	<header class="bg-card border-border sticky top-0 z-10 flex flex-col gap-2 border-b p-3">
+<!-- The header stays above the rows and the rows scroll in a region of their own: a sticky header inside the scroller
+	 covered the row that scrolled under it (a focused or clicked row landed beneath it; WCAG 2.4.11). -->
+<section aria-label={title} class="flex h-full min-h-0 flex-col" data-testid={testId}>
+	<header class="bg-card border-border flex shrink-0 flex-col gap-2 border-b p-3">
 		<div class="flex items-center gap-2">
 			<AppPebble {app} icon={APP_ICONS[app]} size="xs" />
 			<h2 class="h6 min-w-0 flex-1 truncate">{title}</h2>
@@ -42,5 +44,7 @@
 		{#if toolbar}{@render toolbar()}{/if}
 	</header>
 
-	<PagedList {list} {noun} {empty} {row} {rowKey} inset skeletons={4} />
+	<div data-part="rows" class="min-h-0 flex-1 overflow-y-auto">
+		<PagedList {list} {noun} {empty} {row} {rowKey} inset skeletons={4} />
+	</div>
 </section>
