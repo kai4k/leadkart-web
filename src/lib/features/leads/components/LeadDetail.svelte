@@ -141,6 +141,7 @@
 
 <QueryState query={detail} noun="lead" notFound="This lead is no longer available to you.">
 	{#snippet children(lead)}
+		{@const stones = stageStones(lead.stage)}
 		<div class="flex min-h-full flex-col" data-testid="lead-detail">
 			<div class="flex flex-1 flex-col gap-4 p-4">
 				<header class="flex items-start gap-3">
@@ -163,13 +164,13 @@
 					ariaLabel="Lead stage"
 					onselect={canManage && !isTerminal(lead.stage) ? (key) => pick(lead, key) : undefined}
 				>
-					{#each stageStones(lead.stage) as stone, i (stone.key)}
+					{#each stones as stone, i (stone.key)}
 						<Stepper.Step
 							index={i + 1}
 							label={stone.label}
 							state={stone.state}
 							stepKey={stone.key}
-							last={i === stageStones(lead.stage).length - 1}
+							last={i === stones.length - 1}
 						/>
 					{/each}
 				</Stepper.Root>

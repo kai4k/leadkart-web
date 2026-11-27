@@ -6,6 +6,7 @@ import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
 import { relativeTime } from '#lib/utils/format.ts';
+import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 import {
 	leadStageSchema,
@@ -46,30 +47,18 @@ const STAGE_VARIANT: Record<LeadStage, BadgeVariant> = {
 export const stageVariant = (stage: LeadStage): BadgeVariant => STAGE_VARIANT[stage];
 
 /** The journey, in order: the stages a lead moves between by hand, then the win. */
-const JOURNEY = ['new', 'contacted', 'interested', 'negotiation', 'converted'] as const;
+const JOURNEY: readonly LeadStage[] = [
+	'new',
+	'contacted',
+	'interested',
+	'negotiation',
+	'converted'
+];
 const OPEN_STAGES = ['new', 'contacted', 'interested', 'negotiation'] as const;
 
-export interface Stone {
-	key: LeadStage;
-	label: string;
-	state: 'pending' | 'current' | 'complete' | 'error';
-}
-
 /** The stones of the stage stepper. A lost lead shows every stone pending and one more, Lost, in error. */
-export function stageStones(stage: LeadStage): Stone[] {
-	if (stage === 'lost') {
-		return [
-			...JOURNEY.map((key) => ({ key, label: STAGE_LABEL[key], state: 'pending' as const })),
-			{ key: 'lost', label: STAGE_LABEL.lost, state: 'error' }
-		];
-	}
-	const at = JOURNEY.indexOf(stage);
-	return JOURNEY.map((key, i) => ({
-		key,
-		label: STAGE_LABEL[key],
-		state: stage === 'converted' || i < at ? 'complete' : i === at ? 'current' : 'pending'
-	}));
-}
+export const stageStones = (stage: LeadStage): Stone<LeadStage>[] =>
+	journeyStones(JOURNEY, stage, (s) => STAGE_LABEL[s], 'lost');
 
 /** The open stages a lead may be moved to by hand. Converted and lost are terminal: they have routes of their own. */
 export function stageTargets(stage: LeadStage): Array<(typeof OPEN_STAGES)[number]> {

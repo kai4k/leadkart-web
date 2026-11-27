@@ -4,6 +4,7 @@
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
+import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 import {
 	orderStateSchema,
@@ -132,35 +133,9 @@ const JOURNEY: ReadonlyArray<OrderState> = [
 	'complete'
 ];
 
-export interface Stone {
-	key: OrderState;
-	label: string;
-	state: 'pending' | 'current' | 'complete' | 'error';
-}
-
 /** The stones of the order stepper. A cancelled order shows its journey pending and a Cancelled stone in error. */
-export function orderStones(state: OrderState): Stone[] {
-	if (state === 'cancelled' || state === 'quotation_draft') {
-		return [
-			...JOURNEY.map((key) => ({ key, label: ORDER_STATE_LABEL[key], state: 'pending' as const })),
-			...(state === 'cancelled'
-				? [
-						{
-							key: 'cancelled' as const,
-							label: ORDER_STATE_LABEL.cancelled,
-							state: 'error' as const
-						}
-					]
-				: [])
-		];
-	}
-	const at = JOURNEY.indexOf(state);
-	return JOURNEY.map((key, i) => ({
-		key,
-		label: ORDER_STATE_LABEL[key],
-		state: state === 'complete' || i < at ? 'complete' : i === at ? 'current' : 'pending'
-	}));
-}
+export const orderStones = (state: OrderState): Stone<OrderState>[] =>
+	journeyStones(JOURNEY, state, (s) => ORDER_STATE_LABEL[s], 'cancelled');
 
 export type OrderActionKey = 'token' | 'confirm' | 'pack' | 'invoice' | 'complete';
 
