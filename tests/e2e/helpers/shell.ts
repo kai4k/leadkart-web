@@ -80,10 +80,12 @@ export const tabbarOf = (page: Page) => page.locator('[data-shell="tabbar"]');
 /**
  * The whole painted box of the focus ring of the first or last focusable control inside the screen: the control's
  * box grown by the larger of 6 px and its ring (box-shadow spread + offset, or outline width + offset). Focuses it
- * first (the screen scrolls it into view with its scroll padding) and measures after the scroll.
+ * first (the screen scrolls it into view with its scroll padding) and measures after the scroll: WebKit reveals a
+ * focused control at its next rendering update, not inside `focus()` as Chromium and Firefox do, so the box is read
+ * two frames later (a rect read in the same task is the one before the reveal: 10 px above the clip at 200% zoom).
  */
 export async function ringBox(page: Page, which: 'first' | 'last') {
-	return screenOf(page).evaluate((screen, w) => {
+	return screenOf(page).evaluate(async (screen, w) => {
 		const sel =
 			'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])';
 		const all = [...screen.querySelectorAll<HTMLElement>(sel)].filter((e) => {
@@ -94,6 +96,7 @@ export async function ringBox(page: Page, which: 'first' | 'last') {
 		const el = w === 'first' ? all[0]! : all[all.length - 1]!;
 		if (w === 'last') screen.scrollTop = screen.scrollHeight;
 		el.focus({ preventScroll: false });
+		await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
 		const cs = getComputedStyle(el);
 		const outline =
 			cs.outlineStyle === 'none'

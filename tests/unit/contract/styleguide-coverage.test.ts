@@ -10,7 +10,10 @@ const catalogue = globSync('src/routes/(dev)/styleguide/**/*.svelte')
 	.join('\n');
 
 describe('the styleguide draws the shared pieces of the page rebuild', () => {
-	it.each(['ListPane', 'HandoverDialog', 'TransferResult', 'SettingsFrame'])('%s', (name) => {
-		expect(catalogue).toMatch(new RegExp(`<${name}\\b`));
-	});
+	it.each(['ListPane', 'HandoverDialog', 'TransferResult', 'SettingsFrame', 'SectionFrame'])(
+		'%s',
+		(name) => {
+			expect(catalogue).toMatch(new RegExp(`<${name}\\b`));
+		}
+	);
 });

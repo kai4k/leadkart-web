@@ -4,6 +4,10 @@
 	 * The text comes from the COMMITTED page data (`page.data.tenantContext`, set by the (app) layout
 	 * load from the signed scope cookie): never from a store a preload could change. Exit is the
 	 * existing flow (`exitScopeMutation`: cookie, cache, layout reload, navigate to the tenants list).
+	 *
+	 * In the company scope tree (its layout load sets `tenantContextTitle`) the banner is also the page's one
+	 * compact header: the company's name is the `<h1>`, inside the same sentence, and the tree's sheet starts right
+	 * under it. A load that failed leaves the flag out, so an error page above the tree keeps its own `<h1>`.
 	 */
 	import { _ } from 'svelte-i18n';
 	import { page } from '$app/state';
@@ -15,10 +19,14 @@
 	import ContextBanner from './ContextBanner.svelte';
 	import EntityName from './EntityName.svelte';
 
-	const context = $derived(
-		(page.data as { tenantContext?: { displayName: string; isPlatform: boolean } | null })
-			.tenantContext ?? null
-	);
+	type BannerData = {
+		tenantContext?: { displayName: string; isPlatform: boolean } | null;
+		/** the page is the company scope tree: the banner is its header and the company's name its `<h1>` */
+		tenantContextTitle?: boolean;
+	};
+	const data = $derived(page.data as BannerData);
+	const context = $derived(data.tenantContext ?? null);
+	const heading = $derived(data.tenantContextTitle === true);
 	const exit = exitScopeMutation();
 	// a reset can start between the last render and this click (`resetPending` is not reactive)
 	function exitNow(): void {
@@ -29,9 +37,10 @@
 
 {#if context}
 	<ContextBanner tone="warning" icon={Building2} label={$_('shell.tenantContext.region')}>
-		<span class="font-medium">
-			<EntityName messageKey="shell.tenantContext.actingIn" name={context.displayName} />
-		</span>
+		<!-- a div (shown inline): it may hold the page's <h1>, which a span may not -->
+		<div class="inline font-medium">
+			<EntityName messageKey="shell.tenantContext.actingIn" name={context.displayName} {heading} />
+		</div>
 		{#if context.isPlatform}
 			<Badge variant="brand" size="sm" class="ms-2">{$_('shell.tenantContext.platform')}</Badge>
 		{/if}

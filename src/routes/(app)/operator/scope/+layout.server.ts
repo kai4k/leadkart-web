@@ -37,5 +37,7 @@ export const load: LayoutServerLoad = async ({ cookies, parent }) => {
 		clearOperatorScope(cookies);
 		throw redirect(303, '/operator/tenants');
 	}
-	return { tenant: loaded.tenant };
+	// The tree's header is the tenant-context banner: the company's name becomes the page's <h1> there, and the
+	// sheet starts right under it (one compact header, the screen-fit rhythm at 1280 x 585).
+	return { tenant: loaded.tenant, tenantContextTitle: true as const };
 };

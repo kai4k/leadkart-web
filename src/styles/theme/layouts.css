@@ -19,6 +19,9 @@
 		linear-gradient(180deg, var(--wall-1), var(--wall-2));
 
 	--shell-footer-height: 3.5rem;
+	/* a context banner's one row (its small control and its padding): the least it takes, and what a page headed
+	   by it gives back from the sheet's floor (`--app-fit-min-block`, below) */
+	--shell-banner-block: 3.25rem;
 
 	/* the tallest a DataTable grows before it scrolls inside itself (its header stays pinned) */
 	--data-table-max-height: 70vh;
@@ -365,13 +368,20 @@
 	flex-direction: column;
 	min-block-size: var(--app-fit-min-block);
 }
+/* A page whose header is its context banner (the company scope tree: the company's name is the banner's <h1>)
+   has that header outside main, above it; a page's header is otherwise inside main and inside the floor. So the
+   floor gives the banner's row back: header + sheet keep the room every one-sheet page has (1280 x 585 fits).
+   Other pages under a banner keep the floor whole. */
+[data-shell='banners']:has([data-shell='banner'] h1) ~ #main-content:has([data-app-fit]) {
+	min-block-size: calc(var(--app-fit-min-block) - var(--shell-banner-block));
+}
 #main-content:has([data-app-fit]) > div {
 	display: flex;
 	flex: 1 1 0;
 	flex-direction: column;
 	min-block-size: 0;
 }
-/* A layout between the page container and the sheet (a company scope's header and section nav above the Team app)
+/* A layout between the page container and the sheet (a wrapper of its own around the page's app)
    hands the room down the same way, at any depth: without it the sheet's host had no height of its own, the frame
    collapsed to its border and every control in it was clipped out of reach (HP-15). */
 #main-content:has([data-app-fit]) > div div:has([data-app-fit]) {

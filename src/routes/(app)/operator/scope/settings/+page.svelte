@@ -7,6 +7,7 @@
 		SuspendDialog,
 		type TenantDto
 	} from '#lib/features/operator/tenants/index.ts';
+	import ScopeSection from '../ScopeSection.svelte';
 	import type { LayoutData } from '../$types';
 
 	let { data }: { data: LayoutData } = $props();
@@ -18,14 +19,16 @@
 
 <svelte:head><title>Settings · {plainTitle(tenant.display_name)} · LeadKart</title></svelte:head>
 
-<div class="stack stack-relaxed">
-	<TenantActionPanel {tenant} onSuspend={suspendDialog.show} />
-	<!-- the company's business rules: the same panel the company's own Settings shows, read only inside it -->
-	<section class="stack" aria-labelledby="business-rules-title">
-		<h2 id="business-rules-title" class="h5">Business rules</h2>
-		<CompanySettingsPanel />
-	</section>
-</div>
+<ScopeSection>
+	<div class="stack stack-relaxed">
+		<TenantActionPanel {tenant} onSuspend={suspendDialog.show} />
+		<!-- the company's business rules: the same panel the company's own Settings shows, read only inside it -->
+		<section class="stack" aria-labelledby="business-rules-title">
+			<h2 id="business-rules-title" class="h5">Business rules</h2>
+			<CompanySettingsPanel />
+		</section>
+	</div>
+</ScopeSection>
 
 <SuspendDialog
 	bind:open={suspendDialog.open}

@@ -3,7 +3,7 @@
  * the one create action for a caller who may create, and the role open beside the list.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { createRawSnippet, flushSync, mount, unmount, type Snippet } from 'svelte';
 
 const h = vi.hoisted(() => ({
 	items: [] as unknown[],
@@ -82,7 +82,7 @@ let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 let search = createListSearch();
 
-function open(props: { id?: string } = {}, query = '') {
+function open(props: { id?: string; nav?: Snippet; scope?: 'own' | 'operator' } = {}, query = '') {
 	if (component) unmount(component);
 	nav.page.url = new URL(`http://localhost/settings/roles${query}`);
 	nav.page.state = {};
@@ -155,6 +155,32 @@ describe('RolesApp', () => {
 		h.held = [...ACTION.roleCreate];
 		open();
 		expect(document.body.textContent).toContain('Create role');
+	});
+
+	it('on its own page it heads the page: "Roles" is the page header, and the frame has no nav pane', () => {
+		open();
+		expect(document.querySelector('[data-page-heading]')?.textContent).toContain('Roles');
+		expect(document.querySelector('[data-region="nav"]')).toBeNull();
+	});
+
+	it('as one section of an area (the company scope tree), the area nav is the frame nav pane and no page header repeats the list title', () => {
+		open({
+			scope: 'operator',
+			nav: createRawSnippet(() => ({
+				render: () => '<nav aria-label="Tenant sections"><a href="/x">Profile</a></nav>'
+			}))
+		});
+		expect(document.querySelector('[data-region="nav"] nav')?.getAttribute('aria-label')).toBe(
+			'Tenant sections'
+		);
+		expect(document.querySelector('[data-page-heading]')).toBeNull();
+		expect(document.querySelector('h1')).toBeNull();
+		// the list pane still names the section, once
+		const roles = [...document.querySelectorAll('h2')].filter(
+			(h) => h.textContent?.trim() === 'Roles'
+		);
+		expect(roles).toHaveLength(1);
+		expect(roles[0]!.closest('[data-region="list"]')).not.toBeNull();
 	});
 
 	it('marks the open role', () => {

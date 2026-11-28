@@ -3,8 +3,9 @@
 	 * The layout-pattern fixture: the real AppFrame, SectionNav, ListRow, ActionFooter, WidgetGrid and widget
 	 * cards in a box of a chosen width, where the container-query step-downs are measured without a session.
 	 *
-	 *   ?section=frame|widgets|list|settings   which pattern (default frame): the list pane (`?state=ready|pending|
-	 *                            error|empty`) and the settings frame (its own page header, the sections, the pane)
+	 *   ?section=frame|widgets|list|settings|sections   which pattern (default frame): the list pane
+	 *                            (`?state=ready|pending|error|empty`), the settings frame (its own page header, the
+	 *                            sections, the pane) and the section frame alone (the sheet, no header)
 	 *   ?width=<px>              the box's own width (default: the page's); the steps follow the BOX, not the viewport
 	 *   ?detail=open             one-pane mode starts with the record open (the sheet)
 	 *   ?views=<n>               how many section-nav items (3 to 6; more than 4 collapse to a popover when narrow)
@@ -18,6 +19,7 @@
 	import * as Card from '#lib/components/ui/card/index.ts';
 	import type { InfiniteList, InfiniteListState } from '#lib/hooks/index.ts';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
+	import SectionFrame from '#lib/layouts/SectionFrame.svelte';
 	import SettingsFrame from '#lib/layouts/SettingsFrame.svelte';
 
 	const width = $derived(Number(page.url.searchParams.get('width')) || undefined);
@@ -94,6 +96,16 @@
 			>
 				<p>The open section's form.</p>
 			</SettingsFrame>
+		{:else if section === 'sections'}
+			<!-- the sheet alone, no page header of its own (the company scope tree: the banner heads that page) -->
+			<div class="h-[28rem]">
+				<SectionFrame>
+					{#snippet nav()}
+						<SectionNav items={settingsSections} label="Tenant sections" />
+					{/snippet}
+					<p>The open section.</p>
+				</SectionFrame>
+			</div>
 		{:else if section === 'list'}
 			<div class="h-[28rem]">
 				<ListPane

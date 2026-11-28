@@ -3,7 +3,7 @@
  * loaded rows, the filters that live in the URL, and what opens beside the list.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { createRawSnippet, flushSync, mount, unmount, type Snippet } from 'svelte';
 
 const h = vi.hoisted(() => ({
 	items: [] as unknown[],
@@ -98,14 +98,14 @@ let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 let search = createListSearch();
 
-function open(_props: Record<string, never> = {}, query = '') {
+function open(props: { nav?: Snippet; scope?: 'own' | 'operator' } = {}, query = '') {
 	if (component) unmount(component);
 	nav.page.url = new URL(`http://localhost/settings/users${query}`);
 	nav.page.state = {};
 	nav.history?.restore();
 	nav.history = createFakeHistory(nav.page);
 	search = createListSearch();
-	component = mount(TeamApp, { target, props: { search } });
+	component = mount(TeamApp, { target, props: { search, ...props } });
 	flushSync();
 }
 
@@ -237,6 +237,32 @@ describe('TeamApp', () => {
 		nav.history.forward();
 		flushSync();
 		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Kiran Rao');
+	});
+
+	it('on its own page it heads the page: "Team" is the page header, and the frame has no nav pane', () => {
+		open();
+		expect(document.querySelector('[data-page-heading]')?.textContent).toContain('Team');
+		expect(document.querySelector('[data-region="nav"]')).toBeNull();
+	});
+
+	it('as one section of an area (the company scope tree), the area nav is the frame nav pane and no page header repeats the list title', () => {
+		open({
+			scope: 'operator',
+			nav: createRawSnippet(() => ({
+				render: () => '<nav aria-label="Tenant sections"><a href="/x">Profile</a></nav>'
+			}))
+		});
+		expect(document.querySelector('[data-region="nav"] nav')?.getAttribute('aria-label')).toBe(
+			'Tenant sections'
+		);
+		expect(document.querySelector('[data-page-heading]')).toBeNull();
+		expect(document.querySelector('h1')).toBeNull();
+		// the list pane still names the section, once
+		const team = [...document.querySelectorAll('h2')].filter(
+			(h) => h.textContent?.trim() === 'Team'
+		);
+		expect(team).toHaveLength(1);
+		expect(team[0]!.closest('[data-region="list"]')).not.toBeNull();
 	});
 
 	it('changing a filter keeps the open member open', () => {
