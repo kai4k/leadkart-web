@@ -32,80 +32,121 @@ export const WEB_CARDS: ReadonlySet<WebCardKey> = new Set<WebCardKey>(['my_remin
 /** Any card a Home can draw: one of Go's widgets, or one the web reads itself. */
 export type CardKey = WidgetKey | WebCardKey;
 
-/** A card on the grid: what it shows, how many of the 12 columns and how many rows it takes. */
+/** A card on the board: what it shows and which app's pebble heads it. */
 export interface WidgetSlot {
 	readonly key: CardKey;
-	readonly span: number;
-	/** Rows it spans on the 12 columns (1 when absent); narrower grids stack every card one row tall. */
-	readonly rows?: number;
 	/** The app whose pebble heads the card. */
 	readonly app: AppKey;
+	/** One of the cards the first screen shows whole (`HomeBoard.first`; the card says so as `data-first-screen`). */
+	readonly firstScreen?: boolean;
 }
 
-const slot = (key: CardKey, app: AppKey, span: number, rows?: number): WidgetSlot =>
-	rows === undefined ? { key, app, span } : { key, app, span, rows };
+/**
+ * A Home is a dashboard (owner ruling 2026-11-28, the Salesforce / HubSpot pattern): the world, then LANES of cards
+ * at their natural height (a card never clips or scrolls inside). On the 12 columns the world takes the top left
+ * half, lanes 0 and 1 run down beside it, lanes 2 and 3 run under it; with no world (or "Widgets only") the four
+ * lanes stand side by side. Narrower, the lanes become columns of the 6-column grid, then one column, in this
+ * order. A shorter screen scrolls the page.
+ */
+export interface HomeBoard {
+	/** The world card, if the Home has one. */
+	readonly world?: WidgetSlot;
+	/** Up to four lanes, the most important first; within a lane, top to bottom. */
+	readonly lanes: ReadonlyArray<readonly WidgetSlot[]>;
+	/**
+	 * The cards the first screen shows whole at every FIT_SCREENS size: the world and the role's most important
+	 * cards (each on top of its lane). The e2e fit test pins them; the rest follow below.
+	 */
+	readonly first: readonly CardKey[];
+}
+
+const slot = (key: CardKey, app: AppKey): WidgetSlot => ({ key, app });
 
 /**
- * Each Home's cards in reading order. The grid places them densely on 12 columns and its rows share the screen's
- * height (Screen fit, owner rule: no document scroll from 1280 x 585 up, nothing hidden), so the layout is chosen
- * for its ROW COUNT: every row a Home adds makes each of its cards shorter. A unit test packs each Home as the grid
- * does and pins whole rows with no hole, in both views, and the row counts below.
- *
- * The reference let the campus fill the first screen and the cards scroll under it; with no scroll, the campus
- * takes half the width and two rows, and the cards stand beside and under it at three columns each (the width a
- * meter, a list row and its chip need). Today keeps its two rows beside the campus where it has six lines.
- * - owner (3 rows): campus 6 x 2, Today 3 x 2, payments and approvals stacked beside them, then best sellers, the
- *   team, the month's orders and the activity under the campus. Widgets only: 2 rows (Today 3 x 2 and six cards).
- *   The reference's "sales against target" has no Go data (no targets), so it is not drawn.
- * - office (2 rows): campus 6 x 2, then Today, packing, stock alerts and the road two by two. Widgets only: 1 row.
- * - rep (1 row): next visit, follow-ups, my reminders, my orders. The reference's route (8) and target cards have no
- *   Go data (no geo, no targets); the rep has no Today in the reference, so Go's `today` is not drawn: the rep's
- *   today list is "my reminders".
- * - accounts (2 rows): 4 + 4 + 4, then 6 + 6, as the reference.
+ * Each Home, by importance (the reference's cards, ordered for the role's job; at 1920 x 945 every card of every
+ * role fits with no scroll, pinned by the e2e fit test):
+ * - owner: Today and the money (payments due, approvals) beside the campus; under it the month's orders, best
+ *   sellers, the team and the activity. The reference's "sales against target" has no Go data (no targets).
+ * - office (the dispatch desk): Today and the road beside the control room; packing and stock alerts under it.
+ * - rep: the next visit (the route's next stop: Go has no route geometry) and the reminders first, then the
+ *   follow-ups and the orders. The rep has no Today in the reference: their today list is "my reminders".
+ * - accounts: what is owed (payments due by age, the overdue customers), then today and collections, then the
+ *   invoices to raise.
  */
-export const HOME_LAYOUT: Record<HomeKind, readonly WidgetSlot[]> = {
-	owner: [
-		slot('campus', 'home', 6, 2),
-		slot('today', 'home', 3, 2),
-		slot('payments_age', 'payments', 3),
-		slot('approvals', 'team', 3),
-		slot('top_products', 'stock', 3),
-		slot('team_performance', 'team', 3),
-		slot('orders_month', 'orders', 3),
-		slot('recent_activity', 'home', 3)
-	],
-	office: [
-		slot('campus', 'home', 6, 2),
-		slot('today', 'home', 3),
-		slot('packing_progress', 'stock', 3),
-		slot('stock_alerts', 'stock', 3),
-		slot('on_the_road', 'dispatch', 3)
-	],
-	rep: [
-		slot('next_visit', 'leads', 3),
-		slot('follow_ups', 'leads', 3),
-		slot('my_reminders', 'leads', 3),
-		slot('my_orders', 'orders', 3)
-	],
-	accounts: [
-		slot('payments_age', 'payments', 4),
-		slot('collections', 'payments', 4),
-		slot('today', 'home', 4),
-		slot('invoices_to_raise', 'orders', 6),
-		slot('payment_reminders', 'payments', 6)
-	]
+export const HOME_BOARDS: Record<HomeKind, HomeBoard> = {
+	owner: {
+		world: slot('campus', 'home'),
+		lanes: [
+			[slot('today', 'home'), slot('orders_month', 'orders')],
+			[
+				slot('payments_age', 'payments'),
+				slot('approvals', 'team'),
+				slot('recent_activity', 'home')
+			],
+			[slot('top_products', 'stock')],
+			[slot('team_performance', 'team')]
+		],
+		first: ['campus', 'today', 'payments_age']
+	},
+	office: {
+		world: slot('campus', 'home'),
+		lanes: [
+			[slot('today', 'home')],
+			[slot('on_the_road', 'dispatch')],
+			[slot('packing_progress', 'stock')],
+			[slot('stock_alerts', 'stock')]
+		],
+		first: ['campus', 'today', 'on_the_road']
+	},
+	rep: {
+		lanes: [
+			[slot('next_visit', 'leads')],
+			[slot('my_reminders', 'leads')],
+			[slot('follow_ups', 'leads')],
+			[slot('my_orders', 'orders')]
+		],
+		first: ['next_visit', 'my_reminders', 'follow_ups', 'my_orders']
+	},
+	accounts: {
+		lanes: [
+			[slot('payments_age', 'payments')],
+			[slot('payment_reminders', 'payments')],
+			[slot('today', 'home'), slot('collections', 'payments')],
+			[slot('invoices_to_raise', 'orders')]
+		],
+		first: ['payments_age', 'payment_reminders', 'today', 'invoices_to_raise']
+	}
 };
 
 const isWebCard = (key: CardKey): key is WebCardKey => WEB_CARDS.has(key as WebCardKey);
 
+/** The board as drawn: the world only in the world view, and only the cards that are there. */
+export interface VisibleBoard {
+	readonly world?: WidgetSlot;
+	readonly lanes: ReadonlyArray<readonly WidgetSlot[]>;
+}
+
 /**
- * The cards to draw, in order: those Go sent, and the web's own. Go gates every widget by the caller's permissions
- * and leaves out what the caller may not see, so the web keeps no second copy of those gates (it would drift): an
- * absent key is not drawn, and nothing is rendered locked. A web card's own read answers for its gate (the rep Home
- * is the Home of a lead reader, `homeVariantOf`).
+ * The cards to draw: those Go sent, and the web's own, on the Home's board. Go gates every widget by the caller's
+ * permissions and leaves out what the caller may not see, so the web keeps no second copy of those gates (it would
+ * drift): an absent key is not drawn, and nothing is rendered locked. A web card's own read answers for its gate
+ * (the rep Home is the Home of a lead reader, `homeVariantOf`). A lane left empty keeps its place.
  */
-export function visibleSlots(kind: HomeKind, widgets: HomeWidgets): WidgetSlot[] {
-	return HOME_LAYOUT[kind].filter((s) => isWebCard(s.key) || widgets[s.key] !== undefined);
+export function visibleBoard(kind: HomeKind, widgets: HomeWidgets, withWorld = true): VisibleBoard {
+	const board = HOME_BOARDS[kind];
+	const shown = (s: WidgetSlot) => isWebCard(s.key) || widgets[s.key] !== undefined;
+	const mark = (s: WidgetSlot): WidgetSlot =>
+		board.first.includes(s.key) ? { ...s, firstScreen: true } : s;
+	const world = withWorld && board.world && shown(board.world) ? mark(board.world) : undefined;
+	return {
+		...(world ? { world } : {}),
+		lanes: board.lanes.map((lane) => lane.filter(shown).map(mark))
+	};
+}
+
+/** Every card of a board in reading order: the world, then lane by lane. */
+export function boardCards(board: VisibleBoard): WidgetSlot[] {
+	return [...(board.world ? [board.world] : []), ...board.lanes.flat()];
 }
 
 /** What Go sent for a card: its widget, or nothing for a card the web reads itself. */
@@ -113,13 +154,10 @@ export function cardData(widgets: HomeWidgets, key: CardKey): HomeWidgets[Widget
 	return isWebCard(key) ? undefined : widgets[key];
 }
 
-/** The world cards: the "world" view shows them with the widgets, the "widgets" view leaves them out. */
-export const WORLD_KEYS: ReadonlySet<CardKey> = new Set<CardKey>(['campus']);
-
 /**
- * Only a Home whose layout has a world card offers the choice between the world and the widgets; for the others
- * both views would be the same cards. Read from the layout, so the two cannot drift apart.
+ * Only a Home whose board has a world offers the choice between the world and the widgets; for the others both
+ * views would be the same cards. Read from the board, so the two cannot drift apart.
  */
 export function hasWorld(kind: HomeKind): boolean {
-	return HOME_LAYOUT[kind].some((s) => WORLD_KEYS.has(s.key));
+	return HOME_BOARDS[kind].world !== undefined;
 }

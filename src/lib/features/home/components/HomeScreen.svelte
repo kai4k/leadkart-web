@@ -10,7 +10,6 @@
 	 */
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
-	import WidgetGrid from '#lib/components/data/WidgetGrid.svelte';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
@@ -18,19 +17,13 @@
 	import { emailFirstName } from '#lib/utils/person-name.ts';
 	import { appLinksOf, provideAppLinks } from '../app-links.ts';
 	import { homeSummaryQuery } from '../queries.ts';
-	import type { HomeKind, HomeSummary } from '../schemas.ts';
-	import {
-		cardData,
-		hasWorld,
-		homeVariantOf,
-		visibleSlots,
-		WORLD_KEYS,
-		type WidgetSlot
-	} from '../home-layout.ts';
+	import type { HomeKind } from '../schemas.ts';
+	import { boardCards, cardData, hasWorld, homeVariantOf, visibleBoard } from '../home-layout.ts';
 	import { dayPeriodOf, type HomeView } from '../view-models.ts';
 	import { WIDGET_COMPONENTS } from '../widget-registry.ts';
 	import CampusCard from './CampusCard.svelte';
 	import HomeEmpty from './HomeEmpty.svelte';
+	import HomeLanes from './HomeLanes.svelte';
 	import HomeViewSwitch from './HomeViewSwitch.svelte';
 	import PlatformHome from './PlatformHome.svelte';
 
@@ -57,51 +50,44 @@
 			: $_('home.greeting.hello', { values: { name } })
 	);
 	const today = $derived(now ? formatLongDate(now) : '');
-
-	function slotsOf(summary: HomeSummary): WidgetSlot[] {
-		const slots = visibleSlots(summary.kind, summary.widgets);
-		return view === 'world' ? slots : slots.filter((s) => !WORLD_KEYS.has(s.key));
-	}
 </script>
 
-<!-- the page is its header and the board, and fills the screen (theme/layouts.css `data-screen-fill`) -->
-<div data-screen-fill>
-	<PageHeader
-		{title}
-		description={[today, query.data?.company_name].filter(Boolean).join(' · ')}
-		titleTestId="home-title"
-	>
-		{#snippet actions()}
-			{#if kind && hasWorld(kind)}<HomeViewSwitch bind:value={view} />{/if}
-		{/snippet}
-	</PageHeader>
+<!-- the date and company stand beside the greeting, not under it: the dashboard's first screen keeps that line -->
+<PageHeader {title} titleTestId="home-title">
+	{#snippet meta()}
+		{@const line = [today, query.data?.company_name].filter(Boolean).join(' · ')}
+		{#if line}<span class="text-muted-foreground text-sm">{line}</span>{/if}
+	{/snippet}
+	{#snippet actions()}
+		{#if kind && hasWorld(kind)}<HomeViewSwitch bind:value={view} />{/if}
+	{/snippet}
+</PageHeader>
 
-	{#if variant === 'platform'}
-		<PlatformHome />
-	{:else}
-		<QueryState {query} noun={$_('home.noun')}>
-			{#snippet children(summary)}
-				{@const slots = slotsOf(summary)}
-				{#if slots.length === 0}
-					<HomeEmpty />
-				{:else}
-					<WidgetGrid fill>
-						{#each slots as slot (slot.key)}
-							{#if slot.key === 'campus' && summary.widgets.campus}
-								<CampusCard
-									{slot}
-									data={summary.widgets.campus}
-									kind={summary.kind}
-									asOf={summary.as_of}
-								/>
-							{:else}
-								{@const Card = WIDGET_COMPONENTS[slot.key]}
-								{#if Card}<Card {slot} data={cardData(summary.widgets, slot.key)} />{/if}
-							{/if}
-						{/each}
-					</WidgetGrid>
-				{/if}
-			{/snippet}
-		</QueryState>
-	{/if}
-</div>
+{#if variant === 'platform'}
+	<PlatformHome />
+{:else}
+	<QueryState {query} noun={$_('home.noun')}>
+		{#snippet children(summary)}
+			{@const board = visibleBoard(summary.kind, summary.widgets, view === 'world')}
+			{#if boardCards(board).length === 0}
+				<HomeEmpty />
+			{:else}
+				<HomeLanes {board}>
+					{#snippet card(slot)}
+						{#if slot.key === 'campus' && summary.widgets.campus}
+							<CampusCard
+								{slot}
+								data={summary.widgets.campus}
+								kind={summary.kind}
+								asOf={summary.as_of}
+							/>
+						{:else}
+							{@const Card = WIDGET_COMPONENTS[slot.key]}
+							{#if Card}<Card {slot} data={cardData(summary.widgets, slot.key)} />{/if}
+						{/if}
+					{/snippet}
+				</HomeLanes>
+			{/if}
+		{/snippet}
+	</QueryState>
+{/if}

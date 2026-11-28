@@ -6,8 +6,8 @@ import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 /**
  * Home (/home), per role, against the mock's Go answers (`tests/support/home-fixtures.ts`, registered by the
  * sign-in for the Home the caller gets): the cards each Home draws, the campus pin that opens its station card,
- * the choice between the world and the widgets, the quiet empty Home (Go answers 200 with `widgets: {}`), and the screen
- * fit over every FIT_SCREENS sample (the shell's one scroller does not scroll).
+ * the choice between the world and the widgets, the quiet empty Home (Go answers 200 with `widgets: {}`), and the
+ * dashboard fit (below).
  */
 
 const OWNER: SignInOpts = { tier: 'tenant-admin', permissions: ['tenant.admin'] };
@@ -44,12 +44,12 @@ test.describe('Home per role', () => {
 			.toEqual([
 				'campus',
 				'today',
+				'orders_month',
 				'payments_age',
 				'approvals',
+				'recent_activity',
 				'top_products',
-				'team_performance',
-				'orders_month',
-				'recent_activity'
+				'team_performance'
 			]);
 	});
 
@@ -76,7 +76,7 @@ test.describe('Home per role', () => {
 		await home(page, OFFICE);
 		await expect
 			.poll(() => cards(page))
-			.toEqual(['campus', 'today', 'packing_progress', 'stock_alerts', 'on_the_road']);
+			.toEqual(['campus', 'today', 'on_the_road', 'packing_progress', 'stock_alerts']);
 		const packing = page.locator('[data-widget="packing_progress"]');
 		await expect(packing).toContainText('9 of 16');
 		await expect(packing).not.toContainText('Nothing to pack');
@@ -91,7 +91,7 @@ test.describe('Home per role', () => {
 		await home(page, REP);
 		await expect
 			.poll(() => cards(page))
-			.toEqual(['next_visit', 'follow_ups', 'my_reminders', 'my_orders']);
+			.toEqual(['next_visit', 'my_reminders', 'follow_ups', 'my_orders']);
 		await expect(page.locator('[data-widget="my_reminders"]')).toContainText(
 			'Callback · Confirm the Azee 250 order'
 		);
@@ -102,7 +102,7 @@ test.describe('Home per role', () => {
 		await home(page, ACCOUNTS);
 		await expect
 			.poll(() => cards(page))
-			.toEqual(['payments_age', 'collections', 'today', 'invoices_to_raise', 'payment_reminders']);
+			.toEqual(['payments_age', 'payment_reminders', 'today', 'collections', 'invoices_to_raise']);
 		await expect(page.getByTestId('home-view')).toHaveCount(0);
 	});
 
@@ -123,25 +123,75 @@ test.describe('Home per role', () => {
 	});
 });
 
+/**
+ * Home is a dashboard (owner ruling 2026-11-28; the one exception to "no document scroll"): the first screen shows the
+ * world and the role's most important cards WHOLE at every FIT_SCREENS size, no card ever clips or scrolls inside,
+ * the rest follows below at its natural height, and at 1920 x 945 (FHD at 100%) the whole Home fits with no scroll.
+ */
 test.describe('Home fits the screen', () => {
-	// every Home, and the owner's widgets-only view (its cards take the campus's room), at every sample
-	for (const [name, who, first, widgetsOnly] of [
-		['owner', OWNER, 'campus', false],
-		['owner widgets only', OWNER, 'today', true],
-		['office', OFFICE, 'campus', false],
-		['rep', REP, 'my_reminders', false],
-		['accounts', ACCOUNTS, 'payment_reminders', false]
-	] as const) {
+	// every Home, and the owner's widgets-only view; `first` is how many cards say `data-first-screen`
+	const HOMES = [
+		['owner', OWNER, 3, false],
+		['owner widgets only', OWNER, 2, true],
+		['office', OFFICE, 3, false],
+		['rep', REP, 4, false],
+		['accounts', ACCOUNTS, 4, false]
+	] as const;
+
+	async function open(page: Page, who: SignInOpts, widgetsOnly: boolean, first: number) {
+		await home(page, who);
+		if (widgetsOnly) await page.getByTestId('home-view').getByText('Widgets only').click();
+		await expect(page.locator('[data-first-screen]')).toHaveCount(first);
+		// the rep's reminders arrive on their own read: wait for their rows, so every card is at its final height
+		await expect(page.locator('[data-widget] [data-slot="skeleton"]')).toHaveCount(0);
+	}
+
+	/** Each first-screen card's edges against the screen's visible box (the one scroller, between bar and dock). */
+	const firstScreenOutside = (page: Page) =>
+		page.evaluate(() => {
+			const screen = document.querySelector('[data-shell="screen"]')!.getBoundingClientRect();
+			return [...document.querySelectorAll<HTMLElement>('[data-first-screen]')]
+				.filter((card) => {
+					const r = card.getBoundingClientRect();
+					return r.top < screen.top || r.bottom > screen.bottom + 0.5;
+				})
+				.map((card) => card.dataset.widget);
+		});
+
+	/** Cards whose content is cut or scrolls inside them (a card is as tall as what it holds). */
+	const clippedCards = (page: Page) =>
+		page.evaluate(() =>
+			[...document.querySelectorAll<HTMLElement>('[data-widget]')]
+				.filter((c) => c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1)
+				.map((c) => c.dataset.widget)
+		);
+
+	for (const [name, who, first, widgetsOnly] of HOMES) {
 		for (const screen of FIT_SCREENS) {
-			test(`${name} at ${screen.name}: the screen does not scroll`, async ({ page }) => {
+			test(`${name} at ${screen.name}: the first screen shows its cards whole, and no card clips`, async ({
+				page
+			}) => {
 				await resetMock();
 				await page.setViewportSize({ width: screen.width, height: screen.height });
-				await home(page, who);
-				if (widgetsOnly) await page.getByTestId('home-view').getByText('Widgets only').click();
-				await expect(page.locator(`[data-widget="${first}"]`)).toBeVisible();
-				await expectScreenFits(page);
+				await open(page, who, widgetsOnly, first);
+				await expect.poll(() => firstScreenOutside(page)).toEqual([]);
+				await expect.poll(() => clippedCards(page)).toEqual([]);
+				const sideways = await page.evaluate(() => {
+					const s = document.querySelector('[data-shell="screen"]')!;
+					return s.scrollWidth - s.clientWidth;
+				});
+				expect(sideways, 'no sideways scroll').toBeLessThanOrEqual(0);
 			});
 		}
+
+		test(`${name} at 1920 x 945 (FHD at 100%): the whole Home fits with no scroll`, async ({
+			page
+		}) => {
+			await resetMock();
+			await page.setViewportSize({ width: 1920, height: 945 });
+			await open(page, who, widgetsOnly, first);
+			await expectScreenFits(page);
+		});
 	}
 
 	// the station card stands beside the drawing and the pins simplify as it shrinks: at every sample, with the card

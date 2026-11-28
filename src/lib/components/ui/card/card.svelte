@@ -43,8 +43,6 @@
 		CardVariants & {
 			/** columns this card takes on a `WidgetGrid` (1 to 12); clamped to the columns the grid has */
 			span?: number;
-			/** rows this card takes on a `WidgetGrid` of 12 columns; a narrower grid stacks it one row tall */
-			rows?: number;
 		};
 	let {
 		ref = $bindable(null),
@@ -52,7 +50,6 @@
 		surface = 'clay',
 		interactive = false,
 		span,
-		rows,
 		style,
 		class: className,
 		children,
@@ -63,16 +60,6 @@
 	const spanCols = $derived(
 		span === undefined ? undefined : Math.min(12, Math.max(1, Math.round(span)))
 	);
-	const spanRows = $derived(rows === undefined ? undefined : Math.max(1, Math.round(rows)));
-	const gridStyle = $derived(
-		[
-			spanCols !== undefined && `--span: ${spanCols};`,
-			spanRows !== undefined && `--rows: ${spanRows};`,
-			style
-		]
-			.filter(Boolean)
-			.join('') || undefined
-	);
 </script>
 
 <div
@@ -81,10 +68,9 @@
 	class={cn(
 		cardVariants({ padding, surface, interactive }),
 		spanCols !== undefined && '[grid-column:span_min(var(--span),var(--cols,12))]',
-		spanRows !== undefined && '@min-[1100px]/widgets:[grid-row:span_var(--rows)]',
 		className
 	)}
-	style={gridStyle}
+	style={spanCols === undefined ? style : `--span: ${spanCols};${style ?? ''}`}
 	{...rest}
 >
 	{@render children?.()}

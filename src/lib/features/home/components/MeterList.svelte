@@ -20,7 +20,7 @@
 	};
 </script>
 
-<ul class="m-0 flex list-none flex-col gap-(--space-fit-sm) p-0">
+<ul class="m-0 flex list-none flex-col gap-(--space-fit-xs) p-0">
 	{#each items as m (m.id)}
 		<li class="flex items-center gap-3" style:--app-accent={FILL[m.tone ?? 'neutral']}>
 			{#if m.person}<Avatar initials={initials(m.label)} size="sm" />{/if}

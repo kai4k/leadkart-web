@@ -14,13 +14,14 @@ import {
 } from '../../../support/go-personas.ts';
 import { homeKindFor, homeSummary } from '../../../support/home-fixtures.ts';
 import {
-	HOME_LAYOUT,
+	boardCards,
+	HOME_BOARDS,
 	hasWorld,
 	homeVariantOf,
-	visibleSlots,
-	WEB_CARDS,
-	WORLD_KEYS
+	visibleBoard,
+	WEB_CARDS
 } from '#lib/features/home/home-layout.ts';
+import type { HomeKind, HomeWidgets } from '#lib/features/home/schemas.ts';
 import { dayPeriodOf, stoneCounts } from '#lib/features/home/view-models.ts';
 
 describe('homeVariantOf', () => {
@@ -57,19 +58,39 @@ describe('homeVariantOf', () => {
 	});
 });
 
-describe('visibleSlots', () => {
-	it('draws every card Go sent, in the layout order', () => {
-		const summary = homeSummary('owner');
-		const keys = visibleSlots('owner', summary.widgets).map((s) => s.key);
-		expect(keys).toEqual(HOME_LAYOUT.owner.map((s) => s.key));
+const keysOf = (kind: HomeKind, widgets: HomeWidgets, withWorld = true) =>
+	boardCards(visibleBoard(kind, widgets, withWorld)).map((s) => s.key);
+
+describe('visibleBoard', () => {
+	it('draws every card Go sent: the world, then lane by lane', () => {
+		expect(keysOf('owner', homeSummary('owner').widgets)).toEqual([
+			'campus',
+			'today',
+			'orders_month',
+			'payments_age',
+			'approvals',
+			'recent_activity',
+			'top_products',
+			'team_performance'
+		]);
 	});
 
 	it('leaves a card out when Go did not send it (the role may not see it)', () => {
-		const summary = homeSummary('owner', ['payments_age', 'approvals']);
-		const keys = visibleSlots('owner', summary.widgets).map((s) => s.key);
+		const keys = keysOf('owner', homeSummary('owner', ['payments_age', 'approvals']).widgets);
 		expect(keys).not.toContain('payments_age');
 		expect(keys).not.toContain('approvals');
 		expect(keys).toContain('campus');
+	});
+
+	it('leaves the world out in the widgets view and keeps every lane', () => {
+		const board = visibleBoard('owner', homeSummary('owner').widgets, false);
+		expect(board.world).toBeUndefined();
+		expect(board.lanes.map((lane) => lane.map((s) => s.key))).toEqual([
+			['today', 'orders_month'],
+			['payments_age', 'approvals', 'recent_activity'],
+			['top_products'],
+			['team_performance']
+		]);
 	});
 
 	it('keeps no second copy of Go’s gates: a campus Go sent to a dispatch-only owner is drawn', () => {
@@ -84,100 +105,57 @@ describe('visibleSlots', () => {
 			'orders_month',
 			'recent_activity'
 		]);
-		expect(visibleSlots('owner', summary.widgets).map((s) => s.key)).toEqual(['campus']);
+		expect(keysOf('owner', summary.widgets)).toEqual(['campus']);
 	});
 
 	it('draws nothing when Go sent no widget (a member who may see none)', () => {
-		expect(visibleSlots('office', {})).toEqual([]);
+		expect(keysOf('office', {})).toEqual([]);
 	});
 
 	it('draws the rep’s reminders whatever the summary holds: the web reads them itself (`?responsible=me`)', () => {
-		expect(visibleSlots('rep', {}).map((s) => s.key)).toEqual(['my_reminders']);
+		expect(keysOf('rep', {})).toEqual(['my_reminders']);
 		expect(WEB_CARDS.has('my_reminders')).toBe(true);
 	});
 
-	it('lists the rep cards in order and the accounts cards in order', () => {
-		expect(visibleSlots('rep', homeSummary('rep').widgets).map((s) => s.key)).toEqual([
+	it('puts the rep’s next stop and reminders first, and what accounts is owed first', () => {
+		expect(keysOf('rep', homeSummary('rep').widgets)).toEqual([
 			'next_visit',
-			'follow_ups',
 			'my_reminders',
+			'follow_ups',
 			'my_orders'
 		]);
-		expect(visibleSlots('accounts', homeSummary('accounts').widgets).map((s) => s.key)).toEqual([
+		expect(keysOf('accounts', homeSummary('accounts').widgets)).toEqual([
 			'payments_age',
-			'collections',
+			'payment_reminders',
 			'today',
-			'invoices_to_raise',
-			'payment_reminders'
+			'collections',
+			'invoices_to_raise'
 		]);
 	});
 
-	/**
-	 * The grid's own placement (CSS `grid-auto-flow: dense`, 12 columns): each card takes the first free place, row by
-	 * row, that holds its columns and its rows. Returns the rows used and the cells left empty inside them.
-	 */
-	function pack(slots: readonly { span: number; rows?: number }[]) {
-		const taken: boolean[][] = [];
-		const free = (r: number, c: number) => !taken[r]?.[c];
-		for (const slot of slots) {
-			const rows = slot.rows ?? 1;
-			let placed = false;
-			for (let r = 0; !placed; r++) {
-				for (let c = 0; c + slot.span <= 12 && !placed; c++) {
-					let fits = true;
-					for (let dr = 0; dr < rows && fits; dr++)
-						for (let dc = 0; dc < slot.span && fits; dc++) fits = free(r + dr, c + dc);
-					if (!fits) continue;
-					for (let dr = 0; dr < rows; dr++) {
-						taken[r + dr] ??= [];
-						for (let dc = 0; dc < slot.span; dc++) taken[r + dr]![c + dc] = true;
-					}
-					placed = true;
-				}
-			}
-		}
-		const holes = taken.reduce((n, row) => n + 12 - row.filter(Boolean).length, 0);
-		return { rows: taken.length, holes };
-	}
+	it('marks the first-screen cards (the owner: the campus, Today, payments due)', () => {
+		const board = visibleBoard('owner', homeSummary('owner').widgets);
+		expect(
+			boardCards(board)
+				.filter((s) => s.firstScreen)
+				.map((s) => s.key)
+		).toEqual(['campus', 'today', 'payments_age']);
+	});
 
-	it.each(Object.entries(HOME_LAYOUT))(
-		'packs the %s Home into whole rows of 12, with no hole, in both views',
-		(_kind, slots) => {
-			expect(pack(slots).holes, 'the world view leaves a hole').toBe(0);
-			expect(
-				pack(slots.filter((s) => !WORLD_KEYS.has(s.key))).holes,
-				'the widgets view leaves a hole'
-			).toBe(0);
+	it.each(Object.entries(HOME_BOARDS))(
+		'lays the %s Home out as at most four lanes, every card once, the first screen its world and lane tops',
+		(_kind, board) => {
+			expect(board.lanes.length).toBeLessThanOrEqual(4);
+			const keys = [...(board.world ? [board.world] : []), ...board.lanes.flat()].map((s) => s.key);
+			expect(new Set(keys).size).toBe(keys.length);
+			// the first screen is the world and the cards on top of the lanes beside it (or of all four with no world)
+			const tops = board.lanes
+				.slice(0, board.world ? 2 : 4)
+				.map((lane) => lane[0]?.key)
+				.filter(Boolean);
+			expect(board.first).toEqual([...(board.world ? [board.world.key] : []), ...tops]);
 		}
 	);
-
-	// Screen fit (owner rule): the rows share the screen's height, so every row a Home adds makes each card shorter.
-	// The owner's eight cards take three rows with the campus; every other Home, and every widgets view, takes two.
-	it.each([
-		['owner', 3, 2],
-		['office', 2, 1],
-		['rep', 1, 1],
-		['accounts', 2, 2]
-	] as const)('gives the %s Home %i rows with its world and %i without', (kind, world, widgets) => {
-		const slots = HOME_LAYOUT[kind];
-		expect(pack(slots).rows).toBe(world);
-		expect(pack(slots.filter((s) => !WORLD_KEYS.has(s.key))).rows).toBe(widgets);
-	});
-
-	it('keeps every span within the 12 columns and every card one or two rows tall', () => {
-		for (const slots of Object.values(HOME_LAYOUT)) {
-			for (const slot of slots) {
-				expect(slot.span).toBeGreaterThanOrEqual(1);
-				expect(slot.span).toBeLessThanOrEqual(12);
-				expect([1, 2]).toContain(slot.rows ?? 1);
-			}
-		}
-	});
-
-	it('gives the world card two rows, so the drawing has room beside the cards', () => {
-		for (const slots of Object.values(HOME_LAYOUT))
-			for (const slot of slots.filter((s) => WORLD_KEYS.has(s.key))) expect(slot.rows).toBe(2);
-	});
 });
 
 describe('stoneCounts', () => {

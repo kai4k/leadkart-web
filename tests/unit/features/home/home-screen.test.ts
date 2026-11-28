@@ -122,12 +122,12 @@ describe('Home for the owner', () => {
 		expect(cards()).toEqual([
 			'campus',
 			'today',
+			'orders_month',
 			'payments_age',
 			'approvals',
+			'recent_activity',
 			'top_products',
-			'team_performance',
-			'orders_month',
-			'recent_activity'
+			'team_performance'
 		]);
 	});
 
@@ -175,16 +175,21 @@ describe('Home for the owner', () => {
 		expect(cards()[0]).toBe('today');
 	});
 
-	it('lays the board out to fill the screen: the page is a fill column, the grid fills it, the campus and Today take two rows', async () => {
+	it('stands the cards in lanes beside and under the world, and marks the first-screen cards', async () => {
 		await render(OWNER, homeSummary('owner'));
-		const page = target.querySelector('[data-screen-fill]')!;
-		expect(page.querySelector('h1')).not.toBeNull();
-		expect(page.querySelector('[data-slot="widget-grid"]')?.hasAttribute('data-fill')).toBe(true);
-		const rows = (key: string) =>
-			target.querySelector<HTMLElement>(`[data-widget="${key}"]`)!.style.getPropertyValue('--rows');
-		expect(rows('campus')).toBe('2');
-		expect(rows('today')).toBe('2');
-		expect(rows('approvals')).toBe('');
+		const lane = (name: string) =>
+			[...target.querySelectorAll(`[data-lane="${name}"] [data-widget]`)].map((e) =>
+				e.getAttribute('data-widget')
+			);
+		expect(lane('world')).toEqual(['campus']);
+		expect(lane('0')).toEqual(['today', 'orders_month']);
+		expect(lane('1')).toEqual(['payments_age', 'approvals', 'recent_activity']);
+		expect(lane('2')).toEqual(['top_products']);
+		expect(lane('3')).toEqual(['team_performance']);
+		const first = [...target.querySelectorAll('[data-first-screen]')].map((e) =>
+			e.getAttribute('data-widget')
+		);
+		expect(first).toEqual(['campus', 'today', 'payments_age']);
 	});
 
 	it('keeps every pin clear of the station card: the card is laid beside or under the drawing, never over it', async () => {
@@ -214,7 +219,7 @@ describe('Home for the other roles', () => {
 	it('gives a sales executive the next visit, follow-ups, reminders and orders, and no route or target', async () => {
 		await render(SALES_EXECUTIVE, homeSummary('rep'));
 		expect(state.kinds).toContain('rep');
-		expect(cards()).toEqual(['next_visit', 'follow_ups', 'my_reminders', 'my_orders']);
+		expect(cards()).toEqual(['next_visit', 'my_reminders', 'follow_ups', 'my_orders']);
 		expect(target.querySelector('[data-widget="route"]')).toBeNull();
 		expect(target.querySelector('[data-widget="target"]')).toBeNull();
 		// no world card behind it, so no World / Widgets switch that changes nothing
@@ -232,17 +237,17 @@ describe('Home for the other roles', () => {
 		await render(ACCOUNTS_EXECUTIVE, homeSummary('accounts'));
 		expect(cards()).toEqual([
 			'payments_age',
-			'collections',
+			'payment_reminders',
 			'today',
-			'invoices_to_raise',
-			'payment_reminders'
+			'collections',
+			'invoices_to_raise'
 		]);
 		expect(target.querySelector('[data-testid="home-view"]')).toBeNull();
 	});
 
 	it('draws no card Go left out, and never a locked placeholder', async () => {
 		await render(SALES_EXECUTIVE, homeSummary('rep', ['my_orders']));
-		expect(cards()).toEqual(['next_visit', 'follow_ups', 'my_reminders']);
+		expect(cards()).toEqual(['next_visit', 'my_reminders', 'follow_ups']);
 		expect(text()).not.toMatch(/locked|upgrade|no access/i);
 	});
 
@@ -270,7 +275,7 @@ describe('Home for the other roles', () => {
 			dispatchOnly as Capabilities,
 			homeSummary('office', ['today', 'packing_progress'])
 		);
-		expect(cards()).toEqual(['campus', 'stock_alerts', 'on_the_road']);
+		expect(cards()).toEqual(['campus', 'on_the_road', 'stock_alerts']);
 	});
 
 	it('a 403 is no longer a quiet empty Home: Go answers 200 with no widgets, so a refusal is said as one', async () => {

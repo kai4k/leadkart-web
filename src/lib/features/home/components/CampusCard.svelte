@@ -13,7 +13,7 @@
 	 */
 	import { untrack } from 'svelte';
 	import { _ } from 'svelte-i18n';
-	import { AppPebble, Alert, Button } from '#lib/components/ui/index.ts';
+	import { AppPebble, Badge, Button } from '#lib/components/ui/index.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import type { AppKey } from '#lib/config/nav.ts';
 	import { Icon, Truck, X } from '#lib/icons/index.ts';
@@ -52,7 +52,7 @@
 	{slot}
 	title={$_('home.campus.title', { values: { kind } })}
 	meta={$_('home.campus.meta', { values: { kind } })}
-	bodyClass="overflow-visible @container/campus-stage"
+	bodyClass="@container/campus-stage"
 >
 	<div class="campus-stage" style="--scene-ratio: {rect.w / rect.h}">
 		<div class="campus-area">
@@ -134,16 +134,16 @@
 
 				{#if station.key === 'payments' && data.peeks?.payments}
 					{@const p = data.peeks.payments}
-					<Alert variant="tray" tone="danger">
+					<Badge variant="danger" class="self-start">
 						{$_('home.campus.peek.payments.overdue', {
 							values: { amount: formatMoneyShort(p.overdue_paise), count: p.overdue_customers }
 						})}
-					</Alert>
+					</Badge>
 					<ul class="peek-rows">
 						{#each p.rows as row (row.id)}
 							<li>
-								<span class="min-w-0">
-									<b class="block truncate">{row.name}</b>
+								<span class="peek-row">
+									<b class="truncate">{row.name}</b>
 									<span class="text-muted-foreground text-meta"
 										>{$_('home.campus.peek.payments.row', {
 											values: { days: row.days ?? 0, amount: formatMoneyWhole(row.amount_paise) }
@@ -161,15 +161,15 @@
 				{:else if station.key === 'dispatch' && data.peeks?.dispatch}
 					{@const p = data.peeks.dispatch}
 					{#if p.late > 0}
-						<Alert variant="tray" tone="danger">
+						<Badge variant="danger" class="self-start">
 							{$_('home.campus.peek.dispatch.late', { values: { count: p.late } })}
-						</Alert>
+						</Badge>
 					{/if}
 					<ul class="peek-rows">
 						{#each p.rows as row (row.id)}
 							<li>
-								<span class="min-w-0">
-									<b class="block truncate">{row.name}</b>
+								<span class="peek-row">
+									<b class="truncate">{row.name}</b>
 									<span class="text-muted-foreground text-meta"
 										>{$_('home.campus.peek.dispatch.row', {
 											values: { ref: row.ref ?? '', place: row.place ?? '', n: row.items ?? 0 }
@@ -264,9 +264,9 @@
 		flex-direction: column;
 		gap: var(--space-fit-sm);
 	}
-	/* The drawing scales into the area it is given, as the scene's viewBox does ("meet"): as wide as the area unless
-	   the area's height runs out first. Stacked (a narrow grid), the area takes the scene's own shape, up to
-	   `--size-fit-world` tall; on the filling grid it takes the room its row leaves and sets no height of its own. */
+	/* The drawing takes the scene's own shape in the area it is given, up to `--size-fit-world` tall (a short screen
+	   gets a smaller drawing, never a taller card), and scales into it as the scene's viewBox does ("meet"): as wide
+	   as the area unless the area's height runs out first. It never sets the card's height beyond that. */
 	.campus-area {
 		container: campus-area / size;
 		display: grid;
@@ -277,24 +277,6 @@
 	.campus-map {
 		container: campus / inline-size;
 		inline-size: min(100cqi, 100cqb * var(--scene-ratio));
-	}
-	/* a 0% basis: nothing on the filled card, the drawing's own ask while the grid measures its rows */
-	@container widgets (min-width: 1100px) {
-		.campus-stage {
-			flex: 1 1 0%;
-			min-block-size: 0;
-		}
-		.campus-area {
-			flex: 1 1 0%;
-			min-block-size: 0;
-			aspect-ratio: auto;
-			max-block-size: none;
-			/* what the drawing asks of its rows (they are as tall as their cards until the screen runs short) */
-			contain-intrinsic-block-size: var(--size-fit-world);
-		}
-		.peek {
-			max-block-size: 50%;
-		}
 	}
 	@container campus-stage (min-width: 30rem) {
 		.campus-stage {
@@ -308,8 +290,8 @@
 		}
 		.peek {
 			flex: none;
-			inline-size: clamp(13rem, 34cqi, 17.5rem);
-			max-block-size: 100%;
+			/* wide enough for a row on one line (a name and its facts) on a wide card */
+			inline-size: clamp(13rem, 46cqi, 22rem);
 		}
 	}
 
@@ -319,7 +301,6 @@
 		gap: var(--space-fit-sm);
 		padding: var(--space-fit-sm);
 		border-radius: var(--radius-card);
-		overflow-y: auto;
 	}
 	.peek-rows {
 		margin: 0;
@@ -329,8 +310,24 @@
 		flex-direction: column;
 	}
 	.peek-rows li {
-		padding-block: var(--spacing-2);
+		padding-block: var(--space-fit-xs);
 		border-block-end: var(--border-thin) solid var(--border);
+	}
+	/* a row is one line, the name and its facts, when the card is wide enough; else the facts wrap under the name */
+	.peek-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		column-gap: var(--spacing-3);
+		min-inline-size: 0;
+	}
+	.peek-row > b {
+		min-inline-size: 0;
+		max-inline-size: 100%;
+	}
+	.peek-row > span {
+		white-space: nowrap;
 	}
 	.peek-rows li:last-child {
 		border-block-end: 0;

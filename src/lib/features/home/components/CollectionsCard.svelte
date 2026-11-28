@@ -31,10 +31,7 @@
 			})}</span
 		>
 	</p>
-	<!-- stacked (a narrow grid) the chart is 8rem tall; on the filling grid it takes the room its card has left -->
-	<ul
-		class="m-0 grid h-32 list-none grid-flow-col auto-cols-fr items-end gap-2 p-0 @min-[1100px]/widgets:h-auto @min-[1100px]/widgets:min-h-16 @min-[1100px]/widgets:flex-1"
-	>
+	<ul class="m-0 grid h-32 list-none grid-flow-col auto-cols-fr items-end gap-2 p-0">
 		{#each data.days as day, i (day.date)}
 			<li class="flex h-full min-w-0 flex-col items-center justify-end gap-1">
 				<span class="text-muted-foreground text-meta tabular-nums"

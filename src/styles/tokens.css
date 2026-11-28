@@ -151,7 +151,7 @@
 	/* the icon chip that heads an auth card */
 	--size-fit-icon: clamp(2.5rem, 6svh, 3.5rem);
 	/* the most block size a world drawing (the Home campus) takes, so the cards under it stay on screen */
-	--size-fit-world: 60svh;
+	--size-fit-world: clamp(12rem, 34svh, 22rem);
 	--text-fit-headline: clamp(1.5rem, 4.4svh, 2.25rem);
 
 	/* ═══ BORDER WIDTH — explicit named tokens ═════════════════════ */
