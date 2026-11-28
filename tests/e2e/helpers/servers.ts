@@ -19,6 +19,7 @@ import {
 	waitUntilUp,
 	type ChildServer
 } from './child-process.ts';
+import { FAKE_NOW } from '../../support/fake/clock.ts';
 import { E2E_SCOPE_COOKIE_SECRET } from './scope-fingerprint.ts';
 import { appOrigin, mockOrigin, workerPorts } from './worker-ports.ts';
 
@@ -26,7 +27,7 @@ const MOCK_SERVER = fileURLToPath(new URL('../mock-server/server.mjs', import.me
 
 export type WorkerServers = { mockOrigin: string; appOrigin: string };
 
-/** The environment of the e2e BFF (what `npm run preview:e2e` sets), for a server at `origin` talking to `goApi`. */
+/** The environment of the e2e BFF (the published e2e secret, NODE_ENV=test), for a server at `origin` talking to `goApi`. */
 export function e2eServerEnv(origin: string, goApi: string): Record<string, string> {
 	return {
 		GO_API_URL: goApi,
@@ -37,7 +38,28 @@ export function e2eServerEnv(origin: string, goApi: string): Record<string, stri
 	};
 }
 
-export const test = base.extend<object, { workerServers: WorkerServers }>({
+/**
+ * The browser's clock for a test:
+ *   `running` (default) starts at `FAKE_NOW` and keeps ticking: the dates the fakes carry mean in the page what they
+ *             mean in the data. The clock is Playwright's `install`, which also replaces `requestAnimationFrame`,
+ *             `performance` and `Event.timeStamp` with timers, so a "wait two frames" is a timer, not a paint.
+ *   `frozen`  `FAKE_NOW` fixed for good (the visual suite: a greeting, a date or an overdue badge must not change
+ *             with the day a baseline is recorded).
+ *   `off`     the browser's own clock and real frames. A spec about frames, animation, motion or hover timing opts
+ *             out with `test.use({ fixedClock: 'off' })`, with its reason next to it.
+ * The server's clock is always the real one: anything the BFF renders from its own time a spec pins itself.
+ */
+export type FixedClock = 'running' | 'frozen' | 'off';
+
+export const test = base.extend<{ fixedClock: FixedClock }, { workerServers: WorkerServers }>({
+	fixedClock: ['running', { option: true }],
+	context: async ({ context, fixedClock }, use) => {
+		if (fixedClock !== 'off') {
+			await context.clock.install({ time: FAKE_NOW });
+			if (fixedClock === 'frozen') await context.clock.setFixedTime(FAKE_NOW);
+		}
+		await use(context);
+	},
 	workerServers: [
 		// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture dependencies from the first parameter
 		async ({}, use) => {
