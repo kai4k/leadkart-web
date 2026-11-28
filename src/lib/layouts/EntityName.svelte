@@ -17,9 +17,11 @@
 		messageKey: string;
 		name: string;
 		heading?: boolean;
+		/** the `<h1>`'s id (with `heading`), for a landmark that is named by it */
+		headingId?: string;
 	};
 
-	let { messageKey, name, heading = false }: Props = $props();
+	let { messageKey, name, heading = false, headingId }: Props = $props();
 
 	// A private-use code point stands in for the name so the message splits around it.
 	const SLOT = '';
@@ -33,7 +35,7 @@
 
 {#if heading}
 	{parts[0]}
-	<h1 class="inline font-semibold">{@render isolated()}</h1>
+	<h1 id={headingId} class="inline font-semibold">{@render isolated()}</h1>
 	{rest}
 {:else}
 	{parts[0]}{@render isolated()}{rest}

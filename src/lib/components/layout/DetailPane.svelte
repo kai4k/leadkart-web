@@ -18,6 +18,7 @@
 	import type { Snippet } from 'svelte';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { Skeleton } from '#lib/components/ui/index.ts';
+	import { createScrollFocusStop } from '#lib/hooks/use-scroll-focus-stop.svelte.ts';
 
 	type Props = {
 		/** the record's name: the pane's heading */
@@ -35,10 +36,12 @@
 		testId?: string;
 	};
 	let { title, meta, leading, badge, children, footer, footerNote, testId }: Props = $props();
-	// the body scrolls: a record with no control in it (read-only facts) is still scrolled by keyboard, so the body
-	// takes focus itself, as a region named by the record (WCAG 2.1.1; axe scrollable-region-focusable)
+	// the body scrolls: a record with no control in it (read-only facts) is still scrolled by keyboard, so while it
+	// scrolls and holds nothing to Tab to, the body takes focus itself, as a region named by the record (WCAG 2.1.1;
+	// axe scrollable-region-focusable). A record that fits, or has a control, adds no tab stop.
 	const uid = $props.id();
 	const titleId = `${uid}-title`;
+	const stop = createScrollFocusStop({ unlessFocusable: true, watchChildren: true });
 </script>
 
 {#snippet detailSkeleton()}
@@ -52,9 +55,10 @@
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (a scroll region a keyboard user must be able to scroll) -->
 	<div
 		data-part="body"
-		role="region"
-		aria-labelledby={titleId}
-		tabindex="0"
+		role={stop.needed ? 'region' : undefined}
+		aria-labelledby={stop.needed ? titleId : undefined}
+		tabindex={stop.needed ? 0 : undefined}
+		{@attach stop.attach}
 		class="focus-visible:ring-ring flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 outline-none focus-visible:ring-2 focus-visible:ring-inset"
 	>
 		<header class="flex items-start gap-3">

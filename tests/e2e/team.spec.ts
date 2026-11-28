@@ -225,3 +225,46 @@ test.describe('Team: the open member is a history entry (RW3-I1)', () => {
 		).toBeVisible();
 	});
 });
+
+test.describe('Team: closing a record keeps the filter chosen meanwhile (FA-I1)', () => {
+	test('a status chosen while a member is open stays when the sheet closes', async ({ page }) => {
+		await resetMock();
+		const meera = member(0);
+		await registerMocks([
+			...base,
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				status: 200,
+				body: { users: [meera, member(1)], has_more: false, status_counts: COUNTS }
+			},
+			{ method: 'GET', path: `/api/v1/users/${U(0)}`, status: 200, body: meera },
+			...memberReads(U(0)),
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				query: { reports_to: U(0) },
+				status: 200,
+				body: { users: [], has_more: false }
+			}
+		]);
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await open(page, '/settings/users');
+		await page
+			.getByRole('button', { name: /Meera Iyer/ })
+			.first()
+			.click();
+		await expect(page.getByTestId('member-detail')).toBeVisible();
+		// the filter changes under the open record: the record stays
+		await page.getByRole('radio', { name: /Inactive/ }).click();
+		await expect(page).toHaveURL(/status=inactive/);
+		await expect(page.getByTestId('member-detail')).toBeVisible();
+		// narrow to one pane: the record is a sheet over the list; Escape closes it
+		await page.setViewportSize({ width: 500, height: 800 });
+		const sheet = page.getByRole('dialog', { name: 'Member' });
+		await expect(sheet).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(sheet).toHaveCount(0);
+		await expect(page).toHaveURL(/status=inactive/);
+	});
+});

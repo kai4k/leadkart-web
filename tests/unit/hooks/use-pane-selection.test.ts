@@ -90,6 +90,25 @@ describe('createPaneSelection (state app)', () => {
 		expect(nav.history.index).toBe(0);
 	});
 
+	it('a filter changed while a record is open survives the close: closed in place, nothing pushed', () => {
+		const pane = stateApp();
+		pane.open(A);
+		// what createUrlFilters does: rewrite the entry in place, keeping page.state
+		void nav.history.goto('/settings/users?status=active', {
+			state: nav.page.state,
+			replace: true
+		});
+		flushSync();
+		expect(pane.id).toBe(A);
+		const before = nav.history.length;
+		pane.close();
+		flushSync();
+		expect(pane.id).toBeNull();
+		expect(nav.page.url.search).toBe('?status=active');
+		expect(nav.history.length).toBe(before);
+		expect(nav.history.index).toBe(1);
+	});
+
 	it('an entry the pane did not add (the command palette) is closed in place, never Back off the page', () => {
 		nav.page.state = paneEntryState('member', A);
 		nav.history = createFakeHistory(nav.page);

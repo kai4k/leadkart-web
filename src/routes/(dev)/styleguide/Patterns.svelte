@@ -24,6 +24,7 @@
 	} from '#lib/components/data/index.ts';
 	import { createUrlFilters, type InfiniteList } from '#lib/hooks/index.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import { ChangedElsewhere } from '#lib/components/feedback/index.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 	import type { HandoverConfig } from '#lib/components/data/handover-config.ts';
@@ -372,6 +373,14 @@
 			<Button variant="destructive">Delete</Button>
 			<Button>Save</Button>
 		</ActionFooter>
+	</div>
+
+	{@render row(
+		'ChangedElsewhere',
+		'The notice over a form whose saved record moved while it was being edited: the edits stay, saving replaces the other change, or the saved version is shown.'
+	)}
+	<div class="max-w-xl">
+		<ChangedElsewhere noun="role" onReload={() => {}} />
 	</div>
 
 	{@render row(

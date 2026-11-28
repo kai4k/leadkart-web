@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import DetailPane from '#lib/components/layout/DetailPane.svelte';
 
 const text = (html: string) => createRawSnippet(() => ({ render: () => html }));
@@ -46,14 +46,39 @@ describe('DetailPane', () => {
 		expect(footer.querySelector('[data-slot="action-footer"]')?.textContent).toBe('Approve');
 	});
 
-	it('the scrolling body is reachable by keyboard and named by the record (axe scrollable-region-focusable)', () => {
-		// a read-only record (text only) taller than the pane must still scroll for a keyboard user
-		render({});
-		const body = target.querySelector<HTMLElement>('[data-part="body"]')!;
-		expect(body.tabIndex).toBe(0);
-		expect(body.getAttribute('role')).toBe('region');
-		const label = document.getElementById(body.getAttribute('aria-labelledby')!);
-		expect(label?.textContent).toBe('Sunrise Pharma');
+	describe('the body as a keyboard stop (createScrollFocusStop: only while it scrolls and holds no control)', () => {
+		const scroll = (scrolls: boolean) => {
+			// jsdom has no layout: a 200px body in a 100px box scrolls, or does not
+			vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(scrolls ? 200 : 50);
+			vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
+		};
+		afterEach(() => vi.restoreAllMocks());
+
+		it('a read-only record taller than the pane is a named region and a tab stop (axe scrollable-region-focusable)', () => {
+			scroll(true);
+			render({});
+			const body = target.querySelector<HTMLElement>('[data-part="body"]')!;
+			expect(body.tabIndex).toBe(0);
+			expect(body.getAttribute('role')).toBe('region');
+			const label = document.getElementById(body.getAttribute('aria-labelledby')!);
+			expect(label?.textContent).toBe('Sunrise Pharma');
+		});
+
+		it('a record that fits adds no tab stop', () => {
+			scroll(false);
+			render({});
+			const body = target.querySelector<HTMLElement>('[data-part="body"]')!;
+			expect(body.hasAttribute('tabindex')).toBe(false);
+			expect(body.hasAttribute('role')).toBe(false);
+			expect(body.hasAttribute('aria-labelledby')).toBe(false);
+		});
+
+		it('a scrolling record that holds a control is reached through the control, not a stop of its own', () => {
+			scroll(true);
+			render({ children: text('<button>Call</button>') });
+			const body = target.querySelector<HTMLElement>('[data-part="body"]')!;
+			expect(body.hasAttribute('tabindex')).toBe(false);
+		});
 	});
 
 	it('has no footer row when no action is offered', () => {

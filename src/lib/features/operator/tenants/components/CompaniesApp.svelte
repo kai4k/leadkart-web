@@ -79,10 +79,7 @@
 <PageHeader title="Companies" />
 
 <div data-app-fit>
-	<AppFrame
-		bind:detailOpen={() => picked !== null, (open) => !open && selection.close()}
-		detailTitle="Company"
-	>
+	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Company">
 		{#snippet list()}
 			<ListPane
 				list={companies}
@@ -148,6 +145,13 @@
 						onImpersonate={() => impersonateDialog.show(picked)}
 					/>
 				{/key}
+			{:else if selection.id !== null}
+				<!-- the entry names a company the loaded list lacks (a search or a status moved on): say so -->
+				<EmptyState
+					icon={Building2}
+					title="This company is not in the list"
+					description="Change the search or the status to find it."
+				/>
 			{:else}
 				<EmptyState
 					icon={Building2}

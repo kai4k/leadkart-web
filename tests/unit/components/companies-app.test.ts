@@ -219,6 +219,25 @@ describe('CompaniesApp', () => {
 		);
 	});
 
+	it('an entry whose company the loaded list lacks still opens the pane, says so, and the next pick pushes (FA-M9)', () => {
+		open();
+		// Back/Forward (or a palette link) to a company the list no longer holds and no row remembers
+		nav.page.state = {
+			pane: { key: 'company', id: 'gone-company', depth: 1, rooted: true, list: '' }
+		};
+		flushSync();
+		expect(document.body.textContent).toContain('This company is not in the list');
+		expect(document.querySelector('[data-testid="company-detail"]')).toBeNull();
+		const before = nav.history.length;
+		row('Sunrise Pharma').click();
+		flushSync();
+		expect(document.querySelector('[data-testid="company-detail"]')?.textContent).toContain(
+			'Sunrise Pharma'
+		);
+		// the pane was already open: the pick swaps the entry in place rather than adding one
+		expect(nav.history.length).toBe(before);
+	});
+
 	it('"Open company" is the entry: it asks the scope entry for that company', () => {
 		open();
 		row('Sunrise Pharma').click();

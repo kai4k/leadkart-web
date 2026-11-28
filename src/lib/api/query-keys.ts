@@ -20,3 +20,23 @@ export const queryRoots = {
 	mySessions: ['me', 'sessions'],
 	home: ['home']
 } as const;
+
+/**
+ * The slices of another feature's cache that a write outside it changes (a dispatch moves its order and the stock),
+ * so it re-reads exactly them and not every query under the root. The owning feature builds its own keys from these,
+ * so the shape lives once.
+ */
+export const sharedKeys = {
+	/** every order list (not the quotations) */
+	orderLists: () => [...queryRoots.orders, 'order-list'] as const,
+	/** every cached order detail */
+	orders: () => [...queryRoots.orders, 'order'] as const,
+	/** one order's detail */
+	order: (id: string) => [...queryRoots.orders, 'order', id] as const,
+	/** every product list */
+	productLists: () => [...queryRoots.inventory, 'list'] as const,
+	/** everything cached under any product: detail, batches, FEFO, ledger */
+	products: () => [...queryRoots.inventory, 'product'] as const,
+	/** every batch's own ledger */
+	batchLedgers: () => [...queryRoots.inventory, 'batch-ledger'] as const
+};

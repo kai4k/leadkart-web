@@ -202,7 +202,7 @@ describe('RolesApp', () => {
 				to: href,
 				opts: expect.objectContaining({
 					replace: false,
-					state: { pane: { key: 'role', depth: 1, rooted: true } }
+					state: { pane: { key: 'role', depth: 1, rooted: true, list: '?status=all' } }
 				})
 			}
 		]);
