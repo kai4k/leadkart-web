@@ -18,6 +18,9 @@
  * Retry policy (per spec §B.1.1):
  *   - NetworkError / ServerError: up to 2 retries (transport fault, retryable)
  *   - TimeoutError: ONE retry (queries are GETs; a hung read is worth one more try)
+ *   - RateLimitError (429): ONE retry after its Retry-After (capped at 10 s, spaced 150 ms apart from the
+ *     other refused reads: `createRateLimitGate`); refused again, the error shows
+ *     with the wait ("Try again in N seconds")
  *   - AuthError: no retry (401 = not authed, 403 = not permitted)
  *   - Everything else: no retry (4xx are caller faults)
  * Mutations are never auto-retried (not idempotent by default).
@@ -43,16 +46,39 @@ import {
 	NetworkError,
 	NotFoundError,
 	ServerError,
+	RateLimitError,
 	AuthError,
 	TimeoutError
 } from './errors';
 import { exitOperatorScope, scopeChangedElsewhere } from './operator-scope';
 import { navigateHard } from './hard-reset';
+import { RATE_LIMIT_RETRY_SPACING_MS, rateLimitWaitMs } from './rate-limit';
 import { createSessionGuard } from './session-guard';
+import { clearSessionReads } from '#lib/utils/session-reads.ts';
 import { IMPERSONATION_SESSION_KEY } from '#lib/utils/impersonation-session-key.ts';
+
+/**
+ * Exponential back-off of TanStack's default (1 s, 2 s, ... up to 30 s) for a transport fault.
+ */
+const defaultDelay = (failureCount: number): number => Math.min(1000 * 2 ** failureCount, 30_000);
+
+/**
+ * The wait before a refused read (429) is asked again: its `Retry-After` (1 s when it sent none), capped, and
+ * after the previous refused read's slot, so a screen whose queries were all refused together does not fire
+ * them all again in the same instant (a retry storm that would be refused again). One gate per client.
+ */
+function createRateLimitGate(now: () => number = Date.now) {
+	let nextSlotAt = 0;
+	return (err: RateLimitError): number => {
+		const at = Math.max(now() + rateLimitWaitMs(err), nextSlotAt);
+		nextSlotAt = at + RATE_LIMIT_RETRY_SPACING_MS;
+		return at - now();
+	};
+}
 
 /** A client with the app's defaults and the session guard wired to it. */
 export function createQueryClient(): QueryClient {
+	const rateLimitDelay = createRateLimitGate();
 	const sessionGuard = createSessionGuard({
 		// Targets are internal constants plus an encoded `next`; resolve() takes route ids, not query strings.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -109,12 +135,15 @@ export function createQueryClient(): QueryClient {
 				gcTime: 5 * 60_000,
 				retry: (failureCount, error) => {
 					if (error instanceof AuthError) return false;
-					if (error instanceof TimeoutError) return failureCount < 1;
+					if (error instanceof TimeoutError || error instanceof RateLimitError)
+						return failureCount < 1;
 					if (error instanceof NetworkError || error instanceof ServerError) {
 						return failureCount < 2;
 					}
 					return false;
 				},
+				retryDelay: (failureCount, error) =>
+					error instanceof RateLimitError ? rateLimitDelay(error) : defaultDelay(failureCount),
 				refetchOnWindowFocus: true,
 				refetchOnReconnect: true
 			},
@@ -150,6 +179,7 @@ export function renderQueryClient(): QueryClient {
  */
 export function clearUserBrowserState(): void {
 	browserClient?.clear();
+	clearSessionReads();
 	try {
 		window.localStorage.removeItem(IMPERSONATION_SESSION_KEY);
 	} catch {

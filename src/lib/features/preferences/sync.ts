@@ -31,6 +31,12 @@ export interface PreferencesSyncOptions {
 	serverCopy: () => boolean;
 	onError: (err: unknown) => void;
 	debounceMs?: number;
+	/**
+	 * The saved look is read once per sign-in session, not on every page load: the `lk_ui` cookie carries the look,
+	 * and each read is a call against Go's per-member rate limit. `done` says this session already read it (the
+	 * cookie look is then the baseline); `mark` is called after a read that answered.
+	 */
+	session?: { done(): boolean; mark(): void };
 }
 
 export interface PreferencesSync {
@@ -107,9 +113,16 @@ export function createPreferencesSync(opts: PreferencesSyncOptions): Preferences
 		async pull() {
 			if (!serverCopy()) return;
 			const before = store.all;
+			if (opts.session?.done()) {
+				// read earlier in this session, and every change since was saved: the cookie is what the server holds
+				synced = before;
+				schedule();
+				return;
+			}
 			let read: SavedLook | null = null;
 			try {
 				read = await load();
+				opts.session?.mark();
 			} catch {
 				// no server copy to compare with: the device's look stands, and later changes still save
 			}

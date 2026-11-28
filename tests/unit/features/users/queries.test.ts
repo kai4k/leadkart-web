@@ -13,6 +13,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.fn() }));
 vi.mock('#lib/components/ui/index.ts', () => ({ toast: toastMock }));
 const gw = vi.hoisted(() => ({
+	createUser: vi.fn(),
 	deactivateUser: vi.fn(),
 	reactivateUser: vi.fn(),
 	assignRole: vi.fn(),
@@ -114,6 +115,54 @@ describe('member writes: the answer is the refetch (ADR 0074), 204 re-reads', ()
 	});
 });
 
+describe('the "manager left" read is asked again only by a write that can move it (429: one read per resource)', () => {
+	type Row = MutationObserver<unknown, Error, never>;
+	const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars as never);
+	const LEAVERS = ['users', 'leaver-reports'];
+
+	it.each([
+		['assignRole', () => assignRoleMutation(), gw.assignRole, { id: 'm1', roleId: 'r1' }],
+		['revokeRole', () => revokeRoleMutation(), gw.revokeRole, { id: 'm1', roleId: 'r1' }]
+	])(
+		'%s leaves it alone (a role does not change who reports to a leaver)',
+		async (_n, make, gwFn, vars) => {
+			gwFn.mockResolvedValue(null);
+			await run(make(), vars);
+			expect(invalidated).toContainEqual(['users', 'list']);
+			expect(invalidated).not.toContainEqual(LEAVERS);
+		}
+	);
+
+	it('adding a member leaves it alone (a new member has an active manager)', async () => {
+		gw.createUser.mockResolvedValue({ id: 'm9' });
+		const m = createUserMutation();
+		await run(m, { take: () => ({}) });
+		expect(invalidated).not.toContainEqual(LEAVERS);
+	});
+
+	it.each([
+		['deactivate', () => deactivateUserMutation(), gw.deactivateUser, { id: 'm1', reason: 'x' }],
+		['reactivate', () => reactivateUserMutation(), gw.reactivateUser, 'm1'],
+		[
+			'transferReports',
+			() => transferReportsMutation(),
+			gw.transferReports,
+			{ id: 'm1', reason: 'x' }
+		],
+		[
+			'assignManager',
+			() => assignManagerMutation(),
+			gw.assignManager,
+			{ id: 'm1', managerId: 'm2' }
+		],
+		['removeManager', () => removeManagerMutation(), gw.removeManager, 'm1']
+	])('%s re-reads it', async (_n, make, gwFn, vars) => {
+		gwFn.mockResolvedValue(null);
+		await run(make(), vars);
+		expect(invalidated).toContainEqual(LEAVERS);
+	});
+});
+
 describe('mutations invalidate the keys they change (real QueryClient)', () => {
 	it('deactivate: detail + list, errors stay inline', async () => {
 		gw.deactivateUser.mockResolvedValue(null);
@@ -127,6 +176,7 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 			['users', 'list'],
 			['users', 'membership-search'],
 			['users', 'names'],
+			['users', 'leaver-reports'],
 			['users', 'detail', 'm1']
 		]);
 		gw.deactivateUser.mockRejectedValue(new Error('no'));
@@ -146,6 +196,7 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 			['users', 'list'],
 			['users', 'membership-search'],
 			['users', 'names'],
+			['users', 'leaver-reports'],
 			['users', 'detail', 'm1']
 		]);
 	});

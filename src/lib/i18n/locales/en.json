@@ -407,10 +407,13 @@
 			"notFound": "This page could not be found.",
 			"forbidden": "You do not have access to this page.",
 			"generic": "Something went wrong while loading this page.",
+			"rateLimited": "Too many requests. Wait a few seconds, then reload this page.",
+			"rateLimitedStatus": "Slow down",
 			"signIn": "Sign in again",
 			"title": {
 				"notFound": "Page not found",
 				"forbidden": "Access denied",
+				"rateLimited": "Too many requests",
 				"generic": "Something went wrong"
 			},
 			"backToTenants": "Back to tenants",

@@ -116,6 +116,12 @@ describe('QueryState', () => {
 		expect(refetch).toHaveBeenCalledTimes(1);
 	});
 
+	it('a 429 that survived the retry says to wait, with the seconds, never "Something went wrong"', () => {
+		render(q({ isError: true, error: new RateLimitError(7), refetch: vi.fn() }));
+		expect(text()).toContain('Too many requests. Try again in 7 seconds.');
+		expect(text()).not.toContain('Something went wrong');
+	});
+
 	it('an unknown error gets the generic line, never its own text', () => {
 		render(q({ isError: true, error: new Error('RAW boom'), refetch: vi.fn() }));
 		expect(text()).toContain("Couldn't load lead");

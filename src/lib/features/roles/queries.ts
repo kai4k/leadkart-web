@@ -7,24 +7,41 @@
  *
  * Cache discipline: see `#lib/api/mutations.ts`.
  */
-import { createQuery } from '@tanstack/svelte-query';
+import { createQuery, useQueryClient, type QueryClient } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type { ListRolesResponse, RoleDto, RoleStatus, UpdateRoleRequest } from './types';
 
-const rolesKeys = {
+export const rolesKeys = {
 	all: queryRoots.roles,
 	list: () => [...rolesKeys.all, 'list'] as const,
+	/** The shared read of one status: under `list()`, so one invalidation marks it stale with every listing. */
+	read: (status: RoleStatus) => [...rolesKeys.all, 'list', 'read', status] as const,
 	detail: (id: string) => [...rolesKeys.all, 'detail', id] as const
 };
 
+/**
+ * Go's answer for one status, shared by every reader: the list pane (a paged list) and a picker (a plain read) both
+ * want it, at the same moment on a roles page. `fetchQuery` joins a read in flight and answers a fresh one from the
+ * cache, so the roles are asked for once, not once per query that shows them.
+ */
+export function readRoles(qc: QueryClient, status: RoleStatus): Promise<ListRolesResponse> {
+	// no caller's signal: one reader leaving (a filter changed, a pane closed) must not cancel the read the others wait for
+	return qc.fetchQuery({
+		queryKey: rolesKeys.read(status),
+		queryFn: ({ signal }) => api.listRoles({ status }, signal),
+		staleTime: 30_000
+	});
+}
+
 /** The company's active roles: what a picker offers. */
 export function rolesListQuery() {
+	const qc = useQueryClient();
 	return createQuery(() => ({
 		queryKey: rolesKeys.list(),
-		queryFn: ({ signal }) => api.listRoles({}, signal)
+		queryFn: () => readRoles(qc, 'active')
 	}));
 }
 
@@ -35,10 +52,11 @@ export function rolesListQuery() {
  * `meta` (Go sends them whatever the status): the screen reads the roles once.
  */
 export function rolesList(getStatus: () => RoleStatus): InfiniteList<RoleDto, RoleStatusCounts> {
+	const qc = useQueryClient();
 	return createInfiniteList<RoleDto, RoleStatusCounts>({
 		queryKey: () => [...rolesKeys.list(), 'pages', getStatus()] as const,
-		queryFn: async ({ signal }) => {
-			const read = await api.listRoles({ status: getStatus() }, signal);
+		queryFn: async () => {
+			const read = await readRoles(qc, getStatus());
 			return {
 				items: read.roles,
 				has_more: false,

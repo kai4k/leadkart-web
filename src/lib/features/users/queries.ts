@@ -39,6 +39,11 @@ export const usersKeys = {
 	/** A directory read narrowed by Go's filters: under `list(status)`, so one invalidation still reaches it. */
 	filtered: (status: UserStatusFilter, filters: UserFilters) =>
 		[...usersKeys.all, 'list', status, filters] as const,
+	/**
+	 * Who still reports to a leaver. Beside `list()`, not under it: a write that cannot move it (a role, a new
+	 * member) does not re-read it. The writes that can (status, reporting lines) name it.
+	 */
+	leaverReports: () => [...usersKeys.all, 'leaver-reports'] as const,
 	/** Names for attribution: the prefix of every names read. */
 	names: () => [...usersKeys.all, 'names'] as const,
 	/** One member's name (`MemberName | null`): the per-id cache behind every names read. */
@@ -125,7 +130,7 @@ export function membersList(
  */
 export function leaverReportsQuery(enabled: () => boolean = () => true) {
 	return createQuery(() => ({
-		queryKey: usersKeys.filtered('active', { manager: 'inactive' }),
+		queryKey: usersKeys.leaverReports(),
 		queryFn: ({ signal }) => api.listAllUsers('active', signal, { manager: 'inactive' }),
 		enabled: enabled(),
 		select: (r) => r.items
@@ -264,7 +269,12 @@ export function deactivateUserMutation() {
 		fn: ({ id, reason }: { id: string; reason: string }) => api.deactivateUser(id, { reason }),
 		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
 		// `names()`: the attribution names carry the status ("(left)"), cached per id until marked stale here
-		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches(), usersKeys.names()],
+		invalidate: () => [
+			usersKeys.list(),
+			usersKeys.membershipSearches(),
+			usersKeys.names(),
+			usersKeys.leaverReports()
+		],
 		successToast: 'Member deactivated',
 		inlineErrors: true
 	});
@@ -274,7 +284,12 @@ export function reactivateUserMutation() {
 	return createResourceMutation({
 		fn: (id: string) => api.reactivateUser(id),
 		writes: (id, member) => [[usersKeys.detail(id), member]],
-		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches(), usersKeys.names()],
+		invalidate: () => [
+			usersKeys.list(),
+			usersKeys.membershipSearches(),
+			usersKeys.names(),
+			usersKeys.leaverReports()
+		],
 		successToast: 'Member reactivated'
 	});
 }
@@ -292,7 +307,8 @@ export function transferReportsMutation() {
 			usersKeys.list(),
 			usersKeys.details(),
 			usersKeys.reportingHistories(),
-			usersKeys.names()
+			usersKeys.names(),
+			usersKeys.leaverReports()
 		],
 		successToast: '',
 		inlineErrors: true
@@ -338,7 +354,7 @@ export function assignManagerMutation() {
 		fn: ({ id, managerId, reason }: { id: string; managerId: string; reason?: string }) =>
 			api.assignManager(id, { manager_id: managerId, reason: reason || undefined }),
 		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
-		invalidate: () => [usersKeys.list(), usersKeys.reportingHistories()],
+		invalidate: () => [usersKeys.list(), usersKeys.reportingHistories(), usersKeys.leaverReports()],
 		successToast: 'Manager assigned',
 		inlineErrors: true
 	});
@@ -349,7 +365,7 @@ export function removeManagerMutation({ inlineErrors = false }: { inlineErrors?:
 	return createResourceMutation({
 		fn: (id: string) => api.removeManager(id),
 		writes: (id, member) => [[usersKeys.detail(id), member]],
-		invalidate: () => [usersKeys.list(), usersKeys.reportingHistories()],
+		invalidate: () => [usersKeys.list(), usersKeys.reportingHistories(), usersKeys.leaverReports()],
 		successToast: 'Manager removed',
 		inlineErrors
 	});

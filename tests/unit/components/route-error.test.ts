@@ -5,7 +5,7 @@
  */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import RouteError from '#lib/components/feedback/RouteError.svelte';
+import RouteError, { routeErrorTitleKey } from '#lib/components/feedback/RouteError.svelte';
 import en from '../../../src/lib/i18n/locales/en.json';
 
 let target: HTMLElement;
@@ -37,6 +37,19 @@ describe('RouteError', () => {
 	it('403 says access is not allowed', () => {
 		render({ status: 403, ...base });
 		expect(document.body.textContent).toContain(en.errors.route.forbidden);
+	});
+
+	it('429 says to wait, not "Something went wrong" and not a raw "Error 429"', () => {
+		render({ status: 429, message: 'Could not load tenant settings', ...base });
+		const text = document.body.textContent ?? '';
+		expect(text).toContain(en.errors.route.rateLimited);
+		expect(text).toContain(en.errors.route.rateLimitedStatus);
+		expect(text).not.toContain(en.errors.route.generic);
+		expect(text).not.toContain('Error 429');
+		// the loader's own line named the failed read; the wait is the answer
+		expect(text).not.toContain('Could not load tenant settings');
+		expect(routeErrorTitleKey(429)).toBe('errors.route.title.rateLimited');
+		expect(en.errors.route.title.rateLimited).toBeTruthy();
 	});
 
 	it('anything else is the generic copy, and a given message is shown', () => {

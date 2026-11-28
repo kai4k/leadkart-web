@@ -5,7 +5,9 @@
 			? 'errors.route.title.notFound'
 			: status === 403
 				? 'errors.route.title.forbidden'
-				: 'errors.route.title.generic';
+				: status === 429
+					? 'errors.route.title.rateLimited'
+					: 'errors.route.title.generic';
 	}
 </script>
 
@@ -36,8 +38,12 @@
 			? $_('errors.route.notFound')
 			: status === 403
 				? $_('errors.route.forbidden')
-				: $_('errors.route.generic')
+				: status === 429
+					? $_('errors.route.rateLimited')
+					: $_('errors.route.generic')
 	);
+	// a refusal to go faster is not a fault: no status number, and no loader line (it names the read that was refused)
+	const rateLimited = $derived(status === 429);
 </script>
 
 <Card.Root class="mx-auto w-full max-w-xl">
@@ -45,11 +51,13 @@
 		<div class="flex items-center gap-3">
 			<BrandMark decorative size="sm" />
 			<p class="text-muted-foreground text-sm font-medium">
-				{$_('errors.route.status', { values: { status } })}
+				{rateLimited
+					? $_('errors.route.rateLimitedStatus')
+					: $_('errors.route.status', { values: { status } })}
 			</p>
 		</div>
 		<Alert variant="destructive" title={copy} class="w-full">
-			{#if message}<p>{message}</p>{/if}
+			{#if message && !rateLimited}<p>{message}</p>{/if}
 		</Alert>
 		<div class="flex flex-wrap items-center gap-3">
 			<Button href={homeHref}>{homeLabel}</Button>
