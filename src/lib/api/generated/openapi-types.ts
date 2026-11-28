@@ -21237,7 +21237,7 @@ export interface components {
 					/** Format: int64 */
 					waiting_over_24h_for_invoice: number;
 				};
-				/** @description Rep, `orders.orders.read`. The four newest orders in the caller's scope; `name` is the customer's name, `state` Go's order state. */
+				/** @description Rep, `orders.orders.read`. The two newest orders in the caller's scope; `name` is the customer's name, `state` Go's order state. */
 				my_orders?: {
 					items: {
 						/** Format: uuid */
@@ -21250,7 +21250,7 @@ export interface components {
 						state: string;
 					}[];
 				};
-				/** @description Accounts, `orders.invoices.read`. Packed orders waiting for an invoice, oldest first, at most four; `id` is the order id. */
+				/** @description Accounts, `orders.invoices.read`. Packed orders waiting for an invoice, oldest first, at most two; `id` is the order id. */
 				invoices_to_raise?: {
 					/** Format: int64 */
 					count: number;
@@ -21349,7 +21349,7 @@ export interface components {
 					/** Format: int64 */
 					customers_over_30: number;
 				};
-				/** @description Owner. Exactly the caller's approver queue (`GET /permission-requests?role=approver`): present when that queue lets the caller decide anything (Administrator rank and above for the whole company; a manager holding `identity.roles.approve` for the members who report to them; never an impersonation session), absent otherwise. `count` is that queue's length and `items` its longest-waiting five, oldest first, never the caller's own; `kind` is always `permission` (Go has no discount or write-off approvals). The Home reads only what it shows plus one bounded count, so its cost does not grow with the queue: `count` is the number of requests waiting for the caller (their own left out) counted up to 100, and when more wait than that `count_capped` is true and `count` is "at least" (show it as `100+`). A request the authority policy would refuse the caller (a member of a higher rank) is not removed from the count, only from `items`. `oldest_at` is absent when none waits. The `permission_requests` row of `today` follows the same queue. */
+				/** @description Owner. Exactly the caller's approver queue (`GET /permission-requests?role=approver`): present when that queue lets the caller decide anything (Administrator rank and above for the whole company; a manager holding `identity.roles.approve` for the members who report to them; never an impersonation session), absent otherwise. `count` is that queue's length and `items` its longest-waiting two (the Home's list rows, one number for every list card), oldest first, never the caller's own; `kind` is always `permission` (Go has no discount or write-off approvals). `count` is the number of requests the caller may decide, by the same rule as `items` and the queue (never a request of a member the caller does not outrank, never their own; a member who has left still counts, since their request can still be denied), so it is never more than zero while `items` is empty. The Home reads one bounded set, so its cost does not grow with the queue: `count` is exact up to 100, and when more wait than that `count_capped` is true and `count` is "at least" (show it as `100+`). `oldest_at` is absent when none waits. The `permission_requests` row of `today` follows the same queue. */
 				approvals?: {
 					/** Format: int64 */
 					count: number;
@@ -21390,7 +21390,7 @@ export interface components {
 						sold_paise: number;
 					}[];
 				};
-				/** @description Owner, `orders.payments.read` (the payments list's own permission). The six newest payments received (`kind` `payment_received`), inside the caller's orders scope; other kinds are not produced yet. */
+				/** @description Owner, `orders.payments.read` (the payments list's own permission). The two newest payments received (`kind` `payment_received`), inside the caller's orders scope; other kinds are not produced yet. */
 				recent_activity?: {
 					items: {
 						/** Format: uuid */
@@ -21420,11 +21420,11 @@ export interface components {
 						of: number;
 					}[];
 				};
-				/** @description Office, `inventory.stock.read`. Rows of kind `batch_expiring`, `batch_expired`, `low_stock`, `batch_held`, at most three of each; `flag` is `expiring`, `expired`, `low` or `held`; `id` is the batch (the product for `low_stock`); `subject.days` is days left to the printed expiry (days past for an expired batch). */
+				/** @description Office, `inventory.stock.read`. Rows of kind `batch_expiring`, `batch_expired`, `low_stock`, `batch_held`, at most two in all (the most urgent first: expired and expiring, then held, then low); `flag` is `expiring`, `expired`, `low` or `held`; `id` is the batch (the product for `low_stock`); `subject.days` is days left to the printed expiry (days past for an expired batch). */
 				stock_alerts?: {
 					items: components['schemas']['HomeRow'][];
 				};
-				/** @description Office, `dispatch.consignment_notes.read`. Notes dispatched and not delivered, the earliest expected first, at most eight, inside the caller's orders lead scope (the dispatch list's scope). */
+				/** @description Office, `dispatch.consignment_notes.read`. Notes dispatched and not delivered, the earliest expected first, at most two, inside the caller's orders lead scope (the dispatch list's scope). */
 				on_the_road?: {
 					items: {
 						/** Format: uuid */
@@ -21452,7 +21452,7 @@ export interface components {
 					/** Format: uuid */
 					lead_id: string;
 				};
-				/** @description Rep, `crm.leads.read`. The caller's own pending reminders due by the end of today (overdue ones included), the earliest three. */
+				/** @description Rep, `crm.leads.read`. The caller's own pending reminders due by the end of today (overdue ones included), the earliest two. */
 				follow_ups?: {
 					/** Format: int64 */
 					count: number;
@@ -21479,7 +21479,7 @@ export interface components {
 						paise: number;
 					}[];
 				};
-				/** @description Accounts, `orders.payments.read`. Invoices past the company's default credit terms, oldest first, at most four; `due` is issued plus the terms, `days` whole days past it. */
+				/** @description Accounts, `orders.payments.read`. Invoices past the company's default credit terms, oldest first, at most two; `due` is issued plus the terms, `days` whole days past it. */
 				payment_reminders?: {
 					/** Format: int64 */
 					count: number;

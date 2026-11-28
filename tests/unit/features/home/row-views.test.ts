@@ -41,13 +41,13 @@ describe('todayRow', () => {
 	});
 
 	it('puts a status in words next to an overdue line (red), never colour alone', () => {
-		const row = todayRow(owner[3]!, t())!;
+		const row = todayRow(owner[2]!, t())!;
 		expect(row.title).toBe('₹1,80,000 overdue to collect');
 		expect(row.chip).toEqual({ tone: 'danger', label: 'Overdue' });
 	});
 
 	it('says how many days an expiring batch has (amber)', () => {
-		const row = todayRow(owner[4]!, t())!;
+		const row = todayRow(owner[3]!, t())!;
 		expect(row.title).toBe('PCM-2211 expires in Dec');
 		expect(row.sub).toBe('Paracip 500 · 1,240 boxes left');
 		expect(row.chip).toEqual({ tone: 'warning', label: '37 days' });
@@ -77,7 +77,14 @@ describe('todayRow', () => {
 
 describe('stockAlertRow', () => {
 	it('words the three alerts and the chip of each', () => {
-		const [expiring, expired, low] = homeSummary('office').widgets.stock_alerts!.items;
+		const [expiring, expired] = homeSummary('office').widgets.stock_alerts!.items;
+		// a low-stock row is not in the fixture (Go sends two alerts a card): the row as Go words it
+		const low = {
+			id: 'c0ffee00-0000-4000-8000-000000000023',
+			kind: 'low_stock',
+			flag: 'low',
+			subject: { product: 'Levocet-M', boxes: 1150, items: 1200 }
+		} as NonNullable<typeof expiring>;
 		expect(stockAlertRow(expiring!, t())).toMatchObject({
 			title: 'PCM-2211 · Paracip 500',
 			sub: '1,240 boxes · send these first',
@@ -87,7 +94,7 @@ describe('stockAlertRow', () => {
 			sub: '96 left · write-off waits for the owner',
 			chip: { tone: 'danger', label: 'Expired' }
 		});
-		expect(stockAlertRow(low!, t())).toMatchObject({
+		expect(stockAlertRow(low, t())).toMatchObject({
 			title: 'Levocet-M',
 			sub: '1,150 left · reorder at 1,200',
 			chip: { tone: 'warning', label: 'Low' }
@@ -165,6 +172,43 @@ describe('the keyed cards', () => {
 		expect(meterWidgetOf('today', {}, t())).toBeNull();
 	});
 
+	it('ends every list card but Today with "View all" into its app, and names a total only where Go sends one', () => {
+		const now = new Date(2026, 10, 24, 10, 42);
+		const footerOf = (kind: 'owner' | 'office' | 'rep' | 'accounts', key: never) =>
+			rowWidgetOf(key, homeSummary(kind).widgets[key], t(), now)!.footer?.action;
+		expect(footerOf('owner', 'today' as never)).toBeUndefined();
+		expect(footerOf('owner', 'recent_activity' as never)).toEqual({
+			label: 'View all',
+			link: 'payments'
+		});
+		expect(footerOf('office', 'stock_alerts' as never)).toEqual({
+			label: 'View all',
+			link: 'stock'
+		});
+		expect(footerOf('office', 'on_the_road' as never)).toEqual({
+			label: 'View all',
+			link: 'dispatch'
+		});
+		expect(footerOf('rep', 'my_orders' as never)).toEqual({ label: 'View all', link: 'orders' });
+		expect(footerOf('rep', 'follow_ups' as never)).toEqual({ label: 'View all 3', link: 'leads' });
+		expect(footerOf('accounts', 'invoices_to_raise' as never)).toEqual({
+			label: 'View all 11',
+			link: 'orders'
+		});
+		expect(footerOf('accounts', 'payment_reminders' as never)).toEqual({
+			label: 'View all 3',
+			link: 'payments'
+		});
+	});
+
+	it('says "100+" in View all when Go counted past its bound', () => {
+		const data = fakeHomeSummary({
+			kind: 'owner',
+			widgets: { approvals: { count: 100, count_capped: true, items: [] } }
+		}).widgets.approvals;
+		expect(rowWidgetOf('approvals', data, t())!.footer?.action?.label).toBe('View all 100+');
+	});
+
 	it('says how long the oldest approval has waited, with yesterday spelled out', () => {
 		const data = homeSummary('owner').widgets.approvals;
 		const card = rowWidgetOf('approvals', data, t(), new Date(2026, 10, 24, 10, 42))!;
@@ -202,7 +246,7 @@ describe('the keyed cards', () => {
 		const now = new Date(2026, 10, 24, 10, 42);
 		const data = homeSummary('owner').widgets.approvals!;
 		const card = rowWidgetOf('approvals', data, t(), now)!;
-		expect(card.footer?.action).toEqual({ label: 'Review', link: 'approvals' });
+		expect(card.footer?.action).toEqual({ label: 'View all 2', link: 'approvals' });
 		expect(card.rows.map((r) => [r.to, r.path])).toEqual(
 			data.items.map((i) => ['approvals', i.id])
 		);

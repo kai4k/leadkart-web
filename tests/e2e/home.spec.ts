@@ -41,21 +41,21 @@ test.describe('Home per role', () => {
 			.toEqual([
 				'campus',
 				'today',
-				'orders_month',
-				'payments_age',
 				'approvals',
+				'payments_age',
+				'orders_month',
 				'recent_activity',
 				'top_products',
 				'team_performance'
 			]);
 	});
 
-	test('an approval opens its request in the approver queue, and Review opens the queue, never the Team list', async ({
+	test('an approval opens its request in the approver queue, and View all opens the queue, never the Team list', async ({
 		page
 	}) => {
 		await home(page, OWNER);
 		const card = page.locator('[data-widget="approvals"]');
-		await expect(card.getByRole('link', { name: 'Review' })).toHaveAttribute(
+		await expect(card.getByRole('link', { name: 'View all 2' })).toHaveAttribute(
 			'href',
 			'/permission-requests/queue'
 		);
@@ -220,21 +220,13 @@ test.describe('Home fits the screen', () => {
 			await expectScreenFits(page, page.locator('[data-first-screen]').first());
 		});
 
-		// FA-I3: Go sends up to 5 approvals, 6 activity rows, 12 stock alerts, 8 vans ...; the fit must not depend on the
-		// fixture's thin lists. At those caps the first screen stays whole and nothing clips on every Home; the whole
-		// Home fits at FHD where the cards can stand in the room there is (the rep and accounts Homes). The owner's and
-		// the office's tall lists cannot all fit beside and under the world at 1920 x 945 whatever the lanes (their
-		// cards add up to more than the lanes' room), so those scroll below the first screen.
+		// FA-I3: the fit must not depend on the fixture's thin lists. Go sends every list at HomeListRows (two) and each
+		// list card ends with "View all"; at those caps the first screen stays whole and nothing clips on every Home, and
+		// the whole Home fits at FHD on every Home, the owner's and the office's included.
 		for (const screen of FIT_SCREENS) {
 			test(`${name} at ${screen.name} with every list at Go's cap: the first screen shows its cards whole, and no card clips`, async ({
-				page,
-				browserName
+				page
 			}) => {
-				// OPEN (FA-I3): the office's eight vans (519 px) end a few px under the 585 px screen in Firefox; Chromium holds
-				test.fixme(
-					browserName === 'firefox' && kind === 'office' && screen.height === 585,
-					'the on-the-road card at its cap is a little taller than the first screen in Firefox'
-				);
 				await page.setViewportSize({ width: screen.width, height: screen.height });
 				await open(page, who, widgetsOnly, first);
 				await busy(page, kind);
@@ -244,16 +236,15 @@ test.describe('Home fits the screen', () => {
 			});
 		}
 
-		if (kind === 'rep' || kind === 'accounts') {
-			test(`${name} at 1920 x 945 with every list at Go's cap: the whole Home still fits with no scroll`, async ({
-				page
-			}) => {
-				await page.setViewportSize({ width: 1920, height: 945 });
-				await open(page, who, widgetsOnly, first);
-				await busy(page, kind);
-				await expectScreenFits(page, page.locator('[data-first-screen]').first());
-			});
-		}
+		test(`${name} at 1920 x 945 with every list at Go's cap: the whole Home still fits with no scroll`, async ({
+			page
+		}) => {
+			await page.setViewportSize({ width: 1920, height: 945 });
+			await open(page, who, widgetsOnly, first);
+			await busy(page, kind);
+			if (widgetsOnly) await page.getByTestId('home-view').getByText('Widgets only').click();
+			await expectScreenFits(page, page.locator('[data-first-screen]').first());
+		});
 	}
 
 	// the station card stands beside the drawing and the pins simplify as it shrinks: at every sample, with the card

@@ -5,9 +5,19 @@
 import { describe, expect, it } from 'vitest';
 import { caps, NO_PERMISSIONS, OFFICE_EXECUTIVE } from '../../../support/go-personas.ts';
 import { P } from '#lib/features/auth/permissions.ts';
-import { homeSummary, homeSummaryFor, REP_REMINDERS } from '../../../support/home-fixtures.ts';
+import {
+	GO_ROW_CAPS,
+	GO_TODAY_ROWS,
+	homeSummary,
+	homeSummaryFor,
+	REP_REMINDERS
+} from '../../../support/home-fixtures.ts';
 import { homeSummarySchema } from '#lib/features/home/schemas.ts';
 import { listRemindersResponseSchema } from '#lib/features/leads/schemas.ts';
+
+/** Today's cap is the kinds the Home has; every other list's is Go's `HomeListRows`. */
+const capOf = (kind: keyof typeof GO_TODAY_ROWS, key: string, cap = 0) =>
+	key === 'today' ? GO_TODAY_ROWS[kind] : cap;
 
 const ABSENT_BY_GO = ['sales_target', 'target', 'route', 'cheques_to_deposit', 'leads_nearby'];
 
@@ -15,6 +25,14 @@ describe.each(['owner', 'office', 'rep', 'accounts'] as const)('the %s Home fixt
 	it('parses with the generated Go contract', () => {
 		const parsed = homeSummarySchema.safeParse(homeSummary(kind));
 		expect(parsed.success, parsed.success ? '' : JSON.stringify(parsed.error.issues)).toBe(true);
+	});
+
+	it('holds no list longer than Go sends it (HomeListRows, one row per Today kind the Home has)', () => {
+		const widgets = homeSummary(kind).widgets as Record<string, { items?: unknown[] } | undefined>;
+		for (const [key, cap] of Object.entries(GO_ROW_CAPS)) {
+			const items = widgets[key]?.items;
+			if (items) expect(items.length, `${kind}/${key}`).toBeLessThanOrEqual(capOf(kind, key, cap));
+		}
 	});
 
 	it('carries no widget Go leaves out by ruling', () => {
