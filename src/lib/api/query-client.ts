@@ -54,6 +54,7 @@ import { exitOperatorScope, scopeChangedElsewhere } from './operator-scope';
 import { navigateHard } from './hard-reset';
 import { RATE_LIMIT_RETRY_SPACING_MS, rateLimitWaitMs } from './rate-limit';
 import { createSessionGuard } from './session-guard';
+import { clearSessionReads } from '#lib/utils/session-reads.ts';
 import { IMPERSONATION_SESSION_KEY } from '#lib/utils/impersonation-session-key.ts';
 
 /**
@@ -178,6 +179,7 @@ export function renderQueryClient(): QueryClient {
  */
 export function clearUserBrowserState(): void {
 	browserClient?.clear();
+	clearSessionReads();
 	try {
 		window.localStorage.removeItem(IMPERSONATION_SESSION_KEY);
 	} catch {

@@ -5,10 +5,14 @@
 	 * feel panel's changes (the cookie has already taken them). All the rules are in `createPreferencesSync`.
 	 */
 	import { onMount, untrack } from 'svelte';
+	import { page } from '$app/state';
+	import { readSessionRead, writeSessionRead } from '#lib/utils/session-reads.ts';
 	import { toast } from '#lib/components/ui/index.ts';
 	import { describeError } from '#lib/api/errors.ts';
 	import { createPreferencesSync } from '../sync';
 	import { getPreferences } from '../context';
+
+	const SESSION_READ = 'preferences';
 
 	interface Props {
 		/**
@@ -20,8 +24,21 @@
 	let { serverCopy }: Props = $props();
 
 	const preferences = getPreferences();
+	// the saved look is read once per sign-in session in this tab, for this person: the cookie carries it after that
+	const personId = () =>
+		(page.data as { capabilities?: { person_id?: string } } | undefined)?.capabilities?.person_id;
 	const sync = createPreferencesSync({
 		store: preferences,
+		session: {
+			done: () => {
+				const id = personId();
+				return id !== undefined && readSessionRead(SESSION_READ) === id;
+			},
+			mark: () => {
+				const id = personId();
+				if (id !== undefined) writeSessionRead(SESSION_READ, id);
+			}
+		},
 		serverCopy: () => serverCopy,
 		onError: (err) =>
 			toast.error(describeError(err, { fallback: "Your look couldn't be saved to your account." }))

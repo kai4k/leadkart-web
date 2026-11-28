@@ -15,6 +15,7 @@ import {
 	type StartResult
 } from './impersonation-types';
 import { announceChange, clearLegacyId, listenForChanges } from './cross-tab';
+import { forgetList, readRecentList, rememberList } from './recent-read';
 import { createExpiryTimer } from './schedule';
 import { createUnknownOutcome } from './unknown-outcome.svelte';
 import { ImpersonationRefusedError, StartOutcomeUnknownError } from './errors';
@@ -142,6 +143,7 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 			known = true;
 			readAt = now();
 			sessions = list;
+			rememberList(person, readAt, list);
 			readError = null;
 			readFailed = false;
 			const keep = named?.sessionId;
@@ -172,8 +174,25 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 		return queuedRead;
 	}
 
+	/** The server's list as this tab last read it (a page load before this one), when it is this person's and fresh. */
+	function adoptRecentRead(maxAgeMs: number): boolean {
+		const person = opts.personId();
+		if (!person) return false;
+		const recent = readRecentList(person, now(), maxAgeMs);
+		if (!recent) return false;
+		adopt(person);
+		sessions = recent.sessions;
+		known = true;
+		readAt = recent.at;
+		readError = null;
+		readFailed = false;
+		expiry.arm(sessions);
+		return true;
+	}
+
 	function reconcileIfStale(maxAgeMs = FRESH_MS): Promise<void> {
 		if (isMine() && readAt !== null && now() - readAt < maxAgeMs) return Promise.resolve();
+		if (!isMine() && adoptRecentRead(maxAgeMs)) return Promise.resolve();
 		return reconcile();
 	}
 
@@ -261,6 +280,7 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 	}
 
 	function forget() {
+		forgetList();
 		epoch++;
 		queue.abandon(); // the old person's in-flight operations cannot hold up the next person
 		queuedRead = null;

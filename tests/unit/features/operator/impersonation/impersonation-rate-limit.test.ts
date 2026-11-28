@@ -119,3 +119,78 @@ describe('a tab that comes back to the front', () => {
 		expect(api.listImpersonationSessions).toHaveBeenCalledTimes(2);
 	});
 });
+
+const UUID = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
+
+describe('a new page load in the same tab (a fresh store)', () => {
+	let clock = 1_000_000;
+	const fresh = (person = 'A') => {
+		const s = createImpersonation({ personId: () => person, now: () => clock });
+		return s;
+	};
+	beforeEach(() => {
+		window.sessionStorage.clear();
+		clock = 1_000_000;
+	});
+
+	it('shows what the server listed a moment ago without asking again: one read per window, not per load', async () => {
+		const first = fresh();
+		api.listImpersonationSessions.mockResolvedValue({ sessions: [dto(UUID)] });
+		await first.reconcileIfStale();
+		first.dispose();
+		expect(api.listImpersonationSessions).toHaveBeenCalledTimes(1);
+
+		clock += 5_000;
+		const second = fresh();
+		await second.reconcileIfStale();
+		expect(api.listImpersonationSessions).toHaveBeenCalledTimes(1);
+		expect(second.active?.session_id).toBe(UUID);
+		second.dispose();
+	});
+
+	it('asks again once the window has passed', async () => {
+		const first = fresh();
+		api.listImpersonationSessions.mockResolvedValue({ sessions: [] });
+		await first.reconcileIfStale();
+		first.dispose();
+		clock += 31_000;
+		const second = fresh();
+		await second.reconcileIfStale();
+		expect(api.listImpersonationSessions).toHaveBeenCalledTimes(2);
+		second.dispose();
+	});
+
+	it('never shows another person the list read for someone else', async () => {
+		const first = fresh('A');
+		api.listImpersonationSessions.mockResolvedValue({ sessions: [dto(UUID)] });
+		await first.reconcileIfStale();
+		first.dispose();
+		const other = fresh('B');
+		api.listImpersonationSessions.mockResolvedValue({ sessions: [] });
+		await other.reconcileIfStale();
+		expect(api.listImpersonationSessions).toHaveBeenCalledTimes(2);
+		expect(other.active).toBeNull();
+		other.dispose();
+	});
+
+	it('a forced reconcile (retry, another tab said so) always asks', async () => {
+		const first = fresh();
+		api.listImpersonationSessions.mockResolvedValue({ sessions: [] });
+		await first.reconcileIfStale();
+		await first.reconcile();
+		expect(api.listImpersonationSessions).toHaveBeenCalledTimes(2);
+		first.dispose();
+	});
+
+	it('forget() drops it: the next person or session starts clean', async () => {
+		const first = fresh();
+		api.listImpersonationSessions.mockResolvedValue({ sessions: [dto(UUID)] });
+		await first.reconcileIfStale();
+		first.forget();
+		first.dispose();
+		const second = fresh();
+		await second.reconcileIfStale();
+		expect(api.listImpersonationSessions).toHaveBeenCalledTimes(2);
+		second.dispose();
+	});
+});

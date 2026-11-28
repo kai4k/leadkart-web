@@ -19,7 +19,8 @@ const store = vi.hoisted(() => ({
 		permissions: ['platform.impersonation.manage'] as string[],
 		end: vi.fn(),
 		forget: vi.fn(),
-		reconcile: vi.fn(() => Promise.resolve())
+		reconcile: vi.fn(() => Promise.resolve()),
+		reconcileIfStale: vi.fn(() => Promise.resolve())
 	}
 }));
 vi.mock('$app/state', () => ({ page: { data: { capabilities: { person_id: 'P1' } } } }));
@@ -51,7 +52,8 @@ vi.mock('#lib/features/operator/impersonation/stores/impersonation.svelte.ts', (
 		},
 		forget: () => store.state.forget(),
 		end: (...a: unknown[]) => store.state.end(...a),
-		reconcile: () => store.state.reconcile()
+		reconcile: () => store.state.reconcile(),
+		reconcileIfStale: () => store.state.reconcileIfStale()
 	}
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
@@ -186,9 +188,10 @@ describe('ImpersonationBanner', () => {
 		expect(store.state.reconcile).toHaveBeenCalledTimes(1);
 	});
 
-	it('a person with the impersonate capability: exactly one read on mount', () => {
+	it('a person with the impersonate capability: exactly one ask on mount, through the freshness check', () => {
 		render();
-		expect(store.state.reconcile).toHaveBeenCalledTimes(1);
+		expect(store.state.reconcileIfStale).toHaveBeenCalledTimes(1);
+		expect(store.state.reconcile).not.toHaveBeenCalled();
 	});
 
 	it('people who cannot impersonate: nothing is shown and no read is made', () => {
@@ -198,6 +201,7 @@ describe('ImpersonationBanner', () => {
 		render();
 		expect(document.querySelector('[role="region"]')).toBeNull();
 		expect(store.state.reconcile).not.toHaveBeenCalled();
+		expect(store.state.reconcileIfStale).not.toHaveBeenCalled();
 	});
 
 	it('leaving the app (unmount) empties the store', () => {

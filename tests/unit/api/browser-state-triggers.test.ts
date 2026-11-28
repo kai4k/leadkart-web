@@ -97,6 +97,14 @@ describe('browser state clearing triggers (the worker stores nothing private: no
 		expect(window.localStorage.getItem('leadkart-impersonation-session')).toBeNull();
 	});
 
+	it('clearUserBrowserState forgets what this tab already read in the session (look, impersonation list)', () => {
+		window.sessionStorage.setItem('lk_read:prefs', 'p1');
+		window.sessionStorage.setItem('lk_read:impersonation', '{}');
+		clearUserBrowserState();
+		expect(window.sessionStorage.getItem('lk_read:prefs')).toBeNull();
+		expect(window.sessionStorage.getItem('lk_read:impersonation')).toBeNull();
+	});
+
 	it('logout clears the browser query cache too', async () => {
 		const client = renderQueryClient();
 		client.setQueryData(['me', 'capabilities'], { email: 'previous@example.com' });

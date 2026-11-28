@@ -21,6 +21,8 @@ test.describe('impersonation: unknown status', () => {
 			status: 500,
 			body: { error: 'internal_error' }
 		});
+		// the sign-in's own page already read the (then empty) list a moment ago: this case is a tab with nothing read
+		await page.evaluate(() => window.sessionStorage.clear());
 		await page.goto('/home');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		const banner = page.getByRole('region', { name: 'Impersonation session' });
