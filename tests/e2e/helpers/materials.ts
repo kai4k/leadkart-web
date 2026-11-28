@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { signInAsTier } from './sign-in';
 import { registerMock } from './mock';
-import { crmLead } from './lead-fixtures';
+import { fakeLead } from '../../support/fake/playwright';
 import { appOrigin } from './worker-ports';
 
 /**
@@ -142,9 +142,9 @@ export const prefs = (extra: Record<string, string>) =>
 
 const LEAD_OWNER = '00000000-0000-4000-8000-0000000000b1';
 
-/** A full lead of the list the material specs scroll (the one lead factory, `crmLead`). */
+/** A full lead of the list the material specs scroll (the one lead factory, `fakeLead`). */
 export const LEAD = (id: string, name: string) =>
-	crmLead({
+	fakeLead({
 		id,
 		contact_name: name,
 		city: 'Mumbai',

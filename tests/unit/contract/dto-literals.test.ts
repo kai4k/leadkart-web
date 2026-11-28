@@ -30,21 +30,16 @@ const walk = (dir: string): string[] =>
 const norm = (p: string) => p.split('\\').join('/');
 
 /**
- * The files that may hold a whole record, each with the reason. The pins are the six deliberately fixed records
- * (the sign-in persona's login, capabilities and company; the Paracip 500 medicine, its batch and its opening
+ * The files that may hold a whole record, each with the reason. The pins are the five deliberately fixed records
+ * (the sign-in persona's login and capabilities; the Paracip 500 medicine, its batch and its opening
  * stock): specs read them by value. An entry whose file no longer holds one fails the test below, so the list
  * only shrinks.
  */
 const ALLOWED: Readonly<Record<string, string>> = {
-	'tests/e2e/helpers/fake-jwt.ts': 'the persona pins: login, capabilities, company',
+	'tests/e2e/helpers/fake-jwt.ts': 'the persona pins: login, capabilities',
 	'tests/support/stock-pins.ts': 'the Paracip 500 pins: medicine, batch, opening stock',
 	'tests/support/home-fixtures.ts':
 		'the curated role Homes: the visual baselines read these numbers (regenerating them moves the shots)',
-	// still being edited by the people-admin and lifecycle waves; each moves onto the factories, then its entry goes
-	'tests/e2e/g4e-lifecycle.spec.ts': 'to migrate (lifecycle wave)',
-	'tests/e2e/people-admin-fit.spec.ts': 'to migrate (people-admin wave)',
-	'tests/unit/features/home/home-screen.test.ts':
-		'to migrate (the Home wave edits tests/unit/features/home)',
 	// unit tests whose literal IS the input under test: an invalid or partial body, a table of pins, form values
 	'tests/unit/api/schema-messages-sweep.test.ts': 'deliberately invalid form values, one per rule',
 	'tests/unit/api/bulk-transfer.test.ts':

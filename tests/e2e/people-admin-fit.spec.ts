@@ -5,6 +5,8 @@ import { ACME, enterAcme } from './helpers/enter-scope';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { memberReads } from './helpers/member-reads';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
+import { fake, fakePerson, fakeRole } from '../support/fake/playwright';
+import { SearchResponse } from '../../src/lib/api/generated/openapi-zod';
 
 /**
  * Screen fit of the people and admin apps with a record open (RW3-I6; owner rule: no screen scroll from 1280 x 585
@@ -31,17 +33,14 @@ const member = (n: number, over: Record<string, unknown> = {}) =>
 		...over
 	});
 const MEMBERS = Array.from({ length: 30 }, (_, i) => member(i));
-const role = (n: number) => ({
-	id: U(n),
-	tenant_id: TEST_TENANT_ID,
-	name: `Role ${n}`,
-	hierarchy_level: 5,
-	permissions: ['crm.leads.read', 'crm.leads.read_team', 'orders.orders.read'],
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	created_at: '2026-01-01T00:00:00Z'
-});
+const role = (n: number) =>
+	fakeRole({
+		id: U(n),
+		tenant_id: TEST_TENANT_ID,
+		name: `Role ${n}`,
+		hierarchy_level: 5,
+		permissions: ['crm.leads.read', 'crm.leads.read_team', 'orders.orders.read']
+	});
 const ROLES = Array.from({ length: 24 }, (_, i) => role(i));
 const rolesList = {
 	method: 'GET' as const,
@@ -132,16 +131,12 @@ for (const screen of FIT_SCREENS) {
 		});
 
 		test('People, a person open', async ({ page }) => {
-			const person = {
+			const person = fakePerson({
 				id: U(80),
 				email: 'asha@sunrisepharma.in',
 				first_name: 'Asha',
-				last_name: 'Rao',
-				is_active: true,
-				is_globally_suspended: false,
-				global_suspension_reason: '',
-				created_at: '2026-01-01T00:00:00Z'
-			};
+				last_name: 'Rao'
+			});
 			await signInAsTier(page, {
 				tier: 'platform-super',
 				permissions: ['platform.users.view', 'platform.users.manage']
@@ -151,7 +146,7 @@ for (const screen of FIT_SCREENS) {
 					method: 'GET',
 					path: '/api/v1/search',
 					status: 200,
-					body: { persons: [person], tenants: [], has_partial: false }
+					body: fake(SearchResponse, { persons: [person], tenants: [], has_partial: false })
 				},
 				{ method: 'GET', path: `/api/v1/platform/persons/${person.id}`, status: 200, body: person },
 				{

@@ -1,9 +1,22 @@
 import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { registerMocks, resetMock, listMockCalls } from './helpers/mock';
-import { crmLead } from './helpers/lead-fixtures';
 import { memberReads } from './helpers/member-reads';
 import { fakeTenantDto, fakeUserDto, TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
+import {
+	fake,
+	fakeAuditEvent,
+	fakeLead,
+	fakeMemberHit,
+	fakeReminder,
+	fakeWorkItem
+} from '../support/fake/playwright';
+import {
+	BulkReassignWorkItemsResponse,
+	LeadAssignmentDto,
+	LeadCallDto,
+	TasksHandoverSummaryResponse
+} from '../../src/lib/api/generated/openapi-zod';
 
 /**
  * ADR 0076 G4e in the web:
@@ -35,20 +48,27 @@ const LEAVER = fakeUserDto({
 	reports_to: BOSS.membership_id
 });
 
-const task = (n: number, over: Record<string, unknown> = {}) => ({
-	id: U(60 + n),
-	tenant_id: TEST_TENANT_ID,
-	type: 'follow_up',
-	priority: 'medium',
-	state: 'pending',
-	title: `Call back clinic ${n}`,
-	assigned_to_membership_id: LEAVER.membership_id,
-	assigned_by_membership_id: BOSS.membership_id,
-	due_at: '2026-12-01T10:00:00Z',
-	created_at: '2026-11-01T10:00:00Z',
-	created_by_membership_id: BOSS.membership_id,
-	...over
-});
+/** An open task of the leaver's (the handover offers open ones only). */
+const task = (n: number, over: { lead_id?: string } = {}) =>
+	fakeWorkItem({
+		id: U(60 + n),
+		state: 'pending',
+		title: `Call back clinic ${n}`,
+		assigned_to_membership_id: LEAVER.membership_id,
+		...over
+	});
+/** What Go counts of the leaver's open tasks: the one pending task. */
+const ONE_OPEN = fake(
+	TasksHandoverSummaryResponse,
+	{
+		assignee_membership_id: LEAVER.membership_id,
+		open: 1,
+		open_by_state: { pending: 1, in_progress: 0, overdue: 0 }
+	},
+	{ seed: 'g4e:leaver-open-tasks' }
+);
+/** The new owner the member picker finds. */
+const BOSS_HIT = fakeMemberHit({ membership_id: BOSS.membership_id, display_name: 'Bina Boss' });
 
 /**
  * A leaver's work is a tab of the member beside the Team list (never a page, never a member id in the address):
@@ -110,23 +130,20 @@ test.describe('G4e: a leaver’s tasks', () => {
 				method: 'GET',
 				path: '/api/v1/tasks/work-items/handover-summary',
 				status: 200,
-				body: {
-					assignee_membership_id: LEAVER.membership_id,
-					open: 1,
-					open_by_state: { pending: 1, in_progress: 0, overdue: 0 }
-				}
+				body: ONE_OPEN
 			},
 			{
 				method: 'GET',
 				path: '/api/v1/users/search',
 				status: 200,
-				body: { members: [{ membership_id: BOSS.membership_id, display_name: 'Bina Boss' }] }
+				body: { members: [BOSS_HIT] }
 			},
 			{
 				method: 'POST',
 				path: '/api/v1/tasks/work-items/bulk-reassign',
 				status: 200,
-				body: { batch_id: U(95), assigned: 1, skipped: [], remaining: 0 }
+				// the one task moved, nothing skipped, nothing left
+				body: fake(BulkReassignWorkItemsResponse, { assigned: 1, skipped: [], remaining: 0 })
 			}
 		]);
 		await openHandover(page);
@@ -177,17 +194,13 @@ test.describe('G4e: a leaver’s tasks', () => {
 				method: 'GET',
 				path: '/api/v1/tasks/work-items/handover-summary',
 				status: 200,
-				body: {
-					assignee_membership_id: LEAVER.membership_id,
-					open: 1,
-					open_by_state: { pending: 1, in_progress: 0, overdue: 0 }
-				}
+				body: ONE_OPEN
 			},
 			{
 				method: 'GET',
 				path: '/api/v1/users/search',
 				status: 200,
-				body: { members: [{ membership_id: BOSS.membership_id, display_name: 'Bina Boss' }] }
+				body: { members: [BOSS_HIT] }
 			},
 			{
 				method: 'POST',
@@ -209,10 +222,9 @@ test.describe('G4e: a leaver’s tasks', () => {
 });
 
 const LEAD_ID = U(70);
-const LEAD = crmLead({
+const LEAD = fakeLead({
 	id: LEAD_ID,
 	contact_name: 'Dr. Anand Clinic',
-	created_at: '2026-01-01T00:00:00Z',
 	assignee_membership_id: BOSS.membership_id
 });
 /** The lead opens beside its list (`/leads/{id}` lands on `/leads/all/{id}`), so the list is read too. */
@@ -223,16 +235,16 @@ const LEAD_LIST = {
 	body: { items: [LEAD], has_more: false }
 };
 const LEAD_PERMS = ['tenant.admin', 'crm.leads.read', 'crm.leads.manage', 'crm.leads.assign'];
-const assignment = (n: number, over: Record<string, unknown> = {}) => ({
-	id: U(80 + n),
-	lead_id: LEAD_ID,
-	previous_assignee_membership_id: LEAVER.membership_id,
-	assignee_membership_id: BOSS.membership_id,
-	assigned_by_membership_id: BOSS.membership_id,
-	reason: `Move ${n}`,
-	assigned_at: `2026-11-2${n}T10:00:00Z`,
-	...over
-});
+/** The lead moved from the leaver to the boss, by the boss (every person in it is in the one names read). */
+const assignment = (n: number) =>
+	fake(LeadAssignmentDto, {
+		id: U(80 + n),
+		lead_id: LEAD_ID,
+		previous_assignee_membership_id: LEAVER.membership_id,
+		assignee_membership_id: BOSS.membership_id,
+		assigned_by_membership_id: BOSS.membership_id,
+		reason: `Move ${n}`
+	});
 
 test.describe('G4e: a lead’s histories', () => {
 	test.beforeEach(async () => {
@@ -308,14 +320,13 @@ test.describe('G4e: a lead’s histories', () => {
 				status: 200,
 				body: {
 					items: [
-						{
+						fake(LeadCallDto, {
 							id: U(90),
 							lead_id: LEAD_ID,
 							outcome: 'callback_requested',
 							notes: 'Ring after lunch',
-							logged_by_membership_id: BOSS.membership_id,
-							logged_at: '2026-11-20T10:00:00Z'
-						}
+							logged_by_membership_id: BOSS.membership_id
+						})
 					],
 					has_more: false
 				}
@@ -336,17 +347,14 @@ test.describe('G4e: a lead’s histories', () => {
 	test('a reminder is cancelled with a reason; a 404 reminder_not_found is said, not hidden', async ({
 		page
 	}) => {
-		const reminder = {
+		// the leaver's pending reminder, held by their manager
+		const reminder = fakeReminder({
 			id: U(91),
-			tenant_id: TEST_TENANT_ID,
 			lead_id: LEAD_ID,
 			assigned_to_membership_id: LEAVER.membership_id,
 			responsible_membership_id: BOSS.membership_id,
-			type: 'callback',
-			state: 'pending',
-			due_at: '2026-12-01T10:00:00Z',
-			created_at: '2026-11-01T10:00:00Z'
-		};
+			state: 'pending'
+		});
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
 		await registerMocks([
 			LEAD_LIST,
@@ -421,9 +429,9 @@ test.describe('G4e: Home and the company feed', () => {
 				status: 200,
 				body: {
 					items: [
-						{
+						// a leaver's callback, now the signed-in member's to keep, long overdue
+						fakeReminder({
 							id: U(92),
-							tenant_id: TEST_TENANT_ID,
 							lead_id: LEAD_ID,
 							assigned_to_membership_id: LEAVER.membership_id,
 							responsible_membership_id: TEST_MEMBERSHIP_ID,
@@ -432,7 +440,7 @@ test.describe('G4e: Home and the company feed', () => {
 							due_at: '2020-01-01T10:00:00Z',
 							notes: 'Ring Monday',
 							created_at: '2019-12-01T10:00:00Z'
-						}
+						})
 					],
 					has_more: false
 				}
@@ -474,16 +482,12 @@ test.describe('G4e: Home and the company feed', () => {
 				status: 200,
 				body: {
 					events: [
-						{
+						fakeAuditEvent({
 							id: U(93),
 							action: 'identity.user.deactivate',
 							actor_id: LEAVER.membership_id,
-							tenant_id: TEST_TENANT_ID,
-							occurred_at: '2026-11-20T10:00:00Z',
-							duration_ms: 5,
-							succeeded: true,
-							payload: {}
-						}
+							tenant_id: TEST_TENANT_ID
+						})
 					],
 					has_more: false
 				}

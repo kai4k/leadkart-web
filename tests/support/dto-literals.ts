@@ -15,8 +15,8 @@ const MIN_SMALL_KEYS = 2;
 const NAMED = /(Dto|Response|Summary)$/;
 /** The envelope of a list or a search holds records, not data of its own: its records are what must be generated. */
 const ENVELOPE = /^(List|Search)\w*Response$/;
-/** A call whose object argument is the overrides of a factory (`fakeX(`, `crmLead(`, `stockBatch(`, `fake(schema, {`). */
-const FACTORY = /^(fake[A-Z]?\w*|caps|crmLead|memberReads|stock[A-Z]\w*|signIn\w*)$/;
+/** A call whose object argument is the overrides of a factory (`fakeX(`, `stockBatch(`, `fake(schema, {`). */
+const FACTORY = /^(fake[A-Z]?\w*|caps|memberReads|stock[A-Z]\w*|signIn\w*)$/;
 /** What a test EXPECTS (a request body, an output) is compared, not served: `expect(sent).toMatchObject({ ... })`. */
 const EXPECTATION =
 	/^(toMatchObject|toEqual|toStrictEqual|toContainEqual|toHaveBeenCalledWith|objectContaining)$/;

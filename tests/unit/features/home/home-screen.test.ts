@@ -64,20 +64,18 @@ vi.mock('#lib/features/leads/index.ts', async (importOriginal) => {
 		myRemindersQuery: () => ({ data, isPending: false, isError: false, error: null })
 	};
 });
-vi.mock('#lib/features/operator/index.ts', () => ({
-	platformStatsQuery: () => ({
-		data: {
-			tenants_total: 12,
-			tenants_active: 9,
-			tenants_suspended: 1,
-			persons_total: 80,
-			memberships_active: 70
-		},
-		isPending: false,
-		isError: false,
-		error: null
-	})
-}));
+// a hoisted mock imports the generator itself; its record is pinned by an explicit seed (no test is running yet)
+vi.mock('#lib/features/operator/index.ts', async () => {
+	const { fakePlatformStats } = await import('../../../support/fake/index.ts');
+	// the company count the staff Home's tile shows (asserted below)
+	const data = fakePlatformStats(
+		{ tenants_total: 12, tenants_active: 11, tenants_suspended: 1 },
+		{ seed: 'home-screen:platform-stats' }
+	);
+	return {
+		platformStatsQuery: () => ({ data, isPending: false, isError: false, error: null })
+	};
+});
 
 import HomeScreen from '#lib/features/home/components/HomeScreen.svelte';
 

@@ -7,7 +7,6 @@ import { resetMock, registerMocks } from '../e2e/helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';
 import { settleForScan } from '../e2e/helpers/settle';
 import { stockProduct } from '../e2e/helpers/stock-fixtures';
-import { crmLead } from '../e2e/helpers/lead-fixtures';
 import { enterAcme } from '../e2e/helpers/enter-scope';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { SearchResponse } from '../../src/lib/api/generated/openapi-zod';
@@ -15,6 +14,7 @@ import {
 	fake,
 	fakeConsignmentNote,
 	fakeInvoice,
+	fakeLead,
 	fakeOrder,
 	fakeOrderLine,
 	fakePerson,
@@ -644,7 +644,7 @@ function defineRoutes() {
 
 		test('leads — with a lead open', async ({ page }) => {
 			const id = '00000000-0000-4000-8000-0000000007aa';
-			const lead = crmLead({
+			const lead = fakeLead({
 				id,
 				stage: 'contacted',
 				city: 'Indore',

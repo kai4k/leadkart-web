@@ -30,10 +30,10 @@ import type { z } from 'zod';
 import {
 	CapabilitiesDto as GoCapabilitiesDto,
 	SessionDto as GoSessionDto,
-	TenantDto as GoTenantDto,
+	type TenantDto as GoTenantDto,
 	type UserDto as GoUserDto
 } from '../../../src/lib/api/generated/openapi-zod.ts';
-import { fake, fakeMember, type Overrides } from '../../support/fake/index.ts';
+import { fake, fakeMember, fakeTenant, type Overrides } from '../../support/fake/index.ts';
 
 export const TEST_TENANT_ID = '00000000-0000-4000-8000-000000000001';
 export const TEST_PERSON_ID = '00000000-0000-4000-8000-000000000a01';
@@ -304,32 +304,18 @@ export const DEFAULT_PASSWORD_POLICY: TenantDto['password_policy'] = {
 };
 
 export function fakeTenantDto(overrides?: Partial<TenantDto>): TenantDto {
+	// the signed-in company (its id and slug) unless the spec names another, and active unless it says otherwise;
+	// everything else Go requires is generated, and the record is the same whenever its id is
+	const id = overrides?.id ?? TEST_TENANT_ID;
 	return omitEmptyStrings(
-		{
-			...onContract(GoTenantDto, `tenant:${overrides?.id ?? TEST_TENANT_ID}`),
-			id: TEST_TENANT_ID,
-			version: 0,
-			slug: TEST_TENANT_SLUG,
-			legal_name: 'Test Tenant Pvt Ltd',
-			display_name: 'Test Tenant',
-			status: 'active',
-			created_at: '2026-01-01T00:00:00Z',
-			admin_address: {},
-			password_policy: {
-				min_length: 8,
-				require_uppercase: false,
-				require_lowercase: false,
-				require_digit: false,
-				require_symbol: false,
-				max_failed_attempts: 5,
-				lockout_minutes: 15
+		fakeTenant(
+			{
+				...(id === TEST_TENANT_ID ? { id, slug: TEST_TENANT_SLUG } : {}),
+				status: 'active',
+				...overrides
 			},
-			locale: 'en-IN',
-			time_zone: 'Asia/Kolkata',
-			date_format: 'DD/MM/YYYY',
-			currency: 'INR',
-			...overrides
-		},
+			{ include: [], seed: `tenant:${id}` }
+		),
 		TENANT_OMITZERO
 	);
 }

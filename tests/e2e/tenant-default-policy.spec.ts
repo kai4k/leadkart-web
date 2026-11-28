@@ -25,7 +25,9 @@ const FRESH = fakeTenantDto({
 	slug: 'fresh-pharma',
 	display_name: 'Fresh Pharma',
 	legal_name: 'Fresh Pharma Pvt Ltd',
-	password_policy: DEFAULT_PASSWORD_POLICY
+	password_policy: DEFAULT_PASSWORD_POLICY,
+	// never saved: the version the security save below sends back
+	version: 0
 });
 const SAVED = fakeTenantDto({
 	id: '00000000-0000-4000-8000-0000000000c2',
@@ -112,7 +114,7 @@ test.describe('A company that never saved a security policy', () => {
 		);
 		// every section save carries the version it was loaded at (C5-1, RW4-I1): Go refuses a stale one with 409
 		expect(JSON.parse(patch!.body)).toEqual({
-			expected_version: 0, // fakeTenantDto's version: the version the form was loaded at
+			expected_version: FRESH.version, // the version the form was loaded at
 			password_policy: DEFAULT_PASSWORD_POLICY
 		});
 	});

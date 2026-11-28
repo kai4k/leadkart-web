@@ -3,9 +3,8 @@ import { signInAsTier } from './helpers/sign-in';
 import { registerMock, registerMocks, resetMock, listMockCalls } from './helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { persona, TEAM_LEAD } from '../support/go-personas';
-import { crmLead } from './helpers/lead-fixtures';
 import { memberReads, noTasksToHandOver } from './helpers/member-reads';
-import { fake, fakeMemberHit, fakePlatformAccess } from '../support/fake/playwright';
+import { fake, fakeLead, fakeMemberHit, fakePlatformAccess } from '../support/fake/playwright';
 import {
 	BulkAssignLeadsResponse,
 	HandoverSummaryResponse,
@@ -360,7 +359,7 @@ test.describe('Leaver handover', () => {
 				status: 200,
 				body: {
 					items: [
-						crmLead({
+						fakeLead({
 							id: U(70),
 							contact_name: 'Dr. Anand Clinic',
 							created_at: '2026-01-01T00:00:00Z',
@@ -387,7 +386,7 @@ test.describe('Leaver handover', () => {
 		await expect(page.getByRole('button', { name: 'Reassign all leads' })).toBeVisible();
 	});
 
-	const LEAD = crmLead({
+	const LEAD = fakeLead({
 		id: U(70),
 		stage: 'converted',
 		contact_name: 'Dr. Anand Clinic',
