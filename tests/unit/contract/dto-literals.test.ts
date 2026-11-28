@@ -77,6 +77,23 @@ describe('hand-written DTO literals in the browser suites', () => {
 		expect(found).toEqual([]);
 	});
 
+	// The list only shrinks (as the arch allow-lists do): a new entry is a deliberate edit of this number and a reason,
+	// and the number is lowered when an entry goes. 16 at the final review.
+	it('the allow-list has not grown', () => {
+		expect(Object.keys(ALLOWED).length).toBeLessThanOrEqual(16);
+	});
+
+	// `lenient` hands a body the schema would refuse to the app: right for a unit test about what the web does with it.
+	// A browser suite serves bodies to the whole app, so there the body must be one Go could send.
+	it('no browser suite or shared support file passes lenient', () => {
+		const offenders = ROOTS.filter((r) => r !== 'tests/unit')
+			.flatMap(walk)
+			.map(norm)
+			.filter((f) => !f.startsWith('tests/support/fake/') && f !== 'tests/support/dto-literals.ts')
+			.filter((f) => /\blenient\s*:/.test(readFileSync(f, 'utf8')));
+		expect(offenders).toEqual([]);
+	});
+
 	it.each(Object.entries(ALLOWED))('%s still needs its entry (%s)', (f) => {
 		expect(literalsOf(f).length).toBeGreaterThan(0);
 	});

@@ -14,8 +14,10 @@
 
 export type Seed = string | number;
 
-/** Reads the running test's title parts and its retry, or undefined when no test of that runner is running. */
-export type TitleSource = () => { title: readonly string[]; attempt?: number } | undefined;
+/** Reads the running test's title parts, its retry and its `--repeat-each` index, or undefined when no test of that runner is running. */
+export type TitleSource = () =>
+	| { title: readonly string[]; attempt?: number; repeat?: number }
+	| undefined;
 
 const sources: TitleSource[] = [];
 const counters = new Map<string, number>();
@@ -42,10 +44,15 @@ export function titleSeed(titlePath: readonly string[] | string): string {
 	return parts.map((p) => p.replaceAll('\\', '/')).join(' › ');
 }
 
-function ambientTitle(): { title: string; attempt: number } | undefined {
+function ambientTitle(): { title: string; attempt: number; repeat: number } | undefined {
 	for (const source of sources) {
 		const found = source();
-		if (found) return { title: titleSeed(found.title), attempt: found.attempt ?? 0 };
+		if (found)
+			return {
+				title: titleSeed(found.title),
+				attempt: found.attempt ?? 0,
+				repeat: found.repeat ?? 0
+			};
 	}
 	return undefined;
 }
@@ -58,8 +65,9 @@ export function resolveSeed(explicit: Seed | undefined, identity: string | undef
 	const ambient = ambientTitle();
 	if (ambient && identity !== undefined) return `${ambient.title}|id=${identity}`;
 	if (ambient) {
-		// the attempt is in the counter's key, not in the seed: a retry replays the same values from call 0
-		const key = `${ambient.title}|attempt=${ambient.attempt}`;
+		// the attempt and the repeat are in the counter's key, not in the seed: a retry, or one of `--repeat-each`'s copies,
+		// replays the same values from call 0 (the copies of a flake hunt all see the data that failed)
+		const key = `${ambient.title}|attempt=${ambient.attempt}|repeat=${ambient.repeat}`;
 		const n = counters.get(key) ?? 0;
 		counters.set(key, n + 1);
 		return `${ambient.title}#${n}`;

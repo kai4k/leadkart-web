@@ -13,7 +13,7 @@ addTitleSource(() => {
 	} catch {
 		return undefined; // not inside a test, a hook or a fixture
 	}
-	return { title: info.titlePath, attempt: info.retry };
+	return { title: info.titlePath, attempt: info.retry, repeat: info.repeatEachIndex };
 });
 
 export * from './index.ts';

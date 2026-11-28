@@ -3,7 +3,7 @@
  * every schema in `openapi-zod.ts` and several seeds; the same seed gives the same value, another seed another; an
  * override wins and stays valid; the factories' refinements hold; the default seed is the running test's title.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import * as generated from '../../../src/lib/api/generated/openapi-zod.ts';
 import {
@@ -60,6 +60,32 @@ describe('fake(): every generated schema', () => {
 });
 
 describe('fake(): determinism', () => {
+	it('a value depends on its own path alone: a field added before it moves nothing after it', () => {
+		const before = z.object({ name: z.string(), city: z.string(), count: z.number() });
+		const after = z.object({
+			added: z.string(),
+			name: z.string(),
+			city: z.string(),
+			count: z.number()
+		});
+		const a = fake(before, {}, { seed: 'stable' });
+		const b = fake(after, {}, { seed: 'stable' });
+		expect({ name: b.name, city: b.city, count: b.count }).toEqual(a);
+	});
+
+	it('each --repeat-each copy of a test replays the data of the first, as a retry does', async () => {
+		vi.resetModules();
+		const seed = await import('../../support/fake/seed.ts');
+		let repeat = 0;
+		seed.addTitleSource(() => ({ title: ['a.spec.ts', 'a flake'], attempt: 0, repeat }));
+		const first = [seed.resolveSeed(undefined, undefined), seed.resolveSeed(undefined, undefined)];
+		repeat = 1;
+		expect([
+			seed.resolveSeed(undefined, undefined),
+			seed.resolveSeed(undefined, undefined)
+		]).toEqual(first);
+	});
+
 	it('the same seed gives the same value; another seed another', () => {
 		const a = fake(generated.CrmLeadDto, {}, { seed: 'a' });
 		expect(fake(generated.CrmLeadDto, {}, { seed: 'a' })).toEqual(a);
@@ -265,6 +291,20 @@ describe('overrides that replace, and unit-test overrides the schema does not ho
 		expect(
 			fake(generated.HandoverSummaryResponse, { leads_by_stage: exact({}) }).leads_by_stage
 		).toEqual({});
+	});
+
+	it('no exact() marker reaches the value: not inside an array override, not inside another exact()', () => {
+		const schema = z.object({
+			rows: z.array(z.object({ by: z.record(z.string(), z.number()) })),
+			outer: z.record(z.string(), z.unknown())
+		});
+		const value = fake(schema, {
+			rows: [{ by: exact({ a: 1 }) }],
+			outer: exact({ inner: exact({ b: 2 }) })
+		});
+		expect(JSON.stringify(value)).not.toContain('$exact');
+		expect(value.rows).toEqual([{ by: { a: 1 } }]);
+		expect(value.outer).toEqual({ inner: { b: 2 } });
 	});
 
 	it('a short id is refused unless the test is about what the web does with it (lenient)', () => {

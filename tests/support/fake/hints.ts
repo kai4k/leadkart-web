@@ -5,7 +5,7 @@
  *
  * The fields of one record agree with each other: a lead in Indore has Indore's district, state, PIN and a GSTIN
  * starting 23; a product's generic, composition and pack belong to its brand. That is `RecordScope`: one place, one
- * person, one product per record, picked the first time a field asks.
+ * person, one product per record, picked the first time a field asks, each from its own stream (seeded by the record and the name, so what asks first changes nothing).
  */
 import type { Faker } from '@faker-js/faker';
 import { futureInstant, pastInstant, dayOf, FAKE_NOW } from './clock.ts';
@@ -50,7 +50,7 @@ type Hint = (c: HintContext) => unknown;
 export type Hints = Readonly<Record<string, Hint>>;
 
 /** One record's people, place and product, each picked on first use from the record's own random stream. */
-export function createRecordScope(f: Faker): RecordScope {
+export function createRecordScope(fakerFor: (name: string) => Faker): RecordScope {
 	const memo = new Map<string, unknown>();
 	const once = <T>(name: string, make: () => T): T => {
 		if (!memo.has(name)) memo.set(name, make());
@@ -58,22 +58,25 @@ export function createRecordScope(f: Faker): RecordScope {
 	};
 	return {
 		get place() {
-			return once('place', () => f.helpers.arrayElement(PLACES));
+			return once('place', () => fakerFor('place').helpers.arrayElement(PLACES));
 		},
 		get person() {
-			return once('person', () => ({ first: f.person.firstName(), last: f.person.lastName() }));
+			return once('person', () => {
+				const f = fakerFor('person');
+				return { first: f.person.firstName(), last: f.person.lastName() };
+			});
 		},
 		get product() {
-			return once('product', () => f.helpers.arrayElement(PRODUCTS));
+			return once('product', () => fakerFor('product').helpers.arrayElement(PRODUCTS));
 		},
 		get shop() {
-			return once('shop', () => shopName(f));
+			return once('shop', () => shopName(fakerFor('shop')));
 		},
 		get maker() {
-			return once('maker', () => makerName(f));
+			return once('maker', () => makerName(fakerFor('maker')));
 		},
 		get pan() {
-			return once('pan', () => pan(f));
+			return once('pan', () => pan(fakerFor('pan')));
 		}
 	};
 }
