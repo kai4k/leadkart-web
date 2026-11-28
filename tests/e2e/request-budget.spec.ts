@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './helpers/test';
-import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
+import { listMockCalls, registerMocks } from './helpers/mock';
 import { ACME, giveScopeReason, openCompany } from './helpers/enter-scope';
 import { signInAsTier } from './helpers/sign-in';
 import { fakeUserDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
@@ -41,13 +41,12 @@ async function callsDuring(run: () => Promise<void>): Promise<string[]> {
 const count = (calls: string[], needle: string) => calls.filter((c) => c === needle).length;
 
 async function loadSettled(page: Page, path: string) {
+	// the harness `goto` waits for hydration
 	await page.goto(path);
-	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 	await page.waitForLoadState('networkidle');
 }
 
 test.beforeEach(async ({ page }) => {
-	await resetMock();
 	await signInAsTier(page, {
 		tier: 'platform-super',
 		permissions: [

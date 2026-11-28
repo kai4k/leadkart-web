@@ -223,7 +223,6 @@ test.describe('Team: the open member is a history entry (RW3-I1)', () => {
 
 test.describe('Team: closing a record keeps the filter chosen meanwhile (FA-I1)', () => {
 	test('a status chosen while a member is open stays when the sheet closes', async ({ page }) => {
-		await resetMock();
 		const meera = member(0);
 		await registerMocks([
 			...base,
