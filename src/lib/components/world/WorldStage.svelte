@@ -30,7 +30,7 @@
 	let { width, height, class: className, children, names, label, ...rest }: Props = $props();
 </script>
 
-<div class={['stage', className]}>
+<div class={['stage', className]} data-world-stage>
 	<div class="frame" style:--w={width} style:--h={height}>
 		<WorldScene {...rest} {label} viewBox={`0 0 ${width} ${height}`} class="block size-full">
 			{@render children()}

@@ -197,6 +197,13 @@ describe('WorldStage', () => {
 		expect(svg.nextElementSibling).toBe(names);
 	});
 
+	it('marks its box as a world stage (the motion gate exempts a rider`s name only inside one, RR-M7)', () => {
+		component = mount(WorldStageHost, { target });
+		flushSync();
+		const stage = target.querySelector('[data-world-stage]')!;
+		expect(stage.querySelector('.names [data-world-name]')).not.toBeNull();
+	});
+
 	it('a decorative scene hides its names from assistive technology too, not only its drawing (RR-M2)', () => {
 		component = mount(WorldStageHost, { target });
 		flushSync();
