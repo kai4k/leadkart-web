@@ -14,7 +14,7 @@ vi.mock('$app/paths', () => ({
 }));
 
 import { appLinksOf } from '#lib/features/home/app-links.ts';
-import { caps } from '../../../support/go-personas.ts';
+import { caps, OWNER, SALES_EXECUTIVE } from '../../../support/go-personas.ts';
 
 describe('appLinksOf', () => {
 	it('leads the approvals to the approver queue in the own company', () => {
@@ -25,5 +25,35 @@ describe('appLinksOf', () => {
 
 	it('has no queue link inside another company (Go answers tenant_scope_not_supported there)', () => {
 		expect(appLinksOf(caps([], { tier: 'owner' }), true).approvals).toBeUndefined();
+	});
+
+	it('takes the queue from the catalogue: no capabilities, no link (the route is open to every signed-in member)', () => {
+		expect(appLinksOf(null, false).approvals).toBeUndefined();
+		expect(appLinksOf(caps([], { tier: 'user' }), false).approvals).toBe(
+			'/permission-requests/queue'
+		);
+	});
+
+	it('pins where each "View all" of a list card leads, from the catalogue: the app entry, only for an app the caller may open', () => {
+		const owner = appLinksOf(OWNER, false);
+		expect({
+			leads: owner.leads,
+			orders: owner.orders,
+			stock: owner.stock,
+			dispatch: owner.dispatch,
+			approvals: owner.approvals
+		}).toEqual({
+			leads: '/leads',
+			orders: '/orders',
+			stock: '/inventory',
+			dispatch: '/dispatch',
+			approvals: '/permission-requests/queue'
+		});
+		// no payments app has a page yet: the payment cards end without a link, never with a shut door
+		expect(owner.payments).toBeUndefined();
+		const rep = appLinksOf(SALES_EXECUTIVE, false);
+		expect(rep.leads).toBe('/leads');
+		expect(rep.stock).toBeUndefined();
+		expect(rep.dispatch).toBeUndefined();
 	});
 });
