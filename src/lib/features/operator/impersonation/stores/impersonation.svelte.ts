@@ -254,7 +254,8 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 					if (err instanceof DeadlineError) {
 						unknown.begin(false);
 						announceChange(now); // it may still commit: the other tabs read for themselves
-					} else endError = describeError(err, { fallback: get(_)('shell.impersonation.endFailed') });
+					} else
+						endError = describeError(err, { fallback: get(_)('shell.impersonation.endFailed') });
 					throw err;
 				}
 				if (stale(person, e)) return;

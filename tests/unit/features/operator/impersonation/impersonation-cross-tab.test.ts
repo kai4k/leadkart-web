@@ -30,7 +30,11 @@ const session = fakeImpersonationSession(
 	{ session_id: UUID, tenant_display_name: 'Alpha', expires_at: '2099-01-01T00:00:00Z' },
 	{ seed: 'session:alpha', lenient: true }
 );
-const created = { session_id: UUID, tenant_display_name: 'Alpha', expires_at_utc: '2099-01-01T00:00:00Z' };
+const created = {
+	session_id: UUID,
+	tenant_display_name: 'Alpha',
+	expires_at_utc: '2099-01-01T00:00:00Z'
+};
 const listsNone = { sessions: [] };
 const listsIt = { sessions: [session] };
 const refused = () => new RateLimitError(0);
@@ -48,7 +52,10 @@ function deliverSignal() {
 }
 /** What a person sees: the session, or the "could not check" banner. Never neither. */
 function neverNone(t: Impersonation) {
-	expect(t.active !== null || t.unknown, 'the indicator shows the session or that it could not check').toBe(true);
+	expect(
+		t.active !== null || t.unknown,
+		'the indicator shows the session or that it could not check'
+	).toBe(true);
 }
 
 beforeEach(() => {
