@@ -126,8 +126,17 @@ for (const screen of NAME_SCREENS) {
 			const art = document.querySelector(scene)!.closest('.stage')!.getBoundingClientRect();
 			return [...document.querySelectorAll('aside [data-world-name]')].map((el) => {
 				const r = el.getBoundingClientRect();
+				const range = document.createRange();
+				range.selectNodeContents(el);
+				const w = range.getBoundingClientRect();
 				return {
 					word: el.textContent,
+					// the words lie inside their tag on every edge, the bottom too
+					wordsInTag:
+						w.left >= r.left - 1 &&
+						w.right <= r.right + 1 &&
+						w.top >= r.top - 1 &&
+						w.bottom <= r.bottom + 1,
 					px: parseFloat(getComputedStyle(el).fontSize),
 					shown: r.width > 0,
 					inside:
@@ -142,6 +151,7 @@ for (const screen of NAME_SCREENS) {
 		expect(m.length).toBe(PLACES.length + 1);
 		for (const l of m) {
 			expect(l.shown, `${l.word} is shown`).toBe(true);
+			expect(l.wordsInTag, `${l.word} lies inside its tag`).toBe(true);
 			expect(l.px, `${l.word} on screen`).toBeGreaterThanOrEqual(12);
 			expect(l.inside, `${l.word} is inside the art box`).toBe(true);
 		}
