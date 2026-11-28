@@ -129,27 +129,30 @@ test.describe('materials: computed styles on the built app', () => {
 	});
 
 	// Owner ruling 2026-11-28: the world scene's vehicles are the one ambient motion; the frame, the panel's text and
-	// the sheet still stand still.
+	// the sheet still stand still. A rider's name (HTML over the drawing, FA-I2) runs the vehicle's own drive.
 	test('nothing on the sign-in frame animates but the world scene`s vehicles', async ({ page }) => {
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
 		await setPrefs(page, { transparency: 'glass' });
 		await page.goto('/signin');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		const outside = await page.evaluate(
-			() =>
-				document
-					.querySelector('[data-auth-frame]')!
-					.getAnimations({ subtree: true })
-					.filter((a) => {
-						const target = (a.effect as KeyframeEffect | null)?.target;
-						return (
-							a.playState === 'running' &&
-							(a as CSSAnimation).animationName &&
-							!target?.closest('[data-world] .world-vehicle')
-						);
-					}).length
+		const outside = await page.evaluate(() =>
+			document
+				.querySelector('[data-auth-frame]')!
+				.getAnimations({ subtree: true })
+				.filter((a) => {
+					const target = (a.effect as KeyframeEffect | null)?.target;
+					return (
+						a.playState === 'running' &&
+						(a as CSSAnimation).animationName &&
+						!target?.closest('[data-world] .world-vehicle, [data-world-name].world-name-ride')
+					);
+				})
+				.map((a) => {
+					const target = (a.effect as KeyframeEffect | null)?.target;
+					return `${(a as CSSAnimation).animationName} on ${target?.className ?? '?'}`;
+				})
 		);
-		expect(outside).toBe(0);
+		expect(outside).toEqual([]);
 	});
 
 	// REAL components, on the styleguide's overlay demo (no screen of the app stacks a confirmation over a sheet yet; the demo
