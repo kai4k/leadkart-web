@@ -4,10 +4,12 @@
 	 * gate, orders are taken in the hall, stock waits in the godown, dispatch fills the vans on the road, the team and
 	 * the cash office stand across it): parcels queue in front of each station, vans sit where their shipment is.
 	 *
-	 * The drawing scales with the card (a viewBox). Each station has a label pin: its name and number, and a chip
-	 * where something needs attention (amber for waiting, red for late; always in words). Pressing a pin opens that
-	 * station's card (the peek). Below a narrow container the pins give up their chip words, then their names, and the
-	 * peek drops under the drawing; the same facts are always one press away. Nothing here moves.
+	 * The drawing scales into the room the card is given (a viewBox, "meet"), and never sets the card's height. Each
+	 * station has a label pin: its name and number, and a chip where something needs attention (amber for waiting,
+	 * red for late; always in words). Pressing a pin opens that station's card (the peek), which stands beside the
+	 * drawing, or under it in a narrow card, and never over a pin. As the drawing gets smaller the pins give up their
+	 * chip, then their names, then their numbers, so no pin lies on another; the same facts are always one press
+	 * away. Nothing here moves.
 	 */
 	import { untrack } from 'svelte';
 	import { _ } from 'svelte-i18n';
@@ -50,56 +52,59 @@
 	{slot}
 	title={$_('home.campus.title', { values: { kind } })}
 	meta={$_('home.campus.meta', { values: { kind } })}
-	class="@container/campus"
+	bodyClass="overflow-visible @container/campus-stage"
 >
-	<div class="campus-stage relative">
-		<div
-			class="campus-map relative mx-auto w-full"
-			style:aspect-ratio="{rect.w} / {rect.h}"
-			style:max-inline-size="calc(var(--size-fit-world) * {rect.w / rect.h})"
-			data-scene="{SCENE.width}x{SCENE.height}"
-		>
-			<CampusArt campus={data} />
-			<div class="pins absolute inset-0">
-				{#each pins as pin (pin.key)}
-					<button
-						type="button"
-						class="pin material-clay-sm"
-						style:left="{pin.left}%"
-						style:top="{pin.top}%"
-						aria-pressed={open === pin.key}
-						aria-label="{name(pin.key)}, {unit(pin.key, pin.count)}{pin.attention
-							? `, ${attention(pin.key, pin.attention.count)}`
-							: ''}"
-						onclick={() => (selected = open === pin.key ? null : pin.key)}
-					>
-						<AppPebble app={pin.key} icon={APP_ICONS[pin.key]} size="xs" />
-						<b class="pin-name">{name(pin.key)}</b>
-						<span class="pin-count tabular-nums"
-							>{pin.amountPaise !== undefined ? formatMoneyShort(pin.amountPaise) : pin.count}</span
+	<div class="campus-stage" style="--scene-ratio: {rect.w / rect.h}">
+		<div class="campus-area">
+			<div
+				class="campus-map relative"
+				style:aspect-ratio="{rect.w} / {rect.h}"
+				data-scene="{SCENE.width}x{SCENE.height}"
+			>
+				<CampusArt campus={data} />
+				<div class="pins absolute inset-0">
+					{#each pins as pin (pin.key)}
+						<button
+							type="button"
+							class="pin material-clay-sm"
+							style:left="{pin.left}%"
+							style:top="{pin.top}%"
+							aria-pressed={open === pin.key}
+							aria-label="{name(pin.key)}, {unit(pin.key, pin.count)}{pin.attention
+								? `, ${attention(pin.key, pin.attention.count)}`
+								: ''}"
+							onclick={() => (selected = open === pin.key ? null : pin.key)}
 						>
-						{#if pin.attention}
-							<span class="pin-chip {pin.attention.tone}">
-								<span class="pin-chip-text">{attention(pin.key, pin.attention.count)}</span>
-							</span>
-						{/if}
-					</button>
-				{/each}
-				{#each vans as van (van.id)}
-					<span
-						class="van-pin material-clay-sm {van.lateDays > 0 ? 'late' : ''}"
-						style:left="{van.left}%"
-						style:top="{van.top}%"
-					>
-						<Icon icon={Truck} size="xs" />
-						<b>{van.city}</b>
-						{#if van.lateDays > 0}
-							<span class="van-late"
-								>{$_('home.flag.lateDays', { values: { days: van.lateDays } })}</span
+							<AppPebble app={pin.key} icon={APP_ICONS[pin.key]} size="xs" />
+							<b class="pin-name">{name(pin.key)}</b>
+							<span class="pin-count tabular-nums"
+								>{pin.amountPaise !== undefined
+									? formatMoneyShort(pin.amountPaise)
+									: pin.count}</span
 							>
-						{/if}
-					</span>
-				{/each}
+							{#if pin.attention}
+								<span class="pin-chip {pin.attention.tone}">
+									<span class="pin-chip-text">{attention(pin.key, pin.attention.count)}</span>
+								</span>
+							{/if}
+						</button>
+					{/each}
+					{#each vans as van (van.id)}
+						<span
+							class="van-pin material-clay-sm {van.lateDays > 0 ? 'late' : ''}"
+							style:left="{van.left}%"
+							style:top="{van.top}%"
+						>
+							<Icon icon={Truck} size="xs" />
+							<b>{van.city}</b>
+							{#if van.lateDays > 0}
+								<span class="van-late"
+									>{$_('home.flag.lateDays', { values: { days: van.lateDays } })}</span
+								>
+							{/if}
+						</span>
+					{/each}
+				</div>
 			</div>
 		</div>
 
@@ -252,13 +257,69 @@
 		color: var(--destructive);
 	}
 
+	/* The stage: the drawing's area and, when a station is open, its card BESIDE it (a wide card) or under it (a narrow
+	   one), never over it: every pin stays in sight and in reach. */
+	.campus-stage {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-fit-sm);
+	}
+	/* The drawing scales into the area it is given, as the scene's viewBox does ("meet"): as wide as the area unless
+	   the area's height runs out first. Stacked (a narrow grid), the area takes the scene's own shape, up to
+	   `--size-fit-world` tall; on the filling grid it takes the room its row leaves and sets no height of its own. */
+	.campus-area {
+		container: campus-area / size;
+		display: grid;
+		place-items: center;
+		aspect-ratio: var(--scene-ratio);
+		max-block-size: var(--size-fit-world);
+	}
+	.campus-map {
+		container: campus / inline-size;
+		inline-size: min(100cqi, 100cqb * var(--scene-ratio));
+	}
+	/* a 0% basis: nothing on the filled card, the drawing's own ask while the grid measures its rows */
+	@container widgets (min-width: 1100px) {
+		.campus-stage {
+			flex: 1 1 0%;
+			min-block-size: 0;
+		}
+		.campus-area {
+			flex: 1 1 0%;
+			min-block-size: 0;
+			aspect-ratio: auto;
+			max-block-size: none;
+			/* what the drawing asks of its rows (they are as tall as their cards until the screen runs short) */
+			contain-intrinsic-block-size: var(--size-fit-world);
+		}
+		.peek {
+			max-block-size: 50%;
+		}
+	}
+	@container campus-stage (min-width: 30rem) {
+		.campus-stage {
+			flex-direction: row;
+			align-items: flex-end;
+		}
+		.campus-area {
+			flex: 1 1 0;
+			align-self: stretch;
+			min-inline-size: 0;
+		}
+		.peek {
+			flex: none;
+			inline-size: clamp(13rem, 34cqi, 17.5rem);
+			max-block-size: 100%;
+		}
+	}
+
 	.peek {
 		display: flex;
 		flex-direction: column;
-		gap: var(--spacing-3);
-		padding: var(--spacing-3);
+		gap: var(--space-fit-sm);
+		padding: var(--space-fit-sm);
 		border-radius: var(--radius-card);
-		margin-block-start: var(--spacing-3);
+		overflow-y: auto;
 	}
 	.peek-rows {
 		margin: 0;
@@ -309,27 +370,24 @@
 		background: var(--destructive-indicator);
 	}
 
-	/* a wide card puts the peek on the drawing's lower end; a narrow one keeps it under the drawing */
-	@container campus (min-width: 36rem) {
-		.campus-stage {
-			display: block;
-		}
-		.peek {
-			position: absolute;
-			inset-inline-end: 0;
-			inset-block-end: 0;
-			inline-size: clamp(14rem, 34cqw, 17.5rem);
-			margin: 0;
-		}
-	}
-	/* simplify as the card narrows: the chip's words first, then the station names */
-	@container campus (max-width: 44rem) {
-		.pin-chip-text {
+	/* Simplify as the DRAWING gets smaller (a narrow card, or a short row it is scaled down to fit), as a map drops
+	   labels when it zooms out, so no pin ever lies on another: the attention chip first (a status is never colour
+	   alone, so it goes whole, never as a bare dot) and the vans' city tags (the vans stay drawn on the road; the
+	   dispatch card names them), then the station names, then the numbers. The pin keeps its pebble; its full name
+	   (number and attention included) is its accessible name, and pressing it opens the station's card. */
+	@container campus (max-width: 40rem) {
+		.pin-chip,
+		.van-pin {
 			display: none;
 		}
 	}
-	@container campus (max-width: 22rem) {
+	@container campus (max-width: 26rem) {
 		.pin-name {
+			display: none;
+		}
+	}
+	@container campus (max-width: 18rem) {
+		.pin-count {
 			display: none;
 		}
 	}

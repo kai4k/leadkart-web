@@ -56,6 +56,14 @@ vi.mock('#lib/features/home/queries.ts', () => ({
 		};
 	}
 }));
+// the rep's reminders are the leads gateway's read (`?responsible=me`), not the summary's
+vi.mock('#lib/features/leads/index.ts', async (importOriginal) => {
+	const { REP_REMINDERS: data } = await import('../../../support/home-fixtures.ts');
+	return {
+		...(await importOriginal<Record<string, unknown>>()),
+		myRemindersQuery: () => ({ data, isPending: false, isError: false, error: null })
+	};
+});
 vi.mock('#lib/features/operator/index.ts', () => ({
 	platformStatsQuery: () => ({
 		data: {
@@ -155,7 +163,7 @@ describe('Home for the owner', () => {
 		expect(names).toContain('Payments, 3 customers owe, 3 overdue');
 	});
 
-	it('switches to widgets only: the campus goes and Today is no longer tall', async () => {
+	it('switches to widgets only: the campus goes and the cards keep their order', async () => {
 		await render(OWNER, homeSummary('owner'));
 		const widgets = [
 			...target.querySelectorAll<HTMLButtonElement>('[data-testid="home-view"] button')
@@ -165,7 +173,29 @@ describe('Home for the owner', () => {
 		await tick();
 		expect(cards()).not.toContain('campus');
 		expect(cards()[0]).toBe('today');
-		expect(target.querySelector('[data-widget="today"]')?.className).not.toContain('row-span-2');
+	});
+
+	it('lays the board out to fill the screen: the page is a fill column, the grid fills it, the campus and Today take two rows', async () => {
+		await render(OWNER, homeSummary('owner'));
+		const page = target.querySelector('[data-screen-fill]')!;
+		expect(page.querySelector('h1')).not.toBeNull();
+		expect(page.querySelector('[data-slot="widget-grid"]')?.hasAttribute('data-fill')).toBe(true);
+		const rows = (key: string) =>
+			target.querySelector<HTMLElement>(`[data-widget="${key}"]`)!.style.getPropertyValue('--rows');
+		expect(rows('campus')).toBe('2');
+		expect(rows('today')).toBe('2');
+		expect(rows('approvals')).toBe('');
+	});
+
+	it('keeps every pin clear of the station card: the card is laid beside or under the drawing, never over it', async () => {
+		await render(OWNER, homeSummary('owner'));
+		const stage = target.querySelector('.campus-stage')!;
+		const map = stage.querySelector('.campus-map')!;
+		const peek = stage.querySelector('.peek')!;
+		// the card is a sibling of the drawing's area in the stage's flow, not a layer inside the drawing
+		expect(map.contains(peek)).toBe(false);
+		expect(peek.parentElement).toBe(stage);
+		expect(map.closest('.campus-area')?.parentElement).toBe(stage);
 	});
 
 	it('links a row only to an app the caller may open', async () => {
@@ -181,10 +211,10 @@ describe('Home for the owner', () => {
 });
 
 describe('Home for the other roles', () => {
-	it('gives a sales executive the next visit, follow-ups and orders, and no route or target', async () => {
+	it('gives a sales executive the next visit, follow-ups, reminders and orders, and no route or target', async () => {
 		await render(SALES_EXECUTIVE, homeSummary('rep'));
 		expect(state.kinds).toContain('rep');
-		expect(cards()).toEqual(['next_visit', 'follow_ups', 'my_orders']);
+		expect(cards()).toEqual(['next_visit', 'follow_ups', 'my_reminders', 'my_orders']);
 		expect(target.querySelector('[data-widget="route"]')).toBeNull();
 		expect(target.querySelector('[data-widget="target"]')).toBeNull();
 		// no world card behind it, so no World / Widgets switch that changes nothing
@@ -212,8 +242,18 @@ describe('Home for the other roles', () => {
 
 	it('draws no card Go left out, and never a locked placeholder', async () => {
 		await render(SALES_EXECUTIVE, homeSummary('rep', ['my_orders']));
-		expect(cards()).toEqual(['next_visit', 'follow_ups']);
+		expect(cards()).toEqual(['next_visit', 'follow_ups', 'my_reminders']);
 		expect(text()).not.toMatch(/locked|upgrade|no access/i);
+	});
+
+	it('lists the rep’s own reminders (the leads read), each opening its lead', async () => {
+		await render(SALES_EXECUTIVE, homeSummary('rep'));
+		const card = target.querySelector('[data-widget="my_reminders"]')!;
+		expect(card.querySelector('h2')?.textContent).toBe('My reminders');
+		expect(card.textContent).toContain('Callback · Confirm the Azee 250 order');
+		expect(card.textContent).toContain('2 open');
+		const links = [...card.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+		expect(links[0]).toMatch(/^\/leads\/6f1d0a52-6a56-4c43-9b56-1b8a54f1c3aa$/);
 	});
 
 	it('says so, once, when Go sent no widget (a member who may see none)', async () => {

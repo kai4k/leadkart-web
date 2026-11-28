@@ -85,11 +85,16 @@ test.describe('Home per role', () => {
 		);
 	});
 
-	test('a field rep gets the next visit, follow-ups and orders, and no world switch', async ({
+	test('a field rep gets the next visit, follow-ups, reminders and orders, and no world switch', async ({
 		page
 	}) => {
 		await home(page, REP);
-		await expect.poll(() => cards(page)).toEqual(['next_visit', 'follow_ups', 'my_orders']);
+		await expect
+			.poll(() => cards(page))
+			.toEqual(['next_visit', 'follow_ups', 'my_reminders', 'my_orders']);
+		await expect(page.locator('[data-widget="my_reminders"]')).toContainText(
+			'Callback · Confirm the Azee 250 order'
+		);
 		await expect(page.getByTestId('home-view')).toHaveCount(0);
 	});
 
@@ -119,18 +124,47 @@ test.describe('Home per role', () => {
 });
 
 test.describe('Home fits the screen', () => {
-	for (const who of [
-		['owner', OWNER],
-		['office', OFFICE]
+	// every Home, and the owner's widgets-only view (its cards take the campus's room), at every sample
+	for (const [name, who, first, widgetsOnly] of [
+		['owner', OWNER, 'campus', false],
+		['owner widgets only', OWNER, 'today', true],
+		['office', OFFICE, 'campus', false],
+		['rep', REP, 'my_reminders', false],
+		['accounts', ACCOUNTS, 'payment_reminders', false]
 	] as const) {
 		for (const screen of FIT_SCREENS) {
-			test(`${who[0]} at ${screen.name}: the screen does not scroll`, async ({ page }) => {
+			test(`${name} at ${screen.name}: the screen does not scroll`, async ({ page }) => {
 				await resetMock();
 				await page.setViewportSize({ width: screen.width, height: screen.height });
-				await home(page, who[1]);
-				await expect(page.locator('[data-widget="campus"]')).toBeVisible();
+				await home(page, who);
+				if (widgetsOnly) await page.getByTestId('home-view').getByText('Widgets only').click();
+				await expect(page.locator(`[data-widget="${first}"]`)).toBeVisible();
 				await expectScreenFits(page);
 			});
 		}
+	}
+
+	// the station card stands beside the drawing and the pins simplify as it shrinks: at every sample, with the card
+	// open, each pin is on screen and nothing (the card, another pin) lies over it
+	for (const screen of FIT_SCREENS) {
+		test(`every campus pin is in sight and in reach with the station card open at ${screen.name}`, async ({
+			page
+		}) => {
+			await resetMock();
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await home(page, OWNER);
+			await expect(page.locator('.peek')).toBeVisible();
+			const pins = page.locator('.pin');
+			await expect(pins).toHaveCount(6);
+			for (const pin of await pins.all()) {
+				await expect(pin).toBeInViewport({ ratio: 1 });
+				const onTop = await pin.evaluate((el) => {
+					const r = el.getBoundingClientRect();
+					const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+					return hit !== null && el.contains(hit);
+				});
+				expect(onTop, `${await pin.getAttribute('aria-label')} is covered`).toBe(true);
+			}
+		});
 	}
 });

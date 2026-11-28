@@ -17,7 +17,9 @@ import {
 	HOME_LAYOUT,
 	hasWorld,
 	homeVariantOf,
-	visibleSlots
+	visibleSlots,
+	WEB_CARDS,
+	WORLD_KEYS
 } from '#lib/features/home/home-layout.ts';
 import { dayPeriodOf, stoneCounts } from '#lib/features/home/view-models.ts';
 
@@ -89,10 +91,16 @@ describe('visibleSlots', () => {
 		expect(visibleSlots('office', {})).toEqual([]);
 	});
 
+	it('draws the rep’s reminders whatever the summary holds: the web reads them itself (`?responsible=me`)', () => {
+		expect(visibleSlots('rep', {}).map((s) => s.key)).toEqual(['my_reminders']);
+		expect(WEB_CARDS.has('my_reminders')).toBe(true);
+	});
+
 	it('lists the rep cards in order and the accounts cards in order', () => {
 		expect(visibleSlots('rep', homeSummary('rep').widgets).map((s) => s.key)).toEqual([
 			'next_visit',
 			'follow_ups',
+			'my_reminders',
 			'my_orders'
 		]);
 		expect(visibleSlots('accounts', homeSummary('accounts').widgets).map((s) => s.key)).toEqual([
@@ -104,25 +112,71 @@ describe('visibleSlots', () => {
 		]);
 	});
 
-	it.each(Object.entries(HOME_LAYOUT))(
-		'fills every row of the %s Home: the spans pack into whole rows of 12, no hole',
-		(_kind, slots) => {
-			let row = 0;
-			for (const slot of slots) {
-				expect(row + slot.span, `${slot.key} overflows its row`).toBeLessThanOrEqual(12);
-				row = (row + slot.span) % 12;
+	/**
+	 * The grid's own placement (CSS `grid-auto-flow: dense`, 12 columns): each card takes the first free place, row by
+	 * row, that holds its columns and its rows. Returns the rows used and the cells left empty inside them.
+	 */
+	function pack(slots: readonly { span: number; rows?: number }[]) {
+		const taken: boolean[][] = [];
+		const free = (r: number, c: number) => !taken[r]?.[c];
+		for (const slot of slots) {
+			const rows = slot.rows ?? 1;
+			let placed = false;
+			for (let r = 0; !placed; r++) {
+				for (let c = 0; c + slot.span <= 12 && !placed; c++) {
+					let fits = true;
+					for (let dr = 0; dr < rows && fits; dr++)
+						for (let dc = 0; dc < slot.span && fits; dc++) fits = free(r + dr, c + dc);
+					if (!fits) continue;
+					for (let dr = 0; dr < rows; dr++) {
+						taken[r + dr] ??= [];
+						for (let dc = 0; dc < slot.span; dc++) taken[r + dr]![c + dc] = true;
+					}
+					placed = true;
+				}
 			}
-			expect(row, 'a row is left short').toBe(0);
+		}
+		const holes = taken.reduce((n, row) => n + 12 - row.filter(Boolean).length, 0);
+		return { rows: taken.length, holes };
+	}
+
+	it.each(Object.entries(HOME_LAYOUT))(
+		'packs the %s Home into whole rows of 12, with no hole, in both views',
+		(_kind, slots) => {
+			expect(pack(slots).holes, 'the world view leaves a hole').toBe(0);
+			expect(
+				pack(slots.filter((s) => !WORLD_KEYS.has(s.key))).holes,
+				'the widgets view leaves a hole'
+			).toBe(0);
 		}
 	);
 
-	it('keeps every span within the 12 columns', () => {
+	// Screen fit (owner rule): the rows share the screen's height, so every row a Home adds makes each card shorter.
+	// The owner's eight cards take three rows with the campus; every other Home, and every widgets view, takes two.
+	it.each([
+		['owner', 3, 2],
+		['office', 2, 1],
+		['rep', 1, 1],
+		['accounts', 2, 2]
+	] as const)('gives the %s Home %i rows with its world and %i without', (kind, world, widgets) => {
+		const slots = HOME_LAYOUT[kind];
+		expect(pack(slots).rows).toBe(world);
+		expect(pack(slots.filter((s) => !WORLD_KEYS.has(s.key))).rows).toBe(widgets);
+	});
+
+	it('keeps every span within the 12 columns and every card one or two rows tall', () => {
 		for (const slots of Object.values(HOME_LAYOUT)) {
 			for (const slot of slots) {
 				expect(slot.span).toBeGreaterThanOrEqual(1);
 				expect(slot.span).toBeLessThanOrEqual(12);
+				expect([1, 2]).toContain(slot.rows ?? 1);
 			}
 		}
+	});
+
+	it('gives the world card two rows, so the drawing has room beside the cards', () => {
+		for (const slots of Object.values(HOME_LAYOUT))
+			for (const slot of slots.filter((s) => WORLD_KEYS.has(s.key))) expect(slot.rows).toBe(2);
 	});
 });
 

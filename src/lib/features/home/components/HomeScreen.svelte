@@ -13,7 +13,6 @@
 	import WidgetGrid from '#lib/components/data/WidgetGrid.svelte';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
-	import PageContainer from '#lib/layouts/PageContainer.svelte';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { formatLongDate } from '#lib/utils/format.ts';
 	import { emailFirstName } from '#lib/utils/person-name.ts';
@@ -21,6 +20,7 @@
 	import { homeSummaryQuery } from '../queries.ts';
 	import type { HomeKind, HomeSummary } from '../schemas.ts';
 	import {
+		cardData,
 		hasWorld,
 		homeVariantOf,
 		visibleSlots,
@@ -64,7 +64,8 @@
 	}
 </script>
 
-<PageContainer>
+<!-- the page is its header and the board, and fills the screen (theme/layouts.css `data-screen-fill`) -->
+<div data-screen-fill>
 	<PageHeader
 		{title}
 		description={[today, query.data?.company_name].filter(Boolean).join(' · ')}
@@ -84,7 +85,7 @@
 				{#if slots.length === 0}
 					<HomeEmpty />
 				{:else}
-					<WidgetGrid>
+					<WidgetGrid fill>
 						{#each slots as slot (slot.key)}
 							{#if slot.key === 'campus' && summary.widgets.campus}
 								<CampusCard
@@ -95,7 +96,7 @@
 								/>
 							{:else}
 								{@const Card = WIDGET_COMPONENTS[slot.key]}
-								{#if Card}<Card {slot} data={summary.widgets[slot.key]} />{/if}
+								{#if Card}<Card {slot} data={cardData(summary.widgets, slot.key)} />{/if}
 							{/if}
 						{/each}
 					</WidgetGrid>
@@ -103,4 +104,4 @@
 			{/snippet}
 		</QueryState>
 	{/if}
-</PageContainer>
+</div>

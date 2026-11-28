@@ -284,6 +284,8 @@ function defineRoutes() {
 			await page.goto('/home');
 			// what Go sends a field rep now (no route widget: Go does not build one, see tests/support/home-fixtures.ts)
 			await expect(page.locator('[data-widget="next_visit"]')).toBeVisible();
+			// the reminders card reads its own list: scan it with its rows in
+			await expect(page.locator('[data-widget="my_reminders"]')).toContainText('Callback');
 			await expectClean(page, 'main');
 		});
 
