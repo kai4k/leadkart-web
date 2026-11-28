@@ -14,6 +14,7 @@ import { withFreshMock } from './isolation.ts';
 import { expect, test as base } from './servers.ts';
 import { listMockCalls, listUnregisteredCalls } from './mock.ts';
 import { currentFingerprint } from './scope-fingerprint.ts';
+import { FAKE_NOW } from '../../support/fake/clock.ts';
 
 export async function assertNoUnregisteredCalls(testTitle?: string): Promise<void> {
 	const calls = await listUnregisteredCalls();
@@ -115,6 +116,7 @@ export const test = base.extend<{
 	noUnregisteredCalls: void;
 	freshMock: void;
 	noHoverPreload: void;
+	fixedClock: void;
 }>({
 	allowUnregistered: [false, { option: true }],
 	waitForHydration: [true, { option: true }],
@@ -163,6 +165,17 @@ export const test = base.extend<{
 				({ page }) => (page && shown.get(page)) || currentFingerprint(context)
 			);
 			await context.addInitScript(SPEC_FETCH);
+			await use();
+		},
+		{ auto: true }
+	],
+	// The browser's clock is the generator's (`FAKE_NOW`, 24 November 2026 10:42 IST), so the dates the fakes carry
+	// (a reminder due after it, a batch expiring after it) mean in the page what they mean in the data. It keeps
+	// ticking from there. The server's clock is the real one: anything the BFF renders from its own time (a token's
+	// expiry, a cookie's age) a spec pins itself, next to the fixture.
+	fixedClock: [
+		async ({ context }, use) => {
+			await context.clock.install({ time: FAKE_NOW });
 			await use();
 		},
 		{ auto: true }
