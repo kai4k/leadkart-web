@@ -3,9 +3,10 @@
  * target, the audit feed's "Who did it"): what is typed, and the members Go's directory search answers
  * (`GET /users?q=`, C3-2, 2 to 100 characters, one page of 20), never the whole company read into a `<select>`.
  * `keep` narrows the hits to the ones the form may offer (an eligible manager, an active target). Same shape as
- * `createMemberPicker`, so a `Combobox` binds either. Call it while a component initialises (it creates a query).
+ * `createMemberPicker` (`createTypeahead`), so a `Combobox` binds either. Call it while a component initialises (it
+ * creates a query).
  */
-import { searchReady } from '#lib/utils/search-text.ts';
+import { createTypeahead } from '#lib/hooks/use-typeahead.svelte.ts';
 import { directorySearchQuery } from './queries';
 import { memberFilterOptions } from './view-models-lifecycle';
 import type { UserDto, UserStatusFilter } from './types';
@@ -18,35 +19,14 @@ export interface DirectoryPickerOptions {
 }
 
 export function createDirectoryPicker(opts: () => DirectoryPickerOptions = () => ({})) {
-	let typed = $state('');
-	const search = directorySearchQuery(
-		() => typed,
-		() => opts().status ?? 'active'
-	);
-	const hits = $derived((search.data ?? []).filter((m) => opts().keep?.(m) ?? true));
-	// a member who left reads "(left)", as every member pick-list does
-	const options = $derived(memberFilterOptions(hits));
-	return {
-		setQuery(q: string): void {
-			typed = q;
-		},
-		/** The members the options stand for (a form that needs more than the id reads them here). */
-		get hits() {
-			return hits;
-		},
-		get options() {
-			return options;
-		},
-		get loading() {
-			return search.isFetching;
-		},
-		get failed() {
-			return search.isError;
-		},
-		get emptyState() {
-			return searchReady(typed) ? 'No team member matches' : 'Type at least two characters';
-		}
-	};
+	return createTypeahead(() => ({
+		search: (typed) => directorySearchQuery(typed, () => opts().status ?? 'active'),
+		rows: (data: UserDto[]) => data,
+		keep: opts().keep,
+		// a member who left reads "(left)", as every member pick-list does
+		toOptions: memberFilterOptions,
+		noMatch: 'No team member matches'
+	}));
 }
 
 export type DirectoryPicker = ReturnType<typeof createDirectoryPicker>;
