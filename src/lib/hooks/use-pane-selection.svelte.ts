@@ -15,10 +15,14 @@
  *   open(id)   from the list: a new entry when nothing is open, the same entry swapped when a record already is
  *              (picking rows in a split view does not pile up entries)
  *   drill(id)  from inside the open record (a direct report): always a new entry, so Back returns to the first
- *   close()    back over every entry the pane added (to the list), while the URL's query is still the list's at
- *              open; after a filter, tab or page change it is rewritten closed in place instead, so the choice
- *              made meanwhile is kept. An entry the pane did not add (a link, the command palette, a reload) is
- *              rewritten closed in place too, so close never leaves the app
+ *   close()    back over every entry the pane added (to the list), while the list's query is still the one it
+ *              opened over; after a filter, list tab or page change it is rewritten closed in place instead, so
+ *              the choice made meanwhile is kept. An entry the pane did not add (a link, the command palette, a
+ *              reload) is rewritten closed in place too, so close never leaves the app
+ *
+ * The list's query is `listQuery()`: the URL's query without the params the open record owns (the detail tab that
+ * `useUrlTab` writes). A tab changed inside the record is therefore no list change, and the hook drops it from
+ * every URL it moves to, so a closed list and the next record opened carry none.
  *
  * The URL filters, the URL tab and the list pagination keep `page.state` when they rewrite the URL, so changing a
  * filter does not close the open record.
@@ -26,6 +30,8 @@
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import type { ResolvedPathname } from '$app/types';
+import { SvelteURLSearchParams } from 'svelte/reactivity';
+import { URL_TAB_PARAM } from './use-url-tab.svelte';
 
 /** What `page.state.pane` holds (declared on `App.PageState` in `src/app.d.ts`). */
 export interface PaneState {
@@ -37,7 +43,7 @@ export interface PaneState {
 	depth: number;
 	/** the entry `depth` steps back is this app's list with nothing open (false under a palette entry) */
 	rooted?: boolean;
-	/** the list's query string when the pane opened over it: close goes back only while the URL still has it */
+	/** the list's query (`listQuery()`) when the pane opened over it: close goes back only while it is unchanged */
 	list?: string;
 }
 
@@ -74,7 +80,27 @@ export function paneEntryState(key: string, id: string): App.PageState {
 	return { pane: { key, id, depth: 0 } };
 }
 
-const here = () => `${page.url.pathname}${page.url.search}` as ResolvedPathname;
+/** The params the open record owns, never the list: its tab (`useUrlTab`). */
+const DETAIL_PARAMS: readonly string[] = [URL_TAB_PARAM];
+
+/**
+ * The list's own query string (`?a=1`, or `''`): `search` (the current URL's by default) without the params the
+ * open record owns. A list → detail app builds its list and record paths from it, so a tab never travels.
+ */
+export function listQuery(search: string = page.url.search): string {
+	const keep = new SvelteURLSearchParams(search);
+	for (const param of DETAIL_PARAMS) keep.delete(param);
+	const query = keep.toString();
+	return query ? `?${query}` : '';
+}
+
+/** `to` with the record-owned params dropped from its query */
+function withoutDetailParams(to: string): ResolvedPathname {
+	const at = to.indexOf('?');
+	return (at < 0 ? to : `${to.slice(0, at)}${listQuery(to.slice(at))}`) as ResolvedPathname;
+}
+
+const here = () => `${page.url.pathname}${page.url.search}`;
 
 function plainClick(event: MouseEvent): boolean {
 	return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -94,7 +120,7 @@ export function createPaneSelection(key: string, pathPane?: PathPane): PaneSelec
 			next === undefined
 				? rest
 				: { ...rest, pane: { key, ...(pathPane ? {} : { id: next }), ...pane } };
-		void goto(pathPane ? (pathPane.path(next) as ResolvedPathname) : here(), {
+		void goto(withoutDetailParams(pathPane ? pathPane.path(next) : here()), {
 			state,
 			replace,
 			...(pathPane ? {} : { shallow: true })
@@ -104,21 +130,22 @@ export function createPaneSelection(key: string, pathPane?: PathPane): PaneSelec
 	function open(next: string): void {
 		if (id === next) return;
 		// from the bare list: one entry over it; a record already open: swapped in place
-		if (id === null) show(next, { depth: 1, rooted: true, list: page.url.search }, false);
+		if (id === null) show(next, { depth: 1, rooted: true, list: listQuery() }, false);
 		else show(next, { depth, rooted, list }, true);
 	}
 
 	function drill(next: string): void {
 		if (id === next) return;
-		if (id === null) show(next, { depth: 1, rooted: true, list: page.url.search }, false);
+		if (id === null) show(next, { depth: 1, rooted: true, list: listQuery() }, false);
 		else show(next, { depth: depth + 1, rooted, list }, false);
 	}
 
 	function close(): void {
 		if (id === null) return;
 		// back over the entries this pane added, to its list, while the list's query is still the one it opened over
-		// (a filter, tab or page changed meanwhile would come back undone); anything else is rewritten closed in place
-		if (depth > 0 && rooted && list === page.url.search) history.go(-depth);
+		// (a filter, list tab or page changed meanwhile would come back undone; the record's own tab is no list
+		// change); anything else is rewritten closed in place
+		if (depth > 0 && rooted && list === listQuery()) history.go(-depth);
 		else show(undefined, { depth: 0 }, true);
 	}
 

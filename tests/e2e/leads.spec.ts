@@ -419,6 +419,33 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 			expect(await sentTo('GET', `/crm/leads/${U(1)}/closed-reminders`)).toBeDefined();
 		});
 
+		test("a tab changed in the open lead is the lead's: closing goes Back to the list, which carries no tab (RR-I1)", async ({
+			page
+		}) => {
+			// one pane: the lead is the milk sheet over the list, and the sheet closes with Escape
+			await page.setViewportSize({ width: 500, height: 800 });
+			await open(page, '/leads/all?stage=new');
+			await page
+				.getByTestId('leads-list')
+				.getByRole('link', { name: /Sunita Jain 1/ })
+				.click();
+			const sheet = page.getByRole('dialog', { name: 'Lead' });
+			await expect(sheet.getByTestId('lead-name')).toHaveText('Sunita Jain 1');
+			await sheet.getByRole('tab', { name: 'Reminders' }).click();
+			await expect(page).toHaveURL(/[?&]tab=reminders/);
+			await expect(sheet.getByTestId('pending-reminders')).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(sheet).toHaveCount(0);
+			expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(
+				'/leads/all?stage=new'
+			);
+			// the close went Back (the lead is the Forward entry), it did not rewrite the list entry in place
+			await page.goForward();
+			await expect(page.getByRole('dialog', { name: 'Lead' }).getByTestId('lead-name')).toHaveText(
+				'Sunita Jain 1'
+			);
+		});
+
 		test('a failed closed read says so and offers a retry', async ({ page }) => {
 			await registerMocks([
 				{

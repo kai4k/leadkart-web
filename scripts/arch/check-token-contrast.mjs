@@ -177,8 +177,8 @@ const RAW_PAIRS = [
 		TEXT,
 		{ note: 'breadcrumbs, description, inactive section tab' }
 	],
-	// one pair, two users: the current section tab, and the world scene's place name on its clay tag (components/world/WorldLabel)
-	['foreground', 'card', TEXT, { note: 'current section tab; world scene label on its tag' }],
+	// one pair, two users: the current section tab, and the world scene's place name on its tag (components/world/WorldName)
+	['foreground', 'card', TEXT, { note: 'current section tab; world scene name on its tag' }],
 	['foreground', 'muted', TEXT, { note: 'section tab on hover' }],
 	['destructive', 'destructive-soft', TEXT, { note: 'route error alert' }],
 	// fix round D: the page's colour wash (base.css body) at the peak of each of its three gradients; the page title,

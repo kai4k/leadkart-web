@@ -119,6 +119,24 @@ describe('TenantContextBanner', () => {
 		expect(bannerIsHeading({ tenantContext: null, tenantContextTitle: true })).toBe(false);
 	});
 
+	it('the h1 exists exactly when the shell labels main by it: both read the one rule (RR-M5)', () => {
+		expect(readFileSync('src/lib/layouts/TenantContextBanner.svelte', 'utf8')).toMatch(
+			/const heading = \$derived\(bannerIsHeading\(page\.data\)\)/
+		);
+		const shapes = [
+			{ tenantContext: { displayName: 'Acme', isPlatform: false }, tenantContextTitle: true },
+			{ tenantContext: { displayName: 'Acme', isPlatform: false } },
+			{ tenantContext: { displayName: 'Acme', isPlatform: false }, tenantContextTitle: false }
+		];
+		for (const data of shapes) {
+			pageState.page.data = data;
+			render();
+			expect(document.getElementById(TENANT_CONTEXT_TITLE_ID) !== null).toBe(bannerIsHeading(data));
+			unmount(component!);
+			component = undefined;
+		}
+	});
+
 	it('marks the platform company', () => {
 		pageState.page.data = { tenantContext: { displayName: 'LeadKart Platform', isPlatform: true } };
 		render();

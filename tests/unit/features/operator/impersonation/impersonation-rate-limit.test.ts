@@ -182,6 +182,101 @@ describe('a new page load in the same tab (a fresh store)', () => {
 		first.dispose();
 	});
 
+	describe('after a start or an end (RR-I2: when in doubt the indicator is SHOWN)', () => {
+		const TENANT = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c';
+		const START = { target_tenant_id: TENANT, reason: 'a reason that is long enough' } as never;
+		const created = (id: string) => ({
+			session_id: id,
+			tenant_display_name: `Company ${id}`,
+			expires_at_utc: '2099-01-01T00:00:00Z'
+		});
+		const refusedTwice = () =>
+			api.listImpersonationSessions
+				.mockRejectedValueOnce(new RateLimitError(0))
+				.mockRejectedValueOnce(new RateLimitError(0));
+
+		it('a start whose refining read is refused: the next load shows the session started, never "none"', async () => {
+			const first = fresh();
+			api.listImpersonationSessions.mockResolvedValueOnce({ sessions: [] }); // the load: none
+			await first.reconcileIfStale();
+			clock += 10_000;
+			api.startImpersonation.mockResolvedValueOnce(created(UUID));
+			api.listImpersonationSessions.mockResolvedValueOnce({ sessions: [] }); // start's own check
+			refusedTwice(); // the refining read
+			await first.start(START, 'Alpha');
+			expect(first.active?.session_id).toBe(UUID);
+			first.dispose();
+
+			clock += 10_000; // a reload, still inside the window of the load's read
+			api.listImpersonationSessions.mockRejectedValue(new RateLimitError(0));
+			const second = fresh();
+			await second.reconcileIfStale();
+			expect(second.active?.session_id).toBe(UUID);
+			expect(second.targetName).toBe(`Company ${UUID}`);
+			second.dispose();
+		});
+
+		it('an end whose refining read fails: the next load does not show the ended session', async () => {
+			const first = fresh();
+			api.listImpersonationSessions.mockResolvedValueOnce({ sessions: [dto(UUID)] });
+			await first.reconcileIfStale();
+			clock += 10_000;
+			api.endImpersonation.mockResolvedValueOnce(undefined);
+			api.listImpersonationSessions.mockRejectedValueOnce(new ServerError(503, null));
+			await first.end();
+			expect(first.active).toBeNull();
+			first.dispose();
+
+			clock += 10_000;
+			api.listImpersonationSessions.mockResolvedValue({ sessions: [] });
+			const second = fresh();
+			await second.reconcileIfStale();
+			expect(second.active).toBeNull();
+			second.dispose();
+		});
+
+		it('a start still in flight at the reload: the old "none" is not shown, the next load asks the server', async () => {
+			const first = fresh();
+			api.listImpersonationSessions.mockResolvedValue({ sessions: [] });
+			await first.reconcileIfStale();
+			clock += 10_000;
+			api.startImpersonation.mockReturnValueOnce(new Promise(() => {})); // the POST never answers here
+			void first.start(START, 'Alpha').catch(() => {});
+			await vi.waitFor(() => expect(api.startImpersonation).toHaveBeenCalledTimes(1));
+			// start's own check answered "none" while the start was queued: it is not kept for the next load
+			expect(api.listImpersonationSessions).toHaveBeenCalledTimes(2);
+
+			clock += 1_000; // the operator reloads before the POST answers
+			api.listImpersonationSessions.mockResolvedValue({ sessions: [dto(UUID)] });
+			const second = fresh();
+			await second.reconcileIfStale();
+			expect(api.listImpersonationSessions).toHaveBeenCalledTimes(3);
+			expect(second.active?.session_id).toBe(UUID);
+			second.dispose();
+			first.forget();
+			first.dispose();
+		});
+
+		it('an end still in flight at the reload: the next load asks the server', async () => {
+			const first = fresh();
+			api.listImpersonationSessions.mockResolvedValue({ sessions: [dto(UUID)] });
+			await first.reconcileIfStale();
+			api.endImpersonation.mockReturnValueOnce(new Promise(() => {}));
+			void first.end().catch(() => {});
+			await vi.waitFor(() => expect(api.endImpersonation).toHaveBeenCalledTimes(1));
+
+			clock += 1_000;
+			api.listImpersonationSessions.mockResolvedValue({ sessions: [] });
+			const second = fresh();
+			await second.reconcileIfStale();
+			expect(api.listImpersonationSessions).toHaveBeenCalledTimes(2);
+			expect(second.active).toBeNull();
+			second.dispose();
+			first.forget();
+			first.dispose();
+		});
+	});
+
 	it('forget() drops it: the next person or session starts clean', async () => {
 		const first = fresh();
 		api.listImpersonationSessions.mockResolvedValue({ sessions: [dto(UUID)] });

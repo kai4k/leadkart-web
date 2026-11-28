@@ -6,13 +6,11 @@
 	 */
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { readSessionRead, writeSessionRead } from '#lib/utils/session-reads.ts';
 	import { toast } from '#lib/components/ui/index.ts';
 	import { describeError } from '#lib/api/errors.ts';
 	import { createPreferencesSync } from '../sync';
 	import { getPreferences } from '../context';
-
-	const SESSION_READ = 'preferences';
+	import { readKnownLook, rememberLook } from '../session-look';
 
 	interface Props {
 		/**
@@ -24,19 +22,20 @@
 	let { serverCopy }: Props = $props();
 
 	const preferences = getPreferences();
-	// the saved look is read once per sign-in session in this tab, for this person: the cookie carries it after that
+	// the saved look is read once per sign-in session in this tab, for this person: after that, the look Go last
+	// answered is the baseline the cookie is compared with
 	const personId = () =>
 		(page.data as { capabilities?: { person_id?: string } } | undefined)?.capabilities?.person_id;
 	const sync = createPreferencesSync({
 		store: preferences,
 		session: {
-			done: () => {
+			known: () => {
 				const id = personId();
-				return id !== undefined && readSessionRead(SESSION_READ) === id;
+				return id === undefined ? null : readKnownLook(id);
 			},
-			mark: () => {
+			remember: (look) => {
 				const id = personId();
-				if (id !== undefined) writeSessionRead(SESSION_READ, id);
+				if (id !== undefined) rememberLook(id, look);
 			}
 		},
 		serverCopy: () => serverCopy,

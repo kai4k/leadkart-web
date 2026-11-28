@@ -6,7 +6,6 @@ import { FIT_SCREENS } from './helpers/screens';
 test.use({ fixedClock: 'off' });
 
 /**
-/**
  * The sign-in panel's world scene (owner ruling 2026-11-28): a small living LeadKart world. Its places are named in
  * words a person can read: HTML tags at a fixed text size (final review FA-I2), so at every screen from 1024 x 768
  * up each name is 12 px or more, inside the art's box and clear of every other name (that no tag lies over a
@@ -55,6 +54,11 @@ test('names its places in words, and stays decoration', async ({ page }) => {
 	await expect(scene).toHaveAttribute('aria-hidden', 'true');
 	const words = await page.locator(NAMES).allTextContents();
 	expect([...words].sort()).toEqual([...PLACES, RIDER].sort());
+	// the names are HTML beside the drawing: they are decoration with it, not loose words a screen reader reads (RR-M2)
+	const hidden = await page
+		.locator(NAMES)
+		.evaluateAll((tags) => tags.map((t) => t.closest('[aria-hidden="true"]') !== null));
+	expect(hidden).toEqual(words.map(() => true));
 });
 
 test('the vans and the bike move, and only by transform', async ({ page }) => {
