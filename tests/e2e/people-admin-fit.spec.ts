@@ -3,7 +3,7 @@ import { registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { ACME, enterAcme } from './helpers/enter-scope';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
-import { memberReads } from './helpers/member-reads';
+import { memberReads, NO_LEAVER_REPORTS } from './helpers/member-reads';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { fake, fakePerson, fakeRole } from '../support/fake/playwright';
 import { SearchResponse } from '../../src/lib/api/generated/openapi-zod';
@@ -60,13 +60,6 @@ const openMember = (m: ReturnType<typeof member>) => [
 	// the pane's own reads (names, reporting-line history): the one shared fixture
 	...memberReads(m.membership_id)
 ];
-const leavers = {
-	method: 'GET' as const,
-	path: '/api/v1/users',
-	query: { manager: 'inactive' },
-	status: 200,
-	body: { users: [], has_more: false }
-};
 
 async function settle(page: Page, path: string) {
 	await page.goto(path);
@@ -179,7 +172,7 @@ for (const screen of FIT_SCREENS) {
 					status: 200,
 					body: { users: MEMBERS.slice(0, 12), has_more: false }
 				},
-				leavers,
+				NO_LEAVER_REPORTS,
 				{
 					method: 'GET',
 					path: '/api/v1/users',
@@ -222,7 +215,7 @@ for (const screen of FIT_SCREENS) {
 					status: 200,
 					body: { users: MEMBERS, has_more: false, status_counts: { active: 30, inactive: 0 } }
 				},
-				leavers,
+				NO_LEAVER_REPORTS,
 				...openMember(MEMBERS[0]!)
 			]);
 			await settle(page, '/operator/scope/members');

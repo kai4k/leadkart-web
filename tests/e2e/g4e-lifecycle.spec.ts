@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { registerMocks, resetMock, listMockCalls } from './helpers/mock';
-import { memberReads } from './helpers/member-reads';
+import { memberReads, NO_LEAVER_REPORTS } from './helpers/member-reads';
 import { fakeTenantDto, fakeUserDto, TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
 	fake,
@@ -83,13 +83,7 @@ async function openHandover(page: Page) {
 			status: 200,
 			body: { users: [LEAVER], has_more: false, status_counts: { active: 3, inactive: 1 } }
 		},
-		{
-			method: 'GET',
-			path: '/api/v1/users',
-			query: { manager: 'inactive' },
-			status: 200,
-			body: { users: [], has_more: false }
-		},
+		NO_LEAVER_REPORTS,
 		...memberReads(LEAVER.membership_id, [
 			{ membership_id: BOSS.membership_id, display_name: 'Bina Boss' }
 		])

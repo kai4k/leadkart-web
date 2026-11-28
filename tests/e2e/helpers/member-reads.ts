@@ -38,6 +38,15 @@ export function noTasksToHandOver(membershipId: string) {
 	];
 }
 
+/** Who still reports to a leaver (the Team list's `GET /users?manager=inactive`, its "Manager left" flags): nobody. */
+export const NO_LEAVER_REPORTS = {
+	method: 'GET' as const,
+	path: '/api/v1/users',
+	query: { manager: 'inactive' },
+	status: 200,
+	body: { users: [], has_more: false }
+};
+
 export function memberReads(membershipId: string, named: readonly NamedMember[] = []) {
 	return [
 		{

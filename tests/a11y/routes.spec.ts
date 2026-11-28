@@ -8,6 +8,7 @@ import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-
 import { settleForScan } from '../e2e/helpers/settle';
 import { stockProduct } from '../e2e/helpers/stock-fixtures';
 import { enterAcme } from '../e2e/helpers/enter-scope';
+import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { SearchResponse } from '../../src/lib/api/generated/openapi-zod';
 import {
@@ -500,13 +501,7 @@ function defineRoutes() {
 					status: 200,
 					body: { users: [boss], has_more: false }
 				},
-				{
-					method: 'GET',
-					path: '/api/v1/users',
-					query: { manager: 'inactive' },
-					status: 200,
-					body: { users: [], has_more: false }
-				},
+				NO_LEAVER_REPORTS,
 				{
 					method: 'GET',
 					path: '/api/v1/users',

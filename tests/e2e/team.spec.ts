@@ -3,7 +3,7 @@ import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
-import { memberReads } from './helpers/member-reads';
+import { memberReads, NO_LEAVER_REPORTS } from './helpers/member-reads';
 
 /**
  * Team (/settings/users): one AppFrame of the members list and the member beside it. Every fixture is a Go
@@ -51,13 +51,7 @@ async function open(page: Page, path: string) {
 
 const base = [
 	{ method: 'GET' as const, path: '/api/v1/roles', status: 200, body: { roles: [] } },
-	{
-		method: 'GET' as const,
-		path: '/api/v1/users',
-		query: { manager: 'inactive' },
-		status: 200,
-		body: { users: [], has_more: false }
-	}
+	NO_LEAVER_REPORTS
 ];
 
 test.describe('Team: the list', () => {

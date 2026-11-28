@@ -1,6 +1,6 @@
 import { expect, test } from './helpers/test';
 import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
-import { memberReads } from './helpers/member-reads';
+import { memberReads, NO_LEAVER_REPORTS } from './helpers/member-reads';
 import { signInAsTier } from './helpers/sign-in';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 
@@ -44,13 +44,7 @@ test.describe('Hierarchy: the lazy tree', () => {
 				status: 200,
 				body: { users: [BOSS], has_more: false }
 			},
-			{
-				method: 'GET',
-				path: '/api/v1/users',
-				query: { manager: 'inactive' },
-				status: 200,
-				body: { users: [], has_more: false }
-			},
+			NO_LEAVER_REPORTS,
 			{
 				method: 'GET',
 				path: '/api/v1/users',

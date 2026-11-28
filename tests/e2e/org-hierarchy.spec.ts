@@ -3,7 +3,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { registerMock, registerMocks, resetMock, listMockCalls } from './helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { persona, TEAM_LEAD } from '../support/go-personas';
-import { memberReads, noTasksToHandOver } from './helpers/member-reads';
+import { memberReads, NO_LEAVER_REPORTS, noTasksToHandOver } from './helpers/member-reads';
 import { fake, fakeLead, fakeMemberHit, fakePlatformAccess } from '../support/fake/playwright';
 import {
 	BulkAssignLeadsResponse,
@@ -328,13 +328,7 @@ test.describe('Leaver handover', () => {
 				status: 200,
 				body: { users: [LEAVER], has_more: false, status_counts: { active: 3, inactive: 1 } }
 			},
-			{
-				method: 'GET',
-				path: '/api/v1/users',
-				query: { manager: 'inactive' },
-				status: 200,
-				body: { users: [], has_more: false }
-			},
+			NO_LEAVER_REPORTS,
 			...LEAVER_READS,
 			// a company admin may hand tasks over too: the leaver holds none
 			...noTasksToHandOver(LEAVER.membership_id)
@@ -528,13 +522,7 @@ test.describe('Leaver handover', () => {
 					status: 200,
 					body: { users: [LEAVER], has_more: false, status_counts: { active: 3, inactive: 1 } }
 				},
-				{
-					method: 'GET',
-					path: '/api/v1/users',
-					query: { manager: 'inactive' },
-					status: 200,
-					body: { users: [], has_more: false }
-				}
+				NO_LEAVER_REPORTS
 			]);
 			await registerMock({
 				method: 'GET',
