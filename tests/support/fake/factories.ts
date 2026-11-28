@@ -8,20 +8,28 @@
  */
 import type { z } from 'zod';
 import {
+	AuditEventDto,
 	BatchDto,
+	CompanyGstRateDto,
 	ConsignmentNoteDto,
 	CreditNoteDto,
 	CrmLeadDto,
 	HomeSummary,
 	InvoiceDto,
+	MemberHitDto,
 	MovementDto,
 	OrderDto,
 	OrderLineItemDto,
 	PaymentDto,
+	PermissionRequestDto,
+	PersonDto,
+	PlatformAccessDto,
+	PlatformStatsResponse,
 	ProductDto,
 	QuotationDto,
 	ReminderDto,
 	RoleDto,
+	SearchPersonHit,
 	TenantDto,
 	UserDto,
 	WorkItemDto
@@ -266,14 +274,26 @@ export const fakeInvoice = factory(InvoiceDto, {
 export const fakeCreditNote = factory(CreditNoteDto, { hints: DOC('CN') });
 export const fakePayment = factory(PaymentDto);
 
+/** A docket is the carrier's number for a note that has left: a pending note has none. */
+const docket: Refine<Rec> = (v, c) => {
+	if (v.status === 'pending') drop(v, c, 'docket_number');
+};
+
 export const fakeConsignmentNote = factory(ConsignmentNoteDto, {
 	include: ['docket_number', 'expected_delivery_at'],
-	refine: lifecycle({
-		state: 'status',
-		path: ['pending', 'dispatched', 'in_transit', 'delivered'],
-		stamps: { dispatched: 'dispatched_at', in_transit: 'in_transit_at', delivered: 'delivered_at' },
-		ends: { failed: { at: 'failed_at', reason: 'failure_reason', after: 'dispatched' } }
-	})
+	refine: both(
+		docket,
+		lifecycle({
+			state: 'status',
+			path: ['pending', 'dispatched', 'in_transit', 'delivered'],
+			stamps: {
+				dispatched: 'dispatched_at',
+				in_transit: 'in_transit_at',
+				delivered: 'delivered_at'
+			},
+			ends: { failed: { at: 'failed_at', reason: 'failure_reason', after: 'dispatched' } }
+		})
+	)
 });
 
 export const fakeTenant = factory(TenantDto, {
@@ -310,10 +330,70 @@ export const fakeMember = factory(UserDto, {
 	})
 });
 
+/** What a role normally is: custom, active, no permission yet (a test that asserts on one names it). */
+const plainRole: Refine<Rec> = (v, c) => {
+	set(v, c, 'is_active', true);
+	set(v, c, 'is_system_default', false);
+	set(v, c, 'is_super_admin', false);
+	set(v, c, 'permissions', []);
+};
 export const fakeRole = factory(RoleDto, {
 	include: ['member_count'],
-	hints: { name: ({ f }) => f.helpers.arrayElement(ROLE_NAMES) }
+	hints: { name: ({ f }) => f.helpers.arrayElement(ROLE_NAMES) },
+	refine: plainRole
 });
+
+/** A person is active and in good standing unless suspended; a suspension has its reason and instant. */
+const personStanding: Refine<Rec> = (v, c) => {
+	set(v, c, 'is_active', true);
+	set(v, c, 'is_globally_suspended', false);
+	if (v.is_globally_suspended) {
+		set(v, c, 'global_suspension_reason', c.f.helpers.arrayElement(NOTES));
+		set(v, c, 'globally_suspended_at', later(v.created_at, c.f.number.int({ min: 2, max: 72 })));
+	} else {
+		drop(v, c, 'global_suspension_reason');
+		drop(v, c, 'globally_suspended_at');
+	}
+};
+export const fakePerson = factory(PersonDto, { refine: personStanding });
+
+/** A permission request: who decided and when, and (when approved) until when, follow the state. */
+const requestDecision: Refine<Rec> = (v, c) => {
+	const decided = v.state !== 'pending';
+	if (!decided) {
+		for (const key of ['approver_membership_id', 'decided_at', 'decision_reason', 'expires_at'])
+			drop(v, c, key);
+		return;
+	}
+	set(v, c, 'approver_membership_id', c.f.string.uuid());
+	set(v, c, 'decided_at', later(v.created_at, c.f.number.int({ min: 1, max: 48 })));
+	if (v.state === 'approved') set(v, c, 'expires_at', later(v.decided_at, v.duration_days * 24));
+	else drop(v, c, 'expires_at');
+	if (v.state === 'denied') set(v, c, 'decision_reason', c.f.helpers.arrayElement(NOTES));
+};
+export const fakePermissionRequest = factory(PermissionRequestDto, {
+	include: [],
+	refine: both(requestDecision, touched)
+});
+
+/** An audit event that succeeded has no failure reason; one that failed says why. */
+export const fakeAuditEvent = factory(AuditEventDto, {
+	include: ['actor_name'],
+	refine: (v, c) => {
+		if (v.succeeded) drop(v, c, 'failure_reason');
+		else set(v, c, 'failure_reason', c.f.helpers.arrayElement(NOTES));
+	}
+});
+
+/** The platform's counts: companies are active or suspended. */
+export const fakePlatformStats = factory(PlatformStatsResponse, {
+	refine: (v, c) => set(v, c, 'tenants_total', v.tenants_active + v.tenants_suspended)
+});
+
+export const fakeSearchPersonHit = factory(SearchPersonHit);
+export const fakeMemberHit = factory(MemberHitDto);
+export const fakePlatformAccess = factory(PlatformAccessDto);
+export const fakeGstRate = factory(CompanyGstRateDto);
 
 export const fakeProduct = factory(ProductDto, {
 	include: ['manufacturer', 'generic_name', 'composition', 'storage_condition', 'gst_rate_label'],
