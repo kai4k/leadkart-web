@@ -228,26 +228,41 @@ test.describe('dock', () => {
 			await parkPointerAndWaitForHide(page);
 			const b = await box(handle);
 			const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
-			await page.mouse.move(x, y);
-			// what is under the pointer on each of the next frames for 100 ms: the dock slides up on hover, and a handle that
-			// rides up with it leaves a dock item under a pointer that is about to press (it opened an app instead of pinning)
-			const hits = await page.evaluate(
-				([px, py]) =>
-					new Promise<string[]>((done) => {
-						const seen: string[] = [];
-						const t0 = performance.now();
-						const tick = () => {
-							const el = document.elementFromPoint(px, py);
-							const at = Math.round(performance.now() - t0);
-							seen.push(
-								`${el?.closest('[data-dock-handle]') ? 'handle' : (el?.tagName ?? 'none')}@${at}`
-							);
-							if (at < 100) requestAnimationFrame(tick);
-							else done(seen);
-						};
-						tick();
-					}),
+			// what is under the pointer from the moment it ARRIVES (the pointer's own event, in the page) and on each frame
+			// for 100 ms: the dock slides up on hover, and a handle that rides up with it leaves a dock item under a pointer
+			// that is about to press (it opened an app instead of pinning). Timed from the arrival, not from the test's next
+			// call: WebKit on Windows answers that call ~180 ms after the move, when the 0.15 s reveal delay is already over.
+			type Probe = { hits: string[]; done: boolean };
+			await page.evaluate(
+				([px, py]) => {
+					const probe: Probe = { hits: [], done: false };
+					(window as unknown as { __dockProbe: Probe }).__dockProbe = probe;
+					document.addEventListener(
+						'pointerover',
+						(e) => {
+							const t0 = e.timeStamp;
+							const tick = () => {
+								const el = document.elementFromPoint(px, py);
+								const at = Math.round(performance.now() - t0);
+								probe.hits.push(
+									`${el?.closest('[data-dock-handle]') ? 'handle' : (el?.tagName ?? 'none')}@${at}`
+								);
+								if (at < 100) requestAnimationFrame(tick);
+								else probe.done = true;
+							};
+							tick();
+						},
+						{ once: true }
+					);
+				},
 				[x, y]
+			);
+			await page.mouse.move(x, y);
+			await page.waitForFunction(
+				() => (window as unknown as { __dockProbe: Probe }).__dockProbe.done
+			);
+			const hits = await page.evaluate(
+				() => (window as unknown as { __dockProbe: Probe }).__dockProbe.hits
 			);
 			// only the frames inside the reveal delay (0.15 s): an idle engine may paint its next frame after the dock is up
 			const early = hits.filter((h) => Number(h.split('@')[1]) < 100);
