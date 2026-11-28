@@ -18,8 +18,8 @@
 		radial-gradient(54% 60% at 100% 100%, var(--wall-3), transparent 70%),
 		linear-gradient(180deg, var(--wall-1), var(--wall-2));
 
-	/* follows the block size like the fit tokens (Screen fit): a short screen gives its room to the page */
-	--shell-footer-height: clamp(2.25rem, 6svh, 3.5rem);
+	/* follows the block size like the fit tokens: a shorter screen gives the page the room (Home fits FHD with it) */
+	--shell-footer-height: clamp(2.25rem, 4svh, 3.5rem);
 
 	/* the tallest a DataTable grows before it scrolls inside itself (its header stays pinned) */
 	--data-table-max-height: 70vh;
@@ -386,24 +386,4 @@
 	flex: 1 1 0;
 	grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 	min-block-size: 0;
-}
-
-/* A page that is a board of cards (Home: a `data-screen-fill` column of its header and a filling WidgetGrid) is handed
-   the same room, from the same floor, but GROWS past it when its content needs more: on 12 columns the grid takes
-   exactly the room and its rows share it, so the screen does not scroll; a narrower grid stacks its cards at their
-   own height and the screen scrolls (below the fit promise). Nothing is hidden or squeezed to win height. */
-#main-content:has([data-screen-fill]) {
-	display: flex;
-	flex-direction: column;
-}
-#main-content:has([data-screen-fill]) > div,
-[data-screen-fill] {
-	display: flex;
-	flex: 1 0 auto;
-	flex-direction: column;
-}
-/* the floor sits on the page, not on main: main keeps its automatic minimum, so it grows with what is in it and
-   the screen measures it growing (its scroll and its tab stop follow) */
-[data-screen-fill] {
-	min-block-size: var(--app-fit-min-block);
 }

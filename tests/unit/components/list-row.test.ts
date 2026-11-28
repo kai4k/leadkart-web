@@ -47,6 +47,13 @@ describe('ListRow', () => {
 		expect(second).toEqual(['title', 'amount']);
 	});
 
+	it('its block padding follows the screen height (a short screen gets denser rows, never cut ones)', () => {
+		render({ href: '/orders/1042' });
+		const cls = target.querySelector('a')!.className;
+		expect(cls).toContain('py-(--space-fit-xs)');
+		expect(cls).not.toMatch(/(^|\s)py-2(\s|$)/);
+	});
+
 	it('with href the row is one link holding the content', () => {
 		render({ href: '/orders/1042' });
 		const a = target.querySelector('a')!;
