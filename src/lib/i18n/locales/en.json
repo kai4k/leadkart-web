@@ -167,6 +167,12 @@
 	"common": {
 		"loading": "Loading…",
 		"typeAName": "Type a name…",
+		"typeAtLeastTwo": "Type at least two characters",
+		"changedElsewhere": {
+			"title": "This {noun} was changed elsewhere",
+			"body": "Someone saved a change while you were editing. Saving now replaces it with yours.",
+			"reload": "Show the saved version"
+		},
 		"transfer": {
 			"newOwner": "New owner",
 			"ownerHint": "Only members you can assign to are listed.",

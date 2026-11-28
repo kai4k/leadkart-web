@@ -4,6 +4,7 @@
 	 * `changedElsewhere`, `createDraft` in #lib/hooks). The edits stay on screen: saving keeps them, "Show the saved
 	 * version" drops them for what is saved now. A live region, so the change is announced, not only drawn.
 	 */
+	import { _ } from 'svelte-i18n';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 
 	type Props = {
@@ -15,11 +16,17 @@
 	let { noun, onReload }: Props = $props();
 </script>
 
-<Alert variant="warning" title={`This ${noun} was changed elsewhere`} role="status">
+<Alert
+	variant="warning"
+	title={$_('common.changedElsewhere.title', { values: { noun } })}
+	role="status"
+>
 	<div class="stack stack-tight">
-		<p>Someone saved a change while you were editing. Saving now replaces it with yours.</p>
+		<p>{$_('common.changedElsewhere.body')}</p>
 		<div>
-			<Button variant="secondary" size="sm" onclick={onReload}>Show the saved version</Button>
+			<Button variant="secondary" size="sm" onclick={onReload}
+				>{$_('common.changedElsewhere.reload')}</Button
+			>
 		</div>
 	</div>
 </Alert>
