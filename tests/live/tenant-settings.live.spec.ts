@@ -1,4 +1,13 @@
-import { cleanup, expect, expectClean, liveName, signedInAsSuperAdmin, test } from './helpers.ts';
+import {
+	cleanup,
+	expect,
+	expectClean,
+	liveApi,
+	liveName,
+	signedInAsSuperAdmin,
+	test
+} from './helpers.ts';
+import { restoreTenantProfile } from './restore.ts';
 import { hydrated } from './flows.ts';
 
 /**
@@ -6,7 +15,8 @@ import { hydrated } from './flows.ts';
  * refuses the second save (409 `tenant_version_conflict` with `current_version`); the form shows the first admin's
  * field, keeps the second admin's edit, and the second save writes both: nothing the first admin saved is reverted.
  * The two tabs are the Super Admin's own company (one session, two pages: two admins as far as the version goes).
- * The section is restored at the end.
+ * The section is restored at the end through the API (restore.ts), not the pages: a test that failed on a rate limit
+ * would fail its own cleanup on the same pages and leave the company with a `live-*` name.
  */
 signedInAsSuperAdmin(import.meta.filename);
 
@@ -21,6 +31,8 @@ test('two saves from the same version: the second is refused, merged, and saved 
 	await page.goto(PROFILE);
 	await hydrated(page);
 	const original = { legal: await legal().inputValue(), display: await display().inputValue() };
+	// the context fingerprint the healthy page shows: the BFF refuses a call that does not carry it
+	const fingerprint = await page.locator('input[name="scope_context"]').first().inputValue();
 
 	// the second admin opens the same section, at the same version
 	const other = await page.context().newPage();
@@ -53,14 +65,12 @@ test('two saves from the same version: the second is refused, merged, and saved 
 		await expect(display()).toHaveValue(myDisplay);
 		expectClean(diag);
 	} finally {
-		await cleanup('the Super Admin company profile', async () => {
-			await page.goto(PROFILE);
-			await hydrated(page);
-			await legal().fill(original.legal);
-			await display().fill(original.display);
-			await page.getByRole('button', { name: 'Save changes' }).click();
-			await expect(page.getByText('Profile saved.')).toBeVisible();
-		});
+		await cleanup('the Super Admin company profile', () =>
+			restoreTenantProfile(liveApi(page, fingerprint), {
+				legal_name: original.legal,
+				display_name: original.display
+			})
+		);
 		await other.close();
 	}
 });
