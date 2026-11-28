@@ -113,6 +113,9 @@ test.describe('tenant context banner on every shell variant', () => {
 		await page.evaluate(() => {
 			const filler = document.createElement('div');
 			filler.style.height = '3000px';
+			// the scope pages are one fitted sheet (main hands its room down and shrinks its children): the filler
+			// keeps its own height, so the screen really scrolls under the banner
+			filler.style.flex = 'none';
 			document.querySelector('#main-content')!.append(filler);
 		});
 		const screen = page.locator('[data-shell="screen"]');

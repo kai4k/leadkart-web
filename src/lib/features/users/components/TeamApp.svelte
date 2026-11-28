@@ -6,7 +6,7 @@
 	 * member is a history entry (`createPaneSelection`: Back closes it), never the URL (a member's identifier stays
 	 * out of the address bar, CLAUDE.md rule 10).
 	 * One pane on a phone: the member opens as the milk sheet. The same app serves an operator inside a company
-	 * (`scope="operator"`), under the scope tree.
+	 * (`scope="operator"`), as a section of the scope tree (its section nav is this frame's `nav`).
 	 */
 	import { resolve } from '$app/paths';
 	import {
@@ -51,8 +51,14 @@
 		passwordPolicy?: PolicyRules;
 		/** A leaver's leads and tasks, drawn by the page (see `MemberDetail`). */
 		handover?: Snippet<[MemberHandover]>;
+		/**
+		 * The area's section nav when the app is one section of a wider area (the company scope tree): it is the
+		 * frame's nav pane, and the area heads the page, so the app draws no page header of its own (its list pane
+		 * names it).
+		 */
+		nav?: Snippet;
 	};
-	let { search, scope = 'own', passwordPolicy, handover }: Props = $props();
+	let { search, scope = 'own', passwordPolicy, handover, nav }: Props = $props();
 
 	const filters = createUrlFilters<TeamUrlFilters>({
 		status: { type: 'string', label: 'Status' },
@@ -125,10 +131,10 @@
 	);
 </script>
 
-<PageHeader title="Team" />
+{#if !nav}<PageHeader title="Team" />{/if}
 
 <div data-app-fit>
-	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Member">
+	<AppFrame {nav} bind:detailOpen={selection.detailOpen} detailTitle="Member">
 		{#snippet list()}
 			<ListPane
 				list={members}

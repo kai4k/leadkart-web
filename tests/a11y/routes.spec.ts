@@ -8,6 +8,8 @@ import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-
 import { settleForScan } from '../e2e/helpers/settle';
 import { stockProduct } from '../e2e/helpers/stock-fixtures';
 import { crmLead } from '../e2e/helpers/lead-fixtures';
+import { enterAcme } from '../e2e/helpers/enter-scope';
+import { settingsFixture } from '../unit/features/company-settings/fixtures';
 
 /** The records the "record open" scans open (RW3-I6): Go answers, as the apps read them. */
 const ALICE = fakeUserDto({
@@ -587,6 +589,31 @@ function defineRoutes() {
 			await page.getByRole('button', { name: /Asha Rao/ }).click();
 			await expect(page.getByTestId('person-detail')).toBeVisible();
 			await expectClean(page, 'main');
+		});
+
+		// the scope tree's header is the tenant-context banner (the company's name is its <h1>), so the scan takes
+		// the banner and main together: every section, one sheet with the sections as its nav pane
+		test('company scope tree — every section', async ({ page, context }) => {
+			const scheme = (await context.cookies()).find((c) => c.name === 'lk_ui');
+			await enterAcme(page, {}, 1280);
+			// entering sets its own look cookie: the scheme under scan is put back for the section pages
+			if (scheme)
+				await context.addCookies([{ name: 'lk_ui', value: scheme.value, url: appOrigin() }]);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/company/commerce-settings',
+					status: 200,
+					body: settingsFixture()
+				}
+			]);
+			for (const section of ['profile', 'members', 'roles', 'activity', 'settings']) {
+				await page.goto(`/operator/scope/${section}`);
+				await expect(
+					page.getByRole('navigation', { name: 'Tenant sections' }).locator('[aria-current="page"]')
+				).toHaveAttribute('href', `/operator/scope/${section}`);
+				await expectClean(page, '[data-shell="screen"]');
+			}
 		});
 	});
 

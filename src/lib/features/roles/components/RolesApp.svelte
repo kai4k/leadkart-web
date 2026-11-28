@@ -2,9 +2,10 @@
 	/**
 	 * The Roles app: an AppFrame of the roles and the role beside the list. The status (active, inactive or both)
 	 * is in the URL; the search box is the page's own text and narrows the roles by name. One pane on a phone: the
-	 * role opens as the milk sheet. The same app serves an operator inside a company (`scope="operator"`) under the
-	 * scope tree, where LeadKart staff create and change roles; a company's own admin reads them.
+	 * role opens as the milk sheet. The same app serves an operator inside a company (`scope="operator"`) as a
+	 * section of the scope tree (its section nav is this frame's `nav`), where LeadKart staff create and change roles; a company's own admin reads them.
 	 */
+	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
@@ -25,8 +26,18 @@
 	import { matchesRoleSearch, roleKind, roleKindKey, roleRow, roleStatusOf } from '../view-models';
 	import RoleDetail from './RoleDetail.svelte';
 
-	type Props = { id?: string; search: ListSearch; scope?: 'own' | 'operator' };
-	let { id, search, scope = 'own' }: Props = $props();
+	type Props = {
+		id?: string;
+		search: ListSearch;
+		scope?: 'own' | 'operator';
+		/**
+		 * The area's section nav when the app is one section of a wider area (the company scope tree): it is the
+		 * frame's nav pane, and the area heads the page, so the app draws no page header of its own (its list pane
+		 * names it).
+		 */
+		nav?: Snippet;
+	};
+	let { id, search, scope = 'own', nav }: Props = $props();
 
 	const filters = createUrlFilters<{ status: string | undefined }>({
 		status: { type: 'string', label: 'Status' }
@@ -74,10 +85,10 @@
 	);
 </script>
 
-<PageHeader title="Roles" />
+{#if !nav}<PageHeader title="Roles" />{/if}
 
 <div data-app-fit>
-	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Role">
+	<AppFrame {nav} bind:detailOpen={selection.detailOpen} detailTitle="Role">
 		{#snippet list()}
 			<ListPane
 				list={shown}

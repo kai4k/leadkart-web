@@ -17,7 +17,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 	)
 );
 const pageState = vi.hoisted(() => ({
-	page: undefined as unknown as { data: { tenantContext: unknown } }
+	page: undefined as unknown as { data: { tenantContext: unknown; tenantContextTitle?: boolean } }
 }));
 vi.mock('$app/state', async () => {
 	const { createReactivePage } = await import('../helpers/reactive-page.svelte.ts');
@@ -77,6 +77,26 @@ describe('TenantContextBanner', () => {
 		expect(region()).not.toBeNull();
 		expect(region()!.textContent).toContain('Acme');
 		expect(region()!.textContent).toContain('You are acting in');
+	});
+
+	it('on any page it names the company in its sentence, and is not the page heading', () => {
+		render();
+		expect(region()!.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull();
+	});
+
+	it('in the company scope tree it heads the page: the company name is the one h1, inside the sentence', () => {
+		pageState.page.data = {
+			tenantContext: { displayName: 'Acme', isPlatform: false },
+			tenantContextTitle: true
+		};
+		render();
+		const headings = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')];
+		expect(headings.map((h) => [h.tagName, h.textContent?.trim()])).toEqual([['H1', 'Acme']]);
+		expect(region()!.contains(headings[0]!)).toBe(true);
+		// the sentence still reads whole (assistive tech and the live specs read it)
+		expect(region()!.textContent?.replace(/\s+/g, ' ')).toContain('You are acting in Acme');
+		// the name stays isolated
+		expect(headings[0]!.querySelector('bdi')?.textContent).toBe('Acme');
 	});
 
 	it('marks the platform company', () => {
