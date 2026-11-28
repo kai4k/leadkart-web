@@ -214,16 +214,33 @@ test.describe('glass degrades to opaque', () => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await overlay(page, 'dialog');
 		await page.waitForTimeout(400);
-		// Two frames first: under reduced motion the dialog's own transitions last 0.01 ms (base.css), but an idle WebKit
-		// paints no frame, so its timeline never ticks and a 0.01 ms transition (the palette's selected row recolouring
-		// its icon) stays "running" until one does. A real animation outlives any frame and still fails this.
+		// Two frames first: under reduced motion every animation and transition lasts 0.01 ms, once (base.css), but an
+		// idle WebKit may not tick its timeline for an element it does not repaint, so such a transition (the section
+		// nav's labels recolouring as the dialog opens) can still read "running" after the frames (seen 5 of 5 in a
+		// webkit run on Windows). What must not exist is motion: any animation longer than that cap, or repeating, is
+		// listed by its name and fails; one held at the cap is the reduced-motion rule itself.
 		await page.evaluate(
 			() =>
 				new Promise<void>((done) =>
 					requestAnimationFrame(() => requestAnimationFrame(() => done()))
 				)
 		);
-		expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+		const moving = await page.evaluate(() =>
+			document
+				.getAnimations()
+				.filter((a) => {
+					const t = a.effect?.getComputedTiming();
+					return !t || t.iterations === Infinity || Number(t.activeDuration) > 0.01;
+				})
+				.map((a) =>
+					a instanceof CSSAnimation
+						? a.animationName
+						: a instanceof CSSTransition
+							? a.transitionProperty
+							: a.id || 'script'
+				)
+		);
+		expect(moving).toEqual([]);
 	});
 });
 
