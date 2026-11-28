@@ -369,12 +369,16 @@
 	flex-direction: column;
 	min-block-size: var(--app-fit-min-block);
 }
-/* A page whose header is its context banner (the company scope tree: the company's name is the banner's <h1>)
-   has that header outside main, above it; a page's header is otherwise inside main and inside the floor. So the
-   floor gives the banner's row back: header + sheet keep the room every one-sheet page has (1280 x 585 fits).
-   Other pages under a banner keep the floor whole. */
-[data-shell='banners']:has([data-shell='banner'] h1) ~ #main-content:has([data-app-fit]) {
+/* A context banner (acting in a company, impersonating) sits outside main, above it, and takes its row of the
+   screen whatever the page is (in the company scope tree it is also the page's header: the company's name is its
+   <h1>). So the floor gives each banner's row back: banners + page keep the room every one-sheet page has, and a
+   page under a banner fits from 1280 x 585 up like any other. */
+[data-shell='banners']:has([data-shell='banner']) ~ #main-content:has([data-app-fit]) {
 	min-block-size: calc(var(--app-fit-min-block) - var(--shell-banner-block));
+}
+[data-shell='banners']:has([data-shell='banner'] ~ [data-shell='banner'])
+	~ #main-content:has([data-app-fit]) {
+	min-block-size: calc(var(--app-fit-min-block) - 2 * var(--shell-banner-block));
 }
 #main-content:has([data-app-fit]) > div {
 	display: flex;
