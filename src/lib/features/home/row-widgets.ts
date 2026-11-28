@@ -6,6 +6,7 @@
 import type { AppKey } from '#lib/config/nav.ts';
 import { formatClock, formatDayMonth, parseApiDate } from '#lib/utils/format.ts';
 import type { HomeWidgets, WidgetKey } from './schemas.ts';
+import type { CardKey } from './home-layout.ts';
 import {
 	activityRow,
 	approvalRow,
@@ -132,7 +133,7 @@ const ROW_WIDGETS: Builders = {
 
 /** The card for `key`, or null when `key` is not a list card. */
 export function rowWidgetOf(
-	key: WidgetKey,
+	key: CardKey,
 	data: unknown,
 	t: Translate,
 	now: Date = new Date()

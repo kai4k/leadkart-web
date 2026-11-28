@@ -5,6 +5,7 @@
 import { formatMoneyShort, formatMonthLong } from '#lib/utils/format.ts';
 import type { Meter } from './meter.ts';
 import type { HomeWidgets, WidgetKey } from './schemas.ts';
+import type { CardKey } from './home-layout.ts';
 import type { Tone, Translate } from './row-views.ts';
 
 export interface MeterWidget {
@@ -139,7 +140,7 @@ const METER_WIDGETS: Builders = {
 };
 
 /** The card for `key`, or null when `key` is not a bar card. */
-export function meterWidgetOf(key: WidgetKey, data: unknown, t: Translate): MeterWidget | null {
+export function meterWidgetOf(key: CardKey, data: unknown, t: Translate): MeterWidget | null {
 	if (!(METER_WIDGET_KEYS as readonly string[]).includes(key)) return null;
 	const build = METER_WIDGETS[key as MeterWidgetKey] as (d: unknown, t: Translate) => Built;
 	const card = build(data, t);

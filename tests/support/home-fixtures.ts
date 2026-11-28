@@ -14,6 +14,7 @@ import type {
 	Row,
 	Subject
 } from '../../src/lib/features/home/schemas.ts';
+import type { ListRemindersResponse } from '../../src/lib/features/leads/schemas.ts';
 
 const rupees = (n: number): number => n * 100;
 /** A UUID of the shape Go sends, from a small number. */
@@ -471,6 +472,39 @@ export function homeSummaryFor(caps: Capabilities | null | undefined, kind: Home
 	const summary = homeSummary(kind);
 	return canAny(caps, HOME_ROUTE_PERMISSIONS) ? summary : { ...summary, widgets: {} };
 }
+
+/**
+ * The rep's reminders, as the leads gateway reads them (`GET /v1/crm/reminders?responsible=me`, Go's
+ * `ListRemindersResponse`, soonest first): not part of the summary, so the rep Home's "My reminders" card reads them
+ * itself. One call-back and one visit note on the next visit's lead, both the rep's own.
+ */
+export const REP_REMINDERS: ListRemindersResponse = {
+	items: [
+		{
+			id: uid(61),
+			tenant_id: uid(1),
+			lead_id: rep.next_visit!.lead_id,
+			assigned_to_membership_id: uid(901),
+			type: 'callback',
+			state: 'pending',
+			due_at: at('15:00'),
+			notes: 'Confirm the Azee 250 order',
+			created_at: at('09:00', '2026-11-20')
+		},
+		{
+			id: uid(62),
+			tenant_id: uid(1),
+			lead_id: rep.next_visit!.lead_id,
+			assigned_to_membership_id: uid(901),
+			type: 'manual',
+			state: 'pending',
+			due_at: at('11:00', '2026-11-26'),
+			notes: 'Send the price list',
+			created_at: at('09:00', '2026-11-21')
+		}
+	],
+	has_more: false
+};
 
 /** The summary Go would send for a Home (a widget the role cannot see is simply absent). */
 export function homeSummary(

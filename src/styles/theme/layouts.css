@@ -18,7 +18,8 @@
 		radial-gradient(54% 60% at 100% 100%, var(--wall-3), transparent 70%),
 		linear-gradient(180deg, var(--wall-1), var(--wall-2));
 
-	--shell-footer-height: 3.5rem;
+	/* follows the block size like the fit tokens: a shorter screen gives the page the room (Home fits FHD with it) */
+	--shell-footer-height: clamp(2.25rem, 4svh, 3.5rem);
 	/* a context banner's one row (its small control and its padding): the least it takes, and what a page headed
 	   by it gives back from the sheet's floor (`--app-fit-min-block`, below) */
 	--shell-banner-block: 3.25rem;

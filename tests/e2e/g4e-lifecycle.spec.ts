@@ -407,10 +407,9 @@ test.describe('G4e: Home and the company feed', () => {
 		await resetMock();
 	});
 
-	// Home is Go's per-role summary since 81c63a90 (the rep's "My follow-ups" widget, home.spec): the MyReminders card
-	// (`?responsible=me`) is no longer drawn anywhere. Skipped, not deleted, until the owner rules where a leaver's
-	// reminders held for me belong (fix-wave report, concern); the component and its query are kept for that.
-	test.skip('My reminders reads ?responsible=me and says when one is held for a leaver', async ({
+	// The rep Home's today list is "My reminders" (the summary's follow-ups are the assignee's own, due today, so a
+	// leaver's reminders held for their manager are read from the leads gateway, `?responsible=me`).
+	test('My reminders reads ?responsible=me and says when one is held for a leaver', async ({
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-user', permissions: ['crm.leads.read'] });
@@ -440,9 +439,17 @@ test.describe('G4e: Home and the company feed', () => {
 			}
 		]);
 		await page.goto('/home');
-		const card = page.getByTestId('my-reminders');
+		const card = page.locator('[data-widget="my_reminders"]');
 		await expect(card.getByText('Callback · Ring Monday')).toBeVisible();
+		await expect(card.getByText('Held for a leaver')).toBeVisible();
 		await expect(card.getByText('Overdue')).toBeVisible();
+		// the row opens its lead
+		await expect(card.getByRole('link', { name: /Callback · Ring Monday/ })).toHaveAttribute(
+			'href',
+			new RegExp(`/${LEAD_ID}$`)
+		);
+		const calls = (await listMockCalls()).filter((c) => c.path === '/api/v1/crm/reminders');
+		expect(calls.some((c) => new URLSearchParams(c.query).get('responsible') === 'me')).toBe(true);
 	});
 
 	test('a company admin reads the company’s own activity, narrowed by person', async ({ page }) => {

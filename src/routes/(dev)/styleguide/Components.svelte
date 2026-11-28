@@ -201,6 +201,14 @@
 		<Progress value={0} label="Empty progress" />
 		<Progress value={100} label="Full progress" />
 		<Progress variant="meter" value={72} label="Storage used" valueLabel="72 of 100 GB" />
+		<Progress
+			variant="meter"
+			layout="inline"
+			value={41}
+			max={50}
+			label="Paracip 500"
+			valueLabel="₹4.1L"
+		/>
 	</div>
 
 	{@render row(

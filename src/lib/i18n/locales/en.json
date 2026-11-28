@@ -718,6 +718,14 @@
 			"sub": "{when} · {stage}",
 			"hot": "Hot"
 		},
+		"myReminders": {
+			"title": "My reminders",
+			"meta": "{count, number}{more, select, yes {+} other {}} open",
+			"empty": "No reminders are waiting on you.",
+			"noun": "reminders",
+			"held": "Held for a leaver",
+			"overdue": "Overdue"
+		},
 		"myOrders": {
 			"title": "My orders",
 			"meta": "this week",

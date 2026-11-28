@@ -34,7 +34,7 @@ import {
 import { registerMocks } from './mock';
 import { preferencesMocks } from './preferences-mock';
 import { effectivePermissions, tierOfRank } from '../../support/go-personas';
-import { homeKindFor, homeSummaryFor } from '../../support/home-fixtures';
+import { homeKindFor, homeSummaryFor, REP_REMINDERS } from '../../support/home-fixtures';
 
 /** The name of Home's `<h1>`: the greeting ("Hello, Asha" before the clock is read, "Good morning, Asha" after). */
 export const HOME_GREETING = /^(Hello|Good (morning|afternoon|evening)), /;
@@ -130,6 +130,18 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 						body: homeSummaryFor(capabilities, homeKind)
 					}
 				]),
+		// the rep Home's "My reminders" reads the caller's own reminders from the leads gateway (not the summary)
+		...(homeKind === 'rep'
+			? [
+					{
+						method: 'GET' as const,
+						path: '/api/v1/crm/reminders',
+						query: { responsible: 'me' },
+						status: 200,
+						body: REP_REMINDERS
+					}
+				]
+			: []),
 		// the signed-in shell reads (and, on a panel change, saves) the person's look
 		...(await preferencesMocks(page)),
 		{ method: 'GET', path: `/api/v1/users/${membershipId}`, status: 200, body: user },

@@ -4,7 +4,7 @@
  * translator the caller passes (so this stays a pure module the tests drive with a stub).
  */
 import type { AppKey } from '#lib/config/nav.ts';
-import { stageLabel } from '#lib/features/leads/index.ts';
+import { stageLabel, type MyReminderRow } from '#lib/features/leads/index.ts';
 import { orderStateLabel } from '#lib/features/orders/index.ts';
 import {
 	formatClock,
@@ -38,6 +38,8 @@ export interface RowView {
 	readonly amount?: string;
 	/** When it happened, for an activity line ("44 minutes ago"). */
 	readonly meta?: string;
+	/** The record under the row's app the row opens (a lead's id), when it opens one rather than the app. */
+	readonly path?: string;
 }
 
 /** Overdue, late and expired are at risk (red); the rest need attention (amber). Never an app colour. */
@@ -224,5 +226,24 @@ export function activityRow(
 		title: t('home.activity.line.title', v),
 		sub: t('home.activity.line.sub', v),
 		meta: relativeTime(item.at)
+	};
+}
+
+/**
+ * One of the reminders that remind me (the leads gateway's `?responsible=me`, worded by the leads view-model): its
+ * kind and note, when it is due, and its lead (the row opens it). A leaver's reminder held for me as their manager
+ * says so; an overdue one says so in words.
+ */
+export function myReminderRow(r: MyReminderRow, t: Translate): RowView {
+	return {
+		id: r.id,
+		app: 'leads',
+		path: r.leadId,
+		title: r.notes ? `${r.kind} · ${r.notes}` : r.kind,
+		// when it is due under the title (a narrow card keeps the title whole), and whose it was
+		sub: r.standingIn
+			? `${relativeTime(r.dueAt)} · ${t('home.myReminders.held')}`
+			: relativeTime(r.dueAt),
+		chip: r.overdue ? { tone: 'danger', label: t('home.myReminders.overdue') } : undefined
 	};
 }

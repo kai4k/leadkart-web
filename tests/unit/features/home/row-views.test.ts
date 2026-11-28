@@ -8,11 +8,13 @@ import { describe, expect, it } from 'vitest';
 import { homeSummary } from '../../../support/home-fixtures.ts';
 import { fakeHomeSummary } from '../../../support/fake/vitest.ts';
 import { meterWidgetOf } from '#lib/features/home/meter-widgets.ts';
+import { relativeTime } from '#lib/utils/format.ts';
 import { rowWidgetOf } from '#lib/features/home/row-widgets.ts';
 import {
 	activityRow,
 	flagChip,
 	invoiceToRaiseRow,
+	myReminderRow,
 	roadRow,
 	stockAlertRow,
 	todayRow,
@@ -239,5 +241,35 @@ describe('the keyed cards', () => {
 		expect(card.isEmpty).toBe(true);
 		const full = meterWidgetOf('top_products', homeSummary('owner').widgets.top_products, t())!;
 		expect(full.isEmpty).toBe(false);
+	});
+});
+
+describe('myReminderRow (the rep’s today list: GET /crm/reminders?responsible=me)', () => {
+	const base = {
+		id: 'r-1',
+		leadId: '6f1d0a52-6a56-4c43-9b56-1b8a54f1c3aa',
+		kind: 'Callback',
+		dueAt: '2026-11-24T05:00:00Z',
+		overdue: false,
+		standingIn: false
+	};
+
+	it('names the reminder by its kind and note, links its lead and says when it is due', () => {
+		const row = myReminderRow({ ...base, notes: 'Ring Monday' }, t());
+		expect(row.title).toBe('Callback · Ring Monday');
+		expect(row.app).toBe('leads');
+		expect(row.path).toBe(base.leadId);
+		expect(row.sub).toBe(relativeTime(base.dueAt));
+		expect(row.chip).toBeUndefined();
+	});
+
+	it('a reminder with no note is its kind alone', () => {
+		expect(myReminderRow(base, t()).title).toBe('Callback');
+	});
+
+	it('flags an overdue one in words, and says when it is a leaver’s held for me', () => {
+		const row = myReminderRow({ ...base, overdue: true, standingIn: true }, t());
+		expect(row.chip).toEqual({ tone: 'danger', label: 'Overdue' });
+		expect(row.sub).toBe(`${relativeTime(base.dueAt)} · Held for a leaver`);
 	});
 });

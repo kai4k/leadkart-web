@@ -56,6 +56,14 @@ vi.mock('#lib/features/home/queries.ts', () => ({
 		};
 	}
 }));
+// the rep's reminders are the leads gateway's read (`?responsible=me`), not the summary's
+vi.mock('#lib/features/leads/index.ts', async (importOriginal) => {
+	const { REP_REMINDERS: data } = await import('../../../support/home-fixtures.ts');
+	return {
+		...(await importOriginal<Record<string, unknown>>()),
+		myRemindersQuery: () => ({ data, isPending: false, isError: false, error: null })
+	};
+});
 vi.mock('#lib/features/operator/index.ts', () => ({
 	platformStatsQuery: () => ({
 		data: {
@@ -114,12 +122,12 @@ describe('Home for the owner', () => {
 		expect(cards()).toEqual([
 			'campus',
 			'today',
+			'orders_month',
 			'payments_age',
 			'approvals',
+			'recent_activity',
 			'top_products',
-			'team_performance',
-			'orders_month',
-			'recent_activity'
+			'team_performance'
 		]);
 	});
 
@@ -155,7 +163,7 @@ describe('Home for the owner', () => {
 		expect(names).toContain('Payments, 3 customers owe, 3 overdue');
 	});
 
-	it('switches to widgets only: the campus goes and Today is no longer tall', async () => {
+	it('switches to widgets only: the campus goes and the cards keep their order', async () => {
 		await render(OWNER, homeSummary('owner'));
 		const widgets = [
 			...target.querySelectorAll<HTMLButtonElement>('[data-testid="home-view"] button')
@@ -165,7 +173,34 @@ describe('Home for the owner', () => {
 		await tick();
 		expect(cards()).not.toContain('campus');
 		expect(cards()[0]).toBe('today');
-		expect(target.querySelector('[data-widget="today"]')?.className).not.toContain('row-span-2');
+	});
+
+	it('stands the cards in lanes beside and under the world, and marks the first-screen cards', async () => {
+		await render(OWNER, homeSummary('owner'));
+		const lane = (name: string) =>
+			[...target.querySelectorAll(`[data-lane="${name}"] [data-widget]`)].map((e) =>
+				e.getAttribute('data-widget')
+			);
+		expect(lane('world')).toEqual(['campus']);
+		expect(lane('0')).toEqual(['today', 'orders_month']);
+		expect(lane('1')).toEqual(['payments_age', 'approvals', 'recent_activity']);
+		expect(lane('2')).toEqual(['top_products']);
+		expect(lane('3')).toEqual(['team_performance']);
+		const first = [...target.querySelectorAll('[data-first-screen]')].map((e) =>
+			e.getAttribute('data-widget')
+		);
+		expect(first).toEqual(['campus', 'today', 'payments_age']);
+	});
+
+	it('keeps every pin clear of the station card: the card is laid beside or under the drawing, never over it', async () => {
+		await render(OWNER, homeSummary('owner'));
+		const stage = target.querySelector('.campus-stage')!;
+		const map = stage.querySelector('.campus-map')!;
+		const peek = stage.querySelector('.peek')!;
+		// the card is a sibling of the drawing's area in the stage's flow, not a layer inside the drawing
+		expect(map.contains(peek)).toBe(false);
+		expect(peek.parentElement).toBe(stage);
+		expect(map.closest('.campus-area')?.parentElement).toBe(stage);
 	});
 
 	it('links a row only to an app the caller may open', async () => {
@@ -181,10 +216,10 @@ describe('Home for the owner', () => {
 });
 
 describe('Home for the other roles', () => {
-	it('gives a sales executive the next visit, follow-ups and orders, and no route or target', async () => {
+	it('gives a sales executive the next visit, follow-ups, reminders and orders, and no route or target', async () => {
 		await render(SALES_EXECUTIVE, homeSummary('rep'));
 		expect(state.kinds).toContain('rep');
-		expect(cards()).toEqual(['next_visit', 'follow_ups', 'my_orders']);
+		expect(cards()).toEqual(['next_visit', 'my_reminders', 'follow_ups', 'my_orders']);
 		expect(target.querySelector('[data-widget="route"]')).toBeNull();
 		expect(target.querySelector('[data-widget="target"]')).toBeNull();
 		// no world card behind it, so no World / Widgets switch that changes nothing
@@ -202,18 +237,28 @@ describe('Home for the other roles', () => {
 		await render(ACCOUNTS_EXECUTIVE, homeSummary('accounts'));
 		expect(cards()).toEqual([
 			'payments_age',
-			'collections',
+			'payment_reminders',
 			'today',
-			'invoices_to_raise',
-			'payment_reminders'
+			'collections',
+			'invoices_to_raise'
 		]);
 		expect(target.querySelector('[data-testid="home-view"]')).toBeNull();
 	});
 
 	it('draws no card Go left out, and never a locked placeholder', async () => {
 		await render(SALES_EXECUTIVE, homeSummary('rep', ['my_orders']));
-		expect(cards()).toEqual(['next_visit', 'follow_ups']);
+		expect(cards()).toEqual(['next_visit', 'my_reminders', 'follow_ups']);
 		expect(text()).not.toMatch(/locked|upgrade|no access/i);
+	});
+
+	it('lists the rep’s own reminders (the leads read), each opening its lead', async () => {
+		await render(SALES_EXECUTIVE, homeSummary('rep'));
+		const card = target.querySelector('[data-widget="my_reminders"]')!;
+		expect(card.querySelector('h2')?.textContent).toBe('My reminders');
+		expect(card.textContent).toContain('Callback · Confirm the Azee 250 order');
+		expect(card.textContent).toContain('2 open');
+		const links = [...card.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+		expect(links[0]).toMatch(/^\/leads\/6f1d0a52-6a56-4c43-9b56-1b8a54f1c3aa$/);
 	});
 
 	it('says so, once, when Go sent no widget (a member who may see none)', async () => {
@@ -230,7 +275,7 @@ describe('Home for the other roles', () => {
 			dispatchOnly as Capabilities,
 			homeSummary('office', ['today', 'packing_progress'])
 		);
-		expect(cards()).toEqual(['campus', 'stock_alerts', 'on_the_road']);
+		expect(cards()).toEqual(['campus', 'on_the_road', 'stock_alerts']);
 	});
 
 	it('a 403 is no longer a quiet empty Home: Go answers 200 with no widgets, so a refusal is said as one', async () => {

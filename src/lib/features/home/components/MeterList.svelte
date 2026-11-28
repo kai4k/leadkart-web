@@ -1,6 +1,7 @@
 <script lang="ts">
 	/**
-	 * MeterList: rows of the spec's Meter (a fat value bar in a trough, with a visible label and value): the
+	 * MeterList: rows of the spec's Meter, one line each as the reference's lists (a visible label, a fat value bar
+	 * in a trough and the value): the
 	 * ageing buckets, the best sellers, the team against target, the packing progress. The fill is the card's app
 	 * colour; an ageing bucket that is at risk takes the status colour for its fill, still with its number beside it.
 	 */
@@ -19,12 +20,13 @@
 	};
 </script>
 
-<ul class="m-0 flex list-none flex-col gap-3 p-0">
+<ul class="m-0 flex list-none flex-col gap-(--space-fit-xs) p-0">
 	{#each items as m (m.id)}
 		<li class="flex items-center gap-3" style:--app-accent={FILL[m.tone ?? 'neutral']}>
 			{#if m.person}<Avatar initials={initials(m.label)} size="sm" />{/if}
 			<Progress
 				variant="meter"
+				layout="inline"
 				label={m.label}
 				valueLabel={m.valueLabel}
 				value={m.value}

@@ -38,7 +38,9 @@
 		class: className
 	}: Props = $props();
 
-	const body = 'rounded-control flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-start';
+	// the block padding follows the screen height (Screen fit): 8 px from a ~1000 px tall screen, less below it
+	const body =
+		'rounded-control flex min-w-0 flex-1 items-center gap-3 px-3 py-(--space-fit-xs) text-start';
 	// the row fills its pane, whose overflow clips an outset ring on the edges: the ring sits inside
 	const interactive =
 		'hover:bg-muted focus-visible:ring-ring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset';
