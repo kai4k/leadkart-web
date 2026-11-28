@@ -26,7 +26,8 @@ import {
 	fakeWorkItem,
 	FAKE_NOW,
 	sampleRegex,
-	titleSeed
+	titleSeed,
+	exact
 } from '../../support/fake/vitest.ts';
 
 const SEEDS = [1, 2, 3, 'parallel-worker-7'] as const;
@@ -252,5 +253,24 @@ describe('the factories keep their DTO invariants', () => {
 		expect(() => generated.RoleDto.parse(fakeRole())).not.toThrow();
 		expect(() => generated.MovementDto.parse(fakeMovement())).not.toThrow();
 		expect(() => generated.HomeSummary.parse(fakeHomeSummary())).not.toThrow();
+	});
+});
+
+describe('overrides that replace, and unit-test overrides the schema does not hold', () => {
+	it('exact() replaces a map instead of merging into the generated one', () => {
+		const merged = fake(generated.HandoverSummaryResponse, { leads_by_stage: { new: 3 } });
+		const replaced = fake(generated.HandoverSummaryResponse, { leads_by_stage: exact({ new: 3 }) });
+		expect(replaced.leads_by_stage).toEqual({ new: 3 });
+		expect(Object.keys(merged.leads_by_stage)).toContain('new');
+		expect(
+			fake(generated.HandoverSummaryResponse, { leads_by_stage: exact({}) }).leads_by_stage
+		).toEqual({});
+	});
+
+	it('a short id is refused unless the test is about what the web does with it (lenient)', () => {
+		expect(() => fakeRole({ id: 'r1' })).toThrow(/id/);
+		const role = fakeRole({ id: 'r1', name: 'Area lead' }, { lenient: true });
+		expect(role).toMatchObject({ id: 'r1', name: 'Area lead' });
+		expect(typeof role.tenant_id).toBe('string'); // everything not named is still generated
 	});
 });

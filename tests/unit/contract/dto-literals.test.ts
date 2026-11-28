@@ -12,7 +12,14 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findDtoLiterals } from '../../support/dto-literals.ts';
 
-const ROOTS = ['tests/e2e', 'tests/a11y', 'tests/visual', 'tests/live', 'tests/support'];
+const ROOTS = [
+	'tests/e2e',
+	'tests/a11y',
+	'tests/visual',
+	'tests/live',
+	'tests/support',
+	'tests/unit'
+];
 
 const walk = (dir: string): string[] =>
 	readdirSync(dir).flatMap((n) => {
@@ -35,7 +42,30 @@ const ALLOWED: Readonly<Record<string, string>> = {
 		'the curated role Homes: the visual baselines read these numbers (regenerating them moves the shots)',
 	// still being edited by the people-admin and lifecycle waves; each moves onto the factories, then its entry goes
 	'tests/e2e/g4e-lifecycle.spec.ts': 'to migrate (lifecycle wave)',
-	'tests/e2e/people-admin-fit.spec.ts': 'to migrate (people-admin wave)'
+	'tests/e2e/people-admin-fit.spec.ts': 'to migrate (people-admin wave)',
+	'tests/unit/features/home/home-screen.test.ts':
+		'to migrate (the Home wave edits tests/unit/features/home)',
+	// unit tests whose literal IS the input under test: an invalid or partial body, a table of pins, form values
+	'tests/unit/api/schema-messages-sweep.test.ts': 'deliberately invalid form values, one per rule',
+	'tests/unit/api/bulk-transfer.test.ts':
+		'the generic transfer result of the shared bulk loop, not a DTO',
+	'tests/unit/components/create-user-sheet.test.ts':
+		'the password rules the sheet prints (every field is read) and a roster row',
+	'tests/unit/components/identity-truth.test.ts':
+		'session rows with null dates: the screen must survive them',
+	'tests/unit/components/lead-activity.test.ts': 'a partial task row in a hoisted query mock',
+	'tests/unit/components/person-detail.test.ts':
+		'row data inside a hoisted vi.mock factory (no imports yet)',
+	'tests/unit/components/user-started-navigation.test.ts':
+		'search hits inside a hoisted vi.mock factory',
+	'tests/unit/contract/fixture-contract.test.ts':
+		'checks the persona pins and the compat builders against the contract',
+	'tests/unit/contract/stock-fixtures.test.ts': 'a table of wire bodies fed to validateFixture',
+	'tests/unit/features/company-settings/fixtures.ts':
+		'the curated company-settings policy the settings screens read',
+	'tests/unit/features/inventory/view-models.test.ts': 'the product form values under test',
+	'tests/unit/utils/indian-formats.test.ts': 'an address input to the postal-address check',
+	'tests/unit/utils/password-policy.test.ts': 'password rules whose every field the sentence reads'
 };
 
 const files = ROOTS.flatMap(walk)

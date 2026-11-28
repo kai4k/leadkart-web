@@ -15,6 +15,7 @@ import {
 	CreditNoteDto,
 	CrmLeadDto,
 	HomeSummary,
+	ImpersonationSessionDto,
 	InvoiceDto,
 	MemberHitDto,
 	MovementDto,
@@ -41,7 +42,7 @@ import { NOTES, ROLE_NAMES } from './india.ts';
 
 export type Factory<S extends z.ZodType> = (
 	overrides?: Overrides<S>,
-	options?: Pick<FakeOptions, 'seed' | 'optionals' | 'include' | 'hints'>
+	options?: Pick<FakeOptions, 'seed' | 'optionals' | 'include' | 'hints' | 'lenient'>
 ) => z.output<S>;
 
 type Rec = Record<string, any>;
@@ -390,6 +391,7 @@ export const fakePlatformStats = factory(PlatformStatsResponse, {
 	refine: (v, c) => set(v, c, 'tenants_total', v.tenants_active + v.tenants_suspended)
 });
 
+export const fakeImpersonationSession = factory(ImpersonationSessionDto);
 export const fakeSearchPersonHit = factory(SearchPersonHit);
 export const fakeMemberHit = factory(MemberHitDto);
 export const fakePlatformAccess = factory(PlatformAccessDto);

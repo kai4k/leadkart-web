@@ -20,6 +20,10 @@ const FACTORY = /^(fake[A-Z]?\w*|caps|crmLead|memberReads|stock[A-Z]\w*|signIn\w
 /** What a test EXPECTS (a request body, an output) is compared, not served: `expect(sent).toMatchObject({ ... })`. */
 const EXPECTATION =
 	/^(toMatchObject|toEqual|toStrictEqual|toContainEqual|toHaveBeenCalledWith|objectContaining)$/;
+/** The input a schema test feeds the schema under test (`schema.safeParse({ ... })`): the test writes it by design. */
+const INPUT_UNDER_TEST = /^(safeParse|parse|validateFixture)$/;
+/** A table row's expectation or form input (`{ fields, sent }`): what a test sends and what it expects Go to get. */
+const EXPECTED_PROP = /^(sent|fields|expected|FORM_\w+)$/;
 
 interface Shape {
 	name: string;
@@ -43,6 +47,19 @@ function shapes(): Shape[] {
 
 const SHAPES = shapes();
 
+/** The request bodies: a literal that is exactly one of these is what a test SENDS, however alike its record is. */
+const REQUESTS: Shape[] = Object.entries(contract).flatMap(([name, schema]) => {
+	if (!/Request$/.test(name) || !(schema instanceof z.ZodObject)) return [];
+	const required = Object.entries(schema.shape)
+		.filter(([, field]) => !(field as z.ZodType).safeParse(undefined).success)
+		.map(([key]) => key);
+	return required.length > 0 ? [{ name, required, all: Object.keys(schema.shape) }] : [];
+});
+const isRequest = (keys: ReadonlySet<string>): boolean =>
+	REQUESTS.some(
+		(r) => r.required.every((k) => keys.has(k)) && [...keys].every((k) => r.all.includes(k))
+	);
+
 /** Whether a literal with these keys is a whole record of the shape: four of the keys Go requires, or all of a small one. */
 const isRecordOf = (shape: Shape, keys: ReadonlySet<string>): boolean => {
 	const named = shape.required.filter((k) => keys.has(k)).length;
@@ -59,15 +76,18 @@ function calleeName(call: ts.CallExpression): string {
 }
 
 /**
- * Inside the argument of a factory call (its overrides, at any depth) or of an expectation: what a factory is told,
- * or what a test compares, is not a record the test serves.
+ * Inside the argument of a factory call (its overrides, at any depth), of an expectation or of a schema under test:
+ * what a factory is told, what a test compares and what it feeds a schema is not a record the test serves.
  */
 function inFactoryOrExpectation(node: ts.Node): boolean {
 	for (let n = node.parent; n; n = n.parent) {
 		if (ts.isCallExpression(n)) {
 			const name = calleeName(n);
-			if (FACTORY.test(name) || EXPECTATION.test(name)) return true;
+			if (FACTORY.test(name) || EXPECTATION.test(name) || INPUT_UNDER_TEST.test(name)) return true;
 		}
+		if (ts.isPropertyAssignment(n) && EXPECTED_PROP.test(keyName(n.name) ?? '')) return true;
+		if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && EXPECTED_PROP.test(n.name.text))
+			return true;
 		if (ts.isBlock(n) || ts.isSourceFile(n)) return false;
 	}
 	return false;
@@ -90,7 +110,7 @@ export function findDtoLiterals(file: string, source: string): DtoLiteral[] {
 						: []
 				)
 			);
-			const shape = SHAPES.find((s) => isRecordOf(s, keys));
+			const shape = isRequest(keys) ? undefined : SHAPES.find((s) => isRecordOf(s, keys));
 			if (shape)
 				found.push({
 					line: sf.getLineAndCharacterOfPosition(node.getStart()).line + 1,
