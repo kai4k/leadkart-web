@@ -12,27 +12,25 @@ import {
 	roleHoldersMessage
 } from '#lib/features/roles/view-models.ts';
 import type { RoleDto } from '#lib/features/roles/types.ts';
+import { fakeRole } from '../../../support/fake/vitest.ts';
 
-const base: RoleDto = {
-	id: 'r1',
-	tenant_id: 't1',
-	name: 'SalesExecutive',
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	hierarchy_level: 3,
-	permissions: ['identity.users.view', 'identity.roles.view'],
-	created_at: '2026-01-01T00:00:00Z'
-};
+// the short ids ('r1') are what the assertions read: not held to Go's UUIDs
+const base: RoleDto = fakeRole(
+	{
+		id: 'r1',
+		name: 'SalesExecutive',
+		hierarchy_level: 3,
+		permissions: ['identity.users.view', 'identity.roles.view'],
+		member_count: undefined // absent unless a test says how many people hold the role
+	},
+	{ lenient: true }
+);
 
 const systemRole: RoleDto = { ...base, id: 'r2', name: 'Admin', is_system_default: true };
-const superAdminRole: RoleDto = {
-	...base,
-	id: 'r3',
-	name: 'SuperAdmin',
-	is_super_admin: true,
-	is_system_default: true
-};
+const superAdminRole: RoleDto = fakeRole(
+	{ ...base, id: 'r3', name: 'SuperAdmin', is_super_admin: true, is_system_default: true },
+	{ lenient: true, include: [] }
+);
 
 describe('isProtectedRole', () => {
 	it('returns false for a custom role', () => {

@@ -7,33 +7,18 @@ import {
 	isEligibleManager
 } from '#lib/features/users/view-models.ts';
 import type { UserDto, RoleDto } from '#lib/features/users/types.ts';
+import { fakeMember, fakeRole } from '../../../support/fake/vitest.ts';
 
-const u: UserDto = {
-	membership_id: 'm1',
-	person_id: 'p1',
-	tenant_id: 't1',
-	email: 'a@b.com',
-	first_name: 'Ada',
-	last_name: 'L',
-	status: 'active',
-	designation: 'Eng',
-	department: 'Plat',
-	status_message: '',
-	joined_at: '2026-01-01T00:00:00Z',
-	role_ids: ['r1']
-};
+// the short ids ('m1', 'r1') are what the assertions read: not held to Go's UUIDs
+const u: UserDto = fakeMember(
+	{ membership_id: 'm1', first_name: 'Ada', last_name: 'L', status: 'active', role_ids: ['r1'] },
+	{ include: [], lenient: true }
+) as UserDto;
 
-const role: RoleDto = {
-	id: 'r1',
-	tenant_id: 't1',
-	name: 'SalesExecutive',
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	hierarchy_level: 3,
-	permissions: [],
-	created_at: '2026-01-01T00:00:00Z'
-};
+const role: RoleDto = fakeRole(
+	{ id: 'r1', name: 'SalesExecutive', hierarchy_level: 3 },
+	{ lenient: true }
+);
 
 describe('userRoleBadges', () => {
 	it('maps role_ids to role names', () => {

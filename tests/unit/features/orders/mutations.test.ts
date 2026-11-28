@@ -29,6 +29,14 @@ import {
 	mintCreditNoteMutation,
 	recordPaymentMutation
 } from '#lib/features/orders/queries.ts';
+import { fake } from '../../../support/fake/vitest.ts';
+import {
+	InvoiceOrderResponse,
+	MintCreditNoteResponse
+} from '../../../../src/lib/api/generated/openapi-zod.ts';
+
+// bodies the table names ('i1', 'c1') are what the assertions read: no test is running when the table is built
+const TABLE = { seed: 'orders-mutation-answers', lenient: true };
 
 let invalidated: unknown[][];
 beforeEach(() => {
@@ -58,7 +66,7 @@ describe.each([
 		() => generateInvoiceMutation(),
 		gw.generateInvoice,
 		{ id: 'o1' },
-		{ invoice_id: 'i1', number_display: 'INV-2041' },
+		fake(InvoiceOrderResponse, { invoice_id: 'i1', number_display: 'INV-2041' }, TABLE),
 		'Invoice INV-2041 issued',
 		'Invoice issued'
 	],
@@ -76,7 +84,7 @@ describe.each([
 		() => mintCreditNoteMutation(),
 		gw.mintCreditNote,
 		{ id: 'o1', req: { reason: 'Return', amount_paise: 100 } },
-		{ credit_note_id: 'c1', number_display: 'CN-0007' },
+		fake(MintCreditNoteResponse, { credit_note_id: 'c1', number_display: 'CN-0007' }, TABLE),
 		'Credit note CN-0007 issued',
 		'Credit note issued'
 	]

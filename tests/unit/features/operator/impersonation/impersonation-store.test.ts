@@ -23,16 +23,13 @@ import {
 	IMPERSONATION_SESSION_KEY,
 	IMPERSONATION_SIGNAL_KEY
 } from '#lib/utils/impersonation-session-key.ts';
+import { fakeImpersonationSession } from '../../../../support/fake/vitest.ts';
 
-export const dto = (id: string, expires = '2099-01-01T00:00:00Z') => ({
-	session_id: id,
-	operator_id: 'op',
-	target_tenant_id: 't',
-	tenant_display_name: `Company ${id}`,
-	reason: 'support',
-	created_at: '2030-01-01T00:00:00Z',
-	expires_at: expires
-});
+export const dto = (id: string, expires = '2099-01-01T00:00:00Z') =>
+	fakeImpersonationSession(
+		{ session_id: id, tenant_display_name: `Company ${id}`, expires_at: expires },
+		{ seed: `session:${id}`, lenient: true }
+	);
 const created = (id: string) => ({
 	session_id: id,
 	tenant_display_name: `Company ${id}`,

@@ -9,28 +9,13 @@ import {
 	suspendTenant
 } from '#lib/features/operator/tenants/api.ts';
 
+import { fakeTenant } from '../../../../support/fake/vitest.ts';
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the company list is a keyset page (C3-3)', () => {
-	const company = (n: number) => ({
-		id: `00000000-0000-4000-8000-00000000000${n}`,
-		version: 1,
-		slug: `co-${n}`,
-		legal_name: `Co ${n} Pvt Ltd`,
-		display_name: `Co ${n}`,
-		status: 'active',
-		created_at: '2026-01-01T00:00:00Z',
-		admin_address: {},
-		password_policy: {
-			min_length: 8,
-			require_uppercase: true,
-			require_lowercase: true,
-			require_digit: true,
-			require_symbol: true,
-			max_failed_attempts: 5,
-			lockout_minutes: 15
-		}
-	});
+	const company = (n: number) =>
+		fakeTenant({ id: `00000000-0000-4000-8000-00000000000${n}`, slug: `co-${n}` });
 	const reply = (body: object) =>
 		Promise.resolve(
 			new Response(JSON.stringify(body), {
@@ -130,25 +115,11 @@ describe('operator tenants gateway', () => {
 	});
 
 	it('lifecycle mutations answer the tenant on 200, parsed', async () => {
-		const tenantBody = {
+		const tenantBody = fakeTenant({
 			id: '00000000-0000-4000-8000-000000000001',
-			version: 1,
 			slug: 'acme',
-			legal_name: 'Acme Pvt Ltd',
-			display_name: 'Acme',
-			status: 'suspended',
-			created_at: '2026-01-01T00:00:00Z',
-			admin_address: {},
-			password_policy: {
-				min_length: 8,
-				require_uppercase: true,
-				require_lowercase: true,
-				require_digit: true,
-				require_symbol: true,
-				max_failed_attempts: 5,
-				lockout_minutes: 15
-			}
-		};
+			status: 'suspended'
+		});
 		vi.stubGlobal(
 			'fetch',
 			vi.fn().mockImplementation(() =>
@@ -168,25 +139,11 @@ describe('operator tenants gateway', () => {
 	});
 
 	it('one tenant that breaks the contract fails the whole list with a typed contract error the page can name', async () => {
-		const tenant = (id: string, minLength: number) => ({
-			id,
-			version: 1,
-			slug: `t-${id}`,
-			legal_name: 'Legal Pvt Ltd',
-			display_name: 'Legal',
-			status: 'active',
-			created_at: '2026-01-01T00:00:00Z',
-			admin_address: {},
-			password_policy: {
-				min_length: minLength,
-				require_uppercase: true,
-				require_lowercase: true,
-				require_digit: true,
-				require_symbol: true,
-				max_failed_attempts: minLength === 0 ? 0 : 5,
-				lockout_minutes: 15
-			}
-		});
+		// a tenant Go could not send when its minimum length is 0: the contract check must name that field
+		const tenant = (id: string, minLength: number) => {
+			const t = fakeTenant({ id, status: 'active' });
+			return { ...t, password_policy: { ...t.password_policy, min_length: minLength } };
+		};
 		vi.stubGlobal(
 			'fetch',
 			vi.fn().mockImplementation(() =>

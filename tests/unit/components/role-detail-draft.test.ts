@@ -12,17 +12,11 @@ const h = vi.hoisted(() => ({
 	store: undefined as unknown as { role: Role }
 }));
 function role(over: Partial<Record<string, unknown>> = {}) {
-	return {
-		id: 'r1',
-		name: 'Area lead',
-		hierarchy_level: 5,
-		permissions: [] as string[],
-		is_active: true,
-		parent_role_id: null as string | null,
-		is_system_default: false,
-		is_super_admin: false,
-		...over
-	};
+	// short ids ('r1') are what the assertions read: not held to Go's UUIDs
+	return fakeRole(
+		{ id: 'r1', name: 'Area lead', hierarchy_level: 5, parent_role_id: null, ...over } as never,
+		{ lenient: true, include: [] }
+	);
 }
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 	(await import('../helpers/real-mutations.svelte.ts')).withRealMutations(
@@ -64,6 +58,7 @@ vi.mock('#lib/components/ui/index.ts', async (importOriginal) => {
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import RoleDetail from '#lib/features/roles/components/RoleDetail.svelte';
+import { fakeRole } from '../../support/fake/vitest.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

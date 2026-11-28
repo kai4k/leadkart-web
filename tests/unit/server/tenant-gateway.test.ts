@@ -19,26 +19,16 @@ import {
 	TENANT_SECTIONS,
 	type TenantSection
 } from '#lib/features/tenant/server.ts';
+import { fakeTenant } from '../../support/fake/vitest.ts';
 
-const TENANT = {
+const TENANT = fakeTenant({
 	id: '00000000-0000-4000-8000-000000000001',
 	version: 3,
 	slug: 'acme',
 	legal_name: 'Acme Pharma',
 	display_name: 'Acme',
-	status: 'active',
-	created_at: '2026-01-15T10:30:00Z',
-	admin_address: { street: '1 Main Rd' },
-	password_policy: {
-		min_length: 12,
-		require_uppercase: true,
-		require_lowercase: true,
-		require_digit: true,
-		require_symbol: false,
-		max_failed_attempts: 5,
-		lockout_minutes: 15
-	}
-};
+	status: 'active'
+});
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const cookies = { get: () => 'tok' } as never;

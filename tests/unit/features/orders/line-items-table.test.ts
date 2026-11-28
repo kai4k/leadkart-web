@@ -5,14 +5,18 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import LineItemsTable from '#lib/features/orders/components/LineItemsTable.svelte';
+import { fakeOrderLine } from '../../../support/fake/vitest.ts';
 
-const line = {
-	product_id: '00000000-0000-4000-8000-000000000050',
-	sku: 'AMX-500',
-	quantity: 10,
-	unit_sale_paise: 12_500,
-	gst_rate_bps: 1200
-};
+const line = fakeOrderLine(
+	{
+		product_id: '00000000-0000-4000-8000-000000000050',
+		sku: 'AMX-500',
+		quantity: 10,
+		unit_sale_paise: 12_500,
+		gst_rate_bps: 1200
+	},
+	{ seed: 'line-items-table' }
+);
 
 let component: ReturnType<typeof mount> | undefined;
 afterEach(() => {

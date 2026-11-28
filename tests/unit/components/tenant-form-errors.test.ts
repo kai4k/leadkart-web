@@ -22,37 +22,15 @@ import TenantDisplayPreferencesForm from '#lib/features/tenant/components/Tenant
 import TenantStatutoryForm from '#lib/features/tenant/components/TenantStatutoryForm.svelte';
 import TenantSecurityForm from '#lib/features/tenant/components/TenantSecurityForm.svelte';
 import type { Tenant } from '#lib/features/tenant/types.ts';
+import { fakeTenant } from '../../support/fake/vitest.ts';
 
-const tenant = {
+const tenant = fakeTenant({
 	id: '00000000-0000-4000-8000-000000000001',
 	slug: 'acme',
 	legal_name: 'Acme',
 	display_name: 'Acme',
-	status: 'active',
-	created_at: '2026-01-01T00:00:00Z',
-	admin_phone: '9999999999',
-	admin_address: {
-		street: 's',
-		city: 'c',
-		district: 'd',
-		state: 'st',
-		state_code: '07',
-		pincode: '110001'
-	},
-	password_policy: {
-		min_length: 8,
-		require_uppercase: true,
-		require_lowercase: true,
-		require_digit: true,
-		require_symbol: true,
-		max_failed_attempts: 5,
-		lockout_minutes: 15
-	},
-	locale: 'en-IN',
-	time_zone: 'Asia/Kolkata',
-	date_format: 'dd-MM-yyyy',
-	currency: 'INR'
-} as Tenant;
+	status: 'active'
+}) as Tenant;
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

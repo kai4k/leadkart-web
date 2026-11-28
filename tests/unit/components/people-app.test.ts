@@ -54,15 +54,16 @@ import { createFakeHistory, type FakeHistory, type TestPage } from '../helpers/f
 import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
 import { paneEntryState } from '#lib/hooks/use-pane-selection.svelte.ts';
 import PeopleApp from '#lib/features/operator/people/components/PeopleApp.svelte';
+import { fakeSearchPersonHit } from '../../support/fake/vitest.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const hit = (n: number) => ({
-	id: U(n),
-	email: `person${n}@sunrisepharma.in`,
-	first_name: ['Meera', 'Ravi', 'Kiran'][n % 3],
-	last_name: ['Iyer', 'Sharma', 'Rao'][n % 3],
-	created_at: '2026-01-01T00:00:00Z'
-});
+const hit = (n: number) =>
+	fakeSearchPersonHit({
+		id: U(n),
+		email: `person${n}@sunrisepharma.in`,
+		first_name: ['Meera', 'Ravi', 'Kiran'][n % 3],
+		last_name: ['Iyer', 'Sharma', 'Rao'][n % 3]
+	});
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

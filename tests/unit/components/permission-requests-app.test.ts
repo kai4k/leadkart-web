@@ -95,19 +95,17 @@ vi.mock(
 );
 
 import PermissionRequestsApp from '#lib/features/permission-requests/components/PermissionRequestsApp.svelte';
+import { fakePermissionRequest } from '../../support/fake/vitest.ts';
 
 const REQUEST_ID = '00000000-0000-4000-8000-000000000001';
-const request = {
+const request = fakePermissionRequest({
 	id: REQUEST_ID,
-	tenant_id: '00000000-0000-4000-8000-000000000900',
 	requester_membership_id: '00000000-0000-4000-8000-000000000005',
 	permission: 'crm.leads.reassign',
 	duration_days: 30,
 	reason: 'Cover the Indore leads while Ravi is on leave',
-	state: 'pending',
-	created_at: '2026-11-20T10:00:00+05:30',
-	updated_at: '2026-11-20T10:00:00+05:30'
-};
+	state: 'pending'
+});
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

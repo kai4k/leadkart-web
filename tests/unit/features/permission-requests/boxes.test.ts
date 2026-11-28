@@ -4,18 +4,16 @@ import {
 	PERMISSION_REQUEST_BOXES,
 	permissionRequestRow
 } from '#lib/features/permission-requests/view-models.ts';
+import { fakePermissionRequest } from '../../../support/fake/vitest.ts';
 
 const request = (over: Record<string, unknown> = {}) =>
-	({
+	fakePermissionRequest({
 		id: '00000000-0000-4000-8000-000000000001',
-		tenant_id: '00000000-0000-4000-8000-000000000900',
 		requester_membership_id: '00000000-0000-4000-8000-000000000005',
 		permission: 'crm.leads.reassign',
 		duration_days: 30,
 		reason: 'Cover the Indore leads while Ravi is on leave',
 		state: 'pending',
-		created_at: '2026-11-20T10:00:00+05:30',
-		updated_at: '2026-11-20T10:00:00+05:30',
 		...over
 	}) as never;
 

@@ -55,18 +55,16 @@ import {
 import { createQueryClient } from '#lib/api/query-client.ts';
 import TransferReportsDialog from '#lib/features/users/components/TransferReportsDialog.svelte';
 import type { UserDto } from '#lib/features/users/types.ts';
+import { fake, fakeMember } from '../../support/fake/vitest.ts';
+import { TransferReportsResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
 
 const member = (id: string, name: string, over: Partial<UserDto> = {}): UserDto =>
-	({
-		membership_id: id,
-		first_name: name,
-		last_name: 'Test',
-		email: `${id}@x.test`,
-		status: 'active',
-		role_ids: [],
-		reports_to: null,
-		...over
-	}) as unknown as UserDto;
+	fakeMember(
+		{ membership_id: id, first_name: name, last_name: 'Test', status: 'active', ...over } as never,
+		{ include: [], lenient: true }
+	) as UserDto;
+const transferred = (moved: string[], skipped: Array<{ user_id: string; code: string }> = []) =>
+	fake(TransferReportsResponse, { moved, skipped } as never, { lenient: true });
 
 const BOSS = member('00000000-0000-4000-8000-0000000000b0', 'Boss');
 const LEAVER = member('00000000-0000-4000-8000-0000000000a0', 'Leaver', {
@@ -147,10 +145,7 @@ describe('TransferReportsDialog', () => {
 	});
 
 	it('moving to the default sends no manager_id and the typed reason', async () => {
-		gw.transferReports.mockResolvedValue({
-			moved: [R1.membership_id, R2.membership_id],
-			skipped: []
-		});
+		gw.transferReports.mockResolvedValue(transferred([R1.membership_id, R2.membership_id]));
 		open();
 		type(reason(), 'Left the company');
 		submit();
@@ -163,7 +158,7 @@ describe('TransferReportsDialog', () => {
 	});
 
 	it('a chosen manager is sent', async () => {
-		gw.transferReports.mockResolvedValue({ moved: [R1.membership_id], skipped: [] });
+		gw.transferReports.mockResolvedValue(transferred([R1.membership_id]));
 		open();
 		await searchCombobox(field(), 'Oth');
 		await pickComboboxOption('Other Test');
@@ -177,10 +172,9 @@ describe('TransferReportsDialog', () => {
 	});
 
 	it('names every report that stayed, and why', async () => {
-		gw.transferReports.mockResolvedValue({
-			moved: [R1.membership_id],
-			skipped: [{ user_id: R2.membership_id, code: 'manager_not_eligible' }]
-		});
+		gw.transferReports.mockResolvedValue(
+			transferred([R1.membership_id], [{ user_id: R2.membership_id, code: 'manager_not_eligible' }])
+		);
 		open();
 		type(reason(), 'Left');
 		submit();

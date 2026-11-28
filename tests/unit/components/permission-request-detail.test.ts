@@ -57,19 +57,18 @@ vi.mock('#lib/features/permission-requests/queries.ts', () => ({
 }));
 
 import PermissionRequestDetail from '#lib/features/permission-requests/components/PermissionRequestDetail.svelte';
+import { fakePermissionRequest } from '../../support/fake/vitest.ts';
 
-const request = (over: Record<string, unknown> = {}) => ({
-	id: '00000000-0000-4000-8000-000000000001',
-	tenant_id: '00000000-0000-4000-8000-000000000900',
-	requester_membership_id: RAVI,
-	permission: 'crm.leads.read_all',
-	duration_days: 90,
-	reason: 'Cover the Indore leads while Ravi is on leave',
-	state: 'pending',
-	created_at: '2026-11-20T10:00:00+05:30',
-	updated_at: '2026-11-20T10:00:00+05:30',
-	...over
-});
+const request = (over: Record<string, unknown> = {}) =>
+	fakePermissionRequest({
+		id: '00000000-0000-4000-8000-000000000001',
+		requester_membership_id: RAVI,
+		permission: 'crm.leads.read_all',
+		duration_days: 90,
+		reason: 'Cover the Indore leads while Ravi is on leave',
+		state: 'pending',
+		...over
+	});
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

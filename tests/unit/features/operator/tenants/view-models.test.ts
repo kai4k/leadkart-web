@@ -7,31 +7,18 @@
 import { describe, expect, it } from 'vitest';
 import { canSuspend, canActivate } from '#lib/features/operator/tenants/view-models.ts';
 import type { TenantDto } from '#lib/features/operator/tenants/types.ts';
+import { fakeTenant } from '../../../../support/fake/vitest.ts';
 
 // ---------------------------------------------------------------------------
 // Fixture factory — only fields consumed by view-models needed
 // ---------------------------------------------------------------------------
 
 function makeTenant(status: TenantDto['status']): TenantDto {
-	return {
-		id: 'tid-001',
-		version: 0,
-		slug: 'acme',
-		legal_name: 'Acme Ltd',
-		display_name: 'Acme',
-		status,
-		created_at: '2026-01-01T00:00:00Z',
-		admin_address: {},
-		password_policy: {
-			min_length: 8,
-			require_uppercase: false,
-			require_lowercase: false,
-			require_digit: false,
-			require_symbol: false,
-			max_failed_attempts: 5,
-			lockout_minutes: 15
-		}
-	};
+	// the short id ('tid-001') is what the assertions read: not held to Go's UUIDs
+	return fakeTenant(
+		{ id: 'tid-001', slug: 'acme', legal_name: 'Acme Ltd', display_name: 'Acme', status },
+		{ lenient: true, include: [] }
+	);
 }
 
 // ---------------------------------------------------------------------------

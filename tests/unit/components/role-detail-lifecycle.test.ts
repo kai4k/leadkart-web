@@ -52,17 +52,20 @@ vi.mock('#lib/features/roles/api', async (importOriginal) => ({
 }));
 import { createQueryClient } from '#lib/api/query-client.ts';
 import RoleDetail from '#lib/features/roles/components/RoleDetail.svelte';
+import { fakeRole } from '../../support/fake/vitest.ts';
 
-const role = (over: Record<string, unknown> = {}) => ({
-	id: 'r1',
-	name: 'Area lead',
-	hierarchy_level: 5,
-	permissions: ['crm.leads.read', 'crm.leads.read_team'],
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	...over
-});
+// short ids ('r1') are what the assertions read: not held to Go's UUIDs
+const role = (over: Record<string, unknown> = {}) =>
+	fakeRole(
+		{
+			id: 'r1',
+			name: 'Area lead',
+			hierarchy_level: 5,
+			permissions: ['crm.leads.read', 'crm.leads.read_team'],
+			...over
+		},
+		{ lenient: true, include: [] }
+	);
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

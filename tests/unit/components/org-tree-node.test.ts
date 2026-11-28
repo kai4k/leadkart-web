@@ -44,16 +44,21 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 }));
 
 import OrgTreeNode from '#lib/features/users/components/OrgTreeNode.svelte';
+import { fakeMember } from '../../support/fake/vitest.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-0000000004${String(n).padStart(2, '0')}`;
-const person = (n: number, first: string, last: string) => ({
-	membership_id: U(n),
-	email: `${first.toLowerCase()}@acme.test`,
-	first_name: first,
-	last_name: last,
-	status: 'active',
-	role_ids: []
-});
+const person = (n: number, first: string, last: string) =>
+	fakeMember(
+		{
+			membership_id: U(n),
+			email: `${first.toLowerCase()}@acme.test`,
+			first_name: first,
+			last_name: last,
+			status: 'active',
+			role_ids: []
+		},
+		{ include: [] }
+	);
 const BOSS = person(1, 'Bina', 'Boss');
 const REP = person(2, 'Sana', 'Shah');
 

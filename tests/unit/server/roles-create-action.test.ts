@@ -18,6 +18,7 @@ vi.mock('#lib/server/go.ts', () => ({
 }));
 
 import { actions } from '../../../src/routes/(app)/settings/roles/new/+page.server.ts';
+import { caps } from '../../support/go-personas.ts';
 
 const event = (ctx = 'none') =>
 	({
@@ -35,12 +36,9 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('create-role action authorisation', () => {
 	it('refuses a user without identity.roles.create (403, form kept) and never calls Go', async () => {
-		loadCapabilities.mockResolvedValue({
-			is_platform: false,
-			is_super_user: false,
-			permissions: ['identity.roles.view'],
-			effective_permissions: ['identity.roles.view']
-		});
+		loadCapabilities.mockResolvedValue(
+			caps(['identity.roles.view'], { permissions: ['identity.roles.view'] })
+		);
 		await expect(run()).resolves.toMatchObject({
 			status: 403,
 			data: {
@@ -58,12 +56,9 @@ describe('create-role action authorisation', () => {
 	});
 
 	it('lets a user with the permission through to the create call', async () => {
-		loadCapabilities.mockResolvedValue({
-			is_platform: false,
-			is_super_user: false,
-			permissions: ['identity.roles.create'],
-			effective_permissions: ['identity.roles.create']
-		});
+		loadCapabilities.mockResolvedValue(
+			caps(['identity.roles.create'], { permissions: ['identity.roles.create'] })
+		);
 		goFetch.mockResolvedValue({ ok: false, status: 500 });
 		await run().catch(() => undefined);
 		expect(goFetch).toHaveBeenCalledTimes(1);
@@ -86,12 +81,7 @@ describe('the hierarchy level is digits only, or no role is created', () => {
 			route: { id: '/(app)/settings/roles/new' }
 		} as never);
 	beforeEach(() =>
-		loadCapabilities.mockResolvedValue({
-			is_platform: false,
-			is_super_user: false,
-			permissions: [],
-			effective_permissions: ['identity.roles.create']
-		})
+		loadCapabilities.mockResolvedValue(caps(['identity.roles.create'], { permissions: [] }))
 	);
 
 	it.each(['1e1', '0x10', 'abc', '', ' 5', '5.0', '+5', '-5'])(
@@ -127,12 +117,9 @@ describe('create-role action: where a created role lands', () => {
 	};
 
 	it('the old role_id alias is not an id: nothing is redirected to, the form is kept', async () => {
-		loadCapabilities.mockResolvedValue({
-			is_platform: true,
-			is_super_user: false,
-			permissions: [],
-			effective_permissions: ['platform.roles.manage']
-		});
+		loadCapabilities.mockResolvedValue(
+			caps(['platform.roles.manage'], { is_platform: true, permissions: [] })
+		);
 		goFetch.mockResolvedValue({ ok: true, status: 201 });
 		readGoJson.mockResolvedValue({ role_id: 'r1' });
 		await expect(run()).resolves.toMatchObject({
@@ -142,12 +129,9 @@ describe('create-role action: where a created role lands', () => {
 	});
 
 	it('an operator acting inside a company lands on the role page in the scope tree', async () => {
-		loadCapabilities.mockResolvedValue({
-			is_platform: true,
-			is_super_user: false,
-			permissions: [],
-			effective_permissions: ['platform.roles.manage']
-		});
+		loadCapabilities.mockResolvedValue(
+			caps(['platform.roles.manage'], { is_platform: true, permissions: [] })
+		);
 		scopeState.state = 'valid';
 		created();
 		try {
@@ -161,12 +145,9 @@ describe('create-role action: where a created role lands', () => {
 	});
 
 	it('outside a tenant context it lands on the own-tenant role page', async () => {
-		loadCapabilities.mockResolvedValue({
-			is_platform: true,
-			is_super_user: false,
-			permissions: [],
-			effective_permissions: ['platform.roles.manage']
-		});
+		loadCapabilities.mockResolvedValue(
+			caps(['platform.roles.manage'], { is_platform: true, permissions: [] })
+		);
 		created();
 		await expect(run()).rejects.toMatchObject({
 			status: 303,
@@ -177,12 +158,7 @@ describe('create-role action: where a created role lands', () => {
 
 describe('create-role action keeps the form on an outage', () => {
 	const allowed = () =>
-		loadCapabilities.mockResolvedValue({
-			is_platform: false,
-			is_super_user: false,
-			permissions: [],
-			effective_permissions: ['identity.roles.create']
-		});
+		loadCapabilities.mockResolvedValue(caps(['identity.roles.create'], { permissions: [] }));
 
 	it('a 503 while reading capabilities is a kept-form failure, not an error page', async () => {
 		loadCapabilities.mockImplementation(() => Promise.reject(error(503, 'down')));

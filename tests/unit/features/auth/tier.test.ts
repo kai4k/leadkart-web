@@ -7,34 +7,24 @@
 import { describe, expect, it } from 'vitest';
 import { can, canAny, type Capabilities } from '#lib/features/auth/capabilities.ts';
 import { P, isBlockedInTenantContext } from '#lib/features/auth/permissions.ts';
+import { fake } from '../../../support/fake/vitest.ts';
+import { CapabilitiesDto } from '../../../../src/lib/api/generated/openapi-zod.ts';
 
 function caps(overrides: Partial<Capabilities> = {}): Capabilities {
-	return {
-		person_id: 'per-1',
-		membership_id: 'mid-1',
-		tenant_id: 'tid-1',
-		tenant_slug: 'acme',
-		email: 'user@acme.test',
-		first_name: 'Test',
-		last_name: 'User',
-		is_platform: false,
-		is_super_user: false,
-		permissions: [],
-		effective_permissions: [],
-		roles: [],
-		rank: 99,
-		tier: 'user',
-		must_change_password: false,
-		password_policy: {
-			min_length: 8,
-			max_length: 1024,
-			requires_uppercase: true,
-			requires_lowercase: true,
-			requires_digit: true,
-			requires_symbol: true
+	return fake(
+		CapabilitiesDto,
+		{
+			is_platform: false,
+			is_super_user: false,
+			permissions: [],
+			effective_permissions: [],
+			roles: [],
+			rank: 99,
+			tier: 'user',
+			...overrides
 		},
-		...overrides
-	};
+		{ seed: 'tier-capabilities' }
+	);
 }
 
 describe('can', () => {

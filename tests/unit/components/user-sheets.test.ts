@@ -128,21 +128,24 @@ import { usersKeys } from '#lib/features/users/queries.ts';
 import ManagerSelectorDrawer from '#lib/features/users/components/ManagerSelectorDrawer.svelte';
 import PermissionOverridesPanel from '#lib/features/users/components/PermissionOverridesPanel.svelte';
 import RoleAssignmentDrawer from '#lib/features/users/components/RoleAssignmentDrawer.svelte';
+import { fakeMember } from '../../support/fake/vitest.ts';
+import type { UserDto } from '#lib/features/users/types.ts';
 
-const person = (n: number, over: Record<string, unknown> = {}) => ({
-	membership_id: `m${n}`,
-	person_id: `p${n}`,
-	tenant_id: 't1',
-	email: `user${n}@example.com`,
-	first_name: `User${n}`,
-	last_name: 'Test',
-	status: 'active' as const,
-	designation: '',
-	department: '',
-	status_message: '',
-	role_ids: [] as string[],
-	...over
-});
+// short ids ('m1') are what the assertions read, so the overrides are not held to Go's UUIDs
+const fakeUser = (n: number, over: Record<string, unknown> = {}) =>
+	fakeMember(
+		{
+			membership_id: `m${n}`,
+			person_id: `p${n}`,
+			email: `user${n}@example.com`,
+			first_name: `User${n}`,
+			last_name: 'Test',
+			status: 'active',
+			role_ids: [],
+			...over
+		},
+		{ include: [], lenient: true }
+	) as UserDto;
 const role = (id: string, name: string, over: Record<string, unknown> = {}) => ({
 	id,
 	name,
@@ -189,12 +192,12 @@ describe('ManagerSelectorDrawer', () => {
 		{ id: 'r-manager', hierarchy_level: 15 }
 	];
 	const users = [
-		person(1, { reports_to: 'm2', role_ids: ['r-user'] }),
-		person(2, { role_ids: ['r-manager'] }),
-		person(3, { role_ids: ['r-lead'] }),
-		person(4, { status: 'inactive', role_ids: ['r-manager'] }),
-		person(5, { role_ids: ['r-user'] }), // a peer: Go refuses a lateral link
-		person(6) // no role: the least senior rank
+		fakeUser(1, { reports_to: 'm2', role_ids: ['r-user'] }),
+		fakeUser(2, { role_ids: ['r-manager'] }),
+		fakeUser(3, { role_ids: ['r-lead'] }),
+		fakeUser(4, { status: 'inactive', role_ids: ['r-manager'] }),
+		fakeUser(5, { role_ids: ['r-user'] }), // a peer: Go refuses a lateral link
+		fakeUser(6) // no role: the least senior rank
 	];
 	// User1's manager on record, as the names read has them
 	const M2 = { display_name: 'User2 Test', is_active: true };
@@ -244,7 +247,7 @@ describe('ManagerSelectorDrawer', () => {
 	});
 
 	it('a manager no longer known stays visible, and saving without a change sends nothing', async () => {
-		open(person(7, { reports_to: 'gone', role_ids: ['r-user'] }) as never);
+		open(fakeUser(7, { reports_to: 'gone', role_ids: ['r-user'] }) as never);
 		expect(field().textContent).toContain('Current manager (no longer an active member)');
 		save();
 		await tick();
@@ -253,7 +256,7 @@ describe('ManagerSelectorDrawer', () => {
 	});
 
 	it('a current manager who left is named, not dropped', () => {
-		open(person(8, { reports_to: 'm4', role_ids: ['r-user'] }) as never, {
+		open(fakeUser(8, { reports_to: 'm4', role_ids: ['r-user'] }) as never, {
 			display_name: 'User4 Test',
 			is_active: false
 		});
@@ -320,7 +323,7 @@ describe('ManagerSelectorDrawer', () => {
 
 describe('PermissionOverridesPanel', () => {
 	const withOverrides = () =>
-		person(1, {
+		fakeUser(1, {
 			permission_overrides: {
 				granted: [
 					{ name: 'crm.leads.read' },
@@ -334,7 +337,7 @@ describe('PermissionOverridesPanel', () => {
 		h.detail = detail ?? undefined;
 		const props = reactiveProps<ComponentProps<typeof PermissionOverridesPanel>>({
 			open: true,
-			user: person(1) as never,
+			user: fakeUser(1) as never,
 			onOpenChange
 		});
 		component = mount(PermissionOverridesPanel, { target, props });
@@ -438,7 +441,7 @@ describe('PermissionOverridesPanel', () => {
 	it('a revocation of a role-management name the member already has stays; clearing it is sent', async () => {
 		gw.replacePermissionOverrides.mockResolvedValue(undefined);
 		open(
-			person(1, {
+			fakeUser(1, {
 				permission_overrides: {
 					granted: [],
 					revoked: ['identity.roles.manage', 'crm.leads.delete']
@@ -516,7 +519,7 @@ describe('PermissionOverridesPanel', () => {
 	it('a role-management grant the member already has stays; clearing it is sent; a new one is refused', async () => {
 		gw.replacePermissionOverrides.mockResolvedValue(undefined);
 		open(
-			person(1, {
+			fakeUser(1, {
 				permission_overrides: {
 					granted: [{ name: 'identity.roles.manage' }, { name: 'crm.leads.read' }],
 					revoked: []
@@ -555,7 +558,7 @@ describe('PermissionOverridesPanel', () => {
 	it('a member with no overrides: empty lists are a valid submit and still carry the version', async () => {
 		gw.replacePermissionOverrides.mockResolvedValue(undefined);
 		open(
-			person(1, { permission_overrides: { granted: [], revoked: [] }, overrides_version: 'v1' })
+			fakeUser(1, { permission_overrides: { granted: [], revoked: [] }, overrides_version: 'v1' })
 		);
 		save();
 		await vi.waitFor(() =>
@@ -574,13 +577,13 @@ describe('PermissionOverridesPanel', () => {
 	});
 
 	it('when Go sends no overrides (the caller may not act on this member) there is nothing to edit', () => {
-		open(person(1));
+		open(fakeUser(1));
 		expect(document.querySelector('#permission-overrides-form')).toBeNull();
 		expect(document.body.textContent).toContain('cannot be shown');
 	});
 
 	it('Go sent overrides but no overrides_version: nothing to save against, so no form', () => {
-		open(person(1, { permission_overrides: { granted: [], revoked: [] } }));
+		open(fakeUser(1, { permission_overrides: { granted: [], revoked: [] } }));
 		expect(document.querySelector('#permission-overrides-form')).toBeNull();
 	});
 
@@ -660,7 +663,7 @@ describe('RoleAssignmentDrawer', () => {
 		role('r2', 'Admin', { is_system_default: true, is_super_admin: true }),
 		role('r3', 'Support')
 	];
-	function open(user = person(1, { role_ids: ['r1', 'r2'] })) {
+	function open(user = fakeUser(1, { role_ids: ['r1', 'r2'] })) {
 		const props = reactiveProps<ComponentProps<typeof RoleAssignmentDrawer>>({
 			open: true,
 			user: user as never,
@@ -715,7 +718,7 @@ describe('RoleAssignmentDrawer', () => {
 	it('reads nothing while the sheet is closed', () => {
 		const props = reactiveProps<ComponentProps<typeof RoleAssignmentDrawer>>({
 			open: false,
-			user: person(1) as never,
+			user: fakeUser(1) as never,
 			roleList: roles as never,
 			onOpenChange
 		});
@@ -745,7 +748,7 @@ describe('RoleAssignmentDrawer', () => {
 	it('Assign then Revoke: the sheet follows the refreshed member, not the row it opened with', async () => {
 		gw.assignRole.mockResolvedValue(undefined);
 		gw.revokeRole.mockResolvedValue(undefined);
-		const before = person(1, { role_ids: ['r1'] });
+		const before = fakeUser(1, { role_ids: ['r1'] });
 		h.detail = before; // the detail read the sheet opens on
 		vi.spyOn(h.qc, 'invalidateQueries').mockImplementation(() => {
 			// what the refetch after the invalidation lands: Go applied the change

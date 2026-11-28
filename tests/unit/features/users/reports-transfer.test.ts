@@ -13,6 +13,8 @@ import {
 	isTransferTarget
 } from '#lib/features/users/view-models-lifecycle.ts';
 import type { UserDto } from '#lib/features/users/types.ts';
+import { fake, fakeMember } from '../../../support/fake/vitest.ts';
+import { TransferReportsResponse } from '../../../../src/lib/api/generated/openapi-zod.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,25 +25,26 @@ const R2 = '00000000-0000-4000-8000-0000000000d2';
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
+// the short ids ('boss', 'r1') are what the assertions read: not held to Go's UUIDs
 const member = (id: string, over: Partial<UserDto> = {}): UserDto =>
-	({
-		membership_id: id,
-		first_name: id.toUpperCase(),
-		last_name: 'Test',
-		email: `${id}@x.test`,
-		status: 'active',
-		role_ids: [],
-		reports_to: null,
-		...over
-	}) as unknown as UserDto;
+	fakeMember(
+		{
+			membership_id: id,
+			first_name: id.toUpperCase(),
+			last_name: 'Test',
+			status: 'active',
+			...over
+		} as never,
+		{ include: [], lenient: true }
+	) as UserDto;
+const transferred = (moved: string[], skipped: Array<{ user_id: string; code: string }> = []) =>
+	fake(TransferReportsResponse, { moved, skipped } as never, { lenient: true });
 
 describe('transferReports gateway', () => {
 	it('posts the manager and reason to the leaver and answers { moved, skipped }', async () => {
 		const fetchMock = vi
 			.fn()
-			.mockResolvedValue(
-				json({ moved: [R1], skipped: [{ user_id: R2, code: 'insufficient_rank' }] })
-			);
+			.mockResolvedValue(json(transferred([R1], [{ user_id: R2, code: 'insufficient_rank' }])));
 		vi.stubGlobal('fetch', fetchMock);
 		const out = await transferReports('leaver', { manager_id: 'mgr', reason: 'left the company' });
 		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/users/leaver/reports/transfer');
@@ -55,7 +58,7 @@ describe('transferReports gateway', () => {
 	});
 
 	it('without a manager the body carries no manager_id (Go uses the effective manager)', async () => {
-		const fetchMock = vi.fn().mockResolvedValue(json({ moved: [], skipped: [] }));
+		const fetchMock = vi.fn().mockResolvedValue(json(transferred([])));
 		vi.stubGlobal('fetch', fetchMock);
 		await transferReports('leaver', { reason: 'left' });
 		const init = fetchMock.mock.calls[0]![1] as RequestInit;
@@ -97,11 +100,11 @@ describe('view model', () => {
 	});
 
 	it('a clean transfer is a success; skipped reports are named and warn', () => {
-		const clean = reportsTransferSummary({ moved: ['r1', 'r2'], skipped: [] }, roster);
+		const clean = reportsTransferSummary(transferred(['r1', 'r2']), roster);
 		expect(clean.variant).toBe('success');
 		expect(clean.message).toBe('2 reports moved');
 		const partial = reportsTransferSummary(
-			{ moved: ['r1'], skipped: [{ user_id: 'r2', code: 'insufficient_rank' }] },
+			transferred(['r1'], [{ user_id: 'r2', code: 'insufficient_rank' }]),
 			roster
 		);
 		expect(partial.variant).toBe('warning');

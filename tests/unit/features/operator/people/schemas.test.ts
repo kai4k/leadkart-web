@@ -11,35 +11,30 @@ import {
 	listPersonMembershipsResponseSchema,
 	globalSuspendRequestSchema
 } from '#lib/features/operator/people/schemas.ts';
+import { fakeMember, fakePerson } from '../../../../support/fake/vitest.ts';
 
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
 
-const VALID_PERSON = {
+const VALID_PERSON = fakePerson({
 	id: '00000000-0000-4000-8000-000000000001',
 	email: 'raj@acme.test',
 	first_name: 'Raj',
-	last_name: 'Verma',
-	is_active: true,
-	is_globally_suspended: false,
-	created_at: '2026-01-01T00:00:00Z'
-};
+	last_name: 'Verma'
+});
 
-const VALID_USER_DTO = {
-	membership_id: '00000000-0000-4000-8000-000000000002',
-	person_id: '00000000-0000-4000-8000-000000000001',
-	tenant_id: '00000000-0000-4000-8000-000000000003',
-	email: 'raj@acme.test',
-	first_name: 'Raj',
-	last_name: 'Verma',
-	status: 'active',
-	designation: 'Engineer',
-	department: 'Tech',
-	status_message: '',
-	joined_at: '2026-01-01T00:00:00Z',
-	role_ids: []
-};
+const VALID_USER_DTO = fakeMember(
+	{
+		membership_id: '00000000-0000-4000-8000-000000000002',
+		person_id: '00000000-0000-4000-8000-000000000001',
+		email: 'raj@acme.test',
+		first_name: 'Raj',
+		last_name: 'Verma',
+		status: 'active'
+	},
+	{ include: [] }
+);
 
 // ---------------------------------------------------------------------------
 // personDtoSchema

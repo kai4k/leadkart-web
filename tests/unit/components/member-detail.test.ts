@@ -64,19 +64,22 @@ vi.mock('#lib/features/users/components/TransferReportsDialog.svelte', empty);
 
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import MemberDetail from '#lib/features/users/components/MemberDetail.svelte';
+import { fakeMember } from '../../support/fake/vitest.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const member = (over: Record<string, unknown> = {}) => ({
-	membership_id: U(1),
-	person_id: U(101),
-	email: 'ravi@sunrisepharma.in',
-	first_name: 'Ravi',
-	last_name: 'Kumar',
-	status: 'active',
-	role_ids: [],
-	reports_to: null,
-	...over
-});
+const member = (over: Record<string, unknown> = {}) =>
+	fakeMember(
+		{
+			membership_id: U(1),
+			email: 'ravi@sunrisepharma.in',
+			first_name: 'Ravi',
+			last_name: 'Kumar',
+			status: 'active',
+			role_ids: [],
+			...over
+		},
+		{ include: [] }
+	);
 const handover = createRawSnippet(() => ({ render: () => '<p>handover panels</p>' }));
 
 let target: HTMLElement;

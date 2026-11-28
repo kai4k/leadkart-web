@@ -13,19 +13,21 @@ import {
 	revokeRole,
 	searchMembers
 } from '#lib/features/users/api.ts';
+import { fakeMember, fakeMemberHit } from '../../../support/fake/vitest.ts';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const user = (n: number) => ({
-	membership_id: uuid(n),
-	person_id: uuid(100 + n),
-	tenant_id: uuid(200),
-	email: `u${n}@example.com`,
-	first_name: 'A',
-	last_name: 'B',
-	status: 'active',
-	joined_at: '2026-01-01T00:00:00Z',
-	role_ids: []
-});
+const user = (n: number) =>
+	fakeMember(
+		{
+			membership_id: uuid(n),
+			email: `u${n}@example.com`,
+			first_name: 'A',
+			last_name: 'B',
+			status: 'active',
+			role_ids: []
+		},
+		{ include: [] }
+	);
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), {
 		status,
@@ -142,7 +144,13 @@ describe('users gateway', () => {
 		const fetchMock = vi.fn().mockImplementation(() =>
 			Promise.resolve(
 				json({
-					members: [{ membership_id: uuid(1), display_name: 'Asha Verma', designation: 'Sales' }]
+					members: [
+						fakeMemberHit({
+							membership_id: uuid(1),
+							display_name: 'Asha Verma',
+							designation: 'Sales'
+						})
+					]
 				})
 			)
 		);

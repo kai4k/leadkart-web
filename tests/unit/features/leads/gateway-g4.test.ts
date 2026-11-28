@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { listLeads, listReminders, reassignLead } from '#lib/features/leads/api.ts';
 import { reassignLeadSchema } from '#lib/features/leads/schemas.ts';
+import { fakeReminder } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -73,16 +74,13 @@ describe('reminders', () => {
 			vi.fn().mockResolvedValue(
 				json({
 					items: [
-						{
+						fakeReminder({
 							id: U(5),
-							tenant_id: U(6),
 							lead_id: U(1),
 							assigned_to_membership_id: U(2),
 							type: 'callback',
-							state: 'pending',
-							due_at: '2026-11-27T09:00:00Z',
-							created_at: '2026-11-26T09:00:00Z'
-						}
+							state: 'pending'
+						})
 					],
 					has_more: false
 				})

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getPerson, listPersonMemberships } from '#lib/features/operator/people/api.ts';
+import { fakePerson } from '../../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -18,15 +19,14 @@ function answer(body: unknown) {
 
 describe('operator people gateway: typed reads', () => {
 	it("reads a person from Go's /v1/platform/persons/{id}", async () => {
-		const fetchMock = answer({
-			id: PERSON_ID,
-			email: 'meera.iyer@sunrisepharma.in',
-			first_name: 'Meera',
-			last_name: 'Iyer',
-			is_active: true,
-			is_globally_suspended: false,
-			created_at: '2026-10-02T09:00:00Z'
-		});
+		const fetchMock = answer(
+			fakePerson({
+				id: PERSON_ID,
+				email: 'meera.iyer@sunrisepharma.in',
+				first_name: 'Meera',
+				last_name: 'Iyer'
+			})
+		);
 		const person = await getPerson(PERSON_ID);
 		expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/platform/persons/${PERSON_ID}`);
 		expect(person.id).toBe(PERSON_ID);

@@ -63,20 +63,20 @@ import { createFakeHistory, type FakeHistory, type TestPage } from '../helpers/f
 import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import RolesApp from '#lib/features/roles/components/RolesApp.svelte';
+import { fakeRole } from '../../support/fake/vitest.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const role = (n: number, over: Record<string, unknown> = {}) => ({
-	id: U(n),
-	tenant_id: U(900),
-	name: ['Sales Manager', 'Medical Rep', 'Dispatch Executive'][n % 3],
-	hierarchy_level: 10 + n,
-	permissions: ['crm.leads.read', 'orders.orders.read'],
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	created_at: '2026-01-01T00:00:00Z',
-	...over
-});
+const role = (n: number, over: Record<string, unknown> = {}) =>
+	fakeRole(
+		{
+			id: U(n),
+			name: ['Sales Manager', 'Medical Rep', 'Dispatch Executive'][n % 3],
+			hierarchy_level: 10 + n,
+			permissions: ['crm.leads.read', 'orders.orders.read'],
+			...over
+		},
+		{ include: [] }
+	);
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

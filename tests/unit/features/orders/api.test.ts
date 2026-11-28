@@ -14,6 +14,11 @@ import {
 	recordPayment,
 	recordTokenPayment
 } from '#lib/features/orders/api.ts';
+import { fake } from '../../../support/fake/vitest.ts';
+import {
+	InvoiceOrderResponse,
+	MintCreditNoteResponse
+} from '../../../../src/lib/api/generated/openapi-zod.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -39,7 +44,7 @@ const bodyOf = (f: ReturnType<typeof answer>) =>
 
 describe("an order's child writes (invoice, payment, credit note)", () => {
 	it('answers the invoice envelope, or null on a 204', async () => {
-		answer({ invoice_id: U(5), number_display: 'INV-2041' });
+		answer(fake(InvoiceOrderResponse, { invoice_id: U(5), number_display: 'INV-2041' }));
 		await expect(generateInvoice(U(1))).resolves.toEqual({
 			invoice_id: U(5),
 			number_display: 'INV-2041'
@@ -62,7 +67,7 @@ describe("an order's child writes (invoice, payment, credit note)", () => {
 	});
 
 	it('mints a credit note, and reads a 204 as committed (null)', async () => {
-		answer({ credit_note_id: U(7), number_display: 'CN-0007' }, 201);
+		answer(fake(MintCreditNoteResponse, { credit_note_id: U(7), number_display: 'CN-0007' }), 201);
 		await expect(mintCreditNote(U(1), { reason: 'Return', amount_paise: 2_000 })).resolves.toEqual({
 			credit_note_id: U(7),
 			number_display: 'CN-0007'

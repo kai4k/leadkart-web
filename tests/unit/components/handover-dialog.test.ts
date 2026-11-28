@@ -42,6 +42,12 @@ import { leadHandover } from '#lib/features/leads/handover/config.ts';
 import { movedBeforeError } from '#lib/api/bulk-transfer.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { bulkAssignMutation } from '#lib/features/leads/handover/queries.ts';
+import { fake } from '../../support/fake/vitest.ts';
+import { BulkAssignLeadsResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
+
+// the ids the test names ('x') are what the assertions read: not held to Go's UUIDs
+const assignedLeads = (assigned: number, skipped: Array<{ lead_id: string; code: string }> = []) =>
+	fake(BulkAssignLeadsResponse, { assigned, skipped, remaining: 0 } as never, { lenient: true });
 import en from '../../../src/lib/i18n/locales/en.json';
 
 let target: HTMLElement;
@@ -114,13 +120,8 @@ describe('bulkAssignMutation', () => {
 
 	it('named leads go in batches of 500 and the answers add up', async () => {
 		gw.bulkAssign
-			.mockResolvedValueOnce({ batch_id: 'b1', assigned: 500, skipped: [], remaining: 0 })
-			.mockResolvedValueOnce({
-				batch_id: 'b2',
-				assigned: 99,
-				skipped: [{ lead_id: 'x', code: 'lead_not_found' }],
-				remaining: 0
-			});
+			.mockResolvedValueOnce(assignedLeads(500))
+			.mockResolvedValueOnce(assignedLeads(99, [{ lead_id: 'x', code: 'lead_not_found' }]));
 		const ids = Array.from({ length: 600 }, (_, i) => `l${i}`);
 		const out = await run({ to: 't', reason: 'Left', ids });
 		expect(gw.bulkAssign).toHaveBeenCalledTimes(2);
@@ -131,7 +132,7 @@ describe('bulkAssignMutation', () => {
 	});
 
 	it('everything of the leaver is the from-member call', async () => {
-		gw.bulkAssign.mockResolvedValue({ batch_id: 'b', assigned: 3, skipped: [], remaining: 0 });
+		gw.bulkAssign.mockResolvedValue(assignedLeads(3));
 		await run({ to: 't', reason: 'Left', from: 'm-leaver' });
 		expect(gw.bulkAssign).toHaveBeenCalledWith({
 			from_assignee_membership_id: 'm-leaver',
@@ -152,13 +153,11 @@ describe('bulkAssignMutation', () => {
 	});
 
 	it('batch 1 moved, batch 2 refused: leads and tasks are re-read and the error carries the partial count', async () => {
-		gw.bulkAssign
-			.mockResolvedValueOnce({ batch_id: 'b1', assigned: 500, skipped: [], remaining: 0 })
-			.mockRejectedValueOnce(
-				ApiError.fromResponse(new Response(null, { status: 422 }), {
-					error: 'assignee_not_eligible'
-				})
-			);
+		gw.bulkAssign.mockResolvedValueOnce(assignedLeads(500)).mockRejectedValueOnce(
+			ApiError.fromResponse(new Response(null, { status: 422 }), {
+				error: 'assignee_not_eligible'
+			})
+		);
 		const ids = Array.from({ length: 600 }, (_, i) => `l${i}`);
 		const caught = await run({ to: 't', reason: 'Left', ids }).catch((e: unknown) => e);
 		expect(movedBeforeError(caught)).toBe(500);

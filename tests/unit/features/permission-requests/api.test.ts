@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fake, fakePermissionRequest } from '../../../support/fake/vitest.ts';
+import { CreatePermissionRequestResponse } from '../../../../src/lib/api/generated/openapi-zod.ts';
 import {
 	approvePermissionRequest,
 	cancelPermissionRequest,
@@ -33,17 +35,10 @@ describe.each([
 	['deny', () => denyPermissionRequest('r1', { decision_reason: 'not now' })],
 	['cancel', () => cancelPermissionRequest('r1')]
 ])('%s', (verb, call) => {
-	const request = {
+	const request = fakePermissionRequest({
 		id: '00000000-0000-4000-8000-0000000000b1',
-		tenant_id: '00000000-0000-4000-8000-000000000001',
-		requester_membership_id: '00000000-0000-4000-8000-000000000b02',
-		permission: 'crm.leads.manage',
-		duration_days: 7,
-		reason: 'needed for the audit',
-		state: 'approved',
-		created_at: '2026-01-01T00:00:00Z',
-		updated_at: '2026-01-01T00:00:00Z'
-	};
+		state: 'approved'
+	});
 	it('200: the request, parsed', async () => {
 		const fetchMock = vi.fn().mockResolvedValue(
 			new Response(JSON.stringify(request), {
@@ -70,7 +65,10 @@ describe('createPermissionRequest', () => {
 	});
 
 	it('201 with the created request is parsed', async () => {
-		const body = { request_id: '00000000-0000-4000-8000-000000000b01', status: 'pending' };
+		const body = fake(CreatePermissionRequestResponse, {
+			request_id: '00000000-0000-4000-8000-000000000b01',
+			status: 'pending'
+		});
 		vi.stubGlobal(
 			'fetch',
 			vi.fn().mockResolvedValue(
@@ -85,18 +83,8 @@ describe('createPermissionRequest', () => {
 });
 
 describe('findInApproverQueue (the detail page learns can_approve from the queue, the only place Go sends it)', () => {
-	const item = (id: string, can_approve: boolean) => ({
-		id,
-		tenant_id: '00000000-0000-4000-8000-000000000001',
-		requester_membership_id: '00000000-0000-4000-8000-000000000b02',
-		permission: 'crm.leads.manage',
-		duration_days: 7,
-		reason: 'needed for the audit',
-		state: 'pending',
-		created_at: '2026-01-01T00:00:00Z',
-		updated_at: '2026-01-01T00:00:00Z',
-		can_approve
-	});
+	const item = (id: string, can_approve: boolean) =>
+		fakePermissionRequest({ id, state: 'pending', can_approve });
 	const pageBody = (requests: unknown[], next?: string) =>
 		new Response(JSON.stringify({ requests, has_more: next !== undefined, next_cursor: next }), {
 			status: 200,

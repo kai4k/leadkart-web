@@ -11,20 +11,15 @@ import {
 	updateRoleRequestSchema,
 	roleDtoSchema
 } from '#lib/features/roles/schemas.ts';
+import { fakeRole } from '../../../support/fake/vitest.ts';
 
 describe('roleDtoSchema', () => {
 	it('parses a role', () => {
-		const raw = {
+		const raw = fakeRole({
 			id: '00000000-0000-4000-8000-000000000001',
-			tenant_id: '00000000-0000-4000-8000-000000000002',
 			name: 'SalesExecutive',
-			is_active: true,
-			is_system_default: false,
-			is_super_admin: false,
-			hierarchy_level: 3,
-			permissions: ['crm.leads.view'],
-			created_at: '2026-01-01T00:00:00Z'
-		};
+			permissions: ['crm.leads.view']
+		});
 		expect(roleDtoSchema.parse(raw).name).toBe('SalesExecutive');
 	});
 });
