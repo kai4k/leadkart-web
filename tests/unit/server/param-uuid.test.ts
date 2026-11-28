@@ -107,6 +107,7 @@ describe('the app routes read their matched params one way (RW2-M22)', () => {
 		'leads/[view=leadview]/[[id=uuid]]/+page.svelte',
 		'orders/[kind=orderkind]/[[id=uuid]]/+page.svelte',
 		'inventory/[view=stockview]/[[id=uuid]]/+page.svelte',
+		'dispatch/[view=dispatchview]/[[id=uuid]]/+page.svelte',
 		'permission-requests/[box=requestbox]/[[id=uuid]]/+page.svelte'
 	];
 	it.each(pages)('%s takes its typed params prop', (file) => {

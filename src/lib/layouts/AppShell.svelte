@@ -22,6 +22,7 @@
 	import Dock from './Dock.svelte';
 	import TabBar from './TabBar.svelte';
 	import PageContainer from './PageContainer.svelte';
+	import { bannerIsHeading, TENANT_CONTEXT_TITLE_ID } from './tenant-context.ts';
 	import { PreferencesSync, hasServerCopy } from '#lib/features/preferences/index.ts';
 	import Footer from './Footer.svelte';
 	import {
@@ -88,7 +89,12 @@
 			<TenantContextBanner />
 			{@render banner?.()}
 		</div>
-		<main id="main-content" class="flex-1 outline-none" tabindex="-1">
+		<main
+			id="main-content"
+			class="flex-1 outline-none"
+			tabindex="-1"
+			aria-labelledby={bannerIsHeading(page.data) ? TENANT_CONTEXT_TITLE_ID : undefined}
+		>
 			<PageContainer>
 				{@render children()}
 			</PageContainer>

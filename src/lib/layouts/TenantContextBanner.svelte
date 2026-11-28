@@ -18,6 +18,7 @@
 	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
 	import ContextBanner from './ContextBanner.svelte';
 	import EntityName from './EntityName.svelte';
+	import { TENANT_CONTEXT_TITLE_ID } from './tenant-context.ts';
 
 	type BannerData = {
 		tenantContext?: { displayName: string; isPlatform: boolean } | null;
@@ -39,7 +40,12 @@
 	<ContextBanner tone="warning" icon={Building2} label={$_('shell.tenantContext.region')}>
 		<!-- a div (shown inline): it may hold the page's <h1>, which a span may not -->
 		<div class="inline font-medium">
-			<EntityName messageKey="shell.tenantContext.actingIn" name={context.displayName} {heading} />
+			<EntityName
+				messageKey="shell.tenantContext.actingIn"
+				name={context.displayName}
+				{heading}
+				headingId={TENANT_CONTEXT_TITLE_ID}
+			/>
 		</div>
 		{#if context.isPlatform}
 			<Badge variant="brand" size="sm" class="ms-2">{$_('shell.tenantContext.platform')}</Badge>

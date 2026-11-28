@@ -35,6 +35,8 @@ const service = vi.hoisted(() => ({ exitTenantContext: vi.fn() }));
 vi.mock('#lib/features/operator/scope/service.ts', () => service);
 vi.mock('#lib/features/operator/scope/service', () => service);
 
+import { readFileSync } from 'node:fs';
+import { bannerIsHeading, TENANT_CONTEXT_TITLE_ID } from '#lib/layouts/tenant-context.ts';
 import TenantContextBanner from '#lib/layouts/TenantContextBanner.svelte';
 import ContextBanner from '#lib/layouts/ContextBanner.svelte';
 import { createQueryClient } from '#lib/api/query-client.ts';
@@ -97,6 +99,24 @@ describe('TenantContextBanner', () => {
 		expect(region()!.textContent?.replace(/\s+/g, ' ')).toContain('You are acting in Acme');
 		// the name stays isolated
 		expect(headings[0]!.querySelector('bdi')?.textContent).toBe('Acme');
+	});
+
+	it('the heading carries the id the shell’s main is labelled by, so the skip link lands in a named main (FA-M6)', () => {
+		pageState.page.data = {
+			tenantContext: { displayName: 'Acme', isPlatform: false },
+			tenantContextTitle: true
+		};
+		render();
+		expect(document.querySelector('h1')?.id).toBe(TENANT_CONTEXT_TITLE_ID);
+		expect(readFileSync('src/lib/layouts/AppShell.svelte', 'utf8')).toMatch(
+			/<main[^>]*aria-labelledby=\{bannerIsHeading\(page\.data\) \? TENANT_CONTEXT_TITLE_ID : undefined\}/
+		);
+		// only while the banner is the page's header
+		expect(
+			bannerIsHeading({ tenantContext: { displayName: 'Acme' }, tenantContextTitle: true })
+		).toBe(true);
+		expect(bannerIsHeading({ tenantContext: { displayName: 'Acme' } })).toBe(false);
+		expect(bannerIsHeading({ tenantContext: null, tenantContextTitle: true })).toBe(false);
 	});
 
 	it('marks the platform company', () => {
