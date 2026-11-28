@@ -1,6 +1,6 @@
 import { expect, test } from './helpers/test';
 import { signInAsTier, type SignInOpts } from './helpers/sign-in';
-import { registerMocks, resetMock } from './helpers/mock';
+import { registerMocks } from './helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
@@ -11,10 +11,6 @@ import { settingsFixture } from '../unit/features/company-settings/fixtures';
  */
 
 test.describe('Account settings frame', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-	});
-
 	test('the sections are the frame nav and Security is current', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-user' });
 		await page.goto('/settings/account/security');
@@ -71,7 +67,6 @@ test.describe('Settings fit the screen', () => {
 			test(`${p.path} at ${screen.name}: nothing scrolls but the section pane`, async ({
 				page
 			}) => {
-				await resetMock();
 				await page.setViewportSize({ width: screen.width, height: screen.height });
 				await signInAsTier(page, p.who);
 				await registerMocks([
@@ -84,8 +79,7 @@ test.describe('Settings fit the screen', () => {
 					}
 				]);
 				await page.goto(p.path);
-				await expect(page.getByRole('heading', p.ready)).toBeVisible();
-				await expectScreenFits(page);
+				await expectScreenFits(page, page.getByRole('heading', p.ready));
 				// and the document behind the shell does not scroll either
 				const documentOverflow = await page.evaluate(
 					() => document.documentElement.scrollHeight - document.documentElement.clientHeight

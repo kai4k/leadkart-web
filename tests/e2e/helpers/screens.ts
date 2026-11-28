@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * Screen-fit samples (owner rule, 2026-11-26): at any viewport from 1280 x 585 up, a page needs no document scroll.
@@ -14,7 +14,7 @@ import { expect, type Page } from '@playwright/test';
  *   2048 x 1010   2K 27" monitor at 125%
  *   2560 x 1305   4K 27" monitor at 150%
  *
- * Reuse this list in every page's fit test, with `expectScreenFits` below.
+ * Reuse this list in every page's fit test, with `expectScreenFits` below, naming the content the page must show.
  */
 export const FIT_SCREENS = [
 	{ name: '1280 x 585', width: 1280, height: 585 },
@@ -25,23 +25,45 @@ export const FIT_SCREENS = [
 ] as const;
 
 /**
- * The screen fit promise on the page once it has settled: the one scroller does not scroll, and nothing scrolls
- * sideways. It is measured until it holds (the default expect timeout): a pane whose data or container query lands
- * a frame after the element the spec waited for overflows for that frame, and a single early sample failed on it
- * when the browser was busy (a parallel run). A page that settles overflowing still fails, with its overflow in px.
+ * The screen fit promise on the page once it has SETTLED: the one scroller does not scroll, and nothing scrolls
+ * sideways.
+ *
+ * A page is shortest while it loads (a skeleton, an empty list), so a check that passes on the first sample that fits
+ * would pass on the earliest frame, before the content that makes it tall has landed. So: `content` is what the
+ * page must show (a detail, a list row: the caller names it, the helper waits for it), the network is idle, and the
+ * screen's height and element count stay unchanged across two samples taken 200 ms apart. Then ONE fresh sample is
+ * asserted, with the overflow in px when it fails.
  */
-export async function expectScreenFits(page: Page): Promise<void> {
-	const overflow = () =>
+export async function expectScreenFits(page: Page, content: Locator): Promise<void> {
+	await expect(content.first(), 'the content the page must show').toBeVisible();
+	await page.waitForLoadState('networkidle');
+	const sample = () =>
 		page.evaluate(() => {
 			const s = document.querySelector('[data-shell="screen"]')!;
-			return { block: s.scrollHeight - s.clientHeight, inline: s.scrollWidth - s.clientWidth };
+			return {
+				block: s.scrollHeight - s.clientHeight,
+				inline: s.scrollWidth - s.clientWidth,
+				height: s.scrollHeight,
+				elements: s.querySelectorAll('*').length
+			};
 		});
+	let last = await sample();
 	await expect
-		.poll(async () => (await overflow()).block, {
-			message: 'screen scrollHeight over clientHeight'
-		})
-		.toBeLessThanOrEqual(0);
-	await expect
-		.poll(async () => (await overflow()).inline, { message: 'no sideways scroll' })
-		.toBeLessThanOrEqual(0);
+		.poll(
+			async () => {
+				await page.waitForTimeout(200);
+				const now = await sample();
+				const same = now.height === last.height && now.elements === last.elements;
+				last = now;
+				return same;
+			},
+			{
+				message: 'the page settles (height and element count unchanged for 200 ms)',
+				timeout: 15_000
+			}
+		)
+		.toBe(true);
+	const fit = await sample();
+	expect(fit.block, 'screen scrollHeight over clientHeight').toBeLessThanOrEqual(0);
+	expect(fit.inline, 'no sideways scroll').toBeLessThanOrEqual(0);
 }

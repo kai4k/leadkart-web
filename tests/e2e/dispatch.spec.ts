@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './helpers/test';
-import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
+import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
@@ -51,10 +51,6 @@ const footer = (page: Page) =>
 	page.getByTestId('consignment-note-detail').locator('[data-slot="action-footer"]');
 
 test.describe('Dispatch', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-	});
-
 	test('/dispatch opens every note; a section of the nav asks Go for its status', async ({
 		page
 	}) => {
@@ -237,7 +233,6 @@ test.describe('Dispatch', () => {
 test.describe('Dispatch: fit', () => {
 	for (const screen of FIT_SCREENS) {
 		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
-			await resetMock();
 			await serve(
 				note({ status: 'dispatched', docket_number: 'DKT-1' }),
 				Array.from({ length: 30 }, (_, i) =>
@@ -247,8 +242,7 @@ test.describe('Dispatch: fit', () => {
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
 			await page.goto(`/dispatch/all/${NOTE_ID}`);
-			await expect(page.getByTestId('consignment-note-detail')).toBeVisible();
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.getByTestId('consignment-note-detail'));
 		});
 	}
 });

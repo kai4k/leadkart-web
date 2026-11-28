@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './helpers/test';
-import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
+import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
@@ -59,8 +59,6 @@ async function open(page: Page, path: string, permissions = MANAGE) {
 }
 
 test.describe('Leads: the list', () => {
-	test.beforeEach(async () => resetMock());
-
 	test('reads Go’s page, names the owner from one names call and opens a lead in the same frame', async ({
 		page
 	}) => {
@@ -137,7 +135,6 @@ test.describe('Leads: the list', () => {
 
 test.describe('Leads: one lead', () => {
 	test.beforeEach(async () => {
-		await resetMock();
 		await registerMocks([
 			{
 				method: 'GET',
@@ -254,7 +251,6 @@ const sentTo = async (method: string, suffix: string) =>
 
 test.describe('Leads: the writes (RW2-M24)', () => {
 	test.beforeEach(async () => {
-		await resetMock();
 		await registerMocks([
 			{
 				method: 'GET',
@@ -549,7 +545,6 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 test.describe('Leads: fit', () => {
 	for (const screen of FIT_SCREENS) {
 		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
-			await resetMock();
 			await registerMocks([
 				{
 					method: 'GET',
@@ -563,8 +558,7 @@ test.describe('Leads: fit', () => {
 			]);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await open(page, `/leads/all/${U(1)}`);
-			await expect(page.getByTestId('lead-name')).toBeVisible();
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.getByTestId('lead-name'));
 		});
 	}
 });

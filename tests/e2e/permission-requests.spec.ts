@@ -487,8 +487,7 @@ test.describe('Permission requests — accessibility and fit', () => {
 			]);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await page.goto(`/permission-requests/mine/${requests[0].id}`);
-			await expect(page.getByTestId('permission-request-detail')).toBeVisible();
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.getByTestId('permission-request-detail'));
 		});
 	}
 });

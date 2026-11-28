@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './helpers/test';
-import { registerMocks, resetMock } from './helpers/mock';
+import { registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { enterAcme, pickCompany } from './helpers/enter-scope';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
@@ -36,7 +36,6 @@ const companiesList = {
 /** The page settles with Companies open on a company, under the banner the case names. */
 async function openCompanyUnder(page: Page, banner: string) {
 	await page.goto('/operator/tenants');
-	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 	await expect(page.getByRole('region', { name: banner })).toBeVisible();
 	await pickCompany(page, 'Company 3 ');
 }
@@ -44,7 +43,6 @@ async function openCompanyUnder(page: Page, banner: string) {
 for (const screen of FIT_SCREENS) {
 	test.describe(`${screen.name}: a page under a context banner fits`, () => {
 		test.beforeEach(async ({ page }) => {
-			await resetMock();
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 		});
 
@@ -73,7 +71,7 @@ for (const screen of FIT_SCREENS) {
 				}
 			]);
 			await openCompanyUnder(page, 'Impersonation session');
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.getByTestId('company-detail'));
 		});
 
 		test('acting in a company, outside the scope tree: Companies, a company open', async ({
@@ -82,7 +80,7 @@ for (const screen of FIT_SCREENS) {
 			await enterAcme(page, {}, screen.width, screen.height);
 			await registerMocks([companiesList]);
 			await openCompanyUnder(page, 'Tenant context');
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.getByTestId('company-detail'));
 		});
 	});
 }

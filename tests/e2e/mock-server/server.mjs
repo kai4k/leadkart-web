@@ -182,7 +182,9 @@ const server = http.createServer(async (req, res) => {
 	res.end(fixture.body !== undefined ? JSON.stringify(fixture.body) : '');
 });
 
-const port = Number(process.env.MOCK_PORT ?? 9999);
+const port = Number(process.env.MOCK_PORT);
+if (!Number.isInteger(port) || port <= 0)
+	throw new Error('MOCK_PORT is required (the harness passes each worker its own)');
 server.listen(port, () => {
 	// eslint-disable-next-line no-console
 	console.log(`[mock-go] listening on http://localhost:${port}`);

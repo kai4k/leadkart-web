@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './helpers/test';
-import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
+import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
@@ -82,8 +82,6 @@ async function open(page: Page, path: string, permissions = PERMS) {
 }
 
 test.describe('Orders: the list', () => {
-	test.beforeEach(async () => resetMock());
-
 	test('/orders opens the orders list; a row opens its order beside the list', async ({ page }) => {
 		await registerMocks([
 			{
@@ -165,7 +163,6 @@ test.describe('Orders: the list', () => {
 
 test.describe('Orders: one order', () => {
 	test.beforeEach(async () => {
-		await resetMock();
 		await registerMocks([
 			{
 				method: 'GET',
@@ -307,7 +304,6 @@ test.describe('Orders: one order', () => {
 
 test.describe('Quotations', () => {
 	test.beforeEach(async () => {
-		await resetMock();
 		await registerMocks([
 			{
 				method: 'GET',
@@ -429,8 +425,6 @@ const sentTo = async (suffix: string) =>
 
 // RW2-M24: every money write of an order, each with the body Go takes and the answer it gives (ADR 0074)
 test.describe('Orders: the money writes', () => {
-	test.beforeEach(async () => resetMock());
-
 	test('a token payment goes to its own route in paise, and the order Go answers fills the page', async ({
 		page
 	}) => {
@@ -570,8 +564,6 @@ test.describe('Orders: the money writes', () => {
 });
 
 test.describe('Quotations: the one create action, and a revision', () => {
-	test.beforeEach(async () => resetMock());
-
 	/** The customer the quotation names: an open lead of the company, picked by its name. */
 	const lead = fakeLead({
 		id: U(40),
@@ -674,7 +666,6 @@ test.describe('Quotations: the one create action, and a revision', () => {
 test.describe('Orders: fit', () => {
 	for (const screen of FIT_SCREENS) {
 		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
-			await resetMock();
 			await registerMocks([
 				{
 					method: 'GET',
@@ -697,8 +688,7 @@ test.describe('Orders: fit', () => {
 			]);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await open(page, `/orders/orders/${U(1)}`);
-			await expect(page.getByTestId('order-detail')).toBeVisible();
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.getByTestId('order-detail'));
 		});
 	}
 });

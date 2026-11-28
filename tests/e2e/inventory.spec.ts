@@ -598,8 +598,7 @@ test.describe('Stock: accessibility and fit', () => {
 			]);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await open(page, `/inventory/medicines/${stockId(P1)}`);
-			await expect(page.getByTestId('product-detail')).toBeVisible();
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.getByTestId('product-detail'));
 		});
 	}
 });

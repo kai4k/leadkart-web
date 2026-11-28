@@ -1,5 +1,5 @@
-import { expect, test, type Page } from './helpers/test';
-import { registerMocks, resetMock } from './helpers/mock';
+import { test, type Page } from './helpers/test';
+import { registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { ACME, enterAcme } from './helpers/enter-scope';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
@@ -70,13 +70,11 @@ const leavers = {
 
 async function settle(page: Page, path: string) {
 	await page.goto(path);
-	await page.waitForSelector('html[data-hydrated="true"]');
 }
 
 for (const screen of FIT_SCREENS) {
 	test.describe(`${screen.name}: the screen does not scroll with a record open`, () => {
 		test.beforeEach(async ({ page }) => {
-			await resetMock();
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 		});
 
@@ -90,8 +88,7 @@ for (const screen of FIT_SCREENS) {
 				{ method: 'GET', path: `/api/v1/roles/${U(0)}`, status: 200, body: ROLES[0] }
 			]);
 			await settle(page, `/settings/roles/${U(0)}`);
-			await expect(page.getByTestId('role-detail')).toBeVisible();
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.getByTestId('role-detail'));
 		});
 
 		test('Companies, a company open', async ({ page }) => {
@@ -126,8 +123,7 @@ for (const screen of FIT_SCREENS) {
 				.getByRole('button', { name: /Company 3 / })
 				.first()
 				.click();
-			await expect(page.getByTestId('company-detail')).toBeVisible();
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.getByTestId('company-detail'));
 		});
 
 		test('People, a person open', async ({ page }) => {
@@ -165,8 +161,7 @@ for (const screen of FIT_SCREENS) {
 			await settle(page, '/operator/persons');
 			await page.getByRole('searchbox', { name: /search people/i }).fill('asha');
 			await page.getByRole('button', { name: /Asha Rao/ }).click();
-			await expect(page.getByTestId('person-detail')).toBeVisible();
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.getByTestId('person-detail'));
 		});
 
 		test('Hierarchy, a level expanded and a member open', async ({ page }) => {
@@ -214,8 +209,7 @@ for (const screen of FIT_SCREENS) {
 				.getByRole('button')
 				.first()
 				.click();
-			await expect(page.getByTestId('member-detail')).toBeVisible();
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.getByTestId('member-detail'));
 		});
 
 		test('Team under the scope tree, a member open', async ({ page }) => {
@@ -236,8 +230,7 @@ for (const screen of FIT_SCREENS) {
 				.getByRole('button', { name: /Meera Iyer/ })
 				.first()
 				.click();
-			await expect(page.getByTestId('member-detail')).toBeVisible();
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.getByTestId('member-detail'));
 		});
 
 		test('Roles under the scope tree, a role open', async ({ page }) => {
@@ -247,8 +240,7 @@ for (const screen of FIT_SCREENS) {
 				{ method: 'GET', path: `/api/v1/roles/${U(0)}`, status: 200, body: ROLES[0] }
 			]);
 			await settle(page, `/operator/scope/roles/${U(0)}`);
-			await expect(page.getByTestId('role-detail')).toBeVisible();
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.getByTestId('role-detail'));
 		});
 	});
 }

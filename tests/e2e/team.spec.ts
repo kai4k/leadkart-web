@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './helpers/test';
-import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
+import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
@@ -61,8 +61,6 @@ const base = [
 ];
 
 test.describe('Team: the list', () => {
-	test.beforeEach(async () => resetMock());
-
 	test('reads Go’s page, shows the counts and opens a member in the same frame', async ({
 		page
 	}) => {
@@ -145,7 +143,6 @@ test.describe('Team: the list', () => {
 test.describe('Team: fit', () => {
 	for (const screen of FIT_SCREENS) {
 		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
-			await resetMock();
 			const meera = member(0);
 			await registerMocks([
 				...base,
@@ -175,8 +172,7 @@ test.describe('Team: fit', () => {
 				.getByRole('button', { name: /Meera Iyer/ })
 				.first()
 				.click();
-			await expect(page.getByTestId('member-detail')).toBeVisible();
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.getByTestId('member-detail'));
 		});
 	}
 });
@@ -185,7 +181,6 @@ test.describe('Team: the open member is a history entry (RW3-I1)', () => {
 	test('on a phone, Back closes the member sheet and stays on the list; Forward opens it again', async ({
 		page
 	}) => {
-		await resetMock();
 		const meera = member(0);
 		await registerMocks([
 			...base,
