@@ -11,7 +11,7 @@ SvelteKit BFF (adapter-node, SSR) over the `leadkart-go` API for a pharma PCD Sa
 - **Process.** TDD per task, fast targeted checks; per feature one heavy run (full e2e + Go integration + live), one review, one fix wave. One branch per parallel agent; the owner pushes.
 - **Page rebuilds** (leads, orders, inventory) follow `docs/superpowers/plans/2026-11-20-phase-2-ui-foundation.md` §9.
 - **Test data** comes from the seeded schema-driven faker over `src/lib/api/generated` (`tests/support/fake/`): override only what the test cares about, assert only on overridden values, never hand-write a whole DTO.
-- **Playwright runs fully parallel** (`tests/e2e/helpers/servers.ts`; `E2E_MOCK_PORT_BASE` / `E2E_APP_PORT_BASE` pick a runner's ports, the `fixedClock` fixture freezes time): one mock server + one app server per worker; no test depends on another's state or order.
+- **Playwright runs fully parallel** (`tests/e2e/helpers/servers.ts`; `E2E_MOCK_PORT_BASE` / `E2E_APP_PORT_BASE` pick a runner's ports, the `fixedClock` fixture sets the browser clock: `running` by default, ticking from `FAKE_NOW`; `frozen` for `visual`; `off` for a spec about frames or motion): one mock server + one app server per worker; no test depends on another's state or order.
 - **Protected files change only as a deliberate, reviewed change; never weaken a gate to get green.**
   - Hash-pinned server files (`UNGUARDED*` tables in `tests/unit/server/app-server-files.test.ts`: root layout and page, `(app)/+layout.server.ts`, the `(auth)` pages, `(dev)/+layout.server.ts`, logout, email-confirm, `api/[...path]`, `api/operator/scope`): read the whole file (every Go call, cookie, import), update pins and hash in the same commit, review in the commit message; never rehash from failure output. A new unguarded server file joins all four tables.
   - `src/routes/(app)/+layout.svelte` stays byte-for-byte.
@@ -95,7 +95,7 @@ Gateway → Service → ViewModel → Component (`.dependency-cruiser.cjs`):
 
 - **install** `npm audit` (high+ blocks); **typecheck** `npm run check`.
 - **lint** `lint`, `lint:css`, `lint:deps`, `arch:check` (every `scripts/arch/check-*.mjs`), `lint:dead` (Knip); `npm run verify` runs them all.
-- **test** Vitest projects `server` (`tests/unit/{server,contract,scripts}`) and `client` (jsdom, the rest + co-located `*.test.ts`); components via `mount` / `flushSync`. Coverage floors only rise: statements 65%, branches 62%, functions 62%, lines 65%.
+- **test** Vitest projects `server` (`tests/unit/{server,contract,scripts}`) and `client` (jsdom, the rest + co-located `*.test.ts`); components via `mount` / `flushSync`. Coverage floors only rise: statements 73%, branches 72%, functions 67%, lines 75%.
 - **build** + `size:critical` (entry + sync JS ≤ 120 KB gzip) + `size` (CSS ≤ 60 KB, cacheable JS ≤ 600 KB gzip).
 - **e2e** `tests/e2e/` on the prebuilt `build/` (rebuild first) + `mock-server/`; chromium per PR, firefox + webkit on `main`.
 - **visual** `test:visual`; **a11y** `test:a11y` (zero serious/critical WCAG 2.2 AA; each new route adds a check to `tests/a11y/routes.spec.ts`); **live** `test:live` on real Go.

@@ -6,7 +6,6 @@ import { FIT_SCREENS } from './helpers/screens';
 test.use({ fixedClock: 'off' });
 
 /**
-/**
  * The sign-in panel's world scene (owner ruling 2026-11-28): a small living LeadKart world. Its places are named in
  * words a person can read: HTML tags at a fixed text size (final review FA-I2), so at every screen from 1024 x 768
  * up each name is 12 px or more, inside the art's box and clear of every other name (that no tag lies over a
