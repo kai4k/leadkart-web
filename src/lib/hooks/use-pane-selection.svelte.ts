@@ -10,13 +10,15 @@
  *   - **path** (`createPaneSelection(key, { id, path })`): the open id is the route's own `[[id]]` (leads, orders,
  *     stock, roles, permission requests may be linked); the hook adds only the history bookkeeping.
  *
- * The history model (`page.state.pane = { key, id?, depth, rooted? }`: `depth` = the entries this pane added,
- * `rooted` = the entry under them is the bare list):
+ * The history model (`page.state.pane = { key, id?, depth, rooted?, list? }`: `depth` = the entries this pane added,
+ * `rooted` = the entry under them is the bare list, `list` = that list's query string when the pane opened):
  *   open(id)   from the list: a new entry when nothing is open, the same entry swapped when a record already is
  *              (picking rows in a split view does not pile up entries)
  *   drill(id)  from inside the open record (a direct report): always a new entry, so Back returns to the first
- *   close()    back over every entry the pane added (to the list); an entry the pane did not add (a link, the
- *              command palette, a reload) is rewritten closed in place, so close never leaves the app
+ *   close()    back over every entry the pane added (to the list), while the URL's query is still the list's at
+ *              open; after a filter, tab or page change it is rewritten closed in place instead, so the choice
+ *              made meanwhile is kept. An entry the pane did not add (a link, the command palette, a reload) is
+ *              rewritten closed in place too, so close never leaves the app
  *
  * The URL filters, the URL tab and the list pagination keep `page.state` when they rewrite the URL, so changing a
  * filter does not close the open record.
@@ -35,6 +37,8 @@ export interface PaneState {
 	depth: number;
 	/** the entry `depth` steps back is this app's list with nothing open (false under a palette entry) */
 	rooted?: boolean;
+	/** the list's query string when the pane opened over it: close goes back only while the URL still has it */
+	list?: string;
 }
 
 export interface PaneSelection {
@@ -80,6 +84,7 @@ export function createPaneSelection(key: string, pathPane?: PathPane): PaneSelec
 	const mine = $derived(page.state.pane?.key === key ? page.state.pane : undefined);
 	const depth = $derived(mine?.depth ?? 0);
 	const rooted = $derived(mine?.rooted === true);
+	const list = $derived(mine?.list);
 	const id = $derived(pathPane ? (pathPane.id() ?? null) : (mine?.id ?? null));
 
 	/** move to `next` open (or closed: `undefined`), as a new entry or in place */
@@ -99,20 +104,21 @@ export function createPaneSelection(key: string, pathPane?: PathPane): PaneSelec
 	function open(next: string): void {
 		if (id === next) return;
 		// from the bare list: one entry over it; a record already open: swapped in place
-		if (id === null) show(next, { depth: 1, rooted: true }, false);
-		else show(next, { depth, rooted }, true);
+		if (id === null) show(next, { depth: 1, rooted: true, list: page.url.search }, false);
+		else show(next, { depth, rooted, list }, true);
 	}
 
 	function drill(next: string): void {
 		if (id === next) return;
-		if (id === null) show(next, { depth: 1, rooted: true }, false);
-		else show(next, { depth: depth + 1, rooted }, false);
+		if (id === null) show(next, { depth: 1, rooted: true, list: page.url.search }, false);
+		else show(next, { depth: depth + 1, rooted, list }, false);
 	}
 
 	function close(): void {
 		if (id === null) return;
-		// back over the entries this pane added, to its list; anything else is rewritten closed in place
-		if (depth > 0 && rooted) history.go(-depth);
+		// back over the entries this pane added, to its list, while the list's query is still the one it opened over
+		// (a filter, tab or page changed meanwhile would come back undone); anything else is rewritten closed in place
+		if (depth > 0 && rooted && list === page.url.search) history.go(-depth);
 		else show(undefined, { depth: 0 }, true);
 	}
 
