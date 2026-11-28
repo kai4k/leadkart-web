@@ -40,7 +40,8 @@
 				impersonation.status === 'mutating'
 			)
 				return;
-			impersonation.reconcile().catch(() => {});
+			// a list read within the last 30 s answers: focus and visibility fire in bursts
+			impersonation.reconcileIfStale().catch(() => {});
 		};
 		document.addEventListener('visibilitychange', again);
 		window.addEventListener('focus', again);

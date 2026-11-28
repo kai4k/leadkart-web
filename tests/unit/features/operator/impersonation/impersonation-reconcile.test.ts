@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const store = vi.hoisted(() => ({
 	status: 'idle',
-	reconcile: vi.fn(() => Promise.resolve())
+	reconcile: vi.fn(() => Promise.resolve()),
+	reconcileIfStale: vi.fn(() => Promise.resolve())
 }));
 vi.mock('$app/state', () => ({ page: { data: { capabilities: { person_id: 'P1' } } } }));
 vi.mock('#lib/features/operator/impersonation/stores/impersonation.svelte.ts', () => ({
@@ -24,7 +25,8 @@ vi.mock('#lib/features/operator/impersonation/stores/impersonation.svelte.ts', (
 		unknown: false,
 		forget: vi.fn(),
 		end: vi.fn(),
-		reconcile: () => store.reconcile()
+		reconcile: () => store.reconcile(),
+		reconcileIfStale: () => store.reconcileIfStale()
 	}
 }));
 vi.mock('#lib/features/auth/index.ts', () => ({
@@ -53,22 +55,23 @@ describe('impersonation reconcile triggers', () => {
 	it('reconciles once on mount', () => {
 		expect(store.reconcile).toHaveBeenCalledTimes(1);
 	});
-	it('reconciles again when the window gets focus', () => {
+	it('asks again when the window gets focus, through the freshness check (never a forced read)', () => {
 		window.dispatchEvent(new Event('focus'));
-		expect(store.reconcile).toHaveBeenCalledTimes(2);
+		expect(store.reconcileIfStale).toHaveBeenCalledTimes(1);
+		expect(store.reconcile).toHaveBeenCalledTimes(1); // the mount one only
 	});
-	it('reconciles again when the tab becomes visible, not while hidden or while one is loading', () => {
+	it('asks again when the tab becomes visible, not while hidden or while one is loading', () => {
 		document.dispatchEvent(new Event('visibilitychange'));
-		expect(store.reconcile).toHaveBeenCalledTimes(2);
+		expect(store.reconcileIfStale).toHaveBeenCalledTimes(1);
 		store.status = 'loading';
 		window.dispatchEvent(new Event('focus'));
-		expect(store.reconcile).toHaveBeenCalledTimes(2);
+		expect(store.reconcileIfStale).toHaveBeenCalledTimes(1);
 	});
 	it('stops listening when unmounted', () => {
 		unmount(component!);
 		component = undefined;
 		window.dispatchEvent(new Event('focus'));
-		expect(store.reconcile).toHaveBeenCalledTimes(1);
+		expect(store.reconcileIfStale).not.toHaveBeenCalled();
 	});
 });
 
@@ -78,5 +81,6 @@ describe('impersonation reconcile triggers: never while End is running', () => {
 		window.dispatchEvent(new Event('focus'));
 		document.dispatchEvent(new Event('visibilitychange'));
 		expect(store.reconcile).toHaveBeenCalledTimes(1); // the mount one only
+		expect(store.reconcileIfStale).not.toHaveBeenCalled();
 	});
 });

@@ -37,6 +37,11 @@ export interface Impersonation {
 	readonly targetName: string | null;
 	/** Read the server's list for the signed-in person. Reads queued behind each other collapse into one. */
 	reconcile(): Promise<void>;
+	/**
+	 * `reconcile`, unless this person's list was read within `maxAgeMs` (default 30 s, the query client's stale
+	 * time): a tab that keeps gaining focus does not ask the server each time.
+	 */
+	reconcileIfStale(maxAgeMs?: number): Promise<void>;
 	/** Check the server's list, then POST a session only if it lists none. */
 	start(req: CreateImpersonationSessionRequest, targetName?: string): Promise<StartResult>;
 	/** After a start whose outcome is unknown: resolves once the follow-up reads say whether a session exists. */

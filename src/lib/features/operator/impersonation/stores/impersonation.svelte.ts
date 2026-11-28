@@ -3,7 +3,8 @@ import { get } from 'svelte/store';
 import { _ } from 'svelte-i18n';
 import { SvelteDate, SvelteSet } from 'svelte/reactivity';
 import { startImpersonation, endImpersonation, listImpersonationSessions } from '../api';
-import { describeError } from '#lib/api/errors.ts';
+import { describeError, RateLimitError } from '#lib/api/errors.ts';
+import { rateLimitWaitMs } from '#lib/api/rate-limit.ts';
 import { DEFAULT_READ_TIMEOUT_MS } from '#lib/api/timeouts.ts';
 import type { ImpersonationSessionDto, CreateImpersonationSessionRequest } from '../types';
 import {
@@ -35,6 +36,9 @@ export {
  * at click time. A mutation has a deadline; past it the outcome is UNKNOWN and `unknown-outcome.svelte.ts` looks until
  * a read answers. When in doubt the indicator is SHOWN: a failed read never hides a shown session.
  */
+/** A list read this recently answers a tab that came back to the front: the query client's stale time. */
+const FRESH_MS = 30_000;
+
 export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 	const readDeadlineMs = opts.deadlineMs ?? DEFAULT_READ_TIMEOUT_MS;
 	const mutationDeadlineMs = opts.mutationDeadlineMs ?? MUTATION_DEADLINE_MS;
@@ -47,6 +51,8 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 	let readFailed = $state(false);
 	let named = $state<{ sessionId: string; name: string } | null>(null);
 	let epoch = 0; // bumped by forget(): results of older operations are dropped
+	let known = false; // a read has answered for `owner`: what is held is the server's, not a blank
+	let readAt: number | null = null; // when the last read answered for `owner`
 
 	const queue = createSerialQueue();
 	let mutations = $state(0);
@@ -77,6 +83,8 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 	function adopt(person: string) {
 		if (owner === person) return;
 		owner = person;
+		known = false;
+		readAt = null;
 		unknown.reset(); // another person's "checking", timers and waiters are not this person's
 		sessions = [];
 		named = null;
@@ -111,15 +119,28 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 		});
 	}
 
+	/** The list, with one more try after the server's Retry-After when it refused the read for asking too often. */
+	async function listOnce() {
+		try {
+			return await withDeadline(listImpersonationSessions(), readDeadlineMs);
+		} catch (err) {
+			if (!(err instanceof RateLimitError)) throw err;
+			await new Promise((resolve) => setTimeout(resolve, rateLimitWaitMs(err)));
+			return withDeadline(listImpersonationSessions(), readDeadlineMs);
+		}
+	}
+
 	/** One read, inside the queue. Never throws: a failure keeps what is shown and records the message. */
 	async function read(): Promise<void> {
 		const person = opts.personId();
 		if (!person) return;
 		const e = epoch;
 		try {
-			const { sessions: list } = await withDeadline(listImpersonationSessions(), readDeadlineMs);
+			const { sessions: list } = await listOnce();
 			if (stale(person, e)) return;
 			adopt(person);
+			known = true;
+			readAt = now();
 			sessions = list;
 			readError = null;
 			readFailed = false;
@@ -129,6 +150,9 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 		} catch (err) {
 			if (stale(person, e)) return;
 			adopt(person);
+			// Refused for asking too often, twice: the last answer still stands (the banner shown stays shown, "none"
+			// stays none). Only a person nothing is known for yet is told the status could not be checked.
+			if (err instanceof RateLimitError && known) return;
 			readError = describeError(err, { fallback: get(_)('shell.impersonation.readFailed') });
 			readFailed = true;
 		}
@@ -146,6 +170,11 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 			await read();
 		});
 		return queuedRead;
+	}
+
+	function reconcileIfStale(maxAgeMs = FRESH_MS): Promise<void> {
+		if (isMine() && readAt !== null && now() - readAt < maxAgeMs) return Promise.resolve();
+		return reconcile();
 	}
 
 	function start(req: CreateImpersonationSessionRequest, name?: string): Promise<StartResult> {
@@ -241,6 +270,8 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 		expiry.clear();
 		sessions = [];
 		owner = null;
+		known = false;
+		readAt = null;
 		readError = null;
 		endError = null;
 		readFailed = false;
@@ -280,6 +311,7 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 			return named && named.sessionId === a.session_id ? named.name : null;
 		},
 		reconcile,
+		reconcileIfStale,
 		start,
 		resolveUnknownStart: unknown.resolveStart,
 		end,
