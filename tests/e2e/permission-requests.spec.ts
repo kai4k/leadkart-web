@@ -5,6 +5,11 @@ import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
+import { fake, fakePermissionRequest, type Overrides } from '../support/fake/playwright';
+import {
+	CreatePermissionRequestResponse,
+	type PermissionRequestDto
+} from '../../src/lib/api/generated/openapi-zod';
 
 /**
  * Permission-elevation requests (ADR 0055 / Wave 9.1e).
@@ -31,19 +36,15 @@ const REQUEST_ID = '00000000-0000-4000-8000-000000000001';
 const REQUEST_ID_ALT = '00000000-0000-4000-8000-000000000002';
 const ANOTHER_MEMBERSHIP = '00000000-0000-4000-8000-0000000000ff';
 
-function makeRequest(over: Record<string, unknown> = {}) {
-	return {
+function makeRequest(over: Overrides<typeof PermissionRequestDto> = {}) {
+	return fakePermissionRequest({
 		id: REQUEST_ID,
 		tenant_id: TEST_TENANT_ID,
 		requester_membership_id: TEST_MEMBERSHIP_ID,
 		permission: 'identity.users.create',
-		duration_days: 30,
-		reason: 'Need to onboard a new dispatch team',
 		state: 'pending',
-		created_at: '2026-05-20T10:00:00Z',
-		updated_at: '2026-05-20T10:00:00Z',
 		...over
-	};
+	});
 }
 
 test.describe('Permission requests — discovery', () => {
@@ -144,7 +145,10 @@ test.describe('Permission requests — requester flow', () => {
 				method: 'POST',
 				path: '/api/v1/permission-requests',
 				status: 201,
-				body: { request_id: '00000000-0000-4000-8000-000000000104', status: 'pending' }
+				body: fake(CreatePermissionRequestResponse, {
+					request_id: '00000000-0000-4000-8000-000000000104',
+					status: 'pending'
+				})
 			},
 			// the request just made opens beside the list
 			{

@@ -23,44 +23,35 @@ import { listMockCalls, resetMock, registerMocks, registerMock } from './helpers
 
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 import { giveScopeReason, openCompany } from './helpers/enter-scope';
+import { fakeRole } from '../support/fake/playwright';
 
 const MANAGED_NAMES = ['identity.roles.create', 'identity.roles.update', 'identity.roles.manage'];
 
 const READ_ONLY_LINE = 'Roles are set up by LeadKart. Contact support to add or change a role.';
 
-const SUPER_ADMIN_ROLE = {
+const SUPER_ADMIN_ROLE = fakeRole({
 	id: '00000000-0000-4000-8000-000000000109',
 	tenant_id: TEST_TENANT_ID,
 	name: 'SuperAdmin',
 	hierarchy_level: 0,
 	permissions: ['*'],
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: true,
-	created_at: '2026-01-01T00:00:00Z'
-};
-const SYSTEM_ROLE = {
+	is_super_admin: true
+});
+const SYSTEM_ROLE = fakeRole({
 	id: '00000000-0000-4000-8000-00000000010a',
 	tenant_id: TEST_TENANT_ID,
 	name: 'CompanyOwner',
 	hierarchy_level: 1,
 	permissions: ['tenant.admin'],
-	is_active: true,
-	is_system_default: true,
-	is_super_admin: false,
-	created_at: '2026-01-01T00:00:00Z'
-};
-const CUSTOM_ROLE = {
+	is_system_default: true
+});
+const CUSTOM_ROLE = fakeRole({
 	id: '00000000-0000-4000-8000-00000000010b',
 	tenant_id: TEST_TENANT_ID,
 	name: 'Sales Lead',
 	hierarchy_level: 5,
-	permissions: ['crm.leads.read', 'crm.leads.manage'],
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	created_at: '2026-01-01T00:00:00Z'
-};
+	permissions: ['crm.leads.read', 'crm.leads.manage']
+});
 
 const ACME = fakeTenantDto({
 	id: '00000000-0000-4000-8000-0000000000a1',

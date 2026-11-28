@@ -1,8 +1,9 @@
 import { expect, test } from './helpers/test';
 import { HOME_GREETING, signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMock, registerMocks } from './helpers/mock';
-import { TEST_TENANT_ID } from './helpers/fake-jwt';
+import { fakeLoginResponse, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { DOCK_APP_KEYS } from './helpers/dock-apps';
+import { fakePlatformStats } from '../support/fake/playwright';
 
 /**
  * Tier-aware shell smoke tests + auth negative paths.
@@ -28,13 +29,7 @@ test.describe('Role-aware shell — happy paths', () => {
 			method: 'GET',
 			path: '/api/v1/platform/stats',
 			status: 200,
-			body: {
-				tenants_total: 12,
-				tenants_active: 10,
-				tenants_suspended: 2,
-				persons_total: 150,
-				memberships_active: 120
-			}
+			body: fakePlatformStats()
 		});
 
 		await signInAsTier(page, { tier: 'platform-super' });
@@ -140,13 +135,7 @@ test.describe('Auth negative paths', () => {
 				method: 'POST',
 				path: '/api/v1/auth/login',
 				status: 200,
-				body: {
-					access_token: 'eyJhbGciOiJIUzI1NiJ9.fake.sig',
-					refresh_token: 'eyJhbGciOiJIUzI1NiJ9.fake.sig',
-					access_token_expires_at: new Date(Date.now() + 3_600_000).toISOString(),
-					token_type: 'Bearer',
-					must_change_password: false
-				}
+				body: fakeLoginResponse()
 			},
 			{
 				method: 'GET',

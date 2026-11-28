@@ -3,6 +3,7 @@ import { resetMock, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { clientNavigate } from './helpers/navigation';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
+import { fakeRole } from '../support/fake/playwright';
 
 /**
  * Role hierarchy editor (ADR 0054 — single-parent organisational tree).
@@ -15,41 +16,30 @@ import { TEST_TENANT_ID } from './helpers/fake-jwt';
  *     parent candidates (server-enforced; UI also filters)
  */
 
-const PARENT_ROLE = {
+const PARENT_ROLE = fakeRole({
 	id: '00000000-0000-4000-8000-000000000105',
 	tenant_id: TEST_TENANT_ID,
 	name: 'Senior Manager',
 	hierarchy_level: 2,
-	permissions: [],
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	created_at: '2026-01-01T00:00:00Z'
-};
+	permissions: []
+});
 
-const PROTECTED_ROLE = {
+const PROTECTED_ROLE = fakeRole({
 	id: '00000000-0000-4000-8000-000000000106',
 	tenant_id: TEST_TENANT_ID,
 	name: 'SuperAdmin',
 	hierarchy_level: 0,
 	permissions: ['*'],
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: true,
-	created_at: '2026-01-01T00:00:00Z'
-};
+	is_super_admin: true
+});
 
-const CHILD_ROLE = {
+const CHILD_ROLE = fakeRole({
 	id: '00000000-0000-4000-8000-000000000107',
 	tenant_id: TEST_TENANT_ID,
 	name: 'Sales Lead',
 	hierarchy_level: 5,
-	permissions: ['crm.leads.view'],
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	created_at: '2026-01-01T00:00:00Z'
-};
+	permissions: ['crm.leads.view']
+});
 
 test.describe('Role hierarchy editor', () => {
 	// The 'Saved banner' test intercepts the PATCH with page.route. In WebKit a page.route misses the requests of a page

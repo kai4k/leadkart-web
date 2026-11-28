@@ -5,6 +5,8 @@ import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { fakeConsignmentNote, type Overrides } from '../support/fake/playwright';
+import type { ConsignmentNoteDto } from '../../src/lib/api/generated/openapi-zod';
 
 /**
  * Dispatch (/dispatch/{view}/{id?}): consignment notes from a packed order to delivery (Go
@@ -20,25 +22,20 @@ import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 
 const NOTE_ID = '00000000-0000-4000-8000-0000000000a1';
 const ORDER_ID = '00000000-0000-4000-8000-0000000000b1';
-const MEMBER_ID = '00000000-0000-4000-8000-0000000000c1';
 const TENANT_ID = '00000000-0000-4000-8000-0000000000d1';
 const LIST = '/api/v1/dispatch/consignment-notes';
 
-const note = (over: Record<string, unknown> = {}) => ({
-	id: NOTE_ID,
-	tenant_id: TENANT_ID,
-	order_id: ORDER_ID,
-	order_number_display: 'SO-0412',
-	customer_name: 'Gupta Pharma',
-	status: 'pending',
-	carrier_name: 'VRL Logistics',
-	box_count: 4,
-	weight_grams: 18500,
-	expected_delivery_at: '2026-12-04T10:00:00Z',
-	created_at: '2026-11-25T09:30:00Z',
-	created_by_membership_id: MEMBER_ID,
-	...over
-});
+const note = (over: Overrides<typeof ConsignmentNoteDto> = {}) =>
+	fakeConsignmentNote({
+		id: NOTE_ID,
+		tenant_id: TENANT_ID,
+		order_id: ORDER_ID,
+		order_number_display: 'SO-0412',
+		customer_name: 'Gupta Pharma',
+		status: 'pending',
+		carrier_name: 'VRL Logistics',
+		...over
+	});
 
 const MANAGE = ['dispatch.consignment_notes.read', 'dispatch.consignment_notes.manage'];
 

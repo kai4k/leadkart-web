@@ -4,8 +4,7 @@ import { listMockCalls, resetMock, registerMocks } from './helpers/mock';
 import { passwordChangePendingLookMocks } from './helpers/preferences-mock';
 import { homeSummaryFor } from '../support/home-fixtures';
 import {
-	fakeAccessToken,
-	fakeRefreshToken,
+	fakeLoginResponse,
 	fakeCapabilitiesResponse,
 	fakeUserDto,
 	fakeSessionDto,
@@ -23,12 +22,7 @@ import {
  *   - Login returns 423 Locked → form renders the Retry-After countdown.
  */
 
-const baseLoginBody = {
-	access_token: fakeAccessToken(),
-	refresh_token: fakeRefreshToken(),
-	access_token_expires_at: new Date(Date.now() + 3_600_000).toISOString(),
-	token_type: 'Bearer'
-};
+const baseLoginBody = fakeLoginResponse();
 
 /**
  * `mustChange`: the capabilities say the password change is pending (as Go's do). Then the app must not ask for the
