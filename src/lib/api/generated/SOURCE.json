@@ -1,6 +1,6 @@
 {
 	"repo": "leadkart-go",
-	"commit": "0e4f77163bb66ee4024d83698a419fdd45a195a8",
-	"branch": "fix/home-row-caps",
+	"commit": "0c5f5bcceb4c8b86953db71240ac80cae4f6786a",
+	"branch": "int/g5-fixwave",
 	"spec": "api/openapi.yaml"
 }
