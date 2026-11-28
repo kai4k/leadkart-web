@@ -55,6 +55,11 @@ test('names its places in words, and stays decoration', async ({ page }) => {
 	await expect(scene).toHaveAttribute('aria-hidden', 'true');
 	const words = await page.locator(NAMES).allTextContents();
 	expect([...words].sort()).toEqual([...PLACES, RIDER].sort());
+	// the names are HTML beside the drawing: they are decoration with it, not loose words a screen reader reads (RR-M2)
+	const hidden = await page
+		.locator(NAMES)
+		.evaluateAll((tags) => tags.map((t) => t.closest('[aria-hidden="true"]') !== null));
+	expect(hidden).toEqual(words.map(() => true));
 });
 
 test('the vans and the bike move, and only by transform', async ({ page }) => {

@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
-	 * WorldStage: a world drawing with its names. The drawing is one SVG (`WorldScene`, decoration); the names are
-	 * HTML (`WorldName`) over it, so their text is at a fixed size and a person can read it however small the
-	 * drawing gets. The stage fills the box it is given (a size container) and fits the scene's frame in it, in
+	 * WorldStage: a world drawing with its names. The drawing is one SVG (`WorldScene`); the names are HTML
+	 * (`WorldName`) over it, so their text is at a fixed size and a person can read it however small the drawing
+	 * gets. Without a `label` both are decoration, hidden from assistive technology together. The stage fills the box it is given (a size container) and fits the scene's frame in it, in
 	 * the scene's own proportions; the names are placed in percent of that frame and a rider's units are `--u` (the
 	 * frame's width over the scene's), so the SVG and the HTML stay together at every size.
 	 *
@@ -23,17 +23,21 @@
 		children: Snippet;
 		/** the names, HTML over the drawing (`WorldName`) */
 		names?: Snippet;
+		/** a name for the drawing; without one the drawing AND its names are decoration (hidden from assistive tech) */
+		label?: string;
 	}
 
-	let { width, height, class: className, children, names, ...rest }: Props = $props();
+	let { width, height, class: className, children, names, label, ...rest }: Props = $props();
 </script>
 
 <div class={['stage', className]}>
 	<div class="frame" style:--w={width} style:--h={height}>
-		<WorldScene {...rest} viewBox={`0 0 ${width} ${height}`} class="block size-full">
+		<WorldScene {...rest} {label} viewBox={`0 0 ${width} ${height}`} class="block size-full">
 			{@render children()}
 		</WorldScene>
-		{#if names}<div class="names">{@render names()}</div>{/if}
+		{#if names}<div class="names" aria-hidden={label ? undefined : 'true'}>
+				{@render names()}
+			</div>{/if}
 	</div>
 </div>
 

@@ -6,7 +6,7 @@
 	 * it. Built from the shared world pieces (`components/world`), so the Home campus draws with the same boxes,
 	 * road and vehicles.
 	 *
-	 * Decorative (`aria-hidden`): the panel's text carries the meaning. The drawing is one SVG viewBox, `meet`-scaled
+	 * Decorative (`aria-hidden`, the drawing and its names alike): the panel's text carries the meaning. The drawing is one SVG viewBox, `meet`-scaled
 	 * to whatever room the panel has left, so it never sets the panel's height; the names are HTML at a fixed text
 	 * size over it (`WorldStage`), so they stay readable however small the drawing gets, and are left out when it
 	 * is too small to hold them. The vehicles move by transform only, never under reduced motion, and hold still
