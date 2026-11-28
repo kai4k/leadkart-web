@@ -65,10 +65,11 @@ const slot = (key: CardKey, app: AppKey): WidgetSlot => ({ key, app });
 /**
  * Each Home, by importance (the reference's cards, ordered for the role's job; at 1920 x 945 every card of every
  * role fits with no scroll, pinned by the e2e fit test):
- * - owner: Today and the money (payments due, approvals) beside the campus; under it the month's orders, best
- *   sellers, the team and the activity. At Go's row caps (5 approvals, 6 activity rows, 5 Today lines) the owner's
- *   cards add up to more than the lanes beside and under the world have at 1920 x 945, whatever the lanes (measured
- *   in FA-I3), so a busy owner's Home scrolls below the first screen; the first screen stays whole. The reference's "sales against target" has no Go data (no targets).
+ * - owner: Today with the approvals, and the money (payments due), the month's orders and the activity, beside the
+ *   campus; under it the best sellers and the team. Go sends the list cards at `HOME_LIST_ROWS` (2), the most the
+ *   owner's seven cards hold at 1920 x 945: 2 on every list fits with these lanes (Today and approvals 346 + 217 px,
+ *   payments, orders and activity 246 + 155 + 173, the bars 203 and 230 under the world, against 628 and 267 px of
+ *   room), 3 leaves no arrangement that fits (measured, home-caps-report.md). The reference's "sales against target" has no Go data (no targets).
  * - office (the dispatch desk): Today and the road beside the control room; packing and stock alerts under it.
  * - rep: the next visit (the route's next stop: Go has no route geometry) and the reminders first, then the
  *   follow-ups and the orders. The rep has no Today in the reference: their today list is "my reminders".
@@ -79,10 +80,10 @@ export const HOME_BOARDS: Record<HomeKind, HomeBoard> = {
 	owner: {
 		world: slot('campus', 'home'),
 		lanes: [
-			[slot('today', 'home'), slot('orders_month', 'orders')],
+			[slot('today', 'home'), slot('approvals', 'team')],
 			[
 				slot('payments_age', 'payments'),
-				slot('approvals', 'team'),
+				slot('orders_month', 'orders'),
 				slot('recent_activity', 'home')
 			],
 			[slot('top_products', 'stock')],

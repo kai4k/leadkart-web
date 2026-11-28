@@ -120,9 +120,9 @@ describe('Home for the owner', () => {
 		expect(cards()).toEqual([
 			'campus',
 			'today',
-			'orders_month',
-			'payments_age',
 			'approvals',
+			'payments_age',
+			'orders_month',
 			'recent_activity',
 			'top_products',
 			'team_performance'
@@ -180,8 +180,8 @@ describe('Home for the owner', () => {
 				e.getAttribute('data-widget')
 			);
 		expect(lane('world')).toEqual(['campus']);
-		expect(lane('0')).toEqual(['today', 'orders_month']);
-		expect(lane('1')).toEqual(['payments_age', 'approvals', 'recent_activity']);
+		expect(lane('0')).toEqual(['today', 'approvals']);
+		expect(lane('1')).toEqual(['payments_age', 'orders_month', 'recent_activity']);
 		expect(lane('2')).toEqual(['top_products']);
 		expect(lane('3')).toEqual(['team_performance']);
 		const first = [...target.querySelectorAll('[data-first-screen]')].map((e) =>

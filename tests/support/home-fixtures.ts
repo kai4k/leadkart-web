@@ -7,6 +7,7 @@
  */
 import { canAny, type Capabilities } from '../../src/lib/features/auth/capabilities.ts';
 import { P } from '../../src/lib/features/auth/permissions.ts';
+import { HOME_LIST_ROWS } from '../../src/lib/features/home/list-rows.ts';
 import type {
 	HomeKind,
 	HomeSummary,
@@ -112,7 +113,7 @@ const owner: HomeWidgets = {
 		}
 	},
 	today: {
-		count: 6,
+		count: 5,
 		items: [
 			row(1, 'follow_ups_to_call', {
 				name: 'Dr. Mehta',
@@ -121,7 +122,6 @@ const owner: HomeWidgets = {
 				items: 12
 			}),
 			row(2, 'orders_to_pack', { ref: 'SO-1048', minutes: 120, items: 7 }),
-			row(3, 'parcels_need_note', { carrier: 'Speedline', at: at('17:00'), items: 5 }),
 			row(
 				4,
 				'overdue_to_collect',
@@ -242,8 +242,7 @@ const office: HomeWidgets = {
 				'batch_expired',
 				{ batch: 'PZG-2251', product: 'Painzen Gel', boxes: 96 },
 				{ flag: 'expired' }
-			),
-			row(23, 'low_stock', { product: 'Levocet-M', boxes: 1150, items: 1200 }, { flag: 'low' })
+			)
 		]
 	},
 	on_the_road: {
@@ -263,14 +262,6 @@ const office: HomeWidgets = {
 				city: 'Nagpur',
 				late_days: 0,
 				eta: '2026-11-25'
-			},
-			{
-				id: uid(513),
-				ref: 'CN-5505',
-				name: 'Laxmi Agencies',
-				city: 'Kolhapur',
-				late_days: 1,
-				eta: '2026-11-23'
 			}
 		]
 	}
@@ -302,13 +293,6 @@ const rep: HomeWidgets = {
 				at: at('10:00', '2026-11-25'),
 				stage: 'negotiation',
 				temperature: 'warm'
-			},
-			{
-				id: uid(43),
-				name: 'Dr. Kulkarni Clinic',
-				at: at('16:00', '2026-11-26'),
-				stage: 'contacted',
-				temperature: 'cold'
 			}
 		]
 	},
@@ -327,20 +311,6 @@ const rep: HomeWidgets = {
 				name: 'Sai Medicals',
 				total_paise: rupees(42300),
 				state: 'invoiced'
-			},
-			{
-				id: uid(53),
-				ref: 'SO-1045',
-				name: 'Dr. Mehta Clinic',
-				total_paise: rupees(18650),
-				state: 'quotation_approved'
-			},
-			{
-				id: uid(54),
-				ref: 'SO-1041',
-				name: 'Lifeline Medicos',
-				total_paise: rupees(36900),
-				state: 'complete'
 			}
 		]
 	}
@@ -398,15 +368,6 @@ const accounts: HomeWidgets = {
 				items: 12,
 				flag: 'over_24h',
 				amount_paise: rupees(96400)
-			},
-			{
-				id: uid(73),
-				ref: 'SO-1057',
-				name: 'Jai Hind Chemist',
-				place: 'Akola',
-				items: 4,
-				flag: null,
-				amount_paise: rupees(21800)
 			}
 		]
 	},
@@ -517,35 +478,44 @@ export function homeSummary(
 }
 
 /**
- * How many rows Go sends at most, per list card (leadkart-go internal/home/app/query/compose.go: `approvalRows`,
- * `activityRows`, `stockPerKind` x the four stock kinds, `roadRows`, ... and Today's five kinds the owner can be
- * shown). The fit test runs on a summary at these caps, not on the fixture's thinner lists.
+ * How many rows Go sends at most, per list card (leadkart-go internal/home/app/query/compose.go: `HomeListRows` for
+ * every list; Today is one row per kind, the office's six at most; the two bar cards keep five). The fit test runs on
+ * a summary at these caps, not on the fixture's thinner lists.
  */
 export const GO_ROW_CAPS: Readonly<Partial<Record<keyof HomeWidgets, number>>> = {
-	today: 5,
-	approvals: 5,
-	recent_activity: 6,
-	stock_alerts: 12,
-	follow_ups: 3,
-	my_orders: 4,
-	invoices_to_raise: 4,
-	payment_reminders: 4,
-	on_the_road: 8,
+	today: 6,
+	approvals: HOME_LIST_ROWS,
+	recent_activity: HOME_LIST_ROWS,
+	stock_alerts: HOME_LIST_ROWS,
+	follow_ups: HOME_LIST_ROWS,
+	my_orders: HOME_LIST_ROWS,
+	invoices_to_raise: HOME_LIST_ROWS,
+	payment_reminders: HOME_LIST_ROWS,
+	on_the_road: HOME_LIST_ROWS,
 	top_products: 5,
 	team_performance: 5
+};
+
+/** Today is one row per kind the Home has (`todayByKind`, plan.go): owner 5, office 6, rep 1, accounts 2. */
+export const GO_TODAY_ROWS: Readonly<Record<HomeKind, number>> = {
+	owner: 5,
+	office: 6,
+	rep: 1,
+	accounts: 2
 };
 
 /** The summary of a Home with every list card at Go's cap: the fixture's rows, repeated under new ids. */
 export function homeSummaryAtCaps(kind: HomeKind): HomeSummary {
 	const base = homeSummary(kind);
 	const widgets: Record<string, unknown> = { ...base.widgets };
-	for (const [key, cap] of Object.entries(GO_ROW_CAPS)) {
+	for (const [key, listCap] of Object.entries(GO_ROW_CAPS)) {
+		const cap = key === 'today' ? GO_TODAY_ROWS[kind] : listCap;
 		const widget = widgets[key] as { items?: Array<Record<string, unknown>> } | undefined;
 		const items = widget?.items;
 		if (!items || items.length === 0 || cap === undefined) continue;
 		widgets[key] = {
 			...widget,
-			items: Array.from({ length: Math.max(cap, items.length) }, (_, i) => {
+			items: Array.from({ length: cap }, (_, i) => {
 				const row = items[i % items.length]!;
 				if (i < items.length) return row;
 				const id = uid(9000 + i);

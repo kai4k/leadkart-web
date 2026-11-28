@@ -32,6 +32,23 @@ export interface RowWidget {
 	};
 }
 
+/**
+ * The footer link of a list card: "View all" into the app that owns the list, with the total only where Go sends one
+ * (`count`, past a cap as "100+"): the web never counts the rows it was given.
+ */
+export function viewAll(
+	t: Translate,
+	link: HomeLinkKey,
+	total?: { count: number; capped?: boolean }
+): { label: string; link: HomeLinkKey } {
+	return {
+		label: total
+			? t('home.viewAllCount', { count: total.count, capped: String(total.capped === true) })
+			: t('home.viewAll'),
+		link
+	};
+}
+
 /** The widget keys that are plain lists. */
 export const ROW_WIDGET_KEYS = [
 	'today',
@@ -89,50 +106,57 @@ const ROW_WIDGETS: Builders = {
 			note: d.oldest_at
 				? t('home.approvals.oldest', { when: sinceLabel(d.oldest_at, now, t) ?? '' })
 				: undefined,
-			action: { label: t('home.approvals.review'), link: 'approvals' }
+			action: viewAll(t, 'approvals', { count: d.count, capped: d.count_capped })
 		}
 	}),
 	stock_alerts: (d, t) => ({
 		title: t('home.stock.title'),
 		meta: t('home.stock.meta'),
 		rows: compact(d.items.map((r) => stockAlertRow(r, t))),
-		empty: t('home.stock.empty')
+		empty: t('home.stock.empty'),
+		footer: { action: viewAll(t, 'stock') }
 	}),
 	follow_ups: (d, t) => ({
 		title: t('home.followUps.title'),
 		meta: t('home.followUps.meta', { count: d.count }),
 		rows: d.items.map((i) => followUpRow(i, t)),
-		empty: t('home.followUps.empty')
+		empty: t('home.followUps.empty'),
+		footer: { action: viewAll(t, 'leads', { count: d.count }) }
 	}),
 	my_orders: (d, t) => ({
 		title: t('home.myOrders.title'),
 		meta: t('home.myOrders.meta'),
 		rows: d.items.map((i) => myOrderRow(i, t)),
-		empty: t('home.myOrders.empty')
+		empty: t('home.myOrders.empty'),
+		footer: { action: viewAll(t, 'orders') }
 	}),
 	invoices_to_raise: (d, t) => ({
 		title: t('home.invoices.title'),
 		meta: t('home.invoices.meta', { count: d.count }),
 		rows: d.items.map((i) => invoiceToRaiseRow(i, t)),
-		empty: t('home.invoices.empty')
+		empty: t('home.invoices.empty'),
+		footer: { action: viewAll(t, 'orders', { count: d.count }) }
 	}),
 	payment_reminders: (d, t) => ({
 		title: t('home.reminders.title'),
 		meta: t('home.reminders.meta', { count: d.count }),
 		rows: d.items.map((i) => reminderRow(i, t)),
-		empty: t('home.reminders.empty')
+		empty: t('home.reminders.empty'),
+		footer: { action: viewAll(t, 'payments', { count: d.count }) }
 	}),
 	on_the_road: (d, t) => ({
 		title: t('home.onTheRoad.title'),
-		meta: t('home.onTheRoad.meta', { count: d.items.length }),
+		meta: t('home.onTheRoad.meta'),
 		rows: d.items.map((i) => roadRow(i, t)),
-		empty: t('home.onTheRoad.empty')
+		empty: t('home.onTheRoad.empty'),
+		footer: { action: viewAll(t, 'dispatch') }
 	}),
 	recent_activity: (d, t) => ({
 		title: t('home.activity.title'),
 		meta: t('home.activity.meta'),
 		rows: compact(d.items.map((i) => activityRow(i, t))),
-		empty: t('home.activity.empty')
+		empty: t('home.activity.empty'),
+		footer: { action: viewAll(t, 'payments') }
 	})
 };
 
