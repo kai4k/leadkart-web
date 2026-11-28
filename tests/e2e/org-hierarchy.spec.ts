@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './helpers/test';
+import { expect, settle, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { registerMock, registerMocks, resetMock, listMockCalls } from './helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
@@ -516,6 +516,8 @@ test.describe('Leaver handover', () => {
 		page
 	}) => {
 		const asks = async (grants: readonly string[]) => {
+			// the previous case's open member may still be reading its Profile tab: let those reads land before the reset
+			await settle(page.context());
 			await resetMock();
 			await signInAsTier(page, { tier: 'tenant-user', permissions: [...grants] });
 			await registerMocks([

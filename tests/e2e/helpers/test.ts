@@ -27,9 +27,10 @@ export async function assertNoUnregisteredCalls(testTitle?: string): Promise<voi
  * Let everything the test started finish BEFORE its calls are judged and BEFORE its page closes:
  * pages idle, then the mock's call count unchanged across two samples. A server load still in
  * flight at teardown would otherwise reach the mock after the NEXT test's reset and fail that
- * test instead. After this, a call the check sees belongs to the test that is ending.
+ * test instead. After this, a call the check sees belongs to the test that is ending. A test that resets the mock
+ * part-way (one case after another in one test) settles first, for the same reason.
  */
-async function settle(context: BrowserContext): Promise<void> {
+export async function settle(context: BrowserContext): Promise<void> {
 	await Promise.all(
 		context
 			.pages()
