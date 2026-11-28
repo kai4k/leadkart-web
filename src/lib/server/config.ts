@@ -42,7 +42,7 @@ import {
 } from '#lib/api/timeouts.ts';
 
 const DEV_SCOPE_SECRET = 'dev-only-scope-cookie-secret-not-for-production';
-/** Prefix of the published e2e secret (`preview:e2e`, playwright.config.ts). */
+/** Prefix of the published e2e secret (`E2E_SCOPE_COOKIE_SECRET`, tests/e2e/helpers/scope-fingerprint.ts). */
 const E2E_SECRET_PREFIX = 'e2e-only';
 
 /** An origin whose host is this machine, by exact hostname (never by prefix or suffix). */
