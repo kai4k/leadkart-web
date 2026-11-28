@@ -4,7 +4,7 @@
  */
 import { createQuery } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
-import { queryRoots } from '#lib/api/query-keys.ts';
+import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type { ConsignmentNote, ConsignmentStatus } from './schemas';
@@ -40,19 +40,33 @@ export function consignmentNoteQuery(getId: () => string) {
 }
 
 /**
- * What every transition changes: the note's detail (the answer, or a re-read after a 204), the lists, its order (Go
- * moves it along) and the stock (dispatching deducts the order's stock in the same transaction, ADR 0072).
+ * What every transition changes: the note's detail (the answer, or a re-read after a 204), the lists, and its order
+ * (Go moves it along): the order lists and that one order's detail (every cached order when a 204 leaves it unknown).
  */
 const transitionCache = {
 	writes: (id: string, note: unknown) => [[dispatchKeys.detail(id), note]] as const,
-	invalidate: () => [dispatchKeys.lists(), queryRoots.orders, queryRoots.inventory]
+	invalidate: (note: ConsignmentNote | null) => [
+		dispatchKeys.lists(),
+		sharedKeys.orderLists(),
+		note ? sharedKeys.order(note.order_id) : sharedKeys.orders()
+	]
 };
+
+/**
+ * Dispatching also deducts the order's stock in the same transaction (ADR 0072): the product lists and what is cached
+ * under a product (detail, batches, ledger). The other steps move no stock.
+ */
+const stockCache = () => [
+	sharedKeys.productLists(),
+	sharedKeys.products(),
+	sharedKeys.batchLedgers()
+];
 
 export function markDispatchedMutation() {
 	return createResourceMutation({
 		fn: ({ id, docket }: { id: string; docket: string }) => api.markDispatched(id, docket),
 		writes: ({ id }, note) => transitionCache.writes(id, note),
-		invalidate: transitionCache.invalidate,
+		invalidate: (_vars, note) => [...transitionCache.invalidate(note), ...stockCache()],
 		successToast: 'Marked dispatched',
 		inlineErrors: true
 	});
@@ -62,7 +76,7 @@ export function markInTransitMutation() {
 	return createResourceMutation({
 		fn: (id: string) => api.markInTransit(id),
 		writes: (id, note) => transitionCache.writes(id, note),
-		invalidate: transitionCache.invalidate,
+		invalidate: (_id, note) => transitionCache.invalidate(note),
 		successToast: 'Marked in transit'
 	});
 }
@@ -71,7 +85,7 @@ export function markDeliveredMutation() {
 	return createResourceMutation({
 		fn: (id: string) => api.markDelivered(id),
 		writes: (id, note) => transitionCache.writes(id, note),
-		invalidate: transitionCache.invalidate,
+		invalidate: (_id, note) => transitionCache.invalidate(note),
 		successToast: 'Marked delivered'
 	});
 }
@@ -80,7 +94,7 @@ export function markFailedMutation() {
 	return createResourceMutation({
 		fn: ({ id, reason }: { id: string; reason: string }) => api.markFailed(id, reason),
 		writes: ({ id }, note) => transitionCache.writes(id, note),
-		invalidate: transitionCache.invalidate,
+		invalidate: (_vars, note) => transitionCache.invalidate(note),
 		successToast: 'Marked failed',
 		inlineErrors: true
 	});

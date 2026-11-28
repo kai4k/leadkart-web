@@ -7,7 +7,7 @@
  */
 import { createQuery } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
-import { queryRoots } from '#lib/api/query-keys.ts';
+import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { isApiError } from '#lib/api/errors.ts';
 import { searchReady } from '#lib/utils/search-text.ts';
@@ -31,9 +31,9 @@ const root = queryRoots.orders;
 
 const ordersKeys = {
 	all: root,
-	orderLists: () => [...root, 'order-list'] as const,
+	orderLists: sharedKeys.orderLists,
 	orderList: (p: ListOrdersParams) => [...ordersKeys.orderLists(), p] as const,
-	order: (id: string) => [...root, 'order', id] as const,
+	order: sharedKeys.order,
 	payments: (id: string) => [...root, 'payments', id] as const,
 	invoice: (id: string) => [...root, 'invoice', id] as const,
 	creditNotes: (id: string) => [...root, 'credit-notes', id] as const,

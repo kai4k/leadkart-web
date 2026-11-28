@@ -8,7 +8,7 @@
  */
 import { createQuery } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
-import { queryRoots } from '#lib/api/query-keys.ts';
+import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type {
@@ -26,14 +26,14 @@ import type {
 const root = queryRoots.inventory;
 
 const keys = {
-	lists: () => [...root, 'list'] as const,
+	lists: sharedKeys.productLists,
 	list: (p: ListProductsParams) => [...keys.lists(), p] as const,
-	product: (id: string) => [...root, 'product', id] as const,
+	product: (id: string) => [...sharedKeys.products(), id] as const,
 	detail: (id: string) => [...keys.product(id), 'detail'] as const,
 	batches: (id: string, expired: boolean) => [...keys.product(id), 'batches', expired] as const,
 	fefo: (id: string) => [...keys.product(id), 'fefo'] as const,
 	ledger: (id: string) => [...keys.product(id), 'ledger'] as const,
-	batchLedger: (batchId: string) => [...root, 'batch-ledger', batchId] as const,
+	batchLedger: (batchId: string) => [...sharedKeys.batchLedgers(), batchId] as const,
 	categories: () => [...root, 'categories'] as const,
 	gstRates: () => [...root, 'gst-rates'] as const,
 	scheduleClasses: () => [...root, 'schedule-classes'] as const

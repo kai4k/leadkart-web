@@ -51,19 +51,34 @@ describe.each([
 	const run = () =>
 		(make() as unknown as MutationObserver<unknown, Error, never>).mutate(vars as never);
 
-	it('fills the detail and re-reads the lists, the orders and the stock', async () => {
-		const note = { id: 'n1', status: 'dispatched' };
+	it('fills the detail and re-reads the lists and its own order, never every cached order (FA-M10)', async () => {
+		const note = { id: 'n1', order_id: 'o1', status: 'dispatched' };
 		gwFn.mockResolvedValue(note);
 		await run();
 		expect(h.qc.getQueryData(['dispatch', 'detail', 'n1'])).toEqual(note);
 		expect(invalidated).toContainEqual(['dispatch', 'list']);
-		expect(invalidated).toContainEqual(['orders']);
-		expect(invalidated).toContainEqual(['inventory']);
+		expect(invalidated).toContainEqual(['orders', 'order-list']);
+		expect(invalidated).toContainEqual(['orders', 'order', 'o1']);
+		expect(invalidated).not.toContainEqual(['orders']);
 	});
 
-	it('204 (null): the detail is re-read too', async () => {
+	it('204 (null): the detail is re-read, and so is every cached order (the order is not known)', async () => {
 		gwFn.mockResolvedValue(null);
 		await run();
 		expect(invalidated).toContainEqual(['dispatch', 'detail', 'n1']);
+		expect(invalidated).toContainEqual(['orders', 'order']);
+		expect(invalidated).not.toContainEqual(['orders']);
+	});
+
+	it(`${_name === 'dispatch' ? 'dispatching re-reads' : 'a step that moves no stock leaves'} the stock`, async () => {
+		gwFn.mockResolvedValue({ id: 'n1', order_id: 'o1' });
+		await run();
+		const stock = invalidated.filter((k) => k[0] === 'inventory');
+		if (_name === 'dispatch') {
+			expect(stock).toContainEqual(['inventory', 'list']);
+			expect(stock).toContainEqual(['inventory', 'product']);
+			// the reference data (categories, GST rates) did not change
+			expect(stock).not.toContainEqual(['inventory']);
+		} else expect(stock).toEqual([]);
 	});
 });
