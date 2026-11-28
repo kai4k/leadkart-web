@@ -28,13 +28,14 @@ describe('session renewed by the BFF', () => {
 	it('re-reads the capabilities (the app:capabilities layout dependency) after a renewed call', async () => {
 		fetchMock.mockImplementation(() => reply({ 'x-lk-session-renewed': '1' }));
 		await api.get('/v1/users', z.unknown());
-		expect(nav.invalidate).toHaveBeenCalledWith('app:capabilities');
+		// keepState: the open pane (page.state) survives the refresh (96a4f2eb)
+		expect(nav.invalidate).toHaveBeenCalledWith('app:capabilities', true);
 	});
 
 	it('also after a renewed mutation', async () => {
 		fetchMock.mockImplementation(() => reply({ 'x-lk-session-renewed': '1' }));
 		await api.post('/v1/roles', {});
-		expect(nav.invalidate).toHaveBeenCalledWith('app:capabilities');
+		expect(nav.invalidate).toHaveBeenCalledWith('app:capabilities', true);
 	});
 
 	it('not for an ordinary call', async () => {
