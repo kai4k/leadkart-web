@@ -61,21 +61,27 @@ describe('AuthShell landmarks', () => {
 		expect(art).not.toBeNull();
 		expect(art!.getAttribute('aria-hidden')).toBe('true');
 		// owner, 2026-11-28: a living world with its places labelled; the panel's text still carries the meaning
-		const words = [...art!.querySelectorAll('text')].map((t) => t.textContent).sort();
+		// the names are HTML over the drawing (a fixed text size), never inside the SVG
+		expect(art!.querySelector('text')).toBeNull();
+		const words = [...document.querySelectorAll('aside [data-world-name]')]
+			.map((t) => t.textContent)
+			.sort();
 		expect(words).toEqual(Object.values(en.auth.brand.scene).sort());
 	});
 
 	it('the world moves: vans and a field rep on the roads between the places', () => {
 		const vehicles = [...document.querySelectorAll<SVGGElement>('aside svg .world-vehicle')];
 		expect(vehicles.length).toBeGreaterThanOrEqual(3);
-		expect(vehicles.some((v) => v.textContent?.includes(en.auth.brand.scene.rep))).toBe(true);
+		// the rep's name rides with the bike on the same run (HTML over the drawing)
+		const rider = [...document.querySelectorAll('aside .world-name-ride')];
+		expect(rider.map((r) => r.textContent)).toEqual([en.auth.brand.scene.rep]);
 	});
 
 	it('the drawing takes only the room the panel has left, never sizes the frame (HP-4 screen fit)', () => {
 		// An SVG at the column's width has an intrinsic height from its aspect ratio (333 px at 1280 wide): in flow,
 		// it made the brand side, and so the whole frame, taller than a 585 px screen. Out of flow in a box that grows
 		// into what is left, it contributes no height of its own.
-		const art = document.querySelector<SVGElement>('aside svg[data-auth-art]')!;
+		const art = document.querySelector<SVGElement>('aside svg[data-auth-art]')!.closest('.stage')!;
 		const box = art.parentElement!;
 		expect(art.classList.contains('absolute')).toBe(true);
 		expect(art.classList.contains('inset-0')).toBe(true);

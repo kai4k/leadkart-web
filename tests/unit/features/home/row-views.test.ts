@@ -186,6 +186,32 @@ describe('the keyed cards', () => {
 		).toBe('7 for you');
 	});
 
+	it('never says nothing waits under a count that says something does (FA-I4)', () => {
+		const now = new Date(2026, 10, 24, 10, 42);
+		const approvals = (count: number) =>
+			fakeHomeSummary({ kind: 'owner', widgets: { approvals: { count, items: [] } } }).widgets
+				.approvals;
+		expect(rowWidgetOf('approvals', approvals(3), t(), now)!.empty).toBe('');
+		expect(rowWidgetOf('approvals', approvals(3), t(), now)!.meta).toBe('3 for you');
+		expect(rowWidgetOf('approvals', approvals(0), t(), now)!.empty).toBe(
+			'Nothing is waiting for your approval.'
+		);
+	});
+
+	it('leads to the approver queue, and each request to itself in it, never to the Team list (FA-I5)', () => {
+		const now = new Date(2026, 10, 24, 10, 42);
+		const data = homeSummary('owner').widgets.approvals!;
+		const card = rowWidgetOf('approvals', data, t(), now)!;
+		expect(card.footer?.action).toEqual({ label: 'Review', link: 'approvals' });
+		expect(card.rows.map((r) => [r.to, r.path])).toEqual(
+			data.items.map((i) => ['approvals', i.id])
+		);
+		const today = rowWidgetOf('today', homeSummary('owner').widgets.today, t(), now)!;
+		const request = today.rows.find((r) => r.title.includes('permission request'))!;
+		expect(request).toMatchObject({ app: 'team', to: 'approvals' });
+		expect(request.path).toBeUndefined();
+	});
+
 	it('colours the ageing buckets: neutral to a month, amber past it, red past two', () => {
 		const card = meterWidgetOf('payments_age', homeSummary('owner').widgets.payments_age, t())!;
 		expect(card.meters.map((m) => [m.label, m.tone, m.valueLabel])).toEqual([

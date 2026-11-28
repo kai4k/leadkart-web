@@ -17,7 +17,7 @@
 	const card = $derived(rowWidgetOf(slot.key, data, t));
 	const links = useAppLinks();
 	const action = $derived(card?.footer?.action);
-	const actionHref = $derived(action ? links()[action.app] : undefined);
+	const actionHref = $derived(action ? links()[action.link] : undefined);
 </script>
 
 {#snippet footerOf()}

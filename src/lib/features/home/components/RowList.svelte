@@ -25,13 +25,15 @@
 	const links = useAppLinks();
 	/** A row leads to its own app, else to the card's; an app the caller cannot open gives no link. */
 	function hrefOf(row: RowView): string | undefined {
-		const base = links()[row.app ?? app];
+		const base = links()[row.to ?? row.app ?? app];
 		return base && row.path ? `${base}/${row.path}` : base;
 	}
 </script>
 
 {#if rows.length === 0}
-	<p class="text-muted-foreground text-meta py-(--space-fit-md) text-center">{empty}</p>
+	{#if empty}
+		<p class="text-muted-foreground text-meta py-(--space-fit-md) text-center">{empty}</p>
+	{/if}
 {:else}
 	<ul class="m-0 flex list-none flex-col p-0">
 		{#each rows as row (row.id)}

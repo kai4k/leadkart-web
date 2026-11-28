@@ -48,13 +48,15 @@ export const LOTS: ReadonlyArray<readonly [Point, Point, Point, Point]> = [
 		[406.6, 423]
 	]
 ];
-export const ROAD: readonly [Point, Point, Point, Point] = [
-	[296.4, 151.8],
-	[1149, 578.1],
-	[1114.2, 595.5],
-	[261.6, 169.2]
-];
-export const ROAD_DASH = { from: [293.5, 167.8], to: [1117.1, 579.6] } as const;
+/** The road out, as `WorldRoad` draws it: its centre line from the gate to the way out, and its half width. */
+export const ROAD = {
+	from: [279, 160.5] as Point,
+	to: [1131.6, 586.8] as Point,
+	half: 17.4,
+	/** the dashes stop short of both ends, and are thicker than the sign-in world's (this scene is twice as big) */
+	inset: 14.5,
+	dash: { width: 2.6, on: 8, off: 12 }
+} as const;
 
 /** A building: its walls, and the roof slab in its app's colour. */
 export interface Building {
@@ -173,12 +175,14 @@ export const TREES: readonly Point[] = [
 	[617.4, 504.8]
 ];
 
-/** The vans on the road out: front corner of the body of slot 0, and the step to the next slot. */
+/**
+ * The vans on the road out: the ground point of slot 0 (on the road's centre line), and the step to the next slot.
+ * The vans are the shared world's (`vehicleParts`), parked and facing the way out (down the road, `+u`).
+ */
 export const VAN = {
-	first: [953.8, 502.5] as Point,
-	step: [43.3, 21.7] as Point,
-	body: { a: 25, b: 15.1, h: 16.2 },
-	cab: { dx: 10.4, dy: 5.2, a: 10.4, b: 15.1, h: 11.6 },
+	first: [949, 495.5] as Point,
+	step: [43.3, 21.65] as Point,
+	heading: '+u',
 	slots: 4
 } as const;
 

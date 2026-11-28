@@ -4,11 +4,20 @@
  */
 import { describe, expect, it } from 'vitest';
 import { homeSummary } from '../../../support/home-fixtures.ts';
-import { boxFaces, footprint, lifted, topCenter } from '#lib/components/world/iso.ts';
+import {
+	boxFaces,
+	footprint,
+	headingOf,
+	lifted,
+	strip,
+	topCenter
+} from '#lib/components/world/iso.ts';
+import { vehicleParts } from '#lib/components/world/vehicles.ts';
 import { barHeights } from '#lib/features/home/charts.ts';
 import {
 	BUILDINGS,
 	QUEUE_SLOTS,
+	ROAD,
 	VAN,
 	queueOf,
 	vanAt,
@@ -76,6 +85,24 @@ describe('the campus', () => {
 		expect(shown[0]!.id).toBe('CN-5');
 		expect(vanAt(0)).toEqual([...VAN.first]);
 		expect(vanAt(1)[0]).toBeCloseTo(VAN.first[0] + VAN.step[0]);
+	});
+
+	it('parks the vans on the road, one behind another along it, facing the way out', () => {
+		// the road runs along the u axis (2:1 down-right) and the vans stand on its centre line
+		expect(headingOf(ROAD.from, ROAD.to)).toBe(VAN.heading);
+		const vans = Array.from({ length: VAN.slots }, (_, i) => vanAt(i));
+		for (const [x, y] of vans) {
+			expect(y - ROAD.from[1] - (x - ROAD.from[0]) / 2, 'on the centre line').toBeCloseTo(0, 0);
+			expect(x).toBeGreaterThan(ROAD.from[0]);
+			expect(x).toBeLessThan(ROAD.to[0]);
+		}
+		// a whole van (the shared one) is shorter than the step to the next, so none overlaps
+		const van = vehicleParts('van', [0, 0], VAN.heading);
+		expect(van.boxes.reduce((n, p) => n + p.box.a, 0)).toBeLessThan(VAN.step[0]);
+	});
+
+	it('draws the road with the shared strip: its first corner is the old hand-written quad', () => {
+		expect(strip(ROAD.from, ROAD.to, ROAD.half).startsWith('261.6,169.2 ')).toBe(true);
 	});
 
 	it('shows the whole campus when a staff building is in the data, the depot end alone when not', () => {

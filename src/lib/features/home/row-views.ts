@@ -4,6 +4,7 @@
  * translator the caller passes (so this stays a pure module the tests drive with a stub).
  */
 import type { AppKey } from '#lib/config/nav.ts';
+import type { HomeLinkKey } from './app-links.ts';
 import { stageLabel, type MyReminderRow } from '#lib/features/leads/index.ts';
 import { orderStateLabel } from '#lib/features/orders/index.ts';
 import {
@@ -38,7 +39,9 @@ export interface RowView {
 	readonly amount?: string;
 	/** When it happened, for an activity line ("44 minutes ago"). */
 	readonly meta?: string;
-	/** The record under the row's app the row opens (a lead's id), when it opens one rather than the app. */
+	/** Where the row leads when that is not its app's entry (the approver's queue), under `path` when it has one. */
+	readonly to?: HomeLinkKey;
+	/** The record under the row's destination the row opens (a lead's id, a request's id), when it opens one. */
 	readonly path?: string;
 }
 
@@ -102,6 +105,9 @@ const TODAY_APP: Record<string, AppKey> = {
 	reminders_to_send: 'payments'
 };
 
+/** Where a "Today" line leads when it is not to its app's entry: a permission request is decided in the queue. */
+const TODAY_TO: Partial<Record<string, HomeLinkKey>> = { permission_requests: 'approvals' };
+
 /** One "Today" line. A kind the web has no words for is dropped by the caller (`undefined`), never shown raw. */
 export function todayRow(row: Row, t: Translate): RowView | undefined {
 	const known = row.kind in TODAY_APP;
@@ -116,6 +122,7 @@ export function todayRow(row: Row, t: Translate): RowView | undefined {
 	return {
 		id: row.id,
 		app: TODAY_APP[row.kind],
+		to: TODAY_TO[row.kind],
 		title: t('home.today.line.title', { ...v, kind: row.kind }),
 		sub: t('home.today.line.sub', { ...v, kind: row.kind }),
 		chip: flagChip(row.flag, s.days, t)
@@ -144,6 +151,9 @@ export function approvalRow(item: Widget<'approvals'>['items'][number], t: Trans
 	return {
 		id: item.id,
 		person: item.requester_name,
+		// the request itself, in the approver's queue (a request id may stand in the URL)
+		to: 'approvals',
+		path: item.id,
 		title: t('home.approvals.line.title', { name: item.requester_name }),
 		sub: t('home.approvals.line.sub')
 	};

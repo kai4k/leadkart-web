@@ -1,15 +1,25 @@
 /**
  * The shared pieces of the isometric world that move and speak (`components/world`): the ground steps a scene is
- * laid out with, the road, the label tag, the vehicle and the scene frame that stops the motion when nobody can see
- * it. The sign-in panel is drawn from them today; the Home campus can take the same vans and labels later.
+ * laid out with, the name tag (HTML, at a fixed size), the stage that places it over the drawing, the vehicle and
+ * the scene frame that stops the motion when nobody can see it. The sign-in panel and the Home campus are drawn
+ * from them.
  */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { boxAt, headingOf, reverse, step, strip, tagWidth } from '#lib/components/world/iso.ts';
+import {
+	boxAt,
+	headingOf,
+	nearestOnOutline,
+	reverse,
+	silhouette,
+	step,
+	strip
+} from '#lib/components/world/iso.ts';
 import { vehicleParts } from '#lib/components/world/vehicles.ts';
-import WorldLabel from '#lib/components/world/WorldLabel.svelte';
+import WorldName from '#lib/components/world/WorldName.svelte';
 import WorldVehicle from '#lib/components/world/WorldVehicle.svelte';
 import WorldSceneHost from './world-scene-host.svelte';
+import WorldStageHost from './world-stage-host.svelte';
 
 describe('ground geometry', () => {
 	it('steps along the two ground axes: u runs down-right, v runs up-right, both 2:1', () => {
@@ -37,12 +47,28 @@ describe('ground geometry', () => {
 		expect(strip([0, 0], [40, 20], 6)).toBe('-6,3 34,23 46,17 6,-3');
 	});
 
-	it('sizes a label tag from its text: longer text, wider tag; the padding is on both sides', () => {
-		const short = tagWidth('Plant', 13);
-		const long = tagWidth('Distributor', 13);
-		expect(long).toBeGreaterThan(short);
-		// never narrower than the text at a generous average glyph width
-		expect(short).toBeGreaterThanOrEqual(5 * 13 * 0.6);
+	it('finds the nearest point of an outline, on an edge or a corner', () => {
+		const square: Array<[number, number]> = [
+			[0, 0],
+			[10, 0],
+			[10, 10],
+			[0, 10]
+		];
+		expect(nearestOnOutline([5, -4], square)).toEqual([5, 0]);
+		expect(nearestOnOutline([14, 14], square)).toEqual([10, 10]);
+		expect(nearestOnOutline([3, 4], square)).toEqual([0, 4]);
+	});
+
+	it('outlines a box as its two front ground corners, its far corner and its top', () => {
+		const box = { x: 100, y: 100, a: 40, b: 20, h: 10 };
+		expect(silhouette(box)).toEqual([
+			[60, 80],
+			[100, 100],
+			[120, 90],
+			[120, 80],
+			[80, 60],
+			[60, 70]
+		]);
 	});
 });
 
@@ -101,63 +127,74 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-describe('WorldLabel', () => {
-	it('renders its words as real SVG text on a clay tag, above the point it names, with a stalk to it', () => {
-		component = mount(WorldLabel, { target: svgHost(), props: { at: [200, 100], text: 'Godown' } });
-		flushSync();
-		const text = target.querySelector('text')!;
-		const tag = target.querySelector('rect')!;
-		const stalk = target.querySelector('line')!;
-		expect(text.textContent).toBe('Godown');
-		expect(Number(tag.getAttribute('width'))).toBeGreaterThanOrEqual(tagWidth('Godown', 13) - 0.01);
-		// the tag is centred on the point and sits wholly above it
-		const x = Number(tag.getAttribute('x'));
-		const w = Number(tag.getAttribute('width'));
-		expect(x + w / 2).toBeCloseTo(200, 5);
-		expect(Number(tag.getAttribute('y')) + Number(tag.getAttribute('height'))).toBeLessThan(100);
-		expect(stalk.getAttribute('y2')).toBe('100');
-	});
+function htmlStage(): HTMLElement {
+	const frame = document.createElement('div');
+	frame.style.setProperty('--w', '540');
+	frame.style.setProperty('--h', '212');
+	target.appendChild(frame);
+	return frame;
+}
 
-	it('can stand beside its place: the tag where the scene puts it, a leader from the place to the tag`s nearest edge', () => {
-		// a building's corner at (100, 80); the tag to its left, centred at (40, 70)
-		component = mount(WorldLabel, {
-			target: svgHost(),
-			props: { at: [100, 80], text: 'Plant', tagAt: [40, 70] }
+describe('WorldName', () => {
+	it('is HTML on a clay tag at the scene point, in percent of the scene, the anchor on the point', () => {
+		component = mount(WorldName, {
+			target: htmlStage(),
+			props: { at: [270, 106], text: 'Godown', anchor: 'tr' }
 		});
 		flushSync();
-		const tag = target.querySelector('rect')!;
-		const w = Number(tag.getAttribute('width'));
-		const h = Number(tag.getAttribute('height'));
-		expect(Number(tag.getAttribute('x')) + w / 2).toBeCloseTo(40, 5);
-		expect(Number(tag.getAttribute('y')) + h / 2).toBeCloseTo(70, 5);
-		const leader = target.querySelector('line')!;
-		expect([leader.getAttribute('x2'), leader.getAttribute('y2')]).toEqual(['100', '80']);
-		// it starts on the tag's right edge, at the height nearest the corner (inside the tag's span)
-		expect(Number(leader.getAttribute('x1'))).toBeCloseTo(40 + w / 2, 5);
-		expect(Number(leader.getAttribute('y1'))).toBeCloseTo(Math.min(80, 70 + h / 2), 5);
+		const tag = target.querySelector<HTMLElement>('[data-world-name]')!;
+		expect(tag.textContent).toBe('Godown');
+		expect(tag.style.left).toBe('calc(270 / var(--w) * 100%)');
+		expect(tag.style.top).toBe('calc(106 / var(--h) * 100%)');
+		// a top-right anchor: the tag grows away to the left and down
+		expect(tag.style.translate).toBe('-100% 0%');
+		expect(tag.classList.contains('world-name-ride')).toBe(false);
 	});
 
-	it('can sit level with its point, to its left or right, `reach` away', () => {
-		component = mount(WorldLabel, {
-			target: svgHost(),
-			props: { at: [100, 80], text: 'Chemist', side: 'right', reach: 8 }
+	it('centres a middle anchor on its edge', () => {
+		component = mount(WorldName, {
+			target: htmlStage(),
+			props: { at: [10, 20], text: 'Chemist', anchor: 'b' }
 		});
 		flushSync();
-		const tag = target.querySelector('rect')!;
-		const h = Number(tag.getAttribute('height'));
-		expect(Number(tag.getAttribute('x'))).toBeCloseTo(108, 5);
-		expect(Number(tag.getAttribute('y')) + h / 2).toBeCloseTo(80, 5);
+		expect(target.querySelector<HTMLElement>('[data-world-name]')!.style.translate).toBe(
+			'-50% -100%'
+		);
 	});
 
-	it('can hang below its point instead (a vehicle on the near lane, whose sky is full of place names)', () => {
-		component = mount(WorldLabel, {
-			target: svgHost(),
-			props: { at: [200, 100], text: 'Field rep', side: 'below' }
+	it('rides with a vehicle: the same run as its road, in scene units, on the same cycle and start point', () => {
+		component = mount(WorldName, {
+			target: htmlStage(),
+			props: {
+				at: [100, 80],
+				text: 'Field rep',
+				anchor: 'b',
+				ride: { from: [100, 100], via: [120, 110], to: [160, 130], duration: 30, delay: 12 }
+			}
 		});
 		flushSync();
-		const tag = target.querySelector('rect')!;
-		expect(Number(tag.getAttribute('y'))).toBeGreaterThan(100);
-		expect(target.querySelector('line')!.getAttribute('y2')).toBe('100');
+		const tag = target.querySelector<HTMLElement>('[data-world-name]')!;
+		expect(tag.classList.contains('world-name-ride')).toBe(true);
+		expect(tag.style.getPropertyValue('--world-dx')).toBe('calc(60 * var(--u))');
+		expect(tag.style.getPropertyValue('--world-dy')).toBe('calc(30 * var(--u))');
+		expect(tag.style.getPropertyValue('--world-mx')).toBe('calc(20 * var(--u))');
+		expect(tag.style.getPropertyValue('--world-cycle')).toBe('30s');
+		expect(tag.style.getPropertyValue('--world-delay')).toBe('-12s');
+	});
+});
+
+describe('WorldStage', () => {
+	it('draws the scene in one viewBox of its units and puts the names in HTML beside it, never inside it', () => {
+		component = mount(WorldStageHost, { target });
+		flushSync();
+		const svg = target.querySelector('svg[data-world]')!;
+		expect(svg.getAttribute('viewBox')).toBe('0 0 540 212');
+		expect(svg.getAttribute('aria-hidden')).toBe('true');
+		expect(svg.querySelector('[data-world-name]')).toBeNull();
+		const names = target.querySelector('.names')!;
+		expect(names.querySelector('[data-world-name]')!.textContent).toBe('Plant');
+		// the HTML names follow the svg, so the paused scene can hold a rider's name too (a sibling selector)
+		expect(svg.nextElementSibling).toBe(names);
 	});
 });
 
@@ -195,26 +232,13 @@ describe('WorldVehicle', () => {
 		expect(g.style.getPropertyValue('--world-my')).toBe('10px');
 	});
 
-	it('carries a label that rides with it', () => {
-		component = mount(WorldVehicle, {
-			target: svgHost(),
-			props: { kind: 'bike', from: [0, 0], to: [40, -20], label: 'Field rep' }
-		});
+	it('draws the same figure the parked ones are (VehicleFigure), once per face', () => {
+		component = mount(WorldVehicle, { target: svgHost(), props: { from: [0, 0], to: [40, 20] } });
 		flushSync();
-		const g = target.querySelector('.world-vehicle')!;
-		expect(g.querySelector('text')!.textContent).toBe('Field rep');
-		// outside the two faces: it never flips, it only travels
-		expect(g.querySelector('text')!.closest('[data-face]')).toBeNull();
-	});
-
-	it('hangs its label under it when asked: the stalk starts at its wheels', () => {
-		component = mount(WorldVehicle, {
-			target: svgHost(),
-			props: { kind: 'bike', from: [50, 80], to: [90, 60], label: 'Field rep', labelSide: 'below' }
-		});
-		flushSync();
-		const tag = target.querySelector('.world-vehicle rect.tag')!;
-		expect(Number(tag.getAttribute('y'))).toBeGreaterThan(80);
+		for (const face of target.querySelectorAll('[data-face]')) {
+			expect(face.querySelectorAll('.iso-box')).toHaveLength(2);
+			expect(face.querySelectorAll('ellipse.wheel')).toHaveLength(2);
+		}
 	});
 });
 

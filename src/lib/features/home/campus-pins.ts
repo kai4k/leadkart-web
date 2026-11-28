@@ -57,7 +57,7 @@ export function vanPinsOf(campus: Campus): VanPin[] {
 	const rect = viewRectOf(campus.stations.map((s) => s.key));
 	return vansOf(campus.vans ?? []).map((v, i) => {
 		const at: Point = vanAt(i);
-		const { left, top } = percentOf(rect, [at[0] + 6, at[1] + 14]);
+		const { left, top } = percentOf(rect, [at[0], at[1] + 16]);
 		return { id: v.id, city: v.city, lateDays: v.late_days, left, top };
 	});
 }

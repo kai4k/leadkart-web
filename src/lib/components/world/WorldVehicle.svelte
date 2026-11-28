@@ -8,12 +8,12 @@
 	 * spread along their roads when the page opens) are two more. It is drawn facing both ways and the keyframes
 	 * show one face at a time, switching while it stands at an end, so it turns round instead of reversing. Under
 	 * reduced motion there is no animation at all: it stands at `from`. While the scene is marked paused
-	 * (`data-world-paused`, page hidden or off-screen) it holds still where it is.
+	 * (`data-world-paused`, page hidden or off-screen) it holds still where it is. A name that rides with it is a
+	 * `WorldName` with `ride` (HTML, over the drawing).
 	 */
-	import IsoBox from './IsoBox.svelte';
-	import WorldLabel from './WorldLabel.svelte';
+	import VehicleFigure from './VehicleFigure.svelte';
 	import { headingOf, reverse, type Point } from './iso.ts';
-	import { vehicleParts, type PartRole, type VehicleKind } from './vehicles.ts';
+	import type { VehicleKind } from './vehicles.ts';
 
 	interface Props {
 		from: Point;
@@ -27,10 +27,6 @@
 		duration?: number;
 		/** how far into its round trip it is when the page opens, in seconds */
 		delay?: number;
-		/** words riding with it */
-		label?: string;
-		/** where the words ride: over its roof, or under its wheels (out of the way of the places' names) */
-		labelSide?: 'above' | 'below';
 	}
 
 	let {
@@ -40,9 +36,7 @@
 		kind = 'van',
 		accent = 'var(--app-dispatch)',
 		duration = 32,
-		delay = 0,
-		label,
-		labelSide = 'above'
+		delay = 0
 	}: Props = $props();
 
 	const out = $derived(headingOf(from, to));
@@ -51,14 +45,7 @@
 		{ face: 'back', heading: reverse(out) }
 	] as const);
 	const stop = $derived<Point>(via ?? [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
-	const labelAt = $derived(labelSide === 'above' ? vehicleParts(kind, from, out).top : from);
 
-	/** the neutral parts; the rest (the cab, the rider) wear the accent */
-	const NEUTRAL: Partial<Record<PartRole, string>> = {
-		body: 'var(--card)',
-		frame: 'var(--muted-foreground)'
-	};
-	const fill = (role: PartRole): string => NEUTRAL[role] ?? accent;
 	const px = (n: number): string => `${Math.round(n * 10) / 10}px`;
 </script>
 
@@ -73,28 +60,10 @@
 	style:--world-delay={`${-delay}s`}
 >
 	{#each faces as f (f.face)}
-		{@const parts = vehicleParts(kind, from, f.heading)}
 		<g class="face" data-face={f.face} data-heading={f.heading}>
-			{#each parts.boxes as p (p.role)}
-				<IsoBox box={p.box} fill={fill(p.role)} />
-			{/each}
-			{#each parts.wheels as w, i (i)}
-				<ellipse
-					class="wheel"
-					cx={w[0]}
-					cy={w[1] - parts.wheel.z}
-					rx={parts.wheel.rx}
-					ry={parts.wheel.ry}
-				/>
-			{/each}
-			{#if parts.head}
-				<circle cx={parts.head.at[0]} cy={parts.head.at[1]} r={parts.head.r} style:fill={accent} />
-			{/if}
+			<VehicleFigure {kind} at={from} heading={f.heading} {accent} />
 		</g>
 	{/each}
-	{#if label}
-		<WorldLabel at={labelAt} text={label} side={labelSide} />
-	{/if}
 </g>
 
 <style>
@@ -120,8 +89,5 @@
 		.face {
 			animation: none;
 		}
-	}
-	.wheel {
-		fill: var(--muted-foreground);
 	}
 </style>
