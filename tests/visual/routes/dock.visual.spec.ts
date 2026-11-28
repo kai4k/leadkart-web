@@ -5,7 +5,7 @@ import { SNAPSHOT_OPTIONS, setPreferencesCookie, stabilise } from '../fixtures/s
 import type { Preferences } from '../../../src/lib/features/preferences/schema';
 import { registerMocks } from '../../e2e/helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from '../../e2e/helpers/fake-jwt';
-import { giveScopeReason } from '../../e2e/helpers/enter-scope';
+import { giveScopeReason, openCompany } from '../../e2e/helpers/enter-scope';
 
 /**
  * Visual regression: the navigation chrome of the Pebble World shell (successor of nav.visual.spec.ts, whose
@@ -123,7 +123,8 @@ test.describe('@visual dock', () => {
 		]);
 		await page.goto('/operator/tenants');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await page.getByText('Acme Pharma').first().click();
+		// a Companies row opens the company beside the list; "Open company" enters it (the reason dialog first)
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.waitForLoadState('networkidle');

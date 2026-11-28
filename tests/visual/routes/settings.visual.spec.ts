@@ -3,6 +3,7 @@ import { signInForVisual } from '../fixtures/auth';
 import { expectShots, stabilise } from '../fixtures/stability';
 import { VIEWPORTS } from '../fixtures/viewports';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../../e2e/helpers/fake-jwt';
+import { NO_LEAVER_REPORTS } from '../../e2e/helpers/member-reads';
 
 /**
  * Visual regression — /settings/* surfaces.
@@ -182,6 +183,7 @@ for (const vp of VIEWPORTS) {
 							has_more: false
 						}
 					},
+					NO_LEAVER_REPORTS,
 					{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
 				]
 			});

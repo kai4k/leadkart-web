@@ -4,6 +4,7 @@ import { signInForVisual } from '../fixtures/auth';
 import { SNAPSHOT_OPTIONS, setPreferencesCookie, stabilise } from '../fixtures/stability';
 import { PREFERENCE_VALUES, type Preferences } from '../../../src/lib/features/preferences/schema';
 import { fakeUserDto } from '../../e2e/helpers/fake-jwt';
+import { memberReads, NO_LEAVER_REPORTS } from '../../e2e/helpers/member-reads';
 import { homeSummary } from '../../support/home-fixtures';
 
 /**
@@ -51,18 +52,26 @@ const HOME: Anchor = {
 const USERS_LIST: Anchor = {
 	name: 'users',
 	path: '/settings/users',
-	mocks: [{ ...USERS, body: { users: [MEMBER], has_more: false } }, ROLES]
+	mocks: [{ ...USERS, body: { users: [MEMBER], has_more: false } }, NO_LEAVER_REPORTS, ROLES]
 };
 const USER_DETAIL: Anchor = {
 	name: 'user-detail',
 	path: '/settings/users',
 	open: async (page) => {
-		await page.getByTestId('team-list').getByRole('button').first().click();
+		// the member's row, by name (the list pane's header holds buttons of its own: Add member, Filters)
+		await page
+			.getByTestId('team-list')
+			.getByRole('button', { name: /Alice Anderson/ })
+			.click();
 		await expect(page.getByTestId('member-detail')).toBeVisible();
+		await page.waitForLoadState('networkidle');
 	},
 	mocks: [
 		{ method: 'GET', path: `/api/v1/users/${MEMBER.membership_id}`, status: 200, body: MEMBER },
+		// what an open member reads beside its detail (the Profile tab), so the shot shows it loaded
+		...memberReads(MEMBER.membership_id),
 		{ ...USERS, body: { users: [MEMBER], has_more: false } },
+		NO_LEAVER_REPORTS,
 		ROLES
 	]
 };
