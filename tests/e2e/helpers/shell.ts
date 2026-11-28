@@ -3,6 +3,7 @@ import { signInAsTier } from './sign-in';
 import { registerMocks } from './mock';
 import { ACME } from './enter-scope';
 import { setPrefs } from './materials';
+import { fakePlatformStats } from '../../support/fake/playwright';
 
 /**
  * Shared by the specs that exercise the real shell (reflow, positions): sign in as the LeadKart super user,
@@ -39,13 +40,7 @@ export async function signInForShell(page: Page, prefs: Record<string, string> =
 			method: 'GET',
 			path: '/api/v1/platform/stats',
 			status: 200,
-			body: {
-				tenants_total: 12,
-				tenants_active: 10,
-				tenants_suspended: 2,
-				persons_total: 150,
-				memberships_active: 120
-			}
+			body: fakePlatformStats()
 		},
 		{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
 		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },

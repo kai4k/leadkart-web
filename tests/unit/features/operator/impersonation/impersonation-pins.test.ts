@@ -29,16 +29,17 @@ import {
 	DEFAULT_READ_TIMEOUT_MS,
 	DEFAULT_UPSTREAM_TIMEOUT_MS
 } from '#lib/api/timeouts.ts';
+import { fakeImpersonationSession } from '../../../../support/fake/vitest.ts';
 
-const dto = (id: string) => ({
-	session_id: id,
-	operator_id: 'op',
-	target_tenant_id: 't',
-	tenant_display_name: `Company ${id}`,
-	reason: 'support',
-	created_at: '2030-01-01T00:00:00Z',
-	expires_at: '2099-01-01T00:00:00Z'
-});
+const dto = (id: string) =>
+	fakeImpersonationSession(
+		{
+			session_id: id,
+			tenant_display_name: `Company ${id}`,
+			expires_at: '2099-01-01T00:00:00Z'
+		},
+		{ seed: `session:${id}`, lenient: true }
+	);
 const START = { target_tenant_id: 't', reason: 'a reason that is long enough' } as never;
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 

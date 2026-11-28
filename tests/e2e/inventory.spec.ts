@@ -4,6 +4,14 @@ import { listMockCalls, registerMocks, resetMock, type MockFixture } from './hel
 import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { fake, fakeGstRate } from '../support/fake/playwright';
+import {
+	AddBatchResponse,
+	CompanyScheduleClassDto,
+	CompanyScheduleClassesDto,
+	ListCompanyGstRatesResponse,
+	LogMovementResponse
+} from '../../src/lib/api/generated/openapi-zod';
 import {
 	ACTOR_ID,
 	EMPTY_STOCK_PAGE,
@@ -33,24 +41,23 @@ const P1 = 1;
 const B1 = 11;
 const NAV = 'Stock views';
 
-const GST = {
-	policy_version: 3,
-	items: [
-		{
-			id: GST_12_ID,
-			rate_bps: 1200,
-			label: '12%',
-			confirmed_by: 'Asha Rao',
-			confirmed_on: '2026-04-01',
-			active: true
-		}
-	]
-};
-const SCHEDULES = {
-	policy_version: 3,
-	mode: 'optional',
-	items: [{ id: SCHEDULE_H_ID, label: 'Schedule H', active: true }]
-};
+const GST = fake(
+	ListCompanyGstRatesResponse,
+	{
+		policy_version: 3,
+		items: [fakeGstRate({ id: GST_12_ID, rate_bps: 1200, label: '12%', active: true })]
+	},
+	{ seed: 'gst-policy' }
+);
+const SCHEDULES = fake(
+	CompanyScheduleClassesDto,
+	{
+		policy_version: 3,
+		mode: 'optional',
+		items: [fake(CompanyScheduleClassDto, { id: SCHEDULE_H_ID, label: 'Schedule H', active: true })]
+	},
+	{ seed: 'schedule-policy' }
+);
 const CATEGORIES = { items: [{ category: 'Analgesic' }, { category: 'Antibiotic' }] };
 
 const listOf = (...items: unknown[]) => ({ items, has_more: false });
@@ -416,7 +423,7 @@ test.describe('Stock: writes', () => {
 				method: 'POST',
 				path: `/api/v1/inventory/products/${stockId(P1)}/batches`,
 				status: 201,
-				body: { batch_id: stockId(12), warnings: [] }
+				body: fake(AddBatchResponse, { batch_id: stockId(12), warnings: [] })
 			}
 		]);
 		await open(page, `/inventory/medicines/${stockId(P1)}`);
@@ -473,12 +480,7 @@ test.describe('Stock: writes', () => {
 				method: 'POST',
 				path: `/api/v1/inventory/batches/${stockId(B1)}/movements`,
 				status: 201,
-				body: {
-					movement_id: stockId(30),
-					quantity_on_hand_after: 1220,
-					quantity_quarantined_after: 130,
-					warnings: []
-				}
+				body: fake(LogMovementResponse, { movement_id: stockId(30), warnings: [] })
 			}
 		]);
 		await open(page, `/inventory/medicines/${stockId(P1)}`);

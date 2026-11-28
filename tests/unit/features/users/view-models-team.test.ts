@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { memberRow, roleNamesById, teamListParams } from '#lib/features/users/view-models-team.ts';
 import type { RoleDto, UserDto } from '#lib/features/users/types.ts';
+import { fakeMember } from '../../../support/fake/vitest.ts';
 
 const ROLE = '11111111-1111-4111-8111-111111111111';
 const MANAGER = '22222222-2222-4222-8222-222222222222';
 
 const member = (over: Partial<UserDto> = {}): UserDto =>
-	({
+	fakeMember({
 		membership_id: '33333333-3333-4333-8333-333333333333',
-		person_id: '44444444-4444-4444-8444-444444444444',
-		tenant_id: '55555555-5555-4555-8555-555555555555',
 		email: 'meera.iyer@sunrisepharma.in',
 		first_name: 'Meera',
 		last_name: 'Iyer',

@@ -2,6 +2,7 @@ import { expect, test } from './helpers/test';
 import { registerMocks, resetMock, listMockCalls } from './helpers/mock';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { ACME, enterAcme } from './helpers/enter-scope';
+import { fakeAuditEvent } from '../support/fake/playwright';
 
 /**
  * ADR 0076 A3: a company's activity feed narrows by who did it (`actor`, a membership id: a member who left still
@@ -27,16 +28,8 @@ const RAVI = fakeUserDto({
 	status: 'inactive'
 });
 
-const event = (n: number, action: string) => ({
-	id: U(40 + n),
-	action,
-	actor_id: U(12),
-	tenant_id: ACME.id,
-	occurred_at: '2026-11-20T10:00:00Z',
-	duration_ms: 5,
-	succeeded: true,
-	payload: {}
-});
+const event = (n: number, action: string) =>
+	fakeAuditEvent({ id: U(40 + n), action, tenant_id: ACME.id });
 
 test.describe('Company activity filters', () => {
 	test.beforeEach(async () => {

@@ -5,6 +5,7 @@ import {
 	permissionRequestState
 } from '#lib/features/permission-requests/view-models.ts';
 import { permissionDescription } from '#lib/features/roles/permissions-catalogue.ts';
+import { fakePermissionRequest } from '../../../support/fake/vitest.ts';
 
 describe('permissionRequestState', () => {
 	it.each([
@@ -25,14 +26,17 @@ describe('permissionRequestState', () => {
 });
 
 describe('a request as people read it (RW2-I11, M20)', () => {
-	const req = {
-		id: 'r1',
-		permission: 'crm.leads.read_all',
-		reason: 'Cover Indore',
-		duration_days: 90,
-		state: 'pending',
-		requester_membership_id: 'm1'
-	} as never;
+	const req = fakePermissionRequest(
+		{
+			id: 'r1',
+			permission: 'crm.leads.read_all',
+			reason: 'Cover Indore',
+			duration_days: 90,
+			state: 'pending',
+			requester_membership_id: 'm1'
+		},
+		{ lenient: true }
+	) as never;
 
 	it('names the permission by what it allows, not by its key', () => {
 		expect(permissionDescription('crm.leads.read_all')).toBe('View every lead in the tenant');

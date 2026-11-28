@@ -5,7 +5,7 @@
  * `{ seed }` (or names the record's id).
  */
 export { FAKE_NOW } from './clock.ts';
-export { fake, type Overrides } from './fake.ts';
+export { exact, fake, type Overrides } from './fake.ts';
 export * from './factories.ts';
 export { sampleRegex } from './regex.ts';
 export { titleSeed } from './seed.ts';

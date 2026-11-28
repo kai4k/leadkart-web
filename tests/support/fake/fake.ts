@@ -50,6 +50,12 @@ export interface FakeOptions<T = unknown> {
 	hints?: Hints;
 	/** Restores the invariants of the DTO after the overrides are in (see `./factories.ts`). */
 	refine?: Refine<T>;
+	/**
+	 * Unit tests only: the overrides are not held to the schema (an id like `'m1'`, a status the web must survive),
+	 * because the test is about what the web does with that value. Everything the test did not name is still
+	 * generated from the contract. The browser suites never use it: their bodies are what Go could send.
+	 */
+	lenient?: boolean;
 }
 
 // ── the walk ────────────────────────────────────────────────────────
@@ -257,8 +263,20 @@ function walk(schema: z.ZodType, at: At, w: Walk): unknown {
 const isPlain = (v: unknown): v is Record<string, unknown> =>
 	typeof v === 'object' && v !== null && !Array.isArray(v);
 
+const EXACT = '$exact';
+
+/**
+ * An override that REPLACES the generated object instead of merging into it: a map whose keys the test lists
+ * (`leads_by_stage: exact({ new: 3 })`, an empty one included). The generator would otherwise add keys of its own.
+ */
+export const exact = <T extends object>(value: T): T => ({ ...value, [EXACT]: true });
+
 /** Plain objects merge deep; anything else (arrays included) replaces; an `undefined` override removes the field. */
 function merge(base: unknown, over: unknown): unknown {
+	if (isPlain(over) && over[EXACT] === true) {
+		const { [EXACT]: _exact, ...rest } = over;
+		return rest;
+	}
 	if (!isPlain(base) || !isPlain(over)) return over === undefined ? base : over;
 	const out: Record<string, unknown> = { ...base };
 	for (const [key, value] of Object.entries(over)) {
@@ -304,6 +322,7 @@ export function fake<S extends z.ZodType>(
 		f,
 		isGiven: (key) => Object.hasOwn(given, key)
 	});
+	if (options.lenient) return value as z.output<S>;
 	const parsed = schema.safeParse(value);
 	if (!parsed.success)
 		throw new Error(`fake(): the value does not pass its schema\n${z.prettifyError(parsed.error)}`);

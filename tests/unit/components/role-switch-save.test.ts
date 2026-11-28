@@ -3,16 +3,12 @@ import { flushSync, mount, unmount } from 'svelte';
 import type { QueryClient } from '@tanstack/svelte-query';
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
-const role = (id: string) => ({
-	id,
-	name: `Role ${id}`,
-	hierarchy_level: 5,
-	permissions: [] as string[],
-	is_active: true,
-	parent_role_id: null,
-	is_system_default: false,
-	is_super_admin: false
-});
+// short ids ('r1') are what the assertions read: not held to Go's UUIDs
+const role = (id: string) =>
+	fakeRole({ id, name: `Role ${id}`, hierarchy_level: 5, parent_role_id: null } as never, {
+		lenient: true,
+		include: []
+	});
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 	(await import('../helpers/real-mutations.svelte.ts')).withRealMutations(
 		await importOriginal(),
@@ -58,6 +54,7 @@ import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import { ServerError, ValidationError } from '#lib/api/errors.ts';
 import RoleDetail from '#lib/features/roles/components/RoleDetail.svelte';
+import { fakeRole } from '../../support/fake/vitest.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

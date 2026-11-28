@@ -11,10 +11,11 @@ import {
 	accessOutcome,
 	routeSummary
 } from '#lib/features/operator/audit/view-models.ts';
+import { fakePlatformAccess } from '../../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const ROW = {
+const ROW = fakePlatformAccess({
 	id: '00000000-0000-4000-8000-0000000000a1',
 	kind: 'read',
 	operator_person_id: '00000000-0000-4000-8000-0000000000b1',
@@ -24,9 +25,8 @@ const ROW = {
 	path_ids: { userId: '00000000-0000-4000-8000-0000000000d1' },
 	status: 200,
 	reason: 'Support ticket 4411',
-	occurred_at: '2026-11-26T09:00:00Z',
 	duration_ms: 12
-};
+});
 
 const json = (body: unknown) =>
 	new Response(JSON.stringify(body), {

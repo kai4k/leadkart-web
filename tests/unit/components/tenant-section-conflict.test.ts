@@ -26,26 +26,19 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 import TenantProfileForm from '#lib/features/tenant/components/TenantProfileForm.svelte';
 import type { Tenant } from '#lib/features/tenant/types.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { fakeTenant } from '../../support/fake/vitest.ts';
 
-const tenant = {
-	id: '00000000-0000-4000-8000-000000000001',
-	version: 3,
-	slug: 'acme',
-	legal_name: 'Acme Pharma',
-	display_name: 'Acme',
-	status: 'active',
-	created_at: '2026-01-01T00:00:00Z',
-	admin_address: {},
-	password_policy: {
-		min_length: 8,
-		require_uppercase: true,
-		require_lowercase: true,
-		require_digit: true,
-		require_symbol: true,
-		max_failed_attempts: 5,
-		lockout_minutes: 15
-	}
-} as Tenant;
+const tenant = fakeTenant(
+	{
+		id: '00000000-0000-4000-8000-000000000001',
+		version: 3,
+		slug: 'acme',
+		legal_name: 'Acme Pharma',
+		display_name: 'Acme',
+		status: 'active'
+	},
+	{ include: [] }
+) as Tenant;
 
 // what the action answers on a 409 (`conflictAnswer` in settings/tenant/_actions.ts)
 const conflict = {

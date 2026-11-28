@@ -1,5 +1,6 @@
 import { test } from '../../e2e/helpers/servers';
 import { homeSummary } from '../../support/home-fixtures';
+import { fakePlatformStats } from '../../support/fake/playwright';
 import { signInForVisual } from '../fixtures/auth';
 import { expectShots, stabilise } from '../fixtures/stability';
 import { VIEWPORTS } from '../fixtures/viewports';
@@ -12,13 +13,17 @@ import { VIEWPORTS } from '../fixtures/viewports';
  * the same Shree Lifecare numbers the design reference does. The staff Home reads `/v1/platform/stats`.
  */
 
-const PLATFORM_STATS_FIXTURE = {
-	tenants_total: 12,
-	tenants_active: 9,
-	tenants_suspended: 3,
-	persons_total: 156,
-	memberships_active: 132
-};
+// every number is on the shot, so every number is named
+const PLATFORM_STATS_FIXTURE = fakePlatformStats(
+	{
+		tenants_total: 12,
+		tenants_active: 9,
+		tenants_suspended: 3,
+		persons_total: 156,
+		memberships_active: 132
+	},
+	{ seed: 'home-visual-platform-stats' }
+);
 
 const HOMES = [
 	{

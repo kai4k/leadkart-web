@@ -11,6 +11,7 @@ import { BUSINESS_ZONE, businessDay, businessInstant } from '#lib/utils/business
 import { reminderDueAt } from '#lib/features/leads/view-models.ts';
 import { packBody } from '#lib/features/orders/view-models.ts';
 import { batchStatus } from '#lib/features/inventory/view-models.ts';
+import { fakeBatch } from '../../support/fake/vitest.ts';
 
 const original = process.env.TZ;
 afterAll(() => {
@@ -54,12 +55,12 @@ describe('every caller uses it', () => {
 	it('Stock counts expiry days from the business day', () => {
 		// 2026-11-25 20:00 UTC is already the 26th in India; the batch's last day is the 26th, so it is "today", not
 		// "tomorrow" as California's calendar would have it
-		const batch = {
+		const batch = fakeBatch({
 			past_printed_expiry: false,
 			sellable: true,
 			quantity_quarantined: 0,
 			last_sellable_day: '2026-11-26'
-		} as Parameters<typeof batchStatus>[0];
+		}) as Parameters<typeof batchStatus>[0];
 		expect(batchStatus(batch, new Date('2026-11-25T20:00:00Z')).label).toBe('Sell today');
 	});
 });

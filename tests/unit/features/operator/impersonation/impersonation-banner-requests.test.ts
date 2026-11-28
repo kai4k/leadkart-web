@@ -21,6 +21,7 @@ vi.mock('$app/state', () => ({ page: { data: { capabilities: { person_id: 'P1' }
 
 import ImpersonationBanner from '#lib/features/operator/impersonation/components/ImpersonationBanner.svelte';
 import { impersonation } from '#lib/features/operator/impersonation/stores/impersonation.svelte.ts';
+import { fakeImpersonationSession } from '../../../../support/fake/vitest.ts';
 
 let component: ReturnType<typeof mount> | undefined;
 beforeEach(() => {
@@ -37,15 +38,14 @@ describe('the banner does not poll the sessions endpoint', () => {
 	it('mounting reads once, and 20 settles later still once', async () => {
 		api.listImpersonationSessions.mockResolvedValue({
 			sessions: [
-				{
-					session_id: 'A',
-					operator_id: 'o',
-					target_tenant_id: 't',
-					tenant_display_name: 'Company A',
-					reason: 'support',
-					created_at: '2030-01-01T00:00:00Z',
-					expires_at: '2030-01-01T01:00:00Z'
-				}
+				fakeImpersonationSession(
+					{
+						session_id: 'A',
+						tenant_display_name: 'Company A',
+						expires_at: '2030-01-01T01:00:00Z'
+					},
+					{ seed: 'session:A', lenient: true }
+				)
 			]
 		});
 		component = mount(ImpersonationBanner, { target: document.body });

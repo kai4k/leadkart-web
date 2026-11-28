@@ -1,22 +1,26 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { listMyActivity, listTenantActivity } from '#lib/features/audit/api.ts';
 import { searchPersons } from '#lib/features/operator/people/api.ts';
+import { fakeAuditEvent } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
-const EVENT = {
-	id: '22222222-2222-4222-8222-222222222222',
-	action: 'identity.tenant.suspend',
-	actor_id: '33333333-3333-4333-8333-333333333333',
-	tenant_id: TENANT,
-	correlation_id: '44444444-4444-4444-8444-444444444444',
-	occurred_at: '2026-11-20T10:00:00Z',
-	duration_ms: 12,
-	succeeded: false,
-	failure_reason: 'tenant_already_suspended',
-	payload: { reason: 'billing' }
-};
+const EVENT = fakeAuditEvent(
+	{
+		id: '22222222-2222-4222-8222-222222222222',
+		action: 'identity.tenant.suspend',
+		actor_id: '33333333-3333-4333-8333-333333333333',
+		tenant_id: TENANT,
+		correlation_id: '44444444-4444-4444-8444-444444444444',
+		occurred_at: '2026-11-20T10:00:00Z',
+		duration_ms: 12,
+		succeeded: false,
+		failure_reason: 'tenant_already_suspended',
+		payload: { reason: 'billing' }
+	},
+	{ include: [] }
+);
 
 function answer(body: unknown) {
 	const fetchMock = vi.fn().mockResolvedValue(
@@ -89,13 +93,16 @@ describe('audit gateway: the tenant feed', () => {
 	it('an event with only the required fields: no actor, no reference, an empty payload', async () => {
 		answer({
 			events: [
-				{
-					id: EVENT.id,
-					action: 'outbox.dispatch',
-					occurred_at: EVENT.occurred_at,
-					duration_ms: 3,
-					succeeded: true
-				}
+				fakeAuditEvent(
+					{
+						id: EVENT.id,
+						action: 'outbox.dispatch',
+						occurred_at: EVENT.occurred_at,
+						duration_ms: 3,
+						succeeded: true
+					},
+					{ include: [] }
+				)
 			],
 			has_more: false
 		});

@@ -10,6 +10,18 @@ import { stockProduct } from '../e2e/helpers/stock-fixtures';
 import { crmLead } from '../e2e/helpers/lead-fixtures';
 import { enterAcme } from '../e2e/helpers/enter-scope';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
+import { SearchResponse } from '../../src/lib/api/generated/openapi-zod';
+import {
+	fake,
+	fakeConsignmentNote,
+	fakeInvoice,
+	fakeOrder,
+	fakeOrderLine,
+	fakePerson,
+	fakePlatformStats,
+	fakeQuotation,
+	fakeRole
+} from '../support/fake/playwright';
 
 /** The records the "record open" scans open (RW3-I6): Go answers, as the apps read them. */
 const ALICE = fakeUserDto({
@@ -19,27 +31,19 @@ const ALICE = fakeUserDto({
 	email: 'alice@acme.test',
 	designation: 'Sales Lead'
 });
-const ROLE = {
+const ROLE = fakeRole({
 	id: '00000000-0000-4000-8000-0000000003c1',
 	tenant_id: TEST_TENANT_ID,
 	name: 'Area Sales Manager',
 	hierarchy_level: 5,
-	permissions: ['crm.leads.read', 'crm.leads.read_team', 'orders.orders.read'],
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	created_at: '2026-01-01T00:00:00Z'
-};
-const PERSON = {
+	permissions: ['crm.leads.read', 'crm.leads.read_team', 'orders.orders.read']
+});
+const PERSON = fakePerson({
 	id: '00000000-0000-4000-8000-0000000003d1',
 	email: 'asha@acme.test',
 	first_name: 'Asha',
-	last_name: 'Rao',
-	is_active: true,
-	is_globally_suspended: false,
-	global_suspension_reason: '',
-	created_at: '2026-01-01T00:00:00Z'
-};
+	last_name: 'Rao'
+});
 /** The Companies app's read: `GET /platform/tenants`, a keyset page with the chips' counts. */
 const COMPANIES = {
 	method: 'GET' as const,
@@ -255,13 +259,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/platform/stats',
 					status: 200,
-					body: {
-						tenants_total: 12,
-						tenants_active: 9,
-						tenants_suspended: 3,
-						persons_total: 156,
-						memberships_active: 132
-					}
+					body: fakePlatformStats()
 				}
 			]);
 			await page.goto('/home');
@@ -572,7 +570,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/search',
 					status: 200,
-					body: { persons: [PERSON], tenants: [], has_partial: false }
+					body: fake(SearchResponse, { persons: [PERSON], tenants: [], has_partial: false })
 				},
 				{ method: 'GET', path: `/api/v1/platform/persons/${PERSON.id}`, status: 200, body: PERSON },
 				{
@@ -722,58 +720,27 @@ function defineRoutes() {
 			]
 		};
 		const RECORD = (n: number) => `00000000-0000-4000-8000-0000000009${String(n).padStart(2, '0')}`;
-		const LINE = {
-			product_id: RECORD(50),
-			sku: 'AMX-500',
-			description: 'Amoxicillin 500 mg capsule',
-			quantity: 10,
-			unit_sale_paise: 12_500,
-			gst_rate_bps: 1200
-		};
-		const ORDER = {
+		const LINE = fakeOrderLine({ product_id: RECORD(50) }, { seed: 'a11y-order-line' });
+		const ORDER = fakeOrder({
 			id: RECORD(1),
 			tenant_id: TEST_TENANT_ID,
-			number_display: 'SO-0412',
-			approved_quotation_id: RECORD(2),
-			customer_lead_id: RECORD(3),
-			customer_name: 'Gupta Pharma, Indore',
 			state: 'delivered',
 			items: [LINE],
-			subtotal_paise: 125_000,
-			tax_paise: 15_000,
-			grand_total_paise: 140_000,
 			invoice_id: RECORD(4),
-			consignment_note_id: RECORD(5),
-			created_at: '2026-11-24T10:00:00Z'
-		};
-		const QUOTATION = {
+			consignment_note_id: RECORD(5)
+		});
+		const QUOTATION = fakeQuotation({
 			id: RECORD(2),
 			tenant_id: TEST_TENANT_ID,
-			number_display: 'QT-0935',
-			customer_lead_id: RECORD(3),
-			customer_name: 'Gupta Pharma, Indore',
 			state: 'draft',
-			revision_number: 2,
-			items: [LINE],
-			subtotal_paise: 125_000,
-			tax_paise: 15_000,
-			grand_total_paise: 140_000,
-			created_at: '2026-11-24T10:00:00Z'
-		};
-		const NOTE = {
+			items: [LINE]
+		});
+		const NOTE = fakeConsignmentNote({
 			id: RECORD(5),
 			tenant_id: TEST_TENANT_ID,
 			order_id: RECORD(1),
-			order_number_display: 'SO-0412',
-			customer_name: 'Gupta Pharma, Indore',
-			status: 'dispatched',
-			carrier_name: 'VRL Logistics',
-			docket_number: 'DKT-1',
-			box_count: 4,
-			weight_grams: 18_500,
-			created_at: '2026-11-25T09:30:00Z',
-			created_by_membership_id: RECORD(6)
-		};
+			status: 'dispatched'
+		});
 
 		test('orders — an order open beside the list', async ({ page }) => {
 			await signInAsTier(page, COMMERCE);
@@ -795,16 +762,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: `/api/v1/orders/orders/${ORDER.id}/invoice`,
 					status: 200,
-					body: {
-						id: RECORD(4),
-						order_id: ORDER.id,
-						number_display: 'INV-2041',
-						items: [LINE],
-						subtotal_paise: 125_000,
-						tax_paise: 15_000,
-						grand_total_paise: 140_000,
-						issued_at: '2026-11-25T10:00:00Z'
-					}
+					body: fakeInvoice({ id: RECORD(4), order_id: ORDER.id, items: [LINE] })
 				},
 				{
 					method: 'GET',

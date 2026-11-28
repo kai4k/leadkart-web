@@ -13,25 +13,23 @@ import {
 import { openTaskCounts, tasksWaiting } from '#lib/features/tasks/view-models.ts';
 import { reassignAllTasks } from '#lib/features/tasks/service.ts';
 
+import { fake, fakeWorkItem, type Overrides } from '../../../support/fake/vitest.ts';
+import {
+	BulkReassignWorkItemsResponse,
+	TasksHandoverSummaryResponse,
+	WorkItemAssignmentDto,
+	type WorkItemDto
+} from '../../../../src/lib/api/generated/openapi-zod.ts';
+
+type WorkItemOverrides = Overrides<typeof WorkItemDto>;
+
 afterEach(() => vi.unstubAllGlobals());
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const task = (n: number, state = 'pending', over: Record<string, unknown> = {}) => ({
-	id: U(n),
-	tenant_id: U(900),
-	type: 'follow_up',
-	priority: 'medium',
-	state,
-	title: `Task ${n}`,
-	assigned_to_membership_id: U(1),
-	assigned_by_membership_id: U(2),
-	due_at: '2026-12-01T10:00:00Z',
-	created_at: '2026-11-01T10:00:00Z',
-	created_by_membership_id: U(2),
-	...over
-});
+const task = (n: number, state: 'pending' | 'overdue' = 'pending', over: WorkItemOverrides = {}) =>
+	fakeWorkItem({ id: U(n), state, title: `Task ${n}`, ...over });
 const url = (f: ReturnType<typeof vi.fn>, i = 0) =>
 	new URL(String(f.mock.calls[i]![0]), 'http://x');
 
@@ -60,11 +58,13 @@ describe('reads', () => {
 
 	it("the summary is Go's open and open_by_state, read strictly", async () => {
 		const f = vi.fn().mockResolvedValue(
-			json({
-				assignee_membership_id: U(1),
-				open: 5,
-				open_by_state: { pending: 3, in_progress: 1, overdue: 1 }
-			})
+			json(
+				fake(TasksHandoverSummaryResponse, {
+					assignee_membership_id: U(1),
+					open: 5,
+					open_by_state: { pending: 3, in_progress: 1, overdue: 1 }
+				})
+			)
 		);
 		vi.stubGlobal('fetch', f);
 		const s = await handoverSummary(U(1));
@@ -94,13 +94,12 @@ describe('reads', () => {
 		const f = vi.fn().mockResolvedValue(
 			json({
 				items: [
-					{
+					fake(WorkItemAssignmentDto, {
 						id: U(50),
 						work_item_id: U(10),
 						assignee_membership_id: U(3),
-						assigned_by_membership_id: U(2),
-						assigned_at: '2026-11-20T10:00:00Z'
-					}
+						assigned_by_membership_id: U(2)
+					})
 				],
 				has_more: false
 			})
@@ -126,12 +125,13 @@ describe('reads', () => {
 describe('bulk reassign', () => {
 	it('posts the chosen tasks, the new owner and the reason', async () => {
 		const f = vi.fn().mockResolvedValue(
-			json({
-				batch_id: U(801),
-				assigned: 1,
-				skipped: [{ work_item_id: U(12), code: 'work_item_terminal' }],
-				remaining: 0
-			})
+			json(
+				fake(BulkReassignWorkItemsResponse, {
+					assigned: 1,
+					skipped: [{ work_item_id: U(12), code: 'work_item_terminal' }],
+					remaining: 0
+				})
+			)
 		);
 		vi.stubGlobal('fetch', f);
 		const out = await bulkReassign({
@@ -162,8 +162,12 @@ describe('bulk reassign', () => {
 	it('everything of one member repeats in the batches Go allows (the shared pattern)', async () => {
 		const f = vi
 			.fn()
-			.mockResolvedValueOnce(json({ batch_id: U(801), assigned: 500, skipped: [], remaining: 20 }))
-			.mockResolvedValueOnce(json({ batch_id: U(802), assigned: 20, skipped: [], remaining: 0 }));
+			.mockResolvedValueOnce(
+				json(fake(BulkReassignWorkItemsResponse, { assigned: 500, skipped: [], remaining: 20 }))
+			)
+			.mockResolvedValueOnce(
+				json(fake(BulkReassignWorkItemsResponse, { assigned: 20, skipped: [], remaining: 0 }))
+			);
 		vi.stubGlobal('fetch', f);
 		const out = await reassignAllTasks({
 			from_assignee_membership_id: U(1),

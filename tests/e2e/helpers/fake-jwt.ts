@@ -31,9 +31,9 @@ import {
 	CapabilitiesDto as GoCapabilitiesDto,
 	SessionDto as GoSessionDto,
 	TenantDto as GoTenantDto,
-	UserDto as GoUserDto
+	type UserDto as GoUserDto
 } from '../../../src/lib/api/generated/openapi-zod.ts';
-import { fake } from '../../support/fake/index.ts';
+import { fake, fakeMember, type Overrides } from '../../support/fake/index.ts';
 
 export const TEST_TENANT_ID = '00000000-0000-4000-8000-000000000001';
 export const TEST_PERSON_ID = '00000000-0000-4000-8000-000000000a01';
@@ -212,8 +212,12 @@ function capabilityPins(
  * filled here, never missing), then the builder's own values and the caller's overrides on top, exactly as before.
  * Seeded by the record's kind and id, so a builder answers the same body in every runner and every test.
  */
-function onContract<S extends z.ZodType>(schema: S, seed: string): z.output<S> {
-	return fake(schema, undefined, { seed });
+function onContract<S extends z.ZodType>(
+	schema: S,
+	seed: string,
+	overrides?: Overrides<S>
+): z.output<S> {
+	return fake(schema, overrides, { seed });
 }
 
 /**
@@ -241,20 +245,13 @@ const USER_OMITZERO = [
 ] as const;
 
 export function fakeUserDto(overrides?: Partial<UserDto>): UserDto {
+	// a member of the signed-in company, and in good standing unless a spec says otherwise; everything else Go
+	// requires is generated, and the record is the same whenever its membership id is
 	return omitEmptyStrings(
-		{
-			...onContract(GoUserDto, `member:${overrides?.membership_id ?? TEST_MEMBERSHIP_ID}`),
-			membership_id: TEST_MEMBERSHIP_ID,
-			person_id: TEST_PERSON_ID,
-			tenant_id: TEST_TENANT_ID,
-			email: 'test@example.com',
-			first_name: 'Test',
-			last_name: 'User',
-			status: 'active',
-			joined_at: '2026-01-01T00:00:00Z',
-			role_ids: [],
-			...overrides
-		},
+		fakeMember(
+			{ tenant_id: TEST_TENANT_ID, status: 'active', ...overrides },
+			{ include: [], seed: `member:${overrides?.membership_id ?? TEST_MEMBERSHIP_ID}` }
+		),
 		USER_OMITZERO
 	);
 }
@@ -274,16 +271,7 @@ export function fakeCreateUserResponse(
 export type SessionDto = z.output<typeof GoSessionDto>;
 
 export function fakeSessionDto(overrides?: Partial<SessionDto>): SessionDto {
-	return {
-		...onContract(GoSessionDto, `session:${overrides?.family_id ?? TEST_FAMILY_ID}`),
-		family_id: TEST_FAMILY_ID,
-		tenant_id: TEST_TENANT_ID,
-		device_label: 'Test Browser',
-		created_at: '2026-05-01T10:00:00Z',
-		last_used_at: '2026-05-18T10:00:00Z',
-		is_current: true,
-		...overrides
-	};
+	return onContract(GoSessionDto, `session:${overrides?.family_id ?? TEST_FAMILY_ID}`, overrides);
 }
 
 /** Canonical TenantDto (GET /v1/tenants/:id), Go's generated type. */

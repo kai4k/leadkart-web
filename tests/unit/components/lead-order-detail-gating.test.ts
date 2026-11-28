@@ -103,6 +103,7 @@ vi.mock('#lib/features/leads/index.ts', () => ({
 import LeadDetail from '#lib/features/leads/components/LeadDetail.svelte';
 import OrderDetail from '#lib/features/orders/components/OrderDetail.svelte';
 import { P } from '#lib/features/auth/permissions.ts';
+import { fakeLead, fakeOrder, fakeOrderLine } from '../../support/fake/vitest.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 let target: HTMLElement;
@@ -125,19 +126,8 @@ const buttons = () =>
 const has = (re: RegExp) => buttons().some((b) => re.test(b));
 
 describe('the lead', () => {
-	const lead = (stage: string, over: Record<string, unknown> = {}) => ({
-		id: U(1),
-		tenant_id: U(2),
-		stage,
-		temperature: 'warm',
-		contact_name: 'Mahesh Agarwal',
-		phone_e164: '+919876543210',
-		has_drug_licence: true,
-		has_gst: true,
-		gst_verified: false,
-		created_at: '2026-11-20T10:00:00Z',
-		...over
-	});
+	const lead = (stage: ReturnType<typeof fakeLead>['stage'], over: Record<string, unknown> = {}) =>
+		fakeLead({ id: U(1), stage, contact_name: 'Mahesh Agarwal', ...over });
 	const render = (l: Record<string, unknown>) => {
 		state.lead = l;
 		component = mount(LeadDetail as never, { target, props: { id: U(1) } });
@@ -199,27 +189,13 @@ describe('the lead', () => {
 });
 
 describe('the order', () => {
-	const order = (st: string) => ({
-		id: U(10),
-		tenant_id: U(2),
-		approved_quotation_id: U(3),
-		customer_lead_id: U(4),
-		state: st,
-		items: [
-			{
-				product_id: U(50),
-				sku: 'AMX-500',
-				quantity: 10,
-				unit_sale_paise: 12_500,
-				gst_rate_bps: 1200
-			}
-		],
-		subtotal_paise: 125_000,
-		tax_paise: 15_000,
-		grand_total_paise: 140_000,
-		created_at: '2026-11-24T10:00:00Z'
-	});
-	const render = (st: string) => {
+	const order = (st: ReturnType<typeof fakeOrder>['state']) =>
+		fakeOrder({
+			id: U(10),
+			state: st,
+			items: [fakeOrderLine({ quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1200 })]
+		});
+	const render = (st: Parameters<typeof order>[0]) => {
 		state.order = order(st);
 		component = mount(OrderDetail as never, { target, props: { id: U(10) } });
 		flushSync();

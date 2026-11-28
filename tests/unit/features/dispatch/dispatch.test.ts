@@ -25,26 +25,24 @@ import {
 	stampLines,
 	transitionLabel
 } from '#lib/features/dispatch/view-models.ts';
+import { fakeConsignmentNote } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const note = (over: Record<string, unknown> = {}) => ({
-	id: U(1),
-	tenant_id: U(900),
-	order_id: U(20),
-	order_number_display: 'SO-0412',
-	customer_name: 'Gupta Pharma',
-	status: 'pending',
-	carrier_name: 'VRL Logistics',
-	box_count: 3,
-	weight_grams: 12500,
-	created_at: '2026-11-20T09:00:00Z',
-	created_by_membership_id: U(5),
-	...over
-});
+const note = (over: Record<string, unknown> = {}) =>
+	fakeConsignmentNote({
+		id: U(1),
+		order_number_display: 'SO-0412',
+		customer_name: 'Gupta Pharma',
+		status: 'pending',
+		carrier_name: 'VRL Logistics',
+		box_count: 3,
+		weight_grams: 12_500,
+		...over
+	});
 const call = (f: ReturnType<typeof vi.fn>, i = 0) => ({
 	url: new URL(String(f.mock.calls[i]![0]), 'http://x'),
 	init: f.mock.calls[i]![1] as RequestInit | undefined

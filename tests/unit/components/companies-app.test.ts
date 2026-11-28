@@ -88,15 +88,19 @@ import { createFakeHistory, type FakeHistory, type TestPage } from '../helpers/f
 import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
 import { P } from '#lib/features/auth/permissions.ts';
 import CompaniesApp from '#lib/features/operator/tenants/components/CompaniesApp.svelte';
+import { fakeTenant } from '../../support/fake/vitest.ts';
 
-const company = (slug: string, name: string, status: string, legal = `${name} Pvt Ltd`) => ({
-	id: `00000000-0000-4000-8000-${String(slug.length).padStart(12, '0')}`,
-	slug,
-	display_name: name,
-	legal_name: legal,
-	status,
-	created_at: '2026-10-01T09:00:00Z'
-});
+const company = (slug: string, name: string, status: string, legal = `${name} Pvt Ltd`) =>
+	fakeTenant(
+		{
+			id: `00000000-0000-4000-8000-${String(slug.length).padStart(12, '0')}`,
+			slug,
+			display_name: name,
+			legal_name: legal,
+			status: status as never
+		},
+		{ include: [] }
+	);
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

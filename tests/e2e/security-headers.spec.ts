@@ -2,7 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { registerMock, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
-import { crmLead } from './helpers/lead-fixtures';
+import { fakeLead, fakeRole } from '../support/fake/playwright';
 
 /**
  * Security headers + CSP. Any CSP refusal (console message, pageerror, or a
@@ -11,39 +11,14 @@ import { crmLead } from './helpers/lead-fixtures';
  */
 
 const LEAD_ID = '00000000-0000-4000-8000-000000000001';
-// a full purchased lead (the one factory: the shape is Go's `CrmLeadDto`, so the mock's contract check accepts it)
-const LEAD = crmLead({
+// open: the spec logs a call on it
+const LEAD = fakeLead({
 	id: LEAD_ID,
-	source: 'purchased',
-	contact_name: 'Mahesh Pharma',
-	city: 'Mumbai',
-	district: 'Mumbai',
-	state: 'Maharashtra',
-	pincode: '400001',
-	business_type: 'PCD',
-	medicine_system: 'Allopathic',
-	order_value: 'Upto25000',
-	buy_timeline: 'Within15Days',
-	has_drug_licence: true,
-	has_gst: true,
-	gst_verified: true,
-	product_ranges: ['Antibiotics'],
-	dosage_forms: ['Tablet'],
-	assignee_membership_id: '00000000-0000-4000-8000-0000000000bb',
-	created_at: '2026-05-01T10:00:00Z'
+	stage: 'new',
+	assignee_membership_id: '00000000-0000-4000-8000-0000000000bb'
 });
 
-const ROLE = {
-	id: '00000000-0000-4000-8000-000000000108',
-	tenant_id: TEST_TENANT_ID,
-	name: 'Sales Lead',
-	hierarchy_level: 5,
-	permissions: ['crm.leads.view'],
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	created_at: '2026-01-01T00:00:00Z'
-};
+const ROLE = fakeRole({ id: '00000000-0000-4000-8000-000000000108', tenant_id: TEST_TENANT_ID });
 
 const PERMS = [
 	'tenant.admin',
@@ -200,8 +175,10 @@ test.describe('security headers + CSP', () => {
 			}
 		]);
 
-		// signInAsTier already landed on /home; reload to read its headers.
-		const appResponse = await page.goto('/home');
+		// signInAsTier already landed on /home (hydrated): read the headers of the document the app sends for it, and
+		// check the landing itself. (A reload here would cut the landing's own lazy imports short, which Firefox reports
+		// as a page error.)
+		const appResponse = await page.request.get('/home');
 		expect(appResponse!.headers()['content-security-policy']).toContain("script-src 'self'");
 		expect(appResponse!.headers()['x-frame-options']).toBe('DENY');
 		expect(appResponse!.headers()['cache-control']).toBe('private, no-store');

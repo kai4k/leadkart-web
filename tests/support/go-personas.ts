@@ -24,6 +24,8 @@
  */
 import type { Capabilities } from '../../src/lib/features/auth/capabilities.ts';
 import { P } from '../../src/lib/features/auth/permissions.ts';
+import { CapabilitiesDto } from '../../src/lib/api/generated/openapi-zod.ts';
+import { fake } from './fake/index.ts';
 import {
 	PERMISSION_CATALOGUE,
 	PLATFORM_MANAGED_ROLE
@@ -296,34 +298,30 @@ export type SeededRoleName = keyof typeof SPECS;
 
 // ── Capabilities (the GET /v1/auth/me/capabilities body) ───────────────────────────────────────────
 
-/** A Capabilities body with the given effective list as is: for tests that need a specific set. */
+/**
+ * A Capabilities body with the given effective list as is: for tests that need a specific set. What Go requires
+ * beyond the pinned grants (the ids, the password rules) is generated from the contract, the same record every call.
+ */
 export function caps(
 	effective: readonly string[],
 	overrides: Partial<Capabilities> = {}
 ): Capabilities {
-	return {
-		person_id: 'per-1',
-		membership_id: 'mid-1',
-		tenant_id: 'tid-1',
-		tenant_slug: 'acme',
-		is_platform: false,
-		is_super_user: false,
-		permissions: [],
-		effective_permissions: [...effective],
-		roles: [],
-		rank: 99,
-		tier: 'user',
-		must_change_password: false,
-		password_policy: {
-			min_length: 8,
-			max_length: 1024,
-			requires_uppercase: true,
-			requires_lowercase: true,
-			requires_digit: true,
-			requires_symbol: true
+	return fake(
+		CapabilitiesDto,
+		{
+			tenant_slug: 'acme',
+			is_platform: false,
+			is_super_user: false,
+			permissions: [],
+			effective_permissions: [...effective],
+			roles: [],
+			rank: 99,
+			tier: 'user',
+			must_change_password: false,
+			...overrides
 		},
-		...overrides
-	};
+		{ seed: 'persona-capabilities' }
+	);
 }
 
 /** What the JWT holds for a caller with these roles, extra grants and flags. */
@@ -359,7 +357,11 @@ export function persona(input: PersonaInput = {}): Capabilities {
 			is_platform: input.isPlatform ?? false,
 			is_super_user: input.isSuperUser ?? false,
 			tenant_slug: input.isPlatform ? 'platform' : 'acme',
-			roles: roles.map((name, i) => ({ id: `role-${i}`, name, is_super_admin: false })),
+			roles: roles.map((name, i) => ({
+				id: `00000000-0000-4000-8000-00000000010${i}`,
+				name,
+				is_super_admin: false
+			})),
 			rank,
 			tier: tierOfRank(rank)
 		}

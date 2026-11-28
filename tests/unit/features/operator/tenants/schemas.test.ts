@@ -5,6 +5,8 @@
  * reason minimum, and `.strict()` behaviour on all three request schemas.
  */
 import { describe, expect, it } from 'vitest';
+import { fake, fakeTenant } from '../../../../support/fake/vitest.ts';
+import { RegisterTenantResponse } from '../../../../../src/lib/api/generated/openapi-zod.ts';
 import {
 	registerTenantRequestSchema,
 	registerTenantResponseSchema,
@@ -136,11 +138,7 @@ describe('suspendTenantRequestSchema', () => {
 
 describe('registerTenantResponseSchema', () => {
 	it('parses a valid 201 response', () => {
-		const result = registerTenantResponseSchema.safeParse({
-			tenant_id: '00000000-0000-4000-8000-000000000003',
-			person_id: '00000000-0000-4000-8000-000000000001',
-			membership_id: '00000000-0000-4000-8000-000000000002'
-		});
+		const result = registerTenantResponseSchema.safeParse(fake(RegisterTenantResponse));
 		expect(result.success).toBe(true);
 	});
 
@@ -160,26 +158,7 @@ describe('registerTenantResponseSchema', () => {
 
 describe('tenantDtoSchema re-export', () => {
 	it('is the same schema as the tenant feature tenantSchema (parses a valid DTO)', () => {
-		const result = tenantDtoSchema.safeParse({
-			id: '00000000-0000-4000-8000-000000000003',
-			version: 1,
-			slug: 'acme',
-			legal_name: 'Acme Ltd',
-			display_name: 'Acme',
-			admin_email: 'a@acme.test',
-			status: 'active',
-			created_at: '2026-01-01T00:00:00Z',
-			admin_address: {},
-			password_policy: {
-				min_length: 8,
-				require_uppercase: false,
-				require_lowercase: false,
-				require_digit: false,
-				require_symbol: false,
-				max_failed_attempts: 5,
-				lockout_minutes: 15
-			}
-		});
+		const result = tenantDtoSchema.safeParse(fakeTenant());
 		expect(result.success).toBe(true);
 	});
 });
@@ -188,26 +167,7 @@ describe('tenantDtoSchema re-export', () => {
 // listAllTenantsResponseSchema
 // ---------------------------------------------------------------------------
 
-const VALID_TENANT_DTO = {
-	id: '00000000-0000-4000-8000-000000000003',
-	version: 1,
-	slug: 'acme',
-	legal_name: 'Acme Ltd',
-	display_name: 'Acme',
-	admin_email: 'a@acme.test',
-	status: 'active',
-	created_at: '2026-01-01T00:00:00Z',
-	admin_address: {},
-	password_policy: {
-		min_length: 8,
-		require_uppercase: false,
-		require_lowercase: false,
-		require_digit: false,
-		require_symbol: false,
-		max_failed_attempts: 5,
-		lockout_minutes: 15
-	}
-};
+const VALID_TENANT_DTO = () => fakeTenant();
 
 describe('listAllTenantsResponseSchema', () => {
 	it('parses a response with an empty tenants array', () => {
@@ -218,7 +178,7 @@ describe('listAllTenantsResponseSchema', () => {
 
 	it('parses a page with one valid tenant DTO, its cursor and the first page status counts', () => {
 		const page = {
-			tenants: [VALID_TENANT_DTO],
+			tenants: [VALID_TENANT_DTO()],
 			has_more: true,
 			next_cursor: 'c2',
 			status_counts: { active: 1, suspended: 0, pending: 0 }

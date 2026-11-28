@@ -10,18 +10,20 @@ vi.mock('$app/state', () => ({
 }));
 
 const T1 = '00000000-0000-4000-8000-0000000000c1';
-const row = (id: string, kind: 'read' | 'write', reason: string, status = 200) => ({
-	id,
-	kind,
-	operator_person_id: '00000000-0000-4000-8000-0000000000b1',
-	tenant_id: T1,
-	method: kind === 'read' ? 'GET' : 'POST',
-	route: kind === 'read' ? 'GET /api/v1/users/{userId}' : 'POST /api/v1/users',
-	status,
-	reason,
-	occurred_at: '2026-11-26T09:00:00Z',
-	duration_ms: 5
-});
+// short ids ('a1') are what the assertions read: not held to Go's UUIDs
+const row = (id: string, kind: 'read' | 'write', reason: string, status = 200) =>
+	fakePlatformAccess(
+		{
+			id,
+			kind,
+			tenant_id: T1,
+			method: kind === 'read' ? 'GET' : 'POST',
+			route: kind === 'read' ? 'GET /api/v1/users/{userId}' : 'POST /api/v1/users',
+			status,
+			reason
+		},
+		{ lenient: true }
+	);
 
 const h = vi.hoisted(() => ({
 	items: [] as unknown[],
@@ -59,6 +61,7 @@ vi.mock('#lib/features/operator/tenants/index.ts', () => ({
 }));
 
 import PlatformAccessList from '#lib/features/operator/audit/components/PlatformAccessList.svelte';
+import { fakePlatformAccess } from '../../support/fake/vitest.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

@@ -5,6 +5,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { P } from '#lib/features/auth/permissions.ts';
 import { caps } from '../../support/go-personas.ts';
+import { fakeTenant, type Overrides } from '../../support/fake/vitest.ts';
+import type { TenantDto } from '../../../src/lib/api/generated/openapi-zod.ts';
 
 const goFetch = vi.hoisted(() => vi.fn());
 const loadCapabilities = vi.hoisted(() => vi.fn());
@@ -248,7 +250,7 @@ describe('saveTenantSection answers', () => {
 // input-audit-identity C5 / input-audit-shared I3: `Number()` read `1e1` as 10 and `0x10` as 16, and
 // anything unreadable as 0, so a value the screen calls invalid was saved as another number.
 describe('a number field is digits only, or nothing is saved', () => {
-	const POLICY = {
+	const FORM_POLICY = {
 		min_length: '12',
 		require_uppercase: 'on',
 		max_failed_attempts: '5',
@@ -262,7 +264,7 @@ describe('a number field is digits only, or nothing is saved', () => {
 	it.each(['1e1', '0x10', 'abc', '', ' 12', '12.0', '+12', '-12', '1,2', '१२'])(
 		'min_length %j is a validation failure on that field and Go is not called',
 		async (typed) => {
-			const r = (await run(security, { ...POLICY, min_length: typed })) as {
+			const r = (await run(security, { ...FORM_POLICY, min_length: typed })) as {
 				status: number;
 				data: { fieldMessages: Record<string, string> };
 			};
@@ -280,7 +282,7 @@ describe('a number field is digits only, or nothing is saved', () => {
 	])(
 		'the round-tripped %s %j is refused as well, never read as another number',
 		async (field, typed) => {
-			const r = (await run(security, { ...POLICY, [field]: typed })) as {
+			const r = (await run(security, { ...FORM_POLICY, [field]: typed })) as {
 				status: number;
 				data: { fieldMessages: Record<string, string> };
 			};
@@ -291,7 +293,7 @@ describe('a number field is digits only, or nothing is saved', () => {
 	);
 
 	it('digits are sent as the number they spell', async () => {
-		await run(security, POLICY);
+		await run(security, FORM_POLICY);
 		expect(goFetch).toHaveBeenCalledTimes(1);
 		const sent = JSON.parse(String((goFetch.mock.calls[0][2] as { body: string }).body)) as {
 			password_policy: Record<string, unknown>;
@@ -308,26 +310,14 @@ describe('a number field is digits only, or nothing is saved', () => {
 // stale form: the action re-reads the company, keeps only the fields the person changed, and says what moved.
 describe('a save that met another admin’s save (409 tenant_version_conflict)', () => {
 	const LOADED = { legal_name: 'Acme Pharma', display_name: 'Acme' };
-	const tenantDto = (over: Record<string, unknown> = {}) => ({
-		id: '6f1d0a52-6a56-4c43-9b56-1b8a54f1c3aa',
-		version: 4,
-		slug: 'acme',
-		legal_name: 'Acme Pharma Pvt Ltd',
-		display_name: 'Acme',
-		status: 'active',
-		created_at: '2026-01-15T10:30:00Z',
-		admin_address: {},
-		password_policy: {
-			min_length: 8,
-			require_uppercase: true,
-			require_lowercase: true,
-			require_digit: true,
-			require_symbol: true,
-			max_failed_attempts: 5,
-			lockout_minutes: 15
-		},
-		...over
-	});
+	const tenantDto = (over: Overrides<typeof TenantDto> = {}) =>
+		fakeTenant({
+			id: '6f1d0a52-6a56-4c43-9b56-1b8a54f1c3aa',
+			version: 4,
+			legal_name: 'Acme Pharma Pvt Ltd',
+			display_name: 'Acme',
+			...over
+		});
 	const json = (body: unknown, status: number) =>
 		new Response(JSON.stringify(body), {
 			status,
@@ -430,25 +420,7 @@ describe('what a form loads is the shape its action sends (the 409 rebase compar
 		async (section) => {
 			const { TENANT_SECTIONS } = await import('#lib/features/tenant/server.ts');
 			const { tenantSectionValues } = await import('#lib/features/tenant/view-models.ts');
-			const tenant = {
-				id: 'x',
-				version: 1,
-				slug: 'acme',
-				legal_name: 'Acme',
-				display_name: 'A',
-				status: 'active',
-				created_at: '2026-01-01T00:00:00Z',
-				admin_address: { city: 'Pune' },
-				password_policy: {
-					min_length: 8,
-					require_uppercase: true,
-					require_lowercase: true,
-					require_digit: true,
-					require_symbol: true,
-					max_failed_attempts: 5,
-					lockout_minutes: 15
-				}
-			} as never;
+			const tenant = fakeTenant({ admin_address: { city: 'Pune' } }) as never;
 			const loaded = tenantSectionValues(section, tenant);
 			const full = TENANT_SECTIONS[section].full as (b: unknown) => unknown;
 			expect(full(loaded)).toEqual(loaded);

@@ -3,6 +3,9 @@
  * names read, and their reporting-line history. ONE place for every spec that opens a member, so the next read the
  * pane adds is registered here once.
  */
+import { fake } from '../../support/fake/playwright';
+import { TasksHandoverSummaryResponse } from '../../../src/lib/api/generated/openapi-zod';
+
 export interface NamedMember {
 	membership_id: string;
 	display_name: string;
@@ -22,11 +25,15 @@ export function noTasksToHandOver(membershipId: string) {
 			method: 'GET' as const,
 			path: '/api/v1/tasks/work-items/handover-summary',
 			status: 200,
-			body: {
-				assignee_membership_id: membershipId,
-				open: 0,
-				open_by_state: { pending: 0, in_progress: 0, overdue: 0 }
-			}
+			body: fake(
+				TasksHandoverSummaryResponse,
+				{
+					assignee_membership_id: membershipId,
+					open: 0,
+					open_by_state: { pending: 0, in_progress: 0, overdue: 0 }
+				},
+				{ seed: `tasks-handover:${membershipId}` }
+			)
 		}
 	];
 }

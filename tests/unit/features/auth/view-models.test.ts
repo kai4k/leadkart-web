@@ -1,21 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { displayName, userStatus } from '#lib/features/auth/view-models.ts';
 import type { UserDto } from '#lib/features/auth/types.ts';
+import { fakeMember } from '../../../support/fake/vitest.ts';
 
-const baseUser: UserDto = {
-	membership_id: 'mem_1',
-	person_id: 'per_1',
-	tenant_id: 'ten_1',
-	email: 'ada@example.com',
-	first_name: 'Ada',
-	last_name: 'Lovelace',
-	status: 'active',
-	designation: 'Engineer',
-	department: 'Platform',
-	status_message: '',
-	joined_at: '2026-01-01T00:00:00Z',
-	role_ids: []
-};
+const baseUser: UserDto = fakeMember(
+	{
+		membership_id: 'mem_1',
+		email: 'ada@example.com',
+		first_name: 'Ada',
+		last_name: 'Lovelace',
+		status: 'active',
+		designation: 'Engineer',
+		department: 'Platform',
+		status_message: '',
+		role_ids: []
+	},
+	{ include: [], lenient: true }
+) as UserDto;
 
 describe('displayName', () => {
 	it('returns "First Last" when both present', () => {

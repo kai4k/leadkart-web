@@ -78,21 +78,24 @@ import { createFakeHistory, type FakeHistory, type TestPage } from '../helpers/f
 import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import TeamApp from '#lib/features/users/components/TeamApp.svelte';
+import { fakeMember } from '../../support/fake/vitest.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const member = (n: number, over: Record<string, unknown> = {}) => ({
-	membership_id: U(n),
-	person_id: U(100 + n),
-	tenant_id: U(900),
-	email: `member${n}@sunrisepharma.in`,
-	first_name: ['Meera', 'Ravi', 'Kiran', 'Anjali'][n % 4],
-	last_name: ['Iyer', 'Sharma', 'Rao', 'Gupta'][n % 4],
-	status: 'active',
-	designation: 'Medical Rep',
-	department: 'Sales',
-	role_ids: ['11111111-1111-4111-8111-111111111111'],
-	...over
-});
+const member = (n: number, over: Record<string, unknown> = {}) =>
+	fakeMember(
+		{
+			membership_id: U(n),
+			email: `member${n}@sunrisepharma.in`,
+			first_name: ['Meera', 'Ravi', 'Kiran', 'Anjali'][n % 4],
+			last_name: ['Iyer', 'Sharma', 'Rao', 'Gupta'][n % 4],
+			status: 'active',
+			designation: 'Medical Rep',
+			department: 'Sales',
+			role_ids: ['11111111-1111-4111-8111-111111111111'],
+			...over
+		},
+		{ include: [] }
+	);
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

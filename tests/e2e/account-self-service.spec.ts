@@ -223,7 +223,7 @@ test.describe('Account sessions', () => {
 	test('sessions list renders the current device', async ({ page }) => {
 		await signInForAccount(page);
 		await page.goto('/settings/account/sessions');
-		// The session list shows device labels — fakeSessionDto label is 'Test Browser'
+		// The session list shows device labels — the signed-in session is 'Test Browser' (the sign-in's own)
 		await expect(page.getByText(/test browser/i)).toBeVisible();
 	});
 
@@ -237,7 +237,7 @@ test.describe('Account sessions', () => {
 			status: 200,
 			body: {
 				sessions: [
-					fakeSessionDto(),
+					fakeSessionDto({ device_label: 'Test Browser', is_current: true }),
 					fakeSessionDto({
 						family_id: '00000000-0000-4000-8000-000000000f02',
 						device_label: 'Office Laptop',

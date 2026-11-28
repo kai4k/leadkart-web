@@ -13,6 +13,7 @@ import {
 	canLiftSuspension
 } from '#lib/features/operator/people/view-models.ts';
 import type { PersonDto } from '#lib/features/operator/people/types.ts';
+import { fakePerson } from '../../../../support/fake/vitest.ts';
 
 const lifecycleBadge = (p: PersonDto) => personLifecycle(personLifecycleKey(p));
 
@@ -21,17 +22,19 @@ const lifecycleBadge = (p: PersonDto) => personLifecycle(personLifecycleKey(p));
 // ---------------------------------------------------------------------------
 
 function makePerson(overrides: Partial<PersonDto> = {}): PersonDto {
-	return {
-		id: 'pid-001',
-		email: 'raj@acme.test',
-		first_name: 'Raj',
-		last_name: 'Verma',
-		is_active: true,
-		is_globally_suspended: false,
-		global_suspension_reason: '',
-		created_at: '2026-01-01T00:00:00Z',
-		...overrides
-	};
+	// the short id ('pid-001') is what the assertions read: not held to Go's UUIDs
+	return fakePerson(
+		{
+			id: 'pid-001',
+			email: 'raj@acme.test',
+			first_name: 'Raj',
+			last_name: 'Verma',
+			is_active: true,
+			is_globally_suspended: false,
+			...overrides
+		},
+		{ lenient: true }
+	) as PersonDto;
 }
 
 // ---------------------------------------------------------------------------

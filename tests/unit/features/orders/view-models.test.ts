@@ -25,36 +25,35 @@ import {
 	recordTitle
 } from '#lib/features/orders/view-models.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
+import {
+	fakeOrder,
+	fakeOrderLine,
+	fakePayment,
+	fakeQuotation
+} from '../../../support/fake/vitest.ts';
 import { ORDER_FILTER_FIELDS } from '#lib/features/orders/filter-fields.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-const line = (over = {}) => ({
-	product_id: U(50),
-	sku: 'AMX-500',
-	description: 'Amoxicillin 500 mg capsule',
-	quantity: 10,
-	unit_sale_paise: 12_500,
-	gst_rate_bps: 1200,
-	...over
-});
+// 10 packs at ₹125 and 12% GST: ₹1,400 in all (the order's money is generated from its lines)
+const line = (over = {}) =>
+	fakeOrderLine({
+		product_id: U(50),
+		quantity: 10,
+		unit_sale_paise: 12_500,
+		gst_rate_bps: 1200,
+		...over
+	});
 
 function order(over: Partial<OrderDto> = {}): OrderDto {
-	return {
+	return fakeOrder({
 		id: U(1),
-		tenant_id: U(2),
 		number_display: 'SO-0412',
-		approved_quotation_id: U(3),
-		customer_lead_id: U(4),
 		customer_name: 'Gupta Pharma, Indore',
 		state: 'quotation_approved',
 		items: [line()],
-		subtotal_paise: 125_000,
-		tax_paise: 15_000,
-		grand_total_paise: 140_000,
-		created_at: '2026-11-24T10:00:00Z',
 		...over
-	};
+	} as never);
 }
 
 describe('order state label from the wire string (Home)', () => {
@@ -152,14 +151,8 @@ describe('what an order can do next (ADR 0074 writes, Go decides the rest)', () 
 });
 
 describe('payments', () => {
-	const pay = (kind: Payment['kind'], amount: number): Payment => ({
-		id: U(9),
-		order_id: U(1),
-		kind,
-		method: 'upi',
-		amount_paise: amount,
-		received_at: '2026-11-25T10:00:00Z'
-	});
+	const pay = (kind: Payment['kind'], amount: number): Payment =>
+		fakePayment({ id: U(9), order_id: U(1), kind, method: 'upi', amount_paise: amount });
 
 	it('counts receipts in and refunds out', () => {
 		expect(paidTotal([pay('token', 50_000), pay('full', 90_000), pay('refund', 10_000)])).toBe(
@@ -306,21 +299,16 @@ describe('list rows', () => {
 	});
 
 	it('shows a quotation with its revision and total', () => {
-		const q: QuotationDto = {
+		const q: QuotationDto = fakeQuotation({
 			id: U(7),
-			tenant_id: U(2),
 			number_display: 'QT-0935',
-			customer_lead_id: U(4),
 			customer_name: 'Gupta Pharma, Indore',
 			state: 'draft',
 			revision_number: 2,
 			items: [line()],
-			// Go's own totals; the row never adds the lines up again
-			subtotal_paise: 125_000,
-			tax_paise: 15_000,
-			grand_total_paise: 140_000,
-			created_at: '2026-11-24T10:00:00Z'
-		};
+			// Go's own total; the row never adds the lines up again
+			grand_total_paise: 140_000
+		});
 		expect(quotationRow(q)).toMatchObject({
 			stateLabel: 'Draft',
 			title: 'Gupta Pharma, Indore',

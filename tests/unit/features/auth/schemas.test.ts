@@ -5,6 +5,8 @@
  * which has no e2e coverage today.
  */
 import { describe, expect, it } from 'vitest';
+import { fake, fakeMember } from '../../../support/fake/vitest.ts';
+import { CapabilitiesDto, SessionDto } from '../../../../src/lib/api/generated/openapi-zod.ts';
 import {
 	capabilitiesSchema,
 	changePasswordSchema,
@@ -18,55 +20,20 @@ const UUID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0
 
 describe('userDtoSchema', () => {
 	it('parses a well-formed UserDto', () => {
-		const raw = {
-			membership_id: UUID(1),
-			person_id: UUID(2),
-			tenant_id: UUID(3),
-			email: 'a@b.com',
-			first_name: 'Ada',
-			last_name: 'Lovelace',
-			status: 'active',
-			designation: 'Engineer',
-			department: 'Platform',
-			status_message: '',
-			joined_at: '2026-01-01T00:00:00Z',
-			role_ids: [UUID(5)]
-		};
+		const raw = fakeMember({ email: 'a@b.com', role_ids: [UUID(5)] });
 		const parsed = userDtoSchema.parse(raw);
 		expect(parsed.email).toBe('a@b.com');
 		expect(parsed.role_ids).toEqual([UUID(5)]);
 	});
 
 	it('rejects status outside enum', () => {
-		expect(() =>
-			userDtoSchema.parse({
-				membership_id: UUID(1),
-				person_id: UUID(2),
-				tenant_id: UUID(3),
-				email: 'a@b.com',
-				first_name: 'A',
-				last_name: 'B',
-				status: 'banned',
-				designation: '',
-				department: '',
-				status_message: '',
-				joined_at: '2026-01-01T00:00:00Z',
-				role_ids: []
-			})
-		).toThrow();
+		expect(() => userDtoSchema.parse({ ...fakeMember(), status: 'banned' })).toThrow();
 	});
 });
 
 describe('sessionDtoSchema', () => {
 	it('parses a SessionDto', () => {
-		const raw = {
-			family_id: UUID(4),
-			tenant_id: UUID(3),
-			device_label: 'Chrome on macOS',
-			created_at: '2026-05-10T12:00:00Z',
-			last_used_at: '2026-05-18T09:00:00Z',
-			is_current: true
-		};
+		const raw = fake(SessionDto, { family_id: UUID(4), is_current: true });
 		expect(sessionDtoSchema.parse(raw).family_id).toBe(UUID(4));
 		expect(sessionDtoSchema.parse(raw).is_current).toBe(true);
 	});
@@ -118,37 +85,16 @@ describe('changePasswordSchema', () => {
 });
 
 describe('capabilitiesSchema (generated CapabilitiesDto)', () => {
-	const base = {
-		person_id: UUID(1),
-		membership_id: UUID(2),
-		tenant_id: UUID(3),
-		tenant_slug: 'acme',
-		is_platform: false,
-		is_super_user: false,
-		permissions: [],
-		effective_permissions: [],
-		roles: [],
-		rank: 99,
-		tier: 'user',
-		must_change_password: false,
-		password_policy: {
-			min_length: 8,
-			max_length: 1024,
-			requires_uppercase: true,
-			requires_lowercase: true,
-			requires_digit: true,
-			requires_symbol: true
-		}
-	};
+	const base = () => fake(CapabilitiesDto);
 
 	it('parses a body without email / first_name / last_name (omitzero in Go)', () => {
-		expect(capabilitiesSchema.safeParse(base).success).toBe(true);
+		expect(capabilitiesSchema.safeParse(base()).success).toBe(true);
 	});
 
 	it('still parses when the names are present', () => {
 		expect(
 			capabilitiesSchema.safeParse({
-				...base,
+				...base(),
 				email: 'a@b.com',
 				first_name: 'Ada',
 				last_name: 'Lovelace'
@@ -158,19 +104,17 @@ describe('capabilitiesSchema (generated CapabilitiesDto)', () => {
 });
 
 describe('userDtoSchema (generated UserDto)', () => {
-	const base = {
-		membership_id: UUID(1),
-		person_id: UUID(2),
-		tenant_id: UUID(3),
-		email: 'a@b.com',
-		first_name: 'Ada',
-		last_name: 'Lovelace',
-		status: 'active',
-		role_ids: []
-	};
+	// Go omits joined_at and the profile strings when empty (omitzero): a generated member without them
+	const base = () =>
+		fakeMember({
+			joined_at: undefined,
+			designation: undefined,
+			department: undefined,
+			status_message: undefined
+		});
 
 	it('accepts a body without joined_at and defaults the profile strings', () => {
-		const r = userDtoSchema.safeParse(base);
+		const r = userDtoSchema.safeParse(base());
 		expect(r.success).toBe(true);
 		if (r.success) {
 			expect(r.data.designation).toBe('');
@@ -180,6 +124,6 @@ describe('userDtoSchema (generated UserDto)', () => {
 	});
 
 	it("rejects status 'pending' (Go sends active | inactive)", () => {
-		expect(userDtoSchema.safeParse({ ...base, status: 'pending' }).success).toBe(false);
+		expect(userDtoSchema.safeParse({ ...base(), status: 'pending' }).success).toBe(false);
 	});
 });

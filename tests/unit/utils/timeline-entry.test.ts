@@ -1,17 +1,24 @@
 /** One mapper turns Go's three assignment trails (lead, lead reminder, task) into timeline entries. */
 import { describe, expect, it } from 'vitest';
 import { assignmentEntry } from '#lib/utils/timeline-entry.ts';
+import { fake } from '../../support/fake/vitest.ts';
+import { LeadAssignmentDto } from '../../../src/lib/api/generated/openapi-zod.ts';
 
 const names: Record<string, string> = { a: 'Asha', b: 'Bala', c: 'Chitra (left)' };
 const nameOf = (id: string) => names[id] ?? 'Unknown member';
-const row = {
-	id: 'r1',
-	previous_assignee_membership_id: 'a',
-	assignee_membership_id: 'b',
-	assigned_by_membership_id: 'c',
-	reason: 'Asha left',
-	assigned_at: '2026-11-20T10:00:00Z'
-};
+// the short ids ('a', 'b', 'c') are what the names table keys: not held to Go's UUIDs
+const row = fake(
+	LeadAssignmentDto,
+	{
+		id: 'r1',
+		previous_assignee_membership_id: 'a',
+		assignee_membership_id: 'b',
+		assigned_by_membership_id: 'c',
+		reason: 'Asha left',
+		assigned_at: '2026-11-20T10:00:00Z'
+	},
+	{ lenient: true }
+);
 
 describe('assignmentEntry', () => {
 	it('names the move, the reason and who did it', () => {

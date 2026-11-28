@@ -4,6 +4,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
+	fakeMemberHit,
 	fakeLead,
 	fakePage,
 	fakeReminder,
@@ -238,7 +239,7 @@ const search = {
 	method: 'GET' as const,
 	path: '/api/v1/users/search',
 	status: 200,
-	body: { members: [{ membership_id: OTHER, display_name: 'Asha Rao' }] }
+	body: { members: [fakeMemberHit({ membership_id: OTHER, display_name: 'Asha Rao' })] }
 };
 /** Picks a member in a member typeahead (the Combobox: open it, type in its filter, choose the option). */
 async function pickMember(page: Page, label: string, name: string) {

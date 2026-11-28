@@ -5,6 +5,8 @@ const readGoJson = vi.hoisted(() => vi.fn());
 vi.mock('#lib/server/go.ts', () => ({ goFetch, readGoJson }));
 
 import { loadCapabilities } from '#lib/server/capabilities.ts';
+import { fake } from '../../support/fake/vitest.ts';
+import { CapabilitiesDto } from '../../../src/lib/api/generated/openapi-zod.ts';
 
 describe('loadCapabilities failures', () => {
 	it('answers 504 when Go times out (first byte or body)', async () => {
@@ -86,28 +88,7 @@ describe('loadCapabilities contract mismatch', () => {
 describe('loadCapabilities success', () => {
 	it('returns caps (not null) when Go omits email / first_name / last_name', async () => {
 		goFetch.mockResolvedValueOnce({ ok: true });
-		readGoJson.mockResolvedValueOnce({
-			person_id: '00000000-0000-4000-8000-000000000001',
-			membership_id: '00000000-0000-4000-8000-000000000002',
-			tenant_id: '00000000-0000-4000-8000-000000000003',
-			tenant_slug: 'acme',
-			is_platform: false,
-			is_super_user: false,
-			permissions: [],
-			effective_permissions: [],
-			roles: [],
-			rank: 99,
-			tier: 'user',
-			must_change_password: false,
-			password_policy: {
-				min_length: 8,
-				max_length: 1024,
-				requires_uppercase: true,
-				requires_lowercase: true,
-				requires_digit: true,
-				requires_symbol: true
-			}
-		});
+		readGoJson.mockResolvedValueOnce(fake(CapabilitiesDto));
 		const caps = await loadCapabilities({} as never);
 		expect(caps).not.toBeNull();
 		expect(caps?.email).toBeUndefined();

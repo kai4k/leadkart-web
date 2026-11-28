@@ -66,33 +66,28 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 }));
 
 import OrderDetail from '#lib/features/orders/components/OrderDetail.svelte';
+import {
+	fakeCreditNote,
+	fakeInvoice,
+	fakeOrder,
+	fakeOrderLine,
+	fakePayment
+} from '../../../support/fake/vitest.ts';
+type OrderState = ReturnType<typeof fakeOrder>['state'];
 import { P } from '#lib/features/auth/permissions.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const order = (state: string) => ({
-	id: U(10),
-	tenant_id: U(2),
-	number_display: 'SO-0412',
-	approved_quotation_id: U(3),
-	customer_lead_id: U(4),
-	customer_name: 'Gupta Pharma',
-	state,
-	items: [
-		{ product_id: U(50), sku: 'AMX-500', quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1200 }
-	],
-	subtotal_paise: 125_000,
-	tax_paise: 15_000,
-	grand_total_paise: 140_000,
-	created_at: '2026-11-24T10:00:00Z'
-});
-const payment = (amount: number) => ({
-	id: U(20),
-	order_id: U(10),
-	kind: 'token',
-	method: 'card_offline',
-	amount_paise: amount,
-	received_at: '2026-11-25T10:00:00Z'
-});
+// 10 packs at ₹125 and 12% GST: ₹1,400 in all (the bill's money is generated from its lines)
+const order = (state: OrderState) =>
+	fakeOrder({
+		id: U(10),
+		number_display: 'SO-0412',
+		customer_name: 'Gupta Pharma',
+		state,
+		items: [fakeOrderLine({ quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1200 })]
+	});
+const payment = (amount: number) =>
+	fakePayment({ order_id: U(10), kind: 'token', method: 'card_offline', amount_paise: amount });
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -100,16 +95,7 @@ beforeEach(() => {
 	held.set = new Set([P.ordersOrdersRead, P.ordersPaymentsRead, P.ordersInvoicesRead]);
 	q.order = ready(order('delivered'));
 	q.payments = ready([payment(50_000)]);
-	q.invoice = ready({
-		id: U(30),
-		order_id: U(10),
-		number_display: 'INV-2041',
-		items: [],
-		subtotal_paise: 125_000,
-		tax_paise: 15_000,
-		grand_total_paise: 140_000,
-		issued_at: '2026-11-25T10:00:00Z'
-	});
+	q.invoice = ready(fakeInvoice({ id: U(30), order_id: U(10), items: [] }));
 	q.creditNotes = ready([]);
 	q.paymentsEnabled = [];
 	target = document.body.appendChild(document.createElement('div'));
@@ -162,15 +148,7 @@ describe('payments', () => {
 describe('what is due', () => {
 	it('takes the credit notes off, as Go counts receivables', () => {
 		q.creditNotes = ready([
-			{
-				id: U(40),
-				order_id: U(10),
-				invoice_id: U(30),
-				number_display: 'CN-0001',
-				reason: 'Return',
-				amount_paise: 20_000,
-				issued_at: '2026-11-26T10:00:00Z'
-			}
+			fakeCreditNote({ order_id: U(10), invoice_id: U(30), amount_paise: 20_000 })
 		]);
 		render();
 		expect(target.querySelector('[data-testid="order-paid"]')?.textContent).toMatch(

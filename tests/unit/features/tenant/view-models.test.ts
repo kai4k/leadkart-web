@@ -16,26 +16,19 @@ import {
 	tenantStatus
 } from '#lib/features/tenant/view-models.ts';
 import type { Tenant } from '#lib/features/tenant/types.ts';
+import { fakeTenant } from '../../../support/fake/vitest.ts';
 
-const BASE_TENANT: Tenant = {
-	id: 'tid-1',
-	version: 0,
-	slug: 'acme',
-	legal_name: 'Acme Pharma Pvt Ltd',
-	display_name: 'Acme',
-	status: 'active',
-	created_at: '2026-01-15T10:30:00Z',
-	admin_address: {},
-	password_policy: {
-		min_length: 12,
-		require_uppercase: true,
-		require_lowercase: true,
-		require_digit: true,
-		require_symbol: false,
-		max_failed_attempts: 5,
-		lockout_minutes: 15
-	}
-};
+// the short id ('tid-1') is what the assertions read: not held to Go's UUIDs
+const BASE_TENANT: Tenant = fakeTenant(
+	{
+		id: 'tid-1',
+		slug: 'acme',
+		legal_name: 'Acme Pharma Pvt Ltd',
+		display_name: 'Acme',
+		status: 'active'
+	},
+	{ lenient: true, include: [] }
+);
 
 describe("isPlatformTenant (no impersonation / lifecycle actions on LeadKart's own tenant)", () => {
 	it('is true only for the slug `platform`', () => {

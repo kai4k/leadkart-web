@@ -26,20 +26,18 @@ vi.mock('#lib/server/scope.ts', async (importOriginal) => ({
 }));
 
 import { POST } from '../../../src/routes/api/operator/scope/+server.ts';
+import { caps } from '../../support/go-personas.ts';
 
 const TENANT = { id: '00000000-0000-4000-8000-000000000001', slug: 'acme', display_name: 'Acme' };
-const PLATFORM = {
+// the operator's own company is not the one being opened ('acme'): a reason is asked for any other
+const PLATFORM = caps(['platform.tenants.view'], {
 	is_platform: true,
-	is_super_user: false,
 	permissions: [],
-	effective_permissions: ['platform.tenants.view']
-};
-const TENANT_ADMIN = {
-	is_platform: false,
-	is_super_user: false,
-	permissions: ['tenant.admin'],
-	effective_permissions: ['tenant.admin', 'identity.users.view']
-};
+	tenant_slug: 'platform'
+});
+const TENANT_ADMIN = caps(['tenant.admin', 'identity.users.view'], {
+	permissions: ['tenant.admin']
+});
 
 const REASON = 'Customer support request: ticket 4412';
 

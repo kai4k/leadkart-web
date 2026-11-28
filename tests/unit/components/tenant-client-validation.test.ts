@@ -33,20 +33,24 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 import TenantContactForm from '#lib/features/tenant/components/TenantContactForm.svelte';
 import TenantStatutoryForm from '#lib/features/tenant/components/TenantStatutoryForm.svelte';
 import type { Tenant } from '#lib/features/tenant/types.ts';
+import { fakeTenant } from '../../support/fake/vitest.ts';
 
-const tenant = {
-	id: '00000000-0000-4000-8000-000000000001',
-	slug: 'acme',
-	legal_name: 'Acme',
-	display_name: 'Acme',
-	status: 'active',
-	created_at: '2026-01-01T00:00:00Z',
-	gst_number: '',
-	pan_number: '',
-	drug_licence_number: '',
-	admin_phone: '',
-	admin_address: { street: '', city: '', district: '', state: '', state_code: '', pincode: '' }
-} as unknown as Tenant;
+// a company that has filled in nothing yet: blank statutory numbers, phone and address
+const tenant = fakeTenant(
+	{
+		id: '00000000-0000-4000-8000-000000000001',
+		slug: 'acme',
+		legal_name: 'Acme',
+		display_name: 'Acme',
+		status: 'active',
+		gst_number: '',
+		pan_number: '',
+		drug_licence_number: '',
+		admin_phone: '',
+		admin_address: { street: '', city: '', district: '', state: '', state_code: '', pincode: '' }
+	},
+	{ lenient: true }
+) as Tenant;
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

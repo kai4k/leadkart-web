@@ -45,18 +45,13 @@ import { comboboxTrigger, pickComboboxOption, searchCombobox } from '../helpers/
 import { createQueryClient } from '#lib/api/query-client.ts';
 import ManagerSelectorDrawer from '#lib/features/users/components/ManagerSelectorDrawer.svelte';
 import type { UserDto } from '#lib/features/users/types.ts';
+import { fakeMember } from '../../support/fake/vitest.ts';
 
 const member = (id: string, name: string, over: Partial<UserDto> = {}): UserDto =>
-	({
-		membership_id: id,
-		first_name: name,
-		last_name: 'Test',
-		email: `${id}@x.test`,
-		status: 'active',
-		role_ids: [],
-		reports_to: null,
-		...over
-	}) as unknown as UserDto;
+	fakeMember(
+		{ membership_id: id, first_name: name, last_name: 'Test', status: 'active', ...over } as never,
+		{ include: [], lenient: true }
+	) as UserDto;
 
 const SENIOR = { id: 'role-senior', hierarchy_level: 10 };
 const JUNIOR = { id: 'role-junior', hierarchy_level: 50 };

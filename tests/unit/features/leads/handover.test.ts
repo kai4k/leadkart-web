@@ -12,25 +12,18 @@ import {
 	handoverWaiting
 } from '#lib/features/leads/handover/view-models.ts';
 
+import { exact, fake, fakeLead } from '../../../support/fake/vitest.ts';
+import {
+	BulkAssignLeadsResponse,
+	HandoverSummaryResponse
+} from '../../../../src/lib/api/generated/openapi-zod.ts';
+
 afterEach(() => vi.unstubAllGlobals());
 
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const lead = (n: number) => ({
-	id: U(n),
-	tenant_id: U(900),
-	source: 'purchased',
-	stage: 'new',
-	temperature: 'warm',
-	contact_name: `Lead ${n}`,
-	phone_e164: '+919876543210',
-	has_drug_licence: false,
-	has_gst: false,
-	gst_verified: false,
-	created_at: '2026-01-01T00:00:00Z',
-	assignee_membership_id: U(1)
-});
+const lead = (n: number) => fakeLead({ id: U(n), contact_name: `Lead ${n}` });
 
 describe('reads', () => {
 	it("a member's leads: GET /crm/leads?assignee= with the cursor, as a Page", async () => {
@@ -52,11 +45,13 @@ describe('reads', () => {
 
 	it("the summary: Go's leads_by_stage and pending_reminders, read strictly", async () => {
 		const fetchMock = vi.fn().mockResolvedValue(
-			json({
-				assignee_membership_id: U(1),
-				leads_by_stage: { new: 3, contacted: 2 },
-				pending_reminders: 4
-			})
+			json(
+				fake(HandoverSummaryResponse, {
+					assignee_membership_id: U(1),
+					leads_by_stage: exact({ new: 3, contacted: 2 }),
+					pending_reminders: 4
+				})
+			)
 		);
 		vi.stubGlobal('fetch', fetchMock);
 		const s = await handoverSummary(U(1));
@@ -81,11 +76,15 @@ describe('reads', () => {
 		// a member who holds nothing: no stage appears (Go leaves an empty stage out)
 		vi.stubGlobal(
 			'fetch',
-			vi
-				.fn()
-				.mockResolvedValue(
-					json({ assignee_membership_id: U(1), leads_by_stage: {}, pending_reminders: 0 })
+			vi.fn().mockResolvedValue(
+				json(
+					fake(HandoverSummaryResponse, {
+						assignee_membership_id: U(1),
+						leads_by_stage: exact({}),
+						pending_reminders: 0
+					})
 				)
+			)
 		);
 		const empty = await handoverSummary(U(1));
 		expect(handoverCounts(empty).total).toBe(0);
@@ -99,12 +98,13 @@ describe('reads', () => {
 describe('bulkAssign', () => {
 	it('posts the chosen leads, the new owner and the reason', async () => {
 		const fetchMock = vi.fn().mockResolvedValue(
-			json({
-				batch_id: U(801),
-				assigned: 2,
-				skipped: [{ lead_id: U(12), code: 'lead_not_found' }],
-				remaining: 0
-			})
+			json(
+				fake(BulkAssignLeadsResponse, {
+					assigned: 2,
+					skipped: [{ lead_id: U(12), code: 'lead_not_found' }],
+					remaining: 0
+				})
+			)
 		);
 		vi.stubGlobal('fetch', fetchMock);
 		const out = await bulkAssign({
@@ -128,14 +128,17 @@ describe('bulkAssignAll: everything of one member, in the batches Go allows', ()
 	it('repeats while Go says some remain, and adds the batches up', async () => {
 		const fetchMock = vi
 			.fn()
-			.mockResolvedValueOnce(json({ batch_id: U(801), assigned: 500, skipped: [], remaining: 120 }))
 			.mockResolvedValueOnce(
-				json({
-					batch_id: U(802),
-					assigned: 118,
-					skipped: [{ lead_id: U(5), code: 'lead_not_found' }],
-					remaining: 0
-				})
+				json(fake(BulkAssignLeadsResponse, { assigned: 500, skipped: [], remaining: 120 }))
+			)
+			.mockResolvedValueOnce(
+				json(
+					fake(BulkAssignLeadsResponse, {
+						assigned: 118,
+						skipped: [{ lead_id: U(5), code: 'lead_not_found' }],
+						remaining: 0
+					})
+				)
 			);
 		vi.stubGlobal('fetch', fetchMock);
 		const out = await bulkAssignAll({
@@ -156,7 +159,9 @@ describe('bulkAssignAll: everything of one member, in the batches Go allows', ()
 	it('stops when a batch moves nothing, so a stuck queue cannot loop for ever', async () => {
 		const fetchMock = vi
 			.fn()
-			.mockResolvedValue(json({ batch_id: U(803), assigned: 0, skipped: [], remaining: 7 }));
+			.mockResolvedValue(
+				json(fake(BulkAssignLeadsResponse, { assigned: 0, skipped: [], remaining: 7 }))
+			);
 		vi.stubGlobal('fetch', fetchMock);
 		const out = await bulkAssignAll({
 			from_assignee_membership_id: U(1),
@@ -185,12 +190,11 @@ describe('bulkAssignAll: everything of one member, in the batches Go allows', ()
 describe('view model', () => {
 	it('names a lead that moved since it was picked (skip code lead_moved)', () => {
 		const s = bulkAssignSummary(
-			{
-				batch_id: 'b',
+			fake(BulkAssignLeadsResponse, {
 				assigned: 0,
 				skipped: [{ lead_id: U(11), code: 'lead_moved' }],
 				remaining: 0
-			},
+			}),
 			[lead(11)] as never[]
 		);
 		expect(s.skipped).toEqual([
@@ -201,19 +205,18 @@ describe('view model', () => {
 	it('summarises a batch: counts, who was skipped and why, what still waits', () => {
 		const leads = [lead(11), lead(12)] as never[];
 		const s = bulkAssignSummary(
-			{
-				batch_id: 'b',
+			fake(BulkAssignLeadsResponse, {
 				assigned: 1,
 				skipped: [{ lead_id: U(12), code: 'lead_not_found' }],
 				remaining: 3
-			},
+			}),
 			leads
 		);
 		expect(s.variant).toBe('warning');
 		expect(s.message).toBe('1 lead reassigned, 1 skipped, 3 still waiting');
 		expect(s.skipped).toEqual([{ name: 'Lead 12', why: 'No longer in your scope.' }]);
 		const clean = bulkAssignSummary(
-			{ batch_id: 'b', assigned: 2, skipped: [], remaining: 0 },
+			fake(BulkAssignLeadsResponse, { assigned: 2, skipped: [], remaining: 0 }),
 			leads
 		);
 		expect(clean).toMatchObject({ variant: 'success', message: '2 leads reassigned' });

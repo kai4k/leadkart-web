@@ -13,6 +13,7 @@ import {
 	listLeads,
 	loseLead
 } from '#lib/features/leads/api.ts';
+import { fakeLead } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -21,19 +22,13 @@ const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const noBody = () => new Response(null, { status: 204 });
 
-const GO_LEAD = {
+const GO_LEAD = fakeLead({
 	id: U(1),
-	tenant_id: U(2),
-	source: 'purchased',
 	stage: 'interested',
 	temperature: 'hot',
 	contact_name: 'Mahesh Agarwal',
-	phone_e164: '+919876543210',
-	has_drug_licence: true,
-	has_gst: true,
-	gst_verified: false,
-	created_at: '2026-11-20T10:00:00Z'
-};
+	phone_e164: '+919876543210'
+});
 
 function stub(res: Response) {
 	const fetchMock = vi.fn().mockResolvedValue(res);

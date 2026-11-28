@@ -4,6 +4,7 @@ import { ACME, enterAcme } from './helpers/enter-scope';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
+import { fakeRole } from '../support/fake/playwright';
 
 /**
  * The company scope tree fits the screen (owner rule: no screen scroll from 1280 x 585 up). Its header is the
@@ -24,17 +25,15 @@ const MEMBERS = Array.from({ length: 30 }, (_, i) =>
 		last_name: `Iyer ${i}`
 	})
 );
-const ROLES = Array.from({ length: 24 }, (_, i) => ({
-	id: U(i),
-	tenant_id: TEST_TENANT_ID,
-	name: `Role ${i}`,
-	hierarchy_level: 5,
-	permissions: ['crm.leads.read'],
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	created_at: '2026-01-01T00:00:00Z'
-}));
+const ROLES = Array.from({ length: 24 }, (_, i) =>
+	fakeRole({
+		id: U(i),
+		tenant_id: TEST_TENANT_ID,
+		name: `Role ${i}`,
+		hierarchy_level: 5,
+		permissions: ['crm.leads.read']
+	})
+);
 
 const SECTIONS = ['profile', 'members', 'roles', 'activity', 'settings'] as const;
 

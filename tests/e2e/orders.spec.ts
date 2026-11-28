@@ -4,6 +4,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
+	fake,
 	fakeCreditNote,
 	fakeInvoice,
 	fakeLead,
@@ -16,10 +17,11 @@ import {
 	type Overrides
 } from '../support/fake/playwright.ts';
 import type { z } from 'zod';
-import type {
-	OrderDto,
-	PaymentDto,
-	QuotationDto
+import {
+	MintCreditNoteResponse,
+	type OrderDto,
+	type PaymentDto,
+	type QuotationDto
 } from '../../src/lib/api/generated/openapi-zod.ts';
 
 /**
@@ -540,7 +542,7 @@ test.describe('Orders: the money writes', () => {
 				method: 'POST',
 				path: `/api/v1/orders/orders/${U(1)}/credit-notes`,
 				status: 201,
-				body: { credit_note_id: U(81), number_display: 'CN-0007' }
+				body: fake(MintCreditNoteResponse, { credit_note_id: U(81), number_display: 'CN-0007' })
 			}
 		]);
 		await open(page, `/orders/orders/${U(1)}`);

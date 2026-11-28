@@ -42,6 +42,17 @@ import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 import { taskHandover } from '#lib/features/tasks/config.ts';
 import { reassignTasksMutation } from '#lib/features/tasks/queries.ts';
+import { fake } from '../../support/fake/vitest.ts';
+import { BulkReassignWorkItemsResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
+
+// the ids the test names ('x') are what the assertions read: not held to Go's UUIDs
+const reassigned = (
+	assigned: number,
+	skipped: Array<{ work_item_id: string; code: string }> = []
+) =>
+	fake(BulkReassignWorkItemsResponse, { assigned, skipped, remaining: 0 } as never, {
+		lenient: true
+	});
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -99,13 +110,8 @@ describe('reassignTasksMutation', () => {
 
 	it('named tasks go in batches of 500 and the answers add up', async () => {
 		gw.bulkReassign
-			.mockResolvedValueOnce({ batch_id: 'b1', assigned: 500, skipped: [], remaining: 0 })
-			.mockResolvedValueOnce({
-				batch_id: 'b2',
-				assigned: 99,
-				skipped: [{ work_item_id: 'x', code: 'work_item_terminal' }],
-				remaining: 0
-			});
+			.mockResolvedValueOnce(reassigned(500))
+			.mockResolvedValueOnce(reassigned(99, [{ work_item_id: 'x', code: 'work_item_terminal' }]));
 		const ids = Array.from({ length: 600 }, (_, i) => `t${i}`);
 		const out = await run({ to: 't', reason: 'Left', ids });
 		expect(gw.bulkReassign).toHaveBeenCalledTimes(2);
@@ -116,7 +122,7 @@ describe('reassignTasksMutation', () => {
 	});
 
 	it('everything of the leaver is the from-member call', async () => {
-		gw.bulkReassign.mockResolvedValue({ batch_id: 'b', assigned: 3, skipped: [], remaining: 0 });
+		gw.bulkReassign.mockResolvedValue(reassigned(3));
 		await run({ to: 't', reason: 'Left', from: 'm-leaver' });
 		expect(gw.bulkReassign).toHaveBeenCalledWith({
 			from_assignee_membership_id: 'm-leaver',
@@ -137,13 +143,11 @@ describe('reassignTasksMutation', () => {
 	});
 
 	it('batch 1 moved, batch 2 refused: the tasks are re-read and the error carries the partial count', async () => {
-		gw.bulkReassign
-			.mockResolvedValueOnce({ batch_id: 'b1', assigned: 500, skipped: [], remaining: 0 })
-			.mockRejectedValueOnce(
-				ApiError.fromResponse(new Response(null, { status: 422 }), {
-					error: 'assignee_not_eligible'
-				})
-			);
+		gw.bulkReassign.mockResolvedValueOnce(reassigned(500)).mockRejectedValueOnce(
+			ApiError.fromResponse(new Response(null, { status: 422 }), {
+				error: 'assignee_not_eligible'
+			})
+		);
 		const ids = Array.from({ length: 600 }, (_, i) => `t${i}`);
 		const caught = await run({ to: 't', reason: 'Left', ids }).catch((e: unknown) => e);
 		expect(movedBeforeError(caught)).toBe(500);

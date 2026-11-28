@@ -22,6 +22,15 @@ import {
 } from '#lib/features/inventory/api.ts';
 import { batch, GST_12, movement, product, U } from './factories';
 
+import { fake, fakeGstRate } from '../../../support/fake/vitest.ts';
+import {
+	AddBatchResponse,
+	CompanyScheduleClassDto,
+	CompanyScheduleClassesDto,
+	ListCompanyGstRatesResponse,
+	LogMovementResponse
+} from '../../../../src/lib/api/generated/openapi-zod.ts';
+
 afterEach(() => vi.unstubAllGlobals());
 
 function answer(body: unknown, status = 200) {
@@ -141,7 +150,10 @@ describe('batches and stock movements', () => {
 	});
 
 	it('a batch is made with its opening stock in one request', async () => {
-		const f = answer({ batch_id: U(50), warnings: ['past_sellable_cutoff'] }, 201);
+		const f = answer(
+			fake(AddBatchResponse, { batch_id: U(50), warnings: ['past_sellable_cutoff'] }),
+			201
+		);
 		const out = await addBatch(U(1), {
 			batch_number: 'PCM-2211',
 			manufacture_date: '2026-03-01T00:00:00+05:30',
@@ -159,12 +171,11 @@ describe('batches and stock movements', () => {
 
 	it('write-off and quarantine are movement types on the batch, not routes of their own', async () => {
 		const f = answer(
-			{
+			fake(LogMovementResponse, {
 				movement_id: U(70),
 				quantity_on_hand_after: 1220,
-				quantity_quarantined_after: 0,
 				warnings: []
-			},
+			}),
 			201
 		);
 		const out = await logMovement(U(50), {
@@ -209,30 +220,25 @@ describe('reference data', () => {
 	});
 
 	it("GST: the company's own active rates, each with its id", async () => {
-		const f = answer({
-			policy_version: 4,
-			items: [
-				{
-					id: GST_12,
-					rate_bps: 1200,
-					label: '12%',
-					confirmed_by: 'Asha Rao',
-					confirmed_on: '2026-04-01',
-					active: true
-				}
-			]
-		});
+		const f = answer(
+			fake(ListCompanyGstRatesResponse, {
+				policy_version: 4,
+				items: [fakeGstRate({ id: GST_12, rate_bps: 1200, label: '12%', active: true })]
+			})
+		);
 		const rates = await listGstRates();
 		expect(urlOf(f)).toBe('/api/v1/company/gst-rates?active=true');
 		expect(rates[0]).toMatchObject({ id: GST_12, rate_bps: 1200 });
 	});
 
 	it('drug schedule classes and the mode of the field', async () => {
-		const f = answer({
-			policy_version: 4,
-			mode: 'optional',
-			items: [{ id: U(8), label: 'Schedule H', active: true }]
-		});
+		const f = answer(
+			fake(CompanyScheduleClassesDto, {
+				policy_version: 4,
+				mode: 'optional',
+				items: [fake(CompanyScheduleClassDto, { id: U(8), label: 'Schedule H', active: true })]
+			})
+		);
 		const out = await listScheduleClasses();
 		expect(urlOf(f)).toBe('/api/v1/company/drug-schedule-classes');
 		expect(out.mode).toBe('optional');

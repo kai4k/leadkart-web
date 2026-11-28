@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { fake, fakeLead, fakeReminder } from '../../../support/fake/vitest.ts';
+import { LeadCallDto } from '../../../../src/lib/api/generated/openapi-zod.ts';
 import type { CrmLeadDto, ReminderDto } from '#lib/features/leads/schemas.ts';
 import {
 	callEntry,
@@ -21,23 +23,15 @@ import {
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 function lead(over: Partial<CrmLeadDto> = {}): CrmLeadDto {
-	return {
+	return fakeLead({
 		id: U(1),
-		tenant_id: U(2),
-		source: 'purchased',
 		stage: 'contacted',
-		temperature: 'warm',
 		contact_name: 'Mahesh Agarwal',
-		phone_e164: '+919876543210',
 		city: 'Indore',
 		state: 'Madhya Pradesh',
 		pincode: '452001',
-		has_drug_licence: true,
-		has_gst: true,
-		gst_verified: false,
-		created_at: '2026-11-20T10:00:00Z',
 		...over
-	};
+	}) as CrmLeadDto;
 }
 
 describe('stage label from the wire string (Home, the handover)', () => {
@@ -195,14 +189,13 @@ describe('setting a reminder', () => {
 describe('calls and reminders', () => {
 	it('shows a call with its outcome, notes and who logged it', () => {
 		const entry = callEntry(
-			{
+			fake(LeadCallDto, {
 				id: U(5),
 				lead_id: U(1),
 				outcome: 'callback_requested',
 				notes: 'Call after 6 pm',
-				logged_by_membership_id: U(7),
-				logged_at: '2026-11-25T10:00:00Z'
-			},
+				logged_by_membership_id: U(7)
+			}),
 			() => 'Neha Verma'
 		);
 		expect(entry.title).toBe('Callback requested');
@@ -210,17 +203,15 @@ describe('calls and reminders', () => {
 		expect(entry.accent).toBe('info');
 	});
 
-	const reminder = (over: Partial<ReminderDto> = {}): ReminderDto => ({
-		id: U(20),
-		tenant_id: U(2),
-		lead_id: U(1),
-		assigned_to_membership_id: U(7),
-		type: 'callback',
-		state: 'pending',
-		due_at: '2026-11-27T09:00:00Z',
-		created_at: '2026-11-26T09:00:00Z',
-		...over
-	});
+	const reminder = (over: Partial<ReminderDto> = {}): ReminderDto =>
+		fakeReminder({
+			id: U(20),
+			lead_id: U(1),
+			type: 'callback',
+			state: 'pending',
+			due_at: '2026-11-27T09:00:00Z',
+			...over
+		}) as ReminderDto;
 	const now = new Date('2026-11-26T12:00:00Z');
 
 	it('flags a pending reminder as overdue only when it is past due', () => {

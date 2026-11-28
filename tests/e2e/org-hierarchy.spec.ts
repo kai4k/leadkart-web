@@ -5,6 +5,13 @@ import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { persona, TEAM_LEAD } from '../support/go-personas';
 import { crmLead } from './helpers/lead-fixtures';
 import { memberReads, noTasksToHandOver } from './helpers/member-reads';
+import { fake, fakeMemberHit, fakePlatformAccess } from '../support/fake/playwright';
+import {
+	BulkAssignLeadsResponse,
+	HandoverSummaryResponse,
+	ReportingChangeDto,
+	TransferReportsResponse
+} from '../../src/lib/api/generated/openapi-zod';
 
 // Go's seeded roles, built by the one persona builder (checked against Go's role catalogue by go-personas-pinned)
 const HR_EXECUTIVE = persona({ roles: ['HR Executive'] });
@@ -94,18 +101,7 @@ test.describe('Platform access trail', () => {
 				status: 200,
 				body: {
 					entries: [
-						{
-							id: U(50),
-							kind: 'write',
-							operator_person_id: U(60),
-							tenant_id: ACME.id,
-							method: 'POST',
-							route: 'POST /api/v1/users',
-							status: 201,
-							reason: 'Onboarding call 4411',
-							occurred_at: '2026-11-26T09:00:00Z',
-							duration_ms: 12
-						}
+						fakePlatformAccess({ id: U(50), tenant_id: ACME.id, reason: 'Onboarding call 4411' })
 					],
 					has_more: false
 				}
@@ -205,10 +201,10 @@ test.describe('A leaver who managed people', () => {
 			method: 'POST',
 			path: `/api/v1/users/${LEAVER.membership_id}/reports/transfer`,
 			status: 200,
-			body: {
+			body: fake(TransferReportsResponse, {
 				moved: [SANA.membership_id],
 				skipped: [{ user_id: MEERA.membership_id, code: 'manager_not_eligible' }]
-			}
+			})
 		});
 		await openMoveReports(page);
 		await expect(page.getByText('2 people report to Ravi Kumar')).toBeVisible();
@@ -252,7 +248,7 @@ test.describe('A leaver who managed people', () => {
 				status: 200,
 				body: {
 					changes: [
-						{
+						fake(ReportingChangeDto, {
 							id: U(80),
 							previous_manager_id: LEAVER.membership_id,
 							manager_id: BOSS.membership_id,
@@ -261,13 +257,13 @@ test.describe('A leaver who managed people', () => {
 							reason: 'Ravi left',
 							batch_id: U(90),
 							changed_at: '2026-11-25T09:00:00Z'
-						},
-						{
+						}),
+						fake(ReportingChangeDto, {
 							id: U(81),
 							manager_id: LEAVER.membership_id,
 							by_support: true,
 							changed_at: '2026-10-01T09:00:00Z'
-						}
+						})
 					],
 					has_more: false
 				}
@@ -378,11 +374,11 @@ test.describe('Leaver handover', () => {
 				method: 'GET',
 				path: '/api/v1/crm/leads/handover-summary',
 				status: 200,
-				body: {
+				body: fake(HandoverSummaryResponse, {
 					assignee_membership_id: LEAVER.membership_id,
 					leads_by_stage: { new: 1 },
 					pending_reminders: 2
-				}
+				})
 			}
 		]);
 		await openHandover(page);
@@ -410,17 +406,23 @@ test.describe('Leaver handover', () => {
 			method: 'GET',
 			path: '/api/v1/crm/leads/handover-summary',
 			status: 200,
-			body: {
-				assignee_membership_id: LEAVER.membership_id,
-				leads_by_stage: { converted: 1 },
-				pending_reminders: 0
-			}
+			body: fake(
+				HandoverSummaryResponse,
+				{
+					assignee_membership_id: LEAVER.membership_id,
+					leads_by_stage: { converted: 1 },
+					pending_reminders: 0
+				},
+				{ seed: 'handover-converted' }
+			)
 		},
 		{
 			method: 'GET',
 			path: '/api/v1/users/search',
 			status: 200,
-			body: { members: [{ membership_id: BOSS.membership_id, display_name: 'Bina Boss' }] }
+			body: {
+				members: [fakeMemberHit({ membership_id: BOSS.membership_id, display_name: 'Bina Boss' })]
+			}
 		}
 	] as const;
 
@@ -437,7 +439,7 @@ test.describe('Leaver handover', () => {
 				method: 'POST',
 				path: '/api/v1/crm/leads/bulk-assign',
 				status: 200,
-				body: { batch_id: U(95), assigned: 1, skipped: [], remaining: 0 }
+				body: fake(BulkAssignLeadsResponse, { assigned: 1, skipped: [], remaining: 0 })
 			}
 		]);
 		await openHandover(page);
