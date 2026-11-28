@@ -1,8 +1,8 @@
 /**
  * createTypeahead: the state every "type to find a record" Combobox needs: what is typed, the rows the server's
  * search answered, the options they stand for, and what to say while there are none (a hint under the minimum, "no
- * match" over it). One factory for the member, directory and lead pickers; each is a thin caller that says which
- * search to run and how a row reads as an option. Call it while a component initialises (the search is a query).
+ * match" over it). One factory for the member, directory, lead and product pickers; each is a thin caller that says
+ * which search to run and how a row reads as an option. Call it while a component initialises (the search is a query).
  */
 import { get } from 'svelte/store';
 import { _ } from 'svelte-i18n';

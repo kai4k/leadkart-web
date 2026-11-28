@@ -21,6 +21,7 @@ import {
 	PAYMENT_METHOD_OPTIONS,
 	paymentKindLabel,
 	paymentMethodLabel,
+	productOptions,
 	quotationRow,
 	recordTitle
 } from '#lib/features/orders/view-models.ts';
@@ -29,6 +30,7 @@ import {
 	fakeOrder,
 	fakeOrderLine,
 	fakePayment,
+	fakeProduct,
 	fakeQuotation
 } from '../../../support/fake/vitest.ts';
 import { ORDER_FILTER_FIELDS } from '#lib/features/orders/filter-fields.ts';
@@ -315,5 +317,20 @@ describe('list rows', () => {
 			sub: 'QT-0935 · Revision 2 · 1 line',
 			amount_paise: 140_000
 		});
+	});
+});
+
+describe('productOptions', () => {
+	it("reads a product hit as the quote typeahead's option: name, then SKU · pack · default sale rate", () => {
+		const p = fakeProduct({
+			id: U(9),
+			name: 'Paracetamol 650',
+			sku: 'PCM-650',
+			pack_size: '10x10',
+			default_sale_rate_paise: 12_550
+		});
+		expect(productOptions([p])).toEqual([
+			{ value: U(9), label: 'Paracetamol 650', description: 'PCM-650 · 10x10 · ₹125.50' }
+		]);
 	});
 });

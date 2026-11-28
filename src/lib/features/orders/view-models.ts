@@ -3,7 +3,9 @@
  * no stores. Money is integer paise everywhere except the form fields, which a person types in rupees.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import type { Product } from '#lib/features/inventory/schemas.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
+import { formatMoney } from '#lib/utils/format.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
@@ -65,6 +67,17 @@ export function lineFormToItem(l: QuotationLineForm): LineItem {
 		unit_sale_paise: rupeesToPaise(l.unit_sale_rupees),
 		gst_rate_bps: l.gst_rate_bps
 	};
+}
+
+/** The quote typeahead's options: a product by name, then its SKU, pack and default sale rate. */
+export function productOptions(
+	products: readonly Product[]
+): { value: string; label: string; description: string }[] {
+	return products.map((p) => ({
+		value: p.id,
+		label: p.name,
+		description: `${p.sku} · ${p.pack_size} · ${formatMoney(p.default_sale_rate_paise)}`
+	}));
 }
 
 /** A saved line back into the editor (a revision starts from the quote as it stands). */

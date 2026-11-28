@@ -9,28 +9,19 @@
 	import { Icon, X } from '#lib/icons/index.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { paiseToRupees } from '#lib/utils/money.ts';
-	import { searchReady } from '#lib/utils/search-text.ts';
-	import { productSearchQuery, type ProductHit } from '../queries';
+	import { createProductPicker } from '../product-picker.svelte';
+	import type { ProductHit } from '../queries';
 	import type { QuotationLineForm } from '../schemas';
 	import { lineFormToItem, lineTotals } from '../view-models';
 
 	type Props = { lines: QuotationLineForm[]; error?: string | null };
 	let { lines = $bindable(), error }: Props = $props();
 
-	let typed = $state('');
-	const search = productSearchQuery(() => typed);
-	const hits = $derived(search.data ?? []);
-	const options = $derived(
-		hits.map((p) => ({
-			value: p.id,
-			label: p.name,
-			description: `${p.sku} · ${p.pack_size} · ${formatMoney(p.default_sale_rate_paise)}`
-		}))
-	);
+	const picker = createProductPicker();
 	const totals = $derived(lineTotals(lines.map(lineFormToItem)));
 
 	function add(productId: string) {
-		const p: ProductHit | undefined = hits.find((h) => h.id === productId);
+		const p: ProductHit | undefined = picker.hits.find((h) => h.id === productId);
 		if (!p || lines.some((l) => l.product_id === p.id)) return;
 		lines = [
 			...lines,
@@ -44,7 +35,7 @@
 				gst_rate_bps: p.gst_rate_bps
 			}
 		];
-		typed = '';
+		picker.setQuery('');
 	}
 </script>
 
@@ -52,15 +43,15 @@
 	<Combobox
 		label="Add a product"
 		placeholder="Search by name or SKU"
-		{options}
+		options={picker.options}
 		value=""
 		onValueChange={add}
-		onInput={(q) => (typed = q)}
-		loading={search.isFetching}
-		emptyState={searchReady(typed) ? 'No product matches' : 'Type at least two characters'}
+		onInput={picker.setQuery}
+		loading={picker.loading}
+		emptyState={picker.emptyState}
 		{error}
 	/>
-	{#if search.isError}
+	{#if picker.failed}
 		<Alert variant="destructive">The product search could not be completed. Try again.</Alert>
 	{/if}
 
