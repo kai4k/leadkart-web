@@ -53,10 +53,15 @@ describe('the fence itself', () => {
 	it('passes a layout that renders its children inside SettingsFrame, which wraps them', () => {
 		const framed = `<PageHeader/><SettingsFrame items={tabs} label="x">{@render children()}</SettingsFrame>`;
 		expect(unwrappedHeaderLayouts(new Map([['a', framed]]))).toEqual([]);
+		// SettingsFrame draws its sheet with SectionFrame, which wraps the section in NestedPageHeaders
+		const sheet = readFileSync('src/lib/layouts/SectionFrame.svelte', 'utf8');
+		expect(sheet).toMatch(
+			/<NestedPageHeaders>[\s\S]*\{@render children\(\)\}[\s\S]*<\/NestedPageHeaders>/
+		);
 		const frame = readFileSync('src/lib/layouts/SettingsFrame.svelte', 'utf8');
-		expect(frame).toMatch(/<NestedPageHeaders>[\s\S]*<\/NestedPageHeaders>/);
+		expect(frame).toMatch(/<SectionFrame>[\s\S]*\{@render children\(\)\}[\s\S]*<\/SectionFrame>/);
 		// its own PageHeader sits outside the nested region: the area's one <h1>
-		expect(frame).toMatch(/<PageHeader[\s\S]*<NestedPageHeaders>/);
+		expect(frame).toMatch(/<PageHeader[\s\S]*<SectionFrame>/);
 	});
 	it('fails a layout that renders a PageHeader and its children bare', () => {
 		const bare = `<PageHeader title="x" />{@render children()}`;
