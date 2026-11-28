@@ -1,35 +1,99 @@
 <script lang="ts">
 	/**
-	 * AuthArt: the sign-in panel's drawing: a small isometric plot with an orders hall, a stock godown and a dispatch
-	 * depot, the same boxes and tokens as the Home campus (`components/world`). Decorative only (`aria-hidden`, no
-	 * words, nothing that moves), so it can go without losing a fact. It is one SVG viewBox, so it takes whatever
-	 * room the panel has left and the layout never has to choose a size for it.
+	 * AuthArt: the sign-in panel's drawing: a small living LeadKart world (`auth-scene.ts`). The plant, the godown
+	 * (where stock is packed) and dispatch along the company's road; the distributor and the chemist up the town road;
+	 * vans carrying stock between them and a field rep riding out to the chemist, each place named on a tag beside
+	 * it. Built from the shared world pieces
+	 * (`components/world`), so the Home campus draws with the same boxes, labels and vehicles.
+	 *
+	 * Decorative (`aria-hidden`): the panel's text carries the meaning. One SVG viewBox, `meet`-scaled to whatever
+	 * room the panel has left, so it never sets the panel's height. The vehicles move by transform only, never under
+	 * reduced motion, and hold still while the page is hidden or the drawing is off-screen (`WorldScene`).
 	 */
+	import { _ } from 'svelte-i18n';
 	import IsoBox from '#lib/components/world/IsoBox.svelte';
-	import { lifted, type Box } from '#lib/components/world/iso.ts';
-
-	const PLATE: Box = { x: 210, y: 232, a: 196, b: 196, h: 10 };
-
-	/** Back to front: a box further up the page is behind the ones below it. */
-	const BUILDINGS: ReadonlyArray<{ wall: Box; app: string }> = [
-		{ wall: { x: 270, y: 168, a: 70, b: 60, h: 46 }, app: 'stock' },
-		{ wall: { x: 150, y: 182, a: 60, b: 50, h: 74 }, app: 'orders' },
-		{ wall: { x: 218, y: 206, a: 52, b: 46, h: 30 }, app: 'dispatch' }
-	];
+	import WorldLabel from '#lib/components/world/WorldLabel.svelte';
+	import WorldScene from '#lib/components/world/WorldScene.svelte';
+	import WorldVehicle from '#lib/components/world/WorldVehicle.svelte';
+	import { lifted, strip } from '#lib/components/world/iso.ts';
+	import {
+		PLACES,
+		PLACES_BACK_TO_FRONT,
+		PLATES,
+		REACH,
+		ROADS,
+		ROAD_HALF,
+		ROOF,
+		TRIPS,
+		VIEW
+	} from './auth-scene.ts';
 </script>
 
-<!-- Out of flow: its aspect ratio would otherwise give it a height of its own (the column's width x 250/420) and
+<!-- Out of flow: its aspect ratio would otherwise give it a height of its own (the column's width x its viewBox) and
 	make the panel, and the frame, taller than the screen. It fills the box the panel has left, `meet`-scaled. -->
-<svg
-	viewBox="0 0 420 250"
-	aria-hidden="true"
-	focusable="false"
+<WorldScene
+	viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
 	data-auth-art
 	class="absolute inset-0 block size-full"
 >
-	<IsoBox box={PLATE} fill="var(--card)" />
-	{#each BUILDINGS as b (b.app)}
-		<IsoBox box={b.wall} />
-		<IsoBox box={lifted({ ...b.wall, h: 6 }, b.wall.h)} fill={`var(--app-${b.app})`} />
+	{#each PLATES as plate, i (i)}
+		<IsoBox box={plate} fill="var(--card)" />
 	{/each}
-</svg>
+	{#each ROADS as [from, to], i (i)}
+		<polygon points={strip(from, to, ROAD_HALF)} class="road" />
+	{/each}
+	{#each ROADS as [from, to], i (i)}
+		<line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} class="dash" />
+	{/each}
+
+	{#each PLACES_BACK_TO_FRONT as place (place.label)}
+		<IsoBox box={place.hall} />
+		<IsoBox
+			box={lifted({ ...place.hall, h: ROOF }, place.hall.h)}
+			fill={`var(--app-${place.app})`}
+		/>
+		{#if place.stack}
+			<IsoBox box={place.stack} />
+			<IsoBox
+				box={lifted({ ...place.stack, h: ROOF }, place.stack.h)}
+				fill="var(--muted-foreground)"
+			/>
+		{/if}
+	{/each}
+	{#each TRIPS as trip, i (i)}
+		<WorldVehicle
+			kind={trip.kind}
+			from={trip.from}
+			via={trip.via}
+			to={trip.to}
+			accent={`var(--app-${trip.app})`}
+			duration={trip.duration}
+			delay={trip.delay}
+			label={trip.label ? $_(trip.label) : undefined}
+			labelSide="below"
+		/>
+	{/each}
+
+	<!-- the names last: a leader crossing a road passes over the vans, never under them -->
+	{#each PLACES as place (place.label)}
+		<WorldLabel
+			at={place.tag.at}
+			side={place.tag.side}
+			tagAt={place.tag.tagAt}
+			reach={REACH}
+			text={$_(place.label)}
+		/>
+	{/each}
+</WorldScene>
+
+<style>
+	.road {
+		fill: var(--muted);
+	}
+	.dash {
+		stroke: var(--card);
+		stroke-width: 1.6;
+		stroke-dasharray: 6 8;
+		stroke-linecap: round;
+	}
+</style>

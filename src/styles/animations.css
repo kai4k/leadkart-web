@@ -173,6 +173,49 @@
 	}
 }
 
+/* The world scene's vehicles (components/world/WorldVehicle): the one ambient motion in the product. Transform only.
+ * A round trip: stand at the start, drive to the stop on the way (`--world-m*`), stand, drive to the far end
+ * (`--world-d*`), stand (and turn round), drive back, stand. The run is the vehicle's own custom properties (unset:
+ * it stays where it is); the
+ * easing (set on the animation) applies to each stretch, so it slows into every stop. */
+@keyframes world-drive {
+	0%,
+	6%,
+	94%,
+	100% {
+		transform: translate(0, 0);
+	}
+	22%,
+	30% {
+		transform: translate(var(--world-mx, 0), var(--world-my, 0));
+	}
+	46%,
+	54% {
+		transform: translate(var(--world-dx, 0), var(--world-dy, 0));
+	}
+}
+
+/* Which way it faces (run with `step-end`): out until it stands at the far end, back from then on. */
+@keyframes world-face-out {
+	0% {
+		transform: none;
+	}
+	50%,
+	100% {
+		transform: scale(0);
+	}
+}
+
+@keyframes world-face-back {
+	0% {
+		transform: scale(0);
+	}
+	50%,
+	100% {
+		transform: none;
+	}
+}
+
 @layer components {
 	.animate-fade-in {
 		animation: fade-in var(--duration-base) var(--ease-out);

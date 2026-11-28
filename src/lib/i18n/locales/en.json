@@ -10,6 +10,14 @@
 				"dataInIndia": "Your data stays in India",
 				"phoneAndDesk": "Works on phone and desk",
 				"changesLogged": "Every change is logged"
+			},
+			"scene": {
+				"plant": "Plant",
+				"godown": "Godown & packing",
+				"dispatch": "Dispatch",
+				"distributor": "Distributor",
+				"chemist": "Chemist",
+				"rep": "Field rep"
 			}
 		},
 		"signin": {

@@ -178,6 +178,8 @@ const RAW_PAIRS = [
 		{ note: 'breadcrumbs, description, inactive section tab' }
 	],
 	['foreground', 'card', TEXT, { note: 'current section tab' }],
+	// the world scene (components/world/WorldLabel): a place's name on its clay tag, on record
+	['foreground', 'card', TEXT, { note: 'world scene label on its tag' }],
 	['foreground', 'muted', TEXT, { note: 'section tab on hover' }],
 	['destructive', 'destructive-soft', TEXT, { note: 'route error alert' }],
 	// fix round D: the page's colour wash (base.css body) at the peak of each of its three gradients; the page title,

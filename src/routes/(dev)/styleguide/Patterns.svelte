@@ -29,6 +29,11 @@
 	import type { HandoverConfig } from '#lib/components/data/handover-config.ts';
 	import TransferResult from '#lib/components/data/TransferResult.svelte';
 	import IsoBox from '#lib/components/world/IsoBox.svelte';
+	import WorldLabel from '#lib/components/world/WorldLabel.svelte';
+	import WorldScene from '#lib/components/world/WorldScene.svelte';
+	import WorldVehicle from '#lib/components/world/WorldVehicle.svelte';
+	import { boxAt, strip } from '#lib/components/world/iso.ts';
+	import AuthArt from '#lib/layouts/AuthArt.svelte';
 	import {
 		AppPebble,
 		Button,
@@ -313,6 +318,28 @@
 		<IsoBox box={{ x: 160, y: 110, a: 50, b: 40, h: 60 }} fill="var(--app-stock)" />
 		<IsoBox box={{ x: 240, y: 110, a: 50, b: 40, h: 24 }} fill="var(--card)" />
 	</svg>
+
+	{@render row(
+		'WorldScene, WorldLabel, WorldVehicle (the living world)',
+		'A place named on a clay tag; a van and a field rep that drive their road, stop on the way, turn round and come back. Transform-only CSS motion, none under reduced motion, paused while the page is hidden or the scene is off-screen. Below: the sign-in scene (AuthArt) they build.'
+	)}
+	<WorldScene viewBox="0 0 320 150" class="block h-auto w-full max-w-md">
+		<polygon points={strip([60, 130], [260, 30], 10)} class="fill-muted" />
+		<IsoBox box={boxAt([140, 62], 24, 24, 22)} />
+		<IsoBox box={boxAt([140, 40], 24, 24, 4)} fill="var(--app-stock)" />
+		<WorldLabel at={[140, 36]} text="Godown" />
+		<WorldVehicle from={[85, 112.5]} to={[235, 37.5]} duration={16} />
+		<WorldVehicle
+			kind="bike"
+			from={[245, 42.5]}
+			to={[95, 117.5]}
+			accent="var(--app-team)"
+			duration={20}
+			label="Field rep"
+			labelSide="below"
+		/>
+	</WorldScene>
+	<div class="relative h-52 w-full max-w-2xl"><AuthArt /></div>
 
 	{@render row(
 		'TransferResult and HandoverDialog',

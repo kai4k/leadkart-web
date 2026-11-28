@@ -65,3 +65,54 @@ export function topCenter(box: Box): Point {
 export function quad(p1: Point, p2: Point, p3: Point, p4: Point): string {
 	return pts(p1, p2, p3, p4);
 }
+
+/**
+ * The ground axes, for laying a scene out: `u` runs down-right (toward the viewer, the `a` side of a box), `v`
+ * runs up-right (away, the `b` side). A step of `du` and `dv` from a point, both 2:1.
+ */
+export function step([x, y]: Point, du: number, dv: number): Point {
+	return [x + du + dv, y + (du - dv) / 2];
+}
+
+/** The box whose footprint is centred on the ground point `c`: `du` long along u, `dv` along v, `h` high. */
+export function boxAt(c: Point, du: number, dv: number, h: number): Box {
+	const [x, y] = step(c, du / 2, -dv / 2);
+	return { x, y, a: du, b: dv, h };
+}
+
+/** The axis and the direction of a straight run on the ground. */
+export type Heading = '+u' | '-u' | '+v' | '-v';
+
+/** Which way a straight run from `from` to `to` goes (it must lie along one ground axis). */
+export function headingOf(from: Point, to: Point): Heading {
+	const dx = to[0] - from[0];
+	const dy = to[1] - from[1];
+	if (Math.sign(dx) === Math.sign(dy)) return dx >= 0 ? '+u' : '-u';
+	return dx >= 0 ? '+v' : '-v';
+}
+
+const REVERSE: Record<Heading, Heading> = { '+u': '-u', '-u': '+u', '+v': '-v', '-v': '+v' };
+
+/** The way back. */
+export function reverse(h: Heading): Heading {
+	return REVERSE[h];
+}
+
+/** A straight road from `from` to `to` on one axis, `half` wide to each side, as SVG `points`. */
+export function strip(from: Point, to: Point, half: number): string {
+	const alongU = headingOf(from, to).endsWith('u');
+	const side = (p: Point, s: number): Point => (alongU ? step(p, 0, s) : step(p, s, 0));
+	return pts(side(from, -half), side(to, -half), side(to, half), side(from, half));
+}
+
+/** The text size of a label tag, in scene units; its height and side padding follow it. */
+export const TAG = { size: 13, pad: 0.75, height: 1.7, lift: 6 } as const;
+
+/**
+ * How wide a label tag is for its words. SVG text has no box of its own, so the tag is sized from the text: a
+ * generous average glyph width for a semibold system font (wider than the real one, so the words always fit),
+ * plus the padding on both sides.
+ */
+export function tagWidth(text: string, size: number = TAG.size): number {
+	return text.length * size * 0.6 + 2 * TAG.pad * size;
+}
