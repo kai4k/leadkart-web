@@ -22,7 +22,11 @@ vi.mock('$app/navigation', () => ({
 		nav.history.goto(to, opts)
 }));
 
-import { createPaneSelection, paneEntryState } from '#lib/hooks/use-pane-selection.svelte.ts';
+import {
+	createPaneSelection,
+	listQuery,
+	paneEntryState
+} from '#lib/hooks/use-pane-selection.svelte.ts';
 import { inRoot } from './root.svelte.ts';
 
 const A = '00000000-0000-4000-8000-00000000000a';
@@ -168,6 +172,60 @@ describe('createPaneSelection (path app)', () => {
 		expect(nav.history.length).toBe(1);
 	});
 
+	/** what useUrlTab does inside the open record: rewrite `?tab=` in place, keeping page.state */
+	function changeDetailTab(tab: string) {
+		const url = new URL(nav.page.url.href);
+		url.searchParams.set('tab', tab);
+		void nav.history.goto(`${url.pathname}${url.search}`, { state: nav.page.state, replace: true });
+		flushSync();
+	}
+
+	it("a tab changed inside the open record is the record's, not the list's: close still goes Back, no tab left", () => {
+		const pane = pathApp();
+		pane.open(A);
+		flushSync();
+		changeDetailTab('reminders');
+		expect(nav.page.url.search).toBe('?stage=new&tab=reminders');
+		const go = vi.mocked(window.history.go);
+		go.mockClear();
+		const calls = nav.history.calls.length;
+		pane.close();
+		flushSync();
+		// Back to the list entry: nothing rewritten, nothing left on top but the Forward entry
+		expect(go).toHaveBeenCalledWith(-1);
+		expect(nav.history.calls).toHaveLength(calls);
+		expect(nav.history.index).toBe(0);
+		expect(nav.history.length).toBe(2);
+		expect(nav.page.url.href).toBe('http://localhost/leads/mine?stage=new');
+	});
+
+	it('a filter and a tab changed while open: closed in place, the filter kept and the tab dropped', () => {
+		const pane = pathApp();
+		pane.open(A);
+		flushSync();
+		void nav.history.goto(`/leads/mine/${A}?stage=won`, { state: nav.page.state, replace: true });
+		flushSync();
+		changeDetailTab('reminders');
+		pane.close();
+		flushSync();
+		expect(nav.page.url.href).toBe('http://localhost/leads/mine?stage=won');
+		expect(nav.history.length).toBe(2);
+		expect(nav.history.index).toBe(1);
+	});
+
+	it('the next record opened from the open one starts on its own first tab', () => {
+		const pane = pathApp();
+		pane.open(A);
+		flushSync();
+		changeDetailTab('reminders');
+		pane.open(B);
+		flushSync();
+		expect(nav.page.url.href).toBe(`http://localhost/leads/mine/${B}?stage=new`);
+		pane.close();
+		flushSync();
+		expect(nav.history.index).toBe(0);
+	});
+
 	it('a plain click on a row link opens through the history; a modified click is left to the browser', () => {
 		const pane = pathApp();
 		const ctrl = new MouseEvent('click', { button: 0, ctrlKey: true, cancelable: true });
@@ -178,6 +236,19 @@ describe('createPaneSelection (path app)', () => {
 		pane.linkClick(A)(plain);
 		expect(plain.defaultPrevented).toBe(true);
 		expect(nav.history.calls).toHaveLength(1);
+	});
+});
+
+describe('listQuery', () => {
+	it("is the URL's query without the params a detail pane owns", () => {
+		expect(listQuery('?stage=new&tab=reminders&page=2')).toBe('?stage=new&page=2');
+		expect(listQuery('?tab=reminders')).toBe('');
+		expect(listQuery('')).toBe('');
+	});
+
+	it('reads the current URL by default', () => {
+		nav.page.url = new URL('http://localhost/settings/roles?status=inactive&tab=members');
+		expect(listQuery()).toBe('?status=inactive');
 	});
 });
 

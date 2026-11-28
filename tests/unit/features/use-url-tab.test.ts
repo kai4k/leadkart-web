@@ -20,7 +20,7 @@ vi.mock('$app/navigation', () => ({
 }));
 
 // Import AFTER the mocks are registered.
-import { useUrlTab } from '#lib/hooks/use-url-tab.svelte.ts';
+import { URL_TAB_PARAM, useUrlTab } from '#lib/hooks/use-url-tab.svelte.ts';
 
 function setUrl(href: string): void {
 	pageState.url = new URL(href);
@@ -55,10 +55,11 @@ describe('useUrlTab.value', () => {
 		expect(tab.value).toBe('anything');
 	});
 
-	it('respects the custom `param` name', () => {
-		setUrl('http://localhost/orders/abc?section=invoice');
-		const tab = useUrlTab('items', ['items', 'invoice'], 'section');
-		expect(tab.value).toBe('invoice');
+	it('always reads the one tab param the list strips (no custom name: a pane tab is never a list filter)', () => {
+		setUrl('http://localhost/orders/abc?section=invoice&tab=payments');
+		const tab = useUrlTab('items', ['items', 'invoice', 'payments']);
+		expect(URL_TAB_PARAM).toBe('tab');
+		expect(tab.value).toBe('payments');
 	});
 });
 

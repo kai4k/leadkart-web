@@ -20,6 +20,9 @@ import { page } from '$app/state';
 import type { ResolvedPathname } from '$app/types';
 import { SvelteURL } from 'svelte/reactivity';
 
+/** The search param a detail pane's tab lives in. It is the record's, never the list's (`listQuery`). */
+export const URL_TAB_PARAM = 'tab';
+
 export interface UseUrlTab {
 	/** Current tab value, projected from `?tab=` (or the default). */
 	readonly value: string;
@@ -30,13 +33,12 @@ export interface UseUrlTab {
 /**
  * @param defaultTab — value to use when `?tab=` is absent or invalid
  * @param valid — optional whitelist of accepted tab values
- * @param param — search-param name (default `'tab'`)
  */
-export function useUrlTab(defaultTab: string, valid?: readonly string[], param = 'tab'): UseUrlTab {
+export function useUrlTab(defaultTab: string, valid?: readonly string[]): UseUrlTab {
 	function set(next: string): void {
 		const url = new SvelteURL(page.url.href);
-		if (next === defaultTab) url.searchParams.delete(param);
-		else url.searchParams.set(param, next);
+		if (next === defaultTab) url.searchParams.delete(URL_TAB_PARAM);
+		else url.searchParams.set(URL_TAB_PARAM, next);
 		// the entry's history state (the record open in the pane) stays with it
 		void goto(`${url.pathname}${url.search}` as ResolvedPathname, {
 			replace: true,
@@ -47,7 +49,7 @@ export function useUrlTab(defaultTab: string, valid?: readonly string[], param =
 
 	return {
 		get value(): string {
-			const raw = page.url.searchParams.get(param);
+			const raw = page.url.searchParams.get(URL_TAB_PARAM);
 			if (!raw) return defaultTab;
 			if (valid && !valid.includes(raw)) return defaultTab;
 			return raw;
