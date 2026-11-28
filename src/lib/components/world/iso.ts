@@ -105,14 +105,44 @@ export function strip(from: Point, to: Point, half: number): string {
 	return pts(side(from, -half), side(to, -half), side(to, half), side(from, half));
 }
 
-/** The text size of a label tag, in scene units; its height and side padding follow it. */
-export const TAG = { size: 13, pad: 0.75, height: 1.7, lift: 6 } as const;
-
-/**
- * How wide a label tag is for its words. SVG text has no box of its own, so the tag is sized from the text: a
- * generous average glyph width for a semibold system font (wider than the real one, so the words always fit),
- * plus the padding on both sides.
- */
-export function tagWidth(text: string, size: number = TAG.size): number {
-	return text.length * size * 0.6 + 2 * TAG.pad * size;
+/** The outline a box makes on screen: its two ground corners in front, and its top. */
+export function silhouette(b: Box): Point[] {
+	const { f, l, r, k } = footprint(b);
+	const up = (p: Point): Point => [p[0], p[1] - b.h];
+	return [l, f, r, up(r), up(k), up(l)];
 }
+
+/** The point of a closed outline nearest to `p`. */
+export function nearestOnOutline(p: Point, outline: readonly Point[]): Point {
+	let best: Point = outline[0] ?? p;
+	let bestD = Infinity;
+	outline.forEach((a, i) => {
+		const b = outline[(i + 1) % outline.length]!;
+		const dx = b[0] - a[0];
+		const dy = b[1] - a[1];
+		const len2 = dx * dx + dy * dy;
+		const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2));
+		const q: Point = [a[0] + t * dx, a[1] + t * dy];
+		const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+		if (d < bestD) {
+			bestD = d;
+			best = q;
+		}
+	});
+	return best;
+}
+
+/** Which point of a name tag sits on the place it is given: a corner, an edge's middle. */
+export type Anchor = 'tl' | 'tr' | 'bl' | 'br' | 't' | 'b' | 'l' | 'r';
+
+/** Each anchor as the fraction of the tag's width and height from its top-left corner. */
+export const ANCHOR: Record<Anchor, readonly [number, number]> = {
+	tl: [0, 0],
+	tr: [1, 0],
+	bl: [0, 1],
+	br: [1, 1],
+	t: [0.5, 0],
+	b: [0.5, 1],
+	l: [0, 0.5],
+	r: [1, 0.5]
+};

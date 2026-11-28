@@ -5,14 +5,24 @@
  * Every place stands behind its road (inside the bend), so the order is simple: the ground, the places back to
  * front, the vehicles on the roads, then the names.
  *
- * Each name sits on a tag BESIDE its building, joined to it by a leader line, never over a roof or another tag:
- * level with it in open sky where there is room, otherwise in front of it across the road. The field rep's tag
- * rides under the bike on the near lane of the town road, a band no other name uses. The unit test proves all of it
- * in scene units; the tags scale with the drawing, so it holds at every screen size.
+ * Each name is an HTML tag (`WorldName`) at a fixed text size, not part of the drawing, so it stays readable
+ * whatever scale the drawing has. A tag stands beside its building with the corner nearest it on a point of the
+ * scene (so it grows away from the building), joined to the building by a short leader line; the field rep's
+ * tag rides above the bike (over the roofs it passes, never over another name). The unit test proves, at the smallest scale that shows names, that no tag lies over
+ * a building or another tag, that every tag is inside the drawing and that each is nearest its own building; as
+ * the scale grows the tags only shrink toward their points, so it holds at every larger one.
  *
  * Pure data. `AuthArt` only paints it; the words are i18n keys.
  */
-import { boxAt, footprint, step, type Box, type Point } from '#lib/components/world/iso.ts';
+import {
+	boxAt,
+	nearestOnOutline,
+	silhouette,
+	step,
+	type Anchor,
+	type Box,
+	type Point
+} from '#lib/components/world/iso.ts';
 import type { VehicleKind } from '#lib/components/world/vehicles.ts';
 
 /**
@@ -30,12 +40,6 @@ function plot(u0: number, u1: number, v0: number, v1: number, h: number): Box {
 	return boxAt(at((u0 + u1) / 2, (v0 + v1) / 2), u1 - u0, v1 - v0, h);
 }
 
-/** A corner of a box's footprint (`l`eft, `f`ront, `r`ight), `z` up its wall. */
-function corner(box: Box, which: 'l' | 'f' | 'r', z: number): Point {
-	const [x, y] = footprint(box)[which];
-	return [x, y - z];
-}
-
 /** The ground: two plates (the company's yard along its road, the town along the other), their top at road level. */
 const SLAB = 6;
 const sunk = (b: Box): Box => ({ ...b, y: b.y + SLAB });
@@ -51,8 +55,22 @@ export const ROADS: ReadonlyArray<readonly [Point, Point]> = [
 	[at(0, -ROAD_HALF), at(0, 212)]
 ];
 
-/** How far a level tag stands from its building. */
-export const REACH = 8;
+/**
+ * The smallest scale (screen px per scene unit) at which the names are shown: under it (a panel under 389 px wide)
+ * they cannot stand without crowding each other, and `WorldStage` hides them (the drawing is decoration).
+ */
+export const MIN_SCALE = 0.72;
+
+/** How a name tag is sized, in screen px (`WorldName`: the `--text-meta` size, `px-3 py-1.5`): for the layout's tests. */
+export const NAME_TAG = { text: 13, padX: 12, padY: 6, glyph: 7.4 } as const;
+
+/** The tag's width and height in px for words of `length` letters (an average glyph width, a little generous). */
+export function nameTagPx(length: number): { width: number; height: number } {
+	return {
+		width: Math.ceil(length * NAME_TAG.glyph + 2 * NAME_TAG.padX),
+		height: NAME_TAG.text + 2 * NAME_TAG.padY
+	};
+}
 
 export interface Place {
 	/** i18n key of its name */
@@ -62,8 +80,8 @@ export interface Place {
 	readonly hall: Box;
 	/** a chimney (the plant): a plain stack with a dark cap */
 	readonly stack?: Box;
-	/** its name tag: level with `at` on one side, or centred at `tagAt` (in front, across the road) */
-	readonly tag: { readonly at: Point; readonly side?: 'left' | 'right'; readonly tagAt?: Point };
+	/** its name tag: `anchor`, a corner or an edge of the tag, stands on the scene point `at` */
+	readonly tag: { readonly at: Point; readonly anchor: Anchor };
 }
 
 const PLANT = plot(-194, -140, 20, 62, 40);
@@ -79,34 +97,51 @@ export const PLACES: readonly Place[] = [
 		app: 'home',
 		hall: PLANT,
 		stack: plot(-148, -140, 54, 62, 56),
-		tag: { at: corner(PLANT, 'l', 26), side: 'left' }
+		// beside its left wall, growing left
+		tag: { at: [92, 91], anchor: 'tr' }
 	},
 	{
 		label: 'auth.brand.scene.godown',
 		app: 'stock',
 		hall: GODOWN,
-		tag: { at: corner(GODOWN, 'f', 4), tagAt: [77, 159] }
+		// across the road from its front corner, growing left
+		tag: { at: [204, 147], anchor: 'tr' }
 	},
 	{
 		label: 'auth.brand.scene.dispatch',
 		app: 'dispatch',
 		hall: DISPATCH,
-		tag: { at: corner(DISPATCH, 'f', 4), tagAt: [167, 189] }
+		// beside its right wall, growing right
+		tag: { at: [304, 140], anchor: 'tl' }
 	},
 	{
 		label: 'auth.brand.scene.distributor',
 		app: 'reports',
 		hall: DISTRIBUTOR,
-		// level with its roof's left corner, in the sky over the godown
-		tag: { at: corner(DISTRIBUTOR, 'l', 46), tagAt: [235, 55] }
+		// in the sky over the godown, growing left from its roof's left corner
+		tag: { at: [334, 37], anchor: 'br' }
 	},
 	{
 		label: 'auth.brand.scene.chemist',
 		app: 'leads',
 		hall: CHEMIST,
-		tag: { at: corner(CHEMIST, 'r', 10), side: 'right' }
+		// over its roof, centred
+		tag: { at: [421, 40], anchor: 'b' }
 	}
 ];
+
+/** The leader from a place's tag to the nearest point of its building (a hall or its chimney). */
+export function leaderOf(place: Place): readonly [Point, Point] {
+	const outlines = [place.hall, ...(place.stack ? [place.stack] : [])].map(silhouette);
+	const ends = outlines.map((o) => nearestOnOutline(place.tag.at, o));
+	const end = ends.reduce((best, p) =>
+		Math.hypot(p[0] - place.tag.at[0], p[1] - place.tag.at[1]) <
+		Math.hypot(best[0] - place.tag.at[0], best[1] - place.tag.at[1])
+			? p
+			: best
+	);
+	return [place.tag.at, end];
+}
 
 /** The roof slab on a hall, in the place's colour. */
 export const ROOF = 4;
@@ -124,7 +159,7 @@ export interface Trip {
 	readonly app: string;
 	readonly duration: number;
 	readonly delay: number;
-	/** i18n key of words riding with it; they ride under it, clear of the places' names */
+	/** i18n key of the name that rides above it */
 	readonly label?: string;
 }
 
@@ -172,3 +207,11 @@ export const TRIPS: readonly Trip[] = [
 		label: 'auth.brand.scene.rep'
 	}
 ];
+
+/** How far over the ground a rider's name hangs: clear of the rider's head. */
+export const RIDER_LIFT = 23;
+
+/** The tag that rides with a trip's vehicle: centred above where it starts (`WorldName` carries it along the road). */
+export function riderTag(trip: Trip): { at: Point; anchor: Anchor } {
+	return { at: [trip.from[0], trip.from[1] - RIDER_LIFT], anchor: 'b' };
+}

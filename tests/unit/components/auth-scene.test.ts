@@ -1,21 +1,32 @@
 /**
- * The sign-in world's layout (`layouts/auth-scene.ts`), in the scene's own units (owner review 2026-11-28: "bigger,
- * labels beside"): five places, each name on a tag BESIDE its building, never over any building (a roof, a wall, a
- * chimney) nor over another tag, all inside the drawing; the field rep's tag, which rides with the bike, never
- * crosses a building or a place's tag anywhere on its road; every trip runs straight along one road. The tags scale
- * with the drawing, so what holds here holds at every screen size (the e2e spec measures the painted result too).
+ * The sign-in world's layout (`layouts/auth-scene.ts`), in the scene's own units. The names are HTML tags at a fixed
+ * text size (owner review 2026-11-28: "bigger, labels beside"; final review FA-I2), so a tag takes more of the
+ * drawing the smaller the drawing is. Each tag grows from one point of the scene (its anchor), so a tag at a larger
+ * scale lies inside the same tag at a smaller one: what holds at `MIN_SCALE`, the smallest scale that shows names,
+ * holds at every larger one. At `MIN_SCALE`: five places, each name beside its building and nearest to it (by a
+ * margin), never over any building (a roof, a wall, a chimney) nor over another tag, all inside the drawing; the
+ * field rep's tag, which rides above the bike, never crosses a place's tag anywhere on its road (it passes over a
+ * roof, which is only drawing); every trip runs straight along one road. The e2e spec measures the painted result at the screens.
  */
 import { describe, expect, it } from 'vitest';
 import {
-	TAG,
-	footprint,
+	ANCHOR,
 	headingOf,
-	tagWidth,
-	type Box,
+	nearestOnOutline,
+	silhouette,
 	type Point
 } from '#lib/components/world/iso.ts';
 import { vehicleParts } from '#lib/components/world/vehicles.ts';
-import { PLACES, REACH, TRIPS, VIEW } from '#lib/layouts/auth-scene.ts';
+import {
+	MIN_SCALE,
+	PLACES,
+	TRIPS,
+	VIEW,
+	leaderOf,
+	nameTagPx,
+	riderTag,
+	type Place
+} from '#lib/layouts/auth-scene.ts';
 import en from '../../../src/lib/i18n/locales/en.json';
 
 type Rect = { left: number; right: number; top: number; bottom: number };
@@ -24,29 +35,18 @@ const words = (key: string): string => {
 	const leaf = key.split('.').at(-1) as keyof typeof en.auth.brand.scene;
 	return en.auth.brand.scene[leaf];
 };
-const H = TAG.size * TAG.height;
 
-function rectAt([x, y]: Point, text: string): Rect {
-	const w = tagWidth(text);
-	return { left: x - w / 2, right: x + w / 2, top: y - H / 2, bottom: y + H / 2 };
+/** The tag of `text` anchored at `at`, at `scale` screen px per scene unit, in scene units. */
+function tagRect(at: Point, anchor: keyof typeof ANCHOR, text: string, scale: number): Rect {
+	const { width, height } = nameTagPx(text.length);
+	const [w, h] = [width / scale, height / scale];
+	const [fx, fy] = ANCHOR[anchor];
+	const left = at[0] - fx * w;
+	const top = at[1] - fy * h;
+	return { left, right: left + w, top, bottom: top + h };
 }
-
-/** Where WorldLabel puts a place's tag. */
-function placeTag(p: (typeof PLACES)[number]): Rect {
-	const text = words(p.label);
-	const { at, side, tagAt } = p.tag;
-	if (tagAt) return rectAt(tagAt, text);
-	const w = tagWidth(text);
-	const dx = side === 'left' ? -REACH - w / 2 : REACH + w / 2;
-	return rectAt([at[0] + dx, at[1]], text);
-}
-
-/** The outline a box makes on screen: its two ground corners in front, and its top. */
-function silhouette(b: Box): Point[] {
-	const { f, l, r, k } = footprint(b);
-	const up = (p: Point): Point => [p[0], p[1] - b.h];
-	return [l, f, r, up(r), up(k), up(l)];
-}
+const placeTag = (p: Place, scale: number): Rect =>
+	tagRect(p.tag.at, p.tag.anchor, words(p.label), scale);
 
 /** Separating axis test: an axis-aligned rect against a convex polygon. */
 function hits(rect: Rect, poly: Point[]): boolean {
@@ -75,8 +75,28 @@ function hits(rect: Rect, poly: Point[]): boolean {
 const apart = (p: Rect, q: Rect): boolean =>
 	p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top;
 
-const buildings = PLACES.flatMap((p) => [p.hall, ...(p.stack ? [p.stack] : [])]).map(silhouette);
-const tags = PLACES.map((p) => ({ key: p.label, rect: placeTag(p) }));
+/** The distance from a rect to an outline: the nearest of the rect's border points. */
+function distance(rect: Rect, poly: Point[]): number {
+	let best = Infinity;
+	const near = (p: Point) => {
+		const q = nearestOnOutline(p, poly);
+		best = Math.min(best, Math.hypot(p[0] - q[0], p[1] - q[1]));
+	};
+	for (let x = rect.left; x <= rect.right; x += 2) {
+		near([x, rect.top]);
+		near([x, rect.bottom]);
+	}
+	for (let y = rect.top; y <= rect.bottom; y += 2) {
+		near([rect.left, y]);
+		near([rect.right, y]);
+	}
+	return best;
+}
+
+const outlinesOf = (p: Place): Point[][] =>
+	[p.hall, ...(p.stack ? [p.stack] : [])].map((b) => silhouette(b));
+const buildings = PLACES.flatMap(outlinesOf);
+const SCALES = [MIN_SCALE, 0.8, 1, 1.5, 2.5];
 
 describe('the sign-in world layout', () => {
 	it('names five places, the story of the business in order', () => {
@@ -89,56 +109,88 @@ describe('the sign-in world layout', () => {
 		]);
 	});
 
-	it('no tag lies over any building, and no two tags touch', () => {
+	it('no tag lies over any building, and no two tags touch, at every scale that shows names', () => {
 		// the checker itself: a tag on a building's front corner hits it, one far off does not
-		const plant = PLACES[0]!.hall;
-		expect(hits(rectAt(footprint(plant).f, 'x'), silhouette(plant))).toBe(true);
-		expect(hits(rectAt([plant.x + 300, plant.y], 'x'), silhouette(plant))).toBe(false);
-		for (const t of tags) {
-			buildings.forEach((b, i) =>
-				expect(hits(t.rect, b), `${t.key} over building ${i}`).toBe(false)
-			);
-		}
-		for (const [i, p] of tags.entries()) {
-			for (const q of tags.slice(i + 1))
-				expect(apart(p.rect, q.rect), `${p.key} / ${q.key}`).toBe(true);
+		const plant = silhouette(PLACES[0]!.hall);
+		const corner = plant[1]!;
+		expect(hits(tagRect(corner, 'bl', 'x', 1), plant)).toBe(true);
+		expect(hits(tagRect([corner[0] + 300, corner[1]], 'tl', 'x', 1), plant)).toBe(false);
+		for (const scale of SCALES) {
+			const tags = PLACES.map((p) => ({ key: p.label, rect: placeTag(p, scale) }));
+			for (const t of tags) {
+				buildings.forEach((b, i) =>
+					expect(hits(t.rect, b), `${t.key} over building ${i} at ${scale}`).toBe(false)
+				);
+			}
+			for (const [i, p] of tags.entries()) {
+				for (const q of tags.slice(i + 1))
+					expect(apart(p.rect, q.rect), `${p.key} / ${q.key} at ${scale}`).toBe(true);
+			}
 		}
 	});
 
 	it('every tag is inside the drawing', () => {
-		for (const { key, rect } of tags) {
-			expect(rect.left, key).toBeGreaterThanOrEqual(0);
-			expect(rect.right, key).toBeLessThanOrEqual(VIEW.width);
-			expect(rect.top, key).toBeGreaterThanOrEqual(0);
-			expect(rect.bottom, key).toBeLessThanOrEqual(VIEW.height);
+		for (const scale of SCALES) {
+			for (const p of PLACES) {
+				const rect = placeTag(p, scale);
+				expect(rect.left, p.label).toBeGreaterThanOrEqual(0);
+				expect(rect.right, p.label).toBeLessThanOrEqual(VIEW.width);
+				expect(rect.top, p.label).toBeGreaterThanOrEqual(0);
+				expect(rect.bottom, p.label).toBeLessThanOrEqual(VIEW.height);
+			}
 		}
 	});
 
-	it('the riding tag (the field rep) crosses no building and no place tag anywhere on its road', () => {
+	it('each tag is nearest its own building, by a margin (Dispatch no longer reads as the godown second name)', () => {
+		for (const scale of SCALES) {
+			PLACES.forEach((p, i) => {
+				const rect = placeTag(p, scale);
+				const own = Math.min(...outlinesOf(p).map((o) => distance(rect, o)));
+				const others = PLACES.flatMap((q, j) => (j === i ? [] : outlinesOf(q))).map((o) =>
+					distance(rect, o)
+				);
+				expect(own * 1.5, `${p.label} at ${scale}`).toBeLessThanOrEqual(Math.min(...others));
+			});
+		}
+	});
+
+	it('the leader runs from the tag to its own building and is short', () => {
+		for (const p of PLACES) {
+			const [from, to] = leaderOf(p);
+			expect(from).toEqual(p.tag.at);
+			expect(Math.hypot(to[0] - from[0], to[1] - from[1]), p.label).toBeLessThan(15);
+		}
+	});
+
+	it('the riding tag (the field rep) crosses no place tag anywhere on its road, and stays inside the drawing', () => {
 		const riders = TRIPS.filter((t) => t.label);
 		expect(riders.map((t) => words(t.label!))).toEqual(['Field rep']);
 		for (const t of riders) {
 			const text = words(t.label!);
-			for (let i = 0; i <= 40; i++) {
-				const s = i / 40;
-				const at: Point = [
-					t.from[0] + (t.to[0] - t.from[0]) * s,
-					t.from[1] + (t.to[1] - t.from[1]) * s
-				];
-				const rect = rectAt([at[0], at[1] + TAG.lift + H / 2], text);
-				expect(rect.bottom, 'inside the drawing').toBeLessThanOrEqual(VIEW.height);
-				buildings.forEach((b, j) =>
-					expect(hits(rect, b), `rep at ${s} over building ${j}`).toBe(false)
-				);
-				for (const p of tags) expect(apart(rect, p.rect), `rep at ${s} / ${p.key}`).toBe(true);
+			const start = riderTag(t);
+			for (const scale of SCALES) {
+				for (let i = 0; i <= 40; i++) {
+					const s = i / 40;
+					const at: Point = [
+						start.at[0] + (t.to[0] - t.from[0]) * s,
+						start.at[1] + (t.to[1] - t.from[1]) * s
+					];
+					const rect = tagRect(at, start.anchor, text, scale);
+					expect(rect.top, 'inside the drawing').toBeGreaterThanOrEqual(0);
+					expect(rect.right, 'inside the drawing').toBeLessThanOrEqual(VIEW.width);
+					for (const p of PLACES)
+						expect(apart(rect, placeTag(p, scale)), `rep at ${s} / ${p.label} at ${scale}`).toBe(
+							true
+						);
+				}
 			}
 		}
 	});
 
 	it('every trip runs straight along one road, its stop between its two ends', () => {
 		for (const t of TRIPS) {
-			const out = headingOf(t.from, t.to);
-			expect(headingOf(t.from, t.via)).toBe(out);
+			const out = headingOf(t.from, t.via);
+			expect(headingOf(t.from, t.to)).toBe(out);
 			expect(headingOf(t.via, t.to)).toBe(out);
 			// on the line: a 2:1 run, |dy| = |dx| / 2
 			expect(Math.abs(t.to[1] - t.from[1])).toBeCloseTo(Math.abs(t.to[0] - t.from[0]) / 2, 5);
