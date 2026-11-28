@@ -125,8 +125,10 @@ English defaults ("Previous", "Select a month", pagination labels) are overridde
 
 Regenerated: `button`, `badge`, `alert` (root only), `tabs`, `pagination` (parts), `table`,
 `accordion`, `collapsible`, `toggle`, `toggle-group`. Kept as LeadKart composites, with their
-alphas fixed: `card` (padding and `surface` clay|sheet|tray props, 40+ call sites), `avatar` (initials +
-group), `skeleton` (shapes), `progress`, `slider`, `breadcrumb` (items array).
+alphas fixed: `card` (padding and `surface` clay|sheet|tray props, 40+ call sites; `span` columns and `rows` rows on a
+`WidgetGrid`, the rows on its 12 columns only), `avatar` (initials +
+group), `skeleton` (shapes), `progress` (the spec's Meter is `variant="meter"`, stacked or `layout="inline"`),
+`slider`, `breadcrumb` (items array).
 
 - `button/button.svelte`: focus ring offset is `ring-offset-background` (the default offset colour is white:
   a white halo in dark); `secondary` hover is the opaque `--secondary-hover`; `cva` (not tailwind-variants); Pebble World sizes (`h-9 px-4` sm, `h-11 px-5` md, `h-13 px-6` lg, `size-11` icon, `size-9` icon-sm;

@@ -15,6 +15,8 @@
 	  - meter             — the spec's Meter: a fat bar in a trough with a VISIBLE label and
 	                        value above it (role="meter"), brand or app-colour fill. For
 	                        quantities (stock, packing, targets), not for work in progress.
+	                        `layout="inline"`: label, bar and value on one line (a card's list
+	                        of meters, as the reference's best sellers).
 
 	Pass `label` for a screen-reader-only aria-label; for visible labels,
 	wrap the Progress in a labelled container instead. The meter shows its own label
@@ -59,11 +61,17 @@
 				label: string;
 				/** The text beside the label. Defaults to the percentage. */
 				valueLabel?: string;
+				/**
+				 * `stacked` (default): the label and value over the bar. `inline`: label, bar and value on one line,
+				 * the list meter of a card (best sellers, ageing buckets); a long label gives way first.
+				 */
+				layout?: 'stacked' | 'inline';
 		  })
 		| (Base & {
 				variant?: Exclude<NonNullable<ProgressVariants['variant']>, 'meter'>;
 				label?: string;
 				valueLabel?: undefined;
+				layout?: undefined;
 		  });
 
 	let {
@@ -73,6 +81,7 @@
 		variant = 'primary',
 		label,
 		valueLabel,
+		layout = 'stacked',
 		class: className = ''
 	}: Props = $props();
 
@@ -83,21 +92,41 @@
 	const fill = $derived(Math.min(100, Math.max(0, pct ?? 0)));
 </script>
 
-{#if variant === 'meter'}
-	<div class={cn('stack stack-tight w-full', className)}>
+{#snippet meterBar(extra: string)}
+	<Meter.Root
+		value={value ?? 0}
+		{max}
+		{min}
+		aria-labelledby={labelId}
+		class={cn(
+			'material-trough h-3 overflow-hidden rounded-full [--trough:var(--meter-track)]',
+			extra
+		)}
+	>
+		<div class={cn(progressIndicatorVariants({ variant }))} style:width="{fill}%"></div>
+	</Meter.Root>
+{/snippet}
+
+{#if variant === 'meter' && layout === 'inline'}
+	<div data-meter-layout="inline" class={cn('body-sm flex w-full items-center gap-3', className)}>
+		<span
+			id={labelId}
+			title={label}
+			class="text-foreground w-[38%] max-w-[12rem] min-w-0 shrink-0 truncate font-medium"
+			>{label}</span
+		>
+		{@render meterBar('min-w-8 flex-1')}
+		<span class="text-muted-foreground shrink-0 tabular-nums"
+			>{valueLabel ?? `${Math.round(fill)}%`}</span
+		>
+	</div>
+{:else if variant === 'meter'}
+	<div data-meter-layout="stacked" class={cn('stack stack-tight w-full', className)}>
 		<div class="body-sm flex items-baseline justify-between gap-2">
 			<span id={labelId} class="text-foreground font-medium">{label}</span>
 			<span class="text-muted-foreground tabular-nums">{valueLabel ?? `${Math.round(fill)}%`}</span>
 		</div>
-		<Meter.Root
-			value={value ?? 0}
-			{max}
-			{min}
-			aria-labelledby={labelId}
-			class="material-trough h-3 w-full overflow-hidden rounded-full [--trough:var(--meter-track)]"
-		>
-			<div class={cn(progressIndicatorVariants({ variant }))} style:width="{fill}%"></div>
-		</Meter.Root>
+		{@render meterBar('w-full')}
 	</div>
 {:else}
 	<BitsProgress.Root

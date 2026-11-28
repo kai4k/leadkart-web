@@ -33,6 +33,27 @@ describe('WidgetGrid', () => {
 		expect(grid.firstElementChild!.classList.contains('grid')).toBe(true);
 	});
 
+	it('by default sizes its rows by their cards, at every width', () => {
+		render(WidgetGrid, { children: snippet('<p>w</p>') });
+		const grid = target.querySelector<HTMLElement>('[data-slot="widget-grid"]')!;
+		expect(grid.hasAttribute('data-fill')).toBe(false);
+		expect(grid.firstElementChild!.className).not.toContain('auto-rows');
+	});
+
+	it('with `fill`, its 12-column rows share the room it is given; narrower, it grows with its cards', () => {
+		render(WidgetGrid, { fill: true, children: snippet('<p>w</p>') });
+		const grid = target.querySelector<HTMLElement>('[data-slot="widget-grid"]')!;
+		// the wrapper grows into the room it is handed and past it when its cards need more (a narrow grid stacks them)
+		expect(grid.getAttribute('data-fill')).toBe('');
+		expect(grid.className).toContain('flex-[1_0_auto]');
+		const cls = grid.firstElementChild!.className;
+		// on 12 columns the grid takes exactly that room (a 0 basis: its cards never push it); a row is as tall as its
+		// cards until the room runs short, then the rows share it
+		expect(cls).toContain('@min-[1100px]/widgets:flex-[1_1_0px]');
+		expect(cls).toContain('@min-[1100px]/widgets:auto-rows-[minmax(0,max-content)]');
+		expect(cls).not.toMatch(/(^|\s)auto-rows/);
+	});
+
 	it('has 12 columns from 1100 px of its own width, 6 from 760 px and 1 below', () => {
 		render(WidgetGrid, { children: snippet('<p>w</p>') });
 		const inner = target.querySelector<HTMLElement>('[data-slot="widget-grid"] > .grid')!;
@@ -62,6 +83,20 @@ describe('Card span', () => {
 		target.remove();
 		render(Card.Root, { span: 0, children: snippet('x') });
 		expect(spanOf()).toBe('1');
+	});
+
+	it('takes `rows` rows on the 12 columns only; a narrower grid stacks it one row tall', () => {
+		render(Card.Root, { span: 6, rows: 2, children: snippet('x') });
+		const card = target.querySelector<HTMLElement>('[data-slot="card"]')!;
+		expect(card.style.getPropertyValue('--rows')).toBe('2');
+		expect(card.className).toContain('@min-[1100px]/widgets:[grid-row:span_var(--rows)]');
+	});
+
+	it('a card with no rows sets no row span', () => {
+		render(Card.Root, { span: 6, children: snippet('x') });
+		const card = target.querySelector<HTMLElement>('[data-slot="card"]')!;
+		expect(card.style.getPropertyValue('--rows')).toBe('');
+		expect(card.className).not.toContain('grid-row');
 	});
 
 	it('a card with no span has neither the variable nor the column rule, and keeps its own style', () => {
