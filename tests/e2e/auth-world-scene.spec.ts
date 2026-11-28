@@ -4,13 +4,14 @@ import { FIT_SCREENS } from './helpers/screens';
 
 /**
  * The sign-in panel's world scene (owner ruling 2026-11-28): a small living LeadKart world. Its places are named in
- * words a person can read (12 px or more at every fit size, each inside its tag, no two tags on top of each other);
+ * words a person can read (12 px or more at every fit size, each inside its tag, no two tags on top of each other;
+ * that no tag lies over a building is proved in scene units by tests/unit/components/auth-scene.test.ts);
  * its vans and the rep's bike move by transform alone; under reduced motion nothing moves at all; while the page is
  * hidden the motion is paused. The scene is decoration (`aria-hidden`): the panel's text keeps the meaning.
  */
 
 const SCENE = 'aside svg[data-auth-art]';
-const PLACES = ['Plant', 'Godown', 'Packing', 'Dispatch', 'Distributor', 'Chemist'];
+const PLACES = ['Plant', 'Godown & packing', 'Dispatch', 'Distributor', 'Chemist'];
 const RIDER = 'Field rep';
 
 async function open(page: Page, reducedMotion: 'reduce' | 'no-preference') {

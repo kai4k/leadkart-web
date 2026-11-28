@@ -1,8 +1,9 @@
 <script lang="ts">
 	/**
-	 * AuthArt: the sign-in panel's drawing: a small living LeadKart world (`auth-scene.ts`). The plant, the godown,
-	 * packing and dispatch along the company's road; the distributor and the chemist up the town road; vans carrying
-	 * stock between them and a field rep riding out to the chemist. Built from the shared world pieces
+	 * AuthArt: the sign-in panel's drawing: a small living LeadKart world (`auth-scene.ts`). The plant, the godown
+	 * (where stock is packed) and dispatch along the company's road; the distributor and the chemist up the town road;
+	 * vans carrying stock between them and a field rep riding out to the chemist, each place named on a tag beside
+	 * it. Built from the shared world pieces
 	 * (`components/world`), so the Home campus draws with the same boxes, labels and vehicles.
 	 *
 	 * Decorative (`aria-hidden`): the panel's text carries the meaning. One SVG viewBox, `meet`-scaled to whatever
@@ -19,12 +20,12 @@
 		PLACES,
 		PLACES_BACK_TO_FRONT,
 		PLATES,
+		REACH,
 		ROADS,
 		ROAD_HALF,
 		ROOF,
 		TRIPS,
-		VIEW,
-		labelAt
+		VIEW
 	} from './auth-scene.ts';
 </script>
 
@@ -59,10 +60,6 @@
 			/>
 		{/if}
 	{/each}
-	{#each PLACES as place (place.label)}
-		<WorldLabel at={labelAt(place)} text={$_(place.label)} />
-	{/each}
-
 	{#each TRIPS as trip, i (i)}
 		<WorldVehicle
 			kind={trip.kind}
@@ -74,6 +71,17 @@
 			delay={trip.delay}
 			label={trip.label ? $_(trip.label) : undefined}
 			labelSide="below"
+		/>
+	{/each}
+
+	<!-- the names last: a leader crossing a road passes over the vans, never under them -->
+	{#each PLACES as place (place.label)}
+		<WorldLabel
+			at={place.tag.at}
+			side={place.tag.side}
+			tagAt={place.tag.tagAt}
+			reach={REACH}
+			text={$_(place.label)}
 		/>
 	{/each}
 </WorldScene>

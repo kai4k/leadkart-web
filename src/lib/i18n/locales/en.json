@@ -13,8 +13,7 @@
 			},
 			"scene": {
 				"plant": "Plant",
-				"godown": "Godown",
-				"packing": "Packing",
+				"godown": "Godown & packing",
 				"dispatch": "Dispatch",
 				"distributor": "Distributor",
 				"chemist": "Chemist",

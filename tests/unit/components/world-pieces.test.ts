@@ -57,6 +57,15 @@ describe('vehicle shapes', () => {
 		expect(fwd.wheels.length).toBe(2);
 	});
 
+	it('is big enough to read at a glance (owner, 2026-11-28): a van about 30 units long, wheels to match', () => {
+		const van = vehicleParts('van', [0, 0], '+u');
+		const along = van.boxes.reduce((n, p) => n + p.box.a, 0);
+		expect(along).toBeGreaterThanOrEqual(28);
+		expect(van.wheel.rx).toBeGreaterThanOrEqual(2.5);
+		const bike = vehicleParts('bike', [0, 0], '+v');
+		expect(bike.boxes.find((p) => p.role === 'frame')!.box.b).toBeGreaterThanOrEqual(14);
+	});
+
 	it('draws the part nearer the viewer last (the one isometric rule)', () => {
 		// toward the viewer (+u, -v) the cab is in front: last; away (-u, +v) it is behind: first
 		expect(vehicleParts('van', [0, 0], '+u').boxes.at(-1)!.role).toBe('cab');
@@ -107,6 +116,37 @@ describe('WorldLabel', () => {
 		expect(x + w / 2).toBeCloseTo(200, 5);
 		expect(Number(tag.getAttribute('y')) + Number(tag.getAttribute('height'))).toBeLessThan(100);
 		expect(stalk.getAttribute('y2')).toBe('100');
+	});
+
+	it('can stand beside its place: the tag where the scene puts it, a leader from the place to the tag`s nearest edge', () => {
+		// a building's corner at (100, 80); the tag to its left, centred at (40, 70)
+		component = mount(WorldLabel, {
+			target: svgHost(),
+			props: { at: [100, 80], text: 'Plant', tagAt: [40, 70] }
+		});
+		flushSync();
+		const tag = target.querySelector('rect')!;
+		const w = Number(tag.getAttribute('width'));
+		const h = Number(tag.getAttribute('height'));
+		expect(Number(tag.getAttribute('x')) + w / 2).toBeCloseTo(40, 5);
+		expect(Number(tag.getAttribute('y')) + h / 2).toBeCloseTo(70, 5);
+		const leader = target.querySelector('line')!;
+		expect([leader.getAttribute('x2'), leader.getAttribute('y2')]).toEqual(['100', '80']);
+		// it starts on the tag's right edge, at the height nearest the corner (inside the tag's span)
+		expect(Number(leader.getAttribute('x1'))).toBeCloseTo(40 + w / 2, 5);
+		expect(Number(leader.getAttribute('y1'))).toBeCloseTo(Math.min(80, 70 + h / 2), 5);
+	});
+
+	it('can sit level with its point, to its left or right, `reach` away', () => {
+		component = mount(WorldLabel, {
+			target: svgHost(),
+			props: { at: [100, 80], text: 'Chemist', side: 'right', reach: 8 }
+		});
+		flushSync();
+		const tag = target.querySelector('rect')!;
+		const h = Number(tag.getAttribute('height'));
+		expect(Number(tag.getAttribute('x'))).toBeCloseTo(108, 5);
+		expect(Number(tag.getAttribute('y')) + h / 2).toBeCloseTo(80, 5);
 	});
 
 	it('can hang below its point instead (a vehicle on the near lane, whose sky is full of place names)', () => {

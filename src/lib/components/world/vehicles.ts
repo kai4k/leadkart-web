@@ -14,22 +14,35 @@ export interface VehicleParts {
 	readonly boxes: ReadonlyArray<{ readonly role: PartRole; readonly box: Box }>;
 	/** the ground points under the wheels on the side the viewer sees */
 	readonly wheels: readonly Point[];
-	/** the rider's head (a bike) */
-	readonly head?: Point;
+	/** a wheel's radii, and how far its centre stands off the ground */
+	readonly wheel: { readonly rx: number; readonly ry: number; readonly z: number };
+	/** the rider's head (a bike) and its radius */
+	readonly head?: { readonly at: Point; readonly r: number };
 	/** where a label riding with it hangs from */
 	readonly top: Point;
 }
 
-/** Scene units. The body rides on its wheels (`lift`). */
-const VAN = { length: 22, width: 10, height: 10, cab: 7, cabHeight: 7.5, lift: 1.5, axle: 6.5 };
+/** Scene units: sized to read at a glance on a 1280 x 585 screen. The body rides on its wheels (`lift`). */
+const VAN = {
+	length: 30,
+	width: 12,
+	height: 13,
+	cab: 9,
+	cabHeight: 10,
+	lift: 2,
+	axle: 9.5,
+	wheel: { rx: 2.6, ry: 3.1, z: 2.2 }
+};
 const BIKE = {
-	length: 10,
-	width: 2.4,
-	height: 2.6,
-	lift: 2.4,
-	rider: 3,
-	riderHeight: 6,
-	axle: 3.6
+	length: 15,
+	width: 3,
+	height: 3.4,
+	lift: 3.4,
+	rider: 4,
+	riderHeight: 8,
+	axle: 5.4,
+	head: 3,
+	wheel: { rx: 2.6, ry: 3.2, z: 3 }
 };
 
 /** The ground point `t` ahead of `at` along the heading, and `side` across it. */
@@ -76,22 +89,25 @@ function van(at: Point, h: Heading): VehicleParts {
 	return {
 		boxes: frontIsNearer(h) ? [body, front] : [front, body],
 		wheels: wheels(at, h, axle, width / 2),
+		wheel: VAN.wheel,
 		top: [c[0], c[1] - lift - height]
 	};
 }
 
 function bike(at: Point, h: Heading): VehicleParts {
-	const { length, width, height, lift, rider, riderHeight, axle } = BIKE;
+	const { length, width, height, lift, rider, riderHeight, axle, head } = BIKE;
 	const seat = lift + height;
-	const r = ahead(at, h, -0.8);
+	const r = ahead(at, h, -1);
+	const crown = r[1] - seat - riderHeight;
 	return {
 		boxes: [
 			{ role: 'frame', box: part(at, h, 0, length, width, height, lift) },
-			{ role: 'rider', box: part(at, h, -0.8, rider, rider, riderHeight, seat) }
+			{ role: 'rider', box: part(at, h, -1, rider, rider, riderHeight, seat) }
 		],
 		wheels: wheels(at, h, axle, 0),
-		head: [r[0], r[1] - seat - riderHeight - 2],
-		top: [r[0], r[1] - seat - riderHeight - 4]
+		wheel: BIKE.wheel,
+		head: { at: [r[0], crown - head + 0.5], r: head },
+		top: [r[0], crown - 2 * head]
 	};
 }
 

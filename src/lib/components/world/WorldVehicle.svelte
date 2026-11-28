@@ -79,10 +79,16 @@
 				<IsoBox box={p.box} fill={fill(p.role)} />
 			{/each}
 			{#each parts.wheels as w, i (i)}
-				<ellipse class="wheel" cx={w[0]} cy={w[1] - 1.6} rx="1.9" ry="2.3" />
+				<ellipse
+					class="wheel"
+					cx={w[0]}
+					cy={w[1] - parts.wheel.z}
+					rx={parts.wheel.rx}
+					ry={parts.wheel.ry}
+				/>
 			{/each}
 			{#if parts.head}
-				<circle cx={parts.head[0]} cy={parts.head[1]} r="2.2" style:fill={accent} />
+				<circle cx={parts.head.at[0]} cy={parts.head.at[1]} r={parts.head.r} style:fill={accent} />
 			{/if}
 		</g>
 	{/each}
