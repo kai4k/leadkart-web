@@ -7,14 +7,18 @@
 	 * live in the URL; the text typed in the search box is page state, never the address bar.
 	 */
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
 	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Package, Plus } from '#lib/icons/index.ts';
-	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
+	import {
+		createListSearch,
+		createPaneSelection,
+		createUrlFilters,
+		listQuery
+	} from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
@@ -62,14 +66,14 @@
 	}));
 	const title = $derived(STOCK_VIEWS.find((v) => v.id === view)?.label ?? 'Medicines');
 
-	// the path of this view, and of a medicine in it; the search and filters travel with both
+	// the path of this view, and of a medicine in it; the filters travel with both, the open medicine's tab does not
 	const listPath = $derived(resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', { view }));
 	const openPath = (productId: string) =>
-		`${resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', { view, id: productId })}${page.url.search}`;
+		`${resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', { view, id: productId })}${listQuery()}`;
 	// the open medicine is the route's id; opening and closing it are history entries (Back closes it)
 	const selection = createPaneSelection('medicine', {
 		id: () => id,
-		path: (productId) => (productId ? openPath(productId) : `${listPath}${page.url.search}`)
+		path: (productId) => (productId ? openPath(productId) : `${listPath}${listQuery()}`)
 	});
 </script>
 

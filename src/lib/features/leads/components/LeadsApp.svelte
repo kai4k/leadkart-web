@@ -6,14 +6,18 @@
 	 * owner and the name search: a member's id and a contact's name never go into the address bar, so both are page
 	 * state (the owner with a named chip).
 	 */
-	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import { Combobox } from '#lib/components/form/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Plus, Users } from '#lib/icons/index.ts';
-	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
+	import {
+		createListSearch,
+		createPaneSelection,
+		createUrlFilters,
+		listQuery
+	} from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import {
@@ -103,14 +107,14 @@
 	let filtersOpen = $state(false);
 	let adding = $state(false);
 
-	// the path of this view, and of a lead in it; the filters travel with both
+	// the path of this view, and of a lead in it; the filters travel with both, the open lead's tab does not
 	const listPath = $derived(resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view }));
 	const openPath = (leadId: string) =>
-		`${resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view, id: leadId })}${page.url.search}`;
+		`${resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view, id: leadId })}${listQuery()}`;
 	// the open lead is the route's id; opening and closing it are history entries (Back closes it)
 	const selection = createPaneSelection('lead', {
 		id: () => id,
-		path: (leadId) => (leadId ? openPath(leadId) : `${listPath}${page.url.search}`)
+		path: (leadId) => (leadId ? openPath(leadId) : `${listPath}${listQuery()}`)
 	});
 </script>
 

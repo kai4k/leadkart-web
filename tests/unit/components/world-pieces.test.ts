@@ -196,6 +196,28 @@ describe('WorldStage', () => {
 		// the HTML names follow the svg, so the paused scene can hold a rider's name too (a sibling selector)
 		expect(svg.nextElementSibling).toBe(names);
 	});
+
+	it('marks its box as a world stage (the motion gate exempts a rider`s name only inside one, RR-M7)', () => {
+		component = mount(WorldStageHost, { target });
+		flushSync();
+		const stage = target.querySelector('[data-world-stage]')!;
+		expect(stage.querySelector('.names [data-world-name]')).not.toBeNull();
+	});
+
+	it('a decorative scene hides its names from assistive technology too, not only its drawing (RR-M2)', () => {
+		component = mount(WorldStageHost, { target });
+		flushSync();
+		expect(target.querySelector('.names')!.getAttribute('aria-hidden')).toBe('true');
+	});
+
+	it('a labelled scene is an image with its name, and its names are read with it', () => {
+		component = mount(WorldStageHost, { target, props: { label: 'The campus' } });
+		flushSync();
+		const svg = target.querySelector('svg[data-world]')!;
+		expect(svg.getAttribute('role')).toBe('img');
+		expect(svg.getAttribute('aria-label')).toBe('The campus');
+		expect(target.querySelector('.names')!.hasAttribute('aria-hidden')).toBe(false);
+	});
 });
 
 describe('WorldVehicle', () => {

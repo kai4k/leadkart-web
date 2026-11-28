@@ -77,10 +77,10 @@ describe('hand-written DTO literals in the browser suites', () => {
 		expect(found).toEqual([]);
 	});
 
-	// The list only shrinks (as the arch allow-lists do): a new entry is a deliberate edit of this number and a reason,
-	// and the number is lowered when an entry goes. 16 at the final review.
-	it('the allow-list has not grown', () => {
-		expect(Object.keys(ALLOWED).length).toBeLessThanOrEqual(16);
+	// The list only shrinks (as the arch allow-lists do). The number is pinned, not a ceiling: the commit that drops an
+	// entry lowers it, so the list cannot shrink and then grow back to it unseen. 16 at the final review.
+	it('the allow-list is exactly the pinned size', () => {
+		expect(Object.keys(ALLOWED)).toHaveLength(16);
 	});
 
 	// `lenient` hands a body the schema would refuse to the app: right for a unit test about what the web does with it.

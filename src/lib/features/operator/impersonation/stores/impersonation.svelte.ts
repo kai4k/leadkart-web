@@ -15,7 +15,7 @@ import {
 	type StartResult
 } from './impersonation-types';
 import { announceChange, clearLegacyId, listenForChanges } from './cross-tab';
-import { forgetList, readRecentList, rememberList } from './recent-read';
+import { dropList, forgetList, readRecentList, rememberList } from './recent-read';
 import { createExpiryTimer } from './schedule';
 import { createUnknownOutcome } from './unknown-outcome.svelte';
 import { ImpersonationRefusedError, StartOutcomeUnknownError } from './errors';
@@ -106,7 +106,11 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 	function enqueue<T>(kind: 'read' | 'mutation', run: () => Promise<T>): Promise<T> {
 		const e = epoch;
 		if (kind === 'read') reads++;
-		else mutations++;
+		else {
+			mutations++;
+			// its outcome is not known yet: a reload from here on asks the server, never shows the list from before
+			dropList();
+		}
 		return queue.run(async () => {
 			if (kind === 'read' && e !== epoch) return undefined as T;
 			try {
@@ -118,6 +122,14 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 				}
 			}
 		});
+	}
+
+	/**
+	 * A start or end the server took: the list it leaves is kept for the next load, before and after the read that
+	 * refines it (that read can be refused, or the page reloaded under it; the list from before must not come back).
+	 */
+	function keep(person: string) {
+		rememberList(person, now(), sessions);
 	}
 
 	/** The list, with one more try after the server's Retry-After when it refused the read for asking too often. */
@@ -143,7 +155,8 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 			known = true;
 			readAt = now();
 			sessions = list;
-			rememberList(person, readAt, list);
+			// kept for the next load only while no start or end is under way (theirs is kept when the server takes it)
+			if (mutations === 0) rememberList(person, readAt, list);
 			readError = null;
 			readFailed = false;
 			const keep = named?.sessionId;
@@ -244,7 +257,9 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 			readFailed = false;
 			announceChange(now);
 			expiry.arm(sessions);
+			keep(person);
 			await read(); // refines it; a failed read keeps the provisional session shown
+			if (!stale(person, e)) keep(person);
 			return { kind: 'started' };
 		});
 	}
@@ -272,7 +287,9 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 				endError = null;
 				announceChange(now);
 				expiry.arm(sessions);
+				keep(person);
 				await read();
+				if (!stale(person, e)) keep(person);
 			} finally {
 				ending.delete(id);
 			}

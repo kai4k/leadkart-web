@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearSessionReads, readSessionRead, writeSessionRead } from '#lib/utils/session-reads.ts';
+import {
+	clearSessionReads,
+	readSessionRead,
+	removeSessionRead,
+	writeSessionRead
+} from '#lib/utils/session-reads.ts';
 
 beforeEach(() => window.sessionStorage.clear());
 
@@ -15,5 +20,12 @@ describe('session reads', () => {
 		clearSessionReads();
 		expect(readSessionRead('a')).toBeNull();
 		expect(window.sessionStorage.getItem('other')).toBe('keep');
+	});
+	it('removes one read and leaves the others', () => {
+		writeSessionRead('a', 'x');
+		writeSessionRead('b', 'y');
+		removeSessionRead('a');
+		expect(readSessionRead('a')).toBeNull();
+		expect(readSessionRead('b')).toBe('y');
 	});
 });

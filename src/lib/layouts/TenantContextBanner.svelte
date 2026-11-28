@@ -18,16 +18,13 @@
 	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
 	import ContextBanner from './ContextBanner.svelte';
 	import EntityName from './EntityName.svelte';
-	import { TENANT_CONTEXT_TITLE_ID } from './tenant-context.ts';
+	import { bannerIsHeading, TENANT_CONTEXT_TITLE_ID } from './tenant-context.ts';
 
-	type BannerData = {
-		tenantContext?: { displayName: string; isPlatform: boolean } | null;
-		/** the page is the company scope tree: the banner is its header and the company's name its `<h1>` */
-		tenantContextTitle?: boolean;
-	};
+	type BannerData = { tenantContext?: { displayName: string; isPlatform: boolean } | null };
 	const data = $derived(page.data as BannerData);
 	const context = $derived(data.tenantContext ?? null);
-	const heading = $derived(data.tenantContextTitle === true);
+	// the shell labels <main> by this heading under the same rule, so the id it names always exists
+	const heading = $derived(bannerIsHeading(page.data));
 	const exit = exitScopeMutation();
 	// a reset can start between the last render and this click (`resetPending` is not reactive)
 	function exitNow(): void {

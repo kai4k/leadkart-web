@@ -6,9 +6,7 @@
 	 * section of the scope tree (its section nav is this frame's `nav`), where LeadKart staff create and change roles; a company's own admin reads them.
 	 */
 	import type { Snippet } from 'svelte';
-	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { ListPane, ListRow, SearchInput, StatusChips } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, buttonVariants, EmptyState } from '#lib/components/ui/index.ts';
@@ -16,6 +14,7 @@
 	import {
 		createPaneSelection,
 		createUrlFilters,
+		listQuery,
 		narrowList,
 		type ListSearch
 	} from '#lib/hooks/index.ts';
@@ -66,13 +65,7 @@
 			? resolve('/(app)/operator/scope/roles/[[id=uuid]]', { id: roleId })
 			: resolve('/(app)/settings/roles/[[id=uuid]]', { id: roleId });
 	/** The status travels with every path; the open role's tab does not (a new role opens on Overview). */
-	function filterQuery(): string {
-		const keep = new SvelteURLSearchParams(page.url.search);
-		keep.delete('tab');
-		const query = keep.toString();
-		return query ? `?${query}` : '';
-	}
-	const openPath = (roleId?: string) => `${pathOf(roleId)}${filterQuery()}`;
+	const openPath = (roleId?: string) => `${pathOf(roleId)}${listQuery()}`;
 	// the open role is the route's id; opening and closing it are history entries (Back closes it)
 	const selection = createPaneSelection('role', { id: () => id, path: openPath });
 

@@ -1,4 +1,4 @@
-import { test, type Page } from './helpers/test';
+import { test } from './helpers/test';
 import { registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { ACME, enterAcme } from './helpers/enter-scope';
@@ -61,10 +61,6 @@ const openMember = (m: ReturnType<typeof member>) => [
 	...memberReads(m.membership_id)
 ];
 
-async function settle(page: Page, path: string) {
-	await page.goto(path);
-}
-
 for (const screen of FIT_SCREENS) {
 	test.describe(`${screen.name}: the screen does not scroll with a record open`, () => {
 		test.beforeEach(async ({ page }) => {
@@ -80,7 +76,7 @@ for (const screen of FIT_SCREENS) {
 				rolesList,
 				{ method: 'GET', path: `/api/v1/roles/${U(0)}`, status: 200, body: ROLES[0] }
 			]);
-			await settle(page, `/settings/roles/${U(0)}`);
+			await page.goto(`/settings/roles/${U(0)}`);
 			await expectScreenFits(page, page.getByTestId('role-detail'));
 		});
 
@@ -110,7 +106,7 @@ for (const screen of FIT_SCREENS) {
 					}
 				}
 			]);
-			await settle(page, '/operator/tenants');
+			await page.goto('/operator/tenants');
 			await page
 				.getByTestId('companies-list')
 				.getByRole('button', { name: /Company 3 / })
@@ -151,7 +147,7 @@ for (const screen of FIT_SCREENS) {
 					body: { tenants: [], has_more: false }
 				}
 			]);
-			await settle(page, '/operator/persons');
+			await page.goto('/operator/persons');
 			await page.getByRole('searchbox', { name: /search people/i }).fill('asha');
 			await page.getByRole('button', { name: /Asha Rao/ }).click();
 			await expectScreenFits(page, page.getByTestId('person-detail'));
@@ -189,7 +185,7 @@ for (const screen of FIT_SCREENS) {
 					body: { users: [], has_more: false }
 				}
 			]);
-			await settle(page, '/settings/users/hierarchy');
+			await page.goto('/settings/users/hierarchy');
 			const tree = page.getByTestId('org-tree');
 			// the names repeat every fourth member: the boss (member 1) is the first Ravi Sharma of the top level
 			await tree
@@ -218,7 +214,7 @@ for (const screen of FIT_SCREENS) {
 				NO_LEAVER_REPORTS,
 				...openMember(MEMBERS[0]!)
 			]);
-			await settle(page, '/operator/scope/members');
+			await page.goto('/operator/scope/members');
 			await page
 				.getByRole('button', { name: /Meera Iyer/ })
 				.first()
@@ -232,7 +228,7 @@ for (const screen of FIT_SCREENS) {
 				rolesList,
 				{ method: 'GET', path: `/api/v1/roles/${U(0)}`, status: 200, body: ROLES[0] }
 			]);
-			await settle(page, `/operator/scope/roles/${U(0)}`);
+			await page.goto(`/operator/scope/roles/${U(0)}`);
 			await expectScreenFits(page, page.getByTestId('role-detail'));
 		});
 	});

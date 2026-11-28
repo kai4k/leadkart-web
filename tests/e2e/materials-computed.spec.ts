@@ -129,8 +129,11 @@ test.describe('materials: computed styles on the built app', () => {
 	});
 
 	// Owner ruling 2026-11-28: the world scene's vehicles are the one ambient motion; the frame, the panel's text and
-	// the sheet still stand still. A rider's name (HTML over the drawing, FA-I2) runs the vehicle's own drive.
-	test('nothing on the sign-in frame animates but the world scene`s vehicles', async ({ page }) => {
+	// the sheet still stand still. A rider's name (HTML over the drawing, FA-I2) runs the vehicle's own drive, and is
+	// exempt only inside a world stage: a moving name anywhere else on the frame is caught.
+	test('nothing on the sign-in frame animates but the world scene`s vehicles and a rider`s name', async ({
+		page
+	}) => {
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
 		await setPrefs(page, { transparency: 'glass' });
 		await page.goto('/signin');
@@ -144,7 +147,9 @@ test.describe('materials: computed styles on the built app', () => {
 					return (
 						a.playState === 'running' &&
 						(a as CSSAnimation).animationName &&
-						!target?.closest('[data-world] .world-vehicle, [data-world-name].world-name-ride')
+						!target?.closest(
+							'[data-world] .world-vehicle, [data-world-stage] [data-world-name].world-name-ride'
+						)
 					);
 				})
 				.map((a) => {
