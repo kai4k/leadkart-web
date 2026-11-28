@@ -4,10 +4,13 @@
  * it once and hands it down through context.
  */
 import { getContext, setContext } from 'svelte';
+import { resolve } from '$app/paths';
 import { appHref, visibleApps, type AppKey } from '#lib/config/nav.ts';
 import type { Capabilities } from '#lib/features/auth/index.ts';
 
-export type AppLinks = Partial<Record<AppKey, string>>;
+/** What a Home row or footer can lead to: an app's entry, or the approver's queue (the Team app's "To approve"). */
+export type HomeLinkKey = AppKey | 'approvals';
+export type AppLinks = Partial<Record<HomeLinkKey, string>>;
 
 export function appLinksOf(
 	caps: Capabilities | null | undefined,
@@ -16,6 +19,13 @@ export function appLinksOf(
 	const links: AppLinks = {};
 	for (const app of visibleApps(caps, inTenantContext)) {
 		links[app.key] = appHref(app, caps, inTenantContext);
+	}
+	// the queue of requests awaiting the caller's decision; the page is open to every member of their own company
+	// (Go answers `tenant_scope_not_supported` inside another company's scope)
+	if (!inTenantContext) {
+		links.approvals = resolve('/(app)/permission-requests/[box=requestbox]/[[id=uuid]]', {
+			box: 'queue'
+		});
 	}
 	return links;
 }

@@ -66,7 +66,9 @@ const slot = (key: CardKey, app: AppKey): WidgetSlot => ({ key, app });
  * Each Home, by importance (the reference's cards, ordered for the role's job; at 1920 x 945 every card of every
  * role fits with no scroll, pinned by the e2e fit test):
  * - owner: Today and the money (payments due, approvals) beside the campus; under it the month's orders, best
- *   sellers, the team and the activity. The reference's "sales against target" has no Go data (no targets).
+ *   sellers, the team and the activity. At Go's row caps (5 approvals, 6 activity rows, 5 Today lines) the owner's
+ *   cards add up to more than the lanes beside and under the world have at 1920 x 945, whatever the lanes (measured
+ *   in FA-I3), so a busy owner's Home scrolls below the first screen; the first screen stays whole. The reference's "sales against target" has no Go data (no targets).
  * - office (the dispatch desk): Today and the road beside the control room; packing and stock alerts under it.
  * - rep: the next visit (the route's next stop: Go has no route geometry) and the reminders first, then the
  *   follow-ups and the orders. The rep has no Today in the reference: their today list is "my reminders".

@@ -117,11 +117,12 @@ export function nearestOnOutline(p: Point, outline: readonly Point[]): Point {
 	let best: Point = outline[0] ?? p;
 	let bestD = Infinity;
 	outline.forEach((a, i) => {
-		const b = outline[(i + 1) % outline.length]!;
+		const b = outline[(i + 1) % outline.length] ?? a;
 		const dx = b[0] - a[0];
 		const dy = b[1] - a[1];
 		const len2 = dx * dx + dy * dy;
-		const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2));
+		const t =
+			len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2));
 		const q: Point = [a[0] + t * dx, a[1] + t * dy];
 		const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
 		if (d < bestD) {

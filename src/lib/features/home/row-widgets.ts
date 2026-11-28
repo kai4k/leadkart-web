@@ -3,7 +3,7 @@
  * how its data becomes the title, the meta, the rows, the empty line and the footer. Pure; `t` is the translator the
  * caller passes.
  */
-import type { AppKey } from '#lib/config/nav.ts';
+import type { HomeLinkKey } from './app-links.ts';
 import { formatClock, formatDayMonth, parseApiDate } from '#lib/utils/format.ts';
 import type { HomeWidgets, WidgetKey } from './schemas.ts';
 import type { CardKey } from './home-layout.ts';
@@ -26,7 +26,10 @@ export interface RowWidget {
 	readonly meta?: string;
 	readonly rows: readonly RowView[];
 	readonly empty: string;
-	readonly footer?: { readonly note?: string; readonly action?: { label: string; app: AppKey } };
+	readonly footer?: {
+		readonly note?: string;
+		readonly action?: { label: string; link: HomeLinkKey };
+	};
 }
 
 /** The widget keys that are plain lists. */
@@ -79,12 +82,14 @@ const ROW_WIDGETS: Builders = {
 		// Go counts the queue up to 100: past that `count` is a floor and `count_capped` says so ("100+")
 		meta: t('home.approvals.meta', { count: d.count, capped: String(d.count_capped === true) }),
 		rows: d.items.map((i) => approvalRow(i, t)),
-		empty: t('home.approvals.empty'),
+		// never "nothing is waiting" under a count that says something is (the count and the rows come from one rule in Go,
+		// but a count past the rows Go sent must not read as an empty queue)
+		empty: d.count > 0 ? '' : t('home.approvals.empty'),
 		footer: {
 			note: d.oldest_at
 				? t('home.approvals.oldest', { when: sinceLabel(d.oldest_at, now, t) ?? '' })
 				: undefined,
-			action: { label: t('home.approvals.review'), app: 'team' }
+			action: { label: t('home.approvals.review'), link: 'approvals' }
 		}
 	}),
 	stock_alerts: (d, t) => ({
