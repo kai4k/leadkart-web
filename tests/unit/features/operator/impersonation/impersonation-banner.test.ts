@@ -188,10 +188,10 @@ describe('ImpersonationBanner', () => {
 		expect(store.state.reconcile).toHaveBeenCalledTimes(1);
 	});
 
-	it('a person with the impersonate capability: exactly one ask on mount, through the freshness check', () => {
+	it('a person with the impersonate capability: exactly one read of the server on mount (every page load)', () => {
 		render();
-		expect(store.state.reconcileIfStale).toHaveBeenCalledTimes(1);
-		expect(store.state.reconcile).not.toHaveBeenCalled();
+		expect(store.state.reconcile).toHaveBeenCalledTimes(1);
+		expect(store.state.reconcileIfStale).not.toHaveBeenCalled();
 	});
 
 	it('people who cannot impersonate: nothing is shown and no read is made', () => {

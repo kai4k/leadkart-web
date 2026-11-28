@@ -23,8 +23,8 @@
 	);
 	$effect(() => {
 		if (canImpersonate && personId) {
-			// a page load right after another one in this tab reuses the server's list read a moment ago (30 s)
-			untrack(() => impersonation.reconcileIfStale()).catch(() => {});
+			// every page load reads the server's list: a safety indicator never rests on a list kept in the browser
+			untrack(() => impersonation.reconcile()).catch(() => {});
 		}
 	});
 	// Leaving the signed-in app (sign-out) empties the store: nothing of this person is left for the next one.
@@ -41,7 +41,7 @@
 				impersonation.status === 'mutating'
 			)
 				return;
-			// a list read within the last 30 s answers: focus and visibility fire in bursts
+			// a list read within the last 30 s answers (focus and visibility fire in bursts), unless a tab signalled since
 			impersonation.reconcileIfStale().catch(() => {});
 		};
 		document.addEventListener('visibilitychange', again);

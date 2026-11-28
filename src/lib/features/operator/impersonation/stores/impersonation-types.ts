@@ -39,7 +39,8 @@ export interface Impersonation {
 	reconcile(): Promise<void>;
 	/**
 	 * `reconcile`, unless this person's list was read within `maxAgeMs` (default 30 s, the query client's stale
-	 * time): a tab that keeps gaining focus does not ask the server each time.
+	 * time) and no tab has signalled a change since: a tab that keeps gaining focus does not ask the server each time.
+	 * Only focus and visibility use it; a page load always reads.
 	 */
 	reconcileIfStale(maxAgeMs?: number): Promise<void>;
 	/** Check the server's list, then POST a session only if it lists none. */

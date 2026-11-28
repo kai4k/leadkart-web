@@ -26,15 +26,6 @@ export function writeSessionRead(name: string, value: string): void {
 	}
 }
 
-/** One read is no longer the server's answer (a write to it is under way): the next load asks. */
-export function removeSessionRead(name: string): void {
-	try {
-		window.sessionStorage.removeItem(PREFIX + name);
-	} catch {
-		/* best effort */
-	}
-}
-
 export function clearSessionReads(): void {
 	try {
 		const store = window.sessionStorage;

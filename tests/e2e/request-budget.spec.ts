@@ -102,11 +102,13 @@ test.describe('a page load asks Go for each thing once', () => {
 		).toHaveLength(1);
 		// the roles the rows name: once, though the pane and the detail both want them
 		expect(count(calls, 'GET /roles')).toBe(1);
-		// read earlier in this tab (the tenants page and the scope entry): not asked again on this load
+		// the look was read earlier in this tab (the tenants page and the scope entry): not asked again on this load
 		expect(count(calls, 'GET /auth/me/preferences')).toBe(0);
-		expect(count(calls, 'GET /platform/impersonation/sessions')).toBe(0);
-		// and nothing else: capabilities, company, list, leavers, roles
-		expect(calls, calls.join('\n')).toHaveLength(5);
+		// the impersonation indicator reads Go's list on every page load, once (RR2-I1: a safety indicator never
+		// rests on a list kept in the browser)
+		expect(count(calls, 'GET /platform/impersonation/sessions')).toBe(1);
+		// and nothing else: capabilities, company, list, leavers, roles, the impersonation list
+		expect(calls, calls.join('\n')).toHaveLength(6);
 	});
 
 	test('Roles (/operator/scope/roles): the roles once, whoever shows them', async ({ page }) => {
@@ -115,11 +117,11 @@ test.describe('a page load asks Go for each thing once', () => {
 		expect(count(calls, `GET /tenants/${ACME.id}`)).toBe(1);
 		expect(count(calls, 'GET /roles')).toBe(1);
 		expect(count(calls, 'GET /auth/me/preferences')).toBe(0);
-		expect(count(calls, 'GET /platform/impersonation/sessions')).toBe(0);
-		expect(calls, calls.join('\n')).toHaveLength(3);
+		expect(count(calls, 'GET /platform/impersonation/sessions')).toBe(1);
+		expect(calls, calls.join('\n')).toHaveLength(4);
 	});
 
-	test('five loads in a row: the look and the impersonation list are read once for the tab, not once per load', async ({
+	test('five loads in a row: the look is read once for the tab, the impersonation list once per load', async ({
 		page
 	}) => {
 		const calls = await callsDuring(async () => {
@@ -133,7 +135,7 @@ test.describe('a page load asks Go for each thing once', () => {
 				await loadSettled(page, path);
 		});
 		expect(count(calls, 'GET /auth/me/preferences')).toBe(0);
-		expect(count(calls, 'GET /platform/impersonation/sessions')).toBe(0);
+		expect(count(calls, 'GET /platform/impersonation/sessions')).toBe(5);
 	});
 
 	test('the first load of a tab reads the look and the impersonation list, once each', async ({
