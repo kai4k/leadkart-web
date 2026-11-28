@@ -87,12 +87,7 @@
 		{#each TRIPS as trip, i (i)}
 			{#if trip.label}
 				{@const tag = riderTag(trip)}
-				<WorldName
-					at={tag.at}
-					anchor={tag.anchor}
-					text={$_(trip.label)}
-					ride={trip}
-				/>
+				<WorldName at={tag.at} anchor={tag.anchor} text={$_(trip.label)} ride={trip} />
 			{/if}
 		{/each}
 	{/snippet}

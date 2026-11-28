@@ -62,7 +62,7 @@ export const ROADS: ReadonlyArray<readonly [Point, Point]> = [
 export const MIN_SCALE = 0.72;
 
 /** How a name tag is sized, in screen px (`WorldName`: the `--text-meta` size, `px-3 py-1.5`): for the layout's tests. */
-export const NAME_TAG = { text: 13, padX: 12, padY: 6, glyph: 7.4 } as const;
+const NAME_TAG = { text: 13, padX: 12, padY: 6, glyph: 7.4 } as const;
 
 /** The tag's width and height in px for words of `length` letters (an average glyph width, a little generous). */
 export function nameTagPx(length: number): { width: number; height: number } {
@@ -209,7 +209,7 @@ export const TRIPS: readonly Trip[] = [
 ];
 
 /** How far over the ground a rider's name hangs: clear of the rider's head. */
-export const RIDER_LIFT = 23;
+const RIDER_LIFT = 23;
 
 /** The tag that rides with a trip's vehicle: centred above where it starts (`WorldName` carries it along the road). */
 export function riderTag(trip: Trip): { at: Point; anchor: Anchor } {

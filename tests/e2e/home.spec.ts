@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { HOME_GREETING, signInAsTier, type SignInOpts } from './helpers/sign-in';
-import { resetMock } from './helpers/mock';
+import { registerMock, resetMock } from './helpers/mock';
+import { homeSummaryAtCaps } from '../support/home-fixtures';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 
 /**
@@ -51,6 +52,25 @@ test.describe('Home per role', () => {
 				'top_products',
 				'team_performance'
 			]);
+	});
+
+	test('an approval opens its request in the approver queue, and Review opens the queue, never the Team list', async ({
+		page
+	}) => {
+		await home(page, OWNER);
+		const card = page.locator('[data-widget="approvals"]');
+		await expect(card.getByRole('link', { name: 'Review' })).toHaveAttribute(
+			'href',
+			'/permission-requests/queue'
+		);
+		await expect(card.locator('a', { hasText: 'Amit Deshmukh' })).toHaveAttribute(
+			'href',
+			/\/permission-requests\/queue\/[0-9a-f-]{36}$/
+		);
+		// the Today line for the same requests goes to the same queue
+		await expect(
+			page.locator('[data-widget="today"] a', { hasText: 'permission requests' })
+		).toHaveAttribute('href', '/permission-requests/queue');
 	});
 
 	test('a campus pin opens its station card, and pressing it again closes it', async ({ page }) => {
@@ -131,12 +151,25 @@ test.describe('Home per role', () => {
 test.describe('Home fits the screen', () => {
 	// every Home, and the owner's widgets-only view; `first` is how many cards say `data-first-screen`
 	const HOMES = [
-		['owner', OWNER, 3, false],
-		['owner widgets only', OWNER, 2, true],
-		['office', OFFICE, 3, false],
-		['rep', REP, 4, false],
-		['accounts', ACCOUNTS, 4, false]
+		['owner', OWNER, 3, false, 'owner'],
+		['owner widgets only', OWNER, 2, true, 'owner'],
+		['office', OFFICE, 3, false, 'office'],
+		['rep', REP, 4, false, 'rep'],
+		['accounts', ACCOUNTS, 4, false, 'accounts']
 	] as const;
+
+	/** The Home answered with every list at Go's cap (a busy company), then read again. */
+	async function busy(page: Page, kind: 'owner' | 'office' | 'rep' | 'accounts') {
+		await registerMock({
+			method: 'GET',
+			path: '/api/v1/home/summary',
+			status: 200,
+			body: homeSummaryAtCaps(kind)
+		});
+		await page.reload();
+		await expect(page.getByRole('heading', { level: 1, name: HOME_GREETING })).toBeVisible();
+		await expect(page.locator('[data-widget] [data-slot="skeleton"]')).toHaveCount(0);
+	}
 
 	async function open(page: Page, who: SignInOpts, widgetsOnly: boolean, first: number) {
 		await home(page, who);
@@ -166,7 +199,7 @@ test.describe('Home fits the screen', () => {
 				.map((c) => c.dataset.widget)
 		);
 
-	for (const [name, who, first, widgetsOnly] of HOMES) {
+	for (const [name, who, first, widgetsOnly, kind] of HOMES) {
 		for (const screen of FIT_SCREENS) {
 			test(`${name} at ${screen.name}: the first screen shows its cards whole, and no card clips`, async ({
 				page
@@ -192,6 +225,37 @@ test.describe('Home fits the screen', () => {
 			await open(page, who, widgetsOnly, first);
 			await expectScreenFits(page);
 		});
+
+		// FA-I3: Go sends up to 5 approvals, 6 activity rows, 12 stock alerts, 8 vans ...; the fit must not depend on the
+		// fixture's thin lists. At those caps the first screen stays whole and nothing clips on every Home; the whole
+		// Home fits at FHD where the cards can stand in the room there is (the rep and accounts Homes). The owner's and
+		// the office's tall lists cannot all fit beside and under the world at 1920 x 945 whatever the lanes (their
+		// cards add up to more than the lanes' room), so those scroll below the first screen.
+		for (const screen of FIT_SCREENS) {
+			test(`${name} at ${screen.name} with every list at Go's cap: the first screen shows its cards whole, and no card clips`, async ({
+				page
+			}) => {
+				await resetMock();
+				await page.setViewportSize({ width: screen.width, height: screen.height });
+				await open(page, who, widgetsOnly, first);
+				await busy(page, kind);
+				if (widgetsOnly) await page.getByTestId('home-view').getByText('Widgets only').click();
+				await expect.poll(() => firstScreenOutside(page)).toEqual([]);
+				await expect.poll(() => clippedCards(page)).toEqual([]);
+			});
+		}
+
+		if (kind === 'rep' || kind === 'accounts') {
+			test(`${name} at 1920 x 945 with every list at Go's cap: the whole Home still fits with no scroll`, async ({
+				page
+			}) => {
+				await resetMock();
+				await page.setViewportSize({ width: 1920, height: 945 });
+				await open(page, who, widgetsOnly, first);
+				await busy(page, kind);
+				await expectScreenFits(page);
+			});
+		}
 	}
 
 	// the station card stands beside the drawing and the pins simplify as it shrinks: at every sample, with the card

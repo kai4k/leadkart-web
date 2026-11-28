@@ -515,3 +515,43 @@ export function homeSummary(
 	for (const key of without) delete widgets[key];
 	return { kind, as_of: AS_OF, company_name: 'Shree Lifecare', scope: 'all', widgets };
 }
+
+/**
+ * How many rows Go sends at most, per list card (leadkart-go internal/home/app/query/compose.go: `approvalRows`,
+ * `activityRows`, `stockPerKind` x the four stock kinds, `roadRows`, ... and Today's five kinds the owner can be
+ * shown). The fit test runs on a summary at these caps, not on the fixture's thinner lists.
+ */
+export const GO_ROW_CAPS: Readonly<Partial<Record<keyof HomeWidgets, number>>> = {
+	today: 5,
+	approvals: 5,
+	recent_activity: 6,
+	stock_alerts: 12,
+	follow_ups: 3,
+	my_orders: 4,
+	invoices_to_raise: 4,
+	payment_reminders: 4,
+	on_the_road: 8,
+	top_products: 5,
+	team_performance: 5
+};
+
+/** The summary of a Home with every list card at Go's cap: the fixture's rows, repeated under new ids. */
+export function homeSummaryAtCaps(kind: HomeKind): HomeSummary {
+	const base = homeSummary(kind);
+	const widgets: Record<string, unknown> = { ...base.widgets };
+	for (const [key, cap] of Object.entries(GO_ROW_CAPS)) {
+		const widget = widgets[key] as { items?: Array<Record<string, unknown>> } | undefined;
+		const items = widget?.items;
+		if (!items || items.length === 0 || cap === undefined) continue;
+		widgets[key] = {
+			...widget,
+			items: Array.from({ length: Math.max(cap, items.length) }, (_, i) => {
+				const row = items[i % items.length]!;
+				if (i < items.length) return row;
+				const id = uid(9000 + i);
+				return 'person_id' in row ? { ...row, person_id: id } : { ...row, id };
+			})
+		};
+	}
+	return { ...base, widgets: widgets as HomeWidgets };
+}

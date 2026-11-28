@@ -24,7 +24,11 @@
 
 	/** the neutral parts; the rest (the cab, the rider) wear the accent */
 	const fillOf = (role: PartRole): string =>
-		role === 'body' ? (body ?? 'var(--card)') : role === 'frame' ? 'var(--muted-foreground)' : accent;
+		role === 'body'
+			? (body ?? 'var(--card)')
+			: role === 'frame'
+				? 'var(--muted-foreground)'
+				: accent;
 </script>
 
 {#each parts.boxes as p (p.role)}
