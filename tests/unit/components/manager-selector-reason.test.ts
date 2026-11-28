@@ -49,7 +49,7 @@ import { fakeMember } from '../../support/fake/vitest.ts';
 
 const member = (id: string, name: string, over: Partial<UserDto> = {}): UserDto =>
 	fakeMember(
-		{ membership_id: id, first_name: name, last_name: 'Test', status: 'active', ...over } as never,
+		{ membership_id: id, first_name: name, last_name: 'Test', status: 'active', ...over },
 		{ include: [], lenient: true }
 	) as UserDto;
 

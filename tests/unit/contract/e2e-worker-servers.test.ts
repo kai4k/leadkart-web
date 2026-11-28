@@ -126,11 +126,21 @@ describe('every browser spec runs against its own worker’s servers', () => {
 
 	it.each(specs)('%s takes `test` from the harness, not straight from @playwright/test', (spec) => {
 		const source = readFileSync(join(ROOT, spec), 'utf8');
-		const direct = /import\s*\{([^}]*)\}\s*from\s*'@playwright\/test'/.exec(source)?.[1] ?? '';
-		expect(direct.split(',').map((s) => s.trim())).not.toContain('test');
+		// every import of @playwright/test (value or type), under any alias: `test` is none of the names taken from it
+		const taken = [
+			...source.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*'@playwright\/test'/g)
+		].flatMap((m) =>
+			m[1]!
+				.split(',')
+				.map((s) => s.trim().replace(/^type\s+/, ''))
+				.map((s) => s.split(/\s+as\s+/)[0]!.trim())
+		);
+		expect(taken).not.toContain('test');
 	});
 
 	it.each(sources)('%s names no fixed server port (worker-ports.ts is the one source)', (file) => {
-		expect(readFileSync(join(ROOT, file), 'utf8')).not.toMatch(/localhost:(4173|9999)\b/);
+		expect(readFileSync(join(ROOT, file), 'utf8')).not.toMatch(
+			/(localhost|127\.0\.0\.1|\[::1\]):(4173|9999)\b/
+		);
 	});
 });

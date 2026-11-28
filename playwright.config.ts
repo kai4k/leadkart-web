@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import type { FixedClock } from './tests/e2e/helpers/servers.ts';
 
 /**
  * Playwright config — multi-browser e2e + chromium-only visual regression.
@@ -17,14 +18,14 @@ import { defineConfig, devices } from '@playwright/test';
  * auto fixture; no `webServer` here):
  *   1. Mock Go API (:E2E_MOCK_PORT_BASE + worker index, default 19000+) — programmatic fixtures via
  *      the /_mock/* control plane. That worker's BFF calls it for every server-to-server fetch.
- *   2. SvelteKit adapter-node build (:E2E_APP_PORT_BASE + worker index, default 14000+) — the same
- *      env as `npm run preview:e2e`, GO_API_URL pointing at the worker's mock; `baseURL` is it.
+ *   2. SvelteKit adapter-node build (:E2E_APP_PORT_BASE + worker index, default 14000+) — the e2e
+ *      env of helpers/servers.ts (`e2eServerEnv`), GO_API_URL pointing at the worker's mock; `baseURL` is it.
  * A test's fixtures and recorded calls are therefore its worker's alone, so the suite is fully
  * parallel (Playwright's pattern for a stateful backend: one isolated backend per worker). Both
  * servers die with their worker, even one Playwright had to kill (helpers/parent-watchdog.mjs).
  * `npm run build` first: the servers run build/index.js.
  */
-export default defineConfig({
+export default defineConfig<{ fixedClock: FixedClock }>({
 	// A local run never writes a baseline (it would be a win32/darwin PNG next to the spec): a missing one fails.
 	// New baselines come from the Linux CI image (`CI` set) or an explicit `--update-snapshots`.
 	updateSnapshots: process.env.CI ? 'missing' : 'none',
@@ -122,7 +123,10 @@ export default defineConfig({
 				// snapshot before the per-test override applies.
 				viewport: { width: 1280, height: 800 },
 				// the `auto` mode shots emulate dark explicitly; everything else starts light
-				colorScheme: 'light'
+				colorScheme: 'light',
+				// the greeting, today's date and what is overdue read the browser's clock: pinned for good, so a baseline
+				// recorded on one day matches the next
+				fixedClock: 'frozen'
 			}
 		}
 	]

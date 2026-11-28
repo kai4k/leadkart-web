@@ -52,7 +52,6 @@ npm run check        # svelte-check + tsc
 npm run lint         # prettier --check + eslint
 npm run test         # vitest
 npm run test:e2e     # playwright (requires `npm run build` first)
-npm run preview:e2e  # the built server with the e2e-only env (NODE_ENV=test; never for deploys)
 ```
 
 ## API integration
@@ -82,7 +81,7 @@ Auth state lives only in httpOnly cookies set by the BFF; the browser never sees
 
 **`PUBLIC_SITE_URL` is mandatory in production, and the server refuses to start without it** (or with a value that is not a bare `https` origin, such as `https://app.example.com/`; outside production a malformed value stops the server too, an empty one is allowed). The link-preview tags are in `src/app.html` (the sign-in pages are client-rendered, so a layout cannot write them); SvelteKit fills them from this runtime variable, so the image URL is absolute and does not depend on the `Host` header.
 
-`PORT`, `BODY_SIZE_LIMIT`, `ADDRESS_HEADER` and `XFF_DEPTH` are read by adapter-node itself. `.env.example` lists the same keys. `npm run preview:e2e` runs the build with the published e2e secret and `NODE_ENV=test`; it is for the test suite only.
+`PORT`, `BODY_SIZE_LIMIT`, `ADDRESS_HEADER` and `XFF_DEPTH` are read by adapter-node itself. `.env.example` lists the same keys. The e2e suite starts the build itself, one server per Playwright worker (`tests/e2e/helpers/servers.ts`, with the published e2e secret and `NODE_ENV=test`); that env is for the test suite only.
 
 ### Client address
 

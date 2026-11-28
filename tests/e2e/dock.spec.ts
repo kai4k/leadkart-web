@@ -16,6 +16,9 @@ import { DOCK_APP_KEYS } from './helpers/dock-apps';
  * `?apps=few|six|all` and `?counts=1`. A click on a dock item is a real client-side navigation to `?app=<key>`.
  */
 
+// The handle probe times real frames and `Event.timeStamp` against `performance.now()`: the fixed clock replaces both, so this file runs on the browser's own.
+test.use({ fixedClock: 'off' });
+
 type Box = { x: number; y: number; width: number; height: number };
 
 async function open(
@@ -237,23 +240,24 @@ test.describe('dock', () => {
 				([px, py]) => {
 					const probe: Probe = { hits: [], done: false };
 					(window as unknown as { __dockProbe: Probe }).__dockProbe = probe;
-					document.addEventListener(
-						'pointerover',
-						(e) => {
-							const t0 = e.timeStamp;
-							const tick = () => {
-								const el = document.elementFromPoint(px, py);
-								const at = Math.round(performance.now() - t0);
-								probe.hits.push(
-									`${el?.closest('[data-dock-handle]') ? 'handle' : (el?.tagName ?? 'none')}@${at}`
-								);
-								if (at < 100) requestAnimationFrame(tick);
-								else probe.done = true;
-							};
-							tick();
-						},
-						{ once: true }
-					);
+					const start = (e: PointerEvent) => {
+						// only the pointer's arrival ON the handle starts the window: Chromium also dispatches boundary events after
+						// a layout change under a resting pointer, and one of those would start it early and read the hidden handle
+						if (!(e.target as Element).closest('[data-dock-handle]')) return;
+						document.removeEventListener('pointerover', start);
+						const t0 = e.timeStamp;
+						const tick = () => {
+							const el = document.elementFromPoint(px, py);
+							const at = Math.round(performance.now() - t0);
+							probe.hits.push(
+								`${el?.closest('[data-dock-handle]') ? 'handle' : (el?.tagName ?? 'none')}@${at}`
+							);
+							if (at < 100) requestAnimationFrame(tick);
+							else probe.done = true;
+						};
+						tick();
+					};
+					document.addEventListener('pointerover', start);
 				},
 				[x, y]
 			);

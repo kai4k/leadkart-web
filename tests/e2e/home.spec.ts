@@ -1,6 +1,5 @@
 import { expect, test, type Page } from './helpers/test';
 import { HOME_GREETING, signInAsTier, type SignInOpts } from './helpers/sign-in';
-import { resetMock } from './helpers/mock';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 
 /**
@@ -30,10 +29,6 @@ async function home(page: Page, who: SignInOpts) {
 }
 
 test.describe('Home per role', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-	});
-
 	test('the owner gets the campus, Today and the rest, in the reference order', async ({
 		page
 	}) => {
@@ -171,7 +166,6 @@ test.describe('Home fits the screen', () => {
 			test(`${name} at ${screen.name}: the first screen shows its cards whole, and no card clips`, async ({
 				page
 			}) => {
-				await resetMock();
 				await page.setViewportSize({ width: screen.width, height: screen.height });
 				await open(page, who, widgetsOnly, first);
 				await expect.poll(() => firstScreenOutside(page)).toEqual([]);
@@ -187,10 +181,9 @@ test.describe('Home fits the screen', () => {
 		test(`${name} at 1920 x 945 (FHD at 100%): the whole Home fits with no scroll`, async ({
 			page
 		}) => {
-			await resetMock();
 			await page.setViewportSize({ width: 1920, height: 945 });
 			await open(page, who, widgetsOnly, first);
-			await expectScreenFits(page);
+			await expectScreenFits(page, page.locator('[data-first-screen]').first());
 		});
 	}
 
@@ -200,7 +193,6 @@ test.describe('Home fits the screen', () => {
 		test(`every campus pin is in sight and in reach with the station card open at ${screen.name}`, async ({
 			page
 		}) => {
-			await resetMock();
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await home(page, OWNER);
 			await expect(page.locator('.peek')).toBeVisible();

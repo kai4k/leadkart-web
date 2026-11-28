@@ -11,6 +11,7 @@ import {
 	type Page,
 	type Response
 } from '@playwright/test';
+import type { Api } from './restore.ts';
 import { keepLatestState } from './session.ts';
 import { superAdminState } from './state.ts';
 import {
@@ -144,3 +145,25 @@ export function signedInAsSuperAdmin(specFile: string): void {
 }
 
 export { expect };
+
+/**
+ * The signed-in session's calls to the app's API (the `/api/...` routes), for a cleanup that must not depend on the
+ * page: the double-submit CSRF header from the session's cookie, and the tenant-context fingerprint the page showed (the hidden
+ * `scope_context` field of any form, read while the page was healthy). Answers are data: a 4xx is returned, not thrown.
+ */
+export function liveApi(page: Page, fingerprint: string): Api {
+	return async (method, path, body) => {
+		const csrf = (await page.context().cookies()).find((c) => c.name === 'lk_csrf')?.value ?? '';
+		const response = await page.request.fetch(path, {
+			method,
+			headers: { 'x-csrf-token': csrf, 'x-lk-scope-context': fingerprint },
+			...(body === undefined ? {} : { data: body })
+		});
+		const retryAfter = Number(response.headers()['retry-after']);
+		return {
+			status: response.status(),
+			...(Number.isFinite(retryAfter) ? { retryAfterSeconds: retryAfter } : {}),
+			body: await response.json().catch(() => null)
+		};
+	};
+}

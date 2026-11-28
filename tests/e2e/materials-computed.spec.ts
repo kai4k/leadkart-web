@@ -14,6 +14,9 @@ import {
 } from './helpers/materials';
 import { giveScopeReason, openCompany } from './helpers/enter-scope';
 
+// It reads animations and paints after real frames; the fixed clock's `requestAnimationFrame` is a timer, so this file runs on the browser's own clock.
+test.use({ fixedClock: 'off' });
+
 /**
  * The materials, read from COMPUTED styles on the built app (fix round E). The unit tests read source text; this
  * spec cannot pass with the feature broken: a cascade mistake (a layered `!important` losing to an unlayered one,

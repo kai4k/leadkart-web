@@ -1,6 +1,9 @@
 import { expect, test, type Page } from './helpers/test';
-import { resetMock } from './helpers/mock';
+import { expectNoMotion } from './helpers/motion';
 import { FIT_SCREENS } from './helpers/screens';
+
+// The reduced-motion count waits for two painted frames; the fixed clock's `requestAnimationFrame` is a timer, so this file runs on real frames.
+test.use({ fixedClock: 'off' });
 
 /**
  * The sign-in panel's world scene (owner ruling 2026-11-28): a small living LeadKart world. Its places are named in
@@ -17,7 +20,6 @@ const RIDER = 'Field rep';
 async function open(page: Page, reducedMotion: 'reduce' | 'no-preference') {
 	await page.emulateMedia({ reducedMotion });
 	await page.goto('/signin');
-	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 	await expect(page.locator(SCENE)).toBeVisible();
 }
 
@@ -41,10 +43,6 @@ function sceneAnimations(page: Page) {
 			}));
 	}, SCENE);
 }
-
-test.beforeEach(async () => {
-	await resetMock();
-});
 
 test('names its places in words, and stays decoration', async ({ page }) => {
 	await page.setViewportSize({ width: 1920, height: 945 });
@@ -71,12 +69,7 @@ test('reduced motion: no animation at all (the vehicles stand at their places)',
 }) => {
 	await page.setViewportSize({ width: 1920, height: 945 });
 	await open(page, 'reduce');
-	// two frames: an idle engine finishes any 0.01 ms leftover before the count; a real animation outlives them
-	await page.evaluate(
-		() =>
-			new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
-	);
-	expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+	await expectNoMotion(page);
 	// and the vehicles are still drawn, parked
 	await expect(page.locator(`${SCENE} .world-vehicle`).first()).toBeVisible();
 });
@@ -95,13 +88,19 @@ test('a hidden page pauses the motion, and it runs again when the page is back',
 	await setHidden(true);
 	await expect(page.locator(SCENE)).toHaveAttribute('data-world-paused', '');
 	await expect
-		.poll(async () => (await sceneAnimations(page)).every((a) => a.state === 'paused'))
+		.poll(async () => {
+			const all = await sceneAnimations(page);
+			return all.length > 0 && all.every((a) => a.state === 'paused');
+		})
 		.toBe(true);
 
 	await setHidden(false);
 	await expect(page.locator(SCENE)).not.toHaveAttribute('data-world-paused');
 	await expect
-		.poll(async () => (await sceneAnimations(page)).every((a) => a.state === 'running'))
+		.poll(async () => {
+			const all = await sceneAnimations(page);
+			return all.length > 0 && all.every((a) => a.state === 'running');
+		})
 		.toBe(true);
 });
 

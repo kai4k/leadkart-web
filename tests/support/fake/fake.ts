@@ -7,7 +7,7 @@
  * email, datetime, date, url, regex) and length, numbers by bounds and integer-ness. A schema it does not cover
  * throws, naming the path, instead of guessing.
  *
- * Every value is drawn from one seeded Faker (`./seed.ts`) and one fixed clock (`./clock.ts`); a field's NAME picks a
+ * Every value is drawn from a seeded Faker (one per field, seeded by the call's seed and the field's path) (`./seed.ts`) and one fixed clock (`./clock.ts`); a field's NAME picks a
  * realistic Indian pharma value where the schema cannot say (`./hints.ts`). Then the overrides are merged in (plain
  * objects deep, everything else replaced; `undefined` removes a field), a factory's refinement restores the
  * invariants a random value would break, and the result is parsed by the schema: what comes back always passes it.
@@ -69,7 +69,9 @@ interface Check {
 	[k: string]: any;
 }
 interface Walk {
+	/** This node's own random stream: seeded by the call's seed and the node's place (`At.salt`), see `child`. */
 	f: Faker;
+	seed: string;
 	options: FakeOptions<any>;
 }
 interface At {
@@ -77,9 +79,17 @@ interface At {
 	path: string;
 	siblings: readonly string[];
 	record: RecordScope;
+	/** Where the node is, with array indexes (`.items[2].name`): what its random stream is seeded from. */
+	salt: string;
 	/** The object being generated is an array element: it is a record of its own (its own place, person, product). */
 	element: boolean;
 }
+
+/**
+ * A node's own stream, seeded from (seed, place): a value depends on its own path alone, so a field added to the
+ * contract, or a hint edited, moves that field and none of the values drawn after it.
+ */
+const childOf = (w: Walk, salt: string): Walk => ({ ...w, f: seededFaker(`${w.seed}${salt}`) });
 
 const defOf = (schema: z.ZodType): Def => (schema as unknown as { _zod: { def: Def } })._zod.def;
 const checksOf = (def: Def): Check[] =>
@@ -169,7 +179,9 @@ function aNumber(schema: z.ZodType, def: Def, at: At, w: Walk): number {
 function anObject(def: Def, at: At, w: Walk): Record<string, unknown> {
 	const shape = def.shape as Record<string, z.ZodType>;
 	const keys = Object.keys(shape);
-	const record = at.element ? createRecordScope(w.f) : at.record;
+	const record = at.element
+		? createRecordScope((name) => seededFaker(`${w.seed}${at.salt}#record:${name}`))
+		: at.record;
 	const out: Record<string, unknown> = {};
 	for (const key of keys) {
 		const child = shape[key];
@@ -179,7 +191,12 @@ function anObject(def: Def, at: At, w: Walk): Record<string, unknown> {
 			w.options.optionals === 'all' ||
 			(w.options.include ?? []).includes(path);
 		if (!fill) continue;
-		const value = walk(child, { key, path, siblings: keys, record, element: false }, w);
+		const salt = `${at.salt}.${key}`;
+		const value = walk(
+			child,
+			{ key, path, siblings: keys, record, element: false, salt },
+			childOf(w, salt)
+		);
 		if (value !== undefined) out[key] = value;
 	}
 	return out;
@@ -191,7 +208,10 @@ function anArray(def: Def, at: At, w: Walk): unknown[] {
 	const max = bounds.max ?? Infinity;
 	const lo = Math.max(min, Math.min(1, max));
 	const n = w.f.number.int({ min: lo, max: Math.min(max, lo + 2) });
-	return Array.from({ length: n }, () => walk(def.element, { ...at, element: true }, w));
+	return Array.from({ length: n }, (_, i) => {
+		const salt = `${at.salt}[${i}]`;
+		return walk(def.element, { ...at, element: true, salt }, childOf(w, salt));
+	});
 }
 
 const NOTHING = new Set(['null', 'undefined', 'void']);
@@ -239,13 +259,26 @@ const NODES: Readonly<Record<string, (schema: z.ZodType, def: Def, at: At, w: Wa
 		const n = w.f.number.int({ min: 1, max: 2 });
 		const out: Record<string, unknown> = {};
 		for (let i = 0; i < n; i++) {
-			const key = walk(def.keyType, { ...at, key: `${at.key}_key` }, w);
-			out[String(key)] = walk(def.valueType, { ...at, element: true }, w);
+			const keySalt = `${at.salt}<key${i}>`;
+			const valueSalt = `${at.salt}<value${i}>`;
+			const key = walk(
+				def.keyType,
+				{ ...at, key: `${at.key}_key`, salt: keySalt },
+				childOf(w, keySalt)
+			);
+			out[String(key)] = walk(
+				def.valueType,
+				{ ...at, element: true, salt: valueSalt },
+				childOf(w, valueSalt)
+			);
 		}
 		return out;
 	},
 	tuple: (_schema, def, at, w) =>
-		(def.items as z.ZodType[]).map((item) => walk(item, { ...at, element: true }, w))
+		(def.items as z.ZodType[]).map((item, i) => {
+			const salt = `${at.salt}[${i}]`;
+			return walk(item, { ...at, element: true, salt }, childOf(w, salt));
+		})
 };
 
 function walk(schema: z.ZodType, at: At, w: Walk): unknown {
@@ -271,11 +304,23 @@ const EXACT = '$exact';
  */
 export const exact = <T extends object>(value: T): T => ({ ...value, [EXACT]: true });
 
+/** Every `exact()` marker removed, at any depth (inside an array override or another `exact` included). */
+function stripExact(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(stripExact);
+	const proto =
+		typeof value === 'object' && value !== null ? Object.getPrototypeOf(value) : undefined;
+	if (proto !== Object.prototype && proto !== null) return value;
+	return Object.fromEntries(
+		Object.entries(value as Record<string, unknown>)
+			.filter(([k]) => k !== EXACT)
+			.map(([k, v]) => [k, stripExact(v)])
+	);
+}
+
 /** Plain objects merge deep; anything else (arrays included) replaces; an `undefined` override removes the field. */
 function merge(base: unknown, over: unknown): unknown {
 	if (isPlain(over) && over[EXACT] === true) {
-		const { [EXACT]: _exact, ...rest } = over;
-		return rest;
+		return over;
 	}
 	if (!isPlain(base) || !isPlain(over)) return over === undefined ? base : over;
 	const out: Record<string, unknown> = { ...base };
@@ -305,24 +350,33 @@ export function fake<S extends z.ZodType>(
 	overrides: Overrides<S> = {} as Overrides<S>,
 	options: FakeOptions<z.output<S>> = {}
 ): z.output<S> {
-	const f = seededFaker(resolveSeed(options.seed, identityOf(overrides)));
-	const w: Walk = { f, options };
+	const seed = resolveSeed(options.seed, identityOf(overrides));
+	const f = seededFaker(seed);
+	const w: Walk = { f, seed, options };
 	const root: At = {
 		key: '',
 		path: '',
 		siblings: [],
-		record: createRecordScope(f),
-		element: false
+		record: createRecordScope((name) => seededFaker(`${seed}#record:${name}`)),
+		element: false,
+		salt: ''
 	};
 	const given: Record<string, unknown> = isPlain(overrides) ? structuredClone(overrides) : {};
 	const generated = walk(schema, root, w);
-	const value = Object.keys(given).length > 0 ? merge(generated, given) : generated;
+	const value = Object.keys(given).length > 0 ? stripExact(merge(generated, given)) : generated;
 	options.refine?.(value as z.output<S>, {
 		given,
 		f,
 		isGiven: (key) => Object.hasOwn(given, key)
 	});
-	if (options.lenient) return value as z.output<S>;
+	if (options.lenient) {
+		// a browser suite (a Playwright worker has no VITEST) serves its bodies to the whole app: they are what Go could send
+		if (!process.env.VITEST)
+			throw new Error(
+				'fake(): lenient is for unit tests only; a browser suite body must pass its schema'
+			);
+		return value as z.output<S>;
+	}
 	const parsed = schema.safeParse(value);
 	if (!parsed.success)
 		throw new Error(`fake(): the value does not pass its schema\n${z.prettifyError(parsed.error)}`);

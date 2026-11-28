@@ -48,11 +48,15 @@ import { BulkReassignWorkItemsResponse } from '../../../src/lib/api/generated/op
 // the ids the test names ('x') are what the assertions read: not held to Go's UUIDs
 const reassigned = (
 	assigned: number,
-	skipped: Array<{ work_item_id: string; code: string }> = []
+	skipped: Array<{ work_item_id: string; code: 'work_item_not_found' | 'work_item_terminal' }> = []
 ) =>
-	fake(BulkReassignWorkItemsResponse, { assigned, skipped, remaining: 0 } as never, {
-		lenient: true
-	});
+	fake(
+		BulkReassignWorkItemsResponse,
+		{ assigned, skipped, remaining: 0 },
+		{
+			lenient: true
+		}
+	);
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;

@@ -11,6 +11,9 @@ import { expect, test, type Page } from './helpers/test';
 
 const FAIL_ABOVE_MS = 500;
 
+// The timings are `performance.now()` deltas and frames: the fixed clock replaces both, so this file measures on the browser's own clock.
+test.use({ fixedClock: 'off' });
+
 async function open(page: Page, query = '') {
 	await page.goto(`/data-table-bench${query}`);
 	await page.waitForSelector('html[data-hydrated="true"]');

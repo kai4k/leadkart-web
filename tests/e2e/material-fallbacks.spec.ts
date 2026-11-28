@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from './helpers/test';
 import { registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { expectNoMotion } from './helpers/motion';
 import { leads, opaque, overlay, paint, setPrefs } from './helpers/materials';
 
 /**
@@ -52,6 +53,9 @@ async function highlight(page: Page): Promise<string> {
 		return value;
 	});
 }
+
+// Case 6 counts animations after two painted frames: the fixed clock's `requestAnimationFrame` is a timer, so this file runs on real frames.
+test.use({ fixedClock: 'off' });
 
 test.describe('glass degrades to opaque', () => {
 	test.beforeEach(async () => {
@@ -214,33 +218,7 @@ test.describe('glass degrades to opaque', () => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await overlay(page, 'dialog');
 		await page.waitForTimeout(400);
-		// Two frames first: under reduced motion every animation and transition lasts 0.01 ms, once (base.css), but an
-		// idle WebKit may not tick its timeline for an element it does not repaint, so such a transition (the section
-		// nav's labels recolouring as the dialog opens) can still read "running" after the frames (seen 5 of 5 in a
-		// webkit run on Windows). What must not exist is motion: any animation longer than that cap, or repeating, is
-		// listed by its name and fails; one held at the cap is the reduced-motion rule itself.
-		await page.evaluate(
-			() =>
-				new Promise<void>((done) =>
-					requestAnimationFrame(() => requestAnimationFrame(() => done()))
-				)
-		);
-		const moving = await page.evaluate(() =>
-			document
-				.getAnimations()
-				.filter((a) => {
-					const t = a.effect?.getComputedTiming();
-					return !t || t.iterations === Infinity || Number(t.activeDuration) > 0.01;
-				})
-				.map((a) =>
-					a instanceof CSSAnimation
-						? a.animationName
-						: a instanceof CSSTransition
-							? a.transitionProperty
-							: a.id || 'script'
-				)
-		);
-		expect(moving).toEqual([]);
+		await expectNoMotion(page);
 	});
 });
 

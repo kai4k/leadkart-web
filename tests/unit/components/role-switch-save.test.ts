@@ -5,10 +5,13 @@ import type { QueryClient } from '@tanstack/svelte-query';
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
 // short ids ('r1') are what the assertions read: not held to Go's UUIDs
 const role = (id: string) =>
-	fakeRole({ id, name: `Role ${id}`, hierarchy_level: 5, parent_role_id: null } as never, {
-		lenient: true,
-		include: []
-	});
+	fakeRole(
+		{ id, name: `Role ${id}`, hierarchy_level: 5, parent_role_id: null as never },
+		{
+			lenient: true,
+			include: []
+		}
+	);
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 	(await import('../helpers/real-mutations.svelte.ts')).withRealMutations(
 		await importOriginal(),
