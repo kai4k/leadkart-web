@@ -15,7 +15,8 @@
 	import WorldLabel from '#lib/components/world/WorldLabel.svelte';
 	import WorldScene from '#lib/components/world/WorldScene.svelte';
 	import WorldVehicle from '#lib/components/world/WorldVehicle.svelte';
-	import { lifted, strip } from '#lib/components/world/iso.ts';
+	import WorldRoad from '#lib/components/world/WorldRoad.svelte';
+	import { lifted } from '#lib/components/world/iso.ts';
 	import {
 		PLACES,
 		PLACES_BACK_TO_FRONT,
@@ -40,10 +41,7 @@
 		<IsoBox box={plate} fill="var(--card)" />
 	{/each}
 	{#each ROADS as [from, to], i (i)}
-		<polygon points={strip(from, to, ROAD_HALF)} class="road" />
-	{/each}
-	{#each ROADS as [from, to], i (i)}
-		<line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} class="dash" />
+		<WorldRoad {from} {to} half={ROAD_HALF} dash={{ width: 1.6, on: 6, off: 8 }} />
 	{/each}
 
 	{#each PLACES_BACK_TO_FRONT as place (place.label)}
@@ -86,14 +84,3 @@
 	{/each}
 </WorldScene>
 
-<style>
-	.road {
-		fill: var(--muted);
-	}
-	.dash {
-		stroke: var(--card);
-		stroke-width: 1.6;
-		stroke-dasharray: 6 8;
-		stroke-linecap: round;
-	}
-</style>
