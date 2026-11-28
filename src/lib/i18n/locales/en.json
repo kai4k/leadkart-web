@@ -694,6 +694,8 @@
 			"daysLate": "{days, plural, one {# day late} other {# days late}}",
 			"lateDays": "{days, plural, one {# day late} other {# days late}}"
 		},
+		"viewAll": "View all",
+		"viewAllCount": "View all {count}{capped, select, true {+} other {}}",
 		"since": {
 			"today": "today, {time}",
 			"yesterday": "yesterday, {time}",
@@ -713,7 +715,6 @@
 			"meta": "{capped, select, true {{count}+} other {{count}}} for you",
 			"empty": "Nothing is waiting for your approval.",
 			"oldest": "Oldest: {when}",
-			"review": "Review",
 			"line": {
 				"title": "{name}: permission request",
 				"sub": "Waiting for you"
@@ -763,7 +764,7 @@
 		},
 		"onTheRoad": {
 			"title": "On the road",
-			"meta": "{count, plural, one {# van} other {# vans}} · now",
+			"meta": "now",
 			"empty": "No van is on the road.",
 			"sub": "{hasRef, select, yes {{ref} · {name}} other {{name}}}"
 		},

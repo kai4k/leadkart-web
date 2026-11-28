@@ -66,9 +66,9 @@ describe('visibleBoard', () => {
 		expect(keysOf('owner', homeSummary('owner').widgets)).toEqual([
 			'campus',
 			'today',
-			'orders_month',
-			'payments_age',
 			'approvals',
+			'payments_age',
+			'orders_month',
 			'recent_activity',
 			'top_products',
 			'team_performance'
@@ -86,8 +86,8 @@ describe('visibleBoard', () => {
 		const board = visibleBoard('owner', homeSummary('owner').widgets, false);
 		expect(board.world).toBeUndefined();
 		expect(board.lanes.map((lane) => lane.map((s) => s.key))).toEqual([
-			['today', 'orders_month'],
-			['payments_age', 'approvals', 'recent_activity'],
+			['today', 'approvals'],
+			['payments_age', 'orders_month', 'recent_activity'],
 			['top_products'],
 			['team_performance']
 		]);
