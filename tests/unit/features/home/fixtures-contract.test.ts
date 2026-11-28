@@ -5,8 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { caps, NO_PERMISSIONS, OFFICE_EXECUTIVE } from '../../../support/go-personas.ts';
 import { P } from '#lib/features/auth/permissions.ts';
-import { homeSummary, homeSummaryFor } from '../../../support/home-fixtures.ts';
+import { homeSummary, homeSummaryFor, REP_REMINDERS } from '../../../support/home-fixtures.ts';
 import { homeSummarySchema } from '#lib/features/home/schemas.ts';
+import { listRemindersResponseSchema } from '#lib/features/leads/schemas.ts';
 
 const ABSENT_BY_GO = ['sales_target', 'target', 'route', 'cheques_to_deposit', 'leads_nearby'];
 
@@ -19,6 +20,13 @@ describe.each(['owner', 'office', 'rep', 'accounts'] as const)('the %s Home fixt
 	it('carries no widget Go leaves out by ruling', () => {
 		const keys = Object.keys(homeSummary(kind).widgets);
 		for (const absent of ABSENT_BY_GO) expect(keys).not.toContain(absent);
+	});
+});
+
+describe('the rep’s reminders fixture (Go: GET /v1/crm/reminders?responsible=me)', () => {
+	it('parses with the generated Go contract', () => {
+		const parsed = listRemindersResponseSchema.safeParse(REP_REMINDERS);
+		expect(parsed.success, parsed.success ? '' : JSON.stringify(parsed.error.issues)).toBe(true);
 	});
 });
 
