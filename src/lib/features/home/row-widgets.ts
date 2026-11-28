@@ -3,7 +3,7 @@
  * how its data becomes the title, the meta, the rows, the empty line and the footer. Pure; `t` is the translator the
  * caller passes.
  */
-import type { HomeLinkKey } from './app-links.ts';
+import type { AppLinks, HomeLinkKey } from './app-links.ts';
 import { formatClock, formatDayMonth, parseApiDate } from '#lib/utils/format.ts';
 import type { HomeWidgets, WidgetKey } from './schemas.ts';
 import type { CardKey } from './home-layout.ts';
@@ -26,27 +26,60 @@ export interface RowWidget {
 	readonly meta?: string;
 	readonly rows: readonly RowView[];
 	readonly empty: string;
-	readonly footer?: {
-		readonly note?: string;
-		readonly action?: { label: string; link: HomeLinkKey };
-	};
+	readonly footer?: ViewAll;
 }
 
 /**
- * The footer link of a list card: "View all" into the app that owns the list, with the total only where Go sends one
- * (`count`, past a cap as "100+"): the web never counts the rows it was given.
+ * A list card's "View all": the words drawn, the name a screen reader's link list reads (the words, then the card,
+ * so the links of one Home are told apart), and where it leads.
+ */
+export interface ViewAllAction {
+	readonly label: string;
+	readonly name: string;
+	readonly link: HomeLinkKey;
+}
+
+/** What a list card ends with: a quiet note on the left, "View all" into the owning app on the right. */
+export interface ViewAll {
+	readonly note?: string;
+	readonly action?: ViewAllAction;
+}
+
+/** A footer as drawn: its link resolved to the address of an app the caller may open. */
+export interface ShownFooter {
+	readonly note?: string;
+	readonly action?: { readonly label: string; readonly name: string; readonly href: string };
+}
+
+/**
+ * The footer link of a list card: "View all" into the app that owns the list. The total is named only where Go sends
+ * one (`count`, past a cap as "100+") AND the link opens that same set: the web never counts the rows it was given,
+ * and never promises a number the click does not show.
  */
 export function viewAll(
 	t: Translate,
 	link: HomeLinkKey,
+	card: string,
 	total?: { count: number; capped?: boolean }
-): { label: string; link: HomeLinkKey } {
-	return {
-		label: total
-			? t('home.viewAllCount', { count: total.count, capped: String(total.capped === true) })
-			: t('home.viewAll'),
-		link
-	};
+): ViewAllAction {
+	const label = total
+		? t('home.viewAllCount', { count: total.count, capped: String(total.capped === true) })
+		: t('home.viewAll');
+	return { label, name: t('home.viewAllName', { label, card }), link };
+}
+
+/**
+ * The one place a card's footer is gated: the link only into an app the caller may open, and no footer at all when
+ * neither a note nor a link is left (a card never ends with an empty bar).
+ */
+export function shownFooter(footer: ViewAll | undefined, links: AppLinks): ShownFooter | undefined {
+	if (!footer) return undefined;
+	const href = footer.action ? links[footer.action.link] : undefined;
+	const action =
+		footer.action && href
+			? { label: footer.action.label, name: footer.action.name, href }
+			: undefined;
+	return footer.note || action ? { note: footer.note, action } : undefined;
 }
 
 /** The widget keys that are plain lists. */
@@ -106,7 +139,11 @@ const ROW_WIDGETS: Builders = {
 			note: d.oldest_at
 				? t('home.approvals.oldest', { when: sinceLabel(d.oldest_at, now, t) ?? '' })
 				: undefined,
-			action: viewAll(t, 'approvals', { count: d.count, capped: d.count_capped })
+			// the queue the link opens is the set Go counts
+			action: viewAll(t, 'approvals', t('home.approvals.title'), {
+				count: d.count,
+				capped: d.count_capped
+			})
 		}
 	}),
 	stock_alerts: (d, t) => ({
@@ -114,49 +151,54 @@ const ROW_WIDGETS: Builders = {
 		meta: t('home.stock.meta'),
 		rows: compact(d.items.map((r) => stockAlertRow(r, t))),
 		empty: t('home.stock.empty'),
-		footer: { action: viewAll(t, 'stock') }
+		footer: { action: viewAll(t, 'stock', t('home.stock.title')) }
 	}),
 	follow_ups: (d, t) => ({
 		title: t('home.followUps.title'),
 		meta: t('home.followUps.meta', { count: d.count }),
 		rows: d.items.map((i) => followUpRow(i, t)),
 		empty: t('home.followUps.empty'),
-		footer: { action: viewAll(t, 'leads', { count: d.count }) }
+		// Go counts the reminders due today; the Leads app lists leads: no number the click does not open
+		footer: { action: viewAll(t, 'leads', t('home.followUps.title')) }
 	}),
 	my_orders: (d, t) => ({
 		title: t('home.myOrders.title'),
 		meta: t('home.myOrders.meta'),
 		rows: d.items.map((i) => myOrderRow(i, t)),
 		empty: t('home.myOrders.empty'),
-		footer: { action: viewAll(t, 'orders') }
+		footer: { action: viewAll(t, 'orders', t('home.myOrders.title')) }
 	}),
 	invoices_to_raise: (d, t) => ({
 		title: t('home.invoices.title'),
 		meta: t('home.invoices.meta', { count: d.count }),
 		rows: d.items.map((i) => invoiceToRaiseRow(i, t)),
 		empty: t('home.invoices.empty'),
-		footer: { action: viewAll(t, 'orders', { count: d.count }) }
+		// Go counts the packed orders; the link opens the orders list filtered to packed: the same set
+		footer: {
+			action: viewAll(t, 'invoicesToRaise', t('home.invoices.title'), { count: d.count })
+		}
 	}),
 	payment_reminders: (d, t) => ({
 		title: t('home.reminders.title'),
 		meta: t('home.reminders.meta', { count: d.count }),
 		rows: d.items.map((i) => reminderRow(i, t)),
 		empty: t('home.reminders.empty'),
-		footer: { action: viewAll(t, 'payments', { count: d.count }) }
+		// no payments page lists the overdue invoices yet: plain "View all" until one shows that set
+		footer: { action: viewAll(t, 'payments', t('home.reminders.title')) }
 	}),
 	on_the_road: (d, t) => ({
 		title: t('home.onTheRoad.title'),
 		meta: t('home.onTheRoad.meta'),
 		rows: d.items.map((i) => roadRow(i, t)),
 		empty: t('home.onTheRoad.empty'),
-		footer: { action: viewAll(t, 'dispatch') }
+		footer: { action: viewAll(t, 'dispatch', t('home.onTheRoad.title')) }
 	}),
 	recent_activity: (d, t) => ({
 		title: t('home.activity.title'),
 		meta: t('home.activity.meta'),
 		rows: compact(d.items.map((i) => activityRow(i, t))),
 		empty: t('home.activity.empty'),
-		footer: { action: viewAll(t, 'payments') }
+		footer: { action: viewAll(t, 'payments', t('home.activity.title')) }
 	})
 };
 

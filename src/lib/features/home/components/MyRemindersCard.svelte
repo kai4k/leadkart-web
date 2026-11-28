@@ -1,9 +1,10 @@
 <script lang="ts">
 	/**
 	 * MyRemindersCard: the rep's today list, the reminders that remind me (the leads gateway's
-	 * `GET /crm/reminders?responsible=me`, first page): mine, plus a leaver's that now wait on me as their manager,
-	 * soonest first as Go sends them. Go's Home summary does not hold these (its follow-ups are the assignee's own,
-	 * due today), so this card reads them itself; each row opens its lead.
+	 * `GET /crm/reminders?responsible=me`, the first `HOME_LIST_ROWS` of them): mine, plus a leaver's that now wait on me
+	 * as their manager, soonest first as Go sends them. Go's Home summary does not hold these (its follow-ups are the
+	 * assignee's own, due today), so this card reads them itself; each row opens its lead. Go asks for the rows drawn and
+	 * nothing more, and its answer carries no total, so the card names no count (RR2-M3: never count `items`).
 	 */
 	import { _ } from 'svelte-i18n';
 	import { QueryState } from '#lib/components/feedback/index.ts';
@@ -13,40 +14,30 @@
 	import { HOME_LIST_ROWS } from '../list-rows.ts';
 	import type { WidgetSlot } from '../home-layout.ts';
 	import { myReminderRow, translator } from '../row-views.ts';
-	import { viewAll } from '../row-widgets.ts';
+	import { shownFooter, viewAll } from '../row-widgets.ts';
 	import RowList from './RowList.svelte';
-	import ViewAllFooter, { showsFooter } from './ViewAllFooter.svelte';
+	import ViewAllFooter from './ViewAllFooter.svelte';
 	import Widget from './Widget.svelte';
 
 	let { slot }: { slot: WidgetSlot } = $props();
 
-	const query = myRemindersQuery();
+	const query = myRemindersQuery(HOME_LIST_ROWS);
 	const t = $derived(translator($_));
-	/** Every reminder of the first page: the meta counts them, the card shows the top of them. */
-	const all = $derived(
+	const title = $derived($_('home.myReminders.title'));
+	const rows = $derived(
 		myReminderRows(query.data?.items ?? [], session.principal?.membershipId).map((r) =>
 			myReminderRow(r, t)
 		)
 	);
-	const rows = $derived(all.slice(0, HOME_LIST_ROWS));
 	const links = useAppLinks();
-	const footer = $derived({ action: viewAll(t, 'leads') });
+	const footer = $derived(shownFooter({ action: viewAll(t, 'leads', title) }, links()));
 </script>
 
 {#snippet footerOf()}
-	<ViewAllFooter {footer} />
+	{#if footer}<ViewAllFooter {footer} />{/if}
 {/snippet}
 
-<Widget
-	{slot}
-	title={$_('home.myReminders.title')}
-	meta={query.data
-		? $_('home.myReminders.meta', {
-				values: { count: all.length, more: query.data.has_more ? 'yes' : 'no' }
-			})
-		: undefined}
-	footer={query.data && showsFooter(footer, links()) ? footerOf : undefined}
->
+<Widget {slot} {title} footer={query.data && footer ? footerOf : undefined}>
 	<QueryState {query} noun={$_('home.myReminders.noun')}>
 		<RowList {rows} app={slot.app} empty={$_('home.myReminders.empty')} />
 	</QueryState>

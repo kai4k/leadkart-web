@@ -5,18 +5,18 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import { useAppLinks } from '../app-links.ts';
-	import { rowWidgetOf } from '../row-widgets.ts';
+	import { rowWidgetOf, shownFooter } from '../row-widgets.ts';
 	import { translator } from '../row-views.ts';
 	import type { WidgetSlot } from '../home-layout.ts';
 	import RowsWidget from './RowsWidget.svelte';
-	import ViewAllFooter, { showsFooter } from './ViewAllFooter.svelte';
+	import ViewAllFooter from './ViewAllFooter.svelte';
 
 	let { slot, data }: { slot: WidgetSlot; data: unknown } = $props();
 
 	const t = $derived(translator($_));
 	const card = $derived(rowWidgetOf(slot.key, data, t));
 	const links = useAppLinks();
-	const footer = $derived(showsFooter(card?.footer, links()) ? card?.footer : undefined);
+	const footer = $derived(shownFooter(card?.footer, links()));
 </script>
 
 {#snippet footerOf()}

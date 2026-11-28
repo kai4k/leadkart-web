@@ -34,7 +34,7 @@ export const leadsKeys = {
 	remindersRoot: () => [...leadsKeys.all, 'reminders'] as const,
 	reminders: (id: string) => [...leadsKeys.remindersRoot(), 'lead', id] as const,
 	closedReminders: (id: string) => [...leadsKeys.remindersRoot(), 'closed', id] as const,
-	myReminders: () => [...leadsKeys.remindersRoot(), 'mine'] as const,
+	myReminders: (pageSize: number) => [...leadsKeys.remindersRoot(), 'mine', pageSize] as const,
 	tasks: (id: string) => [...leadsKeys.all, 'tasks', id] as const,
 	/** Who held the lead / who its reminders were moved between. */
 	history: (id: string) => [...leadsKeys.all, 'history', id] as const,
@@ -101,11 +101,11 @@ export function leadList<K extends LeadListKind>(
 	});
 }
 
-/** The reminders that remind the caller (`?responsible=me`), first page: a person's own pending list is short. */
-export function myRemindersQuery() {
+/** The reminders that remind the caller (`?responsible=me`), the first `pageSize` of them (soonest first). */
+export function myRemindersQuery(pageSize: number) {
 	return createQuery(() => ({
-		queryKey: leadsKeys.myReminders(),
-		queryFn: ({ signal }) => api.listReminders({ responsible: 'me' }, signal)
+		queryKey: leadsKeys.myReminders(pageSize),
+		queryFn: ({ signal }) => api.listReminders({ responsible: 'me', page_size: pageSize }, signal)
 	}));
 }
 

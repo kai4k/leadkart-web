@@ -10,6 +10,7 @@ vi.mock('$app/paths', () => ({
 		template
 			.replace('/(app)', '')
 			.replace('[box=requestbox]', params.box ?? '')
+			.replace('[kind=orderkind]', params.kind ?? '')
 			.replace('/[[id=uuid]]', params.id ? `/${params.id}` : '')
 }));
 
@@ -51,9 +52,16 @@ describe('appLinksOf', () => {
 		});
 		// no payments app has a page yet: the payment cards end without a link, never with a shut door
 		expect(owner.payments).toBeUndefined();
+		// the invoices to raise are the packed orders: the orders list filtered to them, the same set as Go's count
+		expect(owner.invoicesToRaise).toBe('/orders/orders?status=packed');
 		const rep = appLinksOf(SALES_EXECUTIVE, false);
 		expect(rep.leads).toBe('/leads');
 		expect(rep.stock).toBeUndefined();
 		expect(rep.dispatch).toBeUndefined();
+	});
+
+	it('has no link to the packed orders for a caller who may not open the orders list', () => {
+		expect(appLinksOf(caps(['orders.invoices.read']), false).invoicesToRaise).toBeUndefined();
+		expect(appLinksOf(null, false).invoicesToRaise).toBeUndefined();
 	});
 });

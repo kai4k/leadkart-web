@@ -288,6 +288,14 @@ function defineRoutes() {
 			// the reminders card reads its own list: scan it with its rows in
 			await expect(page.locator('[data-widget="my_reminders"]')).toContainText('Callback');
 			await expectClean(page, 'main');
+			// RR2-M7: the "View all" links of one Home are told apart in a link list (each names its card)
+			const viewAll = page.locator('main a', { hasText: /^\s*View all/ });
+			await expect(viewAll).not.toHaveCount(0);
+			const names = await viewAll.evaluateAll((links) =>
+				links.map((a) => a.getAttribute('aria-label') ?? a.textContent?.trim() ?? '')
+			);
+			expect(names.length).toBeGreaterThan(1);
+			expect(new Set(names).size, names.join(' | ')).toBe(names.length);
 		});
 
 		test('Home with widgets only', async ({ page }) => {

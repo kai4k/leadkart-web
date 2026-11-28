@@ -8,8 +8,11 @@ import { resolve } from '$app/paths';
 import { appHref, canSee, NAV_ROUTES, visibleApps, type AppKey } from '#lib/config/nav.ts';
 import type { Capabilities } from '#lib/features/auth/index.ts';
 
-/** What a Home row or footer can lead to: an app's entry, or the approver's queue (the Team app's "To approve"). */
-export type HomeLinkKey = AppKey | 'approvals';
+/**
+ * What a Home row or footer can lead to: an app's entry, the approver's queue (the Team app's "To approve"), or the
+ * orders list filtered to the packed orders (the invoices to raise: the set Go counts).
+ */
+export type HomeLinkKey = AppKey | 'approvals' | 'invoicesToRaise';
 export type AppLinks = Partial<Record<HomeLinkKey, string>>;
 
 export function appLinksOf(
@@ -27,6 +30,10 @@ export function appLinksOf(
 		links.approvals = resolve('/(app)/permission-requests/[box=requestbox]/[[id=uuid]]', {
 			box: 'queue'
 		});
+	}
+	// the invoices to raise are Go's packed orders: the orders list (its own route rule) filtered to that state
+	if (canSee(caps, NAV_ROUTES.orders, inTenantContext)) {
+		links.invoicesToRaise = `${resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', { kind: 'orders' })}?status=packed`;
 	}
 	return links;
 }

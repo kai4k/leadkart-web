@@ -7,6 +7,7 @@ import { caps, NO_PERMISSIONS, OFFICE_EXECUTIVE } from '../../../support/go-pers
 import { P } from '#lib/features/auth/permissions.ts';
 import {
 	GO_ROW_CAPS,
+	GO_TODAY_KINDS,
 	GO_TODAY_ROWS,
 	homeSummary,
 	homeSummaryFor,
@@ -33,6 +34,17 @@ describe.each(['owner', 'office', 'rep', 'accounts'] as const)('the %s Home fixt
 			const items = widgets[key]?.items;
 			if (items) expect(items.length, `${kind}/${key}`).toBeLessThanOrEqual(capOf(kind, key, cap));
 		}
+	});
+
+	it('lists only Today kinds Go sends this Home, in Go’s order (RR2-M6)', () => {
+		const kinds = homeSummary(kind).widgets.today?.items.map((r) => r.kind) ?? [];
+		const goOrder = GO_TODAY_KINDS[kind];
+		expect(
+			kinds.every((k) => goOrder.includes(k)),
+			kinds.join()
+		).toBe(true);
+		expect(kinds).toEqual(goOrder.filter((k) => kinds.includes(k)));
+		if (kind === 'owner') expect(kinds).toEqual(goOrder);
 	});
 
 	it('carries no widget Go leaves out by ruling', () => {
