@@ -46,8 +46,10 @@ import { fake } from '../../support/fake/vitest.ts';
 import { BulkAssignLeadsResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
 
 // the ids the test names ('x') are what the assertions read: not held to Go's UUIDs
-const assignedLeads = (assigned: number, skipped: Array<{ lead_id: string; code: string }> = []) =>
-	fake(BulkAssignLeadsResponse, { assigned, skipped, remaining: 0 } as never, { lenient: true });
+const assignedLeads = (
+	assigned: number,
+	skipped: Array<{ lead_id: string; code: 'lead_not_found' | 'lead_moved' }> = []
+) => fake(BulkAssignLeadsResponse, { assigned, skipped, remaining: 0 }, { lenient: true });
 import en from '../../../src/lib/i18n/locales/en.json';
 
 let target: HTMLElement;

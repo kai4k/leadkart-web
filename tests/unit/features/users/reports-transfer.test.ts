@@ -34,11 +34,16 @@ const member = (id: string, over: Partial<UserDto> = {}): UserDto =>
 			last_name: 'Test',
 			status: 'active',
 			...over
-		} as never,
+		},
 		{ include: [], lenient: true }
 	) as UserDto;
-const transferred = (moved: string[], skipped: Array<{ user_id: string; code: string }> = []) =>
-	fake(TransferReportsResponse, { moved, skipped } as never, { lenient: true });
+const transferred = (
+	moved: string[],
+	skipped: Array<{
+		user_id: string;
+		code: 'manager_not_eligible' | 'insufficient_rank' | 'forbidden';
+	}> = []
+) => fake(TransferReportsResponse, { moved, skipped }, { lenient: true });
 
 describe('transferReports gateway', () => {
 	it('posts the manager and reason to the leaver and answers { moved, skipped }', async () => {

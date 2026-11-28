@@ -60,11 +60,16 @@ import { TransferReportsResponse } from '../../../src/lib/api/generated/openapi-
 
 const member = (id: string, name: string, over: Partial<UserDto> = {}): UserDto =>
 	fakeMember(
-		{ membership_id: id, first_name: name, last_name: 'Test', status: 'active', ...over } as never,
+		{ membership_id: id, first_name: name, last_name: 'Test', status: 'active', ...over },
 		{ include: [], lenient: true }
 	) as UserDto;
-const transferred = (moved: string[], skipped: Array<{ user_id: string; code: string }> = []) =>
-	fake(TransferReportsResponse, { moved, skipped } as never, { lenient: true });
+const transferred = (
+	moved: string[],
+	skipped: Array<{
+		user_id: string;
+		code: 'manager_not_eligible' | 'insufficient_rank' | 'forbidden';
+	}> = []
+) => fake(TransferReportsResponse, { moved, skipped }, { lenient: true });
 
 const BOSS = member('00000000-0000-4000-8000-0000000000b0', 'Boss');
 const LEAVER = member('00000000-0000-4000-8000-0000000000a0', 'Leaver', {
