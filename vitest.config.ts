@@ -104,16 +104,16 @@ export default defineConfig({
 				'src/lib/hooks/index.ts',
 				'src/lib/icons/index.ts'
 			],
-			// Coverage floors, set by the owner on 2026-11-24: "at least 50 percent"; set at 65/62/62/65, a few points
-			// under the measured 70/67/67/70 so float drift and a small untested change do not flake the build.
+			// Coverage floors, set by the owner on 2026-11-24: "at least 50 percent"; ratcheted on 2026-11-28 to 78/73/74/78,
+			// just under the measured 78.3/73.6/74.5/79.0 so float drift and a small untested change do not flake the build.
 			// They are enforced on the WHOLE suite by the merged-coverage job in .github/workflows/_test.yml (each
 			// shard switches its own off: a shard alone sees a fraction of the code). Raise them as coverage grows;
 			// never lower one to make a build pass.
 			thresholds: {
-				statements: 65,
-				branches: 62,
-				functions: 62,
-				lines: 65
+				statements: 78,
+				branches: 73,
+				functions: 74,
+				lines: 78
 			}
 		}
 	}
