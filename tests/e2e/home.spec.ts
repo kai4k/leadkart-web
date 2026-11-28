@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './helpers/test';
 import { HOME_GREETING, signInAsTier, type SignInOpts } from './helpers/sign-in';
-import { registerMock } from './helpers/mock';
+import { listMockCalls, registerMock } from './helpers/mock';
 import { homeSummaryAtCaps } from '../support/home-fixtures';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 
@@ -55,10 +55,9 @@ test.describe('Home per role', () => {
 	}) => {
 		await home(page, OWNER);
 		const card = page.locator('[data-widget="approvals"]');
-		await expect(card.getByRole('link', { name: 'View all 2' })).toHaveAttribute(
-			'href',
-			'/permission-requests/queue'
-		);
+		await expect(
+			card.getByRole('link', { name: 'View all 2, Approvals waiting', exact: true })
+		).toHaveAttribute('href', '/permission-requests/queue');
 		await expect(card.locator('a', { hasText: 'Amit Deshmukh' })).toHaveAttribute(
 			'href',
 			/\/permission-requests\/queue\/[0-9a-f-]{36}$/
@@ -112,6 +111,11 @@ test.describe('Home per role', () => {
 			'Callback · Confirm the Azee 250 order'
 		);
 		await expect(page.getByTestId('home-view')).toHaveCount(0);
+		// the reminders card asks Go for the rows it draws (RR2-M3), and names no count Go did not send
+		const reads = (await listMockCalls()).filter((c) => c.path === '/api/v1/crm/reminders');
+		expect(reads.length).toBeGreaterThan(0);
+		for (const read of reads) expect(new URLSearchParams(read.query).get('page_size')).toBe('2');
+		await expect(page.locator('[data-widget="my_reminders"]')).not.toContainText(/\d+\+? open/);
 	});
 
 	test('accounts gets its five cards and no world switch', async ({ page }) => {

@@ -9,7 +9,7 @@ import { homeSummary } from '../../../support/home-fixtures.ts';
 import { fakeHomeSummary } from '../../../support/fake/vitest.ts';
 import { meterWidgetOf } from '#lib/features/home/meter-widgets.ts';
 import { relativeTime } from '#lib/utils/format.ts';
-import { rowWidgetOf } from '#lib/features/home/row-widgets.ts';
+import { rowWidgetOf, shownFooter } from '#lib/features/home/row-widgets.ts';
 import {
 	activityRow,
 	flagChip,
@@ -25,29 +25,46 @@ import {
 const t = () => translator(get(_));
 
 describe('todayRow', () => {
-	const owner = homeSummary('owner').widgets.today!.items;
+	/** The Today row of `kind` on the Home Go sends it to. */
+	const today = (home: 'owner' | 'office', kind: string) =>
+		homeSummary(home).widgets.today!.items.find((r) => r.kind === kind)!;
 
 	it('words a follow-up line: the count, then the first name, place and time', () => {
-		const row = todayRow(owner[0]!, t())!;
+		// the rep's kind (Go sends it to no other Home); 11:30 on the reference day, in the machine's own zone
+		const row = todayRow(
+			{
+				id: 'f1',
+				kind: 'follow_ups_to_call',
+				flag: null,
+				subject: {
+					name: 'Dr. Mehta',
+					place: 'Pune',
+					at: new Date(2026, 10, 24, 11, 30).toISOString(),
+					items: 12
+				},
+				amount_paise: null
+			},
+			t()
+		)!;
 		expect(row.title).toBe('12 follow-ups to call');
 		expect(row.sub).toBe('First: Dr. Mehta, Pune at 11:30');
 		expect(row.app).toBe('leads');
 	});
 
 	it('words the oldest order and how long it has waited', () => {
-		const row = todayRow(owner[1]!, t())!;
+		const row = todayRow(today('office', 'orders_to_pack'), t())!;
 		expect(row.title).toBe('7 orders to pack');
 		expect(row.sub).toBe('Oldest: SO-1048, waiting 2 hrs');
 	});
 
 	it('puts a status in words next to an overdue line (red), never colour alone', () => {
-		const row = todayRow(owner[2]!, t())!;
+		const row = todayRow(today('owner', 'overdue_to_collect'), t())!;
 		expect(row.title).toBe('₹1,80,000 overdue to collect');
 		expect(row.chip).toEqual({ tone: 'danger', label: 'Overdue' });
 	});
 
 	it('says how many days an expiring batch has (amber)', () => {
-		const row = todayRow(owner[3]!, t())!;
+		const row = todayRow(today('owner', 'batch_expiring'), t())!;
 		expect(row.title).toBe('PCM-2211 expires in Dec');
 		expect(row.sub).toBe('Paracip 500 · 1,240 boxes left');
 		expect(row.chip).toEqual({ tone: 'warning', label: '37 days' });
@@ -172,10 +189,12 @@ describe('the keyed cards', () => {
 		expect(meterWidgetOf('today', {}, t())).toBeNull();
 	});
 
-	it('ends every list card but Today with "View all" into its app, and names a total only where Go sends one', () => {
+	it('ends every list card but Today with "View all" into its app, with a total only where the target lists that same set (RR2-M2)', () => {
 		const now = new Date(2026, 10, 24, 10, 42);
-		const footerOf = (kind: 'owner' | 'office' | 'rep' | 'accounts', key: never) =>
-			rowWidgetOf(key, homeSummary(kind).widgets[key], t(), now)!.footer?.action;
+		const footerOf = (kind: 'owner' | 'office' | 'rep' | 'accounts', key: never) => {
+			const action = rowWidgetOf(key, homeSummary(kind).widgets[key], t(), now)!.footer?.action;
+			return action && { label: action.label, link: action.link };
+		};
 		expect(footerOf('owner', 'today' as never)).toBeUndefined();
 		expect(footerOf('owner', 'recent_activity' as never)).toEqual({
 			label: 'View all',
@@ -190,15 +209,40 @@ describe('the keyed cards', () => {
 			link: 'dispatch'
 		});
 		expect(footerOf('rep', 'my_orders' as never)).toEqual({ label: 'View all', link: 'orders' });
-		expect(footerOf('rep', 'follow_ups' as never)).toEqual({ label: 'View all 3', link: 'leads' });
+		// Go counts the reminders due today; the Leads app lists leads: no number the click does not open
+		expect(footerOf('rep', 'follow_ups' as never)).toEqual({ label: 'View all', link: 'leads' });
+		// Go counts the packed orders; the link opens the orders list filtered to packed: the same set
 		expect(footerOf('accounts', 'invoices_to_raise' as never)).toEqual({
 			label: 'View all 11',
-			link: 'orders'
+			link: 'invoicesToRaise'
 		});
+		// no payments page lists the overdue invoices yet
 		expect(footerOf('accounts', 'payment_reminders' as never)).toEqual({
-			label: 'View all 3',
+			label: 'View all',
 			link: 'payments'
 		});
+	});
+
+	it('names each "View all" with its card, so a screen reader’s link list tells them apart (RR2-M7)', () => {
+		const now = new Date(2026, 10, 24, 10, 42);
+		const names = (['owner', 'office', 'rep', 'accounts'] as const).flatMap((kind) =>
+			Object.entries(homeSummary(kind).widgets).flatMap(([key, data]) => {
+				const action = rowWidgetOf(key as never, data, t(), now)?.footer?.action;
+				return action ? [{ kind, name: action.name, label: action.label }] : [];
+			})
+		);
+		expect(names.length).toBeGreaterThan(4);
+		for (const kind of ['owner', 'office', 'rep', 'accounts'] as const) {
+			const mine = names.filter((n) => n.kind === kind).map((n) => n.name);
+			expect(new Set(mine).size, kind).toBe(mine.length);
+		}
+		for (const { name, label } of names) {
+			// the visible words come first in the name (WCAG 2.5.3, label in name)
+			expect(name.startsWith(label), name).toBe(true);
+			expect(name.length).toBeGreaterThan(label.length);
+		}
+		const approvals = rowWidgetOf('approvals', homeSummary('owner').widgets.approvals, t(), now)!;
+		expect(approvals.footer?.action?.name).toBe('View all 2, Approvals waiting');
 	});
 
 	it('says "100+" in View all when Go counted past its bound', () => {
@@ -246,7 +290,11 @@ describe('the keyed cards', () => {
 		const now = new Date(2026, 10, 24, 10, 42);
 		const data = homeSummary('owner').widgets.approvals!;
 		const card = rowWidgetOf('approvals', data, t(), now)!;
-		expect(card.footer?.action).toEqual({ label: 'View all 2', link: 'approvals' });
+		expect(card.footer?.action).toEqual({
+			label: 'View all 2',
+			name: 'View all 2, Approvals waiting',
+			link: 'approvals'
+		});
 		expect(card.rows.map((r) => [r.to, r.path])).toEqual(
 			data.items.map((i) => ['approvals', i.id])
 		);
@@ -341,5 +389,25 @@ describe('myReminderRow (the rep’s today list: GET /crm/reminders?responsible=
 		const row = myReminderRow({ ...base, overdue: true, standingIn: true }, t());
 		expect(row.chip).toEqual({ tone: 'danger', label: 'Overdue' });
 		expect(row.sub).toBe(`${relativeTime(base.dueAt)} · Held for a leaver`);
+	});
+});
+
+describe('shownFooter: the one place a list card’s footer is resolved and gated (RR2-M5)', () => {
+	const action = { label: 'View all', name: 'View all, Stock alerts', link: 'stock' as const };
+	it('resolves the link to the app’s address for an app the caller may open', () => {
+		expect(shownFooter({ action }, { stock: '/inventory' })).toEqual({
+			note: undefined,
+			action: { label: 'View all', name: 'View all, Stock alerts', href: '/inventory' }
+		});
+	});
+	it('drops the link into an app the caller may not open, and keeps a note', () => {
+		expect(shownFooter({ note: 'Oldest: today', action }, {})).toEqual({
+			note: 'Oldest: today',
+			action: undefined
+		});
+	});
+	it('is no footer at all when neither a note nor a link is left', () => {
+		expect(shownFooter({ action }, {})).toBeUndefined();
+		expect(shownFooter(undefined, { stock: '/inventory' })).toBeUndefined();
 	});
 });

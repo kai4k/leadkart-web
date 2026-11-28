@@ -1398,7 +1398,7 @@ export const HomeSummary = z
 									})
 									.passthrough()
 							)
-							.max(4)
+							.max(2)
 					})
 					.passthrough(),
 				invoices_to_raise: z
@@ -1418,7 +1418,7 @@ export const HomeSummary = z
 									})
 									.passthrough()
 							)
-							.max(4)
+							.max(2)
 					})
 					.passthrough(),
 				campus: z
@@ -1506,7 +1506,7 @@ export const HomeSummary = z
 									})
 									.passthrough()
 							)
-							.max(5)
+							.max(2)
 					})
 					.passthrough(),
 				top_products: z
@@ -1556,7 +1556,7 @@ export const HomeSummary = z
 									})
 									.passthrough()
 							)
-							.max(6)
+							.max(2)
 					})
 					.passthrough(),
 				packing_progress: z
@@ -1575,7 +1575,7 @@ export const HomeSummary = z
 						)
 					})
 					.passthrough(),
-				stock_alerts: z.object({ items: z.array(HomeRow) }).passthrough(),
+				stock_alerts: z.object({ items: z.array(HomeRow).max(2) }).passthrough(),
 				on_the_road: z
 					.object({
 						items: z
@@ -1591,7 +1591,7 @@ export const HomeSummary = z
 									})
 									.passthrough()
 							)
-							.max(8)
+							.max(2)
 					})
 					.passthrough(),
 				next_visit: z
@@ -1620,7 +1620,7 @@ export const HomeSummary = z
 									})
 									.passthrough()
 							)
-							.max(3)
+							.max(2)
 					})
 					.passthrough(),
 				collections: z
@@ -1649,7 +1649,7 @@ export const HomeSummary = z
 									})
 									.passthrough()
 							)
-							.max(4)
+							.max(2)
 					})
 					.passthrough()
 			})

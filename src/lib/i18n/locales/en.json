@@ -696,6 +696,7 @@
 		},
 		"viewAll": "View all",
 		"viewAllCount": "View all {count}{capped, select, true {+} other {}}",
+		"viewAllName": "{label}, {card}",
 		"since": {
 			"today": "today, {time}",
 			"yesterday": "yesterday, {time}",
@@ -738,7 +739,6 @@
 		},
 		"myReminders": {
 			"title": "My reminders",
-			"meta": "{count, number}{more, select, yes {+} other {}} open",
 			"empty": "No reminders are waiting on you.",
 			"noun": "reminders",
 			"held": "Held for a leaver",

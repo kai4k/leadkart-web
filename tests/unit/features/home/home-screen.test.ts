@@ -17,6 +17,7 @@ import { AuthError, ServerError } from '#lib/api/errors.ts';
 import type { Capabilities } from '#lib/features/auth/capabilities.ts';
 import { P } from '#lib/features/auth/permissions.ts';
 import type { HomeKind, HomeSummary } from '#lib/features/home/schemas.ts';
+import { HOME_LIST_ROWS } from '#lib/features/home/list-rows.ts';
 
 vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://localhost/home') } }));
 vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), goto: vi.fn(), invalidate: vi.fn() }));
@@ -57,11 +58,15 @@ vi.mock('#lib/features/home/queries.ts', () => ({
 	}
 }));
 // the rep's reminders are the leads gateway's read (`?responsible=me`), not the summary's
+const reminderReads = vi.hoisted(() => [] as unknown[][]);
 vi.mock('#lib/features/leads/index.ts', async (importOriginal) => {
 	const { REP_REMINDERS: data } = await import('../../../support/home-fixtures.ts');
 	return {
 		...(await importOriginal<Record<string, unknown>>()),
-		myRemindersQuery: () => ({ data, isPending: false, isError: false, error: null })
+		myRemindersQuery: (...args: unknown[]) => {
+			reminderReads.push(args);
+			return { data, isPending: false, isError: false, error: null };
+		}
 	};
 });
 // a hoisted mock imports the generator itself; its record is pinned by an explicit seed (no test is running yet)
@@ -204,12 +209,26 @@ describe('Home for the owner', () => {
 	it('links a row only to an app the caller may open', async () => {
 		await render(OWNER, homeSummary('owner'));
 		const today = target.querySelector('[data-widget="today"]')!;
-		// Leads, Orders and Stock are apps the owner may open; Payments and Dispatch have no page yet
+		// Go's owner kinds: Orders, Dispatch, Stock and the approver queue are open to the owner; Payments has no page
+		// yet, so the overdue line is plain
 		const hrefs = [...today.querySelectorAll('a')].map((a) => a.getAttribute('href'));
-		expect(hrefs).toContain('/leads');
 		expect(hrefs).toContain('/orders');
+		expect(hrefs).toContain('/dispatch');
 		expect(hrefs).toContain('/inventory');
+		expect(hrefs).toHaveLength(4);
 		expect(hrefs.every((h) => h !== null && h.startsWith('/'))).toBe(true);
+	});
+
+	it('gives every "View all" on the Home its own accessible name, starting with what it shows (RR2-M7)', async () => {
+		// the rep's Home: follow-ups and reminders both lead to Leads, my orders to Orders
+		await render(SALES_EXECUTIVE, homeSummary('rep'));
+		const viewAll = [...target.querySelectorAll('a')].filter((a) =>
+			a.textContent?.trim().startsWith('View all')
+		);
+		expect(viewAll.length).toBe(3);
+		const names = viewAll.map((a) => a.getAttribute('aria-label') ?? '');
+		expect(new Set(names).size).toBe(names.length);
+		viewAll.forEach((a, i) => expect(names[i]!.startsWith(a.textContent!.trim())).toBe(true));
 	});
 });
 
@@ -254,7 +273,9 @@ describe('Home for the other roles', () => {
 		const card = target.querySelector('[data-widget="my_reminders"]')!;
 		expect(card.querySelector('h2')?.textContent).toBe('My reminders');
 		expect(card.textContent).toContain('Callback · Confirm the Azee 250 order');
-		expect(card.textContent).toContain('2 open');
+		// Go is asked for the rows the card draws (RR2-M3), and its answer carries no total: the card counts nothing
+		expect(reminderReads.at(-1)).toEqual([HOME_LIST_ROWS]);
+		expect(card.textContent).not.toMatch(/\d+\+? open/);
 		const links = [...card.querySelectorAll('a')].map((a) => a.getAttribute('href'));
 		expect(links[0]).toMatch(/^\/leads\/6f1d0a52-6a56-4c43-9b56-1b8a54f1c3aa$/);
 	});

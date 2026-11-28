@@ -15,6 +15,19 @@ export function announceChange(now: () => number): void {
 	}
 }
 
+/**
+ * When a tab last signalled a change (the number before the `.`), or null when none has or storage is blocked. A tab
+ * that missed the `storage` event (frozen in the back/forward cache) compares it with its last read.
+ */
+export function lastChangeAt(): number | null {
+	try {
+		const stamp = Number.parseInt(window.localStorage.getItem(SIGNAL_KEY) ?? '', 10);
+		return Number.isFinite(stamp) ? stamp : null;
+	} catch {
+		return null;
+	}
+}
+
 /** Call `onChange` when another tab signals; returns the function that stops listening. */
 export function listenForChanges(onChange: () => void): () => void {
 	if (typeof window === 'undefined') return () => {};

@@ -112,21 +112,28 @@ const owner: HomeWidgets = {
 			dispatch: dispatchPeek
 		}
 	},
+	// Go's owner kinds, in Go's order (`todayByKind`, plan.go): waiting for an invoice, overdue to collect, late
+	// deliveries, an expiring batch, permission requests
 	today: {
 		count: 5,
 		items: [
-			row(1, 'follow_ups_to_call', {
-				name: 'Dr. Mehta',
-				place: 'Pune',
-				at: at('11:30'),
-				items: 12
-			}),
-			row(2, 'orders_to_pack', { ref: 'SO-1048', minutes: 120, items: 7 }),
+			row(
+				1,
+				'orders_wait_for_invoice',
+				{ name: 'Sai Medicals', ref: 'SO-1047', minutes: 1560, items: 3 },
+				{ flag: 'over_24h' }
+			),
 			row(
 				4,
 				'overdue_to_collect',
 				{ name: 'City Care Chemist', days: 34 },
 				{ flag: 'overdue', amount_paise: rupees(180000) }
+			),
+			row(
+				3,
+				'late_deliveries',
+				{ name: 'Shivam Pharma', place: 'Latur', days: 2, items: 2 },
+				{ flag: 'late' }
 			),
 			row(
 				5,
@@ -224,8 +231,8 @@ const office: HomeWidgets = {
 			row(11, 'orders_to_pack', { ref: 'SO-1048', minutes: 120, items: 7 }),
 			row(12, 'parcels_need_note', { carrier: 'Speedline', at: at('17:00'), items: 5 }),
 			row(13, 'late_deliveries', { place: 'Latur', days: 2, items: 2 }, { flag: 'late' }),
-			row(14, 'orders_wait_for_invoice', { items: 3 }, { flag: 'over_24h' }),
-			row(15, 'batches_held', { batch: 'LVM-2296', items: 2 }, { flag: 'held' })
+			row(15, 'batches_held', { batch: 'LVM-2296', items: 2 }, { flag: 'held' }),
+			row(14, 'orders_wait_for_invoice', { items: 3 }, { flag: 'over_24h' })
 		]
 	},
 	packing_progress: { packed: 9, total: 16, items: [] },
@@ -496,12 +503,33 @@ export const GO_ROW_CAPS: Readonly<Partial<Record<keyof HomeWidgets, number>>> =
 	team_performance: 5
 };
 
-/** Today is one row per kind the Home has (`todayByKind`, plan.go): owner 5, office 6, rep 1, accounts 2. */
+/** The kinds of Today each Home lists, in the order Go shows them (`todayByKind`, leadkart-go plan.go). */
+export const GO_TODAY_KINDS: Readonly<Record<HomeKind, readonly string[]>> = {
+	owner: [
+		'orders_wait_for_invoice',
+		'overdue_to_collect',
+		'late_deliveries',
+		'batch_expiring',
+		'permission_requests'
+	],
+	office: [
+		'orders_to_pack',
+		'parcels_need_note',
+		'late_deliveries',
+		'batch_expiring',
+		'batches_held',
+		'orders_wait_for_invoice'
+	],
+	rep: ['follow_ups_to_call'],
+	accounts: ['invoices_to_raise', 'reminders_to_send']
+};
+
+/** Today is one row per kind the Home has: owner 5, office 6, rep 1, accounts 2. */
 export const GO_TODAY_ROWS: Readonly<Record<HomeKind, number>> = {
-	owner: 5,
-	office: 6,
-	rep: 1,
-	accounts: 2
+	owner: GO_TODAY_KINDS.owner.length,
+	office: GO_TODAY_KINDS.office.length,
+	rep: GO_TODAY_KINDS.rep.length,
+	accounts: GO_TODAY_KINDS.accounts.length
 };
 
 /** The summary of a Home with every list card at Go's cap: the fixture's rows, repeated under new ids. */

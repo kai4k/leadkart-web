@@ -52,27 +52,27 @@ afterEach(() => {
 });
 
 describe('impersonation reconcile triggers', () => {
-	it('asks once on mount, through the freshness check (a page load reuses a read of the last 30 s)', () => {
-		expect(store.reconcileIfStale).toHaveBeenCalledTimes(1);
-		expect(store.reconcile).not.toHaveBeenCalled();
+	it('asks the server once on mount: every page load reads the list (RR2-I1, nothing reused from the last load)', () => {
+		expect(store.reconcile).toHaveBeenCalledTimes(1);
+		expect(store.reconcileIfStale).not.toHaveBeenCalled();
 	});
 	it('asks again when the window gets focus, through the freshness check (never a forced read)', () => {
 		window.dispatchEvent(new Event('focus'));
-		expect(store.reconcileIfStale).toHaveBeenCalledTimes(2);
-		expect(store.reconcile).not.toHaveBeenCalled();
+		expect(store.reconcileIfStale).toHaveBeenCalledTimes(1);
+		expect(store.reconcile).toHaveBeenCalledTimes(1); // the mount one only
 	});
 	it('asks again when the tab becomes visible, not while hidden or while one is loading', () => {
 		document.dispatchEvent(new Event('visibilitychange'));
-		expect(store.reconcileIfStale).toHaveBeenCalledTimes(2);
+		expect(store.reconcileIfStale).toHaveBeenCalledTimes(1);
 		store.status = 'loading';
 		window.dispatchEvent(new Event('focus'));
-		expect(store.reconcileIfStale).toHaveBeenCalledTimes(2);
+		expect(store.reconcileIfStale).toHaveBeenCalledTimes(1);
 	});
 	it('stops listening when unmounted', () => {
 		unmount(component!);
 		component = undefined;
 		window.dispatchEvent(new Event('focus'));
-		expect(store.reconcileIfStale).toHaveBeenCalledTimes(1);
+		expect(store.reconcileIfStale).not.toHaveBeenCalled();
 	});
 });
 
@@ -81,6 +81,7 @@ describe('impersonation reconcile triggers: never while End is running', () => {
 		store.status = 'mutating';
 		window.dispatchEvent(new Event('focus'));
 		document.dispatchEvent(new Event('visibilitychange'));
-		expect(store.reconcileIfStale).toHaveBeenCalledTimes(1); // the mount one only
+		expect(store.reconcileIfStale).not.toHaveBeenCalled();
+		expect(store.reconcile).toHaveBeenCalledTimes(1); // the mount one only
 	});
 });

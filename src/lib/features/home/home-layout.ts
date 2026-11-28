@@ -68,8 +68,11 @@ const slot = (key: CardKey, app: AppKey): WidgetSlot => ({ key, app });
  * - owner: Today with the approvals, and the money (payments due), the month's orders and the activity, beside the
  *   campus; under it the best sellers and the team. Go sends the list cards at `HOME_LIST_ROWS` (2), the most the
  *   owner's seven cards hold at 1920 x 945: 2 on every list fits with these lanes (Today and approvals 346 + 217 px,
- *   payments, orders and activity 246 + 155 + 173, the bars 203 and 230 under the world, against 628 and 267 px of
- *   room), 3 leaves no arrangement that fits (measured, home-caps-report.md). The reference's "sales against target" has no Go data (no targets).
+ *   payments, orders and activity 246 + 155 + 173 + 2 gaps of 13 = 600, the bars 203 and 230 under the world, against
+ *   628 and 267 px of room), 3 leaves no arrangement that fits (measured, home-caps-report.md). The activity card
+ *   is counted WITHOUT its footer: its "View all" leads to payments, which has no page yet, so it draws none. When a
+ *   payments route enters `NAV_ROUTES` that footer appears (+44 px, 644 > 628) and the owner's FHD fit fails: re-plan
+ *   the lanes or the budget in the same change. The reference's "sales against target" has no Go data (no targets).
  * - office (the dispatch desk): Today and the road beside the control room; packing and stock alerts under it.
  * - rep: the next visit (the route's next stop: Go has no route geometry) and the reminders first, then the
  *   follow-ups and the orders. The rep has no Today in the reference: their today list is "my reminders".

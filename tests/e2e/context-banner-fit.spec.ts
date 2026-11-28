@@ -35,9 +35,6 @@ const companiesList = {
 
 /** The page settles with Companies open on a company, under the banner the case names. */
 async function openCompanyUnder(page: Page, banner: string) {
-	// the sign-in already loaded a page of this tab and read the (empty) list a moment ago: the case is a tab that
-	// opens with a session listed, so the tab starts with nothing read (a new tab has no session reads)
-	await page.evaluate(() => window.sessionStorage.clear());
 	await page.goto('/operator/tenants');
 	await expect(page.getByRole('region', { name: banner })).toBeVisible();
 	await pickCompany(page, 'Company 3 ');
