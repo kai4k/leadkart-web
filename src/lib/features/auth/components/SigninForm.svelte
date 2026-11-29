@@ -26,8 +26,9 @@
 	 * own words; nothing is ever retried on its own. `?email=` prefills the field (an admin-initiated invite).
 	 *
 	 * `notice` is why the person is here again: the page's server load took it from the one-word cookie the BFF left,
-	 * once. The session ended is its own screen ("You were signed out", the same form); the password was changed is a
-	 * line above the form; a suspended company (or person) is a screen in place of the form, with one way back.
+	 * once. The session ended is its own screen ("You were signed out", the same form); the password was changed, and a
+	 * sign-in on another device that ended this one (one device at a time), are a line above the form; a suspended
+	 * company (or person) is a screen in place of the form, with one way back.
 	 */
 	type Props = { form?: ActionData; notice?: unknown };
 	let { form, notice }: Props = $props();
@@ -38,6 +39,8 @@
 	let said = $state<SigninNotice | null>(first);
 	// the "you were signed out" screen stays what the card is until the person signs in
 	const expired = first === 'session_expired';
+	// the notices said as a line above the ordinary form
+	const LINE_NOTICES: ReadonlySet<SigninNotice> = new Set(['password_changed', 'session_replaced']);
 	let dismissed = $state(false);
 
 	// the action's answer, typed with the extras it may carry (`failForm`'s third argument): no cast to read them
@@ -105,7 +108,7 @@
 		<!-- The region is in the page before its text (one inserted together with its text is often not announced); it
 	     takes no room of its own, so an empty one leaves no gap in the card. -->
 		<div role="status" class="contents">
-			{#if said === 'password_changed'}<Alert variant="info" role="none"
+			{#if said && LINE_NOTICES.has(said)}<Alert variant="info" role="none"
 					>{$_(SIGNIN_NOTICE_KEYS[said])}</Alert
 				>{/if}
 		</div>

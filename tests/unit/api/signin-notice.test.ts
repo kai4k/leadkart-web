@@ -17,9 +17,10 @@ const at = (key: string): unknown =>
 	key.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown> | undefined)?.[k], en);
 
 describe('the allow-list', () => {
-	it('is exactly the four names, on the sign-in path', () => {
+	it('is exactly the five names, on the sign-in path', () => {
 		expect([...SIGNIN_NOTICES]).toEqual([
 			'session_expired',
+			'session_replaced',
 			'tenant_suspended',
 			'tenant_not_active',
 			'password_changed'
@@ -52,11 +53,14 @@ describe('the allow-list', () => {
 		expect(Object.keys(SIGNIN_NOTICE_KEYS).sort()).toEqual([...SIGNIN_NOTICES].sort());
 		expect({
 			session_expired: at(SIGNIN_NOTICE_KEYS.session_expired),
+			session_replaced: at(SIGNIN_NOTICE_KEYS.session_replaced),
 			tenant_suspended: at(SIGNIN_NOTICE_KEYS.tenant_suspended),
 			tenant_not_active: at(SIGNIN_NOTICE_KEYS.tenant_not_active),
 			password_changed: at(SIGNIN_NOTICE_KEYS.password_changed)
 		}).toEqual({
 			session_expired: 'Your session ended. Sign in again.',
+			// one device at a time (owner decision 2026-11-29)
+			session_replaced: 'You were signed out because you signed in on another device.',
 			tenant_suspended:
 				"Your company's account is suspended. Contact your administrator or LeadKart support.",
 			tenant_not_active:

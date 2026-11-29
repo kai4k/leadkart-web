@@ -36,6 +36,7 @@
 			"forgotPassword": "Forgot password?",
 			"notice": {
 				"sessionExpired": "Your session ended. Sign in again.",
+				"sessionReplaced": "You were signed out because you signed in on another device.",
 				"passwordChanged": "Your password was changed. Sign in with your new password."
 			}
 		},

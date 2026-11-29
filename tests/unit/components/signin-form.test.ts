@@ -343,6 +343,13 @@ describe('the sign-in notice (why the person is here again)', () => {
 		expect(status()!.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
+	it('session_replaced: the sentence above the ordinary sign-in form, as a status', () => {
+		remountWith('session_replaced');
+		expect(said()).toBe('You were signed out because you signed in on another device.');
+		expect(target.querySelector('h1')?.textContent).toBe(en.auth.signin.title);
+		expect(target.querySelector('form')).not.toBeNull();
+	});
+
 	it('session_expired: its own screen ("You were signed out"), the same form, no status line', () => {
 		remountWith('session_expired');
 		expect(target.querySelector('h1')?.textContent).toBe(en.auth.signin.expired.title);

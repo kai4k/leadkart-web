@@ -2275,11 +2275,12 @@ allowlist, so &#x60;password_change_required&#x60; does not apply.)
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -2329,11 +2330,12 @@ target-email collisions.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -2417,17 +2419,16 @@ password answers 423.
 			{
 				status: 429,
 				description: `&#x60;rate_limited&#x60;, with &#x60;Retry-After&#x60; in whole seconds (rounded up). Sign-in is limited
-per client address AND account (ADR 0068 D11 addendum, owner decision 2026-11-29):
-one email from one address may try 12 times in a row, then 6 a minute, so ten wrong
-passwords always reach the &#x60;423&#x60; first; colleagues behind the same office or
-carrier address each have their own budget. Over every email, one address may sign
-in 300 times a minute (burst 60), and the API-wide limiter of every operation still
-applies. The account is a keyed hash of the email&#x27;s canonical form (the one sign-in
+per PERSON, from every network address together, and no per-address limit applies
+to it (ADR 0068 D11 addendum 2, owner decision 2026-11-29): one email may be tried 12
+times in a row, then 6 a minute, so ten wrong passwords always reach the &#x60;423&#x60;
+first, and colleagues behind the same office or carrier address each have their own
+budget. The person is a keyed hash of the email&#x27;s canonical form (the one sign-in
 itself uses: trimmed, display name dropped, lowercased), or of the trimmed, lowercased
 input when it is not an address, so spellings of one address share one budget. It is
 never looked up, so an unknown, known or malformed email is limited alike and a
-&#x60;429&#x60; says nothing about whether an account exists. A body that is not a JSON object with a string &#x60;email&#x60;
-counts against the per-address budget only.
+&#x60;429&#x60; says nothing about whether an account exists. A body that is not a JSON object
+with a string &#x60;email&#x60; is limited by nothing and refused (&#x60;400 invalid_body&#x60;).
 `,
 				schema: ErrorResponse
 			},
@@ -2476,11 +2477,12 @@ account, unknown email, locked account) answers this the same way.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -2525,11 +2527,12 @@ account route is never reachable with one) or &#x60;error: password_change_requi
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -2575,11 +2578,12 @@ codes.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -2621,11 +2625,12 @@ allowlist, so &#x60;password_change_required&#x60; does not apply.)
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -2687,11 +2692,12 @@ allowlist, so &#x60;password_change_required&#x60; does not apply.)
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -2709,6 +2715,7 @@ requests come from).
 		alias: 'postApiv1authrefresh',
 		description: `Rotates the refresh token and reissues the access token. Re-presenting a just-rotated token within the grace window (default 30 s, at most 120 s, &#x60;Refresh.GraceWindow&#x60;) returns the SAME successor (a deterministic derivation: no new token row is written), so two tabs or a retried request after a lost response do not end the session. That holds ONLY for the client that rotated the token (the client address the rate limiters use: behind the BFF its &#x60;X-Forwarded-For&#x60;; only a keyed hash of it is stored) and for at most 3 replays per token. A replay from another client, a 4th replay, a token whose consumer was not recorded, a replay outside the window, a token two or more generations old, or one whose successor has been used is token reuse: the whole family is revoked and the answer is &#x60;401 refresh_rejected&#x60;. A client whose address changes inside the window (a phone switching networks) between a lost response and its retry is therefore signed out. A revoked family never answers a replay, whatever the window says (logout, password change and reset revoke every family of the person). The answer to a replay is indistinguishable from the first answer, apart from the access token&#x27;s own issue time.
 A session ends &#x60;Refresh.AbsoluteTTL&#x60; (default 14 days, &#x60;LEADKART_REFRESH__ABSOLUTE_TTL&#x60;) after the login that opened it, however often it was refreshed: the first refresh after that answers &#x60;401 refresh_rejected&#x60; with &#x60;reason: session_expired&#x60; (sign in again) and the family is revoked (&#x60;absolute_ttl&#x60;). A session also ends when it sits IDLE: each refresh token lives &#x60;Refresh.SlidingTTL&#x60; (default 24 hours, &#x60;LEADKART_REFRESH__SLIDING_TTL&#x60;; a session unused for 24 hours ends) from its issue, never past the absolute deadline, and every rotation renews it (a grace replay does not). The first refresh after the token ran out answers the same &#x60;401 refresh_rejected&#x60; with &#x60;reason: session_expired&#x60; and the family is revoked (&#x60;idle_timeout&#x60;). A globally suspended person is refused (the family is revoked), and so is a member of a SUSPENDED company: &#x60;401 refresh_rejected&#x60; with &#x60;reason: tenant_suspended&#x60; (the family is revoked as &#x60;tenant_suspended&#x60;; a reactivated company&#x27;s members sign in again, the old session does not return). A member of a company that is &#x60;pending&#x60; is refused the same way with &#x60;reason: tenant_not_active&#x60; (the family is revoked as &#x60;tenant_not_active&#x60;; an activated company&#x27;s members sign in again). Suspending a company also revokes its members&#x27; families (outbox subscriber), but an access token already issued stays valid until its own expiry (600 s).
+Refresh is limited per SESSION (the family the presented token belongs to), never per network address: 30 a minute, burst 20 (&#x60;LEADKART_RATE_LIMIT__REFRESH__*&#x60;). Over it the answer is &#x60;429 rate_limited&#x60; with &#x60;Retry-After&#x60; and nothing is rotated: keep the session and retry. A token that names no session spends nothing.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -2729,7 +2736,8 @@ A session ends &#x60;Refresh.AbsoluteTTL&#x60; (default 14 days, &#x60;LEADKART_
 				status: 401,
 				description: `Refresh rejected (consumed / expired / family revoked / reuse). For a session that
 ended by time (absolute lifetime or idle timeout) the body carries
-&#x60;reason: session_expired&#x60;; for a member of a suspended company
+&#x60;reason: session_expired&#x60;; for a session a sign-in on another device ended (one
+device at a time) &#x60;reason: session_replaced&#x60;; for a member of a suspended company
 &#x60;reason: tenant_suspended&#x60;; for a member of a pending
 company &#x60;reason: tenant_not_active&#x60;.
 `,
@@ -2741,11 +2749,12 @@ company &#x60;reason: tenant_not_active&#x60;.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -2793,11 +2802,12 @@ account route is never reachable with one) or &#x60;error: password_change_requi
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -2815,8 +2825,8 @@ from when the handler starts: the limiters and middleware before it are not incl
 
 The link the person receives works for one hour (a fixed product rule, not data). Asking
 again too soon is refused with &#x60;429&#x60; and &#x60;Retry-After&#x60; in whole seconds (5 requests a
-minute per client address and email, so at most 12 s; 20 a minute per address over
-every email, burst 10): that is the resend pause the &quot;check your email&quot; screen counts
+minute per person from every address together, so at most 12 s; no per-address limit
+applies, ADR 0068 D11 addendum 2): that is the resend pause the &quot;check your email&quot; screen counts
 down. The email is counted as a keyed hash of its canonical form (the one the reset
 itself uses: trimmed, display name dropped, lowercased), or of the trimmed, lowercased
 input when it is not an address, so spellings of one address share one budget. It is
@@ -2850,11 +2860,12 @@ sends a fresh link and the earlier one stops working.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -2876,7 +2887,8 @@ token can see &#x60;422 password_policy_violation&#x60; (field &#x60;errors.new_
 5 refusals the token is invalidated (&#x60;400 reset_token_invalid&#x60;), so a link cannot be
 probed forever. There is no same-as-current check on a reset (with a valid token it
 would be an oracle for the current password): resetting to the current password
-succeeds.
+succeeds. Confirmations are limited per PERSON (the one a live token names), never per
+network address: 10 a minute, burst 10, before any password work (&#x60;429&#x60; + &#x60;Retry-After&#x60;).
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -2906,11 +2918,12 @@ or &#x60;password_breached&#x60;. (&#x60;password_same_as_current&#x60; is chang
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -2951,11 +2964,12 @@ account route is never reachable with one) or &#x60;error: password_change_requi
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -3002,11 +3016,12 @@ account route is never reachable with one) or &#x60;error: password_change_requi
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -3054,11 +3069,12 @@ that is already revoked is 204, not 404.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -3124,11 +3140,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -3219,11 +3236,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -3291,11 +3309,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -3363,11 +3382,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -3437,11 +3457,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -3519,11 +3540,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -3604,11 +3626,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -3692,11 +3715,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -3760,11 +3784,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -3835,11 +3860,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -3920,11 +3946,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -4001,11 +4028,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -4155,11 +4183,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -4251,11 +4280,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -4322,11 +4352,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -4407,11 +4438,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -4494,11 +4526,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -4581,11 +4614,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -4675,11 +4709,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -4761,11 +4796,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -4850,11 +4886,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -4939,11 +4976,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -5022,11 +5060,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -5123,11 +5162,12 @@ exempt: the path is authoritative there, with or without the header.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -5213,11 +5253,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -5302,11 +5343,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -5383,11 +5425,12 @@ The answer is its own envelope (ADR 0074 section 4), not a lead; the count field
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -5453,11 +5496,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -5565,11 +5609,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -5659,11 +5704,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -5742,11 +5788,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -5833,11 +5880,12 @@ exempt: the path is authoritative there, with or without the header.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -5930,11 +5978,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -6001,11 +6050,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -6083,11 +6133,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -6170,11 +6221,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -6257,11 +6309,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -6339,11 +6392,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -6476,11 +6530,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -6581,11 +6636,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -6673,11 +6729,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -6743,11 +6800,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -6828,11 +6886,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -6951,11 +7010,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -7021,11 +7081,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -7110,11 +7171,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -7207,11 +7269,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -7294,11 +7357,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -7368,11 +7432,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -7442,11 +7507,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -7541,11 +7607,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -7617,11 +7684,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -7701,11 +7769,12 @@ response&#x27;s description.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -7774,11 +7843,12 @@ response&#x27;s description.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -7842,11 +7912,12 @@ response&#x27;s description.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -7890,11 +7961,12 @@ response&#x27;s description.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -7936,11 +8008,12 @@ response&#x27;s description.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -8061,11 +8134,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -8132,11 +8206,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -8219,11 +8294,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -8307,11 +8383,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -8395,11 +8472,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -8470,11 +8548,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -8577,11 +8656,12 @@ exempt: the path is authoritative there, with or without the header.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -8652,11 +8732,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -8735,11 +8816,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -8822,11 +8904,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -8897,11 +8980,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -8993,11 +9077,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -9080,11 +9165,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -9173,11 +9259,12 @@ exempt: the path is authoritative there, with or without the header.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -9283,11 +9370,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -9354,11 +9442,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -9442,11 +9531,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -9529,11 +9619,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -9619,11 +9710,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -9698,11 +9790,12 @@ Text a person types that other people read is refused when it holds control char
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -9771,11 +9864,12 @@ caller&#x27;s own tenant only) and the header selected a different tenant
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -9830,11 +9924,12 @@ caller&#x27;s own tenant only) and the header selected a different tenant
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -9940,11 +10035,12 @@ request at all get 404 &#x60;permission_request_not_found&#x60;.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10009,11 +10105,12 @@ caller&#x27;s own tenant only) and the header selected a different tenant
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10089,11 +10186,12 @@ request get 404.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10170,11 +10268,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10249,11 +10348,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10286,11 +10386,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10343,11 +10444,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10410,11 +10512,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10472,11 +10575,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10598,11 +10702,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10676,11 +10781,12 @@ caller&#x27;s own tenant only) and the header selected a different tenant
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10730,11 +10836,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10784,11 +10891,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10873,11 +10981,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10943,11 +11052,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -10997,11 +11107,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -11078,11 +11189,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -11127,11 +11239,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -11198,11 +11311,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -11261,11 +11375,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -11324,11 +11439,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -11399,11 +11515,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -11471,11 +11588,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -11549,11 +11667,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -11610,11 +11729,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -11698,11 +11818,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -11761,11 +11882,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -11870,11 +11992,12 @@ junior to the holder; lines already broken do not count).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -11951,11 +12074,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -12067,11 +12191,12 @@ senior than the child), or a cycle / cross-tenant refusal.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -12167,11 +12292,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -12261,11 +12387,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -12355,11 +12482,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -12434,11 +12562,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -12490,11 +12619,12 @@ category the caller may not see is 403 &#x60;search_category_forbidden&#x60; (th
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -12577,11 +12707,12 @@ exempt: the path is authoritative there, with or without the header.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -12715,11 +12846,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -12789,11 +12921,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -12880,11 +13013,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -12967,11 +13101,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -13050,11 +13185,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -13140,11 +13276,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -13217,11 +13354,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -13296,11 +13434,12 @@ caller&#x27;s scope). The answer is its own envelope (ADR 0074 section 4), not a
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -13378,11 +13517,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -13449,11 +13589,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -13515,11 +13656,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -13541,7 +13683,9 @@ signs in at once. &#x60;pending&#x60; is produced by no route today.
 The first admin&#x27;s temporary password is checked against the DEFAULT password policy
 (the new tenant has no stored policy yet; default: 8 characters minimum with an
 upper-case letter, a lower-case letter, a digit and a symbol): &#x60;422 password_policy_violation&#x60; with
-&#x60;errors.admin_password&#x60;. Nothing is created on a violation.
+&#x60;errors.admin_password&#x60;. A breached or common password (the block list every password
+set consults, ADR 0068 D13 addendum: &#x60;Welcome@123&#x60;, &#x60;Pharma@123&#x60;, &#x60;P@ssw0rd1!&#x60;, a run
+such as &#x60;Abcdefg1!&#x60;) is &#x60;422 password_breached&#x60;. Nothing is created on either.
 
 Text a person types that other people read is refused when it holds control characters (including CR, LF and TAB), Unicode direction overrides, or invisible or line-breaking characters (zero-width space, soft hyphen, word joiner and invisible operators, Hangul fillers, line and paragraph separators, annotation, object-replacement and tag characters, BOM; a zero-width joiner or non-joiner is accepted only INSIDE a word, between two letters or marks): 422 &#x60;tenant_invalid (company names) / person_invalid (admin names)&#x60; with &#x60;errors{&lt;field&gt;: [&quot;invalid_characters&quot;]}&#x60; (or &#x60;[&quot;required&quot;]&#x60; / &#x60;[&quot;too_long&quot;]&#x60; for a blank or over-long name) for &#x60;legal_name&#x60;, &#x60;display_name&#x60;, &#x60;admin_first_name&#x60;, &#x60;admin_last_name&#x60;, and nothing is written.
 `,
@@ -13589,7 +13733,8 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 422,
 				description: `Invalid input, nothing is written. &#x60;password_policy_violation&#x60; with
-&#x60;errors.admin_password&#x60; (rule codes). &#x60;tenant_invalid&#x60; (company names) or
+&#x60;errors.admin_password&#x60; (rule codes); &#x60;password_breached&#x60; (a breached or common
+password). &#x60;tenant_invalid&#x60; (company names) or
 &#x60;person_invalid&#x60; (admin names) with &#x60;errors{&lt;field&gt;: [&lt;code&gt;]}&#x60; for &#x60;legal_name&#x60;,
 &#x60;display_name&#x60;, &#x60;admin_first_name&#x60;, &#x60;admin_last_name&#x60;; the code is &#x60;required&#x60;
 (blank), &#x60;too_long&#x60; (company names over 200 bytes, admin names over 100) or
@@ -13605,11 +13750,12 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -13681,11 +13827,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -13761,11 +13908,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -13850,11 +13998,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -13935,11 +14084,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -14018,11 +14168,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -14103,11 +14254,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -14188,11 +14340,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -14281,11 +14434,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -14368,11 +14522,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -14458,11 +14613,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -14528,7 +14684,7 @@ Text a person types that other people read is refused when it holds control char
 			},
 			{
 				status: 422,
-				description: `&#x60;password_policy_violation&#x60; — the password fails the target tenant&#x27;s policy (field &#x60;errors.password&#x60;, see PasswordPolicyViolation); &#x60;user_invalid&#x60; — the new membership violates a domain invariant (see &#x60;message&#x60;); &#x60;manager_not_eligible&#x60; — &#x60;manager_id&#x60; is unknown, inactive, or would make the tree deeper than 64; &#x60;manager_reason_too_long&#x60; / &#x60;manager_reason_invalid_characters&#x60;. Nothing is created on any of these.`,
+				description: `&#x60;password_policy_violation&#x60; — the password fails the target tenant&#x27;s policy (field &#x60;errors.password&#x60;, see PasswordPolicyViolation); &#x60;password_breached&#x60; — the temporary password is a breached or common one (the block list every password set consults, ADR 0068 D13 addendum); &#x60;user_invalid&#x60; — the new membership violates a domain invariant (see &#x60;message&#x60;); &#x60;manager_not_eligible&#x60; — &#x60;manager_id&#x60; is unknown, inactive, or would make the tree deeper than 64; &#x60;manager_reason_too_long&#x60; / &#x60;manager_reason_invalid_characters&#x60;. Nothing is created on any of these.`,
 				schema: ErrorResponse
 			},
 			{
@@ -14537,11 +14693,12 @@ Text a person types that other people read is refused when it holds control char
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -14617,11 +14774,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -14708,11 +14866,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -14799,11 +14958,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -14878,11 +15038,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -14974,11 +15135,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -15065,11 +15227,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -15149,11 +15312,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -15231,11 +15395,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -15334,11 +15499,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -15423,11 +15589,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -15507,11 +15674,12 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -15579,11 +15747,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
@@ -15649,11 +15818,12 @@ be used to probe which tenants exist.
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 runs in front of the whole API, and its key map is capped (a new client is refused while
 the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+and tenant registration also carry their own tighter per-client limit. The four credential
+operations are the exception (owner decision 2026-11-29): login, request-password-reset
+and reset-password are limited per PERSON and refresh per SESSION, from every address
+together, and the global per-client limiter skips them (see those operations).
+change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
 `,
 				schema: ErrorResponse
