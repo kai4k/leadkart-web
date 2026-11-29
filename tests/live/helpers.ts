@@ -12,7 +12,7 @@ import {
 	type Page,
 	type Response
 } from '@playwright/test';
-import type { Api } from './api.ts';
+import { retryAfterOf, type Api } from './api.ts';
 import { fileCredentials } from './people.ts';
 import { inOwnContext, keepLatestState } from './session.ts';
 import { sessionState } from './state.ts';
@@ -162,10 +162,10 @@ export function liveApi(page: Page, fingerprint: string): Api {
 			headers: { 'x-csrf-token': csrf, 'x-lk-scope-context': fingerprint },
 			...(body === undefined ? {} : { data: body })
 		});
-		const retryAfter = Number(response.headers()['retry-after']);
+		const retryAfter = retryAfterOf(response.headers()['retry-after']);
 		return {
 			status: response.status(),
-			...(Number.isFinite(retryAfter) ? { retryAfterSeconds: retryAfter } : {}),
+			...(retryAfter === undefined ? {} : { retryAfterSeconds: retryAfter }),
 			body: await response.json().catch(() => null)
 		};
 	};

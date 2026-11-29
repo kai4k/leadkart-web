@@ -1,5 +1,25 @@
 import { describe, expect, it, vi } from 'vitest';
-import { goApi } from '../../live/api.ts';
+import { goApi, retryAfterOf } from '../../live/api.ts';
+
+/** The suite's one Retry-After reader: delta-seconds or an HTTP-date, capped; anything else is no wait. */
+describe('retryAfterOf', () => {
+	it('delta-seconds, capped at a day', () => {
+		expect(retryAfterOf('3')).toBe(3);
+		expect(retryAfterOf(' 12 ')).toBe(12);
+		expect(retryAfterOf('999999')).toBe(86_400);
+	});
+
+	it('an HTTP-date is the seconds until it, never below zero', () => {
+		const now = Date.UTC(2026, 10, 29, 10, 0, 0);
+		expect(retryAfterOf('Sun, 29 Nov 2026 10:00:07 GMT', now)).toBe(7);
+		expect(retryAfterOf('Sun, 29 Nov 2026 09:00:00 GMT', now)).toBe(0);
+	});
+
+	it('nothing usable is undefined', () => {
+		for (const v of [null, undefined, '', 'soon', '-1', '1.5', 'tomorrow at noon'])
+			expect(retryAfterOf(v)).toBeUndefined();
+	});
+});
 
 /**
  * The live setup's client for Go's own API: JSON in and out, the person's Bearer when there is one, Go's
@@ -40,6 +60,12 @@ describe('goApi', () => {
 		expect(await limited('GET', '/x')).toEqual({ status: 429, retryAfterSeconds: 3, body: {} });
 		const plain = goApi('http://go', 't', answer(403, '{"error":"forbidden"}') as never);
 		expect(await plain('GET', '/x')).toEqual({ status: 403, body: { error: 'forbidden' } });
+	});
+
+	it("reads Go's Retry-After in either form (the browser's twin, liveApi, uses the same reader)", async () => {
+		const at = new Date(Date.now() + 5_000).toUTCString();
+		const dated = goApi('http://go', 't', answer(429, '{}', { 'retry-after': at }) as never);
+		expect((await dated('GET', '/x')).retryAfterSeconds).toBeGreaterThanOrEqual(4);
 	});
 
 	it('an empty or non-JSON body is null', async () => {

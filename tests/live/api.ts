@@ -34,6 +34,28 @@ export function retryOptions(options: RetryOptions = {}): Required<RetryOptions>
 	};
 }
 
+const DAY_SECONDS = 86_400;
+const IMF_FIXDATE = /^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/;
+
+/**
+ * The live suite's one `Retry-After` reader (RFC 9110 section 10.2.3), for `goApi` and the browser's twin `liveApi`:
+ * delta-seconds or an HTTP-date (IMF-fixdate), capped at a day; anything else is `undefined`. The app's own
+ * `parseRetryAfter` (src/lib/api/errors.ts) is the same rule; it is not imported because its module pulls the i18n
+ * runtime into the Playwright process.
+ */
+export function retryAfterOf(
+	header: string | null | undefined,
+	now: number = Date.now()
+): number | undefined {
+	const v = header?.trim();
+	if (!v) return undefined;
+	if (/^\d+$/.test(v)) return Math.min(Number(v), DAY_SECONDS);
+	if (!IMF_FIXDATE.test(v)) return undefined;
+	const at = Date.parse(v);
+	if (Number.isNaN(at)) return undefined;
+	return Math.min(Math.max(0, Math.ceil((at - now) / 1000)), DAY_SECONDS);
+}
+
 export const asRecord = (v: unknown): Record<string, unknown> =>
 	typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {};
 
@@ -87,12 +109,11 @@ export function goApi(baseUrl: string, token?: string, send: typeof fetch = fetc
 			...(body === undefined ? {} : { body: JSON.stringify(body) }),
 			signal: AbortSignal.timeout(15_000)
 		});
-		const header = response.headers.get('retry-after');
-		const retryAfter = header === null ? Number.NaN : Number(header);
+		const retryAfter = retryAfterOf(response.headers.get('retry-after'));
 		const text = await response.text();
 		return {
 			status: response.status,
-			...(Number.isFinite(retryAfter) ? { retryAfterSeconds: retryAfter } : {}),
+			...(retryAfter === undefined ? {} : { retryAfterSeconds: retryAfter }),
 			body: text === '' ? null : parseJson(text)
 		};
 	};
