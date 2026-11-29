@@ -109,7 +109,30 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				429: components['responses']['TooManyRequests'];
+				/**
+				 * @description `rate_limited`, with `Retry-After` in whole seconds (rounded up). Sign-in is limited
+				 *     per client address AND account (ADR 0068 D11 addendum, owner decision 2026-11-29):
+				 *     one email from one address may try 12 times in a row, then 6 a minute, so ten wrong
+				 *     passwords always reach the `423` first; colleagues behind the same office or
+				 *     carrier address each have their own budget. Over every email, one address may sign
+				 *     in 300 times a minute (burst 60), and the API-wide limiter of every operation still
+				 *     applies. The account is a keyed hash of the email's canonical form (the one sign-in
+				 *     itself uses: trimmed, display name dropped, lowercased), or of the trimmed, lowercased
+				 *     input when it is not an address, so spellings of one address share one budget. It is
+				 *     never looked up, so an unknown, known or malformed email is limited alike and a
+				 *     `429` says nothing about whether an account exists. A body that is not a JSON object with a string `email`
+				 *     counts against the per-address budget only.
+				 */
+				429: {
+					headers: {
+						/** @description Seconds until the request may be retried. */
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				500: components['responses']['InternalServerError'];
 				503: components['responses']['ServiceBusy'];
 			};
@@ -239,8 +262,19 @@ export interface paths {
 		 *
 		 *     The link the person receives works for one hour (a fixed product rule, not data). Asking
 		 *     again too soon is refused with `429` and `Retry-After` in whole seconds (5 requests a
-		 *     minute per client, so at most 12 s): that is the resend pause the "check your email"
-		 *     screen counts down. The `204` stays empty and is never refused by a rule about the address.
+		 *     minute per client address and email, so at most 12 s; 20 a minute per address over
+		 *     every email, burst 10): that is the resend pause the "check your email" screen counts
+		 *     down. The email is counted as a keyed hash of its canonical form (the one the reset
+		 *     itself uses: trimmed, display name dropped, lowercased), or of the trimmed, lowercased
+		 *     input when it is not an address, so spellings of one address share one budget. It is
+		 *     never looked up, so the `429` is the same for a registered, unregistered or malformed
+		 *     email. The `204` stays
+		 *     empty and is never refused by a rule about the address.
+		 *
+		 *     One person gets at most one reset email a minute, whoever asks and from wherever: a
+		 *     request within 60 s of the person's pending reset answers the same `204` and sends
+		 *     nothing, and the link already sent stays the valid one. After 60 s a new request
+		 *     sends a fresh link and the earlier one stops working.
 		 */
 		post: {
 			parameters: {
@@ -21959,8 +21993,10 @@ export interface components {
 		 *     the cap is full). The bucket is the client address (the end client the BFF forwards in
 		 *     `X-Forwarded-For`, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
 		 *     request-password-reset, reset-password, confirm-email-change and tenant registration also
-		 *     carry their own tighter per-client limit. change-password is limited per PERSON (5 per
-		 *     minute, burst 5, whichever address the requests come from).
+		 *     carry their own tighter per-client limit; login and request-password-reset are limited
+		 *     per client AND email under that per-client ceiling (see those operations).
+		 *     change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+		 *     requests come from).
 		 */
 		TooManyRequests: {
 			headers: {
