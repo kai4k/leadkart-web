@@ -6,8 +6,11 @@ import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import {
+	fakeChallan,
+	fakeDebitNote,
 	fakePayable,
 	fakePurchaseBill,
+	fakePurchaseMaterial,
 	fakePurchaseOrder,
 	fakePurchasePayment,
 	fakePurchaseSupplier,
@@ -410,6 +413,165 @@ test.describe('Purchase', () => {
 			);
 			expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
 		}
+	});
+});
+
+test.describe('Purchase: packing material, returns and job work', () => {
+	const MATERIAL_ID = U(0x21);
+	const NOTE_ID = U(0x22);
+	const CHALLAN_ID = U(0x23);
+
+	test('stock of packing material is put right with an adjustment and a reason', async ({
+		page
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		const open = fakePurchaseMaterial({
+			id: MATERIAL_ID,
+			name: 'Carton 10x10',
+			unit: 'pcs',
+			quantity_on_hand: 120,
+			is_active: true
+		});
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${P}/materials`,
+				status: 200,
+				body: { items: [open], has_more: false }
+			},
+			{ method: 'GET', path: `${P}/materials/${MATERIAL_ID}`, status: 200, body: open },
+			{
+				method: 'GET',
+				path: `${P}/materials/${MATERIAL_ID}/movements`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
+			{
+				method: 'POST',
+				path: `${P}/materials/${MATERIAL_ID}/adjustments`,
+				status: 200,
+				body: { ...open, quantity_on_hand: 115 }
+			}
+		]);
+		await page.goto(`/purchase/materials/${MATERIAL_ID}`);
+		const detail = page.getByTestId('material-detail');
+		await expect(detail.getByText('120 pcs')).toBeVisible();
+		await footer(page, 'material-detail').getByRole('button', { name: 'Adjust stock' }).click();
+		await page.getByLabel(/Change in quantity/).fill('-5');
+		await page.getByLabel(/Change in quantity/).press('Tab');
+		await page.getByLabel('Reason').fill('Count after the festival run');
+		await page.getByRole('button', { name: 'Adjust stock' }).last().click();
+		await expect(detail.getByText('115 pcs')).toBeVisible();
+		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/adjustments') && c.body);
+		expect(JSON.parse(sent?.body ?? '{}')).toEqual({
+			delta: -5,
+			reason: 'Count after the festival run'
+		});
+	});
+
+	test('a return awaits the supplier credit; recording its number marks it credited', async ({
+		page
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		const open = fakeDebitNote({
+			id: NOTE_ID,
+			number: 'DN-0001',
+			supplier_name: 'Sun Pharma',
+			reason: 'expired',
+			supplier_credit_ref: ''
+		});
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${P}/debit-notes`,
+				status: 200,
+				body: { items: [open], has_more: false }
+			},
+			{ method: 'GET', path: `${P}/debit-notes/${NOTE_ID}`, status: 200, body: open },
+			{
+				method: 'POST',
+				path: `${P}/debit-notes/${NOTE_ID}/credit-notes`,
+				status: 200,
+				body: { ...open, supplier_credit_ref: 'CN-77' }
+			}
+		]);
+		await page.goto(`/purchase/returns/${NOTE_ID}`);
+		const detail = page.getByTestId('debit-note-detail');
+		await expect(detail.getByText('Awaiting credit')).toBeVisible();
+		await footer(page, 'debit-note-detail')
+			.getByRole('button', { name: "Record supplier's credit note" })
+			.click();
+		await page.getByLabel(/Credit note number/).fill('CN-77');
+		await page.getByRole('button', { name: 'Record credit note' }).click();
+		await expect(detail.getByText('Credited').first()).toBeVisible();
+		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/credit-notes') && c.body);
+		expect(JSON.parse(sent?.body ?? '{}')).toEqual({ supplier_credit_ref: 'CN-77' });
+	});
+
+	test('what a job worker returns is recorded against the challan, line by line', async ({
+		page
+	}) => {
+		await signInAsTier(page, {
+			tier: 'tenant-admin',
+			permissions: [...MANAGER, 'purchase.jobwork.manage']
+		});
+		const line = {
+			line_no: 1,
+			material_id: MATERIAL_ID,
+			description: 'Carton 10x10',
+			uqc: 'PCS',
+			qty_sent: 100,
+			value_paise: 500_000,
+			qty_returned: 0,
+			qty_consumed: 0,
+			balance: 100
+		};
+		const open = fakeChallan({
+			id: CHALLAN_ID,
+			number: 'JW-0001',
+			job_worker_name: 'Print Works',
+			state: 'open',
+			lines: [line],
+			receipts: []
+		});
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${P}/job-work-challans`,
+				status: 200,
+				body: { items: [{ ...open, value_paise: 500_000 }], has_more: false }
+			},
+			{ method: 'GET', path: `${P}/job-work-challans/${CHALLAN_ID}`, status: 200, body: open },
+			{ method: 'GET', path: `${P}/job-work-balances`, status: 200, body: { items: [] } },
+			{
+				method: 'POST',
+				path: `${P}/job-work-challans/${CHALLAN_ID}/receipts`,
+				status: 200,
+				body: {
+					...open,
+					state: 'closed',
+					lines: [{ ...line, qty_returned: 90, qty_consumed: 10, balance: 0 }]
+				}
+			}
+		]);
+		await page.goto(`/purchase/job-work/${CHALLAN_ID}`);
+		const detail = page.getByTestId('job-work-challan-detail');
+		await expect(detail.getByText('Open', { exact: true })).toBeVisible();
+		await footer(page, 'job-work-challan-detail')
+			.getByRole('button', { name: 'Receive from job worker' })
+			.click();
+		const returned = page.getByLabel(/^Returned/);
+		await returned.fill('90');
+		await returned.press('Tab');
+		const consumed = page.getByLabel(/^Consumed/);
+		await consumed.fill('10');
+		await consumed.press('Tab');
+		await page.getByRole('button', { name: 'Record receipt' }).click();
+		await expect(detail.getByText('Closed', { exact: true })).toBeVisible();
+		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/receipts') && c.body);
+		expect(JSON.parse(sent?.body ?? '{}').lines).toEqual([
+			{ line_no: 1, qty_returned: 90, qty_consumed: 10 }
+		]);
 	});
 });
 
