@@ -5,7 +5,7 @@
  * Inside a company an operator reads through the scope header the BFF adds (the same call); Go refuses
  * the write there (`tenant_scope_read_only`).
  */
-import { api } from '#lib/api/client.ts';
+import { api, type CreatedId } from '#lib/api/client.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	bankAccountSchema,
@@ -41,8 +41,8 @@ export async function listBankAccounts(signal?: AbortSignal): Promise<BankAccoun
 		.items;
 }
 
-export const addBankAccount = (body: BankAccountBody): Promise<BankAccount | null> =>
-	api.postResource(BANK_PATH, body, bankAccountSchema);
+export const addBankAccount = (body: BankAccountBody): Promise<BankAccount | CreatedId | null> =>
+	api.createResource(BANK_PATH, body, bankAccountSchema);
 
 /** An account is never deleted: a deactivated one takes no new slip, and the slips already paid into it keep their label. */
 export const setBankAccountActive = (id: string, active: boolean): Promise<BankAccount | null> =>

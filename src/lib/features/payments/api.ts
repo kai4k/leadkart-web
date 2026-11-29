@@ -6,7 +6,7 @@
  * (ADR 0074): those return `T | null`. A record outside the caller's lead scope is 404 on reads AND writes
  * (ADR 0075/0076), before any 409 or 422.
  */
-import { api } from '#lib/api/client.ts';
+import { api, type CreatedId } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
@@ -87,9 +87,9 @@ export async function listCheques(
 export const getCheque = (id: string, signal?: AbortSignal): Promise<ChequeDto> =>
 	api.get(`/v1/orders/cheques/${seg(id)}`, chequeSchema, { signal });
 
-/** Logs a cheque the day it arrives: 201 with the cheque (or null when the caller may not read it back). */
-export const recordCheque = (req: RecordChequeBody): Promise<ChequeDto | null> =>
-	api.postResource('/v1/orders/cheques', req, chequeSchema);
+/** Logs a cheque the day it arrives: 201 with the cheque, 201 `{ id }` (the caller may not read it back) or null. */
+export const recordCheque = (req: RecordChequeBody): Promise<ChequeDto | CreatedId | null> =>
+	api.createResource('/v1/orders/cheques', req, chequeSchema);
 
 // One step of the cheque's life each; each answers the cheque, or null on a 204.
 
@@ -157,8 +157,10 @@ export async function listDepositSlips(
 export const getDepositSlip = (id: string, signal?: AbortSignal): Promise<DepositSlipDto> =>
 	api.get(`/v1/orders/deposit-slips/${seg(id)}`, depositSlipSchema, { signal });
 
-export const createDepositSlip = (req: CreateDepositSlipBody): Promise<DepositSlipDto | null> =>
-	api.postResource('/v1/orders/deposit-slips', req, depositSlipSchema);
+export const createDepositSlip = (
+	req: CreateDepositSlipBody
+): Promise<DepositSlipDto | CreatedId | null> =>
+	api.createResource('/v1/orders/deposit-slips', req, depositSlipSchema);
 
 /** Deposits the slip and every cheque on it in one transaction. */
 export const depositSlip = (id: string, req: SlipDayBody = {}): Promise<DepositSlipDto | null> =>
