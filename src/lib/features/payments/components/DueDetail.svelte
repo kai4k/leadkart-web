@@ -1,0 +1,150 @@
+<script lang="ts">
+	/**
+	 * One invoice's receivable, in the detail pane: what is owed and how late, what cheques are promised against it, the
+	 * reminders already sent, and the records it links to. The footer carries the ONE main action (record a payment);
+	 * a reminder, a cheque and a new due date sit beside it. What the caller may do comes from their permissions; Go has
+	 * the last word.
+	 */
+	import { resolve } from '$app/paths';
+	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
+	import ListRow from '#lib/components/data/ListRow.svelte';
+	import { Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
+	import { Icon, MessageCircle, Plus } from '#lib/icons/index.ts';
+	import { P, session } from '#lib/features/auth/index.ts';
+	import { PaymentDialog } from '#lib/features/orders/index.ts';
+	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
+	import { receivableQuery } from '../queries';
+	import { dueDistance, dueStatusView, inChequesNote, whatsappReminderLink } from '../view-models';
+	import ChequeFormDialog from './ChequeFormDialog.svelte';
+	import DueDateDialog from './DueDateDialog.svelte';
+	import ReminderDialog from './ReminderDialog.svelte';
+
+	let { id }: { id: string } = $props();
+
+	const detail = receivableQuery(() => id);
+	const canRecord = $derived(session.canAny(P.ordersPaymentsRecord));
+	const canMoveDue = $derived(session.canAny(P.ordersCreditManage));
+
+	let dialog = $state<'payment' | 'due' | 'reminder' | 'cheque' | null>(null);
+	const close = (o: boolean) => {
+		if (!o) dialog = null;
+	};
+</script>
+
+<QueryState query={detail} noun="invoice" notFound="This invoice is no longer available to you.">
+	{#snippet children(r)}
+		{@const status = dueStatusView(r.status)}
+		{@const open = r.outstanding_paise > 0}
+		{@const chat = whatsappReminderLink(r)}
+		<DetailPane testId="due-detail" footer={canRecord && open ? dueFooter : undefined}>
+			{#snippet title()}<span data-testid="due-title">{r.customer_name || 'Customer'}</span
+				>{/snippet}
+			{#snippet meta()}<p>{r.invoice_number} · issued {formatDate(r.issued_at)}</p>{/snippet}
+			{#snippet badge()}<Badge variant={status.variant}>{status.label}</Badge>{/snippet}
+
+			<DescriptionList
+				items={[
+					{ label: 'Due', value: `${formatDate(r.due_on)} · ${dueDistance(r)}` },
+					{ label: 'Owed', value: formatMoney(r.outstanding_paise) },
+					{ label: 'Billed', value: formatMoney(r.billed_paise) },
+					{ label: 'Received', value: formatMoney(r.received_paise) },
+					{ label: 'Credited', value: r.credited_paise ? formatMoney(r.credited_paise) : null },
+					{ label: 'By cheque', value: inChequesNote(r) || null },
+					{
+						label: 'Last reminded',
+						value: r.last_reminded_at ? formatDateTime(r.last_reminded_at) : null
+					}
+				].filter((f) => f.value)}
+			/>
+
+			{#if open && (canMoveDue || canRecord)}
+				<div class="flex flex-wrap gap-2">
+					{#if canMoveDue}
+						<Button size="sm" variant="secondary" onclick={() => (dialog = 'due')}>
+							Change due date
+						</Button>
+					{/if}
+					{#if canRecord}
+						{#if chat}
+							<Button
+								size="sm"
+								variant="secondary"
+								href={chat}
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								<Icon icon={MessageCircle} size="xs" /> Open WhatsApp
+							</Button>
+						{/if}
+						<Button size="sm" variant="secondary" onclick={() => (dialog = 'reminder')}>
+							<Icon icon={Plus} size="xs" /> Log a reminder
+						</Button>
+					{/if}
+				</div>
+			{/if}
+
+			<section class="stack stack-tight" aria-label="Reminders" data-testid="due-reminders">
+				<h3 class="h6">Reminders</h3>
+				{#each r.reminders as m (m.id)}
+					<ListRow>
+						{#snippet title()}{m.channel}{/snippet}
+						{#snippet sub()}{m.note || 'No note'}{/snippet}
+						{#snippet meta()}{formatDateTime(m.reminded_at)}{/snippet}
+					</ListRow>
+				{:else}
+					<p class="text-muted-foreground text-sm">No reminder sent yet.</p>
+				{/each}
+			</section>
+
+			<LinkedRecords
+				label="Related records"
+				items={[
+					...(session.canAny(P.ordersOrdersRead)
+						? [
+								{
+									href: resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', {
+										kind: 'orders',
+										id: r.order_id
+									}),
+									label: `Order of ${r.invoice_number}`,
+									app: 'orders' as const
+								}
+							]
+						: []),
+					...(session.canAny(P.crmLeadsRead)
+						? [
+								{
+									href: resolve('/(app)/leads/[id=uuid]', { id: r.customer_lead_id }),
+									label: r.customer_name || 'Customer',
+									app: 'leads' as const
+								}
+							]
+						: [])
+				]}
+			/>
+		</DetailPane>
+
+		{#snippet dueFooter()}
+			<Button variant="ghost" onclick={() => (dialog = 'cheque')}>Pay by cheque</Button>
+			<Button onclick={() => (dialog = 'payment')}>Record payment</Button>
+		{/snippet}
+
+		<PaymentDialog
+			orderId={r.order_id}
+			kind="full"
+			suggested={r.outstanding_paise > 0 ? r.outstanding_paise : undefined}
+			open={dialog === 'payment'}
+			onOpenChange={close}
+		/>
+		<DueDateDialog
+			invoiceId={r.invoice_id}
+			dueOn={r.due_on}
+			open={dialog === 'due'}
+			onOpenChange={close}
+		/>
+		<ReminderDialog invoiceId={r.invoice_id} open={dialog === 'reminder'} onOpenChange={close} />
+		<ChequeFormDialog receivable={r} open={dialog === 'cheque'} onOpenChange={close} />
+	{/snippet}
+</QueryState>

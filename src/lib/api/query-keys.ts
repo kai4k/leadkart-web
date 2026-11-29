@@ -12,6 +12,8 @@ export const queryRoots = {
 	companySettings: ['company-settings'],
 	crmLeads: ['crm-leads'],
 	orders: ['orders'],
+	/** Receivables (what customers owe) and the cheque register: a clearance writes payments on orders. */
+	payments: ['payments'],
 	tasks: ['tasks'],
 	dispatch: ['dispatch'],
 	/** Products, batches and the stock ledger: a batch movement changes the product's totals and every list of it. */

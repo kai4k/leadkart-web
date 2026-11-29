@@ -86,6 +86,7 @@ export {
 	PackageCheck,
 	Palette,
 	Pause,
+	MessageCircle,
 	Phone,
 	PhoneCall,
 	Play,

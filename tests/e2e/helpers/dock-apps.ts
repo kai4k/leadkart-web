@@ -8,6 +8,7 @@ export const DOCK_APP_KEYS = [
 	'home',
 	'leads',
 	'orders',
+	'payments',
 	'stock',
 	'dispatch',
 	'team',
@@ -20,4 +21,11 @@ export const DOCK_APP_KEYS = [
 export const TAB_BAR_KEYS = ['home', 'leads', 'orders', 'companies'] as const;
 
 /** The other apps' labels in the More sheet, by phone priority. */
-export const MORE_SHEET_APPS = ['Stock', 'Dispatch', 'Team', 'Settings', 'People'] as const;
+export const MORE_SHEET_APPS = [
+	'Payments',
+	'Stock',
+	'Dispatch',
+	'Team',
+	'Settings',
+	'People'
+] as const;

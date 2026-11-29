@@ -199,7 +199,9 @@ const orderRecords = (id: string) => [
 	ordersKeys.payments(id),
 	ordersKeys.invoice(id),
 	ordersKeys.creditNotes(id),
-	ordersKeys.orderLists()
+	ordersKeys.orderLists(),
+	// what customers owe (the Payments app's receivables) follows the invoices, payments and credit notes
+	queryRoots.payments
 ];
 
 /** The toast of a write Go may answer with a number, or with nothing (204: committed, number not shown to this caller). */

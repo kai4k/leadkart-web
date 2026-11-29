@@ -114,7 +114,8 @@ export function settingsFixture(over: Partial<Settings> = {}): Settings {
 				default_limit_paise: 5_000_000,
 				default_terms_days: 30,
 				block_on_overdue: false,
-				overdue_grace_days: 7
+				overdue_grace_days: 7,
+				due_soon_days: 3
 			},
 			drug_schedule: { mode: 'optional', classes: [] }
 		},

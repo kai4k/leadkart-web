@@ -243,6 +243,16 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{ name: 'orders.payments.read', description: 'View payments', group: 'orders' },
 	{ name: 'orders.payments.record', description: 'Record a payment receipt', group: 'orders' },
 	{ name: 'orders.invoices.read', description: 'View invoices and credit notes', group: 'orders' },
+	{
+		name: 'orders.credit.manage',
+		description: "Move an invoice's due date and set a customer's credit terms",
+		group: 'orders'
+	},
+	{
+		name: 'orders.cheques.reconcile',
+		description: 'Deposit, clear and bounce cheques',
+		group: 'orders'
+	},
 
 	// --- Company settings (ADR 0070: the company commerce policy) ---
 	{

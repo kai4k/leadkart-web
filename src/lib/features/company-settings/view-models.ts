@@ -172,6 +172,10 @@ const SETTING_COPY: Record<string, Copy> = {
 	'credit.default_terms_days': { label: 'Default payment terms', suffix: 'days' },
 	'credit.block_on_overdue': { label: 'Block a customer with an overdue invoice' },
 	'credit.overdue_grace_days': { label: 'Grace before overdue blocks', suffix: 'days' },
+	'credit.due_soon_days': {
+		label: 'Show "due soon" this many days before the due date',
+		suffix: 'days'
+	},
 	'drug_schedule.mode': {
 		label: 'Record the drug schedule on a product',
 		choices: { off: 'Off', optional: 'Optional', required: 'Required' }

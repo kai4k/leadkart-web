@@ -13,6 +13,7 @@ import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { SearchResponse } from '../../src/lib/api/generated/openapi-zod';
 import {
 	fake,
+	fakeCheque,
 	fakeConsignmentNote,
 	fakeInvoice,
 	fakeLead,
@@ -21,6 +22,7 @@ import {
 	fakePerson,
 	fakePlatformStats,
 	fakeQuotation,
+	fakeReceivable,
 	fakeRole
 } from '../support/fake/playwright';
 
@@ -702,6 +704,79 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/orders');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('payments — an overdue invoice open beside the Due list', async ({ page }) => {
+			const invoice = fakeReceivable(
+				{
+					invoice_id: '00000000-0000-4000-8000-000000000a01',
+					status: 'overdue',
+					days_past_due: 4,
+					due_on: '2026-12-10',
+					outstanding_paise: 50_000,
+					in_cheques_paise: 0,
+					last_reminded_at: null
+				},
+				{ seed: 'a11y-payments-due' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: [
+					'orders.payments.read',
+					'orders.payments.record',
+					'orders.credit.manage',
+					'orders.orders.read',
+					'crm.leads.read'
+				]
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/receivables',
+					status: 200,
+					body: { items: [invoice], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/receivables/${invoice.invoice_id}`,
+					status: 200,
+					body: { ...invoice, reminders: [] }
+				}
+			]);
+			await page.goto(`/payments/due/${invoice.invoice_id}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('payments — a deposited cheque open beside its list', async ({ page }) => {
+			const c = fakeCheque(
+				{
+					id: '00000000-0000-4000-8000-000000000a02',
+					state: 'deposited',
+					days_to_date: -2,
+					days_to_stale: 80,
+					legal: null,
+					returns: [],
+					allocations: []
+				},
+				{ seed: 'a11y-payments-cheque' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['orders.payments.read', 'orders.cheques.reconcile', 'crm.leads.read']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/cheques',
+					status: 200,
+					body: { items: [c], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/orders/cheques/${c.id}`, status: 200, body: c }
+			]);
+			await page.goto(`/payments/in-clearing/${c.id}`);
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

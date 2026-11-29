@@ -404,7 +404,8 @@
 			"account": "Account",
 			"scope": "Tenant context",
 			"roleNew": "New role",
-			"quotations": "Quotations"
+			"quotations": "Quotations",
+			"payments": "Payments"
 		}
 	},
 	"errors": {
@@ -528,6 +529,8 @@
 		"invalidCharacters": "Remove line breaks, tabs and invisible characters.",
 		"errors": {
 			"reasonRequired": "Reason is required.",
+			"chequeNumber": "The cheque number is 6 digits.",
+			"ifsc": "IFSC looks like HDFC0001234.",
 			"passwordTooShort": "Password is too short.",
 			"legalNameRequired": "Legal name is required.",
 			"displayNameRequired": "Display name is required.",

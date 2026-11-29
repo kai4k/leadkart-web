@@ -50,8 +50,8 @@ describe('appLinksOf', () => {
 			dispatch: '/dispatch',
 			approvals: '/permission-requests/queue'
 		});
-		// no payments app has a page yet: the payment cards end without a link, never with a shut door
-		expect(owner.payments).toBeUndefined();
+		// the Payments app has its page: the payment cards lead to it
+		expect(owner.payments).toBe('/payments');
 		// the invoices to raise are the packed orders: the orders list filtered to them, the same set as Go's count
 		expect(owner.invoicesToRaise).toBe('/orders/orders?status=packed');
 		const rep = appLinksOf(SALES_EXECUTIVE, false);

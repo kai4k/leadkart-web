@@ -81,6 +81,8 @@ export const P = {
 	ordersInvoicesRead: 'orders.invoices.read',
 	ordersPaymentsRead: 'orders.payments.read',
 	ordersPaymentsRecord: 'orders.payments.record',
+	ordersCreditManage: 'orders.credit.manage',
+	ordersChequesReconcile: 'orders.cheques.reconcile',
 
 	// Inventory.
 	inventoryCatalogRead: 'inventory.catalog.read',

@@ -40,6 +40,7 @@ describe('visibleApps', () => {
 			'home',
 			'leads',
 			'orders',
+			'payments',
 			'stock',
 			'dispatch',
 			'team',
@@ -49,6 +50,7 @@ describe('visibleApps', () => {
 			'home',
 			'leads',
 			'orders',
+			'payments',
 			'stock',
 			'dispatch',
 			'team',
@@ -57,7 +59,7 @@ describe('visibleApps', () => {
 	});
 
 	it('a sales executive sees Home, Leads, Orders, Settings (no stock, no team)', () => {
-		expect(keys(SALES_EXECUTIVE)).toEqual(['home', 'leads', 'orders', 'settings']);
+		expect(keys(SALES_EXECUTIVE)).toEqual(['home', 'leads', 'orders', 'payments', 'settings']);
 	});
 
 	it('the Orders app opens for the orders list only: a quotations-only holder is not shown an app that answers 403', () => {
@@ -66,8 +68,16 @@ describe('visibleApps', () => {
 	});
 
 	it('a team lead sees Team; a sales manager sees Stock too', () => {
-		expect(keys(TEAM_LEAD)).toEqual(['home', 'leads', 'orders', 'team', 'settings']);
-		expect(keys(SALES_MANAGER)).toEqual(['home', 'leads', 'orders', 'stock', 'team', 'settings']);
+		expect(keys(TEAM_LEAD)).toEqual(['home', 'leads', 'orders', 'payments', 'team', 'settings']);
+		expect(keys(SALES_MANAGER)).toEqual([
+			'home',
+			'leads',
+			'orders',
+			'payments',
+			'stock',
+			'team',
+			'settings'
+		]);
 	});
 
 	it('LeadKart staff at home see Companies (and People with the platform users permission)', () => {
@@ -78,7 +88,7 @@ describe('visibleApps', () => {
 
 	it('LeadKart staff inside a company: Home, Leads, Orders, Stock, Companies (spec 6.5); never Team, People or Settings', () => {
 		const inside = keys(SUPER_USER, true);
-		expect(inside).toEqual(['home', 'leads', 'orders', 'stock', 'companies']);
+		expect(inside).toEqual(['home', 'leads', 'orders', 'payments', 'stock', 'companies']);
 		for (const gone of ['team', 'people', 'settings']) expect(inside).not.toContain(gone);
 	});
 

@@ -1,0 +1,136 @@
+/**
+ * Payments as Go sends them: the generated contract. The Payments app has two halves. Receivables are what customers
+ * owe, one row per invoice, with a due date and a status Go derives on the company's business date (only `overdue` is
+ * red). Cheques are the register: an instrument with a life (`in_hand`, `deposited`, `cleared` or `bounced`, or
+ * `returned`) before it is money, and a payment is written only when it clears.
+ *
+ * The request schemas are the FORMS (what a person types, money in rupees); the gateway turns them into Go's bodies
+ * (paise).
+ */
+import { z } from 'zod';
+import {
+	type BounceChequeRequest,
+	type ChangeDueDateRequest,
+	ChequeDto as GoCheque,
+	CreatedIdResponse,
+	ListChequesResponse as GoListChequesResponse,
+	ListReceivablesResponse as GoListReceivablesResponse,
+	type LogReminderRequest,
+	ReceivableDetailDto as GoReceivableDetail,
+	ReceivableDto as GoReceivable,
+	type RecordChequeRequest,
+	type ReturnChequeRequest
+} from '#lib/api/generated/index.ts';
+
+// ── Records ─────────────────────────────────────────────────────────
+
+export const receivableSchema = GoReceivable;
+export type ReceivableDto = z.output<typeof receivableSchema>;
+export const receivableDetailSchema = GoReceivableDetail;
+export type ReceivableDetail = z.output<typeof receivableDetailSchema>;
+export const listReceivablesResponseSchema = GoListReceivablesResponse;
+export type ReceivableStatus = ReceivableDto['status'];
+type AgeingBucket = ReceivableDto['bucket'];
+
+export const chequeSchema = GoCheque;
+export type ChequeDto = z.output<typeof chequeSchema>;
+export const listChequesResponseSchema = GoListChequesResponse;
+export type ChequeState = ChequeDto['state'];
+export type ChequeLegal = NonNullable<ChequeDto['legal']>;
+export const createdIdSchema = CreatedIdResponse;
+
+/** Go's request bodies, as generated (what the gateway sends; the forms below are what a person types). */
+export type ChangeDueDateBody = z.input<typeof ChangeDueDateRequest>;
+export type LogReminderBody = z.input<typeof LogReminderRequest>;
+export type RecordChequeBody = z.input<typeof RecordChequeRequest>;
+export type BounceChequeBody = z.input<typeof BounceChequeRequest>;
+export type ReturnChequeBody = z.input<typeof ReturnChequeRequest>;
+
+/** The channels a reminder is logged on, and the reasons a bank returns a cheque, in Go's order. */
+export const REMINDER_CHANNELS = ['whatsapp', 'call', 'email', 'visit', 'other'] as const;
+const RETURN_REASONS = [
+	'insufficient_funds',
+	'exceeds_arrangement',
+	'payment_stopped',
+	'account_closed',
+	'signature_mismatch',
+	'technical'
+] as const;
+export type ReturnReason = (typeof RETURN_REASONS)[number];
+
+// ── Lists ───────────────────────────────────────────────────────────
+
+/** The lists of the app, as the path names them: `/payments/due`, `/payments/to-deposit`. */
+export type PaymentView =
+	| 'due'
+	| 'to-deposit'
+	| 'post-dated'
+	| 'in-clearing'
+	| 'bounced'
+	| 'cleared';
+
+/** What the Due list filters by (Go: oldest due date first). */
+export interface ListReceivablesParams {
+	status?: 'not_due' | 'due_soon' | 'due_today' | 'overdue';
+	bucket?: AgeingBucket;
+	customer_lead_id?: string;
+	/** The customer's name STARTS WITH this (3 to 100 characters). */
+	customer?: string;
+}
+
+/** The cheque lists are Go's `view`; the path's hyphenated name maps to it. */
+export type ChequeListView =
+	| 'to_deposit'
+	| 'post_dated'
+	| 'in_clearing'
+	| 'bounced'
+	| 'cleared'
+	| 'returned';
+export interface ListChequesParams {
+	view?: ChequeListView;
+	customer_lead_id?: string;
+	customer?: string;
+}
+
+// ── Forms: money is typed in rupees and sent in paise ───────────────
+
+export const dueDateFormSchema = z.object({
+	due_on: z.string().min(1, 'form.required'),
+	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(500)
+});
+
+export const reminderFormSchema = z.object({
+	channel: z.enum(REMINDER_CHANNELS),
+	note: z.string().max(500).optional()
+});
+
+const rupees = z.number().positive('form.required').max(10_000_000);
+
+/** A cheque paid against one invoice: who drew it, on which bank, its number and date, and how much. */
+export const chequeFormSchema = z.object({
+	number: z.string().regex(/^\d{6}$/, 'form.errors.chequeNumber'),
+	drawee_bank: z.string().trim().min(1, 'form.required').max(100),
+	drawee_ifsc: z
+		.string()
+		.regex(/^([A-Z]{4}0[A-Z0-9]{6})?$/, 'form.errors.ifsc')
+		.optional(),
+	drawer_name: z.string().trim().min(1, 'form.required').max(150),
+	amount_rupees: rupees,
+	cheque_date: z.string().min(1, 'form.required'),
+	notes: z.string().max(500).optional()
+});
+
+export const bounceFormSchema = z.object({
+	reason: z.enum(RETURN_REASONS),
+	memo_received_on: z.string().optional(),
+	bank_charge_rupees: z.number().min(0).max(1_000_000).optional()
+});
+
+export const returnFormSchema = z.object({
+	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(300)
+});
+
+export const noticeFormSchema = z.object({
+	sent_on: z.string().min(1, 'form.required'),
+	served_on: z.string().optional()
+});

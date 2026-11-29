@@ -1,0 +1,278 @@
+/**
+ * Pure view-model helpers for the Payments app: DTO in, render-ready shape out. No fetch, no DOM, no stores. Money is
+ * integer paise everywhere except the form fields, which a person types in rupees.
+ *
+ * The colour rule: red means overdue (or a legal deadline five days away or past) and nothing else. A count is neutral,
+ * "due soon" is amber.
+ */
+import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { formatDate, formatMoney } from '#lib/utils/format.ts';
+import { serverSearchText } from '#lib/utils/search-text.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
+import type {
+	ChequeDto,
+	ChequeLegal,
+	ChequeListView,
+	ChequeState,
+	ListChequesParams,
+	ListReceivablesParams,
+	PaymentView,
+	ReceivableDto,
+	ReceivableStatus,
+	ReturnReason
+} from './schemas';
+
+/** Go's customer search starts at three characters. */
+const CUSTOMER_SEARCH_MIN = 3;
+
+// ── The lists ───────────────────────────────────────────────────────
+
+export const PAYMENT_VIEWS: ReadonlyArray<{ view: PaymentView; label: string }> = [
+	{ view: 'due', label: 'Due' },
+	{ view: 'to-deposit', label: 'To deposit' },
+	{ view: 'post-dated', label: 'Post-dated' },
+	{ view: 'in-clearing', label: 'In clearing' },
+	{ view: 'bounced', label: 'Bounced' },
+	{ view: 'cleared', label: 'Cleared' }
+];
+
+/** The path name of a cheque list is Go's `view` with hyphens. */
+const chequeListView = (view: PaymentView): ChequeListView | undefined =>
+	view === 'due' ? undefined : (view.replace('-', '_') as ChequeListView);
+
+export const isChequeView = (view: PaymentView): boolean => view !== 'due';
+
+/** A customer link from a lead (`?customer_lead_id=`): only a real id reaches Go. */
+export const customerLink = (raw: string | null): string | undefined =>
+	raw && isUuid(raw) ? raw : undefined;
+
+const customerSearch = (raw: string): string | undefined =>
+	serverSearchText(raw, CUSTOMER_SEARCH_MIN);
+
+export const receivableListParams = (
+	status: string | undefined,
+	customerLeadId: string | undefined,
+	search: string
+): ListReceivablesParams => ({
+	status: (['not_due', 'due_soon', 'due_today', 'overdue'] as const).find((s) => s === status),
+	customer_lead_id: customerLeadId,
+	customer: customerSearch(search)
+});
+
+export const chequeListParams = (
+	view: PaymentView,
+	customerLeadId: string | undefined,
+	search: string
+): ListChequesParams => ({
+	view: chequeListView(view),
+	customer_lead_id: customerLeadId,
+	customer: customerSearch(search)
+});
+
+// ── Receivables ─────────────────────────────────────────────────────
+
+export interface StatusVm {
+	label: string;
+	variant: BadgeVariant;
+}
+
+/**
+ * The one place a due status becomes a pill: only `overdue` is red, `due_soon` and `due_today` are amber, a paid or
+ * not-yet-due invoice is quiet.
+ */
+export function dueStatusView(status: ReceivableStatus): StatusVm {
+	switch (status) {
+		case 'overdue':
+			return { label: 'Overdue', variant: 'danger' };
+		case 'due_today':
+			return { label: 'Due today', variant: 'warning' };
+		case 'due_soon':
+			return { label: 'Due soon', variant: 'warning' };
+		case 'paid':
+			return { label: 'Paid', variant: 'success' };
+		default:
+			return { label: 'Not due', variant: 'neutral' };
+	}
+}
+
+/** "12 days late", "due in 3 days", "due today": the line under a due pill. */
+export function dueDistance(r: Pick<ReceivableDto, 'status' | 'days_past_due' | 'due_on'>): string {
+	if (r.status === 'overdue') {
+		return r.days_past_due === 1 ? '1 day late' : `${r.days_past_due} days late`;
+	}
+	if (r.status === 'due_today') return 'due today';
+	return `due ${formatDate(r.due_on)}`;
+}
+
+export interface DueRowVm {
+	id: string;
+	title: string;
+	sub: string;
+	meta: string;
+	amount_paise: number;
+	status: StatusVm;
+}
+
+export const dueRow = (r: ReceivableDto): DueRowVm => ({
+	id: r.invoice_id,
+	title: r.customer_name || 'Customer',
+	sub: r.invoice_number,
+	meta: dueDistance(r),
+	amount_paise: r.outstanding_paise,
+	status: dueStatusView(r.status)
+});
+
+/** "₹4,000 promised by cheque", or '' when no cheque is waiting on the invoice. */
+export const inChequesNote = (r: Pick<ReceivableDto, 'in_cheques_paise'>): string =>
+	r.in_cheques_paise > 0 ? `${formatMoney(r.in_cheques_paise)} promised by cheque` : '';
+
+/**
+ * A WhatsApp click-to-chat link with the reminder text prefilled, on the customer's number (no provider, no cost): the
+ * person sends it, then logs the reminder. `null` when the lead has no phone.
+ */
+export function whatsappReminderLink(
+	r: Pick<
+		ReceivableDto,
+		'customer_phone_e164' | 'customer_name' | 'invoice_number' | 'outstanding_paise' | 'due_on'
+	>
+): string | null {
+	const digits = r.customer_phone_e164.replace(/\D/g, '');
+	if (!digits) return null;
+	const text =
+		`Hello ${r.customer_name}, a gentle reminder: invoice ${r.invoice_number} ` +
+		`for ${formatMoney(r.outstanding_paise)} was due on ${formatDate(r.due_on)}. Please let us know when we can expect the payment.`;
+	return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+// ── Cheques ─────────────────────────────────────────────────────────
+
+const CHEQUE_STATES: Record<ChequeState, StatusVm> = {
+	in_hand: { label: 'In hand', variant: 'neutral' },
+	deposited: { label: 'In clearing', variant: 'info' },
+	cleared: { label: 'Cleared', variant: 'success' },
+	bounced: { label: 'Bounced', variant: 'danger' },
+	returned: { label: 'Handed back', variant: 'neutral' }
+};
+export const chequeStateView = (state: ChequeState): StatusVm => CHEQUE_STATES[state];
+
+/** Days from the cheque date, or to going stale, as a line: "dated in 12 days", "stale in 9 days", "stale". */
+export function chequeTiming(c: ChequeDto): string {
+	if (c.state === 'cleared' || c.state === 'returned') return '';
+	if (c.days_to_stale < 0) return 'stale';
+	if (c.state === 'in_hand' && c.days_to_date > 0) {
+		return `dated in ${c.days_to_date} ${c.days_to_date === 1 ? 'day' : 'days'}`;
+	}
+	if (c.state === 'in_hand' && c.days_to_stale <= 14) {
+		return `stale in ${c.days_to_stale} ${c.days_to_stale === 1 ? 'day' : 'days'}`;
+	}
+	return '';
+}
+
+export interface ChequeRowVm {
+	id: string;
+	title: string;
+	sub: string;
+	meta: string;
+	amount_paise: number;
+	status: StatusVm;
+}
+
+export const chequeRow = (c: ChequeDto): ChequeRowVm => ({
+	id: c.id,
+	title: c.drawer_name,
+	sub: `${c.drawee_bank} · ${c.number}`,
+	meta: [formatDate(c.cheque_date), chequeTiming(c)].filter(Boolean).join(' · '),
+	amount_paise: c.amount_paise,
+	status: chequeStateView(c.state)
+});
+
+/** The steps the caller may take on a cheque in its state (each also needs the reconcile permission). */
+export interface ChequeStepsVm {
+	deposit: boolean;
+	clear: boolean;
+	bounce: boolean;
+	represent: boolean;
+	handBack: boolean;
+	notice: boolean;
+	settle: boolean;
+}
+
+export function chequeSteps(c: ChequeDto): ChequeStepsVm {
+	const open =
+		c.legal && (c.legal.stage === 'notice_pending' || c.legal.stage === 'awaiting_service');
+	const running =
+		c.legal && !['settled', 'complaint_filed', 'not_eligible'].includes(c.legal.stage);
+	return {
+		deposit: c.state === 'in_hand' && c.days_to_date <= 0 && c.days_to_stale >= 0,
+		clear: c.state === 'deposited',
+		bounce: c.state === 'deposited',
+		represent: c.state === 'bounced' && c.days_to_stale >= 0,
+		handBack: c.state === 'in_hand',
+		notice: c.state === 'bounced' && Boolean(open || c.legal?.stage === 'payment_window'),
+		settle: c.state === 'bounced' && Boolean(running)
+	};
+}
+
+export const RETURN_REASON_LABELS: Record<ReturnReason, string> = {
+	insufficient_funds: 'Insufficient funds',
+	exceeds_arrangement: 'Exceeds arrangement',
+	payment_stopped: 'Payment stopped',
+	account_closed: 'Account closed',
+	signature_mismatch: 'Signature mismatch',
+	technical: 'Technical (not a Section 138 case)'
+};
+
+export const returnReasonOptions = (): Array<{ value: ReturnReason; label: string }> =>
+	(Object.keys(RETURN_REASON_LABELS) as ReturnReason[]).map((value) => ({
+		value,
+		label: RETURN_REASON_LABELS[value]
+	}));
+
+// ── The Section 138 clock ───────────────────────────────────────────
+
+/** A deadline is red only when five days away or past; otherwise it is plain. */
+const LEGAL_RED_DAYS = 5;
+
+export interface LegalStepVm {
+	label: string;
+	date: string;
+	state: 'done' | 'running' | 'ahead';
+	urgent: boolean;
+}
+
+const STAGE_LABELS: Record<ChequeLegal['stage'], string> = {
+	not_eligible: 'No legal clock: a technical return',
+	notice_pending: 'Send the demand notice',
+	awaiting_service: 'Notice sent: record the day it was served',
+	payment_window: 'The drawer has until this day to pay',
+	complaint_window: 'Complaint window is open',
+	complaint_filed: 'Complaint filed',
+	settled: 'Settled: the drawer paid',
+	lapsed: 'A deadline passed'
+};
+export const legalStageLabel = (stage: ChequeLegal['stage']): string => STAGE_LABELS[stage];
+
+/** The three deadlines of the clock as stones: notice, payment, complaint. */
+export function legalSteps(l: ChequeLegal): LegalStepVm[] {
+	const urgent = (key: string) =>
+		l.next_deadline_of === key && l.days_left !== null && l.days_left <= LEGAL_RED_DAYS;
+	const stateOf = (key: 'notice' | 'payment' | 'complaint'): LegalStepVm['state'] => {
+		if (l.stage === 'settled' || l.stage === 'complaint_filed') return 'done';
+		if (l.next_deadline_of === key) return 'running';
+		const order = ['notice', 'payment', 'complaint'];
+		return l.next_deadline_of && order.indexOf(key) < order.indexOf(l.next_deadline_of)
+			? 'done'
+			: 'ahead';
+	};
+	const steps: Array<[string, string | null, 'notice' | 'payment' | 'complaint']> = [
+		['Notice by', l.notice_due_by, 'notice'],
+		['Payment by', l.payment_due_by, 'payment'],
+		['Complaint by', l.complaint_by, 'complaint']
+	];
+	return steps.map(([label, date, key]) => ({
+		label,
+		date: date ? formatDate(date) : 'after service',
+		state: stateOf(key),
+		urgent: urgent(key)
+	}));
+}

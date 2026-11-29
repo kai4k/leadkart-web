@@ -209,13 +209,13 @@ describe('Home for the owner', () => {
 	it('links a row only to an app the caller may open', async () => {
 		await render(OWNER, homeSummary('owner'));
 		const today = target.querySelector('[data-widget="today"]')!;
-		// Go's owner kinds: Orders, Dispatch, Stock and the approver queue are open to the owner; Payments has no page
-		// yet, so the overdue line is plain
+		// Go's owner kinds: Orders, Dispatch, Stock, Payments and the approver queue are open to the owner
 		const hrefs = [...today.querySelectorAll('a')].map((a) => a.getAttribute('href'));
 		expect(hrefs).toContain('/orders');
 		expect(hrefs).toContain('/dispatch');
 		expect(hrefs).toContain('/inventory');
-		expect(hrefs).toHaveLength(4);
+		expect(hrefs).toContain('/payments');
+		expect(hrefs).toHaveLength(5);
 		expect(hrefs.every((h) => h !== null && h.startsWith('/'))).toBe(true);
 	});
 
