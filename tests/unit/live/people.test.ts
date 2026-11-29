@@ -13,6 +13,7 @@ import {
 	type StaffRoster
 } from '../../live/people.ts';
 import { liveSpecFiles, specKey } from '../../live/state.ts';
+import { fakeRole } from '../../support/fake/vitest.ts';
 
 /**
  * The live suite's people: each spec file signs in as its own LeadKart staff person (its own allowance under Go's
@@ -34,13 +35,8 @@ interface Member {
 	roles: string[];
 	deactivatedFor?: string;
 }
-interface Role {
-	id: string;
-	name: string;
-	is_active: boolean;
-	permissions: string[];
-	hierarchy_level: number;
-}
+/** Go's role, from the contract: a test names only the fields the suite reads (id, name, active, permissions). */
+type Role = ReturnType<typeof fakeRole>;
 
 /** Go, as far as the suite uses it: sign-in, change-password, users, roles. Pages of two users, to prove the cursor. */
 function fakeGo() {
@@ -49,9 +45,7 @@ function fakeGo() {
 	const members: Member[] = [
 		{ id: id(), ...ADMIN, status: 'active', mustChange: false, roles: [] }
 	];
-	const roles: Role[] = [
-		{ id: id(), name: 'SuperAdmin', is_active: true, permissions: [], hierarchy_level: 1 }
-	];
+	const roles: Role[] = [fakeRole({ id: id(), name: 'SuperAdmin', hierarchy_level: 1 })];
 	const sessions = new Map<string, { email: string; live: boolean }>();
 	const calls: string[] = [];
 	const writes: Array<{ method: string; path: string; body: unknown }> = [];
@@ -143,13 +137,11 @@ function fakeGo() {
 			}
 			if (key === 'GET /api/v1/roles') return ok({ roles: roles.filter((r) => r.is_active) });
 			if (key === 'POST /api/v1/roles') {
-				const r: Role = {
+				const r = fakeRole({
 					id: id(),
 					name: b.name!,
-					is_active: true,
-					permissions: [],
 					hierarchy_level: Number(b.hierarchy_level)
-				};
+				});
 				roles.push(r);
 				return ok({ id: r.id }, 201);
 			}
@@ -369,26 +361,32 @@ describe('the global setup enrols one staff person per spec file', () => {
 describe('the roles are kept across runs, one per profile', () => {
 	it('an existing role with exactly its permissions is used as it is', async () => {
 		const go = fakeGo();
-		go.roles.push({
-			id: 'kept',
-			name: STAFF_ROLES.members.name,
-			is_active: true,
-			permissions: [...STAFF_ROLES.members.permissions].reverse(),
-			hierarchy_level: 50
-		});
+		go.roles.push(
+			fakeRole(
+				{
+					id: 'kept',
+					name: STAFF_ROLES.members.name,
+					permissions: [...STAFF_ROLES.members.permissions].reverse()
+				},
+				{ lenient: true }
+			)
+		);
 		expect(await ensureStaffRole(go.admin(), STAFF_ROLES.members, noSleep)).toBe('kept');
 		expect(go.writes).toEqual([]);
 	});
 
 	it('an existing role whose permissions drifted gets exactly its set back', async () => {
 		const go = fakeGo();
-		go.roles.push({
-			id: 'drifted',
-			name: STAFF_ROLES.roles.name,
-			is_active: true,
-			permissions: ['platform.tenants.view', 'platform.tenants.manage'],
-			hierarchy_level: 50
-		});
+		go.roles.push(
+			fakeRole(
+				{
+					id: 'drifted',
+					name: STAFF_ROLES.roles.name,
+					permissions: ['platform.tenants.view', 'platform.tenants.manage']
+				},
+				{ lenient: true }
+			)
+		);
 		expect(await ensureStaffRole(go.admin(), STAFF_ROLES.roles, noSleep)).toBe('drifted');
 		expect(go.writes).toEqual([
 			{
@@ -401,13 +399,12 @@ describe('the roles are kept across runs, one per profile', () => {
 
 	it('an inactive role of the same name is left inactive: a new one is made', async () => {
 		const go = fakeGo();
-		go.roles.push({
-			id: 'retired',
-			name: STAFF_ROLES.ownership.name,
-			is_active: false,
-			permissions: [],
-			hierarchy_level: 50
-		});
+		go.roles.push(
+			fakeRole(
+				{ id: 'retired', name: STAFF_ROLES.ownership.name, is_active: false },
+				{ lenient: true }
+			)
+		);
 		const id = await ensureStaffRole(go.admin(), STAFF_ROLES.ownership, noSleep);
 		expect(id).not.toBe('retired');
 		expect(go.roles.find((r) => r.id === 'retired')!.is_active).toBe(false);
