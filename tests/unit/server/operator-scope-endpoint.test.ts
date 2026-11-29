@@ -106,6 +106,15 @@ describe('POST /api/operator/scope', () => {
 		});
 	});
 
+	// Go's per-member limit on the capabilities read is no outage: logs and support must read "rate limited"
+	it('relays a capabilities rate limit as rate_limited, not "Go API is unreachable"', async () => {
+		loadCapabilities.mockRejectedValue(httpError(429, 'Too many requests'));
+		expect(await json(await post())).toMatchObject({
+			status: 429,
+			body: { error: 'rate_limited', message: 'Too many requests' }
+		});
+	});
+
 	it('answers 401 session_expired when Go rejects the lookup after refresh', async () => {
 		loadCapabilities.mockResolvedValue(PLATFORM);
 		goFetch.mockResolvedValue(new Response('{}', { status: 401 }));
