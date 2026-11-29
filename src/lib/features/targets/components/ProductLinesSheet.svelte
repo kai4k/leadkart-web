@@ -1,13 +1,15 @@
 <script lang="ts">
 	/**
 	 * A member's product targets for the month, in boxes: add a product from the catalogue (typeahead), set the
-	 * boxes, remove a line. "Apply" puts the lines on the grid; they are sent with the plan when the grid is saved
-	 * (Go checks the products are active).
+	 * boxes, remove a line. "Apply" puts the lines on the grid; they are sent with the plan when the grid is saved.
+	 * Go accepts only active products: a line whose product was deactivated since is refused (`product_inactive`)
+	 * until it is removed here, which the sheet says.
 	 */
+	import { _ } from 'svelte-i18n';
 	import { z } from 'zod';
 	import { Combobox, FormSheet, NumberInput } from '#lib/components/form/index.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
-	import { createProductPicker } from '#lib/features/orders/index.ts';
+	import { createProductPicker } from '#lib/features/inventory/index.ts';
 	import { Icon, X } from '#lib/icons/index.ts';
 	import type { LineEdit } from '../view-models';
 
@@ -20,26 +22,28 @@
 	};
 	let { open = $bindable(false), onOpenChange, member, lines, onApply }: Props = $props();
 
-	const schema = z.object({
-		lines: z
-			.array(
-				z.object({
-					product_id: z.string(),
-					name: z.string(),
-					quantity: z.number().int().min(1, 'Boxes must be at least 1')
-				})
-			)
-			.max(200, 'At most 200 products')
-	});
+	const schema = $derived(
+		z.object({
+			lines: z
+				.array(
+					z.object({
+						product_id: z.string(),
+						name: z.string(),
+						quantity: z.number().int().min(1, $_('targets.lines.boxesMin'))
+					})
+				)
+				.max(200, $_('targets.lines.max'))
+		})
+	);
 	const picker = createProductPicker();
 </script>
 
 <FormSheet
 	bind:open
 	{onOpenChange}
-	title="Product targets: {member}"
-	description="Boxes of each product to sell this month."
-	submitLabel="Apply"
+	title={$_('targets.lines.title', { values: { name: member } })}
+	description={$_('targets.lines.description')}
+	submitLabel={$_('targets.lines.submit')}
 	{schema}
 	initial={() => ({ lines: lines.map((l) => ({ ...l })) })}
 	onSubmit={async (values) => onApply(values.lines)}
@@ -47,8 +51,8 @@
 >
 	{#snippet fields(form)}
 		<Combobox
-			label="Add a product"
-			placeholder="Search by name or SKU"
+			label={$_('targets.lines.add')}
+			placeholder={$_('targets.lines.search')}
 			options={picker.options}
 			value=""
 			onValueChange={(productId) => {
@@ -65,7 +69,7 @@
 			emptyState={picker.emptyState}
 		/>
 		{#if picker.failed}
-			<Alert variant="destructive">The product search could not be completed. Try again.</Alert>
+			<Alert variant="destructive">{$_('targets.lines.searchFailed')}</Alert>
 		{/if}
 		{#each form.values.lines as line, i (line.product_id)}
 			<div
@@ -75,14 +79,14 @@
 				<Button
 					variant="ghost"
 					size="sm"
-					aria-label="Remove {line.name}"
-					onclick={() => (form.values.lines = form.values.lines.filter((_, j) => j !== i))}
+					aria-label={$_('targets.lines.remove', { values: { name: line.name } })}
+					onclick={() => (form.values.lines = form.values.lines.filter((_line, j) => j !== i))}
 				>
 					<Icon icon={X} size="xs" />
 				</Button>
 				<div class="col-span-2">
 					<NumberInput
-						label="Boxes"
+						label={$_('targets.lines.boxes')}
 						min={1}
 						precision={0}
 						bind:value={() => line.quantity, (v) => (line.quantity = v ?? 1)}

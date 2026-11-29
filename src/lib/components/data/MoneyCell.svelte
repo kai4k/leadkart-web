@@ -6,6 +6,7 @@
 	 * (`NumberInput`'s rule); the cell never rewrites it.
 	 */
 	import { NumberInput } from '#lib/components/form/index.ts';
+	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 
 	type Props = {
 		/** integer paise, `null` when nothing is set */
@@ -29,13 +30,13 @@
 		step = 1000
 	}: Props = $props();
 
-	const rupees = $derived(value === null ? null : value / 100);
+	const rupees = $derived(value === null ? null : paiseToRupees(value));
 </script>
 
 <div data-slot="money-cell" class="min-w-36">
 	<NumberInput
 		bind:value={
-			() => rupees, (v) => onChange(v === null || !Number.isFinite(v) ? null : Math.round(v * 100))
+			() => rupees, (v) => onChange(v === null || !Number.isFinite(v) ? null : rupeesToPaise(v))
 		}
 		{label}
 		srLabel

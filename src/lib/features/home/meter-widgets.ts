@@ -2,7 +2,7 @@
  * The bar cards of Home as keyed config: ageing buckets, best sellers, the team against target, packing
  * progress. Each entry turns the data into a title, an optional headline number, the meters and a footer note. Pure.
  */
-import { formatMoneyShort, formatMonthLong } from '#lib/utils/format.ts';
+import { formatMoneyShort, formatPeriodLong, percentOf } from '#lib/utils/format.ts';
 import type { Meter } from './meter.ts';
 import type { HomeWidgets, WidgetKey } from './schemas.ts';
 import type { CardKey } from './home-layout.ts';
@@ -31,12 +31,11 @@ type MeterWidgetKey = (typeof METER_WIDGET_KEYS)[number];
 
 type Data<K extends MeterWidgetKey> = NonNullable<HomeWidgets[K]>;
 
-/** "2026-11" as "November". */
-export function monthName(period: string): string {
-	const [year, month] = period.split('-').map(Number);
-	if (!year || !month) return period;
-	return formatMonthLong(new Date(year, month - 1, 1));
-}
+/** "2026-11" as "November" (the one period name of every feature, `formatPeriodLong`). */
+const monthName = formatPeriodLong;
+
+/** A meter's "64%": what is sold of the target. */
+const percentLabel = (sold: number, target: number) => `${percentOf(sold, Math.max(1, target))}%`;
 
 /** An ageing bucket: its locale key and how worried the colour is (past a month it is at risk). */
 const BUCKETS: Record<string, { key: string; tone: Tone }> = {
@@ -148,7 +147,7 @@ const METER_WIDGETS: Builders = {
 				{
 					id: 'goal',
 					label: t('home.salesTarget.goal', { goal: formatMoneyShort(d.goal_paise) }),
-					valueLabel: `${Math.round((d.sold_paise / Math.max(1, d.goal_paise)) * 100)}%`,
+					valueLabel: percentLabel(d.sold_paise, d.goal_paise),
 					value: d.sold_paise,
 					max: Math.max(1, d.goal_paise)
 				}
@@ -169,7 +168,7 @@ const METER_WIDGETS: Builders = {
 				{
 					id: 'target',
 					label: formatMoneyShort(d.target_paise),
-					valueLabel: `${Math.round((d.sold_paise / Math.max(1, d.target_paise)) * 100)}%`,
+					valueLabel: percentLabel(d.sold_paise, d.target_paise),
 					value: d.sold_paise,
 					max: Math.max(1, d.target_paise)
 				}

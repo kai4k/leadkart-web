@@ -16,8 +16,10 @@ import {
 	formatMoneyShort,
 	formatMonthLong,
 	formatMonthShort,
+	formatPeriodLong,
 	formatWeekdayShort,
 	parseApiDate,
+	percentOf,
 	relativeTime
 } from '#lib/utils/format.ts';
 
@@ -181,6 +183,15 @@ describe('formatMoneyShort (a glance: K, L, Cr)', () => {
 	});
 });
 
+describe('percentOf (what share of a target is reached)', () => {
+	it('rounds to whole percent, never caps, and has none without a positive whole', () => {
+		expect(percentOf(51, 65)).toBe(78);
+		expect(percentOf(112, 100)).toBe(112);
+		expect(percentOf(5, 0)).toBeNull();
+		expect(percentOf(5, null)).toBeNull();
+	});
+});
+
 describe('the calendar formatters (one cached Intl formatter each, business locale)', () => {
 	const tuesday = new Date(2026, 10, 24, 10, 42);
 
@@ -194,6 +205,11 @@ describe('the calendar formatters (one cached Intl formatter each, business loca
 	});
 	it('reads the short weekday', () => {
 		expect(formatWeekdayShort(tuesday)).toBe('Tue');
+	});
+	it('names an API month (YYYY-MM) and leaves anything else as given', () => {
+		expect(formatPeriodLong('2026-11')).toBe('November');
+		expect(formatPeriodLong('2027-01')).toBe('January');
+		expect(formatPeriodLong('soon')).toBe('soon');
 	});
 	it('builds each formatter once, not once per call', () => {
 		const spy = vi.spyOn(Intl, 'DateTimeFormat');
