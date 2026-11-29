@@ -15,7 +15,7 @@
  */
 import { error, type Cookies } from '@sveltejs/kit';
 import { callGoForAction, type GoActionCall } from '#lib/server/form-action.ts';
-import { goErrorStatus, goFetch, readGoError, readGoJson } from '#lib/server/go.ts';
+import { discardGoBody, goErrorStatus, goFetch, readGoError, readGoJson } from '#lib/server/go.ts';
 import { throwGoRateLimited } from '#lib/server/go-rate-limit.ts';
 import { upstreamStatus } from '#lib/server/proxy.ts';
 import { ownPrincipal } from '#lib/server/principal.ts';
@@ -129,13 +129,14 @@ export async function loadTenant(
 		if (upstreamStatus(err) === 504) throw error(504, 'Tenant service timed out');
 		throw err;
 	}
-	if (resp.status === 404) return { status: 'not_found' };
-	if (resp.status === 429) {
-		// the body is never read (a held connection otherwise); the page is the app's 429 with Go's wait
-		void resp.body?.cancel().catch(() => {});
-		throwGoRateLimited(resp);
+	// the page is the app's 429 with Go's wait (it drops the unread body itself)
+	if (resp.status === 429) throwGoRateLimited(resp);
+	if (!resp.ok) {
+		// a refusal's body is never read: drop it, or it holds the connection
+		discardGoBody(resp);
+		if (resp.status === 404) return { status: 'not_found' };
+		throw error(goErrorStatus(resp), 'Could not load tenant settings');
 	}
-	if (!resp.ok) throw error(goErrorStatus(resp), 'Could not load tenant settings');
 	const parsed = tenantSchema.safeParse(body);
 	if (!parsed.success) throw error(502, 'Tenant service returned an unexpected response');
 	return { status: 'ok', tenant: parsed.data };

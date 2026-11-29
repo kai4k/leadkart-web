@@ -149,6 +149,14 @@ export function goErrorStatus(resp: Response): number {
 	return resp.status >= 400 ? resp.status : 502;
 }
 
+/**
+ * Drop the body of a Go answer nobody reads (a refusal the caller maps from its status alone): left unread it holds
+ * the connection until garbage collection. Nothing waits for it, and a cancel that fails must not change what Go said.
+ */
+export function discardGoBody(resp: Response): void {
+	void resp.body?.cancel().catch(() => {});
+}
+
 /** Parse a Go JSON response. Returns `null` on 204 / empty bodies. */
 export async function readGoJson<T>(resp: Response): Promise<T | null> {
 	if (resp.status === 204) return null;

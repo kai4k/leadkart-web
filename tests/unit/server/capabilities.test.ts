@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 const goFetch = vi.hoisted(() => vi.fn());
 const readGoJson = vi.hoisted(() => vi.fn());
-vi.mock('#lib/server/go.ts', () => ({ goFetch, readGoJson }));
+vi.mock('#lib/server/go.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	goFetch,
+	readGoJson
+}));
 
 import { loadCapabilities } from '#lib/server/capabilities.ts';
 import { fake } from '../../support/fake/vitest.ts';

@@ -7,7 +7,7 @@ import { error, isHttpError, isRedirect, type Cookies } from '@sveltejs/kit';
 // Schema module imported directly: the auth barrel re-exports .svelte components.
 import type { z } from 'zod';
 import { capabilitiesSchema } from '#lib/features/auth/schemas.ts';
-import { goFetch, readGoJson } from './go.ts';
+import { discardGoBody, goFetch, readGoJson } from './go.ts';
 import { throwGoRateLimited } from './go-rate-limit.ts';
 import { upstreamStatus } from './proxy.ts';
 
@@ -36,11 +36,10 @@ export async function loadCapabilities(cookies: Cookies): Promise<Capabilities |
 		});
 		// 429 (Go's per-member rate limit) and 5xx say nothing about the session: "try again", never a sign-in bounce.
 		if (!resp.ok) {
-			// the body is never read: cancel it, or the connection is held until garbage collection.
-			// Nothing waits for it, and a cancel that fails must not change what Go said.
-			void resp.body?.cancel().catch(() => {});
-			// a 429 is the app's own 429 with Go's wait: "Try again in N seconds", not "Error 503"
+			// a 429 is the app's own 429 with Go's wait: "Try again in N seconds", not "Error 503" (it drops the body)
 			if (resp.status === 429) throwGoRateLimited(resp);
+			// the body is never read: drop it, or the connection is held until garbage collection
+			discardGoBody(resp);
 			if (resp.status >= 500) throw error(503, 'Service temporarily unavailable');
 			return null;
 		}
