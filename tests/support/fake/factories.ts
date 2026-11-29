@@ -14,6 +14,8 @@ import {
 	ConsignmentNoteDto,
 	CreditNoteDto,
 	CrmLeadDto,
+	HandoverPreviewDto,
+	HandoverSummaryResponse,
 	HomeSummary,
 	ImpersonationSessionDto,
 	InvoiceDto,
@@ -377,6 +379,12 @@ export const fakePermissionRequest = factory(PermissionRequestDto, {
 	include: [],
 	refine: both(requestDecision, touched)
 });
+
+/** What deactivating a member would do (the dialog's counts, ADR 0077). */
+export const fakeHandoverPreview = factory(HandoverPreviewDto, { include: [] });
+
+/** What one member holds on leads (the leaver's summary read): the tests say the stages. */
+export const fakeLeadsHandoverSummary = factory(HandoverSummaryResponse, { include: [] });
 
 /** What became of a deactivated member's work (ADR 0077): the tests say the statuses and the rows. */
 export const fakeUserHandover = factory(UserHandoverDto, { include: [] });

@@ -137,7 +137,7 @@ export function getHandoverPreview(
 	membershipId: string,
 	signal?: AbortSignal
 ): Promise<HandoverPreview> {
-	return api.get(`/v1/users/${seg(membershipId)}/handover-preview`, handoverPreviewSchema, {
+	return api.get(`/v1/users/${seg(membershipId)}/handover-previews`, handoverPreviewSchema, {
 		signal
 	});
 }

@@ -567,7 +567,8 @@
 			"selectOrder": "Select at least one order.",
 			"permissionNamesInvalid": "One or more permission names are invalid.",
 			"permissionNotGrantable": "Role-management permissions are set by LeadKart and can't be granted to a member.",
-			"permissionNotRevocable": "Role-management permissions are set by LeadKart and can't be added to a member's revocations."
+			"permissionNotRevocable": "Role-management permissions are set by LeadKart and can't be added to a member's revocations.",
+			"handoverMemberRequired": "Pick who takes their work."
 		},
 		"passwordRule": {
 			"min_length": "The password is too short.",

@@ -1,8 +1,9 @@
 import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock, listMockCalls } from './helpers/mock';
-import { memberReads } from './helpers/member-reads';
+import { handoverPreviewRead, holdingsReads, memberReads } from './helpers/member-reads';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
+import { FIT_SCREENS } from './helpers/screens';
 import { fakeUserHandover } from '../support/fake/playwright';
 
 /**
@@ -56,19 +57,9 @@ test.describe('Leaver handover', () => {
 				status: 200,
 				body: { users: [], has_more: false }
 			},
-			{
-				method: 'GET',
-				path: `/api/v1/users/${LEAVER.membership_id}/handover-preview`,
-				status: 200,
-				body: {
-					effective_manager: '00000000-0000-4000-8000-0000000001ff',
-					direct_reports: 2,
-					pending_requests_raised: 1,
-					requests_waiting_on_them: 0,
-					auto_candidates: 3
-				}
-			},
+			handoverPreviewRead(LEAVER.membership_id),
 			...memberReads(LEAVER.membership_id),
+			...holdingsReads(LEAVER.membership_id, { leads: 40, tasks: 3 }),
 			{
 				method: 'POST',
 				path: `/api/v1/users/${LEAVER.membership_id}/deactivate`,
@@ -84,13 +75,15 @@ test.describe('Leaver handover', () => {
 		const tray = page.getByTestId('handover-counts');
 		await expect(tray).toContainText('2 people report to them');
 		await expect(tray).toContainText('1 permission request they raised will be cancelled');
+		await expect(tray.getByTestId('holdings-leads')).toContainText(/\d+ leads move with them/); // the generator adds stages of its own to the open-ended map
+		await expect(tray.getByTestId('holdings-tasks')).toContainText('3 open tasks move with them');
 		await expect(page.getByRole('radio', { name: /their team lead/i })).toBeChecked();
 		await page.getByRole('radio', { name: /auto-assign/i }).check();
 		await expect(page.getByText(/lightest-loaded of 3 teammates/i)).toBeVisible();
 
 		await page.getByLabel(/reason/i).fill('Left the company');
 		await page
-			.getByRole('alertdialog')
+			.getByRole('dialog')
 			.getByRole('button', { name: /^deactivate$/i })
 			.click();
 		await expect(page.getByText(/member deactivated/i)).toBeVisible({ timeout: 5000 });
@@ -103,6 +96,52 @@ test.describe('Leaver handover', () => {
 			handover: { work: { to: 'auto' } }
 		});
 	});
+
+	for (const screen of FIT_SCREENS) {
+		test(`${screen.name}: the deactivate dialog fits the screen with every field drawn`, async ({
+			page
+		}) => {
+			await signIn(page);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					status: 200,
+					body: { users: [LEAVER], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/users/${LEAVER.membership_id}`, status: 200, body: LEAVER },
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					query: { reports_to: LEAVER.membership_id },
+					status: 200,
+					body: { users: [], has_more: false }
+				},
+				handoverPreviewRead(LEAVER.membership_id),
+				...memberReads(LEAVER.membership_id),
+				...holdingsReads(LEAVER.membership_id, { leads: 40, tasks: 3 })
+			]);
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await page.goto('/settings/users');
+			await page.getByRole('button', { name: /Alice Anderson/ }).click();
+			await page.getByRole('button', { name: /^deactivate$/i }).click();
+			await page.getByRole('radio', { name: /someone else/i }).check();
+			const dialog = page.getByRole('dialog');
+			await expect(dialog.getByTestId('handover-counts')).toBeVisible();
+			// the dialog sits inside the screen, nothing scrolls sideways, and its action is reachable
+			const box = await dialog.boundingBox();
+			expect(box).not.toBeNull();
+			expect(box!.x).toBeGreaterThanOrEqual(0);
+			expect(box!.y).toBeGreaterThanOrEqual(0);
+			expect(box!.x + box!.width).toBeLessThanOrEqual(screen.width);
+			expect(box!.y + box!.height).toBeLessThanOrEqual(screen.height);
+			await expect(dialog.getByRole('button', { name: /^deactivate$/i })).toBeInViewport();
+			const sideways = await page.evaluate(
+				() => document.documentElement.scrollWidth > document.documentElement.clientWidth
+			);
+			expect(sideways).toBe(false);
+		});
+	}
 
 	test('a leaver whose work is still moving shows the handover tray', async ({ page }) => {
 		await signIn(page);

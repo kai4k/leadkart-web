@@ -51,6 +51,8 @@
 		passwordPolicy?: PolicyRules;
 		/** A leaver's leads and tasks, drawn by the page (see `MemberDetail`). */
 		handover?: Snippet<[MemberHandover]>;
+		/** What a member holds today (lead and task counts), for the deactivate dialog's tray. */
+		holdings?: Snippet<[MemberHandover]>;
 		/**
 		 * The area's section nav when the app is one section of a wider area (the company scope tree): it is the
 		 * frame's nav pane, and the area heads the page, so the app draws no page header of its own (its list pane
@@ -58,7 +60,7 @@
 		 */
 		nav?: Snippet;
 	};
-	let { search, scope = 'own', passwordPolicy, handover, nav }: Props = $props();
+	let { search, scope = 'own', passwordPolicy, handover, holdings, nav }: Props = $props();
 
 	const filters = createUrlFilters<TeamUrlFilters>({
 		status: { type: 'string', label: 'Status' },
@@ -207,6 +209,7 @@
 						onOpen={selection.drill}
 						{scope}
 						{handover}
+						{holdings}
 					/>{/key}
 			{:else}
 				<EmptyState

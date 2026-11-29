@@ -57,8 +57,10 @@
 		 * this feature, so it cannot import their panels. Without it the member has no handover tab.
 		 */
 		handover?: Snippet<[MemberHandover]>;
+		/** What the member holds today (lead and task counts), drawn into the deactivate dialog's tray. */
+		holdings?: Snippet<[MemberHandover]>;
 	};
-	let { id, onOpen, scope = 'own', handover }: Props = $props();
+	let { id, onOpen, scope = 'own', handover, holdings }: Props = $props();
 
 	// the open tab is the pane's own state: a member always opens on Profile
 	let tab = $state<'profile' | 'access' | 'team' | 'work'>('profile');
@@ -106,8 +108,13 @@
 	}
 
 	// a leaver's work waits for a team lead to reassign it: the tab is offered to a caller who may hand it over
+	// and only while something is left: a handover that finished with nothing behind has nothing to hand over
 	const canHandOver = $derived(
-		handover !== undefined && may.handover && scope === 'own' && user?.status === 'inactive'
+		handover !== undefined &&
+			may.handover &&
+			scope === 'own' &&
+			user?.status === 'inactive' &&
+			user.handover?.status !== 'done'
 	);
 	// the tab shown: the hand-over tab goes with its offer (a reactivated member is back on Profile)
 	const shownTab = $derived(tab === 'work' && !canHandOver ? 'profile' : tab);
@@ -318,6 +325,9 @@
 		<DeactivateUserDialog
 			bind:open={deactivating}
 			user={member}
+			{holdings}
+			mayReadLeads={may.handoverLeads}
+			mayReadTasks={may.handoverTasks}
 			onOpenChange={(o) => (deactivating = o)}
 			onDeactivated={() => {
 				// L8: offered, never required: the deactivation is done and was not held up by it

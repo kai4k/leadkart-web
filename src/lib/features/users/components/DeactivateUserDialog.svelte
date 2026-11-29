@@ -1,12 +1,13 @@
 <!-- src/lib/features/users/components/DeactivateUserDialog.svelte -->
 <script lang="ts">
-	import { tick } from 'svelte';
-	import { _ } from 'svelte-i18n';
-	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
-	import { Combobox, RadioGroup, RadioItem } from '#lib/components/form/index.ts';
+	import { tick, type Snippet } from 'svelte';
+	import { z } from 'zod';
+	import { FormDialog, RadioGroup, RadioItem, TextareaField } from '#lib/components/form/index.ts';
+	import OwnerField from '#lib/components/data/OwnerField.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.ts';
+	import { reasonField } from '#lib/api/request-schema.ts';
 	import { deactivateUserMutation, handoverPreviewQuery } from '#lib/features/users/queries.ts';
-	import type { UserDto } from '#lib/features/users/types.ts';
+	import type { MemberHandover, UserDto } from '#lib/features/users/types.ts';
 	import { displayName } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { createMemberPicker } from '../member-picker.svelte';
@@ -27,9 +28,42 @@
 		 * what comes next, e.g. moving the reports of a leaver whose move was skipped (ADR 0076 L8).
 		 */
 		onDeactivated?: (user: UserDto) => void;
+		/**
+		 * What the member holds today, drawn by the route (the leads and tasks features already depend on users, so
+		 * this feature cannot read their counts itself): lines for the tray, each an `<li>`.
+		 */
+		holdings?: Snippet<[MemberHandover]>;
+		/** The caller may read leads / tasks (what `holdings` is allowed to ask for). */
+		mayReadLeads?: boolean;
+		mayReadTasks?: boolean;
 	};
 
-	let { open = $bindable(false), user, onOpenChange, onDeactivated }: Props = $props();
+	let {
+		open = $bindable(false),
+		user,
+		onOpenChange,
+		onDeactivated,
+		holdings,
+		mayReadLeads = false,
+		mayReadTasks = false
+	}: Props = $props();
+
+	// "someone else" needs a named member
+	function memberChosen(v: { work_to: WorkTo; work_member: string }): boolean {
+		return v.work_to !== 'member' || v.work_member !== '';
+	}
+
+	const schema = z
+		.object({
+			work_to: z.enum(['manager', 'member', 'auto']),
+			work_member: z.string(),
+			reports_to: z.string(),
+			reason: reasonField
+		})
+		.refine(memberChosen, {
+			path: ['work_member'],
+			message: 'form.errors.handoverMemberRequired'
+		});
 
 	const mutation = deactivateUserMutation();
 	// The component outlives the surface: detach the observer(s) when it opens or closes, so a late failure toasts.
@@ -38,33 +72,26 @@
 	const preview = handoverPreviewQuery(() => (open ? user?.membership_id : undefined));
 	const lines = $derived(handoverTrayLines(preview.data));
 
-	let workTo = $state<WorkTo>('manager');
-	let workMember = $state('');
-	let reportsTo = $state('');
 	// the pickers offer active members only, never the leaver (Go refuses both with 422 anyway)
 	const memberPicker = createMemberPicker('lead');
 	const managerPicker = createDirectoryPicker(() => ({
 		keep: (m) => m.status === 'active' && m.membership_id !== user?.membership_id
 	}));
-	// everything is reset every time the dialog opens
-	useResetOnChange(() => open, {
-		reset: () => {
-			workTo = 'manager';
-			workMember = '';
-			reportsTo = '';
-		}
-	});
 
 	// the member just deactivated, until the dialog has closed and the next surface may open
 	let deactivated: UserDto | null = null;
 
-	async function onConfirm(reason: string) {
+	async function onSubmit(values: z.output<typeof schema>) {
 		if (!user) return;
 		const member = user;
 		await mutation.mutateAsync({
 			id: member.membership_id,
-			reason,
-			handover: handoverRequest({ workTo, workMember, reportsTo })
+			reason: values.reason,
+			handover: handoverRequest({
+				workTo: values.work_to,
+				workMember: values.work_member,
+				reportsTo: values.reports_to
+			})
 		});
 		deactivated = member;
 	}
@@ -81,32 +108,53 @@
 	}
 </script>
 
-<ReasonConfirmDialog
+<FormDialog
 	bind:open
 	onOpenChange={handleOpenChange}
 	title="Deactivate {user ? displayName(user) : 'user'}"
 	description="Deactivated members can't sign in until reactivated. All open sessions are revoked. Their work goes where you choose below."
-	confirmLabel="Deactivate"
-	reasonLabel="Reason (required, audited)"
-	messages={{
-		failed: $_('reasonConfirm.deactivateUser.failed'),
-		forbidden: $_('reasonConfirm.deactivateUser.forbidden'),
-		notFound: $_('reasonConfirm.deactivateUser.notFound'),
-		conflict: $_('reasonConfirm.deactivateUser.conflict')
+	submitLabel="Deactivate"
+	submitVariant="destructive"
+	{schema}
+	initial={() => ({
+		work_to: 'manager' as WorkTo,
+		work_member: '',
+		reports_to: '',
+		reason: ''
+	})}
+	{onSubmit}
+	formId="deactivate-user-form"
+	errorLines={{
+		403: "You don't have permission to deactivate this member.",
+		404: 'This member could not be found.',
+		409: 'This member cannot be deactivated right now (for example the last active owner).'
 	}}
-	{onConfirm}
 >
-	{#snippet extra()}
-		{#if lines.length > 0}
+	{#snippet fields(form)}
+		{#if lines.length > 0 || (holdings && user)}
 			<Alert variant="tray" tone="info" data-testid="handover-counts">
 				<ul class="m-0 flex list-none flex-col gap-1 p-0">
 					{#each lines as line (line)}
 						<li>{line}</li>
 					{/each}
+					{#if holdings && user}
+						{@render holdings({
+							membershipId: user.membership_id,
+							name: displayName(user),
+							leads: mayReadLeads,
+							tasks: mayReadTasks
+						})}
+					{/if}
 				</ul>
 			</Alert>
 		{/if}
-		<RadioGroup label="Hand their work to" bind:value={workTo as string} name="work_to">
+		<RadioGroup
+			label="Hand their work to"
+			value={form.values.work_to}
+			onValueChange={(v) => (form.values.work_to = v as WorkTo)}
+			name="work_to"
+			error={form.errors.work_to}
+		>
 			<RadioItem
 				value="manager"
 				label={preview.data?.effective_manager
@@ -123,33 +171,36 @@
 				disabled={preview.data?.auto_candidates === 0}
 			/>
 		</RadioGroup>
-		{#if workTo === 'member'}
-			<Combobox
+		{#if form.values.work_to === 'member'}
+			<OwnerField
 				label="New owner of their leads and tasks"
 				name="work_member"
 				placeholder="Search a team member"
-				options={memberPicker.options}
-				value={workMember}
-				onValueChange={(v) => (workMember = v)}
-				onInput={memberPicker.setQuery}
-				loading={memberPicker.loading}
-				emptyState={memberPicker.emptyState}
-				clearable
+				picker={memberPicker}
+				value={form.values.work_member}
+				onValueChange={(v) => (form.values.work_member = v)}
+				error={form.errors.work_member}
+				required
+				hint="Must be able to work leads and tasks."
 			/>
 		{/if}
 		{#if (preview.data?.direct_reports ?? 0) > 0}
-			<Combobox
+			<OwnerField
 				label="Their reports move under"
 				name="reports_to"
 				placeholder="Their team lead (default)"
-				options={managerPicker.options}
-				value={reportsTo}
-				onValueChange={(v) => (reportsTo = v)}
-				onInput={managerPicker.setQuery}
-				loading={managerPicker.loading}
-				emptyState={managerPicker.emptyState}
+				picker={managerPicker}
+				value={form.values.reports_to}
+				onValueChange={(v) => (form.values.reports_to = v)}
 				clearable
 			/>
 		{/if}
+		<TextareaField
+			label="Reason (required, audited)"
+			name="reason"
+			bind:value={form.values.reason}
+			error={form.errors.reason}
+			required
+		/>
 	{/snippet}
-</ReasonConfirmDialog>
+</FormDialog>

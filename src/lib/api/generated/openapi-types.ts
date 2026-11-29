@@ -3210,7 +3210,7 @@ export interface paths {
 		};
 		trace?: never;
 	};
-	'/api/v1/users/{userId}/handover-preview': {
+	'/api/v1/users/{userId}/handover-previews': {
 		parameters: {
 			query?: never;
 			header?: never;

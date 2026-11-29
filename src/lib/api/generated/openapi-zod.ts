@@ -14777,8 +14777,8 @@ requests come from).
 	},
 	{
 		method: 'get',
-		path: '/api/v1/users/:userId/handover-preview',
-		alias: 'getApiv1usersUserIdhandoverPreview',
+		path: '/api/v1/users/:userId/handover-previews',
+		alias: 'getApiv1usersUserIdhandoverPreviews',
 		description: `ADR 0077. Requires &#x60;identity.users.deactivate&#x60;, the gate of the deactivation itself. Counts what the
 deactivation settles or hands on: the member&#x27;s direct reports, the Pending permission requests they raised
 (cancelled by the deactivation), the Pending requests waiting on them to decide (already with the next

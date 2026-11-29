@@ -15,6 +15,7 @@
 		LinkedRecords,
 		ListRow,
 		ListToolbar,
+		OwnerField,
 		PagedList,
 		Pagination,
 		SearchInput,
@@ -27,6 +28,7 @@
 	import { ChangedElsewhere } from '#lib/components/feedback/index.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
+	import { HandoverTray } from '#lib/features/users/index.ts';
 	import type { HandoverConfig } from '#lib/components/data/handover-config.ts';
 	import TransferResult from '#lib/components/data/TransferResult.svelte';
 	import IsoBox from '#lib/components/world/IsoBox.svelte';
@@ -115,6 +117,37 @@
 				}
 			}) as unknown as InfiniteList<DemoRow>
 	);
+	// OwnerField: a static picker (no search behind it) and a value
+	let ownerValue = $state('');
+	const ownerPicker = {
+		setQuery: () => {},
+		options: [
+			{ value: 'a', label: 'Asha Rao' },
+			{ value: 'b', label: 'Bilal Khan' }
+		],
+		loading: false,
+		failed: false,
+		emptyState: 'No team member matches'
+	};
+	// HandoverTray: the two states worth seeing
+	const handoverRunning = {
+		id: 'demo-running',
+		status: 'running' as const,
+		requests_cancelled: 1,
+		reports: { moved: 2, skipped: 0 },
+		work: [{ kind: 'leads' as const, chosen: 'auto' as const, assigned: 40, left: 0 }]
+	};
+	const handoverNeedsOwner = {
+		id: 'demo-needs-owner',
+		status: 'needs_owner' as const,
+		requests_cancelled: 0,
+		reports: { moved: 1, skipped: 1 },
+		work: [
+			{ kind: 'leads' as const, chosen: 'manager' as const, assigned: 12, left: 0 },
+			{ kind: 'tasks' as const, chosen: 'fallback' as const, assigned: 0, left: 4 }
+		]
+	};
+
 	const related = [
 		{ href: '/styleguide?related=lead', label: 'Lead: Sharma Medical Hall', app: 'leads' as const },
 		{ href: '/styleguide?related=stock', label: 'Stock reservation', app: 'stock' as const }
@@ -276,6 +309,37 @@
 
 	{@render row('LinkedRecords')}
 	<LinkedRecords items={related} label="Related records" />
+
+	{@render row(
+		'OwnerField',
+		'The "pick a member" field of every hand-over surface (a transfer, the reports of a leaver, the receiver of a deactivated member\'s work): a typeahead over the members Go would accept, with one banner when the search failed.'
+	)}
+	<div class="flex max-w-md flex-col gap-3">
+		<OwnerField
+			label="New owner"
+			name="owner-demo"
+			picker={ownerPicker}
+			value={ownerValue}
+			onValueChange={(v) => (ownerValue = v)}
+			hint="Must be able to work leads and tasks."
+		/>
+		<OwnerField
+			label="New owner (search failed)"
+			name="owner-failed-demo"
+			picker={{ ...ownerPicker, failed: true }}
+			value=""
+			onValueChange={() => {}}
+		/>
+	</div>
+
+	{@render row(
+		'HandoverTray',
+		"What became of a deactivated member's work, per kind: running, done, or needs an owner (ADR 0077)."
+	)}
+	<div class="flex max-w-md flex-col gap-3">
+		<HandoverTray handover={handoverRunning} />
+		<HandoverTray handover={handoverNeedsOwner} />
+	</div>
 
 	{@render row(
 		'ListToolbar',

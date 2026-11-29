@@ -1,15 +1,10 @@
 <script lang="ts">
 	import { z } from 'zod';
 	import { _ } from 'svelte-i18n';
-	import {
-		Combobox,
-		FormDialog,
-		TextareaField,
-		type ComboboxOption
-	} from '#lib/components/form/index.ts';
-	import { Alert } from '#lib/components/ui/index.ts';
+	import { FormDialog, TextareaField, type ComboboxOption } from '#lib/components/form/index.ts';
 	import { reasonField } from '#lib/api/request-schema.ts';
 	import type { TransferSummary } from '#lib/utils/transfer-summary.ts';
+	import OwnerField from './OwnerField.svelte';
 	import TransferResult from './TransferResult.svelte';
 
 	/**
@@ -65,16 +60,12 @@
 	{errorLines}
 >
 	{#snippet fields(form)}
-		<Combobox
+		<OwnerField
 			label={$_('common.transfer.newOwner')}
 			name="to"
-			placeholder={$_('common.typeAName')}
-			options={picker.options}
+			{picker}
 			value={form.values.to}
 			onValueChange={(v) => (form.values.to = v)}
-			onInput={picker.setQuery}
-			loading={picker.loading}
-			emptyState={picker.emptyState}
 			required
 			error={form.errors.to}
 			hint={$_('common.transfer.ownerHint')}
@@ -86,9 +77,6 @@
 			error={form.errors.reason}
 			required
 		/>
-		{#if picker.failed}
-			<Alert variant="destructive">{$_('common.transfer.searchFailed')}</Alert>
-		{/if}
 	{/snippet}
 	{#snippet done(summary: TransferSummary)}
 		<TransferResult {summary} onDone={() => onOpenChange(false)} />
