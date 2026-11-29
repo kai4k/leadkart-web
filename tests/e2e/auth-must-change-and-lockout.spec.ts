@@ -2,6 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { expectCookiesGone } from './helpers/cookies';
 import { listMockCalls, resetMock, registerMocks } from './helpers/mock';
 import { passwordChangePendingLookMocks } from './helpers/preferences-mock';
+import { passwordChangePendingInboxMocks } from './helpers/notification-fixtures';
 import { homeSummaryFor } from '../support/home-fixtures';
 import {
 	fakeLoginResponse,
@@ -31,7 +32,9 @@ const baseLoginBody = fakeLoginResponse();
  * 403 as a safety net, for the specs that go on to a signed-in page.
  */
 const authMocks = ({ mustChange = false }: { mustChange?: boolean } = {}) => [
-	...(mustChange ? [] : passwordChangePendingLookMocks()),
+	...(mustChange
+		? []
+		: [...passwordChangePendingLookMocks(), ...passwordChangePendingInboxMocks()]),
 	// the signed-in landing is Home: Go answers a member who holds no Home permission 200 with no widgets
 	...(mustChange
 		? []

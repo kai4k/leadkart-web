@@ -292,6 +292,15 @@ describe('search, bell and user', () => {
 		unread.value = undefined;
 	});
 
+	it('is inert while the forced password change is pending (Go refuses every notification read then)', async () => {
+		unread.value = 3;
+		await render({ caps: { ...OWNER, must_change_password: true } });
+		const bell = target.querySelector<HTMLButtonElement>('[data-slot="bell"]')!;
+		expect(bell.disabled).toBe(true);
+		expect(target.querySelector('[data-slot="badge"]')).toBeNull();
+		unread.value = undefined;
+	});
+
 	it('opens the inbox overlay, named, from the shell state', async () => {
 		const shell = await render();
 		shell.setInboxOpen(true);

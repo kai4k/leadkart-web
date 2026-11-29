@@ -7,3 +7,4 @@ export { default as InboxPanel } from './components/InboxPanel.svelte';
 export { unreadCountQuery } from './queries.ts';
 export { groupByDay } from './view-models.ts';
 export type { InboxGroup, InboxRow } from './view-models.ts';
+export type { NotificationDto } from './schemas.ts';

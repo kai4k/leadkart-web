@@ -7,6 +7,7 @@ import { resetMock, registerMocks } from '../e2e/helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';
 import { settleForScan } from '../e2e/helpers/settle';
 import { stockProduct } from '../e2e/helpers/stock-fixtures';
+import { ago, inboxPage, notice, unreadCount } from '../e2e/helpers/notification-fixtures';
 import { enterAcme } from '../e2e/helpers/enter-scope';
 import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
@@ -315,6 +316,42 @@ function defineRoutes() {
 			await expect(page.locator('[data-shell="dock"] nav')).toBeVisible();
 			for (const scope of ['[data-shell="topbar"]', '[data-shell="dock"]'])
 				await expectNoBlocking(page, scope);
+		});
+
+		// the bell's glass overlay is portaled out of the top bar: scanned as itself, open, with unread and read notices
+		test('shell chrome: the inbox overlay, open', async ({ page }) => {
+			await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
+			await page.waitForLoadState('networkidle');
+			await registerMocks([
+				unreadCount(2),
+				inboxPage(
+					[
+						notice(1, { category: 'lead_assigned', title: 'A new lead was assigned to you' }),
+						notice(2, { category: 'stock_expiring', title: 'Expiry alert: PCM-500' }),
+						notice(3, { category: 'order_confirmed', title: 'Order confirmed', state: 'read' })
+					],
+					{ nextCursor: 'c2' }
+				),
+				inboxPage([notice(4, { title: 'An older notice', created_at: ago(72), state: 'read' })], {
+					cursor: 'c2'
+				})
+			]);
+			await page.goto('/home');
+			await settleForScan(page);
+			await page.getByRole('button', { name: /^Notifications/ }).click();
+			const overlay = page.getByRole('dialog', { name: 'Notifications' });
+			await expect(overlay.getByRole('listitem')).toHaveCount(4);
+			await settleForScan(page);
+			await expectNoBlocking(page, '[role="dialog"][aria-label="Notifications"]');
+		});
+
+		test('the inbox body in the catalogue: every state', async ({ page }) => {
+			for (const state of ['ready', 'more', 'empty', 'pending', 'error']) {
+				await page.goto(`/styleguide/shell?inbox=${state}`);
+				await settleForScan(page);
+				await expect(page.locator('[data-fixture="inbox"]')).toBeVisible();
+				await expectNoBlocking(page, '[data-fixture="inbox"]');
+			}
 		});
 	});
 
