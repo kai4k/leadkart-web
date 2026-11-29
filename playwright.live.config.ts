@@ -15,6 +15,12 @@ import { defineConfig, devices } from '@playwright/test';
  *
  * The database is shared and real: one worker, and every record the suite creates is named
  * `live-<yyyymmddHHMMss>-<what>` and is only ever deactivated, never deleted.
+ *
+ * Each spec file signs in as its own person (tests/live/people.ts): global setup signs the Super Admin in at Go and
+ * enrols one LeadKart staff member per spec file for the run (`live-<run>-staff-<file>@leadkart.local`, a random
+ * password held in the environment only), each holding one least-privilege platform role (`live-staff-<profile>`, kept
+ * across runs: a held role is never deactivated). Global teardown deactivates them; the next run's setup deactivates
+ * any an earlier run left active.
  */
 // No check of LK_LIVE_* here: this file is imported by tools that only list or type-check the suite (knip,
 // `playwright test --list`). `global-setup.ts` reads the credentials and fails fast, with the message, before any test.

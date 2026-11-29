@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { endSavedSession, inOwnContext, keepLatestState } from '../../live/session.ts';
 
 /**
- * The live suite's Super Admin session. Go rotates the refresh token on every refresh and reads a second
+ * A live spec file's saved session. Go rotates the refresh token on every refresh and reads a second
  * presentation of an old one as reuse, which revokes the whole family. A spec file opens a new browser context for
  * every test, each from the saved state; so after a test the context's cookies (the rotated token) must be written
  * back, or the next context presents the old copy as soon as a run is longer than the 10-minute access token.
@@ -36,7 +36,7 @@ let dir = '';
 let state = '';
 beforeEach(() => {
 	dir = mkdtempSync(join(tmpdir(), 'live-session-'));
-	state = join(dir, 'superadmin-x.json');
+	state = join(dir, 'session-x.json');
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 

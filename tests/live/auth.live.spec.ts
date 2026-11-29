@@ -5,17 +5,18 @@ import {
 	cleanup,
 	expect,
 	expectClean,
-	liveCredentials,
+	fileCredentials,
 	liveEmail,
+	ownSessionFor,
 	signIn,
-	superAdminSessionFor,
 	test
 } from './helpers.ts';
-import { addMember, asSuperAdminInCompany, deactivateMember, hydrated } from './flows.ts';
+import { addMember, asOwnPersonInCompany, deactivateMember, hydrated } from './flows.ts';
 
 /**
- * Sign-in, sign-out and the wrong-password paths against the real Go. The bootstrap Super Admin only ever signs in
- * with its right password here; every wrong password goes to a member the suite created (and deactivates at the end).
+ * Sign-in, sign-out and the wrong-password paths against the real Go. The file's own person (a LeadKart staff member
+ * who may add and deactivate a company's members, people.ts) only ever signs in with its right password here; every
+ * wrong password goes to a member the suite created in Acme Pharma (and deactivates at the end).
  */
 const victim = { email: liveEmail('lockout'), first: 'Live', last: 'Lockout' };
 
@@ -25,17 +26,17 @@ const MAX_FAILED_LOGINS = 10;
 
 test.describe.configure({ mode: 'serial' });
 test.use({ storageState: { cookies: [], origins: [] } });
-// the tests start signed out; the file's own sign-in is for its beforeAll and afterAll (the Super Admin makes the member)
-superAdminSessionFor(import.meta.filename);
+// the tests start signed out; the file's own sign-in is for its beforeAll and afterAll (its person makes the member)
+ownSessionFor(import.meta.filename);
 
 test.beforeAll(async ({ browser, baseURL }) => {
-	await asSuperAdminInCompany(browser, baseURL!, (page) =>
+	await asOwnPersonInCompany(browser, baseURL!, (page) =>
 		addMember(page, { ...victim, password: LIVE_USER_PASSWORD })
 	);
 });
 
 test.afterAll(async ({ browser, baseURL }) => {
-	await asSuperAdminInCompany(browser, baseURL!, (page) =>
+	await asOwnPersonInCompany(browser, baseURL!, (page) =>
 		cleanup(`member ${victim.email}`, () => deactivateMember(page, victim.email))
 	);
 });
@@ -63,7 +64,8 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 	context,
 	diag
 }) => {
-	const { email, password } = liveCredentials();
+	// a sign-in of its own (a session apart from the file's saved one), ended by the sign-out below
+	const { email, password } = fileCredentials(import.meta.filename);
 	await signIn(page, email, password);
 	await page.waitForURL(/\/home$/);
 	await hydrated(page);

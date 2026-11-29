@@ -10,7 +10,7 @@ import {
 	type Locator,
 	type Page
 } from '@playwright/test';
-import { ownClient, signIn, superAdminState, test } from './helpers.ts';
+import { ownClient, signIn, sessionState, test } from './helpers.ts';
 import { inOwnContext } from './session.ts';
 
 /** The company the suite acts in: it is not LeadKart's own `platform` tenant, whose settings the suite never touches. */
@@ -30,16 +30,17 @@ export async function dockApps(page: Page): Promise<string[]> {
 }
 
 /**
- * Run `fn` on a page of its own that is signed in as the Super Admin and inside the suite's company, for setup and
- * cleanup that belong to no single test (`beforeAll` / `afterAll`).
+ * Run `fn` on a page of its own that is signed in as the running spec file's own person (a LeadKart staff member,
+ * people.ts) and inside the suite's company, for setup and cleanup that belong to no single test (`beforeAll` /
+ * `afterAll`).
  */
-export async function asSuperAdminInCompany(
+export async function asOwnPersonInCompany(
 	browser: Browser,
 	baseURL: string,
 	fn: (page: Page) => Promise<void>
 ): Promise<void> {
 	// the sign-in of the spec file that is running: no two files start from the same refresh token
-	const state = superAdminState(test.info().file);
+	const state = sessionState(test.info().file);
 	// the work may have refreshed the token: `inOwnContext` hands the newest one back for the file's next context
 	await inOwnContext(
 		browser,

@@ -1,10 +1,11 @@
 import type { Page } from '@playwright/test';
-import { expect, expectClean, signedInAsSuperAdmin, test } from './helpers.ts';
+import { expect, expectClean, signedInAsOwnPerson, test } from './helpers.ts';
 import { dockApps, dockNav, hydrated } from './flows.ts';
 
 /**
  * Every app in the Super Admin's dock, opened for real against Go: a heading, no page error, no console error, no 5xx,
- * and 4xx reported per route. The dock is one shape on every app (the owner's rule), here with real data.
+ * and 4xx reported per route. The dock is one shape on every app (the owner's rule), here with real data. This file's
+ * person is the Super Admin (people.ts `FILE_PERSON` says why: the whole catalogue is the super user's dock).
  *
  * Known gaps (pages pending rebuild, Go endpoints deferred). An app that hits one lists the exact 4xx it makes today in
  * `gaps` and has two tests: one that pins that exact set (it goes red when a NEW call breaks, or when a gap closes),
@@ -46,7 +47,7 @@ const QUOTATIONS = { href: '/orders/quotations', h1: 'Quotations' } as const;
 /** A word that is not an order kind matches no route: the app's 404 page answers it and it never reaches Go as an id. */
 const NOT_A_KIND = '/orders/not-a-kind';
 
-signedInAsSuperAdmin(import.meta.filename);
+signedInAsOwnPerson(import.meta.filename);
 
 const sorted = (xs: readonly string[]) => [...new Set(xs)].sort();
 

@@ -4,7 +4,7 @@ import {
 	expectClean,
 	liveApi,
 	liveName,
-	signedInAsSuperAdmin,
+	signedInAsOwnPerson,
 	test
 } from './helpers.ts';
 import { restoreTenantProfile } from './restore.ts';
@@ -14,11 +14,12 @@ import { hydrated } from './flows.ts';
  * C5-1 against the real Go (RW4-M9): two admins save the same company section from the version they opened. Go
  * refuses the second save (409 `tenant_version_conflict` with `current_version`); the form shows the first admin's
  * field, keeps the second admin's edit, and the second save writes both: nothing the first admin saved is reverted.
- * The two tabs are the Super Admin's own company (one session, two pages: two admins as far as the version goes).
+ * The two tabs are the own company of the file's person (LeadKart's platform company; a staff member who may read and
+ * save it and nothing else, people.ts): one session, two pages, two admins as far as the version goes.
  * The section is restored at the end through the API (restore.ts), not the pages: a test that failed on a rate limit
  * would fail its own cleanup on the same pages and leave the company with a `live-*` name.
  */
-signedInAsSuperAdmin(import.meta.filename);
+signedInAsOwnPerson(import.meta.filename);
 
 const PROFILE = '/settings/tenant/profile';
 
@@ -65,7 +66,7 @@ test('two saves from the same version: the second is refused, merged, and saved 
 		await expect(display()).toHaveValue(myDisplay);
 		expectClean(diag);
 	} finally {
-		await cleanup('the Super Admin company profile', () =>
+		await cleanup("the platform company's profile", () =>
 			restoreTenantProfile(liveApi(page, fingerprint), {
 				legal_name: original.legal,
 				display_name: original.display

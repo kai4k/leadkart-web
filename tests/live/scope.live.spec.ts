@@ -1,11 +1,12 @@
-import { expect, expectClean, signedInAsSuperAdmin, test } from './helpers.ts';
+import { expect, expectClean, signedInAsOwnPerson, test } from './helpers.ts';
 import { COMPANY, dockApps, enterCompany, exitCompany, hydrated } from './flows.ts';
 
 /**
  * LeadKart staff acting inside a company (CLAUDE.md rule 10): the choice lives in the `lk_op_tenant` cookie, never in
- * the address bar. Acme Pharma is read, never changed.
+ * the address bar. Acme Pharma is read, never changed. This file's person is the Super Admin (people.ts `FILE_PERSON`
+ * says why: the scoped dock it checks is the one only a super user has).
  */
-signedInAsSuperAdmin(import.meta.filename);
+signedInAsOwnPerson(import.meta.filename);
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const SCOPE_PAGES = ['profile', 'members', 'roles', 'activity', 'settings'] as const;
