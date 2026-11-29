@@ -3,20 +3,18 @@
  * suite as one person the run brushed that limit by itself. So each spec file is its own LeadKart staff person, with
  * its own allowance and the least privilege its file needs: a member of LeadKart's platform company holding one real
  * platform role (never the super-admin role). The global setup enrols them through Go's public API for this run, and
- * the teardown deactivates them (people are never deleted, owner rule: active / inactive only). A run that crashed
- * leaves its people active; the next run's setup deactivates them first.
+ * the teardown deactivates them (enrolment.ts; people are never deleted, owner rule: active / inactive only).
  *
- * Pure (no Playwright import): unit-tested in tests/unit/live/people.test.ts. Passwords are made here, held only in
- * the environment the workers inherit (`LK_LIVE_STAFF`), and never written to a file or a log.
+ * Pure (no Playwright import, no I/O): who, the roster and the credentials, unit-tested in tests/unit/live/people.test.ts.
+ * Passwords are made here and held only in the environment the workers inherit (`LK_LIVE_STAFF`).
  */
 import { randomBytes } from 'node:crypto';
-import { answered, asRecord, retryOptions, type Api, type RetryOptions } from './api.ts';
-import { cleanup, liveEmail } from './diagnostics.ts';
+import { liveEmail } from './diagnostics.ts';
 import { specKey } from './state.ts';
 
 /** A platform role the suite gives its people: the permissions one or more spec files need, and nothing else. */
 export interface StaffRole {
-	/** Fixed across runs (see `ensureStaffRole`). */
+	/** Fixed across runs (see `ensureStaffRole`, enrolment.ts). */
 	name: string;
 	permissions: readonly string[];
 }
@@ -58,9 +56,6 @@ export const STAFF_ROLES = {
 } as const satisfies Record<string, StaffRole>;
 
 export type Profile = keyof typeof STAFF_ROLES;
-
-/** The level of the suite's roles in the platform company: the most junior a role can be (the people rank nobody). */
-const STAFF_LEVEL = 50;
 
 /**
  * Each spec file's person: a profile above, or the bootstrap Super Admin where the file checks what only a super user
@@ -135,230 +130,3 @@ export function newPassword(): string {
 
 /** The email of the run's person for a spec file: `live-<run>-staff-<file>@leadkart.local`. */
 export const staffEmail = (key: string): string => liveEmail(`staff-${key}`);
-
-/** A staff person's email of ANY run: what the leftover sweep looks for (`live-<yyyymmddHHMMss>-staff-...`). */
-const ANY_RUN_STAFF = /^live-\d{14}-staff-[a-z0-9-]+@leadkart\.local$/;
-
-/** A session at Go: the tokens of one sign-in. */
-export interface GoSession {
-	access: string;
-	refresh: string;
-	mustChangePassword: boolean;
-}
-
-/** `connect(token)` is Go's API as that token's person; `connect()` is anonymous (the sign-in). */
-export type Connect = (token?: string) => Api;
-
-/** Sign in at Go (`POST /auth/login`). */
-export async function signInToGo(
-	connect: Connect,
-	email: string,
-	password: string,
-	options: RetryOptions = {}
-): Promise<GoSession> {
-	const answer = await answered(
-		connect(),
-		'POST',
-		'/api/v1/auth/login',
-		{ email, password, device_label: 'live suite setup' },
-		retryOptions(options)
-	);
-	const body = asRecord(answer.body);
-	if (typeof body.access_token !== 'string' || typeof body.refresh_token !== 'string')
-		throw new Error('POST /api/v1/auth/login answered no tokens');
-	return {
-		access: body.access_token,
-		refresh: body.refresh_token,
-		mustChangePassword: body.must_change_password === true
-	};
-}
-
-/** End a session at Go (`POST /auth/logout`, idempotent). */
-export async function signOutOfGo(
-	connect: Connect,
-	session: GoSession,
-	options: RetryOptions = {}
-): Promise<void> {
-	await answered(
-		connect(),
-		'POST',
-		'/api/v1/auth/logout',
-		{ refresh_token: session.refresh, reason: 'live suite' },
-		retryOptions(options)
-	);
-}
-
-const deactivate = (api: Api, membershipId: string, reason: string, opts: Required<RetryOptions>) =>
-	answered(api, 'POST', `/api/v1/users/${membershipId}/deactivate`, { reason }, opts);
-
-/**
- * Deactivate every ACTIVE staff person an earlier run left (a crash, a teardown that did not run): members of the
- * caller's company (the platform company) whose email is a suite staff email of another run. Returns their emails.
- */
-export async function deactivateLeftovers(
-	api: Api,
-	runId: string,
-	options: RetryOptions = {}
-): Promise<string[]> {
-	const opts = retryOptions(options);
-	const left: Array<{ id: string; email: string }> = [];
-	let cursor: string | undefined;
-	do {
-		const query = `status=active&q=live-&page_size=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
-		const page = asRecord(
-			(await answered(api, 'GET', `/api/v1/users?${query}`, undefined, opts)).body
-		);
-		for (const user of Array.isArray(page.users) ? page.users : []) {
-			const { membership_id: id, email, status } = asRecord(user);
-			if (typeof id !== 'string' || typeof email !== 'string' || status !== 'active') continue;
-			if (ANY_RUN_STAFF.test(email) && !email.startsWith(`${runId}-`)) left.push({ id, email });
-		}
-		cursor =
-			page.has_more === true && typeof page.next_cursor === 'string' ? page.next_cursor : undefined;
-	} while (cursor);
-	for (const person of left) {
-		await deactivate(api, person.id, 'live suite: left active by an earlier run', opts);
-	}
-	return left.map((p) => p.email);
-}
-
-const sameSet = (a: readonly string[], b: readonly string[]) =>
-	a.length === b.length && [...a].sort().join() === [...b].sort().join();
-
-/**
- * The id of the active platform role `role` names, with exactly its permissions. Roles are never deleted and a role
- * anyone holds (active or not) is never deactivated, so the suite keeps ONE role per profile across runs instead of
- * leaving a role per run behind: created when missing, its permission set put back when it differs (after the
- * leftover sweep, so nobody active holds it while it changes).
- */
-export async function ensureStaffRole(
-	api: Api,
-	role: StaffRole,
-	options: RetryOptions = {}
-): Promise<string> {
-	const opts = retryOptions(options);
-	const roles = asRecord((await answered(api, 'GET', '/api/v1/roles', undefined, opts)).body).roles;
-	const found = (Array.isArray(roles) ? roles : [])
-		.map(asRecord)
-		.find((r) => r.name === role.name && r.is_active !== false);
-	let id = typeof found?.id === 'string' ? found.id : undefined;
-	const held = Array.isArray(found?.permissions) ? (found.permissions as string[]) : [];
-	if (id === undefined) {
-		const created = await answered(
-			api,
-			'POST',
-			'/api/v1/roles',
-			{ name: role.name, hierarchy_level: STAFF_LEVEL },
-			opts
-		);
-		id = asRecord(created.body).id as string | undefined;
-		if (typeof id !== 'string')
-			throw new Error(`POST /api/v1/roles answered no id for ${role.name}`);
-	} else if (sameSet(held, role.permissions)) {
-		return id;
-	}
-	await answered(
-		api,
-		'PUT',
-		`/api/v1/roles/${id}/permissions`,
-		{ permissions: [...role.permissions] },
-		opts
-	);
-	return id;
-}
-
-/**
- * Enrol the run's person for one spec file: the Super Admin adds them to the platform company with a first password
- * and gives them the role; they then sign in once at Go and choose their own password (Go flags a password an admin
- * set; the change ends that session too), so the spec file's first sign-in through the app is an ordinary one.
- */
-export async function enrolStaff(
-	connect: Connect,
-	admin: Api,
-	key: string,
-	roleId: string,
-	options: RetryOptions = {}
-): Promise<StaffPerson> {
-	const opts = retryOptions(options);
-	const email = staffEmail(key);
-	const first = newPassword();
-	const created = asRecord(
-		(
-			await answered(
-				admin,
-				'POST',
-				'/api/v1/users',
-				{ email, password: first, first_name: 'Live', last_name: `Staff ${key}` },
-				opts
-			)
-		).body
-	);
-	const membershipId = created.membership_id ?? created.id;
-	if (typeof membershipId !== 'string')
-		throw new Error(`POST /api/v1/users answered no id for ${key}`);
-	await answered(admin, 'POST', `/api/v1/users/${membershipId}/roles`, { role_id: roleId }, opts);
-	const chosen = newPassword();
-	const session = await signInToGo(connect, email, first, options);
-	await answered(
-		connect(session.access),
-		'POST',
-		'/api/v1/auth/change-password',
-		{ current_password: first, new_password: chosen },
-		opts
-	);
-	return { email, password: chosen, membershipId };
-}
-
-/**
- * The global setup's work, signed in as the Super Admin: the earlier runs' leftovers deactivated, one role per profile
- * a spec file uses, then one person per such spec file. `onEnrolled` hears the roster after every person (the setup
- * keeps it in the environment as it grows, so a setup that fails part-way still leaves the teardown who to deactivate).
- */
-export async function enrolRoster(
-	connect: Connect,
-	admin: Api,
-	runId: string,
-	onEnrolled: (roster: StaffRoster) => void,
-	options: RetryOptions = {}
-): Promise<StaffRoster> {
-	await deactivateLeftovers(admin, runId, options);
-	const roleIds = new Map<Profile, string>();
-	const roster: StaffRoster = {};
-	for (const [key, who] of Object.entries(FILE_PERSON)) {
-		if (who === 'superadmin') continue;
-		let roleId = roleIds.get(who);
-		if (roleId === undefined) {
-			roleId = await ensureStaffRole(admin, STAFF_ROLES[who], options);
-			roleIds.set(who, roleId);
-		}
-		roster[key] = await enrolStaff(connect, admin, key, roleId, options);
-		onEnrolled({ ...roster });
-	}
-	return roster;
-}
-
-/**
- * The teardown's work: the Super Admin signs in at Go, deactivates every person of the run's roster (one that fails is
- * reported and the rest still go), and signs out. Never throws for a person: the next run's setup sweeps what is left.
- */
-export async function retireRoster(
-	connect: Connect,
-	credentials: { email: string; password: string },
-	roster: StaffRoster,
-	options: RetryOptions = {}
-): Promise<void> {
-	const people = Object.entries(roster);
-	if (people.length === 0) return;
-	const opts = retryOptions(options);
-	const session = await signInToGo(connect, credentials.email, credentials.password, options);
-	try {
-		const admin = connect(session.access);
-		for (const [key, person] of people) {
-			await cleanup(`the ${key} staff person ${person.email}`, () =>
-				deactivate(admin, person.membershipId, 'live suite: end of run', opts)
-			);
-		}
-	} finally {
-		await signOutOfGo(connect, session, options);
-	}
-}

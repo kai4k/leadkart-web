@@ -1,13 +1,7 @@
 import { goApi } from './api.ts';
 import { runId } from './diagnostics.ts';
-import {
-	enrolRoster,
-	liveCredentials,
-	signInToGo,
-	signOutOfGo,
-	STAFF_ENV,
-	type Connect
-} from './people.ts';
+import { enrolRoster, signInToGo, signOutOfGo, type Connect } from './enrolment.ts';
+import { liveCredentials, STAFF_ENV } from './people.ts';
 
 /**
  * Before any live spec: prove the real Go stack is up (fail fast with how to start it) and that the credentials are
