@@ -26,6 +26,15 @@ export interface ShellContext {
 	/** Where focus goes when it closes: the control that asked (the menu item that did is gone by then). */
 	readonly lookAndFeelReturn: HTMLElement | null;
 	setLookAndFeelOpen(open: boolean, returnTo?: HTMLElement | null): void;
+	/**
+	 * The inbox overlay, anchored to the bell: opened by the bell and by the phone's More sheet. Like the
+	 * dialog above it belongs to the shell, so `reset()` leaves it alone.
+	 */
+	readonly inboxOpen: boolean;
+	setInboxOpen(open: boolean): void;
+	/** The unread count the bell read, shared so the phone's More entry shows it without a second query. */
+	readonly unreadCount: number;
+	setUnreadCount(count: number): void;
 }
 
 export function createShellContext(): ShellContext {
@@ -33,7 +42,21 @@ export function createShellContext(): ShellContext {
 	let crumbs = $state<Crumb[]>([]);
 	let lookAndFeelOpen = $state(false);
 	let lookAndFeelReturn = $state.raw<HTMLElement | null>(null);
+	let inboxOpen = $state(false);
+	let unreadCount = $state(0);
 	return {
+		get inboxOpen() {
+			return inboxOpen;
+		},
+		setInboxOpen(open) {
+			inboxOpen = open;
+		},
+		get unreadCount() {
+			return unreadCount;
+		},
+		setUnreadCount(count) {
+			unreadCount = count;
+		},
 		get lookAndFeelOpen() {
 			return lookAndFeelOpen;
 		},

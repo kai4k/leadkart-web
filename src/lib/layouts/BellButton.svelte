@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
 	 * The bell: a round clay button with a count on its corner and a popover for the body. It wires no
-	 * data: `count` and `urgent` come from whoever owns notifications, and the popover is whatever
-	 * `children` renders. With no `children` there is nothing to open, so the button is inert (disabled)
+	 * data: `count` and `urgent` come from whoever owns notifications (`NotificationBell`), and the popover is whatever
+	 * `children` renders. The count is also said in a polite live region. With no `children` there is nothing to open, so the button is inert (disabled)
 	 * and, with a count of 0, shows no badge. Urgent = overdue or at risk, never "more".
 	 */
 	import type { Snippet } from 'svelte';
@@ -15,9 +15,17 @@
 	let {
 		count = 0,
 		urgent = false,
+		open = $bindable(false),
 		class: className,
 		children
-	}: { count?: number; urgent?: boolean; class?: string; children?: Snippet } = $props();
+	}: {
+		count?: number;
+		urgent?: boolean;
+		/** The popover is open: bound by the shell, so the phone's More sheet can open it too. */
+		open?: boolean;
+		class?: string;
+		children?: Snippet;
+	} = $props();
 
 	const label = $derived(
 		count === 0
@@ -44,15 +52,22 @@
 
 <div class={cn('inline-flex', className)}>
 	{#if children}
-		<Popover.Root>
+		<Popover.Root bind:open>
 			<Popover.Trigger data-slot="bell" aria-label={label} class={classes}>
 				{@render face()}
 			</Popover.Trigger>
 			<!-- the bell's body is one of the three overlay glasses (spec 6.2) -->
-			<Popover.Content align="end" class="material-glass w-80">
+			<Popover.Content
+				align="end"
+				role="dialog"
+				aria-label={$_('notifications.title')}
+				class="material-glass w-[min(24rem,calc(100vw-2rem))]"
+			>
 				{@render children()}
 			</Popover.Content>
 		</Popover.Root>
+		<!-- the count, said politely when it changes (the badge is hidden from assistive tech) -->
+		<span role="status" class="sr-only">{count > 0 ? label : ''}</span>
 	{:else}
 		<Button
 			data-slot="bell"

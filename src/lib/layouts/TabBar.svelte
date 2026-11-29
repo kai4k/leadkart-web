@@ -20,8 +20,8 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import type { ResolvedPathname } from '$app/types';
-	import { AppPebble, Sheet } from '#lib/components/ui/index.ts';
-	import { Icon, MoreHorizontal } from '#lib/icons/index.ts';
+	import { AppPebble, Badge, Sheet } from '#lib/components/ui/index.ts';
+	import { Bell, Icon, MoreHorizontal } from '#lib/icons/index.ts';
 	import { appHref, visibleCreates, type App, type AppKey } from '#lib/config/nav.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import type { Capabilities } from '#lib/features/auth/capabilities.ts';
@@ -93,6 +93,12 @@
 	/** An account entry flagged `danger` (account-entries.ts) reads as destructive: the user menu's variant, here as ink. */
 	const DANGER = 'text-destructive';
 	const email = $derived(session.principal?.email ?? '');
+
+	/** The sheet closes, then the bell's overlay opens (opened in the same tick, the sheet's focus return would take it). */
+	function openInbox(): void {
+		moreOpen = false;
+		setTimeout(() => shell.setInboxOpen(true), 0);
+	}
 
 	/** An account entry that runs something: the sheet closes first, the entry gets the More button back. */
 	function run(entry: ActionEntry): void {
@@ -188,6 +194,24 @@
 						{/each}
 					</ul>
 				{/if}
+				<!-- the inbox, one tap from More: the same overlay as the bell, which the sheet hands over to -->
+				<button
+					type="button"
+					data-more-inbox
+					class={ROW}
+					aria-label={shell.unreadCount > 0
+						? $_('shell.notificationsNew', { values: { count: shell.unreadCount } })
+						: $_('shell.notifications')}
+					onclick={openInbox}
+				>
+					<Icon icon={Bell} size="sm" />
+					{$_('notifications.title')}
+					{#if shell.unreadCount > 0}
+						<Badge variant="count" size="sm" aria-hidden="true" class="ms-auto">
+							{shell.unreadCount > 99 ? '99+' : shell.unreadCount}
+						</Badge>
+					{/if}
+				</button>
 				<section aria-label={$_('shell.userMenu.label')} class="stack stack-tight">
 					{#if email}
 						<p class="truncate px-2 text-xs text-muted-foreground">

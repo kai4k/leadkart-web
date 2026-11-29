@@ -23,8 +23,19 @@ vi.mock('$app/state', () => ({
 }));
 vi.mock('$app/navigation', () => ({
 	beforeNavigate: vi.fn(),
+	afterNavigate: vi.fn(),
 	goto: vi.fn(),
 	invalidate: vi.fn()
+}));
+// the bell's badge reads through a query client this test does not mount: the count is the test's own
+const unread = vi.hoisted(() => ({ value: undefined as number | undefined }));
+vi.mock('#lib/features/notifications/index.ts', async () => ({
+	Inbox: (await import('../stubs/Empty.svelte')).default,
+	unreadCountQuery: () => ({
+		get data() {
+			return unread.value;
+		}
+	})
 }));
 const sessionState = vi.hoisted(() => ({
 	capabilities: null as unknown,
@@ -267,6 +278,28 @@ describe('search, bell and user', () => {
 		const bell = target.querySelector<HTMLElement>('[data-slot="bell"]')!;
 		expect(bell.getAttribute('aria-label') ?? bell.textContent).toContain('Notifications');
 		expect(target.querySelector('[data-slot="badge"]')).toBeNull();
+	});
+
+	it('shows the unread count on the bell and says it politely', async () => {
+		unread.value = 3;
+		const shell = await render();
+		const bell = target.querySelector<HTMLElement>('[data-slot="bell"]')!;
+		expect(bell.getAttribute('aria-label')).toBe('Notifications, 3 new');
+		expect(target.querySelector('[data-slot="badge"]')?.textContent?.trim()).toBe('3');
+		expect(target.querySelector('[role="status"]')?.textContent).toBe('Notifications, 3 new');
+		// the phone's More entry reads the same count from the shell
+		expect(shell.unreadCount).toBe(3);
+		unread.value = undefined;
+	});
+
+	it('opens the inbox overlay, named, from the shell state', async () => {
+		const shell = await render();
+		shell.setInboxOpen(true);
+		flushSync();
+		await tick();
+		const overlay = document.querySelector('[role="dialog"][aria-label="Notifications"]');
+		expect(overlay).not.toBeNull();
+		expect(overlay?.classList.contains('material-glass')).toBe(true);
 	});
 
 	it('the user pill carries the name and is a labelled menu trigger', async () => {

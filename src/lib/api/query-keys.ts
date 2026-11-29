@@ -18,7 +18,9 @@ export const queryRoots = {
 	inventory: ['inventory'],
 	permissionRequests: ['permission-requests'],
 	mySessions: ['me', 'sessions'],
-	home: ['home']
+	home: ['home'],
+	/** The caller's inbox: the unread badge and the notice list. */
+	notifications: ['notifications']
 } as const;
 
 /**
