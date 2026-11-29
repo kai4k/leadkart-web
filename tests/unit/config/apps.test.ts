@@ -109,8 +109,8 @@ describe('appForPath', () => {
 		expect(appForPath('/settings/roles/new')?.key).toBe('team');
 		expect(appForPath('/settings/users/abc')?.key).toBe('team');
 	});
-	it('permission requests and account and tenant settings belong to Settings', () => {
-		expect(appForPath('/permission-requests')?.key).toBe('settings');
+	it('approvals and account and tenant settings belong to Settings', () => {
+		expect(appForPath('/approvals')?.key).toBe('settings');
 		expect(appForPath('/settings/account')?.key).toBe('settings');
 		expect(appForPath('/settings/tenant')?.key).toBe('settings');
 	});
@@ -144,13 +144,16 @@ describe('appSections', () => {
 		const link = appSections(team, caps([P.identityUsersView, P.identityRolesApprove]), false).find(
 			(s) => s.label === 'To approve'
 		);
-		expect(link?.href).toBe('/permission-requests');
+		expect(link?.href).toBe('/approvals');
+		// a discount or write-off approver is offered the same inbox
+		expect(labels(caps([P.identityUsersView, P.ordersDiscountsApprove]))).toContain('To approve');
+		expect(labels(caps([P.identityUsersView, P.ordersWriteOffsApprove]))).toContain('To approve');
 	});
-	it('Settings lists Account, Tenant settings and My access requests', () => {
+	it('Settings lists Account, Tenant settings and Approvals', () => {
 		const settings = APPS.find((a) => a.key === 'settings')!;
 		expect(appSections(settings, OWNER, false).map((s) => s.href)).toEqual([
 			'/settings/tenant',
-			'/permission-requests',
+			'/approvals',
 			'/settings/account'
 		]);
 	});
@@ -162,7 +165,7 @@ describe('appHref: where opening an app lands for this viewer', () => {
 	it("a member's Settings is a page they can open, never Tenant Settings", () => {
 		const href = appHref(app('settings'), caps([]), false);
 		expect(href).not.toBe('/settings/tenant');
-		expect(['/permission-requests', '/settings/account']).toContain(href);
+		expect(['/approvals', '/settings/account']).toContain(href);
 	});
 	it('an owner lands on Tenant Settings', () => {
 		expect(appHref(app('settings'), OWNER, false)).toBe('/settings/tenant');

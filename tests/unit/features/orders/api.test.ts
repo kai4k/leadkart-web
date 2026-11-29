@@ -9,15 +9,20 @@ import {
 	approveQuotation,
 	createQuotation,
 	generateInvoice,
+	listWriteOffs,
 	mintCreditNote,
 	packOrder,
+	postWriteOff,
 	recordPayment,
-	recordTokenPayment
+	recordTokenPayment,
+	requestDiscountApproval
 } from '#lib/features/orders/api.ts';
-import { fake } from '../../../support/fake/vitest.ts';
+import { fake, fakeWriteOff } from '../../../support/fake/vitest.ts';
 import {
+	CreatedIdResponse,
 	InvoiceOrderResponse,
-	MintCreditNoteResponse
+	MintCreditNoteResponse,
+	PostWriteOffResponse
 } from '../../../../src/lib/api/generated/openapi-zod.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -99,5 +104,36 @@ describe('bodies are the generated requests', () => {
 		await expect(approveQuotation(U(8))).resolves.toEqual({ order_id: U(9) });
 		answer({ order_id: 'not-a-uuid' });
 		await expect(approveQuotation(U(8))).rejects.toThrow();
+	});
+});
+
+describe('discount approvals and write-offs', () => {
+	it('asks for a discount approval with the reason only', async () => {
+		const f = answer(fake(CreatedIdResponse, { id: U(20) }), 201);
+		await expect(requestDiscountApproval(U(8), 'A loyal customer')).resolves.toEqual({
+			id: U(20)
+		});
+		expect(urlOf(f)).toBe(`/api/v1/orders/quotations/${U(8)}/discount-approvals`);
+		expect(bodyOf(f)).toEqual({ reason: 'A loyal customer' });
+	});
+
+	it('posts a write-off as its amount and reason, and reads a 204 as committed (null)', async () => {
+		const f = answer(fake(PostWriteOffResponse, { id: U(21), status: 'posted' }), 201);
+		await expect(
+			postWriteOff(U(1), { amount_paise: 4_500, reason: 'Short payment' })
+		).resolves.toEqual({ id: U(21), status: 'posted' });
+		expect(urlOf(f)).toBe(`/api/v1/orders/orders/${U(1)}/write-offs`);
+		expect(bodyOf(f)).toEqual({ amount_paise: 4_500, reason: 'Short payment' });
+		answer(null, 204);
+		await expect(
+			postWriteOff(U(1), { amount_paise: 4_500, reason: 'Short payment' })
+		).resolves.toBeNull();
+	});
+
+	it("lists an order's write-offs", async () => {
+		const w = fakeWriteOff({ order_id: U(1), amount_paise: 4_500 });
+		const f = answer({ write_offs: [w] });
+		await expect(listWriteOffs(U(1))).resolves.toEqual([w]);
+		expect(urlOf(f)).toBe(`/api/v1/orders/orders/${U(1)}/write-offs`);
 	});
 });

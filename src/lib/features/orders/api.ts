@@ -12,7 +12,12 @@ import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagi
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	approveQuotationResponseSchema,
+	createdIdResponseSchema,
 	createQuotationResponseSchema,
+	listWriteOffsSchema,
+	postWriteOffResponseSchema,
+	type PostWriteOffResult,
+	type WriteOff,
 	invoiceOrderResponseSchema,
 	invoiceSchema,
 	listCreditNotesSchema,
@@ -173,3 +178,36 @@ export const mintCreditNote = (
 	req: MintCreditNoteBody
 ): Promise<MintCreditNoteResponse | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/credit-notes`, req, mintCreditNoteResponseSchema);
+
+// ── Discount approvals and write-offs ───────────────────────────────
+
+/**
+ * Ask someone above you to approve the quotation's current discount (above your own limit): 201 `{ id }`. 409
+ * `within_limit` (nothing to ask), `approval_pending`, `already_approved`.
+ */
+export const requestDiscountApproval = (
+	quotationId: string,
+	reason: string
+): Promise<z.output<typeof createdIdResponseSchema>> =>
+	api.postJson(
+		`/v1/orders/quotations/${seg(quotationId)}/discount-approvals`,
+		{ reason },
+		createdIdResponseSchema
+	);
+
+/**
+ * Write off part or all of an order's unpaid balance: it posts at once within your own limit, else it goes to someone
+ * whose limit covers it (`status: pending_approval`). 204 when the caller may not read the order.
+ */
+export const postWriteOff = (
+	orderId: string,
+	req: { amount_paise: number; reason: string }
+): Promise<PostWriteOffResult | null> =>
+	api.postResource(`/v1/orders/orders/${seg(orderId)}/write-offs`, req, postWriteOffResponseSchema);
+
+/** The write-offs of an order, oldest first. */
+export async function listWriteOffs(orderId: string, signal?: AbortSignal): Promise<WriteOff[]> {
+	return (
+		await api.get(`/v1/orders/orders/${seg(orderId)}/write-offs`, listWriteOffsSchema, { signal })
+	).write_offs;
+}

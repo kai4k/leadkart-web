@@ -146,16 +146,34 @@ export function stockAlertRow(row: Row, t: Translate): RowView | undefined {
 
 type Widget<K extends keyof HomeWidgets> = NonNullable<HomeWidgets[K]>;
 
+/** Where each kind of request is decided: its section of the Approvals app's queue. */
+const APPROVAL_TO: Record<string, HomeLinkKey> = {
+	permission: 'approvals',
+	discount_override: 'discountApprovals',
+	write_off: 'writeOffApprovals'
+};
+
+/**
+ * One request waiting for the caller: a permission request, a discount above the requester's limit (`8% asked,
+ * limit 5% · QT-0935`) or a write-off (`₹450 · SO-1042`). The row opens the request in its queue.
+ */
 export function approvalRow(item: Widget<'approvals'>['items'][number], t: Translate): RowView {
-	// Only permission requests exist today: Go has no discount or write-off approvals.
+	const values = {
+		name: item.requester_name,
+		kind: item.kind,
+		ref: item.ref ?? '',
+		detail: item.detail_pct === undefined ? '' : `${item.detail_pct.toLocaleString('en-IN')}%`,
+		limit: item.limit_pct === undefined ? '' : `${item.limit_pct.toLocaleString('en-IN')}%`,
+		amount: item.amount_paise === undefined ? '' : formatMoneyWhole(item.amount_paise)
+	};
 	return {
 		id: item.id,
 		person: item.requester_name,
-		// the request itself, in the approver's queue (a request id may stand in the URL)
-		to: 'approvals',
+		// the request itself, in the approver's queue of its kind (a request id may stand in the URL)
+		to: APPROVAL_TO[item.kind] ?? 'approvals',
 		path: item.id,
-		title: t('home.approvals.line.title', { name: item.requester_name }),
-		sub: t('home.approvals.line.sub')
+		title: t('home.approvals.line.title', values),
+		sub: t('home.approvals.line.sub', values)
 	};
 }
 

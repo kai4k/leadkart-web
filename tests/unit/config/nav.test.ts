@@ -41,7 +41,7 @@ const OWN_ALL_TENANT_PAGES = [
 	'/orders',
 	'/inventory',
 	'/dispatch',
-	'/permission-requests',
+	'/approvals',
 	'/settings/account'
 ];
 
@@ -61,7 +61,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/settings/roles',
 				'/leads',
 				'/orders',
-				'/permission-requests',
+				'/approvals',
 				'/settings/account'
 			],
 			null
@@ -76,7 +76,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/leads',
 				'/orders',
 				'/inventory',
-				'/permission-requests',
+				'/approvals',
 				'/settings/account'
 			],
 			null
@@ -91,7 +91,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/settings/roles',
 				'/leads',
 				'/orders',
-				'/permission-requests',
+				'/approvals',
 				'/settings/account'
 			],
 			null
@@ -100,7 +100,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			// Go's Sales Executive holds no inventory permission (the Sales Manager reads inventory).
 			'sales executive',
 			SALES_EXECUTIVE,
-			['/home', '/leads', '/orders', '/permission-requests', '/settings/account'],
+			['/home', '/leads', '/orders', '/approvals', '/settings/account'],
 			null
 		],
 		[
@@ -108,13 +108,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			OPERATOR_ONE_PERMISSION,
 			// Go adds identity.tenants.view for platform.tenants.view, so the operator's OWN tenant page
 			// (the platform tenant) is readable too.
-			[
-				'/home',
-				'/operator/tenants',
-				'/settings/tenant',
-				'/permission-requests',
-				'/settings/account'
-			],
+			['/home', '/operator/tenants', '/settings/tenant', '/approvals', '/settings/account'],
 			[
 				'/home',
 				'/operator/tenants',
@@ -139,7 +133,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/orders',
 				'/inventory',
 				'/dispatch',
-				'/permission-requests',
+				'/approvals',
 				'/settings/account'
 			],
 			[
@@ -186,7 +180,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 	});
 
 	it('a caller with no permissions still sees the always-available entries', () => {
-		expect(hrefs(caps([]), false)).toEqual(['/home', '/permission-requests', '/settings/account']);
+		expect(hrefs(caps([]), false)).toEqual(['/home', '/approvals', '/settings/account']);
 	});
 
 	it('never decides on tier, rank, is_super_user or is_platform', () => {
@@ -198,7 +192,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			tenant_slug: 'platform',
 			permissions: ['tenant.admin']
 		});
-		expect(hrefs(flags, false)).toEqual(['/home', '/permission-requests', '/settings/account']);
+		expect(hrefs(flags, false)).toEqual(['/home', '/approvals', '/settings/account']);
 		expect(hrefs(flags, true)).toEqual(['/home', '/settings/account']);
 	});
 
@@ -239,13 +233,11 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 		expect(hrefs(caps([P.ordersOrdersRead]), false)).toContain('/orders');
 	});
 
-	it('/permission-requests shows for either side of the flow', () => {
-		expect(hrefs(caps([P.identityRolesApprove]), false)).toContain('/permission-requests');
-		expect(hrefs(caps([P.identityMetaRequestPermissionElevation]), false)).toContain(
-			'/permission-requests'
-		);
-		expect(hrefs(caps([P.identityUsersView]), false)).toContain('/permission-requests');
-		expect(hrefs(caps([P.identityUsersView]), true)).not.toContain('/permission-requests');
+	it('/approvals shows for either side of the flow', () => {
+		expect(hrefs(caps([P.identityRolesApprove]), false)).toContain('/approvals');
+		expect(hrefs(caps([P.identityMetaRequestPermissionElevation]), false)).toContain('/approvals');
+		expect(hrefs(caps([P.identityUsersView]), false)).toContain('/approvals');
+		expect(hrefs(caps([P.identityUsersView]), true)).not.toContain('/approvals');
 	});
 
 	it('hidden (guard-only) entries are never listed', () => {

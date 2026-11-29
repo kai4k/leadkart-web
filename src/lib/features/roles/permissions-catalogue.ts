@@ -243,6 +243,17 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{ name: 'orders.payments.read', description: 'View payments', group: 'orders' },
 	{ name: 'orders.payments.record', description: 'Record a payment receipt', group: 'orders' },
 	{ name: 'orders.invoices.read', description: 'View invoices and credit notes', group: 'orders' },
+	{
+		name: 'orders.discounts.approve',
+		description: 'Approve a quotation discount above the requester’s limit',
+		group: 'orders'
+	},
+	{ name: 'orders.write_offs.manage', description: 'Write off an unpaid balance', group: 'orders' },
+	{
+		name: 'orders.write_offs.approve',
+		description: 'Approve a write-off above the requester’s limit',
+		group: 'orders'
+	},
 
 	// --- Company settings (ADR 0070: the company commerce policy) ---
 	{

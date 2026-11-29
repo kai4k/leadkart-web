@@ -12,7 +12,12 @@ import type { Capabilities } from '#lib/features/auth/index.ts';
  * What a Home row or footer can lead to: an app's entry, the approver's queue (the Team app's "To approve"), or the
  * orders list filtered to the packed orders (the invoices to raise: the set Go counts).
  */
-export type HomeLinkKey = AppKey | 'approvals' | 'invoicesToRaise';
+export type HomeLinkKey =
+	| AppKey
+	| 'approvals'
+	| 'discountApprovals'
+	| 'writeOffApprovals'
+	| 'invoicesToRaise';
 export type AppLinks = Partial<Record<HomeLinkKey, string>>;
 
 export function appLinksOf(
@@ -23,13 +28,18 @@ export function appLinksOf(
 	for (const app of visibleApps(caps, inTenantContext)) {
 		links[app.key] = appHref(app, caps, inTenantContext);
 	}
-	// the queue of requests awaiting the caller's decision: the catalogue's own rule for the Permission requests route
-	// (its context and access: the page is open to every member of their own company, and Go answers
+	// the queue of requests awaiting the caller's decision: the catalogue's own rule for the Approvals route (its
+	// context and access: the page is open to every member of their own company, and Go answers
 	// `tenant_scope_not_supported` inside another company's scope), the `queue` box of it
-	if (canSee(caps, NAV_ROUTES.permissionRequests, inTenantContext)) {
-		links.approvals = resolve('/(app)/permission-requests/[box=requestbox]/[[id=uuid]]', {
-			box: 'queue'
-		});
+	if (canSee(caps, NAV_ROUTES.approvals, inTenantContext)) {
+		const queue = (kind: 'permissions' | 'discounts' | 'write-offs') =>
+			resolve('/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]', {
+				box: 'queue',
+				kind
+			});
+		links.approvals = queue('permissions');
+		links.discountApprovals = queue('discounts');
+		links.writeOffApprovals = queue('write-offs');
 	}
 	// the invoices to raise are Go's packed orders: the orders list (its own route rule) filtered to that state
 	if (canSee(caps, NAV_ROUTES.orders, inTenantContext)) {

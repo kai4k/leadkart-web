@@ -9,7 +9,7 @@
 	import { createLeadPicker } from '#lib/features/leads/index.ts';
 	import { createQuotationMutation, reviseQuotationMutation } from '../queries';
 	import { createQuotationSchema, type QuotationDto, type QuotationLineForm } from '../schemas';
-	import { itemToLineForm, lineFormToItem, recordTitle } from '../view-models';
+	import { itemToLineForm, lineFormToRequest, recordTitle } from '../view-models';
 	import QuoteLinesEditor from './QuoteLinesEditor.svelte';
 
 	type Props = {
@@ -31,7 +31,7 @@
 		items: QuotationLineForm[];
 		note?: string;
 	}) {
-		const req = { items: v.items.map(lineFormToItem), note: v.note || undefined };
+		const req = { items: v.items.map(lineFormToRequest), note: v.note || undefined };
 		if (quotation) {
 			await revise.mutateAsync({ id: quotation.id, req });
 			return;
@@ -85,6 +85,7 @@
 		<QuoteLinesEditor
 			bind:lines={form.values.items}
 			error={form.errors.items as string | undefined}
+			limitBps={quotation?.discount?.limit_bps}
 		/>
 		<TextareaField
 			label="Note (optional)"

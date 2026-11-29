@@ -116,7 +116,16 @@ export function settingsFixture(over: Partial<Settings> = {}): Settings {
 				block_on_overdue: false,
 				overdue_grace_days: 7
 			},
-			drug_schedule: { mode: 'optional', classes: [] }
+			drug_schedule: { mode: 'optional', classes: [] },
+			approvals: {
+				discount_limit_bps: { default: 500, team_lead: 800, manager: 1200, senior_manager: 1500 },
+				write_off_limit_paise: {
+					default: 0,
+					team_lead: 0,
+					manager: 50_000,
+					senior_manager: 200_000
+				}
+			}
 		},
 		updated_at: '2026-11-20T09:15:00+05:30',
 		...over

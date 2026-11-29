@@ -284,6 +284,12 @@ test.describe('Orders: one order', () => {
 			},
 			{
 				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/write-offs`,
+				status: 200,
+				body: { write_offs: [] }
+			},
+			{
+				method: 'GET',
 				path: `/api/v1/orders/orders/${U(1)}/invoice`,
 				status: 200,
 				body: invoice(U(1))
@@ -409,6 +415,12 @@ async function serveOrder(
 			path: `/api/v1/orders/orders/${id}/credit-notes`,
 			status: 200,
 			body: { credit_notes: extra.credit_notes ?? [] }
+		},
+		{
+			method: 'GET',
+			path: `/api/v1/orders/orders/${id}/write-offs`,
+			status: 200,
+			body: { write_offs: [] }
 		}
 	]);
 }
@@ -622,13 +634,14 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		await page.getByRole('button', { name: 'Create quotation' }).click();
 		await expect(page.getByText('Quotation created')).toBeVisible();
 		await expect(page).toHaveURL(new RegExp(`/orders/quotations/${U(9)}$`));
-		expect(await sentTo('/orders/quotations')).toMatchObject({
+		// price integrity: a line is its product and quantity only; Go prices it from the product master
+		expect(await sentTo('/orders/quotations')).toEqual({
 			customer_lead_id: U(40),
-			items: [{ product_id: U(50), quantity: 1, unit_sale_paise: 4500, gst_rate_bps: 1200 }]
+			items: [{ product_id: U(50), quantity: 1 }]
 		});
 	});
 
-	test("a draft's revision sends its lines in paise and the answer fills the page", async ({
+	test("a draft's revision sends its lines as product, quantity and discount, and the answer fills the page", async ({
 		page
 	}) => {
 		await registerMocks([
@@ -654,10 +667,11 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		await open(page, `/orders/quotations/${U(1)}`);
 		await page.getByRole('button', { name: 'Revise' }).click();
 		await page.getByLabel('Quantity').fill('12');
+		await page.getByLabel('Discount').fill('4');
 		await page.getByRole('button', { name: 'Save revision' }).click();
 		await expect(page.getByText('Revision saved')).toBeVisible();
-		expect(await sentTo('/revise')).toMatchObject({
-			items: [{ product_id: U(50), quantity: 12, unit_sale_paise: 12_500 }]
+		expect(await sentTo('/revise')).toEqual({
+			items: [{ product_id: U(50), quantity: 12, discount_bps: 400 }]
 		});
 		await expect(page.getByTestId('quotation-detail')).toContainText('Revision 3');
 	});

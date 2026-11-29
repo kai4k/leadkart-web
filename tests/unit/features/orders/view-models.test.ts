@@ -7,8 +7,13 @@ import {
 } from '#lib/features/orders/schemas.ts';
 import {
 	balanceDue,
-	lineFormToItem,
+	discountTray,
+	itemToLineForm,
+	lineFormPreview,
+	lineFormToRequest,
 	lineTotals,
+	maxDiscountBps,
+	saleRatePaise,
 	nextOrderAction,
 	orderActions,
 	orderListParams,
@@ -85,22 +90,112 @@ describe('money', () => {
 		expect(t.grand_total_paise).toBe(t.subtotal_paise + t.tax_paise);
 	});
 
-	it('sends a typed line in paise and keeps the product it names', () => {
-		expect(
-			lineFormToItem({
-				product_id: U(50),
-				sku: 'AMX-500',
-				quantity: 2,
-				unit_sale_rupees: 125,
-				unit_mrp_rupees: 150,
-				gst_rate_bps: 1200
-			})
-		).toMatchObject({
+	// price integrity: Go prices every line from the product master, so a line carries no price at all
+	it('sends a typed line as its product, quantity and discount only, never a price', () => {
+		const FORM_LINE = {
+			product_id: U(50),
+			sku: 'AMX-500',
+			quantity: 2,
+			discount_pct: 8.5,
+			list_rate_paise: 12_500,
+			gst_rate_bps: 1200
+		};
+		expect(lineFormToRequest(FORM_LINE)).toEqual({
 			product_id: U(50),
 			quantity: 2,
-			unit_sale_paise: 12_500,
-			unit_mrp_paise: 15_000
+			discount_bps: 850
 		});
+		expect(lineFormToRequest({ ...FORM_LINE, discount_pct: 0 })).toEqual({
+			product_id: U(50),
+			quantity: 2
+		});
+	});
+
+	it("previews a line's sale rate as Go prices it: the list less the discount, half up to the paisa", () => {
+		expect(saleRatePaise(9_000, 800)).toBe(8_280);
+		expect(saleRatePaise(333, 150)).toBe(328);
+		expect(saleRatePaise(9_000, 0)).toBe(9_000);
+		expect(
+			lineFormPreview({
+				product_id: U(50),
+				sku: 'AMX-500',
+				quantity: 3,
+				discount_pct: 5,
+				list_rate_paise: 10_000,
+				gst_rate_bps: 1200
+			})
+		).toEqual({ quantity: 3, unit_sale_paise: 9_500, gst_rate_bps: 1200 });
+	});
+
+	it("reads a saved line back into the editor with Go's list rate and discount", () => {
+		expect(
+			itemToLineForm(line({ list_rate_paise: 13_000, discount_bps: 385, unit_sale_paise: 12_500 }))
+		).toMatchObject({ discount_pct: 3.85, list_rate_paise: 13_000, quantity: 10 });
+	});
+});
+
+describe('the discount against the caller’s limit', () => {
+	const discount = (bps: number, limit: number, approval?: Record<string, unknown>) =>
+		({
+			state: 'draft',
+			discount: { bps, limit_bps: limit, ...(approval ? { approval } : {}) }
+		}) as never;
+
+	it('says nothing within the limit, or on a quotation that is closed', () => {
+		expect(discountTray(discount(500, 500))).toBeNull();
+		expect(
+			discountTray({ state: 'approved', discount: { bps: 800, limit_bps: 500 } } as never)
+		).toBeNull();
+	});
+
+	it('asks for approval above it, and follows the request', () => {
+		expect(discountTray(discount(800, 500))).toMatchObject({
+			tone: 'warning',
+			mayAsk: true,
+			body: expect.stringContaining('8% is above your 5% limit')
+		});
+		expect(discountTray(discount(800, 500, { state: 'pending', request_id: U(9) }))).toMatchObject({
+			tone: 'info',
+			mayAsk: false,
+			requestId: U(9)
+		});
+		expect(discountTray(discount(800, 500, { state: 'approved', request_id: U(9) }))).toMatchObject(
+			{
+				mayAsk: false
+			}
+		);
+		expect(
+			discountTray(
+				discount(800, 500, { state: 'rejected', request_id: U(9), decision_reason: 'Too thin' })
+			)
+		).toMatchObject({ tone: 'danger', mayAsk: true, body: expect.stringContaining('Too thin') });
+	});
+
+	it('reads the largest line discount as the quote’s', () => {
+		const FORM_LINE = {
+			product_id: U(1),
+			sku: 'S',
+			quantity: 1,
+			list_rate_paise: 100,
+			gst_rate_bps: 0
+		};
+		expect(
+			maxDiscountBps([
+				{ ...FORM_LINE, discount_pct: 2 },
+				{ ...FORM_LINE, discount_pct: 8.5 }
+			])
+		).toBe(850);
+	});
+
+	it('counts write-offs as settled in what is due', () => {
+		expect(
+			balanceDue(
+				{ grand_total_paise: 100_800 },
+				[{ kind: 'token', amount_paise: 25_000 }],
+				[],
+				[{ amount_paise: 4_500 }]
+			)
+		).toBe(71_300);
 	});
 });
 

@@ -38,6 +38,8 @@ const q = vi.hoisted(() => ({
 	payments: undefined as unknown,
 	invoice: undefined as unknown,
 	creditNotes: undefined as unknown,
+	// the order's write-offs (they count as settled in what is due)
+	writeOffs: undefined as unknown,
 	paymentsEnabled: [] as boolean[]
 }));
 const mutation = vi.hoisted(() => () => ({
@@ -55,6 +57,8 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	},
 	invoiceQuery: () => q.invoice,
 	creditNotesQuery: () => q.creditNotes,
+	writeOffsQuery: () => q.writeOffs,
+	postWriteOffMutation: mutation,
 	confirmOrderMutation: mutation,
 	completeOrderMutation: mutation,
 	generateInvoiceMutation: mutation,
@@ -71,7 +75,8 @@ import {
 	fakeInvoice,
 	fakeOrder,
 	fakeOrderLine,
-	fakePayment
+	fakePayment,
+	fakeWriteOff
 } from '../../../support/fake/vitest.ts';
 type OrderState = ReturnType<typeof fakeOrder>['state'];
 import { P } from '#lib/features/auth/permissions.ts';
@@ -97,6 +102,7 @@ beforeEach(() => {
 	q.payments = ready([payment(50_000)]);
 	q.invoice = ready(fakeInvoice({ id: U(30), order_id: U(10), items: [] }));
 	q.creditNotes = ready([]);
+	q.writeOffs = ready([]);
 	q.paymentsEnabled = [];
 	target = document.body.appendChild(document.createElement('div'));
 });
@@ -150,6 +156,14 @@ describe('what is due', () => {
 		q.creditNotes = ready([
 			fakeCreditNote({ order_id: U(10), invoice_id: U(30), amount_paise: 20_000 })
 		]);
+		render();
+		expect(target.querySelector('[data-testid="order-paid"]')?.textContent).toMatch(
+			/Due ₹700(\.00)?$/
+		);
+	});
+
+	it('takes the posted write-offs off too', () => {
+		q.writeOffs = ready([fakeWriteOff({ order_id: U(10), amount_paise: 20_000 })]);
 		render();
 		expect(target.querySelector('[data-testid="order-paid"]')?.textContent).toMatch(
 			/Due ₹700(\.00)?$/

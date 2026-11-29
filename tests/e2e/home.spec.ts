@@ -57,15 +57,15 @@ test.describe('Home per role', () => {
 		const card = page.locator('[data-widget="approvals"]');
 		await expect(
 			card.getByRole('link', { name: 'View all 2, Approvals waiting', exact: true })
-		).toHaveAttribute('href', '/permission-requests/queue');
+		).toHaveAttribute('href', '/approvals/queue/permissions');
 		await expect(card.locator('a', { hasText: 'Amit Deshmukh' })).toHaveAttribute(
 			'href',
-			/\/permission-requests\/queue\/[0-9a-f-]{36}$/
+			/\/approvals\/queue\/permissions\/[0-9a-f-]{36}$/
 		);
 		// the Today line for the same requests goes to the same queue
 		await expect(
 			page.locator('[data-widget="today"] a', { hasText: 'permission requests' })
-		).toHaveAttribute('href', '/permission-requests/queue');
+		).toHaveAttribute('href', '/approvals/queue/permissions');
 	});
 
 	test('a campus pin opens its station card, and pressing it again closes it', async ({ page }) => {

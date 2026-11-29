@@ -15,7 +15,7 @@ import {
  * Permission-elevation requests (ADR 0055 / Wave 9.1e).
  *
  *   Discovery:
- *     Command palette → /permission-requests
+ *     Command palette → /approvals
  *   Positive:
  *     Empty inbox renders
  *     List renders submitted requests
@@ -52,9 +52,7 @@ test.describe('Permission requests — discovery', () => {
 		await resetMock();
 	});
 
-	test('the command palette (Ctrl+K) reaches /permission-requests for a tenant admin', async ({
-		page
-	}) => {
+	test('the command palette (Ctrl+K) reaches /approvals for a tenant admin', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
 		await registerMock({
 			method: 'GET',
@@ -68,13 +66,13 @@ test.describe('Permission requests — discovery', () => {
 		await page.keyboard.press('Control+k');
 		await page
 			.getByRole('dialog')
-			.getByRole('option', { name: /permission requests/i })
+			.getByRole('option', { name: /^approvals$/i })
 			.click();
-		await page.waitForURL(/\/permission-requests\/mine$/);
+		await page.waitForURL(/\/approvals\/mine\/permissions$/);
 		await expect(
 			page.locator('#main-content').getByRole('heading', {
 				level: 1,
-				name: /permission requests/i
+				name: /approvals/i
 			})
 		).toBeVisible();
 	});
@@ -93,7 +91,7 @@ test.describe('Permission requests — requester flow', () => {
 			status: 200,
 			body: { requests: [], has_more: false }
 		});
-		await page.goto('/permission-requests');
+		await page.goto('/approvals');
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		await expect(page.getByText(/no requests yet/i)).toBeVisible();
@@ -122,13 +120,13 @@ test.describe('Permission requests — requester flow', () => {
 				body: r
 			}
 		]);
-		await page.goto('/permission-requests');
+		await page.goto('/approvals');
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		// a row names the permission by what it allows (RW2-M20), not by its key
 		await expect(page.getByText('Invite new members')).toBeVisible();
 		await page.getByText('Invite new members').click();
-		await page.waitForURL(new RegExp(`/permission-requests/mine/${r.id}$`));
+		await page.waitForURL(new RegExp(`/approvals/mine/permissions/${r.id}$`));
 		await expect(page.getByTestId('permission-request-detail')).toBeVisible();
 	});
 
@@ -161,7 +159,7 @@ test.describe('Permission requests — requester flow', () => {
 				})
 			}
 		]);
-		await page.goto('/permission-requests');
+		await page.goto('/approvals');
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		await page
@@ -187,7 +185,7 @@ test.describe('Permission requests — requester flow', () => {
 			status: 200,
 			body: { requests: [], has_more: false }
 		});
-		await page.goto('/permission-requests');
+		await page.goto('/approvals');
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		await page
@@ -231,7 +229,7 @@ test.describe('Permission requests — approver flow', () => {
 			status: 200,
 			body: { requests: [otherUserReq], has_more: false }
 		});
-		await page.goto('/permission-requests/queue');
+		await page.goto('/approvals/queue/permissions');
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		const row = page.getByTestId('permission-requests-list').getByRole('link').first();
@@ -254,8 +252,8 @@ test.describe('Permission requests — approver flow', () => {
 				body: { requests: [{ ...req, can_approve: true }], has_more: false }
 			}
 		]);
-		await page.goto(`/permission-requests/${req.id}`);
-		await expect(page).toHaveURL(new RegExp(`/permission-requests/queue/${req.id}$`));
+		await page.goto(`/approvals/${req.id}`);
+		await expect(page).toHaveURL(new RegExp(`/approvals/queue/permissions/${req.id}$`));
 		const detail = page.getByTestId('permission-request-detail');
 		await expect(detail.getByText('Requested by')).toBeVisible();
 		await expect(detail.getByText('Ravi Kumar')).toBeVisible();
@@ -288,7 +286,7 @@ test.describe('Permission requests — approver flow', () => {
 				body: { ...otherUserReq, state: 'approved' }
 			}
 		]);
-		await page.goto(`/permission-requests/queue/${otherUserReq.id}`);
+		await page.goto(`/approvals/queue/permissions/${otherUserReq.id}`);
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		// Wait for capabilities + detail to load — Approve only appears once
@@ -321,7 +319,7 @@ test.describe('Permission requests — approver flow', () => {
 				body: { requests: [{ ...req, can_approve: false }], has_more: false }
 			}
 		]);
-		await page.goto(`/permission-requests/queue/${req.id}`);
+		await page.goto(`/approvals/queue/permissions/${req.id}`);
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		await expect(page.getByRole('button', { name: /^deny$/i })).toBeVisible({ timeout: 5000 });
@@ -342,7 +340,7 @@ test.describe('Permission requests — approver flow', () => {
 				body: { requests: [], has_more: false }
 			}
 		]);
-		await page.goto(`/permission-requests/queue/${req.id}`);
+		await page.goto(`/approvals/queue/permissions/${req.id}`);
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		await expect(page.getByTestId('permission-request-detail')).toBeVisible();
@@ -375,7 +373,7 @@ test.describe('Permission requests — approver flow', () => {
 				body: { ...myReq, state: 'cancelled' }
 			}
 		]);
-		await page.goto(`/permission-requests/mine/${myReq.id}`);
+		await page.goto(`/approvals/mine/permissions/${myReq.id}`);
 		// the page is server-rendered: a click before hydration is lost, and the next `fill` then waits out its timeout
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		const detail = page.getByTestId('permission-request-detail');
@@ -419,7 +417,7 @@ test.describe('Permission requests — approver flow', () => {
 				}
 			}
 		]);
-		await page.goto(`/permission-requests/queue/${req.id}`);
+		await page.goto(`/approvals/queue/permissions/${req.id}`);
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		await page
 			.getByTestId('permission-request-detail')
@@ -452,7 +450,7 @@ test.describe('Permission requests — accessibility and fit', () => {
 			},
 			{ method: 'GET', path: `/api/v1/permission-requests/${r.id}`, status: 200, body: r }
 		]);
-		await page.goto(`/permission-requests/mine/${r.id}`);
+		await page.goto(`/approvals/mine/permissions/${r.id}`);
 		await expect(page.getByTestId('permission-request-detail')).toBeVisible();
 		await settleForScan(page);
 		const results = await new AxeBuilder({ page })
@@ -486,7 +484,7 @@ test.describe('Permission requests — accessibility and fit', () => {
 				}
 			]);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
-			await page.goto(`/permission-requests/mine/${requests[0].id}`);
+			await page.goto(`/approvals/mine/permissions/${requests[0].id}`);
 			await expectScreenFits(page, page.getByTestId('permission-request-detail'));
 		});
 	}

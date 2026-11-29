@@ -13,6 +13,7 @@ import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { SearchResponse } from '../../src/lib/api/generated/openapi-zod';
 import {
 	fake,
+	fakeApproval,
 	fakeConsignmentNote,
 	fakeInvoice,
 	fakeLead,
@@ -772,6 +773,12 @@ function defineRoutes() {
 					path: `/api/v1/orders/orders/${ORDER.id}/credit-notes`,
 					status: 200,
 					body: { credit_notes: [] }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${ORDER.id}/write-offs`,
+					status: 200,
+					body: { write_offs: [] }
 				}
 			]);
 			await page.goto(`/orders/orders/${ORDER.id}`);
@@ -920,7 +927,30 @@ function defineRoutes() {
 					body: { error: 'not_found', message: 'Not found' }
 				}
 			]);
-			await page.goto(`/permission-requests/${ID}`);
+			await page.goto(`/approvals/${ID}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('approvals — a discount request to decide', async ({ page }) => {
+			await signInAsTier(page, TENANT_CRM);
+			const request = fakeApproval({
+				id: ID,
+				kind: 'discount',
+				state: 'pending',
+				can_decide: true,
+				can_withdraw: false
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/approvals',
+					status: 200,
+					body: { items: [request], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/orders/approvals/${ID}`, status: 200, body: request }
+			]);
+			await page.goto(`/approvals/queue/discounts/${ID}`);
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

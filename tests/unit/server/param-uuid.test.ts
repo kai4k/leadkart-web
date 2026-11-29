@@ -86,17 +86,25 @@ describe('the dispatch routes', () => {
 	});
 });
 
-describe('the permission request routes', () => {
-	it('take a UUID id, and a box name only from the box matcher', () => {
+describe('the approvals routes', () => {
+	it('take a UUID id, a box name only from the box matcher and a kind only from the kind matcher', () => {
 		const route = (...name: string[]) =>
-			resolve(import.meta.dirname, '../../../src/routes/(app)/permission-requests', ...name);
-		expect(existsSync(route('[box=requestbox]/[[id=uuid]]/+page.svelte'))).toBe(true);
+			resolve(import.meta.dirname, '../../../src/routes/(app)/approvals', ...name);
+		expect(existsSync(route('[box=requestbox]/[kind=approvalkind]/[[id=uuid]]/+page.svelte'))).toBe(
+			true
+		);
 		expect(existsSync(route('[id=uuid]/+page.ts'))).toBe(true);
 		expect(existsSync(route('[id]'))).toBe(false);
 		const box = (v: string) => params.requestbox['~standard'].validate(v) as { issues?: unknown };
 		for (const ok of ['mine', 'queue']) expect(box(ok).issues, ok).toBeUndefined();
 		for (const bad of ['all', '', '0b2f6c1e-5d3a-4f7b-9c1d-2e8a7b6c5d4f'])
 			expect(box(bad).issues, bad).toBeDefined();
+		const kind = (v: string) =>
+			params.approvalkind['~standard'].validate(v) as { issues?: unknown };
+		for (const ok of ['permissions', 'discounts', 'write-offs'])
+			expect(kind(ok).issues, ok).toBeUndefined();
+		for (const bad of ['write_offs', 'discount', '', '0b2f6c1e-5d3a-4f7b-9c1d-2e8a7b6c5d4f'])
+			expect(kind(bad).issues, bad).toBeDefined();
 	});
 });
 
@@ -108,7 +116,7 @@ describe('the app routes read their matched params one way (RW2-M22)', () => {
 		'orders/[kind=orderkind]/[[id=uuid]]/+page.svelte',
 		'inventory/[view=stockview]/[[id=uuid]]/+page.svelte',
 		'dispatch/[view=dispatchview]/[[id=uuid]]/+page.svelte',
-		'permission-requests/[box=requestbox]/[[id=uuid]]/+page.svelte'
+		'approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]/+page.svelte'
 	];
 	it.each(pages)('%s takes its typed params prop', (file) => {
 		const source = readFileSync(

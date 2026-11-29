@@ -5,9 +5,9 @@
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { Product } from '#lib/features/inventory/schemas.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
-import { formatMoney } from '#lib/utils/format.ts';
+import { formatBps, formatMoney } from '#lib/utils/format.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
-import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
+import { bpsToPercent, percentToBps } from '#lib/utils/money.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import {
@@ -24,9 +24,11 @@ import {
 	type PackOrderForm,
 	type Payment,
 	type PaymentMethod,
+	type QuotationDiscount,
 	type QuotationDto,
 	type QuotationLineForm,
-	type QuotationState
+	type QuotationState,
+	type WriteOff
 } from './schemas';
 
 // ── Money ───────────────────────────────────────────────────────────
@@ -56,18 +58,42 @@ export function lineTotals(
 	return { subtotal_paise: subtotal, tax_paise: tax, grand_total_paise: subtotal + tax };
 }
 
-/** A line as the editor holds it (rupees) to the line Go takes (paise). */
-export function lineFormToItem(l: QuotationLineForm): LineItem {
+/**
+ * Go's sale rate of a line: the list rate less the discount, the discount rounded half up to the paisa (the
+ * quotation's `PriceLine`). The editor's preview only; the saved line carries Go's own figure.
+ */
+export function saleRatePaise(listRatePaise: number, discountBps: number): number {
+	return listRatePaise - Math.floor((listRatePaise * discountBps + 5_000) / 10_000);
+}
+
+/** The line Go takes: the product, how many, and the discount. Every price is the product master's. */
+export function lineFormToRequest(l: QuotationLineForm): {
+	product_id: string;
+	quantity: number;
+	discount_bps?: number;
+} {
+	const bps = percentToBps(l.discount_pct);
 	return {
 		product_id: l.product_id,
-		sku: l.sku,
-		description: l.description || undefined,
 		quantity: l.quantity,
-		unit_mrp_paise: l.unit_mrp_rupees === undefined ? undefined : rupeesToPaise(l.unit_mrp_rupees),
-		unit_sale_paise: rupeesToPaise(l.unit_sale_rupees),
+		...(bps > 0 ? { discount_bps: bps } : {})
+	};
+}
+
+/** A line being typed, priced the way Go will price it, for the live totals. */
+export function lineFormPreview(
+	l: QuotationLineForm
+): Pick<LineItem, 'quantity' | 'unit_sale_paise' | 'gst_rate_bps'> {
+	return {
+		quantity: l.quantity,
+		unit_sale_paise: saleRatePaise(l.list_rate_paise, percentToBps(l.discount_pct)),
 		gst_rate_bps: l.gst_rate_bps
 	};
 }
+
+/** The largest line discount of the lines being typed: what a quotation's discount is measured as. */
+export const maxDiscountBps = (lines: readonly QuotationLineForm[]): number =>
+	lines.reduce((most, l) => Math.max(most, percentToBps(l.discount_pct)), 0);
 
 /** The quote typeahead's options: a product by name, then its SKU, pack and default sale rate. */
 export function productOptions(
@@ -87,10 +113,71 @@ export function itemToLineForm(i: LineItem): QuotationLineForm {
 		sku: i.sku,
 		description: i.description,
 		quantity: i.quantity,
-		unit_sale_rupees: paiseToRupees(i.unit_sale_paise),
-		unit_mrp_rupees: i.unit_mrp_paise === undefined ? undefined : paiseToRupees(i.unit_mrp_paise),
+		discount_pct: bpsToPercent(i.discount_bps),
+		list_rate_paise: i.list_rate_paise ?? i.unit_sale_paise,
 		gst_rate_bps: i.gst_rate_bps
 	};
+}
+
+// ── The discount against the caller's limit ─────────────────────────
+
+/** What the quotation detail says about its discount, and whether the rep may ask for approval. */
+export interface DiscountTrayVm {
+	/** the StatusTray tone (`Alert variant="tray"`) */
+	tone: 'warning' | 'info' | 'neutral' | 'danger';
+	title: string;
+	body: string;
+	/** "Ask for approval" (above the limit, nothing pending or approved for this revision) */
+	mayAsk: boolean;
+	/** the request to open in the Approvals app, when there is one */
+	requestId?: string;
+}
+
+/**
+ * The tray of a draft whose discount is above the caller's own limit, or `null` when the discount is within it.
+ * Go ties an approval to one revision: a revised quote needs its own.
+ */
+export function discountTray(
+	q: Pick<QuotationDto, 'state'> & { discount?: QuotationDiscount }
+): DiscountTrayVm | null {
+	const d = q.discount;
+	if (!d || q.state !== 'draft' || d.bps <= d.limit_bps) return null;
+	const over = `${formatBps(d.bps)} is above your ${formatBps(d.limit_bps)} limit.`;
+	switch (d.approval?.state) {
+		case 'pending':
+			return {
+				tone: 'info',
+				title: 'Waiting for approval',
+				body: `${over} Someone above you has been asked; the order can be made once they approve.`,
+				mayAsk: false,
+				requestId: d.approval.request_id
+			};
+		case 'approved':
+			return {
+				tone: 'neutral',
+				title: 'Discount approved',
+				body: `${formatBps(d.bps)} was approved for this revision. You can make the order.`,
+				mayAsk: false,
+				requestId: d.approval.request_id
+			};
+		case 'rejected':
+			return {
+				tone: 'danger',
+				title: 'Discount not approved',
+				body: d.approval.decision_reason
+					? `${over} Reason given: ${d.approval.decision_reason}`
+					: over,
+				mayAsk: true,
+				requestId: d.approval.request_id
+			};
+		default:
+			return {
+				tone: 'warning',
+				title: 'Needs approval',
+				body: `${over} Ask someone above you to approve it before the order is made.`,
+				mayAsk: true
+			};
+	}
 }
 
 /** What has been received on an order: token and balance in, refunds out. */
@@ -108,10 +195,12 @@ export function paidTotal(payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount
 export function balanceDue(
 	order: Pick<OrderDto, 'grand_total_paise'>,
 	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>>,
-	creditNotes: ReadonlyArray<Pick<CreditNote, 'amount_paise'>>
+	creditNotes: ReadonlyArray<Pick<CreditNote, 'amount_paise'>>,
+	writeOffs: ReadonlyArray<Pick<WriteOff, 'amount_paise'>> = []
 ): number {
 	const credited = creditNotes.reduce((sum, n) => sum + n.amount_paise, 0);
-	return Math.max(0, order.grand_total_paise - paidTotal(payments) - credited);
+	const writtenOff = writeOffs.reduce((sum, w) => sum + w.amount_paise, 0);
+	return Math.max(0, order.grand_total_paise - paidTotal(payments) - credited - writtenOff);
 }
 
 const PAYMENT_KIND_LABEL: Record<Payment['kind'], string> = {

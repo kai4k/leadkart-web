@@ -45,7 +45,14 @@ import { fieldMessageText, isCopyKey } from '#lib/utils/field-error-copy.ts';
  * default ("Too small: expected string to have >=12 characters") must never be shown.
  */
 const long = (n: number) => 'x'.repeat(n);
-const line = { product_id: '', sku: '', quantity: 0, unit_sale_rupees: -1, gst_rate_bps: -1 };
+const line = {
+	product_id: '',
+	sku: '',
+	quantity: 0,
+	discount_pct: -1,
+	list_rate_paise: 0,
+	gst_rate_bps: -1
+};
 const cases: [string, z.ZodType, Record<string, unknown>[]][] = [
 	[
 		'createRole',

@@ -1,7 +1,7 @@
 /**
- * The Permission requests app: a request opens through a real link into its own box (`/permission-requests/{box}/{id}`),
- * each box asks Go for its own role, the empty boxes say what they are, and "Request permission" is offered only to a
- * caller who may submit.
+ * The Approvals app: a request opens through a real link into its own box and kind (`/approvals/{box}/{kind}/{id}`),
+ * each box asks Go for its own role (permissions) or box and kind (discounts, write-offs), the empty boxes say what
+ * they are, and "Request permission" is offered only to a caller who may submit.
  */
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -12,12 +12,43 @@ const h = vi.hoisted(() => ({
 	maySubmit: true,
 	open: undefined as unknown,
 	namesAsked: [] as string[][],
-	goto: undefined as unknown as Mock
+	goto: undefined as unknown as Mock,
+	orderAsked: [] as string[],
+	orderRequests: [] as unknown[]
 }));
 
 vi.mock('$app/state', async () => {
 	const { createReactiveUrlPage } = await import('../helpers/reactive-page.svelte.ts');
-	return { page: createReactiveUrlPage(new URL('http://localhost/permission-requests/mine')) };
+	return {
+		page: createReactiveUrlPage(new URL('http://localhost/approvals/mine/permissions'))
+	};
+});
+vi.mock('#lib/features/approvals/index.ts', async () => {
+	const vm = await import('#lib/features/approvals/view-models.ts');
+	const schemas = await import('#lib/features/approvals/schemas.ts');
+	return {
+		...schemas,
+		approvalRow: vm.approvalRow,
+		ApprovalDetail: (await import('../stubs/Empty.svelte')).default,
+		approvalsList: (getBox: () => string, getKind: () => string, enabled: () => boolean) => {
+			if (enabled()) h.orderAsked.push(`${getBox()}/${getKind()}`);
+			return {
+				get items() {
+					return h.orderRequests;
+				},
+				get state() {
+					return h.orderRequests.length === 0 ? 'empty' : 'ready';
+				},
+				query: { isPending: false, isError: false, error: null },
+				hasNextPage: false,
+				isFetchingNextPage: false,
+				sentinelRef: null,
+				rootRef: null,
+				error: null,
+				loadMore: vi.fn()
+			};
+		}
+	};
 });
 // the stub resolves a route id to itself; this one fills its params in, as the router does
 vi.mock('$app/paths', () => ({
@@ -94,8 +125,8 @@ vi.mock(
 	async () => ({ default: (await import('../stubs/Empty.svelte')).default })
 );
 
-import PermissionRequestsApp from '#lib/features/permission-requests/components/PermissionRequestsApp.svelte';
-import { fakePermissionRequest } from '../../support/fake/vitest.ts';
+import ApprovalsApp from '#lib/features/permission-requests/components/ApprovalsApp.svelte';
+import { fakeApproval, fakePermissionRequest } from '../../support/fake/vitest.ts';
 
 const REQUEST_ID = '00000000-0000-4000-8000-000000000001';
 const request = fakePermissionRequest({
@@ -115,6 +146,8 @@ beforeEach(() => {
 	h.maySubmit = true;
 	h.open = undefined;
 	h.namesAsked = [];
+	h.orderAsked = [];
+	h.orderRequests = [];
 	h.goto?.mockClear();
 	target = document.body.appendChild(document.createElement('div'));
 });
@@ -124,10 +157,61 @@ afterEach(() => {
 	target.remove();
 	document.body.innerHTML = '';
 });
-const open = (props: { box: 'mine' | 'queue'; id?: string }) => {
-	component = mount(PermissionRequestsApp, { target, props });
+const open = (props: {
+	box: 'mine' | 'queue';
+	kind?: 'permissions' | 'discounts' | 'write-offs';
+	id?: string;
+}) => {
+	component = mount(ApprovalsApp, { target, props: { kind: 'permissions', ...props } });
 	flushSync();
 };
+
+describe('discounts and write-offs (Orders)', () => {
+	const DISCOUNT_ID = '00000000-0000-4000-8000-000000000042';
+	it('each box asks Go for its box and kind, and a request opens in its own box and kind', () => {
+		h.orderRequests = [
+			fakeApproval({
+				id: DISCOUNT_ID,
+				kind: 'discount',
+				state: 'pending',
+				ref: 'QT-0935',
+				customer_name: 'Gupta Medical',
+				requester_name: 'Amit',
+				value: 800,
+				limit: 500
+			})
+		];
+		open({ box: 'queue', kind: 'discounts' });
+		expect(h.orderAsked.at(-1)).toBe('to_decide/discount');
+		const link = target.querySelector<HTMLAnchorElement>('[data-testid="approvals-list"] a')!;
+		expect(link.getAttribute('href')).toBe(`/approvals/queue/discounts/${DISCOUNT_ID}`);
+		expect(link.textContent).toContain('QT-0935 · Gupta Medical');
+		expect(link.textContent).toContain('Amit: 8% off, limit 5%');
+		unmount(component!);
+		open({ box: 'mine', kind: 'write-offs' });
+		expect(h.orderAsked.at(-1)).toBe('mine/write_off');
+	});
+
+	it('the permission boxes never read the Orders requests', () => {
+		open({ box: 'queue' });
+		expect(h.orderAsked).toEqual([]);
+	});
+
+	it('the section nav offers every kind to decide, then every kind of my own', () => {
+		open({ box: 'queue' });
+		const hrefs = [
+			...target.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Approval boxes"] a')
+		].map((a) => a.getAttribute('href'));
+		expect(hrefs).toEqual([
+			'/approvals/queue/permissions',
+			'/approvals/queue/discounts',
+			'/approvals/queue/write-offs',
+			'/approvals/mine/permissions',
+			'/approvals/mine/discounts',
+			'/approvals/mine/write-offs'
+		]);
+	});
+});
 
 describe('the list', () => {
 	it('a request opens through a link into its own box, and says what it is for', () => {
@@ -136,7 +220,7 @@ describe('the list', () => {
 		const link = target.querySelector<HTMLAnchorElement>(
 			'[data-testid="permission-requests-list"] a'
 		)!;
-		expect(link.getAttribute('href')).toBe(`/permission-requests/mine/${REQUEST_ID}`);
+		expect(link.getAttribute('href')).toBe(`/approvals/mine/permissions/${REQUEST_ID}`);
 		expect(link.textContent).toContain('crm.leads.reassign');
 		expect(link.textContent).toContain('30 days');
 		expect(link.textContent).toContain('Pending');
@@ -149,7 +233,7 @@ describe('the list', () => {
 			'[data-testid="permission-requests-list"] a'
 		)!;
 		expect(link.getAttribute('aria-current')).toBe('true');
-		expect(link.getAttribute('href')).toBe(`/permission-requests/queue/${REQUEST_ID}`);
+		expect(link.getAttribute('href')).toBe(`/approvals/queue/permissions/${REQUEST_ID}`);
 	});
 
 	it('each box asks Go for its own role', () => {
@@ -190,7 +274,7 @@ describe('a link to a request (RW2-M20)', () => {
 		h.open = request;
 		open({ box: 'mine', id: REQUEST_ID });
 		// in place, keeping the pane's history state (createPaneSelection)
-		expect(h.goto).toHaveBeenCalledWith(`/permission-requests/queue/${REQUEST_ID}`, {
+		expect(h.goto).toHaveBeenCalledWith(`/approvals/queue/permissions/${REQUEST_ID}`, {
 			replace: true,
 			state: {}
 		});

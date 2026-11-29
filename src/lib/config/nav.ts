@@ -228,15 +228,17 @@ export const NAV_ROUTES = {
 		access: anyOf(P.dispatchRead, P.dispatchManage)
 	},
 
-	// Go answers tenant_scope_not_supported on every /permission-requests route in tenant context.
-	// Submitting needs identity.meta.request_permission_elevation (gated on the button, ACTION.requestSubmit).
-	permissionRequests: {
-		href: '/permission-requests',
-		label: 'Permission requests',
+	// The Approvals app: permission requests (Identity) and quotation discounts and write-offs (Orders), one inbox.
+	// Go answers tenant_scope_not_supported on every permission-request and approvals route in tenant context.
+	// Submitting a permission request needs identity.meta.request_permission_elevation (ACTION.requestSubmit).
+	approvals: {
+		href: '/approvals',
+		label: 'Approvals',
 		section: 'account',
 		context: 'own',
-		// Go lets any signed-in member list and read requests, and an Administrator-tier member decide
-		// them without holding identity.roles.approve: the page is open to everyone, the buttons are not.
+		// Go lets any signed-in member list and read their own requests, and decides who may decide each one
+		// (the reporting chain, rank, the kind's permission, the limit): the page is open to everyone, the
+		// buttons are Go's answer.
 		access: AUTHENTICATED
 	},
 	account: {
@@ -391,8 +393,8 @@ export const APPS: readonly App[] = [
 		links: [
 			{
 				label: 'To approve',
-				href: NAV_ROUTES.permissionRequests.href,
-				access: anyOf(P.identityRolesApprove)
+				href: NAV_ROUTES.approvals.href,
+				access: anyOf(P.identityRolesApprove, P.ordersDiscountsApprove, P.ordersWriteOffsApprove)
 			}
 		],
 		create: [
@@ -427,7 +429,7 @@ export const APPS: readonly App[] = [
 		key: 'settings',
 		label: 'Settings',
 		context: 'own',
-		routes: ['tenantSettings', 'tenantRules', 'permissionRequests', 'account'],
+		routes: ['tenantSettings', 'tenantRules', 'approvals', 'account'],
 		phonePriority: 40
 	}
 ];

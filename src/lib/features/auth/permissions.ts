@@ -81,6 +81,11 @@ export const P = {
 	ordersInvoicesRead: 'orders.invoices.read',
 	ordersPaymentsRead: 'orders.payments.read',
 	ordersPaymentsRecord: 'orders.payments.record',
+	// Discount and write-off approvals (Go: orders.approval_requests). The decide routes check the kind's approve
+	// permission themselves; the web shows the boxes by it.
+	ordersDiscountsApprove: 'orders.discounts.approve',
+	ordersWriteOffsManage: 'orders.write_offs.manage',
+	ordersWriteOffsApprove: 'orders.write_offs.approve',
 
 	// Inventory.
 	inventoryCatalogRead: 'inventory.catalog.read',

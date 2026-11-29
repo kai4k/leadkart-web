@@ -14176,6 +14176,15 @@ export interface paths {
 		 *     the caller's quotation scope (ADR 0076 W3): a lead outside it answers 404 `lead_not_found`,
 		 *     the same as a lead that does not exist, and nothing is written. Answers 201 `{ quotation_id }`
 		 *     whatever the caller may read.
+		 *
+		 *     Price integrity (approvals): a line is `{product_id, quantity, discount_bps}` only. Go prices it
+		 *     from the product master: SKU, name, GST rate, MRP (the product's newest live batch) and list
+		 *     rate (`default_sale_rate_paise`, else the MRP); the sale rate is the list rate less the
+		 *     discount. A body carrying any other field (a price, an MRP, a GST rate, a SKU, a description)
+		 *     is 400 `invalid_body` naming the field, and nothing is written. The company's discount rules
+		 *     bind everyone: with `pricing.discount_enabled` off any discount is 422 `discount_disabled`; a
+		 *     line above `pricing.discount_max_bps` is 422 `discount_over_company_cap`. Unknown, inactive
+		 *     and unpriced products are 422 `product_not_found`, `product_inactive`, `product_unpriced`.
 		 */
 		post: {
 			parameters: {
@@ -14418,7 +14427,10 @@ export interface paths {
 		/**
 		 * Append a quotation revision
 		 * @description Every `items[].product_id` must be a UUID (any RFC 4122 spelling, stored in
-		 *     canonical form); a malformed one is 400 `invalid_body`.
+		 *     canonical form); a malformed one is 400 `invalid_body`. Lines are priced from the product
+		 *     master exactly as on create (a client price is 400 `invalid_body`). A revision supersedes
+		 *     the quotation's pending and approved discount requests in the same transaction: an approval
+		 *     is tied to one revision.
 		 */
 		post: {
 			parameters: {
@@ -14563,7 +14575,14 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** Approve a quotation (seeds the Order) */
+		/**
+		 * Approve a quotation (seeds the Order)
+		 * @description The conversion gate (approvals): when the current revision's discount is above the
+		 *     converting member's own limit (their rank tier's `approvals.discount_limit_bps.*`, bounded
+		 *     by the company cap) and the revision has no approved request, the answer is 409
+		 *     `discount_approval_required` and nothing is written. A manager converting a rep's quote
+		 *     within the manager's own limit is approval by acting, attributed to them.
+		 */
 		post: {
 			parameters: {
 				query?: never;
@@ -14665,7 +14684,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description Quotation already rejected */
+				/** @description `invalid_state_transition` (already rejected), `discount_approval_required` */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -14675,6 +14694,530 @@ export interface paths {
 					};
 				};
 				422: components['responses']['Unprocessable'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/quotations/{quotationId}/discount-approvals': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Ask for the current revision's discount to be approved
+		 * @description Raises a pending discount request on the quotation's current revision, for a discount
+		 *     above the caller's own limit. Any member above the requester in the reporting tree (or of
+		 *     the Administrator tier) who strictly outranks them, holds `orders.discounts.approve` and
+		 *     whose own limit covers the discount may decide it (`/orders/approvals`). 409 `within_limit`
+		 *     when the caller's own limit covers it (nothing to ask); 409 `approval_pending` when one is
+		 *     already pending; 409 `already_approved`; 409 `invalid_state_transition` on a closed quotation.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					quotationId: components['parameters']['QuotationId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['RequestDiscountApprovalRequest'];
+				};
+			};
+			responses: {
+				/** @description The request */
+				201: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['CreatedIdResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `within_limit`, `approval_pending`, `already_approved`, `invalid_state_transition` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `approval_invalid` (the reason must be 10 to 1000 characters) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/approvals': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * A box of discount and write-off approval requests, newest first (cursor-paginated)
+		 * @description `box=to_decide` (with `kind`, required): the pending requests the caller may decide right now
+		 *     under the decide rule (a member below them in the reporting tree, or anyone for the
+		 *     Administrator tier; strictly junior; within the caller's own limit; never their own; the
+		 *     kind's approving permission held: `orders.discounts.approve` / `orders.write_offs.approve`).
+		 *     A caller who may decide nothing of the kind gets an empty page. `box=mine`: the caller's own
+		 *     requests, any state (`kind` optional). Signed-in only; the caller's own company (no operator
+		 *     scope). 400 `invalid_box`, `invalid_kind`, `invalid_cursor`.
+		 */
+		get: {
+			parameters: {
+				query: {
+					box: 'to_decide' | 'mine';
+					kind?: 'discount' | 'write_off';
+					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+				};
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description A page */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListApprovalsResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/approvals/{approvalId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * One discount or write-off approval request
+		 * @description Visible to the requester and to a member above them holding the kind's approving permission; anyone else gets 404 `approval_not_found` (out of scope = not found).
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path: {
+					approvalId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The request */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ApprovalDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				404: components['responses']['NotFound'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/approvals/{approvalId}/approve': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Approve a discount or write-off request
+		 * @description The decide rule: 403 `self_decision`, `not_senior` (the caller does not strictly outrank the
+		 *     requester), `over_your_limit`, `permission_required` (`orders.discounts.approve` /
+		 *     `orders.write_offs.approve`), `impersonation_cannot_decide`; 404 `approval_not_found` for a
+		 *     request outside the caller's chain. Approving a write-off posts it in the same transaction,
+		 *     under the order lock, against the balance still outstanding (422 `exceeds_outstanding` when a
+		 *     payment came in meanwhile). Answers the request as `GET` returns it (ADR 0074), else 204.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path: {
+					approvalId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The decided request */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ApprovalDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				/** @description `self_decision`, `not_senior`, `over_your_limit`, `permission_required`, `impersonation_cannot_decide`, `tenant_scope_not_supported` */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				404: components['responses']['NotFound'];
+				/** @description `invalid_state_transition` (no longer pending) */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `exceeds_outstanding` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/approvals/{approvalId}/reject': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Reject a discount or write-off request (reason required)
+		 * @description The same decide rule as approve. A reason is required (422 `approval_invalid`).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path: {
+					approvalId: string;
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['RejectApprovalRequest'];
+				};
+			};
+			responses: {
+				/** @description The rejected request */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ApprovalDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				/** @description As approve */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				404: components['responses']['NotFound'];
+				/** @description `invalid_state_transition` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `approval_invalid` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/approvals/{approvalId}/withdraw': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Withdraw your own pending request
+		 * @description Only the requester (403 `not_requester`); only while pending (409 `invalid_state_transition`).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path: {
+					approvalId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The withdrawn request */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ApprovalDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				/** @description `not_requester` */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				404: components['responses']['NotFound'];
+				/** @description `invalid_state_transition` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				429: components['responses']['TooManyRequests'];
 				500: components['responses']['InternalServerError'];
 			};
@@ -14853,8 +15396,10 @@ export interface paths {
 		 *
 		 *     Every widget is described under `HomeSummary.widgets`. NOT answered (and never sent as `null`):
 		 *     `sales_target` and `target` (Go stores no sales goals), `route` (no geo data), `cheques_to_deposit`
-		 *     (no deposit state), the `discount_override` and `write_off` kinds of `approvals`, and
-		 *     `team_performance.target_paise`. "Overdue" means past the company's default credit terms
+		 *     (no deposit state), and `team_performance.target_paise`. `approvals` counts and lists the
+		 *     caller's permission requests and Orders' discount and write-off requests together (approvals
+		 *     design 2026-11-29): `count` the sum of the two queues, `count_capped` when either window is
+		 *     full, `items` the two oldest across both. "Overdue" means past the company's default credit terms
 		 *     (`credit.default_terms_days`): invoices carry no due date of their own. Money owed is read from
 		 *     a projection kept in the transaction of every invoice, payment and credit note, never a scan
 		 *     of the invoices.
@@ -16626,6 +17171,254 @@ export interface paths {
 				404: components['responses']['NotFound'];
 				409: components['responses']['TenantNotActive'];
 				/** @description `credit_note_exceeds_invoice` — the notes on the invoice, this one included, would pass its grand total; `credit_note_limit_reached` — the invoice already carries 50 credit notes (the most allowed); `reason_too_long` — over 1000 characters; `credit_note_invalid` — a field is invalid; `reason_invalid_characters` — the reason holds the NUL character (U+0000) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/orders/{orderId}/write-offs': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List an order's write-offs, oldest first
+		 * @description The write-off vouchers (WO-0001) posted against the order's invoice. Follows the order's lead scope (404 `order_not_found` outside it). Gate `orders.invoices.read`.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					orderId: components['parameters']['OrderId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description Write-offs, oldest first */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListWriteOffsResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				404: components['responses']['NotFound'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		/**
+		 * Write off part or all of an order's unpaid balance
+		 * @description A write-off is a non-GST settlement voucher (Tally's "Bad debts" / "Kasar" journal), never a
+		 *     tax credit note: GSTR-1 does not change. The amount is checked against the invoice's
+		 *     outstanding balance (billed − net payments − credit notes − write-offs) under the order lock:
+		 *     422 `exceeds_outstanding` above it; 409 `no_invoice` before the invoice. Within the caller's
+		 *     own limit (their rank tier's `approvals.write_off_limit_paise.*`; the Administrator tier has
+		 *     none) it posts at once (`status: posted`, `id` the write-off); above it a request goes to
+		 *     someone whose limit covers it (`status: pending_approval`, `id` the request), and posts in
+		 *     the approver's transaction. 409 `approval_pending` when the invoice already has one pending.
+		 *     Gate `orders.write_offs.manage`; the order's lead scope first (404 `order_not_found`).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					orderId: components['parameters']['OrderId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['PostWriteOffRequest'];
+				};
+			};
+			responses: {
+				/** @description Posted, or sent for approval */
+				201: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['PostWriteOffResponse'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `no_invoice`, `approval_pending` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `exceeds_outstanding`, `write_off_invalid`, `approval_invalid` (a request's reason is 10 to 1000 characters) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -19147,6 +19940,22 @@ export interface components {
 				/** @description The classes a product may carry. Read-only here: it changes through /company/drug-schedule-classes (`managed_elsewhere` on the settings PATCH). */
 				classes: components['schemas']['CompanyScheduleClassDto'][];
 			};
+			/** @description The limits a member may give or post without asking someone above them, per rank tier (approvals design 2026-11-29). Each tier is at least the one below it (`tier_order`); a discount tier above `pricing.discount_max_bps` reads as the cap. The Administrator tier and the owner have the cap for a discount and no write-off limit. PATCH keys are `approvals.discount_limit_bps.<tier>` and `approvals.write_off_limit_paise.<tier>`. */
+			approvals: {
+				discount_limit_bps: components['schemas']['CompanyApprovalTierLimits'];
+				write_off_limit_paise: components['schemas']['CompanyApprovalTierLimits'];
+			};
+		};
+		/** @description One limit per rank tier below the Administrator tier (bps for a discount, paise for a write-off). */
+		CompanyApprovalTierLimits: {
+			/** Format: int64 */
+			default: number;
+			/** Format: int64 */
+			team_lead: number;
+			/** Format: int64 */
+			manager: number;
+			/** Format: int64 */
+			senior_manager: number;
 		};
 		/** @description One patchable setting and how to render its control. */
 		CompanySettingOption: {
@@ -19653,6 +20462,10 @@ export interface components {
 			/** Format: uuid */
 			reports_to?: string;
 			role_ids: string[];
+			/** @description RW3-1: the company's display name. Present on `GET /platform/persons/{personId}/memberships` only; omitted when the company is unknown. */
+			tenant_display_name?: string;
+			/** @description RW3-1: the company's slug (the operator-scope entry posts it). Same route and rule as `tenant_display_name`. */
+			tenant_slug?: string;
 			permission_overrides?: components['schemas']['UserPermissionOverridesDto'];
 			/** @description Opaque token for the live overrides in `permission_overrides`; present exactly when that field is. Send it back as `overrides_version` in `PATCH .../permission-overrides`. Do not parse or build it. */
 			overrides_version?: string;
@@ -19794,6 +20607,8 @@ export interface components {
 			operator_name?: string;
 			/** Format: uuid */
 			tenant_id: string;
+			/** @description RW3-1: the company's display name, named once for the whole page. Omitted when the company is unknown. */
+			tenant_display_name?: string;
 			method: string;
 			/** @description The matched pattern, e.g. `GET /api/v1/users/{userId}`; never the raw path */
 			route: string;
@@ -21156,6 +21971,7 @@ export interface components {
 		MarkFailedRequest: {
 			reason: string;
 		};
+		/** @description A line as Go priced it from the product master (approvals, price integrity). `list_rate_paise` is the rate the discount is measured against (the product's sale rate, else its MRP); `unit_sale_paise` is the list rate less `discount_bps`, rounded half up to the paisa. */
 		OrderLineItemDto: {
 			/** Format: uuid */
 			product_id: string;
@@ -21166,22 +21982,152 @@ export interface components {
 			/** Format: int64 */
 			unit_mrp_paise?: number;
 			/** Format: int64 */
+			list_rate_paise?: number;
+			/** Format: int32 */
+			discount_bps: number;
+			/** Format: int64 */
 			unit_sale_paise: number;
 			/** Format: int32 */
 			gst_rate_bps: number;
 		};
+		/** @description One line a caller asks for. Every price comes from the product master; a line that carries any other field (a price, an MRP, a GST rate, a SKU, a description) is refused 400 `invalid_body`, never trusted. */
+		QuotationLineRequest: {
+			/** Format: uuid */
+			product_id: string;
+			/** Format: int32 */
+			quantity: number;
+			/**
+			 * Format: int32
+			 * @description The discount off the list rate, in basis points (500 = 5%). Bounded by the company's `pricing.discount_enabled` and `pricing.discount_max_bps`; above the caller's own limit the quotation needs an approval before it converts.
+			 */
+			discount_bps?: number;
+		};
 		CreateQuotationRequest: {
 			/** Format: uuid */
 			customer_lead_id: string;
-			items: components['schemas']['OrderLineItemDto'][];
+			items: components['schemas']['QuotationLineRequest'][];
 			note?: string;
+		};
+		/** @description The current revision's discount (its largest line discount) against the CALLER's own limit (their rank tier's `approvals.discount_limit_bps.*`, bounded by the company cap), and the newest approval request on that revision. */
+		QuotationDiscount: {
+			/** Format: int32 */
+			bps: number;
+			/** Format: int32 */
+			limit_bps: number;
+			approval?: {
+				/** Format: uuid */
+				request_id: string;
+				/** @enum {string} */
+				state: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'superseded';
+				decision_reason?: string;
+			};
+		};
+		RequestDiscountApprovalRequest: {
+			reason: string;
+		};
+		CreatedIdResponse: {
+			/** Format: uuid */
+			id: string;
+		};
+		PostWriteOffRequest: {
+			/** Format: int64 */
+			amount_paise: number;
+			/** @description At least 10 characters when the write-off goes for approval. */
+			reason: string;
+		};
+		PostWriteOffResponse: {
+			/**
+			 * Format: uuid
+			 * @description The write-off when posted, the approval request when pending.
+			 */
+			id: string;
+			/** @enum {string} */
+			status: 'posted' | 'pending_approval';
+		};
+		WriteOffDto: {
+			/** Format: uuid */
+			id: string;
+			/** Format: uuid */
+			order_id: string;
+			/** Format: uuid */
+			invoice_id: string;
+			/** @example WO-0001 */
+			number_display: string;
+			/** Format: int64 */
+			amount_paise: number;
+			reason: string;
+			/**
+			 * Format: uuid
+			 * @description Absent when it was within the poster's own limit.
+			 */
+			approval_request_id?: string;
+			/** Format: date-time */
+			issued_at: string;
+		};
+		ListWriteOffsResponse: {
+			write_offs: components['schemas']['WriteOffDto'][];
+		};
+		/** @description A discount or write-off approval request, with the caller's say on it. `value` and `limit` (the requester's own limit when they asked) are basis points for a discount and paise for a write-off. */
+		ApprovalDto: {
+			/** Format: uuid */
+			id: string;
+			/** @enum {string} */
+			kind: 'discount' | 'write_off';
+			/** @enum {string} */
+			state: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'superseded';
+			/**
+			 * @description The quotation (discount) or order (write-off) number.
+			 * @example QT-0935
+			 */
+			ref: string;
+			/** Format: uuid */
+			quotation_id?: string;
+			/** Format: int64 */
+			revision_number?: number;
+			/** Format: uuid */
+			order_id?: string;
+			/** Format: uuid */
+			invoice_id?: string;
+			/** Format: uuid */
+			customer_lead_id: string;
+			customer_name: string;
+			/** Format: int64 */
+			value: number;
+			/** Format: int64 */
+			limit: number;
+			/** Format: uuid */
+			requester_membership_id: string;
+			requester_name: string;
+			reason: string;
+			/** Format: uuid */
+			decided_by_membership_id?: string;
+			decided_by_name?: string;
+			/** Format: date-time */
+			decided_at?: string;
+			decision_reason?: string;
+			/** Format: uuid */
+			write_off_id?: string;
+			/** Format: date-time */
+			created_at: string;
+			/** @description The caller may approve or reject it now (the decide rule). */
+			can_decide: boolean;
+			/** @description The caller is the requester and it is pending. */
+			can_withdraw: boolean;
+		};
+		ListApprovalsResponse: {
+			items: components['schemas']['ApprovalDto'][];
+			has_more: boolean;
+			next_cursor?: string;
+		};
+		RejectApprovalRequest: {
+			reason: string;
 		};
 		CreateQuotationResponse: {
 			/** Format: uuid */
 			quotation_id: string;
 		};
 		ReviseQuotationRequest: {
-			items: components['schemas']['OrderLineItemDto'][];
+			items: components['schemas']['QuotationLineRequest'][];
 			note?: string;
 		};
 		RejectQuotationRequest: {
@@ -21235,6 +22181,8 @@ export interface components {
 			rejection_reason?: string;
 			/** Format: date-time */
 			created_at: string;
+			/** @description On the single read and every write answer; absent from the list. */
+			discount?: components['schemas']['QuotationDiscount'];
 		};
 		/** @description The Home summary (web contract A-1). A widget the caller may not see is absent from `widgets`. */
 		HomeSummary: {
@@ -21392,11 +22340,34 @@ export interface components {
 					/** Format: date-time */
 					oldest_at?: string;
 					items: {
-						/** Format: uuid */
+						/**
+						 * Format: uuid
+						 * @description A permission request, or an Orders approval request (`/orders/approvals/{id}`).
+						 */
 						id: string;
 						/** @enum {string} */
-						kind: 'permission';
+						kind: 'permission' | 'discount_override' | 'write_off';
 						requester_name: string;
+						/**
+						 * @description discount_override: the quotation number; write_off: the order number.
+						 * @example QT-0935
+						 */
+						ref?: string;
+						/**
+						 * @description discount_override: the discount asked, in percent.
+						 * @example 8
+						 */
+						detail_pct?: number;
+						/**
+						 * @description discount_override: the requester's own limit, in percent.
+						 * @example 5
+						 */
+						limit_pct?: number;
+						/**
+						 * Format: int64
+						 * @description write_off: the amount asked.
+						 */
+						amount_paise?: number;
 					}[];
 				};
 				/** @description Owner, `inventory.catalog.read` and `orders.orders.read_all`. This month's best sellers, at most five, best first; `value_paise` is what was sold, measured as the value of the lines before tax (quantity times sale price), the same measure as `team_performance.sold_paise`; `of_paise` is null. */

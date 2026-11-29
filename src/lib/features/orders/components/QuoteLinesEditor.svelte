@@ -1,24 +1,31 @@
 <script lang="ts">
 	/**
-	 * The lines of a quote: add a product (typeahead over the catalogue), set quantity and price per unit in rupees,
-	 * remove a line. The price starts at the product's default sale rate. The totals under it are a preview; Go's
-	 * figures on the saved quote are the truth.
+	 * The lines of a quote: add a product (typeahead over the catalogue), set the quantity and the discount off the
+	 * product's list rate, remove a line. Every price is Go's product master's (approvals, price integrity): the editor
+	 * shows the list rate and previews the sale rate, and sends only the product, the quantity and the discount. The
+	 * totals under it are a preview; Go's figures on the saved quote are the truth. When the caller's own discount
+	 * limit is known (a revision carries it), a line above it says so: the quote then needs an approval to convert.
 	 */
 	import { Combobox, NumberInput } from '#lib/components/form/index.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { Icon, X } from '#lib/icons/index.ts';
-	import { formatMoney } from '#lib/utils/format.ts';
-	import { paiseToRupees } from '#lib/utils/money.ts';
+	import { formatBps, formatMoney } from '#lib/utils/format.ts';
+	import { percentToBps } from '#lib/utils/money.ts';
 	import { createProductPicker } from '../product-picker.svelte';
 	import type { ProductHit } from '../queries';
 	import type { QuotationLineForm } from '../schemas';
-	import { lineFormToItem, lineTotals } from '../view-models';
+	import { lineFormPreview, lineTotals, saleRatePaise } from '../view-models';
 
-	type Props = { lines: QuotationLineForm[]; error?: string | null };
-	let { lines = $bindable(), error }: Props = $props();
+	type Props = {
+		lines: QuotationLineForm[];
+		error?: string | null;
+		/** the caller's own discount limit in basis points, when known */
+		limitBps?: number;
+	};
+	let { lines = $bindable(), error, limitBps }: Props = $props();
 
 	const picker = createProductPicker();
-	const totals = $derived(lineTotals(lines.map(lineFormToItem)));
+	const totals = $derived(lineTotals(lines.map(lineFormPreview)));
 
 	function add(productId: string) {
 		const p: ProductHit | undefined = picker.hits.find((h) => h.id === productId);
@@ -30,13 +37,16 @@
 				sku: p.sku,
 				description: p.name,
 				quantity: 1,
-				unit_sale_rupees: paiseToRupees(p.default_sale_rate_paise),
-				unit_mrp_rupees: undefined,
+				discount_pct: 0,
+				list_rate_paise: p.default_sale_rate_paise,
 				gst_rate_bps: p.gst_rate_bps
 			}
 		];
 		picker.setQuery('');
 	}
+
+	const overLimit = (l: QuotationLineForm) =>
+		limitBps !== undefined && percentToBps(l.discount_pct) > limitBps;
 </script>
 
 <div class="stack" data-testid="quote-lines">
@@ -61,7 +71,16 @@
 		>
 			<div class="min-w-0">
 				<p class="truncate text-sm font-medium">{line.description ?? line.sku}</p>
-				<p class="text-muted-foreground text-meta">{line.sku}</p>
+				<p class="text-muted-foreground text-meta">
+					{line.sku} · list {line.list_rate_paise > 0
+						? formatMoney(line.list_rate_paise)
+						: 'priced when saved'}
+					{#if line.list_rate_paise > 0 && line.discount_pct > 0}
+						· sells at {formatMoney(
+							saleRatePaise(line.list_rate_paise, percentToBps(line.discount_pct))
+						)}
+					{/if}
+				</p>
 			</div>
 			<Button
 				variant="ghost"
@@ -79,11 +98,14 @@
 					bind:value={() => line.quantity, (v) => (lines[i].quantity = v ?? 1)}
 				/>
 				<NumberInput
-					label="Price per unit"
-					prefix="₹"
+					label="Discount"
+					suffix="%"
 					min={0}
+					max={99.99}
 					precision={2}
-					bind:value={() => line.unit_sale_rupees, (v) => (lines[i].unit_sale_rupees = v ?? 0)}
+					hint={limitBps !== undefined ? `Your limit is ${formatBps(limitBps)}` : undefined}
+					error={overLimit(line) ? 'Above your limit: the order needs an approval' : undefined}
+					bind:value={() => line.discount_pct, (v) => (lines[i].discount_pct = v ?? 0)}
 				/>
 			</div>
 		</div>

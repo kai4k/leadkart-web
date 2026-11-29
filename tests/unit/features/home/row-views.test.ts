@@ -12,6 +12,7 @@ import { relativeTime } from '#lib/utils/format.ts';
 import { rowWidgetOf, shownFooter } from '#lib/features/home/row-widgets.ts';
 import {
 	activityRow,
+	approvalRow,
 	flagChip,
 	invoiceToRaiseRow,
 	myReminderRow,
@@ -23,6 +24,53 @@ import {
 } from '#lib/features/home/row-views.ts';
 
 const t = () => translator(get(_));
+
+// approvals design 2026-11-29: the reserved kinds go live, each opening its own queue
+describe('approvalRow', () => {
+	it('words a permission request, a discount override and a write-off, each leading to its queue', () => {
+		expect(
+			approvalRow({ id: 'p1', kind: 'permission', requester_name: 'Ravi' }, t())
+		).toMatchObject({
+			to: 'approvals',
+			path: 'p1',
+			title: 'Ravi: permission request',
+			sub: 'Waiting for you'
+		});
+		expect(
+			approvalRow(
+				{
+					id: 'd1',
+					kind: 'discount_override',
+					requester_name: 'Amit',
+					ref: 'QT-0935',
+					detail_pct: 8,
+					limit_pct: 5
+				},
+				t()
+			)
+		).toMatchObject({
+			to: 'discountApprovals',
+			title: 'Amit: discount override',
+			sub: '8% asked, limit 5% · QT-0935'
+		});
+		expect(
+			approvalRow(
+				{
+					id: 'w1',
+					kind: 'write_off',
+					requester_name: 'Neha',
+					ref: 'SO-1042',
+					amount_paise: 45_000
+				},
+				t()
+			)
+		).toMatchObject({
+			to: 'writeOffApprovals',
+			title: 'Neha: write-off',
+			sub: expect.stringContaining('SO-1042')
+		});
+	});
+});
 
 describe('todayRow', () => {
 	/** The Today row of `kind` on the Home Go sends it to. */

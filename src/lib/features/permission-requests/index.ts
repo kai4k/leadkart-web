@@ -5,4 +5,5 @@
 export * from './api';
 export * from './schemas';
 export * from './view-models';
-export { default as PermissionRequestsApp } from './components/PermissionRequestsApp.svelte';
+/** The Approvals app (`/approvals/{box}/{kind}/{id?}`): permission requests, discounts and write-offs. */
+export { default as ApprovalsApp } from './components/ApprovalsApp.svelte';

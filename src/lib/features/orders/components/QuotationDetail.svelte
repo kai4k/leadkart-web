@@ -11,14 +11,17 @@
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
+	import { isApiError } from '#lib/api/errors.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
 	import { approveQuotationMutation, quotationQuery, rejectQuotationMutation } from '../queries';
 	import {
+		discountTray,
 		isOpenQuotation,
 		QUOTATION_STATE_LABEL,
 		quotationStateVariant,
 		recordTitle
 	} from '../view-models';
+	import DiscountApprovalSheet from './DiscountApprovalSheet.svelte';
 	import LineItemsTable from './LineItemsTable.svelte';
 	import QuotationFormSheet from './QuotationFormSheet.svelte';
 
@@ -31,6 +34,7 @@
 
 	let revising = $state(false);
 	let rejecting = $state(false);
+	let asking = $state(false);
 
 	async function onApprove() {
 		const made = await approve.mutateAsync({ id }).catch(() => null);
@@ -71,6 +75,35 @@
 			{#if q.state === 'rejected'}
 				<Alert variant="warning" title="Rejected">{q.rejection_reason}</Alert>
 			{/if}
+			{@const tray = discountTray(q)}
+			{#if tray}
+				<Alert variant="tray" tone={tray.tone} title={tray.title} data-testid="discount-tray">
+					<p>{tray.body}</p>
+					{#if (tray.mayAsk && canManage) || tray.requestId}
+						<p class="mt-2 flex flex-wrap gap-2">
+							{#if tray.mayAsk && canManage}
+								<Button size="sm" variant="secondary" onclick={() => (asking = true)}
+									>Ask for approval</Button
+								>
+							{/if}
+							{#if tray.requestId}
+								<Button
+									size="sm"
+									variant="ghost"
+									href={resolve(
+										'/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]',
+										{
+											box: 'mine',
+											kind: 'discounts',
+											id: tray.requestId
+										}
+									)}>Open the request</Button
+								>
+							{/if}
+						</p>
+					{/if}
+				</Alert>
+			{/if}
 			<!-- the revision and the day are the header's; the facts add what it does not say -->
 			<DescriptionList
 				items={[
@@ -102,11 +135,21 @@
 		{/snippet}
 		{#snippet approveFailed()}
 			<p class="text-destructive mt-2 text-sm" role="alert">
-				The quotation could not be approved. It may have changed: reload and try again.
+				{isApiError(approve.error) && approve.error.code === 'discount_approval_required'
+					? 'The discount is above your limit. Ask for approval, then make the order.'
+					: 'The quotation could not be approved. It may have changed: reload and try again.'}
 			</p>
 		{/snippet}
 
 		<QuotationFormSheet quotation={q} bind:open={revising} onOpenChange={(o) => (revising = o)} />
+		{#if q.discount}
+			<DiscountApprovalSheet
+				quotationId={q.id}
+				discount={q.discount}
+				bind:open={asking}
+				onOpenChange={(o) => (asking = o)}
+			/>
+		{/if}
 		<ReasonConfirmDialog
 			bind:open={rejecting}
 			onOpenChange={(o) => (rejecting = o)}

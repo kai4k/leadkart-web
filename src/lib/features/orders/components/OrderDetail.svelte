@@ -23,7 +23,8 @@
 		generateInvoiceMutation,
 		invoiceQuery,
 		orderQuery,
-		paymentsQuery
+		paymentsQuery,
+		writeOffsQuery
 	} from '../queries';
 	import type { OrderDto } from '../schemas';
 	import {
@@ -41,6 +42,7 @@
 	} from '../view-models';
 	import CreditNoteDialog from './CreditNoteDialog.svelte';
 	import LineItemsTable from './LineItemsTable.svelte';
+	import OrderWriteOffs from './OrderWriteOffs.svelte';
 	import PackDialog from './PackDialog.svelte';
 	import PaymentDialog from './PaymentDialog.svelte';
 
@@ -69,12 +71,18 @@
 	);
 	// What is due is known only from what was received and, once invoiced, every credit note (Go's receivables):
 	// while either is loading, failed or unreadable to this caller, the screen says nothing and pre-fills nothing.
+	const writeOffs = writeOffsQuery(
+		() => id,
+		() => invoiced && canSeeInvoice
+	);
 	const credited = $derived(invoiced ? (canSeeInvoice ? creditNotes.data : undefined) : []);
+	const written = $derived(invoiced ? (canSeeInvoice ? writeOffs.data : undefined) : []);
 	const due = $derived(
-		detail.data && payments.data && credited
-			? balanceDue(detail.data, payments.data, credited)
+		detail.data && payments.data && credited && written
+			? balanceDue(detail.data, payments.data, credited, written)
 			: undefined
 	);
+	const canWriteOff = $derived(session.canAny(P.ordersWriteOffsManage));
 
 	const confirm = confirmOrderMutation();
 	const complete = completeOrderMutation();
@@ -263,6 +271,12 @@
 							{/each}
 						{/snippet}
 					</QueryState>
+					<OrderWriteOffs
+						orderId={order.id}
+						query={writeOffs}
+						{due}
+						canWriteOff={canWriteOff && more.creditNote}
+					/>
 				</section>
 			{/if}
 
