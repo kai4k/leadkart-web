@@ -24,6 +24,7 @@ import {
 	type LogReminderRequest,
 	ReceivableDetailDto as GoReceivableDetail,
 	ReceivableDto as GoReceivable,
+	type SetDepositSlipChequesRequest,
 	type RecordChequeRequest,
 	type ReturnChequeRequest,
 	type SetCustomerAccountRequest
@@ -53,6 +54,7 @@ export type CustomerAccountDto = z.output<typeof customerAccountSchema>;
 /** A bank deposit slip, with its cheques on the one read. */
 export const depositSlipSchema = GoDepositSlip;
 export type DepositSlipDto = z.output<typeof depositSlipSchema>;
+export type DepositSlipChequeDto = NonNullable<DepositSlipDto['cheques']>[number];
 export const listDepositSlipsResponseSchema = GoListDepositSlipsResponse;
 
 /** The orders a customer's token cheque can pay (`quotation_approved`): Go's order list, read as-is. */
@@ -63,6 +65,7 @@ export type OrderOfCustomer = z.output<typeof listOrdersResponseSchema>['items']
 export type SetCustomerAccountBody = z.input<typeof SetCustomerAccountRequest>;
 export type CreateDepositSlipBody = z.input<typeof CreateDepositSlipRequest>;
 export type SlipDayBody = z.input<typeof DepositSlipDayRequest>;
+export type SetSlipChequesBody = z.input<typeof SetDepositSlipChequesRequest>;
 export type ChangeDueDateBody = z.input<typeof ChangeDueDateRequest>;
 export type LogReminderBody = z.input<typeof LogReminderRequest>;
 export type RecordChequeBody = z.input<typeof RecordChequeRequest>;
@@ -91,6 +94,7 @@ export type PaymentView =
 	| 'in-clearing'
 	| 'bounced'
 	| 'cleared'
+	| 'returned'
 	| 'slips';
 
 /** What the Due list filters by (Go: oldest due date first). */
@@ -130,8 +134,8 @@ export const reminderFormSchema = z.object({
 
 const rupees = z.number().positive('form.required').max(10_000_000);
 
-/** A cheque paid against one invoice: who drew it, on which bank, its number and date, and how much. */
-export const chequeFormSchema = z.object({
+/** A cheque: who drew it, on which bank, its number and date, and how much. */
+const chequeFormSchema = z.object({
 	number: z.string().regex(/^\d{6}$/, 'form.errors.chequeNumber'),
 	drawee_bank: z.string().trim().min(1, 'form.required').max(100),
 	drawee_ifsc: z
@@ -141,10 +145,12 @@ export const chequeFormSchema = z.object({
 	drawer_name: z.string().trim().min(1, 'form.required').max(150),
 	amount_rupees: rupees,
 	cheque_date: z.string().min(1, 'form.required'),
+	/** The day it was collected, when that was not today (Go reads a blank as today). */
+	received_on: z.string().optional(),
 	notes: z.string().max(500).optional()
 });
 
-/** A cheque logged on its own: the customer is picked, and the amount is allocated to what they owe. */
+/** A cheque logged: the customer is picked, and the amount is allocated to what they owe. */
 export const recordChequeFormSchema = chequeFormSchema.extend({
 	customer_lead_id: z.string().uuid('form.required')
 });
@@ -166,7 +172,17 @@ export const customerAccountFormSchema = z.object({
 	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(300)
 });
 
-export const slipFormSchema = z.object({ bank_account_id: z.string().uuid('form.required') });
+/** A slip is never made empty: Go refuses to deposit one, and its number would be used up. */
+const slipCheques = z.array(z.string()).min(1, 'form.errors.pickCheque');
+export const slipFormSchema = z.object({
+	bank_account_id: z.string().uuid('form.required'),
+	cheque_ids: slipCheques
+});
+/** Changing a draft's cheques: the account stays. */
+export const slipChequesFormSchema = z.object({ cheque_ids: slipCheques });
+
+/** Clearing a slip: the cheques the bank did not pay stay in clearing. */
+export const slipClearFormSchema = z.object({ except_cheque_ids: z.array(z.string()) });
 
 export const returnFormSchema = z.object({
 	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(300)

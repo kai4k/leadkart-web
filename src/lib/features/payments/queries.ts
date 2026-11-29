@@ -23,6 +23,7 @@ import type {
 	RecordChequeBody,
 	ReturnChequeBody,
 	SetCustomerAccountBody,
+	SetSlipChequesBody,
 	SlipDayBody
 } from './schemas';
 
@@ -92,6 +93,13 @@ export function customerAccountQuery(getLeadId: () => string, enabled: () => boo
 	}));
 }
 
+/**
+ * What the Record cheque sheet allocates against is read once while the sheet is open: a refetch under the person's
+ * hands (a focus, a stale timer) would move the numbers they are typing into. A write invalidates these keys, so the
+ * next opening reads afresh.
+ */
+const whileOpen = { staleTime: Infinity, refetchOnWindowFocus: false } as const;
+
 /** What one customer owes, oldest due date first: the invoices a new cheque can be allocated to. */
 export function customerDuesQuery(getLeadId: () => string) {
 	return createQuery(() => ({
@@ -99,7 +107,7 @@ export function customerDuesQuery(getLeadId: () => string) {
 		queryFn: async ({ signal }) =>
 			(await api.listReceivables({ customer_lead_id: getLeadId(), page_size: 50 }, signal)).items,
 		enabled: Boolean(getLeadId()),
-		staleTime: 15_000
+		...whileOpen
 	}));
 }
 
@@ -109,16 +117,35 @@ export function tokenOrdersQuery(getLeadId: () => string) {
 		queryKey: paymentsKeys.tokenOrders(getLeadId()),
 		queryFn: ({ signal }) => api.listTokenOrders(getLeadId(), signal),
 		enabled: Boolean(getLeadId()),
-		staleTime: 15_000
+		...whileOpen
 	}));
 }
+
+/** A customer's cheques, every state: what is already promised to a token order is not asked of a new cheque. */
+export function customerChequesQuery(getLeadId: () => string) {
+	return createQuery(() => ({
+		queryKey: [...paymentsKeys.chequeLists(), 'of-customer', getLeadId()] as const,
+		queryFn: async ({ signal }) =>
+			(await api.listCheques({ customer_lead_id: getLeadId(), page_size: 100 }, signal)).items,
+		enabled: Boolean(getLeadId()),
+		...whileOpen
+	}));
+}
+
+/** What the slip picker offers: in hand and due. Stale ones (past their three months) cannot go to a bank. */
+export const SLIP_PICKER_PAGE = 50;
 
 /** The cheques in hand that are due and can go on a slip (Go's `to_deposit` view; a page of fifty is a day's slip). */
 export function chequesToDepositQuery(enabled: () => boolean) {
 	return createQuery(() => ({
 		queryKey: [...paymentsKeys.chequeLists(), 'for-slip'] as const,
-		queryFn: async ({ signal }) =>
-			(await api.listCheques({ view: 'to_deposit', page_size: 50 }, signal)).items,
+		queryFn: async ({ signal }) => {
+			const page = await api.listCheques(
+				{ view: 'to_deposit', page_size: SLIP_PICKER_PAGE },
+				signal
+			);
+			return { items: page.items.filter((c) => c.days_to_stale >= 0), more: page.has_more };
+		},
 		enabled: enabled()
 	}));
 }
@@ -142,6 +169,17 @@ export function depositSlipQuery(getId: () => string) {
 }
 
 // ── Writes ──────────────────────────────────────────────────────────
+
+/**
+ * What a clearance, a bounce or a hand-back changes: what the customer owes (receivables), what the orders have
+ * received, and the credit account's exposure that the tray and the confirm gate read.
+ */
+const MONEY_KEYS = [
+	paymentsKeys.receivableLists(),
+	[...root, 'receivable'],
+	queryRoots.orders,
+	[...root, 'account']
+] as const;
 
 /**
  * A customer's account change answers the account (or 204: re-read). The confirm gate reads it, so nothing else is
@@ -169,7 +207,9 @@ function slipWrite<V extends { id: string }>(
 		invalidate: () => [
 			paymentsKeys.slipLists(),
 			paymentsKeys.chequeLists(),
-			...(money ? [paymentsKeys.receivableLists(), [...root, 'receivable'], queryRoots.orders] : [])
+			// the slip's cheques moved (deposited, cleared, taken off): their own pages show it too
+			[...root, 'cheque'],
+			...(money ? [...MONEY_KEYS] : [])
 		],
 		successToast,
 		inlineErrors: true
@@ -183,6 +223,12 @@ export const createDepositSlipMutation = () =>
 		successToast: 'Deposit slip made',
 		inlineErrors: true
 	});
+/** A draft's cheques are replaced: the slip answers, and the cheque lists show who is on a slip. */
+export const setSlipChequesMutation = () =>
+	slipWrite(
+		(v: { id: string; req: SetSlipChequesBody }) => api.setSlipCheques(v.id, v.req),
+		'Slip changed'
+	);
 export const depositSlipMutation = () =>
 	slipWrite((v: { id: string }) => api.depositSlip(v.id), 'Slip deposited');
 export const clearSlipMutation = () =>
@@ -235,7 +281,7 @@ function chequeWrite<V extends { id: string }>(
 		invalidate: () => [
 			paymentsKeys.chequeLists(),
 			// a clearance or a bounce changes what the customer owes and what the orders have received
-			...(money ? [paymentsKeys.receivableLists(), [...root, 'receivable'], queryRoots.orders] : [])
+			...(money ? [...MONEY_KEYS] : [])
 		],
 		successToast,
 		inlineErrors

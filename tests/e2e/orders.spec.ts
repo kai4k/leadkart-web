@@ -441,7 +441,7 @@ test.describe('Orders: the money writes', () => {
 		await open(page, `/orders/orders/${U(1)}`);
 		await page.getByRole('button', { name: 'Record token payment' }).click();
 		await page.getByLabel('Amount').fill('500');
-		await page.getByLabel('Reference (UTR, cheque number)').fill('UTR-1');
+		await page.getByLabel('Reference (UTR or transaction number)').fill('UTR-1');
 		await page.getByRole('button', { name: 'Record payment' }).click();
 		await expect(page.getByText('Token payment recorded')).toBeVisible();
 		expect(await sentTo('/token-payment')).toEqual({

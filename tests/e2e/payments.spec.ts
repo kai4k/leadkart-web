@@ -422,6 +422,77 @@ test.describe('Payments: deposit slips', () => {
 		await expect(page.getByText('Slip deposited')).toBeVisible();
 	});
 
+	test('a draft is changed: its cheques are ticked, a stale one is never offered, and it is never left empty', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/deposit-slips', status: 200, body: listOf(slip()) },
+			{ method: 'GET', path: `/api/v1/orders/deposit-slips/${U(60)}`, status: 200, body: slip() },
+			{
+				method: 'GET',
+				path: '/api/v1/orders/cheques',
+				query: { view: 'to_deposit' },
+				status: 200,
+				body: listOf(
+					cheque(2, 'in_hand', { amount_paise: 20_000 }),
+					cheque(3, 'in_hand', { days_to_stale: -4 })
+				)
+			},
+			{
+				method: 'PUT',
+				path: `/api/v1/orders/deposit-slips/${U(60)}/cheques`,
+				status: 200,
+				body: slip()
+			}
+		]);
+		await open(page, `/payments/slips/${U(60)}`);
+		await page.getByRole('button', { name: 'Change cheques' }).click();
+		const sheet = page.getByRole('dialog');
+		const list = sheet.getByTestId('slip-cheques');
+		await expect(list.getByRole('checkbox', { name: /Drawer 1/ })).toBeChecked();
+		await expect(list.getByRole('checkbox', { name: /Drawer 2/ })).not.toBeChecked();
+		await expect(list.getByRole('checkbox', { name: /Drawer 3/ })).toHaveCount(0); // stale
+		// the last cheque ticked off: an empty slip is refused where it is typed, nothing is sent
+		await list.getByRole('checkbox', { name: /Drawer 1/ }).click();
+		await sheet.getByRole('button', { name: 'Save cheques' }).click();
+		await expect(sheet).toContainText('Tick at least one cheque.');
+		expect(
+			(await listMockCalls()).filter((c) => c.method === 'PUT' && c.path.endsWith('/cheques'))
+		).toHaveLength(0);
+		await list.getByRole('checkbox', { name: /Drawer 2/ }).click();
+		await sheet.getByRole('button', { name: 'Save cheques' }).click();
+		await expect(page.getByText('Slip changed')).toBeVisible();
+		const put = (await listMockCalls()).find((c) => c.method === 'PUT')!;
+		expect(JSON.parse(put.body)).toEqual({ cheque_ids: [U(2)] });
+	});
+
+	test('clearing a slip can leave out the cheques the bank did not pay', async ({ page }) => {
+		const deposited = slip('deposited');
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/deposit-slips', status: 200, body: listOf(deposited) },
+			{
+				method: 'GET',
+				path: `/api/v1/orders/deposit-slips/${U(60)}`,
+				status: 200,
+				body: deposited
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/orders/deposit-slips/${U(60)}/clearances`,
+				status: 200,
+				body: deposited
+			}
+		]);
+		await open(page, `/payments/slips/${U(60)}`);
+		await page.getByRole('button', { name: 'Clear cheques' }).click();
+		const dialog = page.getByRole('dialog');
+		await dialog.getByRole('checkbox', { name: /Drawer 1 was not paid/ }).click();
+		await dialog.getByRole('button', { name: 'Clear cheques' }).click();
+		await expect(page.getByText('Cheques cleared')).toBeVisible();
+		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/clearances'))!;
+		expect(JSON.parse(sent.body)).toEqual({ except_cheque_ids: [U(1)] });
+	});
+
 	test('a person without the reconcile permission is not offered a slip action', async ({
 		page
 	}) => {
@@ -457,6 +528,8 @@ test.describe('Payments: record a cheque', () => {
 				)
 			},
 			{ method: 'GET', path: '/api/v1/orders/orders', status: 200, body: listOf() },
+			// what the customer's other cheques already promise (a token order is not asked twice)
+			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf() },
 			{
 				method: 'GET',
 				path: '/api/v1/crm/leads',
@@ -510,6 +583,92 @@ test.describe('Payments: record a cheque', () => {
 				{ order_id: U(72), amount_paise: 20_000 }
 			]
 		});
+	});
+});
+
+test.describe('Payments: the cheque hand-off and the allocation lines', () => {
+	const owed = (n: number, order: number, outstanding: number, inCheques = 0) =>
+		due(n, 'overdue', {
+			customer_lead_id: U(40),
+			order_id: U(order),
+			outstanding_paise: outstanding,
+			in_cheques_paise: inCheques
+		});
+	const serveCustomer = (...dues: ReturnType<typeof owed>[]) =>
+		registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/receivables', status: 200, body: listOf(...dues) },
+			{
+				method: 'GET',
+				path: '/api/v1/orders/receivables',
+				query: { customer_lead_id: U(40) },
+				status: 200,
+				body: listOf(...dues)
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/receivables/${U(1)}`,
+				status: 200,
+				body: { ...dues[0], reminders: [] }
+			},
+			{ method: 'GET', path: '/api/v1/orders/orders', status: 200, body: listOf() },
+			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf() },
+			{
+				method: 'GET',
+				path: `/api/v1/orders/customer-accounts/${U(40)}`,
+				status: 200,
+				body: account()
+			}
+		]);
+
+	test('choosing "Cheque" in the payment dialog opens the cheque form for that customer and invoice, never a payment', async ({
+		page
+	}) => {
+		await serveCustomer(owed(1, 71, 60_000), owed(2, 72, 50_000));
+		await open(page, `/payments/due/${U(1)}`);
+		await page.getByRole('button', { name: 'Record payment' }).click();
+		await page.getByRole('dialog').getByLabel('Method').selectOption('cheque');
+		const sheet = page.getByRole('dialog', { name: 'Log a cheque' });
+		await expect(sheet).toBeVisible();
+		await expect(sheet.getByRole('combobox', { name: /Customer/ })).toContainText('Customer 1');
+		await expect(sheet.getByLabel('Amount').first()).toHaveValue('600');
+		// the invoice the person came from is offered first and takes the cheque
+		await expect(sheet.getByTestId('allocation-total')).toContainText('₹600.00 of ₹600.00');
+		expect(
+			(await listMockCalls()).filter((c) => c.method === 'POST' && c.path.endsWith('/payments'))
+		).toHaveLength(0);
+		await sheet.getByRole('button', { name: 'Cancel' }).click();
+		await expect(page).not.toHaveURL(/cheque_for/);
+	});
+
+	test('"Pay by cheque" opens the same form, and what other cheques promise is not asked again', async ({
+		page
+	}) => {
+		await serveCustomer(owed(1, 71, 50_000, 50_000), owed(2, 72, 30_000));
+		await open(page, `/payments/due/${U(1)}`);
+		await page.getByRole('button', { name: 'Pay by cheque' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Log a cheque' });
+		await expect(sheet).toBeVisible();
+		// invoice 1 is already covered by a cheque in hand: only the second invoice is offered
+		await expect(sheet.getByLabel(/Invoice .* \(owes/)).toHaveCount(1);
+		await expect(sheet.getByLabel(/Invoice .* \(owes ₹300\.00\)/)).toBeVisible();
+	});
+
+	test('typing an amount into an allocation line keeps the caret and the line', async ({
+		page
+	}) => {
+		await serveCustomer(owed(1, 71, 60_000), owed(2, 72, 50_000));
+		await open(page, `/payments/due/${U(1)}`);
+		await page.getByRole('button', { name: 'Pay by cheque' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Log a cheque' });
+		const line = sheet.getByLabel(/Invoice .* \(owes ₹500\.00\)/);
+		await line.click();
+		await line.press('Control+a');
+		await line.pressSequentially('125', { delay: 40 });
+		await expect(line).toBeFocused();
+		await expect(line).toHaveValue('125');
+		await line.pressSequentially('00', { delay: 40 });
+		await expect(line).toHaveValue('12500');
+		await expect(line).toBeFocused();
 	});
 });
 

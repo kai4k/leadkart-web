@@ -35,6 +35,7 @@ import {
 	type RecordChequeBody,
 	type ReturnChequeBody,
 	type SetCustomerAccountBody,
+	type SetSlipChequesBody,
 	type SlipDayBody
 } from './schemas';
 
@@ -161,6 +162,13 @@ export const createDepositSlip = (
 	req: CreateDepositSlipBody
 ): Promise<DepositSlipDto | CreatedId | null> =>
 	api.createResource('/v1/orders/deposit-slips', req, depositSlipSchema);
+
+/** Replaces the cheques of a DRAFT slip (409 once it is deposited); answers the slip, or null on a 204. */
+export const setSlipCheques = (
+	id: string,
+	req: SetSlipChequesBody
+): Promise<DepositSlipDto | null> =>
+	api.putResource(`/v1/orders/deposit-slips/${seg(id)}/cheques`, req, depositSlipSchema);
 
 /** Deposits the slip and every cheque on it in one transaction. */
 export const depositSlip = (id: string, req: SlipDayBody = {}): Promise<DepositSlipDto | null> =>

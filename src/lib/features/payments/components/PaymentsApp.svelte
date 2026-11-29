@@ -3,10 +3,15 @@
 	 * The Payments app: an AppFrame of section nav (Due, then the cheque lists), the list of the open section and the
 	 * record beside it. The route is `/payments/{view}/{id?}`. Due is what customers owe, oldest due date first, with a
 	 * status Go derives on the company's business date (only overdue is red). The cheque lists are the register: to
-	 * deposit, post-dated, in clearing, bounced, cleared. A cheque is logged from the invoice it pays (Pay by cheque).
+	 * deposit, post-dated, in clearing, bounced, cleared, handed back. A cheque is logged with the Record cheque button,
+	 * or the hand-off from "record a payment" / "Pay by cheque" opens the same sheet for a customer and an invoice
+	 * (`?cheque_for=`).
 	 */
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import type { ResolvedPathname } from '$app/types';
+	import { readChequeHandoff, withoutChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
@@ -47,17 +52,29 @@
 	const canReconcile = $derived(session.canAny(P.ordersChequesReconcile));
 	let recording = $state(false);
 	let making = $state(false);
+	// the sheet opened for a customer and an invoice by a hand-off in the address; closing it takes the hand-off off
+	const handoff = $derived(canRecordCheque ? readChequeHandoff(page.url.searchParams) : null);
+	function recordingChanged(open: boolean) {
+		recording = open;
+		if (!open && handoff) {
+			// not-a-guard: the same address without the hand-off
+			void goto(
+				`${page.url.pathname}${withoutChequeHandoff(page.url.search)}` as ResolvedPathname,
+				{ replace: true, state: page.state }
+			);
+		}
+	}
 	const title = $derived(PAYMENT_VIEWS.find((v) => v.view === view)?.label ?? 'Payments');
 
 	const filters = createUrlFilters<DueUrlFilters>(
-		{ status: { type: 'string', label: 'Status' } },
+		{ status: { type: 'string', label: 'Status' }, bucket: { type: 'string', label: 'Days late' } },
 		{ accept: filterAccept(DUE_FILTER_FIELDS) }
 	);
 	const customerLeadId = $derived(customerLink(page.url.searchParams.get('customer_lead_id')));
 	const search = createListSearch();
 
 	const dues = receivablesList(
-		() => receivableListParams(filters.filters.status, customerLeadId, search.value),
+		() => receivableListParams(filters.filters, customerLeadId, search.value),
 		() => !cheques && !slips
 	);
 	const chequeRows = chequesList(
@@ -222,7 +239,11 @@
 </div>
 
 {#if canRecordCheque}
-	<RecordChequeSheet bind:open={recording} onOpenChange={(o) => (recording = o)} />
+	<RecordChequeSheet
+		open={recording || handoff !== null}
+		onOpenChange={recordingChanged}
+		prefill={handoff}
+	/>
 {/if}
 {#if canReconcile}
 	<SlipSheet bind:open={making} onOpenChange={(o) => (making = o)} />

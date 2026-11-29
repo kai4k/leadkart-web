@@ -536,6 +536,7 @@
 		"errors": {
 			"reasonRequired": "Reason is required.",
 			"chequeNumber": "The cheque number is 6 digits.",
+			"pickCheque": "Tick at least one cheque.",
 			"ifsc": "IFSC looks like HDFC0001234.",
 			"accountNumber": "The account number is 6 to 20 digits.",
 			"passwordTooShort": "Password is too short.",

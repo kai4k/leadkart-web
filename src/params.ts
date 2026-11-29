@@ -28,6 +28,7 @@ export const params = defineParams({
 		'in-clearing',
 		'bounced',
 		'cleared',
+		'returned',
 		'slips'
 	]),
 	/** The views of the Stock app (`/inventory/low`): a section of its nav, so the open product keeps its view in the path. */

@@ -12,6 +12,7 @@ import {
 	inChequesNote,
 	isChequeView,
 	legalSteps,
+	PAYMENT_VIEWS,
 	receivableListParams,
 	whatsappReminderLink
 } from '#lib/features/payments/view-models.ts';
@@ -91,15 +92,27 @@ describe('the lists', () => {
 	});
 
 	it('the due list takes a known status and a customer search of three characters or more', () => {
-		expect(receivableListParams('overdue', undefined, 'sha')).toEqual({
+		expect(receivableListParams({ status: 'overdue' }, undefined, 'sha')).toEqual({
 			status: 'overdue',
+			bucket: undefined,
 			customer_lead_id: undefined,
 			customer: 'sha'
 		});
-		expect(receivableListParams('nonsense', undefined, 'sh')).toMatchObject({
+		expect(receivableListParams({ status: 'nonsense' }, undefined, 'sh')).toMatchObject({
 			status: undefined,
 			customer: undefined
 		});
+	});
+
+	it('the due list takes one of Go ageing buckets and nothing else', () => {
+		expect(receivableListParams({ bucket: '31-60' }, undefined, '').bucket).toBe('31-60');
+		expect(receivableListParams({ bucket: '90+' }, undefined, '').bucket).toBe('90+');
+		expect(receivableListParams({ bucket: '7-9' }, undefined, '').bucket).toBeUndefined();
+	});
+
+	it('handed-back cheques have a section of their own', () => {
+		expect(chequeListParams('returned', undefined, '').view).toBe('returned');
+		expect(PAYMENT_VIEWS.map((v) => v.view)).toContain('returned');
 	});
 
 	it('a cheque list is Go view of the same name, hyphens to underscores; Due is no cheque list', () => {

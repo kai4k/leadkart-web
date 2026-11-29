@@ -317,6 +317,9 @@
 			orderId={order.id}
 			kind={dialog === 'balance' ? 'full' : 'token'}
 			suggested={dialog === 'balance' ? due : undefined}
+			customer={canRecord
+				? { lead_id: order.customer_lead_id, name: order.customer_name }
+				: undefined}
 			open={dialog === 'token' || dialog === 'balance'}
 			onOpenChange={close}
 		/>

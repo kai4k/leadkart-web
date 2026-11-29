@@ -14,6 +14,7 @@ import type {
 	ChequeLegal,
 	ChequeListView,
 	ChequeState,
+	DepositSlipChequeDto,
 	DepositSlipDto,
 	ListChequesParams,
 	ListReceivablesParams,
@@ -36,6 +37,7 @@ export const PAYMENT_VIEWS: ReadonlyArray<{ view: PaymentView; label: string }> 
 	{ view: 'in-clearing', label: 'In clearing' },
 	{ view: 'bounced', label: 'Bounced' },
 	{ view: 'cleared', label: 'Cleared' },
+	{ view: 'returned', label: 'Handed back' },
 	{ view: 'slips', label: 'Deposit slips' }
 ];
 
@@ -53,12 +55,17 @@ export const customerLink = (raw: string | null): string | undefined =>
 const customerSearch = (raw: string): string | undefined =>
 	serverSearchText(raw, CUSTOMER_SEARCH_MIN);
 
+const AGEING_BUCKETS = ['not_due', '1-30', '31-60', '61-90', '90+'] as const;
+
 export const receivableListParams = (
-	status: string | undefined,
+	filters: { status?: string; bucket?: string },
 	customerLeadId: string | undefined,
 	search: string
 ): ListReceivablesParams => ({
-	status: (['not_due', 'due_soon', 'due_today', 'overdue'] as const).find((s) => s === status),
+	status: (['not_due', 'due_soon', 'due_today', 'overdue'] as const).find(
+		(s) => s === filters.status
+	),
+	bucket: AGEING_BUCKETS.find((b) => b === filters.bucket),
 	customer_lead_id: customerLeadId,
 	customer: customerSearch(search)
 });
@@ -159,6 +166,16 @@ const CHEQUE_STATES: Record<ChequeState, StatusVm> = {
 };
 export const chequeStateView = (state: ChequeState): StatusVm => CHEQUE_STATES[state];
 
+/** The section of the app a cheque in this state is listed in: where a link to the cheque lands. */
+const CHEQUE_SECTIONS: Record<ChequeState, PaymentView> = {
+	in_hand: 'to-deposit',
+	deposited: 'in-clearing',
+	cleared: 'cleared',
+	bounced: 'bounced',
+	returned: 'returned'
+};
+export const chequeSection = (state: ChequeState): PaymentView => CHEQUE_SECTIONS[state];
+
 /** Days from the cheque date, or to going stale, as a line: "dated in 12 days", "stale in 9 days", "stale". */
 export function chequeTiming(c: ChequeDto): string {
 	if (c.state === 'cleared' || c.state === 'returned') return '';
@@ -217,6 +234,29 @@ export const slipRow = (s: DepositSlipDto): SlipRowVm => ({
 	status: slipStateView(s.state)
 });
 
+/** One cheque the slip picker offers, whether it comes from the to-deposit list or is already on the slip. */
+export interface SlipPickerRow {
+	id: string;
+	number: string;
+	drawer_name: string;
+	drawee_bank: string;
+	cheque_date: string;
+	amount_paise: number;
+}
+
+/**
+ * The cheques a slip can carry: the slip's own (when it is being edited) first, then the ones in hand and due that are
+ * not already on it. A cheque past its three months is never offered (Go would refuse the whole slip).
+ */
+export function slipPickerRows(
+	offered: ReadonlyArray<ChequeDto>,
+	current: ReadonlyArray<DepositSlipChequeDto> = []
+): SlipPickerRow[] {
+	const own: SlipPickerRow[] = current.map((c) => ({ ...c, id: c.cheque_id }));
+	const ids = new Set(own.map((c) => c.id));
+	return [...own, ...offered.filter((c) => c.days_to_stale >= 0 && !ids.has(c.id))];
+}
+
 // ── Allocating a cheque to what the customer owes ───────────────────
 
 /** One thing a cheque can pay: an invoice's order, or an order's token. */
@@ -227,14 +267,35 @@ export interface AllocationTarget {
 	kind: 'invoice' | 'token';
 }
 
-/** The invoices a customer owes, oldest due date first (Go's order), then the orders waiting for their token. */
+/**
+ * What the customer's cheques in hand or in clearing already promise each order (a cleared one is a payment, a bounced
+ * or handed-back one promises nothing): the part of an order another cheque already covers is not asked of this one.
+ */
+export function promisedByOrder(
+	cheques: ReadonlyArray<Pick<ChequeDto, 'state' | 'allocations'>>
+): Record<string, number> {
+	const promised: Record<string, number> = {};
+	for (const c of cheques) {
+		if (c.state !== 'in_hand' && c.state !== 'deposited') continue;
+		for (const a of c.allocations)
+			promised[a.order_id] = (promised[a.order_id] ?? 0) + a.amount_paise;
+	}
+	return promised;
+}
+
+/**
+ * The invoices a customer owes, oldest due date first (Go's order), then the orders waiting for their token. `first`
+ * names the order the cheque is for (its invoice is offered first); `promised` is what other cheques already cover of
+ * a token order (an invoice carries its own `in_cheques_paise`).
+ */
 export function allocationTargets(
 	dues: ReadonlyArray<
 		Pick<ReceivableDto, 'order_id' | 'invoice_number' | 'outstanding_paise' | 'in_cheques_paise'>
 	>,
-	tokenOrders: ReadonlyArray<Pick<OrderOfCustomer, 'id' | 'number_display' | 'grand_total_paise'>>
+	tokenOrders: ReadonlyArray<Pick<OrderOfCustomer, 'id' | 'number_display' | 'grand_total_paise'>>,
+	{ first, promised = {} }: { first?: string; promised?: Record<string, number> } = {}
 ): AllocationTarget[] {
-	return [
+	const targets: AllocationTarget[] = [
 		...dues
 			.map((d) => ({
 				order_id: d.order_id,
@@ -244,13 +305,22 @@ export function allocationTargets(
 				kind: 'invoice' as const
 			}))
 			.filter((t) => t.owed_paise > 0),
-		...tokenOrders.map((o) => ({
-			order_id: o.id,
-			label: `Token for ${o.number_display}`,
-			owed_paise: o.grand_total_paise,
-			kind: 'token' as const
-		}))
+		...tokenOrders
+			.map((o) => ({
+				order_id: o.id,
+				label: `Token for ${o.number_display}`,
+				owed_paise: Math.max(o.grand_total_paise - (promised[o.id] ?? 0), 0),
+				kind: 'token' as const
+			}))
+			.filter((t) => t.owed_paise > 0)
 	];
+	const at = first ? targets.findIndex((t) => t.order_id === first) : -1;
+	return at > 0 ? [targets[at], ...targets.slice(0, at), ...targets.slice(at + 1)] : targets;
+}
+
+/** One line of the allocation editor: a target and what this cheque puts on it. */
+export interface AllocationLine extends AllocationTarget {
+	amount_paise: number;
 }
 
 /**

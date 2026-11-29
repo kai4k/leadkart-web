@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { fakeCheque } from '../../../support/fake/vitest.ts';
 import {
 	allocationTargets,
+	chequeSection,
 	fifoAllocate,
+	promisedByOrder,
+	slipPickerRows,
 	slipRow,
 	slipStateView
 } from '../../../../src/lib/features/payments/view-models';
@@ -42,6 +46,84 @@ describe('allocating a cheque, first in first out', () => {
 		expect(fifoAllocate(0, targets)).toEqual([]);
 		expect(fifoAllocate(-5, targets)).toEqual([]);
 		expect(fifoAllocate(1_000, [])).toEqual([]);
+	});
+});
+
+describe('what other cheques already cover', () => {
+	const cheque = (state: string, allocations: Array<[string, number]>) => ({
+		state: state as 'in_hand',
+		allocations: allocations.map(([order_id, amount_paise]) => ({ order_id, amount_paise }))
+	});
+
+	it('counts the cheques in hand and in clearing, not the cleared, bounced or handed-back', () => {
+		expect(
+			promisedByOrder([
+				cheque('in_hand', [['o9', 30_000]]),
+				cheque('deposited', [['o9', 20_000]]),
+				cheque('cleared', [['o9', 99_000]]),
+				cheque('bounced', [['o9', 99_000]]),
+				cheque('returned', [['o9', 99_000]])
+			])
+		).toEqual({ o9: 50_000 });
+	});
+
+	it('a token order owes its total less what cheques already promise; a covered one drops out', () => {
+		const tokens = [
+			{ id: 'o9', number_display: 'SO-0912', grand_total_paise: 90_000 },
+			{ id: 'o8', number_display: 'SO-0911', grand_total_paise: 40_000 }
+		];
+		const targets = allocationTargets([], tokens, { promised: { o9: 50_000, o8: 40_000 } });
+		expect(targets.map((t) => [t.order_id, t.owed_paise])).toEqual([['o9', 40_000]]);
+	});
+
+	it('offers the order the cheque is for first, whatever its due date', () => {
+		const dues = [
+			due('o1', 'INV-1', 60_000),
+			due('o2', 'INV-2', 50_000),
+			due('o3', 'INV-3', 10_000)
+		];
+		expect(allocationTargets(dues, [], { first: 'o3' }).map((t) => t.order_id)).toEqual([
+			'o3',
+			'o1',
+			'o2'
+		]);
+		expect(allocationTargets(dues, [], { first: 'gone' }).map((t) => t.order_id)).toEqual([
+			'o1',
+			'o2',
+			'o3'
+		]);
+	});
+});
+
+describe('the slip picker (RCV-I7, RCV-I17)', () => {
+	const uid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+	const [A, B, C, S1, S2] = [1, 2, 3, 4, 5].map(uid);
+	const offered = (id: string, days_to_stale = 40) =>
+		fakeCheque({ id, number: '000001', drawer_name: `Drawer ${id}`, days_to_stale });
+	const onSlip = (cheque_id: string) => ({
+		cheque_id,
+		number: '000009',
+		drawee_bank: 'HDFC Bank',
+		drawer_name: `Drawer ${cheque_id}`,
+		cheque_date: '2026-12-01',
+		state: 'in_hand' as const,
+		amount_paise: 10_000
+	});
+
+	it('never offers a stale cheque: the slip would fail whole', () => {
+		const rows = slipPickerRows([offered(A), offered(B, -1), offered(C, 0)]);
+		expect(rows.map((r) => r.id)).toEqual([A, C]);
+	});
+
+	it("editing a draft lists the slip's own cheques first, once, then the others", () => {
+		const rows = slipPickerRows([offered(A), offered(S1)], [onSlip(S1), onSlip(S2)]);
+		expect(rows.map((r) => r.id)).toEqual([S1, S2, A]);
+	});
+
+	it('a cheque links to the section its state is listed in', () => {
+		expect(chequeSection('in_hand')).toBe('to-deposit');
+		expect(chequeSection('deposited')).toBe('in-clearing');
+		expect(chequeSection('returned')).toBe('returned');
 	});
 });
 
