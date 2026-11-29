@@ -200,6 +200,20 @@ export class ValidationError extends ApiError {
 	}
 }
 
+/**
+ * A field-less refusal that is about one field of the request: Go answers some codes (`password_breached`) with no
+ * `errors`, and the form can only show a message on a field it is told about. Returns the same refusal naming
+ * `field` with the code (which `fieldErrorCopy` turns into the field's sentence); any other error is returned as is.
+ * The gateway that owns the request's field names calls it, so every form posting through it gets the line.
+ */
+export function codeOnField(err: unknown, code: string, field: string): unknown {
+	if (!(err instanceof ValidationError) || err.hasFieldErrors || err.code !== code) return err;
+	const named = new ValidationError({ [field]: code }, err.status, err.detail, err.traceId);
+	named.code = code;
+	named.retryAfterSeconds = err.retryAfterSeconds;
+	return named;
+}
+
 export interface SchemaIssue {
 	path: string;
 	message: string;

@@ -5,6 +5,7 @@
  */
 import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';
+import { codeOnField } from '#lib/api/errors.ts';
 import {
 	cursorQuery,
 	fetchAllPages,
@@ -124,7 +125,10 @@ export function createUser(req: CreateUserRequest): Promise<CreateUserResponse |
 	const body = manager_id
 		? { ...member, manager_id, ...(manager_reason ? { manager_reason } : {}) }
 		: member;
-	return api.postResource('/v1/users', body, createUserResponseSchema);
+	return api.postResource('/v1/users', body, createUserResponseSchema).catch((err: unknown) => {
+		// Go names no field on a breached or common temporary password: it is the initial password's
+		throw codeOnField(err, 'password_breached', 'password');
+	});
 }
 
 /**

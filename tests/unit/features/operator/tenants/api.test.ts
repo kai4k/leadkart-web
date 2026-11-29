@@ -1,4 +1,4 @@
-import { SchemaError } from '#lib/api/errors.ts';
+import { SchemaError, ValidationError } from '#lib/api/errors.ts';
 import { getListErrorMessage } from '#lib/api/error-messages.ts';
 import { MAX_PAGE_SIZE } from '#lib/api/pagination.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,7 @@ import {
 	activateTenant,
 	listTenants,
 	listTenantsPage,
+	registerTenant,
 	suspendTenant
 } from '#lib/features/operator/tenants/api.ts';
 
@@ -167,5 +168,28 @@ describe('operator tenants gateway', () => {
 		expect(getListErrorMessage(err, 'tenants')).toMatch(
 			/server sent data this page does not understand/i
 		);
+	});
+
+	it("Go's field-less 422 password_breached lands on the first admin's password field (review PSR-M6)", async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue(
+				new Response(JSON.stringify({ error: 'password_breached', message: 'x' }), {
+					status: 422,
+					headers: { 'content-type': 'application/json' }
+				})
+			)
+		);
+		const err = await registerTenant({
+			slug: 'acme',
+			legal_name: 'Acme Pharma Pvt Ltd',
+			display_name: 'Acme',
+			admin_email: 'aman@acme.in',
+			admin_password: 'Aman@2026',
+			admin_first_name: 'Aman',
+			admin_last_name: 'Verma'
+		}).catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(ValidationError);
+		expect((err as ValidationError).fields).toEqual({ admin_password: 'password_breached' });
 	});
 });

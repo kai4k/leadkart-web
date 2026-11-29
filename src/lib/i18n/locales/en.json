@@ -82,7 +82,7 @@
 			"backToSignin": "Remembered it?",
 			"errors": {
 				"mismatch": "Passwords don't match.",
-				"breached": "This password appears in known breach lists — choose a different one.",
+				"breached": "This password is too common or too easy to guess (a known breached password, or one built on your own name or email) — choose a different one.",
 				"same": "New password must differ from the current one.",
 				"weak": "Password doesn't meet the strength requirements.",
 				"invalidToken": "This link can no longer be used. Request a new one.",
