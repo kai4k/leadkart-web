@@ -1,15 +1,16 @@
 <script lang="ts">
 	/**
 	 * Spread a quarter: one member's quarter target, split evenly over the quarter's months that are not past (the
-	 * remainder goes to the last). Each month is saved on its own, so a month that changed meanwhile is refused with
-	 * the others kept.
+	 * remainder goes to the last), saved in one call: every month or none. A month that changed meanwhile refuses the
+	 * whole spread (409) and its board is re-read; the sheet says so and nothing was saved.
 	 */
+	import { _ } from 'svelte-i18n';
 	import { z } from 'zod';
 	import { FormSheet, NumberInput, Select } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { rupeesToPaise } from '#lib/utils/money.ts';
 	import { spreadQuarterMutation } from '../queries';
 	import type { Period } from '../schemas';
-	import { rupeesToPaise } from '../view-models';
 
 	type Props = {
 		open: boolean;
@@ -21,43 +22,48 @@
 	};
 	let { open = $bindable(false), onOpenChange, members, months, quarterLabel }: Props = $props();
 
-	const mutation = spreadQuarterMutation();
+	const mutation = spreadQuarterMutation($_('targets.spread.saved'));
 	useResetOnChange(() => open, mutation);
-	const schema = z.object({
-		member: z.string().min(1, 'Choose a member'),
-		total: z.number({ error: 'Enter the quarter target' }).min(1, 'Enter the quarter target')
-	});
+	const schema = $derived(
+		z.object({
+			member: z.string().min(1, $_('targets.spread.chooseMember')),
+			total: z
+				.number({ error: $_('targets.spread.enterTotal') })
+				.min(1, $_('targets.spread.enterTotal'))
+		})
+	);
 </script>
 
 <FormSheet
 	bind:open
 	{onOpenChange}
-	title="Spread a quarter"
-	description="{quarterLabel}: the amount is split evenly over {months.length} {months.length === 1
-		? 'month'
-		: 'months'} still open."
-	submitLabel="Spread"
+	title={$_('targets.spread.title')}
+	description={$_('targets.spread.description', {
+		values: { quarter: quarterLabel, count: months.length }
+	})}
+	submitLabel={$_('targets.spread.submit')}
 	{schema}
 	initial={() => ({ member: '', total: 0 })}
 	onSubmit={async (values) => {
 		await mutation.mutateAsync({
 			membershipId: values.member,
-			totalPaise: rupeesToPaise(values.total) ?? 0,
+			totalPaise: rupeesToPaise(values.total),
 			months: [...months]
 		});
 	}}
 	formId="spread-quarter-form"
+	errorLines={{ 409: $_('targets.spread.conflict') }}
 >
 	{#snippet fields(form)}
 		<Select
-			label="Member"
+			label={$_('targets.spread.member')}
 			name="member"
 			options={members.map((m) => ({ value: m.id, label: m.name }))}
 			bind:value={form.values.member}
 			error={form.errors.member}
 		/>
 		<NumberInput
-			label="Quarter target"
+			label={$_('targets.spread.total')}
 			prefix="₹"
 			min={0}
 			step={10000}

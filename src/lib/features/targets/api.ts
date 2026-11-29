@@ -9,6 +9,7 @@ import {
 	targetHistorySchema,
 	targetsBoardSchema,
 	type Period,
+	type SetTargetMonthsRequest,
 	type SetTargetsRequest,
 	type TargetHistory,
 	type TargetsBoard
@@ -29,6 +30,14 @@ export function getBoard(
 /** `PUT /v1/sales-targets/{periodId}`: the plans of one month, all or nothing. */
 export function saveMonth(period: Period, body: SetTargetsRequest): Promise<TargetsBoard | null> {
 	return api.putResource(`/v1/sales-targets/${seg(period)}`, body, targetsBoardSchema);
+}
+
+/**
+ * `PUT /v1/sales-targets`: plans of up to three months in ONE transaction (a quarter spread over its months), every
+ * month or none; the answer is the board of the months saved, first to last.
+ */
+export function saveMonths(body: SetTargetMonthsRequest): Promise<TargetsBoard | null> {
+	return api.putResource('/v1/sales-targets', body, targetsBoardSchema);
 }
 
 /** `GET /v1/sales-targets/{membershipId}/{periodId}/history`: every version of one member-month, newest first. */

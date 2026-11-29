@@ -1,38 +1,44 @@
 <script lang="ts">
 	/**
-	 * The "Set targets" grid: a `DataTable` with one row per member of the caller's team for one month, a money cell
-	 * for the target (`MoneyCell`), the product targets of the row in a sheet, and the toolbar's "Copy last month" and
-	 * "Spread quarter". The pane's one action is "Save targets". Go decides who is eligible (members strictly inside
-	 * the caller's scope, never the caller) and answers the saved board; a plan changed meanwhile is a 409 that
-	 * reloads the numbers. Only the plans that changed are sent, each with the version it was read at.
+	 * The "Set targets" grid: a `DataTable` with one row per member the caller may set (Go's `can_set`: the members
+	 * under them, or, for the Owner and Administrator tier, everyone they outrank) for one month, a money cell for the
+	 * target (`MoneyCell`), the product targets of the row in a sheet, and the toolbar's "Copy last month" and "Spread
+	 * quarter". The months are this one and the next (the company's calendar); a caller Go lets reopen a past month
+	 * (`may_edit_past`) also picks an earlier one and gives the reason it keeps in the history. The pane's one action is
+	 * "Save targets". Only the plans that changed are sent, each with the version it was read at; a plan changed
+	 * meanwhile is a 409 that re-reads the month and keeps what was typed. Switching month with unsaved edits asks
+	 * first.
 	 */
+	import { _ } from 'svelte-i18n';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import { Select, TextField } from '#lib/components/form/index.ts';
 	import { DataTable, type DataTableColumn } from '#lib/components/data/data-table/index.ts';
 	import { MoneyCell } from '#lib/components/data/index.ts';
-	import { Alert, AppPebble, Button, EmptyState } from '#lib/components/ui/index.ts';
+	import { Alert, AppPebble, Button, ConfirmDialog, EmptyState } from '#lib/components/ui/index.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
-	import { describeError } from '#lib/api/errors.ts';
+	import { ApiError, ConflictError, describeError } from '#lib/api/errors.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
-	import { session } from '#lib/features/auth/index.ts';
 	import { TrendingUp } from '#lib/icons/index.ts';
-	import { formatMoneyShort, formatMonthLong } from '#lib/utils/format.ts';
+	import { formatMoneyShort, formatPeriodLong } from '#lib/utils/format.ts';
 	import { saveTargetsMutation, targetsBoardQuery } from '../queries';
 	import type { Period, TargetNode } from '../schemas';
 	import {
 		addMonths,
 		changedPlans,
-		monthOf,
+		copiedFromLastMonth,
 		nodeLines,
-		quarterOf,
-		type LineEdit
+		openMonthsOf,
+		pastMonths,
+		quarterName,
+		type LineEdit,
+		type TargetCalendar
 	} from '../view-models';
 	import ProductLinesSheet from './ProductLinesSheet.svelte';
 	import SpreadQuarterSheet from './SpreadQuarterSheet.svelte';
 
-	let { now }: { now: Date } = $props();
+	let { calendar }: { calendar: TargetCalendar } = $props();
 
-	const thisMonth = $derived(monthOf(now));
-	// a manager sets this month and the next; a past month is locked in Go (the Owner and Admin reach it elsewhere)
+	const thisMonth = $derived(calendar.thisMonth);
 	let month = $state<Period>('');
 	const chosen = $derived(month || thisMonth);
 	const board = targetsBoardQuery(() => ({ from: chosen, to: chosen }));
@@ -40,23 +46,21 @@
 		from: addMonths(chosen, -1),
 		to: addMonths(chosen, -1)
 	}));
-	const save = saveTargetsMutation();
+	const save = saveTargetsMutation($_('targets.set.saved'));
 
-	const me = $derived(session.principal?.membershipId);
-	// who can be given a target: not the caller, and a leaver only while they keep one
-	const rows = $derived(
-		(board.data?.nodes ?? []).filter(
-			(n: TargetNode) => n.membership_id !== me && (n.active || n.target_paise !== null)
-		)
-	);
+	// who can be given a target is Go's answer (`can_set`): never the caller, never above them
+	const rows = $derived((board.data?.nodes ?? []).filter((n: TargetNode) => n.can_set));
 	const lastTarget = $derived(
 		new Map((last.data?.nodes ?? []).map((n) => [n.membership_id, n.target_paise]))
 	);
+	const past = $derived(chosen < thisMonth);
+	const mayEditPast = $derived(board.data?.may_edit_past === true);
 
 	// what the person typed (integer paise) and the product lines they edited, by member; a field they did not touch
 	// shows what is stored
 	let edits = $state<Record<string, number | null>>({});
 	let lineEdits = $state<Record<string, LineEdit[]>>({});
+	let reason = $state('');
 	const valueOf = (node: TargetNode) =>
 		node.membership_id in edits ? (edits[node.membership_id] ?? null) : node.target_paise;
 	const linesOf = (node: TargetNode) => lineEdits[node.membership_id] ?? nodeLines(node);
@@ -67,76 +71,85 @@
 			new Map(Object.entries(lineEdits))
 		)
 	);
+	const reasonMissing = $derived(past && reason.trim() === '');
 
 	function copyLastMonth() {
-		edits = Object.fromEntries(
-			rows.map((n) => [n.membership_id, lastTarget.get(n.membership_id) ?? null])
-		);
+		// only the members who had a target last month; nobody else is touched (never cleared)
+		edits = { ...edits, ...copiedFromLastMonth(rows, lastTarget) };
 	}
+
+	// switching month throws the unsaved edits away: ask first
+	const discard = createDialogState<Period>();
 	function pick(option: Period) {
+		if (option === chosen) return;
+		if (plans.length > 0) discard.show(option);
+		else switchTo(option);
+	}
+	function switchTo(option: Period) {
 		month = option;
 		edits = {};
 		lineEdits = {};
+		reason = '';
+		save.reset();
+		discard.close();
 	}
 	function submit() {
 		// the answer is the month's board, so the fields show what is stored again
 		save.mutate(
-			{ period: chosen, body: { plans } },
+			{ period: chosen, body: { plans, ...(past ? { reason: reason.trim() } : {}) } },
 			{
 				onSuccess: () => {
 					edits = {};
 					lineEdits = {};
+					reason = '';
 				}
 			}
 		);
 	}
 
-	const failure = $derived(
-		save.error
-			? describeError(save.error, {
-					fallback: 'The targets could not be saved. Try again.',
-					status: {
-						409: 'A target changed since you opened this page. The numbers are reloaded: apply your change again.'
-					}
-				})
-			: null
-	);
-	// a stale plan: show the numbers as they are now
-	$effect(() => {
-		if (save.error && (save.error as { status?: number }).status === 409) void board.refetch();
+	const failure = $derived.by(() => {
+		const error = save.error;
+		if (!error) return null;
+		// the month is re-read (`invalidateOnError`); what was typed stays, so saving again applies it
+		if (error instanceof ConflictError) return $_('targets.set.conflict');
+		if (error instanceof ApiError && error.code === 'product_inactive')
+			return $_('targets.set.productInactive');
+		return describeError(error, { fallback: $_('targets.set.failed') });
 	});
 
-	const linesSheet = createDialogState();
-	let editing = $state<TargetNode | null>(null);
+	const linesSheet = createDialogState<TargetNode>();
 	const spreadSheet = createDialogState();
-	const quarter = $derived(quarterOf(now));
-	const openMonths = $derived(
-		[quarter.from, addMonths(quarter.from, 1), quarter.to].filter((m) => m >= thisMonth)
-	);
+	const openMonths = $derived(openMonthsOf(thisMonth));
+	const quarterLabel = $derived($_('targets.quarter', { values: quarterName(thisMonth) }));
 
-	const columns: DataTableColumn<TargetNode>[] = [
-		{ id: 'name', header: 'Member', accessor: (n) => n.name, primary: true, sortable: true },
+	const columns: DataTableColumn<TargetNode>[] = $derived([
+		{
+			id: 'name',
+			header: $_('targets.set.member'),
+			accessor: (n) => n.name,
+			primary: true,
+			sortable: true
+		},
 		{
 			id: 'last',
-			header: 'Last month',
-			accessor: (n) =>
-				lastTarget.get(n.membership_id) == null
-					? '—'
-					: formatMoneyShort(lastTarget.get(n.membership_id)),
+			header: $_('targets.set.lastMonth'),
+			accessor: (n) => {
+				const v = lastTarget.get(n.membership_id);
+				return v == null ? '—' : formatMoneyShort(v);
+			},
 			align: 'end',
 			hideBelow: 'md'
 		},
-		{ id: 'target', header: 'Target', cell: targetCell, align: 'end' },
-		{ id: 'products', header: 'Products', cell: productsCell, align: 'end' }
-	];
-	const monthLabel = (period: Period) =>
-		formatMonthLong(new Date(Number(period.slice(0, 4)), Number(period.slice(5)) - 1, 1));
+		{ id: 'target', header: $_('targets.set.target'), cell: targetCell, align: 'end' },
+		{ id: 'products', header: $_('targets.set.products'), cell: productsCell, align: 'end' }
+	]);
 </script>
 
 {#snippet targetCell(node: TargetNode)}
 	<MoneyCell
 		label={node.name}
 		value={valueOf(node)}
+		placeholder={$_('targets.set.none')}
 		onChange={(paise) => (edits[node.membership_id] = paise)}
 	/>
 {/snippet}
@@ -145,21 +158,23 @@
 	<Button
 		size="sm"
 		variant="secondary"
-		aria-label="Product targets of {node.name}"
-		onclick={() => {
-			editing = node;
-			linesSheet.show();
-		}}
+		aria-label={$_('targets.set.productsOf', { values: { name: node.name } })}
+		onclick={() => linesSheet.show(node)}
 	>
-		{linesOf(node).length}
-		{linesOf(node).length === 1 ? 'product' : 'products'}
+		{$_('targets.set.productCount', { values: { count: linesOf(node).length } })}
 	</Button>
 {/snippet}
 
-<section aria-label="Set targets" class="flex h-full min-h-0 flex-col" data-testid="set-targets">
+<section
+	aria-label={$_('targets.views.view', { values: { view: 'set' } })}
+	class="flex h-full min-h-0 flex-col"
+	data-testid="set-targets"
+>
 	<header class="bg-card border-border flex shrink-0 flex-wrap items-center gap-2 border-b p-3">
 		<AppPebble app="reports" icon={APP_ICONS.reports} size="xs" />
-		<h2 class="h6 min-w-0 flex-1 truncate">Targets for {monthLabel(chosen)}</h2>
+		<h2 class="h6 min-w-0 flex-1 truncate">
+			{$_('targets.set.heading', { values: { month: formatPeriodLong(chosen) } })}
+		</h2>
 		{#each [thisMonth, addMonths(thisMonth, 1)] as option (option)}
 			<Button
 				size="sm"
@@ -167,11 +182,23 @@
 				aria-pressed={option === chosen}
 				onclick={() => pick(option)}
 			>
-				{monthLabel(option)}
+				{formatPeriodLong(option)}
 			</Button>
 		{/each}
+		{#if mayEditPast}
+			<div class="w-44">
+				<Select
+					label={$_('targets.set.earlier')}
+					srLabel
+					placeholder={$_('targets.set.earlier')}
+					options={pastMonths(calendar).map((m) => ({ value: m, label: formatPeriodLong(m) }))}
+					value={past ? chosen : ''}
+					onchange={(e) => pick(e.currentTarget.value)}
+				/>
+			</div>
+		{/if}
 		<Button size="sm" variant="secondary" disabled={!last.data} onclick={copyLastMonth}>
-			Copy last month
+			{$_('targets.set.copy')}
 		</Button>
 		<Button
 			size="sm"
@@ -179,9 +206,20 @@
 			disabled={rows.length === 0}
 			onclick={() => spreadSheet.show()}
 		>
-			Spread quarter
+			{$_('targets.set.spread')}
 		</Button>
 	</header>
+
+	{#if past}
+		<div class="border-border shrink-0 border-b p-3">
+			<TextField
+				label={$_('targets.set.reason')}
+				hint={$_('targets.set.reasonHint')}
+				maxlength={500}
+				bind:value={reason}
+			/>
+		</div>
+	{/if}
 
 	<div data-part="rows" class="min-h-0 flex-1 overflow-y-auto p-3">
 		<DataTable
@@ -190,13 +228,13 @@
 			getRowId={(n) => n.membership_id}
 			noun="targets"
 			query={board}
-			caption="Targets of the members of your team"
+			caption={$_('targets.set.caption')}
 		>
 			{#snippet empty()}
 				<EmptyState
 					icon={TrendingUp}
-					title="Nobody to set targets for"
-					description="The members who report to you appear here."
+					title={$_('targets.set.emptyTitle')}
+					description={$_('targets.set.emptyDescription')}
 				/>
 			{/snippet}
 		</DataTable>
@@ -206,12 +244,14 @@
 		<div class="px-3"><Alert variant="destructive">{failure}</Alert></div>
 	{/if}
 	<ActionFooter>
-		<Button disabled={plans.length === 0 || save.isPending} onclick={submit}>Save targets</Button>
+		<Button disabled={plans.length === 0 || reasonMissing || save.isPending} onclick={submit}>
+			{$_('targets.set.save')}
+		</Button>
 	</ActionFooter>
 </section>
 
-{#if editing}
-	{@const member = editing}
+{#if linesSheet.target}
+	{@const member = linesSheet.target}
 	<ProductLinesSheet
 		bind:open={linesSheet.open}
 		onOpenChange={linesSheet.onOpenChange}
@@ -226,5 +266,18 @@
 	onOpenChange={spreadSheet.onOpenChange}
 	members={rows.filter((n) => n.active).map((n) => ({ id: n.membership_id, name: n.name }))}
 	months={openMonths}
-	quarterLabel={quarter.label}
+	{quarterLabel}
+/>
+
+<ConfirmDialog
+	bind:open={discard.open}
+	onOpenChange={discard.onOpenChange}
+	title={$_('targets.set.discard.title')}
+	description={$_('targets.set.discard.description', { values: { count: plans.length } })}
+	confirmLabel={$_('targets.set.discard.confirm')}
+	cancelLabel={$_('targets.set.discard.cancel')}
+	variant="warning"
+	onConfirm={() => {
+		if (discard.target) switchTo(discard.target);
+	}}
 />

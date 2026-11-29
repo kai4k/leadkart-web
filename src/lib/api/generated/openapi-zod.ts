@@ -35,6 +35,8 @@ export const ErrorResponse = z
 		reason: z.string().optional(),
 		current_version: z.number().int().optional(),
 		membership_id: z.string().uuid().optional(),
+		period: z.string().optional(),
+		product_id: z.string().uuid().optional(),
 		errors: z.record(z.string(), z.array(z.string())).optional()
 	})
 	.passthrough();
@@ -1818,7 +1820,8 @@ export const SalesTargetNode = z
 		team_target_paise: z.union([z.number(), z.null()]),
 		team_achieved_paise: z.number().int(),
 		version: z.number().int(),
-		products: z.array(SalesTargetProduct)
+		products: z.array(SalesTargetProduct),
+		can_set: z.boolean()
 	})
 	.passthrough();
 export const SalesTargetsResponse = z
@@ -1827,11 +1830,29 @@ export const SalesTargetsResponse = z
 		from: z.string(),
 		to: z.string(),
 		as_of: z.string().datetime({ offset: true }),
+		current_period: z.string(),
+		current_day: z.number().int().gte(1).lte(31),
+		may_edit_past: z.boolean(),
 		nodes: z.array(SalesTargetNode)
 	})
 	.passthrough();
 export const SetSalesTargetLine = z
 	.object({ product_id: z.string().uuid(), quantity: z.number().int().gte(1) })
+	.passthrough();
+export const SetSalesTargetMonthPlan = z
+	.object({
+		period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+		membership_id: z.string().uuid(),
+		value_paise: z.union([z.number(), z.null()]).optional(),
+		lines: z.array(SetSalesTargetLine).max(200).optional(),
+		expected_version: z.number().int().gte(0)
+	})
+	.passthrough();
+export const SetSalesTargetMonthsRequest = z
+	.object({
+		reason: z.string().max(500).optional(),
+		plans: z.array(SetSalesTargetMonthPlan).max(500)
+	})
 	.passthrough();
 export const SetSalesTargetPlan = z
 	.object({
@@ -2273,6 +2294,8 @@ export const schemas = {
 	SalesTargetNode,
 	SalesTargetsResponse,
 	SetSalesTargetLine,
+	SetSalesTargetMonthPlan,
+	SetSalesTargetMonthsRequest,
 	SetSalesTargetPlan,
 	SetSalesTargetsRequest,
 	SalesTargetVersion,
@@ -12552,10 +12575,26 @@ requests come from).
 		description: `The caller&#x27;s scope as a tree of members, the caller&#x27;s own tree first, then by name: each
 member&#x27;s own target over the range, what they achieved, and the roll-up of their subtree
 (&#x60;team_target_paise&#x60;, &#x60;team_achieved_paise&#x60;, computed by Go from today&#x27;s reporting tree). The
-scope is the caller&#x27;s orders scope (ADR 0075/0076): &#x60;orders.orders.read_all&#x60; (the Owner and
-Admin tier) is every member, &#x60;read_team&#x60; is the caller and everyone under them, otherwise
-only the caller. &#x60;member&#x3D;me&#x60; narrows it to the caller alone. A leaver stays while they have a
-target or sales in the range, so a manager&#x27;s roll-up still adds up.
+scope is the caller&#x27;s orders scope (ADR 0075/0076): &#x60;orders.orders.read_all&#x60; is every member
+(the Owner and Administrator tier through &#x60;tenant.admin&#x60;, and also the functional dispatch and
+accounts roles, which hold &#x60;read_all&#x60; to see every order: they see every rep&#x27;s target too),
+&#x60;read_team&#x60; is the caller and everyone under them, otherwise only the caller. &#x60;member&#x3D;me&#x60;
+narrows it to the caller alone.
+
+The tree holds the people a target is for: the active members who sell (their roles hold
+&#x60;crm.leads.manage&#x60;, or a lead is assigned to them now: the order&#x27;s credit goes to the
+customer&#x27;s rep), anyone with a target or sales in the range (a leaver stays while they have
+either, so a manager&#x27;s roll-up still adds up), the caller, and the managers above them. A
+dispatcher or an accountant with none of those is left out.
+
+&#x60;can_set&#x60; marks the members the caller may set a target for (the two &#x60;PUT&#x60; saves): never
+the caller; a holder of &#x60;orders.targets.manage&#x60; sets the members under them in the reporting
+tree (reading every order through &#x60;read_all&#x60; widens nothing); &#x60;tenant.admin&#x60; sets every
+member they strictly outrank (ADR 0069); platform staff any member.
+
+No &#x60;from&#x60; and &#x60;to&#x60; is the company&#x27;s current business month. &#x60;current_period&#x60; and
+&#x60;current_day&#x60; are the company&#x27;s month and day of month at &#x60;as_of&#x60; (its business-day offset),
+the clock &quot;this month&quot;, the quarter and the days left run on.
 
 &#x60;achieved_paise&#x60; is what the member sold, credited to the order&#x27;s seller (the customer lead&#x27;s
 assignee when the order was created, stored on the order), measured on the company setting
@@ -12573,12 +12612,18 @@ Gate &#x60;orders.orders.read&#x60;. 400 &#x60;invalid_period&#x60;.
 			{
 				name: 'from',
 				type: 'Query',
-				schema: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+				schema: z
+					.string()
+					.regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+					.optional()
 			},
 			{
 				name: 'to',
 				type: 'Query',
-				schema: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+				schema: z
+					.string()
+					.regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+					.optional()
 			},
 			{
 				name: 'member',
@@ -12616,6 +12661,92 @@ lookup and is identical for existing, unknown and suspended tenants, so it canno
 be used to probe which tenants exist.
 (Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'put',
+		path: '/api/v1/sales-targets',
+		alias: 'putApiv1salesTargets',
+		description: `The save of &#x60;PUT /sales-targets/{periodId}&#x60; for plans of up to three months (each plan names
+its &#x60;period&#x60;), in ONE transaction: every month is saved or none is. Each plan is checked
+against its own month&#x27;s version, so a month that changed since it was read is &#x60;409
+target_version_conflict&#x60; naming the member and the month, and nothing is written. The rules
+of the month save apply to every month (who, the past-month lock and its reason).
+
+Answers &#x60;200&#x60; with the board of the months saved (the first to the last) exactly as
+&#x60;GET /sales-targets?from&#x3D;&amp;to&#x3D;&#x60; returns it to this caller (ADR 0074), or &#x60;204&#x60; when the caller
+may write but not read it (&#x60;orders.orders.read&#x60;).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: SetSalesTargetMonthsRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: SalesTargetsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_membership_id&#x60;, &#x60;invalid_body&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;self_modification_forbidden&#x60; — a plan for the caller&#x27;s own membership; or the tenant scope is read-only`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60; — a member the caller may not set a target for, or not in the company (the body names the &#x60;membership_id&#x60;); nothing is written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;target_version_conflict&#x60; — a plan changed since it was read; the body names the &#x60;membership_id&#x60;, the &#x60;period&#x60; and its &#x60;current_version&#x60;; nothing is written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;too_many_periods&#x60; (more than three months), and every refusal of the month save`,
 				schema: ErrorResponse
 			},
 			{
@@ -12729,16 +12860,26 @@ requests come from).
 value (&#x60;value_paise&#x60;, null clears it, the plan is never deleted) and optionally product lines
 (boxes; omitted keeps the stored lines, given replaces them). A plan identical to the stored
 one changes nothing and keeps its version. &#x60;expected_version&#x60; is the plan&#x27;s version when the
-caller read it (0 for a member with none).
+caller read it (0 for a member with none). Two first saves of the same member-month at once:
+one wins, the other is &#x60;409 target_version_conflict&#x60;.
 
-Who: &#x60;orders.targets.manage&#x60; (Team Lead, Sales Manager, Senior Manager) sets the members
-strictly inside their team scope, never themselves; the Owner and Admin tier set anyone.
-A past month is locked (&#x60;period_locked&#x60;) unless the caller is Owner or Admin, who then
-need a &#x60;reason&#x60;. An inactive member keeps their plan but gets no new one
-(&#x60;member_not_eligible&#x60;).
+Who (&#x60;can_set&#x60; on the board): never the caller (&#x60;403 self_modification_forbidden&#x60;). A holder of
+&#x60;orders.targets.manage&#x60; (seeded on Team Lead, Sales Manager, Senior Manager) sets the members
+under them in the reporting tree, at any depth; reading every order (&#x60;read_all&#x60;) widens
+nothing. &#x60;tenant.admin&#x60; (the Owner and Administrator tier) sets every member they strictly
+outrank (ADR 0069); platform staff any member. Anyone else, a member above or beside the
+caller, or a member not in the company: &#x60;404 member_not_found&#x60;, alike.
+
+A past month is locked (&#x60;period_locked&#x60;) unless the caller holds &#x60;tenant.admin&#x60; (or is
+platform staff), who then need a &#x60;reason&#x60; (trimmed; spaces are no reason). An inactive member
+keeps their plan but gets no new one (&#x60;member_not_eligible&#x60;). A product line must name an
+active product (&#x60;product_inactive&#x60; names it in &#x60;product_id&#x60;): a member whose stored lines
+include a product deactivated since cannot have their lines sent again until that line is
+removed.
 
 Answers &#x60;200&#x60; with the board of that month exactly as &#x60;GET /sales-targets?from&#x3D;&amp;to&#x3D;&#x60; returns
-it to this caller (ADR 0074), or &#x60;204&#x60; when the caller may write but not read it.
+it to this caller (ADR 0074), or &#x60;204&#x60; when the caller may write but not read it
+(&#x60;orders.orders.read&#x60;).
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -12781,13 +12922,18 @@ it to this caller (ADR 0074), or &#x60;204&#x60; when the caller may write but n
 				schema: ErrorResponse
 			},
 			{
+				status: 404,
+				description: `&#x60;member_not_found&#x60; — a member the caller may not set a target for, or not in the company (the body names the &#x60;membership_id&#x60;); nothing is written`,
+				schema: ErrorResponse
+			},
+			{
 				status: 409,
-				description: `&#x60;target_version_conflict&#x60; — a plan changed since it was read; the body names the &#x60;membership_id&#x60; and its &#x60;current_version&#x60;; nothing is written`,
+				description: `&#x60;target_version_conflict&#x60; — a plan changed since it was read; the body names the &#x60;membership_id&#x60;, the &#x60;period&#x60; and its &#x60;current_version&#x60;; nothing is written`,
 				schema: ErrorResponse
 			},
 			{
 				status: 422,
-				description: `&#x60;member_not_eligible&#x60; (the body names the &#x60;membership_id&#x60;: outside the caller&#x27;s team, not in the company, or inactive with no plan), &#x60;period_locked&#x60;, &#x60;reason_required&#x60;, &#x60;product_inactive&#x60;, &#x60;too_many_plans&#x60;, &#x60;invalid_target_plan&#x60; (negative value, a line with no positive quantity, a product twice, more than 200 lines)`,
+				description: `&#x60;member_not_eligible&#x60; (the body names the &#x60;membership_id&#x60;: inactive with no plan for the month), &#x60;period_locked&#x60;, &#x60;reason_required&#x60;, &#x60;reason_too_long&#x60; (over 500 characters), &#x60;reason_invalid_characters&#x60; (U+0000), &#x60;product_inactive&#x60; (the body names the &#x60;product_id&#x60;), &#x60;too_many_plans&#x60;, &#x60;invalid_target_plan&#x60; (negative value, a line with no positive quantity, a product twice, more than 200 lines, a member twice)`,
 				schema: ErrorResponse
 			},
 			{

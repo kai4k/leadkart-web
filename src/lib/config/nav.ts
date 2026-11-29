@@ -226,6 +226,16 @@ export const NAV_ROUTES = {
 		context: 'own',
 		access: anyOf(P.ordersOrdersRead)
 	},
+	// Go: both PUT /sales-targets saves need orders.targets.manage (the Owner and Admin tier hold it through
+	// tenant.admin); the "Set targets" view is guarded by it at the route, not only hidden in the section nav.
+	reportsTargetsSet: {
+		href: '/reports/targets/set',
+		label: 'Set targets',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.ordersTargetsManage),
+		hidden: true
+	},
 	// Go: GET /dispatch/consignment-notes/{id} needs dispatch.consignment_notes.read|manage; the orders scope
 	// (read_team / read_all) narrows WHICH notes (ADR 0076 N-9). Dispatch and accounts roles hold read_all.
 	// Own company only: an operator inside a company has Home, Leads, Orders, Stock and Companies (spec 6.5).
@@ -395,7 +405,7 @@ export const APPS: readonly App[] = [
 		key: 'reports',
 		label: 'Reports',
 		context: 'own',
-		routes: ['reportsTargets'],
+		routes: ['reportsTargets', 'reportsTargetsSet'],
 		phonePriority: 45
 	},
 	{

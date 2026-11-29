@@ -16656,10 +16656,26 @@ export interface paths {
 		 * @description The caller's scope as a tree of members, the caller's own tree first, then by name: each
 		 *     member's own target over the range, what they achieved, and the roll-up of their subtree
 		 *     (`team_target_paise`, `team_achieved_paise`, computed by Go from today's reporting tree). The
-		 *     scope is the caller's orders scope (ADR 0075/0076): `orders.orders.read_all` (the Owner and
-		 *     Admin tier) is every member, `read_team` is the caller and everyone under them, otherwise
-		 *     only the caller. `member=me` narrows it to the caller alone. A leaver stays while they have a
-		 *     target or sales in the range, so a manager's roll-up still adds up.
+		 *     scope is the caller's orders scope (ADR 0075/0076): `orders.orders.read_all` is every member
+		 *     (the Owner and Administrator tier through `tenant.admin`, and also the functional dispatch and
+		 *     accounts roles, which hold `read_all` to see every order: they see every rep's target too),
+		 *     `read_team` is the caller and everyone under them, otherwise only the caller. `member=me`
+		 *     narrows it to the caller alone.
+		 *
+		 *     The tree holds the people a target is for: the active members who sell (their roles hold
+		 *     `crm.leads.manage`, or a lead is assigned to them now: the order's credit goes to the
+		 *     customer's rep), anyone with a target or sales in the range (a leaver stays while they have
+		 *     either, so a manager's roll-up still adds up), the caller, and the managers above them. A
+		 *     dispatcher or an accountant with none of those is left out.
+		 *
+		 *     `can_set` marks the members the caller may set a target for (the two `PUT` saves): never
+		 *     the caller; a holder of `orders.targets.manage` sets the members under them in the reporting
+		 *     tree (reading every order through `read_all` widens nothing); `tenant.admin` sets every
+		 *     member they strictly outrank (ADR 0069); platform staff any member.
+		 *
+		 *     No `from` and `to` is the company's current business month. `current_period` and
+		 *     `current_day` are the company's month and day of month at `as_of` (its business-day offset),
+		 *     the clock "this month", the quarter and the days left run on.
 		 *
 		 *     `achieved_paise` is what the member sold, credited to the order's seller (the customer lead's
 		 *     assignee when the order was created, stored on the order), measured on the company setting
@@ -16674,11 +16690,11 @@ export interface paths {
 		 */
 		get: {
 			parameters: {
-				query: {
-					/** @description First month, YYYY-MM. */
-					from: string;
-					/** @description Last month, YYYY-MM, not before from and within twelve months. */
-					to: string;
+				query?: {
+					/** @description First month, YYYY-MM; given with `to` (neither is the current month). */
+					from?: string;
+					/** @description Last month, YYYY-MM, not before from and within twelve months; given with `from`. */
+					to?: string;
 					/** @description `me` narrows the board to the caller. */
 					member?: 'me';
 				};
@@ -16774,7 +16790,168 @@ export interface paths {
 				500: components['responses']['InternalServerError'];
 			};
 		};
-		put?: never;
+		/**
+		 * Save targets across months (a quarter spread over its months, all or nothing)
+		 * @description The save of `PUT /sales-targets/{periodId}` for plans of up to three months (each plan names
+		 *     its `period`), in ONE transaction: every month is saved or none is. Each plan is checked
+		 *     against its own month's version, so a month that changed since it was read is `409
+		 *     target_version_conflict` naming the member and the month, and nothing is written. The rules
+		 *     of the month save apply to every month (who, the past-month lock and its reason).
+		 *
+		 *     Answers `200` with the board of the months saved (the first to the last) exactly as
+		 *     `GET /sales-targets?from=&to=` returns it to this caller (ADR 0074), or `204` when the caller
+		 *     may write but not read it (`orders.orders.read`).
+		 */
+		put: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['SetSalesTargetMonthsRequest'];
+				};
+			};
+			responses: {
+				/** @description The board of the months saved */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['SalesTargetsResponse'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				/** @description `invalid_period`, `invalid_membership_id`, `invalid_body` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				/** @description `self_modification_forbidden` — a plan for the caller's own membership; or the tenant scope is read-only */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `member_not_found` — a member the caller may not set a target for, or not in the company (the body names the `membership_id`); nothing is written */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `target_version_conflict` — a plan changed since it was read; the body names the `membership_id`, the `period` and its `current_version`; nothing is written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `too_many_periods` (more than three months), and every refusal of the month save */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
 		post?: never;
 		delete?: never;
 		options?: never;
@@ -16796,16 +16973,26 @@ export interface paths {
 		 *     value (`value_paise`, null clears it, the plan is never deleted) and optionally product lines
 		 *     (boxes; omitted keeps the stored lines, given replaces them). A plan identical to the stored
 		 *     one changes nothing and keeps its version. `expected_version` is the plan's version when the
-		 *     caller read it (0 for a member with none).
+		 *     caller read it (0 for a member with none). Two first saves of the same member-month at once:
+		 *     one wins, the other is `409 target_version_conflict`.
 		 *
-		 *     Who: `orders.targets.manage` (Team Lead, Sales Manager, Senior Manager) sets the members
-		 *     strictly inside their team scope, never themselves; the Owner and Admin tier set anyone.
-		 *     A past month is locked (`period_locked`) unless the caller is Owner or Admin, who then
-		 *     need a `reason`. An inactive member keeps their plan but gets no new one
-		 *     (`member_not_eligible`).
+		 *     Who (`can_set` on the board): never the caller (`403 self_modification_forbidden`). A holder of
+		 *     `orders.targets.manage` (seeded on Team Lead, Sales Manager, Senior Manager) sets the members
+		 *     under them in the reporting tree, at any depth; reading every order (`read_all`) widens
+		 *     nothing. `tenant.admin` (the Owner and Administrator tier) sets every member they strictly
+		 *     outrank (ADR 0069); platform staff any member. Anyone else, a member above or beside the
+		 *     caller, or a member not in the company: `404 member_not_found`, alike.
+		 *
+		 *     A past month is locked (`period_locked`) unless the caller holds `tenant.admin` (or is
+		 *     platform staff), who then need a `reason` (trimmed; spaces are no reason). An inactive member
+		 *     keeps their plan but gets no new one (`member_not_eligible`). A product line must name an
+		 *     active product (`product_inactive` names it in `product_id`): a member whose stored lines
+		 *     include a product deactivated since cannot have their lines sent again until that line is
+		 *     removed.
 		 *
 		 *     Answers `200` with the board of that month exactly as `GET /sales-targets?from=&to=` returns
-		 *     it to this caller (ADR 0074), or `204` when the caller may write but not read it.
+		 *     it to this caller (ADR 0074), or `204` when the caller may write but not read it
+		 *     (`orders.orders.read`).
 		 */
 		put: {
 			parameters: {
@@ -16929,7 +17116,16 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `target_version_conflict` — a plan changed since it was read; the body names the `membership_id` and its `current_version`; nothing is written */
+				/** @description `member_not_found` — a member the caller may not set a target for, or not in the company (the body names the `membership_id`); nothing is written */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `target_version_conflict` — a plan changed since it was read; the body names the `membership_id`, the `period` and its `current_version`; nothing is written */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -16938,7 +17134,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `member_not_eligible` (the body names the `membership_id`: outside the caller's team, not in the company, or inactive with no plan), `period_locked`, `reason_required`, `product_inactive`, `too_many_plans`, `invalid_target_plan` (negative value, a line with no positive quantity, a product twice, more than 200 lines) */
+				/** @description `member_not_eligible` (the body names the `membership_id`: inactive with no plan for the month), `period_locked`, `reason_required`, `reason_too_long` (over 500 characters), `reason_invalid_characters` (U+0000), `product_inactive` (the body names the `product_id`), `too_many_plans`, `invalid_target_plan` (negative value, a line with no positive quantity, a product twice, more than 200 lines, a member twice) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -19483,9 +19679,19 @@ export interface components {
 			current_version?: number;
 			/**
 			 * Format: uuid
-			 * @description Only on `409 target_version_conflict` and `422 member_not_eligible` of `PUT /sales-targets/{periodId}`: the member whose plan is at fault.
+			 * @description Only on `409 target_version_conflict`, `404 member_not_found` and `422 member_not_eligible` of the two `PUT /sales-targets` saves: the member whose plan is at fault.
 			 */
 			membership_id?: string;
+			/**
+			 * @description Only on `409 target_version_conflict` of the two `PUT /sales-targets` saves: the month of the stale plan.
+			 * @example 2026-12
+			 */
+			period?: string;
+			/**
+			 * Format: uuid
+			 * @description Only on `422 product_inactive` of the two `PUT /sales-targets` saves: the product line to remove.
+			 */
+			product_id?: string;
 			/** @description Field-level errors (RFC 9457 §3.1 extension). Key = JSON field name; value = list of error strings. */
 			errors?: {
 				[key: string]: string[];
@@ -22129,7 +22335,7 @@ export interface components {
 			active: boolean;
 			/**
 			 * Format: uuid
-			 * @description The manager's membership id; absent for a root of the tree shown.
+			 * @description The manager's membership id, absent for a member with no manager. A root of the tree shown (depth 0) can still carry it: the caller's own manager is outside their scope and not in the list.
 			 */
 			reports_to?: string;
 			/** @description 0 for a root; the list is in tree order (a member, then their reports). */
@@ -22150,6 +22356,8 @@ export interface components {
 			team_achieved_paise: number;
 			version: number;
 			products: components['schemas']['SalesTargetProduct'][];
+			/** @description Whether the caller may set this member's target (never their own): the members of the "Set targets" grid. */
+			can_set: boolean;
 		};
 		SalesTargetsResponse: {
 			/** @enum {string} */
@@ -22160,6 +22368,15 @@ export interface components {
 			to: string;
 			/** Format: date-time */
 			as_of: string;
+			/**
+			 * @description The company's business month at as_of (its business-day offset).
+			 * @example 2026-11
+			 */
+			current_period: string;
+			/** @description The company's business day of that month at as_of. */
+			current_day: number;
+			/** @description Whether the caller may change a past month's targets, with a reason (`tenant.admin` or platform staff); everyone else gets `422 period_locked`. */
+			may_edit_past: boolean;
 			nodes: components['schemas']['SalesTargetNode'][];
 		};
 		SetSalesTargetLine: {
@@ -22187,6 +22404,27 @@ export interface components {
 			/** @description Required of the Owner and Admin tier for a past month. */
 			reason?: string;
 			plans: components['schemas']['SetSalesTargetPlan'][];
+		};
+		SetSalesTargetMonthPlan: {
+			/** @example 2027-01 */
+			period: string;
+			/** Format: uuid */
+			membership_id: string;
+			/**
+			 * Format: int64
+			 * @description Null (or absent) clears the money target.
+			 */
+			value_paise?: number | null;
+			/** @description Replaces the product lines; omitted keeps them. */
+			lines?: components['schemas']['SetSalesTargetLine'][];
+			/** @description The plan's version for that month when it was read. */
+			expected_version: number;
+		};
+		SetSalesTargetMonthsRequest: {
+			/** @description Required of the Owner and Admin tier when a month is past. */
+			reason?: string;
+			/** @description Plans of at most three months; a member once per month. */
+			plans: components['schemas']['SetSalesTargetMonthPlan'][];
 		};
 		SalesTargetVersion: {
 			version: number;

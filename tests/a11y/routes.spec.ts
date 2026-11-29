@@ -10,6 +10,7 @@ import { stockProduct } from '../e2e/helpers/stock-fixtures';
 import { enterAcme } from '../e2e/helpers/enter-scope';
 import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
+import { calendarAt } from '../../src/lib/features/targets/view-models';
 import {
 	SalesTargetNode,
 	SalesTargetsResponse,
@@ -844,7 +845,9 @@ function defineRoutes() {
 		});
 
 		// the Targets report: the tree with a member open, and the grid that sets a month
-		const TARGET_MONTH = new Date().toISOString().slice(0, 7);
+		// the company's month, by the app's own business clock (never the browser's zone)
+		const TARGET_CAL = calendarAt(new Date());
+		const TARGET_MONTH = TARGET_CAL.thisMonth;
 		const TARGET_MEMBER = RECORD(61);
 		const TARGETS = fake(
 			SalesTargetsResponse,
@@ -852,6 +855,9 @@ function defineRoutes() {
 				basis: 'billed',
 				from: TARGET_MONTH,
 				to: TARGET_MONTH,
+				current_period: TARGET_MONTH,
+				current_day: TARGET_CAL.day,
+				may_edit_past: true,
 				nodes: [
 					fake(
 						SalesTargetNode,
@@ -865,7 +871,8 @@ function defineRoutes() {
 							team_target_paise: 65_000_000,
 							team_achieved_paise: 51_000_000,
 							version: 1,
-							products: []
+							products: [],
+							can_set: true
 						},
 						{ seed: 'a11y-target-node' }
 					)

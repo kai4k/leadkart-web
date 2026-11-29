@@ -7,6 +7,7 @@ import type { z } from 'zod';
 import {
 	SalesTargetHistoryResponse,
 	SalesTargetsResponse,
+	type SetSalesTargetMonthsRequest,
 	type SetSalesTargetsRequest
 } from '#lib/api/generated/index.ts';
 
@@ -19,6 +20,9 @@ export type TargetHistory = z.output<typeof targetHistorySchema>;
 
 export type SetTargetsRequest = z.input<typeof SetSalesTargetsRequest>;
 export type SetTargetsPlan = SetTargetsRequest['plans'][number];
+
+/** The save across months (a quarter spread over its months): every plan names its month. */
+export type SetTargetMonthsRequest = z.input<typeof SetSalesTargetMonthsRequest>;
 
 /** What a month is: `2026-11`. */
 export type Period = string;
