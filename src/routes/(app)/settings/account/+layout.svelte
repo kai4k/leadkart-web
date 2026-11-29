@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import SettingsFrame from '#lib/layouts/SettingsFrame.svelte';
 	import { Skeleton } from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
@@ -47,12 +48,18 @@
 	description={profileData?.email}
 	{crumbs}
 >
-	<QueryState query={profileQuery} noun="account settings">
-		{#snippet skeleton()}
-			<Skeleton class="h-6 w-1/2" />
-			<Skeleton class="h-4 w-1/3" />
-			<Skeleton class="h-32 w-full rounded-md" />
-		{/snippet}
+	{#if page.error}
+		<!-- a section's error page (its load refused: a rate limit, a 404) says why itself, from the first byte: the
+		     profile read's skeleton must never stand in front of it -->
 		{@render children()}
-	</QueryState>
+	{:else}
+		<QueryState query={profileQuery} noun="account settings">
+			{#snippet skeleton()}
+				<Skeleton class="h-6 w-1/2" />
+				<Skeleton class="h-4 w-1/3" />
+				<Skeleton class="h-32 w-full rounded-md" />
+			{/snippet}
+			{@render children()}
+		</QueryState>
+	{/if}
 </SettingsFrame>
