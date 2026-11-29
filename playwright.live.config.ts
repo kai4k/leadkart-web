@@ -18,9 +18,14 @@ import { defineConfig, devices } from '@playwright/test';
  *
  * Each spec file signs in as its own person (tests/live/people.ts): global setup signs the Super Admin in at Go and
  * enrols one LeadKart staff member per spec file for the run (`live-<run>-staff-<file>@leadkart.local`, a random
- * password held in the environment only), each holding one least-privilege platform role (`live-staff-<profile>`, kept
- * across runs: a held role is never deactivated). Global teardown deactivates them; the next run's setup deactivates
- * any an earlier run left active.
+ * password held in the environment, never in a file the suite writes or a log line), each holding one least-privilege
+ * platform role (`live-staff-<profile>`, kept across runs: a held role is never deactivated). Global teardown
+ * deactivates them; the next run's setup deactivates any an earlier run (two hours old or more) left active.
+ *
+ * The trace below keeps every typed value and network body of a failed test. So a spec file's session is minted
+ * outside Playwright (tests/live/mint.ts), never typed into a page: the Super Admin's password never reaches a trace.
+ * The one file person's password a trace can hold is auth.live.spec.ts's staff person's (it tests the sign-in form
+ * itself; per-run, deactivated at teardown). Delete `test-results/live` after reading it; never share it.
  */
 // No check of LK_LIVE_* here: this file is imported by tools that only list or type-check the suite (knip,
 // `playwright test --list`). `global-setup.ts` reads the credentials and fails fast, with the message, before any test.

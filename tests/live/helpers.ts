@@ -3,22 +3,16 @@
  * fixtures that collect what the browser saw and keep the saved session current. See playwright.live.config.ts for how
  * the suite runs.
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import {
-	expect,
-	test as base,
-	type BrowserContext,
-	type Page,
-	type Response
-} from '@playwright/test';
+import { expect, test as base, type Page, type Response } from '@playwright/test';
 import { retryAfterOf, type Api } from './api.ts';
+import { mintSession } from './mint.ts';
 import { fileCredentials } from './people.ts';
-import { inOwnContext, keepLatestState } from './session.ts';
+import { keepSession } from './session.ts';
 import { sessionState } from './state.ts';
 import {
 	classifyResponse,
-	cleanup,
 	clientAddress,
 	unexpected,
 	type Allowed4xx,
@@ -46,7 +40,12 @@ export const LIVE_USER_CHOSEN_PASSWORD = 'Live!Suite-2026-New-7q';
 
 const SIGN_IN_WAIT_MS = 20_000;
 
-/** Sign in through the real form. Resolves when the browser has left /signin. */
+/**
+ * Sign in through the real form. Resolves when the browser has left /signin. The page is traced, so what is typed
+ * lands in a failed test's trace: use it only for the form auth.live.spec.ts tests (its per-run staff person,
+ * deactivated at teardown) and for the members the suite makes (the fixed suite passwords below). A spec file's own
+ * session is minted instead (`ownSessionFor`).
+ */
 export async function signIn(page: Page, email: string, password: string): Promise<void> {
 	await page.goto('/signin');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
@@ -71,15 +70,6 @@ export function expectClean(d: Diagnostics, opts: { allow4xx?: readonly Allowed4
 		unexpected4xx: []
 	});
 }
-
-/**
- * Hand a context's cookies back to the saved session it started from (a refresh rotated the token: the next context
- * of the file must not present the old one). Best effort: a failure is reported and never fails the test.
- */
-const keepSession = (context: BrowserContext, state: unknown): Promise<void> =>
-	cleanup("the spec file's saved session (the next context may start from an old token)", () =>
-		keepLatestState(context, state)
-	);
 
 export const test = base.extend<{ diag: Diagnostics; savedSession: void }>({
 	// every test's browser is its own client for Go's per-address rate limit
@@ -114,30 +104,25 @@ export const test = base.extend<{ diag: Diagnostics; savedSession: void }>({
 });
 
 /**
- * The spec file's own person (people.ts) signs in ONCE at the start of the file, through the real form, and the
- * cookies are saved for the file's own contexts (`sessionState`). Each file is its own person, so each has its own
- * allowance under Go's per-member rate limit. Files share nothing: a refresh rotates the refresh token, and a second
- * context holding an older copy would be read as reuse, which revokes the whole family. Global teardown signs the last
- * saved session out. Call it before the file's own `beforeAll`, which may already need the session.
+ * The spec file's own person (people.ts) signs in ONCE at the start of the file, and the cookies are saved for the
+ * file's own contexts (`sessionState`). The session is MINTED outside Playwright (mint.ts: a plain HTTP sign-in at
+ * the app's own form action), never typed into a page: a traced page keeps what was typed, and the person here may be
+ * the Super Admin. Each file is its own person, so each has its own allowance under Go's per-member rate limit. Files
+ * share nothing: a refresh rotates the refresh token, and a second context holding an older copy would be read as
+ * reuse, which revokes the whole family. Global teardown signs the last saved session out. Call it before the file's
+ * own `beforeAll`, which may already need the session.
  */
 export function ownSessionFor(specFile: string): void {
 	const state = sessionState(specFile);
-	test.beforeAll(async ({ browser }, testInfo) => {
-		await inOwnContext(
-			browser,
-			{
-				baseURL: testInfo.project.use.baseURL,
-				// the file's `test.use({ storageState })` names the file this very hook creates: start empty, not from it
-				storageState: { cookies: [], origins: [] },
-				extraHTTPHeaders: ownClient()
-			},
-			async (context) => {
-				const { email, password } = fileCredentials(specFile);
-				await signIn(await context.newPage(), email, password);
-				mkdirSync(dirname(state), { recursive: true });
-				await context.storageState({ path: state });
-			}
+	// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a hook uses from its first parameter
+	test.beforeAll(async ({}, testInfo) => {
+		const session = await mintSession(
+			testInfo.project.use.baseURL!,
+			fileCredentials(specFile),
+			ownClient()
 		);
+		mkdirSync(dirname(state), { recursive: true });
+		writeFileSync(state, JSON.stringify(session));
 	});
 }
 

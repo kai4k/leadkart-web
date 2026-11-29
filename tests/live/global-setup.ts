@@ -5,10 +5,11 @@ import { liveCredentials, STAFF_ENV } from './people.ts';
 
 /**
  * Before any live spec: prove the real Go stack is up (fail fast with how to start it) and that the credentials are
- * there, then enrol the run's people (people.ts): the Super Admin signs in at Go once, deactivates what an earlier run
- * left active, and adds one LeadKart staff person per spec file with its least-privilege platform role. Each spec file
- * then signs ITSELF in, at its start, as its own person (`ownSessionFor`, helpers.ts): a session minted here would be
- * minutes old by the time the last file ran, and one person for the whole suite brushes Go's per-member limit.
+ * there, then enrol the run's people (people.ts, enrolment.ts): the Super Admin signs in at Go once, deactivates what
+ * an earlier run left active, and adds one LeadKart staff person per spec file with its least-privilege platform role.
+ * Each spec file then mints ITS OWN session, at its start, as its own person (`ownSessionFor`, helpers.ts; a plain
+ * HTTP sign-in, mint.ts): a session minted here would be minutes old by the time the last file ran, and one person for
+ * the whole suite brushes Go's per-member limit.
  */
 export default async function globalSetup(): Promise<void> {
 	const adminUrl = process.env.LIVE_GO_ADMIN_URL ?? 'http://localhost:9090';
@@ -48,7 +49,8 @@ export default async function globalSetup(): Promise<void> {
 		);
 	try {
 		// the roster goes into the environment the workers and the teardown inherit, as it grows (passwords included:
-		// they live in this process tree only, never in a file or a log)
+		// they live in this process tree, never in a file the suite writes or a line it logs; the one place a trace can
+		// hold one is auth.live.spec.ts, which types its staff person's into the form it tests, see people.ts)
 		await enrolRoster(connect, connect(admin.access), run, (roster) => {
 			process.env[STAFF_ENV] = JSON.stringify(roster);
 		});

@@ -6,7 +6,11 @@
  * the teardown deactivates them (enrolment.ts; people are never deleted, owner rule: active / inactive only).
  *
  * Pure (no Playwright import, no I/O): who, the roster and the credentials, unit-tested in tests/unit/live/people.test.ts.
- * Passwords are made here and held only in the environment the workers inherit (`LK_LIVE_STAFF`).
+ * Passwords are made here and held in the environment the workers inherit (`LK_LIVE_STAFF`), never in a file the
+ * suite writes or a line it logs. A spec file's session is minted outside Playwright (mint.ts), so no file person's
+ * password is typed into a traced page, with one exception: auth.live.spec.ts tests the sign-in form itself, as its
+ * staff person, so a failed trace of that file keeps that person's per-run password (deactivated at teardown). The
+ * Super Admin's password is never typed into a page.
  */
 import { randomBytes } from 'node:crypto';
 import { liveEmail } from './diagnostics.ts';
