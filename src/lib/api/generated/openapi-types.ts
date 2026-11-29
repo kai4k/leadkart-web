@@ -19653,6 +19653,10 @@ export interface components {
 			/** Format: uuid */
 			reports_to?: string;
 			role_ids: string[];
+			/** @description RW3-1: the company's display name. Present on `GET /platform/persons/{personId}/memberships` only; omitted when the company is unknown. */
+			tenant_display_name?: string;
+			/** @description RW3-1: the company's slug (the operator-scope entry posts it). Same route and rule as `tenant_display_name`. */
+			tenant_slug?: string;
 			permission_overrides?: components['schemas']['UserPermissionOverridesDto'];
 			/** @description Opaque token for the live overrides in `permission_overrides`; present exactly when that field is. Send it back as `overrides_version` in `PATCH .../permission-overrides`. Do not parse or build it. */
 			overrides_version?: string;
@@ -19794,6 +19798,8 @@ export interface components {
 			operator_name?: string;
 			/** Format: uuid */
 			tenant_id: string;
+			/** @description RW3-1: the company's display name, named once for the whole page. Omitted when the company is unknown. */
+			tenant_display_name?: string;
 			method: string;
 			/** @description The matched pattern, e.g. `GET /api/v1/users/{userId}`; never the raw path */
 			route: string;
