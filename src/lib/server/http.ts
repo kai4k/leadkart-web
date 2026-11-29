@@ -18,11 +18,14 @@ export function jsonError(
 }
 
 /**
- * The JSON answer for a failed upstream call: 504 when Go was too slow, else 502 (or the 5xx status
- * of an `HttpError` a Go helper already threw). One envelope for every BFF route.
+ * The JSON answer for a failed upstream call: 504 when Go was too slow; 429 `rate_limited` when a Go helper threw
+ * Go's per-member rate limit (`throwGoRateLimited`, which already set the response's `Retry-After`): Go is fine, the
+ * caller asked too often; else 502 (or the 5xx status of an `HttpError` a Go helper already threw). One envelope
+ * for every BFF route.
  */
 export function upstreamJsonError(err: unknown): Response {
 	const status = isHttpError(err) ? err.status : upstreamStatus(err);
+	if (status === 429) return jsonError(429, 'rate_limited', 'Too many requests');
 	return status === 504
 		? jsonError(504, 'upstream_timeout', 'Go API did not respond in time')
 		: jsonError(status, 'upstream_unavailable', 'Go API is unreachable');

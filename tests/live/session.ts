@@ -1,10 +1,11 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { cleanup } from './diagnostics.ts';
 import { revokeSession, type SavedCookies } from './revoke.ts';
 
 /**
  * A spec file's saved session (its own person's, people.ts), kept apart from Playwright so a unit test can read it. A
- * spec file signs in once at its start (`helpers.ts`), and every test of the file opens a context of its own from that
- * file. Go rotates the
+ * spec file's session is minted once at its start (`ownSessionFor`, helpers.ts, through mint.ts), and every test of
+ * the file opens a context of its own from that file. Go rotates the
  * refresh token on a refresh and reads a second presentation of the old one as reuse, which revokes the whole
  * family; so what a context ends up with is written back, and the next context starts from the newest token.
  */
@@ -48,15 +49,19 @@ export async function inOwnContext<C extends SavableContext & { close(): Promise
 	try {
 		return await fn(context);
 	} finally {
-		try {
-			await keepLatestState(context, options.storageState);
-		} catch (err) {
-			const why = err instanceof Error ? err.message.split('\n')[0] : String(err);
-			console.warn(`live cleanup: the saved session was not kept current (${why})`);
-		}
+		await keepSession(context, options.storageState);
 		await context.close().catch(() => undefined);
 	}
 }
+
+/**
+ * `keepLatestState`, best effort (`cleanup`): a failure is reported in the suite's one cleanup line and never fails
+ * the test or hides what it threw. Used by `inOwnContext` and by every test's saved-session fixture (helpers.ts).
+ */
+export const keepSession = (context: SavableContext, state: unknown): Promise<void> =>
+	cleanup("the spec file's saved session (the next context may start from an old token)", () =>
+		keepLatestState(context, state)
+	);
 
 /**
  * Sign the saved session out at Go (its refresh token revoked), then remove the file: until it is revoked the file

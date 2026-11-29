@@ -3,6 +3,7 @@
  *
  * Load: GET /v1/users/{membershipId} server-side via goFetch
  *       (cookie → Bearer; scoped:false — the caller's own profile, never the operator scope).
+ *       A 429 is the app's 429 with Go's wait; any other refusal is the error page with Go's status.
  * Action: PATCH /v1/users/{membershipId}/profile with form data.
  *
  * The caller's membership_id is extracted from the JWT access cookie
@@ -12,7 +13,7 @@
  * On success, SvelteKit auto-reruns the load to surface the new values
  * without a manual invalidate() call.
  */
-import { redirect } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import {
 	authoriseSelfService,
 	callGoForAction,
@@ -21,7 +22,8 @@ import {
 	failOutage,
 	zodFieldMessages
 } from '#lib/server/form-action.ts';
-import { goFetch, readGoJson } from '#lib/server/go.ts';
+import { discardGoBody, goErrorStatus, goFetch, readGoJson } from '#lib/server/go.ts';
+import { throwGoRateLimited } from '#lib/server/go-rate-limit.ts';
 import { updateProfileRequestSchema } from '#lib/features/auth/schemas.ts';
 import { ownPrincipal } from '#lib/server/principal.ts';
 import type { UserDto } from '#lib/features/auth/types.ts';
@@ -35,8 +37,12 @@ export const load: PageServerLoad = async ({ cookies, parent }) => {
 	await parent();
 	const membershipId = getMembershipId(cookies);
 	const resp = await goFetch(cookies, `/v1/users/${membershipId}`, { scoped: false });
+	// Go's rate limit is the app's 429 with Go's wait; any other refusal is the error page with Go's status. Never a
+	// silent bounce to Home: the person would retry into the same answer without learning why.
+	if (resp.status === 429) throwGoRateLimited(resp);
 	if (!resp.ok) {
-		throw redirect(303, '/home');
+		discardGoBody(resp);
+		throw error(goErrorStatus(resp), 'Could not load your profile');
 	}
 	const profile = (await readGoJson<UserDto>(resp)) as UserDto;
 	return { profile };

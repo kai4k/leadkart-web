@@ -64,7 +64,10 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 	context,
 	diag
 }) => {
-	// a sign-in of its own (a session apart from the file's saved one), ended by the sign-out below
+	// a sign-in of its own (a session apart from the file's saved one), ended by the sign-out below. The ONE place a
+	// file person's password is typed into a page, because the form is what this test is about: the trace of a failure
+	// keeps it, so the person is the file's staff person (a per-run password, deactivated at teardown), never the Super
+	// Admin (tests/unit/live/mint.test.ts pins both)
 	const { email, password } = fileCredentials(import.meta.filename);
 	await signIn(page, email, password);
 	await page.waitForURL(/\/home$/);

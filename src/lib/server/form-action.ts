@@ -127,7 +127,8 @@ export function authoriseSelfService<V extends object>(
  *      write to the SCOPED tenant); a route with no entry fails closed;
  *   3. the one permission rule (`canAny` on Go's effective permissions, minus what Go refuses in an
  *      operator's tenant context). Go stays the enforcer, this gives the right message without a
- *      round trip. Reading the capabilities is itself a Go call, so an outage there keeps the form.
+ *      round trip. Reading the capabilities is itself a Go call, so an outage there keeps the form, and
+ *      so does Go's rate limit (429, `auth.errors.rateLimited`, with Go's wait as `retryAfterSeconds`).
  */
 export async function authoriseAction<V extends object>(
 	event: Pick<RequestEvent, 'cookies' | 'route'>,
@@ -144,6 +145,16 @@ export async function authoriseAction<V extends object>(
 	try {
 		caps = await loadCapabilities(cookies);
 	} catch (err) {
+		// Go's per-member limit (the app's 429 with Go's wait, `throwGoRateLimited`): nothing is broken and the
+		// session is fine, so the form stays with what was typed and says how long to wait.
+		if (isHttpError(err) && err.status === 429) {
+			const wait = err.body.retryAfterSeconds;
+			return failForm(
+				429,
+				{ values: values(), formErrorKey: goFailureKey(429) },
+				wait === undefined ? {} : { retryAfterSeconds: wait }
+			);
+		}
 		const status = asOutage(err);
 		if (status === null) throw err;
 		return failForm(status, { values: values(), formErrorKey: UPSTREAM_UNAVAILABLE_KEY });

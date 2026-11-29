@@ -24,17 +24,21 @@
 
 	type Props = {
 		status: number;
-		/** the server's message, when it said something specific */
-		message?: string;
-		/** a 429's wait in seconds (`App.Error.retryAfterSeconds`, from Go's `Retry-After`) */
-		retryAfterSeconds?: number;
+		/**
+		 * the page's error as Kit hands it (`page.error`): its `message` when the server said something specific, and
+		 * a 429's wait (`retryAfterSeconds`, from Go's `Retry-After`). The whole `App.Error`, so a new field is read
+		 * here, never wired through every `+error.svelte`.
+		 */
+		error?: App.Error | null;
 		homeHref: string;
 		homeLabel: string;
 		/** a second action for a lost session */
 		signInHref?: string;
 	};
-	let { status, message, retryAfterSeconds, homeHref, homeLabel, signInHref }: Props = $props();
+	let { status, error, homeHref, homeLabel, signInHref }: Props = $props();
 
+	const message = $derived(error?.message);
+	const retryAfterSeconds = $derived(error?.retryAfterSeconds);
 	const copy = $derived(
 		status === 404
 			? $_('errors.route.notFound')

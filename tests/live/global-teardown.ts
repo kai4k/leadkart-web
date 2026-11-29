@@ -1,7 +1,8 @@
 import type { FullConfig } from '@playwright/test';
 import { goApi } from './api.ts';
 import { cleanup } from './diagnostics.ts';
-import { liveCredentials, readRoster, retireRoster } from './people.ts';
+import { retireRoster } from './enrolment.ts';
+import { liveCredentials, readRoster } from './people.ts';
 import { endSavedSession } from './session.ts';
 import { sessionStates } from './state.ts';
 

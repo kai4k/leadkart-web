@@ -18,8 +18,7 @@
 	</h1>
 	<RouteError
 		{status}
-		message={page.error?.message}
-		retryAfterSeconds={page.error?.retryAfterSeconds}
+		error={page.error}
 		homeHref={resolve('signin')}
 		homeLabel={$_('errors.route.backToSignIn')}
 	/>

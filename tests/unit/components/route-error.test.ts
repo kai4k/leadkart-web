@@ -40,7 +40,7 @@ describe('RouteError', () => {
 	});
 
 	it('429 says to wait, not "Something went wrong" and not a raw "Error 429"', () => {
-		render({ status: 429, message: 'Could not load tenant settings', ...base });
+		render({ status: 429, error: { message: 'Could not load tenant settings' }, ...base });
 		const text = document.body.textContent ?? '';
 		expect(text).toContain(en.errors.route.rateLimited);
 		expect(text).toContain(en.errors.route.rateLimitedStatus);
@@ -53,25 +53,30 @@ describe('RouteError', () => {
 	});
 
 	it('429 with the wait Go asked for says how long: "Try again in N seconds"', () => {
-		render({ status: 429, retryAfterSeconds: 7, ...base });
+		render({ status: 429, error: { message: 'Too many requests', retryAfterSeconds: 7 }, ...base });
 		const text = document.body.textContent ?? '';
 		expect(text).toContain('Too many requests. Try again in 7 seconds.');
 		expect(text).not.toContain(en.errors.route.rateLimited);
 		unmount(component!);
-		render({ status: 429, retryAfterSeconds: 1, ...base });
+		render({ status: 429, error: { message: 'Too many requests', retryAfterSeconds: 1 }, ...base });
 		expect(document.body.textContent).toContain('Too many requests. Try again in 1 second.');
 	});
 
 	it('a wait is only ever the copy of a 429', () => {
-		render({ status: 503, retryAfterSeconds: 7, ...base });
+		render({ status: 503, error: { message: 'down', retryAfterSeconds: 7 }, ...base });
 		expect(document.body.textContent).not.toContain('Try again in');
 		expect(document.body.textContent).toContain(en.errors.route.generic);
 	});
 
 	it('anything else is the generic copy, and a given message is shown', () => {
-		render({ status: 502, message: 'Go is down', ...base });
+		render({ status: 502, error: { message: 'Go is down' }, ...base });
 		expect(document.body.textContent).toContain(en.errors.route.generic);
 		expect(document.body.textContent).toContain('Go is down');
+	});
+
+	it('takes the whole App.Error: no error (null) is the status copy alone', () => {
+		render({ status: 500, error: null, ...base });
+		expect(document.body.textContent).toContain(en.errors.route.generic);
 	});
 
 	it('the home action is a link with button styling, with no button inside it', () => {

@@ -52,7 +52,8 @@ describe('throwGoRateLimited', () => {
 	});
 
 	it('without a usable Retry-After it is still a 429, with no seconds and no header', () => {
-		for (const header of [undefined, 'soon']) {
+		// `0` (or an HTTP-date already past) is no wait at all: the plain copy, never "Try again in 0 seconds"
+		for (const header of [undefined, 'soon', '0', 'Wed, 21 Oct 2015 07:28:00 GMT']) {
 			const err = thrown(() => throwGoRateLimited(tooMany(header))) as { body: object };
 			expect(err).toMatchObject({ status: 429, body: { message: 'Too many requests' } });
 			expect(err.body).not.toHaveProperty('retryAfterSeconds');
@@ -69,6 +70,29 @@ describe('throwGoRateLimited', () => {
 			status: 429,
 			body: { retryAfterSeconds: 3 }
 		});
+	});
+
+	// nobody reads a refused answer's body: left unread it holds the connection until garbage collection
+	it('cancels the unread body, and a cancel that fails changes nothing', () => {
+		let cancelled = false;
+		const body = new ReadableStream({
+			cancel() {
+				cancelled = true;
+			}
+		});
+		const resp = new Response(body, { status: 429, headers: { 'retry-after': '2' } });
+		expect(thrown(() => throwGoRateLimited(resp))).toMatchObject({ status: 429 });
+		expect(cancelled).toBe(true);
+
+		const failing = new Response(
+			new ReadableStream({
+				cancel() {
+					throw new Error('cannot cancel');
+				}
+			}),
+			{ status: 429 }
+		);
+		expect(thrown(() => throwGoRateLimited(failing))).toMatchObject({ status: 429 });
 	});
 
 	it('outside a request (a script) it is still the 429', () => {

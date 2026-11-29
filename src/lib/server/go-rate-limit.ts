@@ -4,19 +4,22 @@
  * Go's wait, never a 503 (nothing is broken) and never a sign-in bounce (the session is fine):
  *   - the page's response carries `Retry-After` (RFC 9110 section 10.2.3), so a client that reads it waits;
  *   - the error carries `retryAfterSeconds` (`App.Error`), so the error page says "Try again in N seconds".
- * The caller has finished with the response body; this reads its headers only.
+ * A wait of 0 (or an HTTP-date already past) is no usable wait: the plain copy and no header. The body is never read,
+ * so this drops it (`discardGoBody`); the caller just hands the response over.
  */
 import { error } from '@sveltejs/kit';
 import { getRequestEvent } from '$app/server';
 import { parseRetryAfter } from '#lib/api/errors.ts';
+import { discardGoBody } from './go.ts';
 
 const RATE_LIMITED = 'Too many requests';
 
 export function throwGoRateLimited(resp: Response): never {
+	discardGoBody(resp);
 	const retryAfterSeconds = parseRetryAfter(resp.headers.get('retry-after'));
-	if (retryAfterSeconds === undefined) throw error(429, { message: RATE_LIMITED });
+	if (retryAfterSeconds === undefined || retryAfterSeconds <= 0) throw error(429, RATE_LIMITED);
 	passOnRetryAfter(retryAfterSeconds);
-	throw error(429, { message: RATE_LIMITED, retryAfterSeconds });
+	throw error(429, RATE_LIMITED, { retryAfterSeconds });
 }
 
 function passOnRetryAfter(seconds: number): void {

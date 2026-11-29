@@ -76,6 +76,14 @@ describe('loadTenant', () => {
 		});
 	});
 
+	// nothing reads a refused answer's body: left unread it holds the connection until garbage collection
+	it.each([404, 403, 429, 500])('cancels the unread body when Go says %i', async (status) => {
+		const cancel = vi.fn(() => Promise.resolve());
+		goFetch.mockResolvedValue({ ok: false, status, headers: new Headers(), body: { cancel } });
+		await loadTenant(cookies, ID).catch(() => {});
+		expect(cancel).toHaveBeenCalledTimes(1);
+	});
+
 	it('a body that is not the contract is a 502, never cast and passed on', async () => {
 		goFetch.mockResolvedValue(json({ id: 'not-a-uuid' }));
 		await expect(loadTenant(cookies, ID)).rejects.toMatchObject({ status: 502 });
