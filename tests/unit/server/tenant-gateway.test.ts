@@ -62,6 +62,20 @@ describe('loadTenant', () => {
 		await expect(loadTenant(cookies, ID)).rejects.toMatchObject({ status: 403 });
 	});
 
+	// Go's per-member rate limit: the settings page is the app's own 429 with Go's wait, not a fault
+	it("a 429 is the app's 429 with Go's wait", async () => {
+		goFetch.mockResolvedValue(
+			new Response(JSON.stringify({ error: 'rate_limited' }), {
+				status: 429,
+				headers: { 'content-type': 'application/json', 'retry-after': '4' }
+			})
+		);
+		await expect(loadTenant(cookies, ID)).rejects.toMatchObject({
+			status: 429,
+			body: { message: 'Too many requests', retryAfterSeconds: 4 }
+		});
+	});
+
 	it('a body that is not the contract is a 502, never cast and passed on', async () => {
 		goFetch.mockResolvedValue(json({ id: 'not-a-uuid' }));
 		await expect(loadTenant(cookies, ID)).rejects.toMatchObject({ status: 502 });

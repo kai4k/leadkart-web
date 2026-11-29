@@ -18,6 +18,7 @@
 	<RouteError
 		{status}
 		message={page.error?.message}
+		retryAfterSeconds={page.error?.retryAfterSeconds}
 		homeHref={resolve('home')}
 		homeLabel={$_('errors.route.backToHome')}
 		signInHref={status === 401 ? resolve('signin') : undefined}

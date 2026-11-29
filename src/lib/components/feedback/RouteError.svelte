@@ -26,12 +26,14 @@
 		status: number;
 		/** the server's message, when it said something specific */
 		message?: string;
+		/** a 429's wait in seconds (`App.Error.retryAfterSeconds`, from Go's `Retry-After`) */
+		retryAfterSeconds?: number;
 		homeHref: string;
 		homeLabel: string;
 		/** a second action for a lost session */
 		signInHref?: string;
 	};
-	let { status, message, homeHref, homeLabel, signInHref }: Props = $props();
+	let { status, message, retryAfterSeconds, homeHref, homeLabel, signInHref }: Props = $props();
 
 	const copy = $derived(
 		status === 404
@@ -39,7 +41,9 @@
 			: status === 403
 				? $_('errors.route.forbidden')
 				: status === 429
-					? $_('errors.route.rateLimited')
+					? retryAfterSeconds === undefined
+						? $_('errors.route.rateLimited')
+						: $_('errors.route.rateLimitedWait', { values: { seconds: retryAfterSeconds } })
 					: $_('errors.route.generic')
 	);
 	// a refusal to go faster is not a fault: no status number, and no loader line (it names the read that was refused)
