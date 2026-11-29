@@ -166,10 +166,11 @@ describe('cheques', () => {
 			handBack: false
 		});
 		expect(steps({ state: 'bounced' })).toMatchObject({ represent: true, clear: false });
+		// a late return memo can arrive after clearance: the one step a cleared cheque still has
 		expect(steps({ state: 'cleared' })).toEqual({
 			deposit: false,
 			clear: false,
-			bounce: false,
+			bounce: true,
 			represent: false,
 			handBack: false,
 			notice: false,

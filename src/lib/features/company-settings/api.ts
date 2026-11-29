@@ -6,7 +6,16 @@
  * the write there (`tenant_scope_read_only`).
  */
 import { api } from '#lib/api/client.ts';
-import { companySettingsSchema, type CompanySettings, type PatchCompanySettings } from './schemas';
+import { seg } from '#lib/utils/path-segment.ts';
+import {
+	bankAccountSchema,
+	companySettingsSchema,
+	listBankAccountsSchema,
+	type BankAccount,
+	type BankAccountBody,
+	type CompanySettings,
+	type PatchCompanySettings
+} from './schemas';
 
 const PATH = '/v1/company/commerce-settings';
 
@@ -21,3 +30,24 @@ export function getCompanySettings(signal?: AbortSignal): Promise<CompanySetting
 export function patchCompanySettings(body: PatchCompanySettings): Promise<CompanySettings | null> {
 	return api.patchResource(PATH, body, companySettingsSchema);
 }
+
+// ── Bank accounts (`company_settings.read` or `orders.cheques.reconcile` to read; `company_settings.manage` to write) ──
+
+const BANK_PATH = '/v1/company/bank-accounts';
+
+/** A company has a handful of accounts: the first hundred, newest first. */
+export async function listBankAccounts(signal?: AbortSignal): Promise<BankAccount[]> {
+	return (await api.get(BANK_PATH, listBankAccountsSchema, { query: { page_size: 100 }, signal }))
+		.items;
+}
+
+export const addBankAccount = (body: BankAccountBody): Promise<BankAccount | null> =>
+	api.postResource(BANK_PATH, body, bankAccountSchema);
+
+/** An account is never deleted: a deactivated one takes no new slip, and the slips already paid into it keep their label. */
+export const setBankAccountActive = (id: string, active: boolean): Promise<BankAccount | null> =>
+	api.postResource(
+		`${BANK_PATH}/${seg(id)}/${active ? 'activations' : 'deactivations'}`,
+		{},
+		bankAccountSchema
+	);

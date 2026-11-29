@@ -15,9 +15,10 @@
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { PaymentDialog } from '#lib/features/orders/index.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
-	import { receivableQuery } from '../queries';
+	import { logReminderMutation, receivableQuery } from '../queries';
 	import { dueDistance, dueStatusView, inChequesNote, whatsappReminderLink } from '../view-models';
 	import ChequeFormDialog from './ChequeFormDialog.svelte';
+	import CustomerAccountTray from './CustomerAccountTray.svelte';
 	import DueDateDialog from './DueDateDialog.svelte';
 	import ReminderDialog from './ReminderDialog.svelte';
 
@@ -26,6 +27,7 @@
 	const detail = receivableQuery(() => id);
 	const canRecord = $derived(session.canAny(P.ordersPaymentsRecord));
 	const canMoveDue = $derived(session.canAny(P.ordersCreditManage));
+	const logWhatsapp = logReminderMutation();
 
 	let dialog = $state<'payment' | 'due' | 'reminder' | 'cheque' | null>(null);
 	const close = (o: boolean) => {
@@ -59,6 +61,8 @@
 				].filter((f) => f.value)}
 			/>
 
+			<CustomerAccountTray leadId={r.customer_lead_id} />
+
 			{#if open && (canMoveDue || canRecord)}
 				<div class="flex flex-wrap gap-2">
 					{#if canMoveDue}
@@ -74,6 +78,12 @@
 								href={chat}
 								target="_blank"
 								rel="noopener noreferrer"
+								onclick={() =>
+									// the link opens WhatsApp with the text; the reminder is logged as it goes out
+									logWhatsapp.mutate({
+										id: r.invoice_id,
+										req: { channel: 'whatsapp', note: 'Opened WhatsApp with the reminder text' }
+									})}
 							>
 								<Icon icon={MessageCircle} size="xs" /> Open WhatsApp
 							</Button>

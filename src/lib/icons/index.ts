@@ -61,6 +61,7 @@ export {
 	House,
 	IndianRupee,
 	KeyRound,
+	Landmark,
 	Layers,
 	type LucideIcon,
 	Clock,

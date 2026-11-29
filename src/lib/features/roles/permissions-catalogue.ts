@@ -249,6 +249,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'orders'
 	},
 	{
+		name: 'orders.credit.override',
+		description: "Confirm an order past a customer's credit hold",
+		group: 'orders'
+	},
+	{
 		name: 'orders.cheques.reconcile',
 		description: 'Deposit, clear and bounce cheques',
 		group: 'orders'

@@ -176,6 +176,16 @@ const SETTING_COPY: Record<string, Copy> = {
 		label: 'Show "due soon" this many days before the due date',
 		suffix: 'days'
 	},
+	'payment.cheque_bounce_charge_paise': {
+		label: 'Charge the customer when their cheque bounces',
+		hint: 'Added to what they owe. 0 charges nothing; a charge can still be changed on each bounce.',
+		unit: 'paise',
+		prefix: '₹'
+	},
+	'payment.cheque_in_hand_meets_gate': {
+		label: 'A cheque in hand meets the dispatch condition',
+		hint: 'Kept for when dispatch checks payment; nothing reads it yet.'
+	},
 	'drug_schedule.mode': {
 		label: 'Record the drug schedule on a product',
 		choices: { off: 'Off', optional: 'Optional', required: 'Required' }

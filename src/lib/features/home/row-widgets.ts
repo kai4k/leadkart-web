@@ -4,7 +4,7 @@
  * caller passes.
  */
 import type { AppLinks, HomeLinkKey } from './app-links.ts';
-import { formatClock, formatDayMonth, parseApiDate } from '#lib/utils/format.ts';
+import { formatClock, formatDayMonth, formatMoneyWhole, parseApiDate } from '#lib/utils/format.ts';
 import type { HomeWidgets, WidgetKey } from './schemas.ts';
 import type { CardKey } from './home-layout.ts';
 import {
@@ -91,6 +91,7 @@ export const ROW_WIDGET_KEYS = [
 	'my_orders',
 	'invoices_to_raise',
 	'payment_reminders',
+	'cheques',
 	'on_the_road',
 	'recent_activity'
 ] as const satisfies readonly WidgetKey[];
@@ -185,6 +186,21 @@ const ROW_WIDGETS: Builders = {
 		empty: t('home.reminders.empty'),
 		// no payments page lists the overdue invoices yet: plain "View all" until one shows that set
 		footer: { action: viewAll(t, 'payments', t('home.reminders.title')) }
+	}),
+	// The cheque register in four counters; a counter at zero is not a row. A count is neutral: nothing here is red.
+	cheques: (d, t) => ({
+		title: t('home.cheques.title'),
+		meta: t('home.cheques.meta'),
+		rows: (['to_deposit', 'post_dated_7d', 'in_clearing', 'bounced_open'] as const)
+			.filter((k) => d[k].count > 0)
+			.map((k) => ({
+				id: k,
+				app: 'payments' as const,
+				title: t('home.cheques.row.title', { kind: k, n: d[k].count }),
+				sub: t('home.cheques.row.sub', { amount: formatMoneyWhole(d[k].paise) })
+			})),
+		empty: t('home.cheques.empty'),
+		footer: { action: viewAll(t, 'payments', t('home.cheques.title')) }
 	}),
 	on_the_road: (d, t) => ({
 		title: t('home.onTheRoad.title'),

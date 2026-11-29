@@ -58,6 +58,7 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	scopeSettings: Settings,
 	tenantSettings: Settings,
 	tenantRules: Settings,
+	tenantBankAccounts: Settings,
 	roleNew: ShieldCheck,
 	team: Users,
 	roles: ShieldCheck,

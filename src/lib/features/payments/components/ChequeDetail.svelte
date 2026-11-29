@@ -131,6 +131,8 @@
 							{#snippet title()}{RETURN_REASON_LABELS[r.reason]}{/snippet}
 							{#snippet sub()}Memo {formatDate(r.memo_received_on)}{r.bank_charge_paise
 									? ` · bank charge ${formatMoney(r.bank_charge_paise)}`
+									: ''}{r.customer_charge_paise
+									? ` · charged to the customer ${formatMoney(r.customer_charge_paise)}`
 									: ''}{/snippet}
 							{#snippet meta()}{r.settled_on
 									? `Settled ${formatDate(r.settled_on)}`
@@ -188,7 +190,9 @@
 				<Button variant="ghost" onclick={() => (dialog = 'return')}>Hand back</Button>
 			{/if}
 			{#if steps.bounce}
-				<Button variant="ghost" onclick={() => (dialog = 'bounce')}>Bounced</Button>
+				<Button variant="ghost" onclick={() => (dialog = 'bounce')}
+					>{c.state === 'cleared' ? 'Returned after clearing' : 'Bounced'}</Button
+				>
 			{/if}
 			{#if steps.notice}
 				<Button variant="secondary" onclick={() => (dialog = 'notice')}>Record notice</Button>

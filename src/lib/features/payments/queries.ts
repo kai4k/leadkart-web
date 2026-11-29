@@ -14,12 +14,16 @@ import type {
 	BounceChequeBody,
 	ChangeDueDateBody,
 	ChequeDto,
+	CreateDepositSlipBody,
+	DepositSlipDto,
 	ListChequesParams,
 	ListReceivablesParams,
 	LogReminderBody,
 	ReceivableDto,
 	RecordChequeBody,
-	ReturnChequeBody
+	ReturnChequeBody,
+	SetCustomerAccountBody,
+	SlipDayBody
 } from './schemas';
 
 const root = queryRoots.payments;
@@ -31,7 +35,11 @@ const paymentsKeys = {
 	receivable: (id: string) => [...root, 'receivable', id] as const,
 	chequeLists: () => [...root, 'cheque-list'] as const,
 	chequeList: (p: ListChequesParams) => [...paymentsKeys.chequeLists(), p] as const,
-	cheque: (id: string) => [...root, 'cheque', id] as const
+	cheque: (id: string) => [...root, 'cheque', id] as const,
+	account: (leadId: string) => [...root, 'account', leadId] as const,
+	tokenOrders: (leadId: string) => [...root, 'token-orders', leadId] as const,
+	slipLists: () => [...root, 'slip-list'] as const,
+	slip: (id: string) => [...root, 'slip', id] as const
 };
 
 // ── Reads ───────────────────────────────────────────────────────────
@@ -75,7 +83,114 @@ export function chequeQuery(getId: () => string) {
 	}));
 }
 
+/** A customer's credit account; `enabled` holds it back from a caller who may not read payments. */
+export function customerAccountQuery(getLeadId: () => string, enabled: () => boolean = () => true) {
+	return createQuery(() => ({
+		queryKey: paymentsKeys.account(getLeadId()),
+		queryFn: ({ signal }) => api.getCustomerAccount(getLeadId(), signal),
+		enabled: enabled() && Boolean(getLeadId())
+	}));
+}
+
+/** What one customer owes, oldest due date first: the invoices a new cheque can be allocated to. */
+export function customerDuesQuery(getLeadId: () => string) {
+	return createQuery(() => ({
+		queryKey: [...paymentsKeys.receivableLists(), 'of-customer', getLeadId()] as const,
+		queryFn: async ({ signal }) =>
+			(await api.listReceivables({ customer_lead_id: getLeadId(), page_size: 50 }, signal)).items,
+		enabled: Boolean(getLeadId()),
+		staleTime: 15_000
+	}));
+}
+
+/** The customer's orders still waiting for their token: a token cheque can be allocated to one. */
+export function tokenOrdersQuery(getLeadId: () => string) {
+	return createQuery(() => ({
+		queryKey: paymentsKeys.tokenOrders(getLeadId()),
+		queryFn: ({ signal }) => api.listTokenOrders(getLeadId(), signal),
+		enabled: Boolean(getLeadId()),
+		staleTime: 15_000
+	}));
+}
+
+/** The cheques in hand that are due and can go on a slip (Go's `to_deposit` view; a page of fifty is a day's slip). */
+export function chequesToDepositQuery(enabled: () => boolean) {
+	return createQuery(() => ({
+		queryKey: [...paymentsKeys.chequeLists(), 'for-slip'] as const,
+		queryFn: async ({ signal }) =>
+			(await api.listCheques({ view: 'to_deposit', page_size: 50 }, signal)).items,
+		enabled: enabled()
+	}));
+}
+
+export function depositSlipsList(
+	enabled: () => boolean = () => true
+): InfiniteList<DepositSlipDto> {
+	return createInfiniteList<DepositSlipDto>({
+		queryKey: () => paymentsKeys.slipLists(),
+		queryFn: ({ cursor, signal }) => api.listDepositSlips({ cursor }, signal),
+		enabled
+	});
+}
+
+export function depositSlipQuery(getId: () => string) {
+	return createQuery(() => ({
+		queryKey: paymentsKeys.slip(getId()),
+		queryFn: ({ signal }) => api.getDepositSlip(getId(), signal),
+		enabled: Boolean(getId())
+	}));
+}
+
 // ── Writes ──────────────────────────────────────────────────────────
+
+/**
+ * A customer's account change answers the account (or 204: re-read). The confirm gate reads it, so nothing else is
+ * cached from it; the Due detail's tray shows the new position at once.
+ */
+export const setCustomerAccountMutation = () =>
+	createResourceMutation({
+		fn: (v: { leadId: string; req: SetCustomerAccountBody }) =>
+			api.setCustomerAccount(v.leadId, v.req),
+		writes: (v, account) => [[paymentsKeys.account(v.leadId), account]],
+		invalidate: () => [],
+		successToast: 'Credit account saved',
+		inlineErrors: true
+	});
+
+/** One step of a slip's life: the slip is written into its entry; the cheque lists and receivables refresh. */
+function slipWrite<V extends { id: string }>(
+	fn: (vars: V) => Promise<DepositSlipDto | null>,
+	successToast: string,
+	{ money = false } = {}
+) {
+	return createResourceMutation({
+		fn,
+		writes: (v: V, slip) => [[paymentsKeys.slip(v.id), slip]],
+		invalidate: () => [
+			paymentsKeys.slipLists(),
+			paymentsKeys.chequeLists(),
+			...(money ? [paymentsKeys.receivableLists(), [...root, 'receivable'], queryRoots.orders] : [])
+		],
+		successToast,
+		inlineErrors: true
+	});
+}
+
+export const createDepositSlipMutation = () =>
+	createResourceMutation({
+		fn: (v: { req: CreateDepositSlipBody }) => api.createDepositSlip(v.req),
+		invalidate: () => [paymentsKeys.slipLists(), paymentsKeys.chequeLists()],
+		successToast: 'Deposit slip made',
+		inlineErrors: true
+	});
+export const depositSlipMutation = () =>
+	slipWrite((v: { id: string }) => api.depositSlip(v.id), 'Slip deposited');
+export const clearSlipMutation = () =>
+	slipWrite(
+		(v: { id: string; req?: SlipDayBody }) => api.clearSlip(v.id, v.req),
+		'Cheques cleared',
+		{ money: true }
+	);
 
 /** A due-date change answers the receivable row (Go's list row, without its reminder log), so the detail is re-read. */
 export const changeDueDateMutation = () =>
@@ -101,7 +216,8 @@ export const recordChequeMutation = () =>
 		invalidate: () => [
 			paymentsKeys.chequeLists(),
 			paymentsKeys.receivableLists(),
-			[...root, 'receivable']
+			[...root, 'receivable'],
+			[...root, 'token-orders']
 		],
 		successToast: 'Cheque logged',
 		inlineErrors: true

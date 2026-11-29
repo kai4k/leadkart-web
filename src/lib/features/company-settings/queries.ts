@@ -8,6 +8,7 @@ import { ConflictError } from '#lib/api/errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
+import type { BankAccountBody } from './schemas';
 
 const companySettingsKey = [...queryRoots.companySettings, 'policy'] as const;
 
@@ -16,6 +17,34 @@ export function companySettingsQuery() {
 		queryKey: companySettingsKey,
 		queryFn: ({ signal }) => api.getCompanySettings(signal)
 	}));
+}
+
+const bankAccountsKey = [...queryRoots.companySettings, 'bank-accounts'] as const;
+
+/** The company's bank accounts; `enabled` holds it back from a caller who may not read them (Go: 403). */
+export function bankAccountsQuery(enabled: () => boolean = () => true) {
+	return createQuery(() => ({
+		queryKey: bankAccountsKey,
+		queryFn: ({ signal }) => api.listBankAccounts(signal),
+		enabled: enabled()
+	}));
+}
+
+export function addBankAccountMutation() {
+	return createResourceMutation({
+		fn: (v: { body: BankAccountBody }) => api.addBankAccount(v.body),
+		invalidate: () => [bankAccountsKey],
+		successToast: 'Bank account added',
+		inlineErrors: true
+	});
+}
+
+export function setBankAccountActiveMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; active: boolean }) => api.setBankAccountActive(v.id, v.active),
+		invalidate: () => [bankAccountsKey],
+		successToast: (v) => (v.active ? 'Bank account reactivated' : 'Bank account deactivated')
+	});
 }
 
 export function saveCompanySettingsMutation() {

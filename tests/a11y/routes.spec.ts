@@ -13,8 +13,11 @@ import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { SearchResponse } from '../../src/lib/api/generated/openapi-zod';
 import {
 	fake,
+	fakeBankAccount,
 	fakeCheque,
 	fakeConsignmentNote,
+	fakeCustomerAccount,
+	fakeDepositSlip,
 	fakeInvoice,
 	fakeLead,
 	fakeOrder,
@@ -743,9 +746,84 @@ function defineRoutes() {
 					path: `/api/v1/orders/receivables/${invoice.invoice_id}`,
 					status: 200,
 					body: { ...invoice, reminders: [] }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/customer-accounts/${invoice.customer_lead_id}`,
+					status: 200,
+					body: fakeCustomerAccount(
+						{ customer_lead_id: invoice.customer_lead_id, state: 'over_limit', hold: 'auto' },
+						{ seed: 'a11y-payments-account' }
+					)
 				}
 			]);
 			await page.goto(`/payments/due/${invoice.invoice_id}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('payments — a deposit slip open beside the slips', async ({ page }) => {
+			const slip = fakeDepositSlip(
+				{
+					id: '00000000-0000-4000-8000-000000000a03',
+					state: 'draft',
+					deposit_on: null,
+					cheque_count: 1,
+					cheques: [
+						{
+							cheque_id: '00000000-0000-4000-8000-000000000a02',
+							number: '400002',
+							drawee_bank: 'HDFC Bank',
+							drawer_name: 'Sharma Medicos',
+							cheque_date: '2026-12-08',
+							state: 'in_hand',
+							amount_paise: 50_000
+						}
+					]
+				},
+				{ seed: 'a11y-payments-slip' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['orders.payments.read', 'orders.cheques.reconcile']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/deposit-slips',
+					status: 200,
+					body: { items: [slip], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/orders/deposit-slips/${slip.id}`, status: 200, body: slip }
+			]);
+			await page.goto(`/payments/slips/${slip.id}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('settings — the company bank accounts', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['identity.tenants.view', 'company_settings.read', 'company_settings.manage']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+					status: 200,
+					body: fakeTenantDto()
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/company/bank-accounts',
+					status: 200,
+					body: {
+						items: [fakeBankAccount({ active: true }, { seed: 'a11y-bank-account' })],
+						has_more: false
+					}
+				}
+			]);
+			await page.goto('/settings/tenant/bank-accounts');
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

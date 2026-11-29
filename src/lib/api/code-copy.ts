@@ -61,6 +61,12 @@ const CODES = [
 	'invalid_filter',
 	// the credit-note mint: an invoice carries at most 50 (4t RG2-M11)
 	'credit_note_limit_reached',
+	// receivables: the credit gate at confirm, and the credit account of a customer
+	'credit_hold',
+	'credit_terms_need_manage',
+	'credit_override_denied',
+	'customer_account_not_found',
+	'version_conflict',
 	'quotation_not_found',
 	'order_not_found',
 	'consignment_note_not_found',

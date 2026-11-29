@@ -117,7 +117,8 @@ export function balanceDue(
 const PAYMENT_KIND_LABEL: Record<Payment['kind'], string> = {
 	token: 'Token',
 	full: 'Payment',
-	refund: 'Refund'
+	refund: 'Refund',
+	cheque_return: 'Cheque returned'
 };
 export const paymentKindLabel = (kind: Payment['kind']): string => PAYMENT_KIND_LABEL[kind];
 

@@ -162,10 +162,15 @@ export const recordTokenPaymentMutation = () =>
 
 export const confirmOrderMutation = () =>
 	orderWrite(
-		(v: { id: string }) => api.confirmOrder(v.id),
+		(v: { id: string; override_reason?: string }) =>
+			api.confirmOrder(
+				v.id,
+				v.override_reason ? { credit_override_reason: v.override_reason } : {}
+			),
 		'Order confirmed',
 		() => [],
-		false
+		// the credit hold is shown on the order itself (CreditHoldTray); any other failure is a toast
+		true
 	);
 
 export const packOrderMutation = () =>

@@ -12,14 +12,21 @@ import {
 	type BounceChequeRequest,
 	type ChangeDueDateRequest,
 	ChequeDto as GoCheque,
+	type CreateDepositSlipRequest,
 	CreatedIdResponse,
+	CustomerAccountDto as GoCustomerAccount,
+	type DepositSlipDayRequest,
+	DepositSlipDto as GoDepositSlip,
 	ListChequesResponse as GoListChequesResponse,
+	ListDepositSlipsResponse as GoListDepositSlipsResponse,
+	ListOrdersResponse as GoListOrdersResponse,
 	ListReceivablesResponse as GoListReceivablesResponse,
 	type LogReminderRequest,
 	ReceivableDetailDto as GoReceivableDetail,
 	ReceivableDto as GoReceivable,
 	type RecordChequeRequest,
-	type ReturnChequeRequest
+	type ReturnChequeRequest,
+	type SetCustomerAccountRequest
 } from '#lib/api/generated/index.ts';
 
 // ── Records ─────────────────────────────────────────────────────────
@@ -39,7 +46,23 @@ export type ChequeState = ChequeDto['state'];
 export type ChequeLegal = NonNullable<ChequeDto['legal']>;
 export const createdIdSchema = CreatedIdResponse;
 
+/** A customer's credit account and the position the confirm gate judges it by. */
+export const customerAccountSchema = GoCustomerAccount;
+export type CustomerAccountDto = z.output<typeof customerAccountSchema>;
+
+/** A bank deposit slip, with its cheques on the one read. */
+export const depositSlipSchema = GoDepositSlip;
+export type DepositSlipDto = z.output<typeof depositSlipSchema>;
+export const listDepositSlipsResponseSchema = GoListDepositSlipsResponse;
+
+/** The orders a customer's token cheque can pay (`quotation_approved`): Go's order list, read as-is. */
+export const listOrdersResponseSchema = GoListOrdersResponse;
+export type OrderOfCustomer = z.output<typeof listOrdersResponseSchema>['items'][number];
+
 /** Go's request bodies, as generated (what the gateway sends; the forms below are what a person types). */
+export type SetCustomerAccountBody = z.input<typeof SetCustomerAccountRequest>;
+export type CreateDepositSlipBody = z.input<typeof CreateDepositSlipRequest>;
+export type SlipDayBody = z.input<typeof DepositSlipDayRequest>;
 export type ChangeDueDateBody = z.input<typeof ChangeDueDateRequest>;
 export type LogReminderBody = z.input<typeof LogReminderRequest>;
 export type RecordChequeBody = z.input<typeof RecordChequeRequest>;
@@ -67,7 +90,8 @@ export type PaymentView =
 	| 'post-dated'
 	| 'in-clearing'
 	| 'bounced'
-	| 'cleared';
+	| 'cleared'
+	| 'slips';
 
 /** What the Due list filters by (Go: oldest due date first). */
 export interface ListReceivablesParams {
@@ -120,11 +144,29 @@ export const chequeFormSchema = z.object({
 	notes: z.string().max(500).optional()
 });
 
+/** A cheque logged on its own: the customer is picked, and the amount is allocated to what they owe. */
+export const recordChequeFormSchema = chequeFormSchema.extend({
+	customer_lead_id: z.string().uuid('form.required')
+});
+
 export const bounceFormSchema = z.object({
 	reason: z.enum(RETURN_REASONS),
 	memo_received_on: z.string().optional(),
-	bank_charge_rupees: z.number().min(0).max(1_000_000).optional()
+	bank_charge_rupees: z.number().min(0).max(1_000_000).optional(),
+	/** Blank charges the company's standard bounce charge; 0 waives it. */
+	customer_charge_rupees: z.number().min(0).max(1_000_000).optional()
 });
+
+/** A customer's credit terms, limit and hold (a blank terms or limit is the company default). */
+export const customerAccountFormSchema = z.object({
+	terms_days: z.number().int().min(0).max(365).optional(),
+	limit_rupees: z.number().min(0).max(100_000_000).optional(),
+	hold: z.enum(['auto', 'on', 'off']),
+	hold_reason: z.string().max(300).optional(),
+	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(300)
+});
+
+export const slipFormSchema = z.object({ bank_account_id: z.string().uuid('form.required') });
 
 export const returnFormSchema = z.object({
 	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(300)

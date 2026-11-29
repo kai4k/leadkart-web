@@ -9,15 +9,16 @@
 	import { resolve } from '$app/paths';
 	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
-	import { Badge, EmptyState } from '#lib/components/ui/index.ts';
-	import { Coins } from '#lib/icons/index.ts';
+	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
+	import { Coins, Icon, Plus } from '#lib/icons/index.ts';
 	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { DUE_FILTER_FIELDS, type DueUrlFilters } from '../filter-fields';
-	import { chequesList, receivablesList } from '../queries';
+	import { P, session } from '#lib/features/auth/index.ts';
+	import { chequesList, depositSlipsList, receivablesList } from '../queries';
 	import type { PaymentView } from '../schemas';
 	import {
 		chequeListParams,
@@ -27,15 +28,25 @@
 		isChequeView,
 		PAYMENT_VIEWS,
 		receivableListParams,
+		slipRow,
 		type ChequeRowVm,
-		type DueRowVm
+		type DueRowVm,
+		type SlipRowVm
 	} from '../view-models';
 	import ChequeDetail from './ChequeDetail.svelte';
 	import DueDetail from './DueDetail.svelte';
+	import RecordChequeSheet from './RecordChequeSheet.svelte';
+	import SlipDetail from './SlipDetail.svelte';
+	import SlipSheet from './SlipSheet.svelte';
 
 	let { view, id }: { view: PaymentView; id?: string } = $props();
 
 	const cheques = $derived(isChequeView(view));
+	const slips = $derived(view === 'slips');
+	const canRecordCheque = $derived(session.canAny(P.ordersPaymentsRecord));
+	const canReconcile = $derived(session.canAny(P.ordersChequesReconcile));
+	let recording = $state(false);
+	let making = $state(false);
 	const title = $derived(PAYMENT_VIEWS.find((v) => v.view === view)?.label ?? 'Payments');
 
 	const filters = createUrlFilters<DueUrlFilters>(
@@ -47,12 +58,13 @@
 
 	const dues = receivablesList(
 		() => receivableListParams(filters.filters.status, customerLeadId, search.value),
-		() => !cheques
+		() => !cheques && !slips
 	);
 	const chequeRows = chequesList(
 		() => chequeListParams(view, customerLeadId, search.value),
 		() => cheques
 	);
+	const slipRows = depositSlipsList(() => slips && canReconcile);
 
 	let filtersOpen = $state(false);
 
@@ -68,7 +80,7 @@
 <svelte:head><title>{title} · Payments · LeadKart</title></svelte:head>
 <PageHeader title="Payments" />
 
-{#snippet rowOf(r: DueRowVm | ChequeRowVm)}
+{#snippet rowOf(r: DueRowVm | ChequeRowVm | SlipRowVm)}
 	<ListRow href={openPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
 		{#snippet title()}{r.title}{/snippet}
 		{#snippet sub()}{r.sub}{/snippet}
@@ -98,7 +110,10 @@
 {/snippet}
 
 <div data-app-fit>
-	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle={cheques ? 'Cheque' : 'Invoice'}>
+	<AppFrame
+		bind:detailOpen={selection.detailOpen}
+		detailTitle={slips ? 'Deposit slip' : cheques ? 'Cheque' : 'Invoice'}
+	>
 		{#snippet nav()}
 			<SectionNav
 				items={PAYMENT_VIEWS.map((v) => ({ href: pathOf(v.view), label: v.label }))}
@@ -107,7 +122,34 @@
 		{/snippet}
 
 		{#snippet list()}
-			{#if cheques}
+			{#if slips}
+				<ListPane
+					list={slipRows}
+					app="payments"
+					title="Deposit slips"
+					noun="deposit slips"
+					testId="slips-list"
+					rowKey={(s) => s.id}
+					empty={canReconcile
+						? {
+								title: 'No deposit slip yet',
+								description: 'Make one for the cheques you take to the bank.'
+							}
+						: {
+								title: 'Deposit slips are for accounts',
+								description: 'You need the cheque reconcile permission.'
+							}}
+				>
+					{#snippet action()}
+						{#if canReconcile}
+							<Button size="sm" onclick={() => (making = true)}>
+								<Icon icon={Plus} size="xs" /> Make slip
+							</Button>
+						{/if}
+					{/snippet}
+					{#snippet row(s)}{@render rowOf(slipRow(s))}{/snippet}
+				</ListPane>
+			{:else if cheques}
 				<ListPane
 					list={chequeRows}
 					app="payments"
@@ -120,9 +162,16 @@
 						? { title: 'No cheque matches', description: 'Try a different search.' }
 						: {
 								title: 'No cheques here',
-								description: 'Log a cheque from the invoice it pays.'
+								description: 'Log a cheque with the button above, or from the invoice it pays.'
 							}}
 				>
+					{#snippet action()}
+						{#if canRecordCheque}
+							<Button size="sm" onclick={() => (recording = true)}>
+								<Icon icon={Plus} size="xs" /> Record cheque
+							</Button>
+						{/if}
+					{/snippet}
 					{#snippet row(c)}{@render rowOf(chequeRow(c))}{/snippet}
 				</ListPane>
 			{:else}
@@ -138,6 +187,13 @@
 						? { title: 'No invoice matches', description: 'Try a different filter.' }
 						: { title: 'Nothing is owed', description: 'Invoices still unpaid show here.' }}
 				>
+					{#snippet action()}
+						{#if canRecordCheque}
+							<Button size="sm" variant="secondary" onclick={() => (recording = true)}>
+								<Icon icon={Plus} size="xs" /> Record cheque
+							</Button>
+						{/if}
+					{/snippet}
 					{#snippet row(r)}{@render rowOf(dueRow(r))}{/snippet}
 				</ListPane>
 			{/if}
@@ -146,17 +202,28 @@
 		{#snippet detail()}
 			{#if id}
 				{#key `${view}:${id}`}
-					{#if cheques}<ChequeDetail {id} />{:else}<DueDetail {id} />{/if}
+					{#if slips}<SlipDetail {id} />{:else if cheques}<ChequeDetail {id} />{:else}<DueDetail
+							{id}
+						/>{/if}
 				{/key}
 			{:else}
 				<EmptyState
 					icon={Coins}
-					title={cheques ? 'Pick a cheque' : 'Pick an invoice'}
-					description={cheques
-						? 'Where it is, what it pays and its next step open here.'
-						: 'What is owed, how late, and what to do next open here.'}
+					title={slips ? 'Pick a slip' : cheques ? 'Pick a cheque' : 'Pick an invoice'}
+					description={slips
+						? 'Its bank account, cheques and total open here.'
+						: cheques
+							? 'Where it is, what it pays and its next step open here.'
+							: 'What is owed, how late, and what to do next open here.'}
 				/>
 			{/if}
 		{/snippet}
 	</AppFrame>
 </div>
+
+{#if canRecordCheque}
+	<RecordChequeSheet bind:open={recording} onOpenChange={(o) => (recording = o)} />
+{/if}
+{#if canReconcile}
+	<SlipSheet bind:open={making} onOpenChange={(o) => (making = o)} />
+{/if}

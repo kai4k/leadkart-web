@@ -1294,7 +1294,8 @@ export const CreateQuotationRequest = z
 	.object({
 		customer_lead_id: z.string().uuid(),
 		items: z.array(OrderLineItemDto),
-		note: z.string().optional()
+		note: z.string().optional(),
+		credit_terms_days: z.number().int().gte(0).lte(365).optional()
 	})
 	.passthrough();
 export const CreateQuotationResponse = z.object({ quotation_id: z.string().uuid() }).passthrough();
@@ -1313,7 +1314,8 @@ export const QuotationDto = z
 		revision_number: z.number().int(),
 		items: z.array(OrderLineItemDto),
 		rejection_reason: z.string().optional(),
-		created_at: z.string().datetime({ offset: true })
+		created_at: z.string().datetime({ offset: true }),
+		credit_terms_days: z.number().int().gte(0).lte(365).optional()
 	})
 	.passthrough();
 export const ListQuotationsResponse = z
@@ -1324,7 +1326,11 @@ export const ListQuotationsResponse = z
 	})
 	.passthrough();
 export const ReviseQuotationRequest = z
-	.object({ items: z.array(OrderLineItemDto), note: z.string().optional() })
+	.object({
+		items: z.array(OrderLineItemDto),
+		note: z.string().optional(),
+		credit_terms_days: z.number().int().gte(0).lte(365).optional()
+	})
 	.passthrough();
 export const ApproveQuotationResponse = z.object({ order_id: z.string().uuid() }).passthrough();
 export const RejectQuotationRequest = z.object({ reason: z.string().min(1) }).passthrough();
@@ -1367,6 +1373,9 @@ export const HomeRow = z
 		subject: HomeSubject,
 		amount_paise: z.union([z.number(), z.null()])
 	})
+	.passthrough();
+export const HomeChequeTotal = z
+	.object({ count: z.number().int(), paise: z.number().int() })
 	.passthrough();
 export const HomeSummary = z
 	.object({
@@ -1488,7 +1497,10 @@ export const HomeSummary = z
 						overdue_paise: z.number().int(),
 						buckets: z.array(
 							z
-								.object({ id: z.enum(['0-15', '16-30', '31-60', '60+']), paise: z.number().int() })
+								.object({
+									id: z.enum(['not_due', '1-30', '31-60', '61-90', '90+']),
+									paise: z.number().int()
+								})
 								.passthrough()
 						),
 						customers_over_30: z.number().int()
@@ -1636,6 +1648,14 @@ export const HomeSummary = z
 							.max(7)
 					})
 					.passthrough(),
+				cheques: z
+					.object({
+						to_deposit: HomeChequeTotal,
+						post_dated_7d: HomeChequeTotal,
+						in_clearing: HomeChequeTotal,
+						bounced_open: HomeChequeTotal
+					})
+					.passthrough(),
 				payment_reminders: z
 					.object({
 						count: z.number().int(),
@@ -1710,6 +1730,80 @@ export const LogReminderRequest = z
 	})
 	.passthrough();
 export const CreatedIdResponse = z.object({ id: z.string().uuid() }).passthrough();
+export const DepositSlipChequeDto = z
+	.object({
+		cheque_id: z.string().uuid(),
+		number: z.string(),
+		drawee_bank: z.string(),
+		drawer_name: z.string(),
+		cheque_date: z.string(),
+		state: z.enum(['in_hand', 'deposited', 'cleared', 'bounced', 'returned']),
+		amount_paise: z.number().int()
+	})
+	.passthrough();
+export const DepositSlipDto = z
+	.object({
+		id: z.string().uuid(),
+		number_display: z.string(),
+		bank_account_id: z.string().uuid(),
+		bank_label: z.string(),
+		state: z.enum(['draft', 'deposited']),
+		deposit_on: z.string().nullable(),
+		cheque_count: z.number().int(),
+		total_paise: z.number().int(),
+		created_at: z.string().datetime({ offset: true }),
+		updated_at: z.string().datetime({ offset: true }),
+		cheques: z.array(DepositSlipChequeDto).optional()
+	})
+	.passthrough();
+export const ListDepositSlipsResponse = z
+	.object({
+		items: z.array(DepositSlipDto),
+		has_more: z.boolean(),
+		next_cursor: z.string().optional()
+	})
+	.passthrough();
+export const CreateDepositSlipRequest = z
+	.object({ bank_account_id: z.string().uuid(), cheque_ids: z.array(z.string().uuid()) })
+	.passthrough();
+export const SetDepositSlipChequesRequest = z
+	.object({ cheque_ids: z.array(z.string().uuid()) })
+	.passthrough();
+export const DepositSlipDayRequest = z
+	.object({
+		deposit_on: z.string(),
+		cleared_on: z.string(),
+		except_cheque_ids: z.array(z.string().uuid())
+	})
+	.partial()
+	.passthrough();
+export const CustomerAccountDto = z
+	.object({
+		customer_lead_id: z.string().uuid(),
+		customer_name: z.string(),
+		terms_days: z.number().int().gte(0).lte(365).nullable(),
+		effective_terms_days: z.number().int(),
+		limit_paise: z.number().int().gte(0).nullable(),
+		effective_limit_paise: z.number().int(),
+		hold: z.enum(['auto', 'on', 'off']),
+		hold_reason: z.string(),
+		version: z.number().int(),
+		exposure_paise: z.number().int(),
+		overdue_paise: z.number().int(),
+		oldest_due_on: z.string().nullable(),
+		state: z.enum(['ok', 'over_limit', 'overdue', 'on_hold'])
+	})
+	.passthrough();
+export const SetCustomerAccountRequest = z
+	.object({
+		terms_days: z.number().int().gte(0).lte(365).nullish(),
+		limit_paise: z.number().int().gte(0).nullish(),
+		hold: z.enum(['auto', 'on', 'off']),
+		hold_reason: z.string().max(300).optional(),
+		reason: z.string().min(1).max(300),
+		expected_version: z.number().int()
+	})
+	.passthrough();
 export const ChequeAllocationDto = z
 	.object({ order_id: z.string().uuid(), amount_paise: z.number().int().gte(1) })
 	.passthrough();
@@ -1872,7 +1966,13 @@ export const OrderDto = z
 		completed_at: z.string().datetime({ offset: true }).optional(),
 		cancelled_at: z.string().datetime({ offset: true }).optional(),
 		cancellation_reason: z.string().optional(),
-		created_at: z.string().datetime({ offset: true })
+		created_at: z.string().datetime({ offset: true }),
+		credit_terms_days: z.number().int().gte(0).lte(365).optional(),
+		credit_override: z
+			.object({ reason: z.string(), at: z.string().datetime({ offset: true }) })
+			.passthrough()
+			.optional(),
+		credit_warnings: z.array(z.enum(['over_limit', 'overdue', 'on_hold'])).optional()
 	})
 	.passthrough();
 export const ListOrdersResponse = z
@@ -1885,6 +1985,13 @@ export const RecordTokenPaymentRequest = z
 		external_reference: z.string().optional(),
 		notes: z.string().optional()
 	})
+	.passthrough();
+export const ConfirmOrderRequest = z
+	.object({
+		credit_override_reason: z.string().min(1).max(300),
+		credit_terms_days: z.number().int().gte(0).lte(365)
+	})
+	.partial()
 	.passthrough();
 export const PackOrderRequest = z
 	.object({
@@ -1914,7 +2021,7 @@ export const PaymentDto = z
 	.object({
 		id: z.string().uuid(),
 		order_id: z.string().uuid(),
-		kind: z.enum(['token', 'full', 'refund']),
+		kind: z.enum(['token', 'full', 'refund', 'cheque_return']),
 		method: z.enum(['upi', 'neft', 'rtgs', 'imps', 'cheque', 'cash', 'card_offline']),
 		amount_paise: z.number().int(),
 		external_reference: z.string().optional(),
@@ -1975,7 +2082,10 @@ export const NotificationDto = z
 			'work_item_overdue',
 			'stock_expiring',
 			'stock_below_reorder',
-			'reminder'
+			'reminder',
+			'invoice_due_soon',
+			'invoice_overdue',
+			'cheque_bounced'
 		]),
 		title: z.string(),
 		body: z.string().optional(),
@@ -2057,6 +2167,8 @@ export const CompanyCommercePolicy = z
 		eway: z.object({ enforcement: z.enum(['warn', 'block']) }).passthrough(),
 		payment: z
 			.object({
+				cheque_bounce_charge_paise: z.number().int().gte(0),
+				cheque_in_hand_meets_gate: z.boolean(),
 				advance_mode: z.enum(['none', 'any_amount', 'percent', 'fixed']),
 				advance_value: z.number().int().gte(0),
 				part_payments: z.boolean(),
@@ -2154,6 +2266,36 @@ export const PatchCompanyGstRateRequest = z
 		confirmed_on: z.string().optional(),
 		active: z.boolean().optional(),
 		reason: z.string().max(500)
+	})
+	.passthrough();
+export const BankAccountDto = z
+	.object({
+		id: z.string().uuid(),
+		name: z.string(),
+		bank: z.string(),
+		branch: z.string(),
+		ifsc: z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/),
+		account_number_masked: z.string(),
+		active: z.boolean(),
+		label: z.string(),
+		created_at: z.string().datetime({ offset: true }),
+		updated_at: z.string().datetime({ offset: true })
+	})
+	.passthrough();
+export const ListBankAccountsResponse = z
+	.object({
+		items: z.array(BankAccountDto),
+		has_more: z.boolean(),
+		next_cursor: z.string().optional()
+	})
+	.passthrough();
+export const BankAccountRequest = z
+	.object({
+		name: z.string().min(1).max(100),
+		bank: z.string().min(1).max(100),
+		branch: z.string().max(100).optional(),
+		ifsc: z.string().regex(/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/),
+		account_number: z.string().regex(/^[0-9]{6,20}$/)
 	})
 	.passthrough();
 export const CompanyScheduleClassesDto = z
@@ -2343,6 +2485,7 @@ export const schemas = {
 	HomePeekRow,
 	HomeSubject,
 	HomeRow,
+	HomeChequeTotal,
 	HomeSummary,
 	ReceivableDto,
 	ListReceivablesResponse,
@@ -2351,6 +2494,14 @@ export const schemas = {
 	ChangeDueDateRequest,
 	LogReminderRequest,
 	CreatedIdResponse,
+	DepositSlipChequeDto,
+	DepositSlipDto,
+	ListDepositSlipsResponse,
+	CreateDepositSlipRequest,
+	SetDepositSlipChequesRequest,
+	DepositSlipDayRequest,
+	CustomerAccountDto,
+	SetCustomerAccountRequest,
 	ChequeAllocationDto,
 	ChequeReturnDto,
 	ChequeLegalDto,
@@ -2365,6 +2516,7 @@ export const schemas = {
 	OrderDto,
 	ListOrdersResponse,
 	RecordTokenPaymentRequest,
+	ConfirmOrderRequest,
 	PackOrderRequest,
 	InvoiceDto,
 	InvoiceOrderResponse,
@@ -2397,6 +2549,9 @@ export const schemas = {
 	CreateCompanyGstRateRequest,
 	CompanyGstRateChangedDto,
 	PatchCompanyGstRateRequest,
+	BankAccountDto,
+	ListBankAccountsResponse,
+	BankAccountRequest,
 	CompanyScheduleClassesDto,
 	CreateCompanyScheduleClassRequest,
 	PatchCompanyScheduleClassRequest,
@@ -3260,6 +3415,383 @@ per client AND email under that per-client ceiling (see those operations).
 change-password is limited per PERSON (5 per minute, burst 5, whichever address the
 requests come from).
 `,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/company/bank-accounts',
+		alias: 'getApiv1companybankAccounts',
+		description: `The accounts a deposit slip is paid into, newest first (keyset); &#x60;active&#x60; says which take a new
+slip. Requires &#x60;company_settings.read&#x60; OR &#x60;orders.cheques.reconcile&#x60; (accounts builds the slips).
+The full account number is write-only: a person reads the last four digits
+(&#x60;account_number_masked&#x60;).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListBankAccountsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;X-Tenant-Id&#x60; is malformed or supplied more than once (&#x60;invalid_tenant_scope&#x60;), or
+differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every platform-tenant
+member (is_platform with the platform slug anchor, not an impersonation token) can
+see it, whether or not they hold scope authority; every other caller has the header
+ignored. The same 400 also covers an invalid list filter or cursor on routes that
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/company/bank-accounts',
+		alias: 'postApiv1companybankAccounts',
+		description: `Requires &#x60;company_settings.manage&#x60;. &#x60;ifsc&#x60; is 4 letters, a 0, then 6 letters or digits; the account
+number is 6 to 20 digits. Answers 201 with the account when the caller may read it, else &#x60;{id}&#x60;
+(ADR 0074).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BankAccountRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BankAccountDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'put',
+		path: '/api/v1/company/bank-accounts/:accountId',
+		alias: 'putApiv1companybankAccountsAccountId',
+		description: `Replaces the account&#x27;s name, bank, branch, IFSC and account number. Requires
+&#x60;company_settings.manage&#x60;. Answers 200 with the account, or 204 to a caller who may not read it.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BankAccountRequest
+			},
+			{
+				name: 'accountId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BankAccountDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/company/bank-accounts/:accountId/activations',
+		alias: 'postApiv1companybankAccountsAccountIdactivations',
+		description: `Requires &#x60;company_settings.manage&#x60;. Answers 200 with the account.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'accountId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BankAccountDto,
+		errors: [
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/company/bank-accounts/:accountId/deactivations',
+		alias: 'postApiv1companybankAccountsAccountIddeactivations',
+		description: `An account is never deleted: a deactivated one takes no new deposit slip, and the slips already
+paid into it keep their label. Requires &#x60;company_settings.manage&#x60;. Answers 200 with the account.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'accountId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BankAccountDto,
+		errors: [
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
 				schema: ErrorResponse
 			}
 		]
@@ -6572,8 +7104,7 @@ company&#x27;s own offset (its commerce policy&#x27;s business-day offset). Widg
 each in its own short tenant transaction: they can differ by the milliseconds the request took.
 
 Every widget is described under &#x60;HomeSummary.widgets&#x60;. NOT answered (and never sent as &#x60;null&#x60;):
-&#x60;sales_target&#x60; and &#x60;target&#x60; (Go stores no sales goals), &#x60;route&#x60; (no geo data), &#x60;cheques_to_deposit&#x60;
-(no deposit state), the &#x60;discount_override&#x60; and &#x60;write_off&#x60; kinds of &#x60;approvals&#x60;, and
+&#x60;sales_target&#x60; and &#x60;target&#x60; (Go stores no sales goals), &#x60;route&#x60; (no geo data), the &#x60;discount_override&#x60; and &#x60;write_off&#x60; kinds of &#x60;approvals&#x60;, and
 &#x60;team_performance.target_paise&#x60;. &quot;Overdue&quot; means past the company&#x27;s default credit terms
 (&#x60;credit.default_terms_days&#x60;): invoices carry no due date of their own. Money owed is read from
 a projection kept in the transaction of every invoice, payment and credit note, never a scan
@@ -7865,7 +8396,10 @@ enforced server-side — a caller only ever sees their own inbox.
 						'work_item_overdue',
 						'stock_expiring',
 						'stock_below_reorder',
-						'reminder'
+						'reminder',
+						'invoice_due_soon',
+						'invoice_overdue',
+						'cheque_bounced'
 					])
 					.optional()
 			}
@@ -8513,9 +9047,15 @@ requests come from).
 		method: 'post',
 		path: '/api/v1/orders/cheques/:chequeId/bounces',
 		alias: 'postApiv1orderschequesChequeIdbounces',
-		description: `&#x60;deposited&#x60; to &#x60;bounced&#x60;. Stores facts only: the closed &#x60;reason&#x60; (technical returns are not
-Section 138 eligible), the memo date (defaults to &#x60;on&#x60;), and the bank and customer charges. The
-legal clock is derived from them. No payment is written. Gate &#x60;orders.cheques.reconcile&#x60;.
+		description: `&#x60;deposited&#x60; or &#x60;cleared&#x60; to &#x60;bounced&#x60;. Stores facts only: the closed &#x60;reason&#x60; (technical returns are
+not Section 138 eligible), the memo date (defaults to &#x60;on&#x60;), and the bank and customer charges (the
+customer charge defaults to the company&#x27;s &#x60;payment.cheque_bounce_charge_paise&#x60;). The legal clock is
+derived from them. A deposited cheque wrote no payment, so none is written. A cheque that had already
+CLEARED (a late return memo) has its money taken back in the same transaction: one payment of kind
+&#x60;cheque_return&#x60; per allocation reverses the payment the clearance wrote (it counts negative, so the
+receivable owes the money again). The cheque can then be re-presented and cleared a second time. The
+event &#x60;orders.cheque_bounced.v1&#x60; carries &#x60;recorded_by_membership_id&#x60; (Tasks gives the demand-notice
+follow-up to them) and &#x60;after_clearance&#x60;. Gate &#x60;orders.cheques.reconcile&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -9173,6 +9713,663 @@ requests come from).
 		]
 	},
 	{
+		method: 'get',
+		path: '/api/v1/orders/customer-accounts/:leadId',
+		alias: 'getApiv1orderscustomerAccountsLeadId',
+		description: `The credit terms, limit and hold agreed with one customer lead, and the position the credit gate
+judges it by: &#x60;exposure_paise&#x60; (open receivables plus orders confirmed but not yet invoiced),
+&#x60;overdue_paise&#x60;, &#x60;oldest_due_on&#x60; and &#x60;state&#x60; (&#x60;ok&#x60;, &#x60;over_limit&#x60;, &#x60;overdue&#x60; or &#x60;on_hold&#x60;, in that
+rising rank). A null &#x60;terms_days&#x60; or &#x60;limit_paise&#x60; means the company default; the &#x60;effective_*&#x60;
+fields say what applies (a limit of 0 means no limit). A customer nobody set anything for reads
+as all defaults at version 0. A lead outside the caller&#x27;s scope is 404 &#x60;customer_account_not_found&#x60;
+(ADR 0075). Gate &#x60;orders.payments.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'leadId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: CustomerAccountDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'put',
+		path: '/api/v1/orders/customer-accounts/:leadId',
+		alias: 'putApiv1orderscustomerAccountsLeadId',
+		description: `Replaces the customer&#x27;s terms, limit and hold (a null &#x60;terms_days&#x60; or &#x60;limit_paise&#x60; restores the
+company default) and appends a history row with the required &#x60;reason&#x60;. &#x60;expected_version&#x60; must be
+the stored version (409 &#x60;version_conflict&#x60; otherwise). &#x60;hold&#x60; is &#x60;auto&#x60; (the rules apply), &#x60;on&#x60;
+(always held) or &#x60;off&#x60; (never held). Answers 200 with the account as the GET returns it (ADR 0074),
+or 204 to a caller who may not read it. A lead outside the caller&#x27;s scope is 404. Gate
+&#x60;orders.credit.manage&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: SetCustomerAccountRequest
+			},
+			{
+				name: 'leadId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: CustomerAccountDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;version_conflict&#x60;: the account changed since it was read`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/deposit-slips',
+		alias: 'getApiv1ordersdepositSlips',
+		description: `Bank deposit slips, newest first, with their cheque count and total (keyset). Slips are accounts&#x27;
+own documents (they list cheques of every customer), so every slip route is gated by
+&#x60;orders.cheques.reconcile&#x60; and none is narrowed by a lead scope.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListDepositSlipsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/deposit-slips',
+		alias: 'postApiv1ordersdepositSlips',
+		description: `A draft slip for one company bank account (the account must be active: 422 &#x60;bank_account_not_found&#x60;
+/ &#x60;bank_account_inactive&#x60;) with the in-hand cheques to deposit (409 &#x60;cheque_not_in_hand&#x60; for any
+other state, 409 &#x60;cheque_on_open_slip&#x60; for a cheque already on another draft). The number is gapless
+(&#x60;DS-0001&#x60;) and commits with the slip; the bank account&#x27;s label is kept as it was. Answers 201 with
+the slip (ADR 0074). Gate &#x60;orders.cheques.reconcile&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: CreateDepositSlipRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: DepositSlipDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;cheque_not_in_hand&#x60; or &#x60;cheque_on_open_slip&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/deposit-slips/:slipId',
+		alias: 'getApiv1ordersdepositSlipsSlipId',
+		description: `The slip and the cheques a printed slip lists (number, bank, drawer, date, state, amount). Gate &#x60;orders.cheques.reconcile&#x60;.`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'slipId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: DepositSlipDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'put',
+		path: '/api/v1/orders/deposit-slips/:slipId/cheques',
+		alias: 'putApiv1ordersdepositSlipsSlipIdcheques',
+		description: `Replaces the cheques of a DRAFT slip (409 &#x60;deposit_slip_not_draft&#x60; once deposited); the same rules
+as making a slip apply to each cheque. Answers 200 with the slip. Gate &#x60;orders.cheques.reconcile&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: SetDepositSlipChequesRequest
+			},
+			{
+				name: 'slipId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: DepositSlipDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;deposit_slip_not_draft&#x60;, &#x60;cheque_not_in_hand&#x60; or &#x60;cheque_on_open_slip&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/deposit-slips/:slipId/clearances',
+		alias: 'postApiv1ordersdepositSlipsSlipIdclearances',
+		description: `Clears every still-deposited cheque on the slip on &#x60;cleared_on&#x60; EXCEPT &#x60;except_cheque_ids&#x60; (which
+must be on the slip: 422 &#x60;except_cheque_not_on_slip&#x60;), writing each cheque&#x27;s payments, in one
+transaction. A cheque that is no longer deposited (bounced or cleared by hand) is skipped. Answers
+200 with the slip. Gate &#x60;orders.cheques.reconcile&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: DepositSlipDayRequest.optional()
+			},
+			{
+				name: 'slipId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: DepositSlipDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `Conflict with the current state of the resource (see the &#x60;error&#x60; code)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/deposit-slips/:slipId/deposits',
+		alias: 'postApiv1ordersdepositSlipsSlipIddeposits',
+		description: `Deposits the slip and EVERY cheque on it on &#x60;deposit_on&#x60; (the business date by default), in one
+transaction: a cheque whose date has not arrived (422 &#x60;cheque_not_due&#x60;) or that went stale (422
+&#x60;cheque_stale&#x60;) refuses the whole slip and nothing changes. A slip with no cheques is 422. Answers
+200 with the slip. Gate &#x60;orders.cheques.reconcile&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: DepositSlipDayRequest.optional()
+			},
+			{
+				name: 'slipId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: DepositSlipDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;deposit_slip_not_draft&#x60; or &#x60;invalid_cheque_transition&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'post',
 		path: '/api/v1/orders/invoices/:invoiceId/due-date-changes',
 		alias: 'postApiv1ordersinvoicesInvoiceIddueDateChanges',
@@ -9732,8 +10929,26 @@ requests come from).
 		method: 'post',
 		path: '/api/v1/orders/orders/:orderId/confirm',
 		alias: 'postApiv1ordersordersOrderIdconfirm',
+		description: `Runs the credit gate first (only when the company turned &#x60;credit.enabled&#x60; on), inside the
+confirm transaction with the customer&#x27;s credit lock held: the customer&#x27;s exposure (open
+receivables plus orders confirmed but not yet invoiced) plus this order against the limit, any
+receivable past due plus &#x60;credit.overdue_grace_days&#x60; (when &#x60;credit.block_on_overdue&#x60;), and a
+manual hold. Under &#x60;credit.enforcement&#x3D;block&#x60; a hold is 409 &#x60;credit_hold&#x60; with the &#x60;reasons&#x60;
+(&#x60;over_limit&#x60;, &#x60;overdue&#x60;, &#x60;on_hold&#x60;), &#x60;exposure_paise&#x60; and &#x60;limit_paise&#x60;; under &#x60;warn&#x60; the confirm
+goes ahead and the answer carries &#x60;credit_warnings&#x60;. The body is optional: &#x60;credit_override_reason&#x60;
+confirms past a hold and needs &#x60;orders.credit.override&#x60; (without it the hold stands);
+&#x60;credit_terms_days&#x60; asks for credit terms for this order, and longer than the customer&#x27;s standard
+needs &#x60;orders.credit.manage&#x60; (403 &#x60;credit_terms_need_manage&#x60;). The order stores the terms it was
+confirmed under (&#x60;credit_terms_days&#x60;) and the invoice copies them; an override is recorded on the
+order (&#x60;credit_override&#x60;).
+`,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: ConfirmOrderRequest.optional()
+			},
 			{
 				name: 'orderId',
 				type: 'Path',
@@ -9786,7 +11001,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `Invalid state transition`,
+				description: `Invalid state transition, or &#x60;credit_hold&#x60; (the body then also carries &#x60;reasons&#x60;, &#x60;exposure_paise&#x60; and &#x60;limit_paise&#x60;)`,
 				schema: ErrorResponse
 			},
 			{

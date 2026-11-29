@@ -106,7 +106,9 @@ export function settingsFixture(over: Partial<Settings> = {}): Settings {
 				part_payments: true,
 				overpayment: 'customer_credit',
 				dispatch_gate: 'none',
-				completion_rule: 'full_payment'
+				completion_rule: 'full_payment',
+				cheque_bounce_charge_paise: 0,
+				cheque_in_hand_meets_gate: false
 			},
 			credit: {
 				enabled: true,

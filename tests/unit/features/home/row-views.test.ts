@@ -70,13 +70,32 @@ describe('todayRow', () => {
 		expect(row.chip).toEqual({ tone: 'warning', label: '37 days' });
 	});
 
-	it('drops a kind Go cannot send: there is no cheque deposit state', () => {
-		expect(
-			todayRow(
-				{ id: 'x', kind: 'cheques_to_deposit', flag: null, subject: { items: 1 }, amount_paise: 1 },
-				t()
-			)
-		).toBeUndefined();
+	it('words the two cheque lines of the register and leads them to Payments', () => {
+		const deposit = todayRow(
+			{
+				id: 'c1',
+				kind: 'cheques_to_deposit',
+				flag: 'late',
+				subject: { name: 'Sai Medicals', ref: '004521', place: 'HDFC Bank', items: 3 },
+				amount_paise: 4_500_000
+			},
+			t()
+		)!;
+		expect(deposit).toMatchObject({ app: 'payments', title: '3 cheques to deposit, ₹45,000' });
+		expect(deposit.sub).toBe('Oldest: Sai Medicals, HDFC Bank · 004521');
+		expect(deposit.chip?.tone).toBe('danger');
+		const notice = todayRow(
+			{
+				id: 'c2',
+				kind: 'cheque_notices_due',
+				flag: 'overdue',
+				subject: { name: 'Verma Pharma', ref: '007001', days: -2, items: 1 },
+				amount_paise: null
+			},
+			t()
+		)!;
+		expect(notice.title).toBe('1 bounced cheque needs a demand notice');
+		expect(notice.chip?.tone).toBe('danger');
 	});
 
 	it('recent activity is a payment received, the one kind Go sends', () => {
@@ -304,19 +323,39 @@ describe('the keyed cards', () => {
 		expect(request.path).toBeUndefined();
 	});
 
-	it('colours the ageing buckets: neutral to a month, amber past it, red past two', () => {
+	it('draws the cheque register as its counters that are not zero, all neutral', () => {
+		const card = rowWidgetOf(
+			'cheques',
+			{
+				to_deposit: { count: 3, paise: 4_500_000 },
+				post_dated_7d: { count: 0, paise: 0 },
+				in_clearing: { count: 1, paise: 100_000 },
+				bounced_open: { count: 2, paise: 250_000 }
+			},
+			t()
+		)!;
+		expect(card.rows.map((r) => [r.title, r.sub, r.chip])).toEqual([
+			['3 cheques to deposit', '₹45,000', undefined],
+			['1 cheque in clearing', '₹1,000', undefined],
+			['2 bounced cheques still open', '₹2,500', undefined]
+		]);
+		expect(card.footer?.action?.link).toBe('payments');
+	});
+
+	it('colours the ageing buckets by days overdue: not due is neutral, every overdue bucket red', () => {
 		const card = meterWidgetOf('payments_age', homeSummary('owner').widgets.payments_age, t())!;
 		expect(card.meters.map((m) => [m.label, m.tone, m.valueLabel])).toEqual([
-			['0–15 days', 'neutral', '₹2.9L'],
-			['16–30 days', 'neutral', '₹1.5L'],
-			['31–60 days', 'warning', '₹1.2L'],
-			['60+ days', 'danger', '₹60K']
+			['Not due yet', 'neutral', '₹2.9L'],
+			['1–30 days overdue', 'danger', '₹1.5L'],
+			['31–60 days overdue', 'danger', '₹1.2L'],
+			['61–90 days overdue', 'danger', '₹40K'],
+			['Over 90 days overdue', 'danger', '₹20K']
 		]);
 		expect(card.headline).toMatchObject({
 			value: '₹6.2L',
 			chip: { tone: 'danger', label: '₹1.8L overdue' }
 		});
-		expect(card.note).toBe('3 customers are over 30 days');
+		expect(card.note).toBe('3 customers are more than 30 days overdue');
 	});
 
 	it('measures the team against its best seller: Go stores no targets', () => {

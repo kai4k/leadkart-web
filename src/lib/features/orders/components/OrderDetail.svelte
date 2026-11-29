@@ -11,7 +11,16 @@
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
-	import { Badge, Button, DescriptionList, Skeleton, Stepper } from '#lib/components/ui/index.ts';
+	import {
+		Alert,
+		Badge,
+		Button,
+		DescriptionList,
+		Skeleton,
+		Stepper
+	} from '#lib/components/ui/index.ts';
+	import { creditReasonLine } from '#lib/utils/credit-copy.ts';
+	import { ConflictError, describeError } from '#lib/api/errors.ts';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
@@ -39,6 +48,7 @@
 		recordTitle,
 		type OrderActionKey
 	} from '../view-models';
+	import CreditHoldTray from './CreditHoldTray.svelte';
 	import CreditNoteDialog from './CreditNoteDialog.svelte';
 	import LineItemsTable from './LineItemsTable.svelte';
 	import PackDialog from './PackDialog.svelte';
@@ -85,6 +95,15 @@
 	const close = (o: boolean) => {
 		if (!o) dialog = null;
 	};
+
+	// Go's 409 `credit_hold` on the confirm: the reasons and the position, shown as a tray with the override
+	const creditHold = $derived(
+		confirm.error instanceof ConflictError ? confirm.error.creditHold : undefined
+	);
+	const confirmFailure = $derived(
+		confirm.error && !creditHold ? describeError(confirm.error) : undefined
+	);
+	const canOverride = $derived(session.canAny(P.ordersCreditOverride));
 
 	function act(key: OrderActionKey) {
 		if (key === 'token') dialog = 'token';
@@ -188,6 +207,22 @@
 					/>
 				{/each}
 			</Stepper.Root>
+
+			{#if creditHold}
+				<CreditHoldTray
+					hold={creditHold}
+					{canOverride}
+					busy={confirm.isPending}
+					onOverride={(reason) => confirm.mutate({ id, override_reason: reason })}
+				/>
+			{:else if confirmFailure}
+				<Alert variant="destructive" data-testid="confirm-failure">{confirmFailure}</Alert>
+			{/if}
+			{#if order.credit_warnings?.length}
+				<Alert variant="tray" tone="warning" data-testid="credit-warning">
+					Confirmed with a credit warning: {creditReasonLine(order.credit_warnings)}.
+				</Alert>
+			{/if}
 
 			<DescriptionList items={facts(order)} />
 			<LineItemsTable items={order.items} caption="Lines of this order" totals={order} />

@@ -4,6 +4,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
+	FAKE_NOW,
 	fake,
 	fakeCreditNote,
 	fakeInvoice,
@@ -465,6 +466,71 @@ test.describe('Orders: the money writes', () => {
 		await page.getByRole('button', { name: 'Confirm order' }).click();
 		await expect(page.getByText('Order confirmed')).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Pack order' })).toBeVisible();
+	});
+
+	test('a credit hold stops the confirm and says why; a person with the override confirms anyway with a reason', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'token_paid'));
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/confirm`,
+				status: 200,
+				body: {
+					...order(1, 'confirmed'),
+					credit_override: { reason: 'owner agreed', at: new Date(FAKE_NOW).toISOString() }
+				}
+			},
+			// registered after the success it falls back to: the hold answers the first press only
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/confirm`,
+				status: 409,
+				body: {
+					error: 'credit_hold',
+					reasons: ['over_limit', 'overdue'],
+					exposure_paise: 150_000,
+					limit_paise: 100_000
+				},
+				times: 1
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`, [...PERMS, 'orders.credit.override']);
+		await page.getByRole('button', { name: 'Confirm order' }).click();
+		const hold = page.getByTestId('credit-hold');
+		await expect(hold).toContainText('Over the credit limit, has an invoice overdue');
+		await expect(hold).toContainText('Owes ₹1,500.00 against a limit of ₹1,000.00');
+		await hold.getByLabel('Why confirm anyway?').fill('owner agreed');
+		await hold.getByRole('button', { name: 'Confirm anyway' }).click();
+		await expect(page.getByText('Order confirmed')).toBeVisible();
+		const presses = (await listMockCalls()).filter(
+			(c) => c.method === 'POST' && c.path.endsWith('/confirm')
+		);
+		expect(presses.map((c) => JSON.parse(c.body))).toEqual([
+			{},
+			{ credit_override_reason: 'owner agreed' }
+		]);
+	});
+
+	test('a person without the override is told to ask for it, and no way past the hold is offered', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'token_paid'));
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/confirm`,
+				status: 409,
+				body: { error: 'credit_hold', reasons: ['on_hold'], exposure_paise: 0, limit_paise: 0 }
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Confirm order' }).click();
+		const hold = page.getByTestId('credit-hold');
+		await expect(hold).toContainText('On a manual hold');
+		await expect(hold.getByRole('button', { name: 'Confirm anyway' })).toHaveCount(0);
+		await expect(hold).toContainText('Ask someone who can override a credit hold');
 	});
 
 	test('an invoice Go commits with a 204 is a success, and the order is read again (RW2-I1)', async ({

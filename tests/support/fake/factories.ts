@@ -9,6 +9,7 @@
 import type { z } from 'zod';
 import {
 	AuditEventDto,
+	BankAccountDto,
 	BatchDto,
 	ChequeDto,
 	ChequeLegalDto,
@@ -16,6 +17,8 @@ import {
 	ConsignmentNoteDto,
 	CreditNoteDto,
 	CrmLeadDto,
+	CustomerAccountDto,
+	DepositSlipDto,
 	HomeSummary,
 	ImpersonationSessionDto,
 	InvoiceDto,
@@ -284,6 +287,12 @@ export const fakeReceivable = factory(ReceivableDto, { hints: DOC('INV') });
 export const fakeCheque = factory(ChequeDto);
 /** The Section 138 clock of a bounced cheque. */
 export const fakeChequeLegal = factory(ChequeLegalDto);
+/** A customer's credit account: the state and the position are the test's to set. */
+export const fakeCustomerAccount = factory(CustomerAccountDto);
+/** A bank deposit slip; `cheques` is on the one read. */
+export const fakeDepositSlip = factory(DepositSlipDto);
+/** One of the company's bank accounts (the number is masked). */
+export const fakeBankAccount = factory(BankAccountDto);
 
 /** A docket is the carrier's number for a note that has left: a pending note has none. */
 const docket: Refine<Rec> = (v, c) => {

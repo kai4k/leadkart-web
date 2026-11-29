@@ -14,8 +14,10 @@ import type {
 	ChequeLegal,
 	ChequeListView,
 	ChequeState,
+	DepositSlipDto,
 	ListChequesParams,
 	ListReceivablesParams,
+	OrderOfCustomer,
 	PaymentView,
 	ReceivableDto,
 	ReceivableStatus,
@@ -33,14 +35,16 @@ export const PAYMENT_VIEWS: ReadonlyArray<{ view: PaymentView; label: string }> 
 	{ view: 'post-dated', label: 'Post-dated' },
 	{ view: 'in-clearing', label: 'In clearing' },
 	{ view: 'bounced', label: 'Bounced' },
-	{ view: 'cleared', label: 'Cleared' }
+	{ view: 'cleared', label: 'Cleared' },
+	{ view: 'slips', label: 'Deposit slips' }
 ];
 
 /** The path name of a cheque list is Go's `view` with hyphens. */
 const chequeListView = (view: PaymentView): ChequeListView | undefined =>
-	view === 'due' ? undefined : (view.replace('-', '_') as ChequeListView);
+	view === 'due' || view === 'slips' ? undefined : (view.replace('-', '_') as ChequeListView);
 
-export const isChequeView = (view: PaymentView): boolean => view !== 'due';
+/** The cheque lists are every section but Due (receivables) and the deposit slips. */
+export const isChequeView = (view: PaymentView): boolean => view !== 'due' && view !== 'slips';
 
 /** A customer link from a lead (`?customer_lead_id=`): only a real id reaches Go. */
 export const customerLink = (raw: string | null): string | undefined =>
@@ -186,6 +190,88 @@ export const chequeRow = (c: ChequeDto): ChequeRowVm => ({
 	status: chequeStateView(c.state)
 });
 
+// ── Deposit slips ───────────────────────────────────────────────────
+
+export interface SlipRowVm {
+	id: string;
+	title: string;
+	sub: string;
+	meta: string;
+	amount_paise: number;
+	status: StatusVm;
+}
+
+export const slipStateView = (state: DepositSlipDto['state']): StatusVm =>
+	state === 'deposited'
+		? { label: 'At the bank', variant: 'info' }
+		: { label: 'Draft', variant: 'neutral' };
+
+export const slipRow = (s: DepositSlipDto): SlipRowVm => ({
+	id: s.id,
+	title: s.number_display,
+	sub: s.bank_label,
+	meta: `${s.cheque_count} ${s.cheque_count === 1 ? 'cheque' : 'cheques'}${
+		s.deposit_on ? ` · ${formatDate(s.deposit_on)}` : ''
+	}`,
+	amount_paise: s.total_paise,
+	status: slipStateView(s.state)
+});
+
+// ── Allocating a cheque to what the customer owes ───────────────────
+
+/** One thing a cheque can pay: an invoice's order, or an order's token. */
+export interface AllocationTarget {
+	order_id: string;
+	label: string;
+	owed_paise: number;
+	kind: 'invoice' | 'token';
+}
+
+/** The invoices a customer owes, oldest due date first (Go's order), then the orders waiting for their token. */
+export function allocationTargets(
+	dues: ReadonlyArray<
+		Pick<ReceivableDto, 'order_id' | 'invoice_number' | 'outstanding_paise' | 'in_cheques_paise'>
+	>,
+	tokenOrders: ReadonlyArray<Pick<OrderOfCustomer, 'id' | 'number_display' | 'grand_total_paise'>>
+): AllocationTarget[] {
+	return [
+		...dues
+			.map((d) => ({
+				order_id: d.order_id,
+				label: `Invoice ${d.invoice_number}`,
+				// what other cheques already promise is not asked of this one again
+				owed_paise: Math.max(d.outstanding_paise - d.in_cheques_paise, 0),
+				kind: 'invoice' as const
+			}))
+			.filter((t) => t.owed_paise > 0),
+		...tokenOrders.map((o) => ({
+			order_id: o.id,
+			label: `Token for ${o.number_display}`,
+			owed_paise: o.grand_total_paise,
+			kind: 'token' as const
+		}))
+	];
+}
+
+/**
+ * First in, first out: the cheque's amount fills the oldest target first, each up to what it owes, and what is left
+ * over stays unallocated (Go shows it on the cheque). Pure; the person can still edit every line.
+ */
+export function fifoAllocate(
+	amount_paise: number,
+	targets: readonly AllocationTarget[]
+): Array<{ order_id: string; amount_paise: number }> {
+	let left = Math.max(amount_paise, 0);
+	const out: Array<{ order_id: string; amount_paise: number }> = [];
+	for (const t of targets) {
+		if (left <= 0) break;
+		const part = Math.min(left, t.owed_paise);
+		if (part > 0) out.push({ order_id: t.order_id, amount_paise: part });
+		left -= part;
+	}
+	return out;
+}
+
 /** The steps the caller may take on a cheque in its state (each also needs the reconcile permission). */
 export interface ChequeStepsVm {
 	deposit: boolean;
@@ -205,7 +291,8 @@ export function chequeSteps(c: ChequeDto): ChequeStepsVm {
 	return {
 		deposit: c.state === 'in_hand' && c.days_to_date <= 0 && c.days_to_stale >= 0,
 		clear: c.state === 'deposited',
-		bounce: c.state === 'deposited',
+		// a late return memo can arrive after clearance: Go takes the money back and the customer owes it again
+		bounce: c.state === 'deposited' || c.state === 'cleared',
 		represent: c.state === 'bounced' && c.days_to_stale >= 0,
 		handBack: c.state === 'in_hand',
 		notice: c.state === 'bounced' && Boolean(open || c.legal?.stage === 'payment_window'),

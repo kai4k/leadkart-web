@@ -38,7 +38,7 @@
 	open={kind === 'bounce'}
 	onOpenChange={close}
 	title="Record the bounce"
-	description="What the bank's return memo says. If the reason is a Section 138 one, the notice clock starts from the memo date."
+	description="What the bank's return memo says. If the cheque had already cleared, the money is taken back and the customer owes it again. If the reason is a Section 138 one, the notice clock starts from the memo date."
 	submitLabel="Record bounce"
 	schema={bounceFormSchema}
 	initial={() => ({
@@ -52,7 +52,12 @@
 			req: {
 				reason: v.reason,
 				memo_received_on: v.memo_received_on || undefined,
-				bank_charge_paise: rupeesToPaise(v.bank_charge_rupees ?? 0)
+				bank_charge_paise: rupeesToPaise(v.bank_charge_rupees ?? 0),
+				// blank leaves it to the company's standard bounce charge; an explicit 0 waives it
+				customer_charge_paise:
+					v.customer_charge_rupees === undefined
+						? undefined
+						: rupeesToPaise(v.customer_charge_rupees)
 			}
 		});
 	}}
@@ -85,6 +90,19 @@
 				(v) => (form.values.bank_charge_rupees = v ?? 0)
 			}
 			error={form.errors.bank_charge_rupees}
+		/>
+		<NumberInput
+			label="Charge to the customer"
+			name="customer_charge_rupees"
+			prefix="₹"
+			min={0}
+			precision={2}
+			hint="Blank uses the company's standard charge. 0 waives it."
+			bind:value={
+				() => form.values.customer_charge_rupees ?? null,
+				(v) => (form.values.customer_charge_rupees = v ?? undefined)
+			}
+			error={form.errors.customer_charge_rupees}
 		/>
 	{/snippet}
 </FormDialog>

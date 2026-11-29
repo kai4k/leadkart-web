@@ -157,6 +157,15 @@ export const NAV_ROUTES = {
 		access: anyOf(P.companySettingsRead),
 		hidden: true
 	},
+	// Go: GET /company/bank-accounts needs company_settings.read (or orders.cheques.reconcile, for the deposit slip picker).
+	tenantBankAccounts: {
+		href: '/settings/tenant/bank-accounts',
+		label: 'Bank accounts',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.companySettingsRead),
+		hidden: true
+	},
 	// Go: POST /roles needs identity.roles.create, which no company member holds (LeadKart platform
 	// authority, ADR 0073 addendum), so only an operator with platform.roles.manage under X-Tenant-Id
 	// reaches it: the one list is ACTION.roleCreate. The create form posts through the scope header.
@@ -437,7 +446,13 @@ export const APPS: readonly App[] = [
 		key: 'settings',
 		label: 'Settings',
 		context: 'own',
-		routes: ['tenantSettings', 'tenantRules', 'permissionRequests', 'account'],
+		routes: [
+			'tenantSettings',
+			'tenantRules',
+			'tenantBankAccounts',
+			'permissionRequests',
+			'account'
+		],
 		phonePriority: 40
 	}
 ];

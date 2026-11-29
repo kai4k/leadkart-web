@@ -154,10 +154,11 @@ const owner: HomeWidgets = {
 		to_collect_paise: rupees(620000),
 		overdue_paise: rupees(180000),
 		buckets: [
-			{ id: '0-15', paise: rupees(290000) },
-			{ id: '16-30', paise: rupees(150000) },
+			{ id: 'not_due', paise: rupees(290000) },
+			{ id: '1-30', paise: rupees(150000) },
 			{ id: '31-60', paise: rupees(120000) },
-			{ id: '60+', paise: rupees(60000) }
+			{ id: '61-90', paise: rupees(40000) },
+			{ id: '90+', paise: rupees(20000) }
 		],
 		customers_over_30: 3
 	},

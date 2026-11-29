@@ -140,8 +140,15 @@ export const recordTokenPayment = (
 ): Promise<OrderDto | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/token-payment`, req, orderSchema);
 
-export const confirmOrder = (id: string): Promise<OrderDto | null> =>
-	api.postResource(`/v1/orders/orders/${seg(id)}/confirm`, {}, orderSchema);
+/**
+ * Confirms the order. A customer on credit hold stops it (409 `credit_hold`); a person who holds
+ * `orders.credit.override` sends the reason they confirm anyway under, and `credit_terms_days` asks for terms.
+ */
+export const confirmOrder = (
+	id: string,
+	req: { credit_override_reason?: string; credit_terms_days?: number } = {}
+): Promise<OrderDto | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/confirm`, req, orderSchema);
 
 export const packOrder = (id: string, req: PackOrderBody): Promise<OrderDto | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/pack`, req, orderSchema);

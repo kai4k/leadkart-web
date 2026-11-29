@@ -1,6 +1,6 @@
 {
 	"repo": "leadkart-go",
-	"commit": "102f6771d661e60cbd93d7855ac3cd2fe64498d8",
+	"commit": "b49dd0cf1052c661528d5f1ea0119e5cc96135a0",
 	"branch": "feat/receivables",
 	"spec": "api/openapi.yaml"
 }

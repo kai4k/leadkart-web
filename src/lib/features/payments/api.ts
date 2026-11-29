@@ -12,20 +12,30 @@ import { seg } from '#lib/utils/path-segment.ts';
 import {
 	chequeSchema,
 	createdIdSchema,
+	customerAccountSchema,
+	depositSlipSchema,
 	listChequesResponseSchema,
+	listDepositSlipsResponseSchema,
+	listOrdersResponseSchema,
 	listReceivablesResponseSchema,
 	receivableDetailSchema,
 	receivableSchema,
 	type BounceChequeBody,
 	type ChangeDueDateBody,
 	type ChequeDto,
+	type CreateDepositSlipBody,
+	type CustomerAccountDto,
+	type DepositSlipDto,
 	type ListChequesParams,
 	type ListReceivablesParams,
 	type LogReminderBody,
+	type OrderOfCustomer,
 	type ReceivableDetail,
 	type ReceivableDto,
 	type RecordChequeBody,
-	type ReturnChequeBody
+	type ReturnChequeBody,
+	type SetCustomerAccountBody,
+	type SlipDayBody
 } from './schemas';
 
 // ── Receivables ─────────────────────────────────────────────────────
@@ -100,3 +110,60 @@ export const sendChequeNotice = (
 	api.postResource(`/v1/orders/cheques/${seg(id)}/notices`, req, chequeSchema);
 export const settleCheque = (id: string): Promise<ChequeDto | null> =>
 	api.postResource(`/v1/orders/cheques/${seg(id)}/settlements`, {}, chequeSchema);
+
+// ── Customer accounts ───────────────────────────────────────────────
+
+/** A customer in scope with no account yet answers every default at version 0; out of scope is 404. */
+export const getCustomerAccount = (
+	leadId: string,
+	signal?: AbortSignal
+): Promise<CustomerAccountDto> =>
+	api.get(`/v1/orders/customer-accounts/${seg(leadId)}`, customerAccountSchema, { signal });
+
+/** Replaces the whole setting against the version read (409 `version_conflict`); answers the account or null on a 204. */
+export const setCustomerAccount = (
+	leadId: string,
+	req: SetCustomerAccountBody
+): Promise<CustomerAccountDto | null> =>
+	api.putResource(`/v1/orders/customer-accounts/${seg(leadId)}`, req, customerAccountSchema);
+
+/** The orders of a customer that have not paid their token yet: what a token cheque can be allocated to. */
+export async function listTokenOrders(
+	customerLeadId: string,
+	signal?: AbortSignal
+): Promise<OrderOfCustomer[]> {
+	const res = await api.get('/v1/orders/orders', listOrdersResponseSchema, {
+		query: { status: 'quotation_approved', customer_lead_id: customerLeadId, page_size: 50 },
+		signal
+	});
+	return res.items;
+}
+
+// ── Deposit slips (accounts' own documents: `orders.cheques.reconcile`) ──
+
+export async function listDepositSlips(
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<DepositSlipDto>> {
+	return toPage(
+		await api.get('/v1/orders/deposit-slips', listDepositSlipsResponseSchema, {
+			query: cursorQuery(params),
+			signal
+		}),
+		'items'
+	);
+}
+
+export const getDepositSlip = (id: string, signal?: AbortSignal): Promise<DepositSlipDto> =>
+	api.get(`/v1/orders/deposit-slips/${seg(id)}`, depositSlipSchema, { signal });
+
+export const createDepositSlip = (req: CreateDepositSlipBody): Promise<DepositSlipDto | null> =>
+	api.postResource('/v1/orders/deposit-slips', req, depositSlipSchema);
+
+/** Deposits the slip and every cheque on it in one transaction. */
+export const depositSlip = (id: string, req: SlipDayBody = {}): Promise<DepositSlipDto | null> =>
+	api.postResource(`/v1/orders/deposit-slips/${seg(id)}/deposits`, req, depositSlipSchema);
+
+/** Clears every still-deposited cheque on the slip but the excepted ones. */
+export const clearSlip = (id: string, req: SlipDayBody = {}): Promise<DepositSlipDto | null> =>
+	api.postResource(`/v1/orders/deposit-slips/${seg(id)}/clearances`, req, depositSlipSchema);
