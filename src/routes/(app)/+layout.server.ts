@@ -70,10 +70,11 @@ export const load: LayoutServerLoad = async ({ cookies, url, locals, depends, ro
 
 	// Go answered without usable capabilities (401 after refresh, another 4xx, an
 	// empty body) — redirect to signin. Don't clear cookies: the user may still be
-	// valid and the endpoint merely misbehaving. Go busy or faulty (429 or 5xx → 503),
-	// unreachable (503), too slow (504) or answering 2xx with a body the web cannot
-	// read (502) is thrown by loadCapabilities: the session is fine, and signing in
-	// again would not help, so no signin bounce.
+	// valid and the endpoint merely misbehaving. Go rate-limiting (429, thrown as 429
+	// with Go's wait), faulty (5xx → 503), unreachable (503), too slow (504) or
+	// answering 2xx with a body the web cannot read (502) is thrown by
+	// loadCapabilities: the session is fine, and signing in again would not help,
+	// so no signin bounce.
 	const capabilities = await loadCapabilities(cookies);
 	if (!capabilities) {
 		const next = encodeURIComponent(pathname + search);

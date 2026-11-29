@@ -270,7 +270,13 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// Comment-only review (2026-11-26, pinned batch, N-M9): the capabilities comment now says
 	// "another 4xx" redirects and 429/5xx is thrown 503. No code, import, call or cookie changed.
 	// Re-read in full.
-	'(app)/+layout.server.ts': '96709b3024ffadd9a35d9c8f',
+	// Comment-only review (2026-11-29, FI4, after fix/live-people 1fd1394e): the capabilities comment now
+	// says Go's 429 is thrown as the app's 429 with Go's wait (go-rate-limit.ts throwGoRateLimited, called
+	// inside loadCapabilities) and 5xx as 503. Go call unchanged (the one capabilities read via
+	// loadCapabilities); cookies unchanged (reads the access cookie, mustChangePassword and the scope
+	// cookie; clearOperatorScope is the only write); imports and callees unchanged. Re-read in full; hash
+	// computed from the file (sha256, CRLF normalised).
+	'(app)/+layout.server.ts': 'e7a32c8d414b40da8acd65eb',
 	// /home review (2026-11-26, pinned batch): a forced change with no ?next= (safeRedirectPath's
 	// /home fallback) goes to the bare /must-change-password. Go call unchanged (the one login via
 	// goAuthFetch); cookies unchanged (establishSession on success, takeSigninNotice in the load).
