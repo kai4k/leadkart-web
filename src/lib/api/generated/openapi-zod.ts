@@ -264,6 +264,31 @@ export const GrantedOverrideDto = z
 export const UserPermissionOverridesDto = z
 	.object({ granted: z.array(GrantedOverrideDto), revoked: z.array(z.string()) })
 	.passthrough();
+export const UserHandoverDto = z
+	.object({
+		id: z.string().uuid(),
+		status: z.enum(['running', 'done', 'needs_owner']),
+		requests_cancelled: z.number().int(),
+		reports: z
+			.object({
+				to: z.string().uuid().optional(),
+				moved: z.number().int(),
+				skipped: z.number().int()
+			})
+			.passthrough(),
+		work: z.array(
+			z
+				.object({
+					kind: z.enum(['leads', 'tasks']),
+					to: z.string().uuid().optional(),
+					chosen: z.enum(['manager', 'member', 'auto', 'fallback']),
+					assigned: z.number().int(),
+					left: z.number().int()
+				})
+				.passthrough()
+		)
+	})
+	.passthrough();
 export const UserDto = z
 	.object({
 		membership_id: z.string().uuid(),
@@ -280,8 +305,11 @@ export const UserDto = z
 		left_at: z.string().datetime({ offset: true }).optional(),
 		reports_to: z.string().uuid().optional(),
 		role_ids: z.array(z.string().uuid()),
+		tenant_display_name: z.string().optional(),
+		tenant_slug: z.string().optional(),
 		permission_overrides: UserPermissionOverridesDto.optional(),
-		overrides_version: z.string().optional()
+		overrides_version: z.string().optional(),
+		handover: UserHandoverDto.optional()
 	})
 	.passthrough();
 export const ListUsersResponse = z
@@ -351,7 +379,27 @@ export const UpdateUserProfileRequest = z
 		status_message: z.string().max(280)
 	})
 	.passthrough();
-export const DeactivateUserRequest = z.object({ reason: z.string().min(1) }).passthrough();
+export const HandoverPreviewDto = z
+	.object({
+		effective_manager: z.string().uuid().optional(),
+		direct_reports: z.number().int(),
+		pending_requests_raised: z.number().int(),
+		requests_waiting_on_them: z.number().int(),
+		auto_candidates: z.number().int()
+	})
+	.passthrough();
+export const HandoverRequestDto = z
+	.object({
+		work: z
+			.object({ to: z.enum(['manager', 'member', 'auto']), membership_id: z.string().uuid() })
+			.partial()
+			.passthrough(),
+		reports_to_membership_id: z.string().uuid().optional()
+	})
+	.passthrough();
+export const DeactivateUserRequest = z
+	.object({ reason: z.string().min(1), handover: HandoverRequestDto.optional() })
+	.passthrough();
 export const AssignUserRoleRequest = z.object({ role_id: z.string().uuid() }).passthrough();
 export const ReplaceUserPermissionOverridesRequest = z
 	.object({
@@ -463,6 +511,7 @@ export const PlatformAccessDto = z
 		operator_person_id: z.string().uuid(),
 		operator_name: z.string().optional(),
 		tenant_id: z.string().uuid(),
+		tenant_display_name: z.string().optional(),
 		method: z.string(),
 		route: z.string(),
 		path_ids: z.record(z.string(), z.string()).optional(),
@@ -2032,6 +2081,7 @@ export const schemas = {
 	SuspendTenantRequest,
 	GrantedOverrideDto,
 	UserPermissionOverridesDto,
+	UserHandoverDto,
 	UserDto,
 	ListUsersResponse,
 	CreateUserRequest,
@@ -2042,6 +2092,8 @@ export const schemas = {
 	ReportingChangeDto,
 	ListReportingHistoryResponse,
 	UpdateUserProfileRequest,
+	HandoverPreviewDto,
+	HandoverRequestDto,
 	DeactivateUserRequest,
 	AssignUserRoleRequest,
 	ReplaceUserPermissionOverridesRequest,
@@ -14634,6 +14686,10 @@ requests come from).
 		alias: 'postApiv1usersUserIddeactivate',
 		description: `Requires &#x60;identity.users.deactivate&#x60; (satisfied by &#x60;tenant.admin&#x60; in the caller&#x27;s own tenant, or by &#x60;platform.*&#x60; equivalents for platform operators; ADR 0068). Self-target forbidden (&#x60;self_modification_forbidden&#x60;). The caller must strictly outrank the target member (&#x60;insufficient_rank&#x60;; owners may act on owners; super users and exempt platform operators are exempt), decided inside the transaction that holds the tenant&#x27;s authority lock (ADR 0069).
 
+**Handover (ADR 0077).** The body may carry &#x60;handover&#x60;: where the leaver&#x27;s work and reports go. Absent means the team lead (the nearest active manager above them, else an active Company Owner). The deactivation is never blocked by the plan&#x27;s outcome. In the same transaction the member&#x27;s Pending permission requests are cancelled (cause &#x60;requester_left&#x60;), their direct reports move to &#x60;reports_to_membership_id&#x60; (default the team lead; a report that cannot move by the rank rules is skipped and stays), and the plan is stored. Their leads and open tasks then move from the outbox within seconds, to &#x60;work.to&#x60; &#x3D; &#x60;manager&#x60; (the team lead), &#x60;member&#x60; (&#x60;work.membership_id&#x60;) or &#x60;auto&#x60; (the lightest-loaded of the leaver&#x27;s teammates who hold the permission to work that kind; none qualifying means the team lead); every record carries the reason &quot;Left the company: ...&quot; and the admin as the assigner. If the receiver cannot take the work when the job runs, it falls back to the team lead, then stays in today&#x27;s queue under the team lead&#x27;s custody and the handover reads &#x60;needs_owner&#x60;. Only the plan&#x27;s own input is refused, before anything is written: 422 &#x60;assignee_not_eligible&#x60; (the named member is not an active member other than the leaver), 422 &#x60;manager_not_eligible&#x60; (the reports&#x27; new manager, or nobody active above the leaver and no active owner). The answer&#x27;s &#x60;handover&#x60; shows the progress (&#x60;running&#x60; until leads and tasks have both reported).
+
+Text a person types that other people read is refused when it holds control characters (including CR, LF and TAB), Unicode direction overrides, or invisible or line-breaking characters (zero-width space, soft hyphen, word joiner and invisible operators, Hangul fillers, line and paragraph separators, annotation, object-replacement and tag characters, BOM; a zero-width joiner or non-joiner is accepted only INSIDE a word, between two letters or marks): 422 &#x60;user_invalid&#x60; with &#x60;errors{&lt;field&gt;: [&quot;invalid_characters&quot;]}&#x60; for &#x60;reason&#x60;, and nothing is written.
+
 Text a person types that other people read is refused when it holds control characters (including CR, LF and TAB), Unicode direction overrides, or invisible or line-breaking characters (zero-width space, soft hyphen, word joiner and invisible operators, Hangul fillers, line and paragraph separators, annotation, object-replacement and tag characters, BOM; a zero-width joiner or non-joiner is accepted only INSIDE a word, between two letters or marks): 422 &#x60;user_invalid&#x60; with &#x60;errors{&lt;field&gt;: [&quot;invalid_characters&quot;]}&#x60; for &#x60;reason&#x60;, and nothing is written.
 `,
 		requestFormat: 'json',
@@ -14641,7 +14697,7 @@ Text a person types that other people read is refused when it holds control char
 			{
 				name: 'body',
 				type: 'Body',
-				schema: z.object({ reason: z.string().min(1) }).passthrough()
+				schema: DeactivateUserRequest
 			},
 			{
 				name: 'X-Command-Id',
@@ -14700,6 +14756,75 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 422,
 				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/users/:userId/handover-preview',
+		alias: 'getApiv1usersUserIdhandoverPreview',
+		description: `ADR 0077. Requires &#x60;identity.users.deactivate&#x60;, the gate of the deactivation itself. Counts what the
+deactivation settles or hands on: the member&#x27;s direct reports, the Pending permission requests they raised
+(cancelled by the deactivation), the Pending requests waiting on them to decide (already with the next
+manager up), and how many teammates auto-assign would choose from (the team lead&#x27;s other active direct
+reports who hold &#x60;crm.leads.manage&#x60; or &#x60;tasks.work_items.manage&#x60;). &#x60;effective_manager&#x60; is the team lead, the
+nearest active manager above the member, absent when nobody active is above. Lead and task counts stay on
+the two &#x60;handover-summary&#x60; reads. An unknown member (or one of another company) is 404 &#x60;user_not_found&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'userId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: HandoverPreviewDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
 				schema: ErrorResponse
 			},
 			{

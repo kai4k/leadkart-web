@@ -31,7 +31,7 @@
 		canDecide,
 		daysOrIndefinite,
 		decisionControls,
-		permissionRequestState
+		permissionRequestStateOf
 	} from '../view-models';
 	import { permissionDescription } from '#lib/features/roles/index.ts';
 
@@ -114,7 +114,7 @@
 	notFound="This request doesn't exist or you don't have access."
 >
 	{#snippet children(req)}
-		{@const state = permissionRequestState(req.state)}
+		{@const state = permissionRequestStateOf(req)}
 		{@const decision = decisionControls(req, callerMembershipId, queueItem.data)}
 		{@const mayCancel = canCancel(req, callerMembershipId)}
 		<DetailPane

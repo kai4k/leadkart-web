@@ -14,6 +14,7 @@ import {
 	CreateUserRequest,
 	CreateUserResponse,
 	DeactivateUserRequest,
+	HandoverPreviewDto,
 	ListReportingHistoryResponse,
 	ListUsersResponse,
 	MemberNamesResponse,
@@ -67,6 +68,9 @@ export const createUserResponseSchema = z.union([CreateUserResponse, createUserI
 export const deactivateUserRequestSchema = DeactivateUserRequest.extend({
 	reason: reasonField
 }).strict();
+
+/** GET /v1/users/{id}/handover-preview: what deactivating the member would do (ADR 0077). */
+export const handoverPreviewSchema = HandoverPreviewDto;
 
 export const assignUserRoleRequestSchema = AssignUserRoleRequest.strict();
 

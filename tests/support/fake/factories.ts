@@ -33,6 +33,7 @@ import {
 	SearchPersonHit,
 	TenantDto,
 	UserDto,
+	UserHandoverDto,
 	WorkItemDto
 } from '../../../src/lib/api/generated/openapi-zod.ts';
 import { FAKE_NOW, later, pastInstant } from './clock.ts';
@@ -376,6 +377,9 @@ export const fakePermissionRequest = factory(PermissionRequestDto, {
 	include: [],
 	refine: both(requestDecision, touched)
 });
+
+/** What became of a deactivated member's work (ADR 0077): the tests say the statuses and the rows. */
+export const fakeUserHandover = factory(UserHandoverDto, { include: [] });
 
 /** An audit event that succeeded has no failure reason; one that failed says why. */
 export const fakeAuditEvent = factory(AuditEventDto, {

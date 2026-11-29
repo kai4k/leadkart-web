@@ -16,6 +16,7 @@ import {
 } from '#lib/api/pagination.ts';
 import {
 	listUsersResponseSchema,
+	handoverPreviewSchema,
 	createUserResponseSchema,
 	userDtoSchema,
 	searchMembersResponseSchema,
@@ -32,6 +33,7 @@ import type {
 	TransferReportsRequest,
 	TransferReportsResult,
 	DeactivateUserRequest,
+	HandoverPreview,
 	AssignUserRoleRequest,
 	ReplacePermissionOverridesRequest,
 	AssignManagerRequest,
@@ -131,6 +133,15 @@ export function createUser(req: CreateUserRequest): Promise<CreateUserResponse |
  * Every member write below answers the member as GET returns it (ADR 0074), or `null`: 204, the caller
  * cannot read the member (the write committed; the caller re-reads).
  */
+export function getHandoverPreview(
+	membershipId: string,
+	signal?: AbortSignal
+): Promise<HandoverPreview> {
+	return api.get(`/v1/users/${seg(membershipId)}/handover-preview`, handoverPreviewSchema, {
+		signal
+	});
+}
+
 export function deactivateUser(
 	membershipId: string,
 	body: DeactivateUserRequest

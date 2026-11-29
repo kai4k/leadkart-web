@@ -25,6 +25,7 @@ import type { MemberName, ReportingChange } from './schemas';
 import { TEAM_PAGE_SIZE } from './view-models-team';
 import type {
 	CreateUserRequest,
+	DeactivateUserRequest,
 	ReplacePermissionOverridesRequest,
 	UserDto,
 	UserFilters,
@@ -52,6 +53,8 @@ export const usersKeys = {
 	/** The prefix of every member's history: a change of reporting lines re-reads them. */
 	reportingHistories: () => [...usersKeys.all, 'reporting-history'] as const,
 	detail: (id: string) => [...usersKeys.all, 'detail', id] as const,
+	/** What deactivating a member would do (ADR 0077): read while the deactivate dialog is open. */
+	handoverPreview: (id: string) => [...usersKeys.all, 'handover-preview', id] as const,
 	/** The prefix of every member detail: a change that moves several members re-reads them all. */
 	details: () => [...usersKeys.all, 'detail'] as const,
 	membershipSearch: (q: string, purpose: api.MemberSearchPurpose = 'lead') =>
@@ -221,7 +224,24 @@ function userDetailOptions(id: string) {
 
 /** Single-membership detail — GET /v1/users/{membershipId}. */
 export function userDetailQuery(getId: () => string) {
-	return createQuery(() => userDetailOptions(getId()));
+	return createQuery(() => ({
+		...userDetailOptions(getId()),
+		// a leaver's work moves from the outbox within seconds (ADR 0077): ask again while it runs
+		refetchInterval: (query: { state: { data?: { handover?: { status: string } } } }) =>
+			query.state.data?.handover?.status === 'running' ? HANDOVER_POLL_MS : false
+	}));
+}
+
+const HANDOVER_POLL_MS = 3000;
+
+/** What deactivating the member would do, read while the dialog is open (an empty id reads nothing). */
+export function handoverPreviewQuery(getId: () => string | undefined) {
+	return createQuery(() => ({
+		queryKey: usersKeys.handoverPreview(getId() ?? ''),
+		queryFn: ({ signal }: { signal: AbortSignal }) => api.getHandoverPreview(getId() ?? '', signal),
+		enabled: Boolean(getId()),
+		staleTime: 0
+	}));
 }
 
 /**
@@ -266,7 +286,7 @@ export function createUserMutation() {
 
 export function deactivateUserMutation() {
 	return createResourceMutation({
-		fn: ({ id, reason }: { id: string; reason: string }) => api.deactivateUser(id, { reason }),
+		fn: ({ id, ...body }: { id: string } & DeactivateUserRequest) => api.deactivateUser(id, body),
 		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
 		// `names()`: the attribution names carry the status ("(left)"), cached per id until marked stale here
 		invalidate: () => [

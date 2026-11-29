@@ -34,6 +34,7 @@
 		removeManagerMutation,
 		userDetailQuery
 	} from '../queries';
+	import HandoverTray from './HandoverTray.svelte';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import type { MemberHandover } from '../types';
 	import { userRoleBadges } from '../view-models';
@@ -144,6 +145,10 @@
 				<Tabs.Content value="profile">
 					<div class="flex flex-col gap-4 pt-4">
 						<DescriptionList items={facts(member)} />
+
+						{#if member.handover}
+							<HandoverTray handover={member.handover} />
+						{/if}
 
 						<section aria-labelledby="line-heading" class="flex flex-col gap-2">
 							<h3 id="line-heading" class="h6">Reports to</h3>

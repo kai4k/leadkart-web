@@ -111,6 +111,17 @@ test.describe('Tenant user management — positive', () => {
 			},
 			...memberReads(OTHER_USER.membership_id),
 			{
+				method: 'GET',
+				path: `/api/v1/users/${OTHER_USER.membership_id}/handover-preview`,
+				status: 200,
+				body: {
+					direct_reports: 0,
+					pending_requests_raised: 0,
+					requests_waiting_on_them: 0,
+					auto_candidates: 0
+				}
+			},
+			{
 				method: 'POST',
 				path: `/api/v1/users/${OTHER_USER.membership_id}/deactivate`,
 				status: 200,

@@ -8,7 +8,8 @@ import type {
 	replacePermissionOverridesRequestSchema,
 	assignManagerRequestSchema,
 	transferReportsRequestSchema,
-	transferReportsResponseSchema
+	transferReportsResponseSchema,
+	handoverPreviewSchema
 } from './schemas';
 
 export type { UserDto } from '#lib/features/auth/types.ts';
@@ -24,6 +25,7 @@ export type ReplacePermissionOverridesRequest = z.output<
 export type AssignManagerRequest = z.output<typeof assignManagerRequestSchema>;
 export type TransferReportsRequest = z.input<typeof transferReportsRequestSchema>;
 export type TransferReportsResult = z.output<typeof transferReportsResponseSchema>;
+export type HandoverPreview = z.output<typeof handoverPreviewSchema>;
 export type { RoleDto } from '#lib/features/roles/types.ts';
 
 /** Which members `GET /v1/users` lists: Go's `?status=` (active is its default). */

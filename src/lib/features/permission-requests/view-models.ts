@@ -12,6 +12,17 @@ export const permissionRequestState = defineStatusMap<PermissionRequestState>({
 	cancelled: { label: 'Cancelled', variant: 'neutral' }
 });
 
+/**
+ * The state of one request, worded: a request cancelled because its requester left the company (ADR 0077;
+ * Go keeps the cause as the decision reason `requester_left`) reads "Cancelled · requester left".
+ */
+export function permissionRequestStateOf(req: PermissionRequestDto) {
+	const state = permissionRequestState(req.state);
+	return req.state === 'cancelled' && req.decision_reason === 'requester_left'
+		? { ...state, label: 'Cancelled · requester left' }
+		: state;
+}
+
 /** The two boxes of the app, by the name in its path: the caller's own history, and the queue waiting on their decision. */
 export const PERMISSION_REQUEST_BOXES = {
 	mine: { label: 'My requests', role: 'requester' },
@@ -42,7 +53,7 @@ export function permissionRequestRow(
 	label: string,
 	requester?: string
 ): PermissionRequestRowVm {
-	const state = permissionRequestState(req.state);
+	const state = permissionRequestStateOf(req);
 	const duration = daysOrIndefinite(req.duration_days);
 	return {
 		id: req.id,
