@@ -1,0 +1,179 @@
+/**
+ * The leads gateway speaks Go: its routes, its names, its three answers (ADR 0074: the lead, 204, or an id).
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+	changeStage,
+	changeTemperature,
+	convertLead,
+	createLead,
+	createReminder,
+	listLeadClosedReminders,
+	listLeadTasks,
+	listLeads,
+	loseLead
+} from '#lib/features/leads/api.ts';
+import { fakeLead } from '../../../support/fake/vitest.ts';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const json = (body: unknown, status = 200) =>
+	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const noBody = () => new Response(null, { status: 204 });
+
+const GO_LEAD = fakeLead({
+	id: U(1),
+	stage: 'interested',
+	temperature: 'hot',
+	contact_name: 'Mahesh Agarwal',
+	phone_e164: '+919876543210'
+});
+
+function stub(res: Response) {
+	const fetchMock = vi.fn().mockResolvedValue(res);
+	vi.stubGlobal('fetch', fetchMock);
+	return fetchMock;
+}
+const call = (m: ReturnType<typeof vi.fn>) => {
+	const [url, init] = m.mock.calls[0] as [string, RequestInit];
+	return {
+		url: new URL(url, 'http://x'),
+		init,
+		body: init.body ? JSON.parse(String(init.body)) : undefined
+	};
+};
+
+describe('the lead writes', () => {
+	it('moves the stage with POST /stage { new_stage } and reads the lead back', async () => {
+		const m = stub(json(GO_LEAD));
+		const out = await changeStage(U(1), { new_stage: 'interested' });
+		const c = call(m);
+		expect(c.url.pathname).toBe(`/api/v1/crm/leads/${U(1)}/stage`);
+		expect(c.init.method).toBe('POST');
+		expect(c.body).toEqual({ new_stage: 'interested' });
+		expect(out?.stage).toBe('interested');
+	});
+
+	it('changes the temperature with { new_temperature }', async () => {
+		const m = stub(json(GO_LEAD));
+		await changeTemperature(U(1), 'hot');
+		expect(call(m).body).toEqual({ new_temperature: 'hot' });
+	});
+
+	it('answers null on a 204: the write committed and the caller may not read the lead', async () => {
+		stub(noBody());
+		expect(await convertLead(U(1))).toBeNull();
+	});
+
+	it('loses a lead with its reason', async () => {
+		const m = stub(json({ ...GO_LEAD, stage: 'lost' }));
+		await loseLead(U(1), { reason: 'Chose another company' });
+		const c = call(m);
+		expect(c.url.pathname).toBe(`/api/v1/crm/leads/${U(1)}/lose`);
+		expect(c.body).toEqual({ reason: 'Chose another company' });
+	});
+
+	it('refuses a lead that is not Go`s (a drifted contract is a SchemaError, never a half-drawn screen)', async () => {
+		stub(json({ id: U(1), stage: 'mystery' }));
+		await expect(convertLead(U(1))).rejects.toMatchObject({ name: 'SchemaError' });
+	});
+
+	it('creates a reminder for one member and reads the new id', async () => {
+		const m = stub(json({ reminder_id: U(9) }, 201));
+		const out = await createReminder(U(1), {
+			assigned_to_membership_id: U(7),
+			due_at: '2026-11-28T09:30:00+05:30',
+			notes: 'Send the price list'
+		});
+		expect(call(m).url.pathname).toBe(`/api/v1/crm/leads/${U(1)}/reminders`);
+		expect(out).toEqual({ reminder_id: U(9) });
+	});
+});
+
+describe('the list', () => {
+	it('sends Go`s names: pincode, name, page_size; never an empty filter', async () => {
+		const m = stub(json({ items: [], has_more: false }));
+		await listLeads({ name: 'mahesh', pincode: '452001', stage: 'new', page_size: 50 });
+		expect(Object.fromEntries(call(m).url.searchParams)).toEqual({
+			name: 'mahesh',
+			pincode: '452001',
+			stage: 'new',
+			page_size: '50'
+		});
+	});
+
+	it('asks for the handover queue and the pool with their own parameters', async () => {
+		const m = stub(json({ items: [], has_more: false }));
+		await listLeads({ assignee_status: 'inactive' });
+		expect(call(m).url.searchParams.get('assignee_status')).toBe('inactive');
+	});
+
+	it('answers the page envelope with the cursor Go gave', async () => {
+		stub(json({ items: [GO_LEAD], has_more: true, next_cursor: 'abc_DEF' }));
+		const page = await listLeads();
+		expect(page).toMatchObject({ has_more: true, next_cursor: 'abc_DEF' });
+		expect(page.items[0]?.phone_e164).toBe('+919876543210');
+	});
+});
+
+describe('creating a lead (LB-3)', () => {
+	it('sends only what the person gave: Go refuses an empty business type or medicine system', async () => {
+		const m = stub(json({ id: U(5) }, 201));
+		const out = await createLead({
+			contact_name: 'Mahesh Agarwal',
+			phone_e164: '+919876543210',
+			city: '',
+			district: '',
+			state: 'Madhya Pradesh',
+			pincode: '452001',
+			business_type: '',
+			medicine_system: 'Allopathic'
+		});
+		const c = call(m);
+		expect(c.url.pathname).toBe('/api/v1/crm/leads');
+		expect(c.init.method).toBe('POST');
+		expect(c.body).toEqual({
+			contact_name: 'Mahesh Agarwal',
+			phone_e164: '+919876543210',
+			state: 'Madhya Pradesh',
+			pincode: '452001',
+			medicine_system: 'Allopathic'
+		});
+		expect(out).toEqual({ id: U(5) });
+	});
+
+	it('sends only the fields of CreateLeadRequest: Go refuses any other field with 400 invalid_body (4t RG2-M3)', async () => {
+		const m = stub(json({ id: U(5) }, 201));
+		await createLead({
+			contact_name: 'Mahesh Agarwal',
+			phone_e164: '+919876543210',
+			pincode: '452001',
+			email: 'm@example.com',
+			assignee: 'x'
+		} as never);
+		expect(call(m).body).toEqual({
+			contact_name: 'Mahesh Agarwal',
+			phone_e164: '+919876543210',
+			pincode: '452001'
+		});
+	});
+});
+
+describe('the lead history reads Go serves (LB-5, LB-6)', () => {
+	it('reads the closed reminders of a lead from its own route, keyset-paged (LB-5)', async () => {
+		const m = stub(json({ items: [], has_more: false }));
+		await listLeadClosedReminders(U(1), { page_size: 20 });
+		const c = call(m);
+		expect(c.url.pathname).toBe(`/api/v1/crm/leads/${U(1)}/closed-reminders`);
+		expect(Object.fromEntries(c.url.searchParams)).toEqual({ page_size: '20' });
+	});
+
+	it('reads the open tasks of a lead with lead_id and open=true (LB-6)', async () => {
+		const m = stub(json({ items: [], has_more: false }));
+		await listLeadTasks(U(1));
+		const c = call(m);
+		expect(c.url.pathname).toBe('/api/v1/tasks/work-items');
+		expect(Object.fromEntries(c.url.searchParams)).toEqual({ lead_id: U(1), open: 'true' });
+	});
+});

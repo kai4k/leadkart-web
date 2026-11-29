@@ -1,9 +1,68 @@
-import { test, expect, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { test, expect } from '../e2e/helpers/servers';
+import { appOrigin } from '../e2e/helpers/worker-ports';
 import { signInAsTier, type SignInOpts } from '../e2e/helpers/sign-in';
 import { resetMock, registerMocks } from '../e2e/helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';
 import { settleForScan } from '../e2e/helpers/settle';
+import { stockProduct } from '../e2e/helpers/stock-fixtures';
+import { enterAcme } from '../e2e/helpers/enter-scope';
+import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
+import { settingsFixture } from '../unit/features/company-settings/fixtures';
+import { SearchResponse } from '../../src/lib/api/generated/openapi-zod';
+import {
+	fake,
+	fakeConsignmentNote,
+	fakeInvoice,
+	fakeLead,
+	fakeOrder,
+	fakeOrderLine,
+	fakePerson,
+	fakePlatformStats,
+	fakeQuotation,
+	fakeRole
+} from '../support/fake/playwright';
+
+/** The records the "record open" scans open (RW3-I6): Go answers, as the apps read them. */
+const ALICE = fakeUserDto({
+	membership_id: '00000000-0000-4000-8000-0000000003a1',
+	first_name: 'Alice',
+	last_name: 'Anderson',
+	email: 'alice@acme.test',
+	designation: 'Sales Lead'
+});
+const ROLE = fakeRole({
+	id: '00000000-0000-4000-8000-0000000003c1',
+	tenant_id: TEST_TENANT_ID,
+	name: 'Area Sales Manager',
+	hierarchy_level: 5,
+	permissions: ['crm.leads.read', 'crm.leads.read_team', 'orders.orders.read']
+});
+const PERSON = fakePerson({
+	id: '00000000-0000-4000-8000-0000000003d1',
+	email: 'asha@acme.test',
+	first_name: 'Asha',
+	last_name: 'Rao'
+});
+/** The Companies app's read: `GET /platform/tenants`, a keyset page with the chips' counts. */
+const COMPANIES = {
+	method: 'GET' as const,
+	path: '/api/v1/platform/tenants',
+	status: 200,
+	body: {
+		tenants: [
+			fakeTenantDto({ slug: 'platform', display_name: 'LeadKart Platform' }),
+			fakeTenantDto({
+				id: '00000000-0000-4000-8000-000000000020',
+				slug: 'acme-pharma',
+				display_name: 'Acme Pharma'
+			})
+		],
+		has_more: false,
+		status_counts: { active: 2, suspended: 0, pending: 0 }
+	}
+};
 
 /**
  * Layer C of Session 0 — strict WCAG 2.2 AA enforcement on EVERY route.
@@ -26,9 +85,10 @@ import { settleForScan } from '../e2e/helpers/settle';
  *
  * Coverage:
  *   - 5 unauthenticated routes
- *   - 3 dashboard variants (platform-super / tenant-admin / tenant-user)
+ *   - Home: the staff Home, the owner's campus (and widgets only) and the field rep's next visit
  *   - 9 settings routes
- *   - 3 operator routes
+ *   - 3 operator routes (Companies with a company open, People with a search and a person open)
+ *   - Team, Roles and the Hierarchy with a record open (every member tab, the permission grid, a level expanded)
  *   - 3 CRM list routes
  *   - 1 error route
  *   - 1 styleguide
@@ -132,7 +192,7 @@ for (const scheme of SCHEMES) {
 				{
 					name: 'lk_ui',
 					value: uiCookie(scheme.mode, scheme.palette, scheme.transparency, scheme.dock),
-					url: 'http://localhost:4173'
+					url: appOrigin()
 				}
 			]);
 		});
@@ -184,12 +244,12 @@ function defineRoutes() {
 		});
 	});
 
-	test.describe('@a11y dashboard variants', () => {
+	test.describe('@a11y Home variants', () => {
 		test.beforeEach(async () => {
 			await resetMock();
 		});
 
-		test('platform-super dashboard', async ({ page }) => {
+		test('platform-super Home', async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'platform-super',
 				is_super_user: true,
@@ -200,35 +260,49 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/platform/stats',
 					status: 200,
-					body: {
-						tenants_total: 12,
-						tenants_active: 9,
-						tenants_suspended: 3,
-						persons_total: 156,
-						memberships_active: 132
-					}
+					body: fakePlatformStats()
 				}
 			]);
-			await page.goto('/dashboard');
+			await page.goto('/home');
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
 
-		test('tenant-admin dashboard', async ({ page }) => {
+		test("tenant-admin Home (the owner's campus)", async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'tenant-admin',
 				permissions: ['tenant.admin']
 			});
-			await page.goto('/dashboard');
+			await page.goto('/home');
 			await expectClean(page, 'main');
 		});
 
-		test('tenant-user dashboard', async ({ page }) => {
+		test('tenant-user Home (the field rep)', async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'tenant-user',
-				permissions: ['crm.leads.view']
+				permissions: ['crm.leads.read', 'orders.orders.read']
 			});
-			await page.goto('/dashboard');
+			await page.goto('/home');
+			// what Go sends a field rep now (no route widget: Go does not build one, see tests/support/home-fixtures.ts)
+			await expect(page.locator('[data-widget="next_visit"]')).toBeVisible();
+			// the reminders card reads its own list: scan it with its rows in
+			await expect(page.locator('[data-widget="my_reminders"]')).toContainText('Callback');
+			await expectClean(page, 'main');
+			// RR2-M7: the "View all" links of one Home are told apart in a link list (each names its card)
+			const viewAll = page.locator('main a', { hasText: /^\s*View all/ });
+			await expect(viewAll).not.toHaveCount(0);
+			const names = await viewAll.evaluateAll((links) =>
+				links.map((a) => a.getAttribute('aria-label') ?? a.textContent?.trim() ?? '')
+			);
+			expect(names.length).toBeGreaterThan(1);
+			expect(new Set(names).size, names.join(' | ')).toBe(names.length);
+		});
+
+		test('Home with widgets only', async ({ page }) => {
+			await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
+			await page.goto('/home');
+			await page.getByRole('radio', { name: 'Widgets only' }).click();
+			await expect(page.locator('[data-widget="campus"]')).toHaveCount(0);
 			await expectClean(page, 'main');
 		});
 
@@ -236,7 +310,7 @@ function defineRoutes() {
 		// tab bar are scanned as themselves, in whichever dock position this scheme has
 		test('shell chrome: the top bar and the dock (or the tab bar on a phone)', async ({ page }) => {
 			await signInAsTier(page, { tier: 'platform-super', is_super_user: true });
-			await page.goto('/dashboard');
+			await page.goto('/home');
 			await settleForScan(page);
 			await expect(page.locator('[data-shell="dock"] nav')).toBeVisible();
 			for (const scope of ['[data-shell="topbar"]', '[data-shell="dock"]'])
@@ -372,6 +446,84 @@ function defineRoutes() {
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
+
+		test('users — a member open, every tab', async ({ page }) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					status: 200,
+					body: { users: [ALICE], has_more: false, status_counts: { active: 1, inactive: 0 } }
+				},
+				{ method: 'GET', path: `/api/v1/users/${ALICE.membership_id}`, status: 200, body: ALICE },
+				{
+					method: 'GET',
+					path: `/api/v1/users/${ALICE.membership_id}/reporting-history`,
+					status: 200,
+					body: { changes: [], has_more: false }
+				},
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } }
+			]);
+			await page.goto('/settings/users');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await page.getByRole('button', { name: /Alice Anderson/ }).click();
+			const detail = page.getByTestId('member-detail');
+			await expect(detail).toBeVisible();
+			for (const tab of ['Profile', 'Roles & permissions', 'Reports']) {
+				await detail.getByRole('tab', { name: tab }).click();
+				await expectClean(page, 'main');
+			}
+		});
+
+		test('roles — a role open, the permission grid', async ({ page }) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/roles',
+					status: 200,
+					body: { roles: [ROLE], status_counts: { active: 1, inactive: 0 } }
+				},
+				{ method: 'GET', path: `/api/v1/roles/${ROLE.id}`, status: 200, body: ROLE }
+			]);
+			await page.goto(`/settings/roles/${ROLE.id}?tab=permissions`);
+			await expect(page.getByTestId('role-detail')).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
+		test('hierarchy — one level expanded', async ({ page }) => {
+			const boss = fakeUserDto({
+				membership_id: '00000000-0000-4000-8000-0000000003b1',
+				first_name: 'Bina',
+				last_name: 'Boss',
+				email: 'bina@acme.test'
+			});
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					query: { manager: 'none' },
+					status: 200,
+					body: { users: [boss], has_more: false }
+				},
+				NO_LEAVER_REPORTS,
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					query: { reports_to: boss.membership_id },
+					status: 200,
+					body: { users: [{ ...ALICE, reports_to: boss.membership_id }], has_more: false }
+				}
+			]);
+			await page.goto('/settings/users/hierarchy');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await page.getByRole('button', { name: /Show the reports of Bina Boss/ }).click();
+			await expect(page.getByTestId('org-tree')).toContainText('Alice Anderson');
+			await expectClean(page, 'main');
+		});
 	});
 
 	test.describe('@a11y operator routes', () => {
@@ -385,45 +537,86 @@ function defineRoutes() {
 				is_super_user: true,
 				permissions: ['platform.tenants.view']
 			});
-			await registerMocks([
-				{
-					method: 'GET',
-					path: '/api/v1/tenants',
-					status: 200,
-					body: {
-						tenants: [
-							fakeTenantDto({ slug: 'platform', display_name: 'LeadKart Platform' }),
-							fakeTenantDto({
-								id: '00000000-0000-4000-8000-000000000020',
-								slug: 'acme-pharma',
-								display_name: 'Acme Pharma'
-							})
-						]
-					}
-				}
-			]);
+			// the list the Companies app reads (Go's keyset page with the chips' counts), not an error state
+			await registerMocks([COMPANIES]);
 			await page.goto('/operator/tenants');
-			await page.waitForLoadState('networkidle');
+			await expect(page.getByTestId('companies-list')).toContainText('Acme Pharma');
 			await expectClean(page, 'main');
 		});
 
-		test('persons directory', async ({ page }) => {
+		test('tenants list — a company open', async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'platform-super',
 				is_super_user: true,
-				permissions: ['platform.users.view']
+				permissions: ['platform.tenants.view', 'platform.impersonation.manage']
 			});
+			await registerMocks([COMPANIES]);
+			await page.goto('/operator/tenants');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await page
+				.getByTestId('companies-list')
+				.getByRole('button', { name: /Acme Pharma/ })
+				.click();
+			await expect(page.getByTestId('company-detail')).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
+		test('persons directory — a search and a person open', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'platform-super',
+				is_super_user: true,
+				permissions: ['platform.users.view', 'platform.users.manage']
+			});
+			// People asks nothing under 2 characters: the scan types a search Go answers (`GET /search`)
 			await registerMocks([
 				{
 					method: 'GET',
-					path: '/api/v1/platform/persons',
+					path: '/api/v1/search',
 					status: 200,
-					body: { persons: [], next_cursor: null }
-				}
+					body: fake(SearchResponse, { persons: [PERSON], tenants: [], has_partial: false })
+				},
+				{ method: 'GET', path: `/api/v1/platform/persons/${PERSON.id}`, status: 200, body: PERSON },
+				{
+					method: 'GET',
+					path: `/api/v1/platform/persons/${PERSON.id}/memberships`,
+					status: 200,
+					body: { memberships: [] }
+				},
+				COMPANIES
 			]);
 			await page.goto('/operator/persons');
-			await page.waitForLoadState('networkidle');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await page.getByRole('searchbox', { name: /search people/i }).fill('asha');
+			await expect(page.getByTestId('people-list')).toContainText('Asha Rao');
 			await expectClean(page, 'main');
+			await page.getByRole('button', { name: /Asha Rao/ }).click();
+			await expect(page.getByTestId('person-detail')).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
+		// the scope tree's header is the tenant-context banner (the company's name is its <h1>), so the scan takes
+		// the banner and main together: every section, one sheet with the sections as its nav pane
+		test('company scope tree — every section', async ({ page, context }) => {
+			const scheme = (await context.cookies()).find((c) => c.name === 'lk_ui');
+			await enterAcme(page, {}, 1280);
+			// entering sets its own look cookie: the scheme under scan is put back for the section pages
+			if (scheme)
+				await context.addCookies([{ name: 'lk_ui', value: scheme.value, url: appOrigin() }]);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/company/commerce-settings',
+					status: 200,
+					body: settingsFixture()
+				}
+			]);
+			for (const section of ['profile', 'members', 'roles', 'activity', 'settings']) {
+				await page.goto(`/operator/scope/${section}`);
+				await expect(
+					page.getByRole('navigation', { name: 'Tenant sections' }).locator('[aria-current="page"]')
+				).toHaveAttribute('href', `/operator/scope/${section}`);
+				await expectClean(page, '[data-shell="screen"]');
+			}
 		});
 	});
 
@@ -442,12 +635,58 @@ function defineRoutes() {
 			await registerMocks([
 				{
 					method: 'GET',
-					path: '/api/v1/crm/leads', // unvalidated until Tasks 16-19
+					path: '/api/v1/crm/leads',
 					status: 200,
-					body: { leads: [], next_cursor: null }
+					body: { items: [], has_more: false }
 				}
 			]);
 			await page.goto('/leads');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('leads — with a lead open', async ({ page }) => {
+			const id = '00000000-0000-4000-8000-0000000007aa';
+			const lead = fakeLead({
+				id,
+				stage: 'contacted',
+				city: 'Indore',
+				pincode: '452001',
+				has_drug_licence: true,
+				has_gst: true
+			});
+			await signInAsTier(page, TENANT_CRM);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/crm/leads',
+					status: 200,
+					body: { items: [lead], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/crm/leads/${id}`, status: 200, body: lead },
+				{
+					method: 'GET',
+					path: `/api/v1/crm/leads/${id}/calls`,
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto(`/leads/all/${id}`);
+			await expect(page.getByTestId('lead-detail')).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
+		test('quotations — empty', async ({ page }) => {
+			await signInAsTier(page, TENANT_CRM);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/quotations',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto('/orders/quotations');
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
@@ -467,17 +706,178 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		// RW2-M24: a record open in the detail pane, for each app of the area
+		const COMMERCE: SignInOpts = {
+			tier: 'tenant-admin',
+			permissions: [
+				'orders.orders.read',
+				'orders.orders.manage',
+				'orders.quotations.read',
+				'orders.quotations.manage',
+				'orders.payments.read',
+				'orders.payments.record',
+				'orders.invoices.read',
+				'crm.leads.read',
+				'dispatch.consignment_notes.read',
+				'dispatch.consignment_notes.manage'
+			]
+		};
+		const RECORD = (n: number) => `00000000-0000-4000-8000-0000000009${String(n).padStart(2, '0')}`;
+		const LINE = fakeOrderLine({ product_id: RECORD(50) }, { seed: 'a11y-order-line' });
+		const ORDER = fakeOrder({
+			id: RECORD(1),
+			tenant_id: TEST_TENANT_ID,
+			state: 'delivered',
+			items: [LINE],
+			invoice_id: RECORD(4),
+			consignment_note_id: RECORD(5)
+		});
+		const QUOTATION = fakeQuotation({
+			id: RECORD(2),
+			tenant_id: TEST_TENANT_ID,
+			state: 'draft',
+			items: [LINE]
+		});
+		const NOTE = fakeConsignmentNote({
+			id: RECORD(5),
+			tenant_id: TEST_TENANT_ID,
+			order_id: RECORD(1),
+			status: 'dispatched'
+		});
+
+		test('orders — an order open beside the list', async ({ page }) => {
+			await signInAsTier(page, COMMERCE);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/orders',
+					status: 200,
+					body: { items: [ORDER], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/orders/orders/${ORDER.id}`, status: 200, body: ORDER },
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${ORDER.id}/payments`,
+					status: 200,
+					body: { payments: [] }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${ORDER.id}/invoice`,
+					status: 200,
+					body: fakeInvoice({ id: RECORD(4), order_id: ORDER.id, items: [LINE] })
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${ORDER.id}/credit-notes`,
+					status: 200,
+					body: { credit_notes: [] }
+				}
+			]);
+			await page.goto(`/orders/orders/${ORDER.id}`);
+			await expect(page.getByTestId('order-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('quotations — a quotation open beside the list', async ({ page }) => {
+			await signInAsTier(page, COMMERCE);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/quotations',
+					status: 200,
+					body: { items: [QUOTATION], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/quotations/${QUOTATION.id}`,
+					status: 200,
+					body: QUOTATION
+				}
+			]);
+			await page.goto(`/orders/quotations/${QUOTATION.id}`);
+			await expect(page.getByTestId('quotation-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('dispatch — the list of every note', async ({ page }) => {
+			await signInAsTier(page, COMMERCE);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/dispatch/consignment-notes',
+					status: 200,
+					body: { items: [NOTE], has_more: false }
+				}
+			]);
+			await page.goto('/dispatch');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('dispatch — a note open beside the list', async ({ page }) => {
+			await signInAsTier(page, COMMERCE);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/dispatch/consignment-notes',
+					status: 200,
+					body: { items: [NOTE], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/dispatch/consignment-notes/${NOTE.id}`,
+					status: 200,
+					body: NOTE
+				}
+			]);
+			await page.goto(`/dispatch/${NOTE.id}`);
+			await expect(page.getByTestId('consignment-note-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
 		test('inventory — empty', async ({ page }) => {
 			await signInAsTier(page, TENANT_CRM);
 			await registerMocks([
 				{
 					method: 'GET',
-					path: '/api/v1/inventory/products', // unvalidated until Tasks 24-26
+					path: '/api/v1/inventory/products',
 					status: 200,
-					body: { products: [], next_cursor: null }
+					body: { items: [], has_more: false }
 				}
 			]);
 			await page.goto('/inventory');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('inventory — a medicine open beside the list', async ({ page }) => {
+			const STOCK_PRODUCT = stockProduct(1);
+			await signInAsTier(page, TENANT_CRM);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/inventory/products',
+					status: 200,
+					body: { items: [STOCK_PRODUCT], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/inventory/products/${STOCK_PRODUCT.id}`,
+					status: 200,
+					body: STOCK_PRODUCT
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/inventory/products/${STOCK_PRODUCT.id}/fefo-batches`,
+					status: 200,
+					body: { items: [] }
+				}
+			]);
+			await page.goto(`/inventory/medicines/${STOCK_PRODUCT.id}`);
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

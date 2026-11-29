@@ -6,7 +6,7 @@
  *
  *   const search = createListSearch();
  *   export const snapshot = search.snapshot;
- *   <TenantsList {search} />
+ *   <CompaniesApp {search} />
  *
  * SvelteKit writes a snapshot into `sessionStorage`, and that outlives a sign-out: the next person on
  * the tab would press Back and see (and send) the previous person's search. So the text is NEVER part

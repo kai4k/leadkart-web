@@ -2,27 +2,24 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	deactivateRole,
 	grantRolePermission,
+	listRoles,
+	reactivateRole,
 	replaceRolePermissions,
 	revokeRolePermission,
 	setRoleParent,
 	updateRole
 } from '#lib/features/roles/api.ts';
+import { fakeRole } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('roles gateway', () => {
 	// ADR 0074: a role write answers the role as GET returns it, or 204 when the caller cannot read it
-	const gwRole = {
+	const gwRole = fakeRole({
 		id: '00000000-0000-4000-8000-00000000010b',
-		tenant_id: '00000000-0000-4000-8000-000000000001',
 		name: 'Sales Lead',
-		hierarchy_level: 5,
-		permissions: [],
-		is_active: true,
-		is_system_default: false,
-		is_super_admin: false,
-		created_at: '2026-01-01T00:00:00Z'
-	};
+		hierarchy_level: 5
+	});
 	describe.each([
 		['updateRole', () => updateRole('r1', { name: 'Sales' }), 'PATCH', '/api/v1/roles/r1'],
 		[
@@ -72,18 +69,56 @@ describe('roles gateway', () => {
 		});
 	});
 
+	describe('listRoles', () => {
+		const listing = { roles: [gwRole], status_counts: { active: 1, inactive: 2 } };
+		const reply = () => {
+			const fetchMock = vi.fn().mockResolvedValue(
+				new Response(JSON.stringify(listing), {
+					status: 200,
+					headers: { 'content-type': 'application/json' }
+				})
+			);
+			vi.stubGlobal('fetch', fetchMock);
+			return fetchMock;
+		};
+		it('asks for the active roles by default: no status in the path', async () => {
+			const fetchMock = reply();
+			await expect(listRoles()).resolves.toMatchObject({ status_counts: { inactive: 2 } });
+			expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/roles');
+		});
+		it('names the status Go lists (inactive, all)', async () => {
+			const fetchMock = reply();
+			await listRoles({ status: 'inactive' });
+			expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/roles?status=inactive');
+		});
+	});
+
+	describe('reactivateRole', () => {
+		it('POSTs /v1/roles/{id}/reactivate and returns the role; 204 is null', async () => {
+			const fetchMock = vi.fn().mockResolvedValueOnce(
+				new Response(JSON.stringify(gwRole), {
+					status: 200,
+					headers: { 'content-type': 'application/json' }
+				})
+			);
+			vi.stubGlobal('fetch', fetchMock);
+			await expect(reactivateRole('r1')).resolves.toMatchObject({ id: gwRole.id });
+			const [url, init] = fetchMock.mock.calls[0]!;
+			expect(url).toBe('/api/v1/roles/r1/reactivate');
+			expect(init.method).toBe('POST');
+			vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+			await expect(reactivateRole('r1')).resolves.toBeNull();
+		});
+	});
+
 	describe('deactivateRole ("Delete" on screen)', () => {
-		const role = {
+		const role = fakeRole({
 			id: '00000000-0000-4000-8000-00000000010b',
-			tenant_id: '00000000-0000-4000-8000-000000000001',
 			name: 'Sales Lead',
 			hierarchy_level: 5,
 			permissions: ['crm.leads.view'],
-			is_active: false,
-			is_system_default: false,
-			is_super_admin: false,
-			created_at: '2026-01-01T00:00:00Z'
-		};
+			is_active: false
+		});
 		const answer = (body: unknown, status = 200) =>
 			vi.fn().mockImplementation(() =>
 				Promise.resolve(

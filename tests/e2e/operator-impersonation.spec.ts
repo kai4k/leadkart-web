@@ -2,6 +2,9 @@ import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock } from './helpers/mock';
 import { fakeTenantDto } from './helpers/fake-jwt';
+import { pickCompany } from './helpers/enter-scope';
+import { fake } from '../support/fake/playwright';
+import { CreateImpersonationSessionResponse } from '../../src/lib/api/generated/openapi-zod';
 
 /**
  * Operator impersonation e2e — modal flow + audit-session lifecycle.
@@ -33,7 +36,7 @@ async function signInAsOperator(page: Page) {
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [TARGET] }
+			body: { tenants: [TARGET], has_more: false }
 		},
 		{
 			method: 'GET',
@@ -54,7 +57,8 @@ test.describe('Impersonation — positive', () => {
 		await page.goto('/operator/tenants');
 
 		// Row action: Impersonate
-		await page.getByRole('button', { name: /impersonate beta meds/i }).click();
+		await pickCompany(page, 'Beta Meds');
+		await page.getByRole('button', { name: 'Impersonate', exact: true }).click();
 		await expect(page.getByRole('heading', { name: /impersonate beta meds/i })).toBeVisible();
 	});
 
@@ -64,18 +68,18 @@ test.describe('Impersonation — positive', () => {
 			method: 'POST',
 			path: '/api/v1/platform/impersonation/sessions',
 			status: 201,
-			body: {
+			// the BFF reads the expiry against the real clock (the browser's is pinned), so the two instants are the real ones
+			body: fake(CreateImpersonationSessionResponse, {
 				session_id: '00000000-0000-4000-8000-000000000102',
 				tenant_display_name: 'Beta Meds',
 				expires_at_utc: new Date(Date.now() + 30 * 60_000).toISOString(),
-				access_token: 'fake.scoped.jwt',
-				access_token_expires_at_utc: new Date(Date.now() + 30 * 60_000).toISOString(),
-				token_type: 'Bearer'
-			}
+				access_token_expires_at_utc: new Date(Date.now() + 30 * 60_000).toISOString()
+			})
 		});
 
 		await page.goto('/operator/tenants');
-		await page.getByRole('button', { name: /impersonate beta meds/i }).click();
+		await pickCompany(page, 'Beta Meds');
+		await page.getByRole('button', { name: 'Impersonate', exact: true }).click();
 		await page
 			.getByRole('textbox', { name: /reason/i })
 			.fill('Investigating support ticket #LK-1234');
@@ -97,7 +101,8 @@ test.describe('Impersonation — negative', () => {
 	test('reason shorter than 10 chars: form rejects before any POST', async ({ page }) => {
 		await signInAsOperator(page);
 		await page.goto('/operator/tenants');
-		await page.getByRole('button', { name: /impersonate beta meds/i }).click();
+		await pickCompany(page, 'Beta Meds');
+		await page.getByRole('button', { name: 'Impersonate', exact: true }).click();
 		await page.getByRole('textbox', { name: /reason/i }).fill('too short');
 		await page.getByLabel(/duration/i).fill('30');
 		await page.getByRole('button', { name: /start impersonation/i }).click();
@@ -121,7 +126,8 @@ test.describe('Impersonation — negative', () => {
 		});
 
 		await page.goto('/operator/tenants');
-		await page.getByRole('button', { name: /impersonate beta meds/i }).click();
+		await pickCompany(page, 'Beta Meds');
+		await page.getByRole('button', { name: 'Impersonate', exact: true }).click();
 		await page
 			.getByRole('textbox', { name: /reason/i })
 			.fill('Investigating support ticket #LK-1234');

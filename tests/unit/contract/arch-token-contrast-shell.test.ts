@@ -339,7 +339,7 @@ describe('fix round D (GD21): the logo keeps its own colours, with its own floor
 
 describe('fix round E: a link in the primary colour is readable on every material and its control fills', () => {
 	it('material-primary-text is checked on the bar and milk layers, on the fill and on both control fills', () => {
-		for (const n of ['topbar', 'bulk-bar', 'overlay', 'float', 'auth-card']) {
+		for (const n of ['topbar', 'bulk-bar', 'overlay', 'float', 'glass-overlay']) {
 			expect(by(n).text, n).toContain('material-primary-text');
 			expect(by(n).text, n).not.toContain('primary-text');
 			for (const c of ['material-control', 'material-control-hover'])

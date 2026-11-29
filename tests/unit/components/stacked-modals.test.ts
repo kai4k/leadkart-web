@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import StackedHost from '../stubs/StackedHost.svelte';
+import SiblingModalsHost from '../stubs/SiblingModalsHost.svelte';
 import { assertOverlayName } from '#lib/components/ui/overlay-name.ts';
 
 /**
@@ -79,6 +80,25 @@ describe('stacked modals', () => {
 		flushSync();
 		expect(props.dialogOpen).toBe(false);
 		expect(props.sheetOpen).toBe(true);
+	});
+});
+
+describe('a page-level dialog opened over a sheet (HP: "Enter company" under the detail sheet)', () => {
+	it('lands after the sheet in the document though it was mounted before it: open order, not mount order', async () => {
+		target = document.body.appendChild(document.createElement('div'));
+		const p = reactiveProps({ sheetOpen: false, dialogOpen: false });
+		component = mount(SiblingModalsHost, { target, props: p });
+		flushSync();
+		p.sheetOpen = true;
+		flushSync();
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		p.dialogOpen = true;
+		flushSync();
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		flushSync();
+		const sheet = slot('sheet-content')!;
+		const scrim = slot('dialog-overlay')!;
+		expect(sheet.compareDocumentPosition(scrim) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 });
 

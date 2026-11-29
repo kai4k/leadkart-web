@@ -4,12 +4,7 @@
 	import { ClipboardList } from '#lib/icons/index.ts';
 	import { DateRangePicker, Select, type SelectOption } from '#lib/components/form/index.ts';
 	import type { DayRange } from '#lib/utils/day-range.ts';
-	import {
-		IdChip,
-		ResourceListPage,
-		StatusChips,
-		type DataTableColumn
-	} from '#lib/components/data/index.ts';
+	import { IdChip, ResourceListPage, type DataTableColumn } from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import { tenantsListQuery } from '#lib/features/operator/tenants/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
@@ -19,11 +14,10 @@
 
 	/**
 	 * PlatformAccessList: what LeadKart staff did inside companies (ADR 0076 P4), newest first, with the
-	 * reason each gave on entry. The company filter asks Go (the trail is long); the kind chips narrow
-	 * the rows already loaded.
+	 * reason each gave on entry. The company and date filters ask Go (the trail is long). There is no kind filter:
+	 * Go has none, and one over the loaded pages would say "nothing matches" while a later page does.
 	 */
 	let tenant = $state('');
-	let kind = $state<'read' | 'write' | null>(null);
 	let range = $state<DayRange>({ start: '', end: '' });
 
 	const tenants = tenantsListQuery();
@@ -32,10 +26,13 @@
 	const tenantName = $derived(
 		new Map((tenants.data?.tenants ?? []).map((t) => [t.id, t.display_name]))
 	);
+	// a company the directory does not list is said, never shown as its id
+	const companyOf = (r: PlatformAccessDto) => tenantName.get(r.tenant_id) ?? 'Unknown company';
+	// Go names the operator (C4-2); the id is the fallback, in a chip, only when no name came
+	const operatorOf = (r: PlatformAccessDto) => r.operator_name || r.operator_person_id;
 	const tenantOptions = $derived<SelectOption[]>(
 		(tenants.data?.tenants ?? []).map((t) => ({ value: t.id, label: t.display_name }))
 	);
-	const rows = $derived(kind ? list.items.filter((r) => r.kind === kind) : list.items);
 
 	const columns: DataTableColumn<PlatformAccessDto>[] = [
 		{
@@ -47,13 +44,13 @@
 		{
 			id: 'tenant',
 			header: 'Company',
-			accessor: (r) => tenantName.get(r.tenant_id) ?? r.tenant_id,
+			accessor: companyOf,
 			cell: tenantCell
 		},
 		{
 			id: 'operator',
 			header: 'Operator',
-			accessor: (r) => r.operator_person_id,
+			accessor: operatorOf,
 			cell: operatorCell
 		},
 		{ id: 'reason', header: 'Reason', accessor: (r) => r.reason, class: 'max-w-xl truncate' },
@@ -70,11 +67,15 @@
 </script>
 
 {#snippet tenantCell(row: PlatformAccessDto)}
-	{tenantName.get(row.tenant_id) ?? row.tenant_id}
+	{companyOf(row)}
 {/snippet}
 
 {#snippet operatorCell(row: PlatformAccessDto)}
-	<IdChip value={row.operator_person_id} label="operator ID" />
+	{#if row.operator_name}
+		{row.operator_name}
+	{:else}
+		<IdChip value={row.operator_person_id} label="operator ID" />
+	{/if}
 {/snippet}
 
 {#snippet kindCell(row: PlatformAccessDto)}
@@ -90,26 +91,20 @@
 {#snippet empty()}
 	<EmptyState
 		icon={ClipboardList}
-		title={tenant || kind || range.start || range.end
-			? 'Nothing matches'
-			: 'No platform access yet'}
-		description={tenant || kind || range.start || range.end
-			? 'Try another company, kind or dates.'
+		title={tenant || range.start || range.end ? 'Nothing matches' : 'No platform access yet'}
+		description={tenant || range.start || range.end
+			? 'Try another company or dates.'
 			: 'Every entry into a company by LeadKart staff appears here.'}
 	/>
 {/snippet}
 
 {#snippet chips()}
+	{#if tenants.data?.truncated}
+		<p class="text-muted-foreground text-meta" role="status">
+			Some companies could not be named: the list of companies was cut short.
+		</p>
+	{/if}
 	<div class="cluster">
-		<StatusChips
-			label="Filter by kind of access"
-			options={[
-				{ value: 'read', label: 'Read' },
-				{ value: 'write', label: 'Write' }
-			]}
-			value={kind}
-			onChange={(v) => (kind = v as 'read' | 'write' | null)}
-		/>
 		<Select
 			label="Company"
 			srLabel
@@ -128,7 +123,7 @@
 >
 	<DataTable
 		{columns}
-		data={rows}
+		data={list.items}
 		getRowId={(r) => r.id}
 		noun="platform access entries"
 		caption="Platform access"

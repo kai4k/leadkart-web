@@ -1,159 +1,159 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
-	import { Alert, Skeleton, Tabs, ConfirmDialog } from '#lib/components/ui/index.ts';
-	import { useUrlTab } from '#lib/hooks/index.ts';
-	import { productDetailQuery, deleteProductMutation } from '#lib/features/inventory/queries.ts';
-	import { computePriceWithGst, formatPrice } from '#lib/features/inventory/view-models.ts';
-	import { getListErrorMessage } from '#lib/api/error-messages.ts';
-	import ProductDetailHeader from './ProductDetailHeader.svelte';
-	import ProductIdentityCard from './ProductIdentityCard.svelte';
-	import ProductCommercialCard from './ProductCommercialCard.svelte';
-	import ProductRegulatoryCard from './ProductRegulatoryCard.svelte';
-	import BatchesList from './BatchesList.svelte';
-	import StockMovementsTimeline from './StockMovementsTimeline.svelte';
-	import EditProductDrawer from './EditProductDrawer.svelte';
-
 	/**
-	 * ProductDetail — composes the header, summary cards, and tabs of
-	 * Batches / Movements / Pricing / Activity.
+	 * One medicine, in the detail pane: its state, the stock Go totals over its batches, what is fixed about it (HSN,
+	 * GST rate, pack), then the batches in the order they are sold (FEFO), all batches, and the stock ledger. The footer
+	 * carries what the caller may do: add a batch, edit, make inactive or active again (a medicine is never deleted).
+	 * What the caller may do comes from their permissions; Go decides every write.
 	 */
-	type Props = { id: string };
-	let { id }: Props = $props();
+	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import { Badge, Button, ConfirmDialog, DescriptionList, Tabs } from '#lib/components/ui/index.ts';
+	import { Icon, Plus } from '#lib/icons/index.ts';
+	import { ACTION, P, session } from '#lib/features/auth/index.ts';
+	import { createDialogState, useUrlTab } from '#lib/hooks/index.ts';
+	import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
+	import {
+		deactivateProductMutation,
+		productLedger,
+		productQuery,
+		reactivateProductMutation
+	} from '../queries';
+	import type { Product } from '../schemas';
+	import { productStatus, stockFigures } from '../view-models';
+	import AddBatchSheet from './AddBatchSheet.svelte';
+	import BatchesSection from './BatchesSection.svelte';
+	import LedgerTable from './LedgerTable.svelte';
+	import ProductEditSheet from './ProductEditSheet.svelte';
 
-	const query = $derived(productDetailQuery(id));
-	const product = $derived(query.data ?? null);
+	let { id }: { id: string } = $props();
 
-	// URL-synced tab — `?tab=movements` deep-links into the stock-
-	// movement timeline; back-button restores the prior view.
-	const tab = useUrlTab('batches', ['batches', 'movements', 'pricing', 'activity']);
-	let editOpen = $state(false);
-	let confirmDeleteOpen = $state(false);
+	const detail = productQuery(() => id);
+	const canEdit = $derived(session.canAny(...ACTION.catalogManage));
+	const canStock = $derived(session.canAny(...ACTION.stockManage));
+	const canReadStock = $derived(session.canAny(P.inventoryStockRead, P.inventoryStockManage));
 
-	const deleteMut = deleteProductMutation();
-
-	function onEdit() {
-		editOpen = true;
-	}
-	function onDelete() {
-		confirmDeleteOpen = true;
-	}
-	function doDelete() {
-		if (!product) return;
-		deleteMut.mutate(product.id, {
-			onSettled: () => {
-				confirmDeleteOpen = false;
-				goto(resolve('inventory'));
-			}
-		});
-	}
-
-	const purchaseWithGst = $derived(
-		product ? computePriceWithGst(product.purchase_rate, product.gst_percentage) : 0
+	// Batches and the ledger need stock read (Go: inventory.stock.read|manage); a catalog-only reader (the app's own
+	// access rule) sees the medicine on its facts, and nothing under them is read. The open tab is the URL's (`?tab=`).
+	const SECTIONS = ['fefo', 'all', 'ledger'] as const;
+	type Section = (typeof SECTIONS)[number];
+	const tab = useUrlTab('fefo', SECTIONS);
+	const section = $derived(tab.value as Section);
+	const ledger = productLedger(
+		() => id,
+		() => section === 'ledger' && canReadStock
 	);
 
-	const saleWithGst = $derived(
-		product ? computePriceWithGst(product.sale_rate, product.gst_percentage) : 0
-	);
+	const edit = createDialogState();
+	const addBatch = createDialogState();
+	const deactivateDialog = createDialogState();
+	const deactivate = deactivateProductMutation();
+	const reactivate = reactivateProductMutation();
 
-	const errorCopy = $derived.by(() => {
-		const err = query.error;
-		if (!err) return 'Unknown error';
-		return getListErrorMessage(err, 'this product', 'This product was deleted or moved.') ?? '';
-	});
+	// a failure is reported by the global mutation handler (a toast); the dialog just stays open
+	async function confirmDeactivate() {
+		try {
+			await deactivate.mutateAsync({ id });
+			deactivateDialog.onOpenChange(false);
+		} catch {
+			/* reported */
+		}
+	}
+
+	function facts(p: Product) {
+		return [
+			{ label: 'HSN code', value: p.hsn_code, mono: true },
+			{ label: 'GST rate', value: p.gst_rate_label ?? formatBps(p.gst_rate_bps) },
+			{ label: 'Category', value: p.product_category },
+			{ label: 'Drug schedule', value: p.drug_schedule_label },
+			{ label: 'Manufacturer', value: p.manufacturer },
+			{ label: 'Generic name', value: p.generic_name },
+			{ label: 'Composition', value: p.composition, span: 2 as const, multiline: true },
+			{ label: 'Storage', value: p.storage_condition, span: 2 as const },
+			{
+				label: 'Sale rate per pack',
+				value: p.default_sale_rate_paise > 0 ? formatMoney(p.default_sale_rate_paise) : null
+			},
+			{ label: 'Reorder level', value: p.reorder_level > 0 ? String(p.reorder_level) : null },
+			{ label: 'Expiry alert', value: `${p.expiry_alert_threshold_days} days before` },
+			{ label: 'Earliest expiry', value: p.earliest_expiry ? formatDate(p.earliest_expiry) : null }
+		].filter((f) => f.value);
+	}
 </script>
 
-{#if query.isPending}
-	<div class="stack stack-relaxed">
-		<Skeleton class="h-8 w-1/3" />
-		<div class="grid gap-3 md:grid-cols-3">
-			<Skeleton class="h-40 w-full" />
-			<Skeleton class="h-40 w-full" />
-			<Skeleton class="h-40 w-full" />
-		</div>
-	</div>
-{:else if query.isError}
-	<Alert variant="destructive" title="Couldn't load product">
-		{errorCopy}
-	</Alert>
-{:else if product}
-	<div class="stack stack-relaxed">
-		<ProductDetailHeader {product} {onEdit} {onDelete} />
+<QueryState query={detail} noun="medicine" notFound="This medicine is no longer available to you.">
+	{#snippet children(product)}
+		{@const status = productStatus(product, new Date())}
+		<DetailPane
+			testId="product-detail"
+			footer={canEdit || (canStock && product.is_active) ? productActions : undefined}
+		>
+			{#snippet title()}<span data-testid="product-title">{product.name}</span>{/snippet}
+			{#snippet meta()}<p>{product.sku} · {product.dosage_form} · {product.pack_size}</p>{/snippet}
+			{#snippet badge()}<Badge variant={status.variant}>{status.label}</Badge>{/snippet}
 
-		<div class="grid gap-3 md:grid-cols-3">
-			<ProductIdentityCard {product} />
-			<ProductCommercialCard {product} />
-			<ProductRegulatoryCard {product} />
-		</div>
+			<DescriptionList cols={3} items={stockFigures(product)} />
+			<DescriptionList items={facts(product)} />
 
-		<Tabs.Root value={tab.value} onValueChange={tab.set}>
-			<Tabs.List>
-				<Tabs.Trigger value="batches">Batches</Tabs.Trigger>
-				<Tabs.Trigger value="movements">Stock movements</Tabs.Trigger>
-				<Tabs.Trigger value="pricing">Pricing</Tabs.Trigger>
-				<Tabs.Trigger value="activity">Activity</Tabs.Trigger>
-			</Tabs.List>
+			{#if canReadStock}
+				<Tabs.Root value={section} onValueChange={tab.set}>
+					<Tabs.List aria-label="Batches and stock ledger">
+						<Tabs.Trigger value="fefo">Sell first</Tabs.Trigger>
+						<Tabs.Trigger value="all">All batches</Tabs.Trigger>
+						<Tabs.Trigger value="ledger">Ledger</Tabs.Trigger>
+					</Tabs.List>
+					<!-- every panel exists (each trigger controls one); only the open one renders, so only it is read -->
+					<Tabs.Content value="fefo">
+						{#if section === 'fefo'}
+							<BatchesSection {product} mode="fefo" canManage={canStock} />
+						{/if}
+					</Tabs.Content>
+					<Tabs.Content value="all">
+						{#if section === 'all'}
+							<BatchesSection {product} mode="all" canManage={canStock} />
+						{/if}
+					</Tabs.Content>
+					<Tabs.Content value="ledger">
+						{#if section === 'ledger'}
+							<LedgerTable list={ledger} showBatch caption="Stock ledger of this medicine" />
+						{/if}
+					</Tabs.Content>
+				</Tabs.Root>
+			{/if}
+		</DetailPane>
 
-			<Tabs.Content value="batches"><BatchesList productId={product.id} /></Tabs.Content>
-			<Tabs.Content value="movements"
-				><StockMovementsTimeline productId={product.id} /></Tabs.Content
-			>
+		{#snippet productActions()}
+			{#if canEdit && product.is_active}
+				<Button variant="ghost" onclick={() => deactivateDialog.show()}>Make inactive</Button>
+			{:else if canEdit}
+				<Button
+					variant="ghost"
+					loading={reactivate.isPending}
+					onclick={() => reactivate.mutate({ id })}>Make active again</Button
+				>
+			{/if}
+			<div class="flex items-center gap-2">
+				{#if canEdit}
+					<Button variant="secondary" onclick={() => edit.show()}>Edit</Button>
+				{/if}
+				{#if canStock && product.is_active}
+					<Button onclick={() => addBatch.show()}>
+						<Icon icon={Plus} size="xs" /> Add batch
+					</Button>
+				{/if}
+			</div>
+		{/snippet}
 
-			<Tabs.Content value="pricing">
-				<div class="stack stack-tight">
-					<h2 class="h5">Pricing breakdown</h2>
-					<dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-						<div class="stack stack-tight">
-							<dt class="caption text-muted-foreground">MRP</dt>
-							<dd class="body-base text-foreground tabular-nums">{formatPrice(product.mrp)}</dd>
-						</div>
-						<div class="stack stack-tight">
-							<dt class="caption text-muted-foreground">Purchase rate</dt>
-							<dd class="body-base text-foreground tabular-nums">
-								{formatPrice(product.purchase_rate)}
-							</dd>
-						</div>
-						<div class="stack stack-tight">
-							<dt class="caption text-muted-foreground">Sale rate</dt>
-							<dd class="body-base text-foreground tabular-nums">
-								{formatPrice(product.sale_rate)}
-							</dd>
-						</div>
-						<div class="stack stack-tight">
-							<dt class="caption text-muted-foreground">GST</dt>
-							<dd class="body-base text-foreground tabular-nums">{product.gst_percentage}%</dd>
-						</div>
-						<div class="stack stack-tight">
-							<dt class="caption text-muted-foreground">Purchase rate (incl. GST)</dt>
-							<dd class="body-base text-foreground tabular-nums" data-testid="purchase-with-gst">
-								{formatPrice(purchaseWithGst)}
-							</dd>
-						</div>
-						<div class="stack stack-tight">
-							<dt class="caption text-muted-foreground">Sale rate (incl. GST)</dt>
-							<dd class="body-base text-foreground tabular-nums" data-testid="sale-with-gst">
-								{formatPrice(saleWithGst)}
-							</dd>
-						</div>
-					</dl>
-				</div>
-			</Tabs.Content>
-
-			<Tabs.Content value="activity">
-				<p class="caption text-muted-foreground">Audit log of edits — coming in a follow-up.</p>
-			</Tabs.Content>
-		</Tabs.Root>
-	</div>
-
-	<EditProductDrawer bind:open={editOpen} {product} onOpenChange={(o) => (editOpen = o)} />
-
-	<ConfirmDialog
-		bind:open={confirmDeleteOpen}
-		title="Delete this product?"
-		description={`${product.brand_name} will be deactivated. Batches + stock movements remain.`}
-		confirmLabel="Delete"
-		variant="danger"
-		loading={deleteMut.isPending}
-		onConfirm={doDelete}
-	/>
-{/if}
+		<ProductEditSheet bind:open={edit.open} onOpenChange={edit.onOpenChange} {product} />
+		<AddBatchSheet bind:open={addBatch.open} onOpenChange={addBatch.onOpenChange} {product} />
+		<ConfirmDialog
+			bind:open={deactivateDialog.open}
+			onOpenChange={deactivateDialog.onOpenChange}
+			title="Make {product.name} inactive?"
+			description="It stays on record with its batches and stock, and past orders keep it. It takes no new batch until you make it active again."
+			confirmLabel="Make inactive"
+			variant="warning"
+			loading={deactivate.isPending}
+			onConfirm={confirmDeactivate}
+		/>
+	{/snippet}
+</QueryState>

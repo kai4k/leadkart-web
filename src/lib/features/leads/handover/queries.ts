@@ -4,7 +4,8 @@
  */
 import { createQuery } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
-import { transferNamed } from '#lib/api/bulk-transfer.ts';
+import { invalidateIfMoved, transferNamed } from '#lib/api/bulk-transfer.ts';
+import type { HandoverVars } from '#lib/components/data/handover-config.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
@@ -37,17 +38,11 @@ export function handoverSummaryQuery(getAssignee: () => string) {
 	});
 }
 
-/** What to move: the named leads, or everything of `from`. */
-export type HandoverVars = { to: string; reason: string } & (
-	| { leadIds: readonly string[]; from?: undefined }
-	| { from: string; leadIds?: undefined }
-);
-
-/** Reassign a leaver's leads: `inlineErrors` (the dialog renders a 422 `assignee_not_eligible` itself). */
+/** Reassign a leaver's leads (named, or everything of `from`): `inlineErrors` (the dialog renders a 422 itself). */
 export function bulkAssignMutation() {
 	return createResourceMutation({
 		fn: (vars: HandoverVars): Promise<BulkAssignResult> =>
-			vars.leadIds
+			vars.ids
 				? transferNamed(
 						(ids) =>
 							api.bulkAssign({
@@ -55,14 +50,17 @@ export function bulkAssignMutation() {
 								reason: vars.reason,
 								lead_ids: ids
 							}),
-						vars.leadIds
+						vars.ids
 					)
 				: bulkAssignAll({
 						from_assignee_membership_id: vars.from,
 						to_assignee_membership_id: vars.to,
 						reason: vars.reason
 					}),
-		invalidate: () => [queryRoots.crmLeads],
+		// open tasks follow their lead (Go moves them), so the tasks panel on the same page is re-read too
+		invalidate: () => [queryRoots.crmLeads, queryRoots.tasks],
+		// batches that ran before an error stay moved: re-read what is on screen
+		invalidateOnError: invalidateIfMoved([queryRoots.crmLeads, queryRoots.tasks]),
 		successToast: '',
 		inlineErrors: true
 	});

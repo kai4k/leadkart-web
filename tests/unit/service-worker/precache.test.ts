@@ -110,12 +110,14 @@ describe('the filtered static list, compared with an independently written expec
 			'manifest.webmanifest',
 			'offline.html'
 		]);
+		// robots.txt is for crawlers, never for the offline shell
 		expect(statics.filter((f) => !isPrecached(f))).toEqual([
 			'android-chrome-512x512.png',
 			'maskable-512x512.png',
 			'mstile-150x150.png',
 			'mstile-310x310.png',
-			'og-image-light.png'
+			'og-image-light.png',
+			'robots.txt'
 		]);
 	});
 });

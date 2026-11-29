@@ -113,6 +113,9 @@ describe('signin action', () => {
 		// http.go:524 / :528 (BFF_API_CHANGES row 36): the company's members cannot sign in. Own sentences, no countdown.
 		[403, 'tenant_suspended', undefined, 403, 'auth.errors.tenantSuspended', undefined],
 		[403, 'tenant_not_active', undefined, 403, 'auth.errors.tenantNotActive', undefined],
+		// BFF_API_CHANGES 4p A-2: the person's own sign-in is off (deactivated or globally suspended),
+		// answered only after the password verified. The form's suspended screen, no countdown.
+		[403, 'account_suspended', undefined, 403, 'auth.errors.accountSuspended', undefined],
 		// a Retry-After on a company refusal is not a wait: nothing is retried
 		[403, 'tenant_suspended', '30', 403, 'auth.errors.tenantSuspended', undefined],
 		// any other 403 stays the status-class line (never the operator-scope sentence)
@@ -166,8 +169,51 @@ describe('signin action', () => {
 		}
 	);
 
-	it('a company refusal never reads the operator-scope sentence', async () => {
-		for (const code of ['tenant_suspended', 'tenant_not_active']) {
+	/**
+	 * BFF_API_CHANGES 4p A-3: Go's 401 invalid_credentials carries `attempts_left` (1..9) for EVERY
+	 * address, so passing it on tells nothing Go did not. Anything else Go could never mean (0, over 9,
+	 * a fraction, a string, null) is dropped, and the form draws the plain line.
+	 */
+	it.each([
+		[9, 9],
+		[1, 1],
+		[0, undefined],
+		[10, undefined],
+		[-1, undefined],
+		[2.5, undefined],
+		['3', undefined],
+		[null, undefined],
+		[undefined, undefined]
+	] as const)('401 attempts_left %j -> attemptsLeft %j', async (sent, passed) => {
+		stubFetch(() =>
+			Promise.resolve(
+				json(401, {
+					type: 'x',
+					title: 't',
+					status: 401,
+					error: 'invalid_credentials',
+					...(sent === undefined ? {} : { attempts_left: sent })
+				})
+			)
+		);
+		const r = asFail(await signin());
+		expect([r.status, r.data.formErrorKey]).toEqual([401, 'auth.errors.invalidCredentials']);
+		expect('attemptsLeft' in r.data, 'present only when Go sent a usable number').toBe(
+			passed !== undefined
+		);
+		expect(r.data.attemptsLeft).toBe(passed);
+		expect(r.data.values).toEqual({ email: 'u@x.co' });
+	});
+
+	it('a 401 with an unreadable body is still the one invalid-credentials line', async () => {
+		stubFetch(() => Promise.resolve(new Response('not json', { status: 401 })));
+		const r = asFail(await signin());
+		expect([r.status, r.data.formErrorKey]).toEqual([401, 'auth.errors.invalidCredentials']);
+		expect('attemptsLeft' in r.data).toBe(false);
+	});
+
+	it('a refusal after the password never reads the operator-scope sentence', async () => {
+		for (const code of ['tenant_suspended', 'tenant_not_active', 'account_suspended']) {
 			stubFetch(() => Promise.resolve(goError(403, code)));
 			expect(String(asFail(await signin()).data.formErrorKey)).not.toMatch(/^errors\.code\./);
 		}
@@ -248,15 +294,23 @@ describe('signin action', () => {
 describe('forgot-password action', () => {
 	const forgot = (email: string) => run(forgotActions.default, { request: form({ email }) });
 
-	it('sends a trimmed, Go-valid address and answers submitted', async () => {
+	// The answer echoes what was typed (never what Go knows), so "Check your email" names it without JavaScript too;
+	// it is the same for every address, registered or not (no enumeration).
+	it('sends a trimmed, Go-valid address and answers submitted, echoing what was typed', async () => {
 		const f = stubFetch(() => Promise.resolve(new Response(null, { status: 204 })));
-		expect(await forgot(' josé@example.com ')).toEqual({ submitted: true });
+		expect(await forgot(' josé@example.com ')).toEqual({
+			submitted: true,
+			values: { email: ' josé@example.com ' }
+		});
 		expect(sentBody(f).email).toBe('josé@example.com');
 	});
 
 	it('a malformed address is not rejected (the answer is the same as for an unknown one)', async () => {
 		const f = stubFetch(() => Promise.resolve(new Response(null, { status: 204 })));
-		expect(await forgot('not-an-email')).toEqual({ submitted: true });
+		expect(await forgot('not-an-email')).toEqual({
+			submitted: true,
+			values: { email: 'not-an-email' }
+		});
 		expect(f).toHaveBeenCalledTimes(1);
 	});
 
@@ -276,6 +330,47 @@ describe('forgot-password action', () => {
 		expect(asFail(await forgot('a@b.co')).data.formErrorKey).toBe(
 			'auth.errors.upstreamUnavailable'
 		);
+	});
+
+	/**
+	 * BFF_API_CHANGES 4p A-4: the reset request's 429 carries Retry-After (whole seconds, at most 12).
+	 * The action passes the wait on for the resend pause; no number (absent, zero, not seconds) is
+	 * no key, and a runaway value is held to the shared 24 h ceiling of parseRetryAfter.
+	 */
+	it.each([
+		['7', 7],
+		['12', 12],
+		['999999', 86_400],
+		['0', undefined],
+		['soon', undefined],
+		[undefined, undefined]
+	] as const)('429 Retry-After %s -> retryAfterSeconds %s', async (header, seconds) => {
+		stubFetch(() =>
+			Promise.resolve(
+				json(
+					429,
+					{ type: 'x', title: 't', status: 429, error: 'rate_limited' },
+					header === undefined ? {} : { 'retry-after': header }
+				)
+			)
+		);
+		const r = asFail(await forgot('a@b.co'));
+		// with Go's number the line counts it (the words sign-in uses); without one it is the plain line
+		expect([r.status, r.data.formErrorKey]).toEqual([
+			429,
+			seconds === undefined ? 'auth.errors.rateLimited' : 'auth.errors.rateLimitedWait'
+		]);
+		expect('retryAfterSeconds' in r.data).toBe(seconds !== undefined);
+		expect(r.data.retryAfterSeconds).toBe(seconds);
+		expect(r.data.values).toEqual({ email: 'a@b.co' });
+	});
+
+	it('a Retry-After on a 5xx is not a resend pause', async () => {
+		stubFetch(() =>
+			Promise.resolve(new Response('', { status: 503, headers: { 'retry-after': '5' } }))
+		);
+		const r = asFail(await forgot('a@b.co'));
+		expect([r.status, 'retryAfterSeconds' in r.data]).toEqual([503, false]);
 	});
 });
 
@@ -433,7 +528,7 @@ describe('must-change-password: where the person was going survives the sign-in'
 
 	it.each([
 		['http://x/must-change-password', '/signin'],
-		['http://x/must-change-password?next=%2Fdashboard', '/signin'],
+		['http://x/must-change-password?next=%2Fhome', '/signin'],
 		['http://x/must-change-password?next=%2Fleads%2F42', '/signin?next=%2Fleads%2F42'],
 		['http://x/must-change-password?next=%2F%2Fevil.example', '/signin'],
 		['http://x/must-change-password?next=https%3A%2F%2Fevil.example%2F', '/signin']

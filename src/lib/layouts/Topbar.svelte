@@ -67,7 +67,7 @@
 	class="@container/bar material-bar text-foreground flex items-center gap-1 px-2 @min-[560px]/bar:gap-2"
 >
 	<a
-		href={resolve('dashboard')}
+		href={resolve('home')}
 		aria-label={$_('shell.brandHome')}
 		class="focus-visible:ring-ring phone:hidden flex shrink-0 items-center rounded-full outline-none focus-visible:ring-2"
 	>
@@ -87,7 +87,7 @@
 		class="material-clay-sm phone:hidden flex h-11 flex-none items-center gap-0.5 rounded-full ps-1 pe-2"
 	>
 		{#if inApp && app}
-			<a href={resolve('dashboard')} class="{crumbItem} text-primary-text hover:bg-primary-soft">
+			<a href={resolve('home')} class="{crumbItem} text-primary-text hover:bg-primary-soft">
 				<Icon icon={HOME_CRUMB_ICON} size="sm" />
 				<span data-crumb-text class={crumbText}>{homeLabel}</span>
 			</a>

@@ -8,8 +8,10 @@ name: _e2e
 #   ~1.2-1.5 min. Total e2e tier wall-clock = max(shard) ≈ 1.5 min
 #   (was 5 min on single worker).
 #
-# 4 shards × 2 CPUs each = 8 effective Playwright workers consuming
-# GitHub free-tier concurrency budget (20 concurrent jobs allowed).
+# 4 shards × 2 workers each (playwright.config.ts `workers` under CI; every
+# worker runs its own mock Go API + BFF, tests/e2e/helpers/servers.ts) = 8
+# Playwright workers, consuming GitHub free-tier concurrency budget (20
+# concurrent jobs allowed).
 # Comfortable headroom; bump to 6 or 8 shards if e2e becomes the
 # longest pole post-cache-warm.
 

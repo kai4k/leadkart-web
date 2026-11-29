@@ -1,30 +1,48 @@
+<script lang="ts" module>
+	import { Combobox, DateRangePicker, type ComboboxOption } from '#lib/components/form/index.ts';
+
+	/** What the page's member picker gives the "Who did it" field. */
+	export interface ActorPicker {
+		options: ReadonlyArray<ComboboxOption>;
+		loading: boolean;
+		emptyState: string;
+		setQuery: (q: string) => void;
+	}
+</script>
+
 <script lang="ts">
 	/**
 	 * ActivityFilters: narrow a company's audit feed by WHO did it and WHEN (ADR 0076 A3: Go's `actor`, `from`, `to`).
-	 * The page owns the values and the roster (the audit feature does not know who the members are); a member who has
-	 * left stays in the list, because their trail does too.
+	 * "Who did it" is a typeahead over Go's directory search (a member who left is found too, because their trail
+	 * stays): the company is never read whole into a list. The page owns the values and the picker (the audit feature
+	 * does not know who the members are).
 	 */
-	import { DateRangePicker, Select, type SelectOption } from '#lib/components/form/index.ts';
 	import type { DayRange } from '#lib/utils/day-range.ts';
 
 	type Props = {
-		/** Every member of the company (membership id and label), leavers included. */
-		actors: ReadonlyArray<SelectOption>;
+		picker: ActorPicker;
 		actor: string;
+		/** The chosen actor's name (they need not be among the hits of the last search). */
+		actorLabel?: string;
 		range: DayRange;
 		onActorChange: (actor: string) => void;
 		onRangeChange: (range: DayRange) => void;
 	};
-	let { actors, actor, range, onActorChange, onRangeChange }: Props = $props();
+	let { picker, actor, actorLabel, range, onActorChange, onRangeChange }: Props = $props();
 </script>
 
 <div class="cluster" data-testid="activity-filters">
-	<Select
+	<Combobox
 		label="Who did it"
 		placeholder="Everyone"
-		options={actors}
+		options={picker.options}
 		value={actor}
-		onchange={(e) => onActorChange(e.currentTarget.value)}
+		selectedLabel={actorLabel}
+		onValueChange={onActorChange}
+		onInput={picker.setQuery}
+		loading={picker.loading}
+		emptyState={picker.emptyState}
+		clearable
 	/>
 	<DateRangePicker label="When" valueString={range} onValueStringChange={onRangeChange} />
 </div>

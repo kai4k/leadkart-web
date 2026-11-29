@@ -11,7 +11,7 @@
 		StartOutcomeUnknownError
 	} from '../stores/impersonation.svelte';
 	// Type-only; deliberately bypasses the tenants barrel to avoid a cycle
-	// (tenants barrel -> TenantsList -> impersonation -> ImpersonateModal -> tenants).
+	// (tenants barrel -> CompaniesApp -> impersonation -> ImpersonateModal -> tenants).
 	import type { TenantDto } from '../../tenants/types';
 
 	type Props = { open: boolean; tenant: TenantDto | null; onOpenChange: (open: boolean) => void };

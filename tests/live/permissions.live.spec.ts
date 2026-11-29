@@ -6,13 +6,13 @@ import {
 	expectClean,
 	liveEmail,
 	liveName,
+	ownSessionFor,
 	signIn,
-	superAdminSessionFor,
 	test
 } from './helpers.ts';
 import {
 	addMember,
-	asSuperAdminInCompany,
+	asOwnPersonInCompany,
 	changeMemberRole,
 	createRole,
 	deactivateMember,
@@ -27,18 +27,19 @@ import {
 /**
  * A member with the smallest useful role signs in for the first time (Go flags the initial password, so the app
  * makes them choose one) and sees only what the role allows. The role, `crm.leads.read` alone, and the member are
- * made by the Super Admin through the UI in Acme Pharma and are only ever deactivated.
+ * made through the UI in Acme Pharma by the file's own person (a LeadKart staff member who manages a company's members
+ * and roles, people.ts) and are only ever deactivated.
  */
 test.describe.configure({ mode: 'serial' });
 test.use({ storageState: { cookies: [], origins: [] } });
-// the tests start signed out; the file's own sign-in is for its beforeAll and afterAll (the Super Admin makes the role and member)
-superAdminSessionFor(import.meta.filename);
+// the tests start signed out; the file's own sign-in is for its beforeAll and afterAll (its person makes the role and member)
+ownSessionFor(import.meta.filename);
 
 const role = liveName('viewer-role');
 const member = { email: liveEmail('viewer'), first: 'Live', last: 'Viewer' };
 
 test.beforeAll(async ({ browser, baseURL }) => {
-	await asSuperAdminInCompany(browser, baseURL!, async (page) => {
+	await asOwnPersonInCompany(browser, baseURL!, async (page) => {
 		await createRole(page, role, 50);
 		await setRolePermissions(page, ['crm.leads.read']);
 		await addMember(page, { ...member, password: LIVE_USER_PASSWORD });
@@ -49,7 +50,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
 });
 
 test.afterAll(async ({ browser, baseURL }) => {
-	await asSuperAdminInCompany(browser, baseURL!, async (page) => {
+	await asOwnPersonInCompany(browser, baseURL!, async (page) => {
 		// a role somebody still holds cannot be deactivated: let go of it first
 		await cleanup(`role revoke from ${member.email}`, async () => {
 			const sheet = await changeMemberRole(page, member.email, role, 'Revoke');
@@ -65,7 +66,7 @@ test('the first sign-in sets a new password; the dock then shows only what the r
 	diag
 }) => {
 	await firstSignIn(page, member.email, LIVE_USER_PASSWORD, LIVE_USER_CHOSEN_PASSWORD);
-	await page.waitForURL(/\/dashboard$/);
+	await page.waitForURL(/\/home$/);
 	await hydrated(page);
 
 	// Home and Settings are everyone's; Leads is what crm.leads.read adds. Nothing else.
@@ -82,12 +83,12 @@ test('a route the role does not allow sends the member home, with no crash', asy
 	diag
 }) => {
 	await signIn(page, member.email, LIVE_USER_CHOSEN_PASSWORD);
-	await page.waitForURL(/\/dashboard$/);
+	await page.waitForURL(/\/home$/);
 
 	// typed into the address bar: the app's guard answers with the redirect it defines (303 to the dashboard)
 	for (const forbidden of ['/settings/users', '/settings/roles', '/operator/tenants', '/orders']) {
 		await page.goto(forbidden);
-		await page.waitForURL(/\/dashboard$/);
+		await page.waitForURL(/\/home$/);
 		await hydrated(page);
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	}

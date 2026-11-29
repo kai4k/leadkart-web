@@ -2,6 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { glass, opaque, paint } from './helpers/materials';
 import { enterAcme } from './helpers/enter-scope';
+import { DOCK_APP_KEYS } from './helpers/dock-apps';
 import {
 	barOf,
 	box,
@@ -112,7 +113,7 @@ test.describe('the screen is the one scroller', () => {
 	}) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await signInForShell(page);
-		await visit(page, '/dashboard');
+		await visit(page, '/home');
 		const screen = screenOf(page);
 		await expect(screen).not.toHaveAttribute('tabindex', /.*/);
 		// the content grows past the screen: it takes a tab stop (WCAG 2.1.1) ...
@@ -164,7 +165,7 @@ test.describe('the phone: the tab bar replaces the dock', () => {
 		page
 	}) => {
 		await signInForShell(page);
-		await visit(page, '/dashboard');
+		await visit(page, '/home');
 		const bar = barOf(page);
 		const controls = await bar.evaluate((el) =>
 			[...el.querySelectorAll<HTMLElement>('a, button, [data-phone-title]')]
@@ -187,7 +188,7 @@ test.describe('the phone: the tab bar replaces the dock', () => {
 		page
 	}) => {
 		await signInForShell(page);
-		await visit(page, '/dashboard');
+		await visit(page, '/home');
 		for (const width of [390, 360, 320]) {
 			await page.setViewportSize({ width, height: 780 });
 			await page.waitForTimeout(150);
@@ -255,7 +256,7 @@ test.describe('the shell on materials', () => {
 	}) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await signInForShell(page);
-		await visit(page, '/dashboard');
+		await visit(page, '/home');
 		glass(await paint(barOf(page)), 'topbar');
 		glass(await paint(dockOf(page)), 'dock');
 		const after = await barOf(page).evaluate((el) => getComputedStyle(el, '::after').content);
@@ -265,7 +266,7 @@ test.describe('the shell on materials', () => {
 	test('Solid: the bar and the dock are opaque with no backdrop filter', async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await signInForShell(page, { transparency: 'off' });
-		await visit(page, '/dashboard');
+		await visit(page, '/home');
 		opaque(await paint(barOf(page)), 'topbar');
 		opaque(await paint(dockOf(page)), 'dock');
 	});
@@ -307,7 +308,7 @@ test.describe('the dock has one shape on every route (the owner rule)', () => {
 	}
 
 	for (const dock of ['bottom', 'side'] as const)
-		test(`${dock}: /dashboard, /settings/users, /settings/roles and /operator/tenants show the identical dock`, async ({
+		test(`${dock}: /home, /settings/users, /settings/roles and /operator/tenants show the identical dock`, async ({
 			page
 		}) => {
 			await page.setViewportSize({ width: 1440, height: 900 });
@@ -318,7 +319,7 @@ test.describe('the dock has one shape on every route (the owner rule)', () => {
 				shapes.push({ route, ...(await shape(page)) });
 			}
 			const [first, ...rest] = shapes;
-			expect(first!.items.length).toBe(8);
+			expect(first!.items.length).toBe(DOCK_APP_KEYS.length);
 			for (const s of rest) {
 				expect(s.nav, `${s.route} dock box`).toEqual(first!.nav);
 				expect(s.items, `${s.route} items`).toEqual(first!.items);
@@ -375,16 +376,7 @@ test.describe('a LeadKart operator inside a company', () => {
 		const normal = await dockOf(page)
 			.locator('a[data-app]')
 			.evaluateAll((els) => els.map((e) => e.getAttribute('data-app')));
-		expect(normal).toEqual([
-			'home',
-			'leads',
-			'orders',
-			'stock',
-			'team',
-			'companies',
-			'people',
-			'settings'
-		]);
+		expect(normal).toEqual([...DOCK_APP_KEYS]);
 		await expect(dockOf(page).locator('a[aria-current="page"]')).toHaveAttribute(
 			'data-app',
 			'companies'

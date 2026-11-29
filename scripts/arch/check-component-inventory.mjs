@@ -68,7 +68,7 @@ const REQUIRED = {
 	],
 	// Data display (arch test #185)
 	data: [
-		{ path: 'ui/data-table/DataTable.svelte' },
+		{ path: 'data/data-table/DataTable.svelte' },
 		{ path: 'ui/EmptyState.svelte' },
 		{ path: 'ui/badge/badge.svelte' },
 		{ path: 'ui/avatar/avatar.svelte' },

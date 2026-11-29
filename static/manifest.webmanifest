@@ -2,7 +2,7 @@
 	"name": "LeadKart",
 	"short_name": "LeadKart",
 	"description": "PCD pharma SaaS — lead marketplace, CRM, orders, dispatch.",
-	"start_url": "/dashboard",
+	"start_url": "/home",
 	"scope": "/",
 	"display": "standalone",
 	"display_override": ["standalone", "minimal-ui"],

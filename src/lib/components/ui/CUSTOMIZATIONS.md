@@ -36,6 +36,12 @@ touch `components.json`, `src/app.css` or `package.json` of this repo.
   re-applies `scripts/shadcn/overrides/{dialog,sheet}.svelte.tpl` (stored copies, a test keeps them equal to the
   committed files) whenever its output lacks the busy veto or either marker, and says so. Change the root here, then
   copy it to `overrides/`.
+- `dialog/dialog.svelte`, `sheet/sheet.svelte`, `alert-dialog/alert-dialog.svelte` (the roots) call
+  `provideModalLayer(() => open)` (`ui/modal-layer.svelte.ts`), and their `*-portal.svelte` wrappers key bits-ui's
+  Portal on its opening count. Every modal sits on `--z-modal`, so document order decides who covers whom; bits-ui's
+  Portal takes its place at the end of `<body>` when it MOUNTS, so a page-level dialog mounted with the page sat
+  under a sheet opened later (the reason dialog under the company sheet). Keyed, each opening mounts a fresh place
+  at the end of `<body>`: open order is stacking order. A close keeps the place, so the exit animation plays.
 - `dialog/dialog-body.svelte`, `sheet/sheet-body.svelte`: LeadKart additions (scrolling body).
   Dialog body `px-5 py-5`; sheet body `flex-1 overflow-y-auto px-6 py-4`.
 - `dialog/dialog-content.svelte`: scrolling layout (`flex max-h-[90vh] flex-col gap-0 overflow-hidden
@@ -65,7 +71,7 @@ bottom-right`, `richColors`, `closeButton`, token classes only; icons via `#lib/
 ## Not generated (LeadKart composites, plan L16)
 
 `AuthCard`, `AppPebble` (the one app pebble: an app's icon or the brand mark on `material-pebble`), `BrandMark` (the LK "Two Cuts" monogram drawn inline: L = `--primary`, K = `--brand-2`; optional outlined `BrandWordmark` beside it), `BrandIcon` (the brand `AppPebble` with the mark), `ConfirmDialog`, `CopyButton`, `DescriptionList`, `EmptyState`, `StatCard`,
-`StatusPill`, `kanban/`, `stepper/`, `timeline/`, `spinner/`, and the legacy `data-table/`.
+`StatusPill`, `kanban/`, `stepper/`, `timeline/` and `spinner/`.
 
 ## Stacking
 
@@ -111,13 +117,17 @@ English defaults ("Previous", "Select a month", pagination labels) are overridde
   (3:1 on the popover, gated). The fill alone (`--muted` on `--popover`) is ~1.35:1.
 - `table/table-row.svelte`: hover is the opaque `--row-hover` (half way between card and muted); a
   selected row (`data-[state=selected]`) is `--muted` with a 3px start-edge `--ring` bar (mirrored in RTL).
+- `table/table.svelte`: a table wider than its pane scrolls sideways in its container, so the container is a tab
+  stop of its own, a `region` named by the `label` prop, while and only while it scrolls (`createScrollFocusStop`,
+  `#lib/hooks/use-scroll-focus-stop.svelte.ts`; axe `scrollable-region-focusable`, WCAG 2.1.1). The ring is inset.
 
 ## Display family (Task 5)
 
 Regenerated: `button`, `badge`, `alert` (root only), `tabs`, `pagination` (parts), `table`,
 `accordion`, `collapsible`, `toggle`, `toggle-group`. Kept as LeadKart composites, with their
 alphas fixed: `card` (padding and `surface` clay|sheet|tray props, 40+ call sites), `avatar` (initials +
-group), `skeleton` (shapes), `progress`, `slider`, `breadcrumb` (items array).
+group), `skeleton` (shapes), `progress` (the spec's Meter is `variant="meter"`, stacked or `layout="inline"`),
+`slider`, `breadcrumb` (items array).
 
 - `button/button.svelte`: focus ring offset is `ring-offset-background` (the default offset colour is white:
   a white halo in dark); `secondary` hover is the opaque `--secondary-hover`; `cva` (not tailwind-variants); Pebble World sizes (`h-9 px-4` sm, `h-11 px-5` md, `h-13 px-6` lg, `size-11` icon, `size-9` icon-sm;

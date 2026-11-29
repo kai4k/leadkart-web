@@ -2,6 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { registerMock, registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
+import { fakeLead, fakeRole } from '../support/fake/playwright';
 
 /**
  * Security headers + CSP. Any CSP refusal (console message, pageerror, or a
@@ -10,54 +11,14 @@ import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-
  */
 
 const LEAD_ID = '00000000-0000-4000-8000-000000000001';
-const LEAD = {
+// open: the spec logs a call on it
+const LEAD = fakeLead({
 	id: LEAD_ID,
-	tenant_id: TEST_TENANT_ID,
-	platform_lead_id: '00000000-0000-4000-8000-0000000000ff',
-	purchased_at: '2026-05-01T10:00:00Z',
-	contact_name: 'Mahesh Pharma',
-	mobile_number: '+919876543210',
-	email: 'contact@maheshpharma.in',
-	address: {
-		pin_code: '400001',
-		city: 'Mumbai',
-		district: 'Mumbai',
-		state: 'Maharashtra',
-		street: 'Shop 12, Main Bazar'
-	},
-	has_drug_licence: true,
-	has_gst: true,
-	gst_number: '27AAAAA0000A1Z5',
-	gst_verified: true,
-	has_pan: true,
-	pan_number: 'AAAAA1234A',
-	business_type: 'pcd',
-	medicine_system: 'allopathic',
-	product_ranges: ['Antibiotics'],
-	dosage_forms: ['Tablet'],
-	order_value_band: 'upto_25000',
-	buy_timeline: 'within_15_days',
 	stage: 'new',
-	temperature: 'warm',
-	last_contacted_at: '2026-05-20T10:00:00Z',
-	next_followup_at: null,
-	assignee_membership_id: '00000000-0000-4000-8000-0000000000bb',
-	notes: null,
-	created_at: '2026-05-01T10:00:00Z',
-	updated_at: '2026-05-20T10:00:00Z'
-};
+	assignee_membership_id: '00000000-0000-4000-8000-0000000000bb'
+});
 
-const ROLE = {
-	id: '00000000-0000-4000-8000-000000000108',
-	tenant_id: TEST_TENANT_ID,
-	name: 'Sales Lead',
-	hierarchy_level: 5,
-	permissions: ['crm.leads.view'],
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	created_at: '2026-01-01T00:00:00Z'
-};
+const ROLE = fakeRole({ id: '00000000-0000-4000-8000-000000000108', tenant_id: TEST_TENANT_ID });
 
 const PERMS = [
 	'tenant.admin',
@@ -156,7 +117,7 @@ test.describe('security headers + CSP', () => {
 	test('a signed-out request is redirected with the security headers on the 303', async ({
 		request
 	}) => {
-		const response = await request.get('/dashboard', { maxRedirects: 0 });
+		const response = await request.get('/home', { maxRedirects: 0 });
 		expect(response.status()).toBe(303);
 		expect(response.headers()['x-content-type-options']).toBe('nosniff');
 		expect(response.headers()['x-frame-options']).toBe('DENY');
@@ -202,15 +163,26 @@ test.describe('security headers + CSP', () => {
 			},
 			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
 			{ method: 'GET', path: `/api/v1/roles/${ROLE.id}`, status: 200, body: ROLE },
-			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } }
+			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
+			// the lead's owner is named from one names read (on the list and on the lead)
+			{
+				method: 'GET',
+				path: '/api/v1/users/names',
+				status: 200,
+				body: {
+					names: [{ id: LEAD.assignee_membership_id!, display_name: 'Neha Verma', is_active: true }]
+				}
+			}
 		]);
 
-		// signInAsTier already landed on /dashboard; reload to read its headers.
-		const appResponse = await page.goto('/dashboard');
+		// signInAsTier already landed on /home (hydrated): read the headers of the document the app sends for it, and
+		// check the landing itself. (A reload here would cut the landing's own lazy imports short, which Firefox reports
+		// as a page error.)
+		const appResponse = await page.request.get('/home');
 		expect(appResponse!.headers()['content-security-policy']).toContain("script-src 'self'");
 		expect(appResponse!.headers()['x-frame-options']).toBe('DENY');
 		expect(appResponse!.headers()['cache-control']).toBe('private, no-store');
-		await assertClean('/dashboard');
+		await assertClean('/home');
 
 		for (const path of [
 			'/leads',
@@ -228,22 +200,22 @@ test.describe('security headers + CSP', () => {
 
 		// Dialog + toast: log a call from the lead detail page.
 		await page.goto(`/leads/${LEAD_ID}`);
-		await page.getByRole('tab', { name: 'Activity' }).click();
-		await page.getByRole('button', { name: /log call/i }).click();
+		// the lead's one primary, in its pane's footer (the Calls tab offers the same dialog)
+		await page
+			.getByTestId('lead-detail')
+			.locator('[data-part="footer"]')
+			.getByRole('button', { name: 'Log call' })
+			.click();
 		await expect(page.getByRole('heading', { name: 'Log call' })).toBeVisible();
 		await assertClean('log-call dialog');
 		await page.locator('button[type="submit"][form="log-call-form"]').click();
 		await expect(page.getByText(/call logged/i)).toBeVisible({ timeout: 5000 });
 		await assertClean('toast');
 
-		// Dropdown menu: roles row actions.
+		// Dropdown menu: the user menu.
 		await page.goto('/settings/roles');
-		await page
-			.locator('tr:has-text("Sales Lead") button[aria-label="Actions for Sales Lead"]')
-			.first()
-			.click();
-		// A company admin reads roles only (LeadKart writes them): the menu offers View.
-		await expect(page.getByText('View', { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'User menu' }).click();
+		await expect(page.getByRole('menu')).toBeVisible();
 		await assertClean('dropdown menu');
 	});
 
@@ -266,7 +238,7 @@ test.describe('security headers + CSP', () => {
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [acme] }
+			body: { tenants: [acme], has_more: false }
 		});
 		await page.goto('/operator/tenants');
 		await expect(page.locator('#main-content')).toBeVisible();

@@ -18,16 +18,13 @@ import {
 	createImpersonation,
 	type Impersonation
 } from '#lib/features/operator/impersonation/stores/impersonation.svelte.ts';
+import { fakeImpersonationSession } from '../../../../support/fake/vitest.ts';
 
-const session = (name: string) => ({
-	session_id: 'S1',
-	operator_id: 'op',
-	target_tenant_id: 't',
-	tenant_display_name: name,
-	reason: 'support',
-	created_at: '2030-01-01T00:00:00Z',
-	expires_at: '2099-01-01T00:00:00Z'
-});
+const session = (name: string) =>
+	fakeImpersonationSession(
+		{ session_id: 'S1', tenant_display_name: name, expires_at: '2099-01-01T00:00:00Z' },
+		{ seed: 'session:S1', lenient: true }
+	);
 const START = { target_tenant_id: 't', reason: 'a reason that is long enough' } as never;
 // reads at 100, 300, 600 and 1000 ms after the deadline (each delay follows the previous read)
 const DELAYS = [100, 200, 300, 400] as const;

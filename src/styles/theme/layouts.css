@@ -12,7 +12,17 @@
  * ───────────────────────────────────────────────────────────────────── */
 
 :root {
-	--shell-footer-height: 3.5rem;
+	/* the palette's wallpaper: the desk, the look preview and the sign-in frame all paint it (one recipe) */
+	--wallpaper:
+		radial-gradient(54% 60% at 0% 0%, var(--wall-2), transparent 70%),
+		radial-gradient(54% 60% at 100% 100%, var(--wall-3), transparent 70%),
+		linear-gradient(180deg, var(--wall-1), var(--wall-2));
+
+	/* follows the block size like the fit tokens: a shorter screen gives the page the room (Home fits FHD with it) */
+	--shell-footer-height: clamp(2.25rem, 4svh, 3.5rem);
+	/* a context banner's one row (its small control and its padding): the least it takes, and what a page under
+	   it gives back from the sheet's floor (`--app-fit-min-block`, below) */
+	--shell-banner-block: 3.25rem;
 
 	/* the tallest a DataTable grows before it scrolls inside itself (its header stays pinned) */
 	--data-table-max-height: 70vh;
@@ -164,10 +174,7 @@
 	position: fixed;
 	inset: 0;
 	container: desk / size;
-	background:
-		radial-gradient(54% 60% at 0% 0%, var(--wall-2), transparent 70%),
-		radial-gradient(54% 60% at 100% 100%, var(--wall-3), transparent 70%),
-		linear-gradient(180deg, var(--wall-1), var(--wall-2));
+	background: var(--wallpaper);
 }
 
 /* the dock is placed here and nowhere else: a wrapper holding the handle and the glass bar (`nav`) */
@@ -352,4 +359,45 @@
 [data-shell='tabbar'][data-occupant='bulk'] {
 	gap: 0.5rem;
 	padding-inline: 0.75rem;
+}
+
+/* A page that is ONE working sheet (an AppFrame in a `data-app-fit` host) fills the screen between the banners and
+   the footer: main and the page container hand their room down, so the document never scrolls and each pane
+   scrolls inside itself (Screen fit). Below `--app-fit-min-block` the screen scrolls instead. Nothing is hidden. */
+#main-content:has([data-app-fit]) {
+	display: flex;
+	flex-direction: column;
+	min-block-size: var(--app-fit-min-block);
+}
+/* A context banner (acting in a company, impersonating) sits outside main, above it, and takes its row of the
+   screen whatever the page is (in the company scope tree it is also the page's header: the company's name is its
+   <h1>). So the floor gives each banner's row back: banners + page keep the room every one-sheet page has, and a
+   page under a banner fits from 1280 x 585 up like any other. */
+[data-shell='banners']:has([data-shell='banner']) ~ #main-content:has([data-app-fit]) {
+	min-block-size: calc(var(--app-fit-min-block) - var(--shell-banner-block));
+}
+[data-shell='banners']:has([data-shell='banner'] ~ [data-shell='banner'])
+	~ #main-content:has([data-app-fit]) {
+	min-block-size: calc(var(--app-fit-min-block) - 2 * var(--shell-banner-block));
+}
+#main-content:has([data-app-fit]) > div {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	min-block-size: 0;
+}
+/* A layout between the page container and the sheet (a wrapper of its own around the page's app)
+   hands the room down the same way, at any depth: without it the sheet's host had no height of its own, the frame
+   collapsed to its border and every control in it was clipped out of reach (HP-15). */
+#main-content:has([data-app-fit]) > div div:has([data-app-fit]) {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	min-block-size: 0;
+}
+[data-app-fit] {
+	display: grid;
+	flex: 1 1 0;
+	grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+	min-block-size: 0;
 }

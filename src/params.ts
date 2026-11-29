@@ -2,9 +2,28 @@ import { defineParams } from '@sveltejs/kit/params';
 import { isUuid } from '#lib/utils/uuid.ts';
 
 /**
+ * A matcher that admits only the listed names, typed as them: the route's `params` prop (`PageProps`) is then the
+ * union (`'mine' | 'queue'`), so a page passes it on with no cast and no re-check.
+ */
+const oneOf =
+	<const V extends string>(names: readonly V[]) =>
+	(param: string): V | undefined =>
+		(names as readonly string[]).includes(param) ? (param as V) : undefined;
+
+/**
  * Route param matchers (`[id=uuid]`). A record id is a UUID: anything else (`/orders/quotations`) matches no
  * detail route, so it never reaches Go as an id and the app's not-found page answers it.
  */
 export const params = defineParams({
-	uuid: (param: string) => (isUuid(param) ? param : undefined)
+	uuid: (param: string) => (isUuid(param) ? param : undefined),
+	/** The views of the Leads app (`/leads/mine`): a section of its nav, so the open lead keeps its view in the path. */
+	leadview: oneOf(['all', 'mine', 'unassigned', 'handover']),
+	/** The two lists of the Orders app: `/orders/orders` and `/orders/quotations`. */
+	orderkind: oneOf(['orders', 'quotations']),
+	/** The views of the Stock app (`/inventory/low`): a section of its nav, so the open product keeps its view in the path. */
+	stockview: oneOf(['medicines', 'low', 'expiring', 'held', 'inactive']),
+	/** The views of the Dispatch app (`/dispatch/in-transit`): a section of its nav, so the open note keeps its view in the path. */
+	dispatchview: oneOf(['all', 'pending', 'dispatched', 'in-transit', 'delivered', 'failed']),
+	/** The two boxes of the Permission requests app: `/permission-requests/mine` and `/permission-requests/queue`. */
+	requestbox: oneOf(['mine', 'queue'])
 });

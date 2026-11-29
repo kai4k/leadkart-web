@@ -1,12 +1,13 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
 import {
 	spawnBuiltServer,
 	stopBuiltServer,
 	waitUntilUp,
 	type BuiltServer
 } from './helpers/built-server';
+import { expect, test } from './helpers/servers';
+import { mockOrigin } from './helpers/worker-ports';
 
 /**
  * The developer pages (the `(dev)` route group: `/styleguide`, `/data-table-bench`) are not public.
@@ -27,7 +28,7 @@ const DEV_PAGES = readdirSync(join(process.cwd(), 'src/routes/(dev)'), { withFil
 const PATHS = [...new Set(['/styleguide', '/data-table-bench', ...DEV_PAGES])];
 
 test.describe('developer pages are served by vite dev and the e2e build only', () => {
-	test.describe.configure({ mode: 'serial' });
+	// Each test starts (and its afterEach stops) its own copy on a free port: no test depends on another.
 	let run: BuiltServer | undefined;
 	test.afterEach(async () => {
 		if (run) await stopBuiltServer(run);
@@ -40,7 +41,7 @@ test.describe('developer pages are served by vite dev and the e2e build only', (
 
 	test('a production server answers 404 on every developer page (and still serves /signin)', async () => {
 		run = await spawnBuiltServer(() => ({
-			GO_API_URL: 'http://localhost:9999',
+			GO_API_URL: mockOrigin(),
 			NODE_ENV: 'production',
 			// not the published e2e secret: config refuses that one in production
 			SCOPE_COOKIE_SECRET: 'gate-spec-scope-cookie-secret-0123456789abcdef',
@@ -63,7 +64,7 @@ test.describe('developer pages are served by vite dev and the e2e build only', (
 
 	test('a server with no NODE_ENV is production: 404 as well', async () => {
 		run = await spawnBuiltServer(() => ({
-			GO_API_URL: 'http://localhost:9999',
+			GO_API_URL: mockOrigin(),
 			NODE_ENV: '',
 			SCOPE_COOKIE_SECRET: 'gate-spec-scope-cookie-secret-0123456789abcdef',
 			ORIGIN: 'https://app.example.com',

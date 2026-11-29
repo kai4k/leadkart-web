@@ -26,7 +26,9 @@ const h = vi.hoisted(() => ({
 	live: undefined as unknown as { v: unknown },
 	refetch: undefined as unknown as () => unknown,
 	// the options each `createQuery` was given (a function, read at the moment of the call)
-	queryOptions: [] as Array<() => Record<string, unknown>>
+	queryOptions: [] as Array<() => Record<string, unknown>>,
+	// the members the directory search answers (the manager picker's hits)
+	directory: [] as unknown[]
 }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) => {
 	const { reactiveProps } = await import('../helpers/reactive-props.svelte.ts');
@@ -38,10 +40,13 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => {
 			createQuery: (options: () => Record<string, unknown>) => {
 				// recorded at creation, read by the tests at the moment they ask
 				h.queryOptions.push(options);
+				// the directory search (`GET /users?q=`, the manager picker): what Go answered for the typed text
+				const isSearch = () => (options().queryKey as unknown[]).includes('search');
 				return {
 					get data() {
-						return h.live.v ?? h.detail;
+						return isSearch() ? h.directory : (h.live.v ?? h.detail);
 					},
+					isFetching: false,
 					get isPending() {
 						return h.detail === undefined && !h.detailError;
 					},
@@ -102,6 +107,13 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 }));
 
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import {
+	clearCombobox,
+	comboboxOptions,
+	comboboxTrigger,
+	pickComboboxOption,
+	searchCombobox
+} from '../helpers/combobox.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import en from '../../../src/lib/i18n/locales/en.json';
 import {
@@ -116,21 +128,24 @@ import { usersKeys } from '#lib/features/users/queries.ts';
 import ManagerSelectorDrawer from '#lib/features/users/components/ManagerSelectorDrawer.svelte';
 import PermissionOverridesPanel from '#lib/features/users/components/PermissionOverridesPanel.svelte';
 import RoleAssignmentDrawer from '#lib/features/users/components/RoleAssignmentDrawer.svelte';
+import { fakeMember } from '../../support/fake/vitest.ts';
+import type { UserDto } from '#lib/features/users/types.ts';
 
-const person = (n: number, over: Record<string, unknown> = {}) => ({
-	membership_id: `m${n}`,
-	person_id: `p${n}`,
-	tenant_id: 't1',
-	email: `user${n}@example.com`,
-	first_name: `User${n}`,
-	last_name: 'Test',
-	status: 'active' as const,
-	designation: '',
-	department: '',
-	status_message: '',
-	role_ids: [] as string[],
-	...over
-});
+// short ids ('m1') are what the assertions read, so the overrides are not held to Go's UUIDs
+const fakeUser = (n: number, over: Record<string, unknown> = {}) =>
+	fakeMember(
+		{
+			membership_id: `m${n}`,
+			person_id: `p${n}`,
+			email: `user${n}@example.com`,
+			first_name: `User${n}`,
+			last_name: 'Test',
+			status: 'active',
+			role_ids: [],
+			...over
+		},
+		{ include: [], lenient: true }
+	) as UserDto;
 const role = (id: string, name: string, over: Record<string, unknown> = {}) => ({
 	id,
 	name,
@@ -177,81 +192,89 @@ describe('ManagerSelectorDrawer', () => {
 		{ id: 'r-manager', hierarchy_level: 15 }
 	];
 	const users = [
-		person(1, { reports_to: 'm2', role_ids: ['r-user'] }),
-		person(2, { role_ids: ['r-manager'] }),
-		person(3, { role_ids: ['r-lead'] }),
-		person(4, { status: 'inactive', role_ids: ['r-manager'] }),
-		person(5, { role_ids: ['r-user'] }), // a peer: Go refuses a lateral link
-		person(6) // no role: the least senior rank
+		fakeUser(1, { reports_to: 'm2', role_ids: ['r-user'] }),
+		fakeUser(2, { role_ids: ['r-manager'] }),
+		fakeUser(3, { role_ids: ['r-lead'] }),
+		fakeUser(4, { status: 'inactive', role_ids: ['r-manager'] }),
+		fakeUser(5, { role_ids: ['r-user'] }), // a peer: Go refuses a lateral link
+		fakeUser(6) // no role: the least senior rank
 	];
-	function open(user = users[0]!) {
+	// User1's manager on record, as the names read has them
+	const M2 = { display_name: 'User2 Test', is_active: true };
+	function open(user = users[0]!, currentManager = user === users[0] ? M2 : undefined) {
 		const props = reactiveProps<ComponentProps<typeof ManagerSelectorDrawer>>({
 			open: true,
 			user,
-			userList: users as never,
+			currentManager,
 			roleList: levels as never,
 			onOpenChange
 		});
 		component = mount(ManagerSelectorDrawer, { target, props });
 		flushSync();
 	}
-	const select = () => document.querySelector<HTMLSelectElement>('select[name="manager"]')!;
-	const choose = (value: string) => {
-		select().value = value;
-		select().dispatchEvent(new Event('change', { bubbles: true }));
-		flushSync();
+	const field = () => comboboxTrigger('Reports to');
+	const choose = async (name: string) => {
+		await searchCombobox(field(), 'User');
+		await pickComboboxOption(name);
 	};
 	const save = () => {
 		document.querySelector<HTMLFormElement>('#manager-form')!.requestSubmit();
 		flushSync();
 	};
 
-	it('offers "no manager" and only the ACTIVE members more senior than the user, and starts on the current manager', () => {
+	beforeEach(() => {
+		h.directory = users;
+	});
+
+	it('is a typeahead over the directory: never a list of the whole company (RW3-M4)', () => {
 		open();
-		// not m4 (inactive), not m5 (a peer), not m6 (no role), not the user
-		expect([...select().options].map((o) => o.value)).toEqual(['', 'm2', 'm3']);
-		expect(select().options[0]!.textContent).toBe('— No manager —');
-		expect(select().value).toBe('m2');
+		expect(document.querySelector('select[name="manager"]')).toBeNull();
+		expect(field().textContent).toContain('User2 Test');
 		expect(document.body.textContent).toContain('Manager for User1 Test');
 	});
 
-	it('a team lead is offered the manager only: nobody at their own level or below', () => {
-		open(users[2]);
-		expect([...select().options].map((o) => o.value)).toEqual(['', 'm2']);
+	it('offers only the ACTIVE members more senior than the user, from what the search answers', async () => {
+		open();
+		await searchCombobox(field(), 'User');
+		// not m4 (inactive), not m5 (a peer), not m6 (no role), not the user
+		await vi.waitFor(() => expect(comboboxOptions()).toEqual(['User2 Test', 'User3 Test']));
 	});
 
-	it('a manager who left stays visible, and saving without a change sends nothing', async () => {
-		open(person(7, { reports_to: 'gone', role_ids: ['r-user'] }) as never);
-		expect(select().value).toBe('gone');
-		expect(select().selectedOptions[0]!.textContent).toBe(
-			'Current manager (no longer an active member)'
-		);
+	it('a team lead is offered the manager only: nobody at their own level or below', async () => {
+		open(users[2]);
+		await searchCombobox(field(), 'User');
+		await vi.waitFor(() => expect(comboboxOptions()).toEqual(['User2 Test']));
+	});
+
+	it('a manager no longer known stays visible, and saving without a change sends nothing', async () => {
+		open(fakeUser(7, { reports_to: 'gone', role_ids: ['r-user'] }) as never);
+		expect(field().textContent).toContain('Current manager (no longer an active member)');
 		save();
 		await tick();
 		expect(gw.assignManager).not.toHaveBeenCalled();
 		expect(gw.removeManager).not.toHaveBeenCalled();
 	});
 
-	it('a current manager Go would no longer accept is named, not dropped', () => {
-		open(person(8, { reports_to: 'm5', role_ids: ['r-user'] }) as never);
-		expect(select().value).toBe('m5');
-		expect(select().selectedOptions[0]!.textContent).toBe(
-			'User5 Test (current, can no longer be assigned)'
-		);
+	it('a current manager who left is named, not dropped', () => {
+		open(fakeUser(8, { reports_to: 'm4', role_ids: ['r-user'] }) as never, {
+			display_name: 'User4 Test',
+			is_active: false
+		});
+		expect(field().textContent).toContain('User4 Test (left, can no longer be assigned)');
 	});
 
 	it('a blur says nothing: the form has no validator', () => {
 		open();
-		select().dispatchEvent(new FocusEvent('blur'));
+		field().dispatchEvent(new FocusEvent('blur'));
 		flushSync();
-		expect(select().getAttribute('aria-invalid')).not.toBe('true');
+		expect(field().getAttribute('aria-invalid')).not.toBe('true');
 		expect(banner()).toBeUndefined();
 	});
 
 	it('Save with another manager sends { manager_id } for this membership, then closes', async () => {
 		gw.assignManager.mockResolvedValue(undefined);
 		open();
-		choose('m3');
+		await choose('User3 Test');
 		save();
 		await vi.waitFor(() => expect(gw.assignManager).toHaveBeenCalledTimes(1));
 		expect(gw.assignManager).toHaveBeenCalledWith('m1', { manager_id: 'm3' });
@@ -259,16 +282,16 @@ describe('ManagerSelectorDrawer', () => {
 		await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
 	});
 
-	it('choosing "no manager" for a user who has one removes it', async () => {
+	it('clearing the manager of a user who has one removes it', async () => {
 		gw.removeManager.mockResolvedValue(undefined);
 		open();
-		choose('');
+		clearCombobox();
 		save();
 		await vi.waitFor(() => expect(gw.removeManager).toHaveBeenCalledWith('m1'));
 		expect(gw.assignManager).not.toHaveBeenCalled();
 	});
 
-	it('"no manager" for a user who has none sends nothing', async () => {
+	it('no manager for a user who has none sends nothing', async () => {
 		open(users[1]);
 		save();
 		await tick();
@@ -283,7 +306,7 @@ describe('ManagerSelectorDrawer', () => {
 	])('a %s answer is the sheet`s own banner line', async (_s, make, line) => {
 		gw.assignManager.mockRejectedValue(make());
 		open();
-		choose('m3');
+		await choose('User3 Test');
 		save();
 		await vi.waitFor(() => expect(banner()).toBe(line));
 		expect(onOpenChange).not.toHaveBeenCalledWith(false);
@@ -292,15 +315,15 @@ describe('ManagerSelectorDrawer', () => {
 	it('a field error on manager_id lands on the one field the form has', async () => {
 		gw.assignManager.mockRejectedValue(new ValidationError({ manager_id: 'required' }, 422));
 		open();
-		choose('m3');
+		await choose('User3 Test');
 		save();
-		await vi.waitFor(() => expect(select().getAttribute('aria-invalid')).toBe('true'));
+		await vi.waitFor(() => expect(field().getAttribute('aria-invalid')).toBe('true'));
 	});
 });
 
 describe('PermissionOverridesPanel', () => {
 	const withOverrides = () =>
-		person(1, {
+		fakeUser(1, {
 			permission_overrides: {
 				granted: [
 					{ name: 'crm.leads.read' },
@@ -314,7 +337,7 @@ describe('PermissionOverridesPanel', () => {
 		h.detail = detail ?? undefined;
 		const props = reactiveProps<ComponentProps<typeof PermissionOverridesPanel>>({
 			open: true,
-			user: person(1) as never,
+			user: fakeUser(1) as never,
 			onOpenChange
 		});
 		component = mount(PermissionOverridesPanel, { target, props });
@@ -418,7 +441,7 @@ describe('PermissionOverridesPanel', () => {
 	it('a revocation of a role-management name the member already has stays; clearing it is sent', async () => {
 		gw.replacePermissionOverrides.mockResolvedValue(undefined);
 		open(
-			person(1, {
+			fakeUser(1, {
 				permission_overrides: {
 					granted: [],
 					revoked: ['identity.roles.manage', 'crm.leads.delete']
@@ -496,7 +519,7 @@ describe('PermissionOverridesPanel', () => {
 	it('a role-management grant the member already has stays; clearing it is sent; a new one is refused', async () => {
 		gw.replacePermissionOverrides.mockResolvedValue(undefined);
 		open(
-			person(1, {
+			fakeUser(1, {
 				permission_overrides: {
 					granted: [{ name: 'identity.roles.manage' }, { name: 'crm.leads.read' }],
 					revoked: []
@@ -535,7 +558,7 @@ describe('PermissionOverridesPanel', () => {
 	it('a member with no overrides: empty lists are a valid submit and still carry the version', async () => {
 		gw.replacePermissionOverrides.mockResolvedValue(undefined);
 		open(
-			person(1, { permission_overrides: { granted: [], revoked: [] }, overrides_version: 'v1' })
+			fakeUser(1, { permission_overrides: { granted: [], revoked: [] }, overrides_version: 'v1' })
 		);
 		save();
 		await vi.waitFor(() =>
@@ -554,13 +577,13 @@ describe('PermissionOverridesPanel', () => {
 	});
 
 	it('when Go sends no overrides (the caller may not act on this member) there is nothing to edit', () => {
-		open(person(1));
+		open(fakeUser(1));
 		expect(document.querySelector('#permission-overrides-form')).toBeNull();
 		expect(document.body.textContent).toContain('cannot be shown');
 	});
 
 	it('Go sent overrides but no overrides_version: nothing to save against, so no form', () => {
-		open(person(1, { permission_overrides: { granted: [], revoked: [] } }));
+		open(fakeUser(1, { permission_overrides: { granted: [], revoked: [] } }));
 		expect(document.querySelector('#permission-overrides-form')).toBeNull();
 	});
 
@@ -640,7 +663,7 @@ describe('RoleAssignmentDrawer', () => {
 		role('r2', 'Admin', { is_system_default: true, is_super_admin: true }),
 		role('r3', 'Support')
 	];
-	function open(user = person(1, { role_ids: ['r1', 'r2'] })) {
+	function open(user = fakeUser(1, { role_ids: ['r1', 'r2'] })) {
 		const props = reactiveProps<ComponentProps<typeof RoleAssignmentDrawer>>({
 			open: true,
 			user: user as never,
@@ -695,7 +718,7 @@ describe('RoleAssignmentDrawer', () => {
 	it('reads nothing while the sheet is closed', () => {
 		const props = reactiveProps<ComponentProps<typeof RoleAssignmentDrawer>>({
 			open: false,
-			user: person(1) as never,
+			user: fakeUser(1) as never,
 			roleList: roles as never,
 			onOpenChange
 		});
@@ -725,7 +748,7 @@ describe('RoleAssignmentDrawer', () => {
 	it('Assign then Revoke: the sheet follows the refreshed member, not the row it opened with', async () => {
 		gw.assignRole.mockResolvedValue(undefined);
 		gw.revokeRole.mockResolvedValue(undefined);
-		const before = person(1, { role_ids: ['r1'] });
+		const before = fakeUser(1, { role_ids: ['r1'] });
 		h.detail = before; // the detail read the sheet opens on
 		vi.spyOn(h.qc, 'invalidateQueries').mockImplementation(() => {
 			// what the refetch after the invalidation lands: Go applied the change

@@ -1,21 +1,40 @@
 <script lang="ts">
 	/**
 	 * Styleguide "Patterns": the composed pieces the pages are made of (KPI tile, status pill, empty state,
-	 * description list, list rows, linked records, search and status chips, pagination, the action footer), each
-	 * in its states: default, loading, error or empty where it has them. The shell, the dock and the tab bar are
-	 * the fixture at /styleguide/shell; the app frame, section nav and widget grid at /styleguide/layout.
+	 * description list, list rows, linked records, search and status chips, the list toolbar, the paged list,
+	 * pagination, a transfer's result and the handover dialog, the action footer, the detail pane), each in its
+	 * states: default, loading, error or empty where it has them. The shell, the dock and the tab bar are the fixture
+	 * at /styleguide/shell; the app frame, section nav, list pane, settings frame and widget grid at
+	 * /styleguide/layout.
 	 * Static demo content, no API calls; English like the rest of the styleguide.
 	 */
 	import {
+		filterAccept,
 		IdChip,
 		IdentityCell,
 		LinkedRecords,
 		ListRow,
+		ListToolbar,
+		PagedList,
 		Pagination,
 		SearchInput,
-		StatusChips
+		StatusChips,
+		type FilterBarField,
+		type PageFilterChip
 	} from '#lib/components/data/index.ts';
+	import { createUrlFilters, type InfiniteList } from '#lib/hooks/index.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import { ChangedElsewhere } from '#lib/components/feedback/index.ts';
+	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
+	import type { HandoverConfig } from '#lib/components/data/handover-config.ts';
+	import TransferResult from '#lib/components/data/TransferResult.svelte';
+	import IsoBox from '#lib/components/world/IsoBox.svelte';
+	import WorldName from '#lib/components/world/WorldName.svelte';
+	import WorldStage from '#lib/components/world/WorldStage.svelte';
+	import WorldVehicle from '#lib/components/world/WorldVehicle.svelte';
+	import { boxAt, strip } from '#lib/components/world/iso.ts';
+	import AuthArt from '#lib/layouts/AuthArt.svelte';
 	import {
 		AppPebble,
 		Button,
@@ -55,11 +74,96 @@
 			span: 2 as const
 		}
 	];
+	const toolbarFields: FilterBarField[] = [
+		{
+			key: 'stage',
+			label: 'Stage',
+			type: 'select',
+			options: [
+				{ value: 'new', label: 'New' },
+				{ value: 'contacted', label: 'Contacted' }
+			]
+		}
+	];
+	const toolbarFilters = createUrlFilters<{ stage?: string }>(
+		{ stage: { type: 'string', label: 'Stage' } },
+		{ accept: filterAccept(toolbarFields) }
+	);
+	let ownerChip = $state<PageFilterChip | null>({
+		key: 'owner',
+		label: 'Owner',
+		value: 'Asha Rao',
+		onRemove: () => (ownerChip = null)
+	});
+
+	// static stand-ins for a keyset-paged list in each of its states (no query behind them)
+	type DemoRow = { id: string; title: string };
+	const pagedStates = (['pending', 'error', 'empty', 'ready'] as const).map(
+		(state) =>
+			({
+				state,
+				items: state === 'ready' ? [{ id: '1', title: 'Callback: Sharma Medical Hall' }] : [],
+				hasNextPage: false,
+				isFetchingNextPage: false,
+				truncated: false,
+				sentinelRef: null,
+				rootRef: null,
+				query: {
+					error: state === 'error' ? new Error('offline') : null,
+					refetch: () => Promise.resolve(),
+					fetchNextPage: () => Promise.resolve()
+				}
+			}) as unknown as InfiniteList<DemoRow>
+	);
 	const related = [
 		{ href: '/styleguide?related=lead', label: 'Lead: Sharma Medical Hall', app: 'leads' as const },
 		{ href: '/styleguide?related=stock', label: 'Stock reservation', app: 'stock' as const }
 	];
+
+	// a transfer's result, both ways it ends
+	const moved = { message: '12 leads reassigned', variant: 'success' as const, skipped: [] };
+	const partly = {
+		message: '10 leads reassigned, 2 stayed where they were',
+		variant: 'warning' as const,
+		skipped: [
+			{ name: 'Sharma Medical Hall', why: 'Moved to someone else since you picked it.' },
+			{ name: 'Gupta Pharma', why: 'No longer in your scope.' }
+		]
+	};
+	// the one handover dialog, on a demo config: no API call, the run "moves" what was asked
+	let handoverOpen = $state(false);
+	const demoHandover: HandoverConfig<{ moved: number }, { id: string; name: string }> = {
+		noun: { one: 'lead', other: 'leads' },
+		formId: 'styleguide-handover',
+		errorLines: {},
+		useMutation: () => ({
+			mutateAsync: async (vars) => ({ moved: vars.ids?.length ?? 12 }),
+			reset: () => {}
+		}),
+		usePicker: () => ({
+			setQuery: () => {},
+			options: [
+				{ value: 'm-asha', label: 'Asha Verma' },
+				{ value: 'm-ravi', label: 'Ravi Nair' }
+			],
+			loading: false,
+			failed: false,
+			emptyState: 'Type at least two characters'
+		}),
+		summarise: (result) => ({
+			message: `${result.moved} leads reassigned`,
+			variant: 'success',
+			skipped: []
+		})
+	};
 </script>
+
+{#snippet pagedRow(r: DemoRow)}
+	<ListRow>
+		{#snippet title()}{r.title}{/snippet}
+		{#snippet sub()}Tomorrow, 10:00 am{/snippet}
+	</ListRow>
+{/snippet}
 
 <CatalogueSection id="patterns" title="Patterns" panel>
 	<p class="body-base text-muted-foreground">
@@ -154,8 +258,35 @@
 		{/each}
 	</div>
 
+	{@render row(
+		'PagedList',
+		'Every keyset-paged list (ListPane, PagedTimeline, the lists under a record): loading, failed with a retry, empty, and rows with the load-more footer.'
+	)}
+	<div class="grid gap-4 md:grid-cols-2">
+		{#each pagedStates as list (list.state)}
+			<PagedList
+				{list}
+				noun="reminders"
+				empty={{ icon: Inbox, title: 'Nothing pending', description: 'No reminder is waiting.' }}
+				rowKey={(r) => r.id}
+				row={pagedRow}
+			/>
+		{/each}
+	</div>
+
 	{@render row('LinkedRecords')}
 	<LinkedRecords items={related} label="Related records" />
+
+	{@render row(
+		'ListToolbar',
+		"The list pane's toolbar in every app: search, the Filters toggle, the filter bar and the chips (a page-state chip like Owner too)."
+	)}
+	<ListToolbar
+		search={{ value: search, onSearch: (q) => (search = q), label: 'Search leads by name' }}
+		fields={toolbarFields}
+		urlFilters={toolbarFilters}
+		chips={ownerChip ? [ownerChip] : []}
+	/>
 
 	{@render row('SearchInput and StatusChips and Pagination')}
 	<div class="stack stack-tight">
@@ -174,6 +305,70 @@
 		<Pagination {page} pageCount={9} onChange={(p) => (page = p)} label="Order pages" />
 	</div>
 
+	{@render row(
+		'IsoBox (the world)',
+		'The one box the Home campus and the sign-in panel are drawn from: three faces, one token colour, the walls shaded by dark overlays so every colour stays opaque.'
+	)}
+	<svg
+		viewBox="0 0 320 130"
+		role="img"
+		aria-label="Three isometric boxes in the app colours"
+		class="block h-auto w-full max-w-md"
+	>
+		<IsoBox box={{ x: 80, y: 110, a: 50, b: 40, h: 40 }} fill="var(--app-orders)" />
+		<IsoBox box={{ x: 160, y: 110, a: 50, b: 40, h: 60 }} fill="var(--app-stock)" />
+		<IsoBox box={{ x: 240, y: 110, a: 50, b: 40, h: 24 }} fill="var(--card)" />
+	</svg>
+
+	{@render row(
+		'WorldStage, WorldName, WorldVehicle (the living world)',
+		'A place named on an HTML clay tag at a fixed text size (it never scales with the drawing); a van and a field rep that drive their road, stop on the way, turn round and come back. Transform-only CSS motion, none under reduced motion, paused while the page is hidden or the scene is off-screen. Below: the sign-in scene (AuthArt) they build.'
+	)}
+	<WorldStage width={320} height={150} class="h-52 w-full max-w-md">
+		<polygon points={strip([60, 130], [260, 30], 10)} class="fill-muted" />
+		<IsoBox box={boxAt([140, 62], 24, 24, 22)} />
+		<IsoBox box={boxAt([140, 40], 24, 24, 4)} fill="var(--app-stock)" />
+		<WorldVehicle from={[85, 112.5]} to={[235, 37.5]} duration={16} />
+		<WorldVehicle
+			kind="bike"
+			from={[245, 42.5]}
+			to={[95, 117.5]}
+			accent="var(--app-team)"
+			duration={20}
+		/>
+		{#snippet names()}
+			<WorldName at={[140, 36]} anchor="b" text="Godown" />
+			<WorldName
+				at={[245, 19.5]}
+				anchor="b"
+				text="Field rep"
+				ride={{ from: [245, 42.5], via: [170, 80], to: [95, 117.5], duration: 20, delay: 0 }}
+			/>
+		{/snippet}
+	</WorldStage>
+	<div class="relative h-52 w-full max-w-2xl"><AuthArt /></div>
+
+	{@render row(
+		'TransferResult and HandoverDialog',
+		"What a bulk transfer did (all moved; some stayed, each named with why), and the one dialog that hands a leaver's work to a new owner (a demo config: nothing is sent)."
+	)}
+	<div class="grid gap-4 md:grid-cols-2">
+		<div><TransferResult summary={moved} onDone={() => {}} /></div>
+		<div><TransferResult summary={partly} onDone={() => {}} /></div>
+	</div>
+	<div>
+		<Button variant="secondary" onclick={() => (handoverOpen = true)}>Reassign leads</Button>
+	</div>
+	<HandoverDialog
+		bind:open={handoverOpen}
+		onOpenChange={(next) => (handoverOpen = next)}
+		config={demoHandover}
+		fromMembershipId="m-leaver"
+		fromName="Karan Thakur"
+		ids={[]}
+		rows={[]}
+	/>
+
 	{@render row('ActionFooter', 'End-aligned, and spread (a destructive action at the start).')}
 	<div class="stack stack-tight">
 		<ActionFooter>
@@ -184,5 +379,40 @@
 			<Button variant="destructive">Delete</Button>
 			<Button>Save</Button>
 		</ActionFooter>
+	</div>
+
+	{@render row(
+		'ChangedElsewhere',
+		'The notice over a form whose saved record moved while it was being edited: the edits stay, saving replaces the other change, or the saved version is shown.'
+	)}
+	<div class="max-w-xl">
+		<ChangedElsewhere noun="role" onReload={() => {}} />
+	</div>
+
+	{@render row(
+		'DetailPane',
+		'A record in a detail pane: name, meta line and badge, the body scrolling above the reserved footer row (never over it); a lone action holds the end edge.'
+	)}
+	<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+		<div class="border-border rounded-card h-72 overflow-hidden border">
+			<DetailPane>
+				{#snippet title()}Sharma Medical Hall{/snippet}
+				{#snippet meta()}<p>ORD-1042 · 12 Nov 2026</p>{/snippet}
+				{#snippet badge()}<StatusPill value="pending" />{/snippet}
+				<DescriptionList items={details} />
+				{#snippet footer()}
+					<Button variant="ghost">Cancel order</Button>
+					<Button>Dispatch</Button>
+				{/snippet}
+			</DetailPane>
+		</div>
+		<div class="border-border rounded-card h-72 overflow-hidden border">
+			<DetailPane>
+				{#snippet title()}Area lead{/snippet}
+				{#snippet meta()}<p>Hierarchy level 5</p>{/snippet}
+				<p class="text-muted-foreground text-sm">One action: it sits at the end edge.</p>
+				{#snippet footer()}<Button variant="ghost">Deactivate</Button>{/snippet}
+			</DetailPane>
+		</div>
 	</div>
 </CatalogueSection>

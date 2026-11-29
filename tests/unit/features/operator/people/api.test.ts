@@ -1,36 +1,48 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { globalSuspend, liftGlobalSuspension } from '#lib/features/operator/people/api.ts';
+import { getPerson, listPersonMemberships } from '#lib/features/operator/people/api.ts';
+import { fakePerson } from '../../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const person = {
-	id: '00000000-0000-4000-8000-000000000001',
-	email: 'a@b.co',
-	first_name: 'Asha',
-	last_name: 'Rao',
-	is_active: true,
-	is_globally_suspended: true,
-	created_at: '2026-01-01T00:00:00Z'
-};
+const PERSON_ID = '11111111-1111-4111-8111-111111111111';
 
-// ADR 0074: the write answers the person as GET returns it, or 204 when the caller cannot read it
-describe.each([
-	['globalSuspend', () => globalSuspend('p1', { reason: 'fraud' }), 'global-suspend'],
-	['liftGlobalSuspension', () => liftGlobalSuspension('p1'), 'lift-global-suspension']
-])('%s', (_name, call, route) => {
-	it('200: the person, parsed (an absent suspension reason reads as empty)', async () => {
-		const fetchMock = vi.fn().mockResolvedValue(
-			new Response(JSON.stringify(person), {
-				status: 200,
-				headers: { 'content-type': 'application/json' }
+function answer(body: unknown) {
+	const fetchMock = vi.fn().mockResolvedValue(
+		new Response(JSON.stringify(body), {
+			status: 200,
+			headers: { 'content-type': 'application/json' }
+		})
+	);
+	vi.stubGlobal('fetch', fetchMock);
+	return fetchMock;
+}
+
+describe('operator people gateway: typed reads', () => {
+	it("reads a person from Go's /v1/platform/persons/{id}", async () => {
+		const fetchMock = answer(
+			fakePerson({
+				id: PERSON_ID,
+				email: 'meera.iyer@sunrisepharma.in',
+				first_name: 'Meera',
+				last_name: 'Iyer'
 			})
 		);
-		vi.stubGlobal('fetch', fetchMock);
-		await expect(call()).resolves.toMatchObject({ id: person.id, global_suspension_reason: '' });
-		expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/platform/persons/p1/${route}`);
+		const person = await getPerson(PERSON_ID);
+		expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/platform/persons/${PERSON_ID}`);
+		expect(person.id).toBe(PERSON_ID);
+		// the omitted suspension reason reads as ''
+		expect(person.global_suspension_reason).toBe('');
 	});
-	it('204: null, not a SchemaError', async () => {
-		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
-		await expect(call()).resolves.toBeNull();
+
+	it('a person that drifted from the contract is a schema error, not a half-read object', async () => {
+		answer({ id: PERSON_ID });
+		await expect(getPerson(PERSON_ID)).rejects.toThrow();
+	});
+
+	it("reads a person's memberships from /memberships", async () => {
+		const fetchMock = answer({ memberships: [] });
+		const res = await listPersonMemberships(PERSON_ID);
+		expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/platform/persons/${PERSON_ID}/memberships`);
+		expect(res.memberships).toEqual([]);
 	});
 });

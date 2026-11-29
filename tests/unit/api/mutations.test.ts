@@ -36,7 +36,8 @@ describe('refreshesCapabilities', () => {
 
 	it('re-runs the (app) layout load (the session capabilities) after a mutation that can change the caller own access', async () => {
 		await run(true);
-		expect(invalidateMock).toHaveBeenCalledWith('app:capabilities');
+		// keepState: the open pane (page.state) survives the refresh (96a4f2eb)
+		expect(invalidateMock).toHaveBeenCalledWith('app:capabilities', true);
 	});
 
 	it('leaves it alone for every other mutation', async () => {

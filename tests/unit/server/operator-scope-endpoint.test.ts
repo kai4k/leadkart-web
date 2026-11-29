@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import type * as ScopeModule from '#lib/server/scope.ts';
 
 const loadCapabilities = vi.hoisted(() => vi.fn());
@@ -25,20 +26,18 @@ vi.mock('#lib/server/scope.ts', async (importOriginal) => ({
 }));
 
 import { POST } from '../../../src/routes/api/operator/scope/+server.ts';
+import { caps } from '../../support/go-personas.ts';
 
 const TENANT = { id: '00000000-0000-4000-8000-000000000001', slug: 'acme', display_name: 'Acme' };
-const PLATFORM = {
+// the operator's own company is not the one being opened ('acme'): a reason is asked for any other
+const PLATFORM = caps(['platform.tenants.view'], {
 	is_platform: true,
-	is_super_user: false,
 	permissions: [],
-	effective_permissions: ['platform.tenants.view']
-};
-const TENANT_ADMIN = {
-	is_platform: false,
-	is_super_user: false,
-	permissions: ['tenant.admin'],
-	effective_permissions: ['tenant.admin', 'identity.users.view']
-};
+	tenant_slug: 'platform'
+});
+const TENANT_ADMIN = caps(['tenant.admin', 'identity.users.view'], {
+	permissions: ['tenant.admin']
+});
 
 const REASON = 'Customer support request: ticket 4412';
 
@@ -104,6 +103,15 @@ describe('POST /api/operator/scope', () => {
 		expect(await json(await post())).toMatchObject({
 			status: 503,
 			body: { error: 'upstream_unavailable' }
+		});
+	});
+
+	// Go's per-member limit on the capabilities read is no outage: logs and support must read "rate limited"
+	it('relays a capabilities rate limit as rate_limited, not "Go API is unreachable"', async () => {
+		loadCapabilities.mockRejectedValue(httpError(429, 'Too many requests'));
+		expect(await json(await post())).toMatchObject({
+			status: 429,
+			body: { error: 'rate_limited', message: 'Too many requests' }
 		});
 	});
 
@@ -351,5 +359,56 @@ describe("POST /api/operator/scope: the operator's own company needs no reason",
 		const res = await post({ body: { slug: OWN.slug } });
 		expect(res.status).toBe(400);
 		expect(setOperatorScope).not.toHaveBeenCalled();
+	});
+});
+
+/**
+ * setOperatorScope refuses to sign in two ways: Go's tenant fails the scope schema (a ZodError), or
+ * the caller's access token does not match the context (no person to bind to, or a reasonless entry
+ * into a company the token does not name). Both fail closed with the same 502; the log line says
+ * which, and never carries a value (no tenant, no reason, no error message).
+ */
+describe('POST /api/operator/scope: a scope the cookie code refuses to sign', () => {
+	const logged = (spy: { mock: { calls: unknown[][] } }) => JSON.stringify(spy.mock.calls);
+
+	beforeEach(() => {
+		loadCapabilities.mockResolvedValue(PLATFORM);
+		goFetch.mockResolvedValue(Response.json({ tenants: [TENANT] }));
+	});
+
+	it('a tenant that fails the scope schema: "shape mismatch" with the paths only', async () => {
+		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		setOperatorScope.mockImplementationOnce(() => {
+			throw new z.ZodError([{ code: 'custom', path: ['display_name'], message: 'Too long' }]);
+		});
+		expect(await json(await post())).toMatchObject({
+			status: 502,
+			body: { error: 'tenant_lookup_failed' }
+		});
+		expect(spy).toHaveBeenCalledExactlyOnceWith('[operator-scope] tenant lookup shape mismatch', [
+			'display_name'
+		]);
+		expect(logged(spy)).not.toContain('4412');
+		spy.mockRestore();
+	});
+
+	it('the signed-in caller does not match the context: its own line, no fields, no values', async () => {
+		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		setOperatorScope.mockImplementationOnce(() => {
+			throw new Error("only the caller's own company is entered without a reason");
+		});
+		expect(await json(await post())).toMatchObject({
+			status: 502,
+			body: { error: 'tenant_lookup_failed' }
+		});
+		expect(spy).toHaveBeenCalledExactlyOnceWith(
+			'[operator-scope] scope cookie not signed: the signed-in caller does not match the context'
+		);
+		const text = logged(spy);
+		expect(text).not.toContain('shape mismatch');
+		for (const value of ['4412', TENANT.id, TENANT.slug, TENANT.display_name, 'own company']) {
+			expect(text).not.toContain(value);
+		}
+		spy.mockRestore();
 	});
 });

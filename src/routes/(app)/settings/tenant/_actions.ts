@@ -21,12 +21,21 @@ import {
 } from '#lib/server/form-action.ts';
 import { formInt } from '#lib/server/form-int.ts';
 import {
+	EXPECTED_VERSION_FIELD,
+	LOADED_VALUES_FIELD,
+	type TenantRebase
+} from '#lib/features/tenant/version-field.ts';
+import {
+	loadTenant,
 	ownTenantId,
 	patchTenant,
+	tenantConflictVersion,
 	TENANT_SECTIONS,
 	type TenantSection,
 	type TenantSectionBodies
 } from '#lib/features/tenant/server.ts';
+import type { Tenant } from '#lib/features/tenant/types.ts';
+import { rebaseSection, tenantSectionValues } from '#lib/features/tenant/view-models.ts';
 
 const text = (fd: FormData, key: string): string => (fd.get(key) ?? '').toString();
 const toBool = (fd: FormData, key: string): boolean => text(fd, key) === 'on';
@@ -85,15 +94,90 @@ export function saveTenantSection<S extends TenantSection>(section: S) {
 			return failForm(422, { values: payload, fieldMessages: zodFieldMessages(parsed.error) });
 		}
 
-		// What was validated is what is sent.
+		// What was validated is what is sent, with the version the form was loaded at. Every section form posts it
+		// (`TenantSectionForm`): a form without one would write last-write-wins over another admin, so it is refused.
+		const loadedAt = formInt(form, EXPECTED_VERSION_FIELD);
+		if (Number.isNaN(loadedAt)) {
+			return failForm(422, { values: payload, formErrorKey: CONFLICT_RELOAD_KEY });
+		}
+		const tenantId = ownTenantId(cookies);
 		const call = await patchTenant(
 			cookies,
-			ownTenantId(cookies),
+			tenantId,
 			section,
-			parsed.data as TenantSectionBodies[S]
+			parsed.data as TenantSectionBodies[S],
+			loadedAt
 		);
 		if (!call.ok) return failOutage(call, payload);
 		if (call.resp.ok) return { success: true as const };
+		if (call.resp.status === 409 && (await tenantConflictVersion(call.resp)) !== null) {
+			return conflictAnswer(event, section, tenantId, form, payload);
+		}
 		return failFromGo(call.resp, payload);
 	};
+}
+
+/** The banner when a conflict cannot be rebased here: the form keeps what was typed, and a reload shows the rest. */
+const CONFLICT_RELOAD_KEY = 'pages.tenant.conflict.reload';
+
+/** What the form was loaded with (posted by `TenantSectionForm`), or null when it is missing or not an object. */
+function loadedValuesOf(form: FormData): object | null {
+	try {
+		const parsed: unknown = JSON.parse(text(form, LOADED_VALUES_FIELD));
+		return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Another admin saved this section since the form loaded (409 `tenant_version_conflict`). The PATCH is full-replace,
+ * so adopting Go's version over the person's whole form would silently revert the other admin's fields (the lost
+ * update C5-1 exists to prevent). Instead: re-read the company, keep only the fields the person changed from what the
+ * form loaded, take every other field as it is now, mark on the form what moved, and rebase the next save on the
+ * company as re-read (its version and values together). Without the loaded values or the re-read nothing is
+ * rebased: the version stays stale, so a second save is refused again, and the banner asks for a reload.
+ */
+async function conflictAnswer<S extends TenantSection>(
+	event: RequestEvent,
+	section: S,
+	tenantId: string,
+	form: FormData,
+	payload: TenantSectionBodies[S]
+) {
+	const loaded = loadedValuesOf(form);
+	let now: Tenant | null;
+	try {
+		const read = await loadTenant(event.cookies, tenantId, { scoped: false });
+		now = read.status === 'ok' ? read.tenant : null;
+	} catch {
+		now = null;
+	}
+	if (!loaded || !now) {
+		return failForm(409, { values: payload, formErrorKey: CONFLICT_RELOAD_KEY });
+	}
+	const current = tenantSectionValues(section, now);
+	type Values = typeof current;
+	// `full` completes the typed body to the section's whole shape: the same shape `tenantSectionValues` reads
+	const typed = (TENANT_SECTIONS[section].full as (b: TenantSectionBodies[S]) => unknown)(
+		payload
+	) as Values;
+	// the posted loaded values are only compared with, never sent: a wrong shape reads as "everything was edited"
+	const merged = rebaseSection(loaded as Values, typed, current);
+	return failForm(
+		409,
+		{
+			values: merged.values,
+			formErrorKey: 'errors.code.tenant_version_conflict',
+			fieldKeys: {
+				...Object.fromEntries(
+					merged.changedElsewhere.map((f) => [f, 'pages.tenant.conflict.changedElsewhere'])
+				),
+				...Object.fromEntries(
+					merged.bothChanged.map((f) => [f, 'pages.tenant.conflict.bothChanged'])
+				)
+			}
+		},
+		{ rebase: { version: now.version, values: current } satisfies TenantRebase }
+	);
 }

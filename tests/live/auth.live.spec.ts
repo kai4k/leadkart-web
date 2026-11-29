@@ -5,17 +5,18 @@ import {
 	cleanup,
 	expect,
 	expectClean,
-	liveCredentials,
+	fileCredentials,
 	liveEmail,
+	ownSessionFor,
 	signIn,
-	superAdminSessionFor,
 	test
 } from './helpers.ts';
-import { addMember, asSuperAdminInCompany, deactivateMember, hydrated } from './flows.ts';
+import { addMember, asOwnPersonInCompany, deactivateMember, hydrated } from './flows.ts';
 
 /**
- * Sign-in, sign-out and the wrong-password paths against the real Go. The bootstrap Super Admin only ever signs in
- * with its right password here; every wrong password goes to a member the suite created (and deactivates at the end).
+ * Sign-in, sign-out and the wrong-password paths against the real Go. The file's own person (a LeadKart staff member
+ * who may add and deactivate a company's members, people.ts) only ever signs in with its right password here; every
+ * wrong password goes to a member the suite created in Acme Pharma (and deactivates at the end).
  */
 const victim = { email: liveEmail('lockout'), first: 'Live', last: 'Lockout' };
 
@@ -25,17 +26,17 @@ const MAX_FAILED_LOGINS = 10;
 
 test.describe.configure({ mode: 'serial' });
 test.use({ storageState: { cookies: [], origins: [] } });
-// the tests start signed out; the file's own sign-in is for its beforeAll and afterAll (the Super Admin makes the member)
-superAdminSessionFor(import.meta.filename);
+// the tests start signed out; the file's own sign-in is for its beforeAll and afterAll (its person makes the member)
+ownSessionFor(import.meta.filename);
 
 test.beforeAll(async ({ browser, baseURL }) => {
-	await asSuperAdminInCompany(browser, baseURL!, (page) =>
+	await asOwnPersonInCompany(browser, baseURL!, (page) =>
 		addMember(page, { ...victim, password: LIVE_USER_PASSWORD })
 	);
 });
 
 test.afterAll(async ({ browser, baseURL }) => {
-	await asSuperAdminInCompany(browser, baseURL!, (page) =>
+	await asOwnPersonInCompany(browser, baseURL!, (page) =>
 		cleanup(`member ${victim.email}`, () => deactivateMember(page, victim.email))
 	);
 });
@@ -44,11 +45,16 @@ test.afterAll(async ({ browser, baseURL }) => {
 async function submitSignIn(page: Page, email: string, password: string): Promise<number> {
 	await page.getByRole('textbox', { name: /email/i }).fill(email);
 	await page.getByRole('textbox', { name: /password/i }).fill(password);
-	const answered = page.waitForResponse(
-		(r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/signin'
-	);
-	await page.getByRole('button', { name: /sign in/i }).click();
-	return (await answered).status();
+	// One Promise.all: a click that fails must not leave the response wait to reject on its own, unhandled, when the
+	// page closes ("Target page, context or browser has been closed"), which Playwright blames on whatever runs next.
+	const [response] = await Promise.all([
+		page.waitForResponse(
+			(r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/signin',
+			{ timeout: 20_000 }
+		),
+		page.getByRole('button', { name: /sign in/i }).click()
+	]);
+	return response.status();
 }
 const submitWrongPassword = (page: Page, email: string) =>
 	submitSignIn(page, email, 'Definitely-Not-The-Password-1!');
@@ -58,9 +64,13 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 	context,
 	diag
 }) => {
-	const { email, password } = liveCredentials();
+	// a sign-in of its own (a session apart from the file's saved one), ended by the sign-out below. The ONE place a
+	// file person's password is typed into a page, because the form is what this test is about: the trace of a failure
+	// keeps it, so the person is the file's staff person (a per-run password, deactivated at teardown), never the Super
+	// Admin (tests/unit/live/mint.test.ts pins both)
+	const { email, password } = fileCredentials(import.meta.filename);
 	await signIn(page, email, password);
-	await page.waitForURL(/\/dashboard$/);
+	await page.waitForURL(/\/home$/);
 	await hydrated(page);
 	expect((await context.cookies()).map((c) => c.name)).toEqual(
 		expect.arrayContaining(['lk_access', 'lk_refresh', 'lk_csrf'])
@@ -71,7 +81,7 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 	await page.waitForURL(/\/signin/);
 	await expectCookiesGone(context, ['lk_access', 'lk_refresh', 'lk_csrf']);
 
-	await page.goto('/dashboard');
+	await page.goto('/home');
 	await page.waitForURL(/\/signin/);
 	await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible();
 	expectClean(diag);

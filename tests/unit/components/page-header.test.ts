@@ -76,7 +76,7 @@ describe('PageHeader', () => {
 	});
 
 	it('a trail of one crumb that repeats the title is not rendered', () => {
-		pageUrl.value = new URL('http://localhost/dashboard');
+		pageUrl.value = new URL('http://localhost/home');
 		render({ title: 'Dashboard' });
 		expect(document.querySelector('nav')).toBeNull();
 		expect(document.querySelectorAll('h1')).toHaveLength(1);

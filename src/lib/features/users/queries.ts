@@ -10,17 +10,25 @@
  * DTO is written into the cache, the global MutationCache toasts errors).
  */
 import type { OneShot } from '#lib/utils/one-shot.ts';
-import { createQuery } from '@tanstack/svelte-query';
+import {
+	createQuery,
+	keepPreviousData,
+	useQueryClient,
+	type QueryClient
+} from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
+import { searchReady } from '#lib/utils/search-text.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
-import type { UserFilters, UserStatusFilter } from './api';
-import { bulkSetStatus } from './service';
-import { bulkSummary } from './view-models';
+import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import type { MemberName, ReportingChange } from './schemas';
+import { TEAM_PAGE_SIZE } from './view-models-team';
 import type {
-	BulkStatusAction,
 	CreateUserRequest,
-	ReplacePermissionOverridesRequest
+	ReplacePermissionOverridesRequest,
+	UserDto,
+	UserFilters,
+	UserStatusFilter
 } from './types';
 
 export const usersKeys = {
@@ -31,64 +39,89 @@ export const usersKeys = {
 	/** A directory read narrowed by Go's filters: under `list(status)`, so one invalidation still reaches it. */
 	filtered: (status: UserStatusFilter, filters: UserFilters) =>
 		[...usersKeys.all, 'list', status, filters] as const,
+	/**
+	 * Who still reports to a leaver. Beside `list()`, not under it: a write that cannot move it (a role, a new
+	 * member) does not re-read it. The writes that can (status, reporting lines) name it.
+	 */
+	leaverReports: () => [...usersKeys.all, 'leaver-reports'] as const,
 	/** Names for attribution: the prefix of every names read. */
 	names: () => [...usersKeys.all, 'names'] as const,
+	/** One member's name (`MemberName | null`): the per-id cache behind every names read. */
+	name: (id: string) => [...usersKeys.all, 'names', 'id', id] as const,
 	reportingHistory: (id: string) => [...usersKeys.all, 'reporting-history', id] as const,
 	/** The prefix of every member's history: a change of reporting lines re-reads them. */
 	reportingHistories: () => [...usersKeys.all, 'reporting-history'] as const,
 	detail: (id: string) => [...usersKeys.all, 'detail', id] as const,
 	/** The prefix of every member detail: a change that moves several members re-reads them all. */
 	details: () => [...usersKeys.all, 'detail'] as const,
-	membershipSearch: (q: string) => [...usersKeys.all, 'membership-search', q] as const,
+	membershipSearch: (q: string, purpose: api.MemberSearchPurpose = 'lead') =>
+		[...usersKeys.all, 'membership-search', purpose, q] as const,
 	/** The prefix of every picker search: a status change makes them stale (an inactive member is not offered). */
 	membershipSearches: () => [...usersKeys.all, 'membership-search'] as const
 };
 
 /**
  * Typeahead search for memberships in the current tenant. Used by the
- * lead reassignment Combobox. Gated by `memberSearchReady` (2 to 100 characters, as Go counts them) so the picker
+ * lead reassignment Combobox. Gated by `searchReady` (2 to 100 characters, as Go counts them) so the picker
  * doesn't blast the API on every keystroke. TanStack's stale-time
  * cache + `placeholderData: keepPreviousData` deliver the implicit
  * debounce — re-issuing the same key while typing returns instantly
  * from cache and only the trailing distinct query lands a request.
  */
-export function membershipSearchQuery(getQuery: () => string) {
+export function membershipSearchQuery(
+	getQuery: () => string,
+	purpose: api.MemberSearchPurpose = 'lead'
+) {
 	return createQuery(() => {
 		const q = getQuery().trim();
 		return {
-			queryKey: usersKeys.membershipSearch(q),
-			queryFn: ({ signal }) => api.searchMembers(q, signal),
-			enabled: api.memberSearchReady(q),
+			queryKey: usersKeys.membershipSearch(q, purpose),
+			queryFn: ({ signal }) => api.searchMembers(q, signal, purpose),
+			enabled: searchReady(q),
 			staleTime: 30_000
 		};
 	});
 }
 
-const usersListOptions = (status: UserStatusFilter) => ({
-	queryKey: usersKeys.list(status),
-	queryFn: ({ signal }: { signal: AbortSignal }) => api.listAllUsers(status, signal)
-});
-
-/** Every member with `status` (default active: the roster other screens read) — `data: UserDto[]`. */
-export function usersListQuery(
-	enabled: () => boolean = () => true,
+/** Members of `status` whose name, email, designation or department holds `q` (Go's directory search, one page of 20). */
+export function directorySearchQuery(
+	getQuery: () => string,
 	getStatus: () => UserStatusFilter = () => 'active'
 ) {
-	return createQuery(() => ({
-		...usersListOptions(getStatus()),
-		enabled: enabled(),
-		select: (r) => r.items
-	}));
+	return createQuery(() => {
+		const q = getQuery().trim();
+		const status = getStatus();
+		return {
+			// under `list(status)`: a status change re-reads it with the rest
+			queryKey: [...usersKeys.list(status), 'search', q] as const,
+			queryFn: async ({ signal }: { signal: AbortSignal }) =>
+				(await api.listUsersPage({ page_size: DIRECTORY_HITS }, signal, status, { q })).items,
+			enabled: searchReady(q),
+			staleTime: 30_000
+		};
+	});
 }
+const DIRECTORY_HITS = 20;
 
-/** The tenant's active / inactive member counts (the first page of the same read); `undefined` until it lands. */
-export function usersStatusCountsQuery(getStatus: () => UserStatusFilter = () => 'active') {
-	return createQuery(() => ({ ...usersListOptions(getStatus()), select: (r) => r.counts }));
-}
-
-/** True when the page cap stopped the read, so `usersListQuery` data is incomplete (same cache entry). */
-export function usersListTruncatedQuery(getStatus: () => UserStatusFilter = () => 'active') {
-	return createQuery(() => ({ ...usersListOptions(getStatus()), select: (r) => r.truncated }));
+/**
+ * The members the Team list shows, keyset-paged (Go's `status`, `reports_to`, `manager`, `role`), loaded a page at a
+ * time as the list scrolls. `getParams` is read reactively: another filter is another list. Under `list(status)`,
+ * so one invalidation of `list()` re-reads it with the rest. The status chips' counts are its `meta` (the whole
+ * company's, on every first page): no read of their own.
+ */
+export function membersList(
+	getParams: () => { status: UserStatusFilter; filters: UserFilters }
+): InfiniteList<UserDto, api.UserStatusCounts> {
+	return createInfiniteList<UserDto, api.UserStatusCounts>({
+		queryKey: () => {
+			const { status, filters } = getParams();
+			return [...usersKeys.list(status), 'pages', filters] as const;
+		},
+		queryFn: ({ cursor, signal }) => {
+			const { status, filters } = getParams();
+			return api.listUsersPage({ cursor, page_size: TEAM_PAGE_SIZE }, signal, status, filters);
+		}
+	});
 }
 
 /**
@@ -97,7 +130,7 @@ export function usersListTruncatedQuery(getStatus: () => UserStatusFilter = () =
  */
 export function leaverReportsQuery(enabled: () => boolean = () => true) {
 	return createQuery(() => ({
-		queryKey: usersKeys.filtered('active', { manager: 'inactive' }),
+		queryKey: usersKeys.leaverReports(),
 		queryFn: ({ signal }) => api.listAllUsers('active', signal, { manager: 'inactive' }),
 		enabled: enabled(),
 		select: (r) => r.items
@@ -118,29 +151,64 @@ export function directReportsQuery(getId: () => string | undefined) {
 	});
 }
 
-/** Names for the ids of one screen (`GET /users/names`), by id; a member who left still resolves. */
+/**
+ * Names for `ids`, cached PER ID (`['users','names','id',<id>]`, `null` for an id Go does not know, so it is not
+ * asked twice): only the ids not cached yet are requested, so a screen that grows (load more, another tab) asks for
+ * the new ids and nothing else. An entry marked stale is asked again: deactivate, reactivate and a transfer of
+ * reports invalidate `names()` (the name carries the status). Returns every requested id that resolved.
+ */
+export async function resolveMemberNames(
+	qc: QueryClient,
+	ids: readonly string[],
+	signal?: AbortSignal
+): Promise<Map<string, MemberName>> {
+	const out = new Map<string, MemberName>();
+	const missing: string[] = [];
+	for (const id of ids) {
+		const key = usersKeys.name(id);
+		const cached = qc.getQueryData<MemberName | null>(key);
+		if (cached === undefined || qc.getQueryState(key)?.isInvalidated) missing.push(id);
+		else if (cached) out.set(id, cached);
+	}
+	if (missing.length > 0) {
+		const found = await api.getMemberNames(missing, signal);
+		for (const id of missing) {
+			const name = found.get(id) ?? null;
+			qc.setQueryData(usersKeys.name(id), name);
+			if (name) out.set(id, name);
+		}
+	}
+	return out;
+}
+
+/**
+ * Names for the ids of one screen (`GET /users/names`), by id; a member who left still resolves. Cached per id and
+ * `keepPreviousData`: when the id set grows the names already on screen stay, and only the new ids are fetched.
+ */
 export function memberNamesQuery(
 	getIds: () => readonly string[],
 	enabled: () => boolean = () => true
 ) {
+	const qc = useQueryClient();
 	return createQuery(() => {
 		const ids = [...new Set(getIds())].sort();
 		return {
-			queryKey: [...usersKeys.names(), ids] as const,
-			queryFn: ({ signal }: { signal: AbortSignal }) => api.getMemberNames(ids, signal),
+			queryKey: [...usersKeys.names(), 'set', ids] as const,
+			queryFn: ({ signal }: { signal: AbortSignal }) => resolveMemberNames(qc, ids, signal),
 			enabled: enabled() && ids.length > 0,
-			staleTime: 60_000
+			staleTime: 60_000,
+			placeholderData: keepPreviousData
 		};
 	});
 }
 
-/** The first page of a member's reporting-line history (`GET /users/{id}/reporting-history`). */
-export function reportingHistoryQuery(getId: () => string, enabled: () => boolean = () => true) {
-	return createQuery(() => ({
-		queryKey: usersKeys.reportingHistory(getId()),
-		queryFn: ({ signal }) => api.listReportingHistory(getId(), { page_size: 25 }, signal),
-		enabled: enabled() && Boolean(getId())
-	}));
+/** A member's reporting-line history (`GET /users/{id}/reporting-history`), loaded page by page as the list scrolls. */
+export function reportingHistoryList(getId: () => string): InfiniteList<ReportingChange> {
+	return createInfiniteList<ReportingChange>({
+		queryKey: () => usersKeys.reportingHistory(getId()),
+		queryFn: ({ cursor, signal }) => api.listReportingHistory(getId(), { cursor }, signal),
+		enabled: () => Boolean(getId())
+	});
 }
 
 function userDetailOptions(id: string) {
@@ -200,7 +268,13 @@ export function deactivateUserMutation() {
 	return createResourceMutation({
 		fn: ({ id, reason }: { id: string; reason: string }) => api.deactivateUser(id, { reason }),
 		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
-		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches()],
+		// `names()`: the attribution names carry the status ("(left)"), cached per id until marked stale here
+		invalidate: () => [
+			usersKeys.list(),
+			usersKeys.membershipSearches(),
+			usersKeys.names(),
+			usersKeys.leaverReports()
+		],
 		successToast: 'Member deactivated',
 		inlineErrors: true
 	});
@@ -210,27 +284,13 @@ export function reactivateUserMutation() {
 	return createResourceMutation({
 		fn: (id: string) => api.reactivateUser(id),
 		writes: (id, member) => [[usersKeys.detail(id), member]],
-		invalidate: () => [usersKeys.list(), usersKeys.membershipSearches()],
-		successToast: 'Member reactivated'
-	});
-}
-
-/**
- * Bulk deactivate/reactivate over many ids as ONE mutation: one summary toast, one invalidation.
- * Rejects (global error toast) only when every id failed; a partial failure toasts a warning.
- */
-export function bulkUserStatusMutation() {
-	return createResourceMutation({
-		fn: ({ action, ids }: { action: BulkStatusAction; ids: readonly string[] }) =>
-			bulkSetStatus(action, ids),
-		invalidate: ({ ids }) => [
-			...ids.map(usersKeys.detail),
+		invalidate: () => [
 			usersKeys.list(),
-			usersKeys.membershipSearches()
+			usersKeys.membershipSearches(),
+			usersKeys.names(),
+			usersKeys.leaverReports()
 		],
-		successToast: ({ action }, result) => bulkSummary(action, result),
-		// A partial failure is not a clean success.
-		successToastVariant: (_vars, result) => (result.failed > 0 ? 'warning' : 'success')
+		successToast: 'Member reactivated'
 	});
 }
 
@@ -243,7 +303,13 @@ export function transferReportsMutation() {
 	return createResourceMutation({
 		fn: ({ id, managerId, reason }: { id: string; managerId?: string; reason: string }) =>
 			api.transferReports(id, { manager_id: managerId, reason }),
-		invalidate: () => [usersKeys.list(), usersKeys.details(), usersKeys.reportingHistories()],
+		invalidate: () => [
+			usersKeys.list(),
+			usersKeys.details(),
+			usersKeys.reportingHistories(),
+			usersKeys.names(),
+			usersKeys.leaverReports()
+		],
 		successToast: '',
 		inlineErrors: true
 	});
@@ -288,7 +354,7 @@ export function assignManagerMutation() {
 		fn: ({ id, managerId, reason }: { id: string; managerId: string; reason?: string }) =>
 			api.assignManager(id, { manager_id: managerId, reason: reason || undefined }),
 		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
-		invalidate: () => [usersKeys.list(), usersKeys.reportingHistories()],
+		invalidate: () => [usersKeys.list(), usersKeys.reportingHistories(), usersKeys.leaverReports()],
 		successToast: 'Manager assigned',
 		inlineErrors: true
 	});
@@ -299,7 +365,7 @@ export function removeManagerMutation({ inlineErrors = false }: { inlineErrors?:
 	return createResourceMutation({
 		fn: (id: string) => api.removeManager(id),
 		writes: (id, member) => [[usersKeys.detail(id), member]],
-		invalidate: () => [usersKeys.list(), usersKeys.reportingHistories()],
+		invalidate: () => [usersKeys.list(), usersKeys.reportingHistories(), usersKeys.leaverReports()],
 		successToast: 'Manager removed',
 		inlineErrors
 	});

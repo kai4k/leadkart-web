@@ -30,6 +30,8 @@ describe('saveTenantSection', () => {
 				method: 'POST',
 				body: new URLSearchParams({
 					scope_context: 'none',
+					// every section form posts the version it was loaded at (a form without one is refused)
+					expected_version: '2',
 					legal_name: 'Acme',
 					display_name: 'A',
 					smuggled: 'x'
@@ -41,5 +43,6 @@ describe('saveTenantSection', () => {
 		expect(patchTenant).toHaveBeenCalledTimes(1);
 		const sent = patchTenant.mock.calls[0]![3] as Record<string, unknown>;
 		expect(sent).toEqual({ legal_name: 'Acme', display_name: 'A' });
+		expect(patchTenant.mock.calls[0]![4]).toBe(2);
 	});
 });

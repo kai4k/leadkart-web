@@ -1,124 +1,259 @@
 /**
- * Pure view-model helpers for the CRM Leads module.
- *
- * Layer rule (CLAUDE.md): view-models are pure, async-free, side-effect
- * free transforms from DTOs to render-ready shapes. No fetch, no DOM,
- * no stores — just data shaping.
+ * Pure view-model helpers for the leads screens: DTO in, render-ready shape out. No fetch, no DOM, no stores.
+ * Names arrive as a lookup (`nameOf`), never fetched here.
  */
-import type {
-	BusinessType,
-	BuyTimeline,
-	CallLogDto,
-	CallOutcome,
-	CrmLeadDto,
-	LeadStage,
-	LeadTemperature,
-	MedicineSystem,
-	OrderValueBand,
-	ReminderDto,
-	ReminderKind
-} from './schemas';
-import type {
-	StatusPillOption,
-	KanbanColumnAccent,
-	TimelineItemAccent
-} from '#lib/components/ui/index.ts';
+import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
+import { businessInstant } from '#lib/utils/business-time.ts';
 import { relativeTime } from '#lib/utils/format.ts';
+import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
+import {
+	leadStageSchema,
+	leadTemperatureSchema,
+	type BusinessType,
+	type BuyTimeline,
+	type CallLogDto,
+	type CallOutcome,
+	type CrmLeadDto,
+	type MedicineSystem,
+	type OrderValue,
+	type LeadStage,
+	type LeadTemperature,
+	type ListLeadsParams,
+	type ReminderDto,
+	type ReminderKind
+} from './schemas';
 
 // ── Stage ───────────────────────────────────────────────────────────
 
-export interface StageMeta {
-	value: LeadStage;
-	label: string;
-	variant: StatusPillOption['variant'];
-	accent: KanbanColumnAccent;
-}
+export const STAGE_LABEL: Record<LeadStage, string> = {
+	new: 'New',
+	contacted: 'Contacted',
+	interested: 'Interested',
+	negotiation: 'Negotiation',
+	converted: 'Converted',
+	lost: 'Lost'
+};
 
-export const STAGE_META: ReadonlyArray<StageMeta> = [
-	{ value: 'new', label: 'New', variant: 'info', accent: 'info' },
-	{ value: 'contacted', label: 'Contacted', variant: 'brand', accent: 'primary' },
-	{ value: 'interested', label: 'Interested', variant: 'warning', accent: 'warning' },
-	{ value: 'negotiation', label: 'Negotiation', variant: 'warning', accent: 'warning' },
-	{ value: 'converted', label: 'Converted', variant: 'success', accent: 'success' },
-	{ value: 'lost', label: 'Lost', variant: 'danger', accent: 'danger' }
+/** The label of a stage Go named, for a reader that only has the wire string (Home, the handover): an unknown stage shows as sent. */
+export const stageLabel = (stage: string): string =>
+	Object.hasOwn(STAGE_LABEL, stage) ? STAGE_LABEL[stage as LeadStage] : stage;
+
+const STAGE_VARIANT: Record<LeadStage, BadgeVariant> = {
+	new: 'info',
+	contacted: 'brand',
+	interested: 'warning',
+	negotiation: 'warning',
+	converted: 'success',
+	lost: 'danger'
+};
+export const stageVariant = (stage: LeadStage): BadgeVariant => STAGE_VARIANT[stage];
+
+/** The journey, in order: the stages a lead moves between by hand, then the win. */
+const JOURNEY: readonly LeadStage[] = [
+	'new',
+	'contacted',
+	'interested',
+	'negotiation',
+	'converted'
 ];
+const OPEN_STAGES = ['new', 'contacted', 'interested', 'negotiation'] as const;
 
-const STAGE_INDEX: Record<LeadStage, StageMeta> = STAGE_META.reduce(
-	(acc, m) => {
-		acc[m.value] = m;
-		return acc;
-	},
-	{} as Record<LeadStage, StageMeta>
-);
+/** The stones of the stage stepper. A lost lead shows every stone pending and one more, Lost, in error. */
+export const stageStones = (stage: LeadStage): Stone<LeadStage>[] =>
+	journeyStones(JOURNEY, stage, (s) => STAGE_LABEL[s], 'lost');
 
-export function stageMeta(stage: LeadStage): StageMeta {
-	return STAGE_INDEX[stage];
+/** The open stages a lead may be moved to by hand. Converted and lost are terminal: they have routes of their own. */
+export function stageTargets(stage: LeadStage): Array<(typeof OPEN_STAGES)[number]> {
+	return (OPEN_STAGES as readonly LeadStage[]).includes(stage)
+		? OPEN_STAGES.filter((s) => s !== stage)
+		: [];
 }
 
-export const STAGE_OPTIONS: ReadonlyArray<StatusPillOption> = STAGE_META.map((m) => ({
-	value: m.value,
-	label: m.label,
-	variant: m.variant
-}));
+export const isTerminal = (stage: LeadStage): boolean => stage === 'converted' || stage === 'lost';
 
 // ── Temperature ─────────────────────────────────────────────────────
 
-export interface TemperatureMeta {
-	value: LeadTemperature;
-	label: string;
-	variant: StatusPillOption['variant'];
+export const TEMPERATURE_LABEL: Record<LeadTemperature, string> = {
+	hot: 'Hot',
+	warm: 'Warm',
+	cold: 'Cold',
+	dead: 'Dead'
+};
+export const TEMPERATURES = leadTemperatureSchema.options;
+
+// ── Profile labels (Go's enums) ─────────────────────────────────────
+
+export const BUSINESS_TYPE_LABEL: Readonly<Record<BusinessType, string>> = {
+	PCD: 'PCD',
+	ThirdParty: 'Third-party'
+};
+export const MEDICINE_SYSTEM_LABEL: Readonly<Record<MedicineSystem, string>> = {
+	Allopathic: 'Allopathic',
+	Ayurvedic: 'Ayurvedic'
+};
+const ORDER_VALUE_LABEL: Readonly<Record<OrderValue, string>> = {
+	Below5000: 'Below ₹5,000',
+	Upto25000: 'Up to ₹25,000',
+	Upto50000: 'Up to ₹50,000',
+	Above50000: 'Above ₹50,000'
+};
+const BUY_TIMELINE_LABEL: Readonly<Record<BuyTimeline, string>> = {
+	WithinWeek: 'Within a week',
+	Within15Days: 'Within 15 days',
+	WithinMonth: 'Within a month'
+};
+
+/** A profile value in words; Go's `''` ("not given") or nothing is no value. */
+const labelOf = <K extends string>(labels: Readonly<Record<K, string>>, v: K | '' | undefined) =>
+	v ? labels[v] : undefined;
+
+/** The lead's profile facts in words, for the detail (each absent when not given). */
+export function profileLabels(lead: CrmLeadDto) {
+	return {
+		business: labelOf(BUSINESS_TYPE_LABEL, lead.business_type),
+		medicineSystem: labelOf(MEDICINE_SYSTEM_LABEL, lead.medicine_system),
+		orderValue: labelOf(ORDER_VALUE_LABEL, lead.order_value),
+		buyTimeline: labelOf(BUY_TIMELINE_LABEL, lead.buy_timeline)
+	};
 }
 
-export const TEMPERATURE_META: ReadonlyArray<TemperatureMeta> = [
-	{ value: 'hot', label: 'Hot', variant: 'danger' },
-	{ value: 'warm', label: 'Warm', variant: 'warning' },
-	{ value: 'cold', label: 'Cold', variant: 'info' },
-	{ value: 'dead', label: 'Dead', variant: 'neutral' }
+/** A profile field's choices for the form: "Not given" (Go's `''`), then the labels the lead shows. */
+export const profileOptions = <K extends string>(
+	labels: Readonly<Record<K, string>>
+): Array<{ value: K | ''; label: string }> => [
+	{ value: '', label: 'Not given' },
+	...(Object.entries(labels) as Array<[K, string]>).map(([value, label]) => ({ value, label }))
 ];
 
-const TEMP_INDEX: Record<LeadTemperature, TemperatureMeta> = TEMPERATURE_META.reduce(
-	(acc, m) => {
-		acc[m.value] = m;
-		return acc;
-	},
-	{} as Record<LeadTemperature, TemperatureMeta>
-);
+// ── Display helpers ─────────────────────────────────────────────────
 
-export function temperatureMeta(t: LeadTemperature): TemperatureMeta {
-	return TEMP_INDEX[t];
+/** "City, State · PIN"; the PIN alone when the place is not given; empty when nothing is. */
+export function locationLabel(lead: Pick<CrmLeadDto, 'city' | 'state' | 'pincode'>): string {
+	const place = [lead.city, lead.state].filter((s): s is string => Boolean(s)).join(', ');
+	return [place, lead.pincode].filter(Boolean).join(' · ');
 }
 
-export const TEMPERATURE_OPTIONS: ReadonlyArray<StatusPillOption> = TEMPERATURE_META.map((m) => ({
-	value: m.value,
-	label: m.label,
-	variant: m.variant
-}));
+/** An Indian mobile in groups ("+91 98765 43210"); any other number as given. */
+export function phoneLabel(e164: string): string {
+	const m = /^\+91(\d{5})(\d{5})$/.exec(e164);
+	return m ? `+91 ${m[1]} ${m[2]}` : e164;
+}
 
-// ── Static enum labels ──────────────────────────────────────────────
+export interface LeadRowVm {
+	id: string;
+	title: string;
+	sub: string;
+	stage: LeadStage;
+	stageLabel: string;
+	stageVariant: BadgeVariant;
+	temperature: LeadTemperature;
+	temperatureLabel: string;
+	/** The owner's name, or "Unassigned" for a lead in the pool. */
+	owner: string;
+	createdAt: string;
+}
 
-export const BUSINESS_TYPE_LABEL: Record<BusinessType, string> = {
-	pcd: 'PCD',
-	third_party: 'Third-party'
-};
+export function leadRow(lead: CrmLeadDto, nameOf: (membershipId: string) => string): LeadRowVm {
+	return {
+		id: lead.id,
+		title: lead.contact_name,
+		sub: [phoneLabel(lead.phone_e164), locationLabel(lead)].filter(Boolean).join(' · '),
+		stage: lead.stage,
+		stageLabel: STAGE_LABEL[lead.stage],
+		stageVariant: STAGE_VARIANT[lead.stage],
+		temperature: lead.temperature,
+		temperatureLabel: TEMPERATURE_LABEL[lead.temperature],
+		owner: lead.assignee_membership_id ? nameOf(lead.assignee_membership_id) : 'Unassigned',
+		createdAt: lead.created_at
+	};
+}
 
-export const MEDICINE_SYSTEM_LABEL: Record<MedicineSystem, string> = {
-	allopathic: 'Allopathic',
-	ayurvedic: 'Ayurvedic'
-};
+// ── Views and the list query ────────────────────────────────────────
 
-export const ORDER_VALUE_BAND_LABEL: Record<OrderValueBand, string> = {
-	below_5000: 'Below ₹5,000',
-	upto_25000: 'Up to ₹25,000',
-	upto_50000: 'Up to ₹50,000',
-	above_50000: 'Above ₹50,000'
-};
+export type LeadView = 'all' | 'mine' | 'unassigned' | 'handover';
+export interface LeadViewDef {
+	id: LeadView;
+	label: string;
+}
 
-export const BUY_TIMELINE_LABEL: Record<BuyTimeline, string> = {
-	within_week: 'Within a week',
-	within_15_days: 'Within 15 days',
-	within_month: 'Within a month'
-};
+/** What the caller's permissions say about the views (`crm.leads.read_unassigned`; `read_team` or `read_all`). */
+export interface LeadViewAccess {
+	readUnassigned: boolean;
+	readTeamOrAll: boolean;
+}
+
+/**
+ * The views the section nav offers. A view the caller's permissions cannot read is not listed (hide, never
+ * tease): the pool needs `crm.leads.read_unassigned`, the handover queue a team or company read tier.
+ */
+export function leadViews(access: LeadViewAccess): LeadViewDef[] {
+	return [
+		{ id: 'all', label: 'All leads' },
+		{ id: 'mine', label: 'My leads' },
+		...(access.readUnassigned ? [{ id: 'unassigned' as const, label: 'Unassigned' }] : []),
+		...(access.readTeamOrAll ? [{ id: 'handover' as const, label: 'Needs a new owner' }] : [])
+	];
+}
+
+/**
+ * What the filter bar can set (all strings, as they sit in the URL). The owner and the name search are NOT here: a
+ * member's id and a contact's name never go into the address bar (CLAUDE.md rule 10), so they are page state, passed
+ * to `leadListParams` on their own.
+ */
+export interface LeadFilterValues {
+	stage?: string;
+	temperature?: string;
+	source?: string;
+	city?: string;
+}
+
+const clean = (v: string | undefined): string | undefined => v?.trim() || undefined;
+
+/**
+ * The owner filter needs the member search (`GET /users/search`), which Go opens to `crm.leads.assign`. My leads and
+ * Unassigned name their own owner (Go refuses `unassigned` with an `assignee`), so it is offered in the other views.
+ */
+export const offersOwnerFilter = (view: LeadView, mayAssign: boolean): boolean =>
+	mayAssign && (view === 'all' || view === 'handover');
+
+/** The page's own part of the leads query: what is never in the URL. */
+export interface LeadPageFilters {
+	/** the chosen owner's membership id */
+	owner?: string;
+	/** the contact name typed in the search box */
+	name?: string;
+}
+
+/**
+ * The Go query of a view plus its URL filters and the page's own (the owner, the name). A value that is no option of
+ * its field is read as absent; the owner is sent only in a view that does not name its own.
+ */
+export function leadListParams(
+	view: LeadView,
+	f: LeadFilterValues,
+	myMembershipId: string,
+	{ owner, name }: LeadPageFilters = {}
+): ListLeadsParams {
+	const stage = leadStageSchema.safeParse(f.stage);
+	const temperature = leadTemperatureSchema.safeParse(f.temperature);
+	const source = f.source === 'purchased' || f.source === 'manual' ? f.source : undefined;
+	const params: ListLeadsParams = {
+		stage: stage.success ? stage.data : undefined,
+		temperature: temperature.success ? temperature.data : undefined,
+		assignee: offersOwnerFilter(view, true) ? clean(owner) : undefined,
+		source,
+		city: clean(f.city),
+		name: clean(name)
+	};
+	if (view === 'mine') params.assignee = myMembershipId;
+	if (view === 'handover') params.assignee_status = 'inactive';
+	if (view === 'unassigned') params.unassigned = true;
+	return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined));
+}
+
+// ── Calls and reminders ─────────────────────────────────────────────
 
 export const CALL_OUTCOME_LABEL: Record<CallOutcome, string> = {
 	connected: 'Connected',
@@ -132,7 +267,7 @@ export const CALL_OUTCOME_LABEL: Record<CallOutcome, string> = {
 	other: 'Other'
 };
 
-export const CALL_OUTCOME_ACCENT: Record<CallOutcome, TimelineItemAccent> = {
+const CALL_OUTCOME_ACCENT: Record<CallOutcome, TimelineItemAccent> = {
 	connected: 'success',
 	no_answer: 'warning',
 	busy: 'warning',
@@ -144,50 +279,11 @@ export const CALL_OUTCOME_ACCENT: Record<CallOutcome, TimelineItemAccent> = {
 	other: 'neutral'
 };
 
-export const REMINDER_KIND_LABEL: Record<ReminderKind, string> = {
-	callback: 'Callback',
-	mature_lead: 'Mature lead',
-	manual: 'Manual'
-};
-
-export interface MyReminderRow {
-	id: string;
-	leadId: string;
-	kind: string;
-	notes?: string;
-	dueAt: string;
-	overdue: boolean;
-	/** The reminder is a leaver's, held for me as their manager (`responsible_membership_id`). */
-	standingIn: boolean;
-}
-
-/** The reminders that remind me (`?responsible=me`), soonest first, overdue ones flagged. */
-export function myReminderRows(
-	reminders: ReadonlyArray<ReminderDto>,
-	myMembershipId: string | undefined,
-	now: Date = new Date()
-): MyReminderRow[] {
-	return reminders
-		.map((r) => ({
-			id: r.id,
-			leadId: r.lead_id,
-			kind: REMINDER_KIND_LABEL[r.type],
-			notes: r.notes,
-			dueAt: r.due_at,
-			overdue: new Date(r.due_at).getTime() < now.getTime(),
-			standingIn:
-				r.responsible_membership_id === myMembershipId &&
-				r.assigned_to_membership_id !== myMembershipId
-		}))
-		.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
-}
-
 /** A call row on the lead's timeline; `nameOf` resolves who logged it. */
 export function callEntry(
 	call: CallLogDto,
 	nameOf: (membershipId: string) => string
 ): TimelineEntry {
-	const accent = CALL_OUTCOME_ACCENT[call.outcome as CallOutcome] ?? 'neutral';
 	const lines = [
 		...(call.notes ? [call.notes] : []),
 		...(call.callback_window_start_at
@@ -200,70 +296,105 @@ export function callEntry(
 		title: CALL_OUTCOME_LABEL[call.outcome as CallOutcome] ?? call.outcome,
 		time: relativeTime(call.logged_at),
 		datetime: call.logged_at,
-		accent,
+		accent: CALL_OUTCOME_ACCENT[call.outcome as CallOutcome] ?? 'neutral',
 		lines
 	};
 }
 
-// ── Display helpers ─────────────────────────────────────────────────
+const REMINDER_KIND_LABEL: Record<ReminderKind, string> = {
+	callback: 'Callback',
+	mature_lead: 'Mature lead',
+	manual: 'Manual'
+};
 
-/**
- * Composite location label — "City, State" with PIN trailing when both
- * city + state are present. Falls back to PIN-only when address is partial.
- */
-export function locationLabel(lead: CrmLeadDto): string {
-	const a = lead.address;
-	const parts = [a.city, a.state].filter((s): s is string => s != null && s.length > 0);
-	if (parts.length === 0) return a.pin_code;
-	return `${parts.join(', ')} · ${a.pin_code}`;
+/** The picked day and slot (`2026-11-28`, `09:30`) in India (the business clock), as the RFC 3339 instant Go stores. */
+export const reminderDueAt = (date: string, time: string): string => businessInstant(date, time);
+
+/** The half-hour slots of a working day a reminder can be set for. */
+export const REMINDER_TIMES: ReadonlyArray<{ value: string; label: string }> = Array.from(
+	{ length: 24 },
+	(_, i) => {
+		const minutes = 8 * 60 + i * 30;
+		const h = Math.floor(minutes / 60);
+		const m = minutes % 60;
+		const value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+		return {
+			value,
+			label: `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
+		};
+	}
+);
+
+export interface ReminderRowVm {
+	id: string;
+	kind: string;
+	notes?: string;
+	dueAt: string;
+	/** Past due and still pending. */
+	overdue: boolean;
+	/** Sent or cancelled: nothing more to do. */
+	closed: boolean;
+	/** "Sent" or "Cancelled · reason"; empty while pending. */
+	outcome: string;
+	/** Who is reminded, and when the reminder belongs to a leaver, who stands in for them. */
+	holder: string;
 }
 
-/**
- * "Stale" = no contact in 7+ days AND lead is still in an open stage.
- * Used by the "Stale leads" saved view and by the table-row dot indicator.
- */
-const STALE_DAYS = 7;
-const OPEN_STAGES: ReadonlySet<LeadStage> = new Set<LeadStage>([
-	'new',
-	'contacted',
-	'interested',
-	'negotiation'
-]);
-
-export function isStale(lead: CrmLeadDto, now: Date = new Date()): boolean {
-	if (!OPEN_STAGES.has(lead.stage)) return false;
-	const reference = lead.last_contacted_at ?? lead.created_at;
-	const refDate = new Date(reference);
-	if (Number.isNaN(refDate.getTime())) return false;
-	const diffDays = (now.getTime() - refDate.getTime()) / 86_400_000;
-	return diffDays >= STALE_DAYS;
-}
-
-// ── Kanban column shape (stage groups) ──────────────────────────────
-
-export interface KanbanColumn {
-	id: LeadStage;
-	label: string;
-	accent: KanbanColumnAccent;
-	cards: CrmLeadDto[];
-	count: number;
-}
-
-export function groupByStage(leads: CrmLeadDto[]): KanbanColumn[] {
-	const buckets: Record<LeadStage, CrmLeadDto[]> = {
-		new: [],
-		contacted: [],
-		interested: [],
-		negotiation: [],
-		converted: [],
-		lost: []
+export function reminderRow(
+	r: ReminderDto,
+	nameOf: (membershipId: string) => string,
+	now: Date = new Date()
+): ReminderRowVm {
+	const closed = r.state !== 'pending';
+	const holder = r.responsible_membership_id
+		? `${nameOf(r.assigned_to_membership_id)} · held by ${nameOf(r.responsible_membership_id)}`
+		: nameOf(r.assigned_to_membership_id);
+	return {
+		id: r.id,
+		kind: REMINDER_KIND_LABEL[r.type],
+		notes: r.notes,
+		dueAt: r.due_at,
+		overdue: !closed && new Date(r.due_at).getTime() < now.getTime(),
+		closed,
+		outcome:
+			r.state === 'sent'
+				? 'Sent'
+				: r.state === 'cancelled'
+					? `Cancelled${r.cancel_reason ? ` · ${r.cancel_reason}` : ''}`
+					: '',
+		holder
 	};
-	for (const l of leads) buckets[l.stage].push(l);
-	return STAGE_META.map((m) => ({
-		id: m.value,
-		label: m.label,
-		accent: m.accent,
-		cards: buckets[m.value],
-		count: buckets[m.value].length
+}
+
+export interface MyReminderRow {
+	id: string;
+	leadId: string;
+	kind: string;
+	notes?: string;
+	dueAt: string;
+	overdue: boolean;
+	/** The reminder is a leaver's, held for me as their manager (`responsible_membership_id`). */
+	standingIn: boolean;
+}
+
+/**
+ * The reminders that remind me (`?responsible=me`), overdue ones flagged, in Go's order (`due_at` ascending, the
+ * soonest first): the page is never re-sorted here.
+ */
+export function myReminderRows(
+	reminders: ReadonlyArray<ReminderDto>,
+	myMembershipId: string | undefined,
+	now: Date = new Date()
+): MyReminderRow[] {
+	return reminders.map((r) => ({
+		id: r.id,
+		leadId: r.lead_id,
+		kind: REMINDER_KIND_LABEL[r.type],
+		notes: r.notes,
+		dueAt: r.due_at,
+		overdue: new Date(r.due_at).getTime() < now.getTime(),
+		standingIn:
+			r.responsible_membership_id === myMembershipId &&
+			r.assigned_to_membership_id !== myMembershipId
 	}));
 }

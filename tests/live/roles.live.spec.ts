@@ -6,12 +6,12 @@ import {
 	expectClean,
 	liveEmail,
 	liveName,
-	signedInAsSuperAdmin,
+	signedInAsOwnPerson,
 	test
 } from './helpers.ts';
 import {
 	addMember,
-	asSuperAdminInCompany,
+	asOwnPersonInCompany,
 	signedOut,
 	changeMemberRole,
 	createRole,
@@ -26,11 +26,13 @@ import {
 } from './flows.ts';
 
 /**
- * The whole role life as LeadKart's Super Admin, inside Acme Pharma: create, edit, list, assign, refuse
- * deactivation while held, unassign, deactivate. Roles are only ever deactivated ("Delete" on screen is
- * `POST /v1/roles/{id}/deactivate`); the members are deactivated at the end. Serial: each step builds on the last.
+ * The whole role life as LeadKart staff, inside Acme Pharma: create, edit, list, assign, refuse
+ * deactivation while held, unassign, deactivate. The file's own person (people.ts) manages a company's members and
+ * roles and may assign the company's Administrator (`platform.tenants.ownership`), not a super user. Roles are only
+ * ever deactivated ("Delete" on screen is `POST /v1/roles/{id}/deactivate`); the members are deactivated at the end.
+ * Serial: each step builds on the last.
  */
-signedInAsSuperAdmin(import.meta.filename);
+signedInAsOwnPerson(import.meta.filename);
 test.describe.configure({ mode: 'serial' });
 
 const roleName = liveName('role');
@@ -50,7 +52,10 @@ test('create a role, edit its name and permissions, see it in the list', async (
 	// a reload shows what Go kept
 	await page.reload();
 	await hydrated(page);
+	// the open tab is in the address (`urlTab`): the reload comes back on Permissions, the name is on Overview
+	await page.getByRole('tab', { name: 'Overview' }).click();
 	await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(renamed);
+	await page.getByRole('tab', { name: 'Permissions' }).click();
 	await expect(page.getByRole('checkbox', { name: 'crm.leads.read', exact: true })).toBeChecked();
 
 	expect(await findRoleLink(page, renamed), 'the renamed role is in the list').not.toBeNull();
@@ -134,7 +139,7 @@ test('only LeadKart staff create roles: a company administrator is not offered C
 		await admin.goto('/settings/roles');
 		await hydrated(admin);
 		await expect(admin.getByRole('heading', { level: 1, name: 'Roles' })).toBeVisible();
-		await expect(admin.getByRole('link', { name: 'Company Owner' })).toBeVisible();
+		await expect(admin.getByRole('link', { name: /Company Owner/ })).toBeVisible();
 		await expect(admin.getByRole('link', { name: 'Create role' })).toHaveCount(0);
 		await expect(admin.getByRole('button', { name: 'Create role' })).toHaveCount(0);
 
@@ -148,7 +153,7 @@ test('only LeadKart staff create roles: a company administrator is not offered C
 
 test.afterAll(async ({ browser, baseURL }) => {
 	// Nothing is ever deleted: the suite's members are made inactive, and a role the run left held or active too.
-	await asSuperAdminInCompany(browser, baseURL!, async (page) => {
+	await asOwnPersonInCompany(browser, baseURL!, async (page) => {
 		for (const m of [holder, tenantAdmin]) {
 			await cleanup(`member ${m.email}`, () => deactivateMember(page, m.email));
 		}

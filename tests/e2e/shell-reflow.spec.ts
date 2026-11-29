@@ -25,6 +25,10 @@ import {
  * a 640 x 360 viewport at a device scale factor of 2), so it is the phone shell on a short desk.
  */
 
+// `ringBox` reads the last control's ring two painted frames after its scroll (the reveal at 200% zoom lands a
+// frame late in WebKit); the fixed clock's `requestAnimationFrame` is a timer, so this file runs on real frames.
+test.use({ fixedClock: 'off' });
+
 const SIZES = [
 	{ name: '360 x 780', width: 360, height: 780, scale: 1 },
 	{ name: '768 x 1024', width: 768, height: 1024, scale: 1 },
@@ -126,13 +130,13 @@ for (const size of SIZES) {
 				page
 			}) => {
 				await signInForShell(page, { dock });
-				for (const route of ['/dashboard', '/settings/users', '/operator/tenants']) {
+				for (const route of ['/home', '/settings/users', '/operator/tenants']) {
 					await visit(page, route);
 					const label = `${route} ${size.name} ${dock}`;
 					await expectNoSidewaysScroll(page, label);
 					await expectPlacement(page, label, dock);
 					// the dashboard has no control of its own to focus; the two lists do
-					if (route !== '/dashboard') await expectRingsInside(page, label);
+					if (route !== '/home') await expectRingsInside(page, label);
 				}
 			});
 	});

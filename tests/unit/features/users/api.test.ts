@@ -6,25 +6,28 @@ import {
 	createUser,
 	deactivateUser,
 	listAllUsers,
+	listUsersPage,
 	reactivateUser,
 	removeManager,
 	replacePermissionOverrides,
 	revokeRole,
 	searchMembers
 } from '#lib/features/users/api.ts';
+import { fakeMember, fakeMemberHit } from '../../../support/fake/vitest.ts';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const user = (n: number) => ({
-	membership_id: uuid(n),
-	person_id: uuid(100 + n),
-	tenant_id: uuid(200),
-	email: `u${n}@example.com`,
-	first_name: 'A',
-	last_name: 'B',
-	status: 'active',
-	joined_at: '2026-01-01T00:00:00Z',
-	role_ids: []
-});
+const user = (n: number) =>
+	fakeMember(
+		{
+			membership_id: uuid(n),
+			email: `u${n}@example.com`,
+			first_name: 'A',
+			last_name: 'B',
+			status: 'active',
+			role_ids: []
+		},
+		{ include: [] }
+	);
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), {
 		status,
@@ -32,6 +35,29 @@ const json = (body: unknown, status = 200) =>
 	});
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("the directory search is Go's (C3-2)", () => {
+	it('sends q with the page, so the search reaches every member, not the rows loaded', async () => {
+		const fetchMock = vi.fn().mockResolvedValue(json({ users: [], has_more: false }));
+		vi.stubGlobal('fetch', fetchMock);
+		await listUsersPage({ page_size: 50 }, undefined, 'active', { q: 'meera' });
+		const url = new URL(fetchMock.mock.calls[0]![0] as string, 'http://x');
+		expect(url.searchParams.get('q')).toBe('meera');
+	});
+
+	it("carries the first page's status counts as its meta: the chips need no second read (RW3-M3, RW4-M1)", async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockResolvedValue(
+					json({ users: [], has_more: false, status_counts: { active: 40, inactive: 3 } })
+				)
+		);
+		const page = await listUsersPage({ page_size: 50 }, undefined, 'active', { q: 'meera' });
+		expect(page.meta).toEqual({ active: 40, inactive: 3 });
+	});
+});
 
 describe('createUser: Go answers the DTO, an id, or nothing (204), by what the caller may read', () => {
 	const req = { email: 'a@b.co', first_name: 'A', last_name: 'B', password: 'Str0ng-Passw0rd!' };
@@ -118,7 +144,13 @@ describe('users gateway', () => {
 		const fetchMock = vi.fn().mockImplementation(() =>
 			Promise.resolve(
 				json({
-					members: [{ membership_id: uuid(1), display_name: 'Asha Verma', designation: 'Sales' }]
+					members: [
+						fakeMemberHit({
+							membership_id: uuid(1),
+							display_name: 'Asha Verma',
+							designation: 'Sales'
+						})
+					]
 				})
 			)
 		);
@@ -126,6 +158,13 @@ describe('users gateway', () => {
 		const res = await searchMembers('  asha ');
 		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/users/search?q=asha&limit=20');
 		expect(res.members[0]).toMatchObject({ display_name: 'Asha Verma', designation: 'Sales' });
+	});
+
+	it("asks Go's `for=tasks` picker for a task's owner (the request C-1 is served as `for`, not `purpose`)", async () => {
+		const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json({ members: [] })));
+		vi.stubGlobal('fetch', fetchMock);
+		await searchMembers('asha', undefined, 'task');
+		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/users/search?q=asha&limit=20&for=tasks');
 	});
 
 	// ADR 0074: every member write answers the member as GET returns it, or 204 when the caller cannot read it
@@ -196,18 +235,5 @@ describe('full-replace bodies (Go answers 400 invalid_body when a field is missi
 			granted: [],
 			revoked: ['crm.leads.delete']
 		});
-	});
-});
-
-describe('memberSearchReady (Go counts characters, 2 to 100)', () => {
-	it('counts characters, not UTF-16 units: one emoji is one character', async () => {
-		const { memberSearchReady } = await import('#lib/features/users/api.ts');
-		expect(memberSearchReady('a')).toBe(false);
-		expect(memberSearchReady('\u{1F600}')).toBe(false);
-		expect(memberSearchReady('as')).toBe(true);
-		expect(memberSearchReady(' a ')).toBe(false);
-		expect(memberSearchReady('x'.repeat(100))).toBe(true);
-		expect(memberSearchReady('x'.repeat(101))).toBe(false);
-		expect(memberSearchReady('\u{1F600}'.repeat(100))).toBe(true);
 	});
 });

@@ -7,38 +7,30 @@ import {
 	roleKind,
 	roleKindKey,
 	rolePermissionSet,
-	roleMemberCount,
+	roleRow,
+	matchesRoleSearch,
 	roleHoldersMessage
 } from '#lib/features/roles/view-models.ts';
 import type { RoleDto } from '#lib/features/roles/types.ts';
+import { fakeRole } from '../../../support/fake/vitest.ts';
 
-const base: RoleDto = {
-	id: 'r1',
-	tenant_id: 't1',
-	name: 'SalesExecutive',
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	hierarchy_level: 3,
-	permissions: ['identity.users.view', 'identity.roles.view'],
-	created_at: '2026-01-01T00:00:00Z'
-};
+// the short ids ('r1') are what the assertions read: not held to Go's UUIDs
+const base: RoleDto = fakeRole(
+	{
+		id: 'r1',
+		name: 'SalesExecutive',
+		hierarchy_level: 3,
+		permissions: ['identity.users.view', 'identity.roles.view'],
+		member_count: undefined // absent unless a test says how many people hold the role
+	},
+	{ lenient: true }
+);
 
 const systemRole: RoleDto = { ...base, id: 'r2', name: 'Admin', is_system_default: true };
-const superAdminRole: RoleDto = {
-	...base,
-	id: 'r3',
-	name: 'SuperAdmin',
-	is_super_admin: true,
-	is_system_default: true
-};
-
-const roster = [
-	{ role_ids: ['r1'], status: 'active' },
-	{ role_ids: ['r1'], status: 'active' },
-	{ role_ids: ['r1'], status: 'inactive' }, // should not count
-	{ role_ids: ['r2'], status: 'active' }
-];
+const superAdminRole: RoleDto = fakeRole(
+	{ ...base, id: 'r3', name: 'SuperAdmin', is_super_admin: true, is_system_default: true },
+	{ lenient: true, include: [] }
+);
 
 describe('isProtectedRole', () => {
 	it('returns false for a custom role', () => {
@@ -96,23 +88,35 @@ describe('rolePermissionSet', () => {
 	});
 });
 
-describe('roleMemberCount', () => {
-	it('counts only active members assigned to the role', () => {
-		// r1 has 2 active + 1 inactive → should be 2
-		expect(roleMemberCount(base, roster)).toBe(2);
+describe('roleRow: one role as the list shows it', () => {
+	it('names the role, its level and how many permissions it grants', () => {
+		expect(roleRow(base)).toEqual({
+			id: 'r1',
+			title: 'SalesExecutive',
+			sub: 'Level 3 · 2 permissions'
+		});
 	});
-
-	it('counts active members for a different role', () => {
-		// r2 has 1 active member
-		expect(roleMemberCount(systemRole, roster)).toBe(1);
+	it('adds how many people hold the role when Go says (C4-1); 0 is an answer, absent is not', () => {
+		expect(roleRow({ ...base, member_count: 12 }).sub).toBe('Level 3 · 2 permissions · 12 people');
+		expect(roleRow({ ...base, member_count: 1 }).sub).toBe('Level 3 · 2 permissions · 1 person');
+		expect(roleRow({ ...base, member_count: 0 }).sub).toBe('Level 3 · 2 permissions · 0 people');
+		expect(roleRow(base).sub).toBe('Level 3 · 2 permissions');
 	});
-
-	it('returns 0 when no members are assigned to the role', () => {
-		expect(roleMemberCount(superAdminRole, roster)).toBe(0);
+	it('says "1 permission" in the singular and "all permissions" for the super admin', () => {
+		expect(roleRow({ ...base, permissions: ['crm.leads.read'] }).sub).toBe(
+			'Level 3 · 1 permission'
+		);
+		expect(roleRow({ ...superAdminRole, permissions: ['*'] }).sub).toBe(
+			'Level 3 · all permissions'
+		);
 	});
+});
 
-	it('returns 0 for an empty roster', () => {
-		expect(roleMemberCount(base, [])).toBe(0);
+describe('matchesRoleSearch', () => {
+	it('matches the name, in any case, anywhere in it', () => {
+		expect(matchesRoleSearch(base, 'sales')).toBe(true);
+		expect(matchesRoleSearch(base, 'EXEC')).toBe(true);
+		expect(matchesRoleSearch(base, 'dispatch')).toBe(false);
 	});
 });
 

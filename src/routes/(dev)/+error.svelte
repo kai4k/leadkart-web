@@ -19,8 +19,8 @@
 	<h1 class="text-foreground text-xl font-semibold">{$_(routeErrorTitleKey(status))}</h1>
 	<RouteError
 		{status}
-		message={page.error?.message}
-		homeHref={resolve('dashboard')}
-		homeLabel={$_('errors.route.backToDashboard')}
+		error={page.error}
+		homeHref={resolve('home')}
+		homeLabel={$_('errors.route.backToHome')}
 	/>
 </main>

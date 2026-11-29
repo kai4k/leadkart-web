@@ -15,6 +15,8 @@ const region = (page: Page) => page.getByRole('region', { name: 'Tenant context'
 async function expectPlaced(page: Page) {
 	// the page keeps exactly one <h1> under the layout's header (the Team list is an h2 here)
 	await expect(page.locator('h1')).toHaveCount(1);
+	// the skip link's target is named by that heading (FA-M6)
+	await expect(page.locator('main#main-content')).toHaveAccessibleName('Acme Pharma');
 	const banner = region(page);
 	await expect(banner).toBeVisible();
 	await expect(banner).toContainText('Acme Pharma');
@@ -113,6 +115,9 @@ test.describe('tenant context banner on every shell variant', () => {
 		await page.evaluate(() => {
 			const filler = document.createElement('div');
 			filler.style.height = '3000px';
+			// the scope pages are one fitted sheet (main hands its room down and shrinks its children): the filler
+			// keeps its own height, so the screen really scrolls under the banner
+			filler.style.flex = 'none';
 			document.querySelector('#main-content')!.append(filler);
 		});
 		const screen = page.locator('[data-shell="screen"]');

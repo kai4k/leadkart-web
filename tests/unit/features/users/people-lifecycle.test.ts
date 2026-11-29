@@ -15,25 +15,31 @@ import {
 	attributionName,
 	historyEntries,
 	memberFilterOptions,
-	reportsByManager,
-	reportsToInactiveManagerIn
+	reportsToInactiveManagerIn,
+	stuckIdsOf
 } from '#lib/features/users/view-models-lifecycle.ts';
+import { fake, fakeMember } from '../../../support/fake/vitest.ts';
+import { ReportingChangeDto } from '../../../../src/lib/api/generated/openapi-zod.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const member = (n: number, over: Record<string, unknown> = {}) => ({
-	membership_id: U(n),
-	person_id: U(n + 5000),
-	email: `m${n}@x.test`,
-	first_name: `First${n}`,
-	last_name: 'Last',
-	status: 'active',
-	role_ids: [],
-	...over
-});
+const member = (n: number, over: Record<string, unknown> = {}) =>
+	fakeMember(
+		{
+			membership_id: U(n),
+			person_id: U(n + 5000),
+			email: `m${n}@x.test`,
+			first_name: `First${n}`,
+			last_name: 'Last',
+			status: 'active',
+			role_ids: [],
+			...over
+		},
+		{ include: [] }
+	);
 const query = (fetchMock: ReturnType<typeof vi.fn>, call = 0) =>
 	new URL(String(fetchMock.mock.calls[call]![0]), 'http://x').searchParams;
 
@@ -67,21 +73,12 @@ describe('GET /users filters', () => {
 });
 
 describe('stuck reports (the leaver screen)', () => {
-	const leaver = member(1, { status: 'inactive' });
 	const a = member(2, { reports_to: U(1) });
 	const b = member(3, { reports_to: U(1) });
 	const c = member(4, { reports_to: U(7) });
 
-	it('groups the members that report to a leaver by that leaver', () => {
-		const map = reportsByManager([a, b, c] as never[]);
-		expect(map.get(U(1))?.map((m) => m.membership_id)).toEqual([U(2), U(3)]);
-		expect(map.get(U(7))).toHaveLength(1);
-		expect(map.get(U(99))).toBeUndefined();
-		void leaver;
-	});
-
 	it('the flag is membership of the manager=inactive answer, not a guess from a roster', () => {
-		const stuck = [a, b] as never[];
+		const stuck = stuckIdsOf([a, b] as never[]);
 		expect(reportsToInactiveManagerIn(a as never, stuck)).toBe(true);
 		expect(reportsToInactiveManagerIn(c as never, stuck)).toBe(false);
 	});
@@ -141,12 +138,13 @@ describe('GET /users/names', () => {
 });
 
 describe('GET /users/{id}/reporting-history', () => {
-	const change = (n: number, over: Record<string, unknown> = {}) => ({
-		id: U(600 + n),
-		by_support: false,
-		changed_at: `2026-11-2${n}T09:00:00Z`,
-		...over
-	});
+	const change = (n: number, over: Record<string, unknown> = {}) =>
+		fake(ReportingChangeDto, {
+			id: U(600 + n),
+			by_support: false,
+			changed_at: `2026-11-2${n}T09:00:00Z`,
+			...over
+		});
 
 	it('reads a keyset page of changes', async () => {
 		const fetchMock = vi.fn().mockResolvedValue(

@@ -5,12 +5,13 @@ import { clientNavigate } from './helpers/navigation';
 import { mintScopeCookie } from './helpers/scope-cookie';
 import { fakeTenantDto, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 import { listMockCalls, registerMock, resetMock } from './helpers/mock';
+import { appOrigin } from './helpers/worker-ports';
 
 /**
  * Server-side capability guards (requireCapability in +page.server.ts).
  *
  * A user WITHOUT the permission must:
- *   (a) land on /dashboard after a hard navigation,
+ *   (a) land on /home after a hard navigation,
  *   (b) never trigger the guarded page's data request (the server load
  *       redirects before the page renders or its queries fire),
  *   (c) get the same result on client-side navigation, where SvelteKit
@@ -45,7 +46,7 @@ test.describe('Server-side capability guards', () => {
 		}) => {
 			await signInAsTier(page, { tier: 'tenant-user' });
 			await page.goto(route.path);
-			await page.waitForURL(/\/dashboard$/);
+			await page.waitForURL(/\/home$/);
 			expect(await dataCalls(route.dataPath)).toBe(0);
 		});
 
@@ -58,7 +59,7 @@ test.describe('Server-side capability guards', () => {
 			);
 			await clientNavigate(page, route.path);
 			await dataResponse;
-			await page.waitForURL(/\/dashboard$/);
+			await page.waitForURL(/\/home$/);
 			expect(page.url()).not.toContain(route.path);
 			expect(await dataCalls(route.dataPath)).toBe(0);
 		});
@@ -98,7 +99,7 @@ test.describe('Operator scope is platform-only at the BFF', () => {
 		expect(lookupsAfter).toBe(lookupsBefore);
 	});
 
-	test('a tenant-tier user with a valid scope cookie visiting /operator/scope/profile lands on /dashboard', async ({
+	test('a tenant-tier user with a valid scope cookie visiting /operator/scope/profile lands on /home', async ({
 		page,
 		context
 	}) => {
@@ -116,15 +117,18 @@ test.describe('Operator scope is platform-only at the BFF', () => {
 			{
 				name: 'lk_op_tenant',
 				value: mintScopeCookie({ id: OTHER_TENANT_ID, slug: 'beta', display_name: 'Beta' }, 600),
-				url: 'http://localhost:4173'
+				url: appOrigin()
 			}
 		]);
 		const tenantLoads = async () =>
 			(await listMockCalls()).filter((c) => c.path === `/api/v1/tenants/${OTHER_TENANT_ID}`).length;
+		// the sign-in's landing on /home has finished (WebKit may still be loading it when the URL already reads
+		// /home, and its navigation would interrupt the one below)
+		await page.waitForSelector('html[data-hydrated="true"]');
 		await page.waitForLoadState('networkidle');
 		const before = await tenantLoads();
 		await page.goto('/operator/scope/profile');
-		await page.waitForURL(/\/dashboard$/);
+		await page.waitForURL(/\/home$/);
 		// The scope layout never loaded the scoped tenant for this user.
 		expect(await tenantLoads()).toBe(before);
 	});

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Dialog as DialogPrimitive } from 'bits-ui';
 	import { createBusyVeto } from '#lib/hooks/use-busy-veto.svelte.ts';
+	import { provideModalLayer } from '../modal-layer.svelte.ts';
 	/**
 	 * `busy`: a save is in flight. Escape, outside click and every Close refuse to close the dialog
 	 * (the veto sits here, not in each dialog), so the failure always lands where the user can see it.
@@ -25,6 +26,8 @@
 	} = $props();
 
 	const veto = createBusyVeto(() => busy);
+	// each opening lands on top of what is already open (modal-layer.svelte.ts)
+	provideModalLayer(() => open);
 </script>
 
 <DialogPrimitive.Root

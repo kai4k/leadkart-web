@@ -17,7 +17,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 	)
 );
 const pageState = vi.hoisted(() => ({
-	page: undefined as unknown as { data: { tenantContext: unknown } }
+	page: undefined as unknown as { data: { tenantContext: unknown; tenantContextTitle?: boolean } }
 }));
 vi.mock('$app/state', async () => {
 	const { createReactivePage } = await import('../helpers/reactive-page.svelte.ts');
@@ -35,6 +35,8 @@ const service = vi.hoisted(() => ({ exitTenantContext: vi.fn() }));
 vi.mock('#lib/features/operator/scope/service.ts', () => service);
 vi.mock('#lib/features/operator/scope/service', () => service);
 
+import { readFileSync } from 'node:fs';
+import { bannerIsHeading, TENANT_CONTEXT_TITLE_ID } from '#lib/layouts/tenant-context.ts';
 import TenantContextBanner from '#lib/layouts/TenantContextBanner.svelte';
 import ContextBanner from '#lib/layouts/ContextBanner.svelte';
 import { createQueryClient } from '#lib/api/query-client.ts';
@@ -77,6 +79,62 @@ describe('TenantContextBanner', () => {
 		expect(region()).not.toBeNull();
 		expect(region()!.textContent).toContain('Acme');
 		expect(region()!.textContent).toContain('You are acting in');
+	});
+
+	it('on any page it names the company in its sentence, and is not the page heading', () => {
+		render();
+		expect(region()!.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull();
+	});
+
+	it('in the company scope tree it heads the page: the company name is the one h1, inside the sentence', () => {
+		pageState.page.data = {
+			tenantContext: { displayName: 'Acme', isPlatform: false },
+			tenantContextTitle: true
+		};
+		render();
+		const headings = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')];
+		expect(headings.map((h) => [h.tagName, h.textContent?.trim()])).toEqual([['H1', 'Acme']]);
+		expect(region()!.contains(headings[0]!)).toBe(true);
+		// the sentence still reads whole (assistive tech and the live specs read it)
+		expect(region()!.textContent?.replace(/\s+/g, ' ')).toContain('You are acting in Acme');
+		// the name stays isolated
+		expect(headings[0]!.querySelector('bdi')?.textContent).toBe('Acme');
+	});
+
+	it('the heading carries the id the shell’s main is labelled by, so the skip link lands in a named main (FA-M6)', () => {
+		pageState.page.data = {
+			tenantContext: { displayName: 'Acme', isPlatform: false },
+			tenantContextTitle: true
+		};
+		render();
+		expect(document.querySelector('h1')?.id).toBe(TENANT_CONTEXT_TITLE_ID);
+		expect(readFileSync('src/lib/layouts/AppShell.svelte', 'utf8')).toMatch(
+			/<main[^>]*aria-labelledby=\{bannerIsHeading\(page\.data\) \? TENANT_CONTEXT_TITLE_ID : undefined\}/
+		);
+		// only while the banner is the page's header
+		expect(
+			bannerIsHeading({ tenantContext: { displayName: 'Acme' }, tenantContextTitle: true })
+		).toBe(true);
+		expect(bannerIsHeading({ tenantContext: { displayName: 'Acme' } })).toBe(false);
+		expect(bannerIsHeading({ tenantContext: null, tenantContextTitle: true })).toBe(false);
+	});
+
+	it('the h1 exists exactly when the shell labels main by it: both read the one rule (RR-M5)', () => {
+		expect(readFileSync('src/lib/layouts/TenantContextBanner.svelte', 'utf8')).toMatch(
+			/const heading = \$derived\(bannerIsHeading\(page\.data\)\)/
+		);
+		const shapes = [
+			{ tenantContext: { displayName: 'Acme', isPlatform: false }, tenantContextTitle: true },
+			{ tenantContext: { displayName: 'Acme', isPlatform: false } },
+			{ tenantContext: { displayName: 'Acme', isPlatform: false }, tenantContextTitle: false }
+		];
+		for (const data of shapes) {
+			pageState.page.data = data;
+			render();
+			expect(document.getElementById(TENANT_CONTEXT_TITLE_ID) !== null).toBe(bannerIsHeading(data));
+			unmount(component!);
+			component = undefined;
+		}
 	});
 
 	it('marks the platform company', () => {

@@ -3,7 +3,7 @@
  * and out of tenant context. Visibility is a permission check on
  * `effective_permissions` (what Go computed) and nothing else.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -33,13 +33,14 @@ const hrefs = (c: Capabilities | null, inTenantContext: boolean) =>
 	visibleNav(c, inTenantContext).flatMap((s) => s.items.map((i) => i.href));
 
 const OWN_ALL_TENANT_PAGES = [
-	'/dashboard',
+	'/home',
 	'/settings/tenant',
 	'/settings/users',
 	'/settings/roles',
 	'/leads',
 	'/orders',
 	'/inventory',
+	'/dispatch',
 	'/permission-requests',
 	'/settings/account'
 ];
@@ -54,7 +55,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			'existing-tenant admin with the read bundle',
 			persona({ grants: READ_ONLY_GRANTS }),
 			[
-				'/dashboard',
+				'/home',
 				'/settings/tenant',
 				'/settings/users',
 				'/settings/roles',
@@ -69,7 +70,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			'sales manager',
 			SALES_MANAGER,
 			[
-				'/dashboard',
+				'/home',
 				'/settings/users',
 				'/settings/roles',
 				'/leads',
@@ -85,7 +86,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			'team lead',
 			TEAM_LEAD,
 			[
-				'/dashboard',
+				'/home',
 				'/settings/users',
 				'/settings/roles',
 				'/leads',
@@ -99,7 +100,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			// Go's Sales Executive holds no inventory permission (the Sales Manager reads inventory).
 			'sales executive',
 			SALES_EXECUTIVE,
-			['/dashboard', '/leads', '/orders', '/permission-requests', '/settings/account'],
+			['/home', '/leads', '/orders', '/permission-requests', '/settings/account'],
 			null
 		],
 		[
@@ -108,14 +109,14 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			// Go adds identity.tenants.view for platform.tenants.view, so the operator's OWN tenant page
 			// (the platform tenant) is readable too.
 			[
-				'/dashboard',
+				'/home',
 				'/operator/tenants',
 				'/settings/tenant',
 				'/permission-requests',
 				'/settings/account'
 			],
 			[
-				'/dashboard',
+				'/home',
 				'/operator/tenants',
 				'/operator/scope/profile',
 				'/operator/scope/activity',
@@ -127,7 +128,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			'super user',
 			SUPER_USER,
 			[
-				'/dashboard',
+				'/home',
 				'/operator/tenants',
 				'/operator/persons',
 				'/operator/audit',
@@ -137,11 +138,12 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/leads',
 				'/orders',
 				'/inventory',
+				'/dispatch',
 				'/permission-requests',
 				'/settings/account'
 			],
 			[
-				'/dashboard',
+				'/home',
 				'/operator/tenants',
 				'/operator/persons',
 				'/operator/scope/profile',
@@ -184,11 +186,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 	});
 
 	it('a caller with no permissions still sees the always-available entries', () => {
-		expect(hrefs(caps([]), false)).toEqual([
-			'/dashboard',
-			'/permission-requests',
-			'/settings/account'
-		]);
+		expect(hrefs(caps([]), false)).toEqual(['/home', '/permission-requests', '/settings/account']);
 	});
 
 	it('never decides on tier, rank, is_super_user or is_platform', () => {
@@ -200,12 +198,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			tenant_slug: 'platform',
 			permissions: ['tenant.admin']
 		});
-		expect(hrefs(flags, false)).toEqual([
-			'/dashboard',
-			'/permission-requests',
-			'/settings/account'
-		]);
-		expect(hrefs(flags, true)).toEqual(['/dashboard', '/settings/account']);
+		expect(hrefs(flags, false)).toEqual(['/home', '/permission-requests', '/settings/account']);
+		expect(hrefs(flags, true)).toEqual(['/home', '/settings/account']);
 	});
 
 	it('Platform access is platform.audit.view and nothing else, outside a company context', () => {
@@ -273,8 +267,14 @@ describe('NAV_ROUTES', () => {
 			if (r.hidden) continue;
 			const dir = join(process.cwd(), 'src/routes/(app)', ...r.href.split('/').filter(Boolean));
 			const page = ['+page.svelte', '+page.ts', '+layout.svelte', '+page.server.ts'];
+			// an app whose record opens beside its list is ONE page with an optional id (`/settings/users/[[id=uuid]]`)
+			const optionalChildren = existsSync(dir)
+				? readdirSync(dir).filter((name) => /^\[\[.+\]\]$/.test(name))
+				: [];
 			expect(
-				page.some((f) => existsSync(join(dir, f))),
+				[dir, ...optionalChildren.map((name) => join(dir, name))].some((d) =>
+					page.some((f) => existsSync(join(d, f)))
+				),
 				`${key} -> ${r.href}`
 			).toBe(true);
 		}

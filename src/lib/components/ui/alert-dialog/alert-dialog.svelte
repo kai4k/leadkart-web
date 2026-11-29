@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { AlertDialog as AlertDialogPrimitive } from 'bits-ui';
 	import { createBusyVeto } from '#lib/hooks/use-busy-veto.svelte.ts';
+	import { provideModalLayer } from '../modal-layer.svelte.ts';
 	/**
 	 * Local edit (ui/CUSTOMIZATIONS.md): `busy`. A confirmation whose action is in flight refuses to close
 	 * (Escape, Cancel, every Close): the result lands where the user can see it. Same bounded veto as Dialog and
@@ -15,6 +16,8 @@
 	}: AlertDialogPrimitive.RootProps & { busy?: boolean } = $props();
 
 	const veto = createBusyVeto(() => busy);
+	// each opening lands on top of what is already open (modal-layer.svelte.ts)
+	provideModalLayer(() => open);
 </script>
 
 <AlertDialogPrimitive.Root

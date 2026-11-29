@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 
 const pageData = vi.hoisted(() => ({ capabilities: {} as Record<string, unknown> }));
 vi.mock('$app/state', () => ({
-	page: { url: new URL('http://localhost/dashboard'), data: pageData }
+	page: { url: new URL('http://localhost/home'), data: pageData }
 }));
 
 import {
@@ -154,6 +154,36 @@ describe('PreferencesSync', () => {
 		await vi.advanceTimersByTimeAsync(2000);
 		expect(prefs.palette).toBe('coral');
 		expect(puts()).toHaveLength(1);
+	});
+
+	it('a PUT that failed is saved by the next load of the tab, which reads nothing (RR-M1)', async () => {
+		window.sessionStorage.clear();
+		pageData.capabilities = { person_id: 'p1' };
+		const ok = fetchMock.getMockImplementation()!;
+		fetchMock.mockImplementation((url, init) =>
+			init?.method === 'PUT' ? Promise.resolve(new Response('{}', { status: 500 })) : ok(url, init)
+		);
+		const prefs = render();
+		await settle();
+		prefs.set({ mode: 'auto' });
+		flushSync();
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(puts()).toHaveLength(1);
+		unmount(component!);
+
+		// the next page load: the cookie has the change, Go does not
+		fetchMock.mockClear();
+		fetchMock.mockImplementation(ok);
+		const cookie: Preferences = { ...prefs.all };
+		render({ cookie });
+		await settle();
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(
+			fetchMock.mock.calls.filter(([, init]) => !init?.method || init.method === 'GET')
+		).toHaveLength(0);
+		expect(puts()).toHaveLength(1);
+		expect(JSON.parse(String((puts()[0]![1] as RequestInit).body)).mode).toBe('auto');
+		window.sessionStorage.clear();
 	});
 
 	it('during an impersonation session (no server copy) it never asks the server', async () => {

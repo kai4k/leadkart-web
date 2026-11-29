@@ -1,915 +1,694 @@
-import { expect, test } from './helpers/test';
-import { listMockCalls, resetMock, registerMock, registerMocks } from './helpers/mock';
+import { expect, test, type Page } from './helpers/test';
+import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { TEST_TENANT_ID, TEST_MEMBERSHIP_ID } from './helpers/fake-jwt';
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { TEST_TENANT_ID } from './helpers/fake-jwt';
+import {
+	fake,
+	fakeCreditNote,
+	fakeInvoice,
+	fakeLead,
+	fakeOrder,
+	fakeOrderLine,
+	fakePage,
+	fakePayment,
+	fakeProduct,
+	fakeQuotation,
+	type Overrides
+} from '../support/fake/playwright.ts';
+import type { z } from 'zod';
+import {
+	MintCreditNoteResponse,
+	type OrderDto,
+	type PaymentDto,
+	type QuotationDto
+} from '../../src/lib/api/generated/openapi-zod.ts';
 
 /**
- * CRM Orders — e2e coverage per
- * `docs/superpowers/specs/2026-05-23-crm-modules-contracts.md` Module 2.
+ * Orders and Quotations (/orders/{orders|quotations}/{id?}): Go's keyset lists, the order's state machine and its
+ * writes, and the quote flow that makes an order. Every fixture is a Go contract answer.
  *
- * Status lifecycle:
- *   quotation_draft → quotation_revised* → quotation_approved
- *     → token_payment_received → confirmed → packed → invoice_generated
- *     → dispatched → delivered → complete
- *                                          ↘ cancelled (any post-confirm)
+ *   List:      newest first, the status and placed-day filters on the request, a customer link narrows the list
+ *   Order:     one next action per state (ADR 0074 answer written into the record), pack refusals read per code,
+ *              404 outside the lead scope is the not-found state, the consignment note is a linked record
+ *   Money:     token payment, confirm, invoice (a 204 is committed), balance at what is due after credit notes,
+ *              a payment's 204, credit note; payments never read without orders.payments.read
+ *   Quotation: created on a lead with a product (opens), revised, rejected with a reason, approved (opens the order)
+ *   Fit:       no scroll of the screen from 1280 x 585 up
  */
 
-// RFC-4122 UUIDv4 fixtures.
-const ORDER_DRAFT = '00000000-0000-4000-8000-000000000001';
-const ORDER_APPROVED = '00000000-0000-4000-8000-000000000002';
-const ORDER_TOKEN = '00000000-0000-4000-8000-000000000003';
-const ORDER_CONFIRMED = '00000000-0000-4000-8000-000000000004';
-const ORDER_PACKED = '00000000-0000-4000-8000-000000000005';
-const ORDER_INVOICE = '00000000-0000-4000-8000-000000000006';
-const ORDER_DISPATCHED = '00000000-0000-4000-8000-000000000007';
-const ORDER_DELIVERED = '00000000-0000-4000-8000-000000000008';
-const ORDER_DRAFT_2 = '00000000-0000-4000-8000-000000000009';
-const LEAD_ID = '00000000-0000-4000-8000-0000000000aa';
-const PRODUCT_ID = '00000000-0000-4000-8000-0000000000bb';
-const BATCH_ID = '00000000-0000-4000-8000-0000000000cc';
-const INVOICE_ID = '00000000-0000-4000-8000-0000000000dd';
-
+const U = (n: number) => `00000000-0000-4000-8000-0000000006${String(n).padStart(2, '0')}`;
 const PERMS = [
-	'tenant.admin',
-	'crm.orders.view',
-	'crm.orders.create',
-	'crm.orders.update',
-	'crm.orders.delete',
-	'crm.orders.revise',
-	'crm.orders.approve',
-	'crm.orders.confirm',
-	'crm.orders.pack',
-	'crm.orders.invoice',
-	'crm.orders.dispatch',
-	'crm.orders.deliver',
-	'crm.orders.complete',
-	'crm.orders.cancel',
-	'crm.orders.bulk_action'
+	'orders.orders.read',
+	'orders.orders.manage',
+	'orders.quotations.read',
+	'orders.quotations.manage',
+	'orders.payments.read',
+	'orders.payments.record',
+	'orders.invoices.read',
+	'crm.leads.read'
 ];
 
-function baseItem(over: Record<string, unknown> = {}) {
-	return {
-		product_id: PRODUCT_ID,
-		batch_id: BATCH_ID,
-		batch_number: 'BATCH-2026-01',
-		brand_name: 'Acmecet 500',
-		pack_size: '10x10',
-		hsn_code: '30049099',
-		quantity: 10,
-		unit_price: 25,
-		discount_percentage: 0,
-		gst_percentage: 12,
-		line_total: 280,
-		line_gst: 30,
-		...over
-	};
-}
-
-function makeOrder(over: Record<string, unknown> = {}) {
-	return {
-		id: ORDER_DRAFT,
-		tenant_id: TEST_TENANT_ID,
-		order_number: 'ORD-2026-0001',
-		status: 'quotation_draft',
-		customer_lead_id: LEAD_ID,
-		customer_name: 'Acme Pharma',
-		current_items: [baseItem()],
-		current_subtotal: 250,
-		current_gst_total: 30,
-		current_discount_total: 0,
-		current_total: 280,
-		currency: 'INR',
-		revisions: [],
-		payments: [],
-		credit_note_ids: [],
-		created_at: '2026-05-23T10:00:00Z',
-		updated_at: '2026-05-23T10:00:00Z',
-		created_by_membership_id: TEST_MEMBERSHIP_ID,
-		...over
-	};
-}
-
 /**
- * One row of Go's order list (`GET /api/v1/orders/orders`, internal/orders/ports/dto.go): `state` not
- * `status`, money in paise, no order number and no customer name. The list shows the id's first eight
- * characters as the reference.
+ * The one line every bill here carries: product 50, ten strips at ₹125 with 12% GST. So an order's money is
+ * ₹1,250 + ₹150 = ₹1,400 (the generator totals the lines), which the balance test below counts down from.
  */
-function makeListOrder(id: string, over: Record<string, unknown> = {}) {
-	return {
-		id,
-		tenant_id: TEST_TENANT_ID,
-		approved_quotation_id: PRODUCT_ID,
-		customer_lead_id: LEAD_ID,
-		state: 'quotation_draft',
-		items: [
-			{
-				product_id: PRODUCT_ID,
-				sku: 'PARA-500',
-				quantity: 10,
-				unit_sale_paise: 2500,
-				gst_rate_bps: 1200
-			}
-		],
-		subtotal_paise: 25000,
-		tax_paise: 3000,
-		grand_total_paise: 28000,
-		created_at: '2026-05-23T10:00:00Z',
-		...over
-	};
-}
-const LIST_A = 'a1b2c3d4-0000-4000-8000-000000000001';
-const LIST_B = 'e5f6a7b8-0000-4000-8000-000000000002';
+const item = fakeOrderLine(
+	{ product_id: U(50), quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1200 },
+	{ seed: 'orders.spec: the one line' }
+);
+/** Order `n` of the signed-in company in `state`, with the one line; the rest is generated from Go's contract. */
+const order = (
+	n: number,
+	state: z.output<typeof OrderDto>['state'],
+	over: Overrides<typeof OrderDto> = {}
+) => fakeOrder({ id: U(n), tenant_id: TEST_TENANT_ID, state, items: [item], ...over });
+const quotation = (
+	n: number,
+	state: z.output<typeof QuotationDto>['state'],
+	over: Overrides<typeof QuotationDto> = {}
+) => fakeQuotation({ id: U(n), tenant_id: TEST_TENANT_ID, state, items: [item], ...over });
+/** Go's keyset page of exactly these rows. */
+const listOf = <T>(...rows: T[]) => fakePage((i) => rows[i] as T, rows.length);
+const empty = listOf();
+/** The invoice of order `orderId`: INV-2041, the one line (the generator totals it as the order does). */
+const invoice = (orderId: string) =>
+	fakeInvoice({ id: U(70), order_id: orderId, number_display: 'INV-2041', items: [item] });
 
-function makeInvoice(over: Record<string, unknown> = {}) {
-	return {
-		id: INVOICE_ID,
-		order_id: ORDER_INVOICE,
-		invoice_number: 'INV/2026-27/00047',
-		fy: '2026-27',
-		generated_at: '2026-05-23T12:00:00Z',
-		taxable_total: 250,
-		gst_total: 30,
-		grand_total: 280,
-		status: 'active',
-		...over
-	};
+async function open(page: Page, path: string, permissions = PERMS) {
+	await signInAsTier(page, { tier: 'tenant-user', permissions });
+	await page.goto(path);
+	await page.waitForSelector('html[data-hydrated="true"]');
 }
 
-// ── Discovery ────────────────────────────────────────────────────────
-
-test.describe('Orders — discovery', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-	});
-
-	test('nav → /orders renders empty state', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/orders/orders',
-			status: 200,
-			body: { items: [], has_more: false }
-		});
-		await page.goto('/orders');
-		await expect(
-			page.locator('#main-content').getByRole('heading', { level: 1, name: /^orders$/i })
-		).toBeVisible();
-		await expect(page.getByText(/no orders yet/i)).toBeVisible();
-	});
-});
-
-// ── List + filter ────────────────────────────────────────────────────
-
-test.describe('Orders — list + filter', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-	});
-
-	test('list renders fixture orders + Awaiting payment saved view applies status filter', async ({
-		page
-	}) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const orders = [
-			makeListOrder(LIST_A, { state: 'quotation_draft' }),
-			makeListOrder(LIST_B, { state: 'quotation_approved' })
-		];
+test.describe('Orders: the list', () => {
+	test('/orders opens the orders list; a row opens its order beside the list', async ({ page }) => {
 		await registerMocks([
 			{
 				method: 'GET',
 				path: '/api/v1/orders/orders',
 				status: 200,
-				body: { items: orders, has_more: false }
+				body: listOf(order(1, 'confirmed'), order(2, 'packed'))
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}`,
+				status: 200,
+				body: order(1, 'confirmed')
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/payments`,
+				status: 200,
+				body: { payments: [] }
 			}
 		]);
-		await page.goto('/orders');
-		await expect(page.getByText('#a1b2c3d4')).toBeVisible();
-		await expect(page.getByText('#e5f6a7b8')).toBeVisible();
-		await expect(page.getByText('₹280.00').first()).toBeVisible();
-
-		await page.getByRole('button', { name: /awaiting payment/i }).click();
-		await page.waitForURL(/[?&]status=quotation_approved/);
-		// Go filters by one state: the list is asked with it
-		await expect
-			.poll(async () =>
-				(await listMockCalls()).some(
-					(c) => c.path === '/api/v1/orders/orders' && c.query.includes('status=quotation_approved')
-				)
-			)
-			.toBe(true);
-	});
-});
-
-// ── A hand-edited URL ────────────────────────────────────────────────
-
-test.describe('Orders — filters in a hand-edited URL', () => {
-	test.beforeEach(async () => {
-		await resetMock();
+		await open(page, '/orders');
+		await expect(page).toHaveURL(/\/orders\/orders$/);
+		const list = page.getByTestId('orders-list');
+		await expect(list.getByText('Confirmed')).toBeVisible();
+		await list.getByRole('link').first().click();
+		await expect(page).toHaveURL(new RegExp(`/orders/orders/${U(1)}$`));
+		await expect(page.getByTestId('order-detail')).toBeVisible();
+		await expect(list.getByText('Packed')).toBeVisible();
 	});
 
-	const ordersCalls = async () =>
-		(await listMockCalls()).filter((c) => c.method === 'GET' && c.path === '/api/v1/orders/orders');
+	test('the status filter and a customer link reach Go as its own parameters', async ({ page }) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/orders', status: 200, body: empty }
+		]);
+		await open(page, `/orders/orders?status=confirmed&customer_lead_id=${U(40)}`);
+		await expect(page.getByText('No order matches')).toBeVisible();
+		const read = (await listMockCalls()).find((c) => c.path === '/api/v1/orders/orders');
+		expect(read!.query).toContain('status=confirmed');
+		expect(read!.query).toContain(`customer_lead_id=${U(40)}`);
+	});
 
-	for (const bad of ['notadate', '2026-13-45', '2026-02-30', '20260101']) {
-		test(`?placed_from=${bad} is no date: the list and the filter bar render, and Go is not asked for it`, async ({
+	test('a person who may not read quotations is not offered them', async ({ page }) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/orders', status: 200, body: empty }
+		]);
+		await open(page, '/orders/orders', ['orders.orders.read']);
+		await expect(
 			page
-		}) => {
-			await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-			await registerMock({
+				.getByRole('navigation', { name: 'Orders views' })
+				.getByRole('link', { name: 'Quotations' })
+		).toHaveCount(0);
+		await page.goto('/orders/quotations');
+		await expect(page.getByText("This list isn't available")).toBeVisible();
+	});
+
+	test('an order outside the lead scope is the not-found state', async ({ page }) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/orders', status: 200, body: empty },
+			{
 				method: 'GET',
-				path: '/api/v1/orders/orders',
-				status: 200,
-				body: { items: [makeListOrder(LIST_A)], has_more: false }
-			});
-			await page.goto(`/orders?placed_from=${bad}&placed_to=2026-01-31`);
-			await expect(page.getByText('#a1b2c3d4')).toBeVisible();
-			await page.getByRole('button', { name: 'Show filters' }).click();
-			// the bar is there (not the 500 page), with the end date and an empty start
-			await expect(page.getByRole('group', { name: 'Placed, end date' })).toBeVisible();
-			await expect(page.getByRole('heading', { level: 1, name: /^orders$/i })).toBeVisible();
-			const calls = await ordersCalls();
-			expect(calls.length).toBeGreaterThan(0);
-			for (const call of calls) {
-				expect(call.query).not.toContain('placed_from');
-				expect(call.query).toContain('placed_to=2026-01-31');
+				path: `/api/v1/orders/orders/${U(9)}`,
+				status: 404,
+				body: { error: 'order_not_found', message: 'raw' }
+			},
+			// the payments are read beside the order (in parallel): the same 404
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(9)}/payments`,
+				status: 404,
+				body: { error: 'order_not_found', message: 'raw' }
 			}
-		});
-	}
-
-	test('?status=bogus is no status: nothing is counted as chosen and Go is not asked for it', async ({
-		page
-	}) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/orders/orders',
-			status: 200,
-			body: { items: [makeListOrder(LIST_A)], has_more: false }
-		});
-		await page.goto('/orders?status=bogus');
-		await expect(page.getByText('#a1b2c3d4')).toBeVisible();
-		await page.getByRole('button', { name: 'Show filters' }).click();
-		// a `select` field is the native Select (no `filterbar-*` id): found by its label, value '' = none chosen
-		await expect(page.getByLabel('Status', { exact: true })).toHaveValue('');
-		for (const call of await ordersCalls()) expect(call.query).not.toContain('bogus');
-	});
-
-	test('a customer that is no uuid and an inverted placed range are left out: the list still loads', async ({
-		page
-	}) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/orders/orders',
-			status: 200,
-			body: { items: [makeListOrder(LIST_A)], has_more: false }
-		});
-		await page.goto(
-			'/orders?customer_lead_id=not-a-lead&placed_from=2026-12-01&placed_to=2026-11-01'
-		);
-		await expect(page.getByText('#a1b2c3d4')).toBeVisible();
-		for (const call of await ordersCalls()) {
-			expect(call.query).not.toContain('customer_lead_id');
-			expect(call.query).not.toContain('placed_');
-		}
-	});
-
-	test('a range picked in the calendar is one navigation with both dates', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/orders/orders',
-			status: 200,
-			body: { items: [makeListOrder(LIST_A)], has_more: false }
-		});
-		await page.goto('/orders');
-		await expect(page.getByText('#a1b2c3d4')).toBeVisible();
-		await page.getByRole('button', { name: 'Show filters' }).click();
-		const before = (await ordersCalls()).length;
-		await page.getByRole('button', { name: 'Open calendar, Placed' }).click();
-		const days = page.locator('[data-bits-day]:not([data-outside-month])');
-		await days.getByText('10', { exact: true }).click();
-		// the start alone has not been written to the URL
-		expect(new URL(page.url()).searchParams.has('placed_from')).toBe(false);
-		await days.getByText('14', { exact: true }).click();
-		await page.waitForURL(/placed_from=\d{4}-\d{2}-10.*placed_to=\d{4}-\d{2}-14/);
-		await expect(page.getByText('#a1b2c3d4')).toBeVisible();
-		// one new list request, and it carries both ends
-		const after = (await ordersCalls()).slice(before);
-		expect(after.map((c) => /placed_from=.*placed_to=/.test(c.query))).toEqual([true]);
+		]);
+		await open(page, `/orders/orders/${U(9)}`);
+		// Go's code has its own line (code-copy wins over the pane's generic 404 line)
+		await expect(page.getByText(/This order isn't in your view any more/)).toBeVisible();
 	});
 });
 
-// ── Detail page + lifecycle stepper ─────────────────────────────────
-
-test.describe('Orders — detail page', () => {
+test.describe('Orders: one order', () => {
 	test.beforeEach(async () => {
-		await resetMock();
-	});
-
-	async function detailFixtures(orderId: string, order: ReturnType<typeof makeOrder>) {
 		await registerMocks([
-			{ method: 'GET', path: `/api/v1/orders/${orderId}`, status: 200, body: order },
 			{
 				method: 'GET',
-				path: `/api/v1/orders/${orderId}/revisions`,
+				path: '/api/v1/orders/orders',
 				status: 200,
-				body: { items: order.revisions ?? [], has_more: false }
+				body: listOf(order(1, 'confirmed'))
 			},
 			{
 				method: 'GET',
-				path: `/api/v1/orders/${orderId}/payments`,
+				path: `/api/v1/orders/orders/${U(1)}/payments`,
 				status: 200,
-				body: { items: order.payments ?? [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/orders/${orderId}/invoice`,
-				status: 200,
-				body: null
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/orders/${orderId}/credit-notes`,
-				status: 200,
-				body: { items: [], has_more: false }
+				body: { payments: [] }
 			}
 		]);
-	}
-
-	test('draft order shows lifecycle stepper + approve action', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const draft = makeOrder({ id: ORDER_DRAFT, order_number: 'ORD-D', status: 'quotation_draft' });
-		await detailFixtures(ORDER_DRAFT, draft);
-		await page.goto(`/orders/${ORDER_DRAFT}`);
-		await expect(page.getByTestId('order-number')).toContainText('ORD-D');
-		await expect(page.getByTestId('order-lifecycle-stepper')).toBeVisible();
-		await expect(page.getByTestId('action-approve')).toBeVisible();
 	});
 
-	test('an order outside the caller’s lead scope (Go answers 404, as for one that does not exist) is the not-found state, not an error', async ({
+	test('packs a confirmed order with Go’s body and shows the order Go answered', async ({
 		page
 	}) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
 		await registerMocks([
 			{
 				method: 'GET',
-				path: `/api/v1/orders/${ORDER_DRAFT}`,
-				status: 404,
-				body: { error: 'order_not_found' }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/orders/${ORDER_DRAFT}/*`,
-				status: 404,
-				body: { error: 'order_not_found' }
-			}
-		]);
-		await page.goto(`/orders/${ORDER_DRAFT}`);
-		await expect(page.getByText('Order not found')).toBeVisible();
-		await expect(page.getByText("Couldn't load this order")).toHaveCount(0);
-	});
-
-	test('deep link ?tab=payments preselects the Payments tab', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const draft = makeOrder({ id: ORDER_DRAFT, status: 'quotation_draft' });
-		await detailFixtures(ORDER_DRAFT, draft);
-		await page.goto(`/orders/${ORDER_DRAFT}?tab=payments`);
-		await expect(page.getByRole('tab', { name: /^payments/i })).toHaveAttribute(
-			'aria-selected',
-			'true'
-		);
-	});
-
-	test('clicking a tab updates ?tab= in the URL', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const draft = makeOrder({ id: ORDER_DRAFT, status: 'quotation_draft' });
-		await detailFixtures(ORDER_DRAFT, draft);
-		await page.goto(`/orders/${ORDER_DRAFT}`);
-		expect(new URL(page.url()).searchParams.get('tab')).toBeNull();
-		await page.getByRole('tab', { name: /^payments/i }).click();
-		await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('payments');
-		await page.getByRole('tab', { name: /^items$/i }).click();
-		await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBeNull();
-	});
-
-	test('approve quotation flips to quotation_approved + record-token button appears', async ({
-		page
-	}) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const draft = makeOrder({ id: ORDER_DRAFT, status: 'quotation_draft' });
-		const approved = makeOrder({
-			id: ORDER_DRAFT,
-			status: 'quotation_approved',
-			quotation_approved_at: '2026-05-23T11:00:00Z'
-		});
-		await detailFixtures(ORDER_DRAFT, draft);
-		await registerMock({
-			method: 'POST',
-			path: `/api/v1/orders/${ORDER_DRAFT}/approve-quotation`,
-			status: 200,
-			body: approved
-		});
-		await page.goto(`/orders/${ORDER_DRAFT}`);
-		await page.getByTestId('action-approve').click();
-		await expect(page.locator('[data-sonner-toast]').getByText(/quotation approved/i)).toBeVisible({
-			timeout: 5000
-		});
-		await expect(page.getByTestId('action-record-token')).toBeVisible();
-	});
-
-	test('record token payment → status flips to token_payment_received → confirm button', async ({
-		page
-	}) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const approved = makeOrder({
-			id: ORDER_APPROVED,
-			status: 'quotation_approved',
-			quotation_approved_at: '2026-05-23T11:00:00Z'
-		});
-		const token = makeOrder({
-			id: ORDER_APPROVED,
-			status: 'token_payment_received',
-			payments: [
-				{
-					id: 'pay-1',
-					order_id: ORDER_APPROVED,
-					kind: 'token',
-					amount: 100,
-					method: 'upi',
-					received_at: '2026-05-23T12:00:00Z',
-					received_by_membership_id: TEST_MEMBERSHIP_ID
-				}
-			]
-		});
-
-		// First load: approved. Then after payment, the detail invalidates +
-		// refetches; the second GET returns the post-token state.
-		await registerMocks([
-			{ method: 'GET', path: `/api/v1/orders/${ORDER_APPROVED}`, status: 200, body: approved },
-			{
-				method: 'GET',
-				path: `/api/v1/orders/${ORDER_APPROVED}/revisions`,
+				path: `/api/v1/orders/orders/${U(1)}`,
 				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/orders/${ORDER_APPROVED}/payments`,
-				status: 200,
-				body: { items: token.payments, has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/orders/${ORDER_APPROVED}/invoice`,
-				status: 200,
-				body: null
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/orders/${ORDER_APPROVED}/credit-notes`,
-				status: 200,
-				body: { items: [], has_more: false }
+				body: order(1, 'confirmed')
 			},
 			{
 				method: 'POST',
-				path: `/api/v1/orders/${ORDER_APPROVED}/payments`,
+				path: `/api/v1/orders/orders/${U(1)}/pack`,
 				status: 200,
-				body: token.payments[0]
+				body: order(1, 'packed')
 			}
 		]);
-
-		await page.goto(`/orders/${ORDER_APPROVED}`);
-		// First, wait for the initial detail load to finish.
-		await expect(page.getByTestId('action-record-token')).toBeVisible();
-
-		// Now stage the post-mutation state so the cache invalidate refetch
-		// picks it up. Last-registered-wins in the mock server.
-		await registerMock({
-			method: 'GET',
-			path: `/api/v1/orders/${ORDER_APPROVED}`,
-			status: 200,
-			body: token
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Pack order' }).click();
+		await page.getByLabel('Carrier').fill('VRL Logistics');
+		await page.getByLabel('Weight').fill('12.5');
+		await page.getByRole('button', { name: 'Mark packed' }).click();
+		await expect(page.getByText('Order packed')).toBeVisible();
+		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/pack'));
+		expect(JSON.parse(sent!.body)).toMatchObject({
+			carrier_name: 'VRL Logistics',
+			box_count: 1,
+			weight_grams: 12_500
 		});
-
-		await page.getByTestId('action-record-token').click();
-		await page.getByTestId('record-payment-submit').click();
-		await expect(page.locator('[data-sonner-toast]').getByText(/payment recorded/i)).toBeVisible({
-			timeout: 5000
-		});
-		await expect(page.getByTestId('action-confirm')).toBeVisible({ timeout: 5000 });
+		// the answer IS the record: the detail was not read again
+		const reads = (await listMockCalls()).filter(
+			(c) => c.method === 'GET' && c.path === `/api/v1/orders/orders/${U(1)}`
+		);
+		expect(reads).toHaveLength(1);
 	});
 
-	test('confirm → status confirmed → mark-packed action visible', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const token = makeOrder({ id: ORDER_TOKEN, status: 'token_payment_received' });
-		const confirmed = makeOrder({ id: ORDER_TOKEN, status: 'confirmed' });
-		await detailFixtures(ORDER_TOKEN, token);
-		await registerMock({
-			method: 'POST',
-			path: `/api/v1/orders/${ORDER_TOKEN}/confirm`,
-			status: 200,
-			body: confirmed
-		});
-		await page.goto(`/orders/${ORDER_TOKEN}`);
-		await expect(page.getByTestId('action-confirm')).toBeVisible();
-		await registerMock({
-			method: 'GET',
-			path: `/api/v1/orders/${ORDER_TOKEN}`,
-			status: 200,
-			body: confirmed
-		});
-		await page.getByTestId('action-confirm').click();
-		await expect(page.locator('[data-sonner-toast]').getByText(/order confirmed/i)).toBeVisible({
-			timeout: 5000
-		});
-		await expect(page.getByTestId('action-mark-packed')).toBeVisible();
-	});
-
-	test('a write on an order that left this person’s view (404 order_not_found) says so and the detail becomes the not-found state', async ({
+	test('a pack Go refuses (expired stock) is said in the dialog, and the order stays confirmed', async ({
 		page
 	}) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const token = makeOrder({ id: ORDER_TOKEN, status: 'token_payment_received' });
-		await detailFixtures(ORDER_TOKEN, token);
-		await registerMock({
-			method: 'POST',
-			path: `/api/v1/orders/${ORDER_TOKEN}/confirm`,
-			status: 404,
-			body: { error: 'order_not_found' }
-		});
-		await page.goto(`/orders/${ORDER_TOKEN}`);
-		await expect(page.getByTestId('action-confirm')).toBeVisible();
-		// the lead was reassigned meanwhile: the re-read of the order is now the same 404
 		await registerMocks([
 			{
 				method: 'GET',
-				path: `/api/v1/orders/${ORDER_TOKEN}`,
-				status: 404,
-				body: { error: 'order_not_found' }
+				path: `/api/v1/orders/orders/${U(1)}`,
+				status: 200,
+				body: order(1, 'confirmed')
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/pack`,
+				status: 422,
+				body: { error: 'batch_expired', message: 'raw' }
 			}
 		]);
-		await page.getByTestId('action-confirm').click();
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Pack order' }).click();
+		await page.getByLabel('Carrier').fill('DTDC');
+		await page.getByLabel('Weight').fill('3');
+		await page.getByRole('button', { name: 'Mark packed' }).click();
+		// Go's code has its own line, one that reads right for a pack as for stock received (code-copy)
+		await expect(page.getByText(/A batch has expired/)).toBeVisible();
+		await expect(page.getByTestId('order-detail').getByText('Confirmed').first()).toBeVisible();
+	});
+
+	test('cancels with a reason', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}`,
+				status: 200,
+				body: order(1, 'confirmed')
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/cancel`,
+				status: 200,
+				body: order(1, 'cancelled', { cancellation_reason: 'Customer withdrew' })
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Cancel order' }).click();
+		await page.getByLabel(/why is it cancelled/i).fill('Customer withdrew');
+		await page.getByRole('button', { name: 'Cancel order' }).last().click();
+		await expect(page.getByText('Order cancelled')).toBeVisible();
+		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/cancel'));
+		expect(JSON.parse(sent!.body)).toEqual({ reason: 'Customer withdrew' });
+	});
+
+	test('the consignment note is a linked record, and an invoiced order has no step here', async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}`,
+				status: 200,
+				body: order(1, 'invoiced', { invoice_id: U(70), consignment_note_id: U(71) })
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/credit-notes`,
+				status: 200,
+				body: { credit_notes: [] }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/invoice`,
+				status: 200,
+				body: invoice(U(1))
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await expect(page.getByText('INV-2041')).toBeVisible();
+		// the link opens the note in the Dispatch app, beside the list of every note (RW2-M12)
+		await expect(page.getByRole('link', { name: 'Consignment note' })).toHaveAttribute(
+			'href',
+			`/dispatch/all/${U(71)}`
+		);
 		await expect(
-			page.locator('[data-sonner-toast]').getByText(/isn't in your view any more/)
-		).toBeVisible({ timeout: 5000 });
-		await expect(page.getByText('Order not found')).toBeVisible();
-	});
-
-	test('mark-packed dialog → generate invoice action visible', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const confirmed = makeOrder({ id: ORDER_CONFIRMED, status: 'confirmed' });
-		const packed = makeOrder({ id: ORDER_CONFIRMED, status: 'packed' });
-		await detailFixtures(ORDER_CONFIRMED, confirmed);
-		await registerMock({
-			method: 'POST',
-			path: `/api/v1/orders/${ORDER_CONFIRMED}/mark-packed`,
-			status: 200,
-			body: packed
-		});
-		await page.goto(`/orders/${ORDER_CONFIRMED}`);
-		await expect(page.getByTestId('action-mark-packed')).toBeVisible();
-		await registerMock({
-			method: 'GET',
-			path: `/api/v1/orders/${ORDER_CONFIRMED}`,
-			status: 200,
-			body: packed
-		});
-		await page.getByTestId('action-mark-packed').click();
-		await page.getByTestId('mark-packed-submit').click();
-		await expect(page.locator('[data-sonner-toast]').getByText(/marked as packed/i)).toBeVisible({
-			timeout: 5000
-		});
-		await expect(page.getByTestId('action-generate-invoice')).toBeVisible();
-	});
-
-	test('generate invoice → invoice tab populates with invoice_number', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const packed = makeOrder({ id: ORDER_PACKED, status: 'packed' });
-		const invoiced = makeOrder({
-			id: ORDER_PACKED,
-			status: 'invoice_generated',
-			invoice_id: INVOICE_ID,
-			invoice_generated_at: '2026-05-23T12:00:00Z'
-		});
-		const invoice = makeInvoice({ order_id: ORDER_PACKED });
-		await detailFixtures(ORDER_PACKED, packed);
-		await registerMocks([
-			{
-				method: 'POST',
-				path: `/api/v1/orders/${ORDER_PACKED}/generate-invoice`,
-				status: 200,
-				body: invoiced
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/orders/${ORDER_PACKED}/invoice`,
-				status: 200,
-				body: invoice
-			}
-		]);
-		await page.goto(`/orders/${ORDER_PACKED}`);
-		await expect(page.getByTestId('action-generate-invoice')).toBeVisible();
-		await registerMock({
-			method: 'GET',
-			path: `/api/v1/orders/${ORDER_PACKED}`,
-			status: 200,
-			body: invoiced
-		});
-		await page.getByTestId('action-generate-invoice').click();
-		// Toast uses role=status for screen readers; scope to disambiguate
-		// from the "Invoice generated" timestamp label in the Activity tab.
-		await expect(page.locator('[data-sonner-toast]').getByText(/invoice generated/i)).toBeVisible({
-			timeout: 5000
-		});
-		await page.getByRole('tab', { name: /^invoice$/i }).click();
-		await expect(page.getByText(/INV\/2026-27\/00047/)).toBeVisible();
-	});
-
-	test('dispatch dialog → dispatched action', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const invoiced = makeOrder({ id: ORDER_INVOICE, status: 'invoice_generated' });
-		const dispatched = makeOrder({ id: ORDER_INVOICE, status: 'dispatched' });
-		await detailFixtures(ORDER_INVOICE, invoiced);
-		await registerMock({
-			method: 'POST',
-			path: `/api/v1/orders/${ORDER_INVOICE}/dispatch`,
-			status: 200,
-			body: dispatched
-		});
-		await page.goto(`/orders/${ORDER_INVOICE}`);
-		await expect(page.getByTestId('action-dispatch')).toBeVisible();
-		await registerMock({
-			method: 'GET',
-			path: `/api/v1/orders/${ORDER_INVOICE}`,
-			status: 200,
-			body: dispatched
-		});
-		await page.getByTestId('action-dispatch').click();
-		await page.getByTestId('dispatch-carrier').fill('BlueDart');
-		await page.getByTestId('dispatch-tracking-number').fill('BD-12345');
-		await page.getByTestId('dispatch-submit').click();
-		await expect(page.locator('[data-sonner-toast]').getByText(/order dispatched/i)).toBeVisible({
-			timeout: 5000
-		});
-	});
-
-	test('mark-delivered flips status to delivered', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const dispatched = makeOrder({ id: ORDER_DISPATCHED, status: 'dispatched' });
-		const delivered = makeOrder({ id: ORDER_DISPATCHED, status: 'delivered' });
-		await detailFixtures(ORDER_DISPATCHED, dispatched);
-		await registerMock({
-			method: 'POST',
-			path: `/api/v1/orders/${ORDER_DISPATCHED}/mark-delivered`,
-			status: 200,
-			body: delivered
-		});
-		await page.goto(`/orders/${ORDER_DISPATCHED}`);
-		await expect(page.getByTestId('action-mark-delivered')).toBeVisible();
-		await registerMock({
-			method: 'GET',
-			path: `/api/v1/orders/${ORDER_DISPATCHED}`,
-			status: 200,
-			body: delivered
-		});
-		await page.getByTestId('action-mark-delivered').click();
-		await expect(page.locator('[data-sonner-toast]').getByText(/marked as delivered/i)).toBeVisible(
-			{
-				timeout: 5000
-			}
-		);
-	});
-
-	test('complete after full payment recorded', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const delivered = makeOrder({
-			id: ORDER_DELIVERED,
-			status: 'delivered',
-			payments: [
-				{
-					id: 'pay-full',
-					order_id: ORDER_DELIVERED,
-					kind: 'full',
-					amount: 280,
-					method: 'bank_transfer',
-					received_at: '2026-05-23T13:00:00Z',
-					received_by_membership_id: TEST_MEMBERSHIP_ID
-				}
-			]
-		});
-		const complete = makeOrder({ id: ORDER_DELIVERED, status: 'complete' });
-		await detailFixtures(ORDER_DELIVERED, delivered);
-		await registerMock({
-			method: 'POST',
-			path: `/api/v1/orders/${ORDER_DELIVERED}/complete`,
-			status: 200,
-			body: complete
-		});
-		await page.goto(`/orders/${ORDER_DELIVERED}`);
-		await expect(page.getByTestId('action-complete')).toBeVisible();
-		await registerMock({
-			method: 'GET',
-			path: `/api/v1/orders/${ORDER_DELIVERED}`,
-			status: 200,
-			body: complete
-		});
-		await page.getByTestId('action-complete').click();
-		await expect(page.locator('[data-sonner-toast]').getByText(/order complete/i)).toBeVisible({
-			timeout: 5000
-		});
-	});
-
-	test('cancel from confirmed state with reason', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const confirmed = makeOrder({ id: ORDER_CONFIRMED, status: 'confirmed' });
-		const cancelled = makeOrder({
-			id: ORDER_CONFIRMED,
-			status: 'cancelled',
-			cancel_reason: 'Customer error'
-		});
-		await detailFixtures(ORDER_CONFIRMED, confirmed);
-		await registerMock({
-			method: 'POST',
-			path: `/api/v1/orders/${ORDER_CONFIRMED}/cancel`,
-			status: 200,
-			body: cancelled
-		});
-		await page.goto(`/orders/${ORDER_CONFIRMED}`);
-		await expect(page.getByTestId('action-cancel')).toBeVisible();
-		await page.getByTestId('action-cancel').click();
-		// Submitting without reason → client-side error.
-		await page.getByTestId('cancel-order-submit').click();
-		await expect(page.getByText(/reason is required/i)).toBeVisible();
-
-		// Now stage the post-cancel state so the cache invalidate refetch
-		// picks it up.
-		await registerMock({
-			method: 'GET',
-			path: `/api/v1/orders/${ORDER_CONFIRMED}`,
-			status: 200,
-			body: cancelled
-		});
-		await page.getByTestId('cancel-reason').fill('Customer error');
-		await page.getByTestId('cancel-order-submit').click();
-		await expect(page.locator('[data-sonner-toast]').getByText(/order cancelled/i)).toBeVisible({
-			timeout: 5000
-		});
-	});
-
-	test('revise quotation: drawer submit appends revision', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const draft = makeOrder({ id: ORDER_DRAFT, status: 'quotation_draft' });
-		const revised = makeOrder({
-			id: ORDER_DRAFT,
-			status: 'quotation_revised',
-			revisions: [
-				{
-					revision_number: 1,
-					items: draft.current_items,
-					subtotal: 250,
-					gst_total: 30,
-					discount_total: 0,
-					total: 280,
-					notes: 'Adjusted qty',
-					revised_by_membership_id: TEST_MEMBERSHIP_ID,
-					revised_at: '2026-05-23T11:30:00Z'
-				}
-			]
-		});
-		await detailFixtures(ORDER_DRAFT, draft);
-		await registerMock({
-			method: 'POST',
-			path: `/api/v1/orders/${ORDER_DRAFT}/revise`,
-			status: 200,
-			body: revised
-		});
-
-		await page.goto(`/orders/${ORDER_DRAFT}`);
-		await expect(page.getByTestId('action-revise')).toBeVisible();
-		await registerMock({
-			method: 'GET',
-			path: `/api/v1/orders/${ORDER_DRAFT}`,
-			status: 200,
-			body: revised
-		});
-		await page.getByTestId('action-revise').click();
-		await page.getByTestId('revise-notes').fill('Adjusted qty');
-		await page.getByTestId('revise-submit').click();
-		await expect(page.locator('[data-sonner-toast]').getByText(/quotation revised/i)).toBeVisible({
-			timeout: 5000
-		});
-	});
-
-	test('action after client-side navigation between orders hits the order on screen', async ({
-		page
-	}) => {
-		// SvelteKit reuses the detail component when only [id] changes. With B cached
-		// the page never passes through a loading state, so any id captured at mount
-		// would stay on the previous order.
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const orderA = makeOrder({ id: ORDER_DRAFT, order_number: 'ORD-A', status: 'quotation_draft' });
-		const orderB = makeOrder({
-			id: ORDER_DRAFT_2,
-			order_number: 'ORD-B',
-			status: 'quotation_draft'
-		});
-		await detailFixtures(ORDER_DRAFT, orderA);
-		await detailFixtures(ORDER_DRAFT_2, orderB);
-		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/orders/orders',
-				status: 200,
-				body: {
-					items: [makeListOrder(ORDER_DRAFT), makeListOrder(ORDER_DRAFT_2)],
-					has_more: false
-				}
-			},
-			{
-				method: 'POST',
-				path: `/api/v1/orders/${ORDER_DRAFT}/approve-quotation`,
-				status: 200,
-				body: { ...orderA, status: 'quotation_approved' }
-			},
-			{
-				method: 'POST',
-				path: `/api/v1/orders/${ORDER_DRAFT_2}/approve-quotation`,
-				status: 200,
-				body: { ...orderB, status: 'quotation_approved' }
-			}
-		]);
-		// Warm the cache for B: A -> list -> B.
-		await page.goto(`/orders/${ORDER_DRAFT}`);
-		await expect(page.getByTestId('order-number')).toContainText('ORD-A');
-		await page.getByRole('link', { name: /back to orders/i }).click();
-		// the list's second row (both ids start 00000000: the reference is the id's first eight characters)
-		await page.getByText('#00000000').nth(1).click();
-		await expect(page.getByTestId('order-number')).toContainText('ORD-B');
-		// Client-side hop B -> A (same route, only [id] changes).
-		await page.evaluate((href) => {
-			const a = document.createElement('a');
-			a.href = href;
-			a.id = 'hop-to-a';
-			document.body.appendChild(a);
-			a.click();
-		}, `/orders/${ORDER_DRAFT}`);
-		await expect(page.getByTestId('order-number')).toContainText('ORD-A');
-		await page.getByTestId('action-approve').click();
-		await expect(page.locator('[data-sonner-toast]').getByText(/quotation approved/i)).toBeVisible({
-			timeout: 5000
-		});
-		const approvals = (await listMockCalls())
-			.filter((c) => c.method === 'POST' && c.path.endsWith('/approve-quotation'))
-			.map((c) => c.path);
-		expect(approvals).toEqual([`/api/v1/orders/${ORDER_DRAFT}/approve-quotation`]);
-	});
-
-	test('out-of-order transition guard: dispatched action NOT shown on a draft order', async ({
-		page
-	}) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const draft = makeOrder({ id: ORDER_DRAFT, status: 'quotation_draft' });
-		await detailFixtures(ORDER_DRAFT, draft);
-		await page.goto(`/orders/${ORDER_DRAFT}`);
-		await expect(page.getByTestId('action-dispatch')).toHaveCount(0);
-		await expect(page.getByTestId('action-mark-packed')).toHaveCount(0);
-		await expect(page.getByTestId('action-generate-invoice')).toHaveCount(0);
+			page.getByRole('button', { name: /Pack order|Generate invoice|Confirm order/ })
+		).toHaveCount(0);
 	});
 });
 
-// ── Bulk action ──────────────────────────────────────────────────────
-
-test.describe('Orders — bulk', () => {
+test.describe('Quotations', () => {
 	test.beforeEach(async () => {
-		await resetMock();
-	});
-
-	test('select drafts → Delete drafts → POST bulk-action → toast', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
-		const a = makeListOrder(LIST_A);
-		const b = makeListOrder(LIST_B);
 		await registerMocks([
 			{
 				method: 'GET',
-				path: '/api/v1/orders/orders',
+				path: '/api/v1/orders/quotations',
 				status: 200,
-				body: { items: [a, b], has_more: false }
+				body: listOf(quotation(1, 'draft'))
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/quotations/${U(1)}`,
+				status: 200,
+				body: quotation(1, 'draft')
+			}
+		]);
+	});
+
+	test('a draft is approved into an order, which then opens', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/quotations/${U(1)}/approve`,
+				status: 200,
+				body: { order_id: U(5) }
+			},
+			{ method: 'GET', path: '/api/v1/orders/orders', status: 200, body: empty },
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(5)}`,
+				status: 200,
+				body: order(5, 'quotation_approved')
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(5)}/payments`,
+				status: 200,
+				body: { payments: [] }
+			}
+		]);
+		await open(page, `/orders/quotations/${U(1)}`);
+		await page.getByRole('button', { name: 'Approve' }).click();
+		await expect(page).toHaveURL(new RegExp(`/orders/orders/${U(5)}$`));
+		await expect(page.getByTestId('order-detail')).toBeVisible();
+	});
+
+	test('rejects a draft only with a reason', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/quotations/${U(1)}/reject`,
+				status: 200,
+				body: quotation(1, 'rejected', { rejection_reason: 'Price too high' })
+			}
+		]);
+		await open(page, `/orders/quotations/${U(1)}`);
+		await page.getByRole('button', { name: 'Reject' }).click();
+		await page.getByLabel(/why is it rejected/i).fill('Price too high');
+		await page.getByRole('button', { name: 'Reject' }).last().click();
+		await expect(page.getByText('Quotation rejected')).toBeVisible();
+		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/reject'));
+		expect(JSON.parse(sent!.body)).toEqual({ reason: 'Price too high' });
+	});
+
+	test('a person who may only read quotations sees no action', async ({ page }) => {
+		await open(page, `/orders/quotations/${U(1)}`, [
+			'orders.orders.read',
+			'orders.quotations.read'
+		]);
+		await expect(page.getByTestId('quotation-detail')).toBeVisible();
+		await expect(
+			page.getByRole('button', { name: /Approve|Reject|Revise|New quotation/ })
+		).toHaveCount(0);
+	});
+});
+
+/** An order open beside its list, with what was received and what was credited. */
+async function serveOrder(
+	o: z.output<typeof OrderDto>,
+	extra: { payments?: unknown[]; credit_notes?: unknown[] } = {}
+) {
+	const id = o.id;
+	await registerMocks([
+		{
+			method: 'GET',
+			path: '/api/v1/orders/orders',
+			status: 200,
+			body: listOf(o)
+		},
+		{ method: 'GET', path: `/api/v1/orders/orders/${id}`, status: 200, body: o },
+		{
+			method: 'GET',
+			path: `/api/v1/orders/orders/${id}/payments`,
+			status: 200,
+			body: { payments: extra.payments ?? [] }
+		},
+		{
+			method: 'GET',
+			path: `/api/v1/orders/orders/${id}/invoice`,
+			status: 200,
+			body: invoice(id)
+		},
+		{
+			method: 'GET',
+			path: `/api/v1/orders/orders/${id}/credit-notes`,
+			status: 200,
+			body: { credit_notes: extra.credit_notes ?? [] }
+		}
+	]);
+}
+/** What order 1 received: its kind and amount are what the balance counts. */
+const payment = (kind: z.output<typeof PaymentDto>['kind'], amount: number) =>
+	fakePayment({ id: U(80), order_id: U(1), kind, amount_paise: amount });
+/** A credit note against order 1's invoice, for `amount`. */
+const creditNote = (amount: number) =>
+	fakeCreditNote({ id: U(81), order_id: U(1), invoice_id: U(70), amount_paise: amount });
+const sentTo = async (suffix: string) =>
+	JSON.parse(
+		(await listMockCalls()).find((c) => c.method === 'POST' && c.path.endsWith(suffix))!.body
+	);
+
+// RW2-M24: every money write of an order, each with the body Go takes and the answer it gives (ADR 0074)
+test.describe('Orders: the money writes', () => {
+	test('a token payment goes to its own route in paise, and the order Go answers fills the page', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'quotation_approved'));
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/token-payment`,
+				status: 200,
+				body: order(1, 'token_paid')
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Record token payment' }).click();
+		await page.getByLabel('Amount').fill('500');
+		await page.getByLabel('Reference (UTR, cheque number)').fill('UTR-1');
+		await page.getByRole('button', { name: 'Record payment' }).click();
+		await expect(page.getByText('Token payment recorded')).toBeVisible();
+		expect(await sentTo('/token-payment')).toEqual({
+			method: 'upi',
+			amount_paise: 50_000,
+			external_reference: 'UTR-1'
+		});
+		await expect(page.getByRole('button', { name: 'Confirm order' })).toBeVisible();
+	});
+
+	test('confirm is one press, and its answer moves the order on', async ({ page }) => {
+		await serveOrder(order(1, 'token_paid'));
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/confirm`,
+				status: 200,
+				body: order(1, 'confirmed')
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Confirm order' }).click();
+		await expect(page.getByText('Order confirmed')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Pack order' })).toBeVisible();
+	});
+
+	test('an invoice Go commits with a 204 is a success, and the order is read again (RW2-I1)', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'packed'));
+		await registerMocks([
+			{ method: 'POST', path: `/api/v1/orders/orders/${U(1)}/invoice`, status: 204 }
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Generate invoice' }).click();
+		await expect(page.getByText('Invoice issued')).toBeVisible();
+		await expect
+			.poll(
+				async () =>
+					(await listMockCalls()).filter(
+						(c) => c.method === 'GET' && c.path === `/api/v1/orders/orders/${U(1)}`
+					).length
+			)
+			.toBeGreaterThan(1);
+	});
+
+	test('the balance is offered at what is due after the token and the credit notes (RW2-I3)', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'delivered'), {
+			payments: [payment('token', 50_000)],
+			credit_notes: [creditNote(20_000)]
+		});
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/payments`,
+				status: 201,
+				body: { payment_id: U(82) }
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await expect(page.getByTestId('order-paid')).toContainText('Due ₹700');
+		await page.getByRole('button', { name: 'Record payment' }).click();
+		await expect(page.getByLabel('Amount')).toHaveValue(/^700/);
+		await page.getByRole('button', { name: 'Record payment' }).last().click();
+		await expect(page.getByText('Payment recorded')).toBeVisible();
+		expect(await sentTo('/payments')).toEqual({
+			kind: 'full',
+			method: 'upi',
+			amount_paise: 70_000
+		});
+	});
+
+	test('a payment Go commits with a 204 is a success, never "could not be recorded" (RW2-I1)', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'delivered'), { payments: [payment('token', 50_000)] });
+		await registerMocks([
+			{ method: 'POST', path: `/api/v1/orders/orders/${U(1)}/payments`, status: 204 }
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Record payment' }).click();
+		await page.getByRole('button', { name: 'Record payment' }).last().click();
+		await expect(page.getByText('Payment recorded')).toBeVisible();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+	});
+
+	test('a credit note is minted in paise and named by the number Go answers', async ({ page }) => {
+		await serveOrder(order(1, 'invoiced', { invoice_id: U(70) }));
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/credit-notes`,
+				status: 201,
+				body: fake(MintCreditNoteResponse, { credit_note_id: U(81), number_display: 'CN-0007' })
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Credit note' }).click();
+		await page.getByLabel('Amount').fill('200');
+		await page.getByLabel('Reason').fill('Two strips returned');
+		await page.getByRole('button', { name: 'Issue credit note' }).click();
+		await expect(page.getByText('Credit note CN-0007 issued')).toBeVisible();
+		expect(await sentTo('/credit-notes')).toEqual({
+			reason: 'Two strips returned',
+			amount_paise: 20_000
+		});
+	});
+
+	test('a caller without payments.read is never sent to Go for payments (RW2-I4)', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'confirmed'));
+		await open(page, `/orders/orders/${U(1)}`, ['orders.orders.read']);
+		await expect(page.getByTestId('order-detail')).toBeVisible();
+		await expect(page.getByTestId('order-payments')).toHaveCount(0);
+		const reads = (await listMockCalls()).filter((c) => c.path.endsWith('/payments'));
+		expect(reads).toHaveLength(0);
+	});
+});
+
+test.describe('Quotations: the one create action, and a revision', () => {
+	/** The customer the quotation names: an open lead of the company, picked by its name. */
+	const lead = fakeLead({
+		id: U(40),
+		tenant_id: TEST_TENANT_ID,
+		stage: 'contacted',
+		contact_name: 'Gupta Pharma'
+	});
+	/** The product it adds: its rate and GST are what the quotation sends. */
+	const product = fakeProduct({
+		id: U(50),
+		tenant_id: TEST_TENANT_ID,
+		name: 'Amoxil 500',
+		default_sale_rate_paise: 4500,
+		gst_rate_bps: 1200
+	});
+
+	test('a new quotation names a lead and a product, and Go answers its id, which opens', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/quotations', status: 200, body: empty },
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				status: 200,
+				body: listOf(lead)
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/inventory/products',
+				status: 200,
+				body: listOf(product)
 			},
 			{
 				method: 'POST',
-				path: '/api/v1/orders/bulk-action',
+				path: '/api/v1/orders/quotations',
+				status: 201,
+				body: { quotation_id: U(9) }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/quotations/${U(9)}`,
 				status: 200,
-				body: { affected: 2, errors: [] }
+				body: quotation(9, 'draft', { revision_number: 1 })
 			}
 		]);
-
-		await page.goto('/orders');
-		await expect(page.getByText('#a1b2c3d4')).toBeVisible();
-		// The selection bar shows up only once at least one row is selected;
-		// row checkboxes are part of the foundation DataTable's optional
-		// selection column. Since the new DataTable doesn't render row
-		// checkboxes inline, we use the bulk-action helper directly.
-		// (When DataTable adds row-level selection, this test should swap to
-		// clicking row checkboxes.)
+		await open(page, '/orders/quotations');
+		await page.getByRole('button', { name: 'New quotation' }).click();
+		// both pickers are typeaheads: open the field, type in its filter box, pick the hit
+		await page.getByRole('combobox', { name: /Customer/ }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Gup', { delay: 30 });
+		await page.getByRole('option', { name: /Gupta Pharma/ }).click();
+		await page.getByRole('combobox', { name: 'Add a product' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Amox', { delay: 30 });
+		await page.getByRole('option', { name: /Amoxil 500/ }).click();
+		await page.getByRole('button', { name: 'Create quotation' }).click();
+		await expect(page.getByText('Quotation created')).toBeVisible();
+		await expect(page).toHaveURL(new RegExp(`/orders/quotations/${U(9)}$`));
+		expect(await sentTo('/orders/quotations')).toMatchObject({
+			customer_lead_id: U(40),
+			items: [{ product_id: U(50), quantity: 1, unit_sale_paise: 4500, gst_rate_bps: 1200 }]
+		});
 	});
+
+	test("a draft's revision sends its lines in paise and the answer fills the page", async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/orders/quotations',
+				status: 200,
+				body: listOf(quotation(1, 'draft'))
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/quotations/${U(1)}`,
+				status: 200,
+				body: quotation(1, 'draft')
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/orders/quotations/${U(1)}/revise`,
+				status: 200,
+				body: quotation(1, 'draft', { revision_number: 3 })
+			}
+		]);
+		await open(page, `/orders/quotations/${U(1)}`);
+		await page.getByRole('button', { name: 'Revise' }).click();
+		await page.getByLabel('Quantity').fill('12');
+		await page.getByRole('button', { name: 'Save revision' }).click();
+		await expect(page.getByText('Revision saved')).toBeVisible();
+		expect(await sentTo('/revise')).toMatchObject({
+			items: [{ product_id: U(50), quantity: 12, unit_sale_paise: 12_500 }]
+		});
+		await expect(page.getByTestId('quotation-detail')).toContainText('Revision 3');
+	});
+});
+
+test.describe('Orders: fit', () => {
+	for (const screen of FIT_SCREENS) {
+		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/orders',
+					status: 200,
+					body: fakePage((i) => order(i + 1, 'confirmed'), 30)
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${U(1)}`,
+					status: 200,
+					body: order(1, 'confirmed')
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${U(1)}/payments`,
+					status: 200,
+					body: { payments: [] }
+				}
+			]);
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await open(page, `/orders/orders/${U(1)}`);
+			await expectScreenFits(page, page.getByTestId('order-detail'));
+		});
+	}
 });

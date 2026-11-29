@@ -2,6 +2,7 @@ import { expect, test } from './helpers/test';
 import { registerMocks, resetMock, listMockCalls } from './helpers/mock';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { ACME, enterAcme } from './helpers/enter-scope';
+import { fakeAuditEvent } from '../support/fake/playwright';
 
 /**
  * ADR 0076 A3: a company's activity feed narrows by who did it (`actor`, a membership id: a member who left still
@@ -27,16 +28,8 @@ const RAVI = fakeUserDto({
 	status: 'inactive'
 });
 
-const event = (n: number, action: string) => ({
-	id: U(40 + n),
-	action,
-	actor_id: U(12),
-	tenant_id: ACME.id,
-	occurred_at: '2026-11-20T10:00:00Z',
-	duration_ms: 5,
-	succeeded: true,
-	payload: {}
-});
+const event = (n: number, action: string) =>
+	fakeAuditEvent({ id: U(40 + n), action, tenant_id: ACME.id });
 
 test.describe('Company activity filters', () => {
 	test.beforeEach(async () => {
@@ -61,17 +54,65 @@ test.describe('Company activity filters', () => {
 				query: { actor: RAVI.membership_id },
 				status: 200,
 				body: { events: [event(1, 'identity.user.deactivate')], has_more: false }
+			},
+			// the chosen actor is named from the names read (a leaver still resolves)
+			{
+				method: 'GET',
+				path: '/api/v1/users/names',
+				status: 200,
+				body: { names: [{ id: RAVI.membership_id, display_name: 'Ravi Kumar', is_active: false }] }
 			}
 		]);
 		await page.goto('/operator/scope/activity');
 		await page.waitForSelector('html[data-hydrated="true"]');
-		const who = page.getByLabel('Who did it');
-		await expect(who.locator('option', { hasText: 'Ravi Kumar (left)' })).toHaveCount(1);
-		await who.selectOption({ label: 'Ravi Kumar (left)' });
+		// a typeahead over Go's directory search (`q`), leavers included: never the whole company in a list
+		await page.getByRole('combobox', { name: 'Who did it' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Ravi', { delay: 30 });
+		await page.getByRole('option', { name: 'Ravi Kumar (left)' }).click();
+		expect(
+			(await listMockCalls()).some(
+				(c) =>
+					c.path === '/api/v1/users' && c.query.includes('q=Ravi') && c.query.includes('status=all')
+			)
+		).toBe(true);
 		await expect(page.getByText('identity.user.deactivate').first()).toBeVisible();
 		const asked = (await listMockCalls()).filter((c) => c.path.endsWith('/audit/events'));
 		expect(asked.some((c) => c.query.includes(`actor=${RAVI.membership_id}`))).toBe(true);
 		// the unfiltered first read named no actor
 		expect(asked[0]!.query).not.toContain('actor=');
+	});
+
+	test('the feed pages by Go’s cursor: the next page is read and the end is said', async ({
+		page
+	}) => {
+		await enterAcme(page, {}, 1280);
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/tenants/${ACME.id}/audit/events`,
+				query: { cursor: 'page-2' },
+				status: 200,
+				body: { events: [event(2, 'identity.user.reactivate')], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/tenants/${ACME.id}/audit/events`,
+				status: 200,
+				body: {
+					events: [event(1, 'identity.user.deactivate')],
+					has_more: true,
+					next_cursor: 'page-2'
+				}
+			}
+		]);
+		await page.goto('/operator/scope/activity');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await expect(page.getByText('identity.user.deactivate').first()).toBeVisible();
+		// a one-event page leaves the end of the feed in view, so the footer reads the next page by itself ("Load
+		// more" is the keyboard way to the same read); either way the next page is Go's cursor
+		await expect(page.getByText('identity.user.reactivate').first()).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Load more' })).toHaveCount(0);
+		const asked = (await listMockCalls()).filter((c) => c.path.endsWith('/audit/events'));
+		expect(asked.some((c) => c.query.includes('cursor=page-2'))).toBe(true);
 	});
 });

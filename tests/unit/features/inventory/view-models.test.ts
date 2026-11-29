@@ -1,253 +1,486 @@
+/**
+ * Stock view-models: pure transforms of Go's product, batch and movement into what the screen draws, and the form
+ * values into Go's requests. No async, no DOM.
+ */
 import { describe, expect, it } from 'vitest';
 import {
-	stockLevel,
-	stockLevelBadge,
-	activeBadge,
-	drugScheduleBadge,
-	expiryStatus,
-	daysUntilExpiry,
-	fefoSort,
-	computePriceWithGst,
-	formatPrice,
-	previewNewBalance,
-	willGoNegative,
-	formatDelta,
-	movementReasonLabel,
-	movementReasonAccent,
-	LOW_STOCK_THRESHOLD
+	addBatchBody,
+	batchStatus,
+	createProductBody,
+	daysBetween,
+	EXPIRING_SOON_DAYS,
+	logMovementBody,
+	movementLine,
+	movementOptions,
+	productListParams,
+	productRow,
+	productStatus,
+	stockFigures,
+	STOCK_EMPTY,
+	STOCK_VIEWS,
+	updateProductBody
 } from '#lib/features/inventory/view-models.ts';
-import type { BatchDto } from '#lib/features/inventory/schemas.ts';
+import { formatExpiryMonth, parseExpiryMonth } from '#lib/features/inventory/expiry-month.ts';
+import { productFilterAccept } from '#lib/features/inventory/filter-fields.ts';
+import {
+	batchSchema,
+	logMovementFormSchema,
+	movementSchema,
+	productSchema,
+	updateProductFormSchema,
+	withScheduleMode
+} from '#lib/features/inventory/schemas.ts';
+import { batch, movement, product, U } from './factories';
 
-describe('stockLevel', () => {
-	it('out when total_quantity_available is 0', () => {
-		expect(stockLevel({ total_quantity_available: 0 })).toBe('out');
+const NOW = new Date('2026-11-26T09:00:00+05:30');
+const p = (over = {}) => productSchema.parse(product(over));
+const b = (over = {}) => batchSchema.parse(batch(over));
+const m = (over = {}) => movementSchema.parse(movement(over));
+
+describe('views and the list query', () => {
+	it('the views are the section nav of the app, each with a label', () => {
+		expect(STOCK_VIEWS.map((v) => v.id)).toEqual([
+			'medicines',
+			'low',
+			'expiring',
+			'held',
+			'inactive'
+		]);
 	});
-	it('low when total_quantity_available <= LOW_STOCK_THRESHOLD', () => {
-		expect(stockLevel({ total_quantity_available: 1 })).toBe('low');
-		expect(stockLevel({ total_quantity_available: LOW_STOCK_THRESHOLD })).toBe('low');
+
+	it('medicines asks for the active products, inactive for the inactive ones', () => {
+		expect(productListParams('medicines', {})).toEqual({ status: 'active' });
+		expect(productListParams('inactive', {})).toEqual({ status: 'inactive' });
 	});
-	it('in when total_quantity_available > LOW_STOCK_THRESHOLD', () => {
-		expect(stockLevel({ total_quantity_available: LOW_STOCK_THRESHOLD + 1 })).toBe('in');
+
+	it('running low and expiring soon are Go filters, never a client filter', () => {
+		expect(productListParams('low', {})).toEqual({ status: 'active', low_stock: true });
+		expect(productListParams('expiring', {})).toEqual({
+			status: 'active',
+			expiring_within_days: EXPIRING_SOON_DAYS
+		});
+		expect(productListParams('held', {})).toEqual({ status: 'active', quarantined: true });
+	});
+
+	it('the URL filters refuse what Go would answer 400 for: a NUL, a text past its length', () => {
+		const accept = productFilterAccept;
+		expect(accept.category('Analgesic')).toBe(true);
+		expect(accept.category('pa\u0000ra')).toBe(false);
+		expect(accept.category('x'.repeat(65))).toBe(false);
+		expect(accept.dosage_form('Tablet')).toBe(true);
+		expect(accept.dosage_form('x'.repeat(51))).toBe(false);
+	});
+
+	it('search and category go to Go trimmed; blanks and a hand-typed unknown key are absent', () => {
+		expect(
+			productListParams('medicines', { category: 'Analgesic', dosage_form: ' ' }, '  para ')
+		).toEqual({ status: 'active', search: 'para', category: 'Analgesic' });
+	});
+
+	it('the search is page state: a `q` in the URL is not read, and a text Go would refuse is not sent', () => {
+		expect(productListParams('medicines', { q: 'para' } as never)).toEqual({ status: 'active' });
+		expect(productListParams('medicines', {}, 'pa\u0000ra')).toEqual({ status: 'active' });
+		expect(productListParams('medicines', {}, 'x'.repeat(101))).toEqual({ status: 'active' });
+		expect(productListParams('medicines', {}, 'para')).toEqual({
+			status: 'active',
+			search: 'para'
+		});
 	});
 });
 
-describe('stockLevelBadge', () => {
-	it('maps in stock to success', () => {
-		expect(stockLevelBadge({ total_quantity_available: 100 })).toEqual({
-			level: 'in',
-			label: 'In stock',
-			variant: 'success'
+describe('product rows', () => {
+	it('a row names the medicine, its SKU, form and pack, and the stock on hand', () => {
+		expect(productRow(p(), NOW)).toMatchObject({
+			id: U(1),
+			title: 'Paracip 500',
+			sub: 'PCM-500 · Tablet · 10 x 10',
+			onHand: '6,240',
+			statusLabel: 'In stock',
+			statusVariant: 'success'
 		});
 	});
-	it('maps low to warning', () => {
-		expect(stockLevelBadge({ total_quantity_available: 5 })).toEqual({
-			level: 'low',
-			label: 'Low',
+
+	it('status: inactive beats everything, then out of stock, running low, expiring soon', () => {
+		expect(productStatus(p({ is_active: false, stock_on_hand: 0 }), NOW).label).toBe('Inactive');
+		expect(productStatus(p({ stock_on_hand: 0, stock_available: 0 }), NOW).label).toBe(
+			'Out of stock'
+		);
+		expect(productStatus(p({ stock_on_hand: 1150, stock_available: 1150 }), NOW)).toEqual({
+			label: 'Running low',
+			variant: 'danger'
+		});
+		expect(productStatus(p({ earliest_expiry: '2027-01-15T00:00:00+05:30' }), NOW)).toEqual({
+			label: 'Expiring soon',
 			variant: 'warning'
 		});
 	});
-	it('maps out to danger', () => {
-		expect(stockLevelBadge({ total_quantity_available: 0 })).toEqual({
-			level: 'out',
-			label: 'Out of stock',
+
+	it('a product with no reorder level is never low (Go: reorder_level 0 is never low on stock)', () => {
+		expect(
+			productStatus(p({ reorder_level: 0, stock_on_hand: 3, stock_available: 3 }), NOW).label
+		).toBe('In stock');
+	});
+
+	it('expiring soon follows the product own alert threshold', () => {
+		const soon = '2027-01-10T00:00:00+05:30'; // 45 days
+		expect(
+			productStatus(p({ earliest_expiry: soon, expiry_alert_threshold_days: 30 }), NOW).label
+		).toBe('In stock');
+		expect(
+			productStatus(p({ earliest_expiry: soon, expiry_alert_threshold_days: 60 }), NOW).label
+		).toBe('Expiring soon');
+	});
+
+	it('in the expiring view a row never reads "In stock": Go already found a batch to sell within the window', () => {
+		const later = '2027-06-30T00:00:00Z'; // past the product's own 30-day alert
+		const row = productRow(
+			p({ earliest_expiry: later, expiry_alert_threshold_days: 30 }),
+			NOW,
+			'expiring'
+		);
+		expect(row.statusLabel).toBe('Expiring soon');
+		expect(
+			productRow(p({ earliest_expiry: later, expiry_alert_threshold_days: 30 }), NOW).statusLabel
+		).toBe('In stock');
+		expect(STOCK_VIEWS.find((v) => v.id === 'expiring')?.label).toBe(
+			`Sell within ${EXPIRING_SOON_DAYS} days`
+		);
+	});
+
+	it("the earliest expiry is read as India's calendar day, whatever offset Go wrote it in", () => {
+		// 2027-01-14 18:30 UTC is 2027-01-15 00:00 in India: 50 days from NOW, inside a 50-day threshold
+		const expiry = '2027-01-14T18:30:00Z';
+		expect(
+			productStatus(p({ earliest_expiry: expiry, expiry_alert_threshold_days: 49 }), NOW).label
+		).toBe('In stock');
+		expect(
+			productStatus(p({ earliest_expiry: expiry, expiry_alert_threshold_days: 50 }), NOW).label
+		).toBe('Expiring soon');
+	});
+
+	it('every view has its own empty state (keyed, not a ternary ladder)', () => {
+		for (const v of STOCK_VIEWS) expect(STOCK_EMPTY[v.id].title, v.id).toBeTruthy();
+		expect(STOCK_EMPTY.held.title).toBe('Nothing is held back');
+	});
+
+	it('the figures of a product: on hand, reserved, available, held back, past its last sale day', () => {
+		expect(stockFigures(p({ stock_quarantined: 150, stock_unsellable: 20 }))).toEqual([
+			{ key: 'on_hand', label: 'On hand', value: '6,240' },
+			{ key: 'reserved', label: 'Reserved for orders', value: '240' },
+			{ key: 'available', label: 'Available to sell', value: '6,000' },
+			{ key: 'quarantined', label: 'Held back', value: '150' },
+			{ key: 'unsellable', label: 'Past its last sale day', value: '20' }
+		]);
+	});
+});
+
+describe('days and expiry months', () => {
+	// the business day itself is tested with the business clock (tests/unit/utils/business-time.test.ts)
+	it('days between two calendar days', () => {
+		expect(daysBetween('2026-11-26', '2026-12-26')).toBe(30);
+		expect(daysBetween('2026-11-26', '2026-11-26')).toBe(0);
+		expect(daysBetween('2026-11-26', '2026-11-20')).toBe(-6);
+		expect(daysBetween('2026-02-28', '2026-03-01')).toBe(1);
+	});
+
+	it('a printed expiry month: 03/2027, 3/2027, 03-2027 and 2027-03 all mean March 2027', () => {
+		for (const text of ['03/2027', '3/2027', '03-2027', '2027-03', ' 03 / 2027 '])
+			expect(parseExpiryMonth(text)).toBe('2027-03');
+	});
+
+	it('anything else is not an expiry month', () => {
+		for (const text of ['', '13/2027', '00/2027', '03/27', 'March 2027', '2027-3-1', '03/1999'])
+			expect(parseExpiryMonth(text)).toBeUndefined();
+	});
+
+	it('an expiry month shows as "Mar 2027"', () => {
+		expect(formatExpiryMonth('2027-03')).toBe('Mar 2027');
+		expect(formatExpiryMonth('2026-12')).toBe('Dec 2026');
+	});
+});
+
+describe('a batch status (FEFO)', () => {
+	it('past the printed expiry is Expired, past the last sale day Not sellable', () => {
+		expect(batchStatus(b({ past_printed_expiry: true, sellable: false }), NOW)).toEqual({
+			label: 'Expired',
 			variant: 'danger'
 		});
+		expect(batchStatus(b({ sellable: false }), NOW)).toEqual({
+			label: 'Not sellable',
+			variant: 'warning'
+		});
+	});
+
+	it('stock held back says so', () => {
+		expect(batchStatus(b({ quantity_quarantined: 150 }), NOW).label).toBe('Held back');
+	});
+
+	it('a batch whose last sale day is near says how long is left; a far one is sellable', () => {
+		expect(batchStatus(b({ last_sellable_day: '2026-12-26' }), NOW)).toEqual({
+			label: 'Sell within 30 days',
+			variant: 'warning'
+		});
+		expect(batchStatus(b({ last_sellable_day: '2026-11-27' }), NOW).label).toBe('Sell by tomorrow');
+		expect(batchStatus(b(), NOW)).toEqual({ label: 'Sellable', variant: 'success' });
 	});
 });
 
-describe('activeBadge', () => {
-	it('active', () => {
-		expect(activeBadge({ is_active: true }).variant).toBe('success');
+describe('moving stock', () => {
+	const types = (batchOver = {}) => movementOptions(b(batchOver)).map((o) => o.value);
+
+	it('a live batch with free stock may take stock in, out, or be set apart', () => {
+		expect(types()).toEqual(['inbound', 'outbound', 'adjustment', 'quarantine']);
 	});
-	it('inactive', () => {
-		expect(activeBadge({ is_active: false }).variant).toBe('neutral');
+
+	it('only stock set apart may be released, written off or returned to the maker', () => {
+		expect(types({ quantity_quarantined: 150 })).toEqual([
+			'inbound',
+			'outbound',
+			'adjustment',
+			'quarantine',
+			'release_quarantine',
+			'write_off',
+			'return_to_maker'
+		]);
+	});
+
+	it('an expired batch takes no stock in or out and releases none (Go: batch_expired); it can still be set apart, written off or returned', () => {
+		expect(types({ past_printed_expiry: true, quantity_quarantined: 10 })).toEqual([
+			'adjustment',
+			'quarantine',
+			'write_off',
+			'return_to_maker'
+		]);
+		expect(types({ quantity_available: 0, quantity_on_hand: 0 })).toEqual([
+			'inbound',
+			'adjustment'
+		]);
+	});
+
+	it('each option says how many it can take', () => {
+		const opts = movementOptions(b({ quantity_quarantined: 150 }));
+		const max = (v: string) => opts.find((o) => o.value === v)?.max;
+		expect(max('inbound')).toBeUndefined();
+		expect(max('outbound')).toBe(1200);
+		expect(max('write_off')).toBe(150);
+	});
+
+	it('the movement body is Go: type, positive quantity, reason; a blank reference is absent', () => {
+		expect(
+			logMovementBody({
+				type: 'write_off',
+				quantity: 20,
+				reason: 'Water damage',
+				source_reference: ''
+			})
+		).toEqual({ type: 'write_off', quantity: 20, reason: 'Water damage' });
+		expect(
+			logMovementBody({ type: 'inbound', quantity: 5, reason: 'GRN', source_reference: 'GRN-88' })
+		).toEqual({ type: 'inbound', quantity: 5, reason: 'GRN', source_reference: 'GRN-88' });
+	});
+
+	it('an adjustment says its direction; every other movement refuses one (Go: direction_not_allowed)', () => {
+		expect(
+			logMovementBody({
+				type: 'adjustment',
+				direction: 'down',
+				quantity: 3,
+				reason: 'Count',
+				source_reference: ''
+			})
+		).toEqual({ type: 'adjustment', direction: 'down', quantity: 3, reason: 'Count' });
+		expect(
+			logMovementBody({
+				type: 'inbound',
+				direction: 'up',
+				quantity: 3,
+				reason: 'GRN',
+				source_reference: ''
+			})
+		).toEqual({ type: 'inbound', quantity: 3, reason: 'GRN' });
+	});
+
+	it('the form needs a direction for an adjustment', () => {
+		const base = { type: 'adjustment', quantity: 3, reason: 'Count', source_reference: '' };
+		expect(logMovementFormSchema.safeParse(base).success).toBe(false);
+		expect(logMovementFormSchema.safeParse({ ...base, direction: 'up' }).success).toBe(true);
+		expect(logMovementFormSchema.safeParse({ ...base, type: 'inbound' }).success).toBe(true);
 	});
 });
 
-describe('drugScheduleBadge', () => {
-	it('Schedule H → warning', () => {
-		expect(drugScheduleBadge('schedule_h').variant).toBe('warning');
+describe('the ledger', () => {
+	const names = new Map([[U(5), 'Suresh Yadav']]);
+	const nameOf = (id: string) => names.get(id) ?? 'Someone';
+
+	it('stock in reads +, stock out and write-offs read - (whatever sign Go sends), set-aside has none', () => {
+		expect(movementLine(m({ type: 'inbound', quantity: 1240 }), nameOf).change).toBe('+1,240');
+		expect(movementLine(m({ type: 'outbound', quantity: -300 }), nameOf).change).toBe('−300');
+		expect(movementLine(m({ type: 'outbound', quantity: 300 }), nameOf).change).toBe('−300');
+		expect(movementLine(m({ type: 'write_off', quantity: 20 }), nameOf).change).toBe('−20');
+		expect(movementLine(m({ type: 'quarantine', quantity: 150 }), nameOf).change).toBe('150');
 	});
-	it('Schedule H1 → danger', () => {
-		expect(drugScheduleBadge('schedule_h1').variant).toBe('danger');
+
+	it('an adjustment reads + or - by its direction; its quantity stays positive (C-6)', () => {
+		expect(
+			movementLine(m({ type: 'adjustment', quantity: 4, direction: 'up' }), nameOf).change
+		).toBe('+4');
+		expect(
+			movementLine(m({ type: 'adjustment', quantity: 4, direction: 'down' }), nameOf).change
+		).toBe('−4');
 	});
-	it('Schedule X → danger', () => {
-		expect(drugScheduleBadge('schedule_x').variant).toBe('danger');
+
+	it('a line names what happened, who did it, why, and the stock left on the batch', () => {
+		expect(
+			movementLine(
+				m({
+					type: 'write_off',
+					quantity: 20,
+					quantity_on_hand_after: 1220,
+					reason: 'Water damage'
+				}),
+				nameOf
+			)
+		).toMatchObject({
+			id: U(70),
+			label: 'Written off',
+			variant: 'danger',
+			by: 'Suresh Yadav',
+			reason: 'Water damage',
+			after: '1,220'
+		});
 	});
-	it('OTC → success', () => {
-		expect(drugScheduleBadge('otc').variant).toBe('success');
+
+	it('a line of the product ledger carries its batch number', () => {
+		expect(movementLine({ ...m(), batch_number: 'PCM-2211' }, nameOf).batchNumber).toBe('PCM-2211');
+		expect(movementLine(m(), nameOf).batchNumber).toBeUndefined();
 	});
-	it('not_applicable → neutral', () => {
-		expect(drugScheduleBadge('not_applicable').variant).toBe('neutral');
+
+	it('the order saga lines have a name too', () => {
+		expect(movementLine(m({ type: 'reservation', quantity: 40 }), nameOf).label).toBe(
+			'Held for an order'
+		);
+		expect(movementLine(m({ type: 'release', quantity: 40 }), nameOf).label).toBe(
+			'Released from an order'
+		);
 	});
 });
 
-describe('daysUntilExpiry', () => {
-	const FIXED_NOW = new Date('2026-05-20T00:00:00Z');
-	it('returns positive integer when in the future', () => {
-		expect(daysUntilExpiry('2026-05-30', FIXED_NOW)).toBe(10);
-	});
-	it('returns 0 on the same calendar day', () => {
-		expect(daysUntilExpiry('2026-05-20', FIXED_NOW)).toBe(0);
-	});
-	it('returns negative when in the past', () => {
-		expect(daysUntilExpiry('2026-05-10', FIXED_NOW)).toBeLessThan(0);
-	});
-});
-
-describe('expiryStatus', () => {
-	const FIXED_NOW = new Date('2026-05-20T00:00:00Z');
-	it('null when expiresAt absent', () => {
-		expect(expiryStatus(null, FIXED_NOW)).toBeNull();
-		expect(expiryStatus(undefined, FIXED_NOW)).toBeNull();
-	});
-	it('expired when in the past → danger', () => {
-		const vm = expiryStatus('2026-05-10', FIXED_NOW)!;
-		expect(vm.status).toBe('expired');
-		expect(vm.variant).toBe('danger');
-	});
-	it('critical when within 30d → danger', () => {
-		const vm = expiryStatus('2026-06-05', FIXED_NOW)!;
-		expect(vm.status).toBe('critical');
-		expect(vm.variant).toBe('danger');
-	});
-	it('warning when within 90d → warning', () => {
-		const vm = expiryStatus('2026-07-20', FIXED_NOW)!;
-		expect(vm.status).toBe('warning');
-		expect(vm.variant).toBe('warning');
-	});
-	it('fresh when beyond 90d → success', () => {
-		const vm = expiryStatus('2027-05-20', FIXED_NOW)!;
-		expect(vm.status).toBe('fresh');
-		expect(vm.variant).toBe('success');
-	});
-});
-
-describe('fefoSort', () => {
-	function batch(overrides: Partial<BatchDto>): BatchDto {
-		return {
-			id: 'b-1',
-			product_id: 'p-1',
-			batch_number: 'BN',
-			manufactured_at: '2026-01-01',
-			expires_at: '2027-01-01',
-			quantity_received: 10,
-			quantity_available: 10,
-			quantity_reserved: 0,
-			purchase_rate: 100,
-			gst_percentage: 12,
-			inward_date: '2026-01-01',
-			is_quarantined: false,
-			is_written_off: false,
-			...overrides
+describe('forms to Go requests', () => {
+	it("the drug schedule is required in the form when the company made it required (before Go's 422)", () => {
+		const values = {
+			name: 'Paracip 500',
+			gst_rate_id: U(300),
+			manufacturer: '',
+			generic_name: '',
+			composition: '',
+			storage_condition: '',
+			drug_schedule: '',
+			product_category: '',
+			reorder_level: 0,
+			expiry_alert_threshold_days: 90
 		};
-	}
-
-	it('orders by expires_at ascending', () => {
-		const out = fefoSort([
-			batch({ id: 'b-late', expires_at: '2027-12-01' }),
-			batch({ id: 'b-soon', expires_at: '2026-06-01' }),
-			batch({ id: 'b-mid', expires_at: '2027-01-01' })
-		]);
-		expect(out.map((b) => b.id)).toEqual(['b-soon', 'b-mid', 'b-late']);
+		const required = withScheduleMode(updateProductFormSchema, 'required').safeParse(values);
+		expect(required.success).toBe(false);
+		expect(required.error?.issues[0]?.path).toEqual(['drug_schedule']);
+		expect(withScheduleMode(updateProductFormSchema, 'optional').safeParse(values).success).toBe(
+			true
+		);
+		expect(withScheduleMode(updateProductFormSchema, undefined).safeParse(values).success).toBe(
+			true
+		);
+		expect(
+			withScheduleMode(updateProductFormSchema, 'required').safeParse({
+				...values,
+				drug_schedule: U(400)
+			}).success
+		).toBe(true);
 	});
 
-	it('pushes quarantined batches to the bottom', () => {
-		const out = fefoSort([
-			batch({ id: 'b-q', expires_at: '2026-06-01', is_quarantined: true }),
-			batch({ id: 'b-ok', expires_at: '2027-01-01' })
-		]);
-		expect(out.map((b) => b.id)).toEqual(['b-ok', 'b-q']);
+	it('a new product: rupees to paise, blanks are absent, the schedule is the picked class', () => {
+		expect(
+			createProductBody({
+				sku: 'PCM-500',
+				dosage_form: 'Tablet',
+				pack_size: '10 x 10',
+				hsn_code: '30049099',
+				name: 'Paracip 500',
+				gst_rate_id: U(300),
+				manufacturer: 'Zenith Remedies',
+				generic_name: '',
+				composition: '',
+				storage_condition: '',
+				default_sale_rupees: 45.5,
+				drug_schedule: '',
+				product_category: 'Analgesic',
+				reorder_level: 2000,
+				expiry_alert_threshold_days: 90
+			})
+		).toEqual({
+			sku: 'PCM-500',
+			dosage_form: 'Tablet',
+			pack_size: '10 x 10',
+			hsn_code: '30049099',
+			name: 'Paracip 500',
+			gst_rate_id: U(300),
+			manufacturer: 'Zenith Remedies',
+			default_sale_rate_paise: 4550,
+			product_category: 'Analgesic',
+			reorder_level: 2000,
+			expiry_alert_threshold_days: 90
+		});
 	});
 
-	it('pushes written-off batches to the bottom', () => {
-		const out = fefoSort([
-			batch({ id: 'b-wo', expires_at: '2026-06-01', is_written_off: true }),
-			batch({ id: 'b-ok', expires_at: '2027-01-01' })
-		]);
-		expect(out.map((b) => b.id)).toEqual(['b-ok', 'b-wo']);
+	it('an edit sends every editable field; a cleared one is sent blank so it is cleared', () => {
+		expect(
+			updateProductBody({
+				name: 'Paracip 650',
+				gst_rate_id: U(300),
+				manufacturer: '',
+				generic_name: 'Paracetamol',
+				composition: '',
+				storage_condition: '',
+				default_sale_rupees: undefined,
+				drug_schedule: U(8),
+				product_category: '',
+				reorder_level: 0,
+				expiry_alert_threshold_days: 60
+			})
+		).toEqual({
+			name: 'Paracip 650',
+			gst_rate_id: U(300),
+			manufacturer: '',
+			generic_name: 'Paracetamol',
+			composition: '',
+			storage_condition: '',
+			drug_schedule: U(8),
+			product_category: '',
+			reorder_level: 0,
+			expiry_alert_threshold_days: 60
+		});
 	});
 
-	it('is stable on equal expires_at via id', () => {
-		const out = fefoSort([
-			batch({ id: 'b-2', expires_at: '2026-06-01' }),
-			batch({ id: 'b-1', expires_at: '2026-06-01' })
-		]);
-		expect(out.map((b) => b.id)).toEqual(['b-1', 'b-2']);
-	});
-});
-
-describe('computePriceWithGst', () => {
-	it('adds GST to the base rate', () => {
-		expect(computePriceWithGst(100, 12)).toBe(112);
-		expect(computePriceWithGst(50, 18)).toBe(59);
-	});
-	it('handles 0% GST', () => {
-		expect(computePriceWithGst(100, 0)).toBe(100);
-	});
-	it('rounds to 2 decimal places', () => {
-		expect(computePriceWithGst(33.33, 5)).toBe(35);
-	});
-	it('returns baseRate when inputs are negative', () => {
-		expect(computePriceWithGst(-1, 12)).toBe(-1);
-		expect(computePriceWithGst(100, -1)).toBe(100);
-	});
-});
-
-describe('formatPrice', () => {
-	it('formats INR by default', () => {
-		const out = formatPrice(1234.5);
-		expect(out).toMatch(/1,234/);
-	});
-});
-
-describe('previewNewBalance', () => {
-	it('adds positive delta', () => {
-		expect(previewNewBalance(10, 5)).toBe(15);
-	});
-	it('clamps at 0 on under-flow', () => {
-		expect(previewNewBalance(5, -10)).toBe(0);
-	});
-});
-
-describe('willGoNegative', () => {
-	it('true when delta drives below 0', () => {
-		expect(willGoNegative(5, -10)).toBe(true);
-	});
-	it('false when delta keeps at or above 0', () => {
-		expect(willGoNegative(10, -10)).toBe(false);
-	});
-});
-
-describe('formatDelta', () => {
-	it('prefixes positive with +', () => {
-		expect(formatDelta(5)).toBe('+5');
-	});
-	it('prefixes negative with figure-dash', () => {
-		expect(formatDelta(-3)).toBe('−3');
-	});
-	it('zero', () => {
-		expect(formatDelta(0)).toBe('0');
-	});
-});
-
-describe('movementReasonLabel', () => {
-	it('inward → Inward', () => {
-		expect(movementReasonLabel('inward')).toBe('Inward');
-	});
-	it('opening_balance → Opening balance', () => {
-		expect(movementReasonLabel('opening_balance')).toBe('Opening balance');
-	});
-});
-
-describe('movementReasonAccent', () => {
-	it('inward → success', () => {
-		expect(movementReasonAccent('inward')).toBe('success');
-	});
-	it('damage → danger', () => {
-		expect(movementReasonAccent('damage')).toBe('danger');
-	});
-	it('correction → neutral', () => {
-		expect(movementReasonAccent('correction')).toBe('neutral');
+	it('a batch: the printed month and the manufacture day become Go fields, rupees become paise', () => {
+		expect(
+			addBatchBody({
+				batch_number: 'PCM-2211',
+				manufacture_date: '2026-03-01',
+				expiry_month: '09/2027',
+				manufacturer_name: 'Zenith Remedies',
+				manufacturing_licence_number: 'HP/MNB/2019/0457',
+				mrp_rupees: 52,
+				purchase_rupees: 31.25,
+				initial_quantity: 1240
+			})
+		).toEqual({
+			batch_number: 'PCM-2211',
+			// the start of that day in India, through the one business-clock rule (`businessInstant`)
+			manufacture_date: '2026-02-28T18:30:00.000Z',
+			expiry_month: '2027-09',
+			manufacturer_name: 'Zenith Remedies',
+			manufacturing_licence_number: 'HP/MNB/2019/0457',
+			mrp_paise: 5200,
+			purchase_price_paise: 3125,
+			initial_quantity: 1240
+		});
 	});
 });

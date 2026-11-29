@@ -87,7 +87,7 @@ describe('probe paths are a plain 404 before the session or the app is touched',
 	});
 
 	it.each([
-		['/dashboard', '/(app)/dashboard'],
+		['/home', '/(app)/home'],
 		['/settings/users/0b8c5a62-6a4b-4f43-9f3e-6d2f4f1d2a10', '/(app)/settings/users/[id]'],
 		['/no-such-app', CATCH_ALL_ROUTE],
 		['/', '/']

@@ -1,0 +1,105 @@
+<script lang="ts">
+	/**
+	 * Change the stock of one batch: stock in or out, correct the count up or down, hold some back, release it, write it off, or return it to the
+	 * maker. Every change is a line in the batch's ledger, with its reason, and cannot be edited afterwards. The kinds
+	 * offered follow what the batch holds; Go still decides (409 when the batch changed under the screen).
+	 */
+	import {
+		FormDialog,
+		NumberInput,
+		Select,
+		TextareaField,
+		TextField
+	} from '#lib/components/form/index.ts';
+	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { logMovementMutation } from '../queries';
+	import { logMovementFormSchema, type Batch } from '../schemas';
+	import { logMovementBody, movementOptions } from '../view-models';
+
+	type Props = { open: boolean; onOpenChange: (open: boolean) => void; batch: Batch };
+	let { open = $bindable(false), onOpenChange, batch }: Props = $props();
+
+	const log = logMovementMutation();
+	useResetOnChange(() => open, log);
+	const options = $derived(movementOptions(batch));
+	const DIRECTION_OPTIONS = [
+		{ value: 'up', label: 'Up: more than the system shows' },
+		{ value: 'down', label: 'Down: fewer than the system shows' }
+	];
+</script>
+
+<FormDialog
+	bind:open
+	{onOpenChange}
+	title="Change the stock of batch {batch.batch_number}"
+	description="Each change is kept in the batch's ledger with its reason. It cannot be edited afterwards."
+	submitLabel="Save change"
+	schema={logMovementFormSchema}
+	initial={() => ({
+		type: options[0]?.value ?? 'inbound',
+		direction: undefined,
+		quantity: 0,
+		reason: '',
+		source_reference: ''
+	})}
+	onSubmit={async (values) => {
+		await log.mutateAsync({
+			productId: batch.product_id,
+			batchId: batch.id,
+			body: logMovementBody(values)
+		});
+	}}
+	formId="move-stock-form"
+	validateOn="blur"
+	errorLines={{ 404: 'This batch is no longer available to you.' }}
+>
+	{#snippet fields(form)}
+		{@const chosen = options.find((o) => o.value === form.values.type)}
+		<Select
+			label="What happened"
+			name="type"
+			bind:value={form.values.type as string}
+			{options}
+			error={form.errors.type}
+			required
+		/>
+		{#if form.values.type === 'adjustment'}
+			<Select
+				label="Count moves"
+				name="direction"
+				bind:value={form.values.direction as string}
+				options={DIRECTION_OPTIONS}
+				error={form.errors.direction}
+				required
+			/>
+		{/if}
+		<NumberInput
+			label="Packs"
+			name="quantity"
+			min={1}
+			max={chosen?.max}
+			hint={chosen?.max === undefined ? undefined : `Up to ${chosen.max} on this batch.`}
+			bind:value={() => form.values.quantity || null, (v) => (form.values.quantity = v ?? 0)}
+			error={form.errors.quantity}
+			required
+		/>
+		<TextareaField
+			label="Why"
+			name="reason"
+			singleLine
+			rows={2}
+			maxlength={500}
+			bind:value={form.values.reason}
+			error={form.errors.reason}
+			required
+		/>
+		<TextField
+			label="Reference"
+			name="source_reference"
+			bind:value={form.values.source_reference}
+			error={form.errors.source_reference}
+			maxlength={200}
+			hint="A GRN or challan number. Optional."
+		/>
+	{/snippet}
+</FormDialog>

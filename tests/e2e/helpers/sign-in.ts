@@ -3,7 +3,7 @@
  *
  * Pushes fixtures to the Go mock for the auth flow + baseline (app)
  * loads, then drives the signin form. After this returns the user is
- * on /dashboard with cookies set and capabilities baked into the page.
+ * on /home with cookies set and capabilities baked into the page.
  *
  * Usage pattern in specs:
  *
@@ -34,6 +34,11 @@ import {
 import { registerMocks } from './mock';
 import { preferencesMocks } from './preferences-mock';
 import { effectivePermissions, tierOfRank } from '../../support/go-personas';
+import { homeKindFor, homeSummaryFor, REP_REMINDERS } from '../../support/home-fixtures';
+import { fakePlatformStats } from '../../support/fake/playwright';
+
+/** The name of Home's `<h1>`: the greeting ("Hello, Asha" before the clock is read, "Good morning, Asha" after). */
+export const HOME_GREETING = /^(Hello|Good (morning|afternoon|evening)), /;
 
 export interface SignInOpts {
 	tier: Tier;
@@ -71,16 +76,6 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 		opts.effective_permissions ?? effectivePermissions({ permissions, isPlatform, isSuperUser });
 	const rank = opts.tier === 'tenant-admin' ? 5 : 99;
 
-	const claimOverrides = {
-		is_platform: isPlatform,
-		is_super_user: isSuperUser,
-		tenant_id: tenantId,
-		tenant_slug: tenantSlug,
-		membership_id: membershipId,
-		sub: personId,
-		permission: permissions
-	};
-
 	const capabilities = fakeCapabilitiesResponse({
 		permissions,
 		effective_permissions: effective,
@@ -100,19 +95,59 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 		membership_id: membershipId,
 		person_id: personId,
 		tenant_id: tenantId,
-		email
+		email,
+		// the signed-in person: the name the capabilities carry
+		first_name: 'Test',
+		last_name: 'User'
 	});
 	const tenant = fakeTenantDto({ id: tenantId, slug: tenantSlug });
-	const session = fakeSessionDto({ tenant_id: tenantId });
+	const session = fakeSessionDto({
+		tenant_id: tenantId,
+		device_label: 'Test Browser',
+		is_current: true
+	});
+	const homeKind = homeKindFor(capabilities);
 
 	await registerMocks([
 		{
 			method: 'POST',
 			path: '/api/v1/auth/login',
 			status: 200,
-			body: fakeLoginResponse(claimOverrides)
+			body: fakeLoginResponse({
+				is_platform: isPlatform,
+				is_super_user: isSuperUser,
+				tenant_id: tenantId,
+				tenant_slug: tenantSlug,
+				membership_id: membershipId,
+				sub: personId,
+				permission: permissions
+			})
 		},
 		{ method: 'GET', path: '/api/v1/auth/me/capabilities', status: 200, body: capabilities },
+		// Home asks for the summary of the Home this caller gets (the mock matches the path, not the `kind`
+		// query, so the right kind is registered here); LeadKart staff read the platform stats instead.
+		...(homeKind === 'platform'
+			? []
+			: [
+					{
+						method: 'GET' as const,
+						path: '/api/v1/home/summary',
+						status: 200,
+						body: homeSummaryFor(capabilities, homeKind)
+					}
+				]),
+		// the rep Home's "My reminders" reads the caller's own reminders from the leads gateway (not the summary)
+		...(homeKind === 'rep'
+			? [
+					{
+						method: 'GET' as const,
+						path: '/api/v1/crm/reminders',
+						query: { responsible: 'me' },
+						status: 200,
+						body: REP_REMINDERS
+					}
+				]
+			: []),
 		// the signed-in shell reads (and, on a panel change, saves) the person's look
 		...(await preferencesMocks(page)),
 		{ method: 'GET', path: `/api/v1/users/${membershipId}`, status: 200, body: user },
@@ -134,20 +169,14 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 					}
 				]
 			: []),
-		// The operator dashboard (/dashboard for a platform caller) asks for these on first paint.
+		// The operator dashboard (/home for a platform caller) asks for these on first paint.
 		...(isPlatform
 			? [
 					{
 						method: 'GET' as const,
 						path: '/api/v1/platform/stats',
 						status: 200,
-						body: {
-							tenants_total: 2,
-							tenants_active: 1,
-							tenants_suspended: 1,
-							persons_total: 3,
-							memberships_active: 3
-						}
+						body: fakePlatformStats()
 					}
 				]
 			: [])
@@ -157,5 +186,11 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 	await page.getByRole('textbox', { name: /email/i }).fill(email);
 	await page.getByRole('textbox', { name: /password/i }).fill('Test1234!');
 	await page.getByRole('button', { name: /sign in/i }).click();
-	await page.waitForURL(/\/dashboard$/);
+	await page.waitForURL(/\/home$/);
+	// The landing has rendered and hydrated: Home's heading is there (every Home has one). WebKit can read /home in
+	// the URL while the landing still loads, and a spec's own navigation right after the sign-in would be cut by it.
+	// (The sign-in lands by a client-side navigation, so the hydration marker alone is already set by the sign-in
+	// page; a wait for an idle network would fire the app's idle-time imports a spec's next `goto` then aborts.)
+	await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
+	await page.getByRole('heading', { level: 1, name: HOME_GREETING }).waitFor();
 }

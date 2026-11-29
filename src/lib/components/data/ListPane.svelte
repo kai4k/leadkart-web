@@ -1,0 +1,50 @@
+<script lang="ts" generics="T">
+	/**
+	 * ListPane: the list pane of an app's AppFrame. A header that stays put (the app's pebble, the heading, the app's
+	 * one create action), the filters under it, then the keyset-paged rows, scrolling in a region of their own with the states every list has: loading,
+	 * failed (typed message, retry), empty, and the load-more footer (`PagedList`). The caller renders a row (a
+	 * `ListRow`); the pane never knows what a row is. Every app built on `AppFrame` has its list here.
+	 */
+	import type { Snippet } from 'svelte';
+	import type { InfiniteList } from '#lib/hooks/index.ts';
+	import AppPebble from '#lib/components/ui/AppPebble.svelte';
+	import type { AppKey } from '#lib/config/nav.ts';
+	import { APP_ICONS } from '#lib/config/nav-icons.ts';
+	import PagedList from './PagedList.svelte';
+
+	type Props = {
+		list: InfiniteList<T>;
+		row: Snippet<[T]>;
+		rowKey: (item: T) => string;
+		app: AppKey;
+		/** the pane's heading ("Leads") */
+		title: string;
+		/** what the rows are, plural, for the error line ("leads") */
+		noun: string;
+		/** shown when the list is empty (a filter that matches nothing, or nothing yet) */
+		empty: { title: string; description: string };
+		/** the app's one create action, when the caller may create */
+		action?: Snippet;
+		/** search and filters */
+		toolbar?: Snippet;
+		testId: string;
+	};
+	let { list, row, rowKey, app, title, noun, empty, action, toolbar, testId }: Props = $props();
+</script>
+
+<!-- The header stays above the rows and the rows scroll in a region of their own: a sticky header inside the scroller
+	 covered the row that scrolled under it (a focused or clicked row landed beneath it; WCAG 2.4.11). -->
+<section aria-label={title} class="flex h-full min-h-0 flex-col" data-testid={testId}>
+	<header class="bg-card border-border flex shrink-0 flex-col gap-2 border-b p-3">
+		<div class="flex items-center gap-2">
+			<AppPebble {app} icon={APP_ICONS[app]} size="xs" />
+			<h2 class="h6 min-w-0 flex-1 truncate">{title}</h2>
+			{#if action}{@render action()}{/if}
+		</div>
+		{#if toolbar}{@render toolbar()}{/if}
+	</header>
+
+	<div data-part="rows" class="min-h-0 flex-1 overflow-y-auto">
+		<PagedList {list} {noun} {empty} {row} {rowKey} inset skeletons={4} />
+	</div>
+</section>

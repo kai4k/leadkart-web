@@ -12,6 +12,7 @@ vi.mock('#lib/server/capabilities.ts', () => capabilities);
 import { failFromGo } from '#lib/server/form-action.ts';
 import { readGoFailure } from '#lib/server/go.ts';
 import { scopeFingerprint } from '#lib/server/scope.ts';
+import { caps } from '../../support/go-personas.ts';
 import { actions as profileActions } from '../../../src/routes/(app)/settings/account/profile/+page.server.ts';
 import { actions as newRoleActions } from '../../../src/routes/(app)/settings/roles/new/+page.server.ts';
 
@@ -162,12 +163,9 @@ describe('actions that used to print Go detail raw', () => {
 	});
 
 	it('new role: a 409 role_name_taken says so (its table key), never the raw detail', async () => {
-		capabilities.loadCapabilities.mockResolvedValue({
-			is_platform: false,
-			is_super_user: true,
-			permissions: [],
-			effective_permissions: ['identity.roles.create']
-		});
+		capabilities.loadCapabilities.mockResolvedValue(
+			caps(['identity.roles.create'], { is_super_user: true, permissions: [] })
+		);
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(() => goError(409, { error: 'role_name_taken', detail: RAW }))
@@ -189,12 +187,9 @@ describe('actions that used to print Go detail raw', () => {
 	});
 
 	it('new role: a 403 insufficient_rank says what to fix (its own table key), not the generic forbidden', async () => {
-		capabilities.loadCapabilities.mockResolvedValue({
-			is_platform: false,
-			is_super_user: true,
-			permissions: [],
-			effective_permissions: ['identity.roles.create']
-		});
+		capabilities.loadCapabilities.mockResolvedValue(
+			caps(['identity.roles.create'], { is_super_user: true, permissions: [] })
+		);
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(() => goError(403, { error: 'insufficient_rank', detail: RAW }))
@@ -231,12 +226,9 @@ describe('form actions keep the form on an outage and share one 429 line', () =>
 			cookies
 		} as never) as Promise<Out>;
 	const newRole = () => {
-		capabilities.loadCapabilities.mockResolvedValue({
-			is_platform: false,
-			is_super_user: true,
-			permissions: [],
-			effective_permissions: ['identity.roles.create']
-		});
+		capabilities.loadCapabilities.mockResolvedValue(
+			caps(['identity.roles.create'], { is_super_user: true, permissions: [] })
+		);
 		return (newRoleActions.default as (e: never) => Promise<unknown>)({
 			request: new Request('http://x/', {
 				method: 'POST',

@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { Dialog as SheetPrimitive } from 'bits-ui';
+	import { modalLayer } from '../modal-layer.svelte.ts';
 
 	let { ...restProps }: SheetPrimitive.PortalProps = $props();
+	// Local edit (ui/CUSTOMIZATIONS.md): a fresh place at the end of <body> on every opening (open order on top)
+	const layer = modalLayer();
 </script>
 
-<SheetPrimitive.Portal {...restProps} />
+{#key layer?.generation ?? 0}<SheetPrimitive.Portal {...restProps} />{/key}

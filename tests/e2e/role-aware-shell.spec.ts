@@ -1,15 +1,17 @@
 import { expect, test } from './helpers/test';
-import { signInAsTier } from './helpers/sign-in';
+import { HOME_GREETING, signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMock, registerMocks } from './helpers/mock';
-import { TEST_TENANT_ID } from './helpers/fake-jwt';
+import { fakeLoginResponse, TEST_TENANT_ID } from './helpers/fake-jwt';
+import { DOCK_APP_KEYS } from './helpers/dock-apps';
+import { fakePlatformStats } from '../support/fake/playwright';
 
 /**
  * Tier-aware shell smoke tests + auth negative paths.
  *
  *   Positive:
- *     Platform tier  → Dashboard; the dock has every app (Companies, People ...), Account in the user menu
- *     Tenant admin   → Dashboard; Team and Settings in the dock, no Companies
- *     Tenant user    → Dashboard; Home and Settings only
+ *     Platform tier  → Home (company counts); the dock has every app (Companies, People ...), Account in the user menu
+ *     Tenant admin   → Home (the owner's campus); Team and Settings in the dock, no Companies
+ *     Tenant user    → Home (nothing to show yet); Home and Settings only
  *   Negative:
  *     Invalid credentials surface a form error, no navigation
  *     Capabilities 500 redirects back to /signin (auth guard bails safe)
@@ -22,25 +24,19 @@ test.describe('Role-aware shell — happy paths', () => {
 		await resetMock();
 	});
 
-	test('Platform SuperAdmin sees Operator Dashboard + platform nav', async ({ page }) => {
+	test('Platform SuperAdmin sees the company counts + platform nav', async ({ page }) => {
 		await registerMock({
 			method: 'GET',
 			path: '/api/v1/platform/stats',
 			status: 200,
-			body: {
-				tenants_total: 12,
-				tenants_active: 10,
-				tenants_suspended: 2,
-				persons_total: 150,
-				memberships_active: 120
-			}
+			body: fakePlatformStats()
 		});
 
 		await signInAsTier(page, { tier: 'platform-super' });
 
-		await expect(page.getByRole('heading', { level: 1, name: 'Operator Dashboard' })).toBeVisible();
-		await expect(page.getByText('SuperAdmin', { exact: false })).toBeVisible();
-		await expect(page.getByText('Tenants total')).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: HOME_GREETING })).toBeVisible();
+		await expect(page.getByText('Companies', { exact: true }).first()).toBeVisible();
+		await expect(page.getByText('Active members')).toBeVisible();
 
 		// the dock (the apps the viewer may open): Go gives a platform super user every catalogue name, so
 		// every app is there, Settings last
@@ -48,17 +44,18 @@ test.describe('Role-aware shell — happy paths', () => {
 		await expect(dock.getByRole('link', { name: 'Companies' })).toBeVisible();
 		await expect(dock.getByRole('link', { name: 'People' })).toBeVisible();
 		await expect(dock.getByRole('link', { name: 'Settings' })).toBeVisible();
-		await expect(dock.getByRole('link')).toHaveCount(8);
+		await expect(dock.getByRole('link')).toHaveCount(DOCK_APP_KEYS.length);
 		expect(await dock.getByRole('link').last().getAttribute('data-app')).toBe('settings');
 		// Account is in the user menu now
 		await page.getByRole('button', { name: 'User menu' }).click();
 		await expect(page.getByRole('menuitem', { name: 'Account & Security' })).toBeVisible();
 	});
 
-	test('Tenant Admin sees Tenant Dashboard + admin nav', async ({ page }) => {
+	test("Tenant Admin sees the owner's Home + admin nav", async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
 
-		await expect(page.getByRole('heading', { level: 1, name: 'Tenant Dashboard' })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: HOME_GREETING })).toBeVisible();
+		await expect(page.locator('[data-widget="campus"]')).toBeVisible();
 
 		const dock = page.getByRole('navigation', { name: 'Apps' });
 		await expect(dock.getByRole('link', { name: 'Settings' })).toBeVisible();
@@ -67,10 +64,12 @@ test.describe('Role-aware shell — happy paths', () => {
 		await expect(dock.getByRole('link', { name: 'People' })).toHaveCount(0);
 	});
 
-	test('Tenant User sees My Dashboard + minimal nav', async ({ page }) => {
+	test('Tenant User with no work sees an empty Home + minimal nav', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-user' });
 
-		await expect(page.getByRole('heading', { level: 1, name: 'My Dashboard' })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: HOME_GREETING })).toBeVisible();
+		await expect(page.getByText('Nothing to show yet')).toBeVisible();
+		await expect(page.locator('[data-widget]')).toHaveCount(0);
 
 		// a new member: Home and Settings, two pebbles, nothing else
 		const dock = page.getByRole('navigation', { name: 'Apps' });
@@ -93,7 +92,7 @@ test.describe('Role-aware shell — happy paths', () => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
 		expect(page.url()).not.toContain(TEST_TENANT_ID);
 		expect(page.url()).not.toContain('acme');
-		expect(new URL(page.url()).pathname).toBe('/dashboard');
+		expect(new URL(page.url()).pathname).toBe('/home');
 	});
 });
 
@@ -122,10 +121,10 @@ test.describe('Auth negative paths', () => {
 		await expect(page.getByRole('alert')).toBeVisible();
 	});
 
-	test('unauthenticated visit to (app)/dashboard redirects to /signin?next=', async ({ page }) => {
-		await page.goto('/dashboard');
-		await page.waitForURL(/\/signin\?next=%2Fdashboard/);
-		await expect(page).toHaveURL(/\/signin\?next=%2Fdashboard/);
+	test('unauthenticated visit to (app)/home redirects to /signin?next=', async ({ page }) => {
+		await page.goto('/home');
+		await page.waitForURL(/\/signin\?next=%2Fhome/);
+		await expect(page).toHaveURL(/\/signin\?next=%2Fhome/);
 	});
 
 	test('capabilities 500 from Go: signed-in user redirected to /signin', async ({ page }) => {
@@ -136,13 +135,7 @@ test.describe('Auth negative paths', () => {
 				method: 'POST',
 				path: '/api/v1/auth/login',
 				status: 200,
-				body: {
-					access_token: 'eyJhbGciOiJIUzI1NiJ9.fake.sig',
-					refresh_token: 'eyJhbGciOiJIUzI1NiJ9.fake.sig',
-					access_token_expires_at: new Date(Date.now() + 3_600_000).toISOString(),
-					token_type: 'Bearer',
-					must_change_password: false
-				}
+				body: fakeLoginResponse()
 			},
 			{
 				method: 'GET',

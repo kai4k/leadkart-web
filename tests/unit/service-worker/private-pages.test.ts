@@ -124,7 +124,7 @@ describe('signed-in pages are never stored', () => {
 
 	it('same for the root page and for a tenant-context page', async () => {
 		network = () => Promise.resolve(html());
-		for (const path of ['/', '/operator/scope/profile', '/dashboard']) {
+		for (const path of ['/', '/operator/scope/profile', '/home']) {
 			await dispatchFetch(`https://app.test${path}`, { mode: 'navigate' });
 		}
 		await Promise.resolve();

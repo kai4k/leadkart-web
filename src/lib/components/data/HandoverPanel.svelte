@@ -1,5 +1,6 @@
 <script lang="ts" generics="T extends { id: string }">
 	import type { Snippet } from 'svelte';
+	import { _ } from 'svelte-i18n';
 	import { Badge, Button, Card, EmptyState } from '#lib/components/ui/index.ts';
 	import { Inbox, Icon, Users } from '#lib/icons/index.ts';
 	import { createBulkSelection, createDialogState, type InfiniteList } from '#lib/hooks/index.ts';
@@ -54,7 +55,7 @@
 	{#if waiting}
 		<Card.Root>
 			<Card.Header>
-				<Card.Title>Waiting on a new owner</Card.Title>
+				<Card.Title>{$_('common.transfer.waiting')}</Card.Title>
 				<Card.Description>{waiting.headline}</Card.Description>
 			</Card.Header>
 			<Card.Content>
@@ -70,9 +71,15 @@
 	{#if mayAssign}
 		<div class="cluster">
 			<Button disabled={selection.count === 0} onclick={() => reassign([...selection.selected])}>
-				<Icon icon={Users} size="sm" /> Reassign selected ({selection.count})
+				<Icon icon={Users} size="sm" />
+				{$_('common.transfer.reassignSelected', {
+					values: { nouns: noun, count: selection.count }
+				})}
 			</Button>
-			<Button variant="secondary" onclick={() => reassign([])}>Reassign all</Button>
+			<!-- named by the work it moves: the leads and the tasks panels sit on one tab -->
+			<Button variant="secondary" onclick={() => reassign([])}
+				>{$_('common.transfer.reassignAll', { values: { nouns: noun } })}</Button
+			>
 		</div>
 	{/if}
 

@@ -31,7 +31,8 @@ vi.mock('#lib/features/search/queries.ts', () => ({
 vi.mock('#lib/features/operator/index.ts', async () => ({
 	EnterScopeDialog: (await import('../stubs/EnterScopeDialogStub.svelte')).default,
 	createEnterScope: (await import('#lib/features/operator/scope/enter-scope.svelte.ts'))
-		.createEnterScope
+		.createEnterScope,
+	PERSON_PANE: 'person'
 }));
 vi.mock('#lib/features/operator/scope/queries.ts', () => import('../stubs/scope-queries-stub.ts'));
 vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://x/') } }));

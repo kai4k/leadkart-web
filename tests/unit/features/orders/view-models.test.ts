@@ -1,434 +1,336 @@
 import { describe, expect, it } from 'vitest';
 import {
-	canApprove,
-	canCancel,
-	canComplete,
-	canConfirm,
-	canDelete,
-	canDispatch,
-	canEditNotes,
-	canGenerateInvoice,
-	canMarkDelivered,
-	canMarkPacked,
-	canRecordFullPayment,
-	canRecordTokenPayment,
-	canRevise,
-	canTransitionTo,
-	checkPriceBand,
-	computeLineTotal,
-	computeOrderTotals,
-	formatMoney,
-	lifecycleStepsFor,
-	lineItemsLabel,
-	nextStatesFor,
-	outstandingBalance,
-	statusBadge,
-	totalPaid
-} from '#lib/features/orders/view-models.ts';
-import {
-	orderStatusSchema,
+	CUSTOMER_SEARCH_MIN,
 	type OrderDto,
-	type OrderItemDto,
-	type OrderStatus,
-	type PaymentDto
+	type Payment,
+	type QuotationDto
 } from '#lib/features/orders/schemas.ts';
+import {
+	balanceDue,
+	lineFormToItem,
+	lineTotals,
+	nextOrderAction,
+	orderActions,
+	orderListParams,
+	orderRow,
+	orderStateLabel,
+	quotationListParams,
+	orderStones,
+	packBody,
+	paidTotal,
+	PAYMENT_METHOD_OPTIONS,
+	paymentKindLabel,
+	paymentMethodLabel,
+	productOptions,
+	quotationRow,
+	recordTitle
+} from '#lib/features/orders/view-models.ts';
+import { rupeesToPaise } from '#lib/utils/money.ts';
+import {
+	fakeOrder,
+	fakeOrderLine,
+	fakePayment,
+	fakeProduct,
+	fakeQuotation
+} from '../../../support/fake/vitest.ts';
+import { ORDER_FILTER_FIELDS } from '#lib/features/orders/filter-fields.ts';
 
-const ALL_STATUSES = orderStatusSchema.options as readonly OrderStatus[];
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-function emptyOrder(over: Partial<OrderDto> = {}): OrderDto {
-	return {
-		id: 'o',
-		tenant_id: 't',
-		order_number: 'ORD-1',
-		status: 'quotation_draft',
-		customer_lead_id: 'l',
-		customer_name: 'Acme',
-		current_items: [],
-		current_subtotal: 0,
-		current_gst_total: 0,
-		current_total: 0,
-		currency: 'INR',
-		revisions: [],
-		payments: [],
-		credit_note_ids: [],
-		created_at: '2026-05-23T00:00:00Z',
-		updated_at: '2026-05-23T00:00:00Z',
+// 10 packs at ₹125 and 12% GST: ₹1,400 in all (the order's money is generated from its lines)
+const line = (over = {}) =>
+	fakeOrderLine({
+		product_id: U(50),
+		quantity: 10,
+		unit_sale_paise: 12_500,
+		gst_rate_bps: 1200,
 		...over
-	};
+	});
+
+function order(over: Partial<OrderDto> = {}): OrderDto {
+	return fakeOrder({
+		id: U(1),
+		number_display: 'SO-0412',
+		customer_name: 'Gupta Pharma, Indore',
+		state: 'quotation_approved',
+		items: [line()],
+		...over
+	} as never);
 }
 
-describe('nextStatesFor — full state-machine matrix', () => {
-	it('quotation_draft → revised or approved', () => {
-		expect(nextStatesFor('quotation_draft').sort()).toEqual([
-			'quotation_approved',
-			'quotation_revised'
+describe('order state label from the wire string (Home)', () => {
+	it('names a known state, and shows an unknown one as Go sent it', () => {
+		expect(orderStateLabel('quotation_approved')).toBe('Quote approved');
+		expect(orderStateLabel('complete')).toBe('Complete');
+		expect(orderStateLabel('on_hold')).toBe('on_hold');
+		expect(orderStateLabel('constructor')).toBe('constructor');
+	});
+});
+
+describe('money', () => {
+	it('turns typed rupees into whole paise without float drift', () => {
+		expect(rupeesToPaise(125.5)).toBe(12_550);
+		expect(rupeesToPaise(0.29)).toBe(29);
+		expect(rupeesToPaise(19.99)).toBe(1_999);
+	});
+
+	it("totals a quote as Go's computeTotals does: GST per line on the taxable value, the paisa floored", () => {
+		const t = lineTotals([
+			line(),
+			// 3 x 99.99 at 5% is 1499.85 paise of tax: Go's integer division keeps 1499, the order it makes says so
+			line({ quantity: 3, unit_sale_paise: 9_999, gst_rate_bps: 500 })
+		]);
+		expect(t.subtotal_paise).toBe(125_000 + 29_997);
+		expect(t.tax_paise).toBe(15_000 + 1_499);
+		expect(t.grand_total_paise).toBe(t.subtotal_paise + t.tax_paise);
+	});
+
+	it('sends a typed line in paise and keeps the product it names', () => {
+		expect(
+			lineFormToItem({
+				product_id: U(50),
+				sku: 'AMX-500',
+				quantity: 2,
+				unit_sale_rupees: 125,
+				unit_mrp_rupees: 150,
+				gst_rate_bps: 1200
+			})
+		).toMatchObject({
+			product_id: U(50),
+			quantity: 2,
+			unit_sale_paise: 12_500,
+			unit_mrp_paise: 15_000
+		});
+	});
+});
+
+describe('the order journey', () => {
+	it('marks what is behind an order done, what it is at current, and the rest pending', () => {
+		const s = orderStones('confirmed');
+		expect(s.map((x) => x.state)).toEqual([
+			'complete',
+			'complete',
+			'current',
+			'pending',
+			'pending',
+			'pending',
+			'pending',
+			'pending'
 		]);
 	});
 
-	it('quotation_revised → revised again or approved', () => {
-		expect(nextStatesFor('quotation_revised').sort()).toEqual([
-			'quotation_approved',
-			'quotation_revised'
-		]);
-	});
-
-	it('quotation_approved → token_payment_received only', () => {
-		expect(nextStatesFor('quotation_approved')).toEqual(['token_payment_received']);
-	});
-
-	it('token_payment_received → confirmed only', () => {
-		expect(nextStatesFor('token_payment_received')).toEqual(['confirmed']);
-	});
-
-	it('confirmed → packed or cancelled', () => {
-		expect(nextStatesFor('confirmed').sort()).toEqual(['cancelled', 'packed']);
-	});
-
-	it('packed → invoice_generated or cancelled', () => {
-		expect(nextStatesFor('packed').sort()).toEqual(['cancelled', 'invoice_generated']);
-	});
-
-	it('invoice_generated → dispatched or cancelled', () => {
-		expect(nextStatesFor('invoice_generated').sort()).toEqual(['cancelled', 'dispatched']);
-	});
-
-	it('dispatched → delivered or cancelled', () => {
-		expect(nextStatesFor('dispatched').sort()).toEqual(['cancelled', 'delivered']);
-	});
-
-	it('delivered → complete or cancelled', () => {
-		expect(nextStatesFor('delivered').sort()).toEqual(['cancelled', 'complete']);
-	});
-
-	it('complete + cancelled are terminal', () => {
-		expect(nextStatesFor('complete')).toEqual([]);
-		expect(nextStatesFor('cancelled')).toEqual([]);
-	});
-
-	it('every status has a defined transitions array', () => {
-		for (const s of ALL_STATUSES) {
-			expect(nextStatesFor(s)).toBeInstanceOf(Array);
-		}
-	});
-
-	it('canTransitionTo gates explicit transitions correctly', () => {
-		expect(canTransitionTo('quotation_draft', 'quotation_approved')).toBe(true);
-		expect(canTransitionTo('quotation_draft', 'confirmed')).toBe(false);
-		expect(canTransitionTo('delivered', 'cancelled')).toBe(true);
-		expect(canTransitionTo('complete', 'cancelled')).toBe(false);
+	it('shows a cancelled order with a Cancelled stone in error after the journey', () => {
+		expect(orderStones('cancelled').at(-1)).toMatchObject({ key: 'cancelled', state: 'error' });
 	});
 });
 
-describe('per-action capability predicates', () => {
-	it('canRevise — only draft and revised', () => {
-		const allowed = new Set(['quotation_draft', 'quotation_revised']);
-		for (const s of ALL_STATUSES) expect(canRevise(s)).toBe(allowed.has(s));
+describe('what an order can do next (ADR 0074 writes, Go decides the rest)', () => {
+	it('offers exactly one primary action per state, the one Go will accept', () => {
+		expect(nextOrderAction('quotation_approved')?.key).toBe('token');
+		expect(nextOrderAction('token_paid')?.key).toBe('confirm');
+		expect(nextOrderAction('confirmed')?.key).toBe('pack');
+		expect(nextOrderAction('packed')?.key).toBe('invoice');
+		expect(nextOrderAction('delivered')?.key).toBe('complete');
 	});
 
-	it('canApprove — only draft and revised', () => {
-		const allowed = new Set(['quotation_draft', 'quotation_revised']);
-		for (const s of ALL_STATUSES) expect(canApprove(s)).toBe(allowed.has(s));
+	it('leaves dispatch to the Dispatch app: an invoiced or dispatched order has no action here', () => {
+		expect(nextOrderAction('invoiced')).toBeNull();
+		expect(nextOrderAction('dispatched')).toBeNull();
 	});
 
-	it('canRecordTokenPayment — only approved', () => {
-		for (const s of ALL_STATUSES) expect(canRecordTokenPayment(s)).toBe(s === 'quotation_approved');
+	it('lets any order that is not finished be cancelled, and a finished one nothing', () => {
+		expect(orderActions('confirmed').cancel).toBe(true);
+		expect(orderActions('complete').cancel).toBe(false);
+		expect(orderActions('cancelled').cancel).toBe(false);
 	});
 
-	it('canConfirm — only after token', () => {
-		for (const s of ALL_STATUSES) expect(canConfirm(s)).toBe(s === 'token_payment_received');
-	});
-
-	it('canMarkPacked — only confirmed', () => {
-		for (const s of ALL_STATUSES) expect(canMarkPacked(s)).toBe(s === 'confirmed');
-	});
-
-	it('canGenerateInvoice — only packed', () => {
-		for (const s of ALL_STATUSES) expect(canGenerateInvoice(s)).toBe(s === 'packed');
-	});
-
-	it('canDispatch — only after invoice', () => {
-		for (const s of ALL_STATUSES) expect(canDispatch(s)).toBe(s === 'invoice_generated');
-	});
-
-	it('canMarkDelivered — only dispatched', () => {
-		for (const s of ALL_STATUSES) expect(canMarkDelivered(s)).toBe(s === 'dispatched');
-	});
-
-	it('canCancel — confirmed through delivered, never pre-confirm or terminal', () => {
-		const allowed = new Set([
-			'confirmed',
-			'packed',
-			'invoice_generated',
-			'dispatched',
-			'delivered'
-		]);
-		for (const s of ALL_STATUSES) expect(canCancel(s)).toBe(allowed.has(s));
-	});
-
-	it('canEditNotes — everything except cancelled / complete', () => {
-		expect(canEditNotes('cancelled')).toBe(false);
-		expect(canEditNotes('complete')).toBe(false);
-		expect(canEditNotes('confirmed')).toBe(true);
-	});
-
-	it('canDelete — only quotation_draft', () => {
-		for (const s of ALL_STATUSES) expect(canDelete(s)).toBe(s === 'quotation_draft');
-	});
-
-	it('canRecordFullPayment — delivered + no prior full payment', () => {
-		const o = emptyOrder({ status: 'delivered', payments: [] });
-		expect(canRecordFullPayment(o)).toBe(true);
-		const o2 = emptyOrder({
-			status: 'delivered',
-			payments: [makePayment({ kind: 'full' })]
-		});
-		expect(canRecordFullPayment(o2)).toBe(false);
-		const o3 = emptyOrder({ status: 'dispatched' });
-		expect(canRecordFullPayment(o3)).toBe(false);
-	});
-
-	it('canComplete — delivered + at least one full payment', () => {
-		const o = emptyOrder({
-			status: 'delivered',
-			payments: [makePayment({ kind: 'full' })]
-		});
-		expect(canComplete(o)).toBe(true);
-		const o2 = emptyOrder({ status: 'delivered', payments: [makePayment({ kind: 'token' })] });
-		expect(canComplete(o2)).toBe(false);
+	it('takes the balance and mints credit notes only once there is an invoice', () => {
+		expect(orderActions('packed').creditNote).toBe(false);
+		expect(orderActions('invoiced').creditNote).toBe(true);
+		expect(orderActions('delivered').balance).toBe(true);
+		expect(orderActions('confirmed').balance).toBe(false);
 	});
 });
 
-function makePayment(over: Partial<PaymentDto> = {}): PaymentDto {
-	return {
-		id: 'p',
-		order_id: 'o',
-		kind: 'token',
-		amount: 100,
-		method: 'upi',
-		received_at: '2026-05-23T00:00:00Z',
-		received_by_membership_id: 'm',
-		...over
-	};
-}
+describe('payments', () => {
+	const pay = (kind: Payment['kind'], amount: number): Payment =>
+		fakePayment({ id: U(9), order_id: U(1), kind, method: 'upi', amount_paise: amount });
 
-describe('statusBadge', () => {
-	it('maps every status to a non-empty label + variant', () => {
-		for (const s of ALL_STATUSES) {
-			const b = statusBadge(s);
-			expect(b.label.length).toBeGreaterThan(0);
-			expect(b.variant).toBeTruthy();
-		}
-	});
-
-	it('cancelled = danger; delivered/complete = success', () => {
-		expect(statusBadge('cancelled').variant).toBe('danger');
-		expect(statusBadge('delivered').variant).toBe('success');
-		expect(statusBadge('complete').variant).toBe('success');
-	});
-});
-
-describe('lifecycleStepsFor', () => {
-	it('marks earlier steps complete, current step current, later pending', () => {
-		const o = emptyOrder({ status: 'confirmed' });
-		const steps = lifecycleStepsFor(o);
-		expect(steps.find((s) => s.id === 'quotation_draft')?.state).toBe('complete');
-		expect(steps.find((s) => s.id === 'confirmed')?.state).toBe('current');
-		expect(steps.find((s) => s.id === 'dispatched')?.state).toBe('pending');
-	});
-
-	it('marks the cancellation step error and keeps prior complete', () => {
-		const o = emptyOrder({
-			status: 'cancelled',
-			confirmed_at: '2026-05-23T00:00:00Z',
-			packed_at: '2026-05-23T00:00:01Z'
-		});
-		const steps = lifecycleStepsFor(o);
-		const packedStep = steps.find((s) => s.id === 'packed');
-		expect(packedStep?.state).toBe('error');
-		const confirmedStep = steps.find((s) => s.id === 'confirmed');
-		expect(confirmedStep?.state).toBe('complete');
-	});
-});
-
-describe('computeLineTotal', () => {
-	it('handles zero discount + zero gst', () => {
-		expect(computeLineTotal({ quantity: 2, unit_price: 10 })).toEqual({
-			net: 20,
-			gst: 0,
-			total: 20
-		});
-	});
-
-	it('applies discount BEFORE GST', () => {
-		const r = computeLineTotal({
-			quantity: 1,
-			unit_price: 100,
-			discount_percentage: 10,
-			gst_percentage: 18
-		});
-		// gross 100, discount 10, net 90, gst = 90 * 0.18 = 16.2, total 106.2
-		expect(r).toEqual({ net: 90, gst: 16.2, total: 106.2 });
-	});
-
-	it('never goes negative when discount exceeds gross', () => {
-		const r = computeLineTotal({
-			quantity: 1,
-			unit_price: 5,
-			discount_percentage: 200
-		});
-		expect(r.net).toBe(0);
-	});
-
-	it('rounds to 2 decimals', () => {
-		const r = computeLineTotal({ quantity: 3, unit_price: 0.333 });
-		expect(r.total).toBeCloseTo(1, 2);
-	});
-});
-
-describe('computeOrderTotals', () => {
-	it('sums multiple lines using catalogue gst', () => {
-		const totals = computeOrderTotals(
-			[
-				{ product_id: 'p1', batch_id: 'b1', quantity: 2, unit_price: 10 },
-				{ product_id: 'p2', batch_id: 'b2', quantity: 1, unit_price: 5, discount_percentage: 10 }
-			],
-			{
-				b1: { gst_percentage: 18 },
-				b2: { gst_percentage: 12 }
-			}
+	it('counts receipts in and refunds out', () => {
+		expect(paidTotal([pay('token', 50_000), pay('full', 90_000), pay('refund', 10_000)])).toBe(
+			130_000
 		);
-		// b1: gross 20 → net 20 → gst 3.6
-		// b2: gross 5 → discount 0.5 → net 4.5 → gst 0.54
-		expect(totals.subtotal).toBe(25);
-		expect(totals.discount_total).toBeCloseTo(0.5, 2);
-		expect(totals.gst_total).toBeCloseTo(4.14, 2);
-		expect(totals.total).toBeCloseTo(28.64, 2);
 	});
 
-	it('returns zeros for empty input', () => {
-		expect(computeOrderTotals([])).toEqual({
-			subtotal: 0,
-			discount_total: 0,
-			gst_total: 0,
-			total: 0
-		});
+	it('says what is still due, and never less than nothing', () => {
+		expect(balanceDue(order(), [pay('token', 50_000)], [])).toBe(90_000);
+		expect(balanceDue(order(), [pay('full', 200_000)], [])).toBe(0);
 	});
 
-	it('falls back to 0 gst when catalogue missing the batch', () => {
-		const totals = computeOrderTotals([
-			{ product_id: 'p1', batch_id: 'b1', quantity: 1, unit_price: 100 }
+	it('takes the credit notes off what is due, as Go counts receivables', () => {
+		expect(balanceDue(order(), [pay('token', 50_000)], [{ amount_paise: 20_000 }])).toBe(70_000);
+		expect(
+			balanceDue(
+				order(),
+				[pay('token', 50_000)],
+				[{ amount_paise: 20_000 }, { amount_paise: 80_000 }]
+			)
+		).toBe(0);
+	});
+
+	it('names a payment by its kind and its method as people say them', () => {
+		expect(paymentKindLabel('token')).toBe('Token');
+		expect(paymentKindLabel('full')).toBe('Payment');
+		expect(paymentKindLabel('refund')).toBe('Refund');
+		expect(paymentMethodLabel('card_offline')).toBe('Card (machine)');
+		expect(paymentMethodLabel('neft')).toBe('NEFT');
+		expect(PAYMENT_METHOD_OPTIONS.map((o) => o.value)).toEqual([
+			'upi',
+			'neft',
+			'rtgs',
+			'imps',
+			'cheque',
+			'cash',
+			'card_offline'
 		]);
-		expect(totals.gst_total).toBe(0);
-		expect(totals.total).toBe(100);
 	});
 });
 
-describe('formatMoney', () => {
-	it('formats INR as the default currency', () => {
-		const v = formatMoney(1234.5);
-		expect(v).toMatch(/1,234\.50|1,234\.5/);
-	});
-
-	it('falls back to a plain string when currency is invalid', () => {
-		const v = formatMoney(10, 'ZZZ');
-		expect(v).toMatch(/10/);
-	});
-});
-
-describe('checkPriceBand', () => {
-	it('accepts a price within ±10% by default', () => {
-		const r = checkPriceBand(100, 100);
-		expect(r.ok).toBe(true);
-		expect(r.min).toBe(90);
-		expect(r.max).toBe(110);
-	});
-
-	it('flags below band', () => {
-		const r = checkPriceBand(80, 100);
-		expect(r.ok).toBe(false);
-		expect(r.reason).toBe('below_band');
-	});
-
-	it('flags above band', () => {
-		const r = checkPriceBand(120, 100);
-		expect(r.ok).toBe(false);
-		expect(r.reason).toBe('above_band');
-	});
-
-	it('treats zero/negative sale_rate as no enforcement', () => {
-		expect(checkPriceBand(50, 0).ok).toBe(true);
-		expect(checkPriceBand(50, -1).ok).toBe(true);
-	});
-
-	it('respects a custom ratio', () => {
-		const r = checkPriceBand(115, 100, 0.2);
-		expect(r.ok).toBe(true);
-	});
-});
-
-describe('lineItemsLabel', () => {
-	it('singular form', () => {
-		const items: OrderItemDto[] = [
-			{
-				product_id: 'p',
-				batch_id: 'b',
-				batch_number: 'B1',
-				brand_name: 'X',
-				quantity: 1,
-				unit_price: 1,
-				gst_percentage: 0,
-				line_total: 1
-			}
-		];
-		expect(lineItemsLabel(items)).toBe('1 item');
-	});
-
-	it('plural form', () => {
-		const items: OrderItemDto[] = [
-			{
-				product_id: 'p',
-				batch_id: 'b',
-				batch_number: 'B1',
-				brand_name: 'X',
-				quantity: 1,
-				unit_price: 1,
-				gst_percentage: 0,
-				line_total: 1
-			},
-			{
-				product_id: 'p',
-				batch_id: 'b2',
-				batch_number: 'B2',
-				brand_name: 'Y',
-				quantity: 1,
-				unit_price: 1,
-				gst_percentage: 0,
-				line_total: 1
-			}
-		];
-		expect(lineItemsLabel(items)).toBe('2 items');
-	});
-
-	it('empty', () => {
-		expect(lineItemsLabel([])).toBe('No items');
-	});
-});
-
-describe('totalPaid / outstandingBalance', () => {
-	it('sums every payment', () => {
-		const o = emptyOrder({
-			current_total: 500,
-			payments: [makePayment({ amount: 100 }), makePayment({ amount: 250 })]
+describe('the packing form', () => {
+	it('sends kilograms as grams and the delivery day as an instant', () => {
+		const body = packBody({
+			carrier_name: ' VRL Logistics ',
+			box_count: 4,
+			weight_kg: 12.5,
+			expected_delivery_date: '2099-01-10'
 		});
-		expect(totalPaid(o)).toBe(350);
-		expect(outstandingBalance(o)).toBe(150);
+		expect(body).toMatchObject({
+			carrier_name: 'VRL Logistics',
+			box_count: 4,
+			weight_grams: 12_500
+		});
+		// 6 pm in India (the business clock)
+		expect(body.expected_delivery_at).toBe('2099-01-10T12:30:00.000Z');
 	});
 
-	it('clamps outstanding at 0 on overpayment', () => {
-		const o = emptyOrder({
-			current_total: 100,
-			payments: [makePayment({ amount: 200 })]
+	it('leaves the delivery date out when none was picked', () => {
+		expect(
+			packBody({ carrier_name: 'DTDC', box_count: 1, weight_kg: 1 }).expected_delivery_at
+		).toBeUndefined();
+	});
+});
+
+describe('the list query', () => {
+	it('sends the state, the customer a link narrowed it to, and the placed days Go names', () => {
+		expect(
+			orderListParams(
+				{ status: 'confirmed', placed_from: '2026-11-01', placed_to: '2026-11-25' },
+				U(4)
+			)
+		).toEqual({
+			status: 'confirmed',
+			customer_lead_id: U(4),
+			placed_from: '2026-11-01',
+			placed_to: '2026-11-25'
 		});
-		expect(outstandingBalance(o)).toBe(0);
+	});
+
+	it("sends the customer name typed as Go's `customer` (LB-10), for orders and quotations alike", () => {
+		expect(orderListParams({}, undefined, ' Gupta ')).toEqual({ customer: 'Gupta' });
+		expect(quotationListParams({ status: 'draft' }, undefined, 'Gupta')).toEqual({
+			status: 'draft',
+			customer: 'Gupta'
+		});
+	});
+
+	it('asks Go by name only from its own minimum (LB-10: 3 characters, as Go counts them), up to 100', () => {
+		expect(CUSTOMER_SEARCH_MIN).toBe(3);
+		expect(orderListParams({}, undefined, 'Gu')).toEqual({});
+		// one emoji is one character for Go, not two UTF-16 units
+		expect(orderListParams({}, undefined, 'G😀')).toEqual({});
+		expect(orderListParams({}, undefined, 'x'.repeat(120))).toEqual({ customer: 'x'.repeat(100) });
+	});
+
+	it('reads a hand-edited customer link that is no id as absent (Go: 400 invalid_customer_lead_id)', () => {
+		expect(orderListParams({}, 'abc')).toEqual({});
+		expect(quotationListParams({}, 'abc')).toEqual({});
+	});
+
+	it('drops a placed range that ends before it starts (Go: 400 invalid_placed_range)', () => {
+		expect(orderListParams({ placed_from: '2026-11-25', placed_to: '2026-11-01' })).toEqual({});
+		expect(quotationListParams({ placed_from: '2026-11-25', placed_to: '2026-11-01' })).toEqual({});
+		expect(orderListParams({ placed_from: '2026-11-25', placed_to: '2026-11-25' })).toEqual({
+			placed_from: '2026-11-25',
+			placed_to: '2026-11-25'
+		});
+	});
+
+	it('offers no order state no order is ever in (quotation_draft)', () => {
+		const values = ORDER_FILTER_FIELDS.find((f) => f.key === 'status')?.options?.map(
+			(o) => o.value
+		);
+		expect(values).not.toContain('quotation_draft');
+		expect(values).toContain('quotation_approved');
+	});
+
+	it('reads a state that is no state, or a day that is no day, as absent', () => {
+		expect(orderListParams({ status: 'shipped', placed_from: 'yesterday' })).toEqual({});
+		expect(quotationListParams({ status: 'confirmed' })).toEqual({});
+		expect(quotationListParams({ status: 'draft' })).toEqual({ status: 'draft' });
+	});
+});
+
+describe('list rows', () => {
+	it('names an order by its customer and its SO- number', () => {
+		expect(
+			orderRow(order({ customer_name: 'Gupta Pharma, Indore', number_display: 'SO-1042' }))
+		).toMatchObject({
+			title: 'Gupta Pharma, Indore',
+			sub: 'SO-1042',
+			amount_paise: 140_000,
+			stateLabel: 'Quote approved'
+		});
+	});
+
+	it("names a record whose lead is gone (Go sends customer_name: '') by its number", () => {
+		expect(orderRow(order({ customer_name: '', number_display: 'SO-1042' })).title).toBe('SO-1042');
+		expect(recordTitle({ customer_name: '', number_display: 'QT-0935' })).toBe('QT-0935');
+		expect(recordTitle({ customer_name: 'Gupta Pharma', number_display: 'QT-0935' })).toBe(
+			'Gupta Pharma'
+		);
+	});
+
+	it('shows a quotation with its revision and total', () => {
+		const q: QuotationDto = fakeQuotation({
+			id: U(7),
+			number_display: 'QT-0935',
+			customer_name: 'Gupta Pharma, Indore',
+			state: 'draft',
+			revision_number: 2,
+			items: [line()],
+			// Go's own total; the row never adds the lines up again
+			grand_total_paise: 140_000
+		});
+		expect(quotationRow(q)).toMatchObject({
+			stateLabel: 'Draft',
+			title: 'Gupta Pharma, Indore',
+			sub: 'QT-0935 · Revision 2 · 1 line',
+			amount_paise: 140_000
+		});
+	});
+});
+
+describe('productOptions', () => {
+	it("reads a product hit as the quote typeahead's option: name, then SKU · pack · default sale rate", () => {
+		const p = fakeProduct({
+			id: U(9),
+			name: 'Paracetamol 650',
+			sku: 'PCM-650',
+			pack_size: '10x10',
+			default_sale_rate_paise: 12_550
+		});
+		expect(productOptions([p])).toEqual([
+			{ value: U(9), label: 'Paracetamol 650', description: 'PCM-650 · 10x10 · ₹125.50' }
+		]);
 	});
 });

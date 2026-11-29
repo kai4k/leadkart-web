@@ -3,39 +3,22 @@ import {
 	createUserOutcome,
 	userRoleBadges,
 	managerLabel,
-	canDeactivate,
 	canRevokeRole,
-	bulkSummary,
-	eligibleManagers
+	isEligibleManager
 } from '#lib/features/users/view-models.ts';
 import type { UserDto, RoleDto } from '#lib/features/users/types.ts';
+import { fakeMember, fakeRole } from '../../../support/fake/vitest.ts';
 
-const u: UserDto = {
-	membership_id: 'm1',
-	person_id: 'p1',
-	tenant_id: 't1',
-	email: 'a@b.com',
-	first_name: 'Ada',
-	last_name: 'L',
-	status: 'active',
-	designation: 'Eng',
-	department: 'Plat',
-	status_message: '',
-	joined_at: '2026-01-01T00:00:00Z',
-	role_ids: ['r1']
-};
+// the short ids ('m1', 'r1') are what the assertions read: not held to Go's UUIDs
+const u: UserDto = fakeMember(
+	{ membership_id: 'm1', first_name: 'Ada', last_name: 'L', status: 'active', role_ids: ['r1'] },
+	{ include: [], lenient: true }
+) as UserDto;
 
-const role: RoleDto = {
-	id: 'r1',
-	tenant_id: 't1',
-	name: 'SalesExecutive',
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	hierarchy_level: 3,
-	permissions: [],
-	created_at: '2026-01-01T00:00:00Z'
-};
+const role: RoleDto = fakeRole(
+	{ id: 'r1', name: 'SalesExecutive', hierarchy_level: 3 },
+	{ lenient: true }
+);
 
 describe('userRoleBadges', () => {
 	it('maps role_ids to role names', () => {
@@ -57,7 +40,7 @@ describe('managerLabel', () => {
 	});
 });
 
-describe("eligibleManagers (Go's maySetManager: active, strictly more senior)", () => {
+describe("isEligibleManager (Go's maySetManager: active, strictly more senior)", () => {
 	const level = (id: string, hierarchy_level: number): RoleDto => ({
 		...role,
 		id,
@@ -79,7 +62,9 @@ describe("eligibleManagers (Go's maySetManager: active, strictly more senior)", 
 		member('none', []),
 		member('boss', ['owner'])
 	];
-	const ids = (who: UserDto) => eligibleManagers(who, roster, roles).map((m) => m.membership_id);
+	// a predicate over the directory's hits (the picker's `keep`), never a whole roster
+	const ids = (who: UserDto) =>
+		roster.filter(isEligibleManager(who, roles)).map((m) => m.membership_id);
 
 	it('offers only active members with a lower level number, never the member', () => {
 		expect(ids(roster[2]!)).toEqual(['admin', 'lead', 'boss']);
@@ -103,7 +88,7 @@ describe("eligibleManagers (Go's maySetManager: active, strictly more senior)", 
 			'none',
 			'boss'
 		]);
-		expect(eligibleManagers(roster[2]!, roster, []).map((m) => m.membership_id)).toEqual([
+		expect(roster.filter(isEligibleManager(roster[2]!, [])).map((m) => m.membership_id)).toEqual([
 			'admin',
 			'lead',
 			'peer',
@@ -113,68 +98,12 @@ describe("eligibleManagers (Go's maySetManager: active, strictly more senior)", 
 	});
 });
 
-describe('canDeactivate', () => {
-	it('false when status not active', () => {
-		expect(canDeactivate({ ...u, status: 'inactive' })).toBe(false);
-	});
-	it('true when active', () => {
-		expect(canDeactivate(u)).toBe(true);
-	});
-});
-
 describe('canRevokeRole', () => {
 	it('false for super-admin role', () => {
 		expect(canRevokeRole({ ...role, is_super_admin: true })).toBe(false);
 	});
 	it('true for normal role', () => {
 		expect(canRevokeRole(role)).toBe(true);
-	});
-});
-
-describe('bulkSummary', () => {
-	it('reads "N deactivated" or "N reactivated"', () => {
-		expect(bulkSummary('deactivate', { succeeded: 3, failed: 0, failedIds: [] })).toBe(
-			'3 deactivated'
-		);
-		expect(bulkSummary('reactivate', { succeeded: 2, failed: 0, failedIds: [] })).toBe(
-			'2 reactivated'
-		);
-	});
-	it('appends the failures', () => {
-		expect(bulkSummary('deactivate', { succeeded: 2, failed: 1, failedIds: ['b'] })).toBe(
-			'2 deactivated, 1 failed'
-		);
-	});
-	it('names the first failure reason when there is one', () => {
-		expect(
-			bulkSummary('deactivate', {
-				succeeded: 2,
-				failed: 1,
-				failedIds: ['b'],
-				firstFailureReason: "You can't make this change to your own account."
-			})
-		).toBe("2 deactivated, 1 failed: You can't make this change to your own account.");
-	});
-	it('is empty when nothing was attempted', () => {
-		expect(bulkSummary('deactivate', { succeeded: 0, failed: 0, failedIds: [] })).toBe('');
-	});
-});
-
-describe('bulkTargets: a bulk action reaches only what is loaded and would change', () => {
-	const u = (id: string, status: 'active' | 'inactive') => ({ membership_id: id, status }) as never;
-	const roster = [u('a', 'active'), u('b', 'inactive'), u('c', 'active')];
-
-	it('deactivate sends the active ones; reactivate the inactive ones', async () => {
-		const { bulkTargets } = await import('#lib/features/users/view-models.ts');
-		expect(bulkTargets('deactivate', ['a', 'b', 'c'], roster).ids).toEqual(['a', 'c']);
-		expect(bulkTargets('reactivate', ['a', 'b', 'c'], roster).ids).toEqual(['b']);
-	});
-
-	it('an id that is no longer loaded is dropped, and reported so the selection can forget it', async () => {
-		const { bulkTargets } = await import('#lib/features/users/view-models.ts');
-		const r = bulkTargets('deactivate', ['a', 'gone'], roster);
-		expect(r.ids).toEqual(['a']);
-		expect(r.unloaded).toEqual(['gone']);
 	});
 });
 

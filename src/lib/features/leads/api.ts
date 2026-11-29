@@ -1,91 +1,105 @@
 /**
- * Gateway for the CRM Leads module (`/v1/crm/leads`).
+ * Gateway for the CRM leads module (`/v1/crm/leads`, `/v1/crm/reminders`).
  *
- * Layer rule (CLAUDE.md): components NEVER fetch directly. They go
- * through this gateway via TanStack hooks in queries.ts. All responses
- * are Zod-parsed at the boundary via `parseResponse`.
- *
- * BFF cookie-auth: `api.*` already routes through `/api/*` (SvelteKit
- * proxy) which injects Bearer + `X-Tenant-Id` server-side from the
- * scope cookie. Multipart uploads bypass the JSON helper because the
- * body must be `FormData`; the proxy still forwards both untouched.
+ * Layer rule (CLAUDE.md): components NEVER fetch directly; they go through `queries.ts`. Every response is parsed
+ * at this boundary against Go's generated contract. A write answers the lead as `GET` would (200) or `204` when
+ * the caller may write but not read it (ADR 0074), so the lead writes return `CrmLeadDto | null`.
  */
-import { seg } from '#lib/utils/path-segment.ts';
-import { api, apiLegacy, parseResponse } from '#lib/api/client.ts';
-import { CSV_TYPE, downloadBlob } from '#lib/utils/download.ts';
+import { api } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import { seg } from '#lib/utils/path-segment.ts';
+import { listWorkItemsResponseSchema, type WorkItem } from '#lib/features/tasks/schemas.ts';
 import {
+	assignLeadResponseSchema,
+	createLeadResponseSchema,
+	createLeadSchema,
+	createReminderResponseSchema,
 	crmLeadDtoSchema,
-	listLeadsResponseSchema,
 	listCallLogsResponseSchema,
-	listRemindersResponseSchema,
 	listLeadAssignmentsResponseSchema,
 	listLeadReminderAssignmentsResponseSchema,
+	listLeadsResponseSchema,
+	listRemindersResponseSchema,
 	logCallResponseSchema,
-	assignLeadResponseSchema,
-	bulkActionResultSchema,
-	bulkUploadPreviewSchema,
-	bulkUploadResultSchema,
-	type CrmLeadDto,
-	type ListLeadsResponse,
-	type ListLeadsParams,
-	type UpdateLeadRequest,
-	type ReassignLeadRequest,
 	type AssignLeadResult,
-	type LogCallRequest,
 	type CallLogDto,
-	type ListRemindersResponse,
-	type ReminderDto,
+	type ChangeStageRequest,
+	type CreateLeadRequest,
+	type CreateReminderRequest,
+	type CrmLeadDto,
 	type LeadAssignment,
 	type LeadReminderAssignment,
-	type BulkLeadActionRequest,
-	type BulkActionResult,
-	type BulkUploadPreview,
-	type BulkUploadResult
+	type ListLeadsParams,
+	type ListRemindersResponse,
+	type LoseLeadRequest,
+	type LogCallRequest,
+	type ReassignLeadRequest,
+	type ReminderDto,
+	type UpdateLeadRequest
 } from './schemas';
 
-// ── List ────────────────────────────────────────────────────────────
+// ── Reads ───────────────────────────────────────────────────────────
 
-function buildListQuery(params: ListLeadsParams = {}): string {
-	const qs = new URLSearchParams();
-	if (params.cursor) qs.set('cursor', params.cursor);
-	if (params.limit != null) qs.set('limit', String(params.limit));
-	if (params.q) qs.set('q', params.q);
-	for (const s of params.stage ?? []) qs.append('stage', s);
-	for (const t of params.temperature ?? []) qs.append('temperature', t);
-	if (params.assignee) qs.set('assignee', params.assignee);
-	if (params.pin_code) qs.set('pin_code', params.pin_code);
-	if (params.city) qs.set('city', params.city);
-	if (params.state) qs.set('state', params.state);
-	for (const r of params.product_range ?? []) qs.append('product_range', r);
-	for (const d of params.dosage_form ?? []) qs.append('dosage_form', d);
-	if (params.business_type) qs.set('business_type', params.business_type);
-	if (params.medicine_system) qs.set('medicine_system', params.medicine_system);
-	if (params.order_value_band) qs.set('order_value_band', params.order_value_band);
-	if (params.buy_timeline) qs.set('buy_timeline', params.buy_timeline);
-	if (params.has_drug_licence != null) qs.set('has_drug_licence', String(params.has_drug_licence));
-	if (params.has_gst != null) qs.set('has_gst', String(params.has_gst));
-	if (params.gst_verified != null) qs.set('gst_verified', String(params.gst_verified));
-	if (params.created_from) qs.set('created_from', params.created_from);
-	if (params.created_to) qs.set('created_to', params.created_to);
-	if (params.sort) qs.set('sort', params.sort);
-	const q = qs.toString();
-	return q ? `/v1/crm/leads?${q}` : '/v1/crm/leads';
+/** The `GET /crm/leads` query: Go's names (`pincode`, `name`, `page_size`). */
+function leadsQuery(params: ListLeadsParams & CursorParams = {}) {
+	return {
+		stage: params.stage,
+		temperature: params.temperature,
+		assignee: params.assignee,
+		assignee_status: params.assignee_status,
+		unassigned: params.unassigned || undefined,
+		source: params.source,
+		city: params.city,
+		pincode: params.pincode,
+		business_type: params.business_type,
+		medicine_system: params.medicine_system,
+		name: params.name,
+		...cursorQuery(params)
+	};
 }
 
-export async function listLeads(params: ListLeadsParams = {}): Promise<ListLeadsResponse> {
-	const raw = await apiLegacy.get<unknown>(buildListQuery(params));
-	return parseResponse(listLeadsResponseSchema, raw);
+/** One keyset page of leads in the caller's scope (ADR 0075/0076), newest first. */
+export async function listLeads(
+	params: ListLeadsParams & CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<CrmLeadDto>> {
+	return toPage(
+		await api.get('/v1/crm/leads', listLeadsResponseSchema, { query: leadsQuery(params), signal }),
+		'items'
+	);
 }
 
-export async function getLead(id: string): Promise<CrmLeadDto> {
-	const raw = await apiLegacy.get<unknown>(`/v1/crm/leads/${seg(id)}`);
-	return parseResponse(crmLeadDtoSchema, raw);
+/** A lead outside the caller's scope is 404 `lead_not_found`, exactly as one that does not exist. */
+export function getLead(id: string, signal?: AbortSignal): Promise<CrmLeadDto> {
+	return api.get(`/v1/crm/leads/${seg(id)}`, crmLeadDtoSchema, { signal });
 }
 
-export async function updateLead(id: string, req: UpdateLeadRequest): Promise<CrmLeadDto> {
-	const raw = await apiLegacy.patch<unknown>(`/v1/crm/leads/${seg(id)}`, req);
-	return parseResponse(crmLeadDtoSchema, raw);
+// ── Writes: each answers the lead, or null on a 204 ─────────────────
+
+/** Move between the open stages (`POST /stage`). Converting and losing are `convertLead` and `loseLead`. */
+export function changeStage(id: string, req: ChangeStageRequest): Promise<CrmLeadDto | null> {
+	return api.postResource(`/v1/crm/leads/${seg(id)}/stage`, req, crmLeadDtoSchema);
+}
+
+export function changeTemperature(
+	id: string,
+	new_temperature: CrmLeadDto['temperature']
+): Promise<CrmLeadDto | null> {
+	return api.postResource(
+		`/v1/crm/leads/${seg(id)}/temperature`,
+		{ new_temperature },
+		crmLeadDtoSchema
+	);
+}
+
+/** Won: a terminal stage. */
+export function convertLead(id: string): Promise<CrmLeadDto | null> {
+	return api.postResource(`/v1/crm/leads/${seg(id)}/convert`, {}, crmLeadDtoSchema);
+}
+
+/** Lost, with the reason: a terminal stage. */
+export function loseLead(id: string, req: LoseLeadRequest): Promise<CrmLeadDto | null> {
+	return api.postResource(`/v1/crm/leads/${seg(id)}/lose`, req, crmLeadDtoSchema);
 }
 
 /**
@@ -97,7 +111,27 @@ export function reassignLead(id: string, req: ReassignLeadRequest): Promise<Assi
 	return api.postJson(`/v1/crm/leads/${seg(id)}/assign`, req, assignLeadResponseSchema);
 }
 
-// ── CallLogs ────────────────────────────────────────────────────────
+/** `POST /crm/leads`, a lead the company found itself (`source: manual`). `201 { id }`; a phone held once is 409 `duplicate_phone`. */
+export function createLead(req: CreateLeadRequest): Promise<{ id: string }> {
+	return api.postJson('/v1/crm/leads', createLeadBody(req), createLeadResponseSchema);
+}
+
+/**
+ * Go's create takes the profile enums without the "not given" `''`, so a blank field is left out; and only the fields
+ * of `CreateLeadRequest`: Go refuses any other field with 400 `invalid_body` (4t RG2-M3).
+ */
+const CREATE_LEAD_FIELDS: ReadonlySet<string> = new Set(Object.keys(createLeadSchema.shape));
+const createLeadBody = (req: CreateLeadRequest) =>
+	Object.fromEntries(
+		Object.entries(req).filter(([key, value]) => CREATE_LEAD_FIELDS.has(key) && value !== '')
+	);
+
+/** `PATCH /crm/leads/{id}`, the contact and profile. 200 with the lead, 204 otherwise. */
+export function updateLead(id: string, req: UpdateLeadRequest): Promise<CrmLeadDto | null> {
+	return api.patchResource(`/v1/crm/leads/${seg(id)}`, req, crmLeadDtoSchema);
+}
+
+// ── Calls ───────────────────────────────────────────────────────────
 
 /**
  * One keyset page of a lead's calls, newest first, in the caller's lead scope (404 `lead_not_found` outside it).
@@ -158,6 +192,29 @@ export async function listLeadReminders(
 	return toPage(await listReminders({ lead_id: leadId, ...params }, signal), 'items');
 }
 
+/** The sent and cancelled reminders of a lead, newest closed first (`GET /crm/leads/{id}/closed-reminders`). */
+export async function listLeadClosedReminders(
+	leadId: string,
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<ReminderDto>> {
+	return toPage(
+		await api.get(`/v1/crm/leads/${seg(leadId)}/closed-reminders`, listRemindersResponseSchema, {
+			query: cursorQuery(params),
+			signal
+		}),
+		'items'
+	);
+}
+
+/** `POST /crm/leads/{id}/reminders`: remind one member at a time. 201 `{ reminder_id }`. */
+export function createReminder(
+	leadId: string,
+	req: CreateReminderRequest
+): Promise<{ reminder_id: string }> {
+	return api.postJson(`/v1/crm/leads/${seg(leadId)}/reminders`, req, createReminderResponseSchema);
+}
+
 /** Mark a pending reminder sent (terminal). */
 export function markReminderSent(id: string): Promise<void> {
 	return api.post(`/v1/crm/reminders/${seg(id)}/sent`);
@@ -166,6 +223,23 @@ export function markReminderSent(id: string): Promise<void> {
 /** Cancel a pending reminder (terminal, reason required). A reminder outside the scope is 404 before any 422. */
 export function cancelReminder(id: string, reason: string): Promise<void> {
 	return api.post(`/v1/crm/reminders/${seg(id)}/cancel`, { reason });
+}
+
+// ── Tasks of a lead ─────────────────────────────────────────────────
+
+/** The open tasks about one lead (`GET /tasks/work-items?lead_id=&open=true`), in the caller's task scope. */
+export async function listLeadTasks(
+	leadId: string,
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<WorkItem>> {
+	return toPage(
+		await api.get('/v1/tasks/work-items', listWorkItemsResponseSchema, {
+			query: { lead_id: leadId, open: true, ...cursorQuery(params) },
+			signal
+		}),
+		'items'
+	);
 }
 
 // ── Assignment history ──────────────────────────────────────────────
@@ -199,46 +273,4 @@ export async function listLeadReminderAssignments(
 		),
 		'items'
 	);
-}
-
-// ── Bulk action ─────────────────────────────────────────────────────
-
-export async function bulkLeadAction(req: BulkLeadActionRequest): Promise<BulkActionResult> {
-	const raw = await apiLegacy.post<unknown>('/v1/crm/leads/bulk-action', req);
-	return parseResponse(bulkActionResultSchema, raw);
-}
-
-// ── Multipart bulk upload ───────────────────────────────────────────
-
-export async function bulkUploadPreview(file: File): Promise<BulkUploadPreview> {
-	const fd = new FormData();
-	fd.append('file', file);
-	return api.postForm('/v1/crm/leads/bulk-upload/preview', fd, bulkUploadPreviewSchema);
-}
-
-export async function bulkUploadCommit(
-	file: File,
-	upsertBy: 'mobile_number' | 'none' = 'none'
-): Promise<BulkUploadResult> {
-	const fd = new FormData();
-	fd.append('file', file);
-	fd.append('upsert_by', upsertBy);
-	return api.postForm('/v1/crm/leads/bulk-upload/commit', fd, bulkUploadResultSchema);
-}
-
-/**
- * CSV export with the same filter set as `listLeads`, saved as a file through the one download
- * helper. Not a link: a plain navigation cannot carry the context header the BFF requires on every
- * call. The Blob is `text/csv` whatever the response said.
- */
-export async function exportLeads(params: ListLeadsParams = {}): Promise<void> {
-	const csv = await api.getBlob('/v1/crm/leads/export', CSV_TYPE, {
-		query: {
-			q: params.q,
-			stage: params.stage,
-			temperature: params.temperature,
-			assignee: params.assignee
-		}
-	});
-	downloadBlob(csv, 'leads.csv');
 }

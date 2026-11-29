@@ -1,287 +1,191 @@
 /**
- * TanStack Query hooks for inventory.
+ * TanStack Query hooks for Stock.
  *
- * Patterns:
- *   - Product list uses createInfiniteQuery — cursor-based per ADR 0038.
- *   - Detail, batches, computed-prices use createQuery.
- *   - Movements history uses createInfiniteQuery.
- *   - Reference data (categories, the company's GST rates) has long staleTime
- *     — these change rarely and many components query them.
- *   - adjustStockMutation is OPTIMISTIC: bumps the product's
- *     total_quantity_available immediately, rollback on error.
- *     The toast carries an Undo button that posts the inverse delta
- *     with reason 'correction'.
+ * Every read of one product lives under `keys.product(id)` (its detail, batches, FEFO order and ledger), so a write
+ * that changes its stock invalidates that one prefix, and the lists that show its totals. A product write answers
+ * the product (200) or nothing (204): `createResourceMutation` writes the answer into the detail (the response IS the
+ * refetch) and re-reads it on a 204. Reference data (categories, GST rates, schedule classes) changes rarely.
  */
-import {
-	type InfiniteData,
-	createInfiniteQuery,
-	createMutation,
-	createQuery,
-	useQueryClient
-} from '@tanstack/svelte-query';
-import { INLINE_ERRORS_META } from '#lib/api/mutations.ts';
-import { nextPageParam } from '#lib/api/pagination.ts';
-import { toast } from '#lib/components/ui/index.ts';
+import { createQuery } from '@tanstack/svelte-query';
+import { createResourceMutation } from '#lib/api/mutations.ts';
+import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
+import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
-import type { ListBatchesParams, ListMovementsParams, ListProductsParams } from './api';
-import { movementReasonLabel } from './view-models';
 import type {
-	CreateBatchRequest,
-	CreateMovementRequest,
-	CreateProductRequest,
-	ListProductsResponse,
-	ProductDto,
-	UpdateProductRequest,
-	WriteOffBatchRequest
+	AddBatchBody,
+	Batch,
+	CreateProductBody,
+	ListProductsParams,
+	LogMovementBody,
+	Movement,
+	Product,
+	ProductMovement,
+	UpdateProductBody
 } from './schemas';
 
-const inventoryKeys = {
-	all: ['inventory'] as const,
+const root = queryRoots.inventory;
 
-	productLists: () => [...inventoryKeys.all, 'products', 'list'] as const,
-	productList: (params: ListProductsParams) => [...inventoryKeys.productLists(), params] as const,
-	productDetails: () => [...inventoryKeys.all, 'products', 'detail'] as const,
-	productDetail: (id: string) => [...inventoryKeys.productDetails(), id] as const,
-
-	batches: (productId: string) => [...inventoryKeys.all, 'batches', productId] as const,
-	movements: (productId: string) => [...inventoryKeys.all, 'movements', productId] as const,
-
-	computedPrices: (productId: string) =>
-		[...inventoryKeys.all, 'computed-prices', productId] as const,
-
-	categories: () => [...inventoryKeys.all, 'categories'] as const
+const keys = {
+	lists: sharedKeys.productLists,
+	list: (p: ListProductsParams) => [...keys.lists(), p] as const,
+	product: (id: string) => [...sharedKeys.products(), id] as const,
+	detail: (id: string) => [...keys.product(id), 'detail'] as const,
+	batches: (id: string, expired: boolean) => [...keys.product(id), 'batches', expired] as const,
+	fefo: (id: string) => [...keys.product(id), 'fefo'] as const,
+	ledger: (id: string) => [...keys.product(id), 'ledger'] as const,
+	batchLedger: (batchId: string) => [...sharedKeys.batchLedgers(), batchId] as const,
+	categories: () => [...root, 'categories'] as const,
+	gstRates: () => [...root, 'gst-rates'] as const,
+	scheduleClasses: () => [...root, 'schedule-classes'] as const
 };
 
-const PRODUCT_PAGE_SIZE = 50;
-const MOVEMENT_PAGE_SIZE = 20;
-const REFERENCE_STALE_MS = 10 * 60 * 1000; // 10m
+/** Categories, GST rates and schedule classes: read by a form and a filter, changed in settings. */
+const REFERENCE_STALE_MS = 10 * 60 * 1000;
 
-// ── Products ─────────────────────────────────────────────────────────
+// ── Reads ───────────────────────────────────────────────────────────
 
-export function productsInfiniteQuery(params: ListProductsParams = {}) {
-	return createInfiniteQuery(() => ({
-		queryKey: inventoryKeys.productList(params),
-		queryFn: ({ pageParam }) =>
-			api.listProducts({
-				...params,
-				limit: params.limit ?? PRODUCT_PAGE_SIZE,
-				cursor: pageParam as string | undefined
-			}),
-		initialPageParam: undefined as string | undefined,
-		getNextPageParam: nextPageParam
-	}));
+/** Every page of the products a view and its filters name, loaded as the list scrolls. */
+export function productsList(getParams: () => ListProductsParams): InfiniteList<Product> {
+	return createInfiniteList<Product>({
+		queryKey: () => keys.list(getParams()),
+		queryFn: ({ cursor, signal }) => api.listProducts({ ...getParams(), cursor }, signal)
+	});
 }
 
-export function productDetailQuery(id: string) {
+export function productQuery(getId: () => string) {
 	return createQuery(() => ({
-		queryKey: inventoryKeys.productDetail(id),
-		queryFn: () => api.getProduct(id),
-		enabled: Boolean(id)
+		queryKey: keys.detail(getId()),
+		queryFn: ({ signal }) => api.getProduct(getId(), signal),
+		enabled: Boolean(getId())
 	}));
 }
 
+/** The batches of a product, newest expiry first (Go's order); `getExpired` adds those past their last sale day. */
+export function batchesList(
+	getProductId: () => string,
+	getExpired: () => boolean,
+	enabled: () => boolean = () => true
+): InfiniteList<Batch> {
+	return createInfiniteList<Batch>({
+		queryKey: () => keys.batches(getProductId(), getExpired()),
+		queryFn: ({ cursor, signal }) =>
+			api.listBatches(getProductId(), { include_expired: getExpired(), cursor }, signal),
+		enabled: () => enabled() && Boolean(getProductId())
+	});
+}
+
+/** The batches stock is sold from, soonest expiry first (FEFO). */
+export function fefoBatchesQuery(getProductId: () => string, enabled: () => boolean = () => true) {
+	return createQuery(() => ({
+		queryKey: keys.fefo(getProductId()),
+		queryFn: ({ signal }) => api.listFefoBatches(getProductId(), signal),
+		enabled: enabled() && Boolean(getProductId())
+	}));
+}
+
+/** The ledger of one product, every batch. */
+export function productLedger(
+	getProductId: () => string,
+	enabled: () => boolean = () => true
+): InfiniteList<ProductMovement> {
+	return createInfiniteList<ProductMovement>({
+		queryKey: () => keys.ledger(getProductId()),
+		queryFn: ({ cursor, signal }) => api.listProductMovements(getProductId(), { cursor }, signal),
+		enabled: () => enabled() && Boolean(getProductId())
+	});
+}
+
+/** The ledger of one batch; held back until its dialog is open. */
+export function batchLedger(
+	getBatchId: () => string,
+	enabled: () => boolean
+): InfiniteList<Movement> {
+	return createInfiniteList<Movement>({
+		queryKey: () => keys.batchLedger(getBatchId()),
+		queryFn: ({ cursor, signal }) => api.listBatchMovements(getBatchId(), { cursor }, signal),
+		enabled: () => enabled() && Boolean(getBatchId())
+	});
+}
+
+/** A reference read; `enabled` holds it back until the form or filter that needs it is open. */
+const reference = <T>(
+	queryKey: readonly unknown[],
+	fn: (signal: AbortSignal) => Promise<T>,
+	enabled: () => boolean
+) =>
+	createQuery(() => ({
+		queryKey,
+		queryFn: ({ signal }) => fn(signal),
+		staleTime: REFERENCE_STALE_MS,
+		enabled: enabled()
+	}));
+
+export const categoriesQuery = (enabled: () => boolean = () => true) =>
+	reference(keys.categories(), api.listCategories, enabled);
+export const gstRatesQuery = (enabled: () => boolean = () => true) =>
+	reference(keys.gstRates(), api.listGstRates, enabled);
+export const scheduleClassesQuery = (enabled: () => boolean = () => true) =>
+	reference(keys.scheduleClasses(), api.listScheduleClasses, enabled);
+
+// ── Writes ──────────────────────────────────────────────────────────
+
+/** A product write: the product is written into its detail (re-read on a 204) and the lists refresh. */
+function productWrite<V extends { id: string }>(
+	fn: (vars: V) => Promise<Product | null>,
+	successToast: string,
+	inlineErrors: boolean
+) {
+	return createResourceMutation({
+		fn,
+		writes: (v: V, product) => [[keys.detail(v.id), product]],
+		invalidate: () => [keys.lists()],
+		successToast,
+		inlineErrors
+	});
+}
+
+/** Go answers the new id: the lists refresh and the caller opens the product. */
 export function createProductMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: (body: CreateProductRequest) => api.createProduct(body),
-		meta: INLINE_ERRORS_META,
-		onSuccess: (product) => {
-			qc.setQueryData(inventoryKeys.productDetail(product.id), product);
-			void qc.invalidateQueries({ queryKey: inventoryKeys.productLists() });
-			toast.success('Product created');
-		}
-	}));
+	return createResourceMutation({
+		fn: (body: CreateProductBody) => api.createProduct(body),
+		invalidate: () => [keys.lists()],
+		successToast: 'Medicine added',
+		inlineErrors: true
+	});
 }
 
-export function updateProductMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({ id, body }: { id: string; body: UpdateProductRequest }) =>
-			api.updateProduct(id, body),
-		meta: INLINE_ERRORS_META,
-		onSuccess: (product) => {
-			qc.setQueryData(inventoryKeys.productDetail(product.id), product);
-			void qc.invalidateQueries({ queryKey: inventoryKeys.productLists() });
-			toast.success('Product updated');
-		}
-	}));
-}
+export const updateProductMutation = () =>
+	productWrite(
+		(v: { id: string; body: UpdateProductBody }) => api.updateProduct(v.id, v.body),
+		'Medicine saved',
+		true
+	);
 
-export function deleteProductMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: (id: string) => api.deactivateProduct(id),
-		// The response is the updated product (CLAUDE.md rule 11): the cache is written from it, with no refetch. A
-		// deleted product is gone from every list on screen.
-		onSuccess: (product) => {
-			qc.setQueryData(inventoryKeys.productDetail(product.id), product);
-			qc.setQueriesData<InfiniteData<ListProductsResponse>>(
-				{ queryKey: inventoryKeys.productLists() },
-				(data) =>
-					data && {
-						...data,
-						pages: data.pages.map((page) => ({
-							...page,
-							items: page.items.filter((p) => p.id !== product.id),
-							total_count:
-								page.total_count != null && page.items.some((p) => p.id === product.id)
-									? page.total_count - 1
-									: page.total_count
-						}))
-					}
-			);
-			toast.success('Product deleted');
-		}
-	}));
-}
+export const deactivateProductMutation = () =>
+	productWrite((v: { id: string }) => api.deactivateProduct(v.id), 'Medicine made inactive', false);
 
-// ── Batches ──────────────────────────────────────────────────────────
+export const reactivateProductMutation = () =>
+	productWrite((v: { id: string }) => api.reactivateProduct(v.id), 'Medicine made active', false);
 
-export function batchesQuery(productId: string, params: ListBatchesParams = {}) {
-	return createQuery(() => ({
-		queryKey: [...inventoryKeys.batches(productId), params],
-		queryFn: () => api.listBatches(productId, params),
-		enabled: Boolean(productId)
-	}));
-}
-
+/** A new batch changes the product's batches, totals and ledger; its lists show the totals. */
 export function addBatchMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({ productId, body }: { productId: string; body: CreateBatchRequest }) =>
-			api.createBatch(productId, body),
-		meta: INLINE_ERRORS_META,
-		onSuccess: (_batch, vars) => {
-			void qc.invalidateQueries({ queryKey: inventoryKeys.batches(vars.productId) });
-			void qc.invalidateQueries({ queryKey: inventoryKeys.productDetail(vars.productId) });
-			void qc.invalidateQueries({ queryKey: inventoryKeys.movements(vars.productId) });
-			void qc.invalidateQueries({ queryKey: inventoryKeys.productLists() });
-			toast.success('Batch added');
-		}
-	}));
+	return createResourceMutation({
+		fn: (v: { productId: string; body: AddBatchBody }) => api.addBatch(v.productId, v.body),
+		invalidate: (v) => [keys.product(v.productId), keys.lists()],
+		successToast: 'Batch added',
+		successToastVariant: (_v, r) => (r.warnings.length > 0 ? 'warning' : 'success'),
+		inlineErrors: true
+	});
 }
 
-export function writeOffBatchMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({
-			batchId,
-			body
-		}: {
-			productId: string;
-			batchId: string;
-			body: WriteOffBatchRequest;
-		}) => api.writeOffBatch(batchId, body),
-		meta: INLINE_ERRORS_META,
-		onSuccess: (_batch, vars) => {
-			void qc.invalidateQueries({ queryKey: inventoryKeys.batches(vars.productId) });
-			void qc.invalidateQueries({ queryKey: inventoryKeys.productDetail(vars.productId) });
-			toast.success('Batch written off');
-		}
-	}));
-}
-
-export function quarantineBatchMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({ batchId }: { productId: string; batchId: string }) =>
-			api.quarantineBatch(batchId),
-		onSuccess: (_batch, vars) => {
-			void qc.invalidateQueries({ queryKey: inventoryKeys.batches(vars.productId) });
-			void qc.invalidateQueries({ queryKey: inventoryKeys.productDetail(vars.productId) });
-			toast.success('Batch quarantined');
-		}
-	}));
-}
-
-// ── Movements ────────────────────────────────────────────────────────
-
-export function movementsInfiniteQuery(productId: string, params: ListMovementsParams = {}) {
-	return createInfiniteQuery(() => ({
-		queryKey: [...inventoryKeys.movements(productId), params],
-		queryFn: ({ pageParam }) =>
-			api.listMovements(productId, {
-				...params,
-				limit: params.limit ?? MOVEMENT_PAGE_SIZE,
-				cursor: pageParam as string | undefined
-			}),
-		enabled: Boolean(productId),
-		initialPageParam: undefined as string | undefined,
-		getNextPageParam: nextPageParam
-	}));
-}
-
-/**
- * Adjust stock — optimistic.
- *
- * onMutate patches the product detail cache (bumps total_quantity_available)
- * + rolls back on error. onSuccess invalidates batches + movements + lists.
- * The toast carries an Undo button that posts the inverse delta with reason
- * 'correction' — the original movement isn't erased (audit trail intact),
- * a compensating movement is recorded.
- */
-export function adjustStockMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({ productId, body }: { productId: string; body: CreateMovementRequest }) =>
-			api.createMovement(productId, body),
-		meta: INLINE_ERRORS_META,
-		onMutate: async ({ productId, body }) => {
-			await qc.cancelQueries({ queryKey: inventoryKeys.productDetail(productId) });
-			const previous = qc.getQueryData<ProductDto>(inventoryKeys.productDetail(productId));
-			if (previous) {
-				qc.setQueryData<ProductDto>(inventoryKeys.productDetail(productId), {
-					...previous,
-					total_quantity_available: Math.max(0, previous.total_quantity_available + body.delta)
-				});
-			}
-			return { previous, productId };
-		},
-		onError: (_err, _vars, ctx) => {
-			if (ctx?.previous) qc.setQueryData(inventoryKeys.productDetail(ctx.productId), ctx.previous);
-		},
-		onSuccess: (movement, vars) => {
-			void qc.invalidateQueries({ queryKey: inventoryKeys.productDetail(vars.productId) });
-			void qc.invalidateQueries({ queryKey: inventoryKeys.batches(vars.productId) });
-			void qc.invalidateQueries({ queryKey: inventoryKeys.movements(vars.productId) });
-			void qc.invalidateQueries({ queryKey: inventoryKeys.productLists() });
-
-			const sign = movement.delta > 0 ? '+' : '';
-			const reasonLabel = movementReasonLabel(movement.reason);
-			toast.success(`${sign}${movement.delta} (${reasonLabel})`, {
-				duration: 10_000,
-				action: {
-					label: 'Undo',
-					onClick: () =>
-						api
-							.createMovement(vars.productId, {
-								batch_id: vars.body.batch_id,
-								delta: -movement.delta,
-								reason: 'correction',
-								note: `Undo of ${movement.id}`
-							})
-							.then(() => {
-								void qc.invalidateQueries({
-									queryKey: inventoryKeys.productDetail(vars.productId)
-								});
-								void qc.invalidateQueries({ queryKey: inventoryKeys.batches(vars.productId) });
-								void qc.invalidateQueries({
-									queryKey: inventoryKeys.movements(vars.productId)
-								});
-								toast.success('Adjustment undone');
-							})
-				}
-			});
-		}
-	}));
-}
-
-// ── Reference data ───────────────────────────────────────────────────
-
-export function categoriesQuery() {
-	return createQuery(() => ({
-		queryKey: inventoryKeys.categories(),
-		queryFn: () => api.listCategories(),
-		staleTime: REFERENCE_STALE_MS
-	}));
+/** A movement answers the new balances, not the batch: everything that shows this product's stock is re-read. */
+export function logMovementMutation() {
+	return createResourceMutation({
+		fn: (v: { productId: string; batchId: string; body: LogMovementBody }) =>
+			api.logMovement(v.batchId, v.body),
+		invalidate: (v) => [keys.product(v.productId), keys.batchLedger(v.batchId), keys.lists()],
+		successToast: 'Stock updated',
+		successToastVariant: (_v, r) => (r.warnings.length > 0 ? 'warning' : 'success'),
+		inlineErrors: true
+	});
 }

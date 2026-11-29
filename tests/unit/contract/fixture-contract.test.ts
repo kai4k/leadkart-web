@@ -61,17 +61,21 @@ describe('validateFixture', () => {
 	});
 
 	it('skips the unvalidated areas by default and validates them when strict', () => {
-		const f = fx({ method: 'GET', path: '/api/v1/crm/not-a-go-route', status: 200, body: {} });
+		const f = fx({ method: 'GET', path: '/api/v1/platform/persons', status: 200, body: {} });
 		expect(validateFixture(f)).toBeNull();
-		expect(validateFixture(f, { strict: true })).toContain('not a route');
-		const orders = fx({
-			method: 'GET',
-			path: '/api/v1/orders/not-a-go-route',
-			status: 200,
-			body: {}
-		});
-		expect(validateFixture(orders)).toBeNull();
-		expect(validateFixture(orders, { strict: true })).toContain('not a route');
+		expect(validateFixture(f, { strict: true })).not.toBeNull();
+	});
+
+	it('validates the CRM, orders, dispatch, inventory and Home areas the pin made Go routes', () => {
+		for (const path of [
+			'/api/v1/crm/not-a-go-route',
+			'/api/v1/orders/not-a-go-route',
+			'/api/v1/dispatch/not-a-go-route',
+			'/api/v1/home/not-a-go-route'
+		])
+			expect(validateFixture(fx({ method: 'GET', path, status: 200, body: {} })), path).toContain(
+				'not a route'
+			);
 	});
 
 	it('rejects a body on a 204 route', () => {
@@ -94,16 +98,27 @@ describe('validateFixture', () => {
 	});
 
 	// ADR 0074: a mutation answers the resource as GET returns it, or 204 with nothing when the caller cannot read it
-	it('a mutation that answers a DTO may also answer a bodyless 204 (the caller cannot read it)', () => {
-		const path = `/api/v1/users/${TEST_MEMBERSHIP_ID}/deactivate`;
-		expect(validateFixture(fx({ method: 'POST', path, status: 204 }))).toBeNull();
+	it('a mutation that answers a DTO may also answer a bodyless 204, only where Go documents that 204', () => {
+		// `POST /crm/leads/{id}/stage` documents 200 (the lead) and 204 (the caller cannot read it)
+		const stage = `/api/v1/crm/leads/${TEST_MEMBERSHIP_ID}/stage`;
+		// (strict: the CRM paths are still exempt from fixture checks until the Leads rebuild)
 		expect(
-			validateFixture(fx({ method: 'POST', path, status: 200, body: fakeUserDto() }))
+			validateFixture(fx({ method: 'POST', path: stage, status: 204 }), { strict: true })
 		).toBeNull();
 		expect(
-			validateFixture(fx({ method: 'POST', path, status: 200, body: { membership_id: 'x' } }))
+			validateFixture(fx({ method: 'POST', path: stage, status: 204, body: {} }), { strict: true })
 		).not.toBeNull();
-		expect(validateFixture(fx({ method: 'POST', path, status: 204, body: {} }))).not.toBeNull();
+		// `POST /users/{id}/deactivate` documents only 200: a 204 is not an answer Go gives
+		const deactivate = `/api/v1/users/${TEST_MEMBERSHIP_ID}/deactivate`;
+		expect(validateFixture(fx({ method: 'POST', path: deactivate, status: 204 }))).not.toBeNull();
+		expect(
+			validateFixture(fx({ method: 'POST', path: deactivate, status: 200, body: fakeUserDto() }))
+		).toBeNull();
+		expect(
+			validateFixture(
+				fx({ method: 'POST', path: deactivate, status: 200, body: { membership_id: 'x' } })
+			)
+		).not.toBeNull();
 	});
 
 	it('a read never answers 204 (only a mutation can have no view of what it wrote)', () => {
@@ -121,7 +136,7 @@ describe('validateFixture', () => {
 	});
 
 	it('accepts every tenant status Go can send', () => {
-		for (const status of ['pending', 'suspended', 'active']) {
+		for (const status of ['pending', 'suspended', 'active'] as const) {
 			expect(
 				validateFixture(
 					fx({
@@ -302,9 +317,6 @@ describe('fixture guard gaps', () => {
 		expect(validateFixture(f)).not.toBeNull();
 		const exact = fx({ method: 'GET', path: '/api/v1/platform/persons', status: 200, body: {} });
 		expect(validateFixture(exact)).toBeNull();
-		// A prefix exemption still covers a wildcard under it.
-		const orders = fx({ method: 'GET', path: '/api/v1/orders*', status: 200, body: {} });
-		expect(validateFixture(orders)).toBeNull();
 	});
 });
 
@@ -416,10 +428,4 @@ describe('guard configuration', () => {
 });
 
 // Pinned on purpose: adding an entry here must be a reviewed change.
-const EXPECTED_UNVALIDATED: string[] = [
-	String.raw`^\/api\/v1\/crm\/`,
-	String.raw`^\/api\/v1\/orders(\/|$)`,
-	String.raw`^\/api\/v1\/dispatch\/`,
-	String.raw`^\/api\/v1\/inventory\/`,
-	String.raw`^\/api\/v1\/platform\/persons$`
-];
+const EXPECTED_UNVALIDATED: string[] = [String.raw`^\/api\/v1\/platform\/persons$`];

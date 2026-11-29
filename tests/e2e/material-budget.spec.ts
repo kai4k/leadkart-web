@@ -5,7 +5,9 @@ import {
 	hasFixedDescendant,
 	leads,
 	liveFilteredLayers,
-	setPrefs
+	openLeadEditSheet,
+	setPrefs,
+	tickBulkRows
 } from './helpers/materials';
 
 /**
@@ -55,9 +57,7 @@ async function note(page: Page, label: string, c: Awaited<ReturnType<typeof coun
 const STATES = {
 	async rest() {},
 	async bulk(page: Page) {
-		await page.getByLabel('Select Lead A').check();
-		await page.getByLabel('Select Lead B').check();
-		await expect(page.getByText('2 selected')).toBeVisible();
+		await tickBulkRows(page);
 	},
 	async userMenu(page: Page) {
 		await page.getByRole('button', { name: 'User menu' }).click();
@@ -77,9 +77,7 @@ const STATES = {
 	 * inside a sheet is opaque by the no-glass-on-glass rule, asserted in materials-computed.spec.ts).
 	 */
 	async formSheet(page: Page) {
-		await page.getByTestId('lead-row').first().focus();
-		await page.keyboard.press('e');
-		await expect(page.locator('[data-slot="sheet-content"]')).toBeVisible();
+		await openLeadEditSheet(page);
 	}
 } as const;
 
@@ -240,18 +238,17 @@ test.describe('filtered-layer budget, /signin', () => {
 		await resetMock();
 	});
 
-	test('fine pointer: the card is the only filtered layer, under 35% of the viewport', async ({
+	test('fine pointer: the Split desk has no filtered layer at all (the sheet is opaque)', async ({
 		page
 	}) => {
 		await page.setViewportSize(FINE);
 		await setPrefs(page, { transparency: 'glass' });
 		await page.goto('/signin');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await page.waitForTimeout(900); // the entrance animation is 0.7 s
 		const c = await countFilteredLayers(page);
 		await note(page, 'signin', c);
-		expect(c.total).toBe(1);
-		await expect(page.locator('.lk-auth-card')).toHaveCSS('backdrop-filter', /blur/);
+		expect(c.total).toBe(0);
+		await expect(page.locator('.lk-auth-card')).toHaveCSS('backdrop-filter', 'none');
 		expect(c.area).toBeLessThanOrEqual(0.35);
 	});
 
@@ -286,7 +283,7 @@ test.describe('the plan never-filtered list, on computed styles (fine pointer)',
 	test.beforeEach(async () => {
 		await resetMock();
 	});
-	test('table body, sticky table header, inputs and the table itself carry no backdrop filter', async ({
+	test('the list pane, its sticky header, its rows and inputs carry no backdrop filter', async ({
 		page
 	}) => {
 		await leads(page, {});
@@ -296,15 +293,15 @@ test.describe('the plan never-filtered list, on computed styles (fine pointer)',
 			const pick = (sel: string) =>
 				[...document.querySelectorAll(sel)].map((e) => `${sel}: ${bf(e)}`);
 			return [
-				...pick('[data-testid="leads-table"]'),
-				...pick('[data-testid="leads-table"] thead'),
-				...pick('[data-testid="leads-table"] th'),
-				...pick('[data-testid="leads-table"] tbody'),
+				...pick('[data-testid="leads-list"]'),
+				...pick('[data-testid="leads-list"] header'),
+				...pick('[data-testid="leads-list"] [data-slot="list-row"]'),
+				...pick('[data-slot="app-frame"]'),
 				...pick('input'),
 				...pick('[data-slot="card"]')
 			];
 		});
-		expect(filters.length).toBeGreaterThan(5);
+		expect(filters.length).toBeGreaterThan(4);
 		for (const f of filters) expect(f, f).toMatch(/: none$/);
 	});
 });

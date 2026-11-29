@@ -2,10 +2,11 @@ import type { Locator } from '@playwright/test';
 import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { countFilteredLayers, setPrefs } from './helpers/materials';
+import { DOCK_APP_KEYS } from './helpers/dock-apps';
 
 /**
  * The dock on the catalogue fixture `/styleguide/shell` (the dock is mounted in AppShell by Task 18; the same
- * rule is then asserted across `/dashboard` and `/settings/roles` there).
+ * rule is then asserted across `/home` and `/settings/roles` there).
  *
  * The owner's rule: the dock has ONE shape on every screen, like an OS dock. Opening another app moves the
  * highlight and nothing else. Only `data-dock` (bottom|side), `data-dock-autohide` and a container height under
@@ -14,6 +15,9 @@ import { countFilteredLayers, setPrefs } from './helpers/materials';
  * The fixture takes `?app=<key>` (the current app, whose fake screen is shown: home is short, the rest are long),
  * `?apps=few|six|all` and `?counts=1`. A click on a dock item is a real client-side navigation to `?app=<key>`.
  */
+
+// The handle probe times real frames and `Event.timeStamp` against `performance.now()`: the fixed clock replaces both, so this file runs on the browser's own.
+test.use({ fixedClock: 'off' });
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -101,21 +105,12 @@ test.describe('dock', () => {
 			await open(page, '?app=home&apps=all', { prefs: { dock: position } });
 			await expect(page.locator('[data-screen="home"]')).toBeVisible();
 			const baseline = await shape(page);
-			expect(baseline.widths.length).toBe(8);
+			expect(baseline.widths.length).toBe(DOCK_APP_KEYS.length);
 			// every item is as wide as every other
 			expect(new Set(baseline.widths.map((w) => w.cw)).size).toBe(1);
 
 			// open EVERY app in turn (a very different, long scrolling screen for all but Home), and scroll it
-			const everyApp = [
-				'leads',
-				'orders',
-				'stock',
-				'team',
-				'companies',
-				'people',
-				'settings',
-				'home'
-			];
+			const everyApp = [...DOCK_APP_KEYS.filter((k) => k !== 'home'), 'home'];
 			for (const key of everyApp) {
 				await dockNav(page).locator(`a[data-app="${key}"]`).click();
 				await expect(page.locator(`[data-screen="${key}"]`)).toBeVisible();
@@ -236,26 +231,42 @@ test.describe('dock', () => {
 			await parkPointerAndWaitForHide(page);
 			const b = await box(handle);
 			const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
-			await page.mouse.move(x, y);
-			// what is under the pointer on each of the next frames for 100 ms: the dock slides up on hover, and a handle that
-			// rides up with it leaves a dock item under a pointer that is about to press (it opened an app instead of pinning)
-			const hits = await page.evaluate(
-				([px, py]) =>
-					new Promise<string[]>((done) => {
-						const seen: string[] = [];
-						const t0 = performance.now();
+			// what is under the pointer from the moment it ARRIVES (the pointer's own event, in the page) and on each frame
+			// for 100 ms: the dock slides up on hover, and a handle that rides up with it leaves a dock item under a pointer
+			// that is about to press (it opened an app instead of pinning). Timed from the arrival, not from the test's next
+			// call: WebKit on Windows answers that call ~180 ms after the move, when the 0.15 s reveal delay is already over.
+			type Probe = { hits: string[]; done: boolean };
+			await page.evaluate(
+				([px, py]) => {
+					const probe: Probe = { hits: [], done: false };
+					(window as unknown as { __dockProbe: Probe }).__dockProbe = probe;
+					const start = (e: PointerEvent) => {
+						// only the pointer's arrival ON the handle starts the window: Chromium also dispatches boundary events after
+						// a layout change under a resting pointer, and one of those would start it early and read the hidden handle
+						if (!(e.target as Element).closest('[data-dock-handle]')) return;
+						document.removeEventListener('pointerover', start);
+						const t0 = e.timeStamp;
 						const tick = () => {
 							const el = document.elementFromPoint(px, py);
 							const at = Math.round(performance.now() - t0);
-							seen.push(
+							probe.hits.push(
 								`${el?.closest('[data-dock-handle]') ? 'handle' : (el?.tagName ?? 'none')}@${at}`
 							);
 							if (at < 100) requestAnimationFrame(tick);
-							else done(seen);
+							else probe.done = true;
 						};
 						tick();
-					}),
+					};
+					document.addEventListener('pointerover', start);
+				},
 				[x, y]
+			);
+			await page.mouse.move(x, y);
+			await page.waitForFunction(
+				() => (window as unknown as { __dockProbe: Probe }).__dockProbe.done
+			);
+			const hits = await page.evaluate(
+				() => (window as unknown as { __dockProbe: Probe }).__dockProbe.hits
 			);
 			// only the frames inside the reveal delay (0.15 s): an idle engine may paint its next frame after the dock is up
 			const early = hits.filter((h) => Number(h.split('@')[1]) < 100);
@@ -390,7 +401,7 @@ test.describe('dock', () => {
 	}) => {
 		// 360 px is the phone shell now (the tab bar replaces the dock); the narrowest desk that keeps the dock is 641 px
 		await open(page, '?apps=all', { size: { width: 641, height: 700 } });
-		await expect(items(page)).toHaveCount(8);
+		await expect(items(page)).toHaveCount(DOCK_APP_KEYS.length);
 		const m = await dockNav(page).evaluate((e) => ({
 			overflowX: getComputedStyle(e).overflowX
 		}));

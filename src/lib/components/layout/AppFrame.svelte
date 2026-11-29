@@ -12,8 +12,8 @@
 	 * The frame does not touch the URL: the caller owns `detailOpen`, in one pane exactly as in two.
 	 *
 	 * The `footer` region spans every pane: it is for frame-wide actions only. An action that belongs to the
-	 * record (dispatch this order) goes in an `ActionFooter` at the end of the `detail` snippet, so it is a
-	 * pane's reserved footer in two and three panes and the sheet's in one.
+	 * record (dispatch this order) goes in the `footer` of the record's `DetailPane`, so it is a pane's reserved
+	 * footer row in two and three panes and the sheet's in one.
 	 *
 	 * The grid is one fluid layout with no per-screen code. Each pane scrolls inside itself, never the frame, and
 	 * nothing scrolls sideways (`min-w-0` panes). A region that is not given is not rendered and takes no room.
@@ -140,7 +140,8 @@
 			closeLabel={$_('common.back')}
 			class="max-h-[90dvh]"
 		>
-			<Sheet.Body>{@render detail()}</Sheet.Body>
+			<!-- a column, so a DetailPane fills the sheet and keeps its footer row under its scrolling body -->
+			<Sheet.Body class="flex flex-col">{@render detail()}</Sheet.Body>
 		</Sheet.Content>
 	</Sheet.Root>
 {/if}

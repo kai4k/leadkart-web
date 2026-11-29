@@ -4,28 +4,16 @@
 import type { UserDto, TransferReportsResult } from './types';
 import type { MemberName, ReportingChange } from './schemas';
 import { displayName } from '#lib/utils/person-name.ts';
+import { transferSummary, type TransferSummary } from '#lib/utils/transfer-summary.ts';
 
-/** The members who report directly to `user` in this roster (any status). */
-export function directReportsOf(user: UserDto, roster: ReadonlyArray<UserDto>): UserDto[] {
-	return roster.filter((u) => u.reports_to === user.membership_id);
-}
-
-/**
- * The members still waiting under a leaver, by that leaver: the answer of `GET /users?manager=inactive` grouped by
- * `reports_to`. Go decides who has left; the web never guesses it from a roster.
- */
-export function reportsByManager(stuck: ReadonlyArray<UserDto>): Map<string, UserDto[]> {
-	const out = new Map<string, UserDto[]>();
-	for (const u of stuck) {
-		if (!u.reports_to) continue;
-		out.set(u.reports_to, [...(out.get(u.reports_to) ?? []), u]);
-	}
-	return out;
+/** The ids in Go's `manager=inactive` answer, built once so a row's flag is a lookup, not a scan. */
+export function stuckIdsOf(stuck: ReadonlyArray<UserDto>): Set<string> {
+	return new Set(stuck.map((u) => u.membership_id));
 }
 
 /** L8's flag: the member is in Go's `manager=inactive` answer ("reports to an inactive manager"). */
-export function reportsToInactiveManagerIn(user: UserDto, stuck: ReadonlyArray<UserDto>): boolean {
-	return stuck.some((u) => u.membership_id === user.membership_id);
+export function reportsToInactiveManagerIn(user: UserDto, stuckIds: ReadonlySet<string>): boolean {
+	return stuckIds.has(user.membership_id);
 }
 
 /** A person's name from `GET /users/names`; a member who has left reads "(left)", an unknown id never shows raw. */
@@ -78,67 +66,70 @@ export function historyEntries(
 	changes: ReadonlyArray<ReportingChange>,
 	names: ReadonlyMap<string, MemberName>
 ): HistoryEntry[] {
-	return changes.map((c) => {
-		const prev = c.previous_manager_id ? attributionName(names, c.previous_manager_id) : undefined;
-		const next = c.manager_id ? attributionName(names, c.manager_id) : undefined;
-		const summary =
-			prev && next
-				? `Moved from ${prev} to ${next}`
-				: next
-					? `Reports to ${next}`
-					: prev
-						? `Manager removed (was ${prev})`
-						: 'Manager cleared';
-		return {
-			id: c.id,
-			summary,
-			by: c.by_support ? 'LeadKart support' : attributionName(names, c.changed_by),
-			reason: c.reason || undefined,
-			batch: Boolean(c.batch_id),
-			changedAt: c.changed_at
-		};
-	});
+	return changes.map((c) => historyEntry(c, names));
 }
 
-/** Who a leaver's reports may move under: any ACTIVE member but the leaver (Go decides each report). */
-export function transferTargets(leaver: UserDto, roster: ReadonlyArray<UserDto>): UserDto[] {
-	return roster.filter((u) => u.membership_id !== leaver.membership_id && u.status === 'active');
+/** One reporting-line change as a line of text. */
+export function historyEntry(
+	c: ReportingChange,
+	names: ReadonlyMap<string, MemberName>
+): HistoryEntry {
+	const prev = c.previous_manager_id ? attributionName(names, c.previous_manager_id) : undefined;
+	const next = c.manager_id ? attributionName(names, c.manager_id) : undefined;
+	const summary =
+		prev && next
+			? `Moved from ${prev} to ${next}`
+			: next
+				? `Reports to ${next}`
+				: prev
+					? `Manager removed (was ${prev})`
+					: 'Manager cleared';
+	return {
+		id: c.id,
+		summary,
+		by: c.by_support ? 'LeadKart support' : attributionName(names, c.changed_by),
+		reason: c.reason || undefined,
+		batch: Boolean(c.batch_id),
+		changedAt: c.changed_at
+	};
+}
+
+/**
+ * Who a leaver's reports may move under: any ACTIVE member but the leaver (Go decides each report). A predicate over
+ * the directory search's hits (the transfer picker's `keep`), never over a whole roster.
+ */
+export function isTransferTarget(leaver: UserDto): (member: UserDto) => boolean {
+	return (u) => u.membership_id !== leaver.membership_id && u.status === 'active';
 }
 
 /** Why a report stayed where it was, by Go's `skipped[].code`. */
-const SKIPPED_WHY: Readonly<Record<string, string>> = {
-	manager_not_eligible: 'The new manager is not more senior than this member.',
-	insufficient_rank: 'You do not outrank this member, so you cannot change their manager.',
-	forbidden: "You don't have permission to change this member's manager."
-};
-const SKIPPED_FALLBACK = 'This member could not be moved.';
+const REPORTS_WORDING = {
+	verb: 'moved',
+	why: {
+		manager_not_eligible: 'The new manager is not more senior than this member.',
+		insufficient_rank: 'You do not outrank this member, so you cannot change their manager.',
+		forbidden: "You don't have permission to change this member's manager."
+	},
+	fallbackWhy: 'This member could not be moved.'
+} as const;
 
-const reports = (n: number) => `${n} ${n === 1 ? 'report' : 'reports'}`;
-
-export interface TransferSummary {
-	message: string;
-	/** A clean move is a success; anything skipped is not a clean one. */
-	variant: 'success' | 'warning';
-	skipped: Array<{ name: string; why: string }>;
-}
-
-/** What a transfer did, for the toast and the dialog: counts, and each skipped report by name with the reason. */
-export function transferSummary(
+/**
+ * What a reports transfer did, for the toast and the dialog: the ONE shared `transferSummary` with the reports'
+ * wording. Skipped reports are named from the roster (a Map built once, not a scan per entry).
+ */
+export function reportsTransferSummary(
 	result: TransferReportsResult,
 	roster: ReadonlyArray<UserDto>
 ): TransferSummary {
-	const skipped = result.skipped.map((s) => {
-		const member = roster.find((u) => u.membership_id === s.user_id);
-		return {
-			name: member ? displayName(member) : s.user_id,
-			why: SKIPPED_WHY[s.code] ?? SKIPPED_FALLBACK
-		};
-	});
-	if (skipped.length === 0)
-		return { message: `${reports(result.moved.length)} moved`, variant: 'success', skipped };
-	return {
-		message: `${result.moved.length} ${result.moved.length === 1 ? 'report' : 'reports'} moved, ${skipped.length} could not be moved`,
-		variant: 'warning',
-		skipped
-	};
+	const byId = new Map(roster.map((u) => [u.membership_id, u]));
+	return transferSummary(
+		{ assigned: result.moved.length, skipped: result.skipped, remaining: 0 },
+		{ one: 'report', other: 'reports' },
+		(s) => s.user_id,
+		(id) => {
+			const member = byId.get(id);
+			return member ? displayName(member) : id;
+		},
+		REPORTS_WORDING
+	);
 }

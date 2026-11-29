@@ -31,6 +31,15 @@ export interface PreferencesSyncOptions {
 	serverCopy: () => boolean;
 	onError: (err: unknown) => void;
 	debounceMs?: number;
+	/**
+	 * The saved look is read once per sign-in session, not on every page load: the `lk_ui` cookie carries the look,
+	 * and each read is a call against Go's per-member rate limit. `remember` keeps the look Go last ANSWERED (the read,
+	 * then each PUT); `known` gives it back on a later load, where it is the baseline instead of a read, so any
+	 * difference from the cookie (a PUT that failed, a look changed while there was no server copy) is saved.
+	 *
+	 * Trade-off: a look changed on another device is adopted by a new tab (a new session read), not by this one.
+	 */
+	session?: { known(): Preferences | null; remember(look: Preferences): void };
 }
 
 export interface PreferencesSync {
@@ -92,6 +101,7 @@ export function createPreferencesSync(opts: PreferencesSyncOptions): Preferences
 			// the answer is what Go holds now: the baseline
 			stored = await save(body);
 			synced = stored;
+			opts.session?.remember(stored);
 		} catch (err) {
 			// no server copy after all (another tab impersonated, or the password change began): not a failure
 			if (!(isApiError(err) && err.code !== undefined && NO_SERVER_COPY.has(err.code)))
@@ -107,9 +117,18 @@ export function createPreferencesSync(opts: PreferencesSyncOptions): Preferences
 		async pull() {
 			if (!serverCopy()) return;
 			const before = store.all;
+			const known = opts.session?.known() ?? null;
+			if (known !== null) {
+				// read earlier in this session: the look Go last answered is the baseline, and the cookie's difference
+				// from it (a PUT that failed, a change made without a server copy) is saved
+				synced = known;
+				schedule();
+				return;
+			}
 			let read: SavedLook | null = null;
 			try {
 				read = await load();
+				opts.session?.remember(read.look);
 			} catch {
 				// no server copy to compare with: the device's look stands, and later changes still save
 			}

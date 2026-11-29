@@ -1,7 +1,22 @@
-import { expect, test } from './helpers/test';
+import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { registerMocks, resetMock, listMockCalls } from './helpers/mock';
+import { memberReads, NO_LEAVER_REPORTS } from './helpers/member-reads';
 import { fakeTenantDto, fakeUserDto, TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
+import {
+	fake,
+	fakeAuditEvent,
+	fakeLead,
+	fakeMemberHit,
+	fakeReminder,
+	fakeWorkItem
+} from '../support/fake/playwright';
+import {
+	BulkReassignWorkItemsResponse,
+	LeadAssignmentDto,
+	LeadCallDto,
+	TasksHandoverSummaryResponse
+} from '../../src/lib/api/generated/openapi-zod';
 
 /**
  * ADR 0076 G4e in the web:
@@ -33,20 +48,52 @@ const LEAVER = fakeUserDto({
 	reports_to: BOSS.membership_id
 });
 
-const task = (n: number, over: Record<string, unknown> = {}) => ({
-	id: U(60 + n),
-	tenant_id: TEST_TENANT_ID,
-	type: 'follow_up',
-	priority: 'medium',
-	state: 'pending',
-	title: `Call back clinic ${n}`,
-	assigned_to_membership_id: LEAVER.membership_id,
-	assigned_by_membership_id: BOSS.membership_id,
-	due_at: '2026-12-01T10:00:00Z',
-	created_at: '2026-11-01T10:00:00Z',
-	created_by_membership_id: BOSS.membership_id,
-	...over
-});
+/** An open task of the leaver's (the handover offers open ones only). */
+const task = (n: number, over: { lead_id?: string } = {}) =>
+	fakeWorkItem({
+		id: U(60 + n),
+		state: 'pending',
+		title: `Call back clinic ${n}`,
+		assigned_to_membership_id: LEAVER.membership_id,
+		...over
+	});
+/** What Go counts of the leaver's open tasks: the one pending task. */
+const ONE_OPEN = fake(
+	TasksHandoverSummaryResponse,
+	{
+		assignee_membership_id: LEAVER.membership_id,
+		open: 1,
+		open_by_state: { pending: 1, in_progress: 0, overdue: 0 }
+	},
+	{ seed: 'g4e:leaver-open-tasks' }
+);
+/** The new owner the member picker finds. */
+const BOSS_HIT = fakeMemberHit({ membership_id: BOSS.membership_id, display_name: 'Bina Boss' });
+
+/**
+ * A leaver's work is a tab of the member beside the Team list (never a page, never a member id in the address):
+ * pick the leaver in the inactive list, then "Hand over work".
+ */
+async function openHandover(page: Page) {
+	await registerMocks([
+		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+		{
+			method: 'GET',
+			path: '/api/v1/users',
+			status: 200,
+			body: { users: [LEAVER], has_more: false, status_counts: { active: 3, inactive: 1 } }
+		},
+		NO_LEAVER_REPORTS,
+		...memberReads(LEAVER.membership_id, [
+			{ membership_id: BOSS.membership_id, display_name: 'Bina Boss' }
+		])
+	]);
+	await page.goto('/settings/users?status=inactive');
+	await page.waitForSelector('html[data-hydrated="true"]');
+	await page.getByRole('button', { name: /ravi kumar/i }).click();
+	await page.getByRole('button', { name: 'Hand over work' }).click();
+	expect(new URL(page.url()).pathname).toBe('/settings/users');
+}
 
 test.describe('G4e: a leaver’s tasks', () => {
 	test.beforeEach(async () => {
@@ -57,13 +104,9 @@ test.describe('G4e: a leaver’s tasks', () => {
 		page
 	}) => {
 		await signInAsTier(page, {
-			tier: 'tenant-admin',
-			permissions: [
-				'tenant.admin',
-				'identity.users.view',
-				'tasks.work_items.read',
-				'tasks.work_items.reassign'
-			]
+			// a member who hands over tasks only: `tenant.admin` would also open the leads panel (every permission)
+			tier: 'tenant-user',
+			permissions: ['identity.users.view', 'tasks.work_items.read', 'tasks.work_items.reassign']
 		});
 		await registerMocks([
 			{ method: 'GET', path: `/api/v1/users/${LEAVER.membership_id}`, status: 200, body: LEAVER },
@@ -72,10 +115,8 @@ test.describe('G4e: a leaver’s tasks', () => {
 				path: '/api/v1/tasks/work-items',
 				status: 200,
 				body: {
-					items: [
-						task(1, { lead_id: U(70) }),
-						task(2, { state: 'completed', title: 'Already done task' })
-					],
+					// what Go answers to `open=true`: the finished tasks never reach the page
+					items: [task(1, { lead_id: U(70) })],
 					has_more: false
 				}
 			},
@@ -83,36 +124,34 @@ test.describe('G4e: a leaver’s tasks', () => {
 				method: 'GET',
 				path: '/api/v1/tasks/work-items/handover-summary',
 				status: 200,
-				body: {
-					assignee_membership_id: LEAVER.membership_id,
-					open: 1,
-					open_by_state: { pending: 1, in_progress: 0, overdue: 0 }
-				}
+				body: ONE_OPEN
 			},
 			{
 				method: 'GET',
 				path: '/api/v1/users/search',
 				status: 200,
-				body: { members: [{ membership_id: BOSS.membership_id, display_name: 'Bina Boss' }] }
+				body: { members: [BOSS_HIT] }
 			},
 			{
 				method: 'POST',
 				path: '/api/v1/tasks/work-items/bulk-reassign',
 				status: 200,
-				body: { batch_id: U(95), assigned: 1, skipped: [], remaining: 0 }
+				// the one task moved, nothing skipped, nothing left
+				body: fake(BulkReassignWorkItemsResponse, { assigned: 1, skipped: [], remaining: 0 })
 			}
 		]);
-		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);
-		await page.waitForSelector('html[data-hydrated="true"]');
+		await openHandover(page);
 		await expect(page.getByText('Call back clinic 1')).toBeVisible();
-		await expect(page.getByText('Already done task')).toHaveCount(0);
+		// the web asks Go for the open ones (it does not page full lists and filter them away)
+		const listed = (await listMockCalls()).find((c) => c.path === '/api/v1/tasks/work-items');
+		expect(new URLSearchParams(listed!.query).get('open')).toBe('true');
 		await expect(page.getByRole('link', { name: 'Open lead' })).toHaveAttribute(
 			'href',
 			`/leads/${U(70)}`
 		);
 		await expect(page.getByText('1 open task')).toBeVisible();
 
-		await page.getByRole('button', { name: /Reassign all/ }).click();
+		await page.getByRole('button', { name: 'Reassign all tasks' }).click();
 		await page.getByRole('combobox', { name: 'New owner' }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Bina', { delay: 30 });
 		await page.getByRole('option', { name: /Bina Boss/ }).click();
@@ -133,13 +172,9 @@ test.describe('G4e: a leaver’s tasks', () => {
 		page
 	}) => {
 		await signInAsTier(page, {
-			tier: 'tenant-admin',
-			permissions: [
-				'tenant.admin',
-				'identity.users.view',
-				'tasks.work_items.read',
-				'tasks.work_items.reassign'
-			]
+			// a member who hands over tasks only: `tenant.admin` would also open the leads panel (every permission)
+			tier: 'tenant-user',
+			permissions: ['identity.users.view', 'tasks.work_items.read', 'tasks.work_items.reassign']
 		});
 		await registerMocks([
 			{ method: 'GET', path: `/api/v1/users/${LEAVER.membership_id}`, status: 200, body: LEAVER },
@@ -153,17 +188,13 @@ test.describe('G4e: a leaver’s tasks', () => {
 				method: 'GET',
 				path: '/api/v1/tasks/work-items/handover-summary',
 				status: 200,
-				body: {
-					assignee_membership_id: LEAVER.membership_id,
-					open: 1,
-					open_by_state: { pending: 1, in_progress: 0, overdue: 0 }
-				}
+				body: ONE_OPEN
 			},
 			{
 				method: 'GET',
 				path: '/api/v1/users/search',
 				status: 200,
-				body: { members: [{ membership_id: BOSS.membership_id, display_name: 'Bina Boss' }] }
+				body: { members: [BOSS_HIT] }
 			},
 			{
 				method: 'POST',
@@ -172,9 +203,8 @@ test.describe('G4e: a leaver’s tasks', () => {
 				body: { error: 'same_assignee', message: 'raw' }
 			}
 		]);
-		await page.goto(`/settings/users/${LEAVER.membership_id}/handover`);
-		await page.waitForSelector('html[data-hydrated="true"]');
-		await page.getByRole('button', { name: /Reassign all/ }).click();
+		await openHandover(page);
+		await page.getByRole('button', { name: 'Reassign all tasks' }).click();
 		await page.getByRole('combobox', { name: 'New owner' }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Bina', { delay: 30 });
 		await page.getByRole('option', { name: /Bina Boss/ }).click();
@@ -186,30 +216,29 @@ test.describe('G4e: a leaver’s tasks', () => {
 });
 
 const LEAD_ID = U(70);
-const LEAD = {
+const LEAD = fakeLead({
 	id: LEAD_ID,
-	tenant_id: TEST_TENANT_ID,
-	stage: 'new',
-	temperature: 'warm',
 	contact_name: 'Dr. Anand Clinic',
-	phone_e164: '+919876543210',
-	has_drug_licence: false,
-	has_gst: false,
-	gst_verified: false,
-	created_at: '2026-01-01T00:00:00Z',
 	assignee_membership_id: BOSS.membership_id
+});
+/** The lead opens beside its list (`/leads/{id}` lands on `/leads/all/{id}`), so the list is read too. */
+const LEAD_LIST = {
+	method: 'GET' as const,
+	path: '/api/v1/crm/leads',
+	status: 200,
+	body: { items: [LEAD], has_more: false }
 };
 const LEAD_PERMS = ['tenant.admin', 'crm.leads.read', 'crm.leads.manage', 'crm.leads.assign'];
-const assignment = (n: number, over: Record<string, unknown> = {}) => ({
-	id: U(80 + n),
-	lead_id: LEAD_ID,
-	previous_assignee_membership_id: LEAVER.membership_id,
-	assignee_membership_id: BOSS.membership_id,
-	assigned_by_membership_id: BOSS.membership_id,
-	reason: `Move ${n}`,
-	assigned_at: `2026-11-2${n}T10:00:00Z`,
-	...over
-});
+/** The lead moved from the leaver to the boss, by the boss (every person in it is in the one names read). */
+const assignment = (n: number) =>
+	fake(LeadAssignmentDto, {
+		id: U(80 + n),
+		lead_id: LEAD_ID,
+		previous_assignee_membership_id: LEAVER.membership_id,
+		assignee_membership_id: BOSS.membership_id,
+		assigned_by_membership_id: BOSS.membership_id,
+		reason: `Move ${n}`
+	});
 
 test.describe('G4e: a lead’s histories', () => {
 	test.beforeEach(async () => {
@@ -221,6 +250,7 @@ test.describe('G4e: a lead’s histories', () => {
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
 		await registerMocks([
+			LEAD_LIST,
 			{ method: 'GET', path: `/api/v1/crm/leads/${LEAD_ID}`, status: 200, body: LEAD },
 			{
 				method: 'GET',
@@ -252,9 +282,22 @@ test.describe('G4e: a lead’s histories', () => {
 			page.getByText('Reassigned · Ravi Kumar (left) → Bina Boss').first()
 		).toBeVisible();
 		await expect(page.getByText('Move 2')).toBeVisible();
-		await page.getByRole('button', { name: /load more/i }).click();
-		await expect(page.getByText('Move 1')).toBeVisible();
+		// The second page comes by its cursor: the list asks for it by itself once its end is in view (the infinite-list
+		// sentinel), and "Load more" asks for it from the keyboard. Which comes first depends on the browser and its load:
+		// a plain press waited 30 s for a button the sentinel had already replaced. So the button is pressed while it is
+		// still offered (it may go away under the press: then the sentinel won), and the page arriving is the check.
+		const more = page.getByRole('button', { name: /load more/i });
+		const secondPage = page.getByText('Move 1');
+		await expect(more.or(secondPage).first()).toBeVisible();
+		if (!(await secondPage.isVisible())) await more.click({ timeout: 5_000 }).catch(() => {});
+		await expect(secondPage).toBeVisible();
 		const calls = await listMockCalls();
+		expect(
+			calls.some(
+				(c) =>
+					c.path === `/api/v1/crm/leads/${LEAD_ID}/assignments` && c.query.includes('cursor=c2')
+			)
+		).toBe(true);
 		// no raw id is ever shown, and the legacy /history path is never asked
 		expect(calls.some((c) => c.path.endsWith('/history'))).toBe(false);
 		expect(calls.filter((c) => c.path === '/api/v1/users/names').length).toBeLessThanOrEqual(2);
@@ -263,6 +306,7 @@ test.describe('G4e: a lead’s histories', () => {
 	test('the activity tab reads Go call rows (outcome, notes, who logged it)', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
 		await registerMocks([
+			LEAD_LIST,
 			{ method: 'GET', path: `/api/v1/crm/leads/${LEAD_ID}`, status: 200, body: LEAD },
 			{
 				method: 'GET',
@@ -270,14 +314,13 @@ test.describe('G4e: a lead’s histories', () => {
 				status: 200,
 				body: {
 					items: [
-						{
+						fake(LeadCallDto, {
 							id: U(90),
 							lead_id: LEAD_ID,
 							outcome: 'callback_requested',
 							notes: 'Ring after lunch',
-							logged_by_membership_id: BOSS.membership_id,
-							logged_at: '2026-11-20T10:00:00Z'
-						}
+							logged_by_membership_id: BOSS.membership_id
+						})
 					],
 					has_more: false
 				}
@@ -298,19 +341,17 @@ test.describe('G4e: a lead’s histories', () => {
 	test('a reminder is cancelled with a reason; a 404 reminder_not_found is said, not hidden', async ({
 		page
 	}) => {
-		const reminder = {
+		// the leaver's pending reminder, held by their manager
+		const reminder = fakeReminder({
 			id: U(91),
-			tenant_id: TEST_TENANT_ID,
 			lead_id: LEAD_ID,
 			assigned_to_membership_id: LEAVER.membership_id,
 			responsible_membership_id: BOSS.membership_id,
-			type: 'callback',
-			state: 'pending',
-			due_at: '2026-12-01T10:00:00Z',
-			created_at: '2026-11-01T10:00:00Z'
-		};
+			state: 'pending'
+		});
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
 		await registerMocks([
+			LEAD_LIST,
 			{ method: 'GET', path: `/api/v1/crm/leads/${LEAD_ID}`, status: 200, body: LEAD },
 			{
 				method: 'GET',
@@ -322,6 +363,13 @@ test.describe('G4e: a lead’s histories', () => {
 			{
 				method: 'GET',
 				path: `/api/v1/crm/leads/${LEAD_ID}/reminder-assignments`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
+			// the Reminders tab also lists the closed ones, from their own read
+			{
+				method: 'GET',
+				path: `/api/v1/crm/leads/${LEAD_ID}/closed-reminders`,
 				status: 200,
 				body: { items: [], has_more: false }
 			},
@@ -345,11 +393,12 @@ test.describe('G4e: a lead’s histories', () => {
 		]);
 		await page.goto(`/leads/${LEAD_ID}?tab=reminders`);
 		// held with the manager of the leaver, not with the leaver
-		await expect(page.getByText('With Bina Boss')).toBeVisible();
+		await expect(page.getByText(/held by Bina Boss/).first()).toBeVisible();
 		await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 		await page.getByLabel(/reason/i).fill('Duplicate');
 		await page.getByRole('button', { name: 'Cancel reminder' }).click();
-		await expect(page.getByText(/isn't in your view any more/)).toBeVisible();
+		// Go's code has its own line (code-copy wins over a dialog's generic 404 line)
+		await expect(page.getByText(/This reminder isn't in your view any more/)).toBeVisible();
 		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/cancel'));
 		expect(JSON.parse(sent!.body)).toEqual({ reason: 'Duplicate' });
 	});
@@ -360,6 +409,8 @@ test.describe('G4e: Home and the company feed', () => {
 		await resetMock();
 	});
 
+	// The rep Home's today list is "My reminders" (the summary's follow-ups are the assignee's own, due today, so a
+	// leaver's reminders held for their manager are read from the leads gateway, `?responsible=me`).
 	test('My reminders reads ?responsible=me and says when one is held for a leaver', async ({
 		page
 	}) => {
@@ -372,9 +423,9 @@ test.describe('G4e: Home and the company feed', () => {
 				status: 200,
 				body: {
 					items: [
-						{
+						// a leaver's callback, now the signed-in member's to keep, long overdue
+						fakeReminder({
 							id: U(92),
-							tenant_id: TEST_TENANT_ID,
 							lead_id: LEAD_ID,
 							assigned_to_membership_id: LEAVER.membership_id,
 							responsible_membership_id: TEST_MEMBERSHIP_ID,
@@ -383,16 +434,24 @@ test.describe('G4e: Home and the company feed', () => {
 							due_at: '2020-01-01T10:00:00Z',
 							notes: 'Ring Monday',
 							created_at: '2019-12-01T10:00:00Z'
-						}
+						})
 					],
 					has_more: false
 				}
 			}
 		]);
-		await page.goto('/dashboard');
-		const card = page.getByTestId('my-reminders');
+		await page.goto('/home');
+		const card = page.locator('[data-widget="my_reminders"]');
 		await expect(card.getByText('Callback · Ring Monday')).toBeVisible();
+		await expect(card.getByText('Held for a leaver')).toBeVisible();
 		await expect(card.getByText('Overdue')).toBeVisible();
+		// the row opens its lead
+		await expect(card.getByRole('link', { name: /Callback · Ring Monday/ })).toHaveAttribute(
+			'href',
+			new RegExp(`/${LEAD_ID}$`)
+		);
+		const calls = (await listMockCalls()).filter((c) => c.path === '/api/v1/crm/reminders');
+		expect(calls.some((c) => new URLSearchParams(c.query).get('responsible') === 'me')).toBe(true);
 	});
 
 	test('a company admin reads the company’s own activity, narrowed by person', async ({ page }) => {
@@ -417,16 +476,12 @@ test.describe('G4e: Home and the company feed', () => {
 				status: 200,
 				body: {
 					events: [
-						{
+						fakeAuditEvent({
 							id: U(93),
 							action: 'identity.user.deactivate',
 							actor_id: LEAVER.membership_id,
-							tenant_id: TEST_TENANT_ID,
-							occurred_at: '2026-11-20T10:00:00Z',
-							duration_ms: 5,
-							succeeded: true,
-							payload: {}
-						}
+							tenant_id: TEST_TENANT_ID
+						})
 					],
 					has_more: false
 				}
@@ -436,12 +491,23 @@ test.describe('G4e: Home and the company feed', () => {
 				path: `/api/v1/tenants/${TEST_TENANT_ID}/audit/events`,
 				status: 200,
 				body: { events: [], has_more: false }
+			},
+			// the chosen actor is named from the names read (a leaver still resolves)
+			{
+				method: 'GET',
+				path: '/api/v1/users/names',
+				status: 200,
+				body: {
+					names: [{ id: LEAVER.membership_id, display_name: 'Ravi Kumar', is_active: false }]
+				}
 			}
 		]);
 		await page.goto('/settings/tenant/activity');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await expect(page.getByRole('link', { name: 'Activity' })).toBeVisible();
-		await page.getByLabel('Who did it').selectOption({ label: 'Ravi Kumar (left)' });
+		await page.getByRole('combobox', { name: 'Who did it' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Ravi', { delay: 30 });
+		await page.getByRole('option', { name: 'Ravi Kumar (left)' }).click();
 		await expect
 			.poll(async () =>
 				(await listMockCalls()).some(

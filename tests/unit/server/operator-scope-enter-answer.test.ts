@@ -23,15 +23,15 @@ import {
 	SCOPE_COOKIE_MAX_AGE_SECONDS,
 	scopeFingerprint
 } from '#lib/server/scope.ts';
+import { caps } from '../../support/go-personas.ts';
 
 const PERSON = 'person-aaaa';
 const TENANT = { id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301', slug: 'acme', display_name: 'Acme' };
-const PLATFORM = {
+const PLATFORM = caps(['platform.tenants.view'], {
 	is_platform: true,
-	is_super_user: false,
 	permissions: [],
-	effective_permissions: ['platform.tenants.view']
-};
+	tenant_slug: 'platform'
+});
 
 const access = () => {
 	const seg = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');

@@ -8,11 +8,16 @@ import {
 	type WorkItem
 } from './schemas';
 
-const STATE_LABEL: Readonly<Record<OpenState, string>> = {
+const STATE_LABEL: Readonly<Record<WorkItem['state'], string>> = {
 	pending: 'Pending',
 	in_progress: 'In progress',
-	overdue: 'Overdue'
+	overdue: 'Overdue',
+	completed: 'Done',
+	cancelled: 'Cancelled'
 };
+
+/** A task's state in words ("In progress"), wherever a task is listed. */
+export const taskStateLabel = (state: WorkItem['state']): string => STATE_LABEL[state];
 
 /** The summary as badges: the states in working order, empty ones left out, and the open total. */
 export function openTaskCounts(summary: TasksHandoverSummary): {
@@ -45,10 +50,11 @@ export function taskReassignSummary(
 	result: BulkReassignResult,
 	rows: ReadonlyArray<Pick<WorkItem, 'id' | 'title'>>
 ): TransferSummary {
+	const titles = new Map(rows.map((r) => [r.id, r.title]));
 	return transferSummary(
 		result,
 		{ one: 'task', other: 'tasks' },
 		(s) => s.work_item_id,
-		(id) => rows.find((r) => r.id === id)?.title ?? id
+		(id) => titles.get(id) ?? id
 	);
 }

@@ -2,13 +2,7 @@
  * Pure transforms — UserDto / RoleDto → render-ready shapes.
  * No async, no DOM, no side effects.
  */
-import type {
-	UserDto,
-	RoleDto,
-	BulkStatusAction,
-	BulkStatusResult,
-	CreateUserResponse
-} from './types';
+import type { UserDto, RoleDto, CreateUserResponse } from './types';
 import { displayName } from '#lib/utils/person-name.ts';
 
 export function userRoleBadges(
@@ -45,20 +39,20 @@ function memberRank(user: UserDto, roles: ReadonlyArray<RoleDto>): number | null
 /**
  * Who may be picked as `user`'s manager: Go's `maySetManager` takes an ACTIVE member of the same tenant who is
  * STRICTLY more senior (no lateral or upward link). Offering anyone else is offering a refusal
- * (`manager_not_eligible`). When either rank is unknown the member stays in the list and Go decides.
+ * (`manager_not_eligible`). When either rank is unknown the member stays in the list and Go decides. A predicate
+ * over the directory search's hits (the manager picker's `keep`), never over a whole roster.
  */
-export function eligibleManagers(
+export function isEligibleManager(
 	user: UserDto,
-	roster: ReadonlyArray<UserDto>,
 	roles: ReadonlyArray<RoleDto>
-): UserDto[] {
+): (candidate: UserDto) => boolean {
 	const own = memberRank(user, roles);
-	return roster.filter((candidate) => {
+	return (candidate) => {
 		if (candidate.membership_id === user.membership_id || candidate.status !== 'active')
 			return false;
 		const rank = memberRank(candidate, roles);
 		return own === null || rank === null || rank < own;
-	});
+	};
 }
 
 /** The picker's rows: the value POSTed is the membership id, never the name. */
@@ -70,32 +64,6 @@ export function memberSearchOptions(
 		label: m.display_name,
 		description: m.designation
 	}));
-}
-
-/**
- * What a bulk status action sends: the selected ids that are still LOADED and whose status the action changes
- * (Deactivate: active ones; Reactivate: inactive ones). `unloaded` are selected ids no longer in the list
- * (changed from a row menu, or filtered away): the selection forgets them, nothing is sent for them.
- */
-export function bulkTargets(
-	action: BulkStatusAction,
-	selected: ReadonlyArray<string>,
-	loaded: ReadonlyArray<Pick<UserDto, 'membership_id' | 'status'>>
-): { ids: string[]; unloaded: string[] } {
-	const byId = new Map(loaded.map((u) => [u.membership_id, u]));
-	const changes = action === 'deactivate' ? 'active' : 'inactive';
-	const ids: string[] = [];
-	const unloaded: string[] = [];
-	for (const id of selected) {
-		const u = byId.get(id);
-		if (!u) unloaded.push(id);
-		else if (u.status === changes) ids.push(id);
-	}
-	return { ids, unloaded };
-}
-
-export function canDeactivate(user: UserDto): boolean {
-	return user.status === 'active';
 }
 
 export function canRevokeRole(role: RoleDto): boolean {
@@ -115,16 +83,4 @@ export function createUserOutcome(resp: CreateUserResponse | null): {
 	if ('person_existed' in resp)
 		return { membershipId: resp.membership_id, personExisted: resp.person_existed };
 	return { membershipId: resp.id, personExisted: null };
-}
-
-/**
- * "3 deactivated, 1 failed: <reason of the first failure>" / "2 reactivated"; empty when nothing
- * was attempted (no toast). The reason is the shared describer's line, never Go's raw text.
- */
-export function bulkSummary(action: BulkStatusAction, r: BulkStatusResult): string {
-	if (r.succeeded + r.failed === 0) return '';
-	const done = `${r.succeeded} ${action === 'deactivate' ? 'deactivated' : 'reactivated'}`;
-	if (r.failed === 0) return done;
-	const reason = r.firstFailureReason ? `: ${r.firstFailureReason}` : '';
-	return `${done}, ${r.failed} failed${reason}`;
 }

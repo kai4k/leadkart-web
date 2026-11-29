@@ -17,7 +17,7 @@ import { load as scopeLoad } from '../../../src/routes/(app)/operator/scope/+lay
 
 const TENANT = { id: 'scoped-id', slug: 'acme' };
 const cookies = {} as never;
-const denied = () => Promise.reject(redirect(303, '/dashboard'));
+const denied = () => Promise.reject(redirect(303, '/home'));
 const run = (fn: unknown, parent: () => Promise<unknown>) =>
 	(fn as (e: never) => Promise<unknown>)({ cookies, parent } as never);
 
@@ -50,10 +50,13 @@ describe('own-tenant settings layout', () => {
 });
 
 describe('operator scope layout', () => {
-	it('loads the scoped tenant through the same gateway call', async () => {
+	it('loads the scoped tenant through the same gateway call, and tells the banner it heads the page', async () => {
 		readOperatorScope.mockReturnValue({ state: 'valid', scope: { id: 'scoped-id' } });
 		loadTenant.mockResolvedValue({ status: 'ok', tenant: TENANT });
-		await expect(run(scopeLoad, () => Promise.resolve({}))).resolves.toEqual({ tenant: TENANT });
+		await expect(run(scopeLoad, () => Promise.resolve({}))).resolves.toEqual({
+			tenant: TENANT,
+			tenantContextTitle: true
+		});
 		expect(loadTenant).toHaveBeenCalledWith(cookies, 'scoped-id');
 	});
 

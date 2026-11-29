@@ -29,20 +29,6 @@ export async function listLeadsOf(
 	);
 }
 
-/** The handover queue: every lead whose assignee has left, within the caller's scope (`assignee_status=inactive`). */
-export async function listHandoverQueue(
-	params: CursorParams = {},
-	signal?: AbortSignal
-): Promise<Page<HandoverLead>> {
-	return toPage(
-		await api.get('/v1/crm/leads', handoverPageSchema, {
-			query: { assignee_status: 'inactive', ...cursorQuery(params) },
-			signal
-		}),
-		'items'
-	);
-}
-
 export function handoverSummary(
 	assigneeId: string,
 	signal?: AbortSignal

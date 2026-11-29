@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from './helpers/test';
 import { registerMocks, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { expectNoMotion } from './helpers/motion';
 import { leads, opaque, overlay, paint, setPrefs } from './helpers/materials';
 
 /**
@@ -16,7 +17,7 @@ import { leads, opaque, overlay, paint, setPrefs } from './helpers/materials';
  *   5  hasTouch + isMobile                   an open sheet has no filter, the topbar blurs 12px
  *   6  prefers-reduced-motion: reduce        opening a dialog leaves no running animation
  *
- * Then axe (WCAG 2.2 AA, no serious or critical findings), light and dark, Glass and Solid, on: /dashboard (at rest, with
+ * Then axe (WCAG 2.2 AA, no serious or critical findings), light and dark, Glass and Solid, on: /home (at rest, with
  * Look and feel open, with the command palette open), /settings/users (at rest, with Look and feel open) and /leads
  * WITH ROWS (at rest, with the command palette open). Axe does not run under forced colours (the colours are the user
  * agent's): case 3 asserts the computed border and fill instead.
@@ -52,6 +53,9 @@ async function highlight(page: Page): Promise<string> {
 		return value;
 	});
 }
+
+// Case 6 counts animations after two painted frames: the fixed clock's `requestAnimationFrame` is a timer, so this file runs on real frames.
+test.use({ fixedClock: 'off' });
 
 test.describe('glass degrades to opaque', () => {
 	test.beforeEach(async () => {
@@ -214,16 +218,7 @@ test.describe('glass degrades to opaque', () => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await overlay(page, 'dialog');
 		await page.waitForTimeout(400);
-		// Two frames first: under reduced motion the dialog's own transitions last 0.01 ms (base.css), but an idle WebKit
-		// paints no frame, so its timeline never ticks and a 0.01 ms transition (the palette's selected row recolouring
-		// its icon) stays "running" until one does. A real animation outlives any frame and still fails this.
-		await page.evaluate(
-			() =>
-				new Promise<void>((done) =>
-					requestAnimationFrame(() => requestAnimationFrame(() => done()))
-				)
-		);
-		expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+		await expectNoMotion(page);
 	});
 });
 
@@ -262,32 +257,31 @@ test.describe('axe on glass and solid, light and dark', () => {
 	test.beforeEach(async () => {
 		await resetMock();
 	});
-	// The table with ROWS (a stale lead carries a status dot) and the command palette (a combobox naming its listbox):
-	// no known finding is pinned any more.
+	// The list with ROWS (`leads()` waits for them; the rebuilt rows carry no stale-lead dot) and the command palette
+	// (a combobox naming its listbox): no known finding is pinned any more.
 	for (const mode of ['light', 'dark'])
 		for (const transparency of ['glass', 'off'])
 			test(`/leads with rows: at rest, then the command palette open (${mode}, ${transparency})`, async ({
 				page
 			}) => {
 				await leads(page, { mode, transparency });
-				await expect(page.getByRole('img', { name: 'Stale lead' }).first()).toBeVisible();
 				await axeClean(page, `/leads ${mode}/${transparency} at rest`);
 				await overlay(page, 'dialog');
 				await axeClean(page, `/leads ${mode}/${transparency} command palette`);
 			});
 	for (const mode of ['light', 'dark'])
 		for (const transparency of ['glass', 'off']) {
-			test(`/dashboard: at rest, with Look and feel open, then with a dialog open (${mode}, ${transparency})`, async ({
+			test(`/home: at rest, with Look and feel open, then with a dialog open (${mode}, ${transparency})`, async ({
 				page
 			}) => {
-				await shell(page, { mode, transparency }, '/dashboard');
-				await axeClean(page, `/dashboard ${mode}/${transparency} at rest`);
+				await shell(page, { mode, transparency }, '/home');
+				await axeClean(page, `/home ${mode}/${transparency} at rest`);
 				await overlay(page, 'look');
-				await axeClean(page, `/dashboard ${mode}/${transparency} look and feel`);
+				await axeClean(page, `/home ${mode}/${transparency} look and feel`);
 				await page.keyboard.press('Escape');
 				await page.waitForTimeout(300);
 				await overlay(page, 'dialog');
-				await axeClean(page, `/dashboard ${mode}/${transparency} dialog`);
+				await axeClean(page, `/home ${mode}/${transparency} dialog`);
 			});
 			test(`/settings/users: at rest and with Look and feel open (${mode}, ${transparency})`, async ({
 				page

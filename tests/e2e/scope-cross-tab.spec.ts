@@ -10,7 +10,7 @@ import {
 	TEST_TENANT_SLUG
 } from './helpers/fake-jwt';
 import { mintScopeCookie } from './helpers/scope-cookie';
-import { giveScopeReason } from './helpers/enter-scope';
+import { giveScopeReason, openCompany } from './helpers/enter-scope';
 
 /**
  * Two pages of ONE browser context share the scope cookie. A page that shows one tenant context
@@ -38,7 +38,12 @@ test.beforeEach(async ({ page }) => {
 		tenant_slug: TEST_TENANT_SLUG
 	});
 	await registerMocks([
-		{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [ACME] } },
+		{
+			method: 'GET',
+			path: '/api/v1/platform/tenants',
+			status: 200,
+			body: { tenants: [ACME], has_more: false }
+		},
 		{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
 		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },
 		{
@@ -80,7 +85,7 @@ test('a tab that shows the own tenant cannot write once another tab entered a te
 	// Tab 2 enters Acme: the shared cookie now names it.
 	const second = await context.newPage();
 	await second.goto('/operator/tenants');
-	await second.getByText('Acme Pharma').first().click();
+	await openCompany(second, 'Acme Pharma');
 	await giveScopeReason(second);
 	await second.waitForURL(/\/operator\/scope\/profile$/);
 
@@ -131,7 +136,7 @@ test('the other tab is told at once and reloads: nothing is re-bound in place', 
 
 	const second = await context.newPage();
 	await second.goto('/operator/tenants');
-	await second.getByText('Acme Pharma').first().click();
+	await openCompany(second, 'Acme Pharma');
 	await giveScopeReason(second);
 	await second.waitForURL(/\/operator\/scope\/profile$/);
 	const after = await currentFingerprint(context);
@@ -153,7 +158,7 @@ async function openFilledDrawerInAcme(page: Page): Promise<void> {
 		{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
 	]);
 	await page.goto('/operator/tenants');
-	await page.getByText('Acme Pharma').first().click();
+	await openCompany(page, 'Acme Pharma');
 	await giveScopeReason(page);
 	await page.waitForURL(/\/operator\/scope\/profile$/);
 	await page.goto('/operator/scope/members');
@@ -172,8 +177,18 @@ async function openFilledDrawerInAcme(page: Page): Promise<void> {
 	await page.evaluate(() => ((window as unknown as { marker: string }).marker = 'still here'));
 }
 
+/**
+ * Whether the tab now shows a document loaded after the marker was set. Asked while the hard reset may still be
+ * navigating: an evaluate that the navigation interrupts answers "not yet" (the poll asks again), not an error.
+ */
 const documentIsNew = (page: Page) =>
-	page.evaluate(() => (window as unknown as { marker?: string }).marker === undefined);
+	page
+		.evaluate(() => (window as unknown as { marker?: string }).marker === undefined)
+		.catch((err: unknown) => {
+			if (err instanceof Error && /Execution context was destroyed|navigat/i.test(err.message))
+				return false;
+			throw err;
+		});
 
 async function exitContextInSecondTab(context: BrowserContext): Promise<void> {
 	const second = await context.newPage();

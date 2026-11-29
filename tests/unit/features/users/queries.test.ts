@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, type MutationObserver } from '@tanstack/svelte-query';
-import { ApiError } from '#lib/api/errors.ts';
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
 // Real mutation machinery against a real QueryClient; only the context lookup and the Svelte
@@ -14,13 +13,16 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.fn() }));
 vi.mock('#lib/components/ui/index.ts', () => ({ toast: toastMock }));
 const gw = vi.hoisted(() => ({
+	createUser: vi.fn(),
 	deactivateUser: vi.fn(),
 	reactivateUser: vi.fn(),
 	assignRole: vi.fn(),
 	revokeRole: vi.fn(),
 	replacePermissionOverrides: vi.fn(),
 	assignManager: vi.fn(),
-	removeManager: vi.fn()
+	removeManager: vi.fn(),
+	transferReports: vi.fn(),
+	getMemberNames: vi.fn()
 }));
 vi.mock('#lib/features/users/api.ts', () => gw);
 vi.mock('#lib/features/users/api', () => gw);
@@ -28,6 +30,7 @@ const roleGw = vi.hoisted(() => ({
 	updateRole: vi.fn(),
 	replaceRolePermissions: vi.fn(),
 	deactivateRole: vi.fn(),
+	reactivateRole: vi.fn(),
 	setRoleParent: vi.fn()
 }));
 vi.mock('#lib/features/roles/api.ts', () => roleGw);
@@ -43,12 +46,14 @@ import {
 	removeManagerMutation,
 	replacePermissionOverridesMutation,
 	revokeRoleMutation,
-	bulkUserStatusMutation,
 	deactivateUserMutation,
-	reactivateUserMutation
+	reactivateUserMutation,
+	resolveMemberNames,
+	transferReportsMutation
 } from '#lib/features/users/queries.ts';
 import {
-	deleteRoleMutation,
+	deactivateRoleMutation,
+	reactivateRoleMutation,
 	replaceRolePermissionsMutation,
 	setRoleParentMutation,
 	updateRoleMutation
@@ -110,6 +115,54 @@ describe('member writes: the answer is the refetch (ADR 0074), 204 re-reads', ()
 	});
 });
 
+describe('the "manager left" read is asked again only by a write that can move it (429: one read per resource)', () => {
+	type Row = MutationObserver<unknown, Error, never>;
+	const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars as never);
+	const LEAVERS = ['users', 'leaver-reports'];
+
+	it.each([
+		['assignRole', () => assignRoleMutation(), gw.assignRole, { id: 'm1', roleId: 'r1' }],
+		['revokeRole', () => revokeRoleMutation(), gw.revokeRole, { id: 'm1', roleId: 'r1' }]
+	])(
+		'%s leaves it alone (a role does not change who reports to a leaver)',
+		async (_n, make, gwFn, vars) => {
+			gwFn.mockResolvedValue(null);
+			await run(make(), vars);
+			expect(invalidated).toContainEqual(['users', 'list']);
+			expect(invalidated).not.toContainEqual(LEAVERS);
+		}
+	);
+
+	it('adding a member leaves it alone (a new member has an active manager)', async () => {
+		gw.createUser.mockResolvedValue({ id: 'm9' });
+		const m = createUserMutation();
+		await run(m, { take: () => ({}) });
+		expect(invalidated).not.toContainEqual(LEAVERS);
+	});
+
+	it.each([
+		['deactivate', () => deactivateUserMutation(), gw.deactivateUser, { id: 'm1', reason: 'x' }],
+		['reactivate', () => reactivateUserMutation(), gw.reactivateUser, 'm1'],
+		[
+			'transferReports',
+			() => transferReportsMutation(),
+			gw.transferReports,
+			{ id: 'm1', reason: 'x' }
+		],
+		[
+			'assignManager',
+			() => assignManagerMutation(),
+			gw.assignManager,
+			{ id: 'm1', managerId: 'm2' }
+		],
+		['removeManager', () => removeManagerMutation(), gw.removeManager, 'm1']
+	])('%s re-reads it', async (_n, make, gwFn, vars) => {
+		gwFn.mockResolvedValue(null);
+		await run(make(), vars);
+		expect(invalidated).toContainEqual(LEAVERS);
+	});
+});
+
 describe('mutations invalidate the keys they change (real QueryClient)', () => {
 	it('deactivate: detail + list, errors stay inline', async () => {
 		gw.deactivateUser.mockResolvedValue(null);
@@ -122,6 +175,8 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 		expect(invalidated).toEqual([
 			['users', 'list'],
 			['users', 'membership-search'],
+			['users', 'names'],
+			['users', 'leaver-reports'],
 			['users', 'detail', 'm1']
 		]);
 		gw.deactivateUser.mockRejectedValue(new Error('no'));
@@ -140,8 +195,39 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 		expect(invalidated).toEqual([
 			['users', 'list'],
 			['users', 'membership-search'],
+			['users', 'names'],
+			['users', 'leaver-reports'],
 			['users', 'detail', 'm1']
 		]);
+	});
+});
+
+describe('a status change re-asks the names on screen (RW3-I3: "(left)" follows the member)', () => {
+	type Row = MutationObserver<unknown, Error, never>;
+	const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars as never);
+	const ravi = { first_name: 'Ravi', last_name: 'Kumar', status: 'active' };
+
+	it.each([
+		['deactivate', () => deactivateUserMutation(), gw.deactivateUser, { id: 'm1', reason: 'x' }],
+		['reactivate', () => reactivateUserMutation(), gw.reactivateUser, 'm1'],
+		[
+			'transfer reports',
+			() => transferReportsMutation(),
+			gw.transferReports,
+			{ id: 'm1', reason: 'x' }
+		]
+	])('%s: the next names read asks Go again', async (_n, make, gwFn, vars) => {
+		vi.mocked(h.qc.invalidateQueries).mockRestore();
+		h.qc.setQueryData(['users', 'names', 'id', 'm1'], ravi);
+		gw.getMemberNames.mockResolvedValue(new Map([['m1', { ...ravi, status: 'inactive' }]]));
+		await resolveMemberNames(h.qc, ['m1']);
+		expect(gw.getMemberNames).not.toHaveBeenCalled();
+
+		gwFn.mockResolvedValue(null);
+		await run(make(), vars);
+		const names = await resolveMemberNames(h.qc, ['m1']);
+		expect(gw.getMemberNames).toHaveBeenCalledWith(['m1'], undefined);
+		expect(names.get('m1')?.status).toBe('inactive');
 	});
 });
 
@@ -188,39 +274,29 @@ describe('roles mutations (real QueryClient)', () => {
 			['roles', 'detail', 'r1']
 		]);
 	});
-	it('delete calls deactivate and writes the response into the list cache: no refetch', async () => {
-		const role = (id: string) => ({ id, name: id, is_active: true });
-		h.qc.setQueryData(['roles', 'list'], {
-			roles: [role('r1'), role('r2')],
-			status_counts: { active: 2, inactive: 0 }
-		});
-		h.qc.setQueryData(['roles', 'detail', 'r1'], role('r1'));
-		roleGw.deactivateRole.mockResolvedValue({ ...role('r1'), is_active: false });
-		const m = deleteRoleMutation() as unknown as M<string>;
-		await m.mutate('r1');
-		expect(roleGw.deactivateRole).toHaveBeenCalledWith('r1');
-		expect(invalidated).toEqual([]);
-		expect(h.qc.getQueryData(['roles', 'list'])).toEqual({
-			roles: [role('r2')],
-			status_counts: { active: 1, inactive: 1 }
-		});
-		expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toBeUndefined();
-	});
-	it('delete answered 204 (null: the caller cannot read the role): the list and detail caches still drop it', async () => {
-		const role = (id: string) => ({ id, name: id, is_active: true });
-		h.qc.setQueryData(['roles', 'list'], {
-			roles: [role('r1'), role('r2')],
-			status_counts: { active: 2, inactive: 0 }
-		});
-		h.qc.setQueryData(['roles', 'detail', 'r1'], role('r1'));
+	// a role changes status: it moves between the active and inactive listings and their counts, so every
+	// listing is re-read (one prefix) and the role fills its own detail
+	it.each([
+		['deactivate', () => deactivateRoleMutation(), roleGw.deactivateRole, false],
+		['reactivate', () => reactivateRoleMutation(), roleGw.reactivateRole, true]
+	])(
+		'%s: the answer fills the detail; every listing is re-read',
+		async (_n, make, gwFn, active) => {
+			const answered = { id: 'r1', name: 'Sales', is_active: active };
+			gwFn.mockResolvedValue(answered);
+			await (make() as unknown as M<string>).mutate('r1');
+			expect(gwFn).toHaveBeenCalledWith('r1');
+			expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toEqual(answered);
+			expect(invalidated).toEqual([['roles', 'list']]);
+		}
+	);
+	it('deactivate answered 204 (the caller cannot read the role): the detail is re-read too', async () => {
 		roleGw.deactivateRole.mockResolvedValue(null);
-		const m = deleteRoleMutation() as unknown as M<string>;
-		await m.mutate('r1');
-		expect(h.qc.getQueryData(['roles', 'list'])).toEqual({
-			roles: [role('r2')],
-			status_counts: { active: 1, inactive: 1 }
-		});
-		expect(h.qc.getQueryData(['roles', 'detail', 'r1'])).toBeUndefined();
+		await (deactivateRoleMutation() as unknown as M<string>).mutate('r1');
+		expect(invalidated).toEqual([
+			['roles', 'list'],
+			['roles', 'detail', 'r1']
+		]);
 	});
 });
 
@@ -240,86 +316,10 @@ describe('m1: hooks whose consumer renders the error itself skip the global toas
 		['updateRole', () => updateRoleMutation(), true],
 		['replaceRolePermissions', () => replaceRolePermissionsMutation(), true],
 		['setRoleParent', () => setRoleParentMutation(), true],
-		['deleteRole', () => deleteRoleMutation(), true],
+		['deactivateRole', () => deactivateRoleMutation(), true],
+		['reactivateRole', () => reactivateRoleMutation(), true],
 		['createPermissionRequest', () => createPermissionRequestMutation(), true]
 	])('%s', (_n, make, expected) => {
 		expect(skips(make())).toBe(expected);
-	});
-});
-
-describe('bulk member status (I-2)', () => {
-	const bulk = () =>
-		bulkUserStatusMutation() as unknown as MutationObserver<
-			{ succeeded: number; failed: number },
-			Error,
-			{ action: 'deactivate' | 'reactivate'; ids: string[] }
-		>;
-
-	it('settles every id when the 2nd rejects: resolves, ONE warning toast (not success), all keys invalidated', async () => {
-		gw.deactivateUser
-			.mockResolvedValueOnce(undefined)
-			.mockRejectedValueOnce(new Error('nope'))
-			.mockResolvedValueOnce(undefined);
-		const result = await bulk().mutate({ action: 'deactivate', ids: ['a', 'b', 'c'] });
-		expect(result).toMatchObject({ succeeded: 2, failed: 1, failedIds: ['b'] });
-		expect(toastMock.warning).toHaveBeenCalledTimes(1);
-		expect(toastMock.warning.mock.calls[0]?.[0]).toBe(
-			'2 deactivated, 1 failed: Something went wrong'
-		);
-		expect(toastMock.success).not.toHaveBeenCalled();
-		expect(invalidated).toEqual([
-			['users', 'detail', 'a'],
-			['users', 'detail', 'b'],
-			['users', 'detail', 'c'],
-			['users', 'list'],
-			['users', 'membership-search']
-		]);
-	});
-	const res = (status: number) => new Response(null, { status });
-	it("the warning names the first failure's reason (the shared describer)", async () => {
-		gw.deactivateUser
-			.mockResolvedValueOnce(undefined)
-			.mockResolvedValueOnce(undefined)
-			.mockRejectedValueOnce(
-				ApiError.fromResponse(res(403), { error: 'self_modification_forbidden', message: 'raw' })
-			);
-		await bulk().mutate({ action: 'deactivate', ids: ['a', 'b', 'c'] });
-		expect(toastMock.warning.mock.calls[0]?.[0]).toBe(
-			"2 deactivated, 1 failed: You can't make this change to your own account."
-		);
-	});
-	it('an expired session among the failures reaches the session guard: rethrown, no summary toast', async () => {
-		const expired = ApiError.fromResponse(res(401), { error: 'session_expired' });
-		gw.reactivateUser.mockResolvedValueOnce(undefined).mockRejectedValueOnce(expired);
-		await expect(bulk().mutate({ action: 'reactivate', ids: ['a', 'b'] })).rejects.toBe(expired);
-		expect(toastMock.success).not.toHaveBeenCalled();
-		expect(toastMock.warning).not.toHaveBeenCalled();
-	});
-	it('an ordinary 401 (not session_expired) is only a failed row', async () => {
-		gw.reactivateUser
-			.mockResolvedValueOnce(undefined)
-			.mockRejectedValueOnce(ApiError.fromResponse(res(401), { error: 'something_else' }));
-		await expect(bulk().mutate({ action: 'reactivate', ids: ['a', 'b'] })).resolves.toMatchObject({
-			succeeded: 1,
-			failed: 1
-		});
-	});
-	it('an empty id list makes no call and shows no toast', async () => {
-		await bulk().mutate({ action: 'deactivate', ids: [] });
-		expect(gw.deactivateUser).not.toHaveBeenCalled();
-		expect(toastMock.success).not.toHaveBeenCalled();
-		expect(toastMock.warning).not.toHaveBeenCalled();
-	});
-	it('reactivate reports a clean count', async () => {
-		gw.reactivateUser.mockResolvedValue(undefined);
-		await bulk().mutate({ action: 'reactivate', ids: ['a', 'b'] });
-		expect(toastMock.success).toHaveBeenCalledWith('2 reactivated', undefined);
-	});
-	it('rejects with the first error when every id failed (no success toast)', async () => {
-		gw.reactivateUser.mockRejectedValue(new Error('all bad'));
-		await expect(bulk().mutate({ action: 'reactivate', ids: ['a', 'b'] })).rejects.toThrow(
-			'all bad'
-		);
-		expect(toastMock.success).not.toHaveBeenCalled();
 	});
 });

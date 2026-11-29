@@ -1,0 +1,169 @@
+/**
+ * Pure transforms for dispatch screens: no async, no DOM. The transition table mirrors Go's domain
+ * (`consignmentnote/status.go`): the web only decides what to OFFER; Go answers 409 `invalid_status_transition`
+ * for anything else, and the dispatch refusals (`order_not_invoiced`, `order_stock_*`) come with their own copy from
+ * the code table.
+ */
+import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import type { ConsignmentNote, ConsignmentStatus } from './schemas';
+
+// ── The app's views (its section nav) ───────────────────────────────
+
+/** A view of the Dispatch app, by the name in its path (`/dispatch/in-transit`). */
+export type DispatchView = 'all' | 'pending' | 'dispatched' | 'in-transit' | 'delivered' | 'failed';
+
+/** The section nav, in the order a note walks its statuses; each view is Go's `?status=` (All sends none). */
+export const DISPATCH_VIEWS: ReadonlyArray<{
+	id: DispatchView;
+	label: string;
+	status?: ConsignmentStatus;
+}> = [
+	{ id: 'all', label: 'All notes' },
+	{ id: 'pending', label: 'Pending', status: 'pending' },
+	{ id: 'dispatched', label: 'Dispatched', status: 'dispatched' },
+	{ id: 'in-transit', label: 'In transit', status: 'in_transit' },
+	{ id: 'delivered', label: 'Delivered', status: 'delivered' },
+	{ id: 'failed', label: 'Failed', status: 'failed' }
+];
+
+export const dispatchViewStatus = (view: DispatchView): ConsignmentStatus | undefined =>
+	DISPATCH_VIEWS.find((v) => v.id === view)?.status;
+
+/** What each view says when it holds no note (keyed per view: a new view is a new entry, not a branch). */
+export const DISPATCH_EMPTY: Readonly<
+	Record<DispatchView, { title: string; description: string }>
+> = {
+	all: {
+		title: 'No consignment notes yet',
+		description: 'A note appears here when an order is packed and waits to be dispatched.'
+	},
+	pending: { title: 'Nothing waiting to go', description: 'Every packed order has left.' },
+	dispatched: {
+		title: 'Nothing just dispatched',
+		description: 'A note is here between leaving and being on the road.'
+	},
+	'in-transit': { title: 'Nothing on the road', description: 'No consignment is in transit.' },
+	delivered: { title: 'Nothing delivered yet', description: 'Delivered notes are kept here.' },
+	failed: {
+		title: 'No failed deliveries',
+		description: 'A note the carrier could not deliver is kept here.'
+	}
+};
+
+const STATUS: Readonly<Record<ConsignmentStatus, { label: string; variant: BadgeVariant }>> = {
+	pending: { label: 'Pending', variant: 'warning' },
+	dispatched: { label: 'Dispatched', variant: 'info' },
+	in_transit: { label: 'In transit', variant: 'info' },
+	delivered: { label: 'Delivered', variant: 'success' },
+	failed: { label: 'Failed', variant: 'danger' }
+};
+
+export function consignmentStatus(status: ConsignmentStatus): {
+	label: string;
+	variant: BadgeVariant;
+} {
+	return STATUS[status];
+}
+
+export type TransitionKind = 'dispatch' | 'in_transit' | 'delivered' | 'failed';
+
+/** What a note in `status` may do next (Go: pending -> dispatched|failed, dispatched -> in_transit|delivered|failed, in_transit -> delivered|failed). */
+const NEXT: Readonly<Record<ConsignmentStatus, readonly TransitionKind[]>> = {
+	pending: ['dispatch', 'failed'],
+	dispatched: ['in_transit', 'delivered', 'failed'],
+	in_transit: ['delivered', 'failed'],
+	delivered: [],
+	failed: []
+};
+
+export function nextTransitions(status: ConsignmentStatus): readonly TransitionKind[] {
+	return NEXT[status];
+}
+
+const TRANSITION_LABEL: Readonly<Record<TransitionKind, string>> = {
+	dispatch: 'Mark dispatched',
+	in_transit: 'Mark in transit',
+	delivered: 'Mark delivered',
+	failed: 'Mark failed'
+};
+export const transitionLabel = (kind: TransitionKind): string => TRANSITION_LABEL[kind];
+
+export interface NoteActions {
+	/** the one primary step (the one that moves the note on furthest), if any */
+	main?: TransitionKind;
+	/** a lesser step beside it (in transit, once dispatched) */
+	others: TransitionKind[];
+	/** failing ends the note: offered at the footer's start, apart from the rest */
+	fail: boolean;
+}
+
+/** The footer of a note in `status`: Go's next steps, split into one main action, the rest, and failing. */
+export function noteActions(status: ConsignmentStatus): NoteActions {
+	const steps = nextTransitions(status).filter((s) => s !== 'failed');
+	return {
+		main: steps.at(-1),
+		others: steps.slice(0, -1),
+		fail: nextTransitions(status).includes('failed')
+	};
+}
+
+export interface NoteRowVm {
+	id: string;
+	title: string;
+	sub: string;
+	createdAt: string;
+	statusLabel: string;
+	statusVariant: BadgeVariant;
+}
+
+/**
+ * A note is named by the order it ships and that order's customer, both Go's own fields (`SO-0412 · Gupta Pharma`).
+ * Go sends `customer_name: ""` when the lead is gone and an empty number when the order is not found; the carrier names
+ * the note then.
+ */
+export function noteTitle(
+	n: Pick<ConsignmentNote, 'order_number_display' | 'customer_name' | 'carrier_name'>
+): string {
+	return [n.order_number_display, n.customer_name].filter(Boolean).join(' · ') || n.carrier_name;
+}
+
+/** One row of the notes list: the order and its customer, then the carrier, docket and load, with the status. */
+export function noteRow(n: ConsignmentNote): NoteRowVm {
+	const s = consignmentStatus(n.status);
+	return {
+		id: n.id,
+		title: noteTitle(n),
+		sub: [
+			n.carrier_name,
+			n.docket_number ?? 'No docket yet',
+			`${n.box_count} ${n.box_count === 1 ? 'box' : 'boxes'}`,
+			formatWeight(n.weight_grams)
+		].join(' · '),
+		createdAt: n.created_at,
+		statusLabel: s.label,
+		statusVariant: s.variant
+	};
+}
+
+export interface StampLine {
+	key: string;
+	label: string;
+	at: string;
+}
+
+/** The moments a note has reached, in order, for the detail's timeline. */
+export function stampLines(note: ConsignmentNote): StampLine[] {
+	const lines: Array<StampLine | null> = [
+		{ key: 'created', label: 'Created', at: note.created_at },
+		note.dispatched_at ? { key: 'dispatched', label: 'Dispatched', at: note.dispatched_at } : null,
+		note.in_transit_at ? { key: 'in_transit', label: 'In transit', at: note.in_transit_at } : null,
+		note.delivered_at ? { key: 'delivered', label: 'Delivered', at: note.delivered_at } : null,
+		note.failed_at ? { key: 'failed', label: 'Failed', at: note.failed_at } : null
+	];
+	return lines.filter((l): l is StampLine => l !== null);
+}
+
+/** Weight as people read it: grams under a kilo, else kilograms to two places. */
+export function formatWeight(grams: number): string {
+	return grams < 1000 ? `${grams} g` : `${(grams / 1000).toFixed(2).replace(/\.?0+$/, '')} kg`;
+}

@@ -79,6 +79,34 @@ describe('Progress meter', () => {
 		expect(document.body.textContent).toContain('12 of 48');
 	});
 
+	it('stacks its label over the bar by default; `inline` puts label, bar and value on one line (the reference’s list meter)', () => {
+		render(Progress, { variant: 'meter', value: 40, label: 'Paracip 500', valueLabel: '₹4.1L' });
+		expect(document.querySelector('[data-meter-layout]')?.getAttribute('data-meter-layout')).toBe(
+			'stacked'
+		);
+		unmount(component!);
+		document.body.innerHTML = '';
+		render(Progress, {
+			variant: 'meter',
+			layout: 'inline',
+			value: 40,
+			label: 'Paracip 500',
+			valueLabel: '₹4.1L'
+		});
+		const root = document.querySelector<HTMLElement>('[data-meter-layout="inline"]')!;
+		const parts = [...root.children];
+		// label, the meter, then the value, side by side; the label keeps the meter's name
+		expect(parts.map((p) => p.textContent?.trim())).toEqual(['Paracip 500', '', '₹4.1L']);
+		expect(parts[1]!.getAttribute('role')).toBe('meter');
+		expect(document.getElementById(parts[1]!.getAttribute('aria-labelledby')!)?.textContent).toBe(
+			'Paracip 500'
+		);
+		// a long name gives way (truncates, its full text on hover), never the bar or the number
+		expect(parts[0]!.className).toContain('truncate');
+		expect(parts[0]!.getAttribute('title')).toBe('Paracip 500');
+		expect(parts[2]!.className).toContain('shrink-0');
+	});
+
 	it('the other variants stay progress bars', () => {
 		render(Progress, { variant: 'success', value: 10, label: 'Upload' });
 		expect(document.querySelector('[role="progressbar"]')).not.toBeNull();

@@ -44,7 +44,13 @@ const config: KnipConfig = {
 		// loader (.storybook/main.ts globs them). knip can't see that wire.
 		'src/lib/**/*.stories.@(ts|svelte)!'
 	],
-	project: ['src/**/*.{ts,svelte,svelte.ts}', 'scripts/**/*.{ts,js,mjs,cjs}'],
+	// The test-data generator is a project too: its dependency (@faker-js/faker) counts as used and its exports are held
+	// to the same no-dead-code rule as src (it is reached from the e2e specs and the unit tests above).
+	project: [
+		'src/**/*.{ts,svelte,svelte.ts}',
+		'scripts/**/*.{ts,js,mjs,cjs}',
+		'tests/support/fake/**/*.ts'
+	],
 	ignore: ['src/lib/api/generated/**'],
 	// Kit 3 virtual modules ($app/*) have no file on disk. ($service-worker is removed in Kit 3 and banned by eslint.)
 	// Both Playwright configs are read by the plugin: their testDirs, globalSetup / globalTeardown and web servers are

@@ -50,11 +50,9 @@ export interface SessionGuard {
 
 /**
  * An error that ends the session, the operator scope or this page's view of it (the ones handle
- * reacts to). Orchestration
- * that settles many calls (bulk actions) rethrows these instead of counting them as failed rows,
- * so the global handler gets to run the guard.
+ * reacts to).
  */
-export function isSessionEndingError(error: unknown): boolean {
+function isSessionEndingError(error: unknown): boolean {
 	return (
 		(error instanceof AuthError && error.status === 401 && error.code === SESSION_EXPIRED_CODE) ||
 		error instanceof ScopeInvalidError ||

@@ -3,19 +3,24 @@
 	 * The layout-pattern fixture: the real AppFrame, SectionNav, ListRow, ActionFooter, WidgetGrid and widget
 	 * cards in a box of a chosen width, where the container-query step-downs are measured without a session.
 	 *
-	 *   ?section=frame|widgets   which pattern (default frame)
+	 *   ?section=frame|widgets|list|settings|sections   which pattern (default frame): the list pane
+	 *                            (`?state=ready|pending|error|empty`), the settings frame (its own page header, the
+	 *                            sections, the pane) and the section frame alone (the sheet, no header)
 	 *   ?width=<px>              the box's own width (default: the page's); the steps follow the BOX, not the viewport
 	 *   ?detail=open             one-pane mode starts with the record open (the sheet)
 	 *   ?views=<n>               how many section-nav items (3 to 6; more than 4 collapse to a popover when narrow)
 	 *   ?paneFooter=1            a form footer INSIDE the list pane (the stack follows the pane, not the viewport)
 	 */
 	import { page } from '$app/state';
-	import { ListRow, LinkedRecords, WidgetGrid } from '#lib/components/data/index.ts';
+	import { ListPane, ListRow, LinkedRecords, WidgetGrid } from '#lib/components/data/index.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as Card from '#lib/components/ui/card/index.ts';
+	import type { InfiniteList, InfiniteListState } from '#lib/hooks/index.ts';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
+	import SectionFrame from '#lib/layouts/SectionFrame.svelte';
+	import SettingsFrame from '#lib/layouts/SettingsFrame.svelte';
 
 	const width = $derived(Number(page.url.searchParams.get('width')) || undefined);
 	const section = $derived(page.url.searchParams.get('section') ?? 'frame');
@@ -49,12 +54,79 @@
 		},
 		{ href: '/styleguide/layout?related=stock', label: 'Stock reservation', app: 'stock' as const }
 	];
+
+	type Row = (typeof rows)[number];
+	const listState = $derived((page.url.searchParams.get('state') ?? 'ready') as InfiniteListState);
+	// a static list in the state asked for: the pane's states without a query (nothing is fetched)
+	const demoList = $derived<InfiniteList<Row>>({
+		query: {
+			error: listState === 'error' ? new Error('demo') : null,
+			refetch: async () => undefined,
+			fetchNextPage: async () => undefined
+		} as unknown as InfiniteList<Row>['query'],
+		meta: undefined,
+		sentinelRef: null,
+		rootRef: null,
+		items: listState === 'ready' ? rows : [],
+		state: listState,
+		error: null,
+		isFetching: false,
+		isFetchingNextPage: false,
+		hasNextPage: false,
+		truncated: false
+	});
+	const settingsSections = [
+		{ href: '/styleguide/layout?section=settings', label: 'Profile' },
+		{ href: '/styleguide/layout?section=settings&tab=security', label: 'Security' },
+		{ href: '/styleguide/layout?section=settings&tab=sessions', label: 'Sessions' }
+	];
 </script>
 
 <main class="p-4">
-	<h1 class="sr-only">Layout patterns</h1>
+	<!-- the settings frame brings its own page header (the area's h1) -->
+	{#if section !== 'settings'}<h1 class="sr-only">Layout patterns</h1>{/if}
 	<div data-testid="box" style:inline-size={width ? `${width}px` : undefined}>
-		{#if section === 'widgets'}
+		{#if section === 'settings'}
+			<SettingsFrame
+				items={settingsSections}
+				label="Account settings sections"
+				title="Priya Nair"
+				description="priya@shreelifecare.in"
+				crumbs={[{ label: 'Settings' }, { label: 'Account' }]}
+			>
+				<p>The open section's form.</p>
+			</SettingsFrame>
+		{:else if section === 'sections'}
+			<!-- the sheet alone, no page header of its own (the company scope tree: the banner heads that page) -->
+			<div class="h-[28rem]">
+				<SectionFrame>
+					{#snippet nav()}
+						<SectionNav items={settingsSections} label="Tenant sections" />
+					{/snippet}
+					<p>The open section.</p>
+				</SectionFrame>
+			</div>
+		{:else if section === 'list'}
+			<div class="h-[28rem]">
+				<ListPane
+					list={demoList}
+					rowKey={(r) => String(r.id)}
+					app="orders"
+					title="Orders"
+					noun="orders"
+					empty={{ title: 'No orders yet', description: 'Orders you place show up here.' }}
+					testId="demo-list"
+				>
+					{#snippet row(r)}
+						<ListRow href="/styleguide/layout?section=list&order={r.id}">
+							{#snippet title()}{r.title}{/snippet}
+							{#snippet sub()}{r.sub}{/snippet}
+							{#snippet amount()}{r.amount}{/snippet}
+						</ListRow>
+					{/snippet}
+				</ListPane>
+			</div>
+		{:else if section === 'widgets'}
 			<WidgetGrid>
 				<Card.Root span={8} data-testid="wide-card">
 					<Card.Header app="orders">

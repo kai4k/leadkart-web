@@ -1,287 +1,304 @@
 <script lang="ts">
-	import { Alert, Card, Skeleton, Tabs } from '#lib/components/ui/index.ts';
-	import { Icon, ChevronLeft } from '#lib/icons/index.ts';
-	import { useUrlTab } from '#lib/hooks/index.ts';
-	import {
-		orderCreditNotesQuery,
-		orderDetailQuery,
-		orderInvoiceQuery,
-		orderPaymentsQuery,
-		orderRevisionsQuery
-	} from '#lib/features/orders/queries.ts';
-	import { longDate } from '#lib/features/orders/view-models.ts';
-	import { orderDetailProblem } from '#lib/features/orders/service.ts';
-	import OrderDetailHeader from './OrderDetailHeader.svelte';
-	import OrderItemsTable from './OrderItemsTable.svelte';
-	import QuotationRevisionsTimeline from './QuotationRevisionsTimeline.svelte';
-	import PaymentsList from './PaymentsList.svelte';
-	import InvoiceCard from './InvoiceCard.svelte';
-	import CreditNotesList from './CreditNotesList.svelte';
-	import ReviseQuotationDrawer from './ReviseQuotationDrawer.svelte';
-	import RecordPaymentDialog from './RecordPaymentDialog.svelte';
-	import MarkPackedDialog from './MarkPackedDialog.svelte';
-	import DispatchDialog from './DispatchDialog.svelte';
-	import CancelOrderDialog from './CancelOrderDialog.svelte';
-	import type { BatchCatalogueEntry } from './OrderItemsEditor.svelte';
-	import { resolve } from '$app/paths';
-
-	type Props = { id: string };
-	let { id }: Props = $props();
-
-	const detail = $derived(orderDetailQuery(id));
-	const order = $derived(detail.data ?? null);
-	const revisions = $derived(orderRevisionsQuery(id));
-	const payments = $derived(orderPaymentsQuery(id));
-	const invoice = $derived(orderInvoiceQuery(id));
-	const creditNotes = $derived(orderCreditNotesQuery(id));
-
-	// ── Dialog open-state ───────────────────────────────────────────
-	let reviseOpen = $state(false);
-	let paymentOpen = $state(false);
-	let packedOpen = $state(false);
-	let dispatchOpen = $state(false);
-	let cancelOpen = $state(false);
-
-	// URL-synced tab — `?tab=payments` deep-links into the payments
-	// list, and the browser back button restores the prior tab.
-	const tab = useUrlTab('items', [
-		'items',
-		'revisions',
-		'payments',
-		'invoice',
-		'credit_notes',
-		'activity'
-	]);
-
 	/**
-	 * Catalogue seed — derived from the order's existing items so the
-	 * Revise drawer can show the current batches as initial options.
-	 * A full search hits the inventory module gateway; that wire-up
-	 * lands when Inventory ships the batch-search endpoint and is
-	 * stubbed here as a no-op.
+	 * One order, in the detail pane: its journey (stones), what the customer owes and has paid, the invoice and credit
+	 * notes, the lines, and the records it links to. The footer carries the order's ONE next action; cancel sits at its
+	 * start. What the caller may do comes from their permissions; what the order may do comes from its state, and Go has
+	 * the last word (a stale screen is a 409 the dialog reads).
 	 */
-	const catalogue = $derived.by<BatchCatalogueEntry[]>(() => {
-		if (!order) return [];
-		return order.current_items.map((it) => ({
-			value: `${it.product_id}:${it.batch_id}`,
-			product_id: it.product_id,
-			batch_id: it.batch_id,
-			label: `${it.brand_name} · ${it.batch_number}`,
-			description: it.pack_size ?? undefined,
-			sale_rate: it.unit_price,
-			gst_percentage: it.gst_percentage
-		}));
-	});
+	import { resolve } from '$app/paths';
+	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
+	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
+	import ListRow from '#lib/components/data/ListRow.svelte';
+	import { Badge, Button, DescriptionList, Skeleton, Stepper } from '#lib/components/ui/index.ts';
+	import { Icon, Plus } from '#lib/icons/index.ts';
+	import { ACTION, P, session } from '#lib/features/auth/index.ts';
+	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
+	import {
+		cancelOrderMutation,
+		completeOrderMutation,
+		confirmOrderMutation,
+		creditNotesQuery,
+		generateInvoiceMutation,
+		invoiceQuery,
+		orderQuery,
+		paymentsQuery
+	} from '../queries';
+	import type { OrderDto } from '../schemas';
+	import {
+		balanceDue,
+		nextOrderAction,
+		ORDER_STATE_LABEL,
+		orderActions,
+		orderStateVariant,
+		orderStones,
+		paidTotal,
+		paymentKindLabel,
+		paymentMethodLabel,
+		recordTitle,
+		type OrderActionKey
+	} from '../view-models';
+	import CreditNoteDialog from './CreditNoteDialog.svelte';
+	import LineItemsTable from './LineItemsTable.svelte';
+	import PackDialog from './PackDialog.svelte';
+	import PaymentDialog from './PaymentDialog.svelte';
+
+	let { id }: { id: string } = $props();
+
+	const detail = orderQuery(() => id);
+	const canManage = $derived(session.canAny(...ACTION.orderManage));
+	const canRecord = $derived(session.canAny(P.ordersPaymentsRecord));
+	const canSeePayments = $derived(session.canAny(P.ordersPaymentsRead));
+	const canSeeInvoice = $derived(session.canAny(P.ordersInvoicesRead));
+
+	const orderState = $derived(detail.data?.state);
+	// read only by a caller who may (Go: `orders.payments.read`), never a 403 behind a hidden section
+	const payments = paymentsQuery(
+		() => id,
+		() => canSeePayments
+	);
+	const invoiced = $derived(orderState !== undefined && orderActions(orderState).creditNote);
+	const invoice = invoiceQuery(
+		() => id,
+		() => invoiced && canSeeInvoice
+	);
+	const creditNotes = creditNotesQuery(
+		() => id,
+		() => invoiced && canSeeInvoice
+	);
+	// What is due is known only from what was received and, once invoiced, every credit note (Go's receivables):
+	// while either is loading, failed or unreadable to this caller, the screen says nothing and pre-fills nothing.
+	const credited = $derived(invoiced ? (canSeeInvoice ? creditNotes.data : undefined) : []);
+	const due = $derived(
+		detail.data && payments.data && credited
+			? balanceDue(detail.data, payments.data, credited)
+			: undefined
+	);
+
+	const confirm = confirmOrderMutation();
+	const complete = completeOrderMutation();
+	const makeInvoice = generateInvoiceMutation();
+	const cancel = cancelOrderMutation();
+
+	let dialog = $state<'token' | 'balance' | 'pack' | 'credit' | 'cancel' | null>(null);
+	const close = (o: boolean) => {
+		if (!o) dialog = null;
+	};
+
+	function act(key: OrderActionKey) {
+		if (key === 'token') dialog = 'token';
+		else if (key === 'pack') dialog = 'pack';
+		else if (key === 'confirm') confirm.mutate({ id });
+		else if (key === 'invoice') makeInvoice.mutate({ id });
+		else complete.mutate({ id });
+	}
+	const busy = $derived(confirm.isPending || complete.isPending || makeInvoice.isPending);
+
+	function facts(o: OrderDto) {
+		return [
+			{ label: 'Placed', value: formatDateTime(o.created_at) },
+			{ label: 'Confirmed', value: o.confirmed_at ? formatDateTime(o.confirmed_at) : null },
+			{ label: 'Packed', value: o.packed_at ? formatDateTime(o.packed_at) : null },
+			{ label: 'Invoiced', value: o.invoiced_at ? formatDateTime(o.invoiced_at) : null },
+			{ label: 'Dispatched', value: o.dispatched_at ? formatDateTime(o.dispatched_at) : null },
+			{ label: 'Delivered', value: o.delivered_at ? formatDateTime(o.delivered_at) : null },
+			...(o.cancelled_at
+				? [
+						{ label: 'Cancelled', value: formatDateTime(o.cancelled_at) },
+						{ label: 'Why', value: o.cancellation_reason, span: 2 as const, multiline: true }
+					]
+				: [])
+		].filter((f) => f.value);
+	}
+
+	function related(o: OrderDto) {
+		return [
+			...(session.canAny(P.crmLeadsRead)
+				? [
+						{
+							href: resolve('/(app)/leads/[id=uuid]', { id: o.customer_lead_id }),
+							label: o.customer_name,
+							app: 'leads' as const
+						}
+					]
+				: []),
+			...(session.canAny(P.ordersQuotationsRead)
+				? [
+						{
+							href: resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', {
+								kind: 'quotations',
+								id: o.approved_quotation_id
+							}),
+							label: 'Approved quotation',
+							app: 'orders' as const
+						}
+					]
+				: []),
+			...(o.consignment_note_id
+				? [
+						{
+							// the Dispatch app owns the note: it opens beside the list of every note
+							href: resolve('/(app)/dispatch/[view=dispatchview]/[[id=uuid]]', {
+								view: 'all',
+								id: o.consignment_note_id
+							}),
+							label: 'Consignment note',
+							app: 'dispatch' as const
+						}
+					]
+				: [])
+		];
+	}
+
+	const refused = {
+		failed: 'The order could not be cancelled. Try again.',
+		forbidden: 'You cannot cancel this order.',
+		notFound: 'This order is no longer available to you.',
+		conflict: 'This order has just changed. Reload it and try again.'
+	};
 </script>
 
-<!--
-	OrderDetail — composes header + lifecycle stepper + tabs (Items /
-	Revisions / Payments / Invoice / Credit Notes / Activity) using
-	#lib/components/ui/tabs and the new feature components.
--->
+{#snippet rows()}
+	<Skeleton class="h-10 w-full rounded-md" />
+{/snippet}
 
-<div class="stack stack-relaxed">
-	<a
-		href={resolve('orders')}
-		class="cluster cluster-tight text-muted-foreground hover:text-foreground caption inline-flex"
-	>
-		<Icon icon={ChevronLeft} size="xs" /> Back to orders
-	</a>
+<QueryState query={detail} noun="order" notFound="This order is no longer available to you.">
+	{#snippet children(order)}
+		{@const next = nextOrderAction(order.state)}
+		{@const stones = orderStones(order.state)}
+		{@const more = orderActions(order.state)}
+		<DetailPane
+			testId="order-detail"
+			footer={(canManage || canRecord) && (next || more.cancel) ? orderFooter : undefined}
+		>
+			{#snippet title()}<span data-testid="order-title">{recordTitle(order)}</span>{/snippet}
+			{#snippet meta()}<p>{order.number_display} · {formatDate(order.created_at)}</p>{/snippet}
+			{#snippet badge()}
+				<Badge variant={orderStateVariant(order.state)}>{ORDER_STATE_LABEL[order.state]}</Badge>
+			{/snippet}
 
-	{#if detail.isPending}
-		<div class="stack stack-relaxed" aria-busy="true" data-testid="order-detail-loading">
-			<Skeleton class="h-7 w-1/2" />
-			<Skeleton class="h-32 w-full rounded-md" />
-		</div>
-	{:else if detail.isError && orderDetailProblem(detail.error) === 'failed'}
-		<Alert variant="destructive" title="Couldn't load this order">
-			Something went wrong reading the order. Try again in a moment.
-		</Alert>
-	{:else if !order}
-		<Alert variant="warning" title="Order not found">
-			This order doesn't exist or you don't have access.
-		</Alert>
-	{:else}
-		<OrderDetailHeader
-			{order}
-			onRevise={() => (reviseOpen = true)}
-			onRecordPayment={() => (paymentOpen = true)}
-			onMarkPacked={() => (packedOpen = true)}
-			onDispatch={() => (dispatchOpen = true)}
-			onCancel={() => (cancelOpen = true)}
-		/>
+			<Stepper.Root variant="stones" ariaLabel="Order journey">
+				{#each stones as stone, i (stone.key)}
+					<Stepper.Step
+						index={i + 1}
+						label={stone.label}
+						state={stone.state}
+						last={i === stones.length - 1}
+					/>
+				{/each}
+			</Stepper.Root>
 
-		<Tabs.Root value={tab.value} onValueChange={tab.set}>
-			<Tabs.List>
-				<Tabs.Trigger value="items">Items</Tabs.Trigger>
-				<Tabs.Trigger value="revisions">Revisions ({order.revisions.length})</Tabs.Trigger>
-				<Tabs.Trigger value="payments">Payments ({order.payments.length})</Tabs.Trigger>
-				<Tabs.Trigger value="invoice">Invoice</Tabs.Trigger>
-				<Tabs.Trigger value="credit_notes">Credit Notes</Tabs.Trigger>
-				<Tabs.Trigger value="activity">Activity</Tabs.Trigger>
-			</Tabs.List>
+			<DescriptionList items={facts(order)} />
+			<LineItemsTable items={order.items} caption="Lines of this order" totals={order} />
 
-			<Tabs.Content value="items">
-				<Card.Root>
-					<Card.Content>
-						<OrderItemsTable
-							items={order.current_items}
-							currency={order.currency}
-							subtotal={order.current_subtotal}
-							discountTotal={order.current_discount_total ?? 0}
-							gstTotal={order.current_gst_total}
-							total={order.current_total}
-						/>
-					</Card.Content>
-				</Card.Root>
-			</Tabs.Content>
-
-			<Tabs.Content value="revisions">
-				<Card.Root>
-					<Card.Content>
-						{#if revisions.isPending}
-							<Skeleton class="h-12 w-full" />
-						{:else}
-							<QuotationRevisionsTimeline
-								revisions={revisions.data?.items ?? order.revisions}
-								currency={order.currency}
-							/>
+			{#if canSeePayments}
+				<section class="stack stack-tight" aria-label="Payments" data-testid="order-payments">
+					<div class="flex items-center gap-2">
+						<h3 class="h6 flex-1">Payments</h3>
+						{#if payments.data}
+							<span class="text-muted-foreground text-meta" data-testid="order-paid">
+								Paid {formatMoney(paidTotal(payments.data))}{due === undefined
+									? ''
+									: ` · Due ${formatMoney(due)}`}
+							</span>
 						{/if}
-					</Card.Content>
-				</Card.Root>
-			</Tabs.Content>
-
-			<Tabs.Content value="payments">
-				<Card.Root>
-					<Card.Content>
-						{#if payments.isPending}
-							<Skeleton class="h-12 w-full" />
-						{:else}
-							<PaymentsList
-								payments={payments.data?.items ?? order.payments}
-								currency={order.currency}
-							/>
+						{#if canRecord && more.balance && due !== undefined}
+							<Button size="sm" variant="secondary" onclick={() => (dialog = 'balance')}>
+								<Icon icon={Plus} size="xs" /> Record payment
+							</Button>
 						{/if}
-					</Card.Content>
-				</Card.Root>
-			</Tabs.Content>
+					</div>
+					<QueryState query={payments} noun="payments" skeleton={rows}>
+						{#snippet children(received)}
+							{#each received as p (p.id)}
+								<ListRow>
+									{#snippet title()}{paymentKindLabel(p.kind)} · {paymentMethodLabel(
+											p.method
+										)}{/snippet}
+									{#snippet sub()}{formatDateTime(p.received_at)}{p.external_reference
+											? ` · ${p.external_reference}`
+											: ''}{/snippet}
+									{#snippet amount()}{formatMoney(p.amount_paise)}{/snippet}
+								</ListRow>
+							{:else}
+								<p class="text-muted-foreground text-sm">Nothing received yet.</p>
+							{/each}
+						{/snippet}
+					</QueryState>
+				</section>
+			{/if}
 
-			<Tabs.Content value="invoice">
-				{#if invoice.isPending}
-					<Skeleton class="h-32 w-full rounded-md" />
-				{:else}
-					<InvoiceCard invoice={invoice.data ?? null} currency={order.currency} />
-				{/if}
-			</Tabs.Content>
-
-			<Tabs.Content value="credit_notes">
-				<Card.Root>
-					<Card.Content>
-						{#if creditNotes.isPending}
-							<Skeleton class="h-12 w-full" />
-						{:else}
-							<CreditNotesList
-								creditNotes={creditNotes.data?.items ?? []}
-								currency={order.currency}
-							/>
+			{#if invoiced && canSeeInvoice}
+				<section class="stack stack-tight" aria-label="Invoice" data-testid="order-invoice">
+					<div class="flex items-center gap-2">
+						<h3 class="h6 flex-1">Invoice</h3>
+						{#if canManage && more.creditNote}
+							<Button size="sm" variant="secondary" onclick={() => (dialog = 'credit')}>
+								<Icon icon={Plus} size="xs" /> Credit note
+							</Button>
 						{/if}
-					</Card.Content>
-				</Card.Root>
-			</Tabs.Content>
+					</div>
+					<QueryState query={invoice} noun="invoice" skeleton={rows}>
+						{#snippet children(inv)}
+							{#if inv}
+								<ListRow>
+									{#snippet title()}{inv.number_display}{/snippet}
+									{#snippet sub()}Issued {formatDate(inv.issued_at)}{/snippet}
+									{#snippet amount()}{formatMoney(inv.grand_total_paise)}{/snippet}
+								</ListRow>
+							{:else}
+								<p class="text-muted-foreground text-sm">Not issued yet.</p>
+							{/if}
+						{/snippet}
+					</QueryState>
+					<QueryState query={creditNotes} noun="credit notes" skeleton={rows}>
+						{#snippet children(notes)}
+							{#each notes as note (note.id)}
+								<ListRow>
+									{#snippet title()}Credit note {note.number_display}{/snippet}
+									{#snippet sub()}{note.reason}{/snippet}
+									{#snippet amount()}{formatMoney(note.amount_paise)}{/snippet}
+								</ListRow>
+							{/each}
+						{/snippet}
+					</QueryState>
+				</section>
+			{/if}
 
-			<Tabs.Content value="activity">
-				<Card.Root>
-					<Card.Header>
-						<Card.Title>Activity</Card.Title>
-						<Card.Description>
-							Audit log appears here once the outbox-derived timeline ships.
-						</Card.Description>
-					</Card.Header>
-					<Card.Content>
-						<dl class="text-foreground flex flex-col gap-2 text-sm">
-							{#if order.quotation_approved_at}
-								<div>
-									<dt class="caption text-muted-foreground">Quotation approved</dt>
-									<dd>{longDate(order.quotation_approved_at)}</dd>
-								</div>
-							{/if}
-							{#if order.confirmed_at}
-								<div>
-									<dt class="caption text-muted-foreground">Confirmed</dt>
-									<dd>{longDate(order.confirmed_at)}</dd>
-								</div>
-							{/if}
-							{#if order.packed_at}
-								<div>
-									<dt class="caption text-muted-foreground">Packed</dt>
-									<dd>{longDate(order.packed_at)}</dd>
-								</div>
-							{/if}
-							{#if order.invoice_generated_at}
-								<div>
-									<dt class="caption text-muted-foreground">Invoice generated</dt>
-									<dd>{longDate(order.invoice_generated_at)}</dd>
-								</div>
-							{/if}
-							{#if order.dispatched_at}
-								<div>
-									<dt class="caption text-muted-foreground">Dispatched</dt>
-									<dd>{longDate(order.dispatched_at)}</dd>
-								</div>
-							{/if}
-							{#if order.delivered_at}
-								<div>
-									<dt class="caption text-muted-foreground">Delivered</dt>
-									<dd>{longDate(order.delivered_at)}</dd>
-								</div>
-							{/if}
-							{#if order.completed_at}
-								<div>
-									<dt class="caption text-muted-foreground">Completed</dt>
-									<dd>{longDate(order.completed_at)}</dd>
-								</div>
-							{/if}
-							{#if order.cancelled_at}
-								<div>
-									<dt class="caption text-muted-foreground">Cancelled</dt>
-									<dd>{longDate(order.cancelled_at)}</dd>
-								</div>
-								{#if order.cancel_reason}
-									<div>
-										<dt class="caption text-muted-foreground">Cancel reason</dt>
-										<dd class="body-base whitespace-pre-wrap">{order.cancel_reason}</dd>
-									</div>
-								{/if}
-							{/if}
-						</dl>
-					</Card.Content>
-				</Card.Root>
-			</Tabs.Content>
-		</Tabs.Root>
+			<LinkedRecords label="Related records" items={related(order)} />
+		</DetailPane>
 
-		<ReviseQuotationDrawer
-			{order}
-			bind:open={reviseOpen}
-			onOpenChange={(o) => (reviseOpen = o)}
-			{catalogue}
-		/>
+		{#snippet orderFooter()}
+			{#if canManage && more.cancel}
+				<Button variant="ghost" onclick={() => (dialog = 'cancel')}>Cancel order</Button>
+			{/if}
+			{#if next && (next.key === 'token' ? canRecord : canManage)}
+				<Button loading={busy} onclick={() => act(next.key)}>{next.label}</Button>
+			{/if}
+		{/snippet}
 
-		<RecordPaymentDialog {order} bind:open={paymentOpen} onOpenChange={(o) => (paymentOpen = o)} />
-
-		<MarkPackedDialog
+		<PaymentDialog
 			orderId={order.id}
-			bind:open={packedOpen}
-			onOpenChange={(o) => (packedOpen = o)}
+			kind={dialog === 'balance' ? 'full' : 'token'}
+			suggested={dialog === 'balance' ? due : undefined}
+			open={dialog === 'token' || dialog === 'balance'}
+			onOpenChange={close}
 		/>
-		<DispatchDialog
-			orderId={order.id}
-			bind:open={dispatchOpen}
-			onOpenChange={(o) => (dispatchOpen = o)}
+		<PackDialog orderId={order.id} open={dialog === 'pack'} onOpenChange={close} />
+		<CreditNoteDialog orderId={order.id} open={dialog === 'credit'} onOpenChange={close} />
+		<ReasonConfirmDialog
+			open={dialog === 'cancel'}
+			onOpenChange={close}
+			title="Cancel this order"
+			description="Stock held for it is released. What was invoiced or paid is reversed by credit notes and refunds."
+			confirmLabel="Cancel order"
+			variant="danger"
+			reasonLabel="Why is it cancelled?"
+			messages={refused}
+			onConfirm={async (reason) => {
+				await cancel.mutateAsync({ id: order.id, reason });
+			}}
 		/>
-		<CancelOrderDialog
-			orderId={order.id}
-			bind:open={cancelOpen}
-			onOpenChange={(o) => (cancelOpen = o)}
-		/>
-	{/if}
-</div>
+	{/snippet}
+</QueryState>

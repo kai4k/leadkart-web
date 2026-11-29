@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './helpers/test';
-import { registerMock, resetMock } from './helpers/mock';
+import { registerMock, registerMocks, resetMock } from './helpers/mock';
+import { memberReads } from './helpers/member-reads';
 import { signInAsTier } from './helpers/sign-in';
 import { fakeUserDto, TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { setPrefs } from './helpers/materials';
@@ -46,7 +47,7 @@ async function dashboard(page: Page, extra: Record<string, string>) {
 		body: { users: [], has_more: false }
 	});
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/dashboard');
+	await page.goto('/home');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 }
 
@@ -181,8 +182,34 @@ test.describe('d. accessibility findings that used to be pinned', () => {
 				has_more: false
 			}
 		});
+		// the rows carry no avatar since the Team rebuild: the open member's header does (beside the user menu's)
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/users/00000000-0000-4000-8000-00000000010d',
+				status: 200,
+				body: fakeUserDto({
+					membership_id: '00000000-0000-4000-8000-00000000010d',
+					person_id: '00000000-0000-4000-8000-00000000010e',
+					tenant_id: TEST_TENANT_ID,
+					email: 'alice@acme.test',
+					first_name: 'Alice',
+					last_name: 'Anderson'
+				})
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				query: { reports_to: '00000000-0000-4000-8000-00000000010d' },
+				status: 200,
+				body: { users: [], has_more: false }
+			},
+			...memberReads('00000000-0000-4000-8000-00000000010d')
+		]);
 		await page.goto('/settings/users');
 		await expect(page.getByText('Alice Anderson')).toBeVisible();
+		await page.getByRole('button', { name: /Alice Anderson/ }).click();
+		await expect(page.getByTestId('member-detail')).toBeVisible();
 		const sizes = await page.evaluate(() =>
 			[...document.querySelectorAll('[data-slot="avatar"]')].map((el) => ({
 				text: el.textContent,

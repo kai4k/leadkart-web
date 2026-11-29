@@ -5,12 +5,18 @@ import {
 	PLATFORM_MANAGED_ROLE,
 	unchangeablePermissions
 } from '#lib/features/roles/permissions-catalogue.ts';
+import { fake } from '../../../support/fake/vitest.ts';
+import { ImpersonationContextDto } from '../../../../src/lib/api/generated/openapi-zod.ts';
 
 const staff = { is_platform: true, effective_permissions: ['platform.roles.manage'] };
 const impersonation = {
 	is_platform: false,
 	effective_permissions: ['identity.roles.update'],
-	impersonation: { session_id: 's', tenant_display_name: 'Acme' }
+	impersonation: fake(
+		ImpersonationContextDto,
+		{ session_id: 's', tenant_display_name: 'Acme' },
+		{ seed: 'impersonation-context', lenient: true }
+	)
 };
 const company = { is_platform: false, effective_permissions: [] as string[] };
 

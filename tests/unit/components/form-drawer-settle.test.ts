@@ -23,11 +23,11 @@ vi.mock('#lib/features/permission-requests/api.ts', async (importOriginal) => ({
 
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
-import CreatePermissionRequestDrawer from '#lib/features/permission-requests/components/CreatePermissionRequestDrawer.svelte';
+import CreatePermissionRequestSheet from '#lib/features/permission-requests/components/CreatePermissionRequestSheet.svelte';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-let props: ComponentProps<typeof CreatePermissionRequestDrawer>;
+let props: ComponentProps<typeof CreatePermissionRequestSheet>;
 let invalidate: ReturnType<typeof vi.spyOn>;
 const onOpenChange = vi.fn();
 
@@ -37,7 +37,7 @@ beforeEach(() => {
 	invalidate = vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
 	target = document.body.appendChild(document.createElement('div'));
 	props = reactiveProps({ open: true, onOpenChange });
-	component = mount(CreatePermissionRequestDrawer, { target, props });
+	component = mount(CreatePermissionRequestSheet, { target, props });
 	flushSync();
 });
 afterEach(() => {

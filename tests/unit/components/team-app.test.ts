@@ -1,0 +1,284 @@
+/**
+ * The Team app: the directory Go pages, the rows it shows (status, "Manager left"), the search that narrows the
+ * loaded rows, the filters that live in the URL, and what opens beside the list.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRawSnippet, flushSync, mount, unmount, type Snippet } from 'svelte';
+
+const h = vi.hoisted(() => ({
+	items: [] as unknown[],
+	stuck: [] as unknown[],
+	asked: [] as Array<{ status: string; filters: Record<string, unknown> }>,
+	held: [] as string[]
+}));
+
+vi.mock('#lib/features/users/queries.ts', () => ({
+	membersList: (getParams: () => { status: string; filters: Record<string, unknown> }) => {
+		h.asked.push(getParams());
+		return {
+			query: {},
+			// the chips' counts ride the list's first page: there is no counts query (RW3-M3)
+			meta: { active: 3, inactive: 1 },
+			sentinelRef: null,
+			rootRef: null,
+			get items() {
+				// the page reads the list on every change: the params it asks with are the latest
+				h.asked.push(getParams());
+				return h.items;
+			},
+			get state() {
+				return h.items.length === 0 ? 'empty' : 'ready';
+			},
+			error: null,
+			isFetching: false,
+			isFetchingNextPage: false,
+			hasNextPage: false,
+			truncated: false
+		};
+	},
+	leaverReportsQuery: () => ({ data: h.stuck }),
+	memberNamesQuery: () => ({ data: new Map() })
+}));
+vi.mock('#lib/features/roles/index.ts', () => ({
+	rolesListQuery: () => ({
+		data: { roles: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Sales Manager' }] }
+	})
+}));
+vi.mock('#lib/features/auth/index.ts', async () => {
+	const { userStatus } = await import('#lib/features/auth/view-models.ts');
+	const { ACTION } = await import('#lib/features/auth/permissions.ts');
+	return {
+		userStatus,
+		ACTION,
+		session: { canAny: (...perms: string[]) => perms.some((p) => h.held.includes(p)) }
+	};
+});
+vi.mock('#lib/features/users/components/MemberDetail.svelte', async () => ({
+	default: (await import('../stubs/Empty.svelte')).default
+}));
+vi.mock('#lib/features/users/components/CreateUserDrawer.svelte', async () => ({
+	default: (await import('../stubs/Empty.svelte')).default
+}));
+const nav = vi.hoisted(() => ({
+	page: undefined as unknown as TestPage,
+	history: undefined as unknown as FakeHistory
+}));
+vi.mock('$app/state', async () => {
+	const { createReactiveUrlPage } = await import('../helpers/reactive-page.svelte.ts');
+	nav.page = createReactiveUrlPage(new URL('http://localhost/settings/users'));
+	return { page: nav.page };
+});
+vi.mock('$app/navigation', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	goto: (to: string, opts?: { state?: App.PageState; replace?: boolean }) =>
+		nav.history.goto(to, opts)
+}));
+
+import { createFakeHistory, type FakeHistory, type TestPage } from '../helpers/fake-history.ts';
+import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
+import { ACTION } from '#lib/features/auth/permissions.ts';
+import TeamApp from '#lib/features/users/components/TeamApp.svelte';
+import { fakeMember } from '../../support/fake/vitest.ts';
+
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const member = (n: number, over: Record<string, unknown> = {}) =>
+	fakeMember(
+		{
+			membership_id: U(n),
+			email: `member${n}@sunrisepharma.in`,
+			first_name: ['Meera', 'Ravi', 'Kiran', 'Anjali'][n % 4],
+			last_name: ['Iyer', 'Sharma', 'Rao', 'Gupta'][n % 4],
+			status: 'active',
+			designation: 'Medical Rep',
+			department: 'Sales',
+			role_ids: ['11111111-1111-4111-8111-111111111111'],
+			...over
+		},
+		{ include: [] }
+	);
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+let search = createListSearch();
+
+function open(props: { nav?: Snippet; scope?: 'own' | 'operator' } = {}, query = '') {
+	if (component) unmount(component);
+	nav.page.url = new URL(`http://localhost/settings/users${query}`);
+	nav.page.state = {};
+	nav.history?.restore();
+	nav.history = createFakeHistory(nav.page);
+	search = createListSearch();
+	component = mount(TeamApp, { target, props: { search, ...props } });
+	flushSync();
+}
+
+beforeEach(() => {
+	h.items = [member(0), member(1, { status: 'inactive' }), member(2)];
+	h.stuck = [];
+	h.asked = [];
+	h.held = [];
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target.remove();
+	document.body.innerHTML = '';
+});
+
+const rowTitles = () =>
+	[...document.querySelectorAll('[data-slot="list-row"] [data-part="title"]')].map((e) =>
+		e.textContent?.trim()
+	);
+
+describe('TeamApp', () => {
+	it('lists the members with their status and roles', () => {
+		open();
+		expect(rowTitles()).toEqual(['Meera Iyer', 'Ravi Sharma', 'Kiran Rao']);
+		const row = document.querySelector('[data-slot="list-row"]')!;
+		expect(row.textContent).toContain('Medical Rep · Sales');
+		expect(row.textContent).toContain('Sales Manager');
+		expect(row.textContent).toContain('Active');
+		expect(document.querySelectorAll('[data-slot="list-row"]')[1]!.textContent).toContain(
+			'Inactive'
+		);
+	});
+
+	it('flags a member whose manager has left, from the answer of manager=inactive', () => {
+		h.stuck = [member(2, { reports_to: U(1) })];
+		open();
+		const rows = [...document.querySelectorAll('[data-slot="list-row"]')];
+		expect(rows[2]!.textContent).toContain('Manager left');
+		expect(rows[0]!.textContent).not.toContain('Manager left');
+	});
+
+	it('asks Go for the active members by default, and for what the URL names', () => {
+		open();
+		expect(h.asked.at(-1)).toEqual({
+			status: 'active',
+			filters: { manager: undefined, role: undefined }
+		});
+		h.asked = [];
+		open({}, '?status=inactive&line=none');
+		expect(h.asked.at(-1)).toMatchObject({ status: 'inactive', filters: { manager: 'none' } });
+	});
+
+	it('the filters are the shared list toolbar: a role chip names the role, the status has no chip of its own', () => {
+		open({}, '?status=inactive&role=11111111-1111-4111-8111-111111111111&line=none');
+		const chips = [...document.querySelectorAll('button[aria-label^="Remove"]')].map((b) =>
+			b.closest('span')?.textContent?.replace(/\s+/g, ' ').trim()
+		);
+		expect(chips).toEqual(['Reporting line: No manager', 'Role: Sales Manager']);
+		expect(document.body.textContent).not.toContain('11111111-1111-4111-8111-111111111111');
+	});
+
+	it('shows the counts Go sent on the status chips', () => {
+		open();
+		const chips = [
+			...document.querySelectorAll('[role="group"][aria-label="Filter members by status"] button')
+		].map((b) => b.textContent?.replace(/\s+/g, ' ').trim());
+		expect(chips).toEqual(['All', 'Active 3', 'Inactive 1']);
+	});
+
+	it('the search is asked of Go (?q=) from two characters, not applied to the rows loaded', () => {
+		open();
+		expect(h.asked.at(-1)?.filters.q).toBeUndefined();
+		search.value = 'r';
+		flushSync();
+		expect(h.asked.at(-1)?.filters.q).toBeUndefined();
+		search.value = ' rao ';
+		flushSync();
+		expect(h.asked.at(-1)?.filters.q).toBe('rao');
+		// what Go answered is what is shown: the component does not filter it again
+		expect(rowTitles()).toHaveLength(h.items.length);
+	});
+
+	it('says so when the search found no one', () => {
+		h.items = [];
+		open();
+		search.value = 'zzz';
+		flushSync();
+		expect(document.body.textContent).toContain('No member matches');
+	});
+
+	it('offers Add member only to a caller who may create one', () => {
+		open();
+		expect(document.body.textContent).not.toContain('Add member');
+		h.held = [...ACTION.userCreate];
+		open();
+		expect(document.body.textContent).toContain('Add member');
+	});
+
+	it('a bogus filter in the URL is a plain list, not a 400', () => {
+		open({}, '?status=bogus&role=not-an-id&line=sideways');
+		expect(h.asked.at(-1)).toEqual({
+			status: 'active',
+			filters: { manager: undefined, role: undefined }
+		});
+	});
+
+	it('opens a member as page state: the row is marked, the URL does not change, and no link carries the id', () => {
+		open();
+		const before = nav.page.url.href;
+		expect(document.querySelector('[data-slot="list-row"] a')).toBeNull();
+		document.querySelectorAll<HTMLButtonElement>('[data-slot="list-row"] button')[2]!.click();
+		flushSync();
+		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Kiran Rao');
+		expect(document.querySelector('[data-slot="app-frame"]')).not.toBeNull();
+		expect(nav.page.url.href).toBe(before);
+		expect(document.body.innerHTML).not.toContain(U(2));
+	});
+
+	it('an open member is a history entry: Back closes it, Forward opens it again (RW3-I1)', () => {
+		open();
+		document.querySelectorAll<HTMLButtonElement>('[data-slot="list-row"] button')[2]!.click();
+		flushSync();
+		expect(nav.history.length).toBe(2);
+		nav.history.back();
+		flushSync();
+		expect(document.querySelector('[aria-current="true"]')).toBeNull();
+		nav.history.forward();
+		flushSync();
+		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Kiran Rao');
+	});
+
+	it('on its own page it heads the page: "Team" is the page header, and the frame has no nav pane', () => {
+		open();
+		expect(document.querySelector('[data-page-heading]')?.textContent).toContain('Team');
+		expect(document.querySelector('[data-region="nav"]')).toBeNull();
+	});
+
+	it('as one section of an area (the company scope tree), the area nav is the frame nav pane and no page header repeats the list title', () => {
+		open({
+			scope: 'operator',
+			nav: createRawSnippet(() => ({
+				render: () => '<nav aria-label="Tenant sections"><a href="/x">Profile</a></nav>'
+			}))
+		});
+		expect(document.querySelector('[data-region="nav"] nav')?.getAttribute('aria-label')).toBe(
+			'Tenant sections'
+		);
+		expect(document.querySelector('[data-page-heading]')).toBeNull();
+		expect(document.querySelector('h1')).toBeNull();
+		// the list pane still names the section, once
+		const team = [...document.querySelectorAll('h2')].filter(
+			(h) => h.textContent?.trim() === 'Team'
+		);
+		expect(team).toHaveLength(1);
+		expect(team[0]!.closest('[data-region="list"]')).not.toBeNull();
+	});
+
+	it('changing a filter keeps the open member open', () => {
+		open();
+		document.querySelectorAll<HTMLButtonElement>('[data-slot="list-row"] button')[2]!.click();
+		flushSync();
+		document
+			.querySelector<HTMLButtonElement>(
+				'[role="group"][aria-label="Filter members by status"] button:last-child'
+			)!
+			.click();
+		flushSync();
+		expect(nav.page.url.search).toContain('status=inactive');
+		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Kiran Rao');
+	});
+});

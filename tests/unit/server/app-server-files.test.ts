@@ -58,7 +58,7 @@ const UNGUARDED: Record<string, string> = {
 	'+layout.server.ts':
 		'The root layout: serves the CSRF token, preferences and locale to every page, including the signed-out ones; no Go call.',
 	'+page.server.ts':
-		'The root page: redirects to /dashboard or /signin from the access cookie alone; no Go call.',
+		'The root page: redirects to /home or /signin from the access cookie alone; no Go call.',
 	'(app)/+layout.server.ts':
 		'The root of the guard chain: it loads the capabilities every section guard reads through parent(), and sends a signed-out user to /signin.',
 	'(auth)/signin/+page.server.ts':
@@ -109,7 +109,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 	'(auth)/signin/+page.server.ts': {
 		'src/lib/server/proxy.ts#goAuthFetch': 'The login call: the only call this page makes to Go.',
 		'src/lib/server/go.ts#readGoError':
-			'Reads the code of a refused login (tenant_suspended, tenant_not_active, service_busy).',
+			'Reads the body of a refused login: its code (tenant_suspended, tenant_not_active, account_suspended, service_busy) and the attempts_left of a wrong password.',
 		'src/lib/server/form-action.ts#goFailureKey':
 			'The key of the busy line when Go sent no Retry-After.',
 		'src/lib/server/auth-refresh.ts#establishSession':
@@ -229,6 +229,8 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
 		'src/lib/features/auth/schemas.ts': 'Zod schemas of the login form and answer: no I/O.'
 	},
 	'(auth)/forgot-password/+page.server.ts': {
+		'src/lib/api/errors.ts':
+			'Only parseRetryAfter (a pure header parse with its 24 h ceiling): no I/O.',
 		'src/lib/api/request-schema.ts': 'Zod request schemas: no I/O.'
 	},
 	'(auth)/reset-password/+page.server.ts': {
@@ -261,10 +263,43 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
  */
 const UNGUARDED_REVIEWED: Record<string, string> = {
 	'+layout.server.ts': 'a3aa6cf586cade7fa9c7c830',
-	'+page.server.ts': 'd584880de3ad98cfcd66b155',
-	'(app)/+layout.server.ts': 'c348bde0597e9584bdde65b1',
-	'(auth)/signin/+page.server.ts': '37083561ec26b6efe76316a5',
-	'(auth)/forgot-password/+page.server.ts': '234d7157d19409c9ddf6ad3b',
+	// /home review (2026-11-26, pinned batch): the signed-in target is /home (the route /dashboard
+	// became); one cookie read (the access cookie), assertRefreshReachable, no Go call, no cookie set.
+	// Re-read in full.
+	'+page.server.ts': '5dd762f941d0cd22c2839d05',
+	// Comment-only review (2026-11-26, pinned batch, N-M9): the capabilities comment now says
+	// "another 4xx" redirects and 429/5xx is thrown 503. No code, import, call or cookie changed.
+	// Re-read in full.
+	// Comment-only review (2026-11-29, FI4, after fix/live-people 1fd1394e): the capabilities comment now
+	// says Go's 429 is thrown as the app's 429 with Go's wait (go-rate-limit.ts throwGoRateLimited, called
+	// inside loadCapabilities) and 5xx as 503. Go call unchanged (the one capabilities read via
+	// loadCapabilities); cookies unchanged (reads the access cookie, mustChangePassword and the scope
+	// cookie; clearOperatorScope is the only write); imports and callees unchanged. Re-read in full; hash
+	// computed from the file (sha256, CRLF normalised).
+	'(app)/+layout.server.ts': 'e7a32c8d414b40da8acd65eb',
+	// /home review (2026-11-26, pinned batch): a forced change with no ?next= (safeRedirectPath's
+	// /home fallback) goes to the bare /must-change-password. Go call unchanged (the one login via
+	// goAuthFetch); cookies unchanged (establishSession on success, takeSigninNotice in the load).
+	// Re-read in full.
+	// Go answers review (2026-11-27, BFF_API_CHANGES 4p A-2/A-3): 403 account_suspended joins the
+	// after-the-password refusals (the form's suspended screen); a 401 now reads Go's body once
+	// (readGoError, already pinned) and passes attempts_left only when it is an integer 1..9 (Go sends
+	// it for every address, so it tells nothing Go did not; nothing logged). Go call unchanged (the one
+	// login via goAuthFetch); cookies unchanged (establishSession on success, takeSigninNotice in the
+	// load); no new import. Re-read in full.
+	'(auth)/signin/+page.server.ts': '00c6fe182e86d7ac147b865e',
+	// Go answers review (2026-11-27, BFF_API_CHANGES 4p A-4): a 429 passes Go's Retry-After as
+	// retryAfterSeconds (parseRetryAfter from src/lib/api/errors.ts, new pinned local import, pure; 24 h
+	// ceiling; no usable number is no key); 5xx unchanged, still the same 204 answer for every address.
+	// Go call unchanged (the one reset request via goAuthFetch); no cookie read or set; nothing logged.
+	// Re-read in full.
+	// Page-review fix (2026-11-27, RW1-M2 / RW4-M4): a 429 with Go's number answers
+	// auth.errors.rateLimitedWait + retryAfterSeconds through failForm (already pinned), without one
+	// failFromStatus as before; the success answer echoes the address AS TYPED (`values`, never anything
+	// Go knows; the same for every address, so no enumeration) so the no-JS "Check your email" names it.
+	// Go call unchanged (the one reset request via goAuthFetch); no cookie read or set; no new import or
+	// callee; nothing logged. Re-read in full; hash computed from the file (sha256, CRLF normalised).
+	'(auth)/forgot-password/+page.server.ts': '62a9a62029aa45b88f5175f1',
 	'(auth)/reset-password/+page.server.ts': '7dc42171f7e675b737865207',
 	'(dev)/+layout.server.ts': '27bb3985dd4fd968ce81e3f9',
 	'auth/logout/+server.ts': 'bcd677fad56c1d16ab658be0',
@@ -279,7 +314,11 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// else right after it); own signs reason null into the same lk_op_tenant cookie (flags unchanged).
 	// Go calls unchanged (capabilities + the one unscoped slug lookup); DELETE unchanged; nothing logs
 	// the reason; nothing in the body or headers decides "own". Re-read in full.
-	'api/operator/scope/+server.ts': '08bb7293fcd77b6d044294eb'
+	// Log review (2026-11-26, pinned batch, g4 Minor 14): when setOperatorScope refuses, a ZodError
+	// still logs "tenant lookup shape mismatch" with the paths; any other refusal (the token and the
+	// context disagree) logs its own fixed line with no fields and no error message. Same 502, nothing
+	// signed; no new import, call or cookie; the reason is still never logged. Re-read in full.
+	'api/operator/scope/+server.ts': '22d6156c6cc702d7901cd3e3'
 };
 
 /**

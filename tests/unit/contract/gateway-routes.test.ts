@@ -10,65 +10,12 @@ import { findEndpoint, normalizePath, segmentsMatch } from '../../e2e/helpers/co
  * contract debt: each is pinned here with the task that re-contracts it, so a
  * NEW unknown path fails the build and a fixed one cannot linger on the list.
  * ONE mechanism: a pin is a pattern that matches exactly the paths it names (per path, or one
- * per whole area where the area is not yet itemised: crm, inventory). A pin that ends in
+ * per whole area where the area is not yet itemised: crm). A pin that ends in
  * `(\/|$)` would swallow every path under it, so none is allowed for an area itemised below.
  */
-const KNOWN_DEBT: ReadonlyArray<{ pattern: RegExp; task: string }> = [
-	{ pattern: /^\/api\/v1\/crm\//, task: 'Tasks 16-19 (leads)' },
-	// Surfaced when a web `${id}` stopped matching Go's literal segments (round 6): Go's orders routes are
-	// /orders/orders/{orderId}[/...] and /orders/quotations/{quotationId}[/...], so none of these exist.
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/revisions$/, task: 'Tasks 20-23 (orders: revisions)' },
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/payments$/, task: 'Tasks 20-23 (orders: payments)' },
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/invoice$/, task: 'Tasks 20-23 (orders: invoice)' },
-	{
-		pattern: /^\/api\/v1\/orders\/\{\}\/credit-notes$/,
-		task: 'Tasks 20-23 (orders: credit notes)'
-	},
-	{
-		pattern: /^\/api\/v1\/orders\/\{\}\/credit-notes\/\{\}$/,
-		task: 'Tasks 20-23 (orders: credit note detail)'
-	},
-	// The rest of the web's orders surface (one pin per path: a NEW unknown orders path must fail here).
-	{ pattern: /^\/api\/v1\/orders$/, task: 'Tasks 20-23 (orders: create)' },
-	{ pattern: /^\/api\/v1\/orders\/\{\}$/, task: 'Tasks 20-23 (orders: detail, update, delete)' },
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/revise$/, task: 'Tasks 20-23 (orders: revise)' },
-	{
-		pattern: /^\/api\/v1\/orders\/\{\}\/approve-quotation$/,
-		task: 'Tasks 20-23 (orders: approve quotation)'
-	},
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/confirm$/, task: 'Tasks 20-23 (orders: confirm)' },
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/mark-packed$/, task: 'Tasks 20-23 (orders: pack)' },
-	{
-		pattern: /^\/api\/v1\/orders\/\{\}\/generate-invoice$/,
-		task: 'Tasks 20-23 (orders: invoice)'
-	},
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/dispatch$/, task: 'Tasks 20-23 (orders: dispatch)' },
-	{
-		pattern: /^\/api\/v1\/orders\/\{\}\/mark-delivered$/,
-		task: 'Tasks 20-23 (orders: delivered)'
-	},
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/complete$/, task: 'Tasks 20-23 (orders: complete)' },
-	{ pattern: /^\/api\/v1\/orders\/\{\}\/cancel$/, task: 'Tasks 20-23 (orders: cancel)' },
-	{ pattern: /^\/api\/v1\/orders\/bulk-action$/, task: 'Tasks 20-23 (orders: bulk action)' },
-	// Inventory: only what Go does not serve. One pin per path (the products and batches CRUD routes are real; bulk
-	// action and bulk upload are gone from the web, Go has neither).
-	{
-		pattern: /^\/api\/v1\/inventory\/batches\/\{\}\/write-off$/,
-		task: 'Tasks 24-26 (inventory: write-off)'
-	},
-	{
-		pattern: /^\/api\/v1\/inventory\/batches\/\{\}\/quarantine$/,
-		task: 'Tasks 24-26 (inventory: quarantine)'
-	},
-	{
-		pattern: /^\/api\/v1\/inventory\/products\/\{\}\/movements(\?.*)?$/,
-		task: 'Tasks 24-26 (inventory: stock movements)'
-	},
-	{
-		pattern: /^\/api\/v1\/inventory\/products\/\{\}\/computed-prices$/,
-		task: 'Tasks 24-26 (inventory: computed prices)'
-	}
-];
+// Empty since the pin to int/g5-staging: Go serves every route the web asks for. A path Go does not serve yet is
+// pinned here again, per path, with the task that re-contracts it.
+const KNOWN_DEBT: ReadonlyArray<{ pattern: RegExp; task: string }> = [];
 
 type Call = { file: string; line: number; method: string; path: string };
 

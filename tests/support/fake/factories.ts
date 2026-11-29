@@ -1,0 +1,465 @@
+/**
+ * The named factories the tests use: each is one line over `fake(schema)` (which optional fields a realistic record
+ * carries, a hint or two) plus, where a random value would break one, the DTO's invariant as a tiny refinement.
+ * A test asserts on what it overrides (`fakeLead({ contact_name: 'Sharma Medicals' })`), never on a generated value.
+ *
+ * A refinement never touches a field the caller set, so `fakeOrder({ items, grand_total_paise: 1 })` is still allowed
+ * (and still has to pass the schema).
+ */
+import type { z } from 'zod';
+import {
+	AuditEventDto,
+	BatchDto,
+	CompanyGstRateDto,
+	ConsignmentNoteDto,
+	CreditNoteDto,
+	CrmLeadDto,
+	HomeSummary,
+	ImpersonationSessionDto,
+	InvoiceDto,
+	MemberHitDto,
+	MovementDto,
+	OrderDto,
+	OrderLineItemDto,
+	PaymentDto,
+	PermissionRequestDto,
+	PersonDto,
+	PlatformAccessDto,
+	PlatformStatsResponse,
+	ProductDto,
+	QuotationDto,
+	ReminderDto,
+	RoleDto,
+	SearchPersonHit,
+	TenantDto,
+	UserDto,
+	WorkItemDto
+} from '../../../src/lib/api/generated/openapi-zod.ts';
+import { FAKE_NOW, later, pastInstant } from './clock.ts';
+import { fake, type FakeOptions, type Overrides, type Refine, type RefineContext } from './fake.ts';
+import type { Hints } from './hints.ts';
+import { NOTES, ROLE_NAMES } from './india.ts';
+
+export type Factory<S extends z.ZodType> = (
+	overrides?: Overrides<S>,
+	options?: Pick<FakeOptions, 'seed' | 'optionals' | 'include' | 'hints' | 'lenient'>
+) => z.output<S>;
+
+type Rec = Record<string, any>;
+
+/** A factory: the schema, the record's defaults (`include`, `hints`) and its refinement. */
+function factory<S extends z.ZodType>(
+	schema: S,
+	spec: Pick<FakeOptions, 'include' | 'hints'> & { refine?: Refine<Rec> } = {}
+): Factory<S> {
+	return (overrides, options = {}) =>
+		fake(schema, overrides, {
+			...options,
+			// a caller's `include` is the whole list (`[]`: only what Go requires)
+			include: options.include ?? spec.include,
+			hints: { ...spec.hints, ...options.hints },
+			refine: spec.refine as Refine<z.output<S>> | undefined
+		});
+}
+
+// ── refinements ─────────────────────────────────────────────────────
+
+const HOUR = 3_600_000;
+const set = (v: Rec, c: RefineContext, key: string, value: unknown) => {
+	if (!c.isGiven(key)) v[key] = value;
+};
+const drop = (v: Rec, c: RefineContext, key: string | undefined) => {
+	if (key && !c.isGiven(key)) delete v[key];
+};
+
+interface Lifecycle {
+	/** The field holding the state. */
+	state: string;
+	/** The instant the record began, which every step follows (default `created_at`). */
+	from?: string;
+	/** The happy path, in order; `stamps` names the timestamp each step writes. */
+	path: readonly string[];
+	stamps: Readonly<Record<string, string>>;
+	/** States off the path: their timestamp, their reason, and the last path step they keep (if any). */
+	ends?: Readonly<Record<string, { at?: string; reason?: string; after?: string }>>;
+}
+
+/**
+ * Status vs timestamps: every step the record reached has its timestamp, in order after `created_at`, and no step it
+ * did not reach has one; an end state (cancelled, lost, failed) has its own timestamp and reason.
+ */
+function lifecycle(spec: Lifecycle): Refine<Rec> {
+	const ends = spec.ends ?? {};
+	const endKeys = Object.values(ends).flatMap((e) => [e.at, e.reason]);
+	return (v, c) => {
+		const state = v[spec.state] as string;
+		const end = ends[state];
+		const reached = spec.path.indexOf(end ? (end.after ?? '') : state);
+		const steps = spec.path.filter((s, i) => i <= reached && spec.stamps[s]).length + (end ? 1 : 0);
+		const from = spec.from ?? 'created_at';
+		// leave room before the clock for every step (each a few hours to a day after the last)
+		const room = FAKE_NOW - (steps + 1) * 26 * HOUR;
+		if (!c.isGiven(from) && !(Date.parse(v[from]) <= room)) v[from] = new Date(room).toISOString();
+		let t: string = typeof v[from] === 'string' ? v[from] : new Date(room).toISOString();
+		const next = (key: string) => {
+			const mine = c.given[key];
+			t = typeof mine === 'string' ? mine : later(t, c.f.number.int({ min: 2, max: 26 }));
+			set(v, c, key, t);
+		};
+		spec.path.forEach((s, i) => {
+			const key = spec.stamps[s];
+			if (key && i <= reached) next(key);
+			else drop(v, c, key);
+		});
+		for (const key of endKeys) if (!end || (key !== end.at && key !== end.reason)) drop(v, c, key);
+		if (end?.at) next(end.at);
+		if (end?.reason) set(v, c, end.reason, c.f.helpers.arrayElement(NOTES));
+	};
+}
+
+/** A bill's money: subtotal is the lines, tax is each line's GST, the grand total is both. */
+const totals: Refine<Rec> = (v, c) => {
+	const lines = (v.items ?? []) as Array<{
+		quantity: number;
+		unit_sale_paise: number;
+		gst_rate_bps: number;
+	}>;
+	const net = (l: (typeof lines)[number]) => l.quantity * l.unit_sale_paise;
+	set(
+		v,
+		c,
+		'subtotal_paise',
+		lines.reduce((sum, l) => sum + net(l), 0)
+	);
+	set(
+		v,
+		c,
+		'tax_paise',
+		lines.reduce((sum, l) => sum + Math.round((net(l) * l.gst_rate_bps) / 10_000), 0)
+	);
+	set(v, c, 'grand_total_paise', v.subtotal_paise + v.tax_paise);
+};
+
+const both =
+	(...refines: Refine<Rec>[]): Refine<Rec> =>
+	(v, c) => {
+		for (const r of refines) r(v, c);
+	};
+
+/**
+ * Stock buckets (Go's `Batch.Buckets`): reserved and quarantined are part of on-hand, what is left is free, and free
+ * stock is available while the batch is sellable, unsellable once it is past the company's cut-off.
+ */
+function buckets(prefix: 'quantity' | 'stock'): Refine<Rec> {
+	const k = (name: string) => `${prefix}_${name}`;
+	return (v, c) => {
+		const onHand = v[k('on_hand')] as number;
+		set(v, c, k('reserved'), c.f.number.int({ min: 0, max: Math.floor(onHand / 10) }));
+		set(v, c, k('quarantined'), 0);
+		const free = Math.max(0, onHand - v[k('reserved')] - v[k('quarantined')]);
+		const sellable = prefix === 'stock' || v.sellable !== false;
+		set(v, c, k('available'), sellable ? free : 0);
+		set(v, c, k('unsellable'), sellable ? 0 : free);
+	};
+}
+
+/** A batch's dates: it expires at the end of its printed month and is sold until the end of the month before. */
+const batchDates: Refine<Rec> = (v, c) => {
+	const [y, m] = (v.expiry_month as string).split('-').map(Number) as [number, number];
+	set(v, c, 'expiry_date', new Date(Date.UTC(y, m, 0)).toISOString());
+	set(v, c, 'last_sellable_day', new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10));
+	set(v, c, 'past_printed_expiry', Date.UTC(y, m, 0) < FAKE_NOW);
+	set(v, c, 'purchase_price_paise', Math.round((v.mrp_paise as number) * 0.6));
+};
+
+/** A record is updated after it is created. */
+const touched: Refine<Rec> = (v, c) => {
+	if (Date.parse(v.updated_at) < Date.parse(v.created_at))
+		set(v, c, 'updated_at', later(v.created_at, c.f.number.int({ min: 1, max: 72 })));
+};
+
+/** The label Go prints for a GST rate is its percentage. */
+const gstLabel: Refine<Rec> = (v, c) => set(v, c, 'gst_rate_label', `${v.gst_rate_bps / 100}%`);
+
+/** An overdue task was due before the clock. */
+const overdue: Refine<Rec> = (v, c) => {
+	if (v.state === 'overdue') set(v, c, 'due_at', pastInstant(c.f, 7));
+};
+
+/** A document's printed number: its series prefix and four digits. */
+const DOC = (prefix: string): Hints => ({
+	number_display: ({ f }) => `${prefix}-${f.number.int({ min: 1000, max: 9999 })}`
+});
+
+// ── the factories ───────────────────────────────────────────────────
+
+export const fakeLead = factory(CrmLeadDto, {
+	include: ['city', 'district', 'state', 'pincode', 'business_type', 'medicine_system'],
+	refine: lifecycle({
+		state: 'stage',
+		path: ['new', 'contacted', 'interested', 'negotiation', 'converted'],
+		stamps: { converted: 'converted_at' },
+		ends: { lost: { at: 'lost_at', reason: 'lost_reason', after: 'contacted' } }
+	})
+});
+
+/** A bill's lines say what they are (and its MRP), as Go prints them. */
+const LINE_FIELDS = ['description', 'unit_mrp_paise'];
+const BILL_LINES = LINE_FIELDS.map((k) => `items.${k}`);
+
+/** A line is sold at or below its MRP (a quarter under it, as a PCD rate usually is). */
+const mrp = (line: Rec) => {
+	if (typeof line.unit_mrp_paise === 'number')
+		line.unit_mrp_paise = Math.ceil((line.unit_sale_paise * 1.25) / 100) * 100;
+};
+const lineMrp: Refine<Rec> = (v, c) => {
+	if (!c.isGiven('unit_mrp_paise')) mrp(v);
+};
+const linesMrp: Refine<Rec> = (v, c) => {
+	if (!c.isGiven('items')) for (const line of v.items as Rec[]) mrp(line);
+};
+
+export const fakeOrderLine = factory(OrderLineItemDto, { include: LINE_FIELDS, refine: lineMrp });
+
+const ORDER_PATH = [
+	'quotation_draft',
+	'quotation_approved',
+	'token_paid',
+	'confirmed',
+	'packed',
+	'invoiced',
+	'dispatched',
+	'delivered',
+	'complete'
+];
+export const fakeOrder = factory(OrderDto, {
+	include: BILL_LINES,
+	refine: both(
+		linesMrp,
+		totals,
+		lifecycle({
+			state: 'state',
+			path: ORDER_PATH,
+			stamps: {
+				confirmed: 'confirmed_at',
+				packed: 'packed_at',
+				invoiced: 'invoiced_at',
+				dispatched: 'dispatched_at',
+				delivered: 'delivered_at',
+				complete: 'completed_at'
+			},
+			ends: { cancelled: { at: 'cancelled_at', reason: 'cancellation_reason' } }
+		})
+	)
+});
+
+export const fakeQuotation = factory(QuotationDto, {
+	include: BILL_LINES,
+	hints: DOC('QT'),
+	refine: both(
+		linesMrp,
+		lifecycle({
+			state: 'state',
+			path: ['draft', 'approved'],
+			stamps: {},
+			ends: { rejected: { reason: 'rejection_reason', after: 'draft' } }
+		})
+	)
+});
+
+export const fakeInvoice = factory(InvoiceDto, {
+	include: BILL_LINES,
+	hints: DOC('INV'),
+	refine: both(linesMrp, totals)
+});
+export const fakeCreditNote = factory(CreditNoteDto, { hints: DOC('CN') });
+export const fakePayment = factory(PaymentDto);
+
+/** A docket is the carrier's number for a note that has left: a pending note has none. */
+const docket: Refine<Rec> = (v, c) => {
+	if (v.status === 'pending') drop(v, c, 'docket_number');
+};
+
+export const fakeConsignmentNote = factory(ConsignmentNoteDto, {
+	include: ['docket_number', 'expected_delivery_at'],
+	refine: both(
+		docket,
+		lifecycle({
+			state: 'status',
+			path: ['pending', 'dispatched', 'in_transit', 'delivered'],
+			stamps: {
+				dispatched: 'dispatched_at',
+				in_transit: 'in_transit_at',
+				delivered: 'delivered_at'
+			},
+			ends: { failed: { at: 'failed_at', reason: 'failure_reason', after: 'dispatched' } }
+		})
+	)
+});
+
+export const fakeTenant = factory(TenantDto, {
+	include: [
+		'gst_number',
+		'pan_number',
+		'drug_licence_number',
+		'admin_phone',
+		'locale',
+		'time_zone',
+		'date_format',
+		'currency',
+		...['street', 'city', 'district', 'state', 'state_code', 'pincode'].map(
+			(k) => `admin_address.${k}`
+		)
+	],
+	hints: { display_name: ({ record }) => record.maker.replace(/ Pvt Ltd$/, '') },
+	refine: lifecycle({
+		state: 'status',
+		path: ['pending', 'active'],
+		stamps: { active: 'activated_at' },
+		ends: { suspended: { at: 'suspended_at', after: 'active' } }
+	})
+});
+
+export const fakeMember = factory(UserDto, {
+	include: ['designation', 'department', 'joined_at'],
+	refine: lifecycle({
+		state: 'status',
+		from: 'joined_at',
+		path: ['active'],
+		stamps: {},
+		ends: { inactive: { at: 'left_at', after: 'active' } }
+	})
+});
+
+/** What a role normally is: custom, active, no permission yet (a test that asserts on one names it). */
+const plainRole: Refine<Rec> = (v, c) => {
+	set(v, c, 'is_active', true);
+	set(v, c, 'is_system_default', false);
+	set(v, c, 'is_super_admin', false);
+	set(v, c, 'permissions', []);
+};
+export const fakeRole = factory(RoleDto, {
+	include: ['member_count'],
+	hints: { name: ({ f }) => f.helpers.arrayElement(ROLE_NAMES) },
+	refine: plainRole
+});
+
+/** A person is active and in good standing unless suspended; a suspension has its reason and instant. */
+const personStanding: Refine<Rec> = (v, c) => {
+	set(v, c, 'is_active', true);
+	set(v, c, 'is_globally_suspended', false);
+	if (v.is_globally_suspended) {
+		set(v, c, 'global_suspension_reason', c.f.helpers.arrayElement(NOTES));
+		set(v, c, 'globally_suspended_at', later(v.created_at, c.f.number.int({ min: 2, max: 72 })));
+	} else {
+		drop(v, c, 'global_suspension_reason');
+		drop(v, c, 'globally_suspended_at');
+	}
+};
+export const fakePerson = factory(PersonDto, { refine: personStanding });
+
+/** A permission request: who decided and when, and (when approved) until when, follow the state. */
+const requestDecision: Refine<Rec> = (v, c) => {
+	const decided = v.state !== 'pending';
+	if (!decided) {
+		for (const key of ['approver_membership_id', 'decided_at', 'decision_reason', 'expires_at'])
+			drop(v, c, key);
+		return;
+	}
+	set(v, c, 'approver_membership_id', c.f.string.uuid());
+	set(v, c, 'decided_at', later(v.created_at, c.f.number.int({ min: 1, max: 48 })));
+	if (v.state === 'approved') set(v, c, 'expires_at', later(v.decided_at, v.duration_days * 24));
+	else drop(v, c, 'expires_at');
+	if (v.state === 'denied') set(v, c, 'decision_reason', c.f.helpers.arrayElement(NOTES));
+};
+export const fakePermissionRequest = factory(PermissionRequestDto, {
+	include: [],
+	refine: both(requestDecision, touched)
+});
+
+/** An audit event that succeeded has no failure reason; one that failed says why. */
+export const fakeAuditEvent = factory(AuditEventDto, {
+	include: ['actor_name'],
+	refine: (v, c) => {
+		if (v.succeeded) drop(v, c, 'failure_reason');
+		else set(v, c, 'failure_reason', c.f.helpers.arrayElement(NOTES));
+	}
+});
+
+/** The platform's counts: companies are active or suspended. */
+export const fakePlatformStats = factory(PlatformStatsResponse, {
+	refine: (v, c) => set(v, c, 'tenants_total', v.tenants_active + v.tenants_suspended)
+});
+
+export const fakeImpersonationSession = factory(ImpersonationSessionDto);
+export const fakeSearchPersonHit = factory(SearchPersonHit);
+export const fakeMemberHit = factory(MemberHitDto);
+export const fakePlatformAccess = factory(PlatformAccessDto);
+export const fakeGstRate = factory(CompanyGstRateDto);
+
+export const fakeProduct = factory(ProductDto, {
+	include: ['manufacturer', 'generic_name', 'composition', 'storage_condition', 'gst_rate_label'],
+	hints: { name: ({ record }) => record.product.name },
+	refine: both(buckets('stock'), gstLabel, touched)
+});
+
+export const fakeBatch = factory(BatchDto, {
+	refine: both(batchDates, buckets('quantity'), touched)
+});
+export const fakeMovement = factory(MovementDto);
+
+export const fakeReminder = factory(ReminderDto, {
+	include: ['notes'],
+	refine: lifecycle({
+		state: 'state',
+		path: ['pending'],
+		stamps: {},
+		ends: {
+			sent: { at: 'sent_at', after: 'pending' },
+			cancelled: { at: 'cancelled_at', reason: 'cancel_reason', after: 'pending' }
+		}
+	})
+});
+
+export const fakeWorkItem = factory(WorkItemDto, {
+	refine: both(
+		overdue,
+		lifecycle({
+			state: 'state',
+			path: ['pending', 'in_progress', 'completed'],
+			stamps: { completed: 'completed_at' },
+			ends: { cancelled: { at: 'cancelled_at', reason: 'cancellation_reason' } }
+		})
+	)
+});
+
+export const fakeHomeSummary = factory(HomeSummary);
+
+// ── keyset pages ────────────────────────────────────────────────────
+
+export interface Page<T> {
+	items: T[];
+	has_more: boolean;
+	next_cursor?: string;
+	[k: string]: unknown;
+}
+
+/**
+ * One keyset page of `n` items (`make(i)` builds item `i`, 0-based): `has_more` and `next_cursor` agree (a cursor
+ * exactly when there is more), unless the caller sets them.
+ */
+export function fakePage<T>(
+	make: (i: number) => T,
+	n = 2,
+	overrides: Partial<Page<T>> = {}
+): Page<T> {
+	const items = overrides.items ?? Array.from({ length: n }, (_, i) => make(i));
+	const has_more = overrides.has_more ?? false;
+	const page: Page<T> = { ...overrides, items, has_more };
+	// Go's cursor is opaque to the web: any stable token stands in for it
+	if (!('next_cursor' in overrides)) {
+		if (has_more) page.next_cursor = `after-${items.length}`;
+		else delete page.next_cursor;
+	}
+	return page;
+}

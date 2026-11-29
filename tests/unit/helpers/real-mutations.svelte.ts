@@ -1,3 +1,4 @@
+import { onDestroy } from 'svelte';
 import type { QueryClient } from '@tanstack/svelte-query';
 import type * as TanstackQuery from '@tanstack/svelte-query';
 
@@ -29,9 +30,16 @@ export function withRealMutations(
 		createMutation: (options: () => never) => {
 			const observer = new actual.MutationObserver(qc(), options());
 			let pending = $state(false);
-			observer.subscribe((result) => {
+			const unsubscribe = observer.subscribe((result) => {
 				pending = result.isPending;
 			});
+			// like the real binding: a component that goes away takes its observer with it (an `inlineErrors`
+			// failure that lands later then toasts); outside a component there is nothing to tie it to
+			try {
+				onDestroy(unsubscribe);
+			} catch {
+				/* not in a component's setup */
+			}
 			Object.defineProperty(observer, 'isPending', { get: () => pending });
 			// like the real binding: `mutateAsync` REJECTS on failure even where `mutate` swallows it
 			const rejecting = observer.mutate.bind(observer);

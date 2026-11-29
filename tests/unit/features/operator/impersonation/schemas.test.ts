@@ -14,6 +14,7 @@ import {
 	impersonationSessionDtoSchema,
 	listImpersonationSessionsResponseSchema
 } from '#lib/features/operator/impersonation/schemas.ts';
+import { fakeImpersonationSession } from '../../../../support/fake/vitest.ts';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -24,15 +25,14 @@ const VALID_REQUEST = {
 	reason: 'Investigating billing discrepancy reported by user'
 };
 
-const VALID_SESSION_DTO = {
-	session_id: '00000000-0000-4000-8000-000000000002',
-	operator_id: '00000000-0000-4000-8000-000000000003',
-	target_tenant_id: '00000000-0000-4000-8000-000000000001',
-	tenant_display_name: 'Acme Pharma',
-	reason: 'Investigating billing discrepancy',
-	created_at: '2026-05-18T10:00:00Z',
-	expires_at: '2026-05-18T10:30:00Z'
-};
+const VALID_SESSION_DTO = fakeImpersonationSession(
+	{
+		session_id: '00000000-0000-4000-8000-000000000002',
+		tenant_display_name: 'Acme Pharma',
+		reason: 'Investigating billing discrepancy'
+	},
+	{ seed: 'valid-session' }
+);
 
 // ---------------------------------------------------------------------------
 // createImpersonationSessionRequestSchema — reason min-length

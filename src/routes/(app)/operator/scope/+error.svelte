@@ -17,7 +17,7 @@
 	<PageHeader title={$_(routeErrorTitleKey(status))} crumbs={[]} />
 	<RouteError
 		{status}
-		message={page.error?.message}
+		error={page.error}
 		homeHref={resolve('operator/tenants')}
 		homeLabel={$_('errors.route.backToTenants')}
 		signInHref={status === 401 ? resolve('signin') : undefined}

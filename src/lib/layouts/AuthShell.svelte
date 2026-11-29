@@ -1,54 +1,47 @@
 <script lang="ts">
 	/**
-	 * AuthShell: the frame of every signed-out page. The surface follows the user's mode and primary
-	 * like every other page (`<html data-mode data-palette>` from the SSR cookie): nothing is locked to
-	 * light values.
+	 * AuthShell: the "Split desk" frame of every signed-out page. The palette's wallpaper (the one the desk
+	 * has) carries a calm brand panel on the left (the lockup, a line on what LeadKart does, three proof points) and
+	 * the form on a sheet on the right. On a phone the panel goes and the logo sits on top of the sheet. The surface
+	 * follows the user's mode and palette like every other page (`<html data-mode data-palette>` from the SSR cookie).
 	 *
 	 *   <div frame>
-	 *     AuthBackdrop            decorative field, aria-hidden
-	 *     <header>                the brand row, below lg only
-	 *     <aside aria-label>      AuthBrandPanel, lg and up (hidden, so out of the a11y tree, below)
-	 *     <main#main-content>     the page form: the skip link lands here, the form owns the <h1>
+	 *     <header>              the logo, below lg only
+	 *     <aside aria-label>    AuthBrandPanel, lg and up (hidden, so out of the a11y tree, below)
+	 *     <main#main-content>   the page's sheet: the skip link lands here, the form owns the <h1>
 	 *
-	 * One brand mark per screen: the aside on desktop, the header row on mobile.
+	 * One brand mark per screen: the aside on desktop, the header on a phone. Screen fit (owner rule): the frame is
+	 * one fluid layout with block-size clamps (`--space-fit-*`); it fits with no document scroll from 1280 x 585 up,
+	 * and below that it scrolls. No glass here: the sheet is opaque, so there is no blur to budget on these pages.
 	 */
 	import type { Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
-	import { BrandMark } from '#lib/components/ui/index.ts';
-	import AuthBackdrop from './AuthBackdrop.svelte';
+	import { BrandIcon, BrandWordmark } from '#lib/components/ui/index.ts';
 	import AuthBrandPanel from './AuthBrandPanel.svelte';
 
 	let { children }: { children: Snippet } = $props();
 </script>
 
-<div class="bg-background text-foreground relative isolate min-h-dvh overflow-hidden">
-	<AuthBackdrop />
-
-	<div class="relative z-10 grid min-h-dvh grid-cols-1 lg:grid-cols-2">
-		<header
-			class="bg-primary-soft text-primary-text border-border flex items-center justify-between border-b px-4 py-4 sm:px-6 lg:hidden"
-		>
-			<BrandMark wordmark class="text-foreground" />
-			<span class="text-sm font-medium">{$_('auth.brand.mobileTag')}</span>
+<!-- One full-height box: the grid's `min-h-dvh` (border-box, so its padding is inside it); the wallpaper box grows
+	with it. A second `min-h-dvh` around it would only add a box to keep in step. -->
+<div class="text-foreground bg-(image:--wallpaper) bg-fixed" data-auth-frame>
+	<div
+		class="grid min-h-dvh grid-cols-1 grid-rows-[auto_1fr] gap-(--space-fit-md) p-(--space-fit-md) lg:grid-cols-2 lg:grid-rows-1 lg:gap-(--space-fit-lg) lg:p-(--space-fit-lg)"
+	>
+		<header class="flex items-center gap-3 lg:hidden">
+			<BrandIcon class="size-10 shrink-0" />
+			<BrandWordmark decorative class="text-foreground h-4" />
 		</header>
 
 		<aside
 			aria-label={$_('common.brandName')}
-			class="hidden px-[clamp(2.5rem,5vw,4rem)] py-(--space-fit-lg) lg:flex lg:flex-col lg:justify-center"
+			class="hidden min-h-0 px-(--space-fluid-frame) lg:flex lg:flex-col"
 		>
-			<div class="mx-auto w-full max-w-[clamp(20rem,32vw,36rem)]">
-				<AuthBrandPanel />
-			</div>
+			<AuthBrandPanel />
 		</aside>
 
-		<main
-			id="main-content"
-			tabindex="-1"
-			class="flex items-center justify-center px-[clamp(1.5rem,4vw,3rem)] py-(--space-fit-lg) outline-none"
-		>
-			<div class="w-full max-w-[min(28rem,100%)]">
-				{@render children()}
-			</div>
+		<main id="main-content" tabindex="-1" class="flex min-h-0 flex-col outline-none">
+			{@render children()}
 		</main>
 	</div>
 </div>

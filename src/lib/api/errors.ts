@@ -1,3 +1,5 @@
+import { isUuid } from '#lib/utils/uuid.ts';
+import type { components } from './generated/index.ts';
 import { codeCopy } from './code-copy.ts';
 import {
 	SCOPE_CHANGED_CODE,
@@ -12,19 +14,16 @@ import {
  *     are often empty (enumeration safety). Field errors use `errors`.
  *   BFF (lib/server/http.ts jsonError): { error: <code>, message }.
  * Go never sends `code`, `fields` or `trace_id`; the correlation id is the X-Correlation-ID header.
+ *
+ * The body is Go's generated `ErrorResponse` (its field docs say which answer carries `holders`, `attempts_left`,
+ * `reason`, `current_version`, ...), every field optional: the BFF's own envelope, an empty body and an unreadable
+ * one all read as this shape. Values are untrusted input: readers validate before they use one.
  */
-export interface ApiErrorBody {
-	error?: string;
-	message?: string;
-	detail?: string;
-	title?: string;
-	type?: string;
-	status?: number;
+type GoErrorResponse = components['schemas']['ErrorResponse'];
+export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_names'>> & {
 	errors?: Record<string, readonly string[] | undefined>;
-	/** 409 `role_in_use` only: how many members hold the role, and up to 5 of their display names. */
-	holders?: number;
 	holder_names?: readonly string[];
-}
+};
 
 export const CORRELATION_ID_HEADER = 'x-correlation-id';
 export const SESSION_EXPIRED_CODE = 'session_expired';
@@ -146,7 +145,7 @@ export class ApiError extends Error {
 			case 409:
 				if (code === SCOPE_INVALID_CODE) err = new ScopeInvalidError(text, traceId);
 				else if (code === SCOPE_CHANGED_CODE) err = new ScopeChangedError(text, traceId);
-				else err = new ConflictError(copy, traceId, text, holdersOf(body));
+				else err = new ConflictError(copy, traceId, text, holdersOf(body), existingLeadOf(body));
 				break;
 			case 429:
 				err = new RateLimitError(retryAfter, traceId);
@@ -336,20 +335,30 @@ export class ConflictError extends ApiError {
 	readonly holders: number | undefined;
 	/** 409 `role_in_use`: display names of up to 5 holders. Empty for any other conflict. */
 	readonly holderNames: readonly string[];
+	/** 409 `duplicate_phone`: the lead that already holds the number, when the caller may read it; else undefined. */
+	readonly existingLeadId: string | undefined;
 
 	constructor(
 		copy?: string,
 		traceId?: string,
 		detail?: string,
-		holders?: { count?: number; names?: readonly string[] }
+		holders?: { count?: number; names?: readonly string[] },
+		existingLeadId?: string
 	) {
 		super(409, traceId);
 		this.name = 'ConflictError';
 		this.detail = detail;
 		this.holders = holders?.count;
 		this.holderNames = holders?.names ?? [];
+		this.existingLeadId = existingLeadId;
 		this.message = copy ?? CONFLICT_COPY;
 	}
+}
+
+/** The lead a `duplicate_phone` body names, when it is a real id; anything else is dropped. */
+function existingLeadOf(body: ApiErrorBody | null): string | undefined {
+	const id = body?.existing_lead_id;
+	return typeof id === 'string' && isUuid(id) ? id : undefined;
 }
 
 /** The holder fields of a `role_in_use` body, typed; anything malformed is dropped. */

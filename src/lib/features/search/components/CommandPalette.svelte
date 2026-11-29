@@ -1,9 +1,13 @@
 <script lang="ts">
 	import { Button, Command } from '#lib/components/ui/index.ts';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
 	import { Building2, User, Icon } from '#lib/icons/index.ts';
 	import { omniSearchQuery } from '#lib/features/search/queries.ts';
-	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/index.ts';
+	import { createEnterScope, EnterScopeDialog, PERSON_PANE } from '#lib/features/operator/index.ts';
+	import { paneEntryState } from '#lib/hooks/index.ts';
+	import { searchReady } from '#lib/utils/search-text.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { visibleNav } from '#lib/config/nav.ts';
 	import { NAV_ICONS } from '#lib/config/nav-icons.ts';
@@ -57,6 +61,17 @@
 	function enterTenantScope(tenant: SearchTenantHit) {
 		if (enter.start(tenant)) onOpenChange(false);
 	}
+
+	// A person opens in the People app as HISTORY STATE, never as an id in the URL (rule 10). `goto` is invisible to the
+	// leave guard, so unsaved input is asked about first; declining leaves the palette and the page as they are.
+	async function openPerson(person: SearchPersonHit) {
+		if (!confirmLeave()) return;
+		onOpenChange(false);
+		// not-a-guard: the person came from a directory search the platform operator is already allowed to run
+		await goto(resolve('/(app)/operator/persons'), {
+			state: paneEntryState(PERSON_PANE, person.id)
+		});
+	}
 </script>
 
 <Command.Dialog
@@ -86,7 +101,7 @@
 			</Command.Group>
 		{/if}
 		{#if canSearchDirectory}
-			{#if q.trim().length < 2}
+			{#if !searchReady(q)}
 				<p class="caption text-muted-foreground p-4">Type at least 2 characters.</p>
 			{:else if query.isPending}
 				<p class="caption text-muted-foreground p-4">Searching…</p>
@@ -123,18 +138,13 @@
 				{#if persons.length > 0}
 					<Command.Group heading="People">
 						{#each persons as p (p.id)}
-							<!-- a real link: open-in-new-tab works, and the leave guard sees a `link` navigation (keyboard Enter clicks the anchor) -->
-							<Command.LinkItem
-								value={`person:${p.id}`}
-								href={resolve('/(app)/operator/persons/[id]', { id: p.id })}
-								onSelect={() => onOpenChange(false)}
-							>
+							<Command.Item value={`person:${p.id}`} onSelect={() => openPerson(p)}>
 								<Icon icon={User} size="sm" class="text-muted-foreground" />
 								<span class="flex min-w-0 flex-1 flex-col">
 									<span class="truncate font-medium">{p.first_name} {p.last_name}</span>
 									<span class="caption text-muted-foreground truncate">{p.email}</span>
 								</span>
-							</Command.LinkItem>
+							</Command.Item>
 						{/each}
 					</Command.Group>
 				{/if}
@@ -145,4 +155,7 @@
 	</Command.List>
 </Command.Dialog>
 
-<EnterScopeDialog entry={enter} />
+{#if canSearchDirectory}
+	<!-- only an operator with a directory to search can enter a company: nobody else mounts the dialog -->
+	<EnterScopeDialog entry={enter} />
+{/if}

@@ -1,16 +1,11 @@
 /** Pure display shapes for the leaver handover. No async, no DOM. */
+import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { transferSummary, type TransferSummary } from '#lib/utils/transfer-summary.ts';
+import { locationLabel, STAGE_LABEL, stageLabel, stageVariant } from '../view-models';
 import type { BulkAssignResult, HandoverLead, HandoverSummary } from './schemas';
 
-const STAGE_LABEL: Readonly<Record<string, string>> = {
-	new: 'New',
-	contacted: 'Contacted',
-	interested: 'Interested',
-	negotiation: 'Negotiation',
-	converted: 'Converted',
-	lost: 'Lost'
-};
-const STAGE_ORDER = Object.keys(STAGE_LABEL);
+/** The funnel order (the label table's key order). */
+const STAGE_ORDER: readonly string[] = Object.keys(STAGE_LABEL);
 
 /** The summary as rows: stages in funnel order, empty ones left out, with the total and the reminders waiting. */
 export function handoverCounts(summary: HandoverSummary): {
@@ -21,7 +16,7 @@ export function handoverCounts(summary: HandoverSummary): {
 	const stages = Object.entries(summary.leads_by_stage)
 		.filter(([, count]) => count > 0)
 		.sort(([a], [b]) => stageRank(a) - stageRank(b))
-		.map(([stage, count]) => ({ stage, label: STAGE_LABEL[stage] ?? stage, count }));
+		.map(([stage, count]) => ({ stage, label: stageLabel(stage), count }));
 	return {
 		total: stages.reduce((n, s) => n + s.count, 0),
 		stages,
@@ -51,6 +46,19 @@ export function handoverWaiting(
 	};
 }
 
+/** A leaver's lead in the handover table: the stage in words and colour, and the place, as the lead list shows them. */
+export function handoverLeadRow(lead: HandoverLead): {
+	stageLabel: string;
+	stageVariant: BadgeVariant;
+	place: string;
+} {
+	return {
+		stageLabel: STAGE_LABEL[lead.stage],
+		stageVariant: stageVariant(lead.stage),
+		place: locationLabel(lead)
+	};
+}
+
 export type BulkAssignSummary = TransferSummary;
 
 /** What a (possibly summed) bulk assignment did, each skipped lead named as the person saw it on screen. */
@@ -58,10 +66,11 @@ export function bulkAssignSummary(
 	result: BulkAssignResult,
 	rows: ReadonlyArray<Pick<HandoverLead, 'id' | 'contact_name'>>
 ): BulkAssignSummary {
+	const names = new Map(rows.map((r) => [r.id, r.contact_name]));
 	return transferSummary(
 		result,
 		{ one: 'lead', other: 'leads' },
 		(s) => s.lead_id,
-		(id) => rows.find((r) => r.id === id)?.contact_name ?? id
+		(id) => names.get(id) ?? id
 	);
 }

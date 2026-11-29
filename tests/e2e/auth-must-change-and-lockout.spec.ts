@@ -2,9 +2,9 @@ import { expect, test, type Page } from './helpers/test';
 import { expectCookiesGone } from './helpers/cookies';
 import { listMockCalls, resetMock, registerMocks } from './helpers/mock';
 import { passwordChangePendingLookMocks } from './helpers/preferences-mock';
+import { homeSummaryFor } from '../support/home-fixtures';
 import {
-	fakeAccessToken,
-	fakeRefreshToken,
+	fakeLoginResponse,
 	fakeCapabilitiesResponse,
 	fakeUserDto,
 	fakeSessionDto,
@@ -22,12 +22,7 @@ import {
  *   - Login returns 423 Locked → form renders the Retry-After countdown.
  */
 
-const baseLoginBody = {
-	access_token: fakeAccessToken(),
-	refresh_token: fakeRefreshToken(),
-	access_token_expires_at: new Date(Date.now() + 3_600_000).toISOString(),
-	token_type: 'Bearer'
-};
+const baseLoginBody = fakeLoginResponse();
 
 /**
  * `mustChange`: the capabilities say the password change is pending (as Go's do). Then the app must not ask for the
@@ -37,6 +32,17 @@ const baseLoginBody = {
  */
 const authMocks = ({ mustChange = false }: { mustChange?: boolean } = {}) => [
 	...(mustChange ? [] : passwordChangePendingLookMocks()),
+	// the signed-in landing is Home: Go answers a member who holds no Home permission 200 with no widgets
+	...(mustChange
+		? []
+		: [
+				{
+					method: 'GET' as const,
+					path: '/api/v1/home/summary',
+					status: 200,
+					body: homeSummaryFor(null, 'office')
+				}
+			]),
 	{
 		method: 'GET' as const,
 		path: '/api/v1/auth/me/capabilities',
@@ -110,7 +116,7 @@ test.describe('Auth — must_change_password', () => {
 		expect(calls.filter((c) => c.path.includes('/auth/me/preferences'))).toEqual([]);
 	});
 
-	test('must-change user navigating straight to /dashboard is redirected to /must-change-password', async ({
+	test('must-change user navigating straight to /home is redirected to /must-change-password', async ({
 		page
 	}) => {
 		await registerMocks([
@@ -134,9 +140,9 @@ test.describe('Auth — must_change_password', () => {
 
 		// Hard navigation: the redirect target is server-rendered, which needs
 		// svelte-i18n initialised on the server.
-		await page.goto('/dashboard');
+		await page.goto('/home');
 
-		await page.waitForURL(/\/must-change-password\?next=%2Fdashboard$/);
+		await page.waitForURL(/\/must-change-password\?next=%2Fhome$/);
 		await expect(
 			page.getByRole('heading', { level: 1, name: /set a new password/i })
 		).toBeVisible();
@@ -212,7 +218,7 @@ test.describe('Auth — must_change_password', () => {
 		await page.getByRole('textbox', { name: /email/i }).fill('test@example.com');
 		await page.getByRole('textbox', { name: /password/i }).fill('MyFreshOne.Strong!');
 		await page.getByRole('button', { name: /sign in/i }).click();
-		await page.waitForURL(/\/dashboard$/);
+		await page.waitForURL(/\/home$/);
 		const logins = (await listMockCalls()).filter((c) => c.path === '/api/v1/auth/login');
 		expect(JSON.parse(logins.at(-1)!.body)).toMatchObject({ password: 'MyFreshOne.Strong!' });
 	});
@@ -320,17 +326,11 @@ test.describe('Auth: sign-in refusals that are not a wrong password', () => {
 	const loginCalls = async () =>
 		(await listMockCalls()).filter((c) => c.method === 'POST' && c.path === '/api/v1/auth/login');
 
-	for (const [code, sentence] of [
-		[
-			'tenant_suspended',
-			"Your company's account is suspended. Contact your administrator or LeadKart support."
-		],
-		[
-			'tenant_not_active',
-			"Your company's account is not active. Contact your administrator or LeadKart support."
-		]
+	for (const [code, heading] of [
+		['tenant_suspended', 'Your company is suspended'],
+		['tenant_not_active', 'Your company is not active']
 	] as const) {
-		test(`403 ${code}: the company's own sentence, no countdown, no retry`, async ({
+		test(`403 ${code}: the company's own screen, no countdown, no retry`, async ({
 			page,
 			context
 		}) => {
@@ -345,14 +345,17 @@ test.describe('Auth: sign-in refusals that are not a wrong password', () => {
 
 			await submit(page);
 
-			await expect(page.getByRole('alert')).toHaveText(sentence);
+			// the Split desk's suspension screen takes the form's place: what is true, nothing deleted, who can fix it
+			await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+			await expect(page.getByText(/Nothing has been deleted/)).toBeVisible();
 			// not the operator-scope sentence, not "wrong password"
 			await expect(page.getByText(/This tenant is not active/)).toHaveCount(0);
 			await expect(page.getByText(/Email or password is incorrect/)).toHaveCount(0);
 			await expect(page).toHaveURL(/\/signin$/);
-			// the person may try again at once; the page never does on its own
-			await expect(page.getByRole('button', { name: /sign in/i })).toBeEnabled();
-			await expect(page.getByRole('textbox', { name: /email/i })).toHaveValue('member@example.com');
+			await expect(page.getByRole('textbox', { name: /email/i })).toHaveCount(0);
+			// the one way on is back to sign-in; the page never retries on its own
+			await page.getByRole('button', { name: 'Back to sign in' }).click();
+			await expect(page.getByRole('button', { name: /^sign in$/i })).toBeEnabled();
 			await page.waitForTimeout(1500);
 			expect(await loginCalls()).toHaveLength(1);
 			await expectCookiesGone(context, ['lk_access', 'lk_refresh']);

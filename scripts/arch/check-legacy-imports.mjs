@@ -2,16 +2,18 @@
 /**
  * Legacy primitive imports gate (Phase 2 plan Task 16, decisions L17 and L18).
  *
- * Two primitives are being replaced and nothing new may start using them:
+ * Two retired primitives that nothing may use:
  *   - `ui/drawer` (a shim over `ui/sheet` under the old vaul-era names): use `FormSheet` / `Sheet`.
- *   - `ui/data-table` (the hand-rolled table): use `components/data/data-table` (`DataTable`).
+ *     Still imported by the files listed under `drawer`.
+ *   - `ui/data-table` (the hand-rolled table, deleted): use `components/data/data-table` (`DataTable`).
+ *     It has no allowlist: any import of it fails.
  *
- * Fails on an import of `#lib/components/ui/drawer`, `#lib/components/ui/drawer/index.ts`, `Drawer` from the ui barrel (or the ui barrel),
- * and `#lib/components/ui/data-table`, `#lib/components/ui/data-table/index.ts`, `DataTable` / `DataTableColumn` /
- * `DataTableProps` from the ui barrel, in a file that is not listed in `allowlists/phase2-rebuild-pending.json`
- * under `drawer` / `legacyDataTable`. Every listed file has a `notes` entry naming the task that
+ * Fails on an import of `#lib/components/ui/drawer`, `#lib/components/ui/drawer/index.ts`, `Drawer` from the ui barrel (or the ui barrel)
+ * in a file that is not listed in `allowlists/phase2-rebuild-pending.json` under `drawer`, and on every
+ * import of `#lib/components/ui/data-table`, `#lib/components/ui/data-table/index.ts`, `DataTable` /
+ * `DataTableColumn` / `DataTableProps` from the ui barrel. Every listed file has a `notes` entry naming the task that
  * removes it; a listed file that no longer imports the primitive (or no longer exists) FAILS, so an
- * entry cannot outlive its reason. Scanned: `src/**`; the two shims themselves and the `ui/` barrel
+ * entry cannot outlive its reason. Scanned: `src/**`; the drawer shim itself and the `ui/` barrel
  * (which defines the exports) are not importers.
  *
  * Exit code: 0 on clean, 1 on a new import or a stale allowlist entry.
@@ -25,11 +27,7 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 export const ALLOWLIST_FILE = 'scripts/arch/allowlists/phase2-rebuild-pending.json';
 
 /** The definitions: not importers. */
-export const NOT_IMPORTERS = [
-	'src/lib/components/ui/drawer/',
-	'src/lib/components/ui/data-table/',
-	'src/lib/components/ui/index.ts'
-];
+export const NOT_IMPORTERS = ['src/lib/components/ui/drawer/', 'src/lib/components/ui/index.ts'];
 
 const DRAWER_SPECIFIER = /^#lib\/components\/ui\/drawer(?:\/|$)/;
 const TABLE_SPECIFIER = /^#lib\/components\/ui\/data-table(?:\/|$)/;
@@ -70,37 +68,35 @@ export function findLegacyImports(rel, src) {
 }
 
 /**
- * @param {{ drawer: string[], legacyDataTable: string[], notes?: Record<string, string>, counts?: Record<string, Record<string, number>> }} allowlist
+ * @param {{ drawer: string[], notes?: Record<string, string>, counts?: Record<string, Record<string, number>> }} allowlist
  * @param {Map<string, string>} files path -> source
  * @returns {{ violations: string[], stale: string[] }}
  */
 export function checkLegacyImports(allowlist, files) {
 	const violations = [];
-	const used = { drawer: new Set(), legacyDataTable: new Set() };
+	const used = new Set();
 	for (const [path, src] of files) {
 		const hits = findLegacyImports(path, src);
-		for (const list of /** @type {const} */ (['drawer', 'legacyDataTable'])) {
-			const n = hits.filter((h) => h.list === list).length;
-			const cap = allowlist.counts?.[list]?.[path];
-			if (n > 0 && allowlist[list].includes(path) && cap !== undefined && n > cap)
-				violations.push(
-					`${path}: ${n} ${list} import(s), the allowlist records ${cap}: an entry only shrinks`
-				);
-			if (n > 0 && allowlist[list].includes(path) && allowlist.counts && cap === undefined)
-				violations.push(`${path}: listed in ${list} without a count (counts.${list})`);
-		}
+		const listed = allowlist.drawer.includes(path);
+		const drawerHits = hits.filter((h) => h.list === 'drawer').length;
+		const cap = allowlist.counts?.drawer?.[path];
+		if (drawerHits > 0 && listed && cap !== undefined && drawerHits > cap)
+			violations.push(
+				`${path}: ${drawerHits} drawer import(s), the allowlist records ${cap}: an entry only shrinks`
+			);
+		if (drawerHits > 0 && listed && allowlist.counts && cap === undefined)
+			violations.push(`${path}: listed in drawer without a count (counts.drawer)`);
 		for (const hit of hits) {
-			if (allowlist[hit.list].includes(path)) used[hit.list].add(path);
+			if (hit.list === 'drawer' && listed) used.add(path);
 			else violations.push(`${path}:${hit.line}  ${hit.what}  (${hit.list})`);
 		}
 	}
-	const stale = [];
-	for (const list of /** @type {const} */ (['drawer', 'legacyDataTable']))
-		for (const p of allowlist[list])
-			if (!used[list].has(p))
-				stale.push(
-					`${p}: listed in ${list} but ${files.has(p) ? 'no longer imports it' : 'does not exist'}; remove the entry`
-				);
+	const stale = allowlist.drawer
+		.filter((p) => !used.has(p))
+		.map(
+			(p) =>
+				`${p}: listed in drawer but ${files.has(p) ? 'no longer imports it' : 'does not exist'}; remove the entry`
+		);
 	return { violations, stale };
 }
 
@@ -110,12 +106,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
 	const files = new Map(paths.map((p) => [p, readFileSync(join(ROOT, p), 'utf8')]));
 	const { violations, stale } = checkLegacyImports(allowlist, files);
 	// a path that is not a file at all is also a stale entry (never silently skipped)
-	for (const p of [...allowlist.drawer, ...allowlist.legacyDataTable])
+	for (const p of allowlist.drawer)
 		if (!existsSync(join(ROOT, p)) && !stale.some((s) => s.startsWith(`${p}:`)))
 			stale.push(`${p}: does not exist; remove the entry`);
 	if (violations.length + stale.length === 0) {
 		console.log(
-			`✓ check-legacy-imports: ${files.size} file(s); ui/drawer and ui/data-table are imported only by the ${allowlist.drawer.length} + ${allowlist.legacyDataTable.length} rebuild-pending file(s).`
+			`✓ check-legacy-imports: ${files.size} file(s); ui/data-table is imported by nothing; ui/drawer only by the ${allowlist.drawer.length} rebuild-pending file(s).`
 		);
 		process.exit(0);
 	}

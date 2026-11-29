@@ -1,255 +1,390 @@
 /**
- * Pure view-model helpers for the inventory module.
- * No async, no side effects, no DOM access — every function takes
- * a DTO (or primitives) + returns render-ready data.
+ * Pure transforms for the Stock screens: Go's product, batch and movement into what is drawn, the app's views into
+ * Go's list filters, and form values into Go's requests. No async, no DOM, no stores. Money is integer paise on the
+ * wire and in the DTOs; a form takes rupees (`#lib/utils/money`).
  *
- * Pharma-specific: stock-level mapping, FEFO batch ordering,
- * expiry-status traffic-light, drug-schedule pill mapping, GST math.
+ * The web decides only what to OFFER (a status, the movements a batch may take); Go decides every write and answers
+ * 409 (`insufficient_stock`, `batch_expired`) when the screen was stale.
  */
-import type { BatchDto, DrugSchedule, ProductDto, StockMovementReason } from './schemas';
+import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { businessDay, businessInstant } from '#lib/utils/business-time.ts';
+import { rupeesToPaise } from '#lib/utils/money.ts';
+import { SEARCH_MAX } from '#lib/utils/search-text.ts';
+import { parseExpiryMonth } from './expiry-month';
+import type {
+	AddBatchBody,
+	AddBatchForm,
+	Batch,
+	CreateProductBody,
+	CreateProductForm,
+	ListProductsParams,
+	LogMovementBody,
+	LogMovementForm,
+	LoggableMovement,
+	Movement,
+	MovementType,
+	Product,
+	UpdateProductBody,
+	UpdateProductForm
+} from './schemas';
 
-// ── Stock level ──────────────────────────────────────────────────────
+// ── Views and the list query ────────────────────────────────────────
 
-export type StockLevel = 'in' | 'low' | 'out';
-
-export interface StockLevelBadgeVm {
-	level: StockLevel;
-	label: string;
-	variant: 'success' | 'warning' | 'danger';
-}
+export type StockView = 'medicines' | 'low' | 'expiring' | 'held' | 'inactive';
 
 /**
- * Low-stock threshold: products with total_quantity_available <= 10
- * are flagged "Low" (heuristic, no per-product reorder-point in the
- * BRD; server enforces canonical low_stock filter).
+ * The expiring view: a sellable batch whose LAST SALE DAY falls within this many days (Go's `expiring_within_days`,
+ * one window for every medicine). Its label says the window, since a row's own badge follows its own alert threshold.
  */
-export const LOW_STOCK_THRESHOLD = 10;
+export const EXPIRING_SOON_DAYS = 90;
 
-export function stockLevel(
-	product: Pick<ProductDto, 'total_quantity_available'>,
-	threshold = LOW_STOCK_THRESHOLD
-): StockLevel {
-	const qty = product.total_quantity_available;
-	if (qty <= 0) return 'out';
-	if (qty <= threshold) return 'low';
-	return 'in';
-}
-
-export function stockLevelBadge(
-	product: Pick<ProductDto, 'total_quantity_available'>,
-	threshold = LOW_STOCK_THRESHOLD
-): StockLevelBadgeVm {
-	const level = stockLevel(product, threshold);
-	switch (level) {
-		case 'out':
-			return { level, label: 'Out of stock', variant: 'danger' };
-		case 'low':
-			return { level, label: 'Low', variant: 'warning' };
-		case 'in':
-			return { level, label: 'In stock', variant: 'success' };
-	}
-}
-
-// ── Active / inactive ────────────────────────────────────────────────
-
-const ACTIVE_LABEL: Record<
-	'active' | 'inactive',
-	{ label: string; variant: 'success' | 'neutral' }
-> = {
-	active: { label: 'Active', variant: 'success' },
-	inactive: { label: 'Inactive', variant: 'neutral' }
-};
-
-export function activeBadge(p: Pick<ProductDto, 'is_active'>) {
-	return ACTIVE_LABEL[p.is_active ? 'active' : 'inactive'];
-}
-
-// ── Drug schedule ────────────────────────────────────────────────────
-
-export interface DrugScheduleBadgeVm {
-	label: string;
-	variant: 'success' | 'warning' | 'danger' | 'info' | 'neutral';
-}
-
-const DRUG_SCHEDULE_VM: Record<DrugSchedule, DrugScheduleBadgeVm> = {
-	otc: { label: 'OTC', variant: 'success' },
-	schedule_h: { label: 'Schedule H', variant: 'warning' },
-	schedule_h1: { label: 'Schedule H1', variant: 'danger' },
-	schedule_x: { label: 'Schedule X', variant: 'danger' },
-	schedule_c: { label: 'Schedule C', variant: 'info' },
-	not_applicable: { label: '—', variant: 'neutral' }
-};
-
-export function drugScheduleBadge(s: DrugSchedule): DrugScheduleBadgeVm {
-	return DRUG_SCHEDULE_VM[s] ?? { label: s, variant: 'neutral' };
-}
-
-export const DRUG_SCHEDULE_OPTIONS: ReadonlyArray<{ value: DrugSchedule; label: string }> = [
-	{ value: 'otc', label: 'OTC' },
-	{ value: 'schedule_h', label: 'Schedule H' },
-	{ value: 'schedule_h1', label: 'Schedule H1' },
-	{ value: 'schedule_x', label: 'Schedule X' },
-	{ value: 'schedule_c', label: 'Schedule C' },
-	{ value: 'not_applicable', label: 'Not applicable' }
+/** The app's section nav, in order. */
+export const STOCK_VIEWS: ReadonlyArray<{ id: StockView; label: string }> = [
+	{ id: 'medicines', label: 'Medicines' },
+	{ id: 'low', label: 'Running low' },
+	{ id: 'expiring', label: `Sell within ${EXPIRING_SOON_DAYS} days` },
+	{ id: 'held', label: 'Held back' },
+	{ id: 'inactive', label: 'Inactive' }
 ];
 
-// ── Expiry status ────────────────────────────────────────────────────
+/** What each view says when it holds no medicine (a new view is a new entry, not another branch). */
+export const STOCK_EMPTY: Readonly<Record<StockView, { title: string; description: string }>> = {
+	medicines: {
+		title: 'No medicines yet',
+		description: 'Add what you sell to start tracking its stock.'
+	},
+	low: {
+		title: 'Nothing is running low',
+		description: 'Every medicine is above its reorder level.'
+	},
+	expiring: {
+		title: 'Nothing is expiring soon',
+		description: `No batch reaches its last sale day in the next ${EXPIRING_SOON_DAYS} days.`
+	},
+	held: { title: 'Nothing is held back', description: 'No medicine has stock set apart.' },
+	inactive: {
+		title: 'No inactive medicines',
+		description: 'A medicine you make inactive is kept here.'
+	}
+};
 
-export type ExpiryStatus = 'expired' | 'critical' | 'warning' | 'fresh';
+/** A filter that matches nothing says so, whatever the view. */
+export const STOCK_NO_MATCH = {
+	title: 'No medicine matches',
+	description: 'Try a different search or filter.'
+};
 
-export interface ExpiryStatusVm {
-	status: ExpiryStatus;
+/**
+ * What the URL holds for the products list (every value a string). The search is not here: what someone typed (a
+ * medicine's name) never goes into the address bar, so it is page state, passed to `productListParams` on its own.
+ */
+export type ProductUrlFilters = {
+	category?: string;
+	dosage_form?: string;
+};
+
+/** A text Go reads: no NUL (Go's 400 `invalid_query`) and no longer than the field it filters on. */
+export const goText =
+	(max: number) =>
+	(value: string): boolean =>
+		!value.includes('\u0000') && [...value].length <= max;
+
+const present = (text: string | undefined): string | undefined => text?.trim() || undefined;
+const searchable = goText(SEARCH_MAX);
+
+/**
+ * The Go list query of a view: its status and stock filters, then the filters the person chose and the text typed
+ * in the search box (page state; a text Go would refuse is not sent).
+ */
+export function productListParams(
+	view: StockView,
+	filters: ProductUrlFilters,
+	typed = ''
+): ListProductsParams {
+	const params: ListProductsParams = { status: view === 'inactive' ? 'inactive' : 'active' };
+	if (view === 'low') params.low_stock = true;
+	if (view === 'expiring') params.expiring_within_days = EXPIRING_SOON_DAYS;
+	if (view === 'held') params.quarantined = true;
+	const search = searchable(typed) ? present(typed) : undefined;
+	const category = present(filters.category);
+	const dosageForm = present(filters.dosage_form);
+	if (search) params.search = search;
+	if (category) params.category = category;
+	if (dosageForm) params.dosage_form = dosageForm;
+	return params;
+}
+
+// ── Days ────────────────────────────────────────────────────────────
+
+const MS_PER_DAY = 86_400_000;
+const utcDay = (day: string): number => {
+	const [y, m, d] = day.split('-').map(Number);
+	return Date.UTC(y, m - 1, d);
+};
+
+/** Whole calendar days from `from` to `to` (both `YYYY-MM-DD`); negative when `to` is earlier. */
+export const daysBetween = (from: string, to: string): number =>
+	Math.round((utcDay(to) - utcDay(from)) / MS_PER_DAY);
+
+// ── Products ────────────────────────────────────────────────────────
+
+const count = new Intl.NumberFormat('en-IN');
+const formatCount = (n: number): string => count.format(n);
+
+export interface ProductStatusVm {
 	label: string;
-	variant: 'success' | 'warning' | 'danger';
-	daysUntilExpiry: number;
+	variant: BadgeVariant;
 }
 
 /**
- * Days from today to the expiry date. Negative = already expired.
- * Pure: caller passes `now` to keep tests deterministic.
+ * The one state a product is shown in: inactive, out of stock, running low (below its reorder level), expiring soon
+ * (its earliest expiry, as India's calendar day, within its own alert threshold). `knownExpiring`: Go already listed it
+ * as expiring (the expiring view), so it never reads "In stock" there.
  */
-export function daysUntilExpiry(expiresAt: string, now: Date = new Date()): number {
-	const expiry = new Date(expiresAt).getTime();
-	const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-	return Math.floor((expiry - today) / (1000 * 60 * 60 * 24));
+export function productStatus(p: Product, now: Date, knownExpiring = false): ProductStatusVm {
+	if (!p.is_active) return { label: 'Inactive', variant: 'neutral' };
+	if (p.stock_on_hand === 0) return { label: 'Out of stock', variant: 'danger' };
+	// Go: a reorder level of 0 is never low on stock
+	if (p.reorder_level > 0 && p.stock_on_hand < p.reorder_level)
+		return { label: 'Running low', variant: 'danger' };
+	if (
+		knownExpiring ||
+		(p.earliest_expiry &&
+			daysBetween(businessDay(now), businessDay(new Date(p.earliest_expiry))) <=
+				p.expiry_alert_threshold_days)
+	)
+		return { label: 'Expiring soon', variant: 'warning' };
+	return { label: 'In stock', variant: 'success' };
 }
 
-export function expiryStatus(
-	expiresAt: string | null | undefined,
-	now: Date = new Date()
-): ExpiryStatusVm | null {
-	if (!expiresAt) return null;
-	const days = daysUntilExpiry(expiresAt, now);
-	if (days < 0) {
-		return { status: 'expired', label: 'Expired', variant: 'danger', daysUntilExpiry: days };
-	}
-	if (days < 30) {
-		return {
-			status: 'critical',
-			label: `Expires in ${days}d`,
-			variant: 'danger',
-			daysUntilExpiry: days
-		};
-	}
-	if (days < 90) {
-		return {
-			status: 'warning',
-			label: `Expires in ${days}d`,
-			variant: 'warning',
-			daysUntilExpiry: days
-		};
-	}
+export interface ProductRowVm {
+	id: string;
+	title: string;
+	sub: string;
+	onHand: string;
+	statusLabel: string;
+	statusVariant: BadgeVariant;
+}
+
+export function productRow(p: Product, now: Date, view?: StockView): ProductRowVm {
+	const status = productStatus(p, now, view === 'expiring');
 	return {
-		status: 'fresh',
-		label: `Expires in ${days}d`,
-		variant: 'success',
-		daysUntilExpiry: days
+		id: p.id,
+		title: p.name,
+		sub: [p.sku, p.dosage_form, p.pack_size].join(' · '),
+		onHand: formatCount(p.stock_on_hand),
+		statusLabel: status.label,
+		statusVariant: status.variant
 	};
 }
 
-// ── FEFO ─────────────────────────────────────────────────────────────
+export interface StockFigure {
+	key: string;
+	label: string;
+	value: string;
+}
+
+/** The stock of a product as Go totals it over its batches. */
+export function stockFigures(p: Product): StockFigure[] {
+	return [
+		{ key: 'on_hand', label: 'On hand', value: formatCount(p.stock_on_hand) },
+		{ key: 'reserved', label: 'Reserved for orders', value: formatCount(p.stock_reserved) },
+		{ key: 'available', label: 'Available to sell', value: formatCount(p.stock_available) },
+		{ key: 'quarantined', label: 'Held back', value: formatCount(p.stock_quarantined) },
+		{ key: 'unsellable', label: 'Past its last sale day', value: formatCount(p.stock_unsellable) }
+	];
+}
+
+// ── Batches (FEFO) ──────────────────────────────────────────────────
+
+/** The one state a batch is shown in: expired, past its last sale day, held back, close to its last sale day, sellable. */
+export function batchStatus(
+	b: Batch,
+	now: Date,
+	thresholdDays: number = EXPIRING_SOON_DAYS
+): ProductStatusVm {
+	if (b.past_printed_expiry) return { label: 'Expired', variant: 'danger' };
+	if (!b.sellable) return { label: 'Not sellable', variant: 'warning' };
+	if (b.quantity_quarantined > 0) return { label: 'Held back', variant: 'warning' };
+	const days = daysBetween(businessDay(now), b.last_sellable_day);
+	if (days <= thresholdDays) {
+		const label =
+			days <= 0 ? 'Sell today' : days === 1 ? 'Sell by tomorrow' : `Sell within ${days} days`;
+		return { label, variant: 'warning' };
+	}
+	return { label: 'Sellable', variant: 'success' };
+}
+
+// ── Moving stock ────────────────────────────────────────────────────
+
+const MOVEMENT: Readonly<Record<MovementType, { label: string; variant: BadgeVariant }>> = {
+	inbound: { label: 'Stock in', variant: 'success' },
+	outbound: { label: 'Stock out', variant: 'info' },
+	adjustment: { label: 'Adjusted', variant: 'neutral' },
+	reservation: { label: 'Held for an order', variant: 'info' },
+	release: { label: 'Released from an order', variant: 'neutral' },
+	quarantine: { label: 'Held back', variant: 'warning' },
+	release_quarantine: { label: 'Released', variant: 'success' },
+	write_off: { label: 'Written off', variant: 'danger' },
+	return_to_maker: { label: 'Returned to maker', variant: 'neutral' }
+};
+
+/** What a person calls each movement they may log by hand. */
+const ACTION_LABEL: Readonly<Record<LoggableMovement, string>> = {
+	inbound: 'Stock in',
+	outbound: 'Stock out',
+	adjustment: 'Correct the count',
+	quarantine: 'Hold back',
+	release_quarantine: 'Release held stock',
+	write_off: 'Write off',
+	return_to_maker: 'Return to maker'
+};
+
+export interface MovementOption {
+	value: LoggableMovement;
+	label: string;
+	/** the most this batch can take for it; absent = no limit (stock in) */
+	max?: number;
+}
 
 /**
- * First-Expiry-First-Out ordering for batches.
- *
- * Sort by `expires_at` ascending — quarantined & written-off batches
- * are pushed to the bottom (they shouldn't be consumed for sale).
- * Stable on `id` to keep render-key churn minimal.
+ * The movements this batch may take now, in the order a person reads them. Stock in and release need a batch that is
+ * not past its printed expiry (Go: `batch_expired`); stock out and hold back need free stock; the three that finish
+ * held stock need some held. Go still decides.
  */
-export function fefoSort<
-	T extends Pick<BatchDto, 'expires_at' | 'is_quarantined' | 'is_written_off' | 'id'>
->(batches: ReadonlyArray<T>): T[] {
-	return [...batches].sort((a, b) => {
-		const aHidden = a.is_quarantined || a.is_written_off ? 1 : 0;
-		const bHidden = b.is_quarantined || b.is_written_off ? 1 : 0;
-		if (aHidden !== bHidden) return aHidden - bHidden;
-		const ax = new Date(a.expires_at).getTime();
-		const bx = new Date(b.expires_at).getTime();
-		if (ax !== bx) return ax - bx;
-		return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-	});
+export function movementOptions(b: Batch): MovementOption[] {
+	const live = !b.past_printed_expiry;
+	const free = b.quantity_available;
+	const held = b.quantity_quarantined;
+	const offered: Array<[LoggableMovement, boolean, number | undefined]> = [
+		['inbound', live, undefined],
+		['outbound', live && free > 0, free],
+		['adjustment', live || free > 0, undefined],
+		['quarantine', free > 0, free],
+		['release_quarantine', live && held > 0, held],
+		['write_off', held > 0, held],
+		['return_to_maker', held > 0, held]
+	];
+	return offered
+		.filter(([, allowed]) => allowed)
+		.map(([value, , max]) => ({ value, label: ACTION_LABEL[value], max }));
 }
 
-// ── Price math ───────────────────────────────────────────────────────
+// ── The ledger ──────────────────────────────────────────────────────
 
-export function computePriceWithGst(baseRate: number, gstPercentage: number): number {
-	if (baseRate < 0 || gstPercentage < 0) return baseRate;
-	return Math.round(baseRate * (1 + gstPercentage / 100) * 100) / 100;
-}
+const OUTFLOW: ReadonlySet<MovementType> = new Set(['outbound', 'write_off', 'return_to_maker']);
+const MINUS = '−';
 
-/** Format a price as INR (no currency code prop — pharma is single-currency for v0.1). */
-export function formatPrice(amount: number, currency = 'INR'): string {
-	try {
-		return new Intl.NumberFormat('en-IN', {
-			style: 'currency',
-			currency,
-			maximumFractionDigits: 2
-		}).format(amount);
-	} catch {
-		return `${currency} ${amount.toFixed(2)}`;
-	}
-}
-
-// ── Stock movement reason labels ─────────────────────────────────────
-
-const MOVEMENT_REASON_LABELS: Record<StockMovementReason, string> = {
-	inward: 'Inward',
-	sale: 'Sale',
-	sale_cancelled: 'Sale cancelled',
-	damage: 'Damage',
-	expired: 'Expired',
-	transfer_in: 'Transfer in',
-	transfer_out: 'Transfer out',
-	correction: 'Correction',
-	opening_balance: 'Opening balance'
-};
-
-export function movementReasonLabel(reason: StockMovementReason): string {
-	return MOVEMENT_REASON_LABELS[reason] ?? reason;
-}
-
-const MOVEMENT_REASON_ACCENT: Record<
-	StockMovementReason,
-	'primary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral'
-> = {
-	inward: 'success',
-	sale: 'info',
-	sale_cancelled: 'warning',
-	damage: 'danger',
-	expired: 'danger',
-	transfer_in: 'success',
-	transfer_out: 'info',
-	correction: 'neutral',
-	opening_balance: 'primary'
-};
-
-export function movementReasonAccent(reason: StockMovementReason) {
-	return MOVEMENT_REASON_ACCENT[reason] ?? 'neutral';
-}
-
-export const MANUAL_ADJUSTMENT_REASONS: ReadonlyArray<{
-	value: StockMovementReason;
+export interface MovementLineVm {
+	id: string;
+	/** the number of the line's batch, on the product-wide ledger (a batch's own ledger does not say) */
+	batchNumber?: string;
 	label: string;
-}> = [
-	{ value: 'correction', label: 'Correction' },
-	{ value: 'damage', label: 'Damage' },
-	{ value: 'expired', label: 'Expired' },
-	{ value: 'transfer_in', label: 'Transfer in' },
-	{ value: 'transfer_out', label: 'Transfer out' }
-];
-
-// ── Misc helpers ─────────────────────────────────────────────────────
-
-export function previewNewBalance(currentAvailable: number, delta: number): number {
-	return Math.max(0, currentAvailable + delta);
+	variant: BadgeVariant;
+	/** "+1,240" in, "−300" out, a bare number for stock set apart or held for an order */
+	change: string;
+	after: string;
+	by: string;
+	reason: string;
+	at: string;
+	reference?: string;
 }
 
-export function willGoNegative(currentAvailable: number, delta: number): boolean {
-	return currentAvailable + delta < 0;
+/** One ledger line. The sign comes from the movement's kind, not from the sign Go stores. */
+export function movementLine(
+	m: Movement & { batch_number?: string },
+	nameOf: (membershipId: string) => string
+): MovementLineVm {
+	const size = formatCount(Math.abs(m.quantity));
+	const change =
+		m.type === 'inbound'
+			? `+${size}`
+			: OUTFLOW.has(m.type)
+				? `${MINUS}${size}`
+				: m.type === 'adjustment'
+					? `${m.direction === 'down' ? MINUS : '+'}${size}`
+					: size;
+	return {
+		id: m.id,
+		batchNumber: m.batch_number,
+		label: MOVEMENT[m.type].label,
+		variant: MOVEMENT[m.type].variant,
+		change,
+		after: formatCount(m.quantity_on_hand_after),
+		by: nameOf(m.actor_membership_id),
+		reason: m.reason,
+		at: m.occurred_at,
+		reference: m.source_reference
+	};
 }
 
-export function formatDelta(delta: number): string {
-	if (delta > 0) return `+${delta}`;
-	if (delta < 0) return `−${Math.abs(delta)}`;
-	return '0';
+// ── Forms to Go requests ────────────────────────────────────────────
+
+/** A new product. A blank optional text is absent; the rate typed in rupees is sent in paise. */
+export function createProductBody(v: CreateProductForm): CreateProductBody {
+	return {
+		sku: v.sku,
+		name: v.name,
+		dosage_form: v.dosage_form,
+		pack_size: v.pack_size,
+		hsn_code: v.hsn_code,
+		gst_rate_id: v.gst_rate_id,
+		...(v.manufacturer && { manufacturer: v.manufacturer }),
+		...(v.generic_name && { generic_name: v.generic_name }),
+		...(v.composition && { composition: v.composition }),
+		...(v.storage_condition && { storage_condition: v.storage_condition }),
+		...(v.default_sale_rupees !== undefined && {
+			default_sale_rate_paise: rupeesToPaise(v.default_sale_rupees)
+		}),
+		...(v.drug_schedule && { drug_schedule: v.drug_schedule }),
+		...(v.product_category && { product_category: v.product_category }),
+		reorder_level: v.reorder_level,
+		expiry_alert_threshold_days: v.expiry_alert_threshold_days
+	};
+}
+
+/**
+ * An edit sends every editable field (a supplied-key patch): a cleared text goes as a blank string, which Go
+ * stores as cleared (a JSON null cannot be told from "left alone").
+ */
+export function updateProductBody(v: UpdateProductForm): UpdateProductBody {
+	return {
+		name: v.name,
+		gst_rate_id: v.gst_rate_id,
+		manufacturer: v.manufacturer,
+		generic_name: v.generic_name,
+		composition: v.composition,
+		storage_condition: v.storage_condition,
+		...(v.default_sale_rupees !== undefined && {
+			default_sale_rate_paise: rupeesToPaise(v.default_sale_rupees)
+		}),
+		drug_schedule: v.drug_schedule,
+		product_category: v.product_category,
+		reorder_level: v.reorder_level,
+		expiry_alert_threshold_days: v.expiry_alert_threshold_days
+	};
+}
+
+/** The batch Go takes: the manufacture day as the start of that day in India, the printed month as `YYYY-MM`. */
+export function addBatchBody(v: AddBatchForm): AddBatchBody {
+	return {
+		batch_number: v.batch_number,
+		manufacture_date: businessInstant(v.manufacture_date, '00:00'),
+		expiry_month: parseExpiryMonth(v.expiry_month) ?? v.expiry_month,
+		manufacturer_name: v.manufacturer_name,
+		manufacturing_licence_number: v.manufacturing_licence_number,
+		mrp_paise: rupeesToPaise(v.mrp_rupees),
+		purchase_price_paise: rupeesToPaise(v.purchase_rupees),
+		...(v.initial_quantity !== undefined && { initial_quantity: v.initial_quantity })
+	};
+}
+
+export function logMovementBody(v: LogMovementForm): LogMovementBody {
+	return {
+		type: v.type,
+		...(v.type === 'adjustment' && { direction: v.direction }),
+		quantity: v.quantity,
+		reason: v.reason,
+		...(v.source_reference && { source_reference: v.source_reference })
+	};
 }

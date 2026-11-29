@@ -33,6 +33,22 @@ export async function giveScopeReason(
 	await dialog.getByRole('button', { name: 'Enter company' }).click();
 }
 
+/** Pick a company on the Companies list: its row opens beside the list (its page is not entered yet). */
+export async function pickCompany(page: Page, name: string) {
+	await page
+		.locator('[data-testid="companies-list"]')
+		.getByRole('button', { name: new RegExp(name) })
+		.first()
+		.click();
+	await expect(page.getByTestId('company-detail')).toBeVisible();
+}
+
+/** Pick a company and press "Open company": the one entry (the reason dialog follows for another company). */
+export async function openCompany(page: Page, name: string) {
+	await pickCompany(page, name);
+	await page.getByRole('button', { name: 'Open company' }).click();
+}
+
 /**
  * Sign in as the platform super user, pick Acme Pharma on the tenants list (the reason dialog, then the BFF sets
  * the scope cookie) and land on the scope's profile page, at the given viewport width. `extra` are `lk_ui`
@@ -54,7 +70,12 @@ export async function enterAcme(
 		tenant_slug: TEST_TENANT_SLUG
 	});
 	await registerMocks([
-		{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [ACME] } },
+		{
+			method: 'GET',
+			path: '/api/v1/platform/tenants',
+			status: 200,
+			body: { tenants: [ACME], has_more: false }
+		},
 		{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
 		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },
 		{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
@@ -68,7 +89,7 @@ export async function enterAcme(
 	]);
 	await page.goto('/operator/tenants');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-	await page.getByText('Acme Pharma').first().click();
+	await openCompany(page, 'Acme Pharma');
 	await giveScopeReason(page);
 	await page.waitForURL(/\/operator\/scope\/profile$/);
 }

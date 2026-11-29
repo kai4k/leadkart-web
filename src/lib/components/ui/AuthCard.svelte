@@ -1,42 +1,73 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import type { Component, Snippet } from 'svelte';
+	import { Icon } from '#lib/icons/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
 
 	/**
-	 * AuthCard: the sign-in card, a sheet over the decorative backdrop, on the large glass material (`material-glass`:
-	 * glass over the backdrop, opaque under Solid), with padding and an entrance animation of its own.
+	 * AuthCard: the sheet every signed-out screen is on (the Split desk's right side): an opaque sheet on the
+	 * wallpaper, content centred in it, the one link row under the content and an optional line at the foot. No glass
+	 * and no entrance animation: nothing moves, so there is no blur to budget on these pages.
 	 *
 	 * API:
-	 *   - title       the page's one `<h1>`; with `subtitle` it is the header every auth screen shares
-	 *   - children    required; the form content
+	 *   - title       the page's one `<h1>`
+	 *   - subtitle    one quiet line under it
+	 *   - icon        a lucide icon: the screen is a state (a sent link, a suspended account), so the header is
+	 *                 centred with the icon on a round tile; without one the header is left-aligned (sign-in)
+	 *   - tone        `danger` tints the icon tile (a suspension); default is neutral
+	 *   - children    required; the form or the words
 	 *   - footer      the one link row under the content ("Back to sign in"): same place on every auth screen
+	 *   - note        a quiet line at the foot of the sheet ("Trouble signing in? Ask your company's admin.")
 	 *   - class       append-only token classes for caller overrides
-	 *   - layoutClass content layout (default `stack stack-relaxed`)
+	 *   - layoutClass content layout (default `stack` with the fit gap: it follows the available block size)
 	 */
 
 	type Props = {
 		class?: string;
-		/** Override the default `stack stack-relaxed` content layout. */
+		/** Override the default content layout (a `stack` whose gap is the fit token). */
 		layoutClass?: string;
 		title: string;
 		subtitle?: string;
+		icon?: Component<{ class?: string }>;
+		tone?: 'neutral' | 'danger';
+		note?: string;
 		footer?: Snippet;
 		children: Snippet;
 	};
 
 	let {
 		class: className = '',
-		layoutClass = 'stack stack-relaxed',
+		layoutClass = 'stack [--stack-gap:var(--space-fit-md)]',
 		title,
 		subtitle,
+		icon,
+		tone = 'neutral',
+		note,
 		footer,
 		children
 	}: Props = $props();
 </script>
 
-<div class={cn('lk-auth-card material-glass rounded-xl', className)}>
-	<div class={cn(layoutClass)}>
-		<header class="stack stack-tight text-center">
+<section
+	class={cn(
+		'lk-auth-card material-sheet rounded-sheet flex flex-1 flex-col gap-(--space-fit-md) px-(--space-fluid-card) py-(--space-fit-lg)',
+		className
+	)}
+>
+	<div class={cn('m-auto w-full max-w-(--size-auth-card)', layoutClass)}>
+		<header class={cn('stack stack-tight', icon ? 'items-center text-center' : 'text-start')}>
+			{#if icon}
+				<span
+					data-tone={tone}
+					class={cn(
+						'mb-1 inline-grid size-(--size-fit-icon) shrink-0 place-items-center rounded-full',
+						tone === 'danger'
+							? 'bg-destructive-soft text-destructive'
+							: 'bg-tray text-muted-foreground'
+					)}
+				>
+					<Icon {icon} size="lg" />
+				</span>
+			{/if}
 			<h1 class="h2 text-foreground">{title}</h1>
 			{#if subtitle}<p class="body-sm text-muted-foreground">{subtitle}</p>{/if}
 		</header>
@@ -45,35 +76,5 @@
 			<p class="caption text-muted-foreground text-center empty:hidden">{@render footer()}</p>
 		{/if}
 	</div>
-</div>
-
-<style>
-	/* The entrance animation and the padding are this card's own; the surface is the material.
-	 * No fill mode: the last keyframe is the card's resting style, so once the entrance ends the animation lets go
-	 * of the card. With `forwards` a finished entrance kept holding transform and opacity: when the entrance was cut
-	 * short (the visual tests end every animation at once), Chrome could leave the card on an animated compositor
-	 * layer, which rounds the card's fractional position to other pixels than the settled card (a 1px shift). */
-	.lk-auth-card {
-		padding: clamp(1.5rem, 4vw, 2.5rem);
-		animation: lk-auth-card-enter 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-	}
-
-	@keyframes lk-auth-card-enter {
-		0% {
-			opacity: 0;
-			transform: translateY(1.875rem) scale(0.97);
-		}
-		100% {
-			opacity: 1;
-			transform: translateY(0) scale(1);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.lk-auth-card {
-			animation: none;
-			opacity: 1;
-			transform: none;
-		}
-	}
-</style>
+	{#if note}<p class="text-muted-foreground text-meta text-center">{note}</p>{/if}
+</section>

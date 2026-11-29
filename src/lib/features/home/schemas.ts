@@ -1,0 +1,29 @@
+/**
+ * The Home summary as Go sends it (`GET /v1/home/summary?kind=`): the generated contract, unchanged. Money is integer
+ * paise, instants are RFC 3339, and a widget the caller may not see, or that Go does not build, is ABSENT from
+ * `widgets` (never null). No sentence comes from Go: every line is worded here from the structured fields.
+ *
+ * Absent by Go's ruling, so no screen draws them: the sales target and goal (`sales_target`, `target`, a team
+ * member's target), the route and nearby leads (`route`), cheques to deposit, the discount and write-off approvals
+ * (only `permission` requests exist), a dispatch pickup time and carrier, and the packing items.
+ */
+import type { z } from 'zod';
+import { HomeSummary as GoHomeSummary } from '#lib/api/generated/index.ts';
+
+export const homeSummarySchema = GoHomeSummary;
+export type HomeSummary = z.output<typeof homeSummarySchema>;
+export type HomeKind = HomeSummary['kind'];
+
+export type HomeWidgets = HomeSummary['widgets'];
+export type WidgetKey = keyof HomeWidgets;
+
+type Widget<K extends WidgetKey> = NonNullable<HomeWidgets[K]>;
+
+/** What a row is about; every key is optional and the view-model words the line from the keys the `kind` uses. */
+export type Subject = Row['subject'];
+export type Row = Widget<'today'>['items'][number];
+export type RowFlag = NonNullable<Row['flag']>;
+
+export type Campus = Widget<'campus'>;
+export type Station = Campus['stations'][number];
+export type StationKey = Station['key'];

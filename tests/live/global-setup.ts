@@ -1,9 +1,15 @@
-import { liveCredentials, runId } from './helpers.ts';
+import { goApi } from './api.ts';
+import { runId } from './diagnostics.ts';
+import { enrolRoster, signInToGo, signOutOfGo, type Connect } from './enrolment.ts';
+import { liveCredentials, STAFF_ENV } from './people.ts';
 
 /**
- * Before any live spec: prove the real Go stack is up (fail fast with how to start it) and that the credentials
- * are there. The Super Admin signs in per spec file, at the file's start (`superAdminSessionFor`, helpers.ts): a
- * session minted here for every file would be minutes old by the time the last file ran.
+ * Before any live spec: prove the real Go stack is up (fail fast with how to start it) and that the credentials are
+ * there, then enrol the run's people (people.ts, enrolment.ts): the Super Admin signs in at Go once, deactivates what
+ * an earlier run left active, and adds one LeadKart staff person per spec file with its least-privilege platform role.
+ * Each spec file then mints ITS OWN session, at its start, as its own person (`ownSessionFor`, helpers.ts; a plain
+ * HTTP sign-in, mint.ts): a session minted here would be minutes old by the time the last file ran, and one person for
+ * the whole suite brushes Go's per-member limit.
  */
 export default async function globalSetup(): Promise<void> {
 	const adminUrl = process.env.LIVE_GO_ADMIN_URL ?? 'http://localhost:9090';
@@ -32,7 +38,23 @@ export default async function globalSetup(): Promise<void> {
 		);
 	}
 
-	runId(); // fixes the run id in the environment the workers inherit
-	// fail now, not in the first spec, when the credentials are missing; each spec file signs itself in (helpers.ts)
-	liveCredentials();
+	const run = runId(); // fixes the run id in the environment the workers inherit
+	const { email, password } = liveCredentials(); // fails now, not in the first spec, when they are missing
+
+	const connect: Connect = (token) => goApi(apiUrl, token);
+	const admin = await signInToGo(connect, email, password);
+	if (admin.mustChangePassword)
+		throw new Error(
+			'The Super Admin (LK_LIVE_EMAIL) must change its password first: sign in once in the app.'
+		);
+	try {
+		// the roster goes into the environment the workers and the teardown inherit, as it grows (passwords included:
+		// they live in this process tree, never in a file the suite writes or a line it logs; the one place a trace can
+		// hold one is auth.live.spec.ts, which types its staff person's into the form it tests, see people.ts)
+		await enrolRoster(connect, connect(admin.access), run, (roster) => {
+			process.env[STAFF_ENV] = JSON.stringify(roster);
+		});
+	} finally {
+		await signOutOfGo(connect, admin).catch(() => undefined);
+	}
 }

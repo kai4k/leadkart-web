@@ -3,10 +3,18 @@
 import type { Capabilities } from '#lib/features/auth/api.ts';
 import type { AppLocale } from '#lib/i18n/index.ts';
 import type { Preferences } from '#lib/features/preferences/schema.ts';
+import type { PaneState } from '#lib/hooks/use-pane-selection.svelte.ts';
 
 declare global {
 	namespace App {
-		// interface Error {}
+		interface Error {
+			message: string;
+			/**
+			 * A 429's wait, from Go's `Retry-After` (`#lib/server/go-rate-limit.ts`): the error page says
+			 * "Try again in N seconds". Absent on every other error, and on a 429 Go sent no usable wait for.
+			 */
+			retryAfterSeconds?: number;
+		}
 		interface Locals {
 			/** The decoded `lk_ui` cookie (presentation only), set by htmlShellHandle. */
 			preferences: Preferences;
@@ -33,7 +41,14 @@ declare global {
 			/** The decoded `lk_ui` cookie from the root layout server load (presentation only). */
 			preferences?: Preferences;
 		}
-		// interface PageState {}
+		interface PageState {
+			/**
+			 * The record open in an app's detail pane (`createPaneSelection`, `#lib/hooks`): a history entry, so Back
+			 * closes it. A person's, member's or company's identifier lives only here, never in the URL (CLAUDE.md
+			 * rule 10).
+			 */
+			pane?: PaneState;
+		}
 		// interface Platform {}
 	}
 }

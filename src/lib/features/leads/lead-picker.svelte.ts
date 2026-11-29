@@ -1,0 +1,40 @@
+/**
+ * The "pick a lead" state a typeahead needs (the quotation form's customer): what is typed, and the leads Go lets this
+ * person see that match the name (`GET /crm/leads?name=`, the caller's own scope, ADR 0075/0076; a lead outside it is
+ * never offered). Call it while a component initialises (it creates a query).
+ */
+import { createQuery } from '@tanstack/svelte-query';
+import { createTypeahead } from '#lib/hooks/use-typeahead.svelte.ts';
+import { serverSearchText } from '#lib/utils/search-text.ts';
+import { listLeads } from './api';
+import { leadsKeys } from './queries';
+import { locationLabel, phoneLabel } from './view-models';
+import type { CrmLeadDto } from './schemas';
+
+/**
+ * Go's `name=` filter takes any text (a contains match), so the typeahead's rule is the one every picker uses:
+ * asked from two characters, counted as Go counts them, cut at 100 (`serverSearchText`).
+ */
+export function createLeadPicker() {
+	return createTypeahead(() => ({
+		search: (typed) =>
+			createQuery(() => {
+				const name = serverSearchText(typed()) ?? '';
+				return {
+					queryKey: [...leadsKeys.all, 'picker', name] as const,
+					queryFn: ({ signal }: { signal: AbortSignal }) =>
+						listLeads({ name, page_size: 20 }, signal),
+					enabled: name !== '',
+					staleTime: 30_000
+				};
+			}),
+		rows: (data: { items: CrmLeadDto[] }) => data.items,
+		toOptions: (leads: CrmLeadDto[]) =>
+			leads.map((l) => ({
+				value: l.id,
+				label: l.contact_name,
+				description: [phoneLabel(l.phone_e164), locationLabel(l)].filter(Boolean).join(' · ')
+			})),
+		noMatch: 'No lead matches'
+	}));
+}

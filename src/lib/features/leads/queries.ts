@@ -1,103 +1,65 @@
 /**
- * TanStack Query hooks for the CRM Leads module.
+ * TanStack Query hooks for the leads screens.
  *
- * Pattern notes:
- *   - leadsInfiniteQuery wraps `createInfiniteList` so the page can drop a
- *     sentinel + render `list.items` directly.
- *   - Mutations (per ADR 0038) return the updated DTO; we `setQueryData`
- *     to seed the cache BEFORE invalidating the list, so the row updates
- *     in place without an extra round-trip.
- *   - changeStage / changeTemperature are optimistic via the shared
- *     `useOptimisticMutation` hook — snapshot detail cache, project the
- *     new value, roll back on error, toast on success with Undo.
+ * A write answers the lead (200) or nothing (204, ADR 0074): `createResourceMutation` puts the answer into the
+ * detail cache (`writes`), re-reads the same key on a 204, and invalidates the lists that show the lead. Nothing
+ * here writes `await mutate(); await refetch()` (`check-no-mutate-then-refetch`).
  */
-import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
-import * as api from './api';
-import { toast } from '#lib/components/ui/index.ts';
-import { createResourceMutation, INLINE_ERRORS_META } from '#lib/api/mutations.ts';
+import { createQuery } from '@tanstack/svelte-query';
+import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
-import { createInfiniteList, useOptimisticMutation, type InfiniteList } from '#lib/hooks/index.ts';
 import type { Page } from '#lib/api/pagination.ts';
+import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import * as api from './api';
 import type {
+	ChangeStageRequest,
+	CreateLeadRequest,
+	CreateReminderRequest,
 	CrmLeadDto,
+	LeadTemperature,
 	ListLeadsParams,
-	UpdateLeadRequest,
-	ReassignLeadRequest,
 	LogCallRequest,
-	BulkLeadActionRequest,
-	LeadStage,
-	LeadTemperature
+	LoseLeadRequest,
+	ReassignLeadRequest,
+	UpdateLeadRequest
 } from './schemas';
-import type { CrossReminderParams } from './api';
 
-/** Shape TanStack stores for a `createInfiniteQuery` of leads. */
-type LeadsInfiniteCache = {
-	pages: Page<CrmLeadDto>[];
-	pageParams: unknown[];
-};
-
-/**
- * Apply `mapRow` to every page in a cached infinite-list envelope so an
- * optimistic mutation reflects in the kanban / table in place — no
- * flicker while the list refetches.
- *
- * Tolerant of:
- *   - cached value being a plain list envelope `{ items, has_more, ... }`
- *     (the leads list goes through `createInfiniteList` so this branch
- *     normally won't fire, but the runtime guard keeps the projector
- *     safe across any future caller).
- *   - cached value being a TanStack infinite-cache wrapper.
- */
-function projectLeadsListCache(cache: unknown, mapRow: (lead: CrmLeadDto) => CrmLeadDto): unknown {
-	if (!cache || typeof cache !== 'object') return cache;
-	const c = cache as Partial<LeadsInfiniteCache> & Partial<Page<CrmLeadDto>>;
-	if (Array.isArray(c.pages)) {
-		return {
-			...c,
-			pages: c.pages.map((p) => ({ ...p, items: p.items.map(mapRow) }))
-		};
-	}
-	if (Array.isArray(c.items)) {
-		return { ...c, items: c.items.map(mapRow) };
-	}
-	return cache;
-}
-
-const leadsKeys = {
+export const leadsKeys = {
 	all: queryRoots.crmLeads,
 	lists: () => [...leadsKeys.all, 'list'] as const,
 	list: (params: ListLeadsParams) => [...leadsKeys.lists(), params] as const,
 	detail: (id: string) => [...leadsKeys.all, 'detail', id] as const,
 	calls: (id: string) => [...leadsKeys.all, 'calls', id] as const,
-	/** Every reminder read (one lead's, or "mine"): one prefix to refresh after a reminder changes. */
+	/** Every reminder read (one lead's pending or closed, or "mine"): one prefix to refresh after a reminder changes. */
 	remindersRoot: () => [...leadsKeys.all, 'reminders'] as const,
 	reminders: (id: string) => [...leadsKeys.remindersRoot(), 'lead', id] as const,
-	myReminders: (params: CrossReminderParams) =>
-		[...leadsKeys.remindersRoot(), 'mine', params] as const,
+	closedReminders: (id: string) => [...leadsKeys.remindersRoot(), 'closed', id] as const,
+	myReminders: (pageSize: number) => [...leadsKeys.remindersRoot(), 'mine', pageSize] as const,
+	tasks: (id: string) => [...leadsKeys.all, 'tasks', id] as const,
 	/** Who held the lead / who its reminders were moved between. */
 	history: (id: string) => [...leadsKeys.all, 'history', id] as const,
 	reminderHistory: (id: string) => [...leadsKeys.all, 'reminder-history', id] as const
 };
 
-// ── Queries ─────────────────────────────────────────────────────────
+// ── Reads ───────────────────────────────────────────────────────────
 
-export function leadsInfiniteQuery(getParams: () => ListLeadsParams): InfiniteList<CrmLeadDto> {
+/** The leads of one view, loaded as the list scrolls (keyset, newest first); `enabled` holds it back. */
+export function leadsList(
+	getParams: () => ListLeadsParams,
+	enabled: () => boolean = () => true
+): InfiniteList<CrmLeadDto> {
 	return createInfiniteList<CrmLeadDto>({
 		queryKey: () => leadsKeys.list(getParams()),
-		queryFn: ({ cursor }) =>
-			api.listLeads({ ...getParams(), cursor }).then((r) => ({
-				items: r.items,
-				has_more: r.has_more,
-				next_cursor: r.next_cursor ?? undefined
-			}))
+		queryFn: ({ cursor, signal }) => api.listLeads({ ...getParams(), cursor }, signal),
+		enabled
 	});
 }
 
-export function leadDetailQuery(id: string) {
+export function leadDetailQuery(getId: () => string) {
 	return createQuery(() => ({
-		queryKey: leadsKeys.detail(id),
-		queryFn: () => api.getLead(id),
-		enabled: Boolean(id)
+		queryKey: leadsKeys.detail(getId()),
+		queryFn: ({ signal }) => api.getLead(getId(), signal),
+		enabled: Boolean(getId())
 	}));
 }
 
@@ -107,7 +69,11 @@ const LEAD_LISTS = {
 	assignments: { key: leadsKeys.history, read: api.listLeadAssignments },
 	reminderAssignments: { key: leadsKeys.reminderHistory, read: api.listLeadReminderAssignments },
 	/** The pending reminders (Go's `GET /crm/reminders?lead_id=`). */
-	reminders: { key: leadsKeys.reminders, read: api.listLeadReminders }
+	reminders: { key: leadsKeys.reminders, read: api.listLeadReminders },
+	/** The sent and cancelled reminders (`GET /crm/leads/{id}/closed-reminders`). */
+	closedReminders: { key: leadsKeys.closedReminders, read: api.listLeadClosedReminders },
+	/** The open tasks about the lead (`GET /tasks/work-items?lead_id=&open=true`). */
+	tasks: { key: leadsKeys.tasks, read: api.listLeadTasks }
 } as const;
 
 type LeadListKind = keyof typeof LEAD_LISTS;
@@ -135,137 +101,118 @@ export function leadList<K extends LeadListKind>(
 	});
 }
 
-/** The reminders that remind the caller (`?responsible=me`), first page: a person's own pending list is short. */
-export function myRemindersQuery() {
+/** The reminders that remind the caller (`?responsible=me`), the first `pageSize` of them (soonest first). */
+export function myRemindersQuery(pageSize: number) {
 	return createQuery(() => ({
-		queryKey: leadsKeys.myReminders({ responsible: 'me' }),
-		queryFn: ({ signal }) => api.listReminders({ responsible: 'me' }, signal)
+		queryKey: leadsKeys.myReminders(pageSize),
+		queryFn: ({ signal }) => api.listReminders({ responsible: 'me', page_size: pageSize }, signal)
 	}));
 }
 
-// ── Mutations ───────────────────────────────────────────────────────
+// ── Writes ──────────────────────────────────────────────────────────
 
-export function updateLeadMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({ id, req }: { id: string; req: UpdateLeadRequest }) => api.updateLead(id, req),
-		meta: INLINE_ERRORS_META,
-		onSuccess: (lead) => {
-			qc.setQueryData(leadsKeys.detail(lead.id), lead);
-			void qc.invalidateQueries({ queryKey: leadsKeys.lists() });
-			toast.success('Lead updated');
-		}
-	}));
-}
+/** Every write that changes a lead refreshes the lists that show it. */
+const lists = () => [leadsKeys.lists()];
 
-/**
- * Optimistic stage change — used by the kanban drag handler AND the
- * table-row inline picker. Snapshots the detail cache, projects the
- * new stage, rolls back on error, and toasts with an Undo button that
- * fires the reverse PATCH.
- */
-export function changeStageMutation() {
-	const qc = useQueryClient();
-	return useOptimisticMutation<
-		{ id: string; stage: LeadStage; previous: LeadStage },
-		CrmLeadDto,
-		{ prevDetail?: CrmLeadDto }
-	>({
-		fn: ({ id, stage }) => api.updateLead(id, { stage }),
-		// Cancel BOTH the row's detail query AND every list query — a
-		// late list refetch would otherwise overwrite the optimistic
-		// kanban projection mid-flip.
-		cancelKeys: () => [[...leadsKeys.all, 'detail'], leadsKeys.lists()],
-		onMutate: ({ id }) => ({
-			prevDetail: qc.getQueryData<CrmLeadDto>(leadsKeys.detail(id))
-		}),
-		applyOptimistic: ({ id, stage }, ctx) => {
-			if (ctx.prevDetail) {
-				qc.setQueryData<CrmLeadDto>(leadsKeys.detail(id), { ...ctx.prevDetail, stage });
-			}
-		},
-		projectInLists: {
-			queryKey: () => [leadsKeys.lists()],
-			project: (cache, { id, stage }) =>
-				projectLeadsListCache(cache, (lead) => (lead.id === id ? { ...lead, stage } : lead))
-		},
-		rollback: ({ id }, ctx) => {
-			if (ctx.prevDetail) qc.setQueryData(leadsKeys.detail(id), ctx.prevDetail);
-		},
-		invalidate: () => [leadsKeys.lists()],
-		successToast: (_vars, lead) => `Stage changed · ${lead.stage}`,
-		undo: async (vars, lead) => {
-			await api.updateLead(lead.id, { stage: vars.previous });
-			void qc.invalidateQueries({ queryKey: leadsKeys.all });
-		}
+/** Stage, temperature, convert, lose, edit: the lead is written into its detail entry, or re-read on a 204. */
+function leadWrite<V extends { id: string }>(
+	fn: (vars: V) => Promise<CrmLeadDto | null>,
+	successToast: string,
+	/** a form or dialog shows the failure itself; a stone or a select leaves it to the global toast */
+	inlineErrors: boolean
+) {
+	return createResourceMutation({
+		fn,
+		writes: (vars: V, lead) => [[leadsKeys.detail(vars.id), lead]],
+		invalidate: lists,
+		successToast,
+		inlineErrors
 	});
 }
 
+export function changeStageMutation() {
+	return leadWrite(
+		(v: { id: string; req: ChangeStageRequest }) => api.changeStage(v.id, v.req),
+		'Stage updated',
+		false
+	);
+}
+
 export function changeTemperatureMutation() {
-	const qc = useQueryClient();
-	return useOptimisticMutation<
-		{ id: string; temperature: LeadTemperature; previous: LeadTemperature },
-		CrmLeadDto,
-		{ prevDetail?: CrmLeadDto }
-	>({
-		fn: ({ id, temperature }) => api.updateLead(id, { temperature }),
-		// Cancel BOTH the row's detail query AND every list query.
-		cancelKeys: () => [[...leadsKeys.all, 'detail'], leadsKeys.lists()],
-		onMutate: ({ id }) => ({
-			prevDetail: qc.getQueryData<CrmLeadDto>(leadsKeys.detail(id))
-		}),
-		applyOptimistic: ({ id, temperature }, ctx) => {
-			if (ctx.prevDetail) {
-				qc.setQueryData<CrmLeadDto>(leadsKeys.detail(id), { ...ctx.prevDetail, temperature });
-			}
-		},
-		projectInLists: {
-			queryKey: () => [leadsKeys.lists()],
-			project: (cache, { id, temperature }) =>
-				projectLeadsListCache(cache, (lead) => (lead.id === id ? { ...lead, temperature } : lead))
-		},
-		rollback: ({ id }, ctx) => {
-			if (ctx.prevDetail) qc.setQueryData(leadsKeys.detail(id), ctx.prevDetail);
-		},
-		invalidate: () => [leadsKeys.lists()],
-		successToast: (_vars, lead) => `Temperature changed · ${lead.temperature}`,
-		undo: async (vars, lead) => {
-			await api.updateLead(lead.id, { temperature: vars.previous });
-			void qc.invalidateQueries({ queryKey: leadsKeys.all });
-		}
+	return leadWrite(
+		(v: { id: string; temperature: LeadTemperature }) => api.changeTemperature(v.id, v.temperature),
+		'Temperature updated',
+		false
+	);
+}
+
+export function convertLeadMutation() {
+	return leadWrite((v: { id: string }) => api.convertLead(v.id), 'Lead converted', false);
+}
+
+export function loseLeadMutation() {
+	return leadWrite(
+		(v: { id: string; req: LoseLeadRequest }) => api.loseLead(v.id, v.req),
+		'Lead marked lost',
+		true
+	);
+}
+
+/** `PATCH /crm/leads/{id}`: the lead as `GET` returns it, or `204`. */
+export function updateLeadMutation() {
+	return leadWrite(
+		(v: { id: string; req: UpdateLeadRequest }) => api.updateLead(v.id, v.req),
+		'Lead updated',
+		true
+	);
+}
+
+/** A create answers `{ id }`, never the lead. */
+export function createLeadMutation() {
+	return createResourceMutation({
+		fn: (req: CreateLeadRequest) => api.createLead(req),
+		invalidate: lists,
+		successToast: 'Lead added',
+		inlineErrors: true
 	});
 }
 
 export function reassignLeadMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({ id, req }: { id: string; req: ReassignLeadRequest }) =>
-			api.reassignLead(id, req),
-		meta: INLINE_ERRORS_META,
-		// Go answers the assignment ({ assignment_id, assignee_membership_id }), not the lead: re-read the lead.
-		onSuccess: (_assignment, { id }) => {
-			void qc.invalidateQueries({ queryKey: leadsKeys.detail(id) });
-			void qc.invalidateQueries({ queryKey: leadsKeys.history(id) });
-			// the lead's reminders move with it (ADR 0076 L4): their reads and their trail change too
-			void qc.invalidateQueries({ queryKey: leadsKeys.remindersRoot() });
-			void qc.invalidateQueries({ queryKey: leadsKeys.reminderHistory(id) });
-			void qc.invalidateQueries({ queryKey: leadsKeys.lists() });
-			toast.success('Lead reassigned');
-		}
-	}));
+	return createResourceMutation({
+		fn: (v: { id: string; req: ReassignLeadRequest }) => api.reassignLead(v.id, v.req),
+		// Go answers the assignment ({ assignment_id, assignee_membership_id }), not the lead: every read of it is re-read,
+		// the lead's reminders and tasks move with it (ADR 0076 L4, G4e)
+		invalidate: (v) => [
+			leadsKeys.detail(v.id),
+			leadsKeys.history(v.id),
+			leadsKeys.remindersRoot(),
+			leadsKeys.reminderHistory(v.id),
+			leadsKeys.tasks(v.id),
+			leadsKeys.lists(),
+			// open tasks follow the lead (Go moves them), so any task read elsewhere is stale too
+			queryRoots.tasks
+		],
+		successToast: 'Lead reassigned',
+		inlineErrors: true
+	});
 }
 
 export function logCallMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({ id, req }: { id: string; req: LogCallRequest }) => api.logCall(id, req),
-		meta: INLINE_ERRORS_META,
-		onSuccess: (_call, vars) => {
-			void qc.invalidateQueries({ queryKey: leadsKeys.calls(vars.id) });
-			void qc.invalidateQueries({ queryKey: leadsKeys.detail(vars.id) });
-			toast.success('Call logged');
-		}
-	}));
+	return createResourceMutation({
+		fn: (v: { id: string; req: LogCallRequest }) => api.logCall(v.id, v.req),
+		invalidate: (v) => [leadsKeys.calls(v.id), leadsKeys.detail(v.id)],
+		successToast: 'Call logged',
+		inlineErrors: true
+	});
+}
+
+export function createReminderMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; req: CreateReminderRequest }) => api.createReminder(v.id, v.req),
+		invalidate: () => [leadsKeys.remindersRoot()],
+		successToast: 'Reminder set',
+		inlineErrors: true
+	});
 }
 
 /** A reminder is marked sent, or cancelled with a reason (Go has no snooze). Both answer 204: every reminder read is re-read. */
@@ -277,42 +224,4 @@ export function reminderMutation() {
 		successToast: (vars) => (vars.cancel ? 'Reminder cancelled' : 'Reminder marked sent'),
 		inlineErrors: true
 	});
-}
-
-export function bulkLeadActionMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: (req: BulkLeadActionRequest) => api.bulkLeadAction(req),
-		onSuccess: (result, vars) => {
-			void qc.invalidateQueries({ queryKey: leadsKeys.all });
-			const noun = vars.ids.length === 1 ? 'lead' : 'leads';
-			const verb =
-				vars.action === 'reassign'
-					? 'reassigned'
-					: vars.action === 'change_stage'
-						? 'updated'
-						: vars.action === 'change_temperature'
-							? 'updated'
-							: 'updated';
-			toast.success(`${result.affected} ${noun} ${verb}`);
-		}
-	}));
-}
-
-export function bulkUploadPreviewMutation() {
-	return createMutation(() => ({
-		mutationFn: (file: File) => api.bulkUploadPreview(file)
-	}));
-}
-
-export function bulkUploadCommitMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({ file, upsertBy }: { file: File; upsertBy: 'mobile_number' | 'none' }) =>
-			api.bulkUploadCommit(file, upsertBy),
-		onSuccess: (result) => {
-			void qc.invalidateQueries({ queryKey: leadsKeys.all });
-			toast.success(`${result.inserted + result.updated} leads imported`);
-		}
-	}));
 }

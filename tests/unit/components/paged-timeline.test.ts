@@ -7,6 +7,8 @@ import { flushSync, mount, unmount } from 'svelte';
 import PagedTimeline from '#lib/components/data/PagedTimeline.svelte';
 import { attributionName } from '#lib/features/users/view-models-lifecycle.ts';
 import { assignmentEntry, type AssignmentRow } from '#lib/utils/timeline-entry.ts';
+import { fake } from '../../support/fake/vitest.ts';
+import { LeadAssignmentDto } from '../../../src/lib/api/generated/openapi-zod.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 let target: HTMLElement;
@@ -18,15 +20,16 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-const row = (over: Partial<AssignmentRow> = {}): AssignmentRow => ({
-	id: U(1),
-	previous_assignee_membership_id: U(10),
-	assignee_membership_id: U(11),
-	assigned_by_membership_id: U(12),
-	reason: 'Ravi left',
-	assigned_at: '2026-11-25T09:00:00Z',
-	...over
-});
+const row = (over: Partial<AssignmentRow> = {}): AssignmentRow =>
+	fake(LeadAssignmentDto, {
+		id: U(1),
+		previous_assignee_membership_id: U(10),
+		assignee_membership_id: U(11),
+		assigned_by_membership_id: U(12),
+		reason: 'Ravi left',
+		assigned_at: '2026-11-25T09:00:00Z',
+		...over
+	});
 const names = new Map([
 	[U(10), { id: U(10), display_name: 'Ravi Kumar', is_active: false }],
 	[U(11), { id: U(11), display_name: 'Asha Rao', is_active: true }],

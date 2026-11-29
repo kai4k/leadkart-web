@@ -2,6 +2,7 @@ import { expect, test } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { openLookAndFeel } from './helpers/materials';
+import { appOrigin } from './helpers/worker-ports';
 
 /**
  * Display preferences live in the `lk_ui` cookie and are written onto <html> by the server, so the
@@ -36,9 +37,7 @@ test.describe('preferences at SSR', () => {
 	});
 
 	test('the cookie is rendered onto <html> in the raw response', async ({ page }) => {
-		await page
-			.context()
-			.addCookies([{ name: 'lk_ui', value: SIDE_DARK, url: 'http://localhost:4173' }]);
+		await page.context().addCookies([{ name: 'lk_ui', value: SIDE_DARK, url: appOrigin() }]);
 		const res = await page.request.get('/signin');
 		const tag = htmlTag(await res.text());
 		expect(tag).toContain('data-mode="dark"');
@@ -79,7 +78,7 @@ test.describe('preferences at SSR', () => {
 				{
 					name: 'lk_ui',
 					value: b64url(JSON.stringify(stale)),
-					url: 'http://localhost:4173'
+					url: appOrigin()
 				}
 			]);
 			const res = await page.request.get('/signin');
@@ -100,7 +99,7 @@ test.describe('preferences at SSR', () => {
 
 	test('transparency "off" in the cookie is rendered onto <html>', async ({ page }) => {
 		const off = b64url(JSON.stringify({ v: 2, mode: 'light', transparency: 'off' }));
-		await page.context().addCookies([{ name: 'lk_ui', value: off, url: 'http://localhost:4173' }]);
+		await page.context().addCookies([{ name: 'lk_ui', value: off, url: appOrigin() }]);
 		const tag = htmlTag(await (await page.request.get('/signin')).text());
 		expect(tag).toContain('data-transparency="off"');
 		expect(
@@ -110,9 +109,7 @@ test.describe('preferences at SSR', () => {
 
 	test('a hostile transparency value renders glass and injects no markup', async ({ page }) => {
 		const hostile = b64url(JSON.stringify({ v: 2, transparency: '"><script>alert(2)</script>' }));
-		await page
-			.context()
-			.addCookies([{ name: 'lk_ui', value: hostile, url: 'http://localhost:4173' }]);
+		await page.context().addCookies([{ name: 'lk_ui', value: hostile, url: appOrigin() }]);
 		const body = await (await page.request.get('/signin')).text();
 		expect(htmlTag(body)).toContain('data-transparency="glass"');
 		expect(body).not.toContain('alert(2)');
@@ -123,7 +120,7 @@ test.describe('preferences at SSR', () => {
 			{
 				name: 'lk_ui',
 				value: encodeURIComponent('"><script>alert(1)</script>'),
-				url: 'http://localhost:4173'
+				url: appOrigin()
 			}
 		]);
 		const body = await (await page.request.get('/signin')).text();
@@ -156,7 +153,7 @@ test.describe('preferences at SSR', () => {
 			.getByRole('radiogroup', { name: 'Density' })
 			.getByRole('radio', { name: 'Compact' })
 			.click();
-		const body = await (await page.request.get('/dashboard')).text();
+		const body = await (await page.request.get('/home')).text();
 		expect(htmlTag(body)).toContain('data-density="compact"');
 	});
 });
@@ -178,9 +175,7 @@ test.describe('color-scheme opt-out', () => {
 	] as const) {
 		test(`mode=${mode} computes color-scheme "${expected}"`, async ({ page }) => {
 			const cookie = b64url(JSON.stringify({ v: 2, mode }));
-			await page
-				.context()
-				.addCookies([{ name: 'lk_ui', value: cookie, url: 'http://localhost:4173' }]);
+			await page.context().addCookies([{ name: 'lk_ui', value: cookie, url: appOrigin() }]);
 			await page.goto('/signin');
 			await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 			const scheme = await page.evaluate(

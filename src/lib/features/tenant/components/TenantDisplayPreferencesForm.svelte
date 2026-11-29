@@ -3,6 +3,7 @@
 	import { Select, type ActionFormResult, type SelectOption } from '#lib/components/form/index.ts';
 	import TenantSectionForm from './TenantSectionForm.svelte';
 	import type { Tenant } from '../types';
+	import { tenantSectionValues } from '../view-models.ts';
 
 	/**
 	 * TenantDisplayPreferencesForm — locale + IANA timezone + date
@@ -10,6 +11,7 @@
 	 */
 	type Props = { tenant: Tenant; form?: ActionFormResult };
 	let { tenant, form }: Props = $props();
+	const base = $derived(tenantSectionValues('display-preferences', tenant));
 
 	const localeOptions: ReadonlyArray<SelectOption> = [
 		{ value: 'en-IN', label: 'English (India)' },
@@ -42,6 +44,7 @@
 
 <TenantSectionForm
 	section="display-preferences"
+	{tenant}
 	result={form}
 	successMessage={$_('pages.tenant.form.saved.preferences')}
 >
@@ -51,28 +54,28 @@
 				label="Locale"
 				name="locale"
 				options={localeOptions}
-				value={String(value('locale') ?? tenant.locale ?? 'en-IN')}
+				value={String(value('locale') ?? base.locale)}
 				error={fieldError('locale')}
 			/>
 			<Select
 				label="Time zone"
 				name="time_zone"
 				options={timeZoneOptions}
-				value={String(value('time_zone') ?? tenant.time_zone ?? 'Asia/Kolkata')}
+				value={String(value('time_zone') ?? base.time_zone)}
 				error={fieldError('time_zone')}
 			/>
 			<Select
 				label="Date format"
 				name="date_format"
 				options={dateFormatOptions}
-				value={String(value('date_format') ?? tenant.date_format ?? 'dd-MM-yyyy')}
+				value={String(value('date_format') ?? base.date_format)}
 				error={fieldError('date_format')}
 			/>
 			<Select
 				label="Currency"
 				name="currency"
 				options={currencyOptions}
-				value={String(value('currency') ?? tenant.currency ?? 'INR')}
+				value={String(value('currency') ?? base.currency)}
 				error={fieldError('currency')}
 			/>
 		</div>

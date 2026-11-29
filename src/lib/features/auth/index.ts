@@ -26,7 +26,7 @@ export {
 } from './queries';
 
 export { displayName, initials, userStatus } from './view-models';
-export { can, canAny, dashboardVariant, type DashboardVariant, type Tier } from './capabilities';
+export { can, canAny, type Tier } from './capabilities';
 export { ACTION, P, isBelowAdminTier, type Permission } from './permissions';
 
 export type {

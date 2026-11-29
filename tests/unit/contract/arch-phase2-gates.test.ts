@@ -102,7 +102,6 @@ describe('check-tokens: raw palette utilities', () => {
 			'src/lib/components/ui/stepper/S.svelte',
 			'src/lib/components/ui/timeline/T.svelte',
 			'src/lib/components/ui/spinner/S.svelte',
-			'src/lib/components/ui/data-table/D.svelte',
 			'src/lib/components/form/F.svelte',
 			'src/lib/layouts/L.svelte'
 		])
@@ -139,7 +138,7 @@ describe('check-raw-elements: the allowlist holds only rebuild-pending areas (Ta
 		'src/lib/components/data/BulkUploadDrawer.svelte'
 	];
 	it('accepts every pending area in each list', () => {
-		expect(checkAllowlistAreas({ rawElements: ok, drawer: ok, legacyDataTable: ok })).toEqual([]);
+		expect(checkAllowlistAreas({ rawElements: ok, drawer: ok })).toEqual([]);
 	});
 	it.each([
 		'src/lib/features/settings/components/A.svelte',
@@ -148,11 +147,10 @@ describe('check-raw-elements: the allowlist holds only rebuild-pending areas (Ta
 		'src/lib/components/ui/input/input.svelte',
 		'src/lib/features/leadsx/components/A.svelte'
 	])('refuses %s in any list', (path) => {
-		for (const list of ['rawElements', 'drawer', 'legacyDataTable']) {
+		for (const list of ['rawElements', 'drawer']) {
 			const v = checkAllowlistAreas({
 				rawElements: [],
 				drawer: [],
-				legacyDataTable: [],
 				[list]: [path]
 			});
 			expect(v, list).toHaveLength(1);
@@ -257,10 +255,9 @@ describe('check-legacy-imports', () => {
 		expect(findLegacyImports(FEATURE, ok)).toEqual([]);
 	});
 
-	it('the shims and the barrel are definitions, not importers', () => {
+	it('the drawer shim and the barrel are definitions, not importers', () => {
 		const src = "import { Drawer } from '#lib/components/ui/index.ts';";
 		expect(findLegacyImports('src/lib/components/ui/drawer/drawer.svelte', src)).toEqual([]);
-		expect(findLegacyImports('src/lib/components/ui/data-table/DataTable.svelte', src)).toEqual([]);
 		expect(findLegacyImports('src/lib/components/ui/index.ts', src)).toEqual([]);
 		expect(findLegacyImports('tests/unit/x.ts', src)).toEqual([]);
 	});
@@ -274,26 +271,26 @@ describe('check-legacy-imports', () => {
 				svelte("import { Button } from '#lib/components/ui/index.ts';")
 			]
 		]);
-		const base = { drawer: [FEATURE], legacyDataTable: [] as string[] };
+		const base = { drawer: [FEATURE] };
 		expect(checkLegacyImports(base, files)).toEqual({ violations: [], stale: [] });
-		expect(checkLegacyImports({ ...base, drawer: [] }, files).violations).toHaveLength(1);
+		expect(checkLegacyImports({ drawer: [] }, files).violations).toHaveLength(1);
 		const stale = checkLegacyImports(
-			{
-				drawer: [FEATURE, 'src/lib/features/x/components/Clean.svelte'],
-				legacyDataTable: ['src/gone.svelte']
-			},
+			{ drawer: [FEATURE, 'src/lib/features/x/components/Clean.svelte', 'src/gone.svelte'] },
 			files
 		);
 		expect(stale.stale.join('\n')).toContain(
 			'Clean.svelte: listed in drawer but no longer imports it'
 		);
 		expect(stale.stale.join('\n')).toContain(
-			'src/gone.svelte: listed in legacyDataTable but does not exist'
+			'src/gone.svelte: listed in drawer but does not exist'
 		);
-		// listing it under the wrong list does not excuse it
-		expect(
-			checkLegacyImports({ drawer: [], legacyDataTable: [FEATURE] }, files).violations
-		).toHaveLength(1);
+	});
+
+	it('the deleted ui/data-table has no allowlist: its import fails even in a drawer-listed file', () => {
+		const table = svelte("import DataTable from '#lib/components/ui/data-table/DataTable.svelte';");
+		const { violations } = checkLegacyImports({ drawer: [FEATURE] }, new Map([[FEATURE, table]]));
+		expect(violations).toHaveLength(1);
+		expect(violations[0]).toContain('legacyDataTable');
 	});
 });
 
@@ -303,19 +300,12 @@ describe('the rebuild-pending allowlist', () => {
 	) as {
 		rawElements: string[];
 		drawer: string[];
-		legacyDataTable: string[];
 		notes: Record<string, string>;
 	};
 
 	it('has the planned shape, sorted, with a note for every entry naming its task', () => {
-		expect(Object.keys(list).sort()).toEqual([
-			'counts',
-			'drawer',
-			'legacyDataTable',
-			'notes',
-			'rawElements'
-		]);
-		const all = new Set([...list.rawElements, ...list.drawer, ...list.legacyDataTable]);
+		expect(Object.keys(list).sort()).toEqual(['counts', 'drawer', 'notes', 'rawElements']);
+		const all = new Set([...list.rawElements, ...list.drawer]);
 		expect(Object.keys(list.notes).sort()).toEqual([...all].sort());
 		for (const p of all) {
 			expect(list.notes[p], p).toMatch(
@@ -337,13 +327,13 @@ describe('the rebuild-pending allowlist', () => {
 });
 
 describe('the rebuild-pending allowlist only shrinks', () => {
-	type Lists = 'rawElements' | 'drawer' | 'legacyDataTable';
+	type Lists = 'rawElements' | 'drawer';
 	const list = JSON.parse(
 		readFileSync('scripts/arch/allowlists/phase2-rebuild-pending.json', 'utf8')
 	) as Record<Lists, string[]> & {
 		counts: Record<Lists, Record<string, number>>;
 	};
-	const names: Lists[] = ['rawElements', 'drawer', 'legacyDataTable'];
+	const names: Lists[] = ['rawElements', 'drawer'];
 
 	it('every entry records the count it has today, and no count is orphaned', () => {
 		for (const n of names) {
@@ -357,7 +347,7 @@ describe('the rebuild-pending allowlist only shrinks', () => {
 	 * together cannot pass any more, because the number below is in the test. When a task migrates a file,
 	 * lower these two (entries, then occurrences); never raise them.
 	 */
-	const PINNED = { entries: 19, total: 26 };
+	const PINNED = { entries: 1, total: 1 };
 
 	it('the ceiling is exact: lower it when a task migrates a file (ratchet down)', () => {
 		const entries = names.reduce((a, n) => a + list[n].length, 0);
@@ -393,8 +383,7 @@ describe('the rebuild-pending allowlist only shrinks', () => {
 			"import { Drawer } from '#lib/components/ui/index.ts';\nimport D from '#lib/components/ui/drawer/index.ts';";
 		const allow = {
 			drawer: [path],
-			legacyDataTable: [],
-			counts: { drawer: { [path]: 1 }, legacyDataTable: {} }
+			counts: { drawer: { [path]: 1 } }
 		};
 		expect(checkLegacyImports(allow, new Map([[path, one]])).violations).toEqual([]);
 		expect(checkLegacyImports(allow, new Map([[path, two]])).violations[0]).toContain(

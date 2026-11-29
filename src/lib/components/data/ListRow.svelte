@@ -3,8 +3,8 @@
 	 * ListRow: one row of a list (orders, leads, people, dues, the dispatch queue): a leading avatar or pebble,
 	 * the title and a sub-line, a meta line, an amount and a trailing action (spec 7.2). Names and amounts never
 	 * drop out: the title keeps a width of its own and the amount never shrinks or wraps, so at 320 px it is the
-	 * meta that gives way. With `href` the content is one link; with `onclick` one button; with neither it is
-	 * plain. The trailing action is a SIBLING of that link or button (an action inside a link is invalid), so
+	 * meta that gives way. With `href` the content is one link (an `onclick` beside it sees the click first: a
+	 * pane selection's `linkClick` takes a plain one); with `onclick` alone one button; with neither it is plain. The trailing action is a SIBLING of that link or button (an action inside a link is invalid), so
 	 * it is never part of the row's own hit area.
 	 */
 	import type { Snippet } from 'svelte';
@@ -19,8 +19,10 @@
 		trailing?: Snippet;
 		/** a resolved path: the row is a link */
 		href?: string;
-		/** the row is a button */
+		/** the row is a button; with `href`, the link's click handler */
 		onclick?: (event: MouseEvent) => void;
+		/** the record this row names is the one open beside the list (`aria-current`, a tinted row) */
+		current?: boolean;
 		class?: string;
 	};
 	let {
@@ -32,10 +34,13 @@
 		trailing,
 		href,
 		onclick,
+		current = false,
 		class: className
 	}: Props = $props();
 
-	const body = 'rounded-control flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-start';
+	// the block padding follows the screen height (Screen fit): 8 px from a ~1000 px tall screen, less below it
+	const body =
+		'rounded-control flex min-w-0 flex-1 items-center gap-3 px-3 py-(--space-fit-xs) text-start';
 	// the row fills its pane, whose overflow clips an outset ring on the edges: the ring sits inside
 	const interactive =
 		'hover:bg-muted focus-visible:ring-ring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset';
@@ -65,12 +70,19 @@
 	{/if}
 {/snippet}
 
-<div data-slot="list-row" class={cn('flex items-center', className)}>
+<div data-slot="list-row" class={cn('flex items-center', current && 'bg-muted', className)}>
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller passes a resolved path -->
 	{#if href}
-		<a {href} class={cn(body, interactive)}>{@render content()}</a>
+		<a {href} {onclick} aria-current={current ? 'true' : undefined} class={cn(body, interactive)}
+			>{@render content()}</a
+		>
 	{:else if onclick}
-		<button type="button" {onclick} class={cn(body, interactive)}>{@render content()}</button>
+		<button
+			type="button"
+			{onclick}
+			aria-current={current ? 'true' : undefined}
+			class={cn(body, interactive)}>{@render content()}</button
+		>
 	{:else}
 		<div class={body}>{@render content()}</div>
 	{/if}

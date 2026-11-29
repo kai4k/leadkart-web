@@ -56,11 +56,18 @@ const CODES = [
 	'same_assignee',
 	// a history read asks for a page size outside 1..200 (400)
 	'invalid_page_size',
+	// every keyset list (4t RG2-M6): a cursor the API did not issue; a filter that does not parse, or `order_id` beside a list parameter
+	'invalid_cursor',
+	'invalid_filter',
+	// the credit-note mint: an invoice carries at most 50 (4t RG2-M11)
+	'credit_note_limit_reached',
 	'quotation_not_found',
 	'order_not_found',
 	'consignment_note_not_found',
 	'work_item_not_found',
 	'role_in_use',
+	// LB-3 / LB-4: another lead of the company holds this phone (409; `existing_lead_id` when the caller may read it)
+	'duplicate_phone',
 	'role_name_taken',
 	'schedule_class_name_taken',
 	'role_system_default',
@@ -88,6 +95,9 @@ const CODES = [
 	'product_sku_taken_by_inactive',
 	'insufficient_stock',
 	'batch_expired',
+	'product_inactive',
+	'insufficient_quarantined',
+	'invalid_movement_type',
 	'product_has_live_stock',
 	// Dispatch gate (orders/ports/errcodes.go, dispatch/ports/errcodes.go; Go ADR 0072)
 	'order_not_invoiced',
@@ -104,7 +114,9 @@ const CODES = [
 	'current_session_unknown',
 	'overrides_changed',
 	'search_category_forbidden',
-	'invalid_search_include'
+	'invalid_search_include',
+	// LB-10 customer search on the orders and quotations lists
+	'customer_query_too_broad'
 ] as const;
 
 export const GO_CODE_KEYS: ReadonlyMap<string, string> = new Map(

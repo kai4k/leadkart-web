@@ -39,19 +39,11 @@ export default defineConfig({
 		//           conditions, no DOM: a browser global used on the server fails here.
 		//   client: everything else in jsdom with Svelte's client runtime (`browser` condition,
 		//           kept next to Vite's own client conditions) so component tests can mount().
+		// Project ORDER matters for coverage: a file a shard never loads is added as an "untested" placeholder, transformed by
+		// the first project whose root holds it. Svelte compiles differently for node (SSR) and jsdom (DOM), so a server-first order
+		// gave every .svelte placeholder another statement map than the real run, and the merged shards counted both (75% vs 78%).
+		// Keep `client` first so a placeholder is the DOM build the component tests load.
 		projects: [
-			{
-				extends: true,
-				test: {
-					name: 'server',
-					environment: 'node',
-					include: [
-						'tests/unit/server/**/*.test.ts',
-						'tests/unit/contract/**/*.test.ts',
-						'tests/unit/scripts/**/*.test.ts'
-					]
-				}
-			},
 			{
 				extends: true,
 				resolve: { conditions: ['browser', ...defaultClientConditions] },
@@ -65,6 +57,18 @@ export default defineConfig({
 						'tests/unit/contract/**',
 						'tests/unit/scripts/**',
 						'tests/unit/service-worker/precache.test.ts'
+					]
+				}
+			},
+			{
+				extends: true,
+				test: {
+					name: 'server',
+					environment: 'node',
+					include: [
+						'tests/unit/server/**/*.test.ts',
+						'tests/unit/contract/**/*.test.ts',
+						'tests/unit/scripts/**/*.test.ts'
 					]
 				}
 			},
@@ -104,16 +108,18 @@ export default defineConfig({
 				'src/lib/hooks/index.ts',
 				'src/lib/icons/index.ts'
 			],
-			// Coverage floors, set by the owner on 2026-11-24: "at least 50 percent"; set at 65/62/62/65, a few points
-			// under the measured 70/67/67/70 so float drift and a small untested change do not flake the build.
+			// Coverage floors, set by the owner on 2026-11-24: "at least 50 percent"; ratcheted on 2026-11-28 to 78/73/74/78 from
+			// a single run, then re-based the same day to 73/72/67/75 once CI's merged-shard figure was made equal to the single
+			// run (project order, see `projects`). Measured on both: 73.6/72.9/67.3/75.8. Just under it so float drift and a small
+			// untested change do not flake the build.
 			// They are enforced on the WHOLE suite by the merged-coverage job in .github/workflows/_test.yml (each
 			// shard switches its own off: a shard alone sees a fraction of the code). Raise them as coverage grows;
 			// never lower one to make a build pass.
 			thresholds: {
-				statements: 65,
-				branches: 62,
-				functions: 62,
-				lines: 65
+				statements: 73,
+				branches: 72,
+				functions: 67,
+				lines: 75
 			}
 		}
 	}

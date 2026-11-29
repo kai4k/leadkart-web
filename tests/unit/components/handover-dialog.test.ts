@@ -37,8 +37,20 @@ vi.mock('#lib/features/leads/handover/api', async (importOriginal) => ({
 import { ApiError } from '#lib/api/errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
-import HandoverDialog from '#lib/features/leads/handover/components/HandoverDialog.svelte';
+import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
+import { leadHandover } from '#lib/features/leads/handover/config.ts';
+import { movedBeforeError } from '#lib/api/bulk-transfer.ts';
+import { queryRoots } from '#lib/api/query-keys.ts';
 import { bulkAssignMutation } from '#lib/features/leads/handover/queries.ts';
+import { fake } from '../../support/fake/vitest.ts';
+import { BulkAssignLeadsResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
+
+// the ids the test names ('x') are what the assertions read: not held to Go's UUIDs
+const assignedLeads = (
+	assigned: number,
+	skipped: Array<{ lead_id: string; code: 'lead_not_found' | 'lead_moved' }> = []
+) => fake(BulkAssignLeadsResponse, { assigned, skipped, remaining: 0 }, { lenient: true });
+import en from '../../../src/lib/i18n/locales/en.json';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -59,9 +71,11 @@ function open(extra: Partial<ComponentProps<typeof HandoverDialog>> = {}) {
 	const props = reactiveProps<ComponentProps<typeof HandoverDialog>>({
 		open: true,
 		onOpenChange: vi.fn(),
+		// the component is generic; `ComponentProps` sees it as `unknown`, so the config is widened for the test
+		config: leadHandover as unknown as ComponentProps<typeof HandoverDialog>['config'],
 		fromMembershipId: 'm-leaver',
 		fromName: 'Ravi Kumar',
-		leadIds: [],
+		ids: [],
 		rows: [],
 		...extra
 	});
@@ -74,8 +88,23 @@ describe('HandoverDialog', () => {
 		open();
 		expect(document.body.textContent).toContain('every lead of Ravi Kumar');
 		unmount(component!);
-		open({ leadIds: ['a', 'b'] });
+		open({ ids: ['a', 'b'] });
 		expect(document.body.textContent).toContain('2 selected leads of Ravi Kumar');
+		unmount(component!);
+		open({ ids: ['a'] });
+		expect(document.body.textContent).toContain('1 selected lead of Ravi Kumar');
+	});
+
+	it('words its title and description from the locale (ICU, the noun an argument), like TransferDialog', () => {
+		const handover = (en as { common: { transfer: { handover?: Record<string, string> } } }).common
+			.transfer.handover;
+		expect(handover?.title).toContain('{nouns}');
+		expect(handover?.description).toMatch(/\{scope, select/);
+		open();
+		expect(document.body.textContent).toContain('Reassign leads');
+		expect(document.body.textContent).toContain(
+			'Give every lead of Ravi Kumar to a new owner. Each lead keeps its history, and the move is recorded.'
+		);
 	});
 
 	it('sends nothing without a new owner and a reason', () => {
@@ -93,15 +122,10 @@ describe('bulkAssignMutation', () => {
 
 	it('named leads go in batches of 500 and the answers add up', async () => {
 		gw.bulkAssign
-			.mockResolvedValueOnce({ batch_id: 'b1', assigned: 500, skipped: [], remaining: 0 })
-			.mockResolvedValueOnce({
-				batch_id: 'b2',
-				assigned: 99,
-				skipped: [{ lead_id: 'x', code: 'lead_not_found' }],
-				remaining: 0
-			});
+			.mockResolvedValueOnce(assignedLeads(500))
+			.mockResolvedValueOnce(assignedLeads(99, [{ lead_id: 'x', code: 'lead_not_found' }]));
 		const ids = Array.from({ length: 600 }, (_, i) => `l${i}`);
-		const out = await run({ to: 't', reason: 'Left', leadIds: ids });
+		const out = await run({ to: 't', reason: 'Left', ids });
 		expect(gw.bulkAssign).toHaveBeenCalledTimes(2);
 		expect((gw.bulkAssign.mock.calls[0]![0] as { lead_ids: string[] }).lead_ids).toHaveLength(500);
 		expect((gw.bulkAssign.mock.calls[1]![0] as { lead_ids: string[] }).lead_ids).toHaveLength(100);
@@ -110,7 +134,7 @@ describe('bulkAssignMutation', () => {
 	});
 
 	it('everything of the leaver is the from-member call', async () => {
-		gw.bulkAssign.mockResolvedValue({ batch_id: 'b', assigned: 3, skipped: [], remaining: 0 });
+		gw.bulkAssign.mockResolvedValue(assignedLeads(3));
 		await run({ to: 't', reason: 'Left', from: 'm-leaver' });
 		expect(gw.bulkAssign).toHaveBeenCalledWith({
 			from_assignee_membership_id: 'm-leaver',
@@ -123,10 +147,23 @@ describe('bulkAssignMutation', () => {
 		gw.bulkAssign.mockRejectedValue(
 			ApiError.fromResponse(new Response(null, { status: 422 }), { error: 'assignee_not_eligible' })
 		);
-		await expect(run({ to: 't', reason: 'Left', leadIds: ['a'] })).rejects.toMatchObject({
+		await expect(run({ to: 't', reason: 'Left', ids: ['a'] })).rejects.toMatchObject({
 			code: 'assignee_not_eligible',
 			status: 422
 		});
 		expect(h.qc.invalidateQueries).not.toHaveBeenCalled();
+	});
+
+	it('batch 1 moved, batch 2 refused: leads and tasks are re-read and the error carries the partial count', async () => {
+		gw.bulkAssign.mockResolvedValueOnce(assignedLeads(500)).mockRejectedValueOnce(
+			ApiError.fromResponse(new Response(null, { status: 422 }), {
+				error: 'assignee_not_eligible'
+			})
+		);
+		const ids = Array.from({ length: 600 }, (_, i) => `l${i}`);
+		const caught = await run({ to: 't', reason: 'Left', ids }).catch((e: unknown) => e);
+		expect(movedBeforeError(caught)).toBe(500);
+		expect(h.qc.invalidateQueries).toHaveBeenCalledWith({ queryKey: queryRoots.crmLeads });
+		expect(h.qc.invalidateQueries).toHaveBeenCalledWith({ queryKey: queryRoots.tasks });
 	});
 });

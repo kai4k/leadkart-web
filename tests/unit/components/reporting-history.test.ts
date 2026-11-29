@@ -11,18 +11,26 @@ const h = vi.hoisted(() => ({
 	state: { isPending: false, isError: false, error: null as unknown }
 }));
 vi.mock('#lib/features/users/queries.ts', () => ({
-	reportingHistoryQuery: () => ({
-		get data() {
-			return h.history;
+	reportingHistoryList: () => ({
+		get items() {
+			return (h.history as { items: unknown[] } | undefined)?.items ?? [];
 		},
-		get isPending() {
-			return h.state.isPending;
+		get state() {
+			const n = ((h.history as { items: unknown[] } | undefined)?.items ?? []).length;
+			return h.state.isPending
+				? 'pending'
+				: h.state.isError
+					? 'error'
+					: n === 0
+						? 'empty'
+						: 'ready';
 		},
-		get isError() {
-			return h.state.isError;
-		},
-		get error() {
-			return h.state.error;
+		hasNextPage: false,
+		isFetchingNextPage: false,
+		truncated: false,
+		sentinelRef: null,
+		get query() {
+			return { error: h.state.error };
 		}
 	}),
 	memberNamesQuery: () => ({
@@ -32,6 +40,8 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 	})
 }));
 import ReportingHistory from '#lib/features/users/components/ReportingHistory.svelte';
+import { fake } from '../../support/fake/vitest.ts';
+import { ReportingChangeDto } from '../../../src/lib/api/generated/openapi-zod.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 let target: HTMLElement;
@@ -53,17 +63,16 @@ describe('ReportingHistory', () => {
 	it('lists each change with who made it and why; support is never an operator name', () => {
 		h.history = {
 			items: [
-				{
+				fake(ReportingChangeDto, {
 					id: U(10),
 					manager_id: U(2),
 					previous_manager_id: U(3),
 					changed_by: U(4),
 					by_support: false,
 					reason: 'Reorg',
-					batch_id: U(50),
-					changed_at: '2026-11-25T09:00:00Z'
-				},
-				{ id: U(11), manager_id: U(2), by_support: true, changed_at: '2026-11-24T09:00:00Z' }
+					batch_id: U(50)
+				}),
+				fake(ReportingChangeDto, { id: U(11), manager_id: U(2), by_support: true })
 			],
 			has_more: false
 		};
@@ -82,6 +91,14 @@ describe('ReportingHistory', () => {
 		expect(text).toContain('By LeadKart support');
 	});
 
+	it("adds no outer margin of its own: the caller's gap spaces it (RW3-M11)", () => {
+		h.history = { items: [], has_more: false };
+		h.names = undefined;
+		open();
+		const card = target.firstElementChild as HTMLElement;
+		expect(card.className).not.toMatch(/(^|\s)m[tbsey]?-\d/);
+	});
+
 	it('a member whose line never changed gets a plain empty state', () => {
 		h.history = { items: [], has_more: false };
 		h.names = undefined;
@@ -92,13 +109,12 @@ describe('ReportingHistory', () => {
 	it('names that did not resolve never show a raw id', () => {
 		h.history = {
 			items: [
-				{
+				fake(ReportingChangeDto, {
 					id: U(12),
 					manager_id: U(9),
 					by_support: false,
-					changed_by: U(8),
-					changed_at: '2026-11-24T09:00:00Z'
-				}
+					changed_by: U(8)
+				})
 			],
 			has_more: false
 		};

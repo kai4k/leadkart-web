@@ -35,7 +35,7 @@ function hasNestedApi(dir) {
 
 // Features without an HTTP surface (purely composed / computed). These
 // don't ship api.ts but still need index.ts as the public barrel.
-const NO_API_REQUIRED = new Set(['dashboard']);
+const NO_API_REQUIRED = new Set([]);
 
 const errors = [];
 for (const f of features) {

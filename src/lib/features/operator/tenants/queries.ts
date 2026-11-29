@@ -22,6 +22,7 @@ import { createQuery } from '@tanstack/svelte-query';
 import { refreshAll } from '$app/navigation';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
+import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type { RegisterTenantRequest, TenantDto } from './types';
 
@@ -35,6 +36,21 @@ export function tenantsListQuery() {
 		queryKey: tenantsKeys.list(),
 		queryFn: ({ signal }) => api.listTenants(signal)
 	}));
+}
+
+/**
+ * The companies as the list pane reads them: Go's keyset page (C3-3) with its `status` and `q`, the platform company
+ * on top of the first page, more pages as the list scrolls. `getParams` is read reactively: another filter is another
+ * list. Under `list()`, so a lifecycle change re-reads it with the rest. The chips' counts are its `meta`: Go sends
+ * the whole platform's per status on every first page, whatever the filters, so they cost no request of their own.
+ */
+export function companiesList(
+	getParams: () => Pick<api.ListTenantsParams, 'status' | 'q'>
+): InfiniteList<TenantDto, api.TenantStatusCounts> {
+	return createInfiniteList<TenantDto, api.TenantStatusCounts>({
+		queryKey: () => [...tenantsKeys.list(), 'pages', getParams()] as const,
+		queryFn: ({ cursor, signal }) => api.listTenantsPage({ ...getParams(), cursor }, signal)
+	});
 }
 
 export function registerTenantMutation() {

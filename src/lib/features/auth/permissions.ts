@@ -36,6 +36,12 @@ export const P = {
 	identityTenantsSuspend: 'identity.tenants.suspend',
 	identityTenantsActivate: 'identity.tenants.activate',
 
+	// Company settings (the commerce policy). `manage` changes the ordinary rules, `tax.manage` the tax,
+	// document and compliance ones (Go: each option names which); both are Administrator tier or above.
+	companySettingsRead: 'company_settings.read',
+	companySettingsManage: 'company_settings.manage',
+	companySettingsTaxManage: 'company_settings.tax.manage',
+
 	// Users.
 	identityUsersView: 'identity.users.view',
 	identityUsersCreate: 'identity.users.create',

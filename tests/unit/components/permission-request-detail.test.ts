@@ -1,94 +1,127 @@
+/**
+ * One permission request in the detail pane (RW2-I11, M20, M24): it says who asked and what the permission allows,
+ * and offers the decisions from Go's answers only (Deny for a pending request someone else submitted; Approve when the
+ * queue's copy says `can_approve`; Cancel for the caller's own pending request).
+ */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import { ValidationError } from '#lib/api/errors.ts';
 
-const req = {
-	id: 'r1',
-	state: 'pending',
-	permission: 'crm.leads.reassign',
-	duration_days: 30,
-	reason: 'needed',
-	requester_membership_id: 'someone-else',
-	created_at: '2026-01-01T00:00:00Z'
-};
-const m = vi.hoisted(() => ({
-	approve: { mutate: vi.fn(), error: null as unknown, isPending: false },
-	deny: { mutate: vi.fn(), error: null as unknown, isPending: false }
+const ME = '00000000-0000-4000-8000-000000000777';
+const RAVI = '00000000-0000-4000-8000-000000000005';
+const h = vi.hoisted(() => ({
+	request: undefined as unknown,
+	queued: undefined as unknown,
+	namesAsked: [] as string[][]
+}));
+
+vi.mock('#lib/features/auth/index.ts', () => ({
+	session: { principal: { membershipId: '00000000-0000-4000-8000-000000000777' } }
+}));
+vi.mock('#lib/features/users/index.ts', () => ({
+	memberNamesQuery: (getIds: () => string[]) => {
+		h.namesAsked.push(getIds());
+		return {
+			data: new Map([
+				['00000000-0000-4000-8000-000000000005', { display_name: 'Ravi Kumar', is_active: true }]
+			])
+		};
+	},
+	attributionName: (names: Map<string, { display_name: string }>, id: string) =>
+		names.get(id)?.display_name ?? 'Unknown member'
+}));
+const mutation = vi.hoisted(() => () => ({
+	isPending: false,
+	isError: false,
+	mutate: () => {},
+	mutateAsync: async () => {},
+	reset: () => {}
 }));
 vi.mock('#lib/features/permission-requests/queries.ts', () => ({
 	permissionRequestDetailQuery: () => ({
 		isPending: false,
 		isError: false,
 		error: null,
-		data: req
+		get data() {
+			return h.request;
+		},
+		refetch: () => {}
 	}),
-	permissionRequestQueueItemQuery: () => ({ data: { ...req, can_approve: true } }),
-	approvePermissionRequestMutation: () => m.approve,
-	denyPermissionRequestMutation: () => m.deny,
-	cancelPermissionRequestMutation: () => ({ mutate: vi.fn(), error: null, isPending: false })
+	permissionRequestQueueItemQuery: () => ({
+		get data() {
+			return h.queued;
+		}
+	}),
+	approvePermissionRequestMutation: mutation,
+	denyPermissionRequestMutation: mutation,
+	cancelPermissionRequestMutation: mutation
 }));
-vi.mock('#lib/features/auth/index.ts', () => ({ session: { principal: { membershipId: 'me' } } }));
 
-import Detail from '#lib/features/permission-requests/components/PermissionRequestDetail.svelte';
+import PermissionRequestDetail from '#lib/features/permission-requests/components/PermissionRequestDetail.svelte';
+import { fakePermissionRequest } from '../../support/fake/vitest.ts';
+
+const request = (over: Record<string, unknown> = {}) =>
+	fakePermissionRequest({
+		id: '00000000-0000-4000-8000-000000000001',
+		requester_membership_id: RAVI,
+		permission: 'crm.leads.read_all',
+		duration_days: 90,
+		reason: 'Cover the Indore leads while Ravi is on leave',
+		state: 'pending',
+		...over
+	});
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 beforeEach(() => {
-	m.approve.error = null;
-	m.deny.error = null;
+	h.request = request();
+	h.queued = undefined;
+	h.namesAsked = [];
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
 	if (component) unmount(component);
 	component = undefined;
-	target.remove();
+	document.body.innerHTML = '';
 });
-const render = () => {
-	component = mount(Detail, { target, props: { id: 'r1' } });
+function open() {
+	component = mount(PermissionRequestDetail, {
+		target,
+		props: { id: '00000000-0000-4000-8000-000000000001' }
+	});
 	flushSync();
-};
-const box = (name: string) =>
-	target.querySelector<HTMLTextAreaElement>(`textarea[name="${name}"]`)!;
+}
+const buttons = () => [...target.querySelectorAll('button')].map((b) => b.textContent?.trim());
 
-describe('a refused decision says where, on the textarea that was submitted', () => {
-	it('decision_reason on deny marks the deny box, not the approval note', () => {
-		m.deny.error = new ValidationError({ decision_reason: 'invalid_characters' }, 422);
-		render();
-		expect(box('deny_reason').getAttribute('aria-invalid')).toBe('true');
-		expect(box('approval_note').getAttribute('aria-invalid')).toBeNull();
-		expect(target.textContent).toContain('Remove line breaks, tabs and invisible characters.');
-		expect(target.textContent).not.toContain('Check the highlighted fields.');
+describe('the request', () => {
+	it('says who asked for it and what the permission allows', () => {
+		open();
+		expect(target.textContent).toContain('Requested by');
+		expect(target.textContent).toContain('Ravi Kumar');
+		expect(h.namesAsked.at(-1)).toEqual([RAVI]);
+		expect(target.textContent).toContain('View every lead in the tenant');
+		expect(target.textContent).toContain('crm.leads.read_all');
 	});
 
-	it('decision_reason on approve marks the approval note', () => {
-		m.approve.error = new ValidationError({ decision_reason: 'too_long' }, 422);
-		render();
-		expect(box('approval_note').getAttribute('aria-invalid')).toBe('true');
-		expect(box('deny_reason').getAttribute('aria-invalid')).toBeNull();
-		expect(target.textContent).toContain('This is too long.');
+	it('offers Deny to an approver, and Approve only when the queue says can_approve', () => {
+		open();
+		expect(buttons()).toContain('Deny');
+		expect(buttons()).not.toContain('Approve');
+		unmount(component!);
+		h.queued = { ...request(), can_approve: true };
+		open();
+		expect(buttons()).toContain('Approve');
 	});
 
-	it('a refusal naming no rendered field is one banner line, never "Check the highlighted fields."', () => {
-		m.deny.error = new ValidationError({ duration_days: 'required' }, 422);
-		render();
-		expect(target.querySelector('[aria-invalid="true"]')).toBeNull();
-		expect(target.textContent).not.toContain('Check the highlighted fields.');
-		expect(target.querySelector('[data-slot="alert"]')?.textContent).toContain(
-			'The request was not accepted. Check the values and try again.'
-		);
+	it("offers its requester Cancel and nothing else, and does not name the caller's own request", () => {
+		h.request = request({ requester_membership_id: ME });
+		open();
+		expect(buttons()).toContain('Cancel request');
+		expect(buttons()).not.toContain('Deny');
 	});
-});
 
-describe('the detail page uses the shared back link and id chip', () => {
-	it('"Back to requests" is the BackLink, above the title; the id is an IdChip with a named copy button', () => {
-		render();
-		const back = [...target.querySelectorAll('a')].find((a) =>
-			a.textContent?.includes('Back to requests')
-		)!;
-		expect(back.className).toContain('text-primary-text');
-		const h1 = target.querySelector('h1')!;
-		expect(back.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-		expect(target.querySelector('button[aria-label="Copy request ID"]')).not.toBeNull();
-		expect(target.querySelector('code[title="r1"]')).not.toBeNull();
+	it('a decided request offers nothing', () => {
+		h.request = request({ state: 'approved', decided_at: '2026-11-21T10:00:00+05:30' });
+		open();
+		expect(buttons().filter((b) => /Deny|Approve|Cancel request/.test(b ?? ''))).toEqual([]);
 	});
 });

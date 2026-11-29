@@ -23,6 +23,7 @@
 	);
 	$effect(() => {
 		if (canImpersonate && personId) {
+			// every page load reads the server's list: a safety indicator never rests on a list kept in the browser
 			untrack(() => impersonation.reconcile()).catch(() => {});
 		}
 	});
@@ -40,7 +41,8 @@
 				impersonation.status === 'mutating'
 			)
 				return;
-			impersonation.reconcile().catch(() => {});
+			// a list read within the last 30 s answers (focus and visibility fire in bursts), unless a tab signalled since
+			impersonation.reconcileIfStale().catch(() => {});
 		};
 		document.addEventListener('visibilitychange', again);
 		window.addEventListener('focus', again);

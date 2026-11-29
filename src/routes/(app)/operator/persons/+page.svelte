@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { PeopleList } from '#lib/features/operator/people/index.ts';
+	import { PeopleApp } from '#lib/features/operator/people/index.ts';
 	import { createListSearch } from '#lib/hooks/index.ts';
 
 	// the search text stays out of the URL; Back brings it back
@@ -7,6 +7,6 @@
 	export const snapshot = search.snapshot;
 </script>
 
-<svelte:head><title>Platform users · LeadKart</title></svelte:head>
+<svelte:head><title>People · LeadKart</title></svelte:head>
 
-<PeopleList {search} />
+<PeopleApp {search} />

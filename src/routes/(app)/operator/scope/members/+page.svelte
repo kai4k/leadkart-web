@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { plainTitle } from '#lib/utils/page-title.ts';
-	import { UsersList } from '#lib/features/users/index.ts';
+	import { TeamApp } from '#lib/features/users/index.ts';
 	import { createListSearch } from '#lib/hooks/index.ts';
 	import { rulesOfTenantPolicy } from '#lib/utils/password-policy.ts';
+	import ScopeSectionNav from '../ScopeSectionNav.svelte';
 	import type { LayoutData } from '../$types';
 
 	let { data }: { data: LayoutData } = $props();
@@ -16,4 +17,10 @@
 >
 
 <!-- the password typed in Add user is for THIS company: its policy, not the operator's own -->
-<UsersList {search} passwordPolicy={rulesOfTenantPolicy(data.tenant.password_policy)} />
+<TeamApp
+	{search}
+	scope="operator"
+	passwordPolicy={rulesOfTenantPolicy(data.tenant.password_policy)}
+>
+	{#snippet nav()}<ScopeSectionNav />{/snippet}
+</TeamApp>

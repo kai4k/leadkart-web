@@ -1,10 +1,11 @@
 import { assertNoUnregisteredCalls, expect, test } from './helpers/test';
 import { registerMock, resetMock } from './helpers/mock';
+import { mockOrigin } from './helpers/worker-ports';
 
 // This spec provokes unanswered calls on purpose and checks them itself.
 test.use({ allowUnregistered: true });
 
-const MOCK_BASE = process.env.MOCK_BASE ?? 'http://localhost:9999';
+const MOCK_BASE = mockOrigin();
 
 test.describe('mock guard: an unregistered call fails the test that triggered it', () => {
 	test.beforeEach(async () => {

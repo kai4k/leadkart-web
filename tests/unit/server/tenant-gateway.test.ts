@@ -15,28 +15,20 @@ import {
 	loadTenant,
 	ownTenantId,
 	patchTenant,
+	tenantConflictVersion,
 	TENANT_SECTIONS,
 	type TenantSection
 } from '#lib/features/tenant/server.ts';
+import { fakeTenant } from '../../support/fake/vitest.ts';
 
-const TENANT = {
+const TENANT = fakeTenant({
 	id: '00000000-0000-4000-8000-000000000001',
+	version: 3,
 	slug: 'acme',
 	legal_name: 'Acme Pharma',
 	display_name: 'Acme',
-	status: 'active',
-	created_at: '2026-01-15T10:30:00Z',
-	admin_address: { street: '1 Main Rd' },
-	password_policy: {
-		min_length: 12,
-		require_uppercase: true,
-		require_lowercase: true,
-		require_digit: true,
-		require_symbol: false,
-		max_failed_attempts: 5,
-		lockout_minutes: 15
-	}
-};
+	status: 'active'
+});
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const cookies = { get: () => 'tok' } as never;
@@ -68,6 +60,28 @@ describe('loadTenant', () => {
 	it('any other non-2xx is an error page with Go status', async () => {
 		goFetch.mockResolvedValue(json({ error: 'forbidden' }, 403));
 		await expect(loadTenant(cookies, ID)).rejects.toMatchObject({ status: 403 });
+	});
+
+	// Go's per-member rate limit: the settings page is the app's own 429 with Go's wait, not a fault
+	it("a 429 is the app's 429 with Go's wait", async () => {
+		goFetch.mockResolvedValue(
+			new Response(JSON.stringify({ error: 'rate_limited' }), {
+				status: 429,
+				headers: { 'content-type': 'application/json', 'retry-after': '4' }
+			})
+		);
+		await expect(loadTenant(cookies, ID)).rejects.toMatchObject({
+			status: 429,
+			body: { message: 'Too many requests', retryAfterSeconds: 4 }
+		});
+	});
+
+	// nothing reads a refused answer's body: left unread it holds the connection until garbage collection
+	it.each([404, 403, 429, 500])('cancels the unread body when Go says %i', async (status) => {
+		const cancel = vi.fn(() => Promise.resolve());
+		goFetch.mockResolvedValue({ ok: false, status, headers: new Headers(), body: { cancel } });
+		await loadTenant(cookies, ID).catch(() => {});
+		expect(cancel).toHaveBeenCalledTimes(1);
 	});
 
 	it('a body that is not the contract is a 502, never cast and passed on', async () => {
@@ -134,6 +148,40 @@ const FULL_BODIES: Record<TenantSection, { sent: unknown; keys: string[] }> = {
 		keys: ['locale', 'time_zone', 'date_format', 'currency']
 	}
 };
+
+describe('patchTenant and the version the form was loaded at (C5-1)', () => {
+	it('sends expected_version beside the section fields when the form carries one', async () => {
+		goFetch.mockResolvedValue(new Response(null, { status: 204 }));
+		await patchTenant(cookies, ID, 'profile', { legal_name: 'A', display_name: 'B' }, 7);
+		const [, , init] = goFetch.mock.calls[0] as [unknown, string, Record<string, unknown>];
+		expect(JSON.parse(init.body as string)).toEqual({
+			legal_name: 'A',
+			display_name: 'B',
+			expected_version: 7
+		});
+	});
+
+	it('leaves it out without one: Go then writes last-write-wins', async () => {
+		goFetch.mockResolvedValue(new Response(null, { status: 204 }));
+		await patchTenant(cookies, ID, 'profile', { legal_name: 'A', display_name: 'B' });
+		const [, , init] = goFetch.mock.calls[0] as [unknown, string, Record<string, unknown>];
+		expect(JSON.parse(init.body as string)).not.toHaveProperty('expected_version');
+	});
+
+	it('reads the version Go says is current from a 409 tenant_version_conflict', async () => {
+		const conflict = new Response(
+			JSON.stringify({ error: 'tenant_version_conflict', current_version: 9 }),
+			{ status: 409 }
+		);
+		expect(await tenantConflictVersion(conflict)).toBe(9);
+		expect(await tenantConflictVersion(new Response('{}', { status: 409 }))).toBeNull();
+		expect(
+			await tenantConflictVersion(
+				new Response(JSON.stringify({ error: 'other', current_version: 9 }), { status: 409 })
+			)
+		).toBeNull();
+	});
+});
 
 describe('patchTenant', () => {
 	it.each(Object.keys(FULL_BODIES) as TenantSection[])(

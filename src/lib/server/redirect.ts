@@ -18,7 +18,7 @@ const UNSAFE_CHARS = /[\\\u0000-\u001f\u007f]/;
 export function safeRedirectPath(
 	raw: string | null | undefined,
 	origin: string,
-	fallback = '/dashboard'
+	fallback = '/home'
 ): string {
 	if (!raw) return fallback;
 	if (UNSAFE_CHARS.test(raw)) return fallback;

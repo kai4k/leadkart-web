@@ -4,8 +4,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock, listMockCalls } from './helpers/mock';
 import { mintScopeCookie } from './helpers/scope-cookie';
-import { giveScopeReason } from './helpers/enter-scope';
+import { giveScopeReason, openCompany, pickCompany } from './helpers/enter-scope';
+import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
+import { appOrigin } from './helpers/worker-ports';
 
 /**
  * Operator-side tenant management e2e.
@@ -56,7 +58,7 @@ async function setupOperator(page: Page, opts?: { canManage?: boolean }) {
 			method: 'GET',
 			path: '/api/v1/platform/tenants',
 			status: 200,
-			body: { tenants: [ACME, BETA] }
+			body: { tenants: [ACME, BETA], has_more: false }
 		},
 		{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
 		// Slug lookup is now `GET /v1/tenants?slug=…` returning ListTenantsResponse.
@@ -75,8 +77,9 @@ test.describe('Operator tenants list', () => {
 		await setupOperator(page);
 		await page.goto('/operator/tenants');
 
+		// the page's h1 (the list pane is headed "Companies" too, one level down)
 		await expect(
-			page.locator('#main-content').getByRole('heading', { name: 'Tenants', exact: true })
+			page.getByRole('heading', { level: 1, name: 'Companies', exact: true })
 		).toBeVisible();
 		await expect(page.getByText('Acme Pharma').first()).toBeVisible();
 		await expect(page.getByText('Beta Meds').first()).toBeVisible();
@@ -85,20 +88,28 @@ test.describe('Operator tenants list', () => {
 
 	test('the search text stays out of the URL and Back brings it back', async ({ page }) => {
 		await setupOperator(page);
+		// Go filters (`q`, C3-3): a call with the text answers the matching companies only
+		await registerMock({
+			method: 'GET',
+			path: '/api/v1/platform/tenants',
+			query: { q: 'acme' },
+			status: 200,
+			body: { tenants: [ACME], has_more: false }
+		});
 		await page.goto('/operator/tenants');
-		const box = page.getByRole('searchbox', { name: 'Filter tenants' });
+		const box = page.getByRole('searchbox', { name: 'Filter companies' });
 		await expect(page.getByText('Beta Meds').first()).toBeVisible();
 		await box.fill('acme');
 		await expect(page.getByText('Beta Meds')).toHaveCount(0);
 		expect(page.url()).not.toContain('q=');
 		expect(page.url()).not.toContain('acme');
 
-		await page.getByText('Acme Pharma').first().click();
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.goBack();
 		await page.waitForURL(/\/operator\/tenants/);
-		await expect(page.getByRole('searchbox', { name: 'Filter tenants' })).toHaveValue('acme');
+		await expect(page.getByRole('searchbox', { name: 'Filter companies' })).toHaveValue('acme');
 	});
 
 	test('list page has no critical/serious a11y violations', async ({ page }) => {
@@ -199,6 +210,9 @@ test.describe('Register tenant — form validation', () => {
 	});
 });
 
+/** A role id the mock answers 404 after a delay: the pane's loading state is on screen meanwhile. */
+const PENDING_ROLE_ID = '00000000-0000-4000-8000-0000000000f1';
+
 test.describe('Loading + feedback canon', () => {
 	// The skeleton test holds a request open with page.route. In WebKit a page.route misses the requests of a page a
 	// service worker controls, so the worker is blocked in this describe (the other describes keep it).
@@ -220,16 +234,16 @@ test.describe('Loading + feedback canon', () => {
 			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
 			{
 				method: 'GET',
-				path: '/api/v1/roles/role-x',
+				path: `/api/v1/roles/${PENDING_ROLE_ID}`,
 				status: 404,
 				body: { error: 'role_not_found' }
 			}
 		]);
-		await page.route('**/api/v1/roles/role-x', async (route) => {
+		await page.route(`**/api/v1/roles/${PENDING_ROLE_ID}`, async (route) => {
 			await new Promise((r) => setTimeout(r, 2000));
 			await route.continue();
 		});
-		await page.goto('/settings/roles/role-x');
+		await page.goto(`/settings/roles/${PENDING_ROLE_ID}`);
 		await expect(
 			page
 				.getByRole('status')
@@ -247,7 +261,7 @@ test.describe('Operator scope flow', () => {
 	test('entering scope: cookie set, redirected to profile, no slug in URL', async ({ page }) => {
 		await setupOperator(page);
 		await page.goto('/operator/tenants');
-		await page.getByText('Acme Pharma').first().click();
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 
 		await page.waitForURL(/\/operator\/scope\/profile$/);
@@ -271,7 +285,7 @@ test.describe('Operator scope flow', () => {
 	test('exit context clears the cookie and returns to the tenants list', async ({ page }) => {
 		await setupOperator(page);
 		await page.goto('/operator/tenants');
-		await page.getByText('Acme Pharma').first().click();
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 
@@ -298,12 +312,15 @@ test.describe('Operator scope flow', () => {
 			}
 		]);
 		await page.goto('/operator/tenants');
-		await page.getByText('Acme Pharma').first().click();
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.getByRole('link', { name: 'Members' }).click();
 		await page.waitForURL(/\/operator\/scope\/members$/);
-		await expect(page.getByRole('heading', { level: 2, name: 'Team', exact: true })).toBeVisible();
+		// the scope page's heading (the Team list pane is headed "Team" too)
+		await expect(
+			page.getByRole('heading', { level: 2, name: 'Team', exact: true }).first()
+		).toBeVisible();
 		// The heading renders before the list's own client query reaches Go: wait for that call, do not race it.
 		await expect
 			.poll(async () =>
@@ -320,13 +337,37 @@ test.describe('Operator scope flow', () => {
 		expect(calls.some((c) => c['x-tenant-id'] === ACME.id)).toBe(true);
 	});
 
+	test('in a company at 1280 x 720, "Add member" takes its click (nothing of the page lies over it, HP-15)', async ({
+		page
+	}) => {
+		// the live suite's viewport (Desktop Chrome): the scope's header and section nav above the Team app
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await setupOperator(page);
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+		]);
+		await page.goto('/operator/tenants');
+		await openCompany(page, 'Acme Pharma');
+		await giveScopeReason(page);
+		await page.waitForURL(/\/operator\/scope\/profile$/);
+		await page.goto('/operator/scope/members');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		// the sheet's host gets the room left under the scope's header: the frame is not collapsed to its border
+		const frame = await page.locator('[data-slot="app-frame"]').boundingBox();
+		expect(frame!.height).toBeGreaterThan(100);
+		// a real click: Playwright refuses it when another element would receive it
+		await page.getByRole('button', { name: 'Add member' }).click({ timeout: 5_000 });
+		await expect(page.getByRole('dialog')).toBeVisible();
+	});
+
 	test('a browser-supplied X-Tenant-Id is ignored: Go sees the cookie tenant', async ({ page }) => {
 		await setupOperator(page);
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } }
 		]);
 		await page.goto('/operator/tenants');
-		await page.getByText('Acme Pharma').first().click();
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 
@@ -366,9 +407,7 @@ test.describe('Operator scope flow', () => {
 		const listed = page.waitForResponse((r) => r.url().includes('/api/v1/platform/tenants'));
 		await page.goto('/operator/tenants');
 		await listed;
-		await context.addCookies([
-			{ name: 'lk_op_tenant', value: 'e30.tampered', url: 'http://localhost:4173' }
-		]);
+		await context.addCookies([{ name: 'lk_op_tenant', value: 'e30.tampered', url: appOrigin() }]);
 		for (let i = 0; i < 2; i++) {
 			const out = await page.evaluate(async () => {
 				const r = await window.specFetch('/api/v1/users');
@@ -397,7 +436,7 @@ test.describe('Operator scope flow', () => {
 
 		// Positive control: the helper really mints a cookie the app accepts.
 		await context.addCookies([
-			{ name: 'lk_op_tenant', value: mintScopeCookie(scope, 600), url: 'http://localhost:4173' }
+			{ name: 'lk_op_tenant', value: mintScopeCookie(scope, 600), url: appOrigin() }
 		]);
 		// The page must show the context the cookie names (its fingerprint is in the page data).
 		// Let the reloaded page's own first list query finish too: it fires just after hydration and
@@ -412,7 +451,7 @@ test.describe('Operator scope flow', () => {
 		expect((await listMockCalls()).at(-1)?.['x-tenant-id']).toBe(ACME.id);
 
 		await context.addCookies([
-			{ name: 'lk_op_tenant', value: mintScopeCookie(scope, -60), url: 'http://localhost:4173' }
+			{ name: 'lk_op_tenant', value: mintScopeCookie(scope, -60), url: appOrigin() }
 		]);
 		const before = (await listMockCalls()).length;
 		expect(await probe()).toBe(409);
@@ -435,12 +474,15 @@ test.describe('Operator scope flow', () => {
 			}
 		]);
 		await page.goto('/operator/tenants');
-		await page.getByText('Acme Pharma').first().click();
+		await openCompany(page, 'Acme Pharma');
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.getByRole('link', { name: 'Members' }).click();
 		await page.waitForURL(/\/operator\/scope\/members$/);
-		await expect(page.getByRole('heading', { level: 2, name: 'Team', exact: true })).toBeVisible();
+		// the scope page's heading (the Team list pane is headed "Team" too)
+		await expect(
+			page.getByRole('heading', { level: 2, name: 'Team', exact: true }).first()
+		).toBeVisible();
 
 		// Wait for the list's own data first: clearCookies({ name }) clears ALL cookies and re-adds the rest, so a list
 		// call still in flight would leave without cookies, get a 401 and bounce the app to /signin.
@@ -490,7 +532,7 @@ test.describe('Operator scope flow', () => {
 			{
 				name: 'lk_op_tenant',
 				value: JSON.stringify({ id: forgedId, slug: 'evil', display_name: 'Evil' }),
-				url: 'http://localhost:4173'
+				url: appOrigin()
 			}
 		]);
 		// Guard against a vacuous pass: the forged cookie must really be in the jar.
@@ -512,10 +554,10 @@ test.describe('Operator scope flow', () => {
 		// aborts the navigation below (net::ERR_ABORTED under load). Leave the page first.
 		await page.goto('about:blank');
 		await context.addCookies([
-			{ name: 'lk_op_tenant', value: 'tampered.signature', url: 'http://localhost:4173' }
+			{ name: 'lk_op_tenant', value: 'tampered.signature', url: appOrigin() }
 		]);
-		await page.goto('/dashboard');
-		await expect(page).toHaveURL(/\/dashboard$/);
+		await page.goto('/home');
+		await expect(page).toHaveURL(/\/home$/);
 		// Cleared server-side, so a failed client-side scope exit cannot loop on 409s.
 		await expectCookiesGone(context, ['lk_op_tenant']);
 	});
@@ -581,7 +623,7 @@ test.describe('Lifecycle: platform-tenant guard', () => {
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [PLATFORM] }
+				body: { tenants: [PLATFORM], has_more: false }
 			},
 			{ method: 'GET', path: `/api/v1/tenants/${PLATFORM.id}`, status: 200, body: PLATFORM },
 			// Slug lookup → `GET /v1/tenants?slug=…` returning ListTenantsResponse.
@@ -590,11 +632,18 @@ test.describe('Lifecycle: platform-tenant guard', () => {
 				path: '/api/v1/tenants',
 				status: 200,
 				body: { tenants: [PLATFORM] }
+			},
+			// the company's settings page reads its business rules beside the lifecycle (W6b operator read)
+			{
+				method: 'GET',
+				path: '/api/v1/company/commerce-settings',
+				status: 200,
+				body: settingsFixture()
 			}
 		]);
 		await page.goto('/operator/tenants');
-		// The row is not clickable: the tenant's name is the control that opens it
-		await page.getByRole('button', { name: PLATFORM.display_name }).click();
+		// a row opens the company beside the list; "Open company" is the one entry
+		await openCompany(page, PLATFORM.display_name);
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await page.getByRole('link', { name: 'Settings' }).click();
@@ -627,20 +676,23 @@ test.describe('Lifecycle: platform-tenant guard', () => {
 				method: 'GET',
 				path: '/api/v1/platform/tenants',
 				status: 200,
-				body: { tenants: [PLATFORM, ACME] }
+				body: { tenants: [PLATFORM, ACME], has_more: false }
 			},
 			{ method: 'GET', path: `/api/v1/tenants/${PLATFORM.id}`, status: 200, body: PLATFORM },
 			{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [PLATFORM] } }
 		]);
 		await page.goto('/operator/tenants');
+		// the actions are the open company's (its detail beside the list), not the rows'
+		await pickCompany(page, ACME.display_name);
 		await expect(
-			page.getByRole('button', { name: `Impersonate ${ACME.display_name}` })
+			page.getByTestId('company-detail').getByRole('button', { name: 'Impersonate' })
 		).toBeVisible();
+		await pickCompany(page, PLATFORM.display_name);
 		await expect(
-			page.getByRole('button', { name: `Impersonate ${PLATFORM.display_name}` })
+			page.getByTestId('company-detail').getByRole('button', { name: 'Impersonate' })
 		).toHaveCount(0);
 
-		await page.getByRole('button', { name: PLATFORM.display_name, exact: true }).click();
+		await page.getByRole('button', { name: 'Open company' }).click();
 		await giveScopeReason(page);
 		await page.waitForURL(/\/operator\/scope\/profile$/);
 		await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();

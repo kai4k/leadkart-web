@@ -5,20 +5,31 @@
 	},
 	"auth": {
 		"brand": {
-			"headline": "Pharma lead management, simplified.",
-			"tagline": "End-to-end CRM, orders, inventory and dispatch, built for India's PCD pharma market.",
-			"mobileTag": "Pharma SaaS",
+			"headline": "LeadKart runs a PCD pharma company from one place: leads, orders, stock, dispatch and payments.",
 			"features": {
-				"security": "Enterprise-grade security",
-				"tracking": "Real-time lead tracking",
-				"dispatch": "Order-to-dispatch pipeline"
+				"dataInIndia": "Your data stays in India",
+				"phoneAndDesk": "Works on phone and desk",
+				"changesLogged": "Every change is logged"
+			},
+			"scene": {
+				"plant": "Plant",
+				"godown": "Godown & packing",
+				"dispatch": "Dispatch",
+				"distributor": "Distributor",
+				"chemist": "Chemist",
+				"rep": "Field rep"
 			}
 		},
 		"signin": {
 			"canRetryNow": "You can try again now.",
 			"lockedLater": "Too many attempts. Try again later.",
 			"title": "Sign in",
-			"subtitle": "Welcome back. Enter your credentials to continue.",
+			"subtitle": "Use your work email and password.",
+			"note": "Trouble signing in? Ask your company's admin.",
+			"expired": {
+				"title": "You were signed out",
+				"subtitle": "You were away for a while, so LeadKart locked itself. Sign in to carry on."
+			},
 			"email": "Email",
 			"password": "Password",
 			"submit": "Sign in",
@@ -30,15 +41,36 @@
 		},
 		"forgotPassword": {
 			"title": "Forgot your password?",
-			"subtitle": "Enter your email and we'll send you a reset link.",
+			"subtitle": "Enter your work email and we'll send a link to set a new one.",
 			"email": "Email",
-			"submit": "Send reset link",
-			"successCopy": "If that email is registered, we've sent a password-reset link. Check your inbox (and your spam folder).",
+			"submit": "Send the link",
 			"knowIt": "Remembered it?",
 			"backToSignin": "Back to sign in"
 		},
+		"checkEmail": {
+			"title": "Check your email",
+			"body": "If {email} has a LeadKart account, a link is on its way. It works for 1 hour.",
+			"wait": "Nothing yet? You can send it again in {seconds, plural, one {# second} other {# seconds}}.",
+			"nothing": "Nothing yet?",
+			"again": "Send it again"
+		},
+		"suspended": {
+			"back": "Back to sign in",
+			"account": {
+				"title": "Your account is suspended",
+				"body": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted. Contact LeadKart support to have it turned back on (your company's admin can ask on your behalf)."
+			},
+			"company": {
+				"title": "Your company is suspended",
+				"body": "Nobody at this company can sign in for now. Nothing has been deleted. The owner can restore access by contacting LeadKart."
+			},
+			"inactive": {
+				"title": "Your company is not active",
+				"body": "Nobody at this company can sign in yet. Nothing has been deleted. Ask your administrator or contact LeadKart."
+			}
+		},
 		"resetPassword": {
-			"title": "Choose a new password",
+			"title": "Set a new password",
 			"subtitle": "Set the password you'll use to sign in.",
 			"newPassword": "New password",
 			"newPasswordHint": "The new password does not meet the password rules.",
@@ -81,10 +113,12 @@
 		},
 		"errors": {
 			"invalidCredentials": "Email or password is incorrect.",
+			"invalidCredentialsLeft": "Email or password is incorrect. {attempts, plural, one {# attempt left} other {# attempts left}} before this sign-in is locked for a while.",
 			"accountLocked": "Account locked after too many failed attempts. Try again in {seconds, plural, one {# second} other {# seconds}}.",
 			"mustChangePassword": "Set a new password to continue.",
 			"tenantSuspended": "Your company's account is suspended. Contact your administrator or LeadKart support.",
 			"tenantNotActive": "Your company's account is not active. Contact your administrator or LeadKart support.",
+			"accountSuspended": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted. Contact LeadKart support to have it turned back on.",
 			"unexpected": "Something went wrong. Please try again.",
 			"rateLimited": "Too many attempts. Wait a moment and try again.",
 			"rateLimitedWait": "Too many requests. Try again in {seconds, plural, one {# second} other {# seconds}}.",
@@ -133,6 +167,27 @@
 	"common": {
 		"loading": "Loading…",
 		"typeAName": "Type a name…",
+		"typeAtLeastTwo": "Type at least two characters",
+		"changedElsewhere": {
+			"title": "This {noun} was changed elsewhere",
+			"body": "Someone saved a change while you were editing. Saving now replaces it with yours.",
+			"reload": "Show the saved version"
+		},
+		"transfer": {
+			"newOwner": "New owner",
+			"ownerHint": "Only members you can assign to are listed.",
+			"reason": "Reason (required, audited)",
+			"searchFailed": "The search could not be completed. Try again.",
+			"done": "Done",
+			"waiting": "Waiting on a new owner",
+			"reassignSelected": "Reassign selected {nouns} ({count})",
+			"reassignAll": "Reassign all {nouns}",
+			"submit": "Reassign",
+			"handover": {
+				"title": "Reassign {nouns}",
+				"description": "Give {scope, select, all {every {noun}} other {{count, plural, one {# selected {noun}} other {# selected {nouns}}}}} of {name} to a new owner. Each {noun} keeps its history, and the move is recorded."
+			}
+		},
 		"cancel": "Cancel",
 		"save": "Save",
 		"close": "Close",
@@ -328,7 +383,7 @@
 			"account": "Account"
 		},
 		"items": {
-			"dashboard": "Dashboard",
+			"home": "Home",
 			"tenants": "Tenants",
 			"persons": "People",
 			"platformAudit": "Platform access",
@@ -338,11 +393,13 @@
 			"scopeActivity": "Activity",
 			"scopeSettings": "Settings",
 			"tenantSettings": "Tenant Settings",
+			"tenantRules": "Business rules",
 			"team": "Team",
 			"roles": "Roles",
 			"leads": "Leads",
 			"orders": "Orders",
 			"inventory": "Inventory",
+			"dispatch": "Dispatch",
 			"permissionRequests": "Permission requests",
 			"account": "Account",
 			"scope": "Tenant context",
@@ -356,13 +413,16 @@
 			"notFound": "This page could not be found.",
 			"forbidden": "You do not have access to this page.",
 			"generic": "Something went wrong while loading this page.",
+			"rateLimited": "Too many requests. Wait a few seconds, then reload this page.",
+			"rateLimitedWait": "Too many requests. Try again in {seconds, plural, one {# second} other {# seconds}}.",
+			"rateLimitedStatus": "Slow down",
 			"signIn": "Sign in again",
 			"title": {
 				"notFound": "Page not found",
 				"forbidden": "Access denied",
+				"rateLimited": "Too many requests",
 				"generic": "Something went wrong"
 			},
-			"backToDashboard": "Back to dashboard",
 			"backToTenants": "Back to tenants",
 			"backToSignIn": "Back to sign in",
 			"backToHome": "Back to home"
@@ -374,11 +434,13 @@
 			"role_hierarchy_cycle": "That reporting line would make a role report to itself, directly or through others.",
 			"role_hierarchy_self_reference": "A role can't report to itself.",
 			"role_hierarchy_edge_already_exists": "That reporting line already exists.",
+			"customer_query_too_broad": "That matches too many customers. Type more of the name.",
 			"invalid_email": "That email address is not valid. Check it and try again.",
 			"invalid_slug": "That address is not valid. Use 3 to 63 lowercase letters, digits and single dashes, starting and ending with a letter or digit.",
 			"email_already_taken": "That email address is already in use.",
 			"email_has_active_membership": "This email is active in another company. It must be deactivated there before it can be added here.",
 			"person_active_elsewhere": "This person is active in another company. They must be deactivated there before they can be reactivated here.",
+			"tenant_version_conflict": "Someone else saved these company settings after you opened them. Their changes are now on the form and yours are kept; the fields that moved say so. Check them, then save again.",
 			"concurrency_conflict": "Someone else changed this at the same time. Reload the page and try again.",
 			"platform_tenant_undeletable": "The platform's own company can't be suspended.",
 			"permission_request_pending_exists": "You already have a pending request for this permission.",
@@ -405,7 +467,10 @@
 			"impersonation_invalid": "This session can't be started. LeadKart's own company can't be impersonated, and the reason must be at least 10 characters.",
 			"already_exists": "This already exists.",
 			"insufficient_stock": "There is not enough stock for this change.",
-			"batch_expired": "This batch has expired, so stock can't be added to it.",
+			"batch_expired": "A batch has expired: its stock can't be received, shipped or packed.",
+			"product_inactive": "This medicine is inactive. Make it active again to add a batch.",
+			"insufficient_quarantined": "That is more than the stock held back on this batch.",
+			"invalid_movement_type": "That kind of stock change isn't available.",
 			"product_has_live_stock": "This product still has stock, so it can't be removed.",
 			"order_not_invoiced": "This order has no invoice yet, so it can't be dispatched.",
 			"order_not_dispatchable": "This order can't be dispatched in its current state. It may be cancelled or already dispatched.",
@@ -423,15 +488,20 @@
 			"manager_reason_too_long": "The reason is too long. Keep it to 500 characters.",
 			"manager_reason_invalid_characters": "The reason has characters that can't be saved. Use plain text.",
 			"lead_not_found": "This lead isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
+			"duplicate_phone": "Another lead of your company already has this phone number.",
 			"reminder_not_found": "This reminder isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"reason_required": "Give a reason: it is kept on the record.",
 			"same_assignee": "Pick a different person: the work is already with them.",
 			"invalid_page_size": "That page size isn't allowed. Reload the page.",
+			"invalid_cursor": "This page of the list is out of date. Reload the list.",
+			"invalid_filter": "One of the filters isn't valid. Clear the filters and try again.",
+			"credit_note_limit_reached": "This invoice already has the most credit notes it can carry (50).",
 			"quotation_not_found": "This quotation isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"order_not_found": "This order isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"consignment_note_not_found": "This consignment note isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"work_item_not_found": "This task isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"role_in_use": "People still hold this role. Remove it from them first.",
+			"duplicate_phone": "Another lead already has this mobile number.",
 			"role_name_taken": "A role with this name already exists.",
 			"schedule_class_name_taken": "A drug schedule class with this name already exists.",
 			"product_sku_taken_by_inactive": "A deleted product used this SKU. Pick another.",
@@ -469,11 +539,12 @@
 			"slugLength": "Use between 3 and 63 characters.",
 			"durationOutOfRange": "Enter a whole number of days from 1 to 90.",
 			"nameMismatch": "The name doesn't match.",
-			"hsnInvalid": "Enter a 4 to 8 digit HSN code.",
+			"hsnInvalid": "Enter a 4, 6 or 8 digit HSN code.",
 			"wholeNumber": "Enter a whole number.",
 			"atLeastOne": "Enter 1 or more.",
 			"notZero": "Enter a number other than zero.",
 			"notNegative": "Enter 0 or more.",
+			"expiryMonthInvalid": "Enter the printed month as MM/YYYY, for example 09/2027.",
 			"amountPositive": "Enter an amount greater than 0.",
 			"expiryAfterManufacture": "The expiry date must be after the manufacture date.",
 			"mobileInvalid": "Enter +91 followed by a 10-digit mobile number starting 6 to 9.",
@@ -602,54 +673,192 @@
 			"neutral": "Status"
 		}
 	},
-	"dashboard": {
-		"timeframe": {
-			"now": "Right now",
-			"today": "Today",
-			"thisWeek": "This week",
-			"thisMonth": "This month",
-			"allTime": "All time"
+	"home": {
+		"noun": "your Home",
+		"greeting": {
+			"hello": "Hello, {name}",
+			"byTime": "{period, select, morning {Good morning, {name}} afternoon {Good afternoon, {name}} evening {Good evening, {name}} other {Hello, {name}}}",
+			"there": "there"
 		},
-		"title": {
-			"operator": "Operator Dashboard",
-			"tenantAdmin": "Tenant Dashboard",
-			"tenantUser": "My Dashboard"
+		"view": { "label": "Home shows", "world": "The world", "widgets": "Widgets only" },
+		"empty": {
+			"title": "Nothing to show yet",
+			"description": "Home fills in as your role gets work: leads, orders, stock or payments."
 		},
-		"badge": {
-			"superAdmin": "SuperAdmin",
-			"platformStaff": "Platform Staff",
-			"admin": "Admin"
+		"units": {
+			"hours": "{n, plural, one {# hr} other {# hrs}}",
+			"minutes": "{n, plural, one {# min} other {# min}}"
 		},
-		"tile": {
-			"tenantsTotal": { "label": "Tenants total", "hint": "All-time signups" },
-			"tenantsActive": { "label": "Tenants active", "hint": "status = active" },
-			"tenantsSuspended": { "label": "Tenants suspended", "hint": "Requires operator action" },
-			"personsTotal": { "label": "Persons total", "hint": "Across all tenants" },
-			"membershipsActive": { "label": "Active memberships", "hint": "Non-deactivated" },
-			"verificationQueue": {
-				"label": "Lead verification queue",
-				"hint": "Unverified contacts pending review"
+		"flag": {
+			"label": "{flag, select, overdue {Overdue} expiring {Expiring} expired {Expired} late {Late} over_24h {24 h+} held {Held} low {Low} other {}}",
+			"expiringDays": "{days, plural, one {# day} other {# days}}",
+			"daysLate": "{days, plural, one {# day late} other {# days late}}",
+			"lateDays": "{days, plural, one {# day late} other {# days late}}"
+		},
+		"viewAll": "View all",
+		"viewAllCount": "View all {count}{capped, select, true {+} other {}}",
+		"viewAllName": "{label}, {card}",
+		"since": {
+			"today": "today, {time}",
+			"yesterday": "yesterday, {time}",
+			"earlier": "{date}, {time}"
+		},
+		"today": {
+			"title": "Today",
+			"meta": "{count, plural, one {# to do} other {# to do}}",
+			"empty": "Nothing is waiting for you today.",
+			"line": {
+				"title": "{kind, select, follow_ups_to_call {{n, plural, one {# follow-up} other {# follow-ups}} to call} orders_to_pack {{n, plural, one {# order} other {# orders}} to pack} parcels_need_note {{n, plural, one {# parcel needs} other {# parcels need}} a note} overdue_to_collect {{amount} overdue to collect} batch_expiring {{batch} expires in {month}} permission_requests {{n, plural, one {# permission request} other {# permission requests}}} late_deliveries {{n, plural, one {# delivery is} other {# deliveries are}} late} orders_wait_for_invoice {{n, plural, one {# order waits} other {# orders wait}} for an invoice} batches_held {{n, plural, one {# batch is} other {# batches are}} held back} invoices_to_raise {{n, plural, one {# invoice} other {# invoices}} to raise} reminders_to_send {{n, plural, one {# reminder} other {# reminders}} to send} other {}}",
+				"sub": "{kind, select, follow_ups_to_call {First: {name}, {place} at {time}} orders_to_pack {Oldest: {ref}, waiting {waited}} parcels_need_note {{carrier} pickup at {time}} overdue_to_collect {{name}, {days, plural, one {# day} other {# days}} late} batch_expiring {{product} · {boxes, number} boxes left} permission_requests {Latest from {name}} late_deliveries {Latest: {place}, {days, plural, one {# day} other {# days}} late} orders_wait_for_invoice {Over 24 hours · with Accounts} batches_held {{batch} · waiting for QC} invoices_to_raise {Oldest: {name}, {ref}} reminders_to_send {Oldest: {name}, {days, plural, one {# day} other {# days}}} other {}}"
+			}
+		},
+		"approvals": {
+			"title": "Approvals waiting",
+			"meta": "{capped, select, true {{count}+} other {{count}}} for you",
+			"empty": "Nothing is waiting for your approval.",
+			"oldest": "Oldest: {when}",
+			"line": {
+				"title": "{name}: permission request",
+				"sub": "Waiting for you"
+			}
+		},
+		"stock": {
+			"title": "Stock alerts",
+			"meta": "now",
+			"empty": "No stock alerts.",
+			"line": {
+				"title": "{kind, select, batch_expiring {{batch} · {product}} batch_expired {{batch} · {product}} low_stock {{product}} batch_held {{batch}} other {}}",
+				"sub": "{kind, select, batch_expiring {{boxes, number} boxes · send these first} batch_expired {{boxes, number} left · write-off waits for the owner} low_stock {{boxes, number} left · reorder at {reorder, number}} batch_held {Do not pick from these} other {}}"
+			}
+		},
+		"followUps": {
+			"title": "My follow-ups",
+			"meta": "{count} this week",
+			"empty": "No follow-ups this week.",
+			"sub": "{when} · {stage}",
+			"hot": "Hot"
+		},
+		"myReminders": {
+			"title": "My reminders",
+			"empty": "No reminders are waiting on you.",
+			"noun": "reminders",
+			"held": "Held for a leaver",
+			"overdue": "Overdue"
+		},
+		"myOrders": {
+			"title": "My orders",
+			"meta": "this week",
+			"empty": "No orders this week.",
+			"sub": "{ref} · {amount}"
+		},
+		"invoices": {
+			"title": "Invoices to raise",
+			"meta": "{count} · oldest first",
+			"empty": "No invoices to raise.",
+			"sub": "{ref} · {place} · {n, plural, one {# item} other {# items}}"
+		},
+		"reminders": {
+			"title": "Payment reminders",
+			"meta": "{count} overdue",
+			"empty": "No overdue payments.",
+			"sub": "{ref} · was due {due}"
+		},
+		"onTheRoad": {
+			"title": "On the road",
+			"meta": "now",
+			"empty": "No van is on the road.",
+			"sub": "{hasRef, select, yes {{ref} · {name}} other {{name}}}"
+		},
+		"activity": {
+			"title": "Recent activity",
+			"meta": "today",
+			"empty": "Nothing has happened yet today.",
+			"line": {
+				"title": "{name} paid {amount}",
+				"sub": "Payment on {ref}"
+			}
+		},
+		"paymentsAge": {
+			"title": "Payments due by age",
+			"meta": "as of today",
+			"toCollect": "to collect",
+			"overdue": "{amount} overdue",
+			"over30": "{count, plural, one {# customer is} other {# customers are}} over 30 days",
+			"empty": "Nothing to collect.",
+			"bucket": "{bucket, select, b0 {0–15 days} b16 {16–30 days} b31 {31–60 days} b60 {60+ days} other {}}"
+		},
+		"topProducts": {
+			"title": "Top products",
+			"meta": "{month}, by sales (before tax)",
+			"empty": "No sales yet this month."
+		},
+		"team": {
+			"title": "Team performance",
+			"meta": "{month}, sold so far (before tax)",
+			"empty": "No one has sold anything this month."
+		},
+		"packing": {
+			"title": "Packing progress",
+			"meta": "today",
+			"ratio": "{packed} of {total}",
+			"note": "{packed, plural, one {# order} other {# orders}} packed today · {left} to go",
+			"empty": "Nothing to pack."
+		},
+		"collections": {
+			"title": "Collections",
+			"meta": "last 7 days",
+			"today": "today",
+			"week": "{amount} this week"
+		},
+		"orders": {
+			"title": "Orders this month",
+			"meta": "{total} · where they are now",
+			"stages": "Orders by stage",
+			"open": "{open} still open",
+			"waiting": "{count} waiting over 24 hours for an invoice",
+			"stage": "{stage, select, quote {Quote} pack {To pack} invoice {To invoice} send {To send} sent {Sent} other {}}"
+		},
+		"nextVisit": {
+			"title": "Next visit",
+			"directions": "Directions",
+			"openLead": "Open lead"
+		},
+		"campus": {
+			"art": "The campus: leads come in at the gate, orders are taken in the hall, stock waits in the godown and dispatch loads the vans on the road out. Parcels queue in front of each station.",
+			"title": "{kind, select, office {Control room} other {Campus}}",
+			"meta": "{kind, select, office {your part of the campus · live} other {the whole company · live}}",
+			"name": "{key, select, leads {Leads} orders {Orders} stock {Stock} dispatch {Dispatch} team {Team} payments {Payments} other {}}",
+			"unit": "{key, select, leads {{count, plural, one {# call today} other {# calls today}}} orders {{count} to invoice} stock {{count} to pack} dispatch {{count} to send} team {{count, plural, one {# request for you} other {# requests for you}}} payments {{count, plural, one {# customer owes} other {# customers owe}}} other {{count}}}",
+			"attention": "{key, select, orders {{count} over 24 h} stock {{count} held back} dispatch {{count} late} payments {{count} overdue} other {{count}}}",
+			"legend": {
+				"waiting": "waiting",
+				"over": "over 24 h",
+				"late": "late or overdue",
+				"live": "Live · {time}"
 			},
-			"marketplaceInventory": {
-				"label": "Marketplace inventory",
-				"hint": "Verified leads available for purchase"
-			},
-			"impersonationSessions": {
-				"label": "Active impersonation sessions",
-				"hint": "Operators currently impersonating"
-			},
-			"leadCredits": { "label": "Lead credits", "hint": "Available for marketplace purchases" },
-			"teamActive": { "label": "Team active", "hint": "Memberships with status=active" },
-			"leadsThisWeek": { "label": "Leads this week", "hint": "Worked across the team" },
-			"conversionThisMonth": { "label": "Conversion this month", "hint": "New → Converted" },
-			"openOrders": { "label": "Open orders", "hint": "Quotation + Confirmed" },
-			"pendingDispatches": { "label": "Pending dispatches", "hint": "Packed but not consigned" },
-			"inventoryAlerts": { "label": "Inventory alerts", "hint": "Low stock + expiring batches" },
-			"overdueTasks": { "label": "Overdue tasks", "hint": "Across the team" },
-			"myActiveLeads": { "label": "My active leads", "hint": "Assigned to me, not Lost/Dead" },
-			"callbacksToday": { "label": "Callbacks today", "hint": "Scheduled within today’s window" },
-			"overdueReminders": { "label": "Overdue reminders", "hint": "Past their scheduled window" },
-			"myOpenTasks": { "label": "My open tasks", "hint": "WorkItems assigned to me" }
+			"peek": {
+				"close": "Close",
+				"open": "Open {app}",
+				"payments": {
+					"sub": "{amount} to collect",
+					"overdue": "{amount} overdue · {count, plural, one {# customer} other {# customers}}",
+					"row": "{days, plural, one {# day} other {# days}} late · {amount}",
+					"came": "{amount} came in today"
+				},
+				"dispatch": {
+					"late": "{count, plural, one {# late on the road} other {# late on the road}}",
+					"row": "{ref} · {place} · {n, plural, one {# carton} other {# cartons}}"
+				}
+			}
+		},
+		"platform": {
+			"noun": "the company counts",
+			"timeframe": "Right now",
+			"companies": { "label": "Companies", "hint": "All signed up" },
+			"active": { "label": "Active", "hint": "Open for business" },
+			"suspended": { "label": "Suspended", "hint": "Needs an operator" },
+			"people": { "label": "People", "hint": "Across all companies" },
+			"members": { "label": "Active members", "hint": "Not deactivated" }
 		}
 	},
 	"statCard": {
@@ -665,8 +874,6 @@
 			"emptyDescription": "Nothing recorded yet.",
 			"showDetails": "Show details",
 			"hideDetails": "Hide details",
-			"loadMore": "Load more",
-			"latestOnly": "Showing the latest {count, plural, one {# event} other {# events}}.",
 			"label": "Activity timeline",
 			"failed": "Did not go through"
 		}
@@ -694,6 +901,13 @@
 		},
 		"permissionRequest": {
 			"title": "Permission request"
+		},
+		"dispatch": {
+			"title": "Dispatch",
+			"description": "Consignment notes: pack to dispatch to delivery."
+		},
+		"consignmentNote": {
+			"title": "Consignment note"
 		},
 		"tenants": {
 			"title": "Tenants",
@@ -770,10 +984,23 @@
 					"preferences": "Preferences saved."
 				}
 			},
+			"conflict": {
+				"changedElsewhere": "Someone else changed this while you were editing. Their value is shown.",
+				"bothChanged": "Someone else changed this too. Your value is kept: check it before you save.",
+				"reload": "This form is out of date. Reload the page to see the latest values, then make your change again."
+			},
+			"rules": {
+				"defaults": "Showing the defaults: nothing has been saved yet.",
+				"version": "Version {version}. A change is recorded in the history with who made it.",
+				"reason": "Reason for the change",
+				"reasonHint": "Required for tax, document and compliance rules. It goes on the record.",
+				"discard": "Discard changes"
+			},
 			"tabs": {
 				"profile": "Profile",
 				"statutory": "Statutory IDs",
 				"contact": "Contact",
+				"rules": "Business rules",
 				"security": "Security",
 				"preferences": "Preferences",
 				"activity": "Activity"
@@ -842,15 +1069,21 @@
 			"notFound": "This user is no longer available.",
 			"conflict": "This user is already deactivated."
 		},
+		"markFailed": {
+			"failed": "Could not mark this consignment as failed. Please try again.",
+			"forbidden": "You don't have permission to update this consignment note.",
+			"notFound": "This consignment note isn't in your view any more.",
+			"conflict": "This consignment note has already moved on. Refresh to see where it is."
+		},
 		"cancelReminder": {
 			"failed": "Could not cancel this reminder. Please try again.",
 			"forbidden": "You don't have permission to cancel this reminder.",
 			"notFound": "This reminder isn't in your view any more. It may have been moved or already closed."
 		},
-		"deleteRole": {
-			"failed": "Could not delete this role. Please try again.",
-			"forbidden": "You don't have permission to delete roles.",
-			"notFound": "This role was deleted or moved.",
+		"deactivateRole": {
+			"failed": "Could not deactivate this role. Please try again.",
+			"forbidden": "You don't have permission to deactivate roles.",
+			"notFound": "This role was moved or no longer exists.",
 			"conflict": "People still hold this role. Remove it from them first.",
 			"holders": "{count, plural, one {# person holds} other {# people hold}} this role.",
 			"holdersNamed": "{count, plural, one {# person holds} other {# people hold}} this role: {names}{more, plural, =0 {} other { and # more}}."

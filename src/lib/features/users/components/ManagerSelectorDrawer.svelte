@@ -1,42 +1,47 @@
 <script lang="ts">
+	/**
+	 * The member's manager: a typeahead over the company directory (`GET /users?q=`, `createDirectoryPicker`), never
+	 * the whole company read into a list. Only the members Go would accept are offered (active, strictly more senior:
+	 * `isEligibleManager`); clearing the field removes the manager.
+	 */
 	import { z } from 'zod';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { FormSheet, Select, TextareaField } from '#lib/components/form/index.ts';
+	import { Combobox, FormSheet, TextareaField } from '#lib/components/form/index.ts';
 	import { optionalReasonField } from '#lib/api/request-schema.ts';
 	import { assignManagerMutation, removeManagerMutation } from '#lib/features/users/queries.ts';
 	import type { RoleDto, UserDto } from '#lib/features/users/types.ts';
-	import { eligibleManagers } from '#lib/features/users/view-models.ts';
+	import { isEligibleManager } from '#lib/features/users/view-models.ts';
 	import { displayName } from '#lib/features/auth/index.ts';
 	import { ValidationError } from '#lib/api/errors.ts';
+	import { createDirectoryPicker } from '../directory-picker.svelte';
 
 	type Props = {
-		userList: UserDto[];
 		/** The tenant's roles: a member's seniority is the most senior level among theirs. */
 		roleList: ReadonlyArray<RoleDto>;
 		open: boolean;
 		user: UserDto | null;
+		/** The manager on record, as the names read has them (`undefined` while unknown). */
+		currentManager?: { display_name: string; is_active: boolean };
 		onOpenChange: (open: boolean) => void;
 	};
 
-	let { userList, roleList, open = $bindable(false), user, onOpenChange }: Props = $props();
+	let { roleList, open = $bindable(false), user, currentManager, onOpenChange }: Props = $props();
 
 	const schema = z.object({ manager: z.string(), reason: optionalReasonField });
 
-	// Only the members Go would accept (active, strictly more senior).
-	const candidates = $derived(user ? eligibleManagers(user, userList, roleList) : []);
-	// The manager on record stays in the list when Go would no longer accept them (they left, or are no longer more
-	// senior): the field shows who it is instead of going blank, and leaving it as it is changes nothing.
-	const current = $derived.by(() => {
-		const id = user?.reports_to;
-		if (!id || candidates.some((m) => m.membership_id === id)) return null;
-		const known = userList.find((m) => m.membership_id === id);
-		return {
-			value: id,
-			label: known
-				? `${displayName(known)} (current, can no longer be assigned)`
-				: 'Current manager (no longer an active member)'
-		};
-	});
+	// Only the members Go would accept (active, strictly more senior), from what the directory search answers.
+	const picker = createDirectoryPicker(() => ({
+		keep: user ? isEligibleManager(user, roleList) : () => false
+	}));
+	// The manager on record keeps its name in the field even when Go would no longer accept them (they left): the
+	// field shows who it is instead of going blank, and leaving it as it is changes nothing.
+	const currentLabel = $derived(
+		!currentManager
+			? 'Current manager (no longer an active member)'
+			: currentManager.is_active
+				? currentManager.display_name
+				: `${currentManager.display_name} (left, can no longer be assigned)`
+	);
 
 	const assignMutation = assignManagerMutation();
 	const removeMutation = removeManagerMutation({ inlineErrors: true });
@@ -85,16 +90,19 @@
 	}}
 >
 	{#snippet fields(form)}
-		<Select
+		<Combobox
 			label="Reports to"
 			name="manager"
-			bind:value={form.values.manager}
+			placeholder="No manager"
+			options={picker.options}
+			value={form.values.manager}
+			selectedLabel={form.values.manager === user?.reports_to ? currentLabel : undefined}
+			onValueChange={(v) => (form.values.manager = v)}
+			onInput={picker.setQuery}
+			loading={picker.loading}
+			emptyState={picker.emptyState}
 			error={form.errors.manager}
-			options={[
-				{ value: '', label: '— No manager —' },
-				...(current ? [current] : []),
-				...candidates.map((m) => ({ value: m.membership_id, label: displayName(m) }))
-			]}
+			clearable
 		/>
 		{#if form.values.manager && form.values.manager !== (user?.reports_to ?? '')}
 			<TextareaField

@@ -14,7 +14,8 @@
 export { default as Toolbar } from './Toolbar.svelte';
 export { default as FilterBar, filterAccept } from './FilterBar.svelte';
 export type { FilterBarField, FilterBarFieldType, FilterBarOption } from './FilterBar.svelte';
-export { default as FilterChips } from './FilterChips.svelte';
+export { default as FilterChips, type PageFilterChip } from './FilterChips.svelte';
+export { default as ListToolbar } from './ListToolbar.svelte';
 export { default as SearchInput } from './SearchInput.svelte';
 export { default as StatusChips } from './StatusChips.svelte';
 export { default as BulkActionBar } from './BulkActionBar.svelte';
@@ -45,6 +46,8 @@ export { default as IdentityCell } from './IdentityCell.svelte';
 export { default as IdChip } from './IdChip.svelte';
 export { default as BackLink } from './BackLink.svelte';
 export { default as ListRow } from './ListRow.svelte';
+export { default as ListPane } from './ListPane.svelte';
+export { default as PagedList } from './PagedList.svelte';
 export { default as WidgetGrid } from './WidgetGrid.svelte';
 export { default as LinkedRecords } from './LinkedRecords.svelte';
 export { default as RowActionsMenu } from './RowActionsMenu.svelte';

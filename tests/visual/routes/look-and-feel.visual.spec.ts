@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../../e2e/helpers/servers';
 import { signInForVisual } from '../fixtures/auth';
 import { SNAPSHOT_OPTIONS, setPreferencesCookie, stabilise } from '../fixtures/stability';
 
@@ -13,7 +13,7 @@ for (const mode of ['light', 'dark'] as const) {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await signInForVisual(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
 		await setPreferencesCookie(page, { mode });
-		await page.goto('/dashboard');
+		await page.goto('/home');
 		await page.waitForLoadState('networkidle');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		await page.getByRole('button', { name: 'User menu' }).click();
@@ -27,7 +27,7 @@ for (const mode of ['light', 'dark'] as const) {
 test('@visual look and feel open on a phone (390 x 844)', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await signInForVisual(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
-	await page.goto('/dashboard');
+	await page.goto('/home');
 	await page.waitForLoadState('networkidle');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 	await page.getByRole('button', { name: 'More' }).click();

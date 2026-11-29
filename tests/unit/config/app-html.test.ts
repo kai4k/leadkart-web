@@ -30,8 +30,8 @@ describe('app.html preferences shell', () => {
 });
 
 /**
- * Link previews. The (auth) routes are client-rendered (ssr = false), so a crawler that fetches /signin gets this
- * shell and nothing from a <svelte:head>: the tags live HERE, with the public origin from PUBLIC_SITE_URL
+ * Link previews. A crawler that fetches /signin reads the server-rendered head, but the image tags are the same on
+ * every page, so they live HERE, with the public origin from PUBLIC_SITE_URL
  * (SvelteKit fills %sveltekit.env.PUBLIC_*% from the runtime environment; unset gives an empty string, so the URL
  * degrades to root-relative in development).
  */

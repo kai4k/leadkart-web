@@ -6,11 +6,12 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	idChunks,
 	MAX_BULK_IDS,
+	movedBeforeError,
 	transferAll,
 	transferNamed,
 	type BulkTransferResult
 } from '#lib/api/bulk-transfer.ts';
-import { transferSummary } from '#lib/utils/transfer-summary.ts';
+import { partialTransferSummary, transferSummary } from '#lib/utils/transfer-summary.ts';
 
 type Skip = { id: string; code: string };
 const result = (
@@ -71,6 +72,43 @@ describe('transferAll', () => {
 			.mockResolvedValueOnce(result(500, 10))
 			.mockRejectedValueOnce(new Error('422'));
 		await expect(transferAll(send)).rejects.toThrow('422');
+	});
+
+	it('reports how many the earlier batches moved when a later one fails', async () => {
+		const failure = new Error('422');
+		const send = vi
+			.fn<() => Promise<BulkTransferResult<Skip>>>()
+			.mockResolvedValueOnce(result(500, 10))
+			.mockRejectedValueOnce(failure);
+		const caught = await transferAll(send).catch((e: unknown) => e);
+		expect(caught).toBe(failure);
+		expect(movedBeforeError(caught)).toBe(500);
+		expect(movedBeforeError(new Error('other'))).toBe(0);
+	});
+
+	it('names the same partial count for named records (batch 1 ok, batch 2 refused)', async () => {
+		const failure = new Error('422');
+		const send = vi
+			.fn<(ids: string[]) => Promise<BulkTransferResult<Skip>>>()
+			.mockResolvedValueOnce(result(500))
+			.mockRejectedValueOnce(failure);
+		const ids = Array.from({ length: 600 }, (_, i) => `id${i}`);
+		const caught = await transferNamed(send, ids).catch((e: unknown) => e);
+		expect(movedBeforeError(caught)).toBe(500);
+	});
+
+	it('a first-batch failure moved nothing', async () => {
+		const failure = new Error('422');
+		const caught = await transferAll(() => Promise.reject(failure)).catch((e: unknown) => e);
+		expect(movedBeforeError(caught)).toBe(0);
+	});
+});
+
+describe('partialTransferSummary', () => {
+	it('says how many moved before the run stopped, as a warning', () => {
+		const s = partialTransferSummary(500, { one: 'lead', other: 'leads' }, 'Session expired');
+		expect(s.variant).toBe('warning');
+		expect(s.message).toBe('500 leads reassigned before the transfer stopped (Session expired)');
 	});
 });
 

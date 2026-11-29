@@ -3,7 +3,8 @@ import { get } from 'svelte/store';
 import { _ } from 'svelte-i18n';
 import { SvelteDate, SvelteSet } from 'svelte/reactivity';
 import { startImpersonation, endImpersonation, listImpersonationSessions } from '../api';
-import { describeError } from '#lib/api/errors.ts';
+import { describeError, RateLimitError } from '#lib/api/errors.ts';
+import { rateLimitWaitMs } from '#lib/api/rate-limit.ts';
 import { DEFAULT_READ_TIMEOUT_MS } from '#lib/api/timeouts.ts';
 import type { ImpersonationSessionDto, CreateImpersonationSessionRequest } from '../types';
 import {
@@ -13,7 +14,7 @@ import {
 	type ImpersonationStatus,
 	type StartResult
 } from './impersonation-types';
-import { announceChange, clearLegacyId, listenForChanges } from './cross-tab';
+import { announceChange, clearLegacyId, lastChangeAt, listenForChanges } from './cross-tab';
 import { createExpiryTimer } from './schedule';
 import { createUnknownOutcome } from './unknown-outcome.svelte';
 import { ImpersonationRefusedError, StartOutcomeUnknownError } from './errors';
@@ -33,8 +34,16 @@ export {
  * indicator). State is tagged with the person it was read for; a person change or `forget()` empties it and abandons the
  * old person's queue. ONE serial queue (`serial-queue.ts`); `start` re-checks when it RUNS; `end` uses the id captured
  * at click time. A mutation has a deadline; past it the outcome is UNKNOWN and `unknown-outcome.svelte.ts` looks until
- * a read answers. When in doubt the indicator is SHOWN: a failed read never hides a shown session.
+ * a read answers. When in doubt the indicator is SHOWN: a failed read never hides a shown session, and a read that did
+ * not answer (a 429 after its one retry included) never leaves "none" standing: it says the status could not be
+ * checked. Every page load asks the server (one read per load): the list is never kept in the browser (RR2-I1).
  */
+/**
+ * A list read this recently answers a tab that came back to the front (the query client's stale time), unless another
+ * tab has signalled a change since: a tab that missed the signal (frozen in the back/forward cache) asks.
+ */
+const FRESH_MS = 30_000;
+
 export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 	const readDeadlineMs = opts.deadlineMs ?? DEFAULT_READ_TIMEOUT_MS;
 	const mutationDeadlineMs = opts.mutationDeadlineMs ?? MUTATION_DEADLINE_MS;
@@ -47,6 +56,7 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 	let readFailed = $state(false);
 	let named = $state<{ sessionId: string; name: string } | null>(null);
 	let epoch = 0; // bumped by forget(): results of older operations are dropped
+	let readAt: number | null = null; // when the last read answered for `owner`
 
 	const queue = createSerialQueue();
 	let mutations = $state(0);
@@ -70,6 +80,7 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 						: 'idle';
 
 	const stale = (person: string, e: number) => e !== epoch || opts.personId() !== person;
+	const ids = (list: ImpersonationSessionDto[]) => list.map((s) => s.session_id).join(' ');
 
 	const expiry = createExpiryTimer(() => void reconcile(), now);
 
@@ -77,6 +88,7 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 	function adopt(person: string) {
 		if (owner === person) return;
 		owner = person;
+		readAt = null;
 		unknown.reset(); // another person's "checking", timers and waiters are not this person's
 		sessions = [];
 		named = null;
@@ -111,24 +123,40 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 		});
 	}
 
+	/** The list, with one more try after the server's Retry-After when it refused the read for asking too often. */
+	async function listOnce() {
+		try {
+			return await withDeadline(listImpersonationSessions(), readDeadlineMs);
+		} catch (err) {
+			if (!(err instanceof RateLimitError)) throw err;
+			await new Promise((resolve) => setTimeout(resolve, rateLimitWaitMs(err)));
+			return withDeadline(listImpersonationSessions(), readDeadlineMs);
+		}
+	}
+
 	/** One read, inside the queue. Never throws: a failure keeps what is shown and records the message. */
 	async function read(): Promise<void> {
 		const person = opts.personId();
 		if (!person) return;
 		const e = epoch;
 		try {
-			const { sessions: list } = await withDeadline(listImpersonationSessions(), readDeadlineMs);
+			const { sessions: list } = await listOnce();
 			if (stale(person, e)) return;
 			adopt(person);
+			// a start or end whose outcome was unknown has shown its result: the other tabs read for themselves
+			if (unknown.checking && ids(list) !== ids(sessions)) announceChange(now);
+			readAt = now();
 			sessions = list;
 			readError = null;
 			readFailed = false;
-			const keep = named?.sessionId;
-			if (keep && !list.some((s) => s.session_id === keep)) named = null;
+			const namedId = named?.sessionId;
+			if (namedId && !list.some((s) => s.session_id === namedId)) named = null;
 			expiry.arm(sessions);
 		} catch (err) {
 			if (stale(person, e)) return;
 			adopt(person);
+			// Did not answer (refused twice for asking too often included): a shown banner stays shown and says it
+			// could not refresh; with nothing shown the status could not be checked, never "none" (RR2-I1).
 			readError = describeError(err, { fallback: get(_)('shell.impersonation.readFailed') });
 			readFailed = true;
 		}
@@ -146,6 +174,12 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 			await read();
 		});
 		return queuedRead;
+	}
+
+	function reconcileIfStale(maxAgeMs = FRESH_MS): Promise<void> {
+		const fresh =
+			isMine() && readAt !== null && now() - readAt < maxAgeMs && (lastChangeAt() ?? 0) <= readAt;
+		return fresh ? Promise.resolve() : reconcile();
 	}
 
 	function start(req: CreateImpersonationSessionRequest, name?: string): Promise<StartResult> {
@@ -172,7 +206,10 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 				created = await withDeadline(startImpersonation(req), mutationDeadlineMs);
 			} catch (err) {
 				if (err instanceof DeadlineError) {
-					if (!stale(person, e)) unknown.begin(true);
+					if (!stale(person, e)) {
+						unknown.begin(true);
+						announceChange(now); // it may still commit: the other tabs read for themselves
+					}
 					throw new StartOutcomeUnknownError();
 				}
 				throw err;
@@ -214,8 +251,11 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 					await withDeadline(endImpersonation(id), mutationDeadlineMs);
 				} catch (err) {
 					if (stale(person, e)) throw err;
-					if (err instanceof DeadlineError) unknown.begin(false);
-					else endError = describeError(err, { fallback: get(_)('shell.impersonation.endFailed') });
+					if (err instanceof DeadlineError) {
+						unknown.begin(false);
+						announceChange(now); // it may still commit: the other tabs read for themselves
+					} else
+						endError = describeError(err, { fallback: get(_)('shell.impersonation.endFailed') });
 					throw err;
 				}
 				if (stale(person, e)) return;
@@ -241,6 +281,7 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 		expiry.clear();
 		sessions = [];
 		owner = null;
+		readAt = null;
 		readError = null;
 		endError = null;
 		readFailed = false;
@@ -280,6 +321,7 @@ export function createImpersonation(opts: ImpersonationOptions): Impersonation {
 			return named && named.sessionId === a.session_id ? named.name : null;
 		},
 		reconcile,
+		reconcileIfStale,
 		start,
 		resolveUnknownStart: unknown.resolveStart,
 		end,

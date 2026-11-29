@@ -1,0 +1,23 @@
+/**
+ * CLAUDE.md: "Add a new shared component [to the /styleguide catalogue] in the same change." The shared pieces the
+ * page rebuild added (RW1-M9) are drawn there; a source read of the catalogue routes.
+ */
+import { globSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const catalogue = globSync('src/routes/(dev)/styleguide/**/*.svelte')
+	.map((p) => readFileSync(p, 'utf8'))
+	.join('\n');
+
+describe('the styleguide draws the shared pieces of the page rebuild', () => {
+	it.each([
+		'ListPane',
+		'HandoverDialog',
+		'TransferResult',
+		'SettingsFrame',
+		'SectionFrame',
+		'ChangedElsewhere'
+	])('%s', (name) => {
+		expect(catalogue).toMatch(new RegExp(`<${name}\\b`));
+	});
+});

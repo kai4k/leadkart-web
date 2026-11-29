@@ -1,7 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { signInAsTier } from './sign-in';
 import { registerMock } from './mock';
-import { TEST_TENANT_ID } from './fake-jwt';
+import { fakeLead } from '../../support/fake/playwright';
+import { appOrigin } from './worker-ports';
 
 /**
  * Filtered layers of the page (plan section 5): every element whose computed `backdrop-filter` is not `none`, whatever
@@ -117,7 +118,7 @@ export async function hasFixedDescendant(page: Page): Promise<string[]> {
 	});
 }
 
-/** Shared by the material specs: the lk_ui cookie value for a set of preference overrides, and a signed-in /leads table with two rows. */
+/** Shared by the material specs: the lk_ui cookie value for a set of preference overrides, and a signed-in /leads list with two rows. */
 const b64url = (s: string) =>
 	Buffer.from(s, 'utf8')
 		.toString('base64')
@@ -139,48 +140,43 @@ export const prefs = (extra: Record<string, string>) =>
 		})
 	);
 
-export const LEAD = (id: string, name: string) => ({
-	id,
-	tenant_id: TEST_TENANT_ID,
-	platform_lead_id: '00000000-0000-4000-8000-0000000000ff',
-	purchased_at: '2026-05-01T10:00:00Z',
-	contact_name: name,
-	mobile_number: '+919876543210',
-	email: 'c@example.in',
-	address: { pin_code: '400001', city: 'Mumbai', district: 'Mumbai', state: 'MH', street: 'x' },
-	has_drug_licence: true,
-	has_gst: true,
-	gst_number: '27AAAAA0000A1Z5',
-	gst_verified: true,
-	has_pan: true,
-	pan_number: 'AAAAA1234A',
-	business_type: 'pcd',
-	medicine_system: 'allopathic',
-	product_ranges: ['Antibiotics'],
-	dosage_forms: ['Tablet'],
-	order_value_band: 'upto_25000',
-	buy_timeline: 'within_15_days',
-	stage: 'new',
-	temperature: 'warm',
-	last_contacted_at: '2026-05-20T10:00:00Z',
-	next_followup_at: null,
-	assignee_membership_id: '00000000-0000-4000-8000-0000000000b1',
-	notes: null,
-	created_at: '2026-05-01T10:00:00Z',
-	updated_at: '2026-05-20T10:00:00Z'
-});
+const LEAD_OWNER = '00000000-0000-4000-8000-0000000000b1';
+
+/** A full lead of the list the material specs scroll (the one lead factory, `fakeLead`). */
+export const LEAD = (id: string, name: string) =>
+	fakeLead({
+		id,
+		contact_name: name,
+		city: 'Mumbai',
+		district: 'Mumbai',
+		state: 'Maharashtra',
+		pincode: '400001',
+		business_type: 'PCD',
+		medicine_system: 'Allopathic',
+		has_drug_licence: true,
+		has_gst: true,
+		gst_verified: true,
+		assignee_membership_id: LEAD_OWNER,
+		created_at: '2026-05-01T10:00:00Z'
+	});
+
+/** The leads list names each lead's owner from one names read. */
+export const LEAD_OWNER_NAMES = {
+	method: 'GET' as const,
+	path: '/api/v1/users/names',
+	status: 200,
+	body: { names: [{ id: LEAD_OWNER, display_name: 'Neha Verma', is_active: true }] }
+};
 
 export async function setPrefs(page: Page, extra: Record<string, string>) {
-	await page
-		.context()
-		.addCookies([{ name: 'lk_ui', value: prefs(extra), url: 'http://localhost:4173' }]);
+	await page.context().addCookies([{ name: 'lk_ui', value: prefs(extra), url: appOrigin() }]);
 }
 
 export async function leads(page: Page, extra: Record<string, string>) {
 	await setPrefs(page, extra);
 	await signInAsTier(page, {
 		tier: 'tenant-admin',
-		permissions: ['tenant.admin', 'crm.leads.view', 'crm.leads.update', 'crm.leads.manage']
+		permissions: ['tenant.admin', 'crm.leads.read', 'crm.leads.manage']
 	});
 	await registerMock({
 		method: 'GET',
@@ -194,10 +190,48 @@ export async function leads(page: Page, extra: Record<string, string>) {
 			has_more: false
 		}
 	});
+	await registerMock(LEAD_OWNER_NAMES);
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/leads?view=table');
+	await page.goto('/leads/all');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-	await expect(page.getByTestId('leads-table').getByText('Lead A')).toBeVisible();
+	await expect(page.getByTestId('leads-list').getByText('Lead A')).toBeVisible();
+}
+
+/**
+ * Two rows ticked, so the bulk bar is up. Since the Leads rebuild (lane B: ListPane rows, no row checkboxes) no app
+ * list ticks rows; the shell fixture (`/styleguide/shell`, with the real top bar, dock, tab bar and bulk bar) is the
+ * one surface that raises it. The `lk_ui` look set for the page carries over (the same materials).
+ */
+export async function tickBulkRows(page: Page) {
+	await page.goto('/styleguide/shell?apps=all&bar=1');
+	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+	await page.getByLabel('Select row A').check();
+	await page.getByLabel('Select row B').check();
+	await expect(page.getByText('2 selected')).toBeVisible();
+}
+
+/** The first lead of `leads()` opened beside the list, and its Edit sheet open (an edit sheet on the desktop). */
+export async function openLeadEditSheet(page: Page) {
+	const lead = LEAD('00000000-0000-4000-8000-0000000000c1', 'Lead A');
+	await registerMock({
+		method: 'GET',
+		path: `/api/v1/crm/leads/${lead.id}`,
+		status: 200,
+		body: lead
+	});
+	await registerMock({
+		method: 'GET',
+		path: `/api/v1/crm/leads/${lead.id}/calls`,
+		status: 200,
+		body: { items: [], has_more: false }
+	});
+	await page
+		.getByTestId('leads-list')
+		.getByRole('link', { name: /Lead A/ })
+		.click();
+	await expect(page.getByTestId('lead-detail')).toBeVisible();
+	await page.getByTestId('lead-detail').getByRole('button', { name: 'Edit', exact: true }).click();
+	await expect(page.locator('[data-slot="sheet-content"]')).toBeVisible();
 }
 
 export type Paint = { filter: string; alpha: number };

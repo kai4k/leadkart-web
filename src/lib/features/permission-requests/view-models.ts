@@ -1,6 +1,7 @@
 /**
  * Pure view-model helpers for permission requests.
  */
+import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
 import type { PermissionRequestDto, PermissionRequestState } from './schemas';
 
@@ -10,6 +11,49 @@ export const permissionRequestState = defineStatusMap<PermissionRequestState>({
 	denied: { label: 'Denied', variant: 'danger' },
 	cancelled: { label: 'Cancelled', variant: 'neutral' }
 });
+
+/** The two boxes of the app, by the name in its path: the caller's own history, and the queue waiting on their decision. */
+export const PERMISSION_REQUEST_BOXES = {
+	mine: { label: 'My requests', role: 'requester' },
+	queue: { label: 'Awaiting my decision', role: 'approver' }
+} as const satisfies Record<string, { label: string; role: 'requester' | 'approver' }>;
+export type PermissionRequestBox = keyof typeof PERMISSION_REQUEST_BOXES;
+
+export interface PermissionRequestRowVm {
+	id: string;
+	/** what the permission allows */
+	title: string;
+	/** the permission's key */
+	permission: string;
+	/** why it was asked for */
+	sub: string;
+	/** who asked (in the approver's box) and for how long */
+	meta: string;
+	stateLabel: string;
+	stateVariant: BadgeVariant;
+}
+
+/**
+ * One row of a box. `label` is what the permission allows (the roles catalogue's line, `permissionDescription`);
+ * `requester` is the name of who asked (the approver's box), absent in the caller's own box.
+ */
+export function permissionRequestRow(
+	req: PermissionRequestDto,
+	label: string,
+	requester?: string
+): PermissionRequestRowVm {
+	const state = permissionRequestState(req.state);
+	const duration = daysOrIndefinite(req.duration_days);
+	return {
+		id: req.id,
+		title: label,
+		permission: req.permission,
+		sub: req.reason,
+		meta: requester ? `${requester} · ${duration}` : duration,
+		stateLabel: state.label,
+		stateVariant: state.variant
+	};
+}
 
 /** Caller can cancel only their own pending requests. */
 export function canCancel(req: PermissionRequestDto, callerMembershipId: string): boolean {

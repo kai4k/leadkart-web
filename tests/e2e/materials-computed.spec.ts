@@ -2,15 +2,27 @@ import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks } from './helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
-import { glass, leads, milk, opaque, overlay, paint, setPrefs } from './helpers/materials';
-import { giveScopeReason } from './helpers/enter-scope';
+import {
+	glass,
+	leads,
+	milk,
+	opaque,
+	overlay,
+	paint,
+	setPrefs,
+	tickBulkRows
+} from './helpers/materials';
+import { giveScopeReason, openCompany } from './helpers/enter-scope';
+
+// It reads animations and paints after real frames; the fixed clock's `requestAnimationFrame` is a timer, so this file runs on the browser's own clock.
+test.use({ fixedClock: 'off' });
 
 /**
  * The materials, read from COMPUTED styles on the built app (fix round E). The unit tests read source text; this
  * spec cannot pass with the feature broken: a cascade mistake (a layered `!important` losing to an unlayered one,
  * a utility that compiles to nothing) shows up here as a wrong `backdrop-filter` or a wrong alpha.
  *
- * Glass: topbar, dock and auth card have a real backdrop filter and a translucent fill. Milk
+ * Glass: topbar and dock have a real backdrop filter and a translucent fill (the auth sheet is opaque). Milk
  * (dialog, sheet, menu, toast) is near-opaque and has NO filter. Solid, the OS Reduce Transparency setting and
  * forced colours: no filter and an opaque fill on both. A stacked modal is opaque. The tenant banner is opaque in
  * every case. The user menu's items all carry an icon. The solid materials (clay, trough, ...) keep a visible
@@ -23,12 +35,6 @@ const SURFACES = {
 };
 /** The desktop bulk bar is solid clay in every state: glass is the bar, the dock and the overlays. */
 const BULK_BAR = '[data-slot="bulk-bar"]';
-
-async function openBulk(page: Page) {
-	await page.getByLabel('Select Lead A').check();
-	await page.getByLabel('Select Lead B').check();
-	await expect(page.getByText('2 selected')).toBeVisible();
-}
 
 async function closeOverlay(page: Page) {
 	await page.keyboard.press('Escape');
@@ -44,10 +50,8 @@ async function everySurface(
 	/** The "dialog" the helper opens is the command palette (Ctrl+K), the one overlay that is glass. */
 	paletteExpectation: typeof glass = overlayExpectation
 ) {
-	await openBulk(page);
 	for (const [name, sel] of Object.entries(SURFACES))
 		expectation(await paint(page.locator(sel)), `${label} ${name}`);
-	opaque(await paint(page.locator(BULK_BAR)), `${label} bulk bar`);
 	for (const kind of ['menu', 'dialog', 'look'] as const) {
 		const loc = await overlay(page, kind);
 		await page.waitForTimeout(300); // the open animation settles
@@ -57,6 +61,11 @@ async function everySurface(
 		);
 		await closeOverlay(page);
 	}
+	// last: the bulk bar is raised on the shell fixture (no app list ticks rows since the Leads rebuild)
+	await tickBulkRows(page);
+	for (const [name, sel] of Object.entries(SURFACES))
+		expectation(await paint(page.locator(sel)), `${label} ${name} with rows ticked`);
+	opaque(await paint(page.locator(BULK_BAR)), `${label} bulk bar`);
 }
 
 test.describe('materials: computed styles on the built app', () => {
@@ -99,40 +108,56 @@ test.describe('materials: computed styles on the built app', () => {
 		opaque(await paint(dialog), 'forced dialog');
 	});
 
-	test('the auth card is glass in every motion setting, opaque in Solid (GD22: the backdrop is static, so the card is the signature glass)', async ({
+	test('the auth sheet is opaque in every transparency and motion setting (Split desk: no glass on these pages)', async ({
 		page
 	}) => {
-		for (const [transparency, motion, expectation] of [
-			['glass', 'no-preference', glass],
-			['glass', 'reduce', glass],
-			['off', 'no-preference', opaque]
+		for (const [transparency, motion] of [
+			['glass', 'no-preference'],
+			['glass', 'reduce'],
+			['reduced', 'no-preference'],
+			['off', 'no-preference']
 		] as const) {
 			await page.emulateMedia({ reducedMotion: motion });
 			await setPrefs(page, { transparency });
 			await page.goto('/signin');
 			await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-			expectation(
+			opaque(
 				await paint(page.locator('.lk-auth-card')),
-				`auth card ${transparency} / motion ${motion}`
+				`auth sheet ${transparency} / motion ${motion}`
 			);
 		}
 	});
 
-	test('nothing on the sign-in backdrop animates (a moving backdrop would make the glass card re-blur every frame)', async ({
+	// Owner ruling 2026-11-28: the world scene's vehicles are the one ambient motion; the frame, the panel's text and
+	// the sheet still stand still. A rider's name (HTML over the drawing, FA-I2) runs the vehicle's own drive, and is
+	// exempt only inside a world stage: a moving name anywhere else on the frame is caught.
+	test('nothing on the sign-in frame animates but the world scene`s vehicles and a rider`s name', async ({
 		page
 	}) => {
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
 		await setPrefs(page, { transparency: 'glass' });
 		await page.goto('/signin');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		const running = await page.evaluate(
-			() =>
-				document
-					.querySelector('[data-auth-backdrop]')!
-					.getAnimations({ subtree: true })
-					.filter((a) => a.playState === 'running' && (a as CSSAnimation).animationName).length
+		const outside = await page.evaluate(() =>
+			document
+				.querySelector('[data-auth-frame]')!
+				.getAnimations({ subtree: true })
+				.filter((a) => {
+					const target = (a.effect as KeyframeEffect | null)?.target;
+					return (
+						a.playState === 'running' &&
+						(a as CSSAnimation).animationName &&
+						!target?.closest(
+							'[data-world] .world-vehicle, [data-world-stage] [data-world-name].world-name-ride'
+						)
+					);
+				})
+				.map((a) => {
+					const target = (a.effect as KeyframeEffect | null)?.target;
+					return `${(a as CSSAnimation).animationName} on ${target?.className ?? '?'}`;
+				})
 		);
-		expect(running).toBe(0);
+		expect(outside).toEqual([]);
 	});
 
 	// REAL components, on the styleguide's overlay demo (no screen of the app stacks a confirmation over a sheet yet; the demo
@@ -494,7 +519,12 @@ test.describe('the tenant banner stays opaque', () => {
 				tenant_slug: TEST_TENANT_SLUG
 			});
 			await registerMocks([
-				{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [ACME] } },
+				{
+					method: 'GET',
+					path: '/api/v1/platform/tenants',
+					status: 200,
+					body: { tenants: [ACME], has_more: false }
+				},
 				{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
 				{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },
 				{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
@@ -508,7 +538,7 @@ test.describe('the tenant banner stays opaque', () => {
 			]);
 			await page.goto('/operator/tenants');
 			await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-			await page.getByText('Acme Pharma').first().click();
+			await openCompany(page, 'Acme Pharma');
 			await giveScopeReason(page);
 			await page.waitForURL(/\/operator\/scope\/profile$/);
 			opaque(await paint(page.locator('[data-shell="banner"]')), `banner (${transparency})`);

@@ -18,49 +18,40 @@ import { listMockCalls, resetMock, registerMocks, registerMock } from './helpers
  *     name too short, Delete refused with role_in_use shows who still holds the role (inside the
  *     alert), a later different refusal drops that line, a view-only operator sees no edit controls
  *   Tier:
- *     Tenant user without identity.roles.view: redirected to /dashboard
+ *     Tenant user without identity.roles.view: redirected to /home
  */
 
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
-import { giveScopeReason } from './helpers/enter-scope';
+import { giveScopeReason, openCompany } from './helpers/enter-scope';
+import { fakeRole } from '../support/fake/playwright';
 
 const MANAGED_NAMES = ['identity.roles.create', 'identity.roles.update', 'identity.roles.manage'];
 
 const READ_ONLY_LINE = 'Roles are set up by LeadKart. Contact support to add or change a role.';
 
-const SUPER_ADMIN_ROLE = {
+const SUPER_ADMIN_ROLE = fakeRole({
 	id: '00000000-0000-4000-8000-000000000109',
 	tenant_id: TEST_TENANT_ID,
 	name: 'SuperAdmin',
 	hierarchy_level: 0,
 	permissions: ['*'],
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: true,
-	created_at: '2026-01-01T00:00:00Z'
-};
-const SYSTEM_ROLE = {
+	is_super_admin: true
+});
+const SYSTEM_ROLE = fakeRole({
 	id: '00000000-0000-4000-8000-00000000010a',
 	tenant_id: TEST_TENANT_ID,
 	name: 'CompanyOwner',
 	hierarchy_level: 1,
 	permissions: ['tenant.admin'],
-	is_active: true,
-	is_system_default: true,
-	is_super_admin: false,
-	created_at: '2026-01-01T00:00:00Z'
-};
-const CUSTOM_ROLE = {
+	is_system_default: true
+});
+const CUSTOM_ROLE = fakeRole({
 	id: '00000000-0000-4000-8000-00000000010b',
 	tenant_id: TEST_TENANT_ID,
 	name: 'Sales Lead',
 	hierarchy_level: 5,
-	permissions: ['crm.leads.read', 'crm.leads.manage'],
-	is_active: true,
-	is_system_default: false,
-	is_super_admin: false,
-	created_at: '2026-01-01T00:00:00Z'
-};
+	permissions: ['crm.leads.read', 'crm.leads.manage']
+});
 
 const ACME = fakeTenantDto({
 	id: '00000000-0000-4000-8000-0000000000a1',
@@ -116,7 +107,12 @@ async function enterAcmeRoles(
 		tenant_slug: TEST_TENANT_SLUG
 	});
 	await registerMocks([
-		{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [T] } },
+		{
+			method: 'GET',
+			path: '/api/v1/platform/tenants',
+			status: 200,
+			body: { tenants: [T], has_more: false }
+		},
 		{ method: 'GET', path: `/api/v1/tenants/${T.id}`, status: 200, body: T },
 		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [T] } },
 		{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
@@ -135,23 +131,27 @@ async function enterAcmeRoles(
 	]);
 	await page.goto('/operator/tenants');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-	await page.getByRole('button', { name: T.display_name, exact: true }).click();
+	// a row opens the company beside the list; "Open company" is the one entry
+	await openCompany(page, T.display_name);
 	await giveScopeReason(page);
 	await page.waitForURL(/\/operator\/scope\/profile$/);
 	await page.goto('/operator/scope/roles');
 }
 
-/** Opens a row's menu, picks Delete and types the role's name: the dialog, ready to confirm. */
-async function openDelete(page: Page, name: string) {
-	await page
-		.locator(`tr:has-text("${name}") button[aria-label="Actions for ${name}"]`)
-		.first()
-		.click();
-	await page.getByText('Delete', { exact: true }).click();
+/** Opens the role beside the list, picks Deactivate and types the role's name: the dialog, ready to confirm. */
+async function openDeactivate(page: Page, name: string) {
+	await page.getByRole('link', { name }).click();
+	await page.getByRole('button', { name: 'Deactivate', exact: true }).click();
 	const dialog = page.getByRole('alertdialog');
 	await dialog.getByRole('textbox').fill(name);
 	return dialog;
 }
+
+/** The role's permission grid is its own tab; the URL names it. */
+const permissionsPath = (path: string) => `${path}?tab=permissions`;
+// the role's header line (its level also appears in the Overview, so an unscoped text match finds two)
+const roleHeader = (page: Page) =>
+	page.getByTestId('role-detail').locator('[data-part="body"] > header');
 
 async function axe(page: Page, scope: string) {
 	await settleForScan(page);
@@ -170,38 +170,34 @@ const IN_USE = {
 	holder_names: ['Asha Rao', 'Ravi Shah']
 };
 
-const gets = async (path: string) =>
-	(await listMockCalls()).filter((c) => c.method === 'GET' && c.path === path).length;
-
 test.describe('Roles: a company admin sees them read-only', () => {
 	test.beforeEach(async () => {
 		await resetMock();
 	});
 
-	test('no Create role, no Delete; one quiet line says who sets roles up', async ({ page }) => {
+	test('no Create role, no Deactivate; the role opens beside the list with one quiet line saying who sets roles up', async ({
+		page
+	}) => {
 		await signInAsCompanyAdmin(page);
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/roles',
-			status: 200,
-			body: { roles: [SUPER_ADMIN_ROLE, SYSTEM_ROLE, CUSTOM_ROLE] }
-		});
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/roles',
+				status: 200,
+				body: { roles: [SUPER_ADMIN_ROLE, SYSTEM_ROLE, CUSTOM_ROLE] }
+			},
+			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE }
+		]);
 		await page.goto('/settings/roles');
 
-		await expect(
-			page.locator('#main-content').getByRole('heading', { level: 1, name: 'Roles' })
-		).toBeVisible();
+		await expect(page.getByTestId('roles-list')).toBeVisible();
 		await expect(page.getByRole('link', { name: 'Sales Lead' })).toBeVisible();
-		await expect(page.getByText(READ_ONLY_LINE)).toBeVisible();
 		await expect(page.getByRole('link', { name: /create role/i })).toHaveCount(0);
 
-		await page
-			.locator('tr:has-text("Sales Lead") button[aria-label="Actions for Sales Lead"]')
-			.first()
-			.click();
-		await expect(page.getByText('View', { exact: true })).toBeVisible({ timeout: 3000 });
-		await expect(page.getByText('Delete', { exact: true })).toHaveCount(0);
-		await expect(page.getByText('Edit', { exact: true })).toHaveCount(0);
+		await page.getByRole('link', { name: 'Sales Lead' }).click();
+		await expect(page.getByText(READ_ONLY_LINE)).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Reactivate', exact: true })).toHaveCount(0);
 	});
 
 	test('the create page is closed', async ({ page }) => {
@@ -219,14 +215,15 @@ test.describe('Roles: a company admin sees them read-only', () => {
 			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [CUSTOM_ROLE] } },
 			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE }
 		]);
-		await page.goto(`/settings/roles/${CUSTOM_ROLE.id}`);
-		await expect(page.getByText('Hierarchy level 5')).toBeVisible();
+		await page.goto(permissionsPath(`/settings/roles/${CUSTOM_ROLE.id}`));
+		const detail = page.getByTestId('role-detail');
+		await expect(roleHeader(page).getByText('Hierarchy level 5')).toBeVisible();
 		await expect(page.getByText(READ_ONLY_LINE)).toBeVisible();
-		// the role as it is: name, level and the permissions it grants
-		await expect(page.getByText('crm.leads.read', { exact: true })).toBeVisible();
-		await expect(page.getByText('crm.leads.manage', { exact: true })).toBeVisible();
+		// the role as it is: the permissions it grants, each tier in words
+		await expect(detail.getByText('crm.leads.read', { exact: true })).toBeVisible();
+		await expect(detail.getByText('crm.leads.manage', { exact: true })).toBeVisible();
 		// nothing to operate: no fields, no pickers, no save buttons (not even disabled ones)
-		await expect(page.locator('#main-content input, #main-content select')).toHaveCount(0);
+		await expect(detail.locator('input, select')).toHaveCount(0);
 		await expect(page.getByRole('button', { name: /^save/i })).toHaveCount(0);
 		await expect(page.getByRole('checkbox')).toHaveCount(0);
 	});
@@ -239,7 +236,7 @@ test.describe('Roles: a company admin sees them read-only', () => {
 			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE }
 		]);
 		await page.goto(`/settings/roles/${CUSTOM_ROLE.id}`);
-		await expect(page.getByText('Hierarchy level 5')).toBeVisible();
+		await expect(roleHeader(page).getByText('Hierarchy level 5')).toBeVisible();
 		await axe(page, '#main-content');
 	});
 });
@@ -252,9 +249,7 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 	test('renders system + custom roles with correct type badges', async ({ page }) => {
 		await enterAcmeRoles(page, [SUPER_ADMIN_ROLE, SYSTEM_ROLE, CUSTOM_ROLE]);
 
-		await expect(
-			page.locator('#main-content').getByRole('heading', { level: 2, name: 'Roles' })
-		).toBeVisible();
+		await expect(page.getByTestId('roles-list')).toBeVisible();
 		await expect(page.getByRole('link', { name: 'SuperAdmin' })).toBeVisible();
 		await expect(page.getByRole('link', { name: 'CompanyOwner' })).toBeVisible();
 		await expect(page.getByRole('link', { name: 'Sales Lead' })).toBeVisible();
@@ -298,35 +293,36 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 		);
 		expect(posted).toHaveLength(1);
 		expect(JSON.parse(posted[0].body)).toMatchObject({ name: 'Dispatch Lead', hierarchy_level: 6 });
-		await expect(page.getByRole('button', { name: 'Save permissions' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Save properties' })).toBeVisible();
 	});
 
-	test('protected roles (super_admin / system_default) hide the Delete action', async ({
+	test('protected roles (super_admin / system_default) have no lifecycle; a custom role can be deactivated', async ({
 		page
 	}) => {
 		await enterAcmeRoles(page, [SUPER_ADMIN_ROLE, SYSTEM_ROLE, CUSTOM_ROLE]);
-		await expect(page.getByRole('link', { name: 'SuperAdmin' })).toBeVisible();
+		await registerMocks(
+			[SUPER_ADMIN_ROLE, SYSTEM_ROLE, CUSTOM_ROLE].map((r) => ({
+				method: 'GET' as const,
+				path: `/api/v1/roles/${r.id}`,
+				status: 200,
+				body: r
+			}))
+		);
+		await page.getByRole('link', { name: 'Sales Lead' }).click();
+		await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toBeVisible();
 
-		// DataTable renders responsive twin copies (desktop tr + mobile
-		// card). Scope to the desktop <tr> by row text. The trigger inside
-		// that scope is unique per row.
-		const customRowTrigger = page
-			.locator('tr:has-text("Sales Lead") button[aria-label="Actions for Sales Lead"]')
-			.first();
-		await customRowTrigger.click();
-		await expect(page.getByText('Delete', { exact: true })).toBeVisible({ timeout: 3000 });
-		await page.keyboard.press('Escape');
-
-		const superAdminRowTrigger = page
-			.locator('tr:has-text("SuperAdmin") button[aria-label="Actions for SuperAdmin"]')
-			.first();
-		await superAdminRowTrigger.click();
-		await expect(page.getByText('Edit', { exact: true })).toBeVisible({ timeout: 3000 });
-		await expect(page.getByText('Delete', { exact: true })).toHaveCount(0);
+		await page.getByRole('link', { name: 'SuperAdmin' }).click();
+		await expect(page.getByText('This role is protected by the system.')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toHaveCount(0);
+		await page.getByRole('link', { name: 'CompanyOwner' }).click();
+		await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toHaveCount(0);
 	});
 
-	test('Delete refused while people hold the role: says who still does', async ({ page }) => {
+	test('Deactivate refused while people hold the role: says who still does', async ({ page }) => {
 		await enterAcmeRoles(page, [CUSTOM_ROLE]);
+		await registerMocks([
+			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE }
+		]);
 		await registerMock({
 			method: 'POST',
 			path: `/api/v1/roles/${CUSTOM_ROLE.id}/deactivate`,
@@ -339,14 +335,8 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 			}
 		});
 
-		await page
-			.locator('tr:has-text("Sales Lead") button[aria-label="Actions for Sales Lead"]')
-			.first()
-			.click();
-		await page.getByText('Delete', { exact: true }).click();
-		const dialog = page.getByRole('alertdialog');
-		await dialog.getByRole('textbox').fill('Sales Lead');
-		await dialog.getByRole('button', { name: 'Delete role' }).click();
+		const dialog = await openDeactivate(page, 'Sales Lead');
+		await dialog.getByRole('button', { name: 'Deactivate role' }).click();
 
 		await expect(
 			dialog.getByText('People still hold this role. Remove it from them first.')
@@ -366,6 +356,7 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 	}) => {
 		await enterAcmeRoles(page, [CUSTOM_ROLE]);
 		await registerMocks([
+			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE },
 			{
 				method: 'POST',
 				path: `/api/v1/roles/${CUSTOM_ROLE.id}/deactivate`,
@@ -380,10 +371,10 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 				times: 1
 			}
 		]);
-		const dialog = await openDelete(page, 'Sales Lead');
-		await dialog.getByRole('button', { name: 'Delete role' }).click();
+		const dialog = await openDeactivate(page, 'Sales Lead');
+		await dialog.getByRole('button', { name: 'Deactivate role' }).click();
 		await expect(dialog.getByText(HOLDERS_LINE)).toBeVisible();
-		await dialog.getByRole('button', { name: 'Delete role' }).click();
+		await dialog.getByRole('button', { name: 'Deactivate role' }).click();
 		await expect(
 			dialog.getByText('You can only do this for people and roles below your own level.')
 		).toBeVisible();
@@ -400,14 +391,17 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 		await enterAcmeRoles(page, [CUSTOM_ROLE]);
 		await expect(page.getByRole('link', { name: 'Sales Lead' })).toBeVisible();
 		await axe(page, '#main-content');
-		await registerMock({
-			method: 'POST',
-			path: `/api/v1/roles/${CUSTOM_ROLE.id}/deactivate`,
-			status: 409,
-			body: IN_USE
-		});
-		const dialog = await openDelete(page, 'Sales Lead');
-		await dialog.getByRole('button', { name: 'Delete role' }).click();
+		await registerMocks([
+			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE },
+			{
+				method: 'POST',
+				path: `/api/v1/roles/${CUSTOM_ROLE.id}/deactivate`,
+				status: 409,
+				body: IN_USE
+			}
+		]);
+		const dialog = await openDeactivate(page, 'Sales Lead');
+		await dialog.getByRole('button', { name: 'Deactivate role' }).click();
 		await expect(dialog.getByRole('alert').getByText(HOLDERS_LINE)).toBeVisible();
 		await axe(page, '[role="alertdialog"]');
 	});
@@ -430,43 +424,56 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 		await expect(page.getByRole('link', { name: /create role/i })).toHaveCount(0);
 		await page.getByRole('link', { name: 'Sales Lead' }).click();
 		await page.waitForURL(new RegExp(`/operator/scope/roles/${CUSTOM_ROLE.id}$`));
-		await expect(page.getByText('Hierarchy level 5')).toBeVisible();
+		await expect(roleHeader(page).getByText('Hierarchy level 5')).toBeVisible();
 		await expect(page.getByText(READ_ONLY_LINE)).toHaveCount(0);
+		await page.getByRole('tab', { name: 'Permissions' }).click();
 		await expect(page.getByText('crm.leads.read', { exact: true })).toBeVisible();
 		await expect(page.getByRole('button', { name: /^save/i })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toHaveCount(0);
 	});
 
 	for (const superUser of [true, false]) {
-		test(`Delete succeeds (${superUser ? 'super user' : 'platform.roles.manage'}): one deactivate under the company, the row leaves, a toast, no refetch of the list`, async ({
+		test(`Deactivate and Reactivate (${superUser ? 'super user' : 'platform.roles.manage'}): one call each under the company; the role beside the list follows the answer`, async ({
 			page
 		}) => {
-			const other = {
-				...CUSTOM_ROLE,
-				id: '00000000-0000-4000-8000-00000000010d',
-				name: 'Dispatch Lead'
-			};
-			await enterAcmeRoles(page, [CUSTOM_ROLE, other], { superUser });
-			await expect(page.getByRole('link', { name: 'Sales Lead' })).toBeVisible();
-			await registerMock({
-				method: 'POST',
-				path: `/api/v1/roles/${CUSTOM_ROLE.id}/deactivate`,
-				status: 200,
-				body: { ...CUSTOM_ROLE, is_active: false }
-			});
-			const before = await gets('/api/v1/roles');
-			const dialog = await openDelete(page, 'Sales Lead');
-			await dialog.getByRole('button', { name: 'Delete role' }).click();
+			await enterAcmeRoles(page, [CUSTOM_ROLE], { superUser });
+			const INACTIVE = { ...CUSTOM_ROLE, is_active: false };
+			await registerMocks([
+				{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE },
+				{
+					method: 'POST',
+					path: `/api/v1/roles/${CUSTOM_ROLE.id}/deactivate`,
+					status: 200,
+					body: INACTIVE
+				},
+				{
+					method: 'POST',
+					path: `/api/v1/roles/${CUSTOM_ROLE.id}/reactivate`,
+					status: 200,
+					body: CUSTOM_ROLE
+				}
+			]);
+			const dialog = await openDeactivate(page, 'Sales Lead');
+			await dialog.getByRole('button', { name: 'Deactivate role' }).click();
 			await expect(dialog).toBeHidden();
-			await expect(page.getByRole('link', { name: 'Sales Lead' })).toHaveCount(0);
-			await expect(page.getByRole('link', { name: 'Dispatch Lead' })).toBeVisible();
-			await expect(page.getByText('Role deleted')).toBeVisible();
+			await expect(page.getByText('Role deactivated')).toBeVisible();
+			// the answer fills the role: it reads as inactive, edits are closed, and it can come back
+			await expect(page.getByText('This role is inactive')).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Save properties' })).toHaveCount(0);
+
+			await page.getByRole('button', { name: 'Reactivate', exact: true }).click();
+			await expect(page.getByText('Role reactivated')).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toBeVisible();
+
+			// the role writes (the sign-in's own POST /auth/login is no role call)
 			const posts = (await listMockCalls()).filter(
-				(c) => c.method === 'POST' && c.path.endsWith('/deactivate')
+				(c) => c.method === 'POST' && c.path.startsWith('/api/v1/roles/')
 			);
-			expect(posts).toHaveLength(1);
-			expect(posts[0]!['x-tenant-id']).toBe(ACME.id);
-			await page.waitForTimeout(500);
-			expect(await gets('/api/v1/roles')).toBe(before);
+			expect(posts.map((c) => c.path)).toEqual([
+				`/api/v1/roles/${CUSTOM_ROLE.id}/deactivate`,
+				`/api/v1/roles/${CUSTOM_ROLE.id}/reactivate`
+			]);
+			for (const p of posts) expect(p['x-tenant-id']).toBe(ACME.id);
 		});
 	}
 
@@ -477,32 +484,32 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 			await enterAcmeRoles(page, [CUSTOM_ROLE], { superUser });
 			await registerMocks([
 				{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE },
-				{ method: 'PATCH', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 204 },
+				// Go answers the saved role as GET returns it
+				{
+					method: 'PATCH',
+					path: `/api/v1/roles/${CUSTOM_ROLE.id}`,
+					status: 200,
+					body: CUSTOM_ROLE
+				},
 				{
 					method: 'PUT',
 					path: `/api/v1/roles/${CUSTOM_ROLE.id}/permissions`,
-					status: 204
+					status: 200,
+					body: CUSTOM_ROLE
 				}
 			]);
 
-			// the row's Edit item goes to the scope page (the own-tenant one is closed in a tenant context)
-			await page
-				.locator('tr:has-text("Sales Lead") button[aria-label="Actions for Sales Lead"]')
-				.first()
-				.click();
-			await page.getByText('Edit', { exact: true }).click();
+			// the row opens the role beside the list, on the scope tree (the own-tenant one is closed in a tenant context)
+			await page.getByRole('link', { name: 'Sales Lead' }).click();
 			await page.waitForURL(new RegExp(`/operator/scope/roles/${CUSTOM_ROLE.id}$`));
-			await expect(page.getByText('Hierarchy level 5')).toBeVisible();
+			await expect(roleHeader(page).getByText('Hierarchy level 5')).toBeVisible();
 			await expect(page.getByText(READ_ONLY_LINE)).toHaveCount(0);
-			// the page sits under the tenant's own header (Tenants / Acme): no "Settings" trail of its own
-			await expect(
-				page.getByRole('navigation', { name: 'Breadcrumb' }).getByText('Settings')
-			).toHaveCount(0);
 
 			await page.getByLabel('Name').fill('Sales Head');
 			await page.getByRole('button', { name: 'Save properties' }).click();
 			await expect(page.getByText('Saved.')).toBeVisible();
 
+			await page.getByRole('tab', { name: 'Permissions' }).click();
 			await page.getByRole('checkbox', { name: 'crm.leads.assign', exact: true }).check();
 			await page.getByRole('button', { name: 'Save permissions' }).click();
 
@@ -537,7 +544,7 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 				status: 200,
 				body: CUSTOM_ROLE
 			});
-			await page.goto(`/operator/scope/roles/${CUSTOM_ROLE.id}`);
+			await page.goto(permissionsPath(`/operator/scope/roles/${CUSTOM_ROLE.id}`));
 			await expect(page.getByRole('button', { name: 'Save permissions' })).toBeVisible();
 			for (const n of MANAGED_NAMES) {
 				await expect(page.getByRole('checkbox', { name: n, exact: true })).toBeDisabled();
@@ -583,7 +590,7 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [CUSTOM_ROLE] } },
 				{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: CUSTOM_ROLE }
 			]);
-			await page.goto(`/settings/roles/${CUSTOM_ROLE.id}`);
+			await page.goto(permissionsPath(`/settings/roles/${CUSTOM_ROLE.id}`));
 			await expect(page.getByRole('button', { name: 'Save permissions' })).toBeVisible();
 			for (const n of MANAGED_NAMES) {
 				await expect(page.getByRole('checkbox', { name: n, exact: true })).toBeDisabled();
@@ -605,9 +612,14 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 					status: 200,
 					body: LEADKART_ROLE
 				},
-				{ method: 'PUT', path: `/api/v1/roles/${LEADKART_ROLE.id}/permissions`, status: 204 }
+				{
+					method: 'PUT',
+					path: `/api/v1/roles/${LEADKART_ROLE.id}/permissions`,
+					status: 200,
+					body: LEADKART_ROLE
+				}
 			]);
-			await page.goto(`/operator/scope/roles/${LEADKART_ROLE.id}`);
+			await page.goto(permissionsPath(`/operator/scope/roles/${LEADKART_ROLE.id}`));
 			await expect(page.getByRole('button', { name: 'Save permissions' })).toBeVisible();
 			for (const n of MANAGED_NAMES) {
 				await expect(page.getByRole('checkbox', { name: n, exact: true })).toBeEnabled();
@@ -646,7 +658,7 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 			status: 200,
 			body: LEADKART_ROLE
 		});
-		await page.goto(`/operator/scope/roles/${LEADKART_ROLE.id}`);
+		await page.goto(permissionsPath(`/operator/scope/roles/${LEADKART_ROLE.id}`));
 		// a view-only operator has no editors at all; the names are not offered as editable ones either
 		await expect(page.getByRole('button', { name: 'Save permissions' })).toHaveCount(0);
 	});
@@ -662,9 +674,14 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 		await enterAcmeRoles(page, [STALE_ROLE]);
 		await registerMocks([
 			{ method: 'GET', path: `/api/v1/roles/${STALE_ROLE.id}`, status: 200, body: STALE_ROLE },
-			{ method: 'PUT', path: `/api/v1/roles/${STALE_ROLE.id}/permissions`, status: 204 }
+			{
+				method: 'PUT',
+				path: `/api/v1/roles/${STALE_ROLE.id}/permissions`,
+				status: 200,
+				body: STALE_ROLE
+			}
 		]);
-		await page.goto(`/operator/scope/roles/${STALE_ROLE.id}`);
+		await page.goto(permissionsPath(`/operator/scope/roles/${STALE_ROLE.id}`));
 		const stale = page.getByRole('checkbox', { name: 'identity.roles.update', exact: true });
 		await expect(stale).toBeChecked();
 		await expect(stale).toBeEnabled();
@@ -698,9 +715,67 @@ test.describe('Roles: a LeadKart operator inside a company', () => {
 			body: CUSTOM_ROLE
 		});
 		await page.goto(`/operator/scope/roles/${CUSTOM_ROLE.id}`);
-		await expect(page.getByText('Hierarchy level 5')).toBeVisible();
+		await expect(roleHeader(page).getByText('Hierarchy level 5')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Save properties' })).toBeVisible();
+		await axe(page, '#main-content');
+		await page.getByRole('tab', { name: 'Permissions' }).click();
 		await expect(page.getByRole('button', { name: 'Save permissions' })).toBeVisible();
 		await axe(page, '#main-content');
+	});
+
+	test('the role says how far it reaches: own, own and team, or the whole company', async ({
+		page
+	}) => {
+		const LEAD = {
+			...CUSTOM_ROLE,
+			permissions: ['crm.leads.read', 'crm.leads.read_team', 'orders.orders.read_all']
+		};
+		await enterAcmeRoles(page, [LEAD]);
+		await registerMock({
+			method: 'GET',
+			path: `/api/v1/roles/${LEAD.id}`,
+			status: 200,
+			body: LEAD
+		});
+		await page.getByRole('link', { name: 'Sales Lead' }).click();
+		const reach = page.getByRole('list', { name: 'Records this role reaches' });
+		// "Leads", not "Unassigned leads"
+		await expect(reach.getByRole('listitem').filter({ hasText: /^Leads/ })).toContainText(
+			'Own and team'
+		);
+		await expect(reach.getByRole('listitem').filter({ hasText: 'Orders' })).toContainText(
+			'Whole company'
+		);
+		await expect(reach.getByRole('listitem').filter({ hasText: 'Tasks' })).toContainText(
+			'No access'
+		);
+		// the grid says the tier beside each name
+		await page.getByRole('tab', { name: 'Permissions' }).click();
+		await expect(page.locator('li', { hasText: 'crm.leads.read_team' }).first()).toContainText(
+			'Own and team'
+		);
+	});
+
+	test('the inactive roles are their own listing, and one can be reactivated from it', async ({
+		page
+	}) => {
+		const INACTIVE = { ...CUSTOM_ROLE, is_active: false };
+		await enterAcmeRoles(page, [CUSTOM_ROLE]);
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/roles',
+				status: 200,
+				query: { status: 'inactive' },
+				body: { roles: [INACTIVE], status_counts: { active: 1, inactive: 1 } }
+			},
+			{ method: 'GET', path: `/api/v1/roles/${CUSTOM_ROLE.id}`, status: 200, body: INACTIVE }
+		]);
+		await page.getByRole('group', { name: 'Filter roles by status' }).getByText('Inactive').click();
+		await page.waitForURL(/status=inactive/);
+		await page.getByRole('link', { name: 'Sales Lead' }).click();
+		await expect(page.getByText('This role is inactive')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Reactivate', exact: true })).toBeVisible();
 	});
 
 	test('create role: name shorter than 2 chars blocks submission', async ({ page }) => {
@@ -731,7 +806,7 @@ test.describe('Roles tier guard', () => {
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-user' });
 		await page.goto('/settings/roles');
-		// +page.server.ts requireCapability redirects to /dashboard
-		await page.waitForURL(/\/dashboard$/);
+		// +page.server.ts requireCapability redirects to /home
+		await page.waitForURL(/\/home$/);
 	});
 });

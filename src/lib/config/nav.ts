@@ -57,9 +57,9 @@ const AUTHENTICATED: AccessRule = { kind: 'authenticated' };
 const anyOf = (...permissions: string[]): AccessRule => ({ kind: 'any', permissions });
 
 export const NAV_ROUTES = {
-	dashboard: {
-		href: '/dashboard',
-		label: 'Dashboard',
+	home: {
+		href: '/home',
+		label: 'Home',
 		section: 'main',
 		context: 'both',
 		access: AUTHENTICATED
@@ -147,6 +147,16 @@ export const NAV_ROUTES = {
 		context: 'own',
 		access: anyOf(P.identityTenantsView)
 	},
+	// The one company section that reads its own Go resource (GET /company/commerce-settings needs
+	// company_settings.read): its tab shows only with it, and a direct URL without it is refused here.
+	tenantRules: {
+		href: '/settings/tenant/rules',
+		label: 'Business rules',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.companySettingsRead),
+		hidden: true
+	},
 	// Go: POST /roles needs identity.roles.create, which no company member holds (LeadKart platform
 	// authority, ADR 0073 addendum), so only an operator with platform.roles.manage under X-Tenant-Id
 	// reaches it: the one list is ACTION.roleCreate. The create form posts through the scope header.
@@ -206,6 +216,16 @@ export const NAV_ROUTES = {
 		section: 'crm',
 		context: 'both',
 		access: anyOf(P.inventoryCatalogRead, P.inventoryCatalogManage)
+	},
+	// Go: GET /dispatch/consignment-notes/{id} needs dispatch.consignment_notes.read|manage; the orders scope
+	// (read_team / read_all) narrows WHICH notes (ADR 0076 N-9). Dispatch and accounts roles hold read_all.
+	// Own company only: an operator inside a company has Home, Leads, Orders, Stock and Companies (spec 6.5).
+	dispatch: {
+		href: '/dispatch',
+		label: 'Dispatch',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.dispatchRead, P.dispatchManage)
 	},
 
 	// Go answers tenant_scope_not_supported on every /permission-requests route in tenant context.
@@ -349,7 +369,7 @@ export const APPS: readonly App[] = [
 		key: 'home',
 		label: 'Home',
 		context: 'both',
-		routes: ['dashboard'],
+		routes: ['home'],
 		phonePriority: 100
 	},
 	{ key: 'leads', label: 'Leads', context: 'both', routes: ['leads'], phonePriority: 90 },
@@ -361,6 +381,7 @@ export const APPS: readonly App[] = [
 		phonePriority: 80
 	},
 	{ key: 'stock', label: 'Stock', context: 'both', routes: ['inventory'], phonePriority: 60 },
+	{ key: 'dispatch', label: 'Dispatch', context: 'own', routes: ['dispatch'], phonePriority: 55 },
 	{
 		key: 'team',
 		label: 'Team',
@@ -406,7 +427,7 @@ export const APPS: readonly App[] = [
 		key: 'settings',
 		label: 'Settings',
 		context: 'own',
-		routes: ['tenantSettings', 'permissionRequests', 'account'],
+		routes: ['tenantSettings', 'tenantRules', 'permissionRequests', 'account'],
 		phonePriority: 40
 	}
 ];

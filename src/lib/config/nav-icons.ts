@@ -46,7 +46,7 @@ export const APP_ICONS: Partial<Record<AppKey, LucideIcon>> = {
 export const HOME_CRUMB_ICON: LucideIcon = House;
 
 export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
-	dashboard: LayoutDashboard,
+	home: LayoutDashboard,
 	tenants: Building2,
 	persons: UsersRound,
 	platformAudit: ShieldCheck,
@@ -57,6 +57,7 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	scopeActivity: Activity,
 	scopeSettings: Settings,
 	tenantSettings: Settings,
+	tenantRules: Settings,
 	roleNew: ShieldCheck,
 	team: Users,
 	roles: ShieldCheck,
@@ -64,6 +65,7 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	orders: ShoppingCart,
 	quotations: FileText,
 	inventory: Boxes,
+	dispatch: Truck,
 	permissionRequests: Inbox,
 	account: ShieldCheck
 };

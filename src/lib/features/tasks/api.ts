@@ -9,7 +9,6 @@ import {
 	bulkReassignResponseSchema,
 	handoverSummarySchema,
 	listWorkItemsResponseSchema,
-	OPEN_STATES,
 	workItemAssignmentsResponseSchema,
 	type BulkReassignRequest,
 	type BulkReassignResult,
@@ -18,25 +17,23 @@ import {
 	type WorkItemAssignment
 } from './schemas';
 
-const isOpen = (t: WorkItem): boolean => (OPEN_STATES as readonly string[]).includes(t.state);
-
 /**
- * One cursor page of the tasks held by `assigneeId` (Go's `assignee` filter, in the caller's scope; outside it is
- * 403), without the finished ones: Go lists any state, and a terminal task cannot be handed over.
+ * One cursor page of the OPEN tasks held by `assigneeId` (Go's `assignee` filter, in the caller's scope; outside it
+ * is 403). Go filters the finished ones (`open=true`: pending, in progress, overdue) before it pages, so a page is
+ * never emptied by filtering here and `has_more` tells the truth: a terminal task cannot be handed over.
  */
 export async function listOpenTasksOf(
 	assigneeId: string,
 	params: CursorParams = {},
 	signal?: AbortSignal
 ): Promise<Page<WorkItem>> {
-	const page: Page<WorkItem> = toPage(
+	return toPage(
 		await api.get('/v1/tasks/work-items', listWorkItemsResponseSchema, {
-			query: { assignee: assigneeId, ...cursorQuery(params) },
+			query: { assignee: assigneeId, open: true, ...cursorQuery(params) },
 			signal
 		}),
 		'items'
 	);
-	return { ...page, items: page.items.filter(isOpen) };
 }
 
 export function handoverSummary(

@@ -1,0 +1,111 @@
+/**
+ * Starting and stopping the node servers the e2e harness runs (each worker's mock Go API and BFF, and the private
+ * built-server copies some specs start). No Playwright import: the unit suite drives it too.
+ *
+ * Every server is started with `parent-watchdog.mjs` preloaded, so it exits when the process that started it dies,
+ * and `stopServer` kills the whole process tree (`taskkill /T /F` on Windows, where a kill does not reach
+ * grandchildren). Neither a clean teardown nor a worker Playwright had to kill leaves a server holding a port.
+ */
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { connect } from 'node:net';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+
+const WATCHDOG = new URL('./parent-watchdog.mjs', import.meta.url).href;
+/** The SvelteKit adapter-node build every browser suite runs against (`npm run build` makes it). */
+export const BUILT_SERVER = fileURLToPath(new URL('../../../build/index.js', import.meta.url));
+/** Output kept for the failure message: the tail, so a server that logs for an hour does not grow without end. */
+const OUTPUT_LIMIT = 64 * 1024;
+
+export type ChildServer = {
+	child: ChildProcess;
+	port: number;
+	output: () => string;
+	exited: Promise<number | null>;
+	hasExited: () => boolean;
+};
+
+/**
+ * Starts `node <script>` listening on `port` (given as PORT; a script that reads another variable gets it in `env`).
+ * Its output is kept for the failure message; `E2E_SERVER_LOGS=1` also streams it to this process's stderr.
+ */
+export function spawnNodeServer(
+	script: string,
+	port: number,
+	env: Record<string, string>
+): ChildServer {
+	const child = spawn(process.execPath, ['--import', WATCHDOG, script], {
+		env: { ...process.env, ...env, PORT: String(port), E2E_PARENT_PID: String(process.pid) },
+		stdio: ['ignore', 'pipe', 'pipe'],
+		windowsHide: true
+	});
+	let out = '';
+	const keep = (d: Buffer) => {
+		out = (out + d.toString()).slice(-OUTPUT_LIMIT);
+		if (process.env.E2E_SERVER_LOGS) process.stderr.write(d);
+	};
+	child.stdout?.on('data', keep);
+	child.stderr?.on('data', keep);
+	let done = false;
+	const exited = new Promise<number | null>((resolve) =>
+		child.once('close', (code) => {
+			done = true;
+			resolve(code);
+		})
+	);
+	return { child, port, output: () => out, exited, hasExited: () => done };
+}
+
+export function portBound(port: number): Promise<boolean> {
+	return new Promise((resolve) => {
+		const s = connect({ port, host: '127.0.0.1' });
+		s.once('connect', () => (s.destroy(), resolve(true)));
+		s.once('error', () => resolve(false));
+	});
+}
+
+/**
+ * Waits up to `ms` for `port` to be free: a server left by a killed worker of the same index exits within a second
+ * (its watchdog). Still taken after that, something else owns it, and the message says how to move away from it.
+ */
+export async function waitForFreePort(port: number, ms = 10_000): Promise<void> {
+	for (const end = Date.now() + ms; Date.now() < end; ) {
+		if (!(await portBound(port))) return;
+		await new Promise((r) => setTimeout(r, 200));
+	}
+	if (await portBound(port))
+		throw new Error(
+			`port ${port} is taken by another process; set E2E_MOCK_PORT_BASE / E2E_APP_PORT_BASE to move this run's servers`
+		);
+}
+
+/** Waits until `url` answers 2xx; fails with the server's output if it dies first or does not come up. */
+export async function waitUntilUp(run: ChildServer, url: string, ms = 30_000): Promise<void> {
+	for (const end = Date.now() + ms; Date.now() < end; ) {
+		if (run.hasExited())
+			throw new Error(`server exited early (code ${await run.exited}):\n${run.output()}`);
+		try {
+			if ((await fetch(url)).ok) return;
+		} catch {
+			/* not up yet */
+		}
+		await new Promise((r) => setTimeout(r, 100));
+	}
+	throw new Error(`server did not answer ${url} within ${ms} ms:\n${run.output()}`);
+}
+
+/** Kills the server and everything it started, and waits for it to be gone (never longer than 10 s). */
+export async function stopServer(run: ChildServer): Promise<void> {
+	if (run.hasExited() || run.child.pid === undefined) return;
+	if (process.platform === 'win32')
+		spawnSync('taskkill', ['/pid', String(run.child.pid), '/T', '/F'], {
+			stdio: 'ignore',
+			windowsHide: true
+		});
+	else run.child.kill('SIGTERM');
+	const timeout = sleep(5_000, 'timeout', { ref: false });
+	if ((await Promise.race([run.exited, timeout])) === 'timeout') {
+		run.child.kill('SIGKILL');
+		await Promise.race([run.exited, sleep(5_000, undefined, { ref: false })]);
+	}
+}

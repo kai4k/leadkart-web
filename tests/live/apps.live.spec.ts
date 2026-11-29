@@ -1,10 +1,11 @@
 import type { Page } from '@playwright/test';
-import { expect, expectClean, signedInAsSuperAdmin, test } from './helpers.ts';
+import { expect, expectClean, signedInAsOwnPerson, test } from './helpers.ts';
 import { dockApps, dockNav, hydrated } from './flows.ts';
 
 /**
  * Every app in the Super Admin's dock, opened for real against Go: a heading, no page error, no console error, no 5xx,
- * and 4xx reported per route. The dock is one shape on every app (the owner's rule), here with real data.
+ * and 4xx reported per route. The dock is one shape on every app (the owner's rule), here with real data. This file's
+ * person is the Super Admin (people.ts `FILE_PERSON` says why: the whole catalogue is the super user's dock).
  *
  * Known gaps (pages pending rebuild, Go endpoints deferred). An app that hits one lists the exact 4xx it makes today in
  * `gaps` and has two tests: one that pins that exact set (it goes red when a NEW call breaks, or when a gap closes),
@@ -16,7 +17,7 @@ type AppUnderTest = {
 	label: string;
 	href: string;
 	/** What the page's h1 reads for the Super Admin. */
-	h1: string;
+	h1: string | RegExp;
 	/** Go answers this app's page makes that are known and expected to fail today. */
 	gaps?: readonly string[];
 	/** The finding (task-live-report.md) that records those gaps. */
@@ -24,20 +25,29 @@ type AppUnderTest = {
 };
 
 const APPS: readonly AppUnderTest[] = [
-	{ key: 'home', label: 'Home', href: '/dashboard', h1: 'Operator Dashboard' },
+	// Home's h1 is the greeting ("Hello, Asha" until the clock is read, then "Good morning, Asha")
+	{
+		key: 'home',
+		label: 'Home',
+		href: '/home',
+		h1: /^(Hello|Good (morning|afternoon|evening)), /
+	},
 	{ key: 'leads', label: 'Leads', href: '/leads', h1: 'Leads' },
 	{ key: 'orders', label: 'Orders', href: '/orders', h1: 'Orders' },
-	{ key: 'stock', label: 'Stock', href: '/inventory', h1: 'Inventory' },
+	{ key: 'stock', label: 'Stock', href: '/inventory', h1: 'Stock' },
+	{ key: 'dispatch', label: 'Dispatch', href: '/dispatch', h1: 'Dispatch' },
 	{ key: 'team', label: 'Team', href: '/settings/users', h1: 'Team' },
-	{ key: 'companies', label: 'Companies', href: '/operator/tenants', h1: 'Tenants' },
-	{ key: 'people', label: 'People', href: '/operator/persons', h1: 'Platform users' },
+	{ key: 'companies', label: 'Companies', href: '/operator/tenants', h1: 'Companies' },
+	{ key: 'people', label: 'People', href: '/operator/persons', h1: 'People' },
 	{ key: 'settings', label: 'Settings', href: '/settings/tenant', h1: 'Platform' }
 ];
 
-/** Where the Orders app's Quotations view will live. Go answers GET /v1/orders/quotations (200, a list); the page is pending. */
-const QUOTATIONS = { href: '/orders/quotations' } as const;
+/** The Orders app's Quotations list (`/orders/[kind=orderkind]`); Go answers GET /v1/orders/quotations (200, a list). */
+const QUOTATIONS = { href: '/orders/quotations', h1: 'Quotations' } as const;
+/** A word that is not an order kind matches no route: the app's 404 page answers it and it never reaches Go as an id. */
+const NOT_A_KIND = '/orders/not-a-kind';
 
-signedInAsSuperAdmin(import.meta.filename);
+signedInAsOwnPerson(import.meta.filename);
 
 const sorted = (xs: readonly string[]) => [...new Set(xs)].sort();
 
@@ -79,14 +89,14 @@ function readDock(page: Page) {
 }
 
 test('the dock lists exactly the apps this suite knows', async ({ page, diag }) => {
-	await page.goto('/dashboard');
+	await page.goto('/home');
 	await hydrated(page);
 	expect(await dockApps(page)).toEqual(APPS.map((a) => a.key));
 	expectClean(diag);
 });
 
 test('the dock is one shape on every app', async ({ page, diag }) => {
-	await page.goto('/dashboard');
+	await page.goto('/home');
 	await hydrated(page);
 	const first = await dockShape(page);
 	expect(first.pebbles).toBe(APPS.length);
@@ -105,7 +115,7 @@ for (const app of APPS) {
 		page,
 		diag
 	}) => {
-		await page.goto('/dashboard');
+		await page.goto('/home');
 		await hydrated(page);
 		await dockNav(page).locator(`a[data-app="${app.key}"]`).click();
 		await expect(page.getByRole('heading', { level: 1, name: app.h1 })).toBeVisible();
@@ -130,11 +140,21 @@ for (const app of APPS) {
 	}
 }
 
-// F2: there is no quotations page yet. The order detail route only takes a UUID (`[id=uuid]`), so `/orders/quotations`
-// matches no detail route: the `(app)/[...missing]` catch-all answers 404 inside the app shell, and "quotations" never
-// reaches Go as an order id. Pinned as it is today. The shell now loads as on any signed-in page, so the page may make
-// its own calls; none of them may name "quotations".
-test('Orders > Quotations: today it is the app 404 page (not an order id), no order call for it, no crash', async ({
+// The Orders app has two lists, `/orders/orders` and `/orders/quotations` (the `orderkind` matcher), the record beside
+// the list by its id. Quotations is a page of its own now.
+test('Orders > Quotations: opens with its own heading, no page or console error, no 4xx', async ({
+	page,
+	diag
+}) => {
+	await page.goto(QUOTATIONS.href);
+	await hydrated(page);
+	await expect(page.getByRole('heading', { level: 1, name: QUOTATIONS.h1 })).toBeVisible();
+	await page.waitForLoadState('networkidle');
+	expectClean(diag);
+	expect(diag.api4xx).toEqual([]);
+});
+
+test('Orders: a word that is not an order kind is the app 404 page, and no order call names it', async ({
 	page,
 	diag
 }) => {
@@ -142,27 +162,11 @@ test('Orders > Quotations: today it is the app 404 page (not an order id), no or
 	page.on('request', (r) => {
 		if (new URL(r.url()).pathname.startsWith('/api/')) apiCalls.push(r.url());
 	});
-	const response = await page.goto(QUOTATIONS.href);
+	const response = await page.goto(NOT_A_KIND);
 	expect(response?.status()).toBe(404);
 	await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
 	await page.waitForLoadState('networkidle');
-	expect(apiCalls.filter((url) => url.includes('quotations'))).toEqual([]);
+	expect(apiCalls.filter((url) => url.includes('not-a-kind'))).toEqual([]);
 	expectClean(diag);
 	expect(diag.api4xx).toEqual([]);
-});
-
-test('Orders > Quotations: a page of its own (expected to fail until the quotations page is built)', async ({
-	page,
-	diag
-}) => {
-	test.fail(
-		true,
-		'F2: page pending. /orders/quotations matches no route and answers the app 404 page, not a quotations page'
-	);
-	await page.goto(QUOTATIONS.href);
-	await hydrated(page);
-	await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Page not found');
-	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-	await page.waitForLoadState('networkidle');
-	expectClean(diag);
 });

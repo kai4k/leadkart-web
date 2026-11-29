@@ -1,0 +1,155 @@
+<script lang="ts">
+	/**
+	 * The batches of a medicine as a table. `fefo` is the order stock is sold in (the soonest last sale day first, only
+	 * batches that hold sellable stock); `all` is every live batch, with those past their last sale day on request. A
+	 * row's menu changes that batch's stock or opens its ledger. Quantities are Go's; nothing is summed here.
+	 */
+	import { DataTable } from '#lib/components/data/data-table/index.ts';
+	import { RowActionsMenu, type DataTableColumn } from '#lib/components/data/index.ts';
+	import { Badge, EmptyState } from '#lib/components/ui/index.ts';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
+	import { Label } from '#lib/components/ui/label/index.ts';
+	import * as Dialog from '#lib/components/ui/dialog/index.ts';
+	import { ArrowLeftRight, Layers, ScrollText } from '#lib/icons/index.ts';
+	import { batchLedger, batchesList, fefoBatchesQuery } from '../queries';
+	import { formatExpiryMonth } from '../expiry-month';
+	import type { Batch, Product } from '../schemas';
+	import { batchStatus, movementOptions } from '../view-models';
+	import LedgerTable from './LedgerTable.svelte';
+	import MoveStockDialog from './MoveStockDialog.svelte';
+
+	type Props = { product: Product; mode: 'fefo' | 'all'; canManage: boolean };
+	let { product, mode, canManage }: Props = $props();
+
+	let showExpired = $state(false);
+	const fefo = fefoBatchesQuery(
+		() => product.id,
+		() => mode === 'fefo'
+	);
+	const all = batchesList(
+		() => product.id,
+		() => showExpired,
+		() => mode === 'all'
+	);
+
+	// the dialogs outlive a close (their own exit); the batch they are about stays until another is chosen
+	let moving = $state<Batch>();
+	let movingOpen = $state(false);
+	let history = $state<Batch>();
+	let historyOpen = $state(false);
+	const ledger = batchLedger(
+		() => history?.id ?? '',
+		() => historyOpen
+	);
+
+	const now = new Date();
+
+	function actions(batch: Batch) {
+		return [
+			...(canManage && movementOptions(batch).length > 0
+				? [
+						{
+							id: 'move',
+							label: 'Change stock',
+							icon: ArrowLeftRight,
+							onSelect: () => {
+								moving = batch;
+								movingOpen = true;
+							}
+						}
+					]
+				: []),
+			{
+				id: 'history',
+				label: 'Stock history',
+				icon: ScrollText,
+				onSelect: () => {
+					history = batch;
+					historyOpen = true;
+				}
+			}
+		];
+	}
+
+	const columns: DataTableColumn<Batch>[] = [
+		{
+			id: 'number',
+			header: 'Batch',
+			accessor: (b) => b.batch_number,
+			primary: true,
+			class: 'font-mono'
+		},
+		{ id: 'expiry', header: 'Expires', accessor: (b) => formatExpiryMonth(b.expiry_month) },
+		{
+			id: 'available',
+			header: 'Available',
+			accessor: (b) => `${b.quantity_available} of ${b.quantity_on_hand}`,
+			align: 'end',
+			class: 'tabular-nums'
+		},
+		{ id: 'status', header: 'Status', cell: statusCell }
+	];
+</script>
+
+{#snippet statusCell(batch: Batch)}
+	{@const s = batchStatus(batch, now, product.expiry_alert_threshold_days)}
+	<Badge variant={s.variant} size="sm">{s.label}</Badge>
+{/snippet}
+
+{#snippet rowActions(batch: Batch)}
+	<RowActionsMenu label={`batch ${batch.batch_number}`} actions={actions(batch)} />
+{/snippet}
+
+{#snippet empty()}
+	<EmptyState
+		icon={Layers}
+		title={mode === 'fefo' ? 'Nothing to sell' : 'No batches yet'}
+		description={mode === 'fefo'
+			? 'No batch of this medicine holds sellable stock.'
+			: 'Add a batch when stock arrives.'}
+	/>
+{/snippet}
+
+{#if mode === 'fefo'}
+	<DataTable
+		{columns}
+		data={fefo.data ?? []}
+		getRowId={(b) => b.id}
+		noun="batches"
+		caption="Batches in the order they are sold"
+		query={fefo}
+		{rowActions}
+		{empty}
+	/>
+{:else}
+	<div class="mb-2 flex items-center gap-2">
+		<Checkbox id="show-expired-{product.id}" bind:checked={showExpired} />
+		<Label for="show-expired-{product.id}">Include batches past their last sale day</Label>
+	</div>
+	<DataTable
+		{columns}
+		data={all.items}
+		getRowId={(b) => b.id}
+		noun="batches"
+		caption="Batches of this medicine"
+		{rowActions}
+		{empty}
+		pagination={{ mode: 'cursor', list: all }}
+	/>
+{/if}
+
+{#if moving}
+	<MoveStockDialog bind:open={movingOpen} onOpenChange={(o) => (movingOpen = o)} batch={moving} />
+{/if}
+
+<Dialog.Root bind:open={historyOpen}>
+	<Dialog.Content size="lg">
+		<Dialog.Header>
+			<Dialog.Title>Stock history of batch {history?.batch_number}</Dialog.Title>
+			<Dialog.Description>Every change to this batch, newest first.</Dialog.Description>
+		</Dialog.Header>
+		<Dialog.Body>
+			<LedgerTable list={ledger} caption="Stock history of this batch" />
+		</Dialog.Body>
+	</Dialog.Content>
+</Dialog.Root>

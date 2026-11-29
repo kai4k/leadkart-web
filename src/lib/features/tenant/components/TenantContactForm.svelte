@@ -5,6 +5,7 @@
 	import TenantSectionForm from './TenantSectionForm.svelte';
 	import type { Tenant } from '../types';
 	import { CONTACT_TIDY, validateContact } from '../validate.ts';
+	import { tenantSectionValues } from '../view-models.ts';
 
 	/**
 	 * TenantContactForm — admin phone + postal address via the contact form action. Nested address
@@ -13,10 +14,12 @@
 	 */
 	type Props = { tenant: Tenant; form?: ActionFormResult };
 	let { tenant, form }: Props = $props();
+	const base = $derived(tenantSectionValues('admin-contact', tenant));
 </script>
 
 <TenantSectionForm
 	section="admin-contact"
+	{tenant}
 	result={form}
 	successMessage={$_('pages.tenant.form.saved.contact')}
 	tidy={CONTACT_TIDY}
@@ -28,7 +31,7 @@
 			name="phone"
 			hint="With + and the country code, for example +919876543210."
 			format="phone"
-			value={String(value('phone') ?? tenant.admin_phone ?? '')}
+			value={String(value('phone') ?? base.phone)}
 			error={fieldError('phone')}
 		/>
 
@@ -48,7 +51,7 @@
 				srLabel
 				placeholder="Building, street, landmark"
 				autocomplete="street-address"
-				value={String(value('address.street') ?? tenant.admin_address.street ?? '')}
+				value={String(value('address.street') ?? base.address.street)}
 				error={fieldError('address.street')}
 			/>
 
@@ -57,13 +60,13 @@
 					label="City"
 					name="address.city"
 					autocomplete="address-level2"
-					value={String(value('address.city') ?? tenant.admin_address.city ?? '')}
+					value={String(value('address.city') ?? base.address.city)}
 					error={fieldError('address.city')}
 				/>
 				<TextField
 					label="District"
 					name="address.district"
-					value={String(value('address.district') ?? tenant.admin_address.district ?? '')}
+					value={String(value('address.district') ?? base.address.district)}
 					error={fieldError('address.district')}
 				/>
 			</div>
@@ -73,7 +76,7 @@
 					label="State"
 					name="address.state"
 					autocomplete="address-level1"
-					value={String(value('address.state') ?? tenant.admin_address.state ?? '')}
+					value={String(value('address.state') ?? base.address.state)}
 					error={fieldError('address.state')}
 				/>
 				<TextField
@@ -82,14 +85,14 @@
 					hint="Up to 4 characters, for example MH."
 					format="code"
 					autocapitalize="characters"
-					value={String(value('address.state_code') ?? tenant.admin_address.state_code ?? '')}
+					value={String(value('address.state_code') ?? base.address.state_code)}
 					error={fieldError('address.state_code')}
 				/>
 				<TextField
 					label="Pincode"
 					name="address.pincode"
 					format="pincode"
-					value={String(value('address.pincode') ?? tenant.admin_address.pincode ?? '')}
+					value={String(value('address.pincode') ?? base.address.pincode)}
 					error={fieldError('address.pincode')}
 				/>
 			</div>

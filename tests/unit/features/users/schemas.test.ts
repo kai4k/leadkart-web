@@ -8,6 +8,7 @@ import {
 	replacePermissionOverridesRequestSchema,
 	assignManagerRequestSchema
 } from '#lib/features/users/schemas.ts';
+import { fakeMember } from '../../../support/fake/vitest.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -32,14 +33,7 @@ describe('createUserRequestSchema', () => {
 
 describe('createUserResponseSchema (the generated CreateUserResponse, or `{ id }` for a creator who cannot read)', () => {
 	const member = {
-		membership_id: U(2),
-		person_id: U(1),
-		tenant_id: U(3),
-		email: 'a@b.com',
-		first_name: 'Ada',
-		last_name: 'L',
-		status: 'active',
-		role_ids: [],
+		...fakeMember({ membership_id: U(2), email: 'a@b.com', status: 'active', role_ids: [] }),
 		person_existed: false
 	};
 	it('the member as GET returns it, plus person_existed', () => {

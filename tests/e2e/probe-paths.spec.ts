@@ -17,7 +17,7 @@ test.describe('Probe paths', () => {
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin' });
-		await page.goto('/dashboard');
+		await page.goto('/home');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		await page.waitForLoadState('networkidle');
 		const before = (await listMockCalls()).length;

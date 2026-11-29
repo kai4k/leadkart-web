@@ -5,7 +5,9 @@
 			? 'errors.route.title.notFound'
 			: status === 403
 				? 'errors.route.title.forbidden'
-				: 'errors.route.title.generic';
+				: status === 429
+					? 'errors.route.title.rateLimited'
+					: 'errors.route.title.generic';
 	}
 </script>
 
@@ -22,22 +24,34 @@
 
 	type Props = {
 		status: number;
-		/** the server's message, when it said something specific */
-		message?: string;
+		/**
+		 * the page's error as Kit hands it (`page.error`): its `message` when the server said something specific, and
+		 * a 429's wait (`retryAfterSeconds`, from Go's `Retry-After`). The whole `App.Error`, so a new field is read
+		 * here, never wired through every `+error.svelte`.
+		 */
+		error?: App.Error | null;
 		homeHref: string;
 		homeLabel: string;
 		/** a second action for a lost session */
 		signInHref?: string;
 	};
-	let { status, message, homeHref, homeLabel, signInHref }: Props = $props();
+	let { status, error, homeHref, homeLabel, signInHref }: Props = $props();
 
+	const message = $derived(error?.message);
+	const retryAfterSeconds = $derived(error?.retryAfterSeconds);
 	const copy = $derived(
 		status === 404
 			? $_('errors.route.notFound')
 			: status === 403
 				? $_('errors.route.forbidden')
-				: $_('errors.route.generic')
+				: status === 429
+					? retryAfterSeconds === undefined
+						? $_('errors.route.rateLimited')
+						: $_('errors.route.rateLimitedWait', { values: { seconds: retryAfterSeconds } })
+					: $_('errors.route.generic')
 	);
+	// a refusal to go faster is not a fault: no status number, and no loader line (it names the read that was refused)
+	const rateLimited = $derived(status === 429);
 </script>
 
 <Card.Root class="mx-auto w-full max-w-xl">
@@ -45,11 +59,13 @@
 		<div class="flex items-center gap-3">
 			<BrandMark decorative size="sm" />
 			<p class="text-muted-foreground text-sm font-medium">
-				{$_('errors.route.status', { values: { status } })}
+				{rateLimited
+					? $_('errors.route.rateLimitedStatus')
+					: $_('errors.route.status', { values: { status } })}
 			</p>
 		</div>
 		<Alert variant="destructive" title={copy} class="w-full">
-			{#if message}<p>{message}</p>{/if}
+			{#if message && !rateLimited}<p>{message}</p>{/if}
 		</Alert>
 		<div class="flex flex-wrap items-center gap-3">
 			<Button href={homeHref}>{homeLabel}</Button>

@@ -71,8 +71,13 @@ jobs:
       - name: Vite build
         run: npm run build
 
+      # Every committed baseline goes first: the run below writes exactly the shots the specs name, so a spec that
+      # was renamed or dropped never leaves its PNG behind (the commit-back stages the deletions with the rest).
+      - name: Clear the old baselines
+        run: rm -rf tests/visual/routes/*-snapshots
+
       - name: Regenerate visual baselines
-        run: npx playwright test --project=visual --update-snapshots
+        run: npx playwright test --project=visual --update-snapshots=all
         env:
           CI: 'true'
 

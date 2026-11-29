@@ -7,6 +7,7 @@
 	import { ImpersonateModal } from '#lib/features/operator/impersonation/index.ts';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
+	import ScopeSection from '../ScopeSection.svelte';
 	import type { LayoutData } from '../$types';
 
 	let { data }: { data: LayoutData } = $props();
@@ -27,33 +28,35 @@
 	<IdChip value={tenant.slug} label="slug" short={false} />
 {/snippet}
 
-<div class="stack stack-relaxed">
-	<header class="cluster cluster-spread">
-		<Badge variant={badge.variant} size="sm">{badge.label}</Badge>
-		{#if canImpersonate}
-			<Button variant="ghost" onclick={() => impersonateDialog.show()}>
-				<Icon icon={Eye} size="sm" /> Impersonate this tenant
-			</Button>
-		{/if}
-	</header>
+<ScopeSection>
+	<div class="stack stack-relaxed">
+		<header class="cluster cluster-spread">
+			<Badge variant={badge.variant} size="sm">{badge.label}</Badge>
+			{#if canImpersonate}
+				<Button variant="ghost" onclick={() => impersonateDialog.show()}>
+					<Icon icon={Eye} size="sm" /> Impersonate this tenant
+				</Button>
+			{/if}
+		</header>
 
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>Profile</Card.Title>
-		</Card.Header>
-		<Card.Content>
-			<DescriptionList
-				items={[
-					{ label: 'GSTIN', value: tenant.gst_number },
-					{ label: 'PAN', value: tenant.pan_number },
-					{ label: 'Drug licence', value: tenant.drug_licence_number },
-					{ label: 'Phone', value: tenant.admin_phone },
-					{ label: 'Slug', render: slug }
-				]}
-			/>
-		</Card.Content>
-	</Card.Root>
-</div>
+		<Card.Root>
+			<Card.Header>
+				<Card.Title>Profile</Card.Title>
+			</Card.Header>
+			<Card.Content>
+				<DescriptionList
+					items={[
+						{ label: 'GSTIN', value: tenant.gst_number },
+						{ label: 'PAN', value: tenant.pan_number },
+						{ label: 'Drug licence', value: tenant.drug_licence_number },
+						{ label: 'Phone', value: tenant.admin_phone },
+						{ label: 'Slug', render: slug }
+					]}
+				/>
+			</Card.Content>
+		</Card.Root>
+	</div>
+</ScopeSection>
 
 <ImpersonateModal
 	bind:open={impersonateDialog.open}

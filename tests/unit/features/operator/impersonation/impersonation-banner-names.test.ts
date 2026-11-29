@@ -26,16 +26,12 @@ import {
 } from '#lib/features/operator/impersonation/stores/impersonation.svelte.ts';
 import ImpersonationBanner from '#lib/features/operator/impersonation/components/ImpersonationBanner.svelte';
 import en from '../../../../../src/lib/i18n/locales/en.json';
+import { fakeImpersonationSession } from '../../../../support/fake/vitest.ts';
 
-const dto = {
-	session_id: 'S1',
-	operator_id: 'op',
-	target_tenant_id: 't',
-	tenant_display_name: 'Acme Pharma',
-	reason: 'support',
-	created_at: '2030-01-01T00:00:00Z',
-	expires_at: '2099-01-01T00:00:00Z'
-};
+const dto = fakeImpersonationSession(
+	{ session_id: 'S1', tenant_display_name: 'Acme Pharma', expires_at: '2099-01-01T00:00:00Z' },
+	{ seed: 'session:S1', lenient: true }
+);
 const START = { target_tenant_id: 't', reason: 'a reason that is long enough' } as never;
 const settle = async () => {
 	for (let i = 0; i < 10; i++) {

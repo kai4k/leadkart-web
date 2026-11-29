@@ -1,20 +1,21 @@
 <!-- src/lib/features/users/components/CreateUserDrawer.svelte -->
 <script lang="ts">
 	import { passwordPolicyHint, type PolicyRules } from '#lib/utils/password-policy.ts';
-	import { displayName, session } from '#lib/features/auth/index.ts';
+	import { session } from '#lib/features/auth/index.ts';
 	import { oneShot } from '#lib/utils/one-shot.ts';
 	import { _ } from 'svelte-i18n';
 	import type { z } from 'zod';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import {
+		Combobox,
 		FormSheet,
-		Select,
 		TextareaField,
 		TextField,
 		PasswordField
 	} from '#lib/components/form/index.ts';
-	import { createUserMutation, usersListQuery } from '#lib/features/users/queries.ts';
+	import { createUserMutation } from '#lib/features/users/queries.ts';
+	import { createDirectoryPicker } from '#lib/features/users/directory-picker.svelte.ts';
 	import { createUserRequestSchema } from '#lib/features/users/schemas.ts';
 	import { createUserOutcome } from '#lib/features/users/view-models.ts';
 
@@ -35,9 +36,9 @@
 	type Added = ReturnType<typeof createUserOutcome>;
 
 	const mutation = createUserMutation();
-	// Who the new member may report to: the active members. Go decides rank and depth (`manager_not_eligible`).
-	const rosterQuery = usersListQuery(() => open);
-	const managers = $derived(rosterQuery.data ?? []);
+	// Who the new member may report to: an active member found by Go's directory search as the name is typed, never
+	// the whole company read on open (RW3-M4). Go decides rank and depth (`manager_not_eligible`).
+	const managers = createDirectoryPicker();
 	// the policy of the company the person is added to: the scoped company's (an operator in a tenant scope), else the
 	// caller's own, both as the server provides them
 	const hint = $derived(
@@ -109,17 +110,23 @@
 		<p class="caption text-muted-foreground">
 			The user will be prompted to change this on first sign-in.
 		</p>
-		<!-- ADR 0076 G4d: placed under that manager by the rules of "Reports to"; a refusal adds nobody -->
-		<Select
-			label="Reports to (optional)"
-			name="manager_id"
-			bind:value={form.values.manager_id}
-			error={form.errors.manager_id}
-			options={[
-				{ value: '', label: '— No manager —' },
-				...managers.map((m) => ({ value: m.membership_id, label: displayName(m) }))
-			]}
-		/>
+		<!-- ADR 0076 G4d: placed under that manager by the rules of "Reports to"; a refusal adds nobody.
+			A creator who may not search the directory (403) gets no field, not a silent "No manager" list. -->
+		{#if !managers.failed}
+			<Combobox
+				label="Reports to (optional)"
+				name="manager_id"
+				placeholder="No manager"
+				options={managers.options}
+				value={form.values.manager_id}
+				onValueChange={(v) => (form.values.manager_id = v)}
+				onInput={managers.setQuery}
+				loading={managers.loading}
+				emptyState={managers.emptyState}
+				error={form.errors.manager_id}
+				clearable
+			/>
+		{/if}
 		{#if form.values.manager_id}
 			<TextareaField
 				label="Reason (optional, kept in the member's reporting history)"

@@ -10,7 +10,8 @@ import {
 	type Locator,
 	type Page
 } from '@playwright/test';
-import { keepSession, ownClient, signIn, superAdminState, test } from './helpers.ts';
+import { ownClient, signIn, sessionState, test } from './helpers.ts';
+import { inOwnContext } from './session.ts';
 
 /** The company the suite acts in: it is not LeadKart's own `platform` tenant, whose settings the suite never touches. */
 export const COMPANY = 'Acme Pharma';
@@ -29,30 +30,27 @@ export async function dockApps(page: Page): Promise<string[]> {
 }
 
 /**
- * Run `fn` on a page of its own that is signed in as the Super Admin and inside the suite's company, for setup and
- * cleanup that belong to no single test (`beforeAll` / `afterAll`).
+ * Run `fn` on a page of its own that is signed in as the running spec file's own person (a LeadKart staff member,
+ * people.ts) and inside the suite's company, for setup and cleanup that belong to no single test (`beforeAll` /
+ * `afterAll`).
  */
-export async function asSuperAdminInCompany(
+export async function asOwnPersonInCompany(
 	browser: Browser,
 	baseURL: string,
 	fn: (page: Page) => Promise<void>
 ): Promise<void> {
 	// the sign-in of the spec file that is running: no two files start from the same refresh token
-	const state = superAdminState(test.info().file);
-	const context = await browser.newContext({
-		baseURL,
-		storageState: state,
-		extraHTTPHeaders: ownClient()
-	});
-	try {
-		const page = await context.newPage();
-		await enterCompany(page);
-		await fn(page);
-	} finally {
-		// the work may have refreshed the token: the file's next context starts from the newest one
-		await keepSession(context, state);
-		await context.close();
-	}
+	const state = sessionState(test.info().file);
+	// the work may have refreshed the token: `inOwnContext` hands the newest one back for the file's next context
+	await inOwnContext(
+		browser,
+		{ baseURL, storageState: state, extraHTTPHeaders: ownClient() },
+		async (context) => {
+			const page = await context.newPage();
+			await enterCompany(page);
+			await fn(page);
+		}
+	);
 }
 
 /** A context with no cookies at all: someone who has not signed in. */
@@ -72,7 +70,13 @@ export function signedOut(browser: Browser, baseURL: string): Promise<BrowserCon
 export async function enterCompany(page: Page, name = COMPANY): Promise<void> {
 	await page.goto('/operator/tenants');
 	await hydrated(page);
-	await page.getByRole('button', { name, exact: true }).click();
+	// the company is picked in the list (page state), then "Open company" is the one entry
+	await page
+		.getByTestId('companies-list')
+		.getByRole('button')
+		.filter({ has: page.locator('[data-part="title"]').filter({ hasText: exactText(name) }) })
+		.click();
+	await page.getByRole('button', { name: 'Open company' }).click();
 	const reason = page.getByRole('dialog', { name: /^Enter / });
 	await reason.getByLabel(/^Reason/).selectOption({ label: 'Customer support request' });
 	await reason.getByLabel(/^Details/).fill('live suite');
@@ -103,30 +107,36 @@ export async function createRole(page: Page, name: string, level: number): Promi
 }
 
 /**
- * The company's role list pages client-side (10 a page, no search): walk the pages and return the role's link,
- * or null when no page lists it.
+ * The company's active role list is keyset-paged ("Load more"): read page after page and return the role's row
+ * link (its title is exactly `name`), or null when no page lists it.
  */
 export async function findRoleLink(page: Page, name: string): Promise<Locator | null> {
 	await page.goto('/operator/scope/roles');
 	await hydrated(page);
-	await expect(page.getByRole('heading', { level: 1, name: COMPANY })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Company Owner' })).toBeVisible();
-	// the pager is drawn from the whole list: wait for the list's last call before reading it
+	// inside a company the page's h1 is the company; "Roles" is the heading of the list pane
+	const list = page.getByTestId('roles-list');
+	await expect(list.getByRole('heading', { name: 'Roles' })).toBeVisible();
+	await expect(list.getByRole('link', { name: /Company Owner/ })).toBeVisible();
+	// the next page is asked for by the list's last call: wait for it before reading
 	await page.waitForLoadState('networkidle');
-	for (let current = 1; ; current++) {
-		const link = page.getByRole('link', { name, exact: true });
+	const title = page.locator('[data-part="title"]').filter({ hasText: exactText(name) });
+	for (;;) {
+		const link = list.getByRole('link').filter({ has: title });
 		if ((await link.count()) > 0) return link;
-		const next = page.getByRole('button', { name: 'Next page' });
-		if (!(await next.isEnabled())) return null;
-		await next.click();
-		await expect(
-			page.locator(`button[aria-label="Page ${current + 1}"][aria-current="page"]`)
-		).toBeVisible();
+		const more = list.getByRole('button', { name: 'Load more' });
+		if (!(await more.isVisible())) return null;
+		await more.click();
+		await page.waitForLoadState('networkidle');
 	}
 }
 
+/** A regular expression that matches `text` and nothing else (a name with regex characters stays literal). */
+const exactText = (text: string): RegExp =>
+	new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+
 /** On a role's page: replace its permission set and save. */
 export async function setRolePermissions(page: Page, permissions: string[]): Promise<void> {
+	await page.getByRole('tab', { name: 'Permissions' }).click();
 	for (const name of permissions) {
 		await page.getByRole('checkbox', { name, exact: true }).check();
 	}
@@ -153,61 +163,59 @@ export async function addMember(
 	await expect(sheet).toBeHidden();
 }
 
-/** The person's row in the company's Members list (the list is open on return). */
-export async function memberRow(page: Page, email: string): Promise<Locator> {
+/**
+ * Open the person in the company's Members list: their row (listed by email, the line a member without a designation
+ * shows) is clicked and the member opens beside the list as page state, not at a URL of their own.
+ */
+export async function openMember(page: Page, email: string): Promise<Locator> {
 	await page.goto('/operator/scope/members');
 	await hydrated(page);
-	const row = page.getByRole('row').filter({ hasText: email });
+	const row = page.getByTestId('team-list').getByRole('button').filter({ hasText: email });
 	await expect(row).toBeVisible();
-	return row;
+	await row.click();
+	const detail = page.getByTestId('member-detail');
+	await expect(detail).toBeVisible();
+	return detail;
 }
 
-/** Row menu of the member: `Manage roles`, then Assign/Revoke of `role`. Returns the open roles sheet. */
+/** The member's pane, `Roles & permissions`, `Manage roles`, then Assign/Revoke of `role`. Returns the open roles sheet. */
 export async function changeMemberRole(
 	page: Page,
 	email: string,
 	role: string,
 	action: 'Assign' | 'Revoke'
 ): Promise<Locator> {
-	const person = await memberRow(page, email);
-	await person.getByRole('button', { name: /^Actions for / }).click();
-	await page.getByRole('menuitem', { name: 'Manage roles' }).click();
-	const sheet = page.getByRole('dialog');
+	const sheet = await openMemberRoles(page, email);
 	const row = sheet.getByRole('listitem').filter({ has: page.getByText(role, { exact: true }) });
 	await row.getByRole('button', { name: action }).click();
 	return sheet;
 }
 
-/** The roles sheet of a member, opened from their row (nothing changed). */
+/** The roles sheet of a member, opened from their pane (nothing changed). */
 export async function openMemberRoles(page: Page, email: string): Promise<Locator> {
-	const person = await memberRow(page, email);
-	await person.getByRole('button', { name: /^Actions for / }).click();
-	await page.getByRole('menuitem', { name: 'Manage roles' }).click();
+	const detail = await openMember(page, email);
+	await detail.getByRole('tab', { name: 'Roles & permissions' }).click();
+	await detail.getByRole('button', { name: 'Manage roles' }).click();
 	const sheet = page.getByRole('dialog');
 	await expect(sheet.getByRole('heading', { name: /^Roles for / })).toBeVisible();
 	return sheet;
 }
 
-/** Inside a company: Delete (which is Deactivate in Go) the role the suite made. Typed confirmation, as on screen. */
+/** Inside a company: deactivate the role the suite made (a role is never deleted). Typed confirmation, as on screen. */
 export async function deactivateRole(page: Page, name: string): Promise<void> {
 	const link = await findRoleLink(page, name);
 	if (!link) throw new Error(`role not listed: ${name}`);
-	await page
-		.getByRole('row')
-		.filter({ has: link })
-		.getByRole('button', { name: /^Actions for/ })
-		.click();
-	await page.getByRole('menuitem', { name: 'Delete' }).click();
+	await link.click();
+	await page.getByRole('button', { name: 'Deactivate', exact: true }).click();
 	const dialog = page.getByRole('alertdialog');
 	await dialog.getByRole('textbox').fill(name);
-	await dialog.getByRole('button', { name: 'Delete role' }).click();
+	await dialog.getByRole('button', { name: 'Deactivate role' }).click();
 }
 
-/** Inside a company: deactivate the suite's member (never deleted). */
+/** Inside a company: deactivate the suite's member (never deleted), from the footer of their pane. */
 export async function deactivateMember(page: Page, email: string): Promise<void> {
-	const person = await memberRow(page, email);
-	await person.getByRole('button', { name: /^Actions for / }).click();
-	await page.getByRole('menuitem', { name: 'Deactivate' }).click();
+	const detail = await openMember(page, email);
+	await detail.getByRole('button', { name: 'Deactivate', exact: true }).click();
 	const dialog = page.getByRole('alertdialog');
 	await dialog.getByRole('textbox').fill('live suite cleanup');
 	await dialog.getByRole('button', { name: 'Deactivate' }).click();

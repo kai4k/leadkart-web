@@ -5,7 +5,7 @@
  */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import RouteError from '#lib/components/feedback/RouteError.svelte';
+import RouteError, { routeErrorTitleKey } from '#lib/components/feedback/RouteError.svelte';
 import en from '../../../src/lib/i18n/locales/en.json';
 
 let target: HTMLElement;
@@ -25,7 +25,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-const base = { homeHref: '/dashboard', homeLabel: 'Back to dashboard' };
+const base = { homeHref: '/home', homeLabel: 'Back to home' };
 
 describe('RouteError', () => {
 	it('404 says the page was not found', () => {
@@ -39,10 +39,44 @@ describe('RouteError', () => {
 		expect(document.body.textContent).toContain(en.errors.route.forbidden);
 	});
 
+	it('429 says to wait, not "Something went wrong" and not a raw "Error 429"', () => {
+		render({ status: 429, error: { message: 'Could not load tenant settings' }, ...base });
+		const text = document.body.textContent ?? '';
+		expect(text).toContain(en.errors.route.rateLimited);
+		expect(text).toContain(en.errors.route.rateLimitedStatus);
+		expect(text).not.toContain(en.errors.route.generic);
+		expect(text).not.toContain('Error 429');
+		// the loader's own line named the failed read; the wait is the answer
+		expect(text).not.toContain('Could not load tenant settings');
+		expect(routeErrorTitleKey(429)).toBe('errors.route.title.rateLimited');
+		expect(en.errors.route.title.rateLimited).toBeTruthy();
+	});
+
+	it('429 with the wait Go asked for says how long: "Try again in N seconds"', () => {
+		render({ status: 429, error: { message: 'Too many requests', retryAfterSeconds: 7 }, ...base });
+		const text = document.body.textContent ?? '';
+		expect(text).toContain('Too many requests. Try again in 7 seconds.');
+		expect(text).not.toContain(en.errors.route.rateLimited);
+		unmount(component!);
+		render({ status: 429, error: { message: 'Too many requests', retryAfterSeconds: 1 }, ...base });
+		expect(document.body.textContent).toContain('Too many requests. Try again in 1 second.');
+	});
+
+	it('a wait is only ever the copy of a 429', () => {
+		render({ status: 503, error: { message: 'down', retryAfterSeconds: 7 }, ...base });
+		expect(document.body.textContent).not.toContain('Try again in');
+		expect(document.body.textContent).toContain(en.errors.route.generic);
+	});
+
 	it('anything else is the generic copy, and a given message is shown', () => {
-		render({ status: 502, message: 'Go is down', ...base });
+		render({ status: 502, error: { message: 'Go is down' }, ...base });
 		expect(document.body.textContent).toContain(en.errors.route.generic);
 		expect(document.body.textContent).toContain('Go is down');
+	});
+
+	it('takes the whole App.Error: no error (null) is the status copy alone', () => {
+		render({ status: 500, error: null, ...base });
+		expect(document.body.textContent).toContain(en.errors.route.generic);
 	});
 
 	it('the home action is a link with button styling, with no button inside it', () => {
@@ -50,7 +84,7 @@ describe('RouteError', () => {
 		const home = [...document.querySelectorAll('a')].find((a) =>
 			a.textContent?.includes(base.homeLabel)
 		)!;
-		expect(home.getAttribute('href')).toBe('/dashboard');
+		expect(home.getAttribute('href')).toBe('/home');
 		expect(home.querySelector('button')).toBeNull();
 		expect(home.className).toMatch(/inline-flex/);
 		expect(home.closest('button')).toBeNull();

@@ -13,19 +13,17 @@ import {
 } from '#lib/features/permission-requests/schemas.ts';
 import { reassignLeadSchema, updateLeadSchema } from '#lib/features/leads/schemas.ts';
 import {
-	bulkOrderActionRequestSchema,
-	cancelOrderRequestSchema,
-	createQuotationRequestSchema,
-	dispatchRequestSchema,
-	markPackedRequestSchema,
-	recordPaymentRequestSchema,
-	reviseQuotationRequestSchema
+	createQuotationSchema,
+	creditNoteFormSchema,
+	packOrderSchema,
+	reasonSchema,
+	recordPaymentSchema,
+	reviseQuotationSchema
 } from '#lib/features/orders/schemas.ts';
 import {
-	createBatchRequestSchema,
-	createMovementRequestSchema,
-	createProductRequestSchema,
-	writeOffBatchRequestSchema
+	addBatchFormSchema,
+	createProductFormSchema,
+	logMovementFormSchema
 } from '#lib/features/inventory/schemas.ts';
 import { createRoleRequestSchema, updateRoleRequestSchema } from '#lib/features/roles/schemas.ts';
 import { updateTenantProfileSchema } from '#lib/features/tenant/schemas.ts';
@@ -47,7 +45,7 @@ import { fieldMessageText, isCopyKey } from '#lib/utils/field-error-copy.ts';
  * default ("Too small: expected string to have >=12 characters") must never be shown.
  */
 const long = (n: number) => 'x'.repeat(n);
-const line = { product_id: '', batch_id: '', quantity: 0, unit_price: -1 };
+const line = { product_id: '', sku: '', quantity: 0, unit_sale_rupees: -1, gst_rate_bps: -1 };
 const cases: [string, z.ZodType, Record<string, unknown>[]][] = [
 	[
 		'createRole',
@@ -159,68 +157,58 @@ const cases: [string, z.ZodType, Record<string, unknown>[]][] = [
 	[
 		'updateLead',
 		updateLeadSchema,
-		[
-			{ gst_number: 'nope', pan_number: 'nope', notes: long(5000), email: 'x' },
-			{ gst_number: '', pan_number: '' }
-		]
+		[{ contact_name: '', phone_e164: 'nope', pincode: 'nope' }, { city: long(500) }]
 	],
 	[
 		'reassignLead',
 		reassignLeadSchema,
-		[{ to_membership_id: '' }, { to_membership_id: 'a', reason: long(600) }]
+		[{ assignee_membership_id: '' }, { assignee_membership_id: 'a', reason: long(600) }]
 	],
 	[
 		'createQuotation',
-		createQuotationRequestSchema,
+		createQuotationSchema,
 		[
 			{ customer_lead_id: '', items: [] },
-			{ customer_lead_id: 'x', items: [line] }
+			{ customer_lead_id: 'x', items: [line], note: long(2000) }
 		]
 	],
-	['reviseQuotation', reviseQuotationRequestSchema, [{ items: [] }, { items: [line] }]],
-	['markPacked', markPackedRequestSchema, [{ box_count: 0 }, { box_count: 1.5 }]],
-	['dispatch', dispatchRequestSchema, [{ carrier: '' }, { notes: long(2000) }]],
-	['cancelOrder', cancelOrderRequestSchema, [{ reason: '' }, { reason: long(2000) }]],
+	['reviseQuotation', reviseQuotationSchema, [{ items: [] }, { items: [line] }]],
+	['packOrder', packOrderSchema, [{ carrier_name: '', box_count: 0, weight_kg: 0 }]],
+	['cancelOrder', reasonSchema, [{ reason: '' }, { reason: long(2000) }]],
 	[
 		'recordPayment',
-		recordPaymentRequestSchema,
+		recordPaymentSchema,
 		[
-			{ kind: 'token', amount: 0, method: 'cash' },
-			{ kind: 'nope', amount: -5, method: 'nope', reference: long(300) }
+			{ method: 'cash', amount_rupees: 0 },
+			{ method: 'nope', amount_rupees: -5, external_reference: long(300) }
 		]
 	],
-	['bulkOrderAction', bulkOrderActionRequestSchema, [{ ids: [], action: 'cancel' }]],
+	['creditNote', creditNoteFormSchema, [{ reason: '', amount_rupees: 0 }]],
 	[
 		'createProduct',
-		createProductRequestSchema,
+		createProductFormSchema,
 		[
-			{ brand_name: '', product_category: '', product_type: '', hsn_code: '12' },
-			{ brand_name: long(300), mrp: -1, units_per_pack: 0, shelf_life_months: 0, hsn_code: 'abc' }
+			{ sku: '', name: '', gst_rate_id: '', hsn_code: '12', reorder_level: -1 },
+			{ name: long(300), hsn_code: 'abc', reorder_level: 1.5, default_sale_rupees: -1 }
 		]
 	],
 	[
-		'createBatch',
-		createBatchRequestSchema,
+		'addBatch',
+		addBatchFormSchema,
 		[
-			{ batch_number: '', manufactured_at: '', expires_at: '', quantity_received: 0 },
-			{
-				batch_number: 'b',
-				manufactured_at: '2026-02-01',
-				expires_at: '2026-01-01',
-				quantity_received: 1.5,
-				purchase_rate: 1
-			},
-			{
-				batch_number: 'b',
-				manufactured_at: '2026-02-01',
-				expires_at: '2026-01-01',
-				quantity_received: 1,
-				purchase_rate: -1
-			}
+			{ batch_number: '', manufacture_date: '', expiry_month: '', mrp_rupees: 0 },
+			{ batch_number: 'b', expiry_month: '13/2027', mrp_rupees: 1, purchase_rupees: -1 },
+			{ batch_number: 'b', expiry_month: '03/2027', initial_quantity: 1.5 }
 		]
 	],
-	['writeOffBatch', writeOffBatchRequestSchema, [{ reason: '' }, { reason: long(600) }]],
-	['createMovement', createMovementRequestSchema, [{ delta: 0, reason: 'nope' }, { delta: 1.5 }]],
+	[
+		'logMovement',
+		logMovementFormSchema,
+		[
+			{ quantity: 0, reason: '' },
+			{ quantity: 1.5, type: 'x' }
+		]
+	],
 	['suspendTenant', suspendTenantRequestSchema, [{ reason: '' }]],
 	['globalSuspend', globalSuspendRequestSchema, [{ reason: '' }, { reason: long(600) }]]
 ];

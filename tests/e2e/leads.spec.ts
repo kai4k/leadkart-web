@@ -1,676 +1,591 @@
 import { expect, test, type Page } from './helpers/test';
-import { listMockCalls, resetMock, registerMock, registerMocks } from './helpers/mock';
+import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { TEST_TENANT_ID } from './helpers/fake-jwt';
-import { readFileSync } from 'node:fs';
-
-// The accessible names come from the locale file, so a copy change does not break the selectors.
-const en = JSON.parse(
-	readFileSync(new URL('../../src/lib/i18n/locales/en.json', import.meta.url), 'utf8')
-) as { form: { combobox: { filter: string } } };
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
+import {
+	fakeMemberHit,
+	fakeLead,
+	fakePage,
+	fakeReminder,
+	fakeWorkItem,
+	type Overrides
+} from '../support/fake/playwright.ts';
+import type { CrmLeadDto, ReminderDto } from '../../src/lib/api/generated/openapi-zod.ts';
 
 /**
- * CRM Leads e2e — /leads
+ * Leads (/leads/{view}/{id?}): one AppFrame of section nav, list and lead. Every fixture is a Go contract answer
+ * (the mock refuses one Go could not send). What the web asks Go for is read back from the mock's call log.
  *
- *   Discovery:
- *     Dock app (tenant admin) → /leads
- *   List views:
- *     Kanban default → 6 BRD columns visible
- *     Kanban drag (keyboard) → PATCH + toast
- *     Switch to table view → infinite list sentinel
- *     Inline stage change from table row → PATCH
- *     Filter: stage=interested → URL ?stage=interested
- *     Saved view "Hot leads" → URL ?temperature=hot
- *   Detail:
- *     Tabs: Profile / Activity / Reminders / History
- *     Log call dialog → POST /calls + toast
- *     Reassign dialog → reason required, POST /assign + toast
- *   Bulk:
- *     Bulk select 2 → bulk-action bar visible → Change stage POSTs bulk-action
- *     Bulk upload preview + commit happy path
- *   Validation:
- *     Reassign with no membership id → field error, no POST
+ *   List:    Go's keyset page, the filters in the URL and on the request, the view's own Go parameter
+ *   Lead:    stones move the stage (POST /stage), a call is logged, a lead is lost with a reason
+ *   Writes:  add (and its 409 duplicate_phone), edit, reassign, temperature, convert; reminders set, marked sent,
+ *            cancelled, and the closed ones from their own read; the Tasks tab; the owner filter kept out of the URL
+ *   Scope:   a lead outside the caller's scope is the not-found state; a view the caller may not read is not offered
+ *   Fit:     no scroll of the screen from 1280 x 585 up
  */
 
-// RFC-4122 v4 UUIDs (variant nibble 8/9/a/b on the 4th group).
-const LEAD_ID = '00000000-0000-4000-8000-000000000001';
-const LEAD_ID_2 = '00000000-0000-4000-8000-000000000002';
-const OWNER_MEMBERSHIP = '00000000-0000-4000-8000-0000000000bb';
-const NEW_OWNER = '00000000-0000-4000-8000-0000000000cc';
+const U = (n: number) => `00000000-0000-4000-8000-0000000005${String(n).padStart(2, '0')}`;
+const MANAGE = ['crm.leads.read', 'crm.leads.manage', 'crm.leads.assign'];
 
-const LEAD_PERMS = [
-	'tenant.admin',
-	'crm.leads.view',
-	'crm.leads.update',
-	'crm.leads.assign',
-	'crm.leads.bulk_upload'
-];
-
-function makeLead(over: Record<string, unknown> = {}) {
-	return {
-		id: LEAD_ID,
+/**
+ * Lead `n` of the signed-in company, held by the signed-in member (named "Neha Verma" by `names`): the stage the
+ * stones start from and the name the list shows are set here; the rest of the lead is generated from Go's contract.
+ */
+const lead = (n: number, over: Overrides<typeof CrmLeadDto> = {}) =>
+	fakeLead({
+		id: U(n),
 		tenant_id: TEST_TENANT_ID,
-		platform_lead_id: '00000000-0000-4000-8000-0000000000ff',
-		purchased_at: '2026-05-01T10:00:00Z',
-		contact_name: 'Mahesh Pharma',
-		mobile_number: '+919876543210',
-		email: 'contact@maheshpharma.in',
-		address: {
-			pin_code: '400001',
-			city: 'Mumbai',
-			district: 'Mumbai',
-			state: 'Maharashtra',
-			street: 'Shop 12, Main Bazar'
-		},
-		has_drug_licence: true,
-		has_gst: true,
-		gst_number: '27AAAAA0000A1Z5',
-		gst_verified: true,
-		has_pan: true,
-		pan_number: 'AAAAA1234A',
-		business_type: 'pcd',
-		medicine_system: 'allopathic',
-		product_ranges: ['Antibiotics'],
-		dosage_forms: ['Tablet'],
-		order_value_band: 'upto_25000',
-		buy_timeline: 'within_15_days',
-		stage: 'new',
-		temperature: 'warm',
-		last_contacted_at: '2026-05-20T10:00:00Z',
-		next_followup_at: null,
-		assignee_membership_id: OWNER_MEMBERSHIP,
-		notes: null,
-		created_at: '2026-05-01T10:00:00Z',
-		updated_at: '2026-05-20T10:00:00Z',
+		stage: 'contacted',
+		contact_name: `${['Mahesh Agarwal', 'Sunita Jain', 'Rakesh Gupta'][n % 3]} ${n}`,
+		assignee_membership_id: TEST_MEMBERSHIP_ID,
 		...over
-	};
+	});
+/** A page of leads 1..n, as Go's keyset list answers it. */
+const leads = (n: number) => fakePage((i) => lead(i + 1), n);
+
+const names = {
+	method: 'GET' as const,
+	path: '/api/v1/users/names',
+	status: 200,
+	body: { names: [{ id: TEST_MEMBERSHIP_ID, display_name: 'Neha Verma', is_active: true }] }
+};
+const empty = { items: [], has_more: false };
+
+async function open(page: Page, path: string, permissions = MANAGE) {
+	await signInAsTier(page, { tier: 'tenant-user', permissions });
+	await page.goto(path);
+	await page.waitForSelector('html[data-hydrated="true"]');
 }
 
-async function signInAndPrime(
-	page: Page,
-	leads: ReturnType<typeof makeLead>[] = []
-): Promise<void> {
-	await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
-	await registerMock({
-		method: 'GET',
-		path: '/api/v1/crm/leads',
-		status: 200,
-		body: { items: leads, has_more: false }
-	});
-}
-
-test.describe('CRM Leads — discovery', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-	});
-
-	test('the Leads dock app of a tenant admin reaches /leads', async ({ page }) => {
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
-		await registerMock({
-			method: 'GET',
-			path: '/api/v1/crm/leads',
-			status: 200,
-			body: { items: [], has_more: false }
-		});
-		const dock = page.getByRole('navigation', { name: 'Apps' });
-		await dock.getByRole('link', { name: 'Leads' }).click();
-		await page.waitForURL(/\/leads$/);
-		await expect(
-			page.locator('#main-content').getByRole('heading', { level: 1, name: 'Leads' })
-		).toBeVisible();
-	});
-});
-
-test.describe('CRM Leads — kanban view (default)', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-	});
-
-	test('renders six BRD stage columns', async ({ page }) => {
-		await signInAndPrime(page, [makeLead()]);
-		await page.goto('/leads');
-		await expect(page.locator(`[data-kanban-card="${LEAD_ID}"]`)).toBeVisible({
-			timeout: 5000
-		});
-
-		for (const label of ['New', 'Contacted', 'Interested', 'Negotiation', 'Converted', 'Lost']) {
-			await expect(
-				page.locator('[data-kanban-board]').locator('header').getByText(label, { exact: true })
-			).toBeVisible();
-		}
-	});
-
-	test('keyboard drag (ArrowRight) moves a card to the next stage + toasts', async ({ page }) => {
-		await signInAndPrime(page, [makeLead({ stage: 'new' })]);
-		await registerMock({
-			method: 'PATCH',
-			path: `/api/v1/crm/leads/${LEAD_ID}`,
-			status: 200,
-			body: makeLead({ stage: 'contacted' })
-		});
-		await page.goto('/leads');
-
-		await expect(page.locator(`[data-kanban-card="${LEAD_ID}"]`)).toBeVisible({ timeout: 5000 });
-		await page.locator(`[data-kanban-card="${LEAD_ID}"]`).focus();
-		await page.keyboard.press('ArrowRight');
-
-		await expect(page.getByText(/stage changed/i)).toBeVisible({ timeout: 5000 });
-	});
-});
-
-test.describe('CRM Leads — table view', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-	});
-
-	test('switching to table view renders the table grid', async ({ page }) => {
-		await signInAndPrime(page, [makeLead()]);
-		await page.goto('/leads?view=table');
-		await expect(page.getByTestId('leads-table')).toBeVisible({ timeout: 5000 });
-		await expect(page.getByTestId('leads-table').getByText('Mahesh Pharma')).toBeVisible();
-	});
-
-	test('inline stage change from table row fires PATCH + toast', async ({ page }) => {
-		await signInAndPrime(page, [makeLead({ stage: 'new' })]);
-		await registerMock({
-			method: 'PATCH',
-			path: `/api/v1/crm/leads/${LEAD_ID}`,
-			status: 200,
-			body: makeLead({ stage: 'interested' })
-		});
-		await page.goto('/leads?view=table');
-
-		// StatusPill trigger button — accessible name set to "Status: ...".
-		const stagePill = page
-			.locator(`[data-lead-id="${LEAD_ID}"]`)
-			.getByRole('button', { name: /status: new/i });
-		await stagePill.click();
-		// Click the Interested menuitem from the dropdown.
-		await page.getByRole('menuitem', { name: /interested/i }).click();
-		await expect(page.getByText(/stage changed/i)).toBeVisible({ timeout: 5000 });
-	});
-
-	test('clicking a row navigates to /leads/[id]', async ({ page }) => {
-		const lead = makeLead();
-		await signInAndPrime(page, [lead]);
-		await registerMock({
-			method: 'GET',
-			path: `/api/v1/crm/leads/${lead.id}`,
-			status: 200,
-			body: lead
-		});
-		for (const tab of ['calls', 'assignments']) {
-			await registerMock({
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/${tab}`,
-				status: 200,
-				body: { items: [], has_more: false }
-			});
-		}
-		await page.goto('/leads?view=table');
-		await page.getByTestId('leads-table').getByText('Mahesh Pharma').click();
-		await page.waitForURL(new RegExp(`/leads/${lead.id}$`));
-	});
-});
-
-test.describe('CRM Leads — filters + saved views', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-	});
-
-	test('selecting a stage in the filter bar updates the URL', async ({ page }) => {
-		await signInAndPrime(page, [makeLead({ stage: 'interested' })]);
-		await page.goto('/leads');
-
-		// FilterBar starts collapsed — click "Show filters" first.
-		await page.getByRole('button', { name: /show filters/i }).click();
-
-		// The "Stage" filter is a popover checklist: open it, tick the option.
-		await page.getByRole('button', { name: /^Stage/ }).click();
-		await page.getByRole('option', { name: 'Interested' }).click();
-		await page.waitForURL(/stage=interested/);
-	});
-
-	test('saved view "Hot leads" sets ?temperature=hot', async ({ page }) => {
-		await signInAndPrime(page, [makeLead({ temperature: 'hot' })]);
-		await page.goto('/leads');
-
-		await page.getByRole('button', { name: /^hot leads$/i }).click();
-		await page.waitForURL(/temperature=hot/);
-	});
-});
-
-test.describe('CRM Leads — bulk select + bulk actions', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-	});
-
-	test('selecting two rows surfaces the bulk action bar', async ({ page }) => {
-		const leads = [
-			makeLead({ id: LEAD_ID, contact_name: 'Lead A' }),
-			makeLead({ id: LEAD_ID_2, contact_name: 'Lead B' })
-		];
-		await signInAndPrime(page, leads);
-		await page.goto('/leads?view=table');
-
-		await expect(page.getByTestId('leads-table').getByText('Lead A')).toBeVisible();
-		await page.getByLabel('Select Lead A').check();
-		await page.getByLabel('Select Lead B').check();
-
-		await expect(page.getByText('2 selected')).toBeVisible({ timeout: 5000 });
-	});
-
-	test('change stage bulk action POSTs /v1/crm/leads/bulk-action', async ({ page }) => {
-		const leads = [
-			makeLead({ id: LEAD_ID, contact_name: 'Lead A' }),
-			makeLead({ id: LEAD_ID_2, contact_name: 'Lead B' })
-		];
-		await signInAndPrime(page, leads);
-		await registerMock({
-			method: 'POST',
-			path: '/api/v1/crm/leads/bulk-action',
-			status: 200,
-			body: { affected: 2, errors: [] }
-		});
-		await page.goto('/leads?view=table');
-
-		await page.getByLabel('Select Lead A').check();
-		await page.getByLabel('Select Lead B').check();
-		// "Change stage" is now a Dropdown.Trigger — open it, pick "Contacted".
-		// The trigger button carries `aria-haspopup="menu"` so we filter on
-		// that to disambiguate from any literal "Change stage" labels.
-		await page
-			.locator('button[aria-haspopup="menu"]')
-			.filter({ hasText: /change stage/i })
-			.click();
-		await page.getByRole('menuitem', { name: /^contacted$/i }).click();
-		await expect(page.getByText(/2 leads updated/i)).toBeVisible({ timeout: 5000 });
-	});
-});
-
-test.describe('CRM Leads — detail page tabs', () => {
-	test.beforeEach(async () => {
-		await resetMock();
-	});
-
-	test('tabs visible: Profile / Activity / Reminders / History', async ({ page }) => {
-		const lead = makeLead();
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
+test.describe('Leads: the list', () => {
+	test('reads Go’s page, names the owner from one names call and opens a lead in the same frame', async ({
+		page
+	}) => {
 		await registerMocks([
-			{ method: 'GET', path: `/api/v1/crm/leads/${lead.id}`, status: 200, body: lead },
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/calls`,
+				path: '/api/v1/crm/leads',
 				status: 200,
-				body: { items: [], has_more: false }
+				body: leads(2)
 			},
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
+			// the open lead's first tab, its calls
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}/calls`, status: 200, body: empty },
+			names
+		]);
+		await open(page, '/leads');
+		await expect(page).toHaveURL(/\/leads\/all$/);
+		const list = page.getByTestId('leads-list');
+		await expect(list.getByText('Sunita Jain 1')).toBeVisible();
+		await expect(list.getByText('Neha Verma').first()).toBeVisible();
+		await list.getByRole('link', { name: /Sunita Jain 1/ }).click();
+		await expect(page).toHaveURL(new RegExp(`/leads/all/${U(1)}$`));
+		await expect(page.getByTestId('lead-name')).toHaveText('Sunita Jain 1');
+		// the list stays beside the lead
+		await expect(list.getByText('Rakesh Gupta 2')).toBeVisible();
+	});
+
+	test('a filter is in the URL and on the request; a view has its own Go parameter', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: empty },
+			names
+		]);
+		await open(page, '/leads/all?stage=interested');
+		await expect(page.getByText('No lead matches')).toBeVisible();
+		await page.goto('/leads/mine');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await expect(page.getByTestId('leads-list')).toBeVisible();
+		const reads = (await listMockCalls()).filter((c) => c.path === '/api/v1/crm/leads');
+		expect(reads.some((c) => c.query.includes('stage=interested'))).toBe(true);
+		expect(reads.some((c) => c.query.includes(`assignee=${TEST_MEMBERSHIP_ID}`))).toBe(true);
+	});
+
+	test('the views follow permissions: no pool and no queue without them, and a typed link is not found', async ({
+		page
+	}) => {
+		await registerMocks([{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: empty }]);
+		await open(page, '/leads/all', ['crm.leads.read']);
+		const nav = page.getByRole('navigation', { name: 'Lead views' });
+		await expect(nav.getByRole('link', { name: 'My leads' })).toBeVisible();
+		await expect(nav.getByRole('link', { name: 'Unassigned' })).toHaveCount(0);
+		await expect(nav.getByRole('link', { name: 'Needs a new owner' })).toHaveCount(0);
+		await page.goto('/leads/unassigned');
+		await expect(page.getByText("This view isn't available")).toBeVisible();
+	});
+
+	test('a lead outside the scope is the not-found state', async ({ page }) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: empty },
 			{
 				method: 'GET',
-				path: '/api/v1/crm/reminders',
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/assignments`,
-				status: 200,
-				body: { items: [], has_more: false }
+				path: `/api/v1/crm/leads/${U(9)}`,
+				status: 404,
+				body: { error: 'lead_not_found', message: 'raw' }
 			}
 		]);
-		await page.goto(`/leads/${lead.id}`);
-		await expect(page.getByRole('heading', { name: 'Mahesh Pharma' })).toBeVisible({
-			timeout: 5000
-		});
-
-		for (const tab of ['Profile', 'Activity', 'Reminders', 'History']) {
-			await expect(page.getByRole('tab', { name: tab })).toBeVisible();
-		}
+		await open(page, `/leads/${U(9)}`);
+		await expect(page).toHaveURL(new RegExp(`/leads/all/${U(9)}$`));
+		// Go's code has its own line (code-copy wins over the pane's generic 404 line)
+		await expect(page.getByText(/This lead isn't in your view any more/)).toBeVisible();
 	});
+});
 
-	test('deep link ?tab=activity preselects the Activity tab', async ({ page }) => {
-		const lead = makeLead();
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
+test.describe('Leads: one lead', () => {
+	test.beforeEach(async () => {
 		await registerMocks([
-			{ method: 'GET', path: `/api/v1/crm/leads/${lead.id}`, status: 200, body: lead },
 			{
 				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/calls`,
+				path: '/api/v1/crm/leads',
 				status: 200,
-				body: { items: [], has_more: false }
+				body: leads(1)
 			},
-			{
-				method: 'GET',
-				path: '/api/v1/crm/reminders',
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/assignments`,
-				status: 200,
-				body: { items: [], has_more: false }
-			}
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}/calls`, status: 200, body: empty },
+			names
 		]);
-		await page.goto(`/leads/${lead.id}?tab=activity`);
-		const activityTab = page.getByRole('tab', { name: 'Activity' });
-		await expect(activityTab).toHaveAttribute('aria-selected', 'true');
-		// Activity panel body — the "Log call" button is unique to that tab.
-		await expect(page.getByRole('button', { name: /log call/i })).toBeVisible();
 	});
 
-	test('clicking a tab updates the URL with ?tab=<value>', async ({ page }) => {
-		const lead = makeLead();
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
+	test('pressing a stage stone moves the lead with POST /stage', async ({ page }) => {
 		await registerMocks([
-			{ method: 'GET', path: `/api/v1/crm/leads/${lead.id}`, status: 200, body: lead },
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/calls`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/crm/reminders',
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/assignments`,
-				status: 200,
-				body: { items: [], has_more: false }
-			}
-		]);
-		await page.goto(`/leads/${lead.id}`);
-		// Default tab is profile — no ?tab= in URL.
-		expect(new URL(page.url()).searchParams.get('tab')).toBeNull();
-		await page.getByRole('tab', { name: 'Reminders' }).click();
-		await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('reminders');
-		// Going back to default clears the param.
-		await page.getByRole('tab', { name: 'Profile' }).click();
-		await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBeNull();
-	});
-
-	test('LogCallDialog submit POSTs /calls + shows toast', async ({ page }) => {
-		const lead = makeLead();
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
-		await registerMocks([
-			{ method: 'GET', path: `/api/v1/crm/leads/${lead.id}`, status: 200, body: lead },
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/calls`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/crm/reminders',
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/assignments`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
 			{
 				method: 'POST',
-				path: `/api/v1/crm/leads/${lead.id}/calls`,
+				path: `/api/v1/crm/leads/${U(1)}/stage`,
+				status: 200,
+				body: lead(1, { stage: 'interested' })
+			}
+		]);
+		await open(page, `/leads/all/${U(1)}`);
+		await page.getByRole('button', { name: 'Interested' }).click();
+		await expect(page.getByText('Stage updated')).toBeVisible();
+		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/stage'));
+		expect(JSON.parse(sent!.body)).toEqual({ new_stage: 'interested' });
+	});
+
+	test('logs a call with its outcome and notes', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/crm/leads/${U(1)}/calls`,
 				status: 201,
-				body: { call_id: '00000000-0000-4000-8000-000000000aaa' }
+				body: { call_id: U(80) }
 			}
 		]);
-
-		await page.goto(`/leads/${lead.id}`);
-		await page.getByRole('tab', { name: 'Activity' }).click();
-		await page.getByRole('button', { name: /log call/i }).click();
-		await expect(page.getByRole('heading', { name: 'Log call' })).toBeVisible();
-
-		await page.locator('button[type="submit"][form="log-call-form"]').click();
-		await expect(page.getByText(/call logged/i)).toBeVisible({ timeout: 5000 });
-	});
-
-	test('Reassign dialog requires a membership id', async ({ page }) => {
-		const lead = makeLead();
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
-		await registerMocks([
-			{ method: 'GET', path: `/api/v1/crm/leads/${lead.id}`, status: 200, body: lead },
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/calls`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/crm/reminders',
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/assignments`,
-				status: 200,
-				body: { items: [], has_more: false }
-			}
-		]);
-
-		await page.goto(`/leads/${lead.id}`);
-		await page.getByRole('button', { name: /reassign/i }).click();
-		await expect(page.getByRole('heading', { name: 'Reassign lead' })).toBeVisible();
-
-		// Submit with empty membership id — Zod blocks the POST. The Combobox
-		// keeps `to_membership_id` empty until an option is selected.
-		await page.locator('button[type="submit"][form="reassign-lead-form"]').click();
-		await expect(page.getByText(/pick the new owner/i)).toBeVisible({ timeout: 3000 });
-	});
-
-	test('Reassign dialog happy path POSTs /assign (Go’s name) + toast', async ({ page }) => {
-		const lead = makeLead();
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
-		await registerMocks([
-			{ method: 'GET', path: `/api/v1/crm/leads/${lead.id}`, status: 200, body: lead },
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/calls`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/crm/reminders',
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/assignments`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/users/search',
-				status: 200,
-				body: {
-					members: [{ membership_id: NEW_OWNER, display_name: 'Asha Verma', designation: 'Sales' }]
-				}
-			},
-			{
-				method: 'POST',
-				path: `/api/v1/crm/leads/${lead.id}/assign`,
-				status: 200,
-				body: {
-					assignment_id: '00000000-0000-4000-8000-0000000000e1',
-					assignee_membership_id: NEW_OWNER
-				}
-			}
-		]);
-
-		await page.goto(`/leads/${lead.id}`);
-		await page.getByRole('button', { name: /^reassign/i }).click();
-		await expect(page.getByRole('heading', { name: 'Reassign lead' })).toBeVisible();
-
-		// Combobox: open the field, then type two+ characters into its filter to
-		// trigger the membership search query (gated by q.length >= 2).
-		await page.getByRole('combobox', { name: 'New owner' }).click();
-		const filter = page.getByRole('combobox', { name: en.form.combobox.filter });
-		await filter.pressSequentially('Asha', { delay: 30 });
-		await expect(page.getByRole('option').filter({ hasText: /Asha Verma/ })).toBeVisible({
-			timeout: 5000
+		await open(page, `/leads/all/${U(1)}`);
+		await page.getByRole('button', { name: 'Log call', exact: true }).last().click();
+		await page.getByLabel('Outcome').selectOption('callback_requested');
+		await page.getByLabel('Notes').fill('Ring after lunch');
+		await page.getByRole('button', { name: 'Log call' }).last().click();
+		await expect(page.getByText('Call logged')).toBeVisible();
+		const sent = (await listMockCalls()).find(
+			(c) => c.path.endsWith('/calls') && c.method === 'POST'
+		);
+		expect(JSON.parse(sent!.body)).toEqual({
+			outcome: 'callback_requested',
+			notes: 'Ring after lunch'
 		});
-		await page
-			.getByRole('option')
-			.filter({ hasText: /Asha Verma/ })
-			.click();
-		// The chosen member keeps its name on the trigger after reopening and pressing Escape,
-		// even though the server query was emptied and the options are gone.
-		const ownerTrigger = page.getByRole('combobox', { name: 'New owner' });
-		await expect(ownerTrigger).toContainText('Asha Verma');
-		await ownerTrigger.click();
-		await page.keyboard.press('Escape');
-		await expect(ownerTrigger).toContainText('Asha Verma');
-		await page.locator('button[type="submit"][form="reassign-lead-form"]').click();
-		await expect(page.getByText(/lead reassigned/i)).toBeVisible({ timeout: 5000 });
-		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/assign'));
-		expect(JSON.parse(sent!.body)).toEqual({ assignee_membership_id: NEW_OWNER });
 	});
 
-	test('a target Go refuses (422 assignee_not_eligible) is said inside the dialog, after the 404 scope check', async ({
-		page
-	}) => {
-		const lead = makeLead();
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
+	test('marks a lead lost only with a reason', async ({ page }) => {
 		await registerMocks([
-			{ method: 'GET', path: `/api/v1/crm/leads/${lead.id}`, status: 200, body: lead },
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/calls`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/crm/reminders',
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/assignments`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/users/search',
-				status: 200,
-				body: {
-					members: [{ membership_id: NEW_OWNER, display_name: 'Asha Verma', designation: 'Sales' }]
-				}
-			},
 			{
 				method: 'POST',
-				path: `/api/v1/crm/leads/${lead.id}/assign`,
-				status: 422,
-				body: { error: 'assignee_not_eligible', message: 'raw' }
+				path: `/api/v1/crm/leads/${U(1)}/lose`,
+				status: 200,
+				body: lead(1, { stage: 'lost', lost_reason: 'Chose another company' })
 			}
 		]);
-		await page.goto(`/leads/${lead.id}`);
-		await page.getByRole('button', { name: /^reassign/i }).click();
-		await page.getByRole('combobox', { name: 'New owner' }).click();
-		await page
-			.getByRole('combobox', { name: en.form.combobox.filter })
-			.pressSequentially('Asha', { delay: 30 });
-		await page
-			.getByRole('option')
-			.filter({ hasText: /Asha Verma/ })
-			.click();
-		await page.locator('button[type="submit"][form="reassign-lead-form"]').click();
-		await expect(page.getByText(/active member within your team/)).toBeVisible();
-		await expect(page.getByRole('heading', { name: 'Reassign lead' })).toBeVisible();
+		await open(page, `/leads/all/${U(1)}`);
+		await page.getByRole('button', { name: 'Mark lost' }).click();
+		await page.getByLabel(/why was it lost/i).fill('Chose another company');
+		await page.getByRole('button', { name: 'Mark lost' }).last().click();
+		await expect(page.getByText('Lead marked lost')).toBeVisible();
+		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/lose'));
+		expect(JSON.parse(sent!.body)).toEqual({ reason: 'Chose another company' });
 	});
 
-	test('a converted lead can still be reassigned (Go allows /assign in every stage)', async ({
-		page
-	}) => {
-		const lead = makeLead({ stage: 'converted' });
-		await signInAsTier(page, { tier: 'tenant-admin', permissions: LEAD_PERMS });
-		await registerMocks([
-			{ method: 'GET', path: `/api/v1/crm/leads/${lead.id}`, status: 200, body: lead },
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/calls`,
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/crm/reminders',
-				status: 200,
-				body: { items: [], has_more: false }
-			},
-			{
-				method: 'GET',
-				path: `/api/v1/crm/leads/${lead.id}/assignments`,
-				status: 200,
-				body: { items: [], has_more: false }
-			}
-		]);
-		await page.goto(`/leads/${lead.id}`);
-		await expect(page.getByRole('button', { name: /^reassign/i })).toBeVisible();
+	test('a reader sees the lead and no action', async ({ page }) => {
+		await open(page, `/leads/all/${U(1)}`, ['crm.leads.read']);
+		await expect(page.getByTestId('lead-name')).toBeVisible();
+		await expect(
+			page.getByRole('button', { name: /Log call|Mark lost|Reassign|Edit/ })
+		).toHaveCount(0);
 	});
 });
 
-test.describe('CRM Leads — bulk upload', () => {
+/**
+ * A manual reminder on lead 1 for the signed-in member, named by its notes. Due in 2099: the app reads the real
+ * clock, the generator a fixed one, so a reminder that must not be overdue says so itself.
+ */
+const reminder = (n: number, over: Overrides<typeof ReminderDto> = {}) =>
+	fakeReminder({
+		id: U(n),
+		tenant_id: TEST_TENANT_ID,
+		lead_id: U(1),
+		assigned_to_membership_id: TEST_MEMBERSHIP_ID,
+		type: 'manual',
+		state: 'pending',
+		due_at: '2099-01-10T04:30:00Z',
+		notes: `Reminder ${n}`,
+		...over
+	});
+const OTHER = U(61);
+const search = {
+	method: 'GET' as const,
+	path: '/api/v1/users/search',
+	status: 200,
+	body: { members: [fakeMemberHit({ membership_id: OTHER, display_name: 'Asha Rao' })] }
+};
+/** Picks a member in a member typeahead (the Combobox: open it, type in its filter, choose the option). */
+async function pickMember(page: Page, label: string, name: string) {
+	await page.getByRole('combobox', { name: label }).click();
+	await page.getByRole('combobox', { name: /filter/i }).pressSequentially(name.slice(0, 4), {
+		delay: 30
+	});
+	await page.getByRole('option', { name: new RegExp(name) }).click();
+}
+const sentTo = async (method: string, suffix: string) =>
+	(await listMockCalls()).find((c) => c.method === method && c.path.endsWith(suffix));
+
+test.describe('Leads: the writes (RW2-M24)', () => {
 	test.beforeEach(async () => {
-		await resetMock();
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				status: 200,
+				body: leads(1)
+			},
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}/calls`, status: 200, body: empty },
+			names
+		]);
 	});
 
-	test('open drawer → upload CSV → preview → commit shows result', async ({ page }) => {
-		await signInAndPrime(page, []);
+	test('adds a lead (POST /crm/leads, 201 { id }) and opens it', async ({ page }) => {
+		await registerMocks([
+			{ method: 'POST', path: '/api/v1/crm/leads', status: 201, body: { id: U(5) } },
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(5)}`, status: 200, body: lead(5) },
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(5)}/calls`, status: 200, body: empty }
+		]);
+		await open(page, '/leads/all');
+		await page.getByRole('button', { name: 'Add lead' }).click();
+		await expect(page.getByText('It starts in New, held by you.')).toBeVisible();
+		await page.getByLabel('Contact name').fill('Kavita Rathore');
+		await page.getByLabel('Mobile').fill('+919876543299');
+		await page.getByLabel('PIN code').fill('452001');
+		await page.getByRole('button', { name: 'Add lead' }).last().click();
+		await expect(page.getByText('Lead added')).toBeVisible();
+		await expect(page).toHaveURL(new RegExp(`/leads/all/${U(5)}`));
+		const sent = await sentTo('POST', '/api/v1/crm/leads');
+		expect(JSON.parse(sent!.body)).toMatchObject({
+			contact_name: 'Kavita Rathore',
+			phone_e164: '+919876543299',
+			pincode: '452001'
+		});
+	});
+
+	test('a mobile another lead holds is said, with a link to that lead (409 duplicate_phone)', async ({
+		page
+	}) => {
 		await registerMocks([
 			{
 				method: 'POST',
-				path: '/api/v1/crm/leads/bulk-upload/preview',
-				status: 200,
-				body: {
-					total_rows: 2,
-					rows: [{ contact_name: 'A' }, { contact_name: 'B' }],
-					errors: []
-				}
-			},
-			{
-				method: 'POST',
-				path: '/api/v1/crm/leads/bulk-upload/commit',
-				status: 200,
-				body: { inserted: 2, updated: 0, failed: 0, errors: [] }
+				path: '/api/v1/crm/leads',
+				status: 409,
+				body: { error: 'duplicate_phone', message: 'raw', existing_lead_id: U(2) }
 			}
 		]);
-		await page.goto('/leads');
+		await open(page, '/leads/all');
+		await page.getByRole('button', { name: 'Add lead' }).click();
+		await page.getByLabel('Contact name').fill('Kavita Rathore');
+		await page.getByLabel('Mobile').fill('+919876543212');
+		await page.getByLabel('PIN code').fill('452001');
+		await page.getByRole('button', { name: 'Add lead' }).last().click();
+		await expect(page.getByText('Another lead already has this mobile number.')).toBeVisible();
+		await expect(
+			page.getByRole('link', { name: 'Open the lead with this number' })
+		).toHaveAttribute('href', `/leads/${U(2)}`);
+	});
 
-		await page
-			.locator('#main-content')
-			.getByRole('button', { name: /bulk upload/i })
-			.first()
-			.click();
-		await expect(page.getByRole('heading', { name: 'Bulk upload leads' })).toBeVisible();
+	test('edits a lead with PATCH and shows the answer', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'PATCH',
+				path: `/api/v1/crm/leads/${U(1)}`,
+				status: 200,
+				body: lead(1, { contact_name: 'Sunita Jain-Rao' })
+			}
+		]);
+		await open(page, `/leads/all/${U(1)}`);
+		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.getByLabel('Contact name').fill('Sunita Jain-Rao');
+		await page.getByRole('button', { name: 'Save changes' }).click();
+		await expect(page.getByText('Lead updated')).toBeVisible();
+		await expect(page.getByTestId('lead-name')).toHaveText('Sunita Jain-Rao');
+		const sent = await sentTo('PATCH', `/crm/leads/${U(1)}`);
+		expect(JSON.parse(sent!.body)).toMatchObject({ contact_name: 'Sunita Jain-Rao' });
+	});
 
-		const fileInput = page.getByTestId('bulk-upload-input');
-		await fileInput.setInputFiles({
-			name: 'leads.csv',
-			mimeType: 'text/csv',
-			buffer: Buffer.from('contact_name,mobile_number\nA,+919876543210\nB,+919876543211\n')
+	test('reassigns a lead to a member Go lists (POST /assign)', async ({ page }) => {
+		await registerMocks([
+			search,
+			{
+				method: 'POST',
+				path: `/api/v1/crm/leads/${U(1)}/assign`,
+				status: 200,
+				body: { assignment_id: U(60), assignee_membership_id: OTHER }
+			}
+		]);
+		await open(page, `/leads/all/${U(1)}`);
+		await page.getByRole('button', { name: 'Reassign' }).click();
+		await pickMember(page, 'New owner', 'Asha Rao');
+		await page.getByLabel(/reason/i).fill('Closer to Indore');
+		await page.getByRole('button', { name: 'Reassign', exact: true }).last().click();
+		await expect(page.getByText('Lead reassigned')).toBeVisible();
+		const sent = await sentTo('POST', '/assign');
+		expect(JSON.parse(sent!.body)).toEqual({
+			assignee_membership_id: OTHER,
+			reason: 'Closer to Indore'
+		});
+	});
+
+	test('changes the temperature (POST /temperature)', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/crm/leads/${U(1)}/temperature`,
+				status: 200,
+				body: lead(1, { temperature: 'hot' })
+			}
+		]);
+		await open(page, `/leads/all/${U(1)}`);
+		await page.getByLabel('Temperature').selectOption('hot');
+		await expect(page.getByText('Temperature updated')).toBeVisible();
+		const sent = await sentTo('POST', '/temperature');
+		expect(JSON.parse(sent!.body)).toEqual({ new_temperature: 'hot' });
+	});
+
+	test('converts a lead after a confirmation (POST /convert)', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/crm/leads/${U(1)}/convert`,
+				status: 200,
+				body: lead(1, { stage: 'converted' })
+			}
+		]);
+		await open(page, `/leads/all/${U(1)}`);
+		await page.getByRole('button', { name: 'Converted' }).click();
+		await page.getByRole('button', { name: 'Convert', exact: true }).click();
+		await expect(page.getByText('Lead converted')).toBeVisible();
+		expect(await sentTo('POST', '/convert')).toBeDefined();
+	});
+
+	test.describe('reminders', () => {
+		test.beforeEach(async () => {
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/crm/reminders',
+					status: 200,
+					body: fakePage(() => reminder(40), 1)
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/crm/leads/${U(1)}/closed-reminders`,
+					status: 200,
+					body: fakePage(() => reminder(41, { state: 'sent' }), 1)
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/crm/leads/${U(1)}/reminder-assignments`,
+					status: 200,
+					body: empty
+				}
+			]);
 		});
 
-		await page.getByRole('button', { name: /^preview$/i }).click();
-		await expect(page.getByText(/2 total/i)).toBeVisible({ timeout: 5000 });
-		await expect(page.getByText(/2 valid/i)).toBeVisible();
+		test('lists the pending ones and the closed ones from their own Go read', async ({ page }) => {
+			await open(page, `/leads/all/${U(1)}?tab=reminders`);
+			await expect(page.getByTestId('pending-reminders').getByText('Reminder 40')).toBeVisible();
+			const closed = page.getByTestId('closed-reminders');
+			await expect(closed.getByText('Reminder 41')).toBeVisible();
+			await expect(closed.getByText('Sent')).toBeVisible();
+			// a closed reminder takes no more action
+			await expect(closed.getByRole('button', { name: /Mark sent|Cancel/ })).toHaveCount(0);
+			expect(await sentTo('GET', `/crm/leads/${U(1)}/closed-reminders`)).toBeDefined();
+		});
 
-		await page.getByRole('button', { name: /commit upload/i }).click();
-		await expect(page.getByText(/upload complete/i)).toBeVisible({ timeout: 5000 });
-		await expect(page.getByText(/2 inserted/i)).toBeVisible();
+		test("a tab changed in the open lead is the lead's: closing goes Back to the list, which carries no tab (RR-I1)", async ({
+			page
+		}) => {
+			// one pane: the lead is the milk sheet over the list, and the sheet closes with Escape
+			await page.setViewportSize({ width: 500, height: 800 });
+			await open(page, '/leads/all?stage=new');
+			await page
+				.getByTestId('leads-list')
+				.getByRole('link', { name: /Sunita Jain 1/ })
+				.click();
+			const sheet = page.getByRole('dialog', { name: 'Lead' });
+			await expect(sheet.getByTestId('lead-name')).toHaveText('Sunita Jain 1');
+			await sheet.getByRole('tab', { name: 'Reminders' }).click();
+			await expect(page).toHaveURL(/[?&]tab=reminders/);
+			await expect(sheet.getByTestId('pending-reminders')).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(sheet).toHaveCount(0);
+			expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(
+				'/leads/all?stage=new'
+			);
+			// the close went Back (the lead is the Forward entry), it did not rewrite the list entry in place
+			await page.goForward();
+			await expect(page.getByRole('dialog', { name: 'Lead' }).getByTestId('lead-name')).toHaveText(
+				'Sunita Jain 1'
+			);
+		});
+
+		test('a failed closed read says so and offers a retry', async ({ page }) => {
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/crm/leads/${U(1)}/closed-reminders`,
+					status: 500,
+					body: { error: 'internal_error' }
+				}
+			]);
+			await open(page, `/leads/all/${U(1)}?tab=reminders`);
+			const closed = page.getByTestId('closed-reminders');
+			await expect(closed.getByRole('alert')).toBeVisible();
+			await expect(closed.getByRole('button', { name: /try again/i })).toBeVisible();
+		});
+
+		test('sets a reminder at the picked time in India (POST /reminders)', async ({ page }) => {
+			await registerMocks([
+				{
+					method: 'POST',
+					path: `/api/v1/crm/leads/${U(1)}/reminders`,
+					status: 201,
+					body: { reminder_id: U(42) }
+				}
+			]);
+			await open(page, `/leads/all/${U(1)}?tab=reminders`);
+			await page.getByRole('button', { name: 'Set reminder' }).click();
+			// the Day field is typed day / month / year into its segments
+			const dialog = page.getByRole('dialog');
+			await dialog.locator('[data-segment]:not([data-segment="literal"])').first().click();
+			// (a day the field offers: its years run to ten years ahead, so 2099 is no date it takes)
+			await page.keyboard.type('10012030');
+			await page.getByLabel('Time').selectOption('10:00');
+			await page.getByRole('button', { name: 'Set reminder' }).last().click();
+			await expect(page.getByText('Reminder set')).toBeVisible();
+			const sent = await sentTo('POST', '/reminders');
+			expect(JSON.parse(sent!.body)).toMatchObject({
+				assigned_to_membership_id: TEST_MEMBERSHIP_ID,
+				due_at: '2030-01-10T04:30:00.000Z'
+			});
+		});
+
+		test('marks a reminder sent (204) and cancels one with a reason (204)', async ({ page }) => {
+			await registerMocks([
+				{ method: 'POST', path: `/api/v1/crm/reminders/${U(40)}/sent`, status: 204 },
+				{ method: 'POST', path: `/api/v1/crm/reminders/${U(40)}/cancel`, status: 204 }
+			]);
+			await open(page, `/leads/all/${U(1)}?tab=reminders`);
+			const pending = page.getByTestId('pending-reminders');
+			await pending.getByRole('button', { name: 'Mark sent' }).click();
+			await expect(page.getByText('Reminder marked sent')).toBeVisible();
+			await pending.getByRole('button', { name: 'Cancel' }).click();
+			await page.getByLabel('Reason').fill('Spoke today');
+			await page.getByRole('button', { name: 'Cancel reminder' }).click();
+			await expect(page.getByText('Reminder cancelled')).toBeVisible();
+			expect(await sentTo('POST', `/reminders/${U(40)}/sent`)).toBeDefined();
+			const cancel = await sentTo('POST', `/reminders/${U(40)}/cancel`);
+			expect(JSON.parse(cancel!.body)).toEqual({ reason: 'Spoke today' });
+		});
 	});
+
+	test('the Tasks tab lists the open tasks about the lead, only with task read', async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/tasks/work-items',
+				status: 200,
+				body: fakePage(
+					() =>
+						fakeWorkItem({
+							id: U(70),
+							tenant_id: TEST_TENANT_ID,
+							state: 'in_progress',
+							title: 'Send the price list',
+							assigned_to_membership_id: TEST_MEMBERSHIP_ID,
+							// the app reads the real clock: an open task due in 2099 is never overdue
+							due_at: '2099-01-10T04:30:00Z',
+							lead_id: U(1)
+						}),
+					1
+				)
+			}
+		]);
+		await open(page, `/leads/all/${U(1)}`, [...MANAGE, 'tasks.work_items.read']);
+		await page.getByRole('tab', { name: 'Tasks' }).click();
+		const tasks = page.getByTestId('lead-tasks');
+		await expect(tasks.getByText('Send the price list')).toBeVisible();
+		await expect(tasks.getByText('In progress')).toBeVisible();
+		const read = await sentTo('GET', '/api/v1/tasks/work-items');
+		expect(new URLSearchParams(read!.query).get('lead_id')).toBe(U(1));
+
+		await open(page, `/leads/all/${U(1)}`);
+		await expect(page.getByRole('tab', { name: 'Tasks' })).toHaveCount(0);
+	});
+
+	test('the owner filter is page state: the list asks Go for the owner, the URL never names them', async ({
+		page
+	}) => {
+		await registerMocks([
+			search,
+			{
+				...names,
+				body: {
+					names: [...names.body.names, { id: OTHER, display_name: 'Asha Rao', is_active: true }]
+				}
+			}
+		]);
+		await open(page, '/leads/all');
+		await page.getByRole('button', { name: 'Filters' }).click();
+		await pickMember(page, 'Owner', 'Asha Rao');
+		await expect(page.getByText('Owner:')).toBeVisible();
+		await expect
+			.poll(async () =>
+				(await listMockCalls()).some(
+					(c) => c.path === '/api/v1/crm/leads' && c.query.includes(`assignee=${OTHER}`)
+				)
+			)
+			.toBe(true);
+		expect(page.url()).not.toContain(OTHER);
+	});
+});
+
+test.describe('Leads: fit', () => {
+	for (const screen of FIT_SCREENS) {
+		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/crm/leads',
+					status: 200,
+					body: leads(30)
+				},
+				{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
+				{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}/calls`, status: 200, body: empty },
+				names
+			]);
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await open(page, `/leads/all/${U(1)}`);
+			await expectScreenFits(page, page.getByTestId('lead-name'));
+		});
+	}
 });

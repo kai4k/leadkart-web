@@ -7,6 +7,7 @@
  * LOCAL dates so they never shift a day; timestamps are RFC 3339 instants shown in local time.
  * A missing or invalid value is an em dash, never "undefined", "NaN" or "Invalid Date".
  */
+import { paiseToRupees } from './money.ts';
 
 /**
  * The business number and date locale: India-first (the tenant locale preference is stored but
@@ -43,6 +44,16 @@ export function formatMoney(paise: number | null | undefined): string {
 	const [rupees, fraction] = divmod(Math.abs(paise), 100);
 	const sign = paise < 0 ? '-' : '';
 	return `${sign}₹${grouped.format(rupees)}.${String(fraction).padStart(2, '0')}`;
+}
+
+/**
+ * Integer paise to whole rupees, "₹42,300", for a glance (a list on Home). The paise are rounded away, so a row
+ * that is paid or invoiced from shows `formatMoney`, which never rounds.
+ */
+export function formatMoneyWhole(paise: number | null | undefined): string {
+	if (paise == null || !Number.isSafeInteger(paise)) return EMPTY;
+	const sign = paise < 0 ? '-' : '';
+	return `${sign}₹${grouped.format(Math.round(paiseToRupees(Math.abs(paise))))}`;
 }
 
 /** Go GST basis points (1200) to "12%", "12.5%", "5.25%". */
@@ -119,4 +130,68 @@ export function relativeTime(value: string | null | undefined, now: Date = new D
 	if (seconds < DAY) return relativeFmt.format(sign * Math.round(seconds / HOUR), 'hour');
 	if (seconds < 30 * DAY) return relativeFmt.format(sign * Math.round(seconds / DAY), 'day');
 	return dateFmt.format(date);
+}
+
+const CRORE = 100_00_00_000; // paise in one crore (₹1,00,00,000)
+const LAKH = 1_00_00_000; // paise in one lakh (₹1,00,000)
+const THOUSAND = 100_000; // paise in one thousand rupees
+
+/** One decimal, dropped when it is zero ("6.2", "24"); half rounds away from zero so 0.25 is "0.3". */
+function trimmed(value: number): string {
+	const tenths = Math.round(value * 10) / 10;
+	return Number.isInteger(tenths) ? String(tenths) : tenths.toFixed(1);
+}
+
+/**
+ * Integer paise as a short Indian amount for a tile or a bar: "₹18.4L", "₹6.2Cr", "₹93K", "₹950". Whole
+ * rupees below a thousand; lakh and crore above, the way owners say them. Lossy by design (one decimal): the
+ * exact amount stays `formatMoney`, and a row that is acted on shows that one. A value that rounds up to the next
+ * unit is said in it: ₹99,950 is "₹1L", never "₹100K"; ₹999.60 is "₹1K", never "₹1,000".
+ */
+export function formatMoneyShort(paise: number | null | undefined): string {
+	if (paise == null || !Number.isSafeInteger(paise)) return EMPTY;
+	const sign = paise < 0 ? '-' : '';
+	const abs = Math.abs(paise);
+	if (abs >= CRORE) return `${sign}₹${trimmed(abs / CRORE)}Cr`;
+	const lakhs = trimmed(abs / LAKH);
+	if (abs >= LAKH) return Number(lakhs) >= 100 ? `${sign}₹1Cr` : `${sign}₹${lakhs}L`;
+	const thousands = Math.round(abs / THOUSAND);
+	if (abs >= THOUSAND) return thousands >= 100 ? `${sign}₹1L` : `${sign}₹${thousands}K`;
+	const rupees = Math.round(paiseToRupees(abs));
+	return rupees >= 1000 ? `${sign}₹1K` : `${sign}₹${grouped.format(rupees)}`;
+}
+
+/** One cached formatter per calendar shape, in the business locale (never built per row or per render). */
+const longDateFmt = new Intl.DateTimeFormat(LOCALE, {
+	weekday: 'long',
+	day: 'numeric',
+	month: 'long',
+	year: 'numeric'
+});
+const monthShortFmt = new Intl.DateTimeFormat(LOCALE, { month: 'short' });
+const monthLongFmt = new Intl.DateTimeFormat(LOCALE, { month: 'long' });
+const dayMonthFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
+const weekdayShortFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' });
+
+/** "Tuesday, 24 November 2026". */
+export const formatLongDate = (date: Date): string => longDateFmt.format(date);
+/** "Nov". */
+export const formatMonthShort = (date: Date): string => monthShortFmt.format(date);
+/** "November". */
+export const formatMonthLong = (date: Date): string => monthLongFmt.format(date);
+/** "24 Nov". */
+export const formatDayMonth = (date: Date): string => dayMonthFmt.format(date);
+/** "Tue". */
+export const formatWeekdayShort = (date: Date): string => weekdayShortFmt.format(date);
+
+const clockFmt = new Intl.DateTimeFormat(LOCALE, {
+	hour: '2-digit',
+	minute: '2-digit',
+	hour12: false
+});
+
+/** The time of day of an RFC 3339 instant in local time, 24-hour: "11:30". An em dash when it is not one. */
+export function formatClock(value: string | null | undefined): string {
+	const date = parseApiDate(value);
+	return date ? clockFmt.format(date) : EMPTY;
 }

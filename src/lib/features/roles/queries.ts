@@ -7,24 +7,66 @@
  *
  * Cache discipline: see `#lib/api/mutations.ts`.
  */
-import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+import { createQuery, useQueryClient, type QueryClient } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
+import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
-import type { ListRolesResponse, UpdateRoleRequest } from './types';
+import type { ListRolesResponse, RoleDto, RoleStatus, UpdateRoleRequest } from './types';
 
-const rolesKeys = {
+export const rolesKeys = {
 	all: queryRoots.roles,
 	list: () => [...rolesKeys.all, 'list'] as const,
+	/** The shared read of one status: under `list()`, so one invalidation marks it stale with every listing. */
+	read: (status: RoleStatus) => [...rolesKeys.all, 'list', 'read', status] as const,
 	detail: (id: string) => [...rolesKeys.all, 'detail', id] as const
 };
 
+/**
+ * Go's answer for one status, shared by every reader: the list pane (a paged list) and a picker (a plain read) both
+ * want it, at the same moment on a roles page. `fetchQuery` joins a read in flight and answers a fresh one from the
+ * cache, so the roles are asked for once, not once per query that shows them.
+ */
+export function readRoles(qc: QueryClient, status: RoleStatus): Promise<ListRolesResponse> {
+	// no caller's signal: one reader leaving (a filter changed, a pane closed) must not cancel the read the others wait for
+	return qc.fetchQuery({
+		queryKey: rolesKeys.read(status),
+		queryFn: ({ signal }) => api.listRoles({ status }, signal),
+		staleTime: 30_000
+	});
+}
+
+/** The company's active roles: what a picker offers. */
 export function rolesListQuery() {
+	const qc = useQueryClient();
 	return createQuery(() => ({
 		queryKey: rolesKeys.list(),
-		queryFn: ({ signal }) => api.listRoles(signal)
+		queryFn: () => readRoles(qc, 'active')
 	}));
 }
+
+/**
+ * The roles of one status, read as the list pane reads a list. Go answers the whole collection (a company holds a
+ * few dozen roles), so it is ONE page that says it is the last; the pane, its states and its footer are the same
+ * the day Go pages it. Under `list()`, so a role changing status re-reads every listing. The chips' counts are its
+ * `meta` (Go sends them whatever the status): the screen reads the roles once.
+ */
+export function rolesList(getStatus: () => RoleStatus): InfiniteList<RoleDto, RoleStatusCounts> {
+	const qc = useQueryClient();
+	return createInfiniteList<RoleDto, RoleStatusCounts>({
+		queryKey: () => [...rolesKeys.list(), 'pages', getStatus()] as const,
+		queryFn: async () => {
+			const read = await readRoles(qc, getStatus());
+			return {
+				items: read.roles,
+				has_more: false,
+				...(read.status_counts ? { meta: read.status_counts } : {})
+			};
+		}
+	});
+}
+
+type RoleStatusCounts = NonNullable<ListRolesResponse['status_counts']>;
 
 export function roleDetailQuery(getRoleId: () => string) {
 	return createQuery(() => {
@@ -62,33 +104,28 @@ export function replaceRolePermissionsMutation() {
 }
 
 /**
- * "Delete" on screen; the server makes the role inactive (ADR 0073). The write is certain whether or not Go
- * could answer with the role (200 DTO, or 204 when the caller cannot read it), so the cache is written from the
- * id: the role leaves the active list (no refetch) and its detail entry is dropped.
- * Holders are untouched (Go refuses while an active member holds the role), so no users or capabilities refresh.
+ * Roles are never deleted (ADR 0073): a role is made inactive and can come back. Both calls move the role between
+ * the active and inactive listings and their counts, so every listing is re-read (one prefix) and the answer, the
+ * role as GET returns it, fills its detail; a 204 re-reads the detail. Holders are untouched (Go refuses while a
+ * member holds the role), so no users refresh; the capabilities do, as a role's permissions come and go with it.
  */
-export function deleteRoleMutation() {
-	const qc = useQueryClient();
+function roleStatusMutation(fn: (id: string) => Promise<RoleDto | null>, successToast: string) {
 	return createResourceMutation({
-		fn: (id: string) => api.deactivateRole(id),
-		invalidate: () => [],
-		onSuccess: (id) => {
-			qc.setQueryData<ListRolesResponse>(rolesKeys.list(), (list) => {
-				if (!list) return list;
-				const counts = list.status_counts;
-				return {
-					...list,
-					roles: list.roles.filter((r) => r.id !== id),
-					status_counts: counts
-						? { active: Math.max(0, counts.active - 1), inactive: counts.inactive + 1 }
-						: counts
-				};
-			});
-			qc.removeQueries({ queryKey: rolesKeys.detail(id) });
-		},
-		successToast: 'Role deleted',
+		fn,
+		writes: (id, role) => [[rolesKeys.detail(id), role]],
+		refreshesCapabilities: true,
+		invalidate: () => [rolesKeys.list()],
+		successToast,
 		inlineErrors: true
 	});
+}
+
+export function deactivateRoleMutation() {
+	return roleStatusMutation((id) => api.deactivateRole(id), 'Role deactivated');
+}
+
+export function reactivateRoleMutation() {
+	return roleStatusMutation((id) => api.reactivateRole(id), 'Role reactivated');
 }
 
 export function setRoleParentMutation() {

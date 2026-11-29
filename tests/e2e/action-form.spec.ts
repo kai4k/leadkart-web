@@ -58,7 +58,13 @@ test.describe('ActionForm — tenant profile', () => {
 		await signInWith(page, ['tenant.admin', 'identity.tenants.update']);
 		await registerMocks([
 			GET_TENANT,
-			{ method: 'PATCH', path: `/api/v1/tenants/${TEST_TENANT_ID}/profile`, status: 204 }
+			// Go answers the saved company as GET returns it
+			{
+				method: 'PATCH',
+				path: `/api/v1/tenants/${TEST_TENANT_ID}/profile`,
+				status: 200,
+				body: { ...TENANT, display_name: 'Acme New' }
+			}
 		]);
 		await page.goto('/settings/tenant/profile');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();

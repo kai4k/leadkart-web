@@ -272,6 +272,35 @@ describe('authoriseAction', () => {
 		});
 	});
 
+	// Go's per-member limit on the capabilities read (`loadCapabilities` throws the app's 429 with Go's wait): the
+	// form stays with what was typed, says "too many requests" and carries the wait, never the error page.
+	it("a rate limit reading capabilities keeps the form with the rate-limited copy and Go's wait", async () => {
+		loadCapabilities.mockImplementation(() =>
+			Promise.reject(error(429, 'Too many requests', { retryAfterSeconds: 7 }))
+		);
+		expect(await authorise(P.identityTenantsUpdate, { a: 1 })).toMatchObject({
+			status: 429,
+			data: {
+				values: { a: 1 },
+				formErrorKey: 'auth.errors.rateLimited',
+				retryAfterSeconds: 7
+			}
+		});
+	});
+
+	it('a rate limit with no usable wait keeps the form too, with no seconds', async () => {
+		loadCapabilities.mockImplementation(() => Promise.reject(error(429, 'Too many requests')));
+		const refused = (await authorise(P.identityTenantsUpdate, { a: 1 })) as {
+			status: number;
+			data: object;
+		};
+		expect(refused).toMatchObject({
+			status: 429,
+			data: { values: { a: 1 }, formErrorKey: 'auth.errors.rateLimited' }
+		});
+		expect(refused.data).not.toHaveProperty('retryAfterSeconds');
+	});
+
 	it('rethrows a programming error: it is not an outage and must reach the logger', async () => {
 		await expect(
 			callGoForAction(() =>

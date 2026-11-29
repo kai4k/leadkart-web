@@ -4,6 +4,7 @@ import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { countFilteredLayers, liveFilteredLayers, setPrefs } from './helpers/materials';
 import { settleForScan } from './helpers/settle';
+import { MORE_SHEET_APPS, TAB_BAR_KEYS } from './helpers/dock-apps';
 
 /**
  * The phone tab bar on the shell fixture `/styleguide/shell` (AppShell mounts it in Task 18).
@@ -91,19 +92,13 @@ test.describe('the phone tab bar', () => {
 		await expect(newButton(page)).toHaveCount(0);
 	});
 
-	test('eight apps: four tabs, New and More, and More lists the other four', async ({ page }) => {
+	test('every app: four tabs, New and More, and More lists the others', async ({ page }) => {
 		await open(page, '?apps=all');
-		expect(await keys(page)).toEqual(['home', 'leads', 'orders', 'companies']);
+		expect(await keys(page)).toEqual([...TAB_BAR_KEYS]);
 		await moreButton(page).click();
 		const sheet = page.locator('[data-slot="sheet-content"]');
 		await expect(sheet).toBeVisible();
-		await expect(sheet.getByRole('link')).toHaveText([
-			'Stock',
-			'Team',
-			'Settings',
-			'People',
-			'Account & Security'
-		]);
+		await expect(sheet.getByRole('link')).toHaveText([...MORE_SHEET_APPS, 'Account & Security']);
 		// a sheet is milk, never glass
 		await expect(sheet).toHaveCSS('backdrop-filter', 'none');
 	});

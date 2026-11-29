@@ -1,207 +1,203 @@
 /**
- * Gateway for the inventory module (`/v1/inventory/...`).
+ * Gateway for the inventory module (`/v1/inventory/...`, `/v1/company/...`): Go's paths, Go's generated shapes.
+ * HTTP shape and parse only: no business logic, no state.
  *
- * Responsibilities (per CLAUDE.md "Gateway" rule):
- *   - HTTP shape + Zod-parse the response at the boundary.
- *   - NO business logic, NO state mutation.
- *
- * All requests are tenant-scoped via the BFF cookie — no tenant_id in
- * paths or bodies. Multipart uploads bypass the JSON client and hit
- * `/api/...` directly (BFF still injects cookies + CSRF transparently).
+ * A product write answers the product as GET returns it (200), or 204 (`null`) when the caller may write but not
+ * read it (ADR 0074); a create answers the new id (201). A batch is made with its opening stock in one request, and
+ * stock moves ONLY through `POST /batches/{id}/movements` (write-off and quarantine are movement types).
  */
+import { api } from '#lib/api/client.ts';
+import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
-import { api, apiLegacy, parseResponse } from '#lib/api/client.ts';
 import {
-	batchDtoSchema,
-	computedPricesResponseSchema,
+	AddBatchResponse,
+	CreateProductResponse,
+	LogMovementResponse
+} from '#lib/api/generated/index.ts';
+import {
+	fefoBatchesResponseSchema,
 	listBatchesResponseSchema,
 	listGstRatesResponseSchema,
+	listMovementsResponseSchema,
+	listProductMovementsResponseSchema,
 	listProductsResponseSchema,
-	listStockMovementsResponseSchema,
 	productCategoriesResponseSchema,
-	productDtoSchema,
-	stockMovementDtoSchema,
-	type BatchDto,
-	type ComputedPricesResponse,
-	type CreateBatchRequest,
-	type CreateMovementRequest,
-	type CreateProductRequest,
-	type DrugSchedule,
-	type ListBatchesResponse,
-	type ListGstRatesResponse,
-	type ListProductsResponse,
-	type ListStockMovementsResponse,
-	type ProductDto,
-	type ReferenceListResponse,
-	type StockMovementDto,
-	type UpdateProductRequest,
-	type WriteOffBatchRequest
+	productSchema,
+	scheduleClassesSchema,
+	type AddBatchBody,
+	type Batch,
+	type CreateProductBody,
+	type GstRate,
+	type ListProductsParams,
+	type LogMovementBody,
+	type Movement,
+	type Product,
+	type ProductMovement,
+	type ScheduleClasses,
+	type UpdateProductBody
 } from './schemas';
 
-export type ProductSort =
-	| 'brand_name:asc'
-	| 'brand_name:desc'
-	| 'created_at:desc'
-	| 'created_at:asc'
-	| 'total_quantity_available:asc'
-	| 'total_quantity_available:desc'
-	| 'earliest_expiry_at:asc';
+// ── Products ────────────────────────────────────────────────────────
 
-export interface ListProductsParams {
-	cursor?: string;
-	limit?: number;
-	q?: string;
-	product_category?: string[];
-	drug_schedule?: DrugSchedule[];
-	low_stock?: boolean;
-	expiring_within_days?: number;
-	sort?: ProductSort;
+/** One keyset page of products, newest first, narrowed by the filters Go reads (`status`, search, stock). */
+export async function listProducts(
+	params: ListProductsParams = {},
+	signal?: AbortSignal
+): Promise<Page<Product>> {
+	const {
+		status,
+		search,
+		category,
+		dosage_form,
+		manufacturer,
+		low_stock,
+		quarantined,
+		expiring_within_days
+	} = params;
+	return toPage(
+		await api.get('/v1/inventory/products', listProductsResponseSchema, {
+			query: {
+				status,
+				search,
+				category,
+				dosage_form,
+				manufacturer,
+				low_stock: low_stock ? 'true' : undefined,
+				quarantined: quarantined ? 'true' : undefined,
+				expiring_within_days,
+				...cursorQuery(params)
+			},
+			signal
+		}),
+		'items'
+	);
 }
 
-function buildProductListQuery(params: ListProductsParams = {}): string {
-	const qs = new URLSearchParams();
-	if (params.cursor) qs.set('cursor', params.cursor);
-	if (params.limit != null) qs.set('limit', String(params.limit));
-	if (params.q) qs.set('q', params.q);
-	for (const c of params.product_category ?? []) qs.append('product_category', c);
-	for (const d of params.drug_schedule ?? []) qs.append('drug_schedule', d);
-	if (params.low_stock != null) qs.set('low_stock', String(params.low_stock));
-	if (params.expiring_within_days != null)
-		qs.set('expiring_within_days', String(params.expiring_within_days));
-	if (params.sort) qs.set('sort', params.sort);
-	const s = qs.toString();
-	return s ? `/v1/inventory/products?${s}` : '/v1/inventory/products';
+export function getProduct(id: string, signal?: AbortSignal): Promise<Product> {
+	return api.get(`/v1/inventory/products/${seg(id)}`, productSchema, { signal });
 }
 
-// ── Products ─────────────────────────────────────────────────────────
-
-export async function listProducts(params?: ListProductsParams): Promise<ListProductsResponse> {
-	const raw = await apiLegacy.get<unknown>(buildProductListQuery(params));
-	return parseResponse(listProductsResponseSchema, raw);
+/** 201 `{ product_id }`: the caller opens the new product by id. */
+export function createProduct(body: CreateProductBody): Promise<{ product_id: string }> {
+	return api.postJson('/v1/inventory/products', body, CreateProductResponse);
 }
 
-export async function getProduct(id: string): Promise<ProductDto> {
-	const raw = await apiLegacy.get<unknown>(`/v1/inventory/products/${seg(id)}`);
-	return parseResponse(productDtoSchema, raw);
+export function updateProduct(id: string, body: UpdateProductBody): Promise<Product | null> {
+	return api.patchResource(`/v1/inventory/products/${seg(id)}`, body, productSchema);
 }
 
-export async function createProduct(body: CreateProductRequest): Promise<ProductDto> {
-	const raw = await apiLegacy.post<unknown>('/v1/inventory/products', body);
-	return parseResponse(productDtoSchema, raw);
+/** A product is never deleted (ADR 0073): it goes inactive, and stays readable. Idempotent. */
+export function deactivateProduct(id: string): Promise<Product | null> {
+	return api.postResource(`/v1/inventory/products/${seg(id)}/deactivate`, {}, productSchema);
 }
 
-export async function updateProduct(id: string, body: UpdateProductRequest): Promise<ProductDto> {
-	const raw = await apiLegacy.patch<unknown>(`/v1/inventory/products/${seg(id)}`, body);
-	return parseResponse(productDtoSchema, raw);
+export function reactivateProduct(id: string): Promise<Product | null> {
+	return api.postResource(`/v1/inventory/products/${seg(id)}/reactivate`, {}, productSchema);
 }
 
-/** "Delete" on screen: the product goes inactive (ADR 0073, never deleted); 200 with the updated product. */
-export async function deactivateProduct(id: string): Promise<ProductDto> {
-	const raw = await apiLegacy.post<unknown>(`/v1/inventory/products/${seg(id)}/deactivate`, {});
-	return parseResponse(productDtoSchema, raw);
-}
+// ── Batches ─────────────────────────────────────────────────────────
 
-// ── Batches ──────────────────────────────────────────────────────────
-
-export interface ListBatchesParams {
-	include_written_off?: boolean;
+export interface ListBatchesParams extends CursorParams {
+	/** include batches past their last sale day (Go leaves them out by default) */
+	include_expired?: boolean;
 }
 
 export async function listBatches(
 	productId: string,
-	params: ListBatchesParams = {}
-): Promise<ListBatchesResponse> {
-	const qs = new URLSearchParams();
-	if (params.include_written_off != null)
-		qs.set('include_written_off', String(params.include_written_off));
-	const s = qs.toString();
-	const path = s
-		? `/v1/inventory/products/${seg(productId)}/batches?${s}`
-		: `/v1/inventory/products/${seg(productId)}/batches`;
-	const raw = await apiLegacy.get<unknown>(path);
-	return parseResponse(listBatchesResponseSchema, raw);
-}
-
-export async function createBatch(productId: string, body: CreateBatchRequest): Promise<BatchDto> {
-	const raw = await apiLegacy.post<unknown>(
-		`/v1/inventory/products/${seg(productId)}/batches`,
-		body
+	params: ListBatchesParams = {},
+	signal?: AbortSignal
+): Promise<Page<Batch>> {
+	return toPage(
+		await api.get(`/v1/inventory/products/${seg(productId)}/batches`, listBatchesResponseSchema, {
+			query: {
+				include_expired: params.include_expired ? 'true' : undefined,
+				...cursorQuery(params)
+			},
+			signal
+		}),
+		'items'
 	);
-	return parseResponse(batchDtoSchema, raw);
 }
 
-export async function writeOffBatch(
+/** The live batches with stock, soonest expiry first (FEFO): the order stock is sold in. Not paged. */
+export async function listFefoBatches(productId: string, signal?: AbortSignal): Promise<Batch[]> {
+	const out = await api.get(
+		`/v1/inventory/products/${seg(productId)}/fefo-batches`,
+		fefoBatchesResponseSchema,
+		{ signal }
+	);
+	return out.items;
+}
+
+/** 201 `{ batch_id, warnings }`; `past_sellable_cutoff` means it is already past its last sale day. */
+export function addBatch(
+	productId: string,
+	body: AddBatchBody
+): Promise<{ batch_id: string; warnings: string[] }> {
+	return api.postJson(`/v1/inventory/products/${seg(productId)}/batches`, body, AddBatchResponse);
+}
+
+// ── Stock movements ─────────────────────────────────────────────────
+
+/** Log one movement on a batch; Go answers the new balances (201), not the batch. */
+export function logMovement(batchId: string, body: LogMovementBody) {
+	return api.postJson(`/v1/inventory/batches/${seg(batchId)}/movements`, body, LogMovementResponse);
+}
+
+/** The ledger of one batch, newest first. */
+export async function listBatchMovements(
 	batchId: string,
-	body: WriteOffBatchRequest
-): Promise<BatchDto> {
-	const raw = await apiLegacy.post<unknown>(
-		`/v1/inventory/batches/${seg(batchId)}/write-off`,
-		body
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<Movement>> {
+	return toPage(
+		await api.get(`/v1/inventory/batches/${seg(batchId)}/movements`, listMovementsResponseSchema, {
+			query: cursorQuery(params),
+			signal
+		}),
+		'items'
 	);
-	return parseResponse(batchDtoSchema, raw);
 }
 
-export async function quarantineBatch(batchId: string): Promise<BatchDto> {
-	const raw = await apiLegacy.post<unknown>(`/v1/inventory/batches/${seg(batchId)}/quarantine`, {});
-	return parseResponse(batchDtoSchema, raw);
-}
-
-// ── Stock movements ──────────────────────────────────────────────────
-
-export interface ListMovementsParams {
-	cursor?: string;
-	limit?: number;
-	from?: string;
-	to?: string;
-}
-
-export async function listMovements(
+/** The ledger of a whole product (every batch), newest first. */
+export async function listProductMovements(
 	productId: string,
-	params: ListMovementsParams = {}
-): Promise<ListStockMovementsResponse> {
-	const qs = new URLSearchParams();
-	if (params.cursor) qs.set('cursor', params.cursor);
-	if (params.limit != null) qs.set('limit', String(params.limit));
-	if (params.from) qs.set('from', params.from);
-	if (params.to) qs.set('to', params.to);
-	const s = qs.toString();
-	const path = s
-		? `/v1/inventory/products/${seg(productId)}/movements?${s}`
-		: `/v1/inventory/products/${seg(productId)}/movements`;
-	const raw = await apiLegacy.get<unknown>(path);
-	return parseResponse(listStockMovementsResponseSchema, raw);
-}
-
-export async function createMovement(
-	productId: string,
-	body: CreateMovementRequest
-): Promise<StockMovementDto> {
-	const raw = await apiLegacy.post<unknown>(
-		`/v1/inventory/products/${seg(productId)}/movements`,
-		body
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<ProductMovement>> {
+	return toPage(
+		await api.get(
+			`/v1/inventory/products/${seg(productId)}/movements`,
+			listProductMovementsResponseSchema,
+			{ query: cursorQuery(params), signal }
+		),
+		'items'
 	);
-	return parseResponse(stockMovementDtoSchema, raw);
 }
 
-// ── Reference data ───────────────────────────────────────────────────
+// ── Reference data ──────────────────────────────────────────────────
 
-/** Go answers `{ items: [{ category }] }`; the forms want the names. */
-export async function listCategories(): Promise<ReferenceListResponse> {
-	const out = await api.get('/v1/inventory/product-categories', productCategoriesResponseSchema);
-	return { items: out.items.map((c) => c.category) };
+/** The category names (the same list for every company), for the form and the filter. */
+export async function listCategories(signal?: AbortSignal): Promise<string[]> {
+	const out = await api.get('/v1/inventory/product-categories', productCategoriesResponseSchema, {
+		signal
+	});
+	return out.items.map((c) => c.category);
 }
 
 /**
- * The company's own GST rates (active ones): what a product's rate is picked from. Go has no
- * category-to-rate defaults and no product types; a product takes the picked entry's `id` as `gst_rate_id`.
+ * The company's own GST rates (active ones): what a product's rate is picked from. Go has no category-to-rate
+ * defaults and no product types; a product takes the picked entry's `id` as `gst_rate_id`.
  */
-export function listGstRates(): Promise<ListGstRatesResponse> {
-	return api.get('/v1/company/gst-rates', listGstRatesResponseSchema, { query: { active: true } });
+export async function listGstRates(signal?: AbortSignal): Promise<GstRate[]> {
+	const out = await api.get('/v1/company/gst-rates', listGstRatesResponseSchema, {
+		query: { active: true },
+		signal
+	});
+	return out.items;
 }
 
-export async function getComputedPrices(productId: string): Promise<ComputedPricesResponse> {
-	const raw = await apiLegacy.get<unknown>(
-		`/v1/inventory/products/${seg(productId)}/computed-prices`
-	);
-	return parseResponse(computedPricesResponseSchema, raw);
+/** The company's drug schedule classes (active) and whether the product form records one (`mode`). */
+export function listScheduleClasses(signal?: AbortSignal): Promise<ScheduleClasses> {
+	return api.get('/v1/company/drug-schedule-classes', scheduleClassesSchema, { signal });
 }

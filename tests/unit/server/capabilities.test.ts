@@ -2,9 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 
 const goFetch = vi.hoisted(() => vi.fn());
 const readGoJson = vi.hoisted(() => vi.fn());
-vi.mock('#lib/server/go.ts', () => ({ goFetch, readGoJson }));
+vi.mock('#lib/server/go.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	goFetch,
+	readGoJson
+}));
 
 import { loadCapabilities } from '#lib/server/capabilities.ts';
+import { fake } from '../../support/fake/vitest.ts';
+import { CapabilitiesDto } from '../../../src/lib/api/generated/openapi-zod.ts';
 
 describe('loadCapabilities failures', () => {
 	it('answers 504 when Go times out (first byte or body)', async () => {
@@ -21,20 +27,30 @@ describe('loadCapabilities failures', () => {
 		await expect(loadCapabilities({} as never)).rejects.toMatchObject({ status: 503 });
 	});
 
-	// Go's per-client rate limit (429) or a Go fault (5xx) says nothing about the session: bouncing to /signin
-	// would end a good session on a busy moment. They are "try again", the same as an unreachable Go.
-	it.each([429, 500, 502, 503])(
-		'answers 503, not a sign-in bounce, when Go says %i',
-		async (status) => {
-			goFetch.mockResolvedValueOnce({ ok: false, status });
-			await expect(loadCapabilities({} as never)).rejects.toMatchObject({ status: 503 });
-		}
-	);
+	// A Go fault (5xx) says nothing about the session: bouncing to /signin would end a good session on a busy
+	// moment. It is "try again", the same as an unreachable Go.
+	it.each([500, 502, 503])('answers 503, not a sign-in bounce, when Go says %i', async (status) => {
+		goFetch.mockResolvedValueOnce({ ok: false, status, headers: new Headers() });
+		await expect(loadCapabilities({} as never)).rejects.toMatchObject({ status: 503 });
+	});
+
+	// Go's per-member rate limit is not a fault either: the page is the app's own 429 with Go's wait, never "Error 503".
+	it("answers 429 with Go's wait, not 503 and not a sign-in bounce, when Go says 429", async () => {
+		goFetch.mockResolvedValueOnce({
+			ok: false,
+			status: 429,
+			headers: new Headers({ 'retry-after': '7' })
+		});
+		await expect(loadCapabilities({} as never)).rejects.toMatchObject({
+			status: 429,
+			body: { retryAfterSeconds: 7 }
+		});
+	});
 
 	// An unread response body holds its connection until garbage collection: every early exit of goFetch cancels it.
 	it.each([429, 500, 401, 403])('cancels the unread body when Go says %i', async (status) => {
 		const cancel = vi.fn(() => Promise.resolve());
-		goFetch.mockResolvedValueOnce({ ok: false, status, body: { cancel } });
+		goFetch.mockResolvedValueOnce({ ok: false, status, headers: new Headers(), body: { cancel } });
 		await loadCapabilities({} as never).catch(() => null);
 		expect(cancel).toHaveBeenCalledTimes(1);
 	});
@@ -86,28 +102,7 @@ describe('loadCapabilities contract mismatch', () => {
 describe('loadCapabilities success', () => {
 	it('returns caps (not null) when Go omits email / first_name / last_name', async () => {
 		goFetch.mockResolvedValueOnce({ ok: true });
-		readGoJson.mockResolvedValueOnce({
-			person_id: '00000000-0000-4000-8000-000000000001',
-			membership_id: '00000000-0000-4000-8000-000000000002',
-			tenant_id: '00000000-0000-4000-8000-000000000003',
-			tenant_slug: 'acme',
-			is_platform: false,
-			is_super_user: false,
-			permissions: [],
-			effective_permissions: [],
-			roles: [],
-			rank: 99,
-			tier: 'user',
-			must_change_password: false,
-			password_policy: {
-				min_length: 8,
-				max_length: 1024,
-				requires_uppercase: true,
-				requires_lowercase: true,
-				requires_digit: true,
-				requires_symbol: true
-			}
-		});
+		readGoJson.mockResolvedValueOnce(fake(CapabilitiesDto));
 		const caps = await loadCapabilities({} as never);
 		expect(caps).not.toBeNull();
 		expect(caps?.email).toBeUndefined();

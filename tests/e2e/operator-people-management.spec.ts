@@ -7,9 +7,11 @@ import {
 	registerMocks,
 	registerMock
 } from './helpers/mock';
+import { fake, fakePerson, fakeSearchPersonHit } from '../support/fake/playwright';
+import { SearchResponse } from '../../src/lib/api/generated/openapi-zod';
 
 /**
- * Operator people management e2e — /operator/persons + /operator/persons/[id]
+ * Operator people management e2e — /operator/persons (the People app: the list, the person beside it)
  *
  *   Positive:
  *     The list asks nothing until there is a search; a search of 2+ characters lists the hits of
@@ -24,16 +26,45 @@ import {
  *     Tenant user without platform.users.view: redirected away
  */
 
-const PERSON_AAA = {
+const PERSON_AAA = fakePerson({
 	id: '00000000-0000-4000-8000-000000000103',
 	email: 'alice@acme.test',
 	first_name: 'Alice',
-	last_name: 'Anderson',
-	is_active: true,
-	is_globally_suspended: false,
-	global_suspension_reason: '',
-	created_at: '2026-01-01T00:00:00Z'
-};
+	last_name: 'Anderson'
+});
+
+const UNKNOWN_PERSON_ID = '00000000-0000-4000-8000-0000000000f9';
+
+const searchBody = (p: { id: string; email: string; first_name: string; last_name: string }) =>
+	fake(SearchResponse, {
+		persons: [
+			fakeSearchPersonHit({
+				id: p.id,
+				email: p.email,
+				first_name: p.first_name,
+				last_name: p.last_name
+			})
+		],
+		tenants: [],
+		has_partial: false
+	});
+
+/** What GET /v1/search answers for a person (Go has no list-every-person route). */
+const searchHit = (p: { id: string; email: string; first_name: string; last_name: string }) => ({
+	method: 'GET' as const,
+	path: '/api/v1/search',
+	status: 200,
+	body: searchBody(p)
+});
+
+/** Search, then pick the person in the list: they open beside it as page state, never at a URL of their own. */
+async function openPerson(page: Page, name: RegExp) {
+	await page.goto('/operator/persons');
+	await page.waitForSelector('html[data-hydrated="true"]');
+	await page.getByRole('searchbox', { name: /search people/i }).fill('ali');
+	await page.getByRole('button', { name }).click();
+	expect(new URL(page.url()).pathname).toBe('/operator/persons');
+}
 
 async function signInAsOperator(page: Page) {
 	await signInAsTier(page, {
@@ -55,19 +86,7 @@ test.describe('People list — positive', () => {
 			method: 'GET',
 			path: '/api/v1/search',
 			status: 200,
-			body: {
-				persons: [
-					{
-						id: PERSON_AAA.id,
-						email: PERSON_AAA.email,
-						first_name: PERSON_AAA.first_name,
-						last_name: PERSON_AAA.last_name,
-						created_at: PERSON_AAA.created_at
-					}
-				],
-				tenants: [],
-				has_partial: false
-			}
+			body: searchBody(PERSON_AAA)
 		});
 		await page.goto('/operator/persons');
 		await page.waitForSelector('html[data-hydrated="true"]');
@@ -75,22 +94,16 @@ test.describe('People list — positive', () => {
 		await page.getByRole('searchbox', { name: /search people/i }).fill('ali');
 		await expect(page.getByText('Alice Anderson')).toBeVisible();
 		await expect(page.getByText('alice@acme.test')).toBeVisible();
-		await expect(page.getByRole('link', { name: /Alice Anderson/ })).toHaveAttribute(
-			'href',
-			`/operator/persons/${PERSON_AAA.id}`
-		);
+		// a person is not linked by id: the row is a button, and the address bar keeps no person identifier
+		await expect(page.getByRole('link', { name: /Alice Anderson/ })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: /Alice Anderson/ })).toBeVisible();
 		expect(new URL(page.url()).search).toBe('');
 	});
 
 	test('person detail loads + memberships render', async ({ page }) => {
 		await signInAsOperator(page);
 		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/platform/persons',
-				status: 200,
-				body: { persons: [PERSON_AAA], next_cursor: null }
-			},
+			searchHit(PERSON_AAA),
 			{
 				method: 'GET',
 				path: `/api/v1/platform/persons/${PERSON_AAA.id}`,
@@ -103,13 +116,19 @@ test.describe('People list — positive', () => {
 				status: 200,
 				body: { memberships: [] }
 			},
-			{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [] } }
+			{
+				method: 'GET',
+				path: '/api/v1/platform/tenants',
+				status: 200,
+				body: { tenants: [], has_more: false }
+			}
 		]);
-		await page.goto(`/operator/persons/${PERSON_AAA.id}`);
+		await openPerson(page, /Alice Anderson/);
 		// Person header shows email and name
 		await expect(page.getByText('alice@acme.test').first()).toBeVisible({ timeout: 5000 });
 		// No activity card: Go has no per-person audit feed, so the page asks for none and shows no failure.
-		await expect(page.getByText('Lifecycle')).toBeVisible();
+		await expect(page.getByTestId('person-detail')).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Companies' })).toBeVisible();
 		await expect(page.getByText(/couldn.t load activity/i)).toHaveCount(0);
 		expect((await listMockCalls()).filter((c) => c.path.endsWith('/activity'))).toHaveLength(0);
 		expect(await listUnregisteredCalls()).toEqual([]);
@@ -128,6 +147,7 @@ test.describe('Global suspend dialog on a phone', () => {
 		await page.setViewportSize({ width: 360, height: 640 });
 		await signInAsOperator(page);
 		await registerMocks([
+			searchHit(PERSON_AAA),
 			{
 				method: 'GET',
 				path: `/api/v1/platform/persons/${PERSON_AAA.id}`,
@@ -140,9 +160,14 @@ test.describe('Global suspend dialog on a phone', () => {
 				status: 200,
 				body: { memberships: [] }
 			},
-			{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [] } }
+			{
+				method: 'GET',
+				path: '/api/v1/platform/tenants',
+				status: 200,
+				body: { tenants: [], has_more: false }
+			}
 		]);
-		await page.goto(`/operator/persons/${PERSON_AAA.id}`);
+		await openPerson(page, /Alice Anderson/);
 		await page.getByRole('button', { name: 'Globally suspend' }).first().click();
 		const dialog = page.locator('[data-slot="alert-dialog-content"]');
 		await expect(dialog).toBeVisible();
@@ -199,15 +224,21 @@ test.describe('People list — negative', () => {
 	test('person detail 404: not-found alert', async ({ page }) => {
 		await signInAsOperator(page);
 		await registerMocks([
+			searchHit({ ...PERSON_AAA, id: UNKNOWN_PERSON_ID }),
 			{
 				method: 'GET',
-				path: '/api/v1/platform/persons/nonexistent-id',
+				path: `/api/v1/platform/persons/${UNKNOWN_PERSON_ID}`,
 				status: 404,
 				body: { error: 'not_found', message: 'person not found' }
 			},
-			{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [] } }
+			{
+				method: 'GET',
+				path: '/api/v1/platform/tenants',
+				status: 200,
+				body: { tenants: [], has_more: false }
+			}
 		]);
-		await page.goto('/operator/persons/nonexistent-id');
+		await openPerson(page, /Alice Anderson/);
 		await expect(page.locator('[role="alert"]').first()).toBeVisible({ timeout: 5000 });
 	});
 });
@@ -217,10 +248,10 @@ test.describe('People tier guard', () => {
 		await resetMock();
 	});
 
-	test('tenant user without platform.users.view: redirected to /dashboard', async ({ page }) => {
+	test('tenant user without platform.users.view: redirected to /home', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-user' });
 		await page.goto('/operator/persons');
-		await page.waitForURL(/\/dashboard$/);
+		await page.waitForURL(/\/home$/);
 	});
 });
 
@@ -242,19 +273,7 @@ test.describe('People search after sign-out', () => {
 				method: 'GET',
 				path: '/api/v1/search',
 				status: 200,
-				body: {
-					persons: [
-						{
-							id: PERSON_AAA.id,
-							email: PERSON_AAA.email,
-							first_name: PERSON_AAA.first_name,
-							last_name: PERSON_AAA.last_name,
-							created_at: PERSON_AAA.created_at
-						}
-					],
-					tenants: [],
-					has_partial: false
-				}
+				body: searchBody(PERSON_AAA)
 			},
 			{
 				method: 'GET',
@@ -268,14 +287,19 @@ test.describe('People search after sign-out', () => {
 				status: 200,
 				body: { memberships: [] }
 			},
-			{ method: 'GET', path: '/api/v1/platform/tenants', status: 200, body: { tenants: [] } },
+			{
+				method: 'GET',
+				path: '/api/v1/platform/tenants',
+				status: 200,
+				body: { tenants: [], has_more: false }
+			},
 			{ method: 'POST', path: '/api/v1/auth/logout', status: 204 }
 		]);
 		await page.goto('/operator/persons');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await page.getByRole('searchbox', { name: /search people/i }).fill(SECRET);
-		await page.getByRole('link', { name: /Alice Anderson/ }).click();
-		await expect(page.getByText('Lifecycle')).toBeVisible();
+		await page.getByRole('button', { name: /Alice Anderson/ }).click();
+		await expect(page.getByTestId('person-detail')).toBeVisible();
 
 		const inStorage = () =>
 			page.evaluate((text) => {

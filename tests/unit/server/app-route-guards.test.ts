@@ -161,7 +161,7 @@ describe('guard matrix: persona x tenant context x page = what the nav shows', (
 						expected
 					);
 					if (!expected)
-						expect(got).toMatch(/^303 \/(dashboard|operator\/tenants|operator\/scope\/profile)$/);
+						expect(got).toMatch(/^303 \/(home|operator\/tenants|operator\/scope\/profile)$/);
 				}
 			});
 		}
@@ -186,13 +186,15 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 	it('sales executive: CRM, orders, permission requests, account (Go gives it no inventory)', async () => {
 		expect(await allowedIds(SALES_EXECUTIVE, false)).toEqual(
 			[
-				'/dashboard',
+				'/home',
 				'/leads',
-				'/leads/[id]',
+				'/leads/[id=uuid]',
+				'/leads/[view=leadview]/[[id=uuid]]',
 				'/orders',
-				'/orders/[id=uuid]',
+				'/orders/[kind=orderkind]/[[id=uuid]]',
 				'/permission-requests',
-				'/permission-requests/[id]',
+				'/permission-requests/[box=requestbox]/[[id=uuid]]',
+				'/permission-requests/[id=uuid]',
 				...ACCOUNT
 			].sort()
 		);
@@ -201,26 +203,26 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 	it('existing-tenant admin with the read bundle: lists but not roles/new, no inventory', async () => {
 		expect(await allowedIds(persona({ grants: READ_ONLY_GRANTS }), false)).toEqual(
 			[
-				'/dashboard',
+				'/home',
 				'/leads',
-				'/leads/[id]',
+				'/leads/[id=uuid]',
+				'/leads/[view=leadview]/[[id=uuid]]',
 				'/orders',
-				'/orders/[id=uuid]',
+				'/orders/[kind=orderkind]/[[id=uuid]]',
 				'/permission-requests',
-				'/permission-requests/[id]',
-				'/settings/roles',
-				'/settings/roles/[id]',
+				'/permission-requests/[box=requestbox]/[[id=uuid]]',
+				'/permission-requests/[id=uuid]',
+				'/settings/roles/[[id=uuid]]',
 				'/settings/tenant',
 				'/settings/tenant/activity',
 				'/settings/tenant/contact',
 				'/settings/tenant/preferences',
 				'/settings/tenant/profile',
+				// no business rules: the bundle has no company_settings.read (Go's commerce-settings gate)
 				'/settings/tenant/security',
 				'/settings/tenant/statutory',
+				// no member, person or staff id is ever in a path (rule 10): a member opens as page state
 				'/settings/users',
-				'/settings/users/[id]',
-				// a leaver's leads (ADR 0076 L3): the member's page tree, read with crm.leads.read
-				'/settings/users/[id]/handover',
 				'/settings/users/hierarchy',
 				...ACCOUNT
 			].sort()
@@ -230,24 +232,26 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 	it('operator with platform.tenants.view only: the tenant list; the scope tree only inside a context', async () => {
 		expect(await allowedIds(OPERATOR_ONE_PERMISSION, false)).toEqual(
 			[
-				'/dashboard',
+				'/home',
 				// Go adds identity.tenants.view for platform.tenants.view: the operator's own tenant page.
 				'/settings/tenant',
 				'/settings/tenant/activity',
 				'/settings/tenant/contact',
 				'/settings/tenant/preferences',
 				'/settings/tenant/profile',
+				// no business rules: platform.tenants.view does not carry company_settings.read
 				'/settings/tenant/security',
 				'/settings/tenant/statutory',
 				'/operator/tenants',
 				'/permission-requests',
-				'/permission-requests/[id]',
+				'/permission-requests/[box=requestbox]/[[id=uuid]]',
+				'/permission-requests/[id=uuid]',
 				...ACCOUNT
 			].sort()
 		);
 		expect(await allowedIds(OPERATOR_ONE_PERMISSION, true)).toEqual(
 			[
-				'/dashboard',
+				'/home',
 				'/operator/scope',
 				'/operator/scope/activity',
 				'/operator/scope/profile',
@@ -279,12 +283,28 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		expect(await outcome('/(app)/settings/users', OWNER, true)).toBe('303 /operator/scope/profile');
 		// The create form exists in either context (an operator with platform.roles.manage may use it);
 		// an owner's own-tenant identity.roles.create does not count there, so it is simply not theirs.
-		expect(await outcome('/(app)/settings/roles/new', OWNER, true)).toBe('303 /dashboard');
+		expect(await outcome('/(app)/settings/roles/new', OWNER, true)).toBe('303 /home');
 	});
 
 	it('a caller with no permissions reaches the dashboard, permission requests (open to every member) and the account pages', async () => {
 		expect(await allowedIds(caps([]), false)).toEqual(
-			['/dashboard', '/permission-requests', '/permission-requests/[id]', ...ACCOUNT].sort()
+			[
+				'/home',
+				'/permission-requests',
+				'/permission-requests/[box=requestbox]/[[id=uuid]]',
+				'/permission-requests/[id=uuid]',
+				...ACCOUNT
+			].sort()
 		);
+	});
+
+	// RW1-M16: the Business rules tab shows only with company_settings.read (Go's GET commerce-settings gate);
+	// a direct URL without it is refused by the guard like every other section, not a "No access" page.
+	it('business rules need company_settings.read: the other company sections do not', async () => {
+		const settingsOnly = caps(['identity.tenants.view']);
+		expect(await outcome('/(app)/settings/tenant/profile', settingsOnly, false)).toBe('allowed');
+		expect(await outcome('/(app)/settings/tenant/rules', settingsOnly, false)).toBe('303 /home');
+		const reader = caps(['identity.tenants.view', 'company_settings.read']);
+		expect(await outcome('/(app)/settings/tenant/rules', reader, false)).toBe('allowed');
 	});
 });

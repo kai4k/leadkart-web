@@ -6,12 +6,14 @@
  *
  * Three post-submit branches (per ADR 0053, unchanged):
  *   1. 200 with must_change_password=true → redirect to /must-change-password
- *   2. 200 with must_change_password=false → redirect to /dashboard (or ?next=)
+ *   2. 200 with must_change_password=false → redirect to /home (or ?next=)
  *   3. 423 locked → return fail() with `retryAfterSeconds` so the form
  *      renders a countdown; 429 and 503 service_busy → the same countdown in
  *      their own words; any other 401 → one uniform invalid-credentials
- *      message (no enumeration); 403 tenant_suspended / tenant_not_active
- *      (sent only after the password was verified) → the company's own line.
+ *      message (no enumeration) with Go's `attempts_left` (1..9, sent the same
+ *      for every address) as `attemptsLeft`; 403 tenant_suspended /
+ *      tenant_not_active / account_suspended (sent only after the password was
+ *      verified) → the suspended screen in the company's or the person's words.
  *
  * Progressive enhancement: works without JS (standard POST + redirect)
  * AND with JS (use:enhance keeps it on-page + updates `form` prop).
@@ -43,14 +45,27 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = ({ cookies }) => ({ notice: takeSigninNotice(cookies) });
 
 /**
- * Go's two "this company's members cannot sign in" answers (403; leadkart-go
- * internal/identity/ports/http.go handleLogin) and their sentences. Sign-in's own lines: never the
- * operator-scope `errors.code.tenant_not_active` ("This tenant is not active. Changes are disabled.").
+ * Go's "the password was right, but this sign-in is off" answers (403; leadkart-go
+ * internal/identity/ports/http.go handleLogin; BFF_API_CHANGES 4p A-2): the company's two and the
+ * person's own (deactivated or globally suspended), each with its sentence. Sign-in's own lines: never
+ * the operator-scope `errors.code.tenant_not_active` ("This tenant is not active. Changes are disabled.").
  */
 const COMPANY_REFUSAL_KEYS: ReadonlyMap<string, string> = new Map([
 	['tenant_suspended', 'auth.errors.tenantSuspended'],
-	['tenant_not_active', 'auth.errors.tenantNotActive']
+	['tenant_not_active', 'auth.errors.tenantNotActive'],
+	['account_suspended', 'auth.errors.accountSuspended']
 ]);
+
+/**
+ * Go's `attempts_left` on a wrong password (BFF_API_CHANGES 4p A-3): 1..9, present for every address
+ * with the same countdown, so it says nothing about whether an account exists. The locking attempt is
+ * the 423, never a 401 with 0, so anything outside 1..9 is not Go's number and is dropped.
+ */
+const MAX_ATTEMPTS_LEFT = 9;
+const attemptsLeftOf = (value: unknown): number | undefined =>
+	typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_ATTEMPTS_LEFT
+		? value
+		: undefined;
 
 export const actions: Actions = {
 	default: async ({ request, cookies, url }) => {
@@ -82,7 +97,12 @@ export const actions: Actions = {
 				);
 			}
 			if (resp.status === 401) {
-				return failForm(401, { values, formErrorKey: 'auth.errors.invalidCredentials' });
+				const attemptsLeft = attemptsLeftOf((await readGoError(resp)).attempts_left);
+				return failForm(
+					401,
+					{ values, formErrorKey: 'auth.errors.invalidCredentials' },
+					attemptsLeft === undefined ? undefined : { attemptsLeft }
+				);
 			}
 			// 429 is Go's rate limiter (rate_limited + Retry-After): the form counts the wait down.
 			if (resp.status === 429) {
@@ -95,9 +115,9 @@ export const actions: Actions = {
 					: failFromStatus(resp, values);
 			}
 			const code = (await readGoError(resp)).error;
-			// 403 tenant_suspended / tenant_not_active: Go answers these only AFTER the password was
-			// verified, so naming the company's state tells a stranger nothing. Not a wrong password,
-			// and nothing to retry.
+			// 403 tenant_suspended / tenant_not_active / account_suspended: Go answers these only AFTER
+			// the password was verified, so naming the company's or the person's state tells a stranger
+			// nothing. Not a wrong password, and nothing to retry.
 			const companyRefusal = resp.status === 403 ? COMPANY_REFUSAL_KEYS.get(code ?? '') : undefined;
 			if (companyRefusal) return failForm(403, { values, formErrorKey: companyRefusal });
 			// 503 service_busy (+ Retry-After): the password-work gate was full. Nothing was done or
@@ -123,7 +143,7 @@ export const actions: Actions = {
 
 		const next = safeRedirectPath(url.searchParams.get('next'), url.origin);
 		const target = tokens.must_change_password
-			? next === '/dashboard'
+			? next === '/home'
 				? '/must-change-password'
 				: `/must-change-password?next=${encodeURIComponent(next)}`
 			: next;

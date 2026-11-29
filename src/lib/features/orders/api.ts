@@ -1,199 +1,175 @@
 /**
- * Gateway for CRM orders (see
- * `docs/superpowers/specs/2026-05-23-crm-modules-contracts.md` Module 2).
+ * Gateway for orders and quotations (`/v1/orders/orders`, `/v1/orders/quotations`). Components never call it: they go
+ * through `queries.ts`. Every answer is parsed against Go's generated contract.
  *
- * All responses are Zod-parsed at the boundary via `parseResponse`.
- * Components NEVER call `fetch` directly — they call into this module
- * (CLAUDE.md rule 6). State transitions are surfaced as one named
- * function per backend endpoint so callers compose intent, not URLs.
+ * A write answers the record exactly as `GET` would (200), or `204` when the caller may write but not read it
+ * (ADR 0074): those return `T | null`. A create answers `{ id }` (201). An order or quotation outside the caller's
+ * lead scope is 404 on reads AND writes (ADR 0075/0076), before any 409 or 422.
  */
+import type { z } from 'zod';
+import { api } from '#lib/api/client.ts';
+import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
-import { api, apiLegacy, parseResponse } from '#lib/api/client.ts';
-import { cursorQuery, type CursorParams } from '#lib/api/pagination.ts';
 import {
-	bulkOrderActionResultSchema,
-	cancelOrderRequestSchema,
-	creditNoteDtoSchema,
-	invoiceDtoSchema,
-	listCreditNotesResponseSchema,
+	approveQuotationResponseSchema,
+	createQuotationResponseSchema,
+	invoiceOrderResponseSchema,
+	invoiceSchema,
+	listCreditNotesSchema,
 	listOrdersResponseSchema,
-	listPaymentsResponseSchema,
+	listPaymentsSchema,
 	listQuotationsResponseSchema,
-	listRevisionsResponseSchema,
-	orderDtoSchema,
-	paymentDtoSchema,
-	type ApproveQuotationRequest,
-	type BulkOrderActionRequest,
-	type BulkOrderActionResult,
-	type CancelOrderRequest,
-	type CreateQuotationRequest,
-	type CreditNoteDto,
-	type DispatchRequest,
-	type InvoiceDto,
-	type ListCreditNotesResponse,
-	type ListOrdersResponse,
-	type ListPaymentsResponse,
-	type ListQuotationsResponse,
-	type ListRevisionsResponse,
-	type MarkDeliveredRequest,
-	type MarkPackedRequest,
+	mintCreditNoteResponseSchema,
+	orderSchema,
+	quotationSchema,
+	recordPaymentResponseSchema,
+	type CreateQuotationBody,
+	type CreditNote,
+	type Invoice,
+	type ListOrdersParams,
+	type ListQuotationsParams,
+	type MintCreditNoteBody,
 	type OrderDto,
-	type OrderState,
-	type PaymentDto,
-	type QuotationState,
-	type RecordPaymentRequest,
-	type ReviseQuotationRequest,
-	type UpdateOrderRequest
+	type PackOrderBody,
+	type Payment,
+	type QuotationDto,
+	type RecordPaymentBody,
+	type RecordTokenPaymentBody,
+	type ReviseQuotationBody
 } from './schemas';
 
-// ── List ─────────────────────────────────────────────────────────────
+type CreateQuotationResponse = z.output<typeof createQuotationResponseSchema>;
+type ApproveQuotationResponse = z.output<typeof approveQuotationResponseSchema>;
+type InvoiceOrderResponse = z.output<typeof invoiceOrderResponseSchema>;
+type RecordPaymentResponse = z.output<typeof recordPaymentResponseSchema>;
+type MintCreditNoteResponse = z.output<typeof mintCreditNoteResponseSchema>;
 
-/** What Go filters both lists by (always newest first; no search, no sort, no totals). Dates are `YYYY-MM-DD`. */
-interface ListFilters extends CursorParams {
-	customer_lead_id?: string;
-	placed_from?: string;
-	placed_to?: string;
-}
-export interface ListOrdersParams extends ListFilters {
-	status?: OrderState;
-}
-export interface ListQuotationsParams extends ListFilters {
-	status?: QuotationState;
-}
+// ── Lists (keyset, newest first) ────────────────────────────────────
 
-export function listOrders(
-	params: ListOrdersParams = {},
+export async function listOrders(
+	params: ListOrdersParams & CursorParams = {},
 	signal?: AbortSignal
-): Promise<ListOrdersResponse> {
-	return api.get('/v1/orders/orders', listOrdersResponseSchema, {
-		query: { ...params, ...cursorQuery(params) },
-		signal
-	});
-}
-
-export function listQuotations(
-	params: ListQuotationsParams = {},
-	signal?: AbortSignal
-): Promise<ListQuotationsResponse> {
-	return api.get('/v1/orders/quotations', listQuotationsResponseSchema, {
-		query: { ...params, ...cursorQuery(params) },
-		signal
-	});
-}
-
-// ── Detail + sub-resources ───────────────────────────────────────────
-
-export async function getOrder(id: string): Promise<OrderDto> {
-	const raw = await apiLegacy.get<unknown>(`/v1/orders/${seg(id)}`);
-	return parseResponse(orderDtoSchema, raw);
-}
-
-export async function getOrderRevisions(id: string): Promise<ListRevisionsResponse> {
-	const raw = await apiLegacy.get<unknown>(`/v1/orders/${seg(id)}/revisions`);
-	return parseResponse(listRevisionsResponseSchema, raw);
-}
-
-export async function getOrderPayments(id: string): Promise<ListPaymentsResponse> {
-	const raw = await apiLegacy.get<unknown>(`/v1/orders/${seg(id)}/payments`);
-	return parseResponse(listPaymentsResponseSchema, raw);
-}
-
-export async function getOrderInvoice(id: string): Promise<InvoiceDto | null> {
-	const raw = await apiLegacy.get<unknown>(`/v1/orders/${seg(id)}/invoice`);
-	if (raw == null) return null;
-	return parseResponse(invoiceDtoSchema, raw);
-}
-
-export async function getOrderCreditNotes(id: string): Promise<ListCreditNotesResponse> {
-	const raw = await apiLegacy.get<unknown>(`/v1/orders/${seg(id)}/credit-notes`);
-	return parseResponse(listCreditNotesResponseSchema, raw);
-}
-
-// ── CRUD ─────────────────────────────────────────────────────────────
-
-export async function createQuotation(req: CreateQuotationRequest): Promise<OrderDto> {
-	const raw = await apiLegacy.post<unknown>('/v1/orders', req);
-	return parseResponse(orderDtoSchema, raw);
-}
-
-export async function updateOrder(id: string, req: UpdateOrderRequest): Promise<OrderDto> {
-	const raw = await apiLegacy.patch<unknown>(`/v1/orders/${seg(id)}`, req);
-	return parseResponse(orderDtoSchema, raw);
-}
-
-export async function deleteOrder(id: string): Promise<OrderDto> {
-	const raw = await apiLegacy.delete<unknown>(`/v1/orders/${seg(id)}`);
-	return parseResponse(orderDtoSchema, raw);
-}
-
-// ── State transitions (one POST per transition) ──────────────────────
-
-export async function reviseQuotation(id: string, req: ReviseQuotationRequest): Promise<OrderDto> {
-	const raw = await apiLegacy.post<unknown>(`/v1/orders/${seg(id)}/revise`, req);
-	return parseResponse(orderDtoSchema, raw);
-}
-
-export async function approveQuotation(
-	id: string,
-	req: ApproveQuotationRequest = {}
-): Promise<OrderDto> {
-	const raw = await apiLegacy.post<unknown>(`/v1/orders/${seg(id)}/approve-quotation`, req);
-	return parseResponse(orderDtoSchema, raw);
-}
-
-export async function recordPayment(id: string, req: RecordPaymentRequest): Promise<PaymentDto> {
-	const raw = await apiLegacy.post<unknown>(`/v1/orders/${seg(id)}/payments`, req);
-	return parseResponse(paymentDtoSchema, raw);
-}
-
-export async function confirmOrder(id: string): Promise<OrderDto> {
-	const raw = await apiLegacy.post<unknown>(`/v1/orders/${seg(id)}/confirm`, {});
-	return parseResponse(orderDtoSchema, raw);
-}
-
-export async function markPacked(id: string, req: MarkPackedRequest): Promise<OrderDto> {
-	const raw = await apiLegacy.post<unknown>(`/v1/orders/${seg(id)}/mark-packed`, req);
-	return parseResponse(orderDtoSchema, raw);
-}
-
-export async function generateInvoice(id: string): Promise<OrderDto> {
-	const raw = await apiLegacy.post<unknown>(`/v1/orders/${seg(id)}/generate-invoice`, {});
-	return parseResponse(orderDtoSchema, raw);
-}
-
-export async function dispatchOrder(id: string, req: DispatchRequest = {}): Promise<OrderDto> {
-	const raw = await apiLegacy.post<unknown>(`/v1/orders/${seg(id)}/dispatch`, req);
-	return parseResponse(orderDtoSchema, raw);
-}
-
-export async function markDelivered(id: string, req: MarkDeliveredRequest = {}): Promise<OrderDto> {
-	const raw = await apiLegacy.post<unknown>(`/v1/orders/${seg(id)}/mark-delivered`, req);
-	return parseResponse(orderDtoSchema, raw);
-}
-
-export async function completeOrder(id: string): Promise<OrderDto> {
-	const raw = await apiLegacy.post<unknown>(`/v1/orders/${seg(id)}/complete`, {});
-	return parseResponse(orderDtoSchema, raw);
-}
-
-export async function cancelOrder(id: string, req: CancelOrderRequest): Promise<OrderDto> {
-	cancelOrderRequestSchema.parse(req);
-	const raw = await apiLegacy.post<unknown>(`/v1/orders/${seg(id)}/cancel`, req);
-	return parseResponse(orderDtoSchema, raw);
-}
-
-// ── Bulk action ──────────────────────────────────────────────────────
-
-export async function bulkOrderAction(req: BulkOrderActionRequest): Promise<BulkOrderActionResult> {
-	const raw = await apiLegacy.post<unknown>('/v1/orders/bulk-action', req);
-	return parseResponse(bulkOrderActionResultSchema, raw);
-}
-
-// ── Credit notes detail (per ID, used to refresh single CN cards) ────
-
-export async function getCreditNote(id: string, creditNoteId: string): Promise<CreditNoteDto> {
-	const raw = await apiLegacy.get<unknown>(
-		`/v1/orders/${seg(id)}/credit-notes/${seg(creditNoteId)}`
+): Promise<Page<OrderDto>> {
+	const { cursor, page_size, ...filters } = params;
+	return toPage(
+		await api.get('/v1/orders/orders', listOrdersResponseSchema, {
+			query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+			signal
+		}),
+		'items'
 	);
-	return parseResponse(creditNoteDtoSchema, raw);
 }
+
+export async function listQuotations(
+	params: ListQuotationsParams & CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<QuotationDto>> {
+	const { cursor, page_size, ...filters } = params;
+	return toPage(
+		await api.get('/v1/orders/quotations', listQuotationsResponseSchema, {
+			query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+			signal
+		}),
+		'items'
+	);
+}
+
+// ── Reads ───────────────────────────────────────────────────────────
+
+export const getOrder = (id: string, signal?: AbortSignal): Promise<OrderDto> =>
+	api.get(`/v1/orders/orders/${seg(id)}`, orderSchema, { signal });
+
+export const getQuotation = (id: string, signal?: AbortSignal): Promise<QuotationDto> =>
+	api.get(`/v1/orders/quotations/${seg(id)}`, quotationSchema, { signal });
+
+export async function listPayments(orderId: string, signal?: AbortSignal): Promise<Payment[]> {
+	return (
+		await api.get(`/v1/orders/orders/${seg(orderId)}/payments`, listPaymentsSchema, { signal })
+	).payments;
+}
+
+/** An in-scope order with no invoice yet is 404 `invoice_not_found`; the screen reads that as "none yet". */
+export const getInvoice = (orderId: string, signal?: AbortSignal): Promise<Invoice> =>
+	api.get(`/v1/orders/orders/${seg(orderId)}/invoice`, invoiceSchema, { signal });
+
+/** The credit notes minted against an order's invoice, oldest first (none before the invoice). */
+export async function listCreditNotes(
+	orderId: string,
+	signal?: AbortSignal
+): Promise<CreditNote[]> {
+	return (
+		await api.get(`/v1/orders/orders/${seg(orderId)}/credit-notes`, listCreditNotesSchema, {
+			signal
+		})
+	).credit_notes;
+}
+
+// ── Quotation writes ────────────────────────────────────────────────
+
+/** A quote on a lead in the caller's scope (404 `lead_not_found` outside it). 201 `{ quotation_id }`. */
+export function createQuotation(req: CreateQuotationBody): Promise<CreateQuotationResponse> {
+	return api.postJson('/v1/orders/quotations', req, createQuotationResponseSchema);
+}
+
+/** A new revision of a draft quote. */
+export function reviseQuotation(
+	id: string,
+	req: ReviseQuotationBody
+): Promise<QuotationDto | null> {
+	return api.postResource(`/v1/orders/quotations/${seg(id)}/revise`, req, quotationSchema);
+}
+
+/** Approving a quote makes the order: the answer is the new order's id. */
+export function approveQuotation(id: string): Promise<ApproveQuotationResponse> {
+	return api.postJson(
+		`/v1/orders/quotations/${seg(id)}/approve`,
+		{},
+		approveQuotationResponseSchema
+	);
+}
+
+export function rejectQuotation(id: string, reason: string): Promise<QuotationDto | null> {
+	return api.postResource(`/v1/orders/quotations/${seg(id)}/reject`, { reason }, quotationSchema);
+}
+
+// ── Order writes (each answers the order, or null on a 204) ─────────
+
+export const recordTokenPayment = (
+	id: string,
+	req: RecordTokenPaymentBody
+): Promise<OrderDto | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/token-payment`, req, orderSchema);
+
+export const confirmOrder = (id: string): Promise<OrderDto | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/confirm`, {}, orderSchema);
+
+export const packOrder = (id: string, req: PackOrderBody): Promise<OrderDto | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/pack`, req, orderSchema);
+
+export const cancelOrder = (id: string, reason: string): Promise<OrderDto | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/cancel`, { reason }, orderSchema);
+
+export const completeOrder = (id: string): Promise<OrderDto | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/complete`, {}, orderSchema);
+
+// ── Writes on the order's own records (each answers its envelope, or null on a 204) ──
+// Go answers these to a caller who sees the order, else 204 once the write committed (`answerOrderChildWrite`):
+// a 204 is a success, never a failure a person retries into a second payment.
+
+/** Issue the invoice: `{ invoice_id, number_display }`. */
+export const generateInvoice = (id: string): Promise<InvoiceOrderResponse | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/invoice`, {}, invoiceOrderResponseSchema);
+
+/** The balance (`full`) or a refund; a token goes through `recordTokenPayment` (422 `token_payment_route_required`). */
+export const recordPayment = (
+	id: string,
+	req: RecordPaymentBody
+): Promise<RecordPaymentResponse | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/payments`, req, recordPaymentResponseSchema);
+
+/** The credit notes on an invoice may not add up to more than its total (422). */
+export const mintCreditNote = (
+	id: string,
+	req: MintCreditNoteBody
+): Promise<MintCreditNoteResponse | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/credit-notes`, req, mintCreditNoteResponseSchema);

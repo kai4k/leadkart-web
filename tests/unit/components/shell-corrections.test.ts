@@ -43,13 +43,6 @@ describe('command palette combobox wiring', () => {
 	});
 });
 
-describe('lead row status dot', () => {
-	it('has an image role, so its label is allowed', () => {
-		const t = src('src/lib/features/leads/components/LeadsTable.svelte');
-		expect(t).toMatch(/role="img"\s+aria-label="Stale lead"/);
-	});
-});
-
 describe('neutral toasts and stacked modals (fix round F)', () => {
 	const sonner = readFileSync('src/lib/components/ui/sonner/sonner.svelte', 'utf8');
 	const css = readFileSync('src/styles/utilities.css', 'utf8');

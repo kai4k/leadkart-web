@@ -129,6 +129,11 @@
 	--space-fluid-md: clamp(1rem, 0.75rem + 1.25vw, 1.5rem);
 	--space-fluid-lg: clamp(1.5rem, 1rem + 2.5vw, 2.5rem);
 	--space-fluid-xl: clamp(2rem, 1.25rem + 3.75vw, 4rem);
+	/* the auth frame's two inline paddings: the brand panel's, and the card's (a little tighter) */
+	--space-fluid-frame: clamp(1rem, 3vw, 3rem);
+	--space-fluid-card: clamp(1.25rem, 3.5vw, 2.5rem);
+	/* the auth card's measure: one column of fields, never wider than its space */
+	--size-auth-card: 26rem;
 
 	/* ═══ FIT SPACING — vertical rhythm that follows the available BLOCK size
 	 * A frame that has to fit the screen (the auth pages: no document scroll from 1280 x 585 up) takes its gaps,
@@ -143,6 +148,10 @@
 	--size-fit-mark: clamp(3rem, 8.5svh, 5rem);
 	--size-fit-wordmark: calc(var(--size-fit-mark) * 0.4);
 	--size-fit-chip: clamp(2rem, 4.5svh, 2.25rem);
+	/* the icon chip that heads an auth card */
+	--size-fit-icon: clamp(2.5rem, 6svh, 3.5rem);
+	/* the most block size a world drawing (the Home campus) takes, so the cards under it stay on screen */
+	--size-fit-world: clamp(12rem, 34svh, 22rem);
 	--text-fit-headline: clamp(1.5rem, 4.4svh, 2.25rem);
 
 	/* ═══ BORDER WIDTH — explicit named tokens ═════════════════════ */
@@ -262,6 +271,9 @@
 	/* ═══ APP FRAME ═════════════════════════════════════════════
 	 * The section-nav pane of an AppFrame at three panes (container 1100 px and up). */
 	--app-frame-nav-width: 14rem;
+	/* the least a page that is ONE AppFrame (`data-app-fit`, theme/layouts.css) is given: the screen is taller than
+	   this from 1280 x 585 up, so the frame fills it and nothing scrolls but its panes; shorter, the screen scrolls */
+	--app-fit-min-block: 22rem;
 }
 
 /* ═══════════════════════════════════════════════════════════════════

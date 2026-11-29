@@ -1,0 +1,347 @@
+<script lang="ts">
+	/**
+	 * One member, in the detail pane: who they are, who they report to, their roles and permission overrides,
+	 * their direct reports and the history of their reporting line. The footer carries what the caller may do to
+	 * the member: deactivate; for a leaver, hand over their work (its own tab here, never a page of its own: a
+	 * member's identifier is not in the URL), move their reports, or reactivate (nobody is deleted). Each action
+	 * shows when its Go permission is held; Go's per-target refusal (`insufficient_rank`,
+	 * `self_modification_forbidden`) is said by the dialog that asked.
+	 */
+	import type { Snippet } from 'svelte';
+	import { _ } from 'svelte-i18n';
+	import { ListRow } from '#lib/components/data/index.ts';
+	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import DetailPane, { detailSkeleton } from '#lib/components/layout/DetailPane.svelte';
+	import { Avatar } from '#lib/components/ui/avatar/index.ts';
+	import {
+		Badge,
+		Button,
+		DescriptionList,
+		EmptyState,
+		Skeleton,
+		Tabs,
+		type DescriptionItem
+	} from '#lib/components/ui/index.ts';
+	import { Edit, Icon, Inbox, Lock, Shield, UserPlus, Users } from '#lib/icons/index.ts';
+	import { displayName, userStatus } from '#lib/features/auth/index.ts';
+	import { rolesListQuery } from '#lib/features/roles/index.ts';
+	import { formatDate } from '#lib/utils/format.ts';
+	import { initials } from '#lib/utils/person-name.ts';
+	import {
+		directReportsQuery,
+		memberNamesQuery,
+		reactivateUserMutation,
+		removeManagerMutation,
+		userDetailQuery
+	} from '../queries';
+	import { createMemberPermissions } from '../member-permissions.svelte.ts';
+	import type { MemberHandover } from '../types';
+	import { userRoleBadges } from '../view-models';
+	import { attributionName } from '../view-models-lifecycle';
+	import DeactivateUserDialog from './DeactivateUserDialog.svelte';
+	import ManagerSelectorDrawer from './ManagerSelectorDrawer.svelte';
+	import PermissionOverridesPanel from './PermissionOverridesPanel.svelte';
+	import ReportingHistory from './ReportingHistory.svelte';
+	import RoleAssignmentDrawer from './RoleAssignmentDrawer.svelte';
+	import TransferReportsDialog from './TransferReportsDialog.svelte';
+
+	type Props = {
+		id: string;
+		/** Open another member (a direct report) in the same pane. */
+		onOpen: (membershipId: string) => void;
+		/** `scope`: an operator inside a company. Writes outside the identity tree are Go's 403 there, so no handover. */
+		scope?: 'own' | 'operator';
+		/**
+		 * A leaver's leads and tasks, drawn by the page that composes this app: leads and tasks already depend on
+		 * this feature, so it cannot import their panels. Without it the member has no handover tab.
+		 */
+		handover?: Snippet<[MemberHandover]>;
+	};
+	let { id, onOpen, scope = 'own', handover }: Props = $props();
+
+	// the open tab is the pane's own state: a member always opens on Profile
+	let tab = $state<'profile' | 'access' | 'team' | 'work'>('profile');
+
+	const detail = userDetailQuery(() => id);
+	const may = createMemberPermissions();
+	const rolesQuery = rolesListQuery();
+	const roles = $derived(rolesQuery.data?.roles ?? []);
+	const reactivate = reactivateUserMutation();
+	const removeManager = removeManagerMutation();
+
+	const user = $derived(detail.data ?? null);
+	const manager = memberNamesQuery(() => (user?.reports_to ? [user.reports_to] : []));
+	const reports = directReportsQuery(() => id);
+	const reportList = $derived(reports.data ?? []);
+
+	let deactivating = $state(false);
+	let rolesOpen = $state(false);
+	let managerOpen = $state(false);
+	let overridesOpen = $state(false);
+	let transferring = $state(false);
+
+	// the manager on record, named for the manager picker and the transfer's default (the pickers search the
+	// directory; nobody reads the whole company)
+	const currentManager = $derived(
+		user?.reports_to ? manager.data?.get(user.reports_to) : undefined
+	);
+
+	// a leaver's reports wait for someone to move them: only a caller who may do it is offered it
+	const canMoveReports = $derived(
+		may.update && user?.status === 'inactive' && reportList.length > 0
+	);
+
+	function facts(member: NonNullable<typeof user>): DescriptionItem[] {
+		return [
+			{ label: 'Email', value: member.email, span: 2 },
+			{ label: 'Designation', value: member.designation },
+			{ label: 'Department', value: member.department },
+			{ label: 'Joined', value: member.joined_at ? formatDate(member.joined_at) : null },
+			...(member.left_at ? [{ label: 'Left', value: formatDate(member.left_at) }] : []),
+			...(member.status_message
+				? [{ label: 'Status message', value: member.status_message, span: 2 as const }]
+				: [])
+		];
+	}
+
+	// a leaver's work waits for a team lead to reassign it: the tab is offered to a caller who may hand it over
+	const canHandOver = $derived(
+		handover !== undefined && may.handover && scope === 'own' && user?.status === 'inactive'
+	);
+	// the tab shown: the hand-over tab goes with its offer (a reactivated member is back on Profile)
+	const shownTab = $derived(tab === 'work' && !canHandOver ? 'profile' : tab);
+
+	/** the footer is drawn only when it offers something (a caller who may only read gets no empty bar) */
+	function hasActions(member: NonNullable<typeof user>): boolean {
+		return member.status === 'active'
+			? may.deactivate
+			: canHandOver || canMoveReports || may.reactivate;
+	}
+</script>
+
+<QueryState
+	query={detail}
+	noun="member"
+	notFound="This member is no longer available to you."
+	skeleton={detailSkeleton}
+>
+	{#snippet children(member)}
+		{@const status = userStatus(member.status)}
+		<DetailPane testId="member-detail" footer={hasActions(member) ? actions : undefined}>
+			{#snippet leading()}<Avatar initials={initials(displayName(member))} />{/snippet}
+			{#snippet title()}{displayName(member)}{/snippet}
+			{#snippet meta()}{member.email}{/snippet}
+			{#snippet badge()}<Badge variant={status.variant}>{status.label}</Badge>{/snippet}
+
+			<Tabs.Root bind:value={() => shownTab, (next) => (tab = next as typeof tab)}>
+				<Tabs.List>
+					<Tabs.Trigger value="profile">Profile</Tabs.Trigger>
+					<Tabs.Trigger value="access">Roles & permissions</Tabs.Trigger>
+					<Tabs.Trigger value="team">Reports</Tabs.Trigger>
+					{#if canHandOver}<Tabs.Trigger value="work">Hand over work</Tabs.Trigger>{/if}
+				</Tabs.List>
+
+				<Tabs.Content value="profile">
+					<div class="flex flex-col gap-4 pt-4">
+						<DescriptionList items={facts(member)} />
+
+						<section aria-labelledby="line-heading" class="flex flex-col gap-2">
+							<h3 id="line-heading" class="h6">Reports to</h3>
+							{#if member.reports_to}
+								<div class="flex items-center gap-2">
+									<Icon icon={Users} size="sm" class="text-muted-foreground" />
+									<span class="min-w-0 flex-1 truncate text-sm" data-testid="member-manager">
+										{attributionName(manager.data ?? new Map(), member.reports_to)}
+									</span>
+									{#if may.update}
+										<Button variant="ghost" size="sm" onclick={() => (managerOpen = true)}>
+											<Icon icon={Edit} size="xs" /> Change
+										</Button>
+										<Button
+											variant="ghost"
+											size="sm"
+											loading={removeManager.isPending}
+											disabled={removeManager.isPending}
+											onclick={() => removeManager.mutate(member.membership_id)}
+										>
+											Remove
+										</Button>
+									{/if}
+								</div>
+							{:else}
+								<EmptyState
+									icon={Users}
+									title="No manager"
+									description="Give this member a manager so they sit in the reporting hierarchy."
+								>
+									{#snippet action()}
+										{#if may.update}
+											<Button size="sm" onclick={() => (managerOpen = true)}>
+												<Icon icon={UserPlus} size="xs" /> Assign manager
+											</Button>
+										{/if}
+									{/snippet}
+								</EmptyState>
+							{/if}
+						</section>
+					</div>
+				</Tabs.Content>
+
+				<Tabs.Content value="access">
+					<div class="flex flex-col gap-4 pt-4">
+						<section aria-labelledby="roles-heading" class="flex flex-col gap-2">
+							<div class="flex items-center gap-2">
+								<h3 id="roles-heading" class="h6 flex-1">Roles</h3>
+								{#if may.manageRoles}
+									<Button size="sm" variant="secondary" onclick={() => (rolesOpen = true)}>
+										<Icon icon={Shield} size="xs" /> Manage roles
+									</Button>
+								{/if}
+							</div>
+							{#if member.role_ids.length === 0}
+								<p class="text-muted-foreground text-sm">
+									No roles yet. A role gives the member their permissions.
+								</p>
+							{:else}
+								<ul class="flex flex-wrap gap-2">
+									{#each userRoleBadges(member, roles) as r (r.id)}
+										<li><Badge variant="brand">{r.name}</Badge></li>
+									{/each}
+								</ul>
+							{/if}
+						</section>
+
+						<!-- not offered while `may.overrides` is off: member-permissions.svelte.ts says what it waits for -->
+						{#if may.overrides}
+							<section aria-labelledby="overrides-heading" class="flex flex-col gap-2">
+								<div class="flex items-center gap-2">
+									<h3 id="overrides-heading" class="h6 flex-1">Permission overrides</h3>
+									<Button size="sm" variant="secondary" onclick={() => (overridesOpen = true)}>
+										<Icon icon={Lock} size="xs" /> Edit overrides
+									</Button>
+								</div>
+								<p class="text-muted-foreground text-sm">
+									Granted permissions add to the roles, revoked ones take away what a role would
+									give.
+								</p>
+							</section>
+						{/if}
+					</div>
+				</Tabs.Content>
+
+				<Tabs.Content value="team">
+					<div class="flex flex-col gap-4 pt-4">
+						<section aria-labelledby="reports-heading" class="flex flex-col gap-2">
+							<h3 id="reports-heading" class="h6">
+								Direct reports{reports.isSuccess ? ` (${reportList.length})` : ''}
+							</h3>
+							{#if reports.isPending}
+								<Skeleton class="h-12 w-full rounded-md" />
+							{:else if reportList.length === 0}
+								<p class="text-muted-foreground text-sm">Nobody reports to this member.</p>
+							{:else}
+								<ul class="m-0 flex list-none flex-col p-0">
+									{#each reportList as report (report.membership_id)}
+										{@const rs = userStatus(report.status)}
+										<li>
+											<ListRow onclick={() => onOpen(report.membership_id)}>
+												{#snippet title()}{displayName(report)}{/snippet}
+												{#snippet sub()}{report.designation || report.email}{/snippet}
+												{#snippet amount()}<Badge variant={rs.variant} size="sm">{rs.label}</Badge
+													>{/snippet}
+											</ListRow>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</section>
+
+						<ReportingHistory membershipId={member.membership_id} />
+					</div>
+				</Tabs.Content>
+
+				{#if canHandOver}
+					<Tabs.Content value="work">
+						<!-- drawn only while open: the panels read the leaver's leads and tasks, and bits-ui renders every
+							 panel's children, so a closed tab would read them on every look at the member -->
+						{#if shownTab === 'work'}
+							<div class="flex flex-col gap-4 pt-4">
+								<p class="text-muted-foreground text-sm">{$_('pages.handover.description')}</p>
+								{@render handover?.({
+									membershipId: member.membership_id,
+									name: displayName(member),
+									leads: may.handoverLeads,
+									tasks: may.handoverTasks
+								})}
+							</div>
+						{/if}
+					</Tabs.Content>
+				{/if}
+			</Tabs.Root>
+		</DetailPane>
+
+		{#snippet actions()}
+			{#if member.status === 'active'}
+				<Button variant="ghost" onclick={() => (deactivating = true)}>Deactivate</Button>
+			{:else}
+				{#if canHandOver || canMoveReports}
+					<span class="flex flex-wrap gap-2">
+						{#if canHandOver}
+							<Button variant="secondary" onclick={() => (tab = 'work')}>
+								<Icon icon={Inbox} size="sm" /> Hand over work
+							</Button>
+						{/if}
+						{#if canMoveReports}
+							<Button variant="secondary" onclick={() => (transferring = true)}>
+								<Icon icon={Users} size="sm" /> Move reports
+							</Button>
+						{/if}
+					</span>
+				{/if}
+				{#if may.reactivate}
+					<Button
+						loading={reactivate.isPending}
+						disabled={reactivate.isPending}
+						onclick={() => reactivate.mutate(member.membership_id)}
+					>
+						<Icon icon={UserPlus} size="sm" /> Reactivate
+					</Button>
+				{/if}
+			{/if}
+		{/snippet}
+
+		<DeactivateUserDialog
+			bind:open={deactivating}
+			user={member}
+			onOpenChange={(o) => (deactivating = o)}
+			onDeactivated={() => {
+				// L8: offered, never required: the deactivation is done and was not held up by it
+				if (may.update && reportList.length > 0) transferring = true;
+			}}
+		/>
+		<TransferReportsDialog
+			manager={currentManager}
+			bind:open={transferring}
+			user={member}
+			onOpenChange={(o) => (transferring = o)}
+		/>
+		<RoleAssignmentDrawer
+			roleList={roles}
+			bind:open={rolesOpen}
+			user={member}
+			onOpenChange={(o) => (rolesOpen = o)}
+		/>
+		<ManagerSelectorDrawer
+			{currentManager}
+			roleList={roles}
+			bind:open={managerOpen}
+			user={member}
+			onOpenChange={(o) => (managerOpen = o)}
+		/>
+		<PermissionOverridesPanel
+			bind:open={overridesOpen}
+			user={member}
+			onOpenChange={(o) => (overridesOpen = o)}
+		/>
+	{/snippet}
+</QueryState>

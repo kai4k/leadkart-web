@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test } from '../../e2e/helpers/servers';
 import { signInForVisual } from '../fixtures/auth';
 import { expectShots, stabilise } from '../fixtures/stability';
 import { VIEWPORTS } from '../fixtures/viewports';
@@ -36,9 +36,9 @@ for (const vp of VIEWPORTS) {
 				mocks: [
 					{
 						method: 'GET',
-						path: '/api/v1/crm/leads', // unvalidated until Tasks 16-19
+						path: '/api/v1/crm/leads',
 						status: 200,
-						body: { leads: [], next_cursor: null }
+						body: { items: [], has_more: false }
 					}
 				]
 			});
@@ -74,9 +74,9 @@ for (const vp of VIEWPORTS) {
 				mocks: [
 					{
 						method: 'GET',
-						path: '/api/v1/inventory/products', // unvalidated until Tasks 24-26
+						path: '/api/v1/inventory/products',
 						status: 200,
-						body: { products: [], next_cursor: null }
+						body: { items: [], has_more: false }
 					}
 				]
 			});

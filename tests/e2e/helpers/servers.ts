@@ -1,0 +1,97 @@
+/**
+ * The base `test` of every browser suite (e2e, a11y, visual, perf): each Playwright worker gets its OWN mock Go API
+ * and its OWN BFF (`build/index.js`, NODE_ENV=test, GO_API_URL at that mock), started when the worker starts and
+ * killed when it ends, and `baseURL` points at that BFF. A test's fixtures and recorded calls therefore live in its
+ * worker's mock alone, so the suite runs fully parallel (Playwright's pattern for a stateful backend: isolate it per
+ * worker). The ports come from worker-ports.ts; the helpers that talk to the mock (mock.ts) read the same ones.
+ *
+ * helpers/test.ts adds the e2e suite's own checks on top; a11y, visual and the few e2e specs that opt out of those
+ * import `test` from here. Nothing imports `test` from '@playwright/test' directly (a unit test holds that).
+ */
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { test as base } from '@playwright/test';
+import {
+	BUILT_SERVER,
+	spawnNodeServer,
+	stopServer,
+	waitForFreePort,
+	waitUntilUp,
+	type ChildServer
+} from './child-process.ts';
+import { FAKE_NOW } from '../../support/fake/clock.ts';
+import { E2E_SCOPE_COOKIE_SECRET } from './scope-fingerprint.ts';
+import { appOrigin, mockOrigin, workerPorts } from './worker-ports.ts';
+
+const MOCK_SERVER = fileURLToPath(new URL('../mock-server/server.mjs', import.meta.url));
+
+export type WorkerServers = { mockOrigin: string; appOrigin: string };
+
+/** The environment of the e2e BFF (the published e2e secret, NODE_ENV=test), for a server at `origin` talking to `goApi`. */
+export function e2eServerEnv(origin: string, goApi: string): Record<string, string> {
+	return {
+		GO_API_URL: goApi,
+		NODE_ENV: 'test',
+		SCOPE_COOKIE_SECRET: E2E_SCOPE_COOKIE_SECRET,
+		ORIGIN: origin,
+		PUBLIC_SITE_URL: origin
+	};
+}
+
+/**
+ * The browser's clock for a test:
+ *   `running` (default) starts at `FAKE_NOW` and keeps ticking: the dates the fakes carry mean in the page what they
+ *             mean in the data. The clock is Playwright's `install`, which also replaces `requestAnimationFrame`,
+ *             `performance` and `Event.timeStamp` with timers, so a "wait two frames" is a timer, not a paint.
+ *   `frozen`  `FAKE_NOW` fixed for good (the visual suite: a greeting, a date or an overdue badge must not change
+ *             with the day a baseline is recorded).
+ *   `off`     the browser's own clock and real frames. A spec about frames, animation, motion or hover timing opts
+ *             out with `test.use({ fixedClock: 'off' })`, with its reason next to it.
+ * The server's clock is always the real one: anything the BFF renders from its own time a spec pins itself.
+ */
+export type FixedClock = 'running' | 'frozen' | 'off';
+
+export const test = base.extend<{ fixedClock: FixedClock }, { workerServers: WorkerServers }>({
+	fixedClock: ['running', { option: true }],
+	context: async ({ context, fixedClock }, use) => {
+		if (fixedClock !== 'off') {
+			await context.clock.install({ time: FAKE_NOW });
+			if (fixedClock === 'frozen') await context.clock.setFixedTime(FAKE_NOW);
+		}
+		await use(context);
+	},
+	workerServers: [
+		// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture dependencies from the first parameter
+		async ({}, use) => {
+			if (!existsSync(BUILT_SERVER))
+				throw new Error('build/index.js is missing: run `npm run build` before the browser suites');
+			const ports = workerPorts();
+			const servers = { mockOrigin: mockOrigin(), appOrigin: appOrigin() };
+			await Promise.all([waitForFreePort(ports.mock), waitForFreePort(ports.app)]);
+			const started: ChildServer[] = [];
+			try {
+				const mock = spawnNodeServer(MOCK_SERVER, ports.mock, { MOCK_PORT: String(ports.mock) });
+				started.push(mock);
+				const app = spawnNodeServer(
+					BUILT_SERVER,
+					ports.app,
+					e2eServerEnv(servers.appOrigin, servers.mockOrigin)
+				);
+				started.push(app);
+				await Promise.all([
+					waitUntilUp(mock, `${servers.mockOrigin}/_mock/calls`),
+					waitUntilUp(app, `${servers.appOrigin}/signin`)
+				]);
+				await use(servers);
+			} finally {
+				await Promise.all(started.map(stopServer));
+			}
+		},
+		{ scope: 'worker', auto: true, timeout: 60_000 }
+	],
+	baseURL: async ({ workerServers }, use) => {
+		await use(workerServers.appOrigin);
+	}
+});
+
+export { expect } from '@playwright/test';

@@ -30,7 +30,7 @@
 	<h1 class="text-foreground text-2xl font-semibold">{$_(routeErrorTitleKey(page.status))}</h1>
 	<RouteError
 		status={page.status}
-		message={page.error?.message}
+		error={page.error}
 		homeHref={resolve('/')}
 		homeLabel={$_('errors.route.backToHome')}
 	/>

@@ -35,12 +35,11 @@ import type {
 	AssignUserRoleRequest,
 	ReplacePermissionOverridesRequest,
 	AssignManagerRequest,
-	UserDto
+	UserDto,
+	UserFilters,
+	UserStatusFilter
 } from './types';
 
-/** Which members `GET /v1/users` lists: Go's `?status=` (active is its default). */
-export type UserStatusFilter = 'active' | 'inactive' | 'all';
-export const USER_STATUS_FILTERS: readonly UserStatusFilter[] = ['active', 'inactive', 'all'];
 /** The whole tenant's member counts by status, sent with the first page whatever `status` is. */
 export interface UserStatusCounts {
 	active: number;
@@ -51,28 +50,19 @@ export interface UsersRead extends AllPages<UserDto> {
 	counts?: UserStatusCounts;
 }
 
-/**
- * Go's directory filters (ADR 0076 G4d), combined with each other and with `status`: `reports_to` = direct reports
- * of that member, `manager=none` = no manager, `manager=inactive` = reports to a member who has left, `role` = a role id.
- */
-export interface UserFilters {
-	reports_to?: string;
-	manager?: 'none' | 'inactive';
-	role?: string;
-}
-
 /** GET /v1/users — one cursor page of the members with `status` (default active). The first page carries `status_counts`. */
 async function readUsersPage(
 	p: CursorParams,
 	status: UserStatusFilter,
 	signal?: AbortSignal,
 	filters: UserFilters = {}
-): Promise<{ page: Page<UserDto>; counts?: UserStatusCounts }> {
+): Promise<{ page: Page<UserDto, UserStatusCounts>; counts?: UserStatusCounts }> {
 	const envelope = await api.get('/v1/users', listUsersResponseSchema, {
 		query: {
 			...cursorQuery(p),
 			// Go lists EVERY status for `reports_to` when none is named; the web always names the one it wants.
 			status: status === 'active' && !filters.reports_to ? undefined : status,
+			q: filters.q,
 			reports_to: filters.reports_to,
 			manager: filters.manager,
 			role: filters.role
@@ -86,16 +76,19 @@ async function readUsersPage(
 	};
 }
 
+/** One page of the directory; the first carries the whole company's status counts (whatever the filters) as `meta`. */
 export async function listUsersPage(
 	p: CursorParams,
 	signal?: AbortSignal,
-	status: UserStatusFilter = 'active'
-): Promise<Page<UserDto>> {
-	return (await readUsersPage(p, status, signal)).page;
+	status: UserStatusFilter = 'active',
+	filters: UserFilters = {}
+): Promise<Page<UserDto, UserStatusCounts>> {
+	const { page, counts } = await readUsersPage(p, status, signal, filters);
+	return counts ? { ...page, meta: counts } : page;
 }
 
 /**
- * Every member with `status`, following next_cursor (the directory has no server-side search), and the
+ * Every member with `status`, following next_cursor, and the
  * first page's counts for the status chips. `truncated` = the page cap stopped the read.
  */
 export async function listAllUsers(
@@ -214,14 +207,20 @@ export async function getMemberNames(
 	signal?: AbortSignal
 ): Promise<Map<string, MemberName>> {
 	const unique = [...new Set(ids)];
+	const chunks: string[][] = [];
+	for (let i = 0; i < unique.length; i += MAX_NAME_IDS)
+		chunks.push(unique.slice(i, i + MAX_NAME_IDS));
+	// the chunks are independent reads: ask for them together, not one after another
+	const answers = await Promise.all(
+		chunks.map((chunk) =>
+			api.get('/v1/users/names', memberNamesResponseSchema, {
+				query: { ids: chunk.join(',') },
+				signal
+			})
+		)
+	);
 	const out = new Map<string, MemberName>();
-	for (let i = 0; i < unique.length; i += MAX_NAME_IDS) {
-		const res = await api.get('/v1/users/names', memberNamesResponseSchema, {
-			query: { ids: unique.slice(i, i + MAX_NAME_IDS).join(',') },
-			signal
-		});
-		for (const n of res.names) out.set(n.id, n);
-	}
+	for (const res of answers) for (const n of res.names) out.set(n.id, n);
 	return out;
 }
 
@@ -248,19 +247,25 @@ export async function listReportingHistory(
  * The ASSIGNEE picker (`GET /v1/users/search`, needs crm.leads.assign): the ACTIVE members the caller may assign a
  * lead to (ADR 0076 W5: everyone for a caller who reads all leads, their reporting tree for a team lead or manager,
  * themself otherwise; the bound is inside Go's search, so "no match" is true), whose name contains `q`
- * (2 to 100 characters), best first, at most 20. Every lead and task assignee picker uses it. A hit is `membership_id`,
- * `display_name` and `designation` only: no email, no person id. An empty match is 200 with `members: []`.
+ * (2 to 100 characters, `searchReady` in `#lib/utils/search-text.ts`), best first, at most 20. Every lead and task
+ * assignee picker uses it. A hit is `membership_id`, `display_name` and `designation` only: no email, no person id.
+ * An empty match is 200 with `members: []`.
  */
-export const MEMBER_SEARCH_MIN = 2;
-export const MEMBER_SEARCH_MAX = 100;
-/** Go measures the text in characters, trimmed: one emoji is one. */
-export function memberSearchReady(q: string): boolean {
-	const n = [...q.trim()].length;
-	return n >= MEMBER_SEARCH_MIN && n <= MEMBER_SEARCH_MAX;
-}
-export function searchMembers(q: string, signal?: AbortSignal): Promise<SearchMembersResponseDto> {
+
+/**
+ * Who the picker is for: a LEAD's owner (Go's default, gated by `crm.leads.assign`) or a TASK's owner (gated by
+ * `tasks.work_items.reassign`, bounded by the tasks scope: an own-scope reassigner may only target themself).
+ */
+export type MemberSearchPurpose = 'lead' | 'task';
+
+export function searchMembers(
+	q: string,
+	signal?: AbortSignal,
+	purpose: MemberSearchPurpose = 'lead'
+): Promise<SearchMembersResponseDto> {
 	return api.get('/v1/users/search', searchMembersResponseSchema, {
-		query: { q: q.trim(), limit: 20 },
+		// Go's `for=tasks` (4o): the permission and the scope of the task module; the lead search sends nothing extra.
+		query: { q: q.trim(), limit: 20, for: purpose === 'task' ? 'tasks' : undefined },
 		signal
 	});
 }

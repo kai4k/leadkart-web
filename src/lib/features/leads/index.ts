@@ -1,19 +1,10 @@
 /**
- * Leads feature barrel — pharma B2B lead capture, qualification,
- * conversion, hierarchy-scoped lists. See BRD `CRM` module.
+ * Leads feature barrel: the Leads app (list + lead), the reminders that remind me (Home's rep card draws them), the
+ * handover panel the leaver screen uses, and the lead typeahead other apps (a quotation's customer) pick from.
+ * Everything else is imported by its path.
  */
-export * from './api';
-export * from './schemas';
-export * from './view-models';
-export * from './filter-config';
 export { HandoverLeadsPanel } from './handover/index.ts';
-export { default as LeadsKanban } from './components/LeadsKanban.svelte';
-export { default as LeadsTable } from './components/LeadsTable.svelte';
-export { default as EditLeadDrawer } from './components/EditLeadDrawer.svelte';
-export { default as LeadDetailHeader } from './components/LeadDetailHeader.svelte';
-export { default as LeadProfileCard } from './components/LeadProfileCard.svelte';
-export { default as LeadComplianceCard } from './components/LeadComplianceCard.svelte';
-export { default as LogCallDialog } from './components/LogCallDialog.svelte';
-export { default as RemindersList } from './components/RemindersList.svelte';
-export { default as MyReminders } from './components/MyReminders.svelte';
-export { default as ReassignDialog } from './components/ReassignDialog.svelte';
+export { createLeadPicker } from './lead-picker.svelte.ts';
+export { myRemindersQuery } from './queries';
+export { myReminderRows, stageLabel, type MyReminderRow } from './view-models';
+export { default as LeadsApp } from './components/LeadsApp.svelte';

@@ -23,6 +23,6 @@ test.describe('hover preload is off under test', () => {
 
 		const after = await listMockCalls();
 		expect(after.slice(before).filter((c) => c.path.includes('/crm/'))).toEqual([]);
-		await expect(page).toHaveURL(/\/dashboard$/);
+		await expect(page).toHaveURL(/\/home$/);
 	});
 });

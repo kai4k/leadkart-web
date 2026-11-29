@@ -1,44 +1,19 @@
 <script lang="ts">
-	import { _ } from 'svelte-i18n';
-	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import SectionNav from '#lib/layouts/SectionNav.svelte';
-	import NestedPageHeaders from '#lib/layouts/NestedPageHeaders.svelte';
+	/**
+	 * The company scope tree: an operator acting inside a company. The header is the tenant-context banner (the
+	 * company's name is the page's `<h1>` there, with the Exit control: `tenantContextTitle` from this layout's
+	 * load), and each section is ONE sheet under it whose nav pane lists the sections (`ScopeSectionNav`): the
+	 * plain sections on `ScopeSection`, Team and Roles as their apps with the same nav. Page headers below are
+	 * section titles (`NestedPageHeaders`), so the error page here keeps the banner's `<h1>` the only one.
+	 */
 	import type { Snippet } from 'svelte';
-	import { Badge } from '#lib/components/ui/index.ts';
-	import { session } from '#lib/features/auth/index.ts';
-	import { isPlatformTenant } from '#lib/features/tenant/index.ts';
-	import { visibleNav } from '#lib/config/nav.ts';
-	import { NAV_ICONS } from '#lib/config/nav-icons.ts';
-	import type { LayoutData } from './$types';
+	import NestedPageHeaders from '#lib/layouts/NestedPageHeaders.svelte';
 
-	let { children, data }: { children: Snippet; data: LayoutData } = $props();
-
-	const tenant = $derived(data.tenant);
-	const crumbs = $derived([
-		{ href: '/operator/tenants', label: $_('nav.items.tenants') },
-		{ label: tenant.display_name, isolate: true }
-	]);
-
-	// The tabs are the nav config's "Tenant context" section, filtered by the operator's own
-	// platform.* permissions — the same entries the dock lists in tenant context.
-	const tabs = $derived(
-		(visibleNav(session.capabilities, true).find((s) => s.id === 'tenantContext')?.items ?? []).map(
-			(t) => ({ href: t.href, label: $_(`nav.items.${t.key}`), icon: NAV_ICONS[t.key] })
-		)
-	);
+	let { children }: { children: Snippet } = $props();
 </script>
 
-<div class="stack stack-relaxed">
-	<PageHeader title={tenant.display_name} isolated {crumbs}>
-		{#snippet meta()}
-			{#if isPlatformTenant(tenant)}
-				<Badge variant="brand" size="sm">{$_('shell.tenantContext.platform')}</Badge>
-			{/if}
-		{/snippet}
-	</PageHeader>
-
-	<SectionNav items={tabs} label={$_('pages.scope.sections')} />
-
+<!-- the sheet keeps a fit gap from the banner above it (the room a page header's own margin gives elsewhere) -->
+<div class="pt-(--space-fit-sm)">
 	<NestedPageHeaders>
 		{@render children()}
 	</NestedPageHeaders>

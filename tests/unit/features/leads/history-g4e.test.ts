@@ -12,6 +12,8 @@ import {
 	logCall,
 	markReminderSent
 } from '#lib/features/leads/api.ts';
+import { fake } from '../../../support/fake/vitest.ts';
+import { LeadAssignmentDto, LeadCallDto } from '../../../../src/lib/api/generated/openapi-zod.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -26,15 +28,14 @@ const stub = (res: Response) => {
 const url = (fetchMock: ReturnType<typeof vi.fn>) =>
 	new URL(String(fetchMock.mock.calls[0]![0]), 'http://x');
 
-const assignment = {
+const assignment = fake(LeadAssignmentDto, {
 	id: U(10),
 	lead_id: U(1),
 	previous_assignee_membership_id: U(2),
 	assignee_membership_id: U(3),
 	assigned_by_membership_id: U(4),
-	reason: 'Leaver',
-	assigned_at: '2026-11-20T10:00:00Z'
-};
+	reason: 'Leaver'
+});
 
 describe('the lead histories', () => {
 	it('assignments: GET /crm/leads/{id}/assignments, one keyset page', async () => {
@@ -50,14 +51,13 @@ describe('the lead histories', () => {
 		const f = stub(
 			json({
 				items: [
-					{
+					fake(LeadCallDto, {
 						id: U(20),
 						lead_id: U(1),
 						outcome: 'callback_requested',
 						logged_by_membership_id: U(2),
-						logged_at: '2026-11-20T10:00:00Z',
 						callback_window_start_at: '2026-11-21T10:00:00Z'
-					}
+					})
 				],
 				has_more: false
 			})

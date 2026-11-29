@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
 	LABEL_ALLOWLIST,
 	LABEL_ALLOWLIST_ENTRIES,
-	LEGACY_DATA_TABLE_REBUILT,
 	checkLabelAllowlist,
 	findHardcodedLabels,
 	isFormatString
@@ -44,14 +43,13 @@ describe('check-i18n-coverage: hard-coded labels in the shared layers', () => {
 		expect(found('<i aria-label="Members"></i> <!-- i18n-allow -->')).toEqual([]);
 	});
 
-	it('covers ui, form, data, feedback and the layouts only; skips stories and the legacy data-table', () => {
+	it('covers ui, form, data, feedback and the layouts only; skips stories', () => {
 		const src = '<i aria-label="Members"></i>';
 		for (const dir of ['ui', 'form', 'data', 'feedback'])
 			expect(found(src, `src/lib/components/${dir}/X.svelte`)).toEqual(['Members']);
 		expect(found(src, 'src/lib/layouts/X.svelte')).toEqual(['Members']);
 		expect(found(src, 'src/lib/features/x/X.svelte')).toEqual([]);
 		expect(found(src, 'src/lib/components/form/X.stories.svelte')).toEqual([]);
-		expect(found(src, 'src/lib/components/ui/data-table/DataTable.svelte')).toEqual([]);
 		expect(found(src, 'src\\lib\\components\\ui\\a\\a.svelte')).toEqual(['Members']);
 	});
 });
@@ -76,26 +74,19 @@ describe('hard-coded labels: format strings and the allowlist expiry (fix round 
 		}
 	);
 
-	it('the legacy data-table entry carries its owner and an end', () => {
-		expect(LABEL_ALLOWLIST_ENTRIES).toEqual([
-			expect.objectContaining({
-				path: 'src/lib/components/ui/data-table/',
-				owner: 'Task 23'
-			})
-		]);
-		expect(LABEL_ALLOWLIST).toEqual(LABEL_ALLOWLIST_ENTRIES.map((e: { path: string }) => e.path));
+	it('the allowlist is empty (the legacy data-table is gone) and nothing is exempt', () => {
+		expect(LABEL_ALLOWLIST_ENTRIES).toEqual([]);
+		expect(LABEL_ALLOWLIST).toEqual([]);
+		expect(checkLabelAllowlist(() => false)).toEqual([]);
 	});
-	it('passes while the directory exists and the marker says it is still needed', () => {
-		expect(checkLabelAllowlist(() => true, false)).toEqual([]);
+	const entry = [{ path: 'src/lib/components/ui/x/', owner: 'Task 1' }];
+	it('passes while the listed path exists', () => {
+		expect(checkLabelAllowlist(() => true, entry)).toEqual([]);
 	});
-	it('FAILS once the directory is gone, so the entry cannot outlive its reason', () => {
-		const problems = checkLabelAllowlist(() => false, false);
+	it('FAILS once the path is gone, so an entry cannot outlive its reason', () => {
+		const problems = checkLabelAllowlist(() => false, entry);
 		expect(problems).toHaveLength(1);
-		expect(problems[0]).toContain('src/lib/components/ui/data-table/');
-		expect(problems[0]).toContain('Task 23');
-	});
-	it('FAILS once the marker constant is flipped, even if the directory is still there', () => {
-		expect(checkLabelAllowlist(() => true, true)).toHaveLength(1);
-		expect(LEGACY_DATA_TABLE_REBUILT).toBe(false);
+		expect(problems[0]).toContain('src/lib/components/ui/x/');
+		expect(problems[0]).toContain('Task 1');
 	});
 });

@@ -1,0 +1,152 @@
+import { globSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * CLAUDE.md rule 10: a person, a member (membership) or a platform staff profile never has an identifier in the
+ * address bar, and neither does a company. They open as page state beside their list. Business records (a lead, an
+ * order, a quotation, a product or batch, a consignment note) may be linked by id. So no route under the people
+ * apps takes a path parameter.
+ */
+const PEOPLE_AREAS = [
+	'src/routes/(app)/settings/users',
+	'src/routes/(app)/operator/persons',
+	'src/routes/(app)/operator/scope/members',
+	'src/routes/(app)/operator/tenants'
+];
+
+/** The route directories (as `/a/[b]`) under an area that hold a page or a server file. */
+export function routeDirs(area: string, files: readonly string[]): string[] {
+	return [
+		...new Set(
+			files
+				.map((f) => f.replaceAll('\\', '/'))
+				.filter((f) => f.startsWith(`${area}/`) && /\/\+(page|server|layout)[^/]*$/.test(f))
+				.map((f) => f.replace(/\/[^/]+$/, ''))
+		)
+	];
+}
+
+/**
+ * A list's URL filters (`createUrlFilters`) are query keys in the address bar, so the same rule holds for them: no
+ * key whose value is a person, member, staff or company id. A filter on one of those is the page's own state.
+ */
+const PERSON_KEY =
+	/^(assignee|owner|member|membership|person|user|staff|manager|reports_to|responsible|requester|tenant|company)(_ids?)?$|_(membership|person|user|staff|tenant)_ids?$/;
+
+/** A key that holds what someone typed in a search box (a name, a phone, free text), not a pick from a list. */
+const FREE_TEXT_KEY = /^(q|search|query|term|text|name|keyword|email|phone)$/;
+
+/** The keys of the schema object every `createUrlFilters(...)` call in `source` declares. */
+export function urlFilterKeys(source: string): string[] {
+	const keys: string[] = [];
+	for (const m of source.matchAll(/createUrlFilters\s*(?:<[^>]*>)?\s*\(\s*\{/g)) {
+		// walk the schema object literal, braces balanced, and take its top-level keys
+		let depth = 1;
+		let i = m.index + m[0].length;
+		const start = i;
+		while (i < source.length && depth > 0) {
+			if (source[i] === '{') depth++;
+			else if (source[i] === '}') depth--;
+			i++;
+		}
+		const body = source.slice(start, i - 1);
+		let level = 0;
+		for (const part of body.split(/(\{|\})/)) {
+			if (part === '{') level++;
+			else if (part === '}') level--;
+			else if (level === 0)
+				for (const k of part.matchAll(/(?:^|,)\s*['"]?([a-z_][a-z0-9_]*)['"]?\s*:/gi))
+					keys.push(k[1]!);
+		}
+	}
+	return keys;
+}
+
+describe('no person, member, staff or company id in a route', () => {
+	const files = globSync('src/routes/**/*');
+
+	it.each(PEOPLE_AREAS)('%s has no path parameter anywhere under it', (area) => {
+		const dirs = routeDirs(area, files);
+		expect(dirs.length, `${area} holds a page`).toBeGreaterThan(0);
+		expect(dirs.filter((d) => /\[/.test(d.slice(area.length)))).toEqual([]);
+	});
+
+	it('no list filter kept in the URL names a person, member, staff or company (RW2-I5)', () => {
+		const offenders = globSync('src/lib/**/*.{svelte,ts}').flatMap((file) =>
+			urlFilterKeys(readFileSync(file, 'utf8'))
+				.filter((key) => PERSON_KEY.test(key))
+				.map((key) => `${file.replaceAll('\\', '/')}: ?${key}=`)
+		);
+		expect(offenders).toEqual([]);
+	});
+
+	it('no list keeps its free-text search in the URL (controller ruling, fix wave)', () => {
+		// a contact, medicine or customer name typed in a box is personal or business data: in the address bar it
+		// lands in history, logs and referrers. The box is page state (`createListSearch`), as Team and Orders keep it.
+		const offenders = globSync('src/**/*.{svelte,ts}').flatMap((file) =>
+			urlFilterKeys(readFileSync(file, 'utf8'))
+				.filter((key) => FREE_TEXT_KEY.test(key))
+				.map((key) => `${file.replaceAll('\\', '/')}: ?${key}=`)
+		);
+		expect(offenders).toEqual([]);
+	});
+
+	it('the free-text fence knows a search key from a filter key', () => {
+		expect(
+			['q', 'search', 'name', 'query', 'term'].filter((k) => FREE_TEXT_KEY.test(k))
+		).toHaveLength(5);
+		expect(
+			['stage', 'status', 'category', 'dosage_form'].filter((k) => FREE_TEXT_KEY.test(k))
+		).toEqual([]);
+	});
+
+	it('the query fence sees the keys a createUrlFilters call declares', () => {
+		const sample = `const f = createUrlFilters<X>(
+			{
+				q: { type: 'string', label: 'Name' },
+				assignee: { type: 'string', label: 'Owner' }
+			},
+			{ accept }
+		);`;
+		expect(urlFilterKeys(sample)).toEqual(['q', 'assignee']);
+		expect(urlFilterKeys(sample).filter((k) => PERSON_KEY.test(k))).toEqual(['assignee']);
+	});
+
+	it('the fence sees a parameter directory', () => {
+		const sample = ['src/routes/(app)/settings/users/[[id=uuid]]/+page.svelte'];
+		expect(
+			routeDirs(PEOPLE_AREAS[0]!, sample).filter((d) => /\[/.test(d.slice(PEOPLE_AREAS[0]!.length)))
+		).toHaveLength(1);
+	});
+});
+
+/**
+ * Nor in the query string (RW3-M13): the people apps keep their URL filters to an allowlist that holds no
+ * identifier of a person, member or company (`role` is a role id, which may appear), and no component under them
+ * writes a query string of its own. The open record is history state (`createPaneSelection`).
+ */
+const PEOPLE_COMPONENTS = ['src/lib/features/users', 'src/lib/features/operator'];
+const ALLOWED_URL_FILTERS = new Set(['status', 'line', 'role']);
+
+describe('no person, member or company id in a query string', () => {
+	const files = PEOPLE_COMPONENTS.flatMap((dir) => globSync(`${dir}/**/*.{svelte,ts}`));
+	const read = (f: string) => readFileSync(f, 'utf8');
+
+	it('the people apps declare URL filters from the allowlist only', () => {
+		const declared = files.flatMap((f) => urlFilterKeys(read(f)).map((k) => `${f}: ${k}`));
+		expect(declared.length, 'the fence reads the apps that declare filters').toBeGreaterThan(0);
+		expect(declared.filter((d) => !ALLOWED_URL_FILTERS.has(d.split(': ')[1]!))).toEqual([]);
+	});
+
+	it('no component under them writes a query string itself', () => {
+		const writes = files.filter((f) =>
+			/goto\(\s*[`'"]\?|searchParams\.set\(|[?&](member|person|tenant|company|id)=/.test(read(f))
+		);
+		expect(writes).toEqual([]);
+	});
+
+	it('the fence reads a declared key', () => {
+		const sample = `const f = createUrlFilters<X>({\n\t\tmember: { type: 'string', label: 'Member' }\n\t});`;
+		expect(urlFilterKeys(sample)).toEqual(['member']);
+	});
+});

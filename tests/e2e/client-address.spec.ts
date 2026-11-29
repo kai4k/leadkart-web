@@ -33,7 +33,7 @@ test('the sign-in action tells Go the caller address', async ({ page }) => {
 
 test('a server load tells Go the caller address', async ({ page }) => {
 	await signInAsTier(page, { tier: 'tenant-user' });
-	await page.goto('/dashboard');
+	await page.goto('/home');
 	await expectOneAddress((c) => c.method === 'GET' && c.path === '/api/v1/auth/me/capabilities');
 });
 
@@ -60,7 +60,7 @@ test('a proxied call tells Go the caller address, and a browser-supplied X-Forwa
 	page
 }) => {
 	await signInAsTier(page, { tier: 'tenant-user' });
-	await page.goto('/dashboard');
+	await page.goto('/home');
 	const status = await page.evaluate(async () => {
 		const r = await window.specFetch('/api/v1/auth/sessions', {
 			headers: { 'x-forwarded-for': '6.6.6.6' }

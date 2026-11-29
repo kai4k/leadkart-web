@@ -1,271 +1,279 @@
 /**
- * TanStack Query hooks for the orders feature.
+ * TanStack Query hooks for the orders and quotations screens.
  *
- * List uses `createInfiniteQuery` for cursor-pagination + infinite
- * scroll. Mutations DO NOT optimistically flip status for transitions
- * the server might reject (price-band, invalid_status_transition,
- * stock_reservation_failed) — those use `setQueryData(detail, returned
- * DTO)` on success so the cache stays in sync with server truth.
- *
- * Per CLAUDE.md rule 11: every mutation returns the updated DTO; we
- * never `await mutate(); await refetch()` — the response IS the refetch.
+ * Each write answers the record (200) or nothing (204, ADR 0074): `createResourceMutation` writes the answer into the
+ * record's own cache entry (`writes`), re-reads it on a 204, and invalidates the lists that show it. A write that
+ * answers something other than the record (a payment, an invoice, an approval) invalidates every read it changes.
  */
-import {
-	createInfiniteQuery,
-	createMutation,
-	createQuery,
-	useQueryClient
-} from '@tanstack/svelte-query';
-import { toast } from '#lib/components/ui/index.ts';
-import { createResourceMutation, INLINE_ERRORS_META } from '#lib/api/mutations.ts';
-import { nextPageParam } from '#lib/api/pagination.ts';
+import { createQuery } from '@tanstack/svelte-query';
+import { createResourceMutation } from '#lib/api/mutations.ts';
+import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
+import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import { isApiError } from '#lib/api/errors.ts';
+import { searchReady } from '#lib/utils/search-text.ts';
+import { listProducts } from '#lib/features/inventory/index.ts';
+import type { Product } from '#lib/features/inventory/schemas.ts';
 import * as api from './api';
-import { loadOrdersPage } from './service';
 import type {
-	ApproveQuotationRequest,
-	BulkOrderActionRequest,
-	CancelOrderRequest,
-	DispatchRequest,
-	MarkDeliveredRequest,
-	MarkPackedRequest,
+	ListOrdersParams,
+	ListQuotationsParams,
+	MintCreditNoteBody,
 	OrderDto,
-	RecordPaymentRequest,
-	ReviseQuotationRequest
+	QuotationDto,
+	RecordPaymentBody
 } from './schemas';
-import type { ListOrdersParams } from './api';
 
-// ── Query keys ───────────────────────────────────────────────────────
+/** The typeahead shows the first few matches; the person narrows by typing more. */
+const PRODUCT_HITS = 20;
+
+/** Orders and quotations share a root so a quote approved into an order refreshes both lists. */
+const root = queryRoots.orders;
 
 const ordersKeys = {
-	all: ['orders'] as const,
-	lists: () => [...ordersKeys.all, 'list'] as const,
-	list: (params: ListOrdersParams) => [...ordersKeys.lists(), params] as const,
-	detail: (id: string) => [...ordersKeys.all, 'detail', id] as const,
-	revisions: (id: string) => [...ordersKeys.all, 'revisions', id] as const,
-	payments: (id: string) => [...ordersKeys.all, 'payments', id] as const,
-	invoice: (id: string) => [...ordersKeys.all, 'invoice', id] as const,
-	creditNotes: (id: string) => [...ordersKeys.all, 'credit-notes', id] as const
+	all: root,
+	orderLists: sharedKeys.orderLists,
+	orderList: (p: ListOrdersParams) => [...ordersKeys.orderLists(), p] as const,
+	order: sharedKeys.order,
+	payments: (id: string) => [...root, 'payments', id] as const,
+	invoice: (id: string) => [...root, 'invoice', id] as const,
+	creditNotes: (id: string) => [...root, 'credit-notes', id] as const,
+	quotationLists: () => [...root, 'quotation-list'] as const,
+	quotationList: (p: ListQuotationsParams) => [...ordersKeys.quotationLists(), p] as const,
+	quotation: (id: string) => [...root, 'quotation', id] as const,
+	products: (q: string) => [...root, 'products', q] as const
 };
 
-// ── List (infinite) ──────────────────────────────────────────────────
+// ── Reads ───────────────────────────────────────────────────────────
 
-export function ordersInfiniteQuery(getParams: () => ListOrdersParams) {
-	const qc = useQueryClient();
-	return createInfiniteQuery(() => {
-		const params = getParams();
-		const queryKey = ordersKeys.list(params);
-		return {
-			queryKey,
-			// a cursor Go refuses (400 invalid_cursor) puts the list back on page one
-			queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
-				loadOrdersPage(
-					() => api.listOrders({ ...params, cursor: pageParam }),
-					pageParam,
-					() => void qc.resetQueries({ queryKey }),
-					{ items: [], has_more: false }
-				),
-			initialPageParam: undefined as string | undefined,
-			getNextPageParam: nextPageParam
-		};
+/** `enabled` holds the request back while the other list of the app is the open one. */
+export function ordersList(
+	getParams: () => ListOrdersParams,
+	enabled: () => boolean = () => true
+): InfiniteList<OrderDto> {
+	return createInfiniteList<OrderDto>({
+		queryKey: () => ordersKeys.orderList(getParams()),
+		queryFn: ({ cursor, signal }) => api.listOrders({ ...getParams(), cursor }, signal),
+		enabled
 	});
 }
 
-// ── Detail + sub-resources ───────────────────────────────────────────
+export function quotationsList(
+	getParams: () => ListQuotationsParams,
+	enabled: () => boolean = () => true
+): InfiniteList<QuotationDto> {
+	return createInfiniteList<QuotationDto>({
+		queryKey: () => ordersKeys.quotationList(getParams()),
+		queryFn: ({ cursor, signal }) => api.listQuotations({ ...getParams(), cursor }, signal),
+		enabled
+	});
+}
 
-export function orderDetailQuery(id: string) {
+export function orderQuery(getId: () => string) {
 	return createQuery(() => ({
-		queryKey: ordersKeys.detail(id),
-		queryFn: () => api.getOrder(id),
-		enabled: Boolean(id)
+		queryKey: ordersKeys.order(getId()),
+		queryFn: ({ signal }) => api.getOrder(getId(), signal),
+		enabled: Boolean(getId())
 	}));
 }
 
-export function orderRevisionsQuery(id: string) {
+export function quotationQuery(getId: () => string) {
 	return createQuery(() => ({
-		queryKey: ordersKeys.revisions(id),
-		queryFn: () => api.getOrderRevisions(id),
-		enabled: Boolean(id)
+		queryKey: ordersKeys.quotation(getId()),
+		queryFn: ({ signal }) => api.getQuotation(getId(), signal),
+		enabled: Boolean(getId())
 	}));
 }
 
-export function orderPaymentsQuery(id: string) {
+/** What was received on an order; `enabled` holds it back from a caller who may not read payments (Go: 403). */
+export function paymentsQuery(getId: () => string, enabled: () => boolean) {
 	return createQuery(() => ({
-		queryKey: ordersKeys.payments(id),
-		queryFn: () => api.getOrderPayments(id),
-		enabled: Boolean(id)
+		queryKey: ordersKeys.payments(getId()),
+		queryFn: ({ signal }) => api.listPayments(getId(), signal),
+		enabled: enabled() && Boolean(getId())
 	}));
 }
 
-export function orderInvoiceQuery(id: string, opts?: { enabled?: boolean }) {
+/** The invoice, or `null` while there is none (Go answers 404 `invoice_not_found` for an in-scope order without one). */
+export function invoiceQuery(getId: () => string, enabled: () => boolean) {
 	return createQuery(() => ({
-		queryKey: ordersKeys.invoice(id),
-		queryFn: () => api.getOrderInvoice(id),
-		enabled: Boolean(id) && (opts?.enabled ?? true)
-	}));
-}
-
-export function orderCreditNotesQuery(id: string) {
-	return createQuery(() => ({
-		queryKey: ordersKeys.creditNotes(id),
-		queryFn: () => api.getOrderCreditNotes(id),
-		enabled: Boolean(id)
-	}));
-}
-
-// ── Mutation helpers ─────────────────────────────────────────────────
-
-function syncCaches(qc: ReturnType<typeof useQueryClient>, order: OrderDto): void {
-	qc.setQueryData(ordersKeys.detail(order.id), order);
-	void qc.invalidateQueries({ queryKey: ordersKeys.lists() });
-}
-
-// ── State transitions ───────────────────────────────────────────────
-// Every per-order mutation takes the order id in its variables (never captured
-// at creation): the detail component is reused when only [id] changes, so a
-// captured id would act on the previous order.
-
-/** `inlineErrors`: the revise drawer shows the failure in its banner (and, on a 422, on the fields). */
-export function reviseQuotationMutation() {
-	const qc = useQueryClient();
-	return createResourceMutation({
-		fn: ({ id, ...req }: { id: string } & ReviseQuotationRequest) => api.reviseQuotation(id, req),
-		// The response IS the refetch for the detail (rule 11); the lists and revisions re-read.
-		invalidate: ({ id }) => [ordersKeys.lists(), ordersKeys.revisions(id)],
-		onSuccess: (_vars, order) => {
-			qc.setQueryData(ordersKeys.detail(order.id), order);
+		queryKey: ordersKeys.invoice(getId()),
+		queryFn: async ({ signal }) => {
+			try {
+				return await api.getInvoice(getId(), signal);
+			} catch (err) {
+				if (isApiError(err) && err.code === 'invoice_not_found') return null;
+				throw err;
+			}
 		},
-		successToast: 'Quotation revised',
+		enabled: enabled() && Boolean(getId())
+	}));
+}
+
+/** The credit notes of an order. */
+export function creditNotesQuery(getId: () => string, enabled: () => boolean) {
+	return createQuery(() => ({
+		queryKey: ordersKeys.creditNotes(getId()),
+		queryFn: ({ signal }) => api.listCreditNotes(getId(), signal),
+		enabled: enabled() && Boolean(getId()),
+		retry: false
+	}));
+}
+
+/** The products a quote line can name, searched as the person types (two characters or more). */
+export function productSearchQuery(getSearch: () => string) {
+	return createQuery(() => ({
+		queryKey: ordersKeys.products(getSearch().trim()),
+		queryFn: async ({ signal }) =>
+			(await listProducts({ search: getSearch().trim(), page_size: PRODUCT_HITS }, signal)).items,
+		enabled: searchReady(getSearch()),
+		staleTime: 30_000
+	}));
+}
+
+/** What a quote line's typeahead shows: a product row as the catalogue reads it. */
+export type ProductHit = Product;
+
+// ── Writes ──────────────────────────────────────────────────────────
+
+/** An order write: the order is written into its entry (re-read on a 204) and the lists refresh. */
+function orderWrite<V extends { id: string }>(
+	fn: (vars: V) => Promise<OrderDto | null>,
+	successToast: string,
+	extra: (id: string) => ReadonlyArray<readonly unknown[]> = () => [],
+	/** a form or dialog shows the failure itself; a bare button leaves it to the global toast */
+	inlineErrors = true
+) {
+	return createResourceMutation({
+		fn,
+		writes: (v: V, order) => [[ordersKeys.order(v.id), order]],
+		invalidate: (v) => [ordersKeys.orderLists(), ...extra(v.id)],
+		successToast,
+		inlineErrors
+	});
+}
+
+export const recordTokenPaymentMutation = () =>
+	orderWrite(
+		(v: { id: string; req: Parameters<typeof api.recordTokenPayment>[1] }) =>
+			api.recordTokenPayment(v.id, v.req),
+		'Token payment recorded',
+		(id) => [ordersKeys.payments(id)]
+	);
+
+export const confirmOrderMutation = () =>
+	orderWrite(
+		(v: { id: string }) => api.confirmOrder(v.id),
+		'Order confirmed',
+		() => [],
+		false
+	);
+
+export const packOrderMutation = () =>
+	orderWrite(
+		(v: { id: string; req: Parameters<typeof api.packOrder>[1] }) => api.packOrder(v.id, v.req),
+		'Order packed'
+	);
+
+export const cancelOrderMutation = () =>
+	orderWrite(
+		(v: { id: string; reason: string }) => api.cancelOrder(v.id, v.reason),
+		'Order cancelled',
+		(id) => [ordersKeys.invoice(id), ordersKeys.creditNotes(id), ordersKeys.payments(id)]
+	);
+
+export const completeOrderMutation = () =>
+	orderWrite(
+		(v: { id: string }) => api.completeOrder(v.id),
+		'Order completed',
+		() => [],
+		false
+	);
+
+/**
+ * Everything an invoice, a payment or a credit note changes on its order: the order (state, totals), what was received,
+ * the invoice, the credit notes, and the lists that show the order. Go answers these writes with their own envelope,
+ * never the order, or 204 once the write committed: either way all of it is re-read.
+ */
+const orderRecords = (id: string) => [
+	ordersKeys.order(id),
+	ordersKeys.payments(id),
+	ordersKeys.invoice(id),
+	ordersKeys.creditNotes(id),
+	ordersKeys.orderLists()
+];
+
+/** The toast of a write Go may answer with a number, or with nothing (204: committed, number not shown to this caller). */
+const issued = (what: string, answer: { number_display: string } | null) =>
+	answer ? `${what} ${answer.number_display} issued` : `${what} issued`;
+
+export function generateInvoiceMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string }) => api.generateInvoice(v.id),
+		invalidate: (v) => orderRecords(v.id),
+		successToast: (_v, r) => issued('Invoice', r),
+		inlineErrors: false
+	});
+}
+
+export function recordPaymentMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; req: RecordPaymentBody }) => api.recordPayment(v.id, v.req),
+		invalidate: (v) => orderRecords(v.id),
+		successToast: 'Payment recorded',
 		inlineErrors: true
 	});
 }
 
+export function mintCreditNoteMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; req: MintCreditNoteBody }) => api.mintCreditNote(v.id, v.req),
+		invalidate: (v) => orderRecords(v.id),
+		successToast: (_v, r) => issued('Credit note', r),
+		inlineErrors: true
+	});
+}
+
+/** A new quote: Go answers its id; the quote lists refresh. */
+export function createQuotationMutation() {
+	return createResourceMutation({
+		fn: (req: Parameters<typeof api.createQuotation>[0]) => api.createQuotation(req),
+		invalidate: () => [ordersKeys.quotationLists()],
+		successToast: 'Quotation created',
+		inlineErrors: true
+	});
+}
+
+export function reviseQuotationMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; req: Parameters<typeof api.reviseQuotation>[1] }) =>
+			api.reviseQuotation(v.id, v.req),
+		writes: (v, q) => [[ordersKeys.quotation(v.id), q]],
+		invalidate: () => [ordersKeys.quotationLists()],
+		successToast: 'Revision saved',
+		inlineErrors: true
+	});
+}
+
+export function rejectQuotationMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; reason: string }) => api.rejectQuotation(v.id, v.reason),
+		writes: (v, q) => [[ordersKeys.quotation(v.id), q]],
+		invalidate: () => [ordersKeys.quotationLists()],
+		successToast: 'Quotation rejected',
+		inlineErrors: true
+	});
+}
+
+/** Approving makes an order: the quote and both lists are re-read; the caller opens the new order. */
 export function approveQuotationMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({ id, ...req }: { id: string } & ApproveQuotationRequest) =>
-			api.approveQuotation(id, req),
-		onSuccess: (order) => {
-			syncCaches(qc, order);
-			toast.success('Quotation approved');
-		}
-	}));
-}
-
-export function recordPaymentMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		meta: INLINE_ERRORS_META,
-		mutationFn: ({ id, ...req }: { id: string } & RecordPaymentRequest) =>
-			api.recordPayment(id, req),
-		onSuccess: (_payment, { id }) => {
-			// Payment endpoint returns the PaymentDto, not the order — invalidate
-			// detail + payments so both surface the new payment + (for token)
-			// the resulting status flip.
-			void qc.invalidateQueries({ queryKey: ordersKeys.detail(id) });
-			void qc.invalidateQueries({ queryKey: ordersKeys.payments(id) });
-			void qc.invalidateQueries({ queryKey: ordersKeys.lists() });
-			toast.success('Payment recorded');
-		}
-	}));
-}
-
-export function confirmOrderMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({ id }: { id: string }) => api.confirmOrder(id),
-		onSuccess: (order) => {
-			syncCaches(qc, order);
-			toast.success('Order confirmed');
-		}
-	}));
-}
-
-export function markPackedMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		meta: INLINE_ERRORS_META,
-		mutationFn: ({ id, ...req }: { id: string } & MarkPackedRequest) => api.markPacked(id, req),
-		onSuccess: (order) => {
-			syncCaches(qc, order);
-			toast.success('Order marked as packed');
-		}
-	}));
-}
-
-export function generateInvoiceMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({ id }: { id: string }) => api.generateInvoice(id),
-		onSuccess: (order, { id }) => {
-			syncCaches(qc, order);
-			void qc.invalidateQueries({ queryKey: ordersKeys.invoice(id) });
-			toast.success('Invoice generated');
-		}
-	}));
-}
-
-export function dispatchOrderMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		meta: INLINE_ERRORS_META,
-		mutationFn: ({ id, ...req }: { id: string } & DispatchRequest) => api.dispatchOrder(id, req),
-		onSuccess: (order) => {
-			syncCaches(qc, order);
-			toast.success('Order dispatched');
-		}
-	}));
-}
-
-export function markDeliveredMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({ id, ...req }: { id: string } & MarkDeliveredRequest) =>
-			api.markDelivered(id, req),
-		onSuccess: (order) => {
-			syncCaches(qc, order);
-			toast.success('Order marked as delivered');
-		}
-	}));
-}
-
-export function completeOrderMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: ({ id }: { id: string }) => api.completeOrder(id),
-		onSuccess: (order) => {
-			syncCaches(qc, order);
-			toast.success('Order complete');
-		}
-	}));
-}
-
-export function cancelOrderMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		meta: INLINE_ERRORS_META,
-		mutationFn: ({ id, ...req }: { id: string } & CancelOrderRequest) => api.cancelOrder(id, req),
-		onSuccess: (order, { id }) => {
-			syncCaches(qc, order);
-			void qc.invalidateQueries({ queryKey: ordersKeys.creditNotes(id) });
-			void qc.invalidateQueries({ queryKey: ordersKeys.invoice(id) });
-			toast.success('Order cancelled');
-		}
-	}));
-}
-
-// ── Bulk action ──────────────────────────────────────────────────────
-
-export function bulkOrderActionMutation() {
-	const qc = useQueryClient();
-	return createMutation(() => ({
-		mutationFn: (req: BulkOrderActionRequest) => api.bulkOrderAction(req),
-		onSuccess: (res) => {
-			void qc.invalidateQueries({ queryKey: ordersKeys.lists() });
-			if (res.errors.length === 0) {
-				toast.success(`${res.affected} order${res.affected === 1 ? '' : 's'} updated`);
-			} else {
-				toast.warning(`${res.affected} updated, ${res.errors.length} failed`);
-			}
-		}
-	}));
+	return createResourceMutation({
+		fn: (v: { id: string }) => api.approveQuotation(v.id),
+		invalidate: (v) => [
+			ordersKeys.quotation(v.id),
+			ordersKeys.quotationLists(),
+			ordersKeys.orderLists()
+		],
+		successToast: 'Quotation approved. The order is ready.',
+		inlineErrors: true
+	});
 }
