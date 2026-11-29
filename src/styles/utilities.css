@@ -314,6 +314,9 @@
 .app-dispatch {
 	--app-accent: var(--app-dispatch);
 }
+.app-purchase {
+	--app-accent: var(--app-purchase);
+}
 .app-payments {
 	--app-accent: var(--app-payments);
 }

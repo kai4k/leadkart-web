@@ -1,0 +1,440 @@
+/**
+ * Purchase: the gateway speaks Go's names (`/purchase/...`, the plural nouns, ADR 0074 answers), the forms turn what a
+ * person types (rupees, calendar dates) into Go's bodies (paise, ISO dates), and the view-models offer only the steps
+ * Go's state machines allow.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+	acceptVariance,
+	createOrder,
+	itc04Csv,
+	listOrders,
+	listPayables,
+	listReceipts,
+	placeOrder,
+	postBill,
+	recordPayment
+} from '#lib/features/purchase/api.ts';
+import {
+	billFormSchema,
+	debitNoteFormSchema,
+	paymentFormSchema,
+	supplierFormSchema
+} from '#lib/features/purchase/schemas.ts';
+import {
+	allocateOldestFirst,
+	billLinesFromReceipt,
+	dueNote,
+	orderSteps,
+	owingTone,
+	receiptLinesFromOrder,
+	sectionMeta,
+	SECTIONS,
+	supplierFormInitial,
+	toBillBody,
+	toOrderBody,
+	toPaymentBody,
+	toReceiptBody,
+	todayIso
+} from '#lib/features/purchase/view-models.ts';
+import { NAV_ROUTES } from '#lib/config/nav.ts';
+import {
+	fakeGoodsReceipt,
+	fakePurchaseBill,
+	fakePurchaseOrder
+} from '../../../support/fake/vitest.ts';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const json = (body: unknown, status = 200) =>
+	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const call = (f: ReturnType<typeof vi.fn>, i = 0) => ({
+	url: new URL(String(f.mock.calls[i]?.[0]), 'http://x'),
+	init: f.mock.calls[i]?.[1] as RequestInit | undefined
+});
+
+describe('gateway', () => {
+	it('orders: the awaiting view and the supplier ride the query with the cursor', async () => {
+		const f = vi.fn().mockResolvedValue(json({ items: [], has_more: false }));
+		vi.stubGlobal('fetch', f);
+		await listOrders({ view: 'awaiting', supplier_id: U(1), cursor: 'abc_-' });
+		const { url } = call(f);
+		expect(url.pathname).toBe('/api/v1/purchase/orders');
+		expect(url.searchParams.get('view')).toBe('awaiting');
+		expect(url.searchParams.get('supplier_id')).toBe(U(1));
+		expect(url.searchParams.get('cursor')).toBe('abc_-');
+	});
+
+	it('goods receipts to bill and payables by bucket are plain filters', async () => {
+		const f = vi
+			.fn()
+			.mockImplementation(() => Promise.resolve(json({ items: [], has_more: false })));
+		vi.stubGlobal('fetch', f);
+		await listReceipts({ to_bill: 'true' });
+		await listPayables({ bucket: '1_15' });
+		expect(call(f, 0).url.pathname).toBe('/api/v1/purchase/goods-receipts');
+		expect(call(f, 0).url.searchParams.get('to_bill')).toBe('true');
+		expect(call(f, 1).url.pathname).toBe('/api/v1/purchase/payables');
+		expect(call(f, 1).url.searchParams.get('bucket')).toBe('1_15');
+	});
+
+	it('a create answers its id, number and warnings (201)', async () => {
+		const f = vi
+			.fn()
+			.mockResolvedValue(json({ id: U(5), number: 'PO-0001', warnings: ['cash_over_limit'] }, 201));
+		vi.stubGlobal('fetch', f);
+		const made = await createOrder({
+			supplier_id: U(1),
+			lines: [{ kind: 'product', item_id: U(2), ordered_qty: 10, rate_paise: 1250 }]
+		});
+		expect(made).toMatchObject({ id: U(5), number: 'PO-0001', warnings: ['cash_over_limit'] });
+		expect(call(f).url.pathname).toBe('/api/v1/purchase/orders');
+		expect(call(f).init?.method).toBe('POST');
+	});
+
+	it('placing an order answers the order, or 204 as null (the caller may write but not read it)', async () => {
+		const f = vi
+			.fn()
+			.mockResolvedValueOnce(json(fakePurchaseOrder({ id: U(5), state: 'placed' })))
+			.mockResolvedValueOnce(new Response(null, { status: 204 }));
+		vi.stubGlobal('fetch', f);
+		expect((await placeOrder(U(5)))?.state).toBe('placed');
+		expect(call(f).url.pathname).toBe(`/api/v1/purchase/orders/${U(5)}/placements`);
+		expect(await placeOrder(U(5))).toBeNull();
+	});
+
+	it('a bill, a payment and a variance acceptance go to their plural nouns', async () => {
+		const f = vi
+			.fn()
+			.mockResolvedValueOnce(json({ id: U(7), number: 'PB-0001' }, 201))
+			.mockResolvedValueOnce(json({ id: U(8), number: 'SP-0001' }, 201))
+			.mockResolvedValueOnce(new Response(null, { status: 204 }));
+		vi.stubGlobal('fetch', f);
+		await postBill({
+			supplier_id: U(1),
+			invoice_no: 'INV-9',
+			bill_date: '2026-11-30',
+			lines: [{ grn_id: U(3), grn_line_no: 1, qty: 5 }]
+		});
+		await recordPayment({
+			supplier_id: U(1),
+			amount_paise: 100,
+			method: 'upi',
+			paid_on: '2026-11-30'
+		});
+		await acceptVariance(U(7));
+		expect(call(f, 0).url.pathname).toBe('/api/v1/purchase/bills');
+		expect(call(f, 1).url.pathname).toBe('/api/v1/purchase/payments');
+		expect(call(f, 2).url.pathname).toBe(`/api/v1/purchase/bills/${U(7)}/variance-acceptances`);
+	});
+
+	it('the ITC-04 file is asked as CSV for the period', async () => {
+		const f = vi
+			.fn()
+			.mockResolvedValue(new Response('table,x\n', { headers: { 'content-type': 'text/csv' } }));
+		vi.stubGlobal('fetch', f);
+		const blob = await itc04Csv('2026-04-01', '2026-06-30');
+		const { url } = call(f);
+		expect(url.pathname).toBe('/api/v1/purchase/job-work-returns');
+		expect(url.searchParams.get('format')).toBe('csv');
+		expect(url.searchParams.get('from')).toBe('2026-04-01');
+		expect(blob.type).toBe('text/csv');
+	});
+});
+
+describe('the app catalogue', () => {
+	it('every section names a real nav route with its own label, access rule and path', () => {
+		for (const s of SECTIONS) {
+			const route = NAV_ROUTES[s.navKey];
+			expect(route.label, s.id).toBe(s.label);
+			expect(route.href, s.id).toBe(`/purchase/${s.id}`);
+		}
+	});
+	it('an unknown section falls back to the orders wording', () => {
+		expect(sectionMeta('orders').label).toBe('Orders');
+	});
+});
+
+describe('order steps', () => {
+	it.each([
+		['draft', { edit: true, place: true, cancel: true, shortClose: false, receive: false }],
+		['placed', { edit: false, place: false, cancel: true, shortClose: false, receive: true }],
+		[
+			'part_received',
+			{ edit: false, place: false, cancel: false, shortClose: true, receive: true }
+		],
+		['received', { edit: false, place: false, cancel: false, shortClose: false, receive: false }],
+		[
+			'short_closed',
+			{ edit: false, place: false, cancel: false, shortClose: false, receive: false }
+		],
+		['cancelled', { edit: false, place: false, cancel: false, shortClose: false, receive: false }]
+	] as const)('%s', (state, steps) => {
+		expect(orderSteps(state)).toEqual(steps);
+	});
+});
+
+describe('forms to bodies: rupees to paise, blank to absent', () => {
+	it('an order sends paise and drops a blank date and note', () => {
+		const body = toOrderBody({
+			supplier_id: U(1),
+			expected_on: undefined,
+			notes: '',
+			lines: [
+				{
+					kind: 'product',
+					item_id: U(2),
+					label: 'Paracetamol',
+					ordered_qty: 100,
+					free_qty: 10,
+					rate_rupees: 12.5
+				}
+			]
+		});
+		expect(body).toEqual({
+			supplier_id: U(1),
+			expected_on: undefined,
+			notes: undefined,
+			lines: [{ kind: 'product', item_id: U(2), ordered_qty: 100, free_qty: 10, rate_paise: 1250 }]
+		});
+	});
+
+	it('a receipt line carries its batch, dates and MRP; a line off any order has no order line', () => {
+		const body = toReceiptBody({
+			supplier_id: U(1),
+			purchase_order_id: '',
+			supplier_ref: 'CH-22',
+			received_on: '2026-11-30',
+			notes: '',
+			lines: [
+				{
+					kind: 'product',
+					item_id: U(2),
+					label: 'Paracetamol',
+					po_line_no: 0,
+					batch_number: 'B-77',
+					mfg_date: '2026-09-01',
+					expiry_date: '2028-08-31',
+					mrp_rupees: 29.99,
+					rate_rupees: 12.5,
+					received_qty: 90,
+					free_qty: 10,
+					rejected_qty: 2
+				}
+			]
+		});
+		expect(body.purchase_order_id).toBeUndefined();
+		expect(body.lines[0]).toMatchObject({
+			po_line_no: undefined,
+			batch_number: 'B-77',
+			mrp_paise: 2999,
+			rate_paise: 1250,
+			rejected_qty: 2
+		});
+	});
+
+	it('a bill keeps the rate the person confirmed, in paise', () => {
+		const body = toBillBody({
+			supplier_id: U(1),
+			invoice_no: 'INV-9',
+			bill_date: '2026-11-30',
+			itc_eligible: true,
+			lines: [{ grn_id: U(3), grn_line_no: 2, label: 'x', qty: 5, rate_rupees: 0.29 }]
+		});
+		expect(body.lines[0]).toEqual({ grn_id: U(3), grn_line_no: 2, qty: 5, rate_paise: 29 });
+	});
+
+	it('a payment drops an allocation of nothing, and what is not allocated waits on account', () => {
+		const body = toPaymentBody({
+			supplier_id: U(1),
+			amount_rupees: 1000,
+			method: 'neft',
+			reference: '',
+			paid_on: '2026-11-30',
+			allocations: [
+				{ bill_id: U(7), amount_rupees: 600 },
+				{ bill_id: U(8), amount_rupees: 0 }
+			]
+		});
+		expect(body.amount_paise).toBe(100_000);
+		expect(body.allocations).toEqual([{ bill_id: U(7), amount_paise: 60_000 }]);
+		expect(body.reference).toBeUndefined();
+	});
+});
+
+describe('starting a document from another', () => {
+	it('a receipt against an order starts from what the order still waits for, at the order rate', () => {
+		const order = fakePurchaseOrder({
+			lines: [
+				{
+					line_no: 1,
+					kind: 'product',
+					item_id: U(2),
+					description: 'A',
+					gst_rate_bps: 1200,
+					ordered_qty: 100,
+					free_qty: 0,
+					rate_paise: 1000,
+					received_qty: 40,
+					received_free_qty: 0
+				},
+				{
+					line_no: 2,
+					kind: 'product',
+					item_id: U(3),
+					description: 'B',
+					gst_rate_bps: 1200,
+					ordered_qty: 50,
+					free_qty: 0,
+					rate_paise: 500,
+					received_qty: 50,
+					received_free_qty: 0
+				}
+			]
+		});
+		const lines = receiptLinesFromOrder(order);
+		expect(lines).toHaveLength(1);
+		expect(lines[0]).toMatchObject({ po_line_no: 1, received_qty: 60, rate_rupees: 10 });
+	});
+
+	it('a bill starts from what was received and not yet billed', () => {
+		const grn = fakeGoodsReceipt({
+			id: U(3),
+			number: 'GRN-0003',
+			lines: [
+				{
+					line_no: 1,
+					kind: 'product',
+					item_id: U(2),
+					description: 'A',
+					po_line_no: 1,
+					gst_rate_bps: 1200,
+					mrp_paise: 0,
+					rate_paise: 1000,
+					received_qty: 100,
+					free_qty: 0,
+					rejected_qty: 0,
+					billed_qty: 100
+				},
+				{
+					line_no: 2,
+					kind: 'product',
+					item_id: U(3),
+					description: 'B',
+					po_line_no: 2,
+					gst_rate_bps: 1200,
+					mrp_paise: 0,
+					rate_paise: 500,
+					received_qty: 50,
+					free_qty: 0,
+					rejected_qty: 0,
+					billed_qty: 20
+				}
+			]
+		});
+		const lines = billLinesFromReceipt(grn);
+		expect(lines).toHaveLength(1);
+		expect(lines[0]).toMatchObject({ grn_id: U(3), grn_line_no: 2, qty: 30, rate_rupees: 5 });
+	});
+
+	it('settling oldest first fills the earliest due bill before the next, and leaves the rest on account', () => {
+		const split = allocateOldestFirst(150_000, [
+			{ id: 'late', due_on: '2026-12-20', outstanding_paise: 100_000 },
+			{ id: 'early', due_on: '2026-11-01', outstanding_paise: 100_000 }
+		]);
+		expect(split.get('early')).toBe(100_000);
+		expect(split.get('late')).toBe(50_000);
+		const over = allocateOldestFirst(500_000, [
+			{ id: 'a', due_on: '2026-11-01', outstanding_paise: 100_000 }
+		]);
+		expect(over.get('a')).toBe(100_000);
+	});
+});
+
+describe('what is owing', () => {
+	it('says paid, late by days, or to pay', () => {
+		expect(owingTone({ outstanding_paise: 0 }).label).toBe('Paid');
+		expect(owingTone({ outstanding_paise: 5 }, 3)).toEqual({
+			label: '3 days late',
+			variant: 'danger'
+		});
+		expect(owingTone({ outstanding_paise: 5 }, 1).label).toBe('1 day late');
+		expect(owingTone({ outstanding_paise: 5 }, 0).label).toBe('To pay');
+	});
+
+	it('a due note counts calendar days against the due date', () => {
+		const today = new Date('2026-11-30T09:00:00');
+		expect(dueNote('2026-11-25', 100, today)).toBe('5 days late');
+		expect(dueNote('2026-11-30', 100, today)).toBe('Due today');
+		expect(dueNote('2026-12-02', 100, today)).toBe('Due in 2 days');
+		expect(dueNote('2026-11-01', 0, today)).toBe('Paid');
+	});
+
+	it('today is a calendar date, never shifted by a zone', () => {
+		expect(todayIso(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+	});
+});
+
+describe('form schemas', () => {
+	it('a supplier needs a name and a two-digit state code; a GSTIN is 15 characters when given', () => {
+		const ok = supplierFormInitial();
+		const bad = supplierFormSchema.safeParse({ ...ok, name: '', state_code: '7', gstin: '27AAA' });
+		expect(bad.success).toBe(false);
+		const good = supplierFormSchema.safeParse({
+			...ok,
+			name: 'Sun Pharma',
+			state_code: '27',
+			gstin: '27aaapl1234c1z5'
+		});
+		expect(good.success).toBe(true);
+		if (good.success) expect(good.data.gstin).toBe('27AAAPL1234C1Z5');
+	});
+
+	it('a bill needs an invoice number, a date and at least one line', () => {
+		const empty = billFormSchema.safeParse({
+			supplier_id: U(1),
+			invoice_no: '  ',
+			bill_date: '',
+			itc_eligible: true,
+			lines: []
+		});
+		expect(empty.success).toBe(false);
+	});
+
+	it('a payment of nothing is refused; a return needs a batch on every line', () => {
+		expect(
+			paymentFormSchema.safeParse({
+				supplier_id: U(1),
+				amount_rupees: 0,
+				method: 'neft',
+				reference: '',
+				paid_on: '2026-11-30',
+				allocations: []
+			}).success
+		).toBe(false);
+		expect(
+			debitNoteFormSchema.safeParse({
+				supplier_id: U(1),
+				bill_id: '',
+				reason: 'expired',
+				lines: [{ product_id: U(2), label: 'x', batch_id: '', qty: 1, rate_rupees: 10 }]
+			}).success
+		).toBe(false);
+	});
+});
+
+describe('a bill from the contract', () => {
+	it('reads the money as Go sends it and adds up', () => {
+		const b = fakePurchaseBill({
+			taxable_paise: 10_000,
+			cgst_paise: 600,
+			sgst_paise: 600,
+			igst_paise: 0,
+			paid_paise: 2_000,
+			debited_paise: 0
+		});
+		expect(b.total_paise).toBe(11_200);
+		expect(b.outstanding_paise).toBe(9_200);
+	});
+});

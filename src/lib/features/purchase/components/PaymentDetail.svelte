@@ -1,0 +1,56 @@
+<script lang="ts">
+	/** One supplier payment: how it was paid, the bills it settled and what was left on account (applied to a later bill). */
+	import { resolve } from '$app/paths';
+	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
+	import { Badge, DescriptionList, type DescriptionItem } from '#lib/components/ui/index.ts';
+	import { QueryState } from '#lib/components/feedback/index.ts';
+	import { formatDate, formatMoney } from '#lib/utils/format.ts';
+	import { paymentQuery } from '../queries';
+	import type { SupplierPayment } from '../schemas';
+	import { METHOD_LABEL } from '../view-models';
+	import LinesTable from './LinesTable.svelte';
+
+	let { id }: { id: string } = $props();
+	const query = paymentQuery(() => id);
+
+	const facts = (p: SupplierPayment): DescriptionItem[] => [
+		{ label: 'Supplier', value: p.supplier_name },
+		{ label: 'Amount', value: formatMoney(p.amount_paise) },
+		{ label: 'Method', value: METHOD_LABEL[p.method] ?? p.method },
+		{ label: 'Reference', value: p.reference, mono: true },
+		{ label: 'Paid on', value: formatDate(p.paid_on) },
+		{ label: 'On account', value: formatMoney(p.on_account_paise) }
+	];
+	const linked = (p: SupplierPayment) =>
+		p.allocations.map((a) => ({
+			href: resolve('/(app)/purchase/bills/[[id=uuid]]', { id: a.bill_id }),
+			label: `Bill · ${formatMoney(a.amount_paise)}`,
+			app: 'purchase' as const
+		}));
+</script>
+
+<QueryState {query} noun="payment" notFound="This payment doesn't exist or you don't have access.">
+	{#snippet children(p)}
+		<DetailPane testId="supplier-payment-detail">
+			{#snippet title()}{p.number} · {p.supplier_name}{/snippet}
+			{#snippet meta()}<p>Supplier payment · {formatDate(p.paid_on)}</p>{/snippet}
+			{#snippet badge()}
+				<Badge variant={p.on_account_paise > 0 ? 'info' : 'success'}>
+					{p.on_account_paise > 0 ? 'Part on account' : 'Settled'}
+				</Badge>
+			{/snippet}
+
+			<DescriptionList items={facts(p)} />
+			{#if p.allocations.length > 0}
+				<LinesTable
+					heading="Bills settled"
+					testId="payment-bills-table"
+					columns={[{ label: 'Bill' }, { label: 'Amount', figure: true }]}
+					rows={p.allocations.map((a, i) => [`Bill ${i + 1}`, formatMoney(a.amount_paise)])}
+				/>
+			{/if}
+			<LinkedRecords label="Bills" items={linked(p)} />
+		</DetailPane>
+	{/snippet}
+</QueryState>

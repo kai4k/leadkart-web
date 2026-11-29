@@ -207,6 +207,66 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'dispatch'
 	},
 
+	// --- Purchase ---
+	{
+		name: 'purchase.suppliers.read',
+		description: 'View suppliers and manufacturers',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.suppliers.manage',
+		description: 'Add and change suppliers and manufacturers',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.orders.read',
+		description: 'View purchase orders and goods in',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.orders.manage',
+		description: 'Make and place purchase orders',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.receipts.manage',
+		description: 'Book goods in against a purchase order',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.receipts.direct',
+		description: 'Book goods in without a purchase order',
+		group: 'purchase'
+	},
+	{ name: 'purchase.bills.read', description: 'View supplier bills', group: 'purchase' },
+	{
+		name: 'purchase.bills.manage',
+		description: 'Enter supplier bills and return goods to a supplier',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.payments.read',
+		description: 'View supplier payments and what is payable',
+		group: 'purchase'
+	},
+	{ name: 'purchase.payments.record', description: 'Pay a supplier', group: 'purchase' },
+	{ name: 'purchase.materials.read', description: 'View packing material', group: 'purchase' },
+	{
+		name: 'purchase.materials.manage',
+		description: 'Add packing material and adjust its stock',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.jobwork.read',
+		description: 'View job-work challans, balances and the ITC-04 export',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.jobwork.manage',
+		description: 'Send material to a job worker and receive it back',
+		group: 'purchase'
+	},
+
 	// --- Orders ---
 	{ name: 'orders.quotations.read', description: 'View quotations', group: 'orders' },
 	{

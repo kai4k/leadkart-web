@@ -10,6 +10,7 @@
 		DatePicker,
 		DateRangePicker,
 		FileDropZone,
+		LineItemsEditor,
 		NumberInput,
 		PasswordField,
 		RadioGroup,
@@ -19,7 +20,8 @@
 		TagInput,
 		TextareaField,
 		TextField,
-		type DateRange
+		type DateRange,
+		type LineColumn
 	} from '#lib/components/form/index.ts';
 	import * as Field from '#lib/components/ui/field/index.ts';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
@@ -42,6 +44,26 @@
 		{ value: 'meera', label: 'Meera Iyer', description: 'Team lead' },
 		{ value: 'old', label: 'Former member', disabled: true }
 	];
+
+	interface DemoLine extends Record<string, unknown> {
+		label: string;
+		qty: number;
+		rate: number;
+		batch: string;
+	}
+	const LINE_COLUMNS: LineColumn<DemoLine>[] = [
+		{ key: 'qty', label: 'Quantity', kind: 'integer', min: 1 },
+		{ key: 'rate', label: 'Rate per unit', kind: 'money' },
+		{ key: 'batch', label: 'Batch', kind: 'text', optional: true }
+	];
+	const demoLine = (): DemoLine[] => [
+		{ label: 'Paracetamol 500 mg', qty: 100, rate: 12.5, batch: 'PB-2271' }
+	];
+	let lineSets = $state<Record<State, DemoLine[]>>({
+		normal: demoLine(),
+		invalid: [],
+		disabled: demoLine()
+	});
 
 	let text = $state({ normal: 'Acme Pharma', invalid: 'Acme', disabled: 'Acme Pharma' });
 	let password = $state({ normal: 'correct-horse', invalid: 'short', disabled: 'correct-horse' });
@@ -283,6 +305,25 @@
 				error={err(s, 'Add at least two tags.')}
 				disabled={s === 'disabled'}
 				bind:value={tags[s]}
+			/>
+		{/each}
+	</div>
+
+	{@render row(
+		'LineItemsEditor',
+		'The lines of a document: a tray per line, the columns say which fields it has.'
+	)}
+	<div class="grid gap-6 md:grid-cols-3">
+		{#each states as s (s)}
+			<LineItemsEditor
+				bind:lines={lineSets[s]}
+				columns={LINE_COLUMNS}
+				label="Order lines ({s})"
+				title={(l) => l.label}
+				sub={(l) => `Batch ${l.batch}`}
+				removable={s !== 'disabled'}
+				error={err(s, 'Add at least one line.')}
+				testId="styleguide-lines-{s}"
 			/>
 		{/each}
 	</div>

@@ -102,8 +102,9 @@ describe('New', () => {
 	});
 
 	it('lists only the creates the viewer may use', async () => {
-		// an owner holds no platform authority, so "New role" (platform.roles.manage) is not offered
-		await render({ caps: OWNER });
+		// a company member holds no platform authority, so "New role" (platform.roles.manage) is not offered
+		// (an owner is offered "New purchase order": the one create a company role holds; apps.test covers it)
+		await render({ caps: SALES_EXECUTIVE });
 		expect(newButton()).toBeUndefined();
 		unmountAndReset();
 		await render({ caps: CAN_CREATE_ROLE, path: '/settings/roles' });
