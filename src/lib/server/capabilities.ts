@@ -8,6 +8,7 @@ import { error, isHttpError, isRedirect, type Cookies } from '@sveltejs/kit';
 import type { z } from 'zod';
 import { capabilitiesSchema } from '#lib/features/auth/schemas.ts';
 import { goFetch, readGoJson } from './go.ts';
+import { throwGoRateLimited } from './go-rate-limit.ts';
 import { upstreamStatus } from './proxy.ts';
 
 type Capabilities = z.output<typeof capabilitiesSchema>;
@@ -16,8 +17,9 @@ const UNREADABLE = 'The service answered in a way this app cannot read. Please t
 
 /**
  * Capabilities of the signed-in caller, or `null` when Go answered without
- * usable ones (401 after refresh, other 4xx, empty body). Throws 503 when Go answered 429 or 5xx (the session
- * is fine, Go is busy or faulty). Throws 502 when Go answered 2xx with a
+ * usable ones (401 after refresh, other 4xx, empty body). Throws 429 with Go's wait when Go answered 429 (its
+ * per-member rate limit, `throwGoRateLimited`) and 503 when it answered 5xx (the session is fine either way:
+ * Go is busy or faulty). Throws 502 when Go answered 2xx with a
  * body that does not match the contract (signing in again would not help), 504 when
  * Go is too slow and 503 when it is unreachable: the session is fine, so
  * callers must not bounce the user to /signin.
@@ -32,13 +34,14 @@ export async function loadCapabilities(cookies: Cookies): Promise<Capabilities |
 			requireAuth: false,
 			scoped: false
 		});
-		// 429 (Go's per-client rate limit) and 5xx say nothing about the session: "try again", never a sign-in bounce.
+		// 429 (Go's per-member rate limit) and 5xx say nothing about the session: "try again", never a sign-in bounce.
 		if (!resp.ok) {
 			// the body is never read: cancel it, or the connection is held until garbage collection.
 			// Nothing waits for it, and a cancel that fails must not change what Go said.
 			void resp.body?.cancel().catch(() => {});
-			if (resp.status === 429 || resp.status >= 500)
-				throw error(503, 'Service temporarily unavailable');
+			// a 429 is the app's own 429 with Go's wait: "Try again in N seconds", not "Error 503"
+			if (resp.status === 429) throwGoRateLimited(resp);
+			if (resp.status >= 500) throw error(503, 'Service temporarily unavailable');
 			return null;
 		}
 		body = await readGoJson<unknown>(resp);

@@ -2,10 +2,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { endSavedSession, keepLatestState } from '../../live/session.ts';
+import { endSavedSession, inOwnContext, keepLatestState } from '../../live/session.ts';
 
 /**
- * The live suite's Super Admin session. Go rotates the refresh token on every refresh and reads a second
+ * A live spec file's saved session. Go rotates the refresh token on every refresh and reads a second
  * presentation of an old one as reuse, which revokes the whole family. A spec file opens a new browser context for
  * every test, each from the saved state; so after a test the context's cookies (the rotated token) must be written
  * back, or the next context presents the old copy as soon as a run is longer than the 10-minute access token.
@@ -36,7 +36,7 @@ let dir = '';
 let state = '';
 beforeEach(() => {
 	dir = mkdtempSync(join(tmpdir(), 'live-session-'));
-	state = join(dir, 'superadmin-x.json');
+	state = join(dir, 'session-x.json');
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -87,6 +87,70 @@ describe('keepLatestState', () => {
 			expect(storageState).not.toHaveBeenCalled();
 		}
 	);
+});
+
+/** A browser whose contexts record what happened to them. */
+function fakeBrowser(connected = true) {
+	const log: string[] = [];
+	const context = {
+		storageState: vi.fn(() => Promise.resolve()),
+		close: vi.fn(() => {
+			log.push('close');
+			return Promise.resolve();
+		})
+	};
+	const newContext = vi.fn(() => Promise.resolve(context));
+	return { browser: { isConnected: () => connected, newContext }, context, newContext, log };
+}
+
+describe('inOwnContext: a hook that belongs to no test stays inside its own file', () => {
+	it('hands the cookies back and closes the context when the work succeeds', async () => {
+		const { browser, context } = fakeBrowser();
+		const result = await inOwnContext(browser, { storageState: state }, () => Promise.resolve(7));
+		expect(result).toBe(7);
+		expect(context.storageState).toHaveBeenCalledWith({ path: state });
+		expect(context.close).toHaveBeenCalledOnce();
+	});
+
+	it('closes the context and rethrows the work error when the work fails', async () => {
+		const { browser, context } = fakeBrowser();
+		await expect(
+			inOwnContext(browser, { storageState: state }, () => Promise.reject(new Error('boom')))
+		).rejects.toThrow('boom');
+		expect(context.close).toHaveBeenCalledOnce();
+	});
+
+	it('does not let a failed save or a failed close hide the work error', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+		const { browser, context } = fakeBrowser();
+		context.storageState.mockRejectedValue(
+			new Error('Target page, context or browser has been closed')
+		);
+		context.close.mockRejectedValue(new Error('already closed'));
+		await expect(
+			inOwnContext(browser, { storageState: state }, () =>
+				Promise.reject(new Error('the real failure'))
+			)
+		).rejects.toThrow('the real failure');
+		expect(warn).toHaveBeenCalledOnce();
+		warn.mockRestore();
+	});
+
+	it('opens nothing and says why when the browser is already gone', async () => {
+		const { browser, newContext } = fakeBrowser(false);
+		await expect(inOwnContext(browser, {}, () => Promise.resolve())).rejects.toThrow(
+			'the browser was closed before this hook ran'
+		);
+		expect(newContext).not.toHaveBeenCalled();
+	});
+
+	it('writes nothing for a context that does not start from a saved session', async () => {
+		const { browser, context } = fakeBrowser();
+		await inOwnContext(browser, { storageState: { cookies: [], origins: [] } }, () =>
+			Promise.resolve()
+		);
+		expect(context.storageState).not.toHaveBeenCalled();
+	});
 });
 
 describe('endSavedSession', () => {

@@ -18,7 +18,7 @@ dist
 
 # Test artefacts
 test-results
-# the live suite's saved sign-in (cookies of the bootstrap Super Admin)
+# the live suite's saved sign-ins (cookies of each spec file's own person, tests/live/people.ts)
 tests/live/.auth
 playwright-report
 playwright/.cache

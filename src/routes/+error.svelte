@@ -31,6 +31,7 @@
 	<RouteError
 		status={page.status}
 		message={page.error?.message}
+		retryAfterSeconds={page.error?.retryAfterSeconds}
 		homeHref={resolve('/')}
 		homeLabel={$_('errors.route.backToHome')}
 	/>

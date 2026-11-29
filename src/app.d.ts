@@ -7,7 +7,14 @@ import type { PaneState } from '#lib/hooks/use-pane-selection.svelte.ts';
 
 declare global {
 	namespace App {
-		// interface Error {}
+		interface Error {
+			message: string;
+			/**
+			 * A 429's wait, from Go's `Retry-After` (`#lib/server/go-rate-limit.ts`): the error page says
+			 * "Try again in N seconds". Absent on every other error, and on a 429 Go sent no usable wait for.
+			 */
+			retryAfterSeconds?: number;
+		}
 		interface Locals {
 			/** The decoded `lk_ui` cookie (presentation only), set by htmlShellHandle. */
 			preferences: Preferences;

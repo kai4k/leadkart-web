@@ -1,0 +1,107 @@
+/**
+ * Plain HTTP for the live suite's set-up and clean-up, kept apart from Playwright so a unit test drives it
+ * (tests/unit/live/api.test.ts): one call shape (`Api`), one retry rule (`answered`: a 429 is waited out for Go's
+ * `Retry-After`, a version conflict is re-read), and the client for Go's own API that the global setup and teardown
+ * use (`goApi`). The browser's twin, through the BFF as the signed-in page, is `liveApi` in helpers.ts.
+ */
+
+export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
+
+/** What one call answered. `retryAfterSeconds` is Go's `Retry-After`, when it sent one. */
+export interface ApiAnswer {
+	status: number;
+	retryAfterSeconds?: number;
+	body: unknown;
+}
+
+/** One call, by path (`/api/v1/...`): through the BFF as the page's person, or to Go with a token. */
+export type Api = (method: Method, path: string, body?: unknown) => Promise<ApiAnswer>;
+
+export interface RetryOptions {
+	/** Tries per call before giving up (a 429 or a version conflict uses one each). */
+	attempts?: number;
+	/** The wait between tries, injected so a unit test does not sleep. */
+	sleep?: (ms: number) => Promise<void>;
+}
+
+const MAX_WAIT_MS = 10_000;
+
+/** The options with their defaults: four tries, a real sleep. */
+export function retryOptions(options: RetryOptions = {}): Required<RetryOptions> {
+	return {
+		attempts: options.attempts ?? 4,
+		sleep: options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+	};
+}
+
+export const asRecord = (v: unknown): Record<string, unknown> =>
+	typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {};
+
+/**
+ * The call's 2xx answer. A 429 is waited out (Go's `Retry-After`, 1 s without one, never more than 10 s) and tried
+ * again; a 409 is tried again with the body `again` builds from it, when given. Anything else throws, naming the call
+ * and the status (never a body: it may hold a person's details).
+ */
+export async function answered(
+	api: Api,
+	method: Method,
+	path: string,
+	firstBody: unknown,
+	opts: Required<RetryOptions>,
+	again?: (answer: ApiAnswer) => unknown
+): Promise<ApiAnswer> {
+	let body = firstBody;
+	let last: ApiAnswer | undefined;
+	for (let i = 0; i < opts.attempts; i++) {
+		last = await api(method, path, body);
+		if (last.status >= 200 && last.status < 300) return last;
+		if (last.status === 429) {
+			await opts.sleep(Math.min((last.retryAfterSeconds ?? 1) * 1000, MAX_WAIT_MS));
+			continue;
+		}
+		if (last.status === 409 && again) {
+			body = again(last);
+			continue;
+		}
+		break;
+	}
+	const code = asRecord(last?.body).error;
+	throw new Error(
+		`${method} ${path} answered ${last?.status ?? 'nothing'}${typeof code === 'string' ? ` ${code}` : ''}`
+	);
+}
+
+/**
+ * Go's own API at `baseUrl` (LIVE_GO_API_URL), as the person whose access token is `token` (none: anonymous, the
+ * sign-in). JSON in and out; a 4xx or 5xx is an answer, not a throw.
+ */
+export function goApi(baseUrl: string, token?: string, send: typeof fetch = fetch): Api {
+	return async (method, path, body) => {
+		const response = await send(`${baseUrl}${path}`, {
+			method,
+			headers: {
+				accept: 'application/json',
+				...(body === undefined ? {} : { 'content-type': 'application/json' }),
+				...(token === undefined ? {} : { authorization: `Bearer ${token}` })
+			},
+			...(body === undefined ? {} : { body: JSON.stringify(body) }),
+			signal: AbortSignal.timeout(15_000)
+		});
+		const header = response.headers.get('retry-after');
+		const retryAfter = header === null ? Number.NaN : Number(header);
+		const text = await response.text();
+		return {
+			status: response.status,
+			...(Number.isFinite(retryAfter) ? { retryAfterSeconds: retryAfter } : {}),
+			body: text === '' ? null : parseJson(text)
+		};
+	};
+}
+
+function parseJson(text: string): unknown {
+	try {
+		return JSON.parse(text) as unknown;
+	} catch {
+		return null;
+	}
+}

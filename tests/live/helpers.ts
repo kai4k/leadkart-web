@@ -1,6 +1,7 @@
 /**
- * Shared by every live spec (tests/live): credentials, each file's sign-in, the per-run id, and the fixtures that
- * collect what the browser saw and keep the saved session current. See playwright.live.config.ts for how the suite runs.
+ * Shared by every live spec (tests/live): each file's sign-in as its own person (people.ts), the per-run id, and the
+ * fixtures that collect what the browser saw and keep the saved session current. See playwright.live.config.ts for how
+ * the suite runs.
  */
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -11,9 +12,10 @@ import {
 	type Page,
 	type Response
 } from '@playwright/test';
-import type { Api } from './restore.ts';
-import { keepLatestState } from './session.ts';
-import { superAdminState } from './state.ts';
+import type { Api } from './api.ts';
+import { fileCredentials } from './people.ts';
+import { inOwnContext, keepLatestState } from './session.ts';
+import { sessionState } from './state.ts';
 import {
 	classifyResponse,
 	cleanup,
@@ -23,16 +25,11 @@ import {
 	type Diagnostics
 } from './diagnostics.ts';
 
-/** Where the bootstrap Super Admin's cookies are kept, one file per spec file (gitignored). */
-export { superAdminState };
+/** Where each spec file's own person's cookies are kept, one file per spec file (gitignored). */
+export { sessionState };
 
-/** The bootstrap Super Admin. Never locked, deactivated or given another password by this suite. */
-export function liveCredentials(): { email: string; password: string } {
-	const email = process.env.LK_LIVE_EMAIL;
-	const password = process.env.LK_LIVE_PASSWORD;
-	if (!email || !password) throw new Error('LK_LIVE_EMAIL and LK_LIVE_PASSWORD must be set.');
-	return { email, password };
-}
+/** Who signs a spec file in: its own LeadKart staff person, or the Super Admin (people.ts `FILE_PERSON`). */
+export { fileCredentials };
 
 export { cleanup, liveEmail, liveName, runId } from './diagnostics.ts';
 
@@ -47,6 +44,8 @@ export const LIVE_USER_PASSWORD = 'Live!Suite-2026-Pw-9x';
 /** The password those users choose when the app makes them change the initial one. */
 export const LIVE_USER_CHOSEN_PASSWORD = 'Live!Suite-2026-New-7q';
 
+const SIGN_IN_WAIT_MS = 20_000;
+
 /** Sign in through the real form. Resolves when the browser has left /signin. */
 export async function signIn(page: Page, email: string, password: string): Promise<void> {
 	await page.goto('/signin');
@@ -54,7 +53,9 @@ export async function signIn(page: Page, email: string, password: string): Promi
 	await page.getByRole('textbox', { name: /email/i }).fill(email);
 	await page.getByRole('textbox', { name: /password/i }).fill(password);
 	await page.getByRole('button', { name: /sign in/i }).click();
-	await page.waitForURL((url) => !url.pathname.startsWith('/signin'));
+	// Bounded on purpose: a sign-in Go refuses (rate limit, lock) never leaves /signin, and a wait with no bound of
+	// its own runs into the hook's or test's timeout, which closes the worker's browser under every later file.
+	await page.waitForURL((url) => !url.pathname.startsWith('/signin'), { timeout: SIGN_IN_WAIT_MS });
 }
 
 /**
@@ -75,8 +76,8 @@ export function expectClean(d: Diagnostics, opts: { allow4xx?: readonly Allowed4
  * Hand a context's cookies back to the saved session it started from (a refresh rotated the token: the next context
  * of the file must not present the old one). Best effort: a failure is reported and never fails the test.
  */
-export const keepSession = (context: BrowserContext, state: unknown): Promise<void> =>
-	cleanup('the saved Super Admin session (the next context may start from an old token)', () =>
+const keepSession = (context: BrowserContext, state: unknown): Promise<void> =>
+	cleanup("the spec file's saved session (the next context may start from an old token)", () =>
 		keepLatestState(context, state)
 	);
 
@@ -113,35 +114,37 @@ export const test = base.extend<{ diag: Diagnostics; savedSession: void }>({
 });
 
 /**
- * The Super Admin signs in ONCE at the start of this spec file, through the real form, and the cookies are saved for
- * the file's own contexts (`superAdminState`). Files share nothing: a refresh rotates the refresh token, and a second
+ * The spec file's own person (people.ts) signs in ONCE at the start of the file, through the real form, and the
+ * cookies are saved for the file's own contexts (`sessionState`). Each file is its own person, so each has its own
+ * allowance under Go's per-member rate limit. Files share nothing: a refresh rotates the refresh token, and a second
  * context holding an older copy would be read as reuse, which revokes the whole family. Global teardown signs the last
  * saved session out. Call it before the file's own `beforeAll`, which may already need the session.
  */
-export function superAdminSessionFor(specFile: string): void {
-	const state = superAdminState(specFile);
+export function ownSessionFor(specFile: string): void {
+	const state = sessionState(specFile);
 	test.beforeAll(async ({ browser }, testInfo) => {
-		const context = await browser.newContext({
-			baseURL: testInfo.project.use.baseURL,
-			// the file's `test.use({ storageState })` names the file this very hook creates: start empty, not from it
-			storageState: { cookies: [], origins: [] },
-			extraHTTPHeaders: ownClient()
-		});
-		try {
-			const { email, password } = liveCredentials();
-			await signIn(await context.newPage(), email, password);
-			mkdirSync(dirname(state), { recursive: true });
-			await context.storageState({ path: state });
-		} finally {
-			await context.close();
-		}
+		await inOwnContext(
+			browser,
+			{
+				baseURL: testInfo.project.use.baseURL,
+				// the file's `test.use({ storageState })` names the file this very hook creates: start empty, not from it
+				storageState: { cookies: [], origins: [] },
+				extraHTTPHeaders: ownClient()
+			},
+			async (context) => {
+				const { email, password } = fileCredentials(specFile);
+				await signIn(await context.newPage(), email, password);
+				mkdirSync(dirname(state), { recursive: true });
+				await context.storageState({ path: state });
+			}
+		);
 	});
 }
 
-/** A spec file whose tests all start signed in as the Super Admin: its own sign-in, and its tests start from it. */
-export function signedInAsSuperAdmin(specFile: string): void {
-	superAdminSessionFor(specFile);
-	test.use({ storageState: superAdminState(specFile) });
+/** A spec file whose tests all start signed in as its own person: its own sign-in, and its tests start from it. */
+export function signedInAsOwnPerson(specFile: string): void {
+	ownSessionFor(specFile);
+	test.use({ storageState: sessionState(specFile) });
 }
 
 export { expect };

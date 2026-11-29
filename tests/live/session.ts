@@ -2,8 +2,9 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { revokeSession, type SavedCookies } from './revoke.ts';
 
 /**
- * The Super Admin's saved session, kept apart from Playwright so a unit test can read it. A spec file signs in once at
- * its start (`helpers.ts`), and every test of the file opens a context of its own from that file. Go rotates the
+ * A spec file's saved session (its own person's, people.ts), kept apart from Playwright so a unit test can read it. A
+ * spec file signs in once at its start (`helpers.ts`), and every test of the file opens a context of its own from that
+ * file. Go rotates the
  * refresh token on a refresh and reads a second presentation of the old one as reuse, which revokes the whole
  * family; so what a context ends up with is written back, and the next context starts from the newest token.
  */
@@ -19,6 +20,42 @@ export interface SavableContext {
  */
 export async function keepLatestState(context: SavableContext, state: unknown): Promise<void> {
 	if (typeof state === 'string') await context.storageState({ path: state });
+}
+
+/** The part of Playwright's `Browser` that `inOwnContext` uses. */
+export interface ContextHost<C extends SavableContext> {
+	isConnected(): boolean;
+	newContext(options: Record<string, unknown>): Promise<C>;
+}
+
+/**
+ * Run `fn` in a context of its own (a `beforeAll` / `afterAll` that belongs to no single test). The context is always
+ * closed, and a failed close never hides what `fn` threw. When `state` is a saved session its newest cookies go back
+ * to the file first. A browser that is already gone (a timeout in an earlier hook closes it; playwright.live.config.ts
+ * says why the trace has no screencast, which crashed it) fails with
+ * one clear line instead of Playwright's "Target page, context or browser has been closed" from `newContext`.
+ */
+export async function inOwnContext<C extends SavableContext & { close(): Promise<void> }, R>(
+	browser: ContextHost<C>,
+	options: Record<string, unknown> & { storageState?: unknown },
+	fn: (context: C) => Promise<R>
+): Promise<R> {
+	if (!browser.isConnected())
+		throw new Error(
+			'the browser was closed before this hook ran (an earlier step timed out, or the browser crashed)'
+		);
+	const context = await browser.newContext(options);
+	try {
+		return await fn(context);
+	} finally {
+		try {
+			await keepLatestState(context, options.storageState);
+		} catch (err) {
+			const why = err instanceof Error ? err.message.split('\n')[0] : String(err);
+			console.warn(`live cleanup: the saved session was not kept current (${why})`);
+		}
+		await context.close().catch(() => undefined);
+	}
 }
 
 /**

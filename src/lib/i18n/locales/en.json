@@ -414,6 +414,7 @@
 			"forbidden": "You do not have access to this page.",
 			"generic": "Something went wrong while loading this page.",
 			"rateLimited": "Too many requests. Wait a few seconds, then reload this page.",
+			"rateLimitedWait": "Too many requests. Try again in {seconds, plural, one {# second} other {# seconds}}.",
 			"rateLimitedStatus": "Slow down",
 			"signIn": "Sign in again",
 			"title": {

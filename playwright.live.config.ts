@@ -15,6 +15,12 @@ import { defineConfig, devices } from '@playwright/test';
  *
  * The database is shared and real: one worker, and every record the suite creates is named
  * `live-<yyyymmddHHMMss>-<what>` and is only ever deactivated, never deleted.
+ *
+ * Each spec file signs in as its own person (tests/live/people.ts): global setup signs the Super Admin in at Go and
+ * enrols one LeadKart staff member per spec file for the run (`live-<run>-staff-<file>@leadkart.local`, a random
+ * password held in the environment only), each holding one least-privilege platform role (`live-staff-<profile>`, kept
+ * across runs: a held role is never deactivated). Global teardown deactivates them; the next run's setup deactivates
+ * any an earlier run left active.
  */
 // No check of LK_LIVE_* here: this file is imported by tools that only list or type-check the suite (knip,
 // `playwright test --list`). `global-setup.ts` reads the credentials and fails fast, with the message, before any test.
@@ -35,10 +41,23 @@ export default defineConfig({
 	outputDir: 'test-results/live',
 	use: {
 		baseURL: BASE_URL,
-		trace: 'retain-on-failure',
+		// Every wait ends well inside a test's 60 s. With no bound of its own a wait (a click, a URL change) runs into
+		// the test or hook timeout, and Playwright answers that by closing the worker's browser: the failure then
+		// spreads to every file after it ("browser.newContext: Target page, context or browser has been closed").
+		actionTimeout: 15_000,
+		navigationTimeout: 30_000,
+		// No screencast in the trace: the screencast was the strongest trigger of the browser crash described at
+		// `projects` below. It stays off beside full Chromium as a second guard; the DOM snapshots of every step and the
+		// failure screenshot stay.
+		trace: { mode: 'retain-on-failure', screenshots: false, snapshots: true },
 		screenshot: 'only-on-failure'
 	},
-	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+	// Full Chromium in its new headless mode, not chrome-headless-shell (Playwright's default headless Chromium). The
+	// shell crashed on Windows (exit 0xC0000005) closing a hook's context and opening the next, with or without the
+	// trace's screencast, and the next file then died in `browser.newContext`. Measured on the live hook pattern
+	// against the built app and mock Go: shell 2 of 28 runs crashed (4 of 7 with the screencast), full Chromium 0 of 56
+	// (28 of them with the screencast). `npx playwright install chromium` installs both.
+	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium' } }],
 	webServer: {
 		command: 'node build/index.js',
 		port: PORT,
