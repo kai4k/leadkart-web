@@ -96,12 +96,7 @@ test.describe('the inbox', () => {
 					source_entity_id: LEAD_ID
 				}),
 				notice(2, { category: 'order_confirmed', title: 'Order confirmed', created_at: ago(0.01) }),
-				notice(3, {
-					category: 'stock_expiring',
-					title: 'Expiry alert: PCM-500',
-					state: 'read',
-					created_at: ago(24)
-				})
+				notice(3, { category: 'stock_expiring', state: 'read', created_at: ago(24) })
 			])
 		]);
 		await bell(page).click();

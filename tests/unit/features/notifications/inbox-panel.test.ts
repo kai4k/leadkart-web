@@ -2,7 +2,7 @@
  * The inbox body: a heading per business day, unread rows said in words, every row a link or a button, and every
  * action handed to the host.
  */
-import { flushSync, mount, tick, unmount } from 'svelte';
+import { flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // the link goes where the notice's record is: `resolve` fills the route as Kit does
@@ -51,7 +51,7 @@ const sampleGroups = () =>
 		NOW
 	);
 
-function render(props: Partial<Parameters<typeof mount<typeof InboxPanel>>[1]['props']> = {}) {
+function render(props: Partial<ComponentProps<typeof InboxPanel>> = {}) {
 	const handlers = {
 		onOpen: vi.fn(),
 		onDismiss: vi.fn(),
