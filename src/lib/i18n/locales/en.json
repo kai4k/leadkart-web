@@ -404,7 +404,8 @@
 			"account": "Account",
 			"scope": "Tenant context",
 			"roleNew": "New role",
-			"quotations": "Quotations"
+			"quotations": "Quotations",
+			"reportsTargets": "Targets"
 		}
 	},
 	"errors": {
@@ -796,6 +797,24 @@
 			"title": "Team performance",
 			"meta": "{month}, sold so far (before tax)",
 			"empty": "No one has sold anything this month."
+		},
+		"salesTarget": {
+			"title": "Sales against target",
+			"meta": "{month}, day {day} of {days}",
+			"sold": "sold so far (before tax)",
+			"goal": "Goal {goal}",
+			"toGo": "{amount} to go",
+			"noGoal": "No targets set. Set them under Reports.",
+			"pace": "{trend, select, ahead {{amount} ahead of last month at this day} behind {{amount} behind last month at this day} other {Level with last month at this day}}",
+			"empty": "Nothing sold yet this month."
+		},
+		"target": {
+			"title": "My target",
+			"meta": "{month}",
+			"sold": "sold so far (before tax)",
+			"toGo": "{amount} to go, {days, plural, one {# day} other {# days}} left, about {perDay} a day",
+			"done": "Target reached",
+			"empty": "No target set."
 		},
 		"packing": {
 			"title": "Packing progress",

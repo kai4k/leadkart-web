@@ -20,7 +20,7 @@ import { listRemindersResponseSchema } from '#lib/features/leads/schemas.ts';
 const capOf = (kind: keyof typeof GO_TODAY_ROWS, key: string, cap = 0) =>
 	key === 'today' ? GO_TODAY_ROWS[kind] : cap;
 
-const ABSENT_BY_GO = ['sales_target', 'target', 'route', 'cheques_to_deposit', 'leads_nearby'];
+const ABSENT_BY_GO = ['route', 'cheques_to_deposit', 'leads_nearby'];
 
 describe.each(['owner', 'office', 'rep', 'accounts'] as const)('the %s Home fixture', (kind) => {
 	it('parses with the generated Go contract', () => {

@@ -66,6 +66,7 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	quotations: FileText,
 	inventory: Boxes,
 	dispatch: Truck,
+	reportsTargets: TrendingUp,
 	permissionRequests: Inbox,
 	account: ShieldCheck
 };

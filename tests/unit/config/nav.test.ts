@@ -40,6 +40,7 @@ const OWN_ALL_TENANT_PAGES = [
 	'/leads',
 	'/orders',
 	'/inventory',
+	'/reports/targets',
 	'/dispatch',
 	'/permission-requests',
 	'/settings/account'
@@ -61,6 +62,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/settings/roles',
 				'/leads',
 				'/orders',
+				'/reports/targets',
 				'/permission-requests',
 				'/settings/account'
 			],
@@ -76,6 +78,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/leads',
 				'/orders',
 				'/inventory',
+				'/reports/targets',
 				'/permission-requests',
 				'/settings/account'
 			],
@@ -91,6 +94,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/settings/roles',
 				'/leads',
 				'/orders',
+				'/reports/targets',
 				'/permission-requests',
 				'/settings/account'
 			],
@@ -100,7 +104,14 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			// Go's Sales Executive holds no inventory permission (the Sales Manager reads inventory).
 			'sales executive',
 			SALES_EXECUTIVE,
-			['/home', '/leads', '/orders', '/permission-requests', '/settings/account'],
+			[
+				'/home',
+				'/leads',
+				'/orders',
+				'/reports/targets',
+				'/permission-requests',
+				'/settings/account'
+			],
 			null
 		],
 		[
@@ -138,6 +149,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/leads',
 				'/orders',
 				'/inventory',
+				'/reports/targets',
 				'/dispatch',
 				'/permission-requests',
 				'/settings/account'

@@ -217,6 +217,15 @@ export const NAV_ROUTES = {
 		context: 'both',
 		access: anyOf(P.inventoryCatalogRead, P.inventoryCatalogManage)
 	},
+	// Reports. Go: GET /sales-targets needs orders.orders.read; its orders scope (own / team / all) decides which
+	// members the board lists, so a rep sees their own target and a manager their team's.
+	reportsTargets: {
+		href: '/reports/targets',
+		label: 'Targets',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.ordersOrdersRead)
+	},
 	// Go: GET /dispatch/consignment-notes/{id} needs dispatch.consignment_notes.read|manage; the orders scope
 	// (read_team / read_all) narrows WHICH notes (ADR 0076 N-9). Dispatch and accounts roles hold read_all.
 	// Own company only: an operator inside a company has Home, Leads, Orders, Stock and Companies (spec 6.5).
@@ -382,6 +391,13 @@ export const APPS: readonly App[] = [
 	},
 	{ key: 'stock', label: 'Stock', context: 'both', routes: ['inventory'], phonePriority: 60 },
 	{ key: 'dispatch', label: 'Dispatch', context: 'own', routes: ['dispatch'], phonePriority: 55 },
+	{
+		key: 'reports',
+		label: 'Reports',
+		context: 'own',
+		routes: ['reportsTargets'],
+		phonePriority: 45
+	},
 	{
 		key: 'team',
 		label: 'Team',

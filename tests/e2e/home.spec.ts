@@ -44,7 +44,7 @@ test.describe('Home per role', () => {
 				'approvals',
 				'payments_age',
 				'orders_month',
-				'recent_activity',
+				'sales_target',
 				'top_products',
 				'team_performance'
 			]);
@@ -106,7 +106,7 @@ test.describe('Home per role', () => {
 		await home(page, REP);
 		await expect
 			.poll(() => cards(page))
-			.toEqual(['next_visit', 'my_reminders', 'follow_ups', 'my_orders']);
+			.toEqual(['next_visit', 'my_reminders', 'follow_ups', 'target', 'my_orders']);
 		await expect(page.locator('[data-widget="my_reminders"]')).toContainText(
 			'Callback · Confirm the Azee 250 order'
 		);

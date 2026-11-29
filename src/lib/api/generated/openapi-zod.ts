@@ -34,6 +34,7 @@ export const ErrorResponse = z
 		attempts_left: z.number().int().gte(0).optional(),
 		reason: z.string().optional(),
 		current_version: z.number().int().optional(),
+		membership_id: z.string().uuid().optional(),
 		errors: z.record(z.string(), z.array(z.string())).optional()
 	})
 	.passthrough();
@@ -280,6 +281,8 @@ export const UserDto = z
 		left_at: z.string().datetime({ offset: true }).optional(),
 		reports_to: z.string().uuid().optional(),
 		role_ids: z.array(z.string().uuid()),
+		tenant_display_name: z.string().optional(),
+		tenant_slug: z.string().optional(),
 		permission_overrides: UserPermissionOverridesDto.optional(),
 		overrides_version: z.string().optional()
 	})
@@ -463,6 +466,7 @@ export const PlatformAccessDto = z
 		operator_person_id: z.string().uuid(),
 		operator_name: z.string().optional(),
 		tenant_id: z.string().uuid(),
+		tenant_display_name: z.string().optional(),
 		method: z.string(),
 		route: z.string(),
 		path_ids: z.record(z.string(), z.string()).optional(),
@@ -1535,11 +1539,31 @@ export const HomeSummary = z
 									.object({
 										person_id: z.string().uuid(),
 										name: z.string(),
-										sold_paise: z.number().int()
+										sold_paise: z.number().int(),
+										target_paise: z.number().int().optional()
 									})
 									.passthrough()
 							)
 							.max(5)
+					})
+					.passthrough(),
+				sales_target: z
+					.object({
+						period: z.string(),
+						day: z.number().int(),
+						days: z.number().int(),
+						sold_paise: z.number().int(),
+						goal_paise: z.number().int().optional(),
+						previous_pace_paise: z.number().int(),
+						series: z.array(z.number().int())
+					})
+					.passthrough(),
+				target: z
+					.object({
+						period: z.string(),
+						sold_paise: z.number().int(),
+						target_paise: z.number().int(),
+						days_left: z.number().int()
 					})
 					.passthrough(),
 				recent_activity: z
@@ -1773,6 +1797,71 @@ export const MintCreditNoteRequest = z
 export const MintCreditNoteResponse = z
 	.object({ credit_note_id: z.string().uuid(), number_display: z.string() })
 	.passthrough();
+export const SalesTargetProduct = z
+	.object({
+		product_id: z.string().uuid(),
+		name: z.string().optional(),
+		target_qty: z.number().int(),
+		sold_qty: z.number().int()
+	})
+	.passthrough();
+export const SalesTargetNode = z
+	.object({
+		membership_id: z.string().uuid(),
+		person_id: z.string().uuid(),
+		name: z.string(),
+		active: z.boolean(),
+		reports_to: z.string().uuid().optional(),
+		depth: z.number().int(),
+		target_paise: z.union([z.number(), z.null()]),
+		achieved_paise: z.number().int(),
+		team_target_paise: z.union([z.number(), z.null()]),
+		team_achieved_paise: z.number().int(),
+		version: z.number().int(),
+		products: z.array(SalesTargetProduct)
+	})
+	.passthrough();
+export const SalesTargetsResponse = z
+	.object({
+		basis: z.enum(['billed', 'booked']),
+		from: z.string(),
+		to: z.string(),
+		as_of: z.string().datetime({ offset: true }),
+		nodes: z.array(SalesTargetNode)
+	})
+	.passthrough();
+export const SetSalesTargetLine = z
+	.object({ product_id: z.string().uuid(), quantity: z.number().int().gte(1) })
+	.passthrough();
+export const SetSalesTargetPlan = z
+	.object({
+		membership_id: z.string().uuid(),
+		value_paise: z.union([z.number(), z.null()]).optional(),
+		lines: z.array(SetSalesTargetLine).max(200).optional(),
+		expected_version: z.number().int().gte(0)
+	})
+	.passthrough();
+export const SetSalesTargetsRequest = z
+	.object({ reason: z.string().max(500).optional(), plans: z.array(SetSalesTargetPlan).max(500) })
+	.passthrough();
+export const SalesTargetVersion = z
+	.object({
+		version: z.number().int(),
+		value_paise: z.union([z.number(), z.null()]),
+		products: z.array(SalesTargetProduct),
+		changed_by: z.string().uuid().optional(),
+		changed_by_name: z.string().optional(),
+		reason: z.string().optional(),
+		changed_at: z.string().datetime({ offset: true })
+	})
+	.passthrough();
+export const SalesTargetHistoryResponse = z
+	.object({
+		membership_id: z.string().uuid(),
+		period: z.string(),
+		versions: z.array(SalesTargetVersion)
+	})
+	.passthrough();
 export const LoseLeadRequest = z.object({ reason: z.string() }).passthrough();
 export const CreateReminderRequest = z
 	.object({
@@ -1900,7 +1989,8 @@ export const CompanyCommercePolicy = z
 				mode: z.enum(['off', 'optional', 'required']),
 				classes: z.array(CompanyScheduleClassDto).max(30)
 			})
-			.passthrough()
+			.passthrough(),
+		targets: z.object({ basis: z.enum(['billed', 'booked']) }).passthrough()
 	})
 	.passthrough();
 export const CompanySettingOption = z
@@ -2178,6 +2268,14 @@ export const schemas = {
 	ListCreditNotesResponse,
 	MintCreditNoteRequest,
 	MintCreditNoteResponse,
+	SalesTargetProduct,
+	SalesTargetNode,
+	SalesTargetsResponse,
+	SetSalesTargetLine,
+	SetSalesTargetPlan,
+	SetSalesTargetsRequest,
+	SalesTargetVersion,
+	SalesTargetHistoryResponse,
 	LoseLeadRequest,
 	CreateReminderRequest,
 	CreateReminderResponse,
@@ -6373,9 +6471,9 @@ company&#x27;s own offset (its commerce policy&#x27;s business-day offset). Widg
 each in its own short tenant transaction: they can differ by the milliseconds the request took.
 
 Every widget is described under &#x60;HomeSummary.widgets&#x60;. NOT answered (and never sent as &#x60;null&#x60;):
-&#x60;sales_target&#x60; and &#x60;target&#x60; (Go stores no sales goals), &#x60;route&#x60; (no geo data), &#x60;cheques_to_deposit&#x60;
-(no deposit state), the &#x60;discount_override&#x60; and &#x60;write_off&#x60; kinds of &#x60;approvals&#x60;, and
-&#x60;team_performance.target_paise&#x60;. &quot;Overdue&quot; means past the company&#x27;s default credit terms
+&#x60;route&#x60; (no geo data), &#x60;cheques_to_deposit&#x60; (no deposit state) and the &#x60;discount_override&#x60;
+and &#x60;write_off&#x60; kinds of &#x60;approvals&#x60;. &#x60;sales_target&#x60;, &#x60;target&#x60; and &#x60;team_performance.target_paise&#x60;
+come from the sales targets (&#x60;/sales-targets&#x60;) and are absent while none is set. &quot;Overdue&quot; means past the company&#x27;s default credit terms
 (&#x60;credit.default_terms_days&#x60;): invoices carry no due date of their own. Money owed is read from
 a projection kept in the transaction of every invoice, payment and credit note, never a scan
 of the invoices.
@@ -12441,6 +12539,273 @@ per client AND email under that per-client ceiling (see those operations).
 change-password is limited per PERSON (5 per minute, burst 5, whichever address the
 requests come from).
 `,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/sales-targets',
+		alias: 'getApiv1salesTargets',
+		description: `The caller&#x27;s scope as a tree of members, the caller&#x27;s own tree first, then by name: each
+member&#x27;s own target over the range, what they achieved, and the roll-up of their subtree
+(&#x60;team_target_paise&#x60;, &#x60;team_achieved_paise&#x60;, computed by Go from today&#x27;s reporting tree). The
+scope is the caller&#x27;s orders scope (ADR 0075/0076): &#x60;orders.orders.read_all&#x60; (the Owner and
+Admin tier) is every member, &#x60;read_team&#x60; is the caller and everyone under them, otherwise
+only the caller. &#x60;member&#x3D;me&#x60; narrows it to the caller alone. A leaver stays while they have a
+target or sales in the range, so a manager&#x27;s roll-up still adds up.
+
+&#x60;achieved_paise&#x60; is what the member sold, credited to the order&#x27;s seller (the customer lead&#x27;s
+assignee when the order was created, stored on the order), measured on the company setting
+&#x60;targets.basis&#x60;: &#x60;billed&#x60; (the default) is the invoices issued in the range less credit
+notes, before tax; &#x60;booked&#x60; is the non-cancelled orders placed. A target is a month; a
+range sums its months (&#x60;from&#x60; and &#x60;to&#x60; are inclusive, at most twelve months). &#x60;version&#x60; is
+the plan&#x27;s version when the range is one month (the &#x60;expected_version&#x60; of the next save),
+0 otherwise or when the member has no plan. &#x60;products&#x60; are the member&#x27;s product lines
+(boxes) with the boxes sold.
+
+Gate &#x60;orders.orders.read&#x60;. 400 &#x60;invalid_period&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'from',
+				type: 'Query',
+				schema: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+			},
+			{
+				name: 'to',
+				type: 'Query',
+				schema: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+			},
+			{
+				name: 'member',
+				type: 'Query',
+				schema: z.literal('me').optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: SalesTargetsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/sales-targets/:membershipId/:periodId/history',
+		alias: 'getApiv1salesTargetsMembershipIdPeriodIdhistory',
+		description: `Every version of the plan, newest first (at most 200): value, product lines, who changed it,
+why and when (&#x60;changed_by&#x60; is absent when platform staff made the change). The member must
+be inside the caller&#x27;s orders scope, else 404 &#x60;target_not_found&#x60; (as a member with no plan).
+Gate &#x60;orders.orders.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'membershipId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'periodId',
+				type: 'Path',
+				schema: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: SalesTargetHistoryResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'put',
+		path: '/api/v1/sales-targets/:periodId',
+		alias: 'putApiv1salesTargetsPeriodId',
+		description: `Sets the plans of up to 500 members for one month in one transaction: each plan is a money
+value (&#x60;value_paise&#x60;, null clears it, the plan is never deleted) and optionally product lines
+(boxes; omitted keeps the stored lines, given replaces them). A plan identical to the stored
+one changes nothing and keeps its version. &#x60;expected_version&#x60; is the plan&#x27;s version when the
+caller read it (0 for a member with none).
+
+Who: &#x60;orders.targets.manage&#x60; (Team Lead, Sales Manager, Senior Manager) sets the members
+strictly inside their team scope, never themselves; the Owner and Admin tier set anyone.
+A past month is locked (&#x60;period_locked&#x60;) unless the caller is Owner or Admin, who then
+need a &#x60;reason&#x60;. An inactive member keeps their plan but gets no new one
+(&#x60;member_not_eligible&#x60;).
+
+Answers &#x60;200&#x60; with the board of that month exactly as &#x60;GET /sales-targets?from&#x3D;&amp;to&#x3D;&#x60; returns
+it to this caller (ADR 0074), or &#x60;204&#x60; when the caller may write but not read it.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: SetSalesTargetsRequest
+			},
+			{
+				name: 'periodId',
+				type: 'Path',
+				schema: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: SalesTargetsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_period&#x60;, &#x60;invalid_membership_id&#x60;, &#x60;invalid_body&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;self_modification_forbidden&#x60; — a plan for the caller&#x27;s own membership; or the tenant scope is read-only`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;target_version_conflict&#x60; — a plan changed since it was read; the body names the &#x60;membership_id&#x60; and its &#x60;current_version&#x60;; nothing is written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;member_not_eligible&#x60; (the body names the &#x60;membership_id&#x60;: outside the caller&#x27;s team, not in the company, or inactive with no plan), &#x60;period_locked&#x60;, &#x60;reason_required&#x60;, &#x60;product_inactive&#x60;, &#x60;too_many_plans&#x60;, &#x60;invalid_target_plan&#x60; (negative value, a line with no positive quantity, a product twice, more than 200 lines)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
 				schema: ErrorResponse
 			}
 		]

@@ -69,7 +69,7 @@ describe('visibleBoard', () => {
 			'approvals',
 			'payments_age',
 			'orders_month',
-			'recent_activity',
+			'sales_target',
 			'top_products',
 			'team_performance'
 		]);
@@ -87,7 +87,7 @@ describe('visibleBoard', () => {
 		expect(board.world).toBeUndefined();
 		expect(board.lanes.map((lane) => lane.map((s) => s.key))).toEqual([
 			['today', 'approvals'],
-			['payments_age', 'orders_month', 'recent_activity'],
+			['payments_age', 'orders_month', 'sales_target'],
 			['top_products'],
 			['team_performance']
 		]);
@@ -100,6 +100,7 @@ describe('visibleBoard', () => {
 			'today',
 			'payments_age',
 			'approvals',
+			'sales_target',
 			'top_products',
 			'team_performance',
 			'orders_month',
@@ -122,6 +123,7 @@ describe('visibleBoard', () => {
 			'next_visit',
 			'my_reminders',
 			'follow_ups',
+			'target',
 			'my_orders'
 		]);
 		expect(keysOf('accounts', homeSummary('accounts').widgets)).toEqual([

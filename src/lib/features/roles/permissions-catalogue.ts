@@ -243,6 +243,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{ name: 'orders.payments.read', description: 'View payments', group: 'orders' },
 	{ name: 'orders.payments.record', description: 'Record a payment receipt', group: 'orders' },
 	{ name: 'orders.invoices.read', description: 'View invoices and credit notes', group: 'orders' },
+	{
+		name: 'orders.targets.manage',
+		description: 'Set the monthly sales targets of the members in your team',
+		group: 'orders'
+	},
 
 	// --- Company settings (ADR 0070: the company commerce policy) ---
 	{

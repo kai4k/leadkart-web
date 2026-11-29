@@ -195,6 +195,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/permission-requests',
 				'/permission-requests/[box=requestbox]/[[id=uuid]]',
 				'/permission-requests/[id=uuid]',
+				'/reports/targets',
+				'/reports/targets/[view=targetview]',
 				...ACCOUNT
 			].sort()
 		);
@@ -212,6 +214,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/permission-requests',
 				'/permission-requests/[box=requestbox]/[[id=uuid]]',
 				'/permission-requests/[id=uuid]',
+				'/reports/targets',
+				'/reports/targets/[view=targetview]',
 				'/settings/roles/[[id=uuid]]',
 				'/settings/tenant',
 				'/settings/tenant/activity',

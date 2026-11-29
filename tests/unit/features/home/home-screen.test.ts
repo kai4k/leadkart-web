@@ -128,7 +128,7 @@ describe('Home for the owner', () => {
 			'approvals',
 			'payments_age',
 			'orders_month',
-			'recent_activity',
+			'sales_target',
 			'top_products',
 			'team_performance'
 		]);
@@ -138,7 +138,7 @@ describe('Home for the owner', () => {
 		await render(OWNER, homeSummary('owner'));
 		const titles = [...target.querySelectorAll('[data-widget] h2')].map((h) => h.textContent);
 		expect(titles).toContain('Campus');
-		expect(titles).not.toContain('Sales against target');
+		expect(titles).toContain('Sales against target');
 		expect(target.querySelectorAll('.pin')).toHaveLength(6);
 		expect(target.querySelector('svg[role="img"]')).not.toBeNull();
 	});
@@ -186,7 +186,7 @@ describe('Home for the owner', () => {
 			);
 		expect(lane('world')).toEqual(['campus']);
 		expect(lane('0')).toEqual(['today', 'approvals']);
-		expect(lane('1')).toEqual(['payments_age', 'orders_month', 'recent_activity']);
+		expect(lane('1')).toEqual(['payments_age', 'orders_month', 'sales_target']);
 		expect(lane('2')).toEqual(['top_products']);
 		expect(lane('3')).toEqual(['team_performance']);
 		const first = [...target.querySelectorAll('[data-first-screen]')].map((e) =>
@@ -233,12 +233,12 @@ describe('Home for the owner', () => {
 });
 
 describe('Home for the other roles', () => {
-	it('gives a sales executive the next visit, follow-ups, reminders and orders, and no route or target', async () => {
+	it('gives a sales executive the next visit, follow-ups, reminders, their target and orders, and no route', async () => {
 		await render(SALES_EXECUTIVE, homeSummary('rep'));
 		expect(state.kinds).toContain('rep');
-		expect(cards()).toEqual(['next_visit', 'my_reminders', 'follow_ups', 'my_orders']);
+		expect(cards()).toEqual(['next_visit', 'my_reminders', 'follow_ups', 'target', 'my_orders']);
 		expect(target.querySelector('[data-widget="route"]')).toBeNull();
-		expect(target.querySelector('[data-widget="target"]')).toBeNull();
+		expect(target.querySelector('[data-widget="target"] h2')?.textContent).toBe('My target');
 		// no world card behind it, so no World / Widgets switch that changes nothing
 		expect(target.querySelector('[data-testid="home-view"]')).toBeNull();
 	});
@@ -264,7 +264,7 @@ describe('Home for the other roles', () => {
 
 	it('draws no card Go left out, and never a locked placeholder', async () => {
 		await render(SALES_EXECUTIVE, homeSummary('rep', ['my_orders']));
-		expect(cards()).toEqual(['next_visit', 'my_reminders', 'follow_ups']);
+		expect(cards()).toEqual(['next_visit', 'my_reminders', 'follow_ups', 'target']);
 		expect(text()).not.toMatch(/locked|upgrade|no access/i);
 	});
 

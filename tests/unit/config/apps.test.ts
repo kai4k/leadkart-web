@@ -42,6 +42,7 @@ describe('visibleApps', () => {
 			'orders',
 			'stock',
 			'dispatch',
+			'reports',
 			'team',
 			'settings'
 		]);
@@ -51,13 +52,14 @@ describe('visibleApps', () => {
 			'orders',
 			'stock',
 			'dispatch',
+			'reports',
 			'team',
 			'settings'
 		]);
 	});
 
 	it('a sales executive sees Home, Leads, Orders, Settings (no stock, no team)', () => {
-		expect(keys(SALES_EXECUTIVE)).toEqual(['home', 'leads', 'orders', 'settings']);
+		expect(keys(SALES_EXECUTIVE)).toEqual(['home', 'leads', 'orders', 'reports', 'settings']);
 	});
 
 	it('the Orders app opens for the orders list only: a quotations-only holder is not shown an app that answers 403', () => {
@@ -66,8 +68,16 @@ describe('visibleApps', () => {
 	});
 
 	it('a team lead sees Team; a sales manager sees Stock too', () => {
-		expect(keys(TEAM_LEAD)).toEqual(['home', 'leads', 'orders', 'team', 'settings']);
-		expect(keys(SALES_MANAGER)).toEqual(['home', 'leads', 'orders', 'stock', 'team', 'settings']);
+		expect(keys(TEAM_LEAD)).toEqual(['home', 'leads', 'orders', 'reports', 'team', 'settings']);
+		expect(keys(SALES_MANAGER)).toEqual([
+			'home',
+			'leads',
+			'orders',
+			'stock',
+			'reports',
+			'team',
+			'settings'
+		]);
 	});
 
 	it('LeadKart staff at home see Companies (and People with the platform users permission)', () => {

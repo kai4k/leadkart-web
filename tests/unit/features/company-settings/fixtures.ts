@@ -116,7 +116,8 @@ export function settingsFixture(over: Partial<Settings> = {}): Settings {
 				block_on_overdue: false,
 				overdue_grace_days: 7
 			},
-			drug_schedule: { mode: 'optional', classes: [] }
+			drug_schedule: { mode: 'optional', classes: [] },
+			targets: { basis: 'billed' }
 		},
 		updated_at: '2026-11-20T09:15:00+05:30',
 		...over
