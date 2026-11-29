@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import config from '../../../playwright.live.config.ts';
 
 /**
- * A wait with no bound of its own runs into the test or hook timeout, and Playwright answers a timeout by closing the
- * worker's browser: the next file then dies in `browser.newContext` ("Target page, context or browser has been
- * closed") and its tests never run. Every action and navigation is bounded well inside the test timeout, and a
- * failure never gets a second try that could reuse a rotated session.
+ * A browser that goes away takes the rest of the worker with it: the next file dies in `browser.newContext` ("Target
+ * page, context or browser has been closed") and its tests never run. Two things took it: a wait with no bound of its
+ * own running into a timeout (Playwright then closes the browser), and the trace's screencast (the browser crashes).
+ * Every action and navigation is bounded well inside the test timeout, the trace has no screencast, and a failure
+ * never gets a second try that could reuse a rotated session.
  */
 describe('the live suite config', () => {
 	const use = config.use ?? {};
@@ -16,6 +17,15 @@ describe('the live suite config', () => {
 		expect(use.navigationTimeout).toBeGreaterThan(0);
 		expect(use.actionTimeout!).toBeLessThan(testTimeout);
 		expect(use.navigationTimeout!).toBeLessThan(testTimeout);
+	});
+
+	// chrome-headless-shell (Playwright 1.60, Windows) crashes with an access violation (exit 0xC0000005) when a context
+	// that a trace is screencasting is closed and the next one is opened right after, which is every hook of this suite:
+	// the next file died in `browser.newContext` with no timeout. A trace without screencast keeps the DOM snapshots
+	// of every step (what the viewer shows) and the failure screenshot, and the browser stays up.
+	it('records a trace on every test but never screencasts it', () => {
+		expect(use.trace).toEqual({ mode: 'retain-on-failure', screenshots: false, snapshots: true });
+		expect(use.screenshot).toBe('only-on-failure');
 	});
 
 	it('runs one worker, without retries', () => {

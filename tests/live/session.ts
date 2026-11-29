@@ -31,7 +31,8 @@ export interface ContextHost<C extends SavableContext> {
 /**
  * Run `fn` in a context of its own (a `beforeAll` / `afterAll` that belongs to no single test). The context is always
  * closed, and a failed close never hides what `fn` threw. When `state` is a saved session its newest cookies go back
- * to the file first. A browser that is already gone (a timeout in an earlier hook of the file closes it) fails with
+ * to the file first. A browser that is already gone (a timeout in an earlier hook closes it; playwright.live.config.ts
+ * says why the trace has no screencast, which crashed it) fails with
  * one clear line instead of Playwright's "Target page, context or browser has been closed" from `newContext`.
  */
 export async function inOwnContext<C extends SavableContext & { close(): Promise<void> }, R>(
@@ -41,7 +42,7 @@ export async function inOwnContext<C extends SavableContext & { close(): Promise
 ): Promise<R> {
 	if (!browser.isConnected())
 		throw new Error(
-			'the browser was closed before this hook ran (an earlier step of the file timed out)'
+			'the browser was closed before this hook ran (an earlier step timed out, or the browser crashed)'
 		);
 	const context = await browser.newContext(options);
 	try {

@@ -46,7 +46,11 @@ export default defineConfig({
 		// spreads to every file after it ("browser.newContext: Target page, context or browser has been closed").
 		actionTimeout: 15_000,
 		navigationTimeout: 30_000,
-		trace: 'retain-on-failure',
+		// No screencast in the trace: chrome-headless-shell (Playwright 1.60, Windows) crashes with an access violation
+		// (exit 0xC0000005) when a context a trace is screencasting closes and the next opens right after, as every hook
+		// here does; the next file then died in `browser.newContext` with no timeout (reproduced locally: 6 of 12 runs
+		// with the screencast, 0 of 24 without). The DOM snapshots of every step and the failure screenshot stay.
+		trace: { mode: 'retain-on-failure', screenshots: false, snapshots: true },
 		screenshot: 'only-on-failure'
 	},
 	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
