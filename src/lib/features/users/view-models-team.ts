@@ -51,6 +51,8 @@ export interface MemberRow {
 	sub: string;
 	/** The roles, by name, in the order the member holds them. */
 	roles: string;
+	/** A leaver whose leads or tasks still wait for an owner (the handover reported records left behind, ADR 0077). */
+	workWaiting: boolean;
 }
 
 /** The role catalogue as id → name: built once per catalogue, so a row looks its roles up instead of scanning. */
@@ -66,6 +68,7 @@ export function memberRow(user: UserDto, roleNames: ReadonlyMap<string, string>)
 		id: user.membership_id,
 		title: displayName(user),
 		sub: work || user.email,
-		roles: names.join(', ')
+		roles: names.join(', '),
+		workWaiting: user.handover?.status === 'needs_owner'
 	};
 }

@@ -191,6 +191,9 @@
 						{#snippet meta()}{r.roles}{/snippet}
 						{#snippet amount()}
 							<span class="inline-flex items-center gap-1">
+								{#if r.workWaiting}
+									<Badge variant="warning" size="sm">Work waiting</Badge>
+								{/if}
 								{#if reportsToInactiveManagerIn(member, stuckIds)}
 									<Badge variant="warning" size="sm">Manager left</Badge>
 								{/if}

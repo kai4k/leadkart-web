@@ -2320,6 +2320,8 @@ export interface paths {
 		 * @description Requires `identity.users.view` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068).
 		 *
 		 *     `?status=active|inactive|all` (default `active`, so existing callers are unchanged) picks the listing; anything else is 400 `invalid_status_filter`. A deactivated member is listed with `?status=inactive` and can be reactivated from there. The FIRST page (no `cursor`) also carries `status_counts` (`active` and `inactive`, the whole tenant whatever `status` is) for the status chips; later pages omit it.
+		 *
+		 *     Each inactive row carries its latest `handover` (ADR 0077), read for the whole page at once, so a list can flag a leaver whose work still waits for an owner (`handover.status` `needs_owner`); a member who never had a handover, and every active row, has none.
 		 */
 		get: {
 			parameters: {
@@ -9837,6 +9839,13 @@ export interface paths {
 					 */
 					unassigned?: boolean;
 					/**
+					 * @description The id of a handover (a leaver's `UserDto.handover.id`) or of a bulk call (its
+					 *     `batch_id`): lists the leads that batch moved, "the book X left", wherever they sit
+					 *     now, within the caller's scope (ADR 0077). Combines with the other filters; not with
+					 *     `unassigned` (400 `invalid_filter`); not a UUID is 400 `invalid_filter`.
+					 */
+					handover?: string;
+					/**
 					 * @description Where the lead came from (LB-2): `purchased` leads were minted from a marketplace
 					 *     purchase, `manual` ones were entered by hand. Any other value is 400 `invalid_source`.
 					 */
@@ -10593,8 +10602,10 @@ export interface paths {
 		put?: never;
 		/**
 		 * Transfer many leads to one member (a leaver's leads)
-		 * @description ADR 0076 L6. Name either `lead_ids` (up to 500) or `from_assignee_membership_id`
-		 *     (everything that member holds, optionally only some `stages`); never both. Leads in
+		 * @description ADR 0076 L6. Name exactly one of `lead_ids` (up to 500), `from_assignee_membership_id`
+		 *     (everything that member holds, optionally only some `stages`) or `from_batch_id` (the
+		 *     whole book one handover or earlier call moved, ADR 0077: every lead of that batch not
+		 *     already with the target, optionally only some `stages`). Leads in
 		 *     every stage move, converted and lost included. One transaction of at most 500 leads;
 		 *     each lead gets its own assignment-history row and the rows of one call share
 		 *     `batch_id`; the previous assignee's pending reminders on a moved lead move with it.
@@ -17504,7 +17515,8 @@ export interface paths {
 						| 'work_item_overdue'
 						| 'stock_expiring'
 						| 'stock_below_reorder'
-						| 'reminder';
+						| 'reminder'
+						| 'member_handover';
 				};
 				header?: never;
 				path?: never;
@@ -20520,6 +20532,11 @@ export interface components {
 			lead_ids?: string[];
 			/** Format: uuid */
 			from_assignee_membership_id?: string;
+			/**
+			 * Format: uuid
+			 * @description The handover id or earlier bulk call's batch_id whose leads move (exclusive with lead_ids and from_assignee_membership_id)
+			 */
+			from_batch_id?: string;
 			stages?: ('new' | 'contacted' | 'interested' | 'negotiation' | 'converted' | 'lost')[];
 		};
 		HandoverSummaryResponse: {
@@ -20542,8 +20559,13 @@ export interface components {
 			previous_assignee_membership_id: string;
 			/** Format: uuid */
 			assignee_membership_id: string;
-			/** Format: uuid */
-			assigned_by_membership_id: string;
+			/**
+			 * Format: uuid
+			 * @description The member who moved it; absent when platform staff did (by_support)
+			 */
+			assigned_by_membership_id?: string;
+			/** @description True when platform staff made the move (ADR 0077); the operator is never named */
+			by_support?: boolean;
 			reason?: string;
 			/**
 			 * Format: uuid
@@ -20582,8 +20604,13 @@ export interface components {
 			previous_assignee_membership_id?: string;
 			/** Format: uuid */
 			assignee_membership_id: string;
-			/** Format: uuid */
-			assigned_by_membership_id: string;
+			/**
+			 * Format: uuid
+			 * @description The member who moved it; absent when platform staff did (by_support)
+			 */
+			assigned_by_membership_id?: string;
+			/** @description True when platform staff made the move (ADR 0077); the operator is never named */
+			by_support?: boolean;
 			reason?: string;
 			/**
 			 * Format: uuid
@@ -20637,8 +20664,13 @@ export interface components {
 			previous_assignee_membership_id?: string;
 			/** Format: uuid */
 			assignee_membership_id: string;
-			/** Format: uuid */
-			assigned_by_membership_id: string;
+			/**
+			 * Format: uuid
+			 * @description The member who moved it; absent when platform staff did (by_support)
+			 */
+			assigned_by_membership_id?: string;
+			/** @description True when platform staff made the move (ADR 0077); the operator is never named */
+			by_support?: boolean;
 			reason?: string;
 			/**
 			 * Format: uuid
@@ -21941,7 +21973,8 @@ export interface components {
 				| 'work_item_overdue'
 				| 'stock_expiring'
 				| 'stock_below_reorder'
-				| 'reminder';
+				| 'reminder'
+				| 'member_handover';
 			title: string;
 			body?: string;
 			/** @enum {string} */

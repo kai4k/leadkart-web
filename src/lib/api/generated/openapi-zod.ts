@@ -1040,6 +1040,7 @@ export const BulkAssignLeadsRequest = z
 		reason: z.string().max(1000),
 		lead_ids: z.array(z.string().uuid()).max(500).optional(),
 		from_assignee_membership_id: z.string().uuid().optional(),
+		from_batch_id: z.string().uuid().optional(),
 		stages: z
 			.array(z.enum(['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost']))
 			.optional()
@@ -1072,7 +1073,8 @@ export const LeadAssignmentDto = z
 		lead_id: z.string().uuid(),
 		previous_assignee_membership_id: z.string().uuid().optional(),
 		assignee_membership_id: z.string().uuid(),
-		assigned_by_membership_id: z.string().uuid(),
+		assigned_by_membership_id: z.string().uuid().optional(),
+		by_support: z.boolean().optional(),
 		reason: z.string().optional(),
 		batch_id: z.string().uuid().optional(),
 		assigned_at: z.string().datetime({ offset: true })
@@ -1092,7 +1094,8 @@ export const LeadReminderAssignmentDto = z
 		lead_id: z.string().uuid(),
 		previous_assignee_membership_id: z.string().uuid(),
 		assignee_membership_id: z.string().uuid(),
-		assigned_by_membership_id: z.string().uuid(),
+		assigned_by_membership_id: z.string().uuid().optional(),
+		by_support: z.boolean().optional(),
 		reason: z.string().optional(),
 		batch_id: z.string().uuid().optional(),
 		assigned_at: z.string().datetime({ offset: true })
@@ -1263,7 +1266,8 @@ export const WorkItemAssignmentDto = z
 		work_item_id: z.string().uuid(),
 		previous_assignee_membership_id: z.string().uuid().optional(),
 		assignee_membership_id: z.string().uuid(),
-		assigned_by_membership_id: z.string().uuid(),
+		assigned_by_membership_id: z.string().uuid().optional(),
+		by_support: z.boolean().optional(),
 		reason: z.string().optional(),
 		batch_id: z.string().uuid().optional(),
 		assigned_at: z.string().datetime({ offset: true })
@@ -1844,7 +1848,8 @@ export const NotificationDto = z
 			'work_item_overdue',
 			'stock_expiring',
 			'stock_below_reorder',
-			'reminder'
+			'reminder',
+			'member_handover'
 		]),
 		title: z.string(),
 		body: z.string().optional(),
@@ -4124,6 +4129,11 @@ the holder may assign (within the assignment target rule).
 				schema: z.boolean().optional()
 			},
 			{
+				name: 'handover',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
 				name: 'source',
 				type: 'Query',
 				schema: z.enum(['purchased', 'manual']).optional()
@@ -5369,8 +5379,10 @@ requests come from).
 		method: 'post',
 		path: '/api/v1/crm/leads/bulk-assign',
 		alias: 'postApiv1crmleadsbulkAssign',
-		description: `ADR 0076 L6. Name either &#x60;lead_ids&#x60; (up to 500) or &#x60;from_assignee_membership_id&#x60;
-(everything that member holds, optionally only some &#x60;stages&#x60;); never both. Leads in
+		description: `ADR 0076 L6. Name exactly one of &#x60;lead_ids&#x60; (up to 500), &#x60;from_assignee_membership_id&#x60;
+(everything that member holds, optionally only some &#x60;stages&#x60;) or &#x60;from_batch_id&#x60; (the
+whole book one handover or earlier call moved, ADR 0077: every lead of that batch not
+already with the target, optionally only some &#x60;stages&#x60;). Leads in
 every stage move, converted and lost included. One transaction of at most 500 leads;
 each lead gets its own assignment-history row and the rows of one call share
 &#x60;batch_id&#x60;; the previous assignee&#x27;s pending reminders on a moved lead move with it.
@@ -7718,7 +7730,8 @@ enforced server-side — a caller only ever sees their own inbox.
 						'work_item_overdue',
 						'stock_expiring',
 						'stock_below_reorder',
-						'reminder'
+						'reminder',
+						'member_handover'
 					])
 					.optional()
 			}
@@ -14438,6 +14451,8 @@ requests come from).
 		description: `Requires &#x60;identity.users.view&#x60; (satisfied by &#x60;tenant.admin&#x60; in the caller&#x27;s own tenant, or by &#x60;platform.*&#x60; equivalents for platform operators; ADR 0068).
 
 &#x60;?status&#x3D;active|inactive|all&#x60; (default &#x60;active&#x60;, so existing callers are unchanged) picks the listing; anything else is 400 &#x60;invalid_status_filter&#x60;. A deactivated member is listed with &#x60;?status&#x3D;inactive&#x60; and can be reactivated from there. The FIRST page (no &#x60;cursor&#x60;) also carries &#x60;status_counts&#x60; (&#x60;active&#x60; and &#x60;inactive&#x60;, the whole tenant whatever &#x60;status&#x60; is) for the status chips; later pages omit it.
+
+Each inactive row carries its latest &#x60;handover&#x60; (ADR 0077), read for the whole page at once, so a list can flag a leaver whose work still waits for an owner (&#x60;handover.status&#x60; &#x60;needs_owner&#x60;); a member who never had a handover, and every active row, has none.
 `,
 		requestFormat: 'json',
 		parameters: [

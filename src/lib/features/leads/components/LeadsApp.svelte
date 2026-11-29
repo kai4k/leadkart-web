@@ -8,6 +8,7 @@
 	 */
 	import { resolve } from '$app/paths';
 	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
+	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 	import { Combobox } from '#lib/components/form/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
@@ -29,12 +30,14 @@
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { LEAD_FILTER_FIELDS, type LeadUrlFilters } from '../filter-fields';
+	import { leadBookHandover } from '../handover/config';
 	import { leadsList } from '../queries';
 	import {
 		leadListParams,
 		leadRow,
 		leadViews,
 		offersOwnerFilter,
+		validHandoverId,
 		type LeadView
 	} from '../view-models';
 	import LeadDetail from './LeadDetail.svelte';
@@ -46,9 +49,15 @@
 		{
 			stage: { type: 'string', label: 'Stage' },
 			temperature: { type: 'string', label: 'Temperature' },
-			source: { type: 'string', label: 'Source' }
+			source: { type: 'string', label: 'Source' },
+			handover: { type: 'string', label: 'Handover' }
 		},
-		{ accept: filterAccept(LEAD_FILTER_FIELDS) }
+		{
+			accept: {
+				...filterAccept(LEAD_FILTER_FIELDS),
+				handover: (value) => validHandoverId(value) !== undefined
+			}
+		}
 	);
 
 	const me = $derived(session.principal?.membershipId ?? '');
@@ -87,6 +96,28 @@
 				]
 			: []
 	);
+
+	// "the book X left" (ADR 0077): a handover's id in the link narrows the list to the leads it moved. An opaque
+	// batch id is no customer-identifying token, so it may live in the URL (the notice to the new owner links here).
+	// It names who held a lead, so it does not apply to the pool; its chip is the page's own, since the id is no
+	// field of the filter bar. A person who may assign leads can hand the whole book to a new owner in one action.
+	const bookId = $derived(
+		view === 'unassigned' ? undefined : validHandoverId(filters.filters.handover)
+	);
+	const bookChip = $derived(
+		bookId
+			? [
+					{
+						key: 'handover',
+						label: 'Handover',
+						value: 'The book a leaver left',
+						onRemove: () => filters.clearFilter('handover')
+					}
+				]
+			: []
+	);
+	const canAssignBook = $derived(Boolean(bookId) && session.canAny(...ACTION.leadAssign));
+	let assigningBook = $state(false);
 
 	// the name typed in the search box: page state, never the URL (a contact's name stays out of the address bar)
 	const search = createListSearch();
@@ -155,7 +186,10 @@
 					noun="leads"
 					testId="leads-list"
 					rowKey={(l) => l.id}
-					empty={filters.hasActive || ownerChip.length > 0 || search.value !== ''
+					empty={filters.hasActive ||
+					ownerChip.length > 0 ||
+					bookChip.length > 0 ||
+					search.value !== ''
 						? { title: 'No lead matches', description: 'Try a different filter.' }
 						: view === 'handover'
 							? {
@@ -165,6 +199,11 @@
 							: { title: 'No leads yet', description: 'Leads you buy or add show up here.' }}
 				>
 					{#snippet action()}
+						{#if canAssignBook}
+							<Button size="sm" variant="secondary" onclick={() => (assigningBook = true)}>
+								Assign the whole book
+							</Button>
+						{/if}
 						{#if canAdd}
 							<Button size="sm" onclick={() => (adding = true)}>
 								<Icon icon={Plus} size="xs" /> Add lead
@@ -182,7 +221,7 @@
 							}}
 							fields={LEAD_FILTER_FIELDS}
 							urlFilters={filters}
-							chips={ownerChip}
+							chips={[...ownerChip, ...bookChip]}
 							bind:filtersOpen
 							extraFilters={ownerOffered ? ownerFilter : undefined}
 						/>
@@ -217,6 +256,18 @@
 		</AppFrame>
 	{/if}
 </div>
+
+{#if bookId}
+	<HandoverDialog
+		bind:open={assigningBook}
+		onOpenChange={(o) => (assigningBook = o)}
+		config={leadBookHandover}
+		fromMembershipId={bookId}
+		fromName="the book a leaver left"
+		ids={[]}
+		rows={leads.items}
+	/>
+{/if}
 
 <LeadFormSheet
 	bind:open={adding}

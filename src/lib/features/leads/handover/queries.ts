@@ -9,7 +9,7 @@ import type { HandoverVars } from '#lib/components/data/handover-config.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
-import { bulkAssignAll } from './service';
+import { bulkAssignAll, bulkAssignBook } from './service';
 import type { BulkAssignResult, HandoverLead } from './schemas';
 
 const handoverKeys = {
@@ -35,6 +35,26 @@ export function handoverSummaryQuery(getAssignee: () => string) {
 			queryFn: ({ signal }: { signal: AbortSignal }) => api.handoverSummary(id, signal),
 			enabled: Boolean(id)
 		};
+	});
+}
+
+/**
+ * Hand a handover's whole book to a new owner (ADR 0077): `vars.from` is the handover id here, not a member. The
+ * lists re-read as for any bulk assignment (open tasks follow their lead).
+ */
+export function bookAssignMutation() {
+	return createResourceMutation({
+		// the dialog is opened with no ticked ids, so `from` is always the handover id (an empty one is Go's 400)
+		fn: (vars: HandoverVars): Promise<BulkAssignResult> =>
+			bulkAssignBook({
+				from_batch_id: vars.from ?? '',
+				to_assignee_membership_id: vars.to,
+				reason: vars.reason
+			}),
+		invalidate: () => [queryRoots.crmLeads, queryRoots.tasks],
+		invalidateOnError: invalidateIfMoved([queryRoots.crmLeads, queryRoots.tasks]),
+		successToast: '',
+		inlineErrors: true
 	});
 }
 
