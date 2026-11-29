@@ -214,7 +214,8 @@ const SPECS: Record<string, SeededRole> = {
 			P.dispatchRead,
 			...ordersRead,
 			...ordersTeamScope,
-			P.ordersDiscountsApprove
+			P.ordersDiscountsApprove,
+			P.ordersQuotationsOverrideRate
 		]
 	},
 	'Sales Manager': {
@@ -227,7 +228,8 @@ const SPECS: Record<string, SeededRole> = {
 			...directory,
 			...approver,
 			...crmManager,
-			P.ordersDiscountsApprove
+			P.ordersDiscountsApprove,
+			P.ordersQuotationsOverrideRate
 		]
 	},
 	'Accounts Manager': {
@@ -279,7 +281,8 @@ const SPECS: Record<string, SeededRole> = {
 			...crmLead,
 			...ordersExec,
 			...ordersTeamScope,
-			P.ordersDiscountsApprove
+			P.ordersDiscountsApprove,
+			P.ordersQuotationsOverrideRate
 		]
 	},
 	'Office Executive': { level: 50, grants: tasksMember },

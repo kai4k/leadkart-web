@@ -205,9 +205,15 @@ export const postWriteOff = (
 ): Promise<PostWriteOffResult | null> =>
 	api.postResource(`/v1/orders/orders/${seg(orderId)}/write-offs`, req, postWriteOffResponseSchema);
 
-/** The write-offs of an order, oldest first. */
+/** Go caps an invoice at 50 write-offs (`writeoff.MaxPerInvoice`), so one keyset page of 50 holds them all. */
+const WRITE_OFFS_PER_INVOICE = 50;
+
+/** The write-offs of an order, oldest first: the first (and only) keyset page. */
 export async function listWriteOffs(orderId: string, signal?: AbortSignal): Promise<WriteOff[]> {
 	return (
-		await api.get(`/v1/orders/orders/${seg(orderId)}/write-offs`, listWriteOffsSchema, { signal })
-	).write_offs;
+		await api.get(`/v1/orders/orders/${seg(orderId)}/write-offs`, listWriteOffsSchema, {
+			query: { page_size: WRITE_OFFS_PER_INVOICE },
+			signal
+		})
+	).items;
 }

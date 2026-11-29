@@ -13,6 +13,7 @@ import {
 	lineFormToRequest,
 	lineTotals,
 	maxDiscountBps,
+	lineDiscountBps,
 	saleRatePaise,
 	nextOrderAction,
 	orderActions,
@@ -98,7 +99,8 @@ describe('money', () => {
 			quantity: 2,
 			discount_pct: 8.5,
 			list_rate_paise: 12_500,
-			gst_rate_bps: 1200
+			gst_rate_bps: 1200,
+			rate_rupees: 0
 		};
 		expect(lineFormToRequest(FORM_LINE)).toEqual({
 			product_id: U(50),
@@ -109,6 +111,48 @@ describe('money', () => {
 			product_id: U(50),
 			quantity: 2
 		});
+	});
+
+	// pricing.rate_override: a member who may type a rate sends it in place of the discount
+	it('sends a typed rate in paise in place of the discount, and measures its discount as Go does', () => {
+		const FORM_LINE = {
+			product_id: U(50),
+			sku: 'AMX-500',
+			quantity: 2,
+			discount_pct: 0,
+			list_rate_paise: 9_000,
+			gst_rate_bps: 1200,
+			rate_rupees: 82.8
+		};
+		expect(lineFormToRequest(FORM_LINE)).toEqual({
+			product_id: U(50),
+			quantity: 2,
+			unit_rate_paise: 8_280
+		});
+		expect(lineDiscountBps(FORM_LINE)).toBe(800);
+		// rounded UP to the basis point: 1 paisa off 8,000 is 1.25 bps, read as 2
+		expect(lineDiscountBps({ ...FORM_LINE, list_rate_paise: 8_000, rate_rupees: 79.99 })).toBe(2);
+		expect(lineFormPreview(FORM_LINE)).toEqual({
+			quantity: 2,
+			unit_sale_paise: 8_280,
+			gst_rate_bps: 1200
+		});
+		expect(maxDiscountBps([FORM_LINE, { ...FORM_LINE, rate_rupees: 0, discount_pct: 5 }])).toBe(
+			800
+		);
+	});
+
+	it('reads a typed line back as its rate, not as the discount Go measured', () => {
+		expect(
+			itemToLineForm(
+				line({
+					list_rate_paise: 9_000,
+					discount_bps: 800,
+					unit_sale_paise: 8_280,
+					rate_overridden: true
+				})
+			)
+		).toMatchObject({ rate_rupees: 82.8, discount_pct: 0 });
 	});
 
 	it("previews a line's sale rate as Go prices it: the list less the discount, half up to the paisa", () => {
@@ -122,7 +166,8 @@ describe('money', () => {
 				quantity: 3,
 				discount_pct: 5,
 				list_rate_paise: 10_000,
-				gst_rate_bps: 1200
+				gst_rate_bps: 1200,
+				rate_rupees: 0
 			})
 		).toEqual({ quantity: 3, unit_sale_paise: 9_500, gst_rate_bps: 1200 });
 	});
@@ -177,7 +222,8 @@ describe('the discount against the caller’s limit', () => {
 			sku: 'S',
 			quantity: 1,
 			list_rate_paise: 100,
-			gst_rate_bps: 0
+			gst_rate_bps: 0,
+			rate_rupees: 0
 		};
 		expect(
 			maxDiscountBps([

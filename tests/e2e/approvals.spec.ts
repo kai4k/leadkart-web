@@ -236,7 +236,7 @@ test.describe('Approvals: writing off a balance', () => {
 				method: 'GET',
 				path: `/api/v1/orders/orders/${U(30)}/write-offs`,
 				status: 200,
-				body: { write_offs: [] }
+				body: { items: [], has_more: false }
 			},
 			{
 				method: 'POST',

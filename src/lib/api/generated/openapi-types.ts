@@ -14177,7 +14177,9 @@ export interface paths {
 		 *     the same as a lead that does not exist, and nothing is written. Answers 201 `{ quotation_id }`
 		 *     whatever the caller may read.
 		 *
-		 *     Price integrity (approvals): a line is `{product_id, quantity, discount_bps}` only. Go prices it
+		 *     Price integrity (approvals): a line is `{product_id, quantity, discount_bps}` only, or
+		 *     `unit_rate_paise` in place of the discount where the company allows a typed rate and the caller
+		 *     holds `orders.quotations.override_rate` (else 422 `rate_override_not_allowed`). Go prices it
 		 *     from the product master: SKU, name, GST rate, MRP (the product's newest live batch) and list
 		 *     rate (`default_sale_rate_paise`, else the MRP); the sale rate is the list rate less the
 		 *     discount. A body carrying any other field (a price, an MRP, a GST rate, a SKU, a description)
@@ -14869,8 +14871,10 @@ export interface paths {
 		 *     Administrator tier; strictly junior; within the caller's own limit; never their own; the
 		 *     kind's approving permission held: `orders.discounts.approve` / `orders.write_offs.approve`).
 		 *     A caller who may decide nothing of the kind gets an empty page. `box=mine`: the caller's own
-		 *     requests, any state (`kind` optional). Signed-in only; the caller's own company (no operator
-		 *     scope). 400 `invalid_box`, `invalid_kind`, `invalid_cursor`.
+		 *     requests, any state (`kind` optional). Every approvals route needs one of
+		 *     `orders.quotations.manage`, `orders.write_offs.manage`, `orders.discounts.approve` or
+		 *     `orders.write_offs.approve` (403 `permission_required` otherwise); the caller's own company
+		 *     (no operator scope). 400 `invalid_box`, `invalid_kind`, `invalid_cursor`.
 		 */
 		get: {
 			parameters: {
@@ -15147,7 +15151,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/api/v1/orders/approvals/{approvalId}/withdraw': {
+	'/api/v1/orders/approvals/{approvalId}/cancel': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -15157,8 +15161,8 @@ export interface paths {
 		get?: never;
 		put?: never;
 		/**
-		 * Withdraw your own pending request
-		 * @description Only the requester (403 `not_requester`); only while pending (409 `invalid_state_transition`).
+		 * Withdraw your own pending request (it reads `withdrawn`)
+		 * @description Only the requester (403 `not_requester`); only while pending (409 `invalid_state_transition`). Gated like every approvals route (any of `orders.quotations.manage`, `orders.write_offs.manage`, `orders.discounts.approve`, `orders.write_offs.approve`).
 		 */
 		post: {
 			parameters: {
@@ -17197,12 +17201,16 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List an order's write-offs, oldest first
-		 * @description The write-off vouchers (WO-0001) posted against the order's invoice. Follows the order's lead scope (404 `order_not_found` outside it). Gate `orders.invoices.read`.
+		 * List an order's write-offs, oldest first (cursor-paginated)
+		 * @description The write-off vouchers (WO-0001) posted against the order's invoice, one keyset page at a time (at most 50 exist per invoice, so one page of 50 holds them all). Follows the order's lead scope (404 `order_not_found` outside it). Gate `orders.invoices.read`. 400 `invalid_cursor`.
 		 */
 		get: {
 			parameters: {
-				query?: never;
+				query?: {
+					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+				};
 				header?: {
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
@@ -18180,7 +18188,9 @@ export interface paths {
 						| 'work_item_overdue'
 						| 'stock_expiring'
 						| 'stock_below_reorder'
-						| 'reminder';
+						| 'reminder'
+						| 'approval_requested'
+						| 'approval_decided';
 				};
 				header?: never;
 				path?: never;
@@ -21989,8 +21999,10 @@ export interface components {
 			unit_sale_paise: number;
 			/** Format: int32 */
 			gst_rate_bps: number;
+			/** @description A quotation line whose sale rate a permitted member typed (`unit_rate_paise`); its `discount_bps` is measured from it. Absent otherwise. */
+			rate_overridden?: boolean;
 		};
-		/** @description One line a caller asks for. Every price comes from the product master; a line that carries any other field (a price, an MRP, a GST rate, a SKU, a description) is refused 400 `invalid_body`, never trusted. */
+		/** @description One line a caller asks for. The MRP, GST rate, SKU, name and list rate come from the product master; a line that carries any other field (a sale price, an MRP, a GST rate, a SKU, a description) is refused 400 `invalid_body`, never trusted. */
 		QuotationLineRequest: {
 			/** Format: uuid */
 			product_id: string;
@@ -22001,6 +22013,11 @@ export interface components {
 			 * @description The discount off the list rate, in basis points (500 = 5%). Bounded by the company's `pricing.discount_enabled` and `pricing.discount_max_bps`; above the caller's own limit the quotation needs an approval before it converts.
 			 */
 			discount_bps?: number;
+			/**
+			 * Format: int64
+			 * @description A typed sale rate in place of `discount_bps` (never both): taken only where the company allows it (`pricing.rate_override`) and the caller holds `orders.quotations.override_rate`, else 422 `rate_override_not_allowed` and nothing is written. At most the list rate (422 `validation_failed` above it). Its discount is measured from the list rate, rounded up to the basis point, and counts against the caller's limit and the company's rules like any discount.
+			 */
+			unit_rate_paise?: number;
 		};
 		CreateQuotationRequest: {
 			/** Format: uuid */
@@ -22065,7 +22082,9 @@ export interface components {
 			issued_at: string;
 		};
 		ListWriteOffsResponse: {
-			write_offs: components['schemas']['WriteOffDto'][];
+			items: components['schemas']['WriteOffDto'][];
+			has_more: boolean;
+			next_cursor?: string;
 		};
 		/** @description A discount or write-off approval request, with the caller's say on it. `value` and `limit` (the requester's own limit when they asked) are basis points for a discount and paise for a write-off. */
 		ApprovalDto: {
@@ -22310,7 +22329,7 @@ export interface components {
 						};
 					};
 				};
-				/** @description All four Homes. One row per kind the caller may see and that has something to do (`follow_ups_to_call`, `orders_to_pack`, `parcels_need_note` (consignment notes waiting to be sent), `overdue_to_collect`, `batch_expiring`, `permission_requests`, `late_deliveries`, `orders_wait_for_invoice`, `batches_held`, `invoices_to_raise`, `reminders_to_send`); `subject.items` is how many there are. `parcels_need_note` and `late_deliveries` are counted inside the caller's orders lead scope. `cheques_to_deposit` is never sent (Go has no deposit state). */
+				/** @description All four Homes. One row per kind the caller may see and that has something to do (`follow_ups_to_call`, `orders_to_pack`, `parcels_need_note` (consignment notes waiting to be sent), `overdue_to_collect`, `batch_expiring`, `permission_requests`, `discount_requests`, `write_off_requests` (the approver queue, one row per kind of request, each counting only its own kind; `subject.ref` is the quotation or order number), `late_deliveries`, `orders_wait_for_invoice`, `batches_held`, `invoices_to_raise`, `reminders_to_send`); `subject.items` is how many there are. `parcels_need_note` and `late_deliveries` are counted inside the caller's orders lead scope. `cheques_to_deposit` is never sent (Go has no deposit state). */
 				today?: {
 					items: components['schemas']['HomeRow'][];
 					/** Format: int64 */
@@ -22331,7 +22350,7 @@ export interface components {
 					/** Format: int64 */
 					customers_over_30: number;
 				};
-				/** @description Owner. Exactly the caller's approver queue (`GET /permission-requests?role=approver`): present when that queue lets the caller decide anything (Administrator rank and above for the whole company; a manager holding `identity.roles.approve` for the members who report to them; never an impersonation session), absent otherwise. `count` is that queue's length and `items` its longest-waiting two (the Home's list rows, one number for every list card), oldest first, never the caller's own; `kind` is always `permission` (Go has no discount or write-off approvals). `count` is the number of requests the caller may decide, by the same rule as `items` and the queue (never a request of a member the caller does not outrank, never their own; a member who has left still counts, since their request can still be denied), so it is never more than zero while `items` is empty. The Home reads one bounded set, so its cost does not grow with the queue: `count` is exact up to 100, and when more wait than that `count_capped` is true and `count` is "at least" (show it as `100+`). `oldest_at` is absent when none waits. The `permission_requests` row of `today` follows the same queue. */
+				/** @description Owner. Exactly the caller's approver queue (`GET /permission-requests?role=approver`): present when that queue lets the caller decide anything (Administrator rank and above for the whole company; a manager holding `identity.roles.approve` for the members who report to them; never an impersonation session), absent otherwise. `count` is that queue's length and `items` its longest-waiting two (the Home's list rows, one number for every list card), oldest first, never the caller's own; `kind` is `permission`, `discount_override` or `write_off` (Orders' discount and write-off requests the caller may decide join the queue). `count` is the number of requests the caller may decide, by the same rule as `items` and the queue (never a request of a member the caller does not outrank, never their own; a member who has left still counts, since their request can still be denied), so it is never more than zero while `items` is empty. The Home reads one bounded set, so its cost does not grow with the queue: `count` is exact up to 100, and when more wait than that `count_capped` is true and `count` is "at least" (show it as `100+`). `oldest_at` is absent when none waits. The `permission_requests`, `discount_requests` and `write_off_requests` rows of `today` follow the same queue, one per kind, each with its own count. */
 				approvals?: {
 					/** Format: int64 */
 					count: number;
@@ -22718,7 +22737,9 @@ export interface components {
 				| 'work_item_overdue'
 				| 'stock_expiring'
 				| 'stock_below_reorder'
-				| 'reminder';
+				| 'reminder'
+				| 'approval_requested'
+				| 'approval_decided';
 			title: string;
 			body?: string;
 			/** @enum {string} */

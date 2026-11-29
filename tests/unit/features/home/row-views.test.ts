@@ -118,6 +118,34 @@ describe('todayRow', () => {
 		expect(row.chip).toEqual({ tone: 'warning', label: '37 days' });
 	});
 
+	it('words one approvals line per kind, each with its own count, opening its section of the queue', () => {
+		const line = (kind: string, items: number) =>
+			todayRow(
+				{
+					id: kind,
+					kind,
+					flag: null,
+					subject: { name: 'Ravi', ref: 'QT-0935', items },
+					amount_paise: null
+				},
+				t()
+			)!;
+		expect(line('discount_requests', 3)).toMatchObject({
+			title: '3 discounts to approve',
+			sub: 'Oldest: Ravi, QT-0935',
+			to: 'discountApprovals',
+			app: 'orders'
+		});
+		expect(line('write_off_requests', 1)).toMatchObject({
+			title: '1 write-off to approve',
+			to: 'writeOffApprovals'
+		});
+		expect(line('permission_requests', 2)).toMatchObject({
+			title: '2 permission requests',
+			to: 'approvals'
+		});
+	});
+
 	it('drops a kind Go cannot send: there is no cheque deposit state', () => {
 		expect(
 			todayRow(

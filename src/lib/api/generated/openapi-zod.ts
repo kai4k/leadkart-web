@@ -1282,7 +1282,8 @@ export const MarkFailedRequest = z.object({ reason: z.string().min(1) }).passthr
 export const QuotationLineRequest = z.object({
 	product_id: z.string().uuid(),
 	quantity: z.number().int().gte(1),
-	discount_bps: z.number().int().gte(0).lte(9999).optional()
+	discount_bps: z.number().int().gte(0).lte(9999).optional(),
+	unit_rate_paise: z.number().int().gte(1).optional()
 });
 export const CreateQuotationRequest = z.object({
 	customer_lead_id: z.string().uuid(),
@@ -1300,7 +1301,8 @@ export const OrderLineItemDto = z
 		list_rate_paise: z.number().int().gte(0).optional(),
 		discount_bps: z.number().int().gte(0).lte(9999),
 		unit_sale_paise: z.number().int().gte(1),
-		gst_rate_bps: z.number().int().gte(0).lte(10000)
+		gst_rate_bps: z.number().int().gte(0).lte(10000),
+		rate_overridden: z.boolean().optional()
 	})
 	.passthrough();
 export const QuotationDiscount = z
@@ -1854,7 +1856,13 @@ export const WriteOffDto = z
 		issued_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ListWriteOffsResponse = z.object({ write_offs: z.array(WriteOffDto) }).passthrough();
+export const ListWriteOffsResponse = z
+	.object({
+		items: z.array(WriteOffDto),
+		has_more: z.boolean(),
+		next_cursor: z.string().optional()
+	})
+	.passthrough();
 export const PostWriteOffRequest = z
 	.object({ amount_paise: z.number().int().gte(1), reason: z.string().min(1).max(1000) })
 	.passthrough();
@@ -1883,7 +1891,9 @@ export const NotificationDto = z
 			'work_item_overdue',
 			'stock_expiring',
 			'stock_below_reorder',
-			'reminder'
+			'reminder',
+			'approval_requested',
+			'approval_decided'
 		]),
 		title: z.string(),
 		body: z.string().optional(),
@@ -7782,7 +7792,9 @@ enforced server-side — a caller only ever sees their own inbox.
 						'work_item_overdue',
 						'stock_expiring',
 						'stock_below_reorder',
-						'reminder'
+						'reminder',
+						'approval_requested',
+						'approval_decided'
 					])
 					.optional()
 			}
@@ -8077,8 +8089,10 @@ under the decide rule (a member below them in the reporting tree, or anyone for 
 Administrator tier; strictly junior; within the caller&#x27;s own limit; never their own; the
 kind&#x27;s approving permission held: &#x60;orders.discounts.approve&#x60; / &#x60;orders.write_offs.approve&#x60;).
 A caller who may decide nothing of the kind gets an empty page. &#x60;box&#x3D;mine&#x60;: the caller&#x27;s own
-requests, any state (&#x60;kind&#x60; optional). Signed-in only; the caller&#x27;s own company (no operator
-scope). 400 &#x60;invalid_box&#x60;, &#x60;invalid_kind&#x60;, &#x60;invalid_cursor&#x60;.
+requests, any state (&#x60;kind&#x60; optional). Every approvals route needs one of
+&#x60;orders.quotations.manage&#x60;, &#x60;orders.write_offs.manage&#x60;, &#x60;orders.discounts.approve&#x60; or
+&#x60;orders.write_offs.approve&#x60; (403 &#x60;permission_required&#x60; otherwise); the caller&#x27;s own company
+(no operator scope). 400 &#x60;invalid_box&#x60;, &#x60;invalid_kind&#x60;, &#x60;invalid_cursor&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -8299,6 +8313,73 @@ requests come from).
 	},
 	{
 		method: 'post',
+		path: '/api/v1/orders/approvals/:approvalId/cancel',
+		alias: 'postApiv1ordersapprovalsApprovalIdcancel',
+		description: `Only the requester (403 &#x60;not_requester&#x60;); only while pending (409 &#x60;invalid_state_transition&#x60;). Gated like every approvals route (any of &#x60;orders.quotations.manage&#x60;, &#x60;orders.write_offs.manage&#x60;, &#x60;orders.discounts.approve&#x60;, &#x60;orders.write_offs.approve&#x60;).`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'approvalId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			}
+		],
+		response: ApprovalDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;not_requester&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;invalid_state_transition&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
 		path: '/api/v1/orders/approvals/:approvalId/reject',
 		alias: 'postApiv1ordersapprovalsApprovalIdreject',
 		description: `The same decide rule as approve. A reason is required (422 &#x60;approval_invalid&#x60;).`,
@@ -8350,73 +8431,6 @@ requests come from).
 			{
 				status: 422,
 				description: `&#x60;approval_invalid&#x60;`,
-				schema: ErrorResponse
-			},
-			{
-				status: 429,
-				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-request-password-reset, reset-password, confirm-email-change and tenant registration also
-carry their own tighter per-client limit; login and request-password-reset are limited
-per client AND email under that per-client ceiling (see those operations).
-change-password is limited per PERSON (5 per minute, burst 5, whichever address the
-requests come from).
-`,
-				schema: ErrorResponse
-			},
-			{
-				status: 500,
-				description: `Server error`,
-				schema: ErrorResponse
-			}
-		]
-	},
-	{
-		method: 'post',
-		path: '/api/v1/orders/approvals/:approvalId/withdraw',
-		alias: 'postApiv1ordersapprovalsApprovalIdwithdraw',
-		description: `Only the requester (403 &#x60;not_requester&#x60;); only while pending (409 &#x60;invalid_state_transition&#x60;).`,
-		requestFormat: 'json',
-		parameters: [
-			{
-				name: 'approvalId',
-				type: 'Path',
-				schema: z.string().uuid()
-			},
-			{
-				name: 'X-Command-Id',
-				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
-			}
-		],
-		response: ApprovalDto,
-		errors: [
-			{
-				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
-				schema: ErrorResponse
-			},
-			{
-				status: 401,
-				description: `Missing or invalid bearer token`,
-				schema: ErrorResponse
-			},
-			{
-				status: 403,
-				description: `&#x60;not_requester&#x60;`,
-				schema: ErrorResponse
-			},
-			{
-				status: 404,
-				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
-				schema: ErrorResponse
-			},
-			{
-				status: 409,
-				description: `&#x60;invalid_state_transition&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -9589,13 +9603,23 @@ requests come from).
 		method: 'get',
 		path: '/api/v1/orders/orders/:orderId/write-offs',
 		alias: 'getApiv1ordersordersOrderIdwriteOffs',
-		description: `The write-off vouchers (WO-0001) posted against the order&#x27;s invoice. Follows the order&#x27;s lead scope (404 &#x60;order_not_found&#x60; outside it). Gate &#x60;orders.invoices.read&#x60;.`,
+		description: `The write-off vouchers (WO-0001) posted against the order&#x27;s invoice, one keyset page at a time (at most 50 exist per invoice, so one page of 50 holds them all). Follows the order&#x27;s lead scope (404 &#x60;order_not_found&#x60; outside it). Gate &#x60;orders.invoices.read&#x60;. 400 &#x60;invalid_cursor&#x60;.`,
 		requestFormat: 'json',
 		parameters: [
 			{
 				name: 'orderId',
 				type: 'Path',
 				schema: z.string().uuid()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
 			},
 			{
 				name: 'X-Tenant-Id',
@@ -9765,7 +9789,9 @@ the caller&#x27;s quotation scope (ADR 0076 W3): a lead outside it answers 404 &
 the same as a lead that does not exist, and nothing is written. Answers 201 &#x60;{ quotation_id }&#x60;
 whatever the caller may read.
 
-Price integrity (approvals): a line is &#x60;{product_id, quantity, discount_bps}&#x60; only. Go prices it
+Price integrity (approvals): a line is &#x60;{product_id, quantity, discount_bps}&#x60; only, or
+&#x60;unit_rate_paise&#x60; in place of the discount where the company allows a typed rate and the caller
+holds &#x60;orders.quotations.override_rate&#x60; (else 422 &#x60;rate_override_not_allowed&#x60;). Go prices it
 from the product master: SKU, name, GST rate, MRP (the product&#x27;s newest live batch) and list
 rate (&#x60;default_sale_rate_paise&#x60;, else the MRP); the sale rate is the list rate less the
 discount. A body carrying any other field (a price, an MRP, a GST rate, a SKU, a description)

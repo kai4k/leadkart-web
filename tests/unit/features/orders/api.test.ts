@@ -132,8 +132,9 @@ describe('discount approvals and write-offs', () => {
 
 	it("lists an order's write-offs", async () => {
 		const w = fakeWriteOff({ order_id: U(1), amount_paise: 4_500 });
-		const f = answer({ write_offs: [w] });
+		const f = answer({ items: [w], has_more: false });
 		await expect(listWriteOffs(U(1))).resolves.toEqual([w]);
-		expect(urlOf(f)).toBe(`/api/v1/orders/orders/${U(1)}/write-offs`);
+		// one keyset page of 50: an invoice holds at most 50 write-offs
+		expect(urlOf(f)).toBe(`/api/v1/orders/orders/${U(1)}/write-offs?page_size=50`);
 	});
 });

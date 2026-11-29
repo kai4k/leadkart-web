@@ -110,6 +110,8 @@ const rupees = z.number().positive('form.required').max(10_000_000);
  * One line of a quotation as the editor holds it: a product, how many, and the discount off its list rate in percent.
  * Every price comes from Go's product master (approvals, price integrity): the line sends only the product, the
  * quantity and the discount. The list rate and GST rate are kept for the live preview and the labels, never sent.
+ * A member who may type a rate (`orders.quotations.override_rate`, where the company allows it) may set
+ * `rate_rupees` instead: the line then sends that rate and no discount, and Go measures the discount from it.
  */
 const quotationLineSchema = z.object({
 	product_id: z.string().min(1),
@@ -123,7 +125,9 @@ const quotationLineSchema = z.object({
 		.max(99.99, 'form.errors.discountRange'),
 	/** the rate the discount is measured against (paise), from the product master; 0 = priced when saved */
 	list_rate_paise: z.number().int().min(0),
-	gst_rate_bps: z.number().int().min(0).max(10_000)
+	gst_rate_bps: z.number().int().min(0).max(10_000),
+	/** a typed sale rate in rupees (0 = none: the list rate less the discount) */
+	rate_rupees: z.number().min(0).max(10_000_000)
 });
 export type QuotationLineForm = z.output<typeof quotationLineSchema>;
 

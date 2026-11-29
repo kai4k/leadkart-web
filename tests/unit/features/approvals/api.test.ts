@@ -59,7 +59,8 @@ describe('approvals gateway', () => {
 describe.each([
 	['approve', () => approveApproval(ID)],
 	['reject', () => rejectApproval(ID, 'Too thin')],
-	['withdraw', () => withdrawApproval(ID)]
+	// the requester's withdrawal is Go's cancel verb (the request then reads `withdrawn`)
+	['cancel', () => withdrawApproval(ID)]
 ])('%s', (verb, call) => {
 	it('200: the request, parsed', async () => {
 		const f = answer(fakeApproval({ id: ID, kind: 'discount', state: 'approved' }));

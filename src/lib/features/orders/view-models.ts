@@ -7,7 +7,7 @@ import type { Product } from '#lib/features/inventory/schemas.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
 import { formatBps, formatMoney } from '#lib/utils/format.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
-import { bpsToPercent, percentToBps } from '#lib/utils/money.ts';
+import { bpsToPercent, paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import {
@@ -66,12 +66,33 @@ export function saleRatePaise(listRatePaise: number, discountBps: number): numbe
 	return listRatePaise - Math.floor((listRatePaise * discountBps + 5_000) / 10_000);
 }
 
-/** The line Go takes: the product, how many, and the discount. Every price is the product master's. */
+/** The typed rate of a line in paise, 0 when the line takes a discount instead. */
+const typedRatePaise = (l: Pick<QuotationLineForm, 'rate_rupees'>): number =>
+	l.rate_rupees > 0 ? rupeesToPaise(l.rate_rupees) : 0;
+
+/**
+ * A line's discount in basis points as Go will measure it: the typed percent, or for a typed rate the part of the
+ * list rate it leaves off, rounded UP to the basis point (Go's `PriceLine`), so a typed rate never reads smaller.
+ */
+export function lineDiscountBps(l: QuotationLineForm): number {
+	const rate = typedRatePaise(l);
+	if (rate === 0 || l.list_rate_paise <= 0) return percentToBps(l.discount_pct);
+	if (rate >= l.list_rate_paise) return 0;
+	return Math.ceil(((l.list_rate_paise - rate) * 10_000) / l.list_rate_paise);
+}
+
+/**
+ * The line Go takes: the product, how many, and the discount, or a typed rate in place of the discount (where the
+ * company allows it and the caller may type one). Every other price is the product master's.
+ */
 export function lineFormToRequest(l: QuotationLineForm): {
 	product_id: string;
 	quantity: number;
 	discount_bps?: number;
+	unit_rate_paise?: number;
 } {
+	const rate = typedRatePaise(l);
+	if (rate > 0) return { product_id: l.product_id, quantity: l.quantity, unit_rate_paise: rate };
 	const bps = percentToBps(l.discount_pct);
 	return {
 		product_id: l.product_id,
@@ -84,16 +105,18 @@ export function lineFormToRequest(l: QuotationLineForm): {
 export function lineFormPreview(
 	l: QuotationLineForm
 ): Pick<LineItem, 'quantity' | 'unit_sale_paise' | 'gst_rate_bps'> {
+	const rate = typedRatePaise(l);
 	return {
 		quantity: l.quantity,
-		unit_sale_paise: saleRatePaise(l.list_rate_paise, percentToBps(l.discount_pct)),
+		unit_sale_paise:
+			rate > 0 ? rate : saleRatePaise(l.list_rate_paise, percentToBps(l.discount_pct)),
 		gst_rate_bps: l.gst_rate_bps
 	};
 }
 
 /** The largest line discount of the lines being typed: what a quotation's discount is measured as. */
 export const maxDiscountBps = (lines: readonly QuotationLineForm[]): number =>
-	lines.reduce((most, l) => Math.max(most, percentToBps(l.discount_pct)), 0);
+	lines.reduce((most, l) => Math.max(most, lineDiscountBps(l)), 0);
 
 /** The quote typeahead's options: a product by name, then its SKU, pack and default sale rate. */
 export function productOptions(
@@ -113,9 +136,11 @@ export function itemToLineForm(i: LineItem): QuotationLineForm {
 		sku: i.sku,
 		description: i.description,
 		quantity: i.quantity,
-		discount_pct: bpsToPercent(i.discount_bps),
+		// a typed rate comes back as the rate it was, not as the discount Go measured from it
+		discount_pct: i.rate_overridden ? 0 : bpsToPercent(i.discount_bps),
 		list_rate_paise: i.list_rate_paise ?? i.unit_sale_paise,
-		gst_rate_bps: i.gst_rate_bps
+		gst_rate_bps: i.gst_rate_bps,
+		rate_rupees: i.rate_overridden ? paiseToRupees(i.unit_sale_paise) : 0
 	};
 }
 

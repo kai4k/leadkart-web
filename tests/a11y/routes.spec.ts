@@ -778,7 +778,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: `/api/v1/orders/orders/${ORDER.id}/write-offs`,
 					status: 200,
-					body: { write_offs: [] }
+					body: { items: [], has_more: false }
 				}
 			]);
 			await page.goto(`/orders/orders/${ORDER.id}`);

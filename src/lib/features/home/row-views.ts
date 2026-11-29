@@ -98,6 +98,8 @@ const TODAY_APP: Record<string, AppKey> = {
 	overdue_to_collect: 'payments',
 	batch_expiring: 'stock',
 	permission_requests: 'team',
+	discount_requests: 'orders',
+	write_off_requests: 'payments',
 	late_deliveries: 'dispatch',
 	orders_wait_for_invoice: 'orders',
 	batches_held: 'stock',
@@ -105,8 +107,15 @@ const TODAY_APP: Record<string, AppKey> = {
 	reminders_to_send: 'payments'
 };
 
-/** Where a "Today" line leads when it is not to its app's entry: a permission request is decided in the queue. */
-const TODAY_TO: Partial<Record<string, HomeLinkKey>> = { permission_requests: 'approvals' };
+/**
+ * Where a "Today" line leads when it is not to its app's entry: a request is decided in its section of the
+ * Approvals app's queue, one line per kind (each with its own count).
+ */
+const TODAY_TO: Partial<Record<string, HomeLinkKey>> = {
+	permission_requests: 'approvals',
+	discount_requests: 'discountApprovals',
+	write_off_requests: 'writeOffApprovals'
+};
 
 /** One "Today" line. A kind the web has no words for is dropped by the caller (`undefined`), never shown raw. */
 export function todayRow(row: Row, t: Translate): RowView | undefined {

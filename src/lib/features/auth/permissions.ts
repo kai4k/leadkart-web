@@ -86,6 +86,8 @@ export const P = {
 	ordersDiscountsApprove: 'orders.discounts.approve',
 	ordersWriteOffsManage: 'orders.write_offs.manage',
 	ordersWriteOffsApprove: 'orders.write_offs.approve',
+	// Type a quotation line's rate instead of a discount, where the company allows it (pricing.rate_override).
+	ordersQuotationsOverrideRate: 'orders.quotations.override_rate',
 
 	// Inventory.
 	inventoryCatalogRead: 'inventory.catalog.read',

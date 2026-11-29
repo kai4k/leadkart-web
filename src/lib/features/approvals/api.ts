@@ -40,6 +40,6 @@ export const approveApproval = (id: string): Promise<Approval | null> =>
 export const rejectApproval = (id: string, reason: string): Promise<Approval | null> =>
 	api.postResource(`/v1/orders/approvals/${seg(id)}/reject`, { reason }, approvalSchema);
 
-/** The requester takes their pending request back. */
+/** The requester takes their pending request back (`POST …/cancel`; the request reads `withdrawn`). */
 export const withdrawApproval = (id: string): Promise<Approval | null> =>
-	api.postResource(`/v1/orders/approvals/${seg(id)}/withdraw`, {}, approvalSchema);
+	api.postResource(`/v1/orders/approvals/${seg(id)}/cancel`, {}, approvalSchema);

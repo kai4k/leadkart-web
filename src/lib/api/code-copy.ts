@@ -110,6 +110,7 @@ const CODES = [
 	'product_unpriced',
 	'discount_disabled',
 	'discount_over_company_cap',
+	'rate_override_not_allowed',
 	'discount_approval_required',
 	'within_limit',
 	'approval_pending',

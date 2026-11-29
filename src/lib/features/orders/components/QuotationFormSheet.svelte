@@ -7,6 +7,7 @@
 	import { Combobox, FormSheet, TextareaField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { createLeadPicker } from '#lib/features/leads/index.ts';
+	import { P, session } from '#lib/features/auth/index.ts';
 	import { createQuotationMutation, reviseQuotationMutation } from '../queries';
 	import { createQuotationSchema, type QuotationDto, type QuotationLineForm } from '../schemas';
 	import { itemToLineForm, lineFormToRequest, recordTitle } from '../view-models';
@@ -86,6 +87,7 @@
 			bind:lines={form.values.items}
 			error={form.errors.items as string | undefined}
 			limitBps={quotation?.discount?.limit_bps}
+			mayTypeRate={session.can(P.ordersQuotationsOverrideRate)}
 		/>
 		<TextareaField
 			label="Note (optional)"

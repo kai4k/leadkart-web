@@ -54,7 +54,15 @@ const PERMS = [
  * ₹1,250 + ₹150 = ₹1,400 (the generator totals the lines), which the balance test below counts down from.
  */
 const item = fakeOrderLine(
-	{ product_id: U(50), quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1200 },
+	{
+		product_id: U(50),
+		quantity: 10,
+		unit_sale_paise: 12_500,
+		list_rate_paise: 12_500,
+		discount_bps: 0,
+		rate_overridden: false,
+		gst_rate_bps: 1200
+	},
 	{ seed: 'orders.spec: the one line' }
 );
 /** Order `n` of the signed-in company in `state`, with the one line; the rest is generated from Go's contract. */
@@ -286,7 +294,7 @@ test.describe('Orders: one order', () => {
 				method: 'GET',
 				path: `/api/v1/orders/orders/${U(1)}/write-offs`,
 				status: 200,
-				body: { write_offs: [] }
+				body: { items: [], has_more: false }
 			},
 			{
 				method: 'GET',
@@ -420,7 +428,7 @@ async function serveOrder(
 			method: 'GET',
 			path: `/api/v1/orders/orders/${id}/write-offs`,
 			status: 200,
-			body: { write_offs: [] }
+			body: { items: [], has_more: false }
 		}
 	]);
 }
@@ -674,6 +682,47 @@ test.describe('Quotations: the one create action, and a revision', () => {
 			items: [{ product_id: U(50), quantity: 12, discount_bps: 400 }]
 		});
 		await expect(page.getByTestId('quotation-detail')).toContainText('Revision 3');
+	});
+
+	test('a member who may type a rate sends it in place of the discount; one who may not sees no Rate field', async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/orders/quotations',
+				status: 200,
+				body: listOf(quotation(1, 'draft'))
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/quotations/${U(1)}`,
+				status: 200,
+				body: quotation(1, 'draft')
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/orders/quotations/${U(1)}/revise`,
+				status: 200,
+				body: quotation(1, 'draft', { revision_number: 3 })
+			}
+		]);
+		await open(page, `/orders/quotations/${U(1)}`);
+		await page.getByRole('button', { name: 'Revise' }).click();
+		await expect(page.getByLabel('Discount')).toBeVisible();
+		await expect(page.getByLabel('Rate')).toHaveCount(0);
+		await page.keyboard.press('Escape');
+
+		await open(page, `/orders/quotations/${U(1)}`, [...PERMS, 'orders.quotations.override_rate']);
+		await page.getByRole('button', { name: 'Revise' }).click();
+		await page.getByLabel('Rate').fill('100');
+		await page.getByLabel('Rate').blur();
+		await expect(page.getByLabel('Discount')).toBeDisabled();
+		await page.getByRole('button', { name: 'Save revision' }).click();
+		await expect(page.getByText('Revision saved')).toBeVisible();
+		expect(await sentTo('/revise')).toEqual({
+			items: [{ product_id: U(50), quantity: 10, unit_rate_paise: 10_000 }]
+		});
 	});
 });
 
