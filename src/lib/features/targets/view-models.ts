@@ -150,25 +150,46 @@ export function rupeesToPaise(rupees: number | null): number | null {
 	return rupees === null || !Number.isFinite(rupees) ? null : Math.round(rupees * 100);
 }
 
-export function paiseToRupees(paise: number | null): number | null {
-	return paise === null ? null : paise / 100;
+/** A product line as edited in the grid (the name is for display only). */
+export interface LineEdit {
+	product_id: string;
+	name: string;
+	quantity: number;
 }
 
-/** The plans a save sends: only the members whose typed value differs from what is stored, each with its version. */
+/**
+ * The plans a save sends: only the members whose typed value differs from what is stored, or whose product lines
+ * were edited, each with the version it was read at. A member whose lines were not edited sends none (Go keeps
+ * the stored ones).
+ */
 export function changedPlans(
 	nodes: readonly TargetNode[],
-	typed: ReadonlyMap<string, number | null>
+	typed: ReadonlyMap<string, number | null>,
+	lines: ReadonlyMap<string, readonly LineEdit[]> = new Map()
 ): SetTargetsPlan[] {
 	const plans: SetTargetsPlan[] = [];
 	for (const node of nodes) {
-		if (!typed.has(node.membership_id)) continue;
-		const value = typed.get(node.membership_id) ?? null;
-		if (value === node.target_paise) continue;
+		const id = node.membership_id;
+		const value = typed.has(id) ? (typed.get(id) ?? null) : node.target_paise;
+		const edited = lines.get(id);
+		if (value === node.target_paise && edited === undefined) continue;
 		plans.push({
-			membership_id: node.membership_id,
+			membership_id: id,
 			value_paise: value,
+			...(edited
+				? { lines: edited.map((l) => ({ product_id: l.product_id, quantity: l.quantity })) }
+				: {}),
 			expected_version: node.version
 		});
 	}
 	return plans;
+}
+
+/** The product lines of a node as the grid edits them. */
+export function nodeLines(node: TargetNode): LineEdit[] {
+	return node.products.map((p) => ({
+		product_id: p.product_id,
+		name: p.name ?? p.product_id,
+		quantity: p.target_qty
+	}));
 }

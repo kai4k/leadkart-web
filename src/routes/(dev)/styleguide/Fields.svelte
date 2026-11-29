@@ -21,6 +21,7 @@
 		TextField,
 		type DateRange
 	} from '#lib/components/form/index.ts';
+	import { MoneyCell } from '#lib/components/data/index.ts';
 	import * as Field from '#lib/components/ui/field/index.ts';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.ts';
@@ -124,6 +125,18 @@
 				disabled={s === 'disabled'}
 				min={0}
 				bind:value={numbers[s]}
+			/>
+		{/each}
+	</div>
+
+	{@render row('MoneyCell (the editable money cell of a DataTable; integer paise)')}
+	<div class="grid gap-6 md:grid-cols-3">
+		{#each states as s (s)}
+			<MoneyCell
+				label="Asha Rao"
+				value={s === 'normal' ? 6500000 : null}
+				disabled={s === 'disabled'}
+				onChange={() => {}}
 			/>
 		{/each}
 	</div>

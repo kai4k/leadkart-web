@@ -69,7 +69,7 @@ describe('visibleBoard', () => {
 			'approvals',
 			'payments_age',
 			'orders_month',
-			'sales_target',
+			'recent_activity',
 			'top_products',
 			'team_performance'
 		]);
@@ -87,7 +87,7 @@ describe('visibleBoard', () => {
 		expect(board.world).toBeUndefined();
 		expect(board.lanes.map((lane) => lane.map((s) => s.key))).toEqual([
 			['today', 'approvals'],
-			['payments_age', 'orders_month', 'sales_target'],
+			['payments_age', 'orders_month', 'recent_activity'],
 			['top_products'],
 			['team_performance']
 		]);

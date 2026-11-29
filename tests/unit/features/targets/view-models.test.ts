@@ -6,6 +6,7 @@ import {
 	daysInMonth,
 	elapsedShare,
 	monthOf,
+	nodeLines,
 	quarterOf,
 	spreadEvenly,
 	targetNumbers,
@@ -137,5 +138,25 @@ describe('the grid', () => {
 			{ membership_id: 'm2', value_paise: 40000000, expected_version: 0 },
 			{ membership_id: 'm3', value_paise: null, expected_version: 1 }
 		]);
+	});
+
+	it('sends the product lines of a member whose lines were edited, keeping the stored value', () => {
+		const lines = new Map([['m1', [{ product_id: 'p1', name: 'Azee 250', quantity: 40 }]]]);
+		expect(changedPlans([node()], new Map(), lines)).toEqual([
+			{
+				membership_id: 'm1',
+				value_paise: 65000000,
+				lines: [{ product_id: 'p1', quantity: 40 }],
+				expected_version: 2
+			}
+		]);
+		expect(changedPlans([node()], new Map(), new Map())).toEqual([]);
+	});
+
+	it('reads a node’s product lines back for the editor', () => {
+		const n = node({
+			products: [{ product_id: 'p1', name: 'Azee 250', target_qty: 100, sold_qty: 60 }]
+		});
+		expect(nodeLines(n)).toEqual([{ product_id: 'p1', name: 'Azee 250', quantity: 100 }]);
 	});
 });

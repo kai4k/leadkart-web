@@ -128,7 +128,7 @@ describe('Home for the owner', () => {
 			'approvals',
 			'payments_age',
 			'orders_month',
-			'sales_target',
+			'recent_activity',
 			'top_products',
 			'team_performance'
 		]);
@@ -138,7 +138,7 @@ describe('Home for the owner', () => {
 		await render(OWNER, homeSummary('owner'));
 		const titles = [...target.querySelectorAll('[data-widget] h2')].map((h) => h.textContent);
 		expect(titles).toContain('Campus');
-		expect(titles).toContain('Sales against target');
+		expect(titles).not.toContain('Sales against target'); // the card exists; the integrator places it
 		expect(target.querySelectorAll('.pin')).toHaveLength(6);
 		expect(target.querySelector('svg[role="img"]')).not.toBeNull();
 	});
@@ -186,7 +186,7 @@ describe('Home for the owner', () => {
 			);
 		expect(lane('world')).toEqual(['campus']);
 		expect(lane('0')).toEqual(['today', 'approvals']);
-		expect(lane('1')).toEqual(['payments_age', 'orders_month', 'sales_target']);
+		expect(lane('1')).toEqual(['payments_age', 'orders_month', 'recent_activity']);
 		expect(lane('2')).toEqual(['top_products']);
 		expect(lane('3')).toEqual(['team_performance']);
 		const first = [...target.querySelectorAll('[data-first-screen]')].map((e) =>

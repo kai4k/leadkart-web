@@ -5,7 +5,10 @@
 	 * the member's own; their team's roll-up is the row's (Go adds the tree up, never the browser).
 	 */
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import { resolve } from '$app/paths';
+	import { LinkedRecords } from '#lib/components/data/index.ts';
 	import { Badge, StatCard } from '#lib/components/ui/index.ts';
+	import { P, session } from '#lib/features/auth/index.ts';
 	import { formatDateTime, formatMoney, formatMonthLong } from '#lib/utils/format.ts';
 	import { targetHistoryQuery } from '../queries';
 	import type { Period, TargetNode } from '../schemas';
@@ -26,6 +29,24 @@
 	const daysLeft = $derived(underWay ? daysInMonth(range.from) - now.getDate() : 0);
 	const numbers = $derived(targetNumbers(node, daysLeft));
 	const money = (paise: number | null) => (paise === null ? '—' : formatMoney(paise));
+
+	// where the numbers come from: the orders (and, for whoever may read them, the invoices behind a billed month)
+	const related = $derived([
+		{
+			href: resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', { kind: 'orders' }),
+			label: 'Orders',
+			app: 'orders' as const
+		},
+		...(session.can(P.ordersInvoicesRead)
+			? [
+					{
+						href: `${resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', { kind: 'orders' })}?status=invoiced`,
+						label: 'Invoiced orders',
+						app: 'orders' as const
+					}
+				]
+			: [])
+	]);
 
 	const history = targetHistoryQuery(() =>
 		single && node.version > 0 ? { membershipId: node.membership_id, period: range.from } : null
@@ -50,6 +71,8 @@
 				hint={underWay ? `${daysLeft} days left` : undefined}
 			/>
 		</div>
+
+		<LinkedRecords label="Related" items={related} />
 
 		{#if node.products.length > 0}
 			<section aria-label="Product targets" class="stack stack-tight">

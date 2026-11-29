@@ -7,7 +7,8 @@ import { createQuery } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api.ts';
-import type { Period, SetTargetsRequest } from './schemas.ts';
+import type { Period, SetTargetsRequest, TargetsBoard } from './schemas.ts';
+import { spreadEvenly } from './view-models.ts';
 
 const targetKeys = {
 	boards: () => [...queryRoots.targets, 'board'] as const,
@@ -40,6 +41,37 @@ export function targetHistoryQuery(getKey: () => { membershipId: string; period:
 				api.getHistory(key?.membershipId ?? '', key?.period ?? '', signal),
 			enabled: key !== null
 		};
+	});
+}
+
+/**
+ * Spread a quarter: one member's quarter number, split evenly over the quarter's months that are not past (the
+ * remainder in the last), one save per month, each with the version that month's board holds. Months already past
+ * are locked in Go and are left alone.
+ */
+export function spreadQuarterMutation() {
+	return createResourceMutation({
+		fn: async (vars: { membershipId: string; totalPaise: number; months: Period[] }) => {
+			const parts = spreadEvenly(vars.totalPaise, vars.months.length);
+			let last: TargetsBoard | null = null;
+			for (const [i, month] of vars.months.entries()) {
+				const board = await api.getBoard(month, month);
+				const node = board.nodes.find((n) => n.membership_id === vars.membershipId);
+				last = await api.saveMonth(month, {
+					plans: [
+						{
+							membership_id: vars.membershipId,
+							value_paise: parts[i] ?? 0,
+							expected_version: node?.version ?? 0
+						}
+					]
+				});
+			}
+			return last;
+		},
+		invalidate: () => [targetKeys.boards(), [...queryRoots.targets, 'history'], queryRoots.home],
+		inlineErrors: true,
+		successToast: 'Quarter spread over its months'
 	});
 }
 

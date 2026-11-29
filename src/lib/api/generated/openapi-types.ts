@@ -17814,7 +17814,8 @@ export interface paths {
 						| 'work_item_overdue'
 						| 'stock_expiring'
 						| 'stock_below_reorder'
-						| 'reminder';
+						| 'reminder'
+						| 'target_set';
 				};
 				header?: never;
 				path?: never;
@@ -21807,7 +21808,7 @@ export interface components {
 						};
 					};
 				};
-				/** @description All four Homes. One row per kind the caller may see and that has something to do (`follow_ups_to_call`, `orders_to_pack`, `parcels_need_note` (consignment notes waiting to be sent), `overdue_to_collect`, `batch_expiring`, `permission_requests`, `late_deliveries`, `orders_wait_for_invoice`, `batches_held`, `invoices_to_raise`, `reminders_to_send`); `subject.items` is how many there are. `parcels_need_note` and `late_deliveries` are counted inside the caller's orders lead scope. `cheques_to_deposit` is never sent (Go has no deposit state). */
+				/** @description All four Homes. One row per kind the caller may see and that has something to do (`follow_ups_to_call`, `orders_to_pack`, `parcels_need_note` (consignment notes waiting to be sent), `overdue_to_collect`, `batch_expiring`, `permission_requests`, `late_deliveries`, `orders_wait_for_invoice`, `batches_held`, `invoices_to_raise`, `reminders_to_send`, `targets_to_set` (`orders.targets.manage`, from day 25 of the month: the members in the caller's scope with no target for next month; `id` is the kind)); `subject.items` is how many there are. `parcels_need_note` and `late_deliveries` are counted inside the caller's orders lead scope. `cheques_to_deposit` is never sent (Go has no deposit state). */
 				today?: {
 					items: components['schemas']['HomeRow'][];
 					/** Format: int64 */
@@ -22325,7 +22326,8 @@ export interface components {
 				| 'work_item_overdue'
 				| 'stock_expiring'
 				| 'stock_below_reorder'
-				| 'reminder';
+				| 'reminder'
+				| 'target_set';
 			title: string;
 			body?: string;
 			/** @enum {string} */

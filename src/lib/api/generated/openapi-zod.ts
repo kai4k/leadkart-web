@@ -1884,7 +1884,8 @@ export const NotificationDto = z
 			'work_item_overdue',
 			'stock_expiring',
 			'stock_below_reorder',
-			'reminder'
+			'reminder',
+			'target_set'
 		]),
 		title: z.string(),
 		body: z.string().optional(),
@@ -7764,7 +7765,8 @@ enforced server-side — a caller only ever sees their own inbox.
 						'work_item_overdue',
 						'stock_expiring',
 						'stock_below_reorder',
-						'reminder'
+						'reminder',
+						'target_set'
 					])
 					.optional()
 			}

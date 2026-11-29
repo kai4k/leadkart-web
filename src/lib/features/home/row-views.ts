@@ -102,7 +102,8 @@ const TODAY_APP: Record<string, AppKey> = {
 	orders_wait_for_invoice: 'orders',
 	batches_held: 'stock',
 	invoices_to_raise: 'orders',
-	reminders_to_send: 'payments'
+	reminders_to_send: 'payments',
+	targets_to_set: 'reports'
 };
 
 /** Where a "Today" line leads when it is not to its app's entry: a permission request is decided in the queue. */

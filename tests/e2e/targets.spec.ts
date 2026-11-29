@@ -10,6 +10,7 @@ import {
 	SalesTargetVersion,
 	SalesTargetsResponse
 } from '../../src/lib/api/generated/openapi-zod';
+import { addMonths, monthOf, quarterOf } from '../../src/lib/features/targets/view-models';
 
 /**
  * The Targets report (/reports/targets/{view}): the tree of the caller's scope against its targets, one member
@@ -29,10 +30,8 @@ const BINA = '00000000-0000-4000-8000-0000000000b1';
 const READ = ['orders.orders.read'];
 const MANAGE = [...READ, 'orders.targets.manage'];
 
-const period = () => {
-	const now = new Date();
-	return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-};
+const period = () => monthOf(new Date());
+const quarter = quarterOf(new Date());
 
 const node = (over: Overrides<typeof SalesTargetNode>) =>
 	fake(SalesTargetNode, {
@@ -168,6 +167,77 @@ test.describe('Targets', () => {
 		expect(JSON.parse(put.body)).toEqual({
 			plans: [{ membership_id: BINA, value_paise: 40_000_000, expected_version: 1 }]
 		});
+	});
+
+	test('edits a member’s product targets in a sheet; they go with the plan, the value kept', async ({
+		page
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
+		await registerMocks([
+			{ method: 'GET', path: BOARD, status: 200, body: board() },
+			{ method: 'PUT', path: `${BOARD}/${period()}`, status: 200, body: board() }
+		]);
+		await page.goto('/reports/targets/set');
+		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+		await page.getByRole('button', { name: 'Product targets of Asha Rao' }).click();
+		const sheet = page.getByRole('dialog', { name: /Product targets: Asha Rao/ });
+		await expect(sheet.getByText('Azee 250')).toBeVisible();
+		await sheet.getByRole('spinbutton', { name: 'Boxes' }).fill('80');
+		// Enter commits the typed number, then submits the sheet
+		await sheet.getByRole('spinbutton', { name: 'Boxes' }).press('Enter');
+		await sheet.getByRole('spinbutton', { name: 'Boxes' }).press('Enter');
+		await expect(sheet).toBeHidden();
+		await page.getByRole('button', { name: 'Save targets' }).click();
+		await expect
+			.poll(async () => (await listMockCalls()).filter((c) => c.method === 'PUT').length)
+			.toBe(1);
+		const put = (await listMockCalls()).find((c) => c.method === 'PUT')!;
+		expect(JSON.parse(put.body)).toEqual({
+			plans: [
+				{
+					membership_id: ASHA,
+					value_paise: 65_000_000,
+					lines: [{ product_id: '00000000-0000-4000-8000-0000000000c1', quantity: 80 }],
+					expected_version: 1
+				}
+			]
+		});
+	});
+
+	test('spreads a quarter number over the months still open, one save per month', async ({
+		page
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
+		const open = [quarter.from, addMonths(quarter.from, 1), quarter.to].filter(
+			(m) => m >= period()
+		);
+		await registerMocks([
+			{ method: 'GET', path: BOARD, status: 200, body: board() },
+			...open.map((m) => ({
+				method: 'PUT' as const,
+				path: `${BOARD}/${m}`,
+				status: 200,
+				body: board(m)
+			}))
+		]);
+		await page.goto('/reports/targets/set');
+		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+		await page.getByRole('button', { name: 'Spread quarter' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Spread a quarter' });
+		await sheet.getByRole('combobox', { name: 'Member' }).selectOption({ label: 'Asha Rao' });
+		await sheet.getByRole('spinbutton', { name: 'Quarter target' }).fill('9,00,000');
+		// Enter commits the typed number, then submits the sheet
+		await sheet.getByRole('spinbutton', { name: 'Quarter target' }).press('Enter');
+		await sheet.getByRole('spinbutton', { name: 'Quarter target' }).press('Enter');
+		const saves = async () =>
+			(await listMockCalls())
+				.filter((c) => c.method === 'PUT')
+				.map((c) => JSON.parse(c.body).plans[0] as { membership_id: string; value_paise: number });
+		// the months still open share the whole quarter number; none is lost
+		await expect
+			.poll(async () => (await saves()).reduce((sum, p) => sum + p.value_paise, 0))
+			.toBe(90_000_000);
+		expect((await saves()).every((p) => p.membership_id === ASHA)).toBe(true);
 	});
 
 	test('says so when a plan changed meanwhile (409)', async ({ page }) => {

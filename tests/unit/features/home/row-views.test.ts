@@ -51,6 +51,22 @@ describe('todayRow', () => {
 		expect(row.app).toBe('leads');
 	});
 
+	it('words the members still without next month’s target, and leads to Reports', () => {
+		const row = todayRow(
+			{
+				id: 'targets_to_set',
+				kind: 'targets_to_set',
+				flag: null,
+				subject: { items: 3 },
+				amount_paise: null
+			},
+			t()
+		)!;
+		expect(row.title).toBe('3 members need a target for next month');
+		expect(row.sub).toBe('Set them under Reports');
+		expect(row.app).toBe('reports');
+	});
+
 	it('words the oldest order and how long it has waited', () => {
 		const row = todayRow(today('office', 'orders_to_pack'), t())!;
 		expect(row.title).toBe('7 orders to pack');

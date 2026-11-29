@@ -44,7 +44,7 @@ test.describe('Home per role', () => {
 				'approvals',
 				'payments_age',
 				'orders_month',
-				'sales_target',
+				'recent_activity',
 				'top_products',
 				'team_performance'
 			]);
