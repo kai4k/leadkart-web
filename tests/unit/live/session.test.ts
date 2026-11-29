@@ -133,6 +133,10 @@ describe('inOwnContext: a hook that belongs to no test stays inside its own file
 			)
 		).rejects.toThrow('the real failure');
 		expect(warn).toHaveBeenCalledOnce();
+		// the one best-effort line of the suite (`cleanup`), the same the per-test fixture writes (`keepSession`)
+		expect(String(warn.mock.calls[0]![0])).toMatch(
+			/^live cleanup: the spec file's saved session .*\(Target page, context or browser has been closed\)$/
+		);
 		warn.mockRestore();
 	});
 
