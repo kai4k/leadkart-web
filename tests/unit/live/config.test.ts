@@ -19,13 +19,21 @@ describe('the live suite config', () => {
 		expect(use.navigationTimeout!).toBeLessThan(testTimeout);
 	});
 
-	// chrome-headless-shell (Playwright 1.60, Windows) crashes with an access violation (exit 0xC0000005) when a context
-	// that a trace is screencasting is closed and the next one is opened right after, which is every hook of this suite:
-	// the next file died in `browser.newContext` with no timeout. A trace without screencast keeps the DOM snapshots
-	// of every step (what the viewer shows) and the failure screenshot, and the browser stays up.
+	// chrome-headless-shell (Playwright 1.60, Windows) crashes with an access violation (exit 0xC0000005) when a hook's
+	// context is closed and the next one is opened right after, most often while a trace screencasts it: the next file
+	// died in `browser.newContext` with no timeout. A trace without screencast keeps the DOM snapshots of every step
+	// (what the viewer shows) and the failure screenshot.
 	it('records a trace on every test but never screencasts it', () => {
 		expect(use.trace).toEqual({ mode: 'retain-on-failure', screenshots: false, snapshots: true });
 		expect(use.screenshot).toBe('only-on-failure');
+	});
+
+	// The screencast was the strongest trigger, not the only one: live still crashed without it. Full Chromium (new
+	// headless, `channel: 'chromium'`) never crashed on the same pattern, screencast included (0 of 56 runs against 4 of
+	// 7 for the shell with it, 2 of 28 without).
+	it('runs full Chromium, never chrome-headless-shell', () => {
+		expect(config.projects).toHaveLength(1);
+		expect(config.projects![0]!.use?.channel).toBe('chromium');
 	});
 
 	it('runs one worker, without retries', () => {

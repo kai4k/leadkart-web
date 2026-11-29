@@ -46,14 +46,18 @@ export default defineConfig({
 		// spreads to every file after it ("browser.newContext: Target page, context or browser has been closed").
 		actionTimeout: 15_000,
 		navigationTimeout: 30_000,
-		// No screencast in the trace: chrome-headless-shell (Playwright 1.60, Windows) crashes with an access violation
-		// (exit 0xC0000005) when a context a trace is screencasting closes and the next opens right after, as every hook
-		// here does; the next file then died in `browser.newContext` with no timeout (reproduced locally: 6 of 12 runs
-		// with the screencast, 0 of 24 without). The DOM snapshots of every step and the failure screenshot stay.
+		// No screencast in the trace: the screencast was the strongest trigger of the browser crash described at
+		// `projects` below. It stays off beside full Chromium as a second guard; the DOM snapshots of every step and the
+		// failure screenshot stay.
 		trace: { mode: 'retain-on-failure', screenshots: false, snapshots: true },
 		screenshot: 'only-on-failure'
 	},
-	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+	// Full Chromium in its new headless mode, not chrome-headless-shell (Playwright's default headless Chromium). The
+	// shell crashed on Windows (exit 0xC0000005) closing a hook's context and opening the next, with or without the
+	// trace's screencast, and the next file then died in `browser.newContext`. Measured on the live hook pattern
+	// against the built app and mock Go: shell 2 of 28 runs crashed (4 of 7 with the screencast), full Chromium 0 of 56
+	// (28 of them with the screencast). `npx playwright install chromium` installs both.
+	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium' } }],
 	webServer: {
 		command: 'node build/index.js',
 		port: PORT,
