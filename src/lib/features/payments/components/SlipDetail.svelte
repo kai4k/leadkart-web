@@ -8,22 +8,26 @@
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
+	import { resolve } from '$app/paths';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { describeError } from '#lib/api/errors.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
-	import { clearSlipMutation, depositSlipMutation, depositSlipQuery } from '../queries';
-	import { chequeStateView, slipStateView } from '../view-models';
+	import { depositSlipMutation, depositSlipQuery } from '../queries';
+	import { chequeSection, chequeStateView, slipStateView } from '../view-models';
+	import SlipChequesSheet from './SlipChequesSheet.svelte';
+	import SlipClearDialog from './SlipClearDialog.svelte';
 
 	let { id }: { id: string } = $props();
 
 	const detail = depositSlipQuery(() => id);
 	const canReconcile = $derived(session.canAny(P.ordersChequesReconcile));
 	const deposit = depositSlipMutation();
-	const clear = clearSlipMutation();
-	const busy = $derived(deposit.isPending || clear.isPending);
-	const failure = $derived(
-		deposit.error || clear.error ? describeError(deposit.error ?? clear.error) : undefined
-	);
+	const failure = $derived(deposit.error ? describeError(deposit.error) : undefined);
+
+	let dialog = $state<'cheques' | 'clear' | null>(null);
+	const close = (o: boolean) => {
+		if (!o) dialog = null;
+	};
 </script>
 
 <QueryState query={detail} noun="deposit slip" notFound="This deposit slip is no longer available.">
@@ -57,7 +61,12 @@
 				<h3 class="h6">Cheques</h3>
 				{#each s.cheques ?? [] as c (c.cheque_id)}
 					{@const cs = chequeStateView(c.state)}
-					<ListRow>
+					<ListRow
+						href={resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', {
+							view: chequeSection(c.state),
+							id: c.cheque_id
+						})}
+					>
 						{#snippet title()}{c.drawer_name}{/snippet}
 						{#snippet sub()}{c.drawee_bank} · {c.number} · dated {formatDate(
 								c.cheque_date
@@ -71,10 +80,20 @@
 
 		{#snippet slipFooter()}
 			{#if s.state === 'draft'}
-				<Button loading={busy} onclick={() => deposit.mutate({ id })}>Deposit slip</Button>
+				<Button variant="ghost" onclick={() => (dialog = 'cheques')}>Change cheques</Button>
+				<Button loading={deposit.isPending} onclick={() => deposit.mutate({ id })}>
+					Deposit slip
+				</Button>
 			{:else if inClearing}
-				<Button loading={busy} onclick={() => clear.mutate({ id })}>Clear all cheques</Button>
+				<Button onclick={() => (dialog = 'clear')}>Clear cheques</Button>
 			{/if}
 		{/snippet}
+
+		{#if canReconcile && s.state === 'draft'}
+			<SlipChequesSheet slip={s} open={dialog === 'cheques'} onOpenChange={close} />
+		{/if}
+		{#if canReconcile && inClearing}
+			<SlipClearDialog slip={s} open={dialog === 'clear'} onOpenChange={close} />
+		{/if}
 	{/snippet}
 </QueryState>

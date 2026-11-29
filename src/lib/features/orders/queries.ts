@@ -68,11 +68,12 @@ export function quotationsList(
 	});
 }
 
-export function orderQuery(getId: () => string) {
+/** `enabled` holds the read back from a caller who may not read orders (Go: 403). */
+export function orderQuery(getId: () => string, enabled: () => boolean = () => true) {
 	return createQuery(() => ({
 		queryKey: ordersKeys.order(getId()),
 		queryFn: ({ signal }) => api.getOrder(getId(), signal),
-		enabled: Boolean(getId())
+		enabled: enabled() && Boolean(getId())
 	}));
 }
 

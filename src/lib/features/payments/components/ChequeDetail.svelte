@@ -29,6 +29,7 @@
 		legalStageLabel,
 		RETURN_REASON_LABELS
 	} from '../view-models';
+	import ChequeAllocationRow from './ChequeAllocationRow.svelte';
 	import ChequeStepDialog from './ChequeStepDialog.svelte';
 
 	let { id }: { id: string } = $props();
@@ -109,10 +110,7 @@
 			<section class="stack stack-tight" aria-label="Pays" data-testid="cheque-allocations">
 				<h3 class="h6">Pays</h3>
 				{#each c.allocations as a (a.order_id)}
-					<ListRow>
-						{#snippet title()}Order{/snippet}
-						{#snippet amount()}{formatMoney(a.amount_paise)}{/snippet}
-					</ListRow>
+					<ChequeAllocationRow allocation={a} />
 				{:else}
 					<p class="text-muted-foreground text-sm">Not allocated to an order yet.</p>
 				{/each}
