@@ -22,7 +22,6 @@ import type {
 	ReceivableDto,
 	RecordChequeBody,
 	ReturnChequeBody,
-	SetCustomerAccountBody,
 	SetSlipChequesBody,
 	SlipDayBody
 } from './schemas';
@@ -37,7 +36,6 @@ const paymentsKeys = {
 	chequeLists: () => [...root, 'cheque-list'] as const,
 	chequeList: (p: ListChequesParams) => [...paymentsKeys.chequeLists(), p] as const,
 	cheque: (id: string) => [...root, 'cheque', id] as const,
-	account: (leadId: string) => [...root, 'account', leadId] as const,
 	tokenOrders: (leadId: string) => [...root, 'token-orders', leadId] as const,
 	slipLists: () => [...root, 'slip-list'] as const,
 	slip: (id: string) => [...root, 'slip', id] as const
@@ -84,15 +82,6 @@ export function chequeQuery(getId: () => string) {
 	}));
 }
 
-/** A customer's credit account; `enabled` holds it back from a caller who may not read payments. */
-export function customerAccountQuery(getLeadId: () => string, enabled: () => boolean = () => true) {
-	return createQuery(() => ({
-		queryKey: paymentsKeys.account(getLeadId()),
-		queryFn: ({ signal }) => api.getCustomerAccount(getLeadId(), signal),
-		enabled: enabled() && Boolean(getLeadId())
-	}));
-}
-
 /**
  * What the Record cheque sheet allocates against is read once while the sheet is open: a refetch under the person's
  * hands (a focus, a stale timer) would move the numbers they are typing into. A write invalidates these keys, so the
@@ -133,7 +122,7 @@ export function customerChequesQuery(getLeadId: () => string) {
 }
 
 /** What the slip picker offers: in hand and due. Stale ones (past their three months) cannot go to a bank. */
-export const SLIP_PICKER_PAGE = 50;
+const SLIP_PICKER_PAGE = 50;
 
 /** The cheques in hand that are due and can go on a slip (Go's `to_deposit` view; a page of fifty is a day's slip). */
 export function chequesToDepositQuery(enabled: () => boolean) {
@@ -172,28 +161,14 @@ export function depositSlipQuery(getId: () => string) {
 
 /**
  * What a clearance, a bounce or a hand-back changes: what the customer owes (receivables), what the orders have
- * received, and the credit account's exposure that the tray and the confirm gate read.
+ * received, and the credit account's exposure that the tray and the confirm gate read (the orders root holds the
+ * account's key).
  */
 const MONEY_KEYS = [
 	paymentsKeys.receivableLists(),
 	[...root, 'receivable'],
-	queryRoots.orders,
-	[...root, 'account']
+	queryRoots.orders
 ] as const;
-
-/**
- * A customer's account change answers the account (or 204: re-read). The confirm gate reads it, so nothing else is
- * cached from it; the Due detail's tray shows the new position at once.
- */
-export const setCustomerAccountMutation = () =>
-	createResourceMutation({
-		fn: (v: { leadId: string; req: SetCustomerAccountBody }) =>
-			api.setCustomerAccount(v.leadId, v.req),
-		writes: (v, account) => [[paymentsKeys.account(v.leadId), account]],
-		invalidate: () => [],
-		successToast: 'Credit account saved',
-		inlineErrors: true
-	});
 
 /** One step of a slip's life: the slip is written into its entry; the cheque lists and receivables refresh. */
 function slipWrite<V extends { id: string }>(

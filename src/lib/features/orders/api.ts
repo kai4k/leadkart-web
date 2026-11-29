@@ -13,6 +13,7 @@ import { seg } from '#lib/utils/path-segment.ts';
 import {
 	approveQuotationResponseSchema,
 	createQuotationResponseSchema,
+	customerAccountSchema,
 	invoiceOrderResponseSchema,
 	invoiceSchema,
 	listCreditNotesSchema,
@@ -25,6 +26,7 @@ import {
 	recordPaymentResponseSchema,
 	type CreateQuotationBody,
 	type CreditNote,
+	type CustomerAccountDto,
 	type Invoice,
 	type ListOrdersParams,
 	type ListQuotationsParams,
@@ -35,7 +37,8 @@ import {
 	type QuotationDto,
 	type RecordPaymentBody,
 	type RecordTokenPaymentBody,
-	type ReviseQuotationBody
+	type ReviseQuotationBody,
+	type SetCustomerAccountBody
 } from './schemas';
 
 type CreateQuotationResponse = z.output<typeof createQuotationResponseSchema>;
@@ -105,6 +108,20 @@ export async function listCreditNotes(
 }
 
 // ── Quotation writes ────────────────────────────────────────────────
+
+/** A customer in scope with no account yet answers every default at version 0; out of scope is 404. */
+export const getCustomerAccount = (
+	leadId: string,
+	signal?: AbortSignal
+): Promise<CustomerAccountDto> =>
+	api.get(`/v1/orders/customer-accounts/${seg(leadId)}`, customerAccountSchema, { signal });
+
+/** Replaces the whole setting against the version read (409 `version_conflict`); answers the account or null on a 204. */
+export const setCustomerAccount = (
+	leadId: string,
+	req: SetCustomerAccountBody
+): Promise<CustomerAccountDto | null> =>
+	api.putResource(`/v1/orders/customer-accounts/${seg(leadId)}`, req, customerAccountSchema);
 
 /** A quote on a lead in the caller's scope (404 `lead_not_found` outside it). 201 `{ quotation_id }`. */
 export function createQuotation(req: CreateQuotationBody): Promise<CreateQuotationResponse> {

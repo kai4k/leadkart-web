@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, ConflictError } from '../../../src/lib/api/errors';
-import { creditReasonLine } from '../../../src/lib/utils/credit-copy';
+import { creditReasonLine } from '../../../src/lib/features/orders/credit-copy';
 
 const answer = (body: unknown, status = 409) =>
 	ApiError.fromResponse(new Response(null, { status }), body as never);

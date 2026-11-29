@@ -39,6 +39,15 @@ export function addBankAccountMutation() {
 	});
 }
 
+export function updateBankAccountMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; body: BankAccountBody }) => api.updateBankAccount(v.id, v.body),
+		invalidate: () => [bankAccountsKey],
+		successToast: 'Bank account saved',
+		inlineErrors: true
+	});
+}
+
 export function setBankAccountActiveMutation() {
 	return createResourceMutation({
 		fn: (v: { id: string; active: boolean }) => api.setBankAccountActive(v.id, v.active),

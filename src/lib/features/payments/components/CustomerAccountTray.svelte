@@ -7,9 +7,8 @@
 	 */
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { CREDIT_STATE_LABEL } from '#lib/utils/credit-copy.ts';
+	import { CREDIT_STATE_LABEL, customerAccountQuery } from '#lib/features/orders/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
-	import { customerAccountQuery } from '../queries';
 	import CustomerAccountSheet from './CustomerAccountSheet.svelte';
 
 	let { leadId }: { leadId: string } = $props();

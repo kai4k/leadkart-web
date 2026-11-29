@@ -108,7 +108,12 @@ const TODAY_APP: Record<string, AppKey> = {
 };
 
 /** Where a "Today" line leads when it is not to its app's entry: a permission request is decided in the queue. */
-const TODAY_TO: Partial<Record<string, HomeLinkKey>> = { permission_requests: 'approvals' };
+const TODAY_TO: Partial<Record<string, HomeLinkKey>> = {
+	permission_requests: 'approvals',
+	overdue_to_collect: 'overdueInvoices',
+	cheques_to_deposit: 'chequesToDeposit',
+	cheque_notices_due: 'chequesBounced'
+};
 
 /** One "Today" line. A kind the web has no words for is dropped by the caller (`undefined`), never shown raw. */
 export function todayRow(row: Row, t: Translate): RowView | undefined {

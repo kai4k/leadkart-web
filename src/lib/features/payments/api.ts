@@ -12,7 +12,6 @@ import { seg } from '#lib/utils/path-segment.ts';
 import {
 	chequeSchema,
 	createdIdSchema,
-	customerAccountSchema,
 	depositSlipSchema,
 	listChequesResponseSchema,
 	listDepositSlipsResponseSchema,
@@ -24,7 +23,6 @@ import {
 	type ChangeDueDateBody,
 	type ChequeDto,
 	type CreateDepositSlipBody,
-	type CustomerAccountDto,
 	type DepositSlipDto,
 	type ListChequesParams,
 	type ListReceivablesParams,
@@ -34,7 +32,6 @@ import {
 	type ReceivableDto,
 	type RecordChequeBody,
 	type ReturnChequeBody,
-	type SetCustomerAccountBody,
 	type SetSlipChequesBody,
 	type SlipDayBody
 } from './schemas';
@@ -111,22 +108,6 @@ export const sendChequeNotice = (
 	api.postResource(`/v1/orders/cheques/${seg(id)}/notices`, req, chequeSchema);
 export const settleCheque = (id: string): Promise<ChequeDto | null> =>
 	api.postResource(`/v1/orders/cheques/${seg(id)}/settlements`, {}, chequeSchema);
-
-// ── Customer accounts ───────────────────────────────────────────────
-
-/** A customer in scope with no account yet answers every default at version 0; out of scope is 404. */
-export const getCustomerAccount = (
-	leadId: string,
-	signal?: AbortSignal
-): Promise<CustomerAccountDto> =>
-	api.get(`/v1/orders/customer-accounts/${seg(leadId)}`, customerAccountSchema, { signal });
-
-/** Replaces the whole setting against the version read (409 `version_conflict`); answers the account or null on a 204. */
-export const setCustomerAccount = (
-	leadId: string,
-	req: SetCustomerAccountBody
-): Promise<CustomerAccountDto | null> =>
-	api.putResource(`/v1/orders/customer-accounts/${seg(leadId)}`, req, customerAccountSchema);
 
 /** The orders of a customer that have not paid their token yet: what a token cheque can be allocated to. */
 export async function listTokenOrders(

@@ -112,6 +112,20 @@ describe('settingGroups', () => {
 			'tax.annual_return_filed'
 		);
 	});
+	it('hides a setting nothing reads yet, and never puts it in a draft (RCV-M15)', () => {
+		const stored = {
+			key: 'payment.cheque_in_hand_meets_gate',
+			kind: 'bool',
+			group: 'payment',
+			permission: 'manage',
+			default: false
+		} as (typeof OPTIONS)[number];
+		const withIt = [...OPTIONS, stored];
+		expect(settingGroups(withIt).flatMap((g) => g.fields.map((f) => f.option.key))).not.toContain(
+			'payment.cheque_in_hand_meets_gate'
+		);
+		expect(draftOf(withIt, policy)['payment.cheque_in_hand_meets_gate']).toBeUndefined();
+	});
 	it('labels a field and gives money and rates their unit', () => {
 		const fields = groups.flatMap((g) => g.fields);
 		const discount = fields.find((f) => f.option.key === 'pricing.discount_max_bps')!;

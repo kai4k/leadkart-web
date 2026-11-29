@@ -19,7 +19,6 @@
 		Skeleton,
 		Stepper
 	} from '#lib/components/ui/index.ts';
-	import { creditReasonLine } from '#lib/utils/credit-copy.ts';
 	import { ConflictError, describeError } from '#lib/api/errors.ts';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
@@ -48,6 +47,7 @@
 		recordTitle,
 		type OrderActionKey
 	} from '../view-models';
+	import { creditReasonLine } from '../credit-copy';
 	import CreditHoldTray from './CreditHoldTray.svelte';
 	import CreditNoteDialog from './CreditNoteDialog.svelte';
 	import LineItemsTable from './LineItemsTable.svelte';
@@ -122,6 +122,19 @@
 			{ label: 'Invoiced', value: o.invoiced_at ? formatDateTime(o.invoiced_at) : null },
 			{ label: 'Dispatched', value: o.dispatched_at ? formatDateTime(o.dispatched_at) : null },
 			{ label: 'Delivered', value: o.delivered_at ? formatDateTime(o.delivered_at) : null },
+			// what the order was confirmed under, and who let it past a credit hold (and why)
+			{
+				label: 'Credit terms',
+				value: o.credit_terms_days === undefined ? null : `${o.credit_terms_days} days`
+			},
+			{
+				label: 'Credit override',
+				value: o.credit_override
+					? `${o.credit_override.reason} (${formatDateTime(o.credit_override.at)})`
+					: null,
+				span: 2 as const,
+				multiline: true
+			},
 			...(o.cancelled_at
 				? [
 						{ label: 'Cancelled', value: formatDateTime(o.cancelled_at) },

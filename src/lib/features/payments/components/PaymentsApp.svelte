@@ -34,9 +34,7 @@
 		PAYMENT_VIEWS,
 		receivableListParams,
 		slipRow,
-		type ChequeRowVm,
-		type DueRowVm,
-		type SlipRowVm
+		type PaymentRowVm
 	} from '../view-models';
 	import ChequeDetail from './ChequeDetail.svelte';
 	import DueDetail from './DueDetail.svelte';
@@ -97,7 +95,7 @@
 <svelte:head><title>{title} · Payments · LeadKart</title></svelte:head>
 <PageHeader title="Payments" />
 
-{#snippet rowOf(r: DueRowVm | ChequeRowVm | SlipRowVm)}
+{#snippet rowOf(r: PaymentRowVm)}
 	<ListRow href={openPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
 		{#snippet title()}{r.title}{/snippet}
 		{#snippet sub()}{r.sub}{/snippet}

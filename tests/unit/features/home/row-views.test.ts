@@ -81,7 +81,11 @@ describe('todayRow', () => {
 			},
 			t()
 		)!;
-		expect(deposit).toMatchObject({ app: 'payments', title: '3 cheques to deposit, ₹45,000' });
+		expect(deposit).toMatchObject({
+			app: 'payments',
+			to: 'chequesToDeposit',
+			title: '3 cheques to deposit, ₹45,000'
+		});
 		expect(deposit.sub).toBe('Oldest: Sai Medicals, HDFC Bank · 004521');
 		expect(deposit.chip?.tone).toBe('danger');
 		const notice = todayRow(
@@ -94,6 +98,7 @@ describe('todayRow', () => {
 			},
 			t()
 		)!;
+		expect(notice.to).toBe('chequesBounced');
 		expect(notice.title).toBe('1 bounced cheque needs a demand notice');
 		expect(notice.chip?.tone).toBe('danger');
 	});
@@ -235,10 +240,10 @@ describe('the keyed cards', () => {
 			label: 'View all 11',
 			link: 'invoicesToRaise'
 		});
-		// no payments page lists the overdue invoices yet
+		// the Due list filtered to overdue lists the invoices a reminder is for (RCV-M23)
 		expect(footerOf('accounts', 'payment_reminders' as never)).toEqual({
 			label: 'View all',
-			link: 'payments'
+			link: 'overdueInvoices'
 		});
 	});
 
@@ -340,6 +345,12 @@ describe('the keyed cards', () => {
 			['2 bounced cheques still open', '₹2,500', undefined]
 		]);
 		expect(card.footer?.action?.link).toBe('payments');
+		// each counter opens the list it counts, not the app's entry (RCV-M23)
+		expect(card.rows.map((r) => r.to)).toEqual([
+			'chequesToDeposit',
+			'chequesInClearing',
+			'chequesBounced'
+		]);
 	});
 
 	it('colours the ageing buckets by days overdue: not due is neutral, every overdue bucket red', () => {

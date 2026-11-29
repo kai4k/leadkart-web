@@ -1,9 +1,10 @@
 <script lang="ts">
 	/**
 	 * The company's bank accounts: where cheques are deposited. The account number is write-only, so a list row shows
-	 * only its last four digits. An account is never deleted: deactivating one stops new deposit slips going to it, and
-	 * the slips already paid into it keep their label. Reading needs `company_settings.read`; adding and deactivating
-	 * need `company_settings.manage` (an operator inside a company can read only).
+	 * only its last four digits, and changing an account asks for the number again. An account is never deleted:
+	 * deactivating one stops new deposit slips going to it, and the slips already paid into it keep their label. Reading
+	 * needs `company_settings.read`; adding, changing and deactivating need `company_settings.manage` (an operator inside
+	 * a company can read only).
 	 */
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import ListRow from '#lib/components/data/ListRow.svelte';
@@ -15,24 +16,28 @@
 	import {
 		addBankAccountMutation,
 		bankAccountsQuery,
-		setBankAccountActiveMutation
+		setBankAccountActiveMutation,
+		updateBankAccountMutation
 	} from '../queries';
-	import { bankAccountFormSchema } from '../schemas';
+	import { bankAccountFormSchema, type BankAccount } from '../schemas';
 
 	const accounts = bankAccountsQuery();
 	const add = addBankAccountMutation();
+	const change = updateBankAccountMutation();
 	const toggle = setBankAccountActiveMutation();
 	const canManage = $derived(!session.inTenantContext && session.can(P.companySettingsManage));
 
-	let adding = $state(false);
-	useResetOnChange(() => adding, add);
+	// the one dialog: a new account, or the account being changed
+	let editing = $state<BankAccount | 'new' | null>(null);
+	const open = $derived(editing !== null);
+	useResetOnChange(() => open, add, change);
 </script>
 
 <section class="stack" aria-label="Bank accounts" data-testid="bank-accounts">
 	<div class="flex items-center gap-2">
 		<h2 class="h5 flex-1">Bank accounts</h2>
 		{#if canManage}
-			<Button size="sm" onclick={() => (adding = true)}>
+			<Button size="sm" onclick={() => (editing = 'new')}>
 				<Icon icon={Plus} size="xs" /> Add account
 			</Button>
 		{/if}
@@ -55,14 +60,17 @@
 					{/snippet}
 					{#snippet amount()}
 						{#if canManage}
-							<Button
-								size="sm"
-								variant="ghost"
-								loading={toggle.isPending}
-								onclick={() => toggle.mutate({ id: a.id, active: !a.active })}
-							>
-								{a.active ? 'Deactivate' : 'Reactivate'}
-							</Button>
+							<span class="flex gap-1">
+								<Button size="sm" variant="ghost" onclick={() => (editing = a)}>Change</Button>
+								<Button
+									size="sm"
+									variant="ghost"
+									loading={toggle.isPending && toggle.variables?.id === a.id}
+									onclick={() => toggle.mutate({ id: a.id, active: !a.active })}
+								>
+									{a.active ? 'Deactivate' : 'Reactivate'}
+								</Button>
+							</span>
 						{/if}
 					{/snippet}
 				</ListRow>
@@ -78,23 +86,33 @@
 </section>
 
 <FormDialog
-	bind:open={adding}
-	onOpenChange={(o) => (adding = o)}
-	title="Add a bank account"
-	description="Used on deposit slips. The account number is kept but only its last four digits are ever shown."
-	submitLabel="Add account"
+	{open}
+	onOpenChange={(o) => {
+		if (!o) editing = null;
+	}}
+	title={editing === 'new' || editing === null ? 'Add a bank account' : `Change ${editing.name}`}
+	description={editing === 'new' || editing === null
+		? 'Used on deposit slips. The account number is kept but only its last four digits are ever shown.'
+		: 'The account number is never shown again, so type it again with the rest.'}
+	submitLabel={editing === 'new' || editing === null ? 'Add account' : 'Save account'}
 	schema={bankAccountFormSchema}
-	initial={() => ({ name: '', bank: '', branch: '', ifsc: '', account_number: '' })}
+	initial={() => ({
+		name: editing && editing !== 'new' ? editing.name : '',
+		bank: editing && editing !== 'new' ? editing.bank : '',
+		branch: editing && editing !== 'new' ? editing.branch : '',
+		ifsc: editing && editing !== 'new' ? editing.ifsc : '',
+		account_number: ''
+	})}
 	onSubmit={async (v) => {
-		await add.mutateAsync({
-			body: {
-				name: v.name,
-				bank: v.bank,
-				branch: v.branch || undefined,
-				ifsc: v.ifsc.toUpperCase(),
-				account_number: v.account_number
-			}
-		});
+		const body = {
+			name: v.name,
+			bank: v.bank,
+			branch: v.branch || undefined,
+			ifsc: v.ifsc.toUpperCase(),
+			account_number: v.account_number
+		};
+		if (editing && editing !== 'new') await change.mutateAsync({ id: editing.id, body });
+		else await add.mutateAsync({ body });
 	}}
 	formId="bank-account-form"
 	validateOn="blur"

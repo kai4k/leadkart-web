@@ -91,20 +91,14 @@ export interface StatusVm {
  * The one place a due status becomes a pill: only `overdue` is red, `due_soon` and `due_today` are amber, a paid or
  * not-yet-due invoice is quiet.
  */
-export function dueStatusView(status: ReceivableStatus): StatusVm {
-	switch (status) {
-		case 'overdue':
-			return { label: 'Overdue', variant: 'danger' };
-		case 'due_today':
-			return { label: 'Due today', variant: 'warning' };
-		case 'due_soon':
-			return { label: 'Due soon', variant: 'warning' };
-		case 'paid':
-			return { label: 'Paid', variant: 'success' };
-		default:
-			return { label: 'Not due', variant: 'neutral' };
-	}
-}
+const DUE_STATUSES: Record<ReceivableStatus, StatusVm> = {
+	overdue: { label: 'Overdue', variant: 'danger' },
+	due_today: { label: 'Due today', variant: 'warning' },
+	due_soon: { label: 'Due soon', variant: 'warning' },
+	paid: { label: 'Paid', variant: 'success' },
+	not_due: { label: 'Not due', variant: 'neutral' }
+};
+export const dueStatusView = (status: ReceivableStatus): StatusVm => DUE_STATUSES[status];
 
 /** "12 days late", "due in 3 days", "due today": the line under a due pill. */
 export function dueDistance(r: Pick<ReceivableDto, 'status' | 'days_past_due' | 'due_on'>): string {
@@ -115,7 +109,8 @@ export function dueDistance(r: Pick<ReceivableDto, 'status' | 'days_past_due' | 
 	return `due ${formatDate(r.due_on)}`;
 }
 
-export interface DueRowVm {
+/** One row of any list of the app (an invoice, a cheque, a deposit slip): the same six things. */
+export interface PaymentRowVm {
 	id: string;
 	title: string;
 	sub: string;
@@ -124,7 +119,7 @@ export interface DueRowVm {
 	status: StatusVm;
 }
 
-export const dueRow = (r: ReceivableDto): DueRowVm => ({
+export const dueRow = (r: ReceivableDto): PaymentRowVm => ({
 	id: r.invoice_id,
 	title: r.customer_name || 'Customer',
 	sub: r.invoice_number,
@@ -144,14 +139,20 @@ export const inChequesNote = (r: Pick<ReceivableDto, 'in_cheques_paise'>): strin
 export function whatsappReminderLink(
 	r: Pick<
 		ReceivableDto,
-		'customer_phone_e164' | 'customer_name' | 'invoice_number' | 'outstanding_paise' | 'due_on'
+		| 'customer_phone_e164'
+		| 'customer_name'
+		| 'invoice_number'
+		| 'outstanding_paise'
+		| 'due_on'
+		| 'status'
 	>
 ): string | null {
 	const digits = r.customer_phone_e164.replace(/\D/g, '');
 	if (!digits) return null;
+	const when = r.status === 'overdue' ? 'was due on' : 'is due on';
 	const text =
 		`Hello ${r.customer_name}, a gentle reminder: invoice ${r.invoice_number} ` +
-		`for ${formatMoney(r.outstanding_paise)} was due on ${formatDate(r.due_on)}. Please let us know when we can expect the payment.`;
+		`for ${formatMoney(r.outstanding_paise)} ${when} ${formatDate(r.due_on)}. Please let us know when we can expect the payment.`;
 	return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
@@ -189,16 +190,7 @@ export function chequeTiming(c: ChequeDto): string {
 	return '';
 }
 
-export interface ChequeRowVm {
-	id: string;
-	title: string;
-	sub: string;
-	meta: string;
-	amount_paise: number;
-	status: StatusVm;
-}
-
-export const chequeRow = (c: ChequeDto): ChequeRowVm => ({
+export const chequeRow = (c: ChequeDto): PaymentRowVm => ({
 	id: c.id,
 	title: c.drawer_name,
 	sub: `${c.drawee_bank} · ${c.number}`,
@@ -209,21 +201,12 @@ export const chequeRow = (c: ChequeDto): ChequeRowVm => ({
 
 // ── Deposit slips ───────────────────────────────────────────────────
 
-export interface SlipRowVm {
-	id: string;
-	title: string;
-	sub: string;
-	meta: string;
-	amount_paise: number;
-	status: StatusVm;
-}
-
 export const slipStateView = (state: DepositSlipDto['state']): StatusVm =>
 	state === 'deposited'
 		? { label: 'At the bank', variant: 'info' }
 		: { label: 'Draft', variant: 'neutral' };
 
-export const slipRow = (s: DepositSlipDto): SlipRowVm => ({
+export const slipRow = (s: DepositSlipDto): PaymentRowVm => ({
 	id: s.id,
 	title: s.number_display,
 	sub: s.bank_label,
@@ -411,21 +394,26 @@ export const legalStageLabel = (stage: ChequeLegal['stage']): string => STAGE_LA
 
 /** The three deadlines of the clock as stones: notice, payment, complaint. */
 export function legalSteps(l: ChequeLegal): LegalStepVm[] {
+	const steps: Array<[string, string | null, 'notice' | 'payment' | 'complaint']> = [
+		['Notice by', l.notice_due_by, 'notice'],
+		['Payment by', l.payment_due_by, 'payment'],
+		['Complaint by', l.complaint_by, 'complaint']
+	];
+	// a lapsed clock has no running deadline: every date it had has passed, and the last of them is the one missed
+	const lapsedAt =
+		l.stage === 'lapsed' ? steps.findLast(([, date]) => date !== null)?.[2] : undefined;
 	const urgent = (key: string) =>
-		l.next_deadline_of === key && l.days_left !== null && l.days_left <= LEGAL_RED_DAYS;
+		key === lapsedAt ||
+		(l.next_deadline_of === key && l.days_left !== null && l.days_left <= LEGAL_RED_DAYS);
 	const stateOf = (key: 'notice' | 'payment' | 'complaint'): LegalStepVm['state'] => {
 		if (l.stage === 'settled' || l.stage === 'complaint_filed') return 'done';
+		if (l.stage === 'lapsed') return steps.find(([, , k]) => k === key)?.[1] ? 'done' : 'ahead';
 		if (l.next_deadline_of === key) return 'running';
 		const order = ['notice', 'payment', 'complaint'];
 		return l.next_deadline_of && order.indexOf(key) < order.indexOf(l.next_deadline_of)
 			? 'done'
 			: 'ahead';
 	};
-	const steps: Array<[string, string | null, 'notice' | 'payment' | 'complaint']> = [
-		['Notice by', l.notice_due_by, 'notice'],
-		['Payment by', l.payment_due_by, 'payment'],
-		['Complaint by', l.complaint_by, 'complaint']
-	];
 	return steps.map(([label, date, key]) => ({
 		label,
 		date: date ? formatDate(date) : 'after service',

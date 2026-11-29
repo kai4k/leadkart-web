@@ -3,3 +3,5 @@
  * by its path.
  */
 export { default as PaymentsApp } from './components/PaymentsApp.svelte';
+/** A customer's credit account as a tray: the Payments app shows it on an invoice, the Leads page on the lead. */
+export { default as CustomerAccountTray } from './components/CustomerAccountTray.svelte';

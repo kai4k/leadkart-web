@@ -20,7 +20,8 @@ import type {
 	MintCreditNoteBody,
 	OrderDto,
 	QuotationDto,
-	RecordPaymentBody
+	RecordPaymentBody,
+	SetCustomerAccountBody
 } from './schemas';
 
 /** The typeahead shows the first few matches; the person narrows by typing more. */
@@ -40,6 +41,7 @@ const ordersKeys = {
 	quotationLists: () => [...root, 'quotation-list'] as const,
 	quotationList: (p: ListQuotationsParams) => [...ordersKeys.quotationLists(), p] as const,
 	quotation: (id: string) => [...root, 'quotation', id] as const,
+	customerAccount: (leadId: string) => [...root, 'customer-account', leadId] as const,
 	products: (q: string) => [...root, 'products', q] as const
 };
 
@@ -67,6 +69,29 @@ export function quotationsList(
 		enabled
 	});
 }
+
+/** A customer's credit account; `enabled` holds it back from a caller who may not read payments (Go: 403). */
+export function customerAccountQuery(getLeadId: () => string, enabled: () => boolean = () => true) {
+	return createQuery(() => ({
+		queryKey: ordersKeys.customerAccount(getLeadId()),
+		queryFn: ({ signal }) => api.getCustomerAccount(getLeadId(), signal),
+		enabled: enabled() && Boolean(getLeadId())
+	}));
+}
+
+/**
+ * A customer's account change answers the account (or 204: re-read). The confirm gate reads it, so nothing else is
+ * cached from it; the tray shows the new position at once.
+ */
+export const setCustomerAccountMutation = () =>
+	createResourceMutation({
+		fn: (v: { leadId: string; req: SetCustomerAccountBody }) =>
+			api.setCustomerAccount(v.leadId, v.req),
+		writes: (v, account) => [[ordersKeys.customerAccount(v.leadId), account]],
+		invalidate: () => [],
+		successToast: 'Credit account saved',
+		inlineErrors: true
+	});
 
 /** `enabled` holds the read back from a caller who may not read orders (Go: 403). */
 export function orderQuery(getId: () => string, enabled: () => boolean = () => true) {
@@ -170,7 +195,7 @@ export const confirmOrderMutation = () =>
 			),
 		'Order confirmed',
 		() => [],
-		// the credit hold is shown on the order itself (CreditHoldTray); any other failure is a toast
+		// the credit hold is shown on the order itself (CreditHoldTray); any other failure is an inline alert there (`confirm-failure`)
 		true
 	);
 

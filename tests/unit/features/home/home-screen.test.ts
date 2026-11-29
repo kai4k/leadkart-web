@@ -214,7 +214,8 @@ describe('Home for the owner', () => {
 		expect(hrefs).toContain('/orders');
 		expect(hrefs).toContain('/dispatch');
 		expect(hrefs).toContain('/inventory');
-		expect(hrefs).toContain('/payments');
+		// the overdue line opens the Due list (the shared stub of `resolve` keeps the route template)
+		expect(hrefs.filter((h) => h?.includes('/payments/'))).toHaveLength(1);
 		expect(hrefs).toHaveLength(5);
 		expect(hrefs.every((h) => h !== null && h.startsWith('/'))).toBe(true);
 	});

@@ -75,7 +75,11 @@
 			<DescriptionList
 				items={[
 					{ label: 'Quotation', value: q.number_display, mono: true },
-					{ label: 'Customer phone', value: q.customer_phone_e164 ?? null }
+					{ label: 'Customer phone', value: q.customer_phone_e164 ?? null },
+					{
+						label: 'Credit terms asked',
+						value: q.credit_terms_days === undefined ? null : `${q.credit_terms_days} days`
+					}
 				].filter((f) => f.value)}
 			/>
 			<LineItemsTable items={q.items} caption="Lines of this quotation" totals={q} />

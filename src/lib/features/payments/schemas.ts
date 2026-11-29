@@ -14,7 +14,6 @@ import {
 	ChequeDto as GoCheque,
 	type CreateDepositSlipRequest,
 	CreatedIdResponse,
-	CustomerAccountDto as GoCustomerAccount,
 	type DepositSlipDayRequest,
 	DepositSlipDto as GoDepositSlip,
 	ListChequesResponse as GoListChequesResponse,
@@ -26,8 +25,7 @@ import {
 	ReceivableDto as GoReceivable,
 	type SetDepositSlipChequesRequest,
 	type RecordChequeRequest,
-	type ReturnChequeRequest,
-	type SetCustomerAccountRequest
+	type ReturnChequeRequest
 } from '#lib/api/generated/index.ts';
 
 // ── Records ─────────────────────────────────────────────────────────
@@ -47,10 +45,6 @@ export type ChequeState = ChequeDto['state'];
 export type ChequeLegal = NonNullable<ChequeDto['legal']>;
 export const createdIdSchema = CreatedIdResponse;
 
-/** A customer's credit account and the position the confirm gate judges it by. */
-export const customerAccountSchema = GoCustomerAccount;
-export type CustomerAccountDto = z.output<typeof customerAccountSchema>;
-
 /** A bank deposit slip, with its cheques on the one read. */
 export const depositSlipSchema = GoDepositSlip;
 export type DepositSlipDto = z.output<typeof depositSlipSchema>;
@@ -62,7 +56,6 @@ export const listOrdersResponseSchema = GoListOrdersResponse;
 export type OrderOfCustomer = z.output<typeof listOrdersResponseSchema>['items'][number];
 
 /** Go's request bodies, as generated (what the gateway sends; the forms below are what a person types). */
-export type SetCustomerAccountBody = z.input<typeof SetCustomerAccountRequest>;
 export type CreateDepositSlipBody = z.input<typeof CreateDepositSlipRequest>;
 export type SlipDayBody = z.input<typeof DepositSlipDayRequest>;
 export type SetSlipChequesBody = z.input<typeof SetDepositSlipChequesRequest>;

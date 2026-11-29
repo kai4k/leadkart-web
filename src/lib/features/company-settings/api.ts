@@ -44,6 +44,10 @@ export async function listBankAccounts(signal?: AbortSignal): Promise<BankAccoun
 export const addBankAccount = (body: BankAccountBody): Promise<BankAccount | CreatedId | null> =>
 	api.createResource(BANK_PATH, body, bankAccountSchema);
 
+/** Replaces the account's name, bank, branch, IFSC and number (the number is write-only, so it is typed again). */
+export const updateBankAccount = (id: string, body: BankAccountBody): Promise<BankAccount | null> =>
+	api.putResource(`${BANK_PATH}/${seg(id)}`, body, bankAccountSchema);
+
 /** An account is never deleted: a deactivated one takes no new slip, and the slips already paid into it keep their label. */
 export const setBankAccountActive = (id: string, active: boolean): Promise<BankAccount | null> =>
 	api.postResource(

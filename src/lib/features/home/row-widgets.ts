@@ -82,6 +82,14 @@ export function shownFooter(footer: ViewAll | undefined, links: AppLinks): Shown
 	return footer.note || action ? { note: footer.note, action } : undefined;
 }
 
+/** The list of the Payments app each cheque counter of Home counts. */
+const CHEQUE_LIST_LINK = {
+	to_deposit: 'chequesToDeposit',
+	post_dated_7d: 'chequesPostDated',
+	in_clearing: 'chequesInClearing',
+	bounced_open: 'chequesBounced'
+} as const satisfies Record<string, HomeLinkKey>;
+
 /** The widget keys that are plain lists. */
 export const ROW_WIDGET_KEYS = [
 	'today',
@@ -184,8 +192,8 @@ const ROW_WIDGETS: Builders = {
 		meta: t('home.reminders.meta', { count: d.count }),
 		rows: d.items.map((i) => reminderRow(i, t)),
 		empty: t('home.reminders.empty'),
-		// no payments page lists the overdue invoices yet: plain "View all" until one shows that set
-		footer: { action: viewAll(t, 'payments', t('home.reminders.title')) }
+		// the Due list filtered to the overdue invoices: the invoices a reminder is for
+		footer: { action: viewAll(t, 'overdueInvoices', t('home.reminders.title')) }
 	}),
 	// The cheque register in four counters; a counter at zero is not a row. A count is neutral: nothing here is red.
 	cheques: (d, t) => ({
@@ -196,6 +204,8 @@ const ROW_WIDGETS: Builders = {
 			.map((k) => ({
 				id: k,
 				app: 'payments' as const,
+				// each counter opens the list it counts
+				to: CHEQUE_LIST_LINK[k],
 				title: t('home.cheques.row.title', { kind: k, n: d[k].count }),
 				sub: t('home.cheques.row.sub', { amount: formatMoneyWhole(d[k].paise) })
 			})),

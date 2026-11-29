@@ -1,10 +1,13 @@
 /**
  * The words for a customer's credit position, in ONE place: the reasons the confirm gate gives (`over_limit`,
  * `overdue`, `on_hold`) and the account's state. Read by the customer account tray (Payments) and the credit hold tray
- * (Orders), so the two never say it differently. Pure.
+ * (Orders), so the two never say it differently. The types come from Go's contract. Pure.
  */
-export type CreditReason = 'over_limit' | 'overdue' | 'on_hold';
-export type CreditState = 'ok' | 'over_limit' | 'overdue' | 'on_hold';
+import type { CustomerAccountDto } from './schemas';
+
+export type CreditState = CustomerAccountDto['state'];
+/** A state that is a reason a confirm is held: every state but `ok`. */
+export type CreditReason = Exclude<CreditState, 'ok'>;
 
 const CREDIT_REASON_LABEL: Record<CreditReason, string> = {
 	over_limit: 'Over the credit limit',

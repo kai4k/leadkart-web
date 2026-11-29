@@ -13,8 +13,9 @@
 	} from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
-	import { setCustomerAccountMutation } from '../queries';
-	import { customerAccountFormSchema, type CustomerAccountDto } from '../schemas';
+	import { setCustomerAccountMutation } from '#lib/features/orders/index.ts';
+	import type { CustomerAccountDto } from '#lib/features/orders/schemas.ts';
+	import { customerAccountFormSchema } from '../schemas';
 
 	type Props = {
 		account: CustomerAccountDto;
@@ -70,7 +71,9 @@
 			min={0}
 			max={365}
 			precision={0}
-			hint="The company default is {account.effective_terms_days} days."
+			hint={account.terms_days === null
+				? `Blank keeps the company's default, ${account.effective_terms_days} days.`
+				: "Blank goes back to the company's default."}
 			bind:value={
 				() => form.values.terms_days ?? null, (v) => (form.values.terms_days = v ?? undefined)
 			}

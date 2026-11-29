@@ -7,6 +7,7 @@ import {
 	FAKE_NOW,
 	fake,
 	fakeCreditNote,
+	fakeCustomerAccount,
 	fakeInvoice,
 	fakeLead,
 	fakeOrder,
@@ -674,6 +675,13 @@ test.describe('Quotations: the one create action, and a revision', () => {
 				path: `/api/v1/orders/quotations/${U(9)}`,
 				status: 200,
 				body: quotation(9, 'draft', { revision_number: 1 })
+			},
+			// the customer's standard terms, the hint under the credit terms field
+			{
+				method: 'GET',
+				path: `/api/v1/orders/customer-accounts/${U(40)}`,
+				status: 200,
+				body: fakeCustomerAccount({ customer_lead_id: U(40), effective_terms_days: 30 })
 			}
 		]);
 		await open(page, '/orders/quotations');
@@ -697,7 +705,17 @@ test.describe('Quotations: the one create action, and a revision', () => {
 	test("a draft's revision sends its lines in paise and the answer fills the page", async ({
 		page
 	}) => {
+		const draft = quotation(1, 'draft');
 		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/orders/customer-accounts/${draft.customer_lead_id}`,
+				status: 200,
+				body: fakeCustomerAccount({
+					customer_lead_id: draft.customer_lead_id,
+					effective_terms_days: 30
+				})
+			},
 			{
 				method: 'GET',
 				path: '/api/v1/orders/quotations',
@@ -720,10 +738,13 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		await open(page, `/orders/quotations/${U(1)}`);
 		await page.getByRole('button', { name: 'Revise' }).click();
 		await page.getByLabel('Quantity').fill('12');
+		// the rep may quote terms of their own; blank is the customer's standard (RCV-I18)
+		await page.getByLabel('Credit terms (days, optional)').fill('60');
 		await page.getByRole('button', { name: 'Save revision' }).click();
 		await expect(page.getByText('Revision saved')).toBeVisible();
 		expect(await sentTo('/revise')).toMatchObject({
-			items: [{ product_id: U(50), quantity: 12, unit_sale_paise: 12_500 }]
+			items: [{ product_id: U(50), quantity: 12, unit_sale_paise: 12_500 }],
+			credit_terms_days: 60
 		});
 		await expect(page.getByTestId('quotation-detail')).toContainText('Revision 3');
 	});

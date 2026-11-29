@@ -11,6 +11,7 @@ vi.mock('$app/paths', () => ({
 			.replace('/(app)', '')
 			.replace('[box=requestbox]', params.box ?? '')
 			.replace('[kind=orderkind]', params.kind ?? '')
+			.replace('[view=paymentview]', params.view ?? '')
 			.replace('/[[id=uuid]]', params.id ? `/${params.id}` : '')
 }));
 
@@ -54,6 +55,16 @@ describe('appLinksOf', () => {
 		expect(owner.payments).toBe('/payments');
 		// the invoices to raise are the packed orders: the orders list filtered to them, the same set as Go's count
 		expect(owner.invoicesToRaise).toBe('/orders/orders?status=packed');
+		// each set of the Payments app has its own path (RCV-M23)
+		expect({
+			overdue: owner.overdueInvoices,
+			toDeposit: owner.chequesToDeposit,
+			bounced: owner.chequesBounced
+		}).toEqual({
+			overdue: '/payments/due?status=overdue',
+			toDeposit: '/payments/to-deposit',
+			bounced: '/payments/bounced'
+		});
 		const rep = appLinksOf(SALES_EXECUTIVE, false);
 		expect(rep.leads).toBe('/leads');
 		expect(rep.stock).toBeUndefined();

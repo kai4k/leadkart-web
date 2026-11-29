@@ -31,7 +31,7 @@ export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_name
 
 /** What a 409 `credit_hold` says: why the confirm stopped and the customer's position at that moment. */
 export interface CreditHold {
-	readonly reasons: readonly ('over_limit' | 'overdue' | 'on_hold')[];
+	readonly reasons: readonly Exclude<components['schemas']['CustomerAccountDto']['state'], 'ok'>[];
 	readonly exposurePaise: number;
 	readonly limitPaise: number;
 }

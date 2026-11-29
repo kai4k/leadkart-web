@@ -182,10 +182,6 @@ const SETTING_COPY: Record<string, Copy> = {
 		unit: 'paise',
 		prefix: '₹'
 	},
-	'payment.cheque_in_hand_meets_gate': {
-		label: 'A cheque in hand meets the dispatch condition',
-		hint: 'Kept for when dispatch checks payment; nothing reads it yet.'
-	},
 	'drug_schedule.mode': {
 		label: 'Record the drug schedule on a product',
 		choices: { off: 'Off', optional: 'Optional', required: 'Required' }
@@ -200,6 +196,14 @@ const humanise = (raw: string): string => {
 
 /** Dates, one per financial year: shown, never edited from this form (Go: a date map). */
 const READ_ONLY_KINDS: ReadonlySet<CompanySettingOptionDto['kind']> = new Set(['date_map']);
+
+/**
+ * Settings Go stores that nothing reads yet: a switch that does nothing is not shown (it comes back with the dispatch
+ * gate that reads it). Go still lists them, so they are never sent either: the form holds no draft for them.
+ */
+const NOT_READ_YET: ReadonlySet<string> = new Set(['payment.cheque_in_hand_meets_gate']);
+const isEditable = (option: CompanySettingOptionDto): boolean =>
+	!READ_ONLY_KINDS.has(option.kind) && !NOT_READ_YET.has(option.key);
 
 const fieldOf = (option: CompanySettingOptionDto): SettingField => {
 	const copy = SETTING_COPY[option.key];
@@ -222,7 +226,7 @@ const fieldOf = (option: CompanySettingOptionDto): SettingField => {
 export function settingGroups(options: readonly CompanySettingOptionDto[]): SettingGroup[] {
 	const groups = new Map<string, SettingGroup>();
 	for (const option of options) {
-		if (READ_ONLY_KINDS.has(option.kind)) continue;
+		if (!isEditable(option)) continue;
 		const group = groups.get(option.group) ?? {
 			id: option.group,
 			title: GROUP_TITLES[option.group] ?? humanise(option.group),
@@ -250,7 +254,7 @@ const isList = (v: unknown): v is unknown[] => Array.isArray(v);
 export function draftOf(options: readonly CompanySettingOptionDto[], policy: CompanyPolicy): Draft {
 	const draft: Draft = {};
 	for (const option of options) {
-		if (READ_ONLY_KINDS.has(option.kind)) continue;
+		if (!isEditable(option)) continue;
 		const value = settingValue(policy, option.key);
 		if (value !== undefined) draft[option.key] = (isList(value) ? [...value] : value) as DraftValue;
 	}

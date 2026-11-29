@@ -8,8 +8,8 @@
 	import type { CreditHold } from '#lib/api/errors.ts';
 	import { TextareaField } from '#lib/components/form/index.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
-	import { creditReasonLine } from '#lib/utils/credit-copy.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
+	import { creditReasonLine } from '../credit-copy';
 
 	type Props = {
 		hold: CreditHold;

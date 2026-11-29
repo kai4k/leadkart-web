@@ -80,6 +80,15 @@ describe('the due rows', () => {
 		expect(decodeURIComponent(link ?? '')).toContain('INV-41');
 		expect(whatsappReminderLink({ ...r, customer_phone_e164: '' })).toBeNull();
 	});
+
+	it('words the reminder by whether the invoice is late: "was due" only when it is overdue (RCV-M26)', () => {
+		const r = fakeReceivable({ customer_phone_e164: '+919800000001', due_on: '2026-12-01' });
+		const text = (status: 'overdue' | 'due_soon' | 'due_today') =>
+			decodeURIComponent(whatsappReminderLink({ ...r, status }) ?? '');
+		expect(text('overdue')).toContain('was due on');
+		expect(text('due_soon')).toContain('is due on');
+		expect(text('due_today')).toContain('is due on');
+	});
 });
 
 describe('the lists', () => {
@@ -205,5 +214,20 @@ describe('cheques', () => {
 		expect(legalSteps(legal(5, 'notice'))[0]).toMatchObject({ urgent: true });
 		expect(legalSteps(legal(-2, 'notice'))[0]).toMatchObject({ urgent: true });
 		expect(legalSteps(legal(3, 'notice'))[1]).toMatchObject({ state: 'ahead', urgent: false });
+	});
+
+	it('a lapsed clock shows the dates that passed as done and the last one as the missed deadline (RCV-M26)', () => {
+		const steps = legalSteps(
+			fakeChequeLegal({
+				stage: 'lapsed',
+				notice_due_by: '2027-01-11',
+				payment_due_by: '2027-01-26',
+				complaint_by: null,
+				next_deadline_of: '',
+				days_left: null
+			})
+		);
+		expect(steps.map((s) => s.state)).toEqual(['done', 'done', 'ahead']);
+		expect(steps.map((s) => s.urgent)).toEqual([false, true, false]);
 	});
 });
