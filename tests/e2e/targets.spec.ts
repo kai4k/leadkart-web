@@ -3,13 +3,12 @@ import { listMockCalls, registerMock, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID } from './helpers/fake-jwt';
-import { fake } from '../support/fake/playwright';
+import { fake, type Overrides } from '../support/fake/playwright';
 import {
 	SalesTargetHistoryResponse,
 	SalesTargetNode,
 	SalesTargetVersion,
-	SalesTargetsResponse,
-	type SalesTargetNode as SalesTargetNodeType
+	SalesTargetsResponse
 } from '../../src/lib/api/generated/openapi-zod';
 
 /**
@@ -35,7 +34,7 @@ const period = () => {
 	return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 };
 
-const node = (over: Partial<SalesTargetNodeType>) =>
+const node = (over: Overrides<typeof SalesTargetNode>) =>
 	fake(SalesTargetNode, {
 		active: true,
 		depth: 1,
