@@ -12,7 +12,7 @@ import {
 	type Response
 } from '@playwright/test';
 import type { Api } from './restore.ts';
-import { keepLatestState } from './session.ts';
+import { inOwnContext, keepLatestState } from './session.ts';
 import { superAdminState } from './state.ts';
 import {
 	classifyResponse,
@@ -47,6 +47,8 @@ export const LIVE_USER_PASSWORD = 'Live!Suite-2026-Pw-9x';
 /** The password those users choose when the app makes them change the initial one. */
 export const LIVE_USER_CHOSEN_PASSWORD = 'Live!Suite-2026-New-7q';
 
+const SIGN_IN_WAIT_MS = 20_000;
+
 /** Sign in through the real form. Resolves when the browser has left /signin. */
 export async function signIn(page: Page, email: string, password: string): Promise<void> {
 	await page.goto('/signin');
@@ -54,7 +56,9 @@ export async function signIn(page: Page, email: string, password: string): Promi
 	await page.getByRole('textbox', { name: /email/i }).fill(email);
 	await page.getByRole('textbox', { name: /password/i }).fill(password);
 	await page.getByRole('button', { name: /sign in/i }).click();
-	await page.waitForURL((url) => !url.pathname.startsWith('/signin'));
+	// Bounded on purpose: a sign-in Go refuses (rate limit, lock) never leaves /signin, and a wait with no bound of
+	// its own runs into the hook's or test's timeout, which closes the worker's browser under every later file.
+	await page.waitForURL((url) => !url.pathname.startsWith('/signin'), { timeout: SIGN_IN_WAIT_MS });
 }
 
 /**
@@ -75,7 +79,7 @@ export function expectClean(d: Diagnostics, opts: { allow4xx?: readonly Allowed4
  * Hand a context's cookies back to the saved session it started from (a refresh rotated the token: the next context
  * of the file must not present the old one). Best effort: a failure is reported and never fails the test.
  */
-export const keepSession = (context: BrowserContext, state: unknown): Promise<void> =>
+const keepSession = (context: BrowserContext, state: unknown): Promise<void> =>
 	cleanup('the saved Super Admin session (the next context may start from an old token)', () =>
 		keepLatestState(context, state)
 	);
@@ -121,20 +125,21 @@ export const test = base.extend<{ diag: Diagnostics; savedSession: void }>({
 export function superAdminSessionFor(specFile: string): void {
 	const state = superAdminState(specFile);
 	test.beforeAll(async ({ browser }, testInfo) => {
-		const context = await browser.newContext({
-			baseURL: testInfo.project.use.baseURL,
-			// the file's `test.use({ storageState })` names the file this very hook creates: start empty, not from it
-			storageState: { cookies: [], origins: [] },
-			extraHTTPHeaders: ownClient()
-		});
-		try {
-			const { email, password } = liveCredentials();
-			await signIn(await context.newPage(), email, password);
-			mkdirSync(dirname(state), { recursive: true });
-			await context.storageState({ path: state });
-		} finally {
-			await context.close();
-		}
+		await inOwnContext(
+			browser,
+			{
+				baseURL: testInfo.project.use.baseURL,
+				// the file's `test.use({ storageState })` names the file this very hook creates: start empty, not from it
+				storageState: { cookies: [], origins: [] },
+				extraHTTPHeaders: ownClient()
+			},
+			async (context) => {
+				const { email, password } = liveCredentials();
+				await signIn(await context.newPage(), email, password);
+				mkdirSync(dirname(state), { recursive: true });
+				await context.storageState({ path: state });
+			}
+		);
 	});
 }
 

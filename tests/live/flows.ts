@@ -10,7 +10,8 @@ import {
 	type Locator,
 	type Page
 } from '@playwright/test';
-import { keepSession, ownClient, signIn, superAdminState, test } from './helpers.ts';
+import { ownClient, signIn, superAdminState, test } from './helpers.ts';
+import { inOwnContext } from './session.ts';
 
 /** The company the suite acts in: it is not LeadKart's own `platform` tenant, whose settings the suite never touches. */
 export const COMPANY = 'Acme Pharma';
@@ -39,20 +40,16 @@ export async function asSuperAdminInCompany(
 ): Promise<void> {
 	// the sign-in of the spec file that is running: no two files start from the same refresh token
 	const state = superAdminState(test.info().file);
-	const context = await browser.newContext({
-		baseURL,
-		storageState: state,
-		extraHTTPHeaders: ownClient()
-	});
-	try {
-		const page = await context.newPage();
-		await enterCompany(page);
-		await fn(page);
-	} finally {
-		// the work may have refreshed the token: the file's next context starts from the newest one
-		await keepSession(context, state);
-		await context.close();
-	}
+	// the work may have refreshed the token: `inOwnContext` hands the newest one back for the file's next context
+	await inOwnContext(
+		browser,
+		{ baseURL, storageState: state, extraHTTPHeaders: ownClient() },
+		async (context) => {
+			const page = await context.newPage();
+			await enterCompany(page);
+			await fn(page);
+		}
+	);
 }
 
 /** A context with no cookies at all: someone who has not signed in. */

@@ -21,6 +21,41 @@ export async function keepLatestState(context: SavableContext, state: unknown): 
 	if (typeof state === 'string') await context.storageState({ path: state });
 }
 
+/** The part of Playwright's `Browser` that `inOwnContext` uses. */
+export interface ContextHost<C extends SavableContext> {
+	isConnected(): boolean;
+	newContext(options: Record<string, unknown>): Promise<C>;
+}
+
+/**
+ * Run `fn` in a context of its own (a `beforeAll` / `afterAll` that belongs to no single test). The context is always
+ * closed, and a failed close never hides what `fn` threw. When `state` is a saved session its newest cookies go back
+ * to the file first. A browser that is already gone (a timeout in an earlier hook of the file closes it) fails with
+ * one clear line instead of Playwright's "Target page, context or browser has been closed" from `newContext`.
+ */
+export async function inOwnContext<C extends SavableContext & { close(): Promise<void> }, R>(
+	browser: ContextHost<C>,
+	options: Record<string, unknown> & { storageState?: unknown },
+	fn: (context: C) => Promise<R>
+): Promise<R> {
+	if (!browser.isConnected())
+		throw new Error(
+			'the browser was closed before this hook ran (an earlier step of the file timed out)'
+		);
+	const context = await browser.newContext(options);
+	try {
+		return await fn(context);
+	} finally {
+		try {
+			await keepLatestState(context, options.storageState);
+		} catch (err) {
+			const why = err instanceof Error ? err.message.split('\n')[0] : String(err);
+			console.warn(`live cleanup: the saved Super Admin session was not kept current (${why})`);
+		}
+		await context.close().catch(() => undefined);
+	}
+}
+
 /**
  * Sign the saved session out at Go (its refresh token revoked), then remove the file: until it is revoked the file
  * is a live credential. The file goes even when the sign-out failed; the failure is thrown for the caller to report.

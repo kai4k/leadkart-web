@@ -35,6 +35,11 @@ export default defineConfig({
 	outputDir: 'test-results/live',
 	use: {
 		baseURL: BASE_URL,
+		// Every wait ends well inside a test's 60 s. With no bound of its own a wait (a click, a URL change) runs into
+		// the test or hook timeout, and Playwright answers that by closing the worker's browser: the failure then
+		// spreads to every file after it ("browser.newContext: Target page, context or browser has been closed").
+		actionTimeout: 15_000,
+		navigationTimeout: 30_000,
 		trace: 'retain-on-failure',
 		screenshot: 'only-on-failure'
 	},

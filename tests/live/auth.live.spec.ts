@@ -44,11 +44,16 @@ test.afterAll(async ({ browser, baseURL }) => {
 async function submitSignIn(page: Page, email: string, password: string): Promise<number> {
 	await page.getByRole('textbox', { name: /email/i }).fill(email);
 	await page.getByRole('textbox', { name: /password/i }).fill(password);
-	const answered = page.waitForResponse(
-		(r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/signin'
-	);
-	await page.getByRole('button', { name: /sign in/i }).click();
-	return (await answered).status();
+	// One Promise.all: a click that fails must not leave the response wait to reject on its own, unhandled, when the
+	// page closes ("Target page, context or browser has been closed"), which Playwright blames on whatever runs next.
+	const [response] = await Promise.all([
+		page.waitForResponse(
+			(r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/signin',
+			{ timeout: 20_000 }
+		),
+		page.getByRole('button', { name: /sign in/i }).click()
+	]);
+	return response.status();
 }
 const submitWrongPassword = (page: Page, email: string) =>
 	submitSignIn(page, email, 'Definitely-Not-The-Password-1!');
