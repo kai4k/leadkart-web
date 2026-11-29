@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Api, ApiAnswer, Method } from '../../live/api.ts';
 import { enrolRoster, ensureStaffRole, retireRoster, type Connect } from '../../live/enrolment.ts';
-import { FILE_PERSON, STAFF_ROLES, type StaffRoster } from '../../live/people.ts';
+import { FILE_PERSON, STAFF_ROLES, type StaffRole, type StaffRoster } from '../../live/people.ts';
 import { fakeRole } from '../../support/fake/vitest.ts';
 
 /**
@@ -347,37 +347,40 @@ describe('the global setup enrols one staff person per spec file', () => {
 });
 
 describe('the roles are kept across runs, one per profile', () => {
-	/** A role as an earlier run left it: the suite's name, and what the test says about the rest. */
-	const kept = (overrides: Partial<Role>) =>
-		fakeRole({ hierarchy_level: LEAST, ...overrides }, { lenient: true });
+	/**
+	 * A role an earlier run left at Go, built by the generator: the suite's name and permissions for `role` at the staff
+	 * level, and what the test says differs.
+	 */
+	const kept = (go: ReturnType<typeof fakeGo>, role: StaffRole, differs: Partial<Role> = {}) => {
+		const r = fakeRole({
+			name: role.name,
+			permissions: [...role.permissions],
+			hierarchy_level: LEAST,
+			...differs
+		});
+		go.roles.push(r);
+		return r;
+	};
 
 	it('an existing role with exactly its permissions and the staff level is used as it is', async () => {
 		const go = fakeGo();
-		go.roles.push(
-			kept({
-				id: 'kept',
-				name: STAFF_ROLES.members.name,
-				permissions: [...STAFF_ROLES.members.permissions].reverse()
-			})
-		);
-		expect(await ensureStaffRole(go.admin(), STAFF_ROLES.members, noSleep)).toBe('kept');
+		const role = kept(go, STAFF_ROLES.members, {
+			permissions: [...STAFF_ROLES.members.permissions].reverse()
+		});
+		expect(await ensureStaffRole(go.admin(), STAFF_ROLES.members, noSleep)).toBe(role.id);
 		expect(go.writes).toEqual([]);
 	});
 
 	it('an existing role whose permissions drifted gets exactly its set back', async () => {
 		const go = fakeGo();
-		go.roles.push(
-			kept({
-				id: 'drifted',
-				name: STAFF_ROLES.roles.name,
-				permissions: ['platform.tenants.view', 'platform.tenants.manage']
-			})
-		);
-		expect(await ensureStaffRole(go.admin(), STAFF_ROLES.roles, noSleep)).toBe('drifted');
+		const role = kept(go, STAFF_ROLES.roles, {
+			permissions: ['platform.tenants.view', 'platform.tenants.manage']
+		});
+		expect(await ensureStaffRole(go.admin(), STAFF_ROLES.roles, noSleep)).toBe(role.id);
 		expect(go.writes).toEqual([
 			{
 				method: 'PUT',
-				path: '/api/v1/roles/drifted/permissions',
+				path: `/api/v1/roles/${role.id}/permissions`,
 				body: { permissions: [...STAFF_ROLES.roles.permissions] }
 			}
 		]);
@@ -386,31 +389,17 @@ describe('the roles are kept across runs, one per profile', () => {
 	// re-levelled to 1, every staff person would outrank the whole platform company in its own tenant
 	it('an existing role re-levelled since is put back at the staff level, its permissions untouched', async () => {
 		const go = fakeGo();
-		go.roles.push(
-			kept({
-				id: 'relevelled',
-				name: STAFF_ROLES.members.name,
-				hierarchy_level: 1,
-				permissions: [...STAFF_ROLES.members.permissions]
-			})
-		);
-		expect(await ensureStaffRole(go.admin(), STAFF_ROLES.members, noSleep)).toBe('relevelled');
+		const role = kept(go, STAFF_ROLES.members, { hierarchy_level: 1 });
+		expect(await ensureStaffRole(go.admin(), STAFF_ROLES.members, noSleep)).toBe(role.id);
 		expect(go.writes).toEqual([
-			{ method: 'PATCH', path: '/api/v1/roles/relevelled', body: { hierarchy_level: LEAST } }
+			{ method: 'PATCH', path: `/api/v1/roles/${role.id}`, body: { hierarchy_level: LEAST } }
 		]);
-		expect(go.roles.find((r) => r.id === 'relevelled')!.hierarchy_level).toBe(LEAST);
+		expect(role.hierarchy_level).toBe(LEAST);
 	});
 
 	it('a role of that name flagged super-admin is refused, never adopted or changed', async () => {
 		const go = fakeGo();
-		go.roles.push(
-			kept({
-				id: 'super',
-				name: STAFF_ROLES.members.name,
-				is_super_admin: true,
-				permissions: [...STAFF_ROLES.members.permissions]
-			})
-		);
+		kept(go, STAFF_ROLES.members, { is_super_admin: true });
 		await expect(ensureStaffRole(go.admin(), STAFF_ROLES.members, noSleep)).rejects.toThrow(
 			/live-staff-members.*super-admin/
 		);
@@ -419,10 +408,10 @@ describe('the roles are kept across runs, one per profile', () => {
 
 	it('an inactive role of the same name is left inactive: a new one is made', async () => {
 		const go = fakeGo();
-		go.roles.push(kept({ id: 'retired', name: STAFF_ROLES.ownership.name, is_active: false }));
+		const retired = kept(go, STAFF_ROLES.ownership, { is_active: false });
 		const id = await ensureStaffRole(go.admin(), STAFF_ROLES.ownership, noSleep);
-		expect(id).not.toBe('retired');
-		expect(go.roles.find((r) => r.id === 'retired')!.is_active).toBe(false);
+		expect(id).not.toBe(retired.id);
+		expect(retired.is_active).toBe(false);
 	});
 });
 
