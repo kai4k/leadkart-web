@@ -22,6 +22,16 @@ import { HOME_LIST_ROWS } from '#lib/features/home/list-rows.ts';
 vi.mock('$app/state', () => ({ page: { data: {}, url: new URL('http://localhost/home') } }));
 vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn(), goto: vi.fn(), invalidate: vi.fn() }));
 
+const PURCHASE = vi.hoisted(() => ({
+	data: {
+		orders_awaiting: 9,
+		orders_late: 2,
+		orders_due_today: 1,
+		receipts_to_bill: 4,
+		bills_held: 1,
+		materials_below_reorder: 0
+	}
+}));
 const state = vi.hoisted(() => ({
 	capabilities: null as unknown,
 	summary: null as unknown,
@@ -40,6 +50,13 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	}
 }));
 vi.mock('#lib/features/home/queries.ts', () => ({
+	// the Purchase card reads Go's purchase summary itself (not the Home summary)
+	purchaseSummaryQuery: () => ({
+		data: PURCHASE.data,
+		isPending: false,
+		isError: false,
+		error: null
+	}),
 	homeSummaryQuery: (read: () => string | null) => {
 		state.kinds.push(read());
 		return {
@@ -67,13 +84,6 @@ vi.mock('#lib/features/leads/index.ts', async (importOriginal) => {
 			reminderReads.push(args);
 			return { data, isPending: false, isError: false, error: null };
 		}
-	};
-});
-// the Purchase card reads Go's purchase summary itself (not the Home summary)
-vi.mock('#lib/features/purchase/index.ts', async () => {
-	const { PURCHASE_SUMMARY: data } = await import('../../../support/home-fixtures.ts');
-	return {
-		purchaseSummaryQuery: () => ({ data, isPending: false, isError: false, error: null })
 	};
 });
 // a hoisted mock imports the generator itself; its record is pinned by an explicit seed (no test is running yet)

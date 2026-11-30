@@ -48,5 +48,7 @@ export const sharedKeys = {
 	/** everything cached under any product: detail, batches, FEFO, ledger */
 	products: () => [...queryRoots.inventory, 'product'] as const,
 	/** every batch's own ledger */
-	batchLedgers: () => [...queryRoots.inventory, 'batch-ledger'] as const
+	batchLedgers: () => [...queryRoots.inventory, 'batch-ledger'] as const,
+	/** Purchase's summary (Home's Purchase card reads it): under Purchase's derived views, so every purchase write re-reads it */
+	purchaseSummary: () => [...queryRoots.purchase, 'derived', 'summary'] as const
 };

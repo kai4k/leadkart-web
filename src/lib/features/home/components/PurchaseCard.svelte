@@ -6,8 +6,8 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import { QueryState } from '#lib/components/feedback/index.ts';
-	import { purchaseSummaryQuery } from '#lib/features/purchase/index.ts';
 	import { useAppLinks } from '../app-links.ts';
+	import { purchaseSummaryQuery } from '../queries.ts';
 	import type { WidgetSlot } from '../home-layout.ts';
 	import { translator } from '../row-views.ts';
 	import { purchaseWidget, shownFooter } from '../row-widgets.ts';
@@ -17,7 +17,7 @@
 
 	let { slot }: { slot: WidgetSlot } = $props();
 
-	const query = purchaseSummaryQuery(() => true);
+	const query = purchaseSummaryQuery();
 	const t = $derived(translator($_));
 	const card = $derived(query.data ? purchaseWidget(query.data, t) : undefined);
 	const links = useAppLinks();

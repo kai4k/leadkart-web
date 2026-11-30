@@ -57,7 +57,6 @@ export const purchaseKeys = {
 	detail: (kind: DocKind, id: string) => [...purchaseKeys.details(kind), id] as const,
 	derived: () => [...purchaseKeys.all, 'derived'] as const,
 	ageing: () => [...purchaseKeys.derived(), 'ageing'] as const,
-	summary: () => [...purchaseKeys.derived(), 'summary'] as const,
 	balances: () => [...purchaseKeys.derived(), 'balances'] as const,
 	itc04: (from: string, to: string) => [...purchaseKeys.derived(), 'itc04', from, to] as const,
 	options: (what: 'suppliers' | 'materials') => [...purchaseKeys.all, 'options', what] as const,
@@ -272,14 +271,6 @@ export const materialMovements = (getId: () => string): InfiniteList<MaterialMov
 		queryKey: () => purchaseKeys.movements(getId()),
 		queryFn: ({ cursor, signal }) => api.listMaterialMovements(getId(), { cursor }, signal)
 	});
-
-/** Home's Purchase card: what waits to be received, billed and paid (re-read with every purchase write's derived views). */
-export const purchaseSummaryQuery = (enabled: () => boolean) =>
-	createQuery(() => ({
-		queryKey: purchaseKeys.summary(),
-		queryFn: ({ signal }) => api.getSummary(signal),
-		enabled: enabled()
-	}));
 
 export const ageingQuery = (enabled: () => boolean = () => true) =>
 	createQuery(() => ({

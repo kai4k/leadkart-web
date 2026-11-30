@@ -2,6 +2,7 @@
  * Gateway for the Home screens: one call per Home. Components never call it: they go through `queries.ts`.
  */
 import { api } from '#lib/api/client.ts';
+import { summarySchema, type PurchaseSummaryDto } from '#lib/features/purchase/schemas.ts';
 import { homeSummarySchema, type HomeKind, type HomeSummary } from './schemas.ts';
 
 /**
@@ -10,4 +11,13 @@ import { homeSummarySchema, type HomeKind, type HomeSummary } from './schemas.ts
  */
 export function getHomeSummary(kind: HomeKind, signal?: AbortSignal): Promise<HomeSummary> {
 	return api.get('/v1/home/summary', homeSummarySchema, { query: { kind }, signal });
+}
+
+/**
+ * `GET /v1/purchase/summary`: what waits to be received, billed and paid (Home's Purchase card; it is not part of the
+ * Home summary). Any purchase read opens it; a section the caller may not read is absent. Read here, with Purchase's
+ * own schema, so the Home page never loads the Purchase app.
+ */
+export function getPurchaseSummary(signal?: AbortSignal): Promise<PurchaseSummaryDto> {
+	return api.get('/v1/purchase/summary', summarySchema, { signal });
 }
