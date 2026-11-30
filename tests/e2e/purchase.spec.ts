@@ -229,7 +229,7 @@ test.describe('Purchase', () => {
 		await page.goto(`/purchase/bills/${BILL_ID}`);
 		const detail = page.getByTestId('purchase-bill-detail');
 		await expect(detail.getByTestId('bill-variance')).toContainText(
-			'higher than the purchase order'
+			'differs from the purchase order'
 		);
 		await expect(page.getByRole('button', { name: 'Pay this bill' })).toHaveCount(0);
 		await page.getByRole('button', { name: 'Accept the difference' }).click();
