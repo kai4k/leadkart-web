@@ -27,10 +27,7 @@ export const APPROVAL_KINDS = {
 		boxLabel: { queue: 'Write-offs to decide', mine: 'My write-off requests' },
 		emptyMine: 'A write-off above your limit asks for approval from its order.'
 	}
-} as const satisfies Record<
-	string,
-	{ boxLabel: Record<ApprovalsBox, string>; emptyMine: string }
->;
+} as const satisfies Record<string, { boxLabel: Record<ApprovalsBox, string>; emptyMine: string }>;
 export type ApprovalKindPath = keyof typeof APPROVAL_KINDS;
 
 /**

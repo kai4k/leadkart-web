@@ -238,7 +238,7 @@ test.describe('Approvals: the quotation above the limit', () => {
 });
 
 test.describe('Approvals: writing off a balance', () => {
-	test("pre-fills what Go says is owed and posts the write-off (APR-I9)", async ({ page }) => {
+	test('pre-fills what Go says is owed and posts the write-off (APR-I9)', async ({ page }) => {
 		// Go's receivable: what the order still owes, write-offs and all (the web never re-computes it)
 		const order = fakeOrder({
 			id: U(30),

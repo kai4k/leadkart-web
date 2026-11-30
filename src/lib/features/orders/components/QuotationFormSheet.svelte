@@ -8,11 +8,7 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { createLeadPicker } from '#lib/features/leads/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import {
-		createQuotationMutation,
-		pricingRulesQuery,
-		reviseQuotationMutation
-	} from '../queries';
+	import { createQuotationMutation, pricingRulesQuery, reviseQuotationMutation } from '../queries';
 	import { createQuotationSchema, type QuotationDto, type QuotationLineForm } from '../schemas';
 	import { itemToLineForm, lineFormToRequest, recordTitle } from '../view-models';
 	import QuoteLinesEditor from './QuoteLinesEditor.svelte';

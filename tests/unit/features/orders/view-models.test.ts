@@ -327,7 +327,9 @@ describe('payments', () => {
 		// a cheque that clears after a write-off drives Go's figure below zero: nothing is due
 		expect(amountDue({ ...order(), receivable: receivable(-500) }, true, [])).toBe(0);
 		// Go sends no receivable to a caller who may not read invoices: unknown, never re-computed
-		expect(amountDue({ ...order(), receivable: undefined }, true, [pay('token', 50_000)])).toBeUndefined();
+		expect(
+			amountDue({ ...order(), receivable: undefined }, true, [pay('token', 50_000)])
+		).toBeUndefined();
 	});
 
 	it('names a payment by its kind and its method as people say them', () => {

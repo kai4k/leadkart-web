@@ -61,6 +61,12 @@ import { P } from '#lib/features/auth/permissions.ts';
 import { fakeQuotation } from '../../../support/fake/vitest.ts';
 
 type Captured = { limitBps?: number; mayTypeRate: boolean };
+const rules = (limit: number, typedRate: boolean) => ({
+	limit_bps: limit,
+	discount_enabled: true,
+	cap_bps: 1500,
+	rate_override_allowed: typedRate
+});
 const captured = () => (globalThis as { __linesEditor?: Captured }).__linesEditor;
 
 let target: HTMLElement;
@@ -89,7 +95,7 @@ function render(props: Record<string, unknown> = {}) {
 
 describe("the quotation form's pricing rules", () => {
 	it("shows the caller's limit on a new quote, read while the form is open", () => {
-		h.rules = { limit_bps: 500, discount_enabled: true, cap_bps: 1500, rate_override_allowed: false };
+		h.rules = rules(500, false);
 		render();
 		expect(h.rulesEnabled).toContain(true);
 		expect(captured()).toEqual({ limitBps: 500, mayTypeRate: false });
@@ -97,12 +103,12 @@ describe("the quotation form's pricing rules", () => {
 
 	it('offers the Rate field only where the company takes a typed rate from a caller who may type one', () => {
 		h.held.add(P.ordersQuotationsOverrideRate);
-		h.rules = { limit_bps: 800, discount_enabled: true, cap_bps: 1500, rate_override_allowed: false };
+		h.rules = rules(800, false);
 		render();
 		expect(captured()?.mayTypeRate).toBe(false);
 		unmount(component!);
 		component = undefined;
-		h.rules = { limit_bps: 800, discount_enabled: true, cap_bps: 1500, rate_override_allowed: true };
+		h.rules = rules(800, true);
 		render();
 		expect(captured()).toEqual({ limitBps: 800, mayTypeRate: true });
 		unmount(component!);
