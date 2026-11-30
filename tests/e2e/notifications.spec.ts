@@ -3,6 +3,8 @@ import { expect, test } from './helpers/test';
 import { listMockCalls, registerMock, registerMocks, registerOutOfContract } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { FIT_SCREENS } from './helpers/screens';
+import { effectivePermissions } from '../support/go-personas';
+import { LEAD, LEAD_OWNER_NAMES } from './helpers/materials';
 import {
 	LEAD_ID,
 	NOTIFICATIONS,
@@ -32,8 +34,35 @@ const screenOverflow = (page: Page) =>
 		return { block: s.scrollHeight - s.clientHeight, inline: s.scrollWidth - s.clientWidth };
 	});
 
-async function signedIn(page: Page, mocks: Parameters<typeof registerMocks>[0] = []) {
-	await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
+/** The Leads app's own list read, for a case that navigates to it (its content is not what the case is about). */
+const leadsList = (items: ReturnType<typeof LEAD>[] = []) => ({
+	method: 'GET' as const,
+	path: '/api/v1/crm/leads',
+	status: 200,
+	body: { items, has_more: false }
+});
+
+const countReads = async () =>
+	(await listMockCalls()).filter((c) => c.method === 'GET' && c.path.endsWith('/unread-count'))
+		.length;
+
+const listReads = async () =>
+	(await listMockCalls()).filter((c) => c.method === 'GET' && c.path === NOTIFICATIONS).length;
+
+/** What a tenant admin holds, less the inbox permissions a test names. */
+const withoutInbox = (...lacking: string[]) =>
+	effectivePermissions({ permissions: ['tenant.admin'] }).filter((p) => !lacking.includes(p));
+
+async function signedIn(
+	page: Page,
+	mocks: Parameters<typeof registerMocks>[0] = [],
+	effective?: string[]
+) {
+	await signInAsTier(page, {
+		tier: 'tenant-admin',
+		permissions: ['tenant.admin'],
+		effective_permissions: effective
+	});
 	// the sign-in's own landing has read the count (0): that read must not use up a fixture meant for the next load
 	await page.waitForLoadState('networkidle');
 	await registerMocks(mocks);
@@ -42,29 +71,62 @@ async function signedIn(page: Page, mocks: Parameters<typeof registerMocks>[0] =
 }
 
 test.describe('the bell', () => {
-	test('shows how many are unread, names them for assistive tech and says it politely', async ({
+	test('shows how many are unread and names them for assistive tech, silently on a page load', async ({
 		page
 	}) => {
 		await signedIn(page, [unreadCount(3), inboxPage([notice(1)])]);
 		await expect(bell(page)).toHaveAccessibleName('Notifications, 3 new');
 		await expect(bell(page).locator('[data-slot="badge"]')).toHaveText('3');
-		// the count is also in a polite live region (the badge itself is hidden from assistive tech)
-		await expect(page.getByRole('status').filter({ hasText: 'Notifications, 3 new' })).toHaveCount(
+		// the count a load reads is not announced (the badge itself is hidden from assistive tech)
+		await expect(page.getByRole('status').filter({ hasText: 'Notifications' })).toHaveCount(0);
+	});
+
+	test('has no badge with nothing unread, and re-reads the count on navigation once it is stale, never on a timer', async ({
+		page
+	}) => {
+		await signedIn(page, [unreadCount(0), leadsList(), LEAD_OWNER_NAMES]);
+		await expect(bell(page)).toHaveAccessibleName('Notifications');
+		await expect(bell(page).locator('[data-slot="badge"]')).toHaveCount(0);
+		const reads = await countReads();
+		// time passing alone reads nothing, inside the 30 s staleTime or past it
+		await page.clock.fastForward(20_000);
+		await page.clock.fastForward(60_000);
+		await page.waitForTimeout(500);
+		expect(await countReads()).toBe(reads);
+		// a client-side navigation while it is stale reads it once
+		await page
+			.locator('[data-shell="dock"]')
+			.getByRole('link', { name: /^Leads/ })
+			.click();
+		await page.waitForURL(/\/leads/);
+		await expect.poll(countReads).toBe(reads + 1);
+		// and a second one straight after finds it fresh: no read
+		await page.locator('[data-shell="dock"]').getByRole('link', { name: /^Home/ }).click();
+		await page.waitForURL(/\/home/);
+		await page.waitForTimeout(500);
+		expect(await countReads()).toBe(reads + 1);
+	});
+
+	test('a count that rises while the person works is picked up on navigation and said politely', async ({
+		page
+	}) => {
+		await signedIn(page, [unreadCount(5), unreadCount(2, 1), leadsList(), LEAD_OWNER_NAMES]);
+		await expect(bell(page)).toHaveAccessibleName('Notifications, 2 new');
+		await page.clock.fastForward(31_000);
+		await page
+			.locator('[data-shell="dock"]')
+			.getByRole('link', { name: /^Leads/ })
+			.click();
+		await expect(bell(page)).toHaveAccessibleName('Notifications, 5 new');
+		await expect(page.getByRole('status').filter({ hasText: 'Notifications, 5 new' })).toHaveCount(
 			1
 		);
 	});
 
-	test('has no badge with nothing unread, and reads the count once, not on a timer', async ({
-		page
-	}) => {
-		await signedIn(page, [unreadCount(0)]);
-		await expect(bell(page)).toHaveAccessibleName('Notifications');
-		await expect(bell(page).locator('[data-slot="badge"]')).toHaveCount(0);
-		const reads = (await listMockCalls()).filter((c) => c.path.endsWith('/unread-count'));
-		await page.waitForTimeout(1_500);
-		expect((await listMockCalls()).filter((c) => c.path.endsWith('/unread-count'))).toHaveLength(
-			reads.length
-		);
+	test('a caller without the inbox permission gets an inert bell and no read', async ({ page }) => {
+		await signedIn(page, [unreadCount(3)], withoutInbox('notifications.inbox.read'));
+		await expect(bell(page)).toBeDisabled();
+		expect(await countReads()).toBe(0);
 	});
 
 	test('opens with the keyboard, is a named dialog, and hands focus back on Escape', async ({
@@ -200,6 +262,57 @@ test.describe('the inbox', () => {
 		expect((await writes()).map((c) => c.path)).toEqual([
 			`${NOTIFICATIONS}/00000000-0000-4000-8000-000000000701/dismiss`
 		]);
+		// the row left by projection: the list is not read again (only the badge is)
+		expect(await listReads()).toBe(1);
+	});
+
+	test('dismissing a second notice is announced again, not swallowed as unchanged text', async ({
+		page
+	}) => {
+		await signedIn(page, [
+			answersDismiss(1),
+			answersDismiss(2),
+			unreadCount(2),
+			inboxPage([notice(1, { title: 'First' }), notice(2, { title: 'Second' })])
+		]);
+		await bell(page).click();
+		await expect(inbox(page).getByText('Second')).toBeVisible();
+		// every non-empty text the live region took
+		await page.evaluate(() => {
+			const log: string[] = [];
+			(window as unknown as { __said: string[] }).__said = log;
+			const region = document.querySelector('[data-part="inbox"] p[role="status"]')!;
+			new MutationObserver(() => {
+				if (region.textContent) log.push(region.textContent);
+			}).observe(region, { childList: true, characterData: true, subtree: true });
+		});
+		await inbox(page).getByRole('button', { name: 'Dismiss: First' }).click();
+		await expect(inbox(page).getByText('First')).toHaveCount(0);
+		await inbox(page).getByRole('button', { name: 'Dismiss: Second' }).click();
+		await expect(inbox(page).getByText('Second')).toHaveCount(0);
+		await expect
+			.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said))
+			.toEqual(['Notification dismissed', 'Notification dismissed']);
+	});
+
+	test('a page of only dismissed notices stops the auto-loading: older ones come by the button', async ({
+		page
+	}) => {
+		const gone = [1, 2].map((n) => notice(n, { state: 'dismissed' }));
+		await signedIn(page, [
+			unreadCount(0),
+			inboxPage(gone, { nextCursor: 'c2' }),
+			inboxPage([notice(3, { title: 'Behind the dismissed ones' })], { cursor: 'c2' })
+		]);
+		await bell(page).click();
+		const more = inbox(page).getByRole('button', { name: 'Show older' });
+		await expect(more).toBeVisible();
+		await page.waitForTimeout(500);
+		expect(await listReads()).toBe(1);
+		await expect(inbox(page).getByRole('listitem')).toHaveCount(0);
+		await more.click();
+		await expect(inbox(page).getByText('Behind the dismissed ones')).toBeVisible();
+		expect(await listReads()).toBe(2);
 	});
 
 	test('Mark all read reads everything and clears the badge', async ({ page }) => {
@@ -254,6 +367,61 @@ test.describe('the inbox', () => {
 		await expect(rows.nth(1).getByRole('link')).toHaveCount(1);
 	});
 
+	test('a caller who may read but not manage sees the notices, with no Dismiss, no Mark all read and no write', async ({
+		page
+	}) => {
+		await signedIn(
+			page,
+			[
+				unreadCount(1),
+				inboxPage([notice(1, { category: 'work_item_overdue', title: 'A task is overdue' })])
+			],
+			withoutInbox('notifications.inbox.manage')
+		);
+		await bell(page).click();
+		await expect(inbox(page).getByText('A task is overdue')).toBeVisible();
+		await expect(inbox(page).getByRole('button', { name: /^Dismiss/ })).toHaveCount(0);
+		await expect(inbox(page).getByRole('button', { name: 'Mark all read' })).toHaveCount(0);
+		await inbox(page).getByRole('button', { name: 'Unread: A task is overdue' }).click();
+		await page.waitForTimeout(500);
+		expect(await writes()).toEqual([]);
+	});
+
+	test('opening a notice takes the person to its page, closes the overlay, and the read still lands', async ({
+		page
+	}) => {
+		const lead = LEAD(LEAD_ID, 'Gupta Pharma');
+		await signedIn(page, [
+			answersRead(1),
+			unreadCount(1),
+			leadsList([lead]),
+			LEAD_OWNER_NAMES,
+			{ method: 'GET', path: `/api/v1/crm/leads/${LEAD_ID}`, status: 200, body: lead },
+			{
+				method: 'GET',
+				path: `/api/v1/crm/leads/${LEAD_ID}/calls`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
+			inboxPage([
+				notice(1, {
+					category: 'lead_assigned',
+					title: 'A new lead was assigned to you',
+					source_entity_id: LEAD_ID
+				})
+			])
+		]);
+		await bell(page).click();
+		await inbox(page)
+			.getByRole('link', { name: /A new lead was assigned to you/ })
+			.click();
+		await page.waitForURL(`**/leads/**/${LEAD_ID}`);
+		await expect(inbox(page)).toBeHidden();
+		await expect
+			.poll(async () => (await writes()).map((c) => c.path))
+			.toEqual([`${NOTIFICATIONS}/00000000-0000-4000-8000-000000000701/read`]);
+	});
+
 	test('a failed read keeps the bell and offers another try', async ({ page }) => {
 		await signedIn(page, [unreadCount(1)]);
 		await registerMock({
@@ -302,28 +470,24 @@ for (const screen of FIT_SCREENS) {
 test.describe('on a phone', () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-	test('the More sheet has the inbox, with its count, and opens the same overlay', async ({
+	test('the bell in the phone top bar opens it, within the screen; More holds no second entry', async ({
 		page
 	}) => {
-		await signedIn(page, [unreadCount(4), inboxPage([notice(1, { title: 'A phone notice' })])]);
-		await page.locator('[data-shell="tabbar"]').getByRole('button', { name: 'More' }).click();
-		const entry = page.locator('[data-more-inbox]');
-		await expect(entry).toHaveAccessibleName('Notifications, 4 new');
-		await entry.click();
-		await expect(inbox(page)).toBeVisible();
-		await expect(inbox(page).getByText('A phone notice')).toBeVisible();
-		const box = (await inbox(page).boundingBox())!;
-		expect(box.x).toBeGreaterThanOrEqual(0);
-		expect(box.x + box.width).toBeLessThanOrEqual(390);
-		expect(box.y + box.height).toBeLessThanOrEqual(844);
-	});
-
-	test('the bell in the phone top bar opens it too', async ({ page }) => {
 		await signedIn(page, [unreadCount(1), inboxPage([notice(1, { title: 'From the bell' })])]);
 		await page
 			.locator('[data-shell="topbar"]')
 			.getByRole('button', { name: /^Notifications/ })
 			.tap();
 		await expect(inbox(page).getByText('From the bell')).toBeVisible();
+		const box = (await inbox(page).boundingBox())!;
+		expect(box.x).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width).toBeLessThanOrEqual(390);
+		expect(box.y + box.height).toBeLessThanOrEqual(844);
+		await page.keyboard.press('Escape');
+		await page.locator('[data-shell="tabbar"]').getByRole('button', { name: 'More' }).tap();
+		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+		await expect(
+			page.locator('[data-shell="tabbar"], [role="dialog"]').getByText('Notifications')
+		).toHaveCount(0);
 	});
 });
