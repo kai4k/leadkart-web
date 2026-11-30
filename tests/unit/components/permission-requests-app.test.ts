@@ -20,15 +20,8 @@ vi.mock('$app/state', async () => {
 	return { page: createReactiveUrlPage(new URL('http://localhost/permission-requests/mine')) };
 });
 // the stub resolves a route id to itself; this one fills its params in, as the router does
-vi.mock('$app/paths', () => ({
-	resolve: (route: string, params: Record<string, string | undefined> = {}) =>
-		route
-			.replace('/(app)', '')
-			.replace(/\[\[?\w+(?:=\w+)?\]?\]/g, (token) => {
-				const name = token.replace(/[[\]]/g, '').split('=')[0];
-				return params[name] ?? '';
-			})
-			.replace(/\/+$/, '')
+vi.mock('$app/paths', async () => ({
+	resolve: (await import('../helpers/kit-resolve.ts')).fillRoute
 }));
 vi.mock('$app/navigation', async (importOriginal) => {
 	h.goto = vi.fn(() => Promise.resolve());

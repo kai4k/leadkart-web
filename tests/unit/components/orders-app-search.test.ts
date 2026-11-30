@@ -18,15 +18,8 @@ vi.mock('$app/state', async () => {
 		page: createReactiveUrlPage(new URL('http://localhost/orders/orders?customer_lead_id=abc'))
 	};
 });
-vi.mock('$app/paths', () => ({
-	resolve: (route: string, params: Record<string, string | undefined> = {}) =>
-		route
-			.replace('/(app)', '')
-			.replace(/\[\[?\w+(?:=\w+)?\]?\]/g, (token) => {
-				const name = token.replace(/[[\]]/g, '').split('=')[0];
-				return params[name] ?? '';
-			})
-			.replace(/\/+$/, '')
+vi.mock('$app/paths', async () => ({
+	resolve: (await import('../helpers/kit-resolve.ts')).fillRoute
 }));
 vi.mock('$app/navigation', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),

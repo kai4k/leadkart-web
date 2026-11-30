@@ -63,11 +63,8 @@ vi.mock('#lib/features/leads/components/LeadDetail.svelte', async () => ({
 	default: (await import('../stubs/Empty.svelte')).default
 }));
 // the route's params filled in, as SvelteKit's `resolve` does (the section nav keys its links by href)
-vi.mock('$app/paths', () => ({
-	resolve: (route: string, params: Record<string, string | undefined> = {}) =>
-		route
-			.replace('/(app)', '')
-			.replace(/\/\[+(\w+)(=\w+)?\]+/g, (_m, k: string) => (params[k] ? `/${params[k]}` : ''))
+vi.mock('$app/paths', async () => ({
+	resolve: (await import('../helpers/kit-resolve.ts')).fillRoute
 }));
 const nav = vi.hoisted(() => ({ page: undefined as unknown as { url: URL } }));
 vi.mock('$app/state', async () => {
