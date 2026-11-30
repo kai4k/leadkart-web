@@ -1,6 +1,6 @@
 /**
- * PersonDetail: a membership names its company; one the directory does not list says "Unknown company" and keeps
- * the id in a chip, never as its title (RW3-M7).
+ * PersonDetail: a membership names its company off the row (RW3-1); one Go did not name says "Unknown company" and
+ * keeps the id in a chip, never as its title (RW3-M7).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -24,27 +24,19 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 		isPending: false,
 		data: {
 			memberships: [
-				{ membership_id: U(10), tenant_id: U(500), status: 'active' },
+				{
+					membership_id: U(10),
+					tenant_id: U(500),
+					tenant_display_name: 'Sunrise Pharma',
+					tenant_slug: 'sunrise',
+					status: 'active'
+				},
 				{ membership_id: U(11), tenant_id: U(999), status: 'active' }
 			]
 		}
 	}),
 	liftGlobalSuspensionMutation: () => ({ isPending: false, mutate: vi.fn() })
 }));
-const tenants = vi.hoisted(() => () => ({
-	data: {
-		tenants: [
-			{
-				id: '00000000-0000-4000-8000-000000000500',
-				slug: 'sunrise',
-				display_name: 'Sunrise Pharma'
-			}
-		],
-		truncated: true
-	}
-}));
-vi.mock('#lib/features/operator/tenants/index.ts', () => ({ tenantsListQuery: tenants }));
-vi.mock('#lib/features/operator/tenants', () => ({ tenantsListQuery: tenants }));
 vi.mock('#lib/features/operator/scope/index.ts', async () => ({
 	createEnterScope: () => ({ entering: null, start: () => true, dialog: { open: false } }),
 	EnterScopeDialog: (await import('../stubs/Empty.svelte')).default
@@ -85,15 +77,20 @@ afterEach(() => {
 });
 
 describe('PersonDetail memberships', () => {
-	it('names a listed company and says "Unknown company" for one the directory does not list', () => {
+	it('names the company the row names (RW3-1) and says "Unknown company" for one Go did not name', () => {
 		const titles = [...document.querySelectorAll('li p.font-medium')].map((p) =>
 			p.textContent?.trim()
 		);
 		expect(titles).toEqual(['Sunrise Pharma', 'Unknown company']);
 		expect(document.body.textContent).not.toContain(U(999));
+		expect(document.body.textContent).toContain('sunrise');
 	});
 
-	it('says the company list was cut short when it was and a company is unnamed (RW4-M2)', () => {
-		expect(document.body.textContent).toContain('Some companies could not be named');
+	it('offers "Open tenant" only for a company the row names, and reads no company directory', () => {
+		const opens = [...document.querySelectorAll('button[aria-label^="Open tenant"]')].map((b) =>
+			b.getAttribute('aria-label')
+		);
+		expect(opens).toEqual(['Open tenant Sunrise Pharma']);
+		expect(document.body.textContent).not.toContain('Some companies could not be named');
 	});
 });

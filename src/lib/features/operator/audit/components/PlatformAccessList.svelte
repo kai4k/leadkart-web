@@ -2,11 +2,11 @@
 	import { _ } from 'svelte-i18n';
 	import { Badge, EmptyState } from '#lib/components/ui/index.ts';
 	import { ClipboardList } from '#lib/icons/index.ts';
-	import { DateRangePicker, Select, type SelectOption } from '#lib/components/form/index.ts';
+	import { Combobox, DateRangePicker } from '#lib/components/form/index.ts';
 	import type { DayRange } from '#lib/utils/day-range.ts';
 	import { IdChip, ResourceListPage, type DataTableColumn } from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
-	import { tenantsListQuery } from '#lib/features/operator/tenants/index.ts';
+	import { createCompanyPicker } from '#lib/features/operator/tenants/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
 	import { platformAccessInfiniteQuery } from '../queries';
 	import { accessFilters, accessKind, accessOutcome, routeSummary } from '../view-models';
@@ -18,21 +18,23 @@
 	 * Go has none, and one over the loaded pages would say "nothing matches" while a later page does.
 	 */
 	let tenant = $state('');
+	// the chosen company's name, kept when it was picked: the last search need not list it any more
+	let tenantLabel = $state<string | undefined>(undefined);
 	let range = $state<DayRange>({ start: '', end: '' });
 
-	const tenants = tenantsListQuery();
+	// a typeahead over Go's company search (RW3-1): nothing is read until a name is typed, never the whole directory
+	const picker = createCompanyPicker();
 	const list = platformAccessInfiniteQuery(() => accessFilters(tenant, range));
 
-	const tenantName = $derived(
-		new Map((tenants.data?.tenants ?? []).map((t) => [t.id, t.display_name]))
-	);
-	// a company the directory does not list is said, never shown as its id
-	const companyOf = (r: PlatformAccessDto) => tenantName.get(r.tenant_id) ?? 'Unknown company';
+	function pickCompany(id: string) {
+		tenant = id;
+		tenantLabel = picker.options.find((o) => o.value === id)?.label;
+	}
+
+	// Go names the company on each row (RW3-1); one it does not know is said, never shown as its id
+	const companyOf = (r: PlatformAccessDto) => r.tenant_display_name || 'Unknown company';
 	// Go names the operator (C4-2); the id is the fallback, in a chip, only when no name came
 	const operatorOf = (r: PlatformAccessDto) => r.operator_name || r.operator_person_id;
-	const tenantOptions = $derived<SelectOption[]>(
-		(tenants.data?.tenants ?? []).map((t) => ({ value: t.id, label: t.display_name }))
-	);
 
 	const columns: DataTableColumn<PlatformAccessDto>[] = [
 		{
@@ -99,18 +101,19 @@
 {/snippet}
 
 {#snippet chips()}
-	{#if tenants.data?.truncated}
-		<p class="text-muted-foreground text-meta" role="status">
-			Some companies could not be named: the list of companies was cut short.
-		</p>
-	{/if}
 	<div class="cluster">
-		<Select
+		<Combobox
 			label="Company"
 			srLabel
 			placeholder="All companies"
-			options={tenantOptions}
-			bind:value={tenant}
+			options={picker.options}
+			value={tenant}
+			selectedLabel={tenantLabel}
+			onValueChange={pickCompany}
+			onInput={picker.setQuery}
+			loading={picker.loading}
+			emptyState={picker.emptyState}
+			clearable
 		/>
 		<DateRangePicker label="When" bind:valueString={range} />
 	</div>

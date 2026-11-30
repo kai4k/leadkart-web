@@ -12,5 +12,5 @@ export {
 	listAllTenantsResponseSchema
 } from './schemas.ts';
 export { canSuspend, canActivate } from './view-models.ts';
-export { tenantsListQuery } from './queries.ts';
+export { createCompanyPicker } from './company-picker.svelte.ts';
 export type { TenantDto } from './types.ts';

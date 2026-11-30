@@ -17,6 +17,7 @@ const row = (id: string, kind: 'read' | 'write', reason: string, status = 200) =
 			id,
 			kind,
 			tenant_id: T1,
+			tenant_display_name: 'Acme Pharma',
 			method: kind === 'read' ? 'GET' : 'POST',
 			route: kind === 'read' ? 'GET /api/v1/users/{userId}' : 'POST /api/v1/users',
 			status,
@@ -28,7 +29,7 @@ const row = (id: string, kind: 'read' | 'write', reason: string, status = 200) =
 const h = vi.hoisted(() => ({
 	items: [] as unknown[],
 	lastTenant: null as string | null | undefined,
-	tenantsTruncated: false
+	setQuery: vi.fn()
 }));
 vi.mock('#lib/features/operator/audit/queries.ts', () => ({
 	platformAccessInfiniteQuery: (getFilters: () => { tenant: string | null }) => ({
@@ -48,20 +49,17 @@ vi.mock('#lib/features/operator/audit/queries.ts', () => ({
 	})
 }));
 vi.mock('#lib/features/operator/tenants/index.ts', () => ({
-	tenantsListQuery: () => ({
-		get data() {
-			return {
-				tenants: [{ id: T1, display_name: 'Acme Pharma', slug: 'acme' }],
-				truncated: h.tenantsTruncated
-			};
-		},
-		isPending: false,
-		isError: false
+	createCompanyPicker: () => ({
+		options: [{ value: T1, label: 'Acme Pharma' }],
+		loading: false,
+		emptyState: 'No company matches',
+		setQuery: h.setQuery
 	})
 }));
 
 import PlatformAccessList from '#lib/features/operator/audit/components/PlatformAccessList.svelte';
 import { fakePlatformAccess } from '../../support/fake/vitest.ts';
+import { comboboxTrigger, pickComboboxOption, searchCombobox } from '../helpers/combobox.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -97,15 +95,14 @@ describe('PlatformAccessList', () => {
 		expect(target.querySelectorAll('code[title]').length).toBe(1);
 	});
 
-	it('a company the directory does not list is said, never shown as its id; a cut-short directory says so', () => {
+	it('a company Go did not name is said, never shown as its id', () => {
 		const T2 = '00000000-0000-4000-8000-0000000000c2';
-		h.items = [{ ...row('a1', 'read', 'elsewhere'), tenant_id: T2 }];
-		h.tenantsTruncated = true;
+		h.items = [
+			{ ...row('a1', 'read', 'elsewhere'), tenant_id: T2, tenant_display_name: undefined }
+		];
 		render();
 		expect(text()).toContain('Unknown company');
 		expect(text()).not.toContain(T2);
-		expect(text()).toContain('Some companies could not be named');
-		h.tenantsTruncated = false;
 	});
 
 	it('says so when nobody has entered a company yet', () => {
@@ -126,14 +123,15 @@ describe('PlatformAccessList', () => {
 		expect(text()).toContain('fixing a typo');
 	});
 
-	it('the company filter is sent to the query, not applied to the loaded rows', () => {
+	it('the company filter is a typeahead whose pick is sent to the query, not applied to the loaded rows', async () => {
 		h.items = [row('a1', 'read', 'looking')];
 		render();
-		const select = target.querySelector<HTMLSelectElement>('select')!;
-		select.value = T1;
-		select.dispatchEvent(new Event('change', { bubbles: true }));
-		flushSync();
+		await searchCombobox(comboboxTrigger('Company'), 'acm');
+		expect(h.setQuery).toHaveBeenLastCalledWith('acm');
+		await pickComboboxOption('Acme Pharma');
 		void text();
 		expect(h.lastTenant).toBe(T1);
+		// the choice is named after the search moves on
+		expect(comboboxTrigger('Company').textContent).toContain('Acme Pharma');
 	});
 });
