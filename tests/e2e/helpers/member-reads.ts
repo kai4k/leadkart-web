@@ -3,8 +3,11 @@
  * names read, and their reporting-line history. ONE place for every spec that opens a member, so the next read the
  * pane adds is registered here once.
  */
-import { fake, fakeHandoverPreview, fakeLeadsHandoverSummary } from '../../support/fake/playwright';
-import { TasksHandoverSummaryResponse } from '../../../src/lib/api/generated/openapi-zod';
+import { fake, fakeHandoverPreview } from '../../support/fake/playwright';
+import {
+	HandoverSummaryResponse,
+	TasksHandoverSummaryResponse
+} from '../../../src/lib/api/generated/openapi-zod';
 
 export interface NamedMember {
 	membership_id: string;
@@ -65,7 +68,7 @@ export function holdingsReads(membershipId: string, holds: { leads: number; task
 			method: 'GET' as const,
 			path: '/api/v1/crm/leads/handover-summary',
 			status: 200,
-			body: fakeLeadsHandoverSummary({
+			body: fake(HandoverSummaryResponse, {
 				assignee_membership_id: membershipId,
 				leads_by_stage: holds.leads > 0 ? { new: holds.leads } : {},
 				pending_reminders: 0
