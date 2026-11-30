@@ -5,31 +5,28 @@
 	 * return for a period, to read here or take as a CSV file. Filing the return stays on the GST portal.
 	 */
 	import { QueryState } from '#lib/components/feedback/index.ts';
-	import { DatePicker } from '#lib/components/form/index.ts';
+	import { DateRangePicker } from '#lib/components/form/index.ts';
 	import { Button, toast } from '#lib/components/ui/index.ts';
 	import { describeError } from '#lib/api/errors.ts';
 	import { formatDate } from '#lib/utils/format.ts';
+	import { saveFile } from '#lib/utils/save-file.ts';
 	import { balancesQuery, downloadItc04, itc04Query } from '../queries';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
 	const balances = balancesQuery();
-	let from = $state('');
-	let to = $state('');
+	let period = $state({ start: '', end: '' });
 	let range = $state<{ from: string; to: string } | null>(null);
 	const itc = itc04Query(() => range);
 	let downloading = $state(false);
+	// ISO dates compare as text; the picker refuses an end before the start, and this holds the buttons back too
+	const ready = $derived(Boolean(period.start && period.end && period.start <= period.end));
 
 	async function download() {
-		if (!from || !to) return;
+		if (!ready) return;
+		const { start: from, end: to } = period;
 		downloading = true;
 		try {
-			const blob = await downloadItc04(from, to);
-			const url = URL.createObjectURL(blob);
-			const link = document.createElement('a');
-			link.href = url;
-			link.download = `itc-04-${from}-to-${to}.csv`;
-			link.click();
-			URL.revokeObjectURL(url);
+			saveFile(await downloadItc04(from, to), `itc-04-${from}-to-${to}.csv`);
 		} catch (err) {
 			toast.error(describeError(err));
 		} finally {
@@ -74,15 +71,14 @@
 
 	<section class="stack stack-tight" aria-label="ITC-04 return">
 		<h3 class="h6">ITC-04 return</h3>
-		<div class="grid grid-cols-2 gap-3">
-			<DatePicker label="From" bind:valueString={from} />
-			<DatePicker label="To" bind:valueString={to} />
-		</div>
+		<DateRangePicker label="Period" bind:valueString={period} />
 		<div class="flex gap-2">
-			<Button variant="secondary" disabled={!from || !to} onclick={() => (range = { from, to })}
-				>Show the return</Button
+			<Button
+				variant="secondary"
+				disabled={!ready}
+				onclick={() => (range = { from: period.start, to: period.end })}>Show the return</Button
 			>
-			<Button disabled={!from || !to} loading={downloading} onclick={download}>Download CSV</Button>
+			<Button disabled={!ready} loading={downloading} onclick={download}>Download CSV</Button>
 		</div>
 		{#if range}
 			<QueryState query={itc} noun="ITC-04 return">
