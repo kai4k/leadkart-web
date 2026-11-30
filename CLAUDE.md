@@ -96,7 +96,7 @@ Gateway → Service → ViewModel → Component (`.dependency-cruiser.cjs`):
 - **install** `npm audit` (high+ blocks); **typecheck** `npm run check`.
 - **lint** `lint`, `lint:css`, `lint:deps`, `arch:check` (every `scripts/arch/check-*.mjs`), `lint:dead` (Knip); `npm run verify` runs them all.
 - **test** Vitest projects `server` (`tests/unit/{server,contract,scripts}`) and `client` (jsdom, the rest + co-located `*.test.ts`); components via `mount` / `flushSync`. Coverage floors only rise: statements 73%, branches 72%, functions 67%, lines 75%.
-- **build** + `size:critical` (entry + sync JS ≤ 120 KB gzip) + `size` (CSS ≤ 60 KB, cacheable JS ≤ 600 KB gzip).
+- **build** + `size:critical` (entry + sync JS ≤ 120 KB gzip) + `size` (`.size-limit.mjs`: CSS ≤ 60 KB; cacheable JS budgeted per app, each app's own route chunks plus one entry for the shared chunks, from Vite's manifest; every limit is the measured size rounded up to the next 5 kB and only ratchets down).
 - **e2e** `tests/e2e/` on the prebuilt `build/` (rebuild first) + `mock-server/`; chromium per PR, firefox + webkit on `main`.
 - **visual** `test:visual`; **a11y** `test:a11y` (zero serious/critical WCAG 2.2 AA; each new route adds a check to `tests/a11y/routes.spec.ts`); **live** `test:live` on real Go.
 

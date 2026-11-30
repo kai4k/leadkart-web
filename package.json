@@ -40,22 +40,6 @@
 		"size:critical": "node scripts/check-bundle-size.mjs",
 		"prepare": "svelte-kit sync && husky"
 	},
-	"size-limit": [
-		{
-			"name": "Total CSS bundle (gzip)",
-			"path": "build/client/_app/immutable/**/*.css",
-			"limit": "60 KB",
-			"gzip": true,
-			"running": false
-		},
-		{
-			"name": "Total cacheable JS (informational, gzip)",
-			"path": "build/client/_app/immutable/**/*.js",
-			"limit": "600 KB",
-			"gzip": true,
-			"running": false
-		}
-	],
 	"devDependencies": {
 		"@axe-core/playwright": "^4.11.3",
 		"@eslint/compat": "^2.0.5",
