@@ -36,6 +36,15 @@ import {
 	PlatformAccessDto,
 	PlatformStatsResponse,
 	ProductDto,
+	PurchaseBill,
+	PurchaseChallan,
+	PurchaseDebitNote,
+	PurchaseGoodsReceipt,
+	PurchaseMaterial,
+	PurchaseOrder,
+	PurchasePayableRow,
+	PurchasePayment,
+	PurchaseSupplier,
 	QuotationDto,
 	ReceivableDto,
 	ReminderDto,
@@ -346,6 +355,26 @@ export const fakeConsignmentNote = factory(ConsignmentNoteDto, {
 		})
 	)
 });
+
+// ── Purchase ────────────────────────────────────────────────────────
+
+/** A bill's money adds up: the total is the taxable value plus the tax, and what is owing is the total less what was settled. */
+const billMoney: Refine<Rec> = (v, c) => {
+	set(v, c, 'total_paise', v.taxable_paise + v.cgst_paise + v.sgst_paise + v.igst_paise);
+	set(v, c, 'outstanding_paise', Math.max(0, v.total_paise - v.paid_paise - v.debited_paise));
+};
+
+export const fakePurchaseSupplier = factory(PurchaseSupplier, {
+	include: ['gstin', 'pan', 'phone', 'payment_terms_days', 'msme_category']
+});
+export const fakePurchaseMaterial = factory(PurchaseMaterial, { include: ['hsn'] });
+export const fakePurchaseOrder = factory(PurchaseOrder, { include: ['expected_on'] });
+export const fakeGoodsReceipt = factory(PurchaseGoodsReceipt);
+export const fakePurchaseBill = factory(PurchaseBill, { refine: billMoney });
+export const fakePurchasePayment = factory(PurchasePayment);
+export const fakeDebitNote = factory(PurchaseDebitNote);
+export const fakeChallan = factory(PurchaseChallan, { include: ['purpose'] });
+export const fakePayable = factory(PurchasePayableRow);
 
 export const fakeTenant = factory(TenantDto, {
 	include: [

@@ -6,17 +6,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
-vi.mock('#lib/features/orders/product-picker.svelte.ts', () => ({
-	createProductPicker: () => ({
-		hits: [],
-		options: [],
-		loading: false,
-		failed: false,
-		emptyState: undefined,
-		setQuery: () => {}
-	})
-}));
-vi.mock('#lib/features/orders/product-picker.svelte', () => ({
+// the one product picker is the catalogue's (inventory barrel)
+vi.mock('#lib/features/inventory/index.ts', () => ({
 	createProductPicker: () => ({
 		hits: [],
 		options: [],

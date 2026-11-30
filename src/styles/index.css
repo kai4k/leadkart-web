@@ -12,6 +12,7 @@
  *   4. layout         — primitives (.stack, .cluster, .center, ...)
  *   5. animations     — keyframes + .animate-* classes
  *   6. utilities      — project-specific helpers
+ *   7. print          — what a printed document looks like (hides the shell)
  *
  * src/app.css does ONE thing: @import 'tailwindcss' + this barrel.
  * ───────────────────────────────────────────────────────────────────── */
@@ -26,3 +27,4 @@
 @import './layout.css';
 @import './animations.css';
 @import './utilities.css';
+@import './print.css';

@@ -1,0 +1,85 @@
+<script lang="ts">
+	/**
+	 * Which of a supplier's bills a payment settles. Every bill still owing is listed with the amount to put against it;
+	 * "Settle oldest first" fills them in due-date order from the amount being paid. Anything not put against a bill waits
+	 * on account and is applied to a later bill.
+	 */
+	import { LineItemsEditor, type LineColumn } from '#lib/components/form/index.ts';
+	import { Button } from '#lib/components/ui/index.ts';
+	import { formatDate, formatMoney } from '#lib/utils/format.ts';
+	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
+	import type { PayableRow, PaymentForm } from '../schemas';
+	import { allocateOldestFirst } from '../view-models';
+
+	type Allocation = PaymentForm['allocations'][number];
+	type Props = {
+		bills: readonly PayableRow[];
+		allocations: Allocation[];
+		/** the amount being paid, in rupees */
+		amountRupees: number;
+	};
+	let { bills, allocations = $bindable(), amountRupees }: Props = $props();
+
+	// one line per bill that still owes, keeping what was already typed against it
+	$effect(() => {
+		const ids = bills.map((b) => b.id).join(',');
+		if (ids === allocations.map((a) => a.bill_id).join(',')) return;
+		const typed = new Map(allocations.map((a) => [a.bill_id, a.amount_rupees]));
+		allocations = bills.map((b) => ({ bill_id: b.id, amount_rupees: typed.get(b.id) ?? 0 }));
+	});
+
+	const byId = $derived(new Map(bills.map((b) => [b.id, b])));
+	const allocatedPaise = $derived(
+		allocations.reduce((s, a) => s + rupeesToPaise(a.amount_rupees), 0)
+	);
+	const onAccount = $derived(rupeesToPaise(amountRupees) - allocatedPaise);
+
+	const COLUMNS: LineColumn<Allocation>[] = [
+		{ key: 'amount_rupees', label: 'Pay against this bill', kind: 'money', optional: true }
+	];
+
+	function settle() {
+		const split = allocateOldestFirst(rupeesToPaise(amountRupees), bills);
+		allocations = allocations.map((a) => ({
+			...a,
+			amount_rupees: paiseToRupees(split.get(a.bill_id) ?? 0)
+		}));
+	}
+</script>
+
+{#if bills.length > 0}
+	<div class="stack stack-tight">
+		<div class="flex items-center justify-between gap-2">
+			<h3 class="h6">Bills to settle</h3>
+			<Button variant="secondary" size="sm" onclick={settle}>Settle oldest first</Button>
+		</div>
+		<LineItemsEditor
+			bind:lines={allocations}
+			columns={COLUMNS}
+			label="Bills this payment settles"
+			title={(a) =>
+				`${byId.get(a.bill_id)?.number ?? 'Bill'} · invoice ${byId.get(a.bill_id)?.invoice_no ?? ''}`}
+			sub={(a) => {
+				const b = byId.get(a.bill_id);
+				return b
+					? `Owes ${formatMoney(b.outstanding_paise)} · due ${formatDate(b.due_on)}`
+					: undefined;
+			}}
+			removable={false}
+			testId="payment-allocations"
+		>
+			{#snippet summary()}
+				<p class="text-muted-foreground flex justify-between text-sm">
+					<span>{onAccount >= 0 ? 'Kept on account' : 'Allocated beyond the amount'}</span>
+					<span class="tabular-nums" data-testid="on-account"
+						>{formatMoney(Math.abs(onAccount))}</span
+					>
+				</p>
+			{/snippet}
+		</LineItemsEditor>
+	</div>
+{:else}
+	<p class="text-muted-foreground text-sm">
+		No bill is owing to this supplier. The payment will wait on account.
+	</p>
+{/if}

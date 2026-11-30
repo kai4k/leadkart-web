@@ -1,6 +1,6 @@
 /**
- * A batch's expiry is printed as a month (`09/2027`) and Go takes it as `YYYY-MM`. Pure leaf: the form schema and the
- * view-models both read it.
+ * A batch's expiry is printed as a month (`09/2027`). Go's batch takes it as `YYYY-MM`; Go's goods receipt takes the
+ * LAST day of that month as a date. Pure leaf: Stock and Purchase read it.
  */
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -16,6 +16,18 @@ export function parseExpiryMonth(text: string): string | undefined {
 	const mo = Number(month);
 	if (mo < 1 || mo > 12 || y < 2000 || y > 2099) return undefined;
 	return `${year}-${String(mo).padStart(2, '0')}`;
+}
+
+/**
+ * The printed month as the date Go's goods receipt takes: the LAST day of that month (`03/2028` is `2028-03-31`, and
+ * `02/2028` is `2028-02-29`; Go refuses any other day of the month). `undefined` for text that is not a month.
+ */
+export function expiryMonthEnd(text: string): string | undefined {
+	const month = parseExpiryMonth(text);
+	if (month === undefined) return undefined;
+	const [year, mo] = month.split('-').map(Number);
+	const last = new Date(Date.UTC(year ?? 0, mo ?? 0, 0)).getUTCDate();
+	return `${month}-${String(last).padStart(2, '0')}`;
 }
 
 /** Go's `2027-03` as "Mar 2027". */

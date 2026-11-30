@@ -116,7 +116,8 @@ describe('detail panes use the one DetailPane', () => {
 				f
 			)
 		);
-		expect(panes).toHaveLength(10);
+		// 11: Purchase's OrderDetail is the eleventh (Orders has its own)
+		expect(panes).toHaveLength(11);
 		const without = panes.filter((f) => !readFileSync(f, 'utf8').includes('<DetailPane'));
 		expect(without).toEqual([]);
 	});

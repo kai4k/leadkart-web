@@ -32,6 +32,18 @@ import {
 const hrefs = (c: Capabilities | null, inTenantContext: boolean) =>
 	visibleNav(c, inTenantContext).flatMap((s) => s.items.map((i) => i.href));
 
+const PURCHASE_PAGES = [
+	'/purchase/orders',
+	'/purchase/receipts',
+	'/purchase/bills',
+	'/purchase/payables',
+	'/purchase/payments',
+	'/purchase/returns',
+	'/purchase/suppliers',
+	'/purchase/materials',
+	'/purchase/job-work'
+];
+
 const OWN_ALL_TENANT_PAGES = [
 	'/home',
 	'/settings/tenant',
@@ -43,6 +55,7 @@ const OWN_ALL_TENANT_PAGES = [
 	'/inventory',
 	'/reports/targets',
 	'/dispatch',
+	...PURCHASE_PAGES,
 	'/approvals',
 	'/settings/account'
 ];
@@ -150,6 +163,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/inventory',
 				'/reports/targets',
 				'/dispatch',
+				...PURCHASE_PAGES,
 				'/approvals',
 				'/settings/account'
 			],

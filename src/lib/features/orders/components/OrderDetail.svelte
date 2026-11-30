@@ -10,6 +10,7 @@
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
+	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import {
 		Alert,
@@ -23,6 +24,7 @@
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
+	import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 	import {
 		cancelOrderMutation,
 		completeOrderMutation,
@@ -37,6 +39,9 @@
 	import type { OrderDto } from '../schemas';
 	import {
 		amountDue,
+		LINE_TABLE_COLUMNS,
+		lineTableFooter,
+		lineTableRows,
 		nextOrderAction,
 		ORDER_STATE_LABEL,
 		orderActions,
@@ -44,14 +49,12 @@
 		orderStones,
 		paidTotal,
 		paymentKindLabel,
-		paymentMethodLabel,
 		recordTitle,
 		type OrderActionKey
 	} from '../view-models';
 	import { creditReasonLine } from '../credit-copy';
 	import CreditHoldTray from './CreditHoldTray.svelte';
 	import CreditNoteDialog from './CreditNoteDialog.svelte';
-	import LineItemsTable from './LineItemsTable.svelte';
 	import OrderWriteOffs from './OrderWriteOffs.svelte';
 	import PackDialog from './PackDialog.svelte';
 	import PaymentDialog from './PaymentDialog.svelte';
@@ -255,7 +258,14 @@
 			{/if}
 
 			<DescriptionList items={facts(order)} />
-			<LineItemsTable items={order.items} caption="Lines of this order" totals={order} />
+			<LinesTable
+				heading="Lines of this order"
+				hideHeading
+				testId="line-items"
+				columns={LINE_TABLE_COLUMNS}
+				rows={lineTableRows(order.items)}
+				footer={lineTableFooter(order)}
+			/>
 
 			{#if canSeePayments}
 				<section class="stack stack-tight" aria-label="Payments" data-testid="order-payments">

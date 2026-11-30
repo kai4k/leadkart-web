@@ -38,7 +38,9 @@ const queries = vi.hoisted(() => {
 					return h.rules;
 				}
 			};
-		}
+		},
+		// the customer's standard terms (the receivables branch's hint under the terms field): not read here
+		customerAccountQuery: () => ({ data: undefined })
 	};
 });
 vi.mock('#lib/features/orders/queries.ts', () => queries);

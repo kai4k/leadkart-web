@@ -1,0 +1,767 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { expect, test } from './helpers/test';
+import { listMockCalls, registerMocks } from './helpers/mock';
+import { signInAsTier } from './helpers/sign-in';
+import { settleForScan } from './helpers/settle';
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { stockBatch, stockId, stockProduct } from './helpers/stock-fixtures';
+import {
+	fakeChallan,
+	fakeDebitNote,
+	fakeGoodsReceipt,
+	fakePayable,
+	fakePurchaseBill,
+	fakePurchaseMaterial,
+	fakePurchaseOrder
+} from '../support/fake/playwright';
+
+/**
+ * The writes of Purchase, each through its own form, against the mock Go API: book goods in (the printed expiry month
+ * goes as that month's last day), enter a bill from a receipt, return goods (only held-back units, GST and HSN on the
+ * line, a short note with no batch), send material to a contract manufacturer, raise an order and print it. The
+ * filters of the lists, the fit of the two summary panes and the sheets under axe are here too.
+ */
+
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const ORDER_ID = U(0xa1);
+const GRN_ID = U(0xa2);
+const BILL_ID = U(0xb1);
+const NOTE_ID = U(0xb2);
+const CHALLAN_ID = U(0xb3);
+const SUPPLIER_ID = U(0xc1);
+const MAKER_ID = U(0xc2);
+const MATERIAL_ID = U(0xe2);
+const PRODUCT = 1;
+const BATCH_HELD = 11;
+const BATCH_FREE = 12;
+const P = '/api/v1/purchase';
+const INV = '/api/v1/inventory';
+
+const PERMS = [
+	'purchase.suppliers.read',
+	'purchase.suppliers.manage',
+	'purchase.orders.read',
+	'purchase.orders.manage',
+	'purchase.receipts.manage',
+	'purchase.bills.read',
+	'purchase.bills.manage',
+	'purchase.payments.read',
+	'purchase.payments.record',
+	'purchase.materials.read',
+	'purchase.jobwork.read',
+	'purchase.jobwork.manage'
+];
+
+const page0 = { items: [], has_more: false };
+const listOf = (...items: unknown[]) => ({ items, has_more: false });
+const supplierOptions = {
+	method: 'GET' as const,
+	path: `${P}/suppliers/options`,
+	status: 200,
+	body: {
+		items: [
+			{
+				id: SUPPLIER_ID,
+				name: 'Sun Pharma',
+				kind: 'manufacturer',
+				state_code: '27',
+				is_active: true
+			},
+			{
+				id: MAKER_ID,
+				name: 'Zenith Remedies',
+				kind: 'manufacturer',
+				state_code: '02',
+				is_active: true
+			}
+		]
+	}
+};
+
+const order = (over: Record<string, unknown> = {}) =>
+	fakePurchaseOrder({
+		id: ORDER_ID,
+		number: 'PO-0001',
+		supplier_id: SUPPLIER_ID,
+		supplier_name: 'Sun Pharma',
+		state: 'placed',
+		expected_on: '2026-12-10',
+		notes: 'Deliver to the godown gate',
+		receipts: [],
+		total_paise: 140_000,
+		lines: [
+			{
+				line_no: 1,
+				kind: 'product',
+				item_id: stockId(PRODUCT),
+				description: 'Paracip 500',
+				gst_rate_bps: 1200,
+				ordered_qty: 100,
+				free_qty: 10,
+				rate_paise: 1250,
+				received_qty: 0,
+				received_free_qty: 0
+			}
+		],
+		...over
+	});
+
+const receipt = fakeGoodsReceipt({
+	id: GRN_ID,
+	number: 'GRN-0001',
+	supplier_id: SUPPLIER_ID,
+	supplier_name: 'Sun Pharma',
+	supplier_ref: 'CH-118',
+	billing: 'unbilled',
+	bills: [],
+	lines: [
+		{
+			line_no: 1,
+			kind: 'product',
+			item_id: stockId(PRODUCT),
+			description: 'Paracip 500',
+			po_line_no: 1,
+			gst_rate_bps: 1200,
+			mrp_paise: 2999,
+			rate_paise: 1250,
+			received_qty: 100,
+			free_qty: 0,
+			rejected_qty: 0,
+			billed_qty: 0,
+			batch_number: 'B-77'
+		}
+	]
+});
+
+const footer = (page: Page, testId: string) =>
+	page.getByTestId(testId).locator('[data-slot="action-footer"]');
+
+/** Types a date into the first date field under `scope` (day, month, year; the segments take the digits). */
+async function typeDate(scope: ReturnType<Page['locator']>, page: Page, digits: string) {
+	await scope
+		.locator('[data-slot="date-field-input"]')
+		.first()
+		.locator('[data-segment]:not([data-segment="literal"])')
+		.first()
+		.click();
+	await page.keyboard.type(digits);
+}
+
+const sentTo = async (path: string, method = 'POST') => {
+	const call = (await listMockCalls()).find(
+		(c) => c.method === method && c.path === path && c.body
+	);
+	return JSON.parse(call?.body ?? '{}');
+};
+
+test.describe('Purchase writes', () => {
+	test.beforeEach(async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
+	});
+
+	test('goods in: a medicine needs its batch fields, and the expiry month goes as its last day', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: `${P}/orders`, status: 200, body: listOf(order()) },
+			{ method: 'GET', path: `${P}/orders/${ORDER_ID}`, status: 200, body: order() },
+			supplierOptions,
+			{
+				method: 'POST',
+				path: `${P}/goods-receipts`,
+				status: 201,
+				body: { id: GRN_ID, number: 'GRN-0001' }
+			},
+			{ method: 'GET', path: `${P}/goods-receipts`, status: 200, body: page0 },
+			{ method: 'GET', path: `${P}/goods-receipts/${GRN_ID}`, status: 200, body: receipt }
+		]);
+		await page.goto(`/purchase/orders/${ORDER_ID}`);
+		await footer(page, 'purchase-order-detail')
+			.getByRole('button', { name: 'Receive goods' })
+			.click();
+		const sheet = page.getByRole('dialog', { name: 'Book goods in' });
+		await sheet.getByLabel("Supplier's challan or invoice no.").fill('CH-118');
+		// the batch fields are asked for before anything is sent
+		await sheet.getByRole('button', { name: 'Book goods in' }).click();
+		await expect(sheet.getByText(/Each medicine needs its batch number/)).toBeVisible();
+		expect(
+			(await listMockCalls()).some((c) => c.method === 'POST' && c.path === `${P}/goods-receipts`)
+		).toBe(false);
+
+		const row = sheet.getByTestId('receipt-lines-row');
+		await row.getByLabel('Batch number').fill('B-77');
+		await typeDate(row, page, '01092026');
+		await row.getByLabel('Expiry (as printed)').fill('02/2028');
+		await row.getByLabel('MRP').fill('29.99');
+		await row.getByLabel('MRP').press('Tab');
+		await sheet.getByRole('button', { name: 'Book goods in' }).click();
+		// booked from the order it is against: the sheet closes and the order stays open
+		await expect(sheet).toBeHidden();
+
+		const body = await sentTo(`${P}/goods-receipts`);
+		expect(body).toMatchObject({ supplier_id: SUPPLIER_ID, purchase_order_id: ORDER_ID });
+		expect(body.lines[0]).toMatchObject({
+			kind: 'product',
+			item_id: stockId(PRODUCT),
+			po_line_no: 1,
+			batch_number: 'B-77',
+			mfg_date: '2026-09-01',
+			// the printed month is February 2028 (a leap year): Go takes only the month's last day
+			expiry_date: '2028-02-29',
+			mrp_paise: 2999,
+			received_qty: 100
+		});
+	});
+
+	test('a bill is entered from a receipt, with its lines and the supplier invoice', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: `${P}/goods-receipts`, status: 200, body: listOf(receipt) },
+			{ method: 'GET', path: `${P}/goods-receipts/${GRN_ID}`, status: 200, body: receipt },
+			supplierOptions,
+			{
+				method: 'POST',
+				path: `${P}/bills`,
+				status: 201,
+				body: { id: BILL_ID, number: 'PB-0001' }
+			},
+			{ method: 'GET', path: `${P}/bills`, status: 200, body: page0 },
+			{
+				method: 'GET',
+				path: `${P}/bills/${BILL_ID}`,
+				status: 200,
+				body: fakePurchaseBill({
+					id: BILL_ID,
+					number: 'PB-0001',
+					supplier_id: SUPPLIER_ID,
+					supplier_name: 'Sun Pharma',
+					invoice_no: 'INV-77',
+					review: 'ok',
+					taxable_paise: 125_000,
+					cgst_paise: 7_500,
+					sgst_paise: 7_500,
+					igst_paise: 0,
+					paid_paise: 0,
+					debited_paise: 0
+				})
+			}
+		]);
+		await page.goto(`/purchase/receipts/${GRN_ID}`);
+		await footer(page, 'goods-receipt-detail')
+			.getByRole('button', { name: 'Enter the bill' })
+			.click();
+		const sheet = page.getByRole('dialog', { name: 'Enter supplier bill' });
+		await sheet.getByLabel("Supplier's invoice number").fill('INV-77');
+		await sheet.getByRole('button', { name: 'Save bill' }).click();
+		// the bill is saved from the receipt it bills: the sheet closes and the receipt stays open
+		await expect(sheet).toBeHidden();
+		await expect(page).toHaveURL(new RegExp(`/purchase/receipts/${GRN_ID}$`));
+		const body = await sentTo(`${P}/bills`);
+		expect(body).toMatchObject({ supplier_id: SUPPLIER_ID, invoice_no: 'INV-77' });
+		expect(body.lines).toEqual([{ grn_id: GRN_ID, grn_line_no: 1, qty: 100, rate_paise: 1250 }]);
+	});
+
+	const returnMocks = async () => {
+		const note = fakeDebitNote({
+			id: NOTE_ID,
+			number: 'DN-0001',
+			supplier_name: 'Sun Pharma',
+			reason: 'expired',
+			supplier_credit_ref: ''
+		});
+		await registerMocks([
+			{ method: 'GET', path: `${P}/debit-notes`, status: 200, body: page0 },
+			{ method: 'GET', path: `${P}/debit-notes/${NOTE_ID}`, status: 200, body: note },
+			{
+				method: 'POST',
+				path: `${P}/debit-notes`,
+				status: 201,
+				body: { id: NOTE_ID, number: 'DN-0001' }
+			},
+			supplierOptions,
+			{ method: 'GET', path: `${P}/bills`, status: 200, body: page0 },
+			{
+				method: 'GET',
+				path: `${INV}/products`,
+				status: 200,
+				body: listOf(stockProduct(PRODUCT))
+			},
+			{
+				method: 'GET',
+				path: `${INV}/products/${stockId(PRODUCT)}/batches`,
+				status: 200,
+				body: listOf(
+					stockBatch(BATCH_HELD, PRODUCT, {
+						batch_number: 'PCM-2211',
+						quantity_quarantined: 40,
+						purchase_price_paise: 3100
+					}),
+					stockBatch(BATCH_FREE, PRODUCT, { batch_number: 'PCM-2300', quantity_quarantined: 0 })
+				)
+			}
+		]);
+	};
+
+	test('a return offers only the units held back, and sends the batch with its GST and HSN', async ({
+		page
+	}) => {
+		await returnMocks();
+		await page.goto('/purchase/returns');
+		await page.getByRole('button', { name: 'Return goods' }).first().click();
+		const sheet = page.getByRole('dialog', { name: 'Return goods to supplier' });
+		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Sun Pharma' });
+		await sheet.getByRole('combobox', { name: 'Medicine to return' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Para', { delay: 30 });
+		await page.getByRole('option', { name: /Paracip 500/ }).click();
+		const batches = sheet.getByLabel('Batch of Paracip 500');
+		// the placeholder and the one batch with units held back; the batch with none is not offered
+		await expect(batches.locator('option')).toHaveCount(2);
+		await expect(batches.locator('option').nth(1)).toContainText('PCM-2211');
+		await expect(batches.locator('option').nth(1)).toContainText('40 held back');
+		await batches.selectOption({ index: 1 });
+		const row = sheet.getByTestId('return-lines-row');
+		await expect(row).toContainText('40 held back · GST 12%');
+		await row.getByLabel('Quantity returned').fill('10');
+		await row.getByLabel('Quantity returned').press('Tab');
+		await sheet.getByRole('button', { name: 'Return goods' }).click();
+		await expect(page).toHaveURL(new RegExp(`/purchase/returns/${NOTE_ID}$`));
+		const body = await sentTo(`${P}/debit-notes`);
+		expect(body).toMatchObject({ supplier_id: SUPPLIER_ID, reason: 'expired' });
+		expect(body.lines).toEqual([
+			{
+				product_id: stockId(PRODUCT),
+				batch_id: stockId(BATCH_HELD),
+				description: 'Paracip 500',
+				hsn: '30049099',
+				gst_rate_bps: 1200,
+				qty: 10,
+				rate_paise: 3100
+			}
+		]);
+	});
+
+	test('a medicine with nothing held back says so and points to Stock', async ({ page }) => {
+		await returnMocks();
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${INV}/products/${stockId(PRODUCT)}/batches`,
+				status: 200,
+				body: listOf(stockBatch(BATCH_FREE, PRODUCT, { quantity_quarantined: 0 }))
+			}
+		]);
+		await page.goto('/purchase/returns');
+		await page.getByRole('button', { name: 'Return goods' }).first().click();
+		const sheet = page.getByRole('dialog', { name: 'Return goods to supplier' });
+		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Sun Pharma' });
+		await sheet.getByRole('combobox', { name: 'Medicine to return' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Para', { delay: 30 });
+		await page.getByRole('option', { name: /Paracip 500/ }).click();
+		await expect(sheet.getByText(/Only units held back in Stock can be sent back/)).toBeVisible();
+		await expect(sheet.getByRole('link', { name: /Hold the units back in Stock/ })).toHaveAttribute(
+			'href',
+			new RegExp(`/inventory/medicines/${stockId(PRODUCT)}$`)
+		);
+	});
+
+	test('a short-supply note is a description and an amount with its GST rate, and no batch', async ({
+		page
+	}) => {
+		await returnMocks();
+		await page.goto('/purchase/returns');
+		await page.getByRole('button', { name: 'Return goods' }).first().click();
+		const sheet = page.getByRole('dialog', { name: 'Return goods to supplier' });
+		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Sun Pharma' });
+		await sheet.getByLabel('Reason').selectOption('short');
+		// no batch picker for a note with no stock
+		await expect(sheet.getByRole('combobox', { name: 'Medicine to return' })).toHaveCount(0);
+		await sheet.getByRole('button', { name: 'Add a line' }).click();
+		const row = sheet.getByTestId('return-lines-row');
+		await row.getByLabel('What the note is for').fill('Short by 10 strips');
+		await row.getByLabel('Quantity').fill('10');
+		await row.getByLabel('Amount per unit').fill('25');
+		await row.getByLabel('GST rate (%)').fill('12');
+		await row.getByLabel('GST rate (%)').press('Tab');
+		await sheet.getByRole('button', { name: 'Return goods' }).click();
+		await expect(page).toHaveURL(new RegExp(`/purchase/returns/${NOTE_ID}$`));
+		const body = await sentTo(`${P}/debit-notes`);
+		expect(body.reason).toBe('short');
+		expect(body.lines).toEqual([
+			{ description: 'Short by 10 strips', gst_rate_bps: 1200, qty: 10, rate_paise: 2500 }
+		]);
+	});
+
+	test('material goes to a job worker who is a manufacturer', async ({ page }) => {
+		const challan = fakeChallan({
+			id: CHALLAN_ID,
+			number: 'JW-0001',
+			job_worker_name: 'Zenith Remedies',
+			state: 'open',
+			lines: [],
+			receipts: []
+		});
+		await registerMocks([
+			supplierOptions,
+			{
+				method: 'GET',
+				path: `${P}/materials/options`,
+				status: 200,
+				body: {
+					items: [
+						fakePurchaseMaterial({
+							id: MATERIAL_ID,
+							name: 'Carton 10x10',
+							unit: 'pcs',
+							gst_rate_bps: 1800,
+							quantity_on_hand: 500,
+							is_active: true
+						})
+					]
+				}
+			},
+			{ method: 'GET', path: `${P}/job-work-challans`, status: 200, body: page0 },
+			{ method: 'GET', path: `${P}/job-work-balances`, status: 200, body: { items: [] } },
+			{
+				method: 'POST',
+				path: `${P}/job-work-challans`,
+				status: 201,
+				body: { id: CHALLAN_ID, number: 'JW-0001' }
+			},
+			{ method: 'GET', path: `${P}/job-work-challans/${CHALLAN_ID}`, status: 200, body: challan }
+		]);
+		await page.goto('/purchase/job-work');
+		await page.getByRole('button', { name: 'Send to job worker' }).first().click();
+		const sheet = page.getByRole('dialog', { name: 'Send to job worker' });
+		// the contract manufacturer is offered as the job worker
+		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Zenith Remedies' });
+		await sheet.getByRole('combobox', { name: 'Add an item' }).click();
+		await page.getByRole('option', { name: /Carton 10x10/ }).click();
+		const row = sheet.getByTestId('challan-lines-row');
+		await row.getByLabel('Quantity sent').fill('100');
+		await row.getByLabel('Quantity sent').press('Tab');
+		await row.getByLabel('Value of the goods').fill('5000');
+		await row.getByLabel('Value of the goods').press('Tab');
+		await sheet.getByRole('button', { name: 'Send material' }).click();
+		await expect(page).toHaveURL(new RegExp(`/purchase/job-work/${CHALLAN_ID}$`));
+		const body = await sentTo(`${P}/job-work-challans`);
+		expect(body.job_worker_id).toBe(MAKER_ID);
+		expect(body.lines).toEqual([{ material_id: MATERIAL_ID, qty_sent: 100, value_paise: 500_000 }]);
+	});
+
+	test('an order is raised through its form, the product found with the one product picker', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: `${P}/orders`, status: 200, body: page0 },
+			{
+				method: 'GET',
+				path: `${P}/orders/${ORDER_ID}`,
+				status: 200,
+				body: order({ state: 'draft' })
+			},
+			supplierOptions,
+			{
+				method: 'POST',
+				path: `${P}/orders`,
+				status: 201,
+				body: { id: ORDER_ID, number: 'PO-0001' }
+			},
+			{ method: 'GET', path: `${INV}/products`, status: 200, body: listOf(stockProduct(PRODUCT)) }
+		]);
+		await page.goto('/purchase/orders');
+		await page.getByRole('button', { name: 'New order' }).first().click();
+		const sheet = page.getByRole('dialog', { name: 'New purchase order' });
+		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Sun Pharma' });
+		await sheet.getByRole('combobox', { name: 'Add an item' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Para', { delay: 30 });
+		await page.getByRole('option', { name: /Paracip 500/ }).click();
+		const row = sheet.getByTestId('order-lines-row');
+		await row.getByLabel(/^Quantity/).fill('100');
+		await row.getByLabel(/^Quantity/).press('Tab');
+		await row.getByLabel('Rate per unit').fill('12.5');
+		await row.getByLabel('Rate per unit').press('Tab');
+		await sheet.getByRole('button', { name: 'Save as draft' }).click();
+		await expect(page).toHaveURL(new RegExp(`/purchase/orders/${ORDER_ID}$`));
+		const body = await sentTo(`${P}/orders`);
+		expect(body.supplier_id).toBe(SUPPLIER_ID);
+		expect(body.lines[0]).toMatchObject({
+			kind: 'product',
+			item_id: stockId(PRODUCT),
+			ordered_qty: 100,
+			rate_paise: 1250
+		});
+	});
+
+	test('a purchase order prints as a document of its own: the number, the lines and the value with GST', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: `${P}/orders`, status: 200, body: listOf(order()) },
+			{ method: 'GET', path: `${P}/orders/${ORDER_ID}`, status: 200, body: order() }
+		]);
+		await page.goto(`/purchase/orders/${ORDER_ID}`);
+		const detail = page.getByTestId('purchase-order-detail');
+		await expect(detail.getByText('Order value with GST')).toBeVisible();
+		await expect(detail.getByText('Taxable value')).toBeVisible();
+		const printed = page.getByTestId('purchase-order-print');
+		// on screen the printed document is out of sight
+		await expect(printed).toBeHidden();
+		await expect(
+			footer(page, 'purchase-order-detail').getByRole('button', { name: 'Print' })
+		).toBeVisible();
+		await page.emulateMedia({ media: 'print' });
+		await expect(printed).toBeVisible();
+		await expect(detail).toBeHidden();
+		await expect(printed).toContainText('Purchase order PO-0001');
+		await expect(printed).toContainText('Sun Pharma');
+		await expect(printed).toContainText('Paracip 500');
+		await expect(printed).toContainText('Order value');
+		await expect(printed).toContainText('Deliver to the godown gate');
+	});
+
+	test('a cancelled order has nothing to print', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${P}/orders`,
+				status: 200,
+				body: listOf(order({ state: 'cancelled' }))
+			},
+			{
+				method: 'GET',
+				path: `${P}/orders/${ORDER_ID}`,
+				status: 200,
+				body: order({ state: 'cancelled', reason: 'Ordered twice' })
+			}
+		]);
+		await page.goto(`/purchase/orders/${ORDER_ID}`);
+		await expect(page.getByTestId('purchase-order-detail')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Print' })).toHaveCount(0);
+		await expect(page.getByTestId('purchase-order-print')).toHaveCount(0);
+	});
+});
+
+test.describe('Purchase lists: filters', () => {
+	test.beforeEach(async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
+	});
+
+	test('payables are filtered by how late and by supplier, in the URL, and the records keep the filters', async ({
+		page
+	}) => {
+		const late = fakePayable({
+			id: U(0x31),
+			number: 'PB-0009',
+			supplier_id: SUPPLIER_ID,
+			supplier_name: 'Sun Pharma',
+			invoice_no: 'INV-9',
+			due_on: '2026-11-20',
+			outstanding_paise: 100_000,
+			days_past_due: 9,
+			review: 'ok'
+		});
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${P}/payables`,
+				status: 200,
+				body: listOf(late, { ...late, id: U(0x32), number: 'PB-0010' })
+			},
+			{
+				method: 'GET',
+				path: `${P}/payables`,
+				query: { bucket: '1_15' },
+				status: 200,
+				body: listOf(late)
+			},
+			{
+				method: 'GET',
+				path: `${P}/payables`,
+				query: { bucket: '1_15', supplier_id: SUPPLIER_ID },
+				status: 200,
+				body: listOf(late)
+			},
+			{
+				method: 'GET',
+				path: `${P}/payables/ageing-buckets`,
+				status: 200,
+				body: {
+					not_due: { count: 3, amount_paise: 300_000 },
+					due_soon: { count: 1, amount_paise: 100_000 },
+					days_1_15: { count: 1, amount_paise: 100_000 },
+					days_16_30: { count: 0, amount_paise: 0 },
+					days_31_60: { count: 0, amount_paise: 0 },
+					over_60: { count: 0, amount_paise: 0 }
+				}
+			},
+			supplierOptions
+		]);
+		await page.goto('/purchase/payables');
+		// the tiles do not overlap: 3 not due, 1 of them due within the week, so 2 are due later
+		await expect(page.getByTestId('payables-overview').getByText('Due later')).toBeVisible();
+		await expect(page.getByTestId('payables-overview').getByText('2 bills')).toBeVisible();
+		const list = page.getByTestId('purchase-list');
+		await list.getByRole('button', { name: 'Filters' }).click();
+		await list.getByLabel('How late').selectOption('1_15');
+		await expect(page).toHaveURL(/[?&]bucket=1_15/);
+		await list.getByLabel('Supplier').selectOption({ label: 'Sun Pharma' });
+		await expect(page).toHaveURL(new RegExp(`supplier_id=${SUPPLIER_ID}`));
+		await expect(list.getByText('PB-0009 · Sun Pharma')).toHaveCount(1);
+		const asked = (await listMockCalls()).filter((c) => c.path === `${P}/payables`);
+		expect(asked.at(-1)?.query).toContain('bucket=1_15');
+		expect(asked.at(-1)?.query).toContain(`supplier_id=${SUPPLIER_ID}`);
+	});
+
+	test('orders are filtered to those awaiting goods', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${P}/orders`,
+				status: 200,
+				body: listOf(order(), order({ number: 'PO-0002', id: U(0xa5), state: 'draft' }))
+			},
+			{
+				method: 'GET',
+				path: `${P}/orders`,
+				query: { view: 'awaiting' },
+				status: 200,
+				body: listOf(order())
+			},
+			supplierOptions
+		]);
+		await page.goto('/purchase/orders');
+		const list = page.getByTestId('purchase-list');
+		await expect(list.getByText(/PO-0002/)).toBeVisible();
+		await list.getByRole('button', { name: 'Filters' }).click();
+		await list.getByLabel('Show').selectOption('awaiting');
+		await expect(list.getByText(/PO-0002/)).toHaveCount(0);
+		await expect(list.getByText(/PO-0001/)).toBeVisible();
+	});
+
+	test('?new=1 opens the order sheet once: closing it drops the parameter', async ({ page }) => {
+		await registerMocks([
+			{ method: 'GET', path: `${P}/orders`, status: 200, body: page0 },
+			supplierOptions
+		]);
+		await page.goto('/purchase/orders?new=1');
+		const sheet = page.getByRole('dialog', { name: /order/i });
+		await expect(sheet).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(sheet).toBeHidden();
+		await expect(page).not.toHaveURL(/new=1/);
+	});
+});
+
+test.describe('Purchase summaries: fit and the sheets under axe', () => {
+	test.beforeEach(async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
+	});
+
+	for (const screen of FIT_SCREENS) {
+		test(`${screen.name}: Payables and Job work do not scroll the screen`, async ({ page }) => {
+			const rows = Array.from({ length: 30 }, (_, i) =>
+				fakePayable({
+					id: U(0x400 + i),
+					number: `PB-${1000 + i}`,
+					supplier_name: 'Sun Pharma',
+					invoice_no: `INV-${i}`,
+					outstanding_paise: 10_000
+				})
+			);
+			await registerMocks([
+				{ method: 'GET', path: `${P}/payables`, status: 200, body: listOf(...rows) },
+				{
+					method: 'GET',
+					path: `${P}/payables/ageing-buckets`,
+					status: 200,
+					body: {
+						not_due: { count: 3, amount_paise: 300_000 },
+						due_soon: { count: 1, amount_paise: 100_000 },
+						days_1_15: { count: 1, amount_paise: 100_000 },
+						days_16_30: { count: 1, amount_paise: 100_000 },
+						days_31_60: { count: 1, amount_paise: 100_000 },
+						over_60: { count: 1, amount_paise: 100_000 }
+					}
+				},
+				{ method: 'GET', path: `${P}/job-work-challans`, status: 200, body: page0 },
+				{
+					method: 'GET',
+					path: `${P}/job-work-balances`,
+					status: 200,
+					body: {
+						items: Array.from({ length: 8 }, (_, i) => ({
+							job_worker_id: SUPPLIER_ID,
+							job_worker_name: 'Print Works',
+							material_id: U(0x500 + i),
+							description: `Carton ${i}`,
+							uqc: 'PCS',
+							qty_sent: 100,
+							qty_returned: 40,
+							qty_consumed: 10,
+							balance: 50,
+							oldest_challan_date: '2026-10-01'
+						}))
+					}
+				}
+			]);
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await page.goto('/purchase/payables');
+			await expectScreenFits(page, page.getByTestId('payables-overview'));
+			await page.goto('/purchase/job-work');
+			await expectScreenFits(page, page.getByTestId('job-work-overview'));
+		});
+	}
+
+	test('the sheets have no critical or serious accessibility violations', async ({ page }) => {
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await registerMocks([
+			supplierOptions,
+			{ method: 'GET', path: `${P}/materials/options`, status: 200, body: { items: [] } },
+			{ method: 'GET', path: `${P}/orders`, status: 200, body: page0 },
+			{ method: 'GET', path: `${P}/goods-receipts`, status: 200, body: page0 },
+			{ method: 'GET', path: `${P}/debit-notes`, status: 200, body: page0 },
+			{ method: 'GET', path: `${P}/job-work-challans`, status: 200, body: page0 },
+			{ method: 'GET', path: `${P}/job-work-balances`, status: 200, body: { items: [] } },
+			{ method: 'GET', path: `${P}/payables`, status: 200, body: page0 },
+			{
+				method: 'GET',
+				path: `${P}/payables/ageing-buckets`,
+				status: 200,
+				body: {
+					not_due: { count: 0, amount_paise: 0 },
+					due_soon: { count: 0, amount_paise: 0 },
+					days_1_15: { count: 0, amount_paise: 0 },
+					days_16_30: { count: 0, amount_paise: 0 },
+					days_31_60: { count: 0, amount_paise: 0 },
+					over_60: { count: 0, amount_paise: 0 }
+				}
+			}
+		]);
+		const sheets: Array<[string, string, RegExp]> = [
+			['/purchase/orders', 'New order', /order/i],
+			['/purchase/receipts', 'Book goods in', /Book goods in/],
+			['/purchase/returns', 'Return goods', /Return goods/],
+			['/purchase/job-work', 'Send to job worker', /Send to job worker/],
+			['/purchase/payables', 'Pay supplier', /Pay supplier/]
+		];
+		for (const [path, button, name] of sheets) {
+			await page.goto(path);
+			await page.getByRole('button', { name: button }).first().click();
+			const sheet = page.getByRole('dialog', { name });
+			await expect(sheet).toBeVisible();
+			await settleForScan(page);
+			const results = await new AxeBuilder({ page })
+				.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+				.include('[role="dialog"]')
+				.analyze();
+			const blocking = results.violations.filter(
+				(v) => v.impact === 'critical' || v.impact === 'serious'
+			);
+			expect(blocking, `${path}: ${JSON.stringify(blocking, null, 2)}`).toEqual([]);
+			await page.keyboard.press('Escape');
+			await expect(sheet).toBeHidden();
+		}
+	});
+});

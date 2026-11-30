@@ -43,6 +43,7 @@ describe('visibleApps', () => {
 			'payments',
 			'stock',
 			'dispatch',
+			'purchase',
 			'reports',
 			'team',
 			'settings'
@@ -54,6 +55,7 @@ describe('visibleApps', () => {
 			'payments',
 			'stock',
 			'dispatch',
+			'purchase',
 			'reports',
 			'team',
 			'settings'
@@ -216,8 +218,13 @@ describe('visibleCreates', () => {
 		expect(visibleCreates(ROLE, true).map((c) => c.label)).toEqual(['New role']);
 	});
 	it('nothing without the permission', () => {
-		expect(visibleCreates(OWNER, false)).toEqual([]);
+		expect(visibleCreates(caps([]), false)).toEqual([]);
 		expect(visibleCreates(null, true)).toEqual([]);
+	});
+	it('a purchase manager can start a purchase order, at the company only (never inside another)', () => {
+		const buyer = caps([P.purchaseOrdersManage]);
+		expect(visibleCreates(buyer, false).map((c) => c.label)).toEqual(['New purchase order']);
+		expect(visibleCreates(buyer, true)).toEqual([]);
 	});
 });
 

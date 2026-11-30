@@ -79,13 +79,15 @@ afterEach(() => {
 describe('tabLayout', () => {
 	it('takes the top four by phonePriority, not by catalogue order', () => {
 		const { tabs: top, more } = tabLayout(ALL);
-		// home 100, leads 90, orders 80, companies 70 | payments 65, stock 60, dispatch 55, team 50, reports 45, settings 40, people 30
+		// home 100, leads 90, orders 80, companies 70 | payments 65, stock 60, dispatch 55, team 50, purchase 47, reports 45,
+		// settings 40, people 30
 		expect(top.map((a) => a.key)).toEqual(['home', 'leads', 'orders', 'companies']);
 		expect(more.map((a) => a.key)).toEqual([
 			'payments',
 			'stock',
 			'dispatch',
 			'team',
+			'purchase',
 			'reports',
 			'settings',
 			'people'
@@ -286,6 +288,7 @@ describe('More', () => {
 			'stock',
 			'dispatch',
 			'team',
+			'purchase',
 			'reports',
 			'settings',
 			'people'

@@ -403,6 +403,16 @@
 			"orders": "Orders",
 			"inventory": "Inventory",
 			"dispatch": "Dispatch",
+			"purchase": "Purchase",
+			"purchaseOrders": "Orders",
+			"purchaseReceipts": "Goods in",
+			"purchaseBills": "Bills",
+			"purchasePayables": "Payables",
+			"purchasePayments": "Payments",
+			"purchaseReturns": "Returns",
+			"purchaseSuppliers": "Suppliers",
+			"purchaseMaterials": "Packing material",
+			"purchaseJobWork": "Job work",
 			"approvals": "Approvals",
 			"account": "Account",
 			"scope": "Tenant context",
@@ -560,6 +570,7 @@
 		"tooLong": "This is too long.",
 		"tooShort": "This is too short.",
 		"textTooLong": "Use at most {max, plural, one {# character} other {# characters}}.",
+		"lineItems": { "remove": "Remove {item}" },
 		"tooLarge": "This number is too large.",
 		"tooSmall": "This number is too small.",
 		"invalidCharacters": "Remove line breaks, tabs and invisible characters.",
@@ -940,6 +951,15 @@
 			"members": { "label": "Active members", "hint": "Not deactivated" }
 		}
 	},
+	"purchase": {
+		"errors": {
+			"gstin": "A GSTIN has 15 characters.",
+			"pan": "A PAN has 10 characters.",
+			"stateCode": "Use the two-digit state code, as on the GSTIN.",
+			"batchLine": "Each medicine needs its batch number, manufacturing date, expiry month (MM/YYYY) and MRP.",
+			"returnLine": "Each returned line needs a batch and a quantity. A short or rate-difference note needs a description and an amount."
+		}
+	},
 	"statCard": {
 		"noData": "No data yet",
 		"up": "Up",
@@ -987,6 +1007,10 @@
 		},
 		"consignmentNote": {
 			"title": "Consignment note"
+		},
+		"purchase": {
+			"title": "Purchase",
+			"description": "Suppliers, purchase orders, goods in, bills, payments, packing material and job work."
 		},
 		"tenants": {
 			"title": "Tenants",

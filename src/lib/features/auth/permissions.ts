@@ -104,6 +104,22 @@ export const P = {
 	dispatchRead: 'dispatch.consignment_notes.read',
 	dispatchManage: 'dispatch.consignment_notes.manage',
 
+	// Purchase (the supplier side: orders, goods in, bills, payments, packing material, job work).
+	purchaseSuppliersRead: 'purchase.suppliers.read',
+	purchaseSuppliersManage: 'purchase.suppliers.manage',
+	purchaseOrdersRead: 'purchase.orders.read',
+	purchaseOrdersManage: 'purchase.orders.manage',
+	purchaseReceiptsManage: 'purchase.receipts.manage',
+	purchaseReceiptsDirect: 'purchase.receipts.direct',
+	purchaseBillsRead: 'purchase.bills.read',
+	purchaseBillsManage: 'purchase.bills.manage',
+	purchasePaymentsRead: 'purchase.payments.read',
+	purchasePaymentsRecord: 'purchase.payments.record',
+	purchaseMaterialsRead: 'purchase.materials.read',
+	purchaseMaterialsManage: 'purchase.materials.manage',
+	purchaseJobworkRead: 'purchase.jobwork.read',
+	purchaseJobworkManage: 'purchase.jobwork.manage',
+
 	// Tasks.
 	tasksRead: 'tasks.work_items.read',
 	tasksReadTeam: 'tasks.work_items.read_team',

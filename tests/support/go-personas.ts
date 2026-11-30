@@ -64,6 +64,8 @@ export const PLATFORM_EQUIVALENTS: Readonly<Record<string, readonly string[]>> =
 	[P.identityUsersView]: [P.platformUsersView, P.platformUsersManage],
 	[P.identityUsersCreate]: [P.platformUsersCreate, P.platformUsersManage],
 	[P.identityRolesView]: [P.platformRolesView, P.platformRolesManage],
+	// C5-2: an operator who may view a company may read its commerce policy (never write it)
+	[P.companySettingsRead]: [P.platformTenantsView, P.platformTenantsManage],
 	...Object.fromEntries(
 		[
 			P.identityUsersUpdate,
@@ -189,6 +191,49 @@ const crmLead = [...crmExec, P.crmLeadsReadTeam, P.crmLeadsAssign];
 // The managers read their team and the unassigned pool (V4, V5): no `crm.leads.read_all`.
 const crmManager = [...crmLead, P.crmLeadsReadUnassigned];
 const invRead = [P.inventoryCatalogRead, P.inventoryStockRead];
+// Purchase (role_catalog.go): the manager holds all of it, the godown books goods in, accounts bills and pays.
+const purchaseView = [
+	P.purchaseSuppliersRead,
+	P.purchaseOrdersRead,
+	P.purchaseBillsRead,
+	P.purchasePaymentsRead
+];
+const purchaseFull = [
+	P.purchaseSuppliersRead,
+	P.purchaseSuppliersManage,
+	P.purchaseOrdersRead,
+	P.purchaseOrdersManage,
+	P.purchaseReceiptsManage,
+	P.purchaseReceiptsDirect,
+	P.purchaseBillsRead,
+	P.purchaseBillsManage,
+	P.purchasePaymentsRead,
+	P.purchasePaymentsRecord,
+	P.purchaseMaterialsRead,
+	P.purchaseMaterialsManage,
+	P.purchaseJobworkRead,
+	P.purchaseJobworkManage
+];
+const purchaseExec = [
+	P.purchaseSuppliersRead,
+	P.purchaseOrdersRead,
+	P.purchaseOrdersManage,
+	P.purchaseReceiptsManage,
+	P.purchaseMaterialsRead,
+	P.purchaseMaterialsManage,
+	P.purchaseJobworkRead,
+	P.purchaseJobworkManage
+];
+const purchaseGodown = [P.purchaseOrdersRead, P.purchaseReceiptsManage, P.purchaseMaterialsRead];
+const purchaseAccounts = [
+	P.purchaseSuppliersRead,
+	P.purchaseOrdersRead,
+	P.purchaseBillsRead,
+	P.purchaseBillsManage,
+	P.purchasePaymentsRead,
+	P.purchasePaymentsRecord,
+	P.purchaseJobworkRead
+];
 
 export interface SeededRole {
 	level: number;
@@ -218,7 +263,8 @@ const SPECS: Record<string, SeededRole> = {
 			...ordersTeamScope,
 			...targetsSet,
 			P.ordersDiscountsApprove,
-			P.ordersQuotationsOverrideRate
+			P.ordersQuotationsOverrideRate,
+			...purchaseView
 		]
 	},
 	'Sales Manager': {
@@ -245,7 +291,8 @@ const SPECS: Record<string, SeededRole> = {
 			...accountsRead,
 			P.ordersOrdersManage,
 			P.ordersWriteOffsManage,
-			P.ordersWriteOffsApprove
+			P.ordersWriteOffsApprove,
+			...purchaseAccounts
 		]
 	},
 	'Purchase Manager': {
@@ -257,7 +304,8 @@ const SPECS: Record<string, SeededRole> = {
 			P.inventoryStockManage,
 			...tasksTeam,
 			...directory,
-			...approver
+			...approver,
+			...purchaseFull
 		]
 	},
 	'Dispatch Manager': {
@@ -269,7 +317,8 @@ const SPECS: Record<string, SeededRole> = {
 			...approver,
 			P.ordersOrdersRead,
 			P.ordersOrdersReadAll,
-			P.inventoryStockRead
+			P.inventoryStockRead,
+			...purchaseGodown
 		]
 	},
 	'HR Manager': {
@@ -294,13 +343,19 @@ const SPECS: Record<string, SeededRole> = {
 	'Sales Executive': { level: 50, grants: [...tasksMember, ...ordersExec, ...crmExec] },
 	'Accounts Executive': {
 		level: 50,
-		grants: [...tasksMember, ...accountsRead, P.ordersWriteOffsManage]
+		grants: [...tasksMember, ...accountsRead, P.ordersWriteOffsManage, ...purchaseAccounts]
 	},
-	'Purchase Executive': { level: 50, grants: [...tasksMember, ...invRead] },
+	'Purchase Executive': { level: 50, grants: [...tasksMember, ...invRead, ...purchaseExec] },
 	// the dispatch team packs and ships every order of the company
 	'Dispatch Executive': {
 		level: 50,
-		grants: [...tasksMember, ...dispatchOps, P.ordersOrdersRead, P.ordersOrdersReadAll]
+		grants: [
+			...tasksMember,
+			...dispatchOps,
+			P.ordersOrdersRead,
+			P.ordersOrdersReadAll,
+			...purchaseGodown
+		]
 	},
 	'HR Executive': { level: 50, grants: [...tasksMember, ...directory] }
 };

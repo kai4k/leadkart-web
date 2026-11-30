@@ -4,8 +4,12 @@
 	 * answers 404 `lead_not_found` for any other, which the form shows as "lead not found".
 	 */
 	import { onField } from '#lib/api/on-field.ts';
-	import { Alert } from '#lib/components/ui/index.ts';
-	import { Combobox, FormSheet, NumberInput, TextareaField } from '#lib/components/form/index.ts';
+	import {
+		FormSheet,
+		NumberInput,
+		TextareaField,
+		TypeaheadField
+	} from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { createLeadPicker } from '#lib/features/leads/index.ts';
@@ -31,7 +35,7 @@
 	const create = createQuotationMutation();
 	const revise = reviseQuotationMutation();
 	useResetOnChange(() => open, create, revise);
-	const picker = createLeadPicker();
+	const leadPicker = createLeadPicker();
 	// The caller's own rules (APR-I8): their limit on a new quote too, and a typed rate only where the company takes
 	// one from them. Until they arrive, a revision uses the limit its quotation carries and no Rate field shows.
 	const rules = pricingRulesQuery(() => open);
@@ -109,25 +113,19 @@
 		{#if quotation}
 			<p class="text-sm">Customer: <strong>{recordTitle(quotation)}</strong></p>
 		{:else}
-			<Combobox
+			<TypeaheadField
+				picker={leadPicker}
 				label="Customer (a lead)"
 				name="customer_lead_id"
 				placeholder="Type a name"
-				options={picker.options}
 				value={form.values.customer_lead_id}
-				onValueChange={(v) => {
+				onPick={(v) => {
 					form.values.customer_lead_id = v;
 					customerId = v;
 				}}
-				onInput={(q) => picker.setQuery(q)}
-				loading={picker.loading}
-				emptyState={picker.emptyState}
 				required
 				error={form.errors.customer_lead_id}
 			/>
-			{#if picker.failed}
-				<Alert variant="destructive">The search could not be completed. Try again.</Alert>
-			{/if}
 		{/if}
 		<QuoteLinesEditor
 			bind:lines={form.values.items}

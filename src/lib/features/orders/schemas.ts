@@ -86,7 +86,6 @@ export type MintCreditNoteBody = z.input<typeof MintCreditNoteRequest>;
 
 /** The ways a payment is received, in Go's order. */
 export const PAYMENT_METHODS = RecordPaymentRequest.shape.method.options;
-export type PaymentMethod = Payment['method'];
 
 /** `GET /orders/orders/{id}/credit-notes`: what was minted, newest first. */
 export type CreditNote = z.output<typeof CreditNoteDto>;

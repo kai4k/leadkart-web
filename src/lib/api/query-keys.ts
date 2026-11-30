@@ -16,6 +16,8 @@ export const queryRoots = {
 	payments: ['payments'],
 	tasks: ['tasks'],
 	dispatch: ['dispatch'],
+	/** The supplier side: every list and detail of every Purchase document, one root so a write can name a slice of it. */
+	purchase: ['purchase'],
 	/** Products, batches and the stock ledger: a batch movement changes the product's totals and every list of it. */
 	inventory: ['inventory'],
 	permissionRequests: ['permission-requests'],

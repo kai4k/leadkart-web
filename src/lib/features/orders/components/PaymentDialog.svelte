@@ -6,17 +6,15 @@
 	import {
 		FormDialog,
 		NumberInput,
-		Select,
-		TextareaField,
-		TextField
+		PaymentFields,
+		TextareaField
 	} from '#lib/components/form/index.ts';
 	import { resolve } from '$app/paths';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { onField } from '#lib/api/on-field.ts';
 	import { openChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 	import { recordPaymentMutation, recordTokenPaymentMutation } from '../queries';
-	import { recordPaymentSchema } from '../schemas';
-	import { PAYMENT_METHOD_OPTIONS } from '../view-models';
+	import { PAYMENT_METHODS, recordPaymentSchema } from '../schemas';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 
 	type Props = {
@@ -50,7 +48,7 @@
 	useResetOnChange(() => open, token, balance);
 
 	const methods = $derived(
-		customer ? PAYMENT_METHOD_OPTIONS : PAYMENT_METHOD_OPTIONS.filter((m) => m.value !== 'cheque')
+		customer ? PAYMENT_METHODS : PAYMENT_METHODS.filter((m) => m !== 'cheque')
 	);
 
 	function handOffCheque(amountRupees: number) {
@@ -102,20 +100,6 @@
 	validateOn="blur"
 >
 	{#snippet fields(form)}
-		<Select
-			label="Method"
-			name="method"
-			bind:value={form.values.method as string}
-			options={methods}
-			onchange={(e) => {
-				if (e.currentTarget.value === 'cheque') handOffCheque(form.values.amount_rupees);
-			}}
-			hint={customer
-				? 'A cheque is logged in the cheque register: it is money once it clears.'
-				: undefined}
-			required
-			error={form.errors.method}
-		/>
 		<NumberInput
 			label="Amount"
 			name="amount_rupees"
@@ -128,14 +112,22 @@
 			required
 			error={form.errors.amount_rupees}
 		/>
-		<TextField
-			label="Reference (UTR or transaction number)"
-			name="external_reference"
-			maxlength={100}
-			bind:value={
+		<PaymentFields
+			{methods}
+			bind:method={() => form.values.method as string, (v) => (form.values.method = v as never)}
+			methodHint={customer
+				? 'A cheque is logged in the cheque register: it is money once it clears.'
+				: undefined}
+			onMethodChange={(m) => {
+				if (m === 'cheque') handOffCheque(form.values.amount_rupees);
+			}}
+			referenceLabel="Reference (UTR or transaction number)"
+			bind:reference={
 				() => form.values.external_reference ?? '', (v) => (form.values.external_reference = v)
 			}
-			error={form.errors.external_reference}
+			methodError={form.errors.method}
+			referenceError={form.errors.external_reference}
+			referenceName="external_reference"
 		/>
 		<TextareaField
 			label="Notes"

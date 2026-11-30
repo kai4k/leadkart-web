@@ -10,8 +10,10 @@
 		DatePicker,
 		DateRangePicker,
 		FileDropZone,
+		LineItemsEditor,
 		NumberInput,
 		PasswordField,
+		PaymentFields,
 		RadioGroup,
 		RadioItem,
 		Select,
@@ -19,7 +21,9 @@
 		TagInput,
 		TextareaField,
 		TextField,
-		type DateRange
+		TypeaheadField,
+		type DateRange,
+		type LineColumn
 	} from '#lib/components/form/index.ts';
 	import { MoneyCell } from '#lib/components/data/index.ts';
 	import * as Field from '#lib/components/ui/field/index.ts';
@@ -43,6 +47,32 @@
 		{ value: 'meera', label: 'Meera Iyer', description: 'Team lead' },
 		{ value: 'old', label: 'Former member', disabled: true }
 	];
+
+	interface DemoLine extends Record<string, unknown> {
+		label: string;
+		qty: number;
+		rate: number;
+		batch: string;
+	}
+	const LINE_COLUMNS: LineColumn<DemoLine>[] = [
+		{ key: 'qty', label: 'Quantity', kind: 'integer', min: 1 },
+		{ key: 'rate', label: 'Rate per unit', kind: 'money' },
+		{ key: 'batch', label: 'Batch', kind: 'text', optional: true }
+	];
+	const demoLine = (): DemoLine[] => [
+		{ label: 'Paracetamol 500 mg', qty: 100, rate: 12.5, batch: 'PB-2271' }
+	];
+	let lineSets = $state<Record<State, DemoLine[]>>({
+		normal: demoLine(),
+		invalid: [],
+		disabled: demoLine()
+	});
+
+	let payments = $state<Record<State, { method: string; reference: string }>>({
+		normal: { method: 'upi', reference: 'UTR 4021' },
+		invalid: { method: '', reference: '' },
+		disabled: { method: 'cash', reference: '' }
+	});
 
 	let text = $state({ normal: 'Acme Pharma', invalid: 'Acme', disabled: 'Acme Pharma' });
 	let password = $state({ normal: 'correct-horse', invalid: 'short', disabled: 'correct-horse' });
@@ -297,6 +327,63 @@
 				disabled={s === 'disabled'}
 				bind:value={tags[s]}
 			/>
+		{/each}
+	</div>
+
+	{@render row(
+		'LineItemsEditor',
+		'The lines of a document: a tray per line, the columns say which fields it has.'
+	)}
+	<div class="grid gap-6 md:grid-cols-3">
+		{#each states as s (s)}
+			<LineItemsEditor
+				bind:lines={lineSets[s]}
+				columns={LINE_COLUMNS}
+				label="Order lines ({s})"
+				title={(l) => l.label}
+				sub={(l) => `Batch ${l.batch}`}
+				removable={s !== 'disabled'}
+				error={err(s, 'Add at least one line.')}
+				testId="styleguide-lines-{s}"
+			/>
+		{/each}
+	</div>
+
+	{@render row(
+		'TypeaheadField',
+		'A type-to-find Combobox over a createTypeahead picker, with the line that says the search failed.'
+	)}
+	<div class="grid gap-6 md:grid-cols-3">
+		{#each states as s (s)}
+			<TypeaheadField
+				picker={{
+					options: comboOptions,
+					loading: false,
+					failed: s === 'invalid',
+					emptyState: 'No match',
+					setQuery: () => {}
+				}}
+				label="Add a person"
+				placeholder="Type a name"
+				onPick={() => {}}
+			/>
+		{/each}
+	</div>
+
+	{@render row(
+		'PaymentFields',
+		'How a payment was made and its reference: the group every payment form shares.'
+	)}
+	<div class="grid gap-6 md:grid-cols-3">
+		{#each states as s (s)}
+			<div class="stack">
+				<PaymentFields
+					methods={['upi', 'neft', 'cheque', 'cash']}
+					bind:method={payments[s].method}
+					bind:reference={payments[s].reference}
+					methodError={err(s, 'Choose a method.')}
+				/>
+			</div>
 		{/each}
 	</div>
 

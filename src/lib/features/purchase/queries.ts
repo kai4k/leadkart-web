@@ -1,0 +1,447 @@
+/**
+ * TanStack Query hooks for Purchase. Every document has a list (keyset, newest first) and a detail. A write answers the
+ * record it changed (written into its detail) or `204` (re-read); a create answers `{ id, number, warnings }`. What a
+ * write touches besides its own record is named once, in `touches`: every list, the derived views (ageing, summary,
+ * balances) and the details of the documents that carry its figures (a payment lowers a bill and a supplier's balance).
+ * Goods in, returns and stock adjustments also move the godown, so they re-read the stock slices too.
+ */
+import { createQuery, type QueryKey } from '@tanstack/svelte-query';
+import { createResourceMutation } from '#lib/api/mutations.ts';
+import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
+import { nextCursor, type Page } from '#lib/api/pagination.ts';
+import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import * as api from './api';
+import type {
+	AdjustBody,
+	ChallanReceiptBody,
+	Created,
+	CreditNoteBody,
+	LedgerEntry,
+	MaterialBody,
+	MaterialMovement,
+	OrderBody,
+	SupplierBody
+} from './schemas';
+import {
+	billRow,
+	challanRow,
+	debitNoteRow,
+	materialRow,
+	orderRow,
+	payableRow,
+	paymentRow,
+	receiptRow,
+	supplierRow,
+	WARNING_COPY,
+	type PurchaseRowVm,
+	type PurchaseSection
+} from './view-models';
+
+/** The documents of the app, each with its own detail cache. */
+export type DocKind =
+	| 'supplier'
+	| 'material'
+	| 'order'
+	| 'receipt'
+	| 'bill'
+	| 'payment'
+	| 'debitNote'
+	| 'challan';
+
+export const purchaseKeys = {
+	all: queryRoots.purchase,
+	lists: () => [...purchaseKeys.all, 'list'] as const,
+	list: (name: string, filters: Record<string, unknown> = {}) =>
+		[...purchaseKeys.lists(), name, filters] as const,
+	details: (kind: DocKind) => [...purchaseKeys.all, 'detail', kind] as const,
+	detail: (kind: DocKind, id: string) => [...purchaseKeys.details(kind), id] as const,
+	derived: () => [...purchaseKeys.all, 'derived'] as const,
+	ageing: () => [...purchaseKeys.derived(), 'ageing'] as const,
+	summary: () => [...purchaseKeys.derived(), 'summary'] as const,
+	balances: () => [...purchaseKeys.derived(), 'balances'] as const,
+	itc04: (from: string, to: string) => [...purchaseKeys.derived(), 'itc04', from, to] as const,
+	options: (what: 'suppliers' | 'materials') => [...purchaseKeys.all, 'options', what] as const,
+	ledger: (id: string) => [...purchaseKeys.all, 'ledger', id] as const,
+	movements: (id: string) => [...purchaseKeys.all, 'movements', id] as const
+};
+
+/** Which other documents show a figure a write of this kind changes. */
+const CARRIED_BY: Readonly<Record<DocKind, readonly DocKind[]>> = {
+	supplier: [],
+	material: [],
+	order: [],
+	receipt: ['order', 'material', 'supplier'],
+	bill: ['receipt', 'supplier'],
+	payment: ['bill', 'supplier'],
+	debitNote: ['bill', 'supplier'],
+	challan: ['material']
+};
+
+/**
+ * The lists a write of this kind moves (by the name each list is cached under): its own, and the ones that show a
+ * figure it changes (a receipt moves what an order still waits for and what is left to bill; a payment, what is owing).
+ */
+const LISTS_MOVED: Readonly<Record<DocKind, readonly string[]>> = {
+	supplier: ['suppliers'],
+	material: ['materials'],
+	order: ['orders', 'of-supplier-orders'],
+	receipt: ['receipts', 'orders', 'of-supplier-orders', 'of-supplier-receipts', 'materials'],
+	bill: [
+		'bills',
+		'receipts',
+		'of-supplier-receipts',
+		'payables',
+		'of-supplier-payables',
+		'of-supplier-bills'
+	],
+	payment: ['payments', 'payables', 'of-supplier-payables', 'bills', 'of-supplier-bills'],
+	debitNote: [
+		'debit-notes',
+		'bills',
+		'of-supplier-bills',
+		'payables',
+		'of-supplier-payables',
+		'materials'
+	],
+	challan: ['challans', 'materials']
+};
+
+/** The option lists (the pickers) a write of this kind changes. */
+const OPTIONS_MOVED: Readonly<Record<DocKind, ReadonlyArray<'suppliers' | 'materials'>>> = {
+	supplier: ['suppliers'],
+	material: ['materials'],
+	order: [],
+	receipt: ['materials'],
+	bill: [],
+	payment: [],
+	debitNote: [],
+	challan: ['materials']
+};
+
+/**
+ * What a write re-reads: only the lists and pickers it moves (`LISTS_MOVED`, `OPTIONS_MOVED`), the derived views
+ * (ageing, summary, balances), the ledgers and movements, and the details of the documents that carry its figures. A
+ * write that changes a name every document shows (`names`: a supplier's rename) re-reads every list.
+ */
+function touches(kind: DocKind, names = false): QueryKey[] {
+	return [
+		...(names
+			? [purchaseKeys.lists()]
+			: LISTS_MOVED[kind].map((n) => [...purchaseKeys.lists(), n])),
+		purchaseKeys.derived(),
+		...OPTIONS_MOVED[kind].map((o) => purchaseKeys.options(o)),
+		[...purchaseKeys.all, 'ledger'],
+		[...purchaseKeys.all, 'movements'],
+		...CARRIED_BY[kind].map((k) => purchaseKeys.details(k))
+	];
+}
+
+/** A write that moved stock in the godown: the product lists and what is cached under a product (batches, ledger). */
+const stockSlices = (): QueryKey[] => [
+	sharedKeys.productLists(),
+	sharedKeys.products(),
+	sharedKeys.batchLedgers()
+];
+
+// ── Lists and details ───────────────────────────────────────────────
+
+type Filters = Record<string, string | undefined>;
+
+/**
+ * A section's list: the keyset pages of one document, each page's items read as list rows (the pane never knows a
+ * document's shape). The filters are read reactively, so a changed filter is a new key.
+ */
+function rowsList<T>(
+	name: string,
+	fetchPage: (
+		params: { cursor?: string } & Record<string, string | undefined>,
+		signal: AbortSignal
+	) => Promise<Page<T>>,
+	toRow: (item: T) => PurchaseRowVm,
+	getFilters: () => Filters = () => ({})
+): InfiniteList<PurchaseRowVm> {
+	return createInfiniteList<PurchaseRowVm>({
+		queryKey: () => purchaseKeys.list(name, getFilters()),
+		queryFn: async ({ cursor, signal }) => {
+			const page = await fetchPage({ ...getFilters(), cursor }, signal);
+			return { ...page, items: page.items.map(toRow) };
+		}
+	});
+}
+
+/** The list of every section, by the name in its path; the filters are the section's own (`SECTION_FILTERS`). */
+export const sectionRows: Readonly<
+	Record<PurchaseSection, (getFilters?: () => Filters) => InfiniteList<PurchaseRowVm>>
+> = {
+	orders: (f) => rowsList('orders', api.listOrders, orderRow, f),
+	receipts: (f) => rowsList('receipts', api.listReceipts, receiptRow, f),
+	bills: (f) => rowsList('bills', api.listBills, billRow, f),
+	payables: (f) => rowsList('payables', api.listPayables, payableRow, f),
+	payments: (f) => rowsList('payments', api.listPayments, paymentRow, f),
+	returns: (f) => rowsList('debit-notes', api.listDebitNotes, debitNoteRow, f),
+	suppliers: (f) => rowsList('suppliers', api.listSuppliers, supplierRow, f),
+	materials: (f) => rowsList('materials', api.listMaterials, materialRow, f),
+	'job-work': (f) => rowsList('challans', api.listChallans, challanRow, f)
+};
+
+/** One document's detail, keyed by its kind and id. */
+function detail<T>(kind: DocKind, get: (id: string, signal: AbortSignal) => Promise<T>) {
+	return (getId: () => string) =>
+		createQuery(() => {
+			const id = getId();
+			return {
+				queryKey: purchaseKeys.detail(kind, id),
+				queryFn: ({ signal }: { signal: AbortSignal }) => get(id, signal),
+				enabled: Boolean(id)
+			};
+		});
+}
+
+export const supplierQuery = detail('supplier', api.getSupplier);
+export const materialQuery = detail('material', api.getMaterial);
+export const orderQuery = detail('order', api.getOrder);
+export const receiptQuery = detail('receipt', api.getReceipt);
+export const billQuery = detail('bill', api.getBill);
+export const paymentQuery = detail('payment', api.getPayment);
+export const debitNoteQuery = detail('debitNote', api.getDebitNote);
+export const challanQuery = detail('challan', api.getChallan);
+
+/** The most pages a form follows for one supplier (50 a page by default): a supplier with more is a warning sign, not a form. */
+const SUPPLIER_PAGES_MAX = 20;
+const SUPPLIER_PAGE_SIZE = 200;
+
+/**
+ * What a form offers from one supplier: its open purchase orders, the receipts not yet billed, the bills still owing, all
+ * its bills. Every page is read (`has_more` is followed), so a supplier with many open documents loses none; only while a
+ * supplier is chosen.
+ */
+function ofSupplier<T>(
+	name: string,
+	fetchPage: (
+		params: { supplier_id: string; cursor?: string; page_size: number } & Record<
+			string,
+			string | number | undefined
+		>,
+		signal: AbortSignal
+	) => Promise<Page<T>>,
+	extra: Record<string, string> = {}
+) {
+	return (getSupplier: () => string, enabled: () => boolean = () => true) =>
+		createQuery(() => {
+			const supplier = getSupplier();
+			return {
+				queryKey: purchaseKeys.list(name, { supplier, ...extra }),
+				queryFn: async ({ signal }: { signal: AbortSignal }): Promise<T[]> => {
+					const items: T[] = [];
+					let cursor: string | undefined;
+					for (let n = 0; n < SUPPLIER_PAGES_MAX; n++) {
+						const page = await fetchPage(
+							{ supplier_id: supplier, page_size: SUPPLIER_PAGE_SIZE, cursor, ...extra },
+							signal
+						);
+						items.push(...page.items);
+						cursor = nextCursor(page);
+						if (!cursor) break;
+					}
+					return items;
+				},
+				enabled: enabled() && Boolean(supplier)
+			};
+		});
+}
+
+export const awaitingOrdersQuery = ofSupplier('of-supplier-orders', api.listOrders, {
+	view: 'awaiting'
+});
+export const unbilledReceiptsQuery = ofSupplier('of-supplier-receipts', api.listReceipts, {
+	to_bill: 'true'
+});
+export const owingBillsQuery = ofSupplier('of-supplier-payables', api.listPayables);
+export const billsOfSupplierQuery = ofSupplier('of-supplier-bills', api.listBills);
+
+/** The ledger of a supplier (bills, payments, returns), newest first. */
+export const supplierLedger = (getId: () => string): InfiniteList<LedgerEntry> =>
+	createInfiniteList({
+		queryKey: () => purchaseKeys.ledger(getId()),
+		queryFn: ({ cursor, signal }) => api.listSupplierLedger(getId(), { cursor }, signal)
+	});
+
+/** The stock movements of a packing material, newest first. */
+export const materialMovements = (getId: () => string): InfiniteList<MaterialMovement> =>
+	createInfiniteList({
+		queryKey: () => purchaseKeys.movements(getId()),
+		queryFn: ({ cursor, signal }) => api.listMaterialMovements(getId(), { cursor }, signal)
+	});
+
+export const ageingQuery = (enabled: () => boolean = () => true) =>
+	createQuery(() => ({
+		queryKey: purchaseKeys.ageing(),
+		queryFn: ({ signal }) => api.payablesAgeing(signal),
+		enabled: enabled()
+	}));
+
+export const balancesQuery = () =>
+	createQuery(() => ({
+		queryKey: purchaseKeys.balances(),
+		queryFn: ({ signal }) => api.jobWorkBalances(signal)
+	}));
+
+export const supplierOptionsQuery = (enabled: () => boolean = () => true) =>
+	createQuery(() => ({
+		queryKey: purchaseKeys.options('suppliers'),
+		queryFn: ({ signal }) => api.supplierOptions(signal),
+		enabled: enabled(),
+		staleTime: 30_000
+	}));
+
+export const materialOptionsQuery = (enabled: () => boolean = () => true) =>
+	createQuery(() => ({
+		queryKey: purchaseKeys.options('materials'),
+		queryFn: ({ signal }) => api.materialOptions(signal),
+		enabled: enabled(),
+		staleTime: 30_000
+	}));
+
+/** The ITC-04 return of a period, read when the person asks for it. */
+export const itc04Query = (getRange: () => { from: string; to: string } | null) =>
+	createQuery(() => {
+		const r = getRange();
+		return {
+			queryKey: purchaseKeys.itc04(r?.from ?? '', r?.to ?? ''),
+			queryFn: ({ signal }: { signal: AbortSignal }) =>
+				api.itc04(r?.from ?? '', r?.to ?? '', signal),
+			enabled: r !== null
+		};
+	});
+
+/** The ITC-04 return of a period as the CSV file Go makes (the tables 4 and 5A), for the person to save. */
+export const downloadItc04 = (from: string, to: string): Promise<Blob> => api.itc04Csv(from, to);
+
+// ── Writes ──────────────────────────────────────────────────────────
+
+/** A create: the answer is `{ id, number, warnings }`, so the lists and what carries its figures are re-read. */
+function creating<V>(
+	kind: DocKind,
+	fn: (vars: V) => Promise<Created | null>,
+	successToast: (created: Created | null) => string,
+	moves: 'stock' | 'none' = 'none'
+) {
+	return createResourceMutation({
+		fn,
+		invalidate: () => [...touches(kind), ...(moves === 'stock' ? stockSlices() : [])],
+		// a warning from Go (cash over the day's limit, stock too near expiry) is said with the success: the record is saved
+		successToast: (_v, created) =>
+			[successToast(created), ...(created?.warnings ?? []).map((w) => WARNING_COPY[w] ?? '')]
+				.filter(Boolean)
+				.join('. '),
+		successToastVariant: (_v, created) => (created?.warnings?.length ? 'warning' : 'success'),
+		inlineErrors: true
+	});
+}
+
+/** A change to one document: its detail takes the answer (re-read on a 204). */
+function changing<V extends { id: string }>(
+	kind: DocKind,
+	fn: (vars: V) => Promise<unknown>,
+	successToast: string,
+	moves: 'stock' | 'names' | 'none' = 'none'
+) {
+	return createResourceMutation({
+		fn,
+		writes: (v: V, doc) => [[purchaseKeys.detail(kind, v.id), doc]],
+		invalidate: () => [
+			...touches(kind, moves === 'names'),
+			...(moves === 'stock' ? stockSlices() : [])
+		],
+		successToast,
+		inlineErrors: true
+	});
+}
+
+const named = (what: string) => (c: Created | null) =>
+	c?.number ? `${what} ${c.number} saved` : `${what} saved`;
+
+export const createSupplierMutation = () =>
+	creating('supplier', api.createSupplier, named('Supplier'));
+export const updateSupplierMutation = () =>
+	changing(
+		'supplier',
+		({ id, body }: { id: string; body: SupplierBody }) => api.updateSupplier(id, body),
+		'Supplier saved',
+		// the name is on every document of the supplier
+		'names'
+	);
+export const setSupplierActiveMutation = () =>
+	changing(
+		'supplier',
+		({ id, active }: { id: string; active: boolean }) =>
+			active ? api.reactivateSupplier(id) : api.deactivateSupplier(id),
+		'Supplier updated'
+	);
+
+export const createMaterialMutation = () =>
+	creating('material', api.createMaterial, named('Packing material'));
+export const updateMaterialMutation = () =>
+	changing(
+		'material',
+		({ id, body }: { id: string; body: MaterialBody }) => api.updateMaterial(id, body),
+		'Packing material saved'
+	);
+export const setMaterialActiveMutation = () =>
+	changing(
+		'material',
+		({ id, active }: { id: string; active: boolean }) =>
+			active ? api.reactivateMaterial(id) : api.deactivateMaterial(id),
+		'Packing material updated'
+	);
+export const adjustMaterialMutation = () =>
+	changing(
+		'material',
+		({ id, body }: { id: string; body: AdjustBody }) => api.adjustMaterial(id, body),
+		'Stock adjusted'
+	);
+
+export const createOrderMutation = () =>
+	creating('order', api.createOrder, named('Purchase order'));
+export const editOrderMutation = () =>
+	changing(
+		'order',
+		({ id, body }: { id: string; body: OrderBody }) => api.editOrder(id, body),
+		'Purchase order saved'
+	);
+export const placeOrderMutation = () =>
+	changing('order', (v: { id: string }) => api.placeOrder(v.id), 'Purchase order placed');
+export const cancelOrderMutation = () =>
+	changing(
+		'order',
+		({ id, reason }: { id: string; reason: string }) => api.cancelOrder(id, reason),
+		'Purchase order cancelled'
+	);
+export const shortCloseOrderMutation = () =>
+	changing(
+		'order',
+		({ id, reason }: { id: string; reason: string }) => api.shortCloseOrder(id, reason),
+		'Purchase order closed short'
+	);
+
+export const postReceiptMutation = () =>
+	creating('receipt', api.postReceipt, named('Goods in'), 'stock');
+export const postBillMutation = () => creating('bill', api.postBill, named('Bill'));
+export const acceptVarianceMutation = () =>
+	changing('bill', (v: { id: string }) => api.acceptVariance(v.id), 'Rate difference accepted');
+export const recordPaymentMutation = () => creating('payment', api.recordPayment, named('Payment'));
+export const issueDebitNoteMutation = () =>
+	creating('debitNote', api.issueDebitNote, named('Return'), 'stock');
+export const recordCreditNoteMutation = () =>
+	changing(
+		'debitNote',
+		({ id, body }: { id: string; body: CreditNoteBody }) => api.recordCreditNote(id, body),
+		'Credit note recorded'
+	);
+export const sendChallanMutation = () => creating('challan', api.sendChallan, named('Challan'));
+export const receiveChallanMutation = () =>
+	changing(
+		'challan',
+		({ id, body }: { id: string; body: ChallanReceiptBody }) => api.receiveChallan(id, body),
+		'Job-work receipt recorded'
+	);

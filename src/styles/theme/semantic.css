@@ -290,6 +290,15 @@
 :root[data-mode='auto'] {
 	color-scheme: light dark;
 }
+/* Paper is white: a page is printed in the light scheme, whatever mode the person works in. */
+@media print {
+	:root[data-mode='dark'] {
+		color-scheme: only light;
+	}
+	:root[data-mode='auto'] {
+		color-scheme: only light;
+	}
+}
 
 /* ── palette: ocean, coral, emerald re-point the two ramps (iris is the default above) ── */
 :root[data-palette='ocean'] {

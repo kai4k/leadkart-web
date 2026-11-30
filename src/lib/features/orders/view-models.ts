@@ -3,8 +3,13 @@
  * no stores. Money is integer paise everywhere except the form fields, which a person types in rupees.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import type {
+	TableCell,
+	TableColumn,
+	TableFooterRow
+} from '#lib/components/data/LinesTable.svelte';
 import { businessInstant } from '#lib/utils/business-time.ts';
-import { formatBps } from '#lib/utils/format.ts';
+import { formatBps, formatMoney } from '#lib/utils/format.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import { bpsToPercent, paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
@@ -12,7 +17,6 @@ import { isUuid } from '#lib/utils/uuid.ts';
 import {
 	CUSTOMER_SEARCH_MIN,
 	orderStateSchema,
-	PAYMENT_METHODS,
 	quotationStateSchema,
 	type LineItem,
 	type ListOrdersParams,
@@ -21,7 +25,6 @@ import {
 	type OrderState,
 	type PackOrderForm,
 	type Payment,
-	type PaymentMethod,
 	type QuotationDiscount,
 	type QuotationDto,
 	type QuotationLineForm,
@@ -115,6 +118,31 @@ export function lineFormPreview(
 /** The largest line discount of the lines being typed: what a quotation's discount is measured as. */
 export const maxDiscountBps = (lines: readonly QuotationLineForm[]): number =>
 	lines.reduce((most, l) => Math.max(most, lineDiscountBps(l)), 0);
+
+/** The lines table of an order, a quotation or an invoice: what, how many, at what price, the GST on it, the amount. */
+export const LINE_TABLE_COLUMNS: readonly TableColumn[] = [
+	{ label: 'Item' },
+	{ label: 'Qty', figure: true },
+	{ label: 'Price', figure: true },
+	{ label: 'GST', figure: true },
+	{ label: 'Amount', figure: true }
+];
+
+export const lineTableRows = (items: readonly LineItem[]): TableCell[][] =>
+	items.map((i) => [
+		{ text: i.description ?? i.sku, sub: i.sku },
+		i.quantity,
+		formatMoney(i.unit_sale_paise),
+		formatBps(i.gst_rate_bps),
+		formatMoney(i.quantity * i.unit_sale_paise)
+	]);
+
+/** `totals` are Go's own figures: the record carries them, so they are shown as sent and never re-added from the lines. */
+export const lineTableFooter = (totals: Totals): TableFooterRow[] => [
+	{ label: 'Subtotal', value: formatMoney(totals.subtotal_paise) },
+	{ label: 'GST', value: formatMoney(totals.tax_paise) },
+	{ label: 'Total', value: formatMoney(totals.grand_total_paise), strong: true }
+];
 
 /** A saved line back into the editor (a revision starts from the quote as it stands). */
 export function itemToLineForm(i: LineItem): QuotationLineForm {
@@ -225,23 +253,6 @@ const PAYMENT_KIND_LABEL: Record<Payment['kind'], string> = {
 	cheque_return: 'Cheque returned'
 };
 export const paymentKindLabel = (kind: Payment['kind']): string => PAYMENT_KIND_LABEL[kind];
-
-const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
-	upi: 'UPI',
-	neft: 'NEFT',
-	rtgs: 'RTGS',
-	imps: 'IMPS',
-	cheque: 'Cheque',
-	cash: 'Cash',
-	card_offline: 'Card (machine)'
-};
-export const paymentMethodLabel = (method: PaymentMethod): string => PAYMENT_METHOD_LABEL[method];
-
-/** The payment form's method picker, in Go's order. */
-export const PAYMENT_METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({
-	value,
-	label: PAYMENT_METHOD_LABEL[value]
-}));
 
 // ── Order state ─────────────────────────────────────────────────────
 

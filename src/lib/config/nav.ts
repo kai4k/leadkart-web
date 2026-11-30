@@ -30,6 +30,7 @@ export type AppKey =
 	| 'orders'
 	| 'stock'
 	| 'dispatch'
+	| 'purchase'
 	| 'payments'
 	| 'reports'
 	| 'team'
@@ -264,6 +265,87 @@ export const NAV_ROUTES = {
 		context: 'own',
 		access: anyOf(P.dispatchRead, P.dispatchManage)
 	},
+	// Purchase: the supplier side. One route (`/purchase/[section]/[[id]]`), so the server guard resolves the app's
+	// root entry (any purchase read); each section below decides its own tab (and the page's own load refuses a
+	// section the caller may not read, with Go's gate behind it). Own company only, like Dispatch.
+	purchase: {
+		href: '/purchase',
+		label: 'Purchase',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(
+			P.purchaseSuppliersRead,
+			P.purchaseOrdersRead,
+			P.purchaseBillsRead,
+			P.purchasePaymentsRead,
+			P.purchaseMaterialsRead,
+			P.purchaseJobworkRead
+		),
+		hidden: true
+	},
+	purchaseOrders: {
+		href: '/purchase/orders',
+		label: 'Orders',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseOrdersRead)
+	},
+	purchaseReceipts: {
+		href: '/purchase/receipts',
+		label: 'Goods in',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseOrdersRead)
+	},
+	purchaseBills: {
+		href: '/purchase/bills',
+		label: 'Bills',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseBillsRead)
+	},
+	purchasePayables: {
+		href: '/purchase/payables',
+		label: 'Payables',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchasePaymentsRead)
+	},
+	purchasePayments: {
+		href: '/purchase/payments',
+		label: 'Payments',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchasePaymentsRead)
+	},
+	purchaseReturns: {
+		href: '/purchase/returns',
+		label: 'Returns',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseBillsRead)
+	},
+	purchaseSuppliers: {
+		href: '/purchase/suppliers',
+		label: 'Suppliers',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseSuppliersRead)
+	},
+	purchaseMaterials: {
+		href: '/purchase/materials',
+		label: 'Packing material',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseMaterialsRead)
+	},
+	purchaseJobWork: {
+		href: '/purchase/job-work',
+		label: 'Job work',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseJobworkRead)
+	},
 
 	// The Approvals app: permission requests (Identity) and quotation discounts and write-offs (Orders), one inbox.
 	// Go answers tenant_scope_not_supported on every permission-request and approvals route in tenant context.
@@ -422,6 +504,33 @@ export const APPS: readonly App[] = [
 	{ key: 'payments', label: 'Payments', context: 'both', routes: ['payments'], phonePriority: 65 },
 	{ key: 'stock', label: 'Stock', context: 'both', routes: ['inventory'], phonePriority: 60 },
 	{ key: 'dispatch', label: 'Dispatch', context: 'own', routes: ['dispatch'], phonePriority: 55 },
+	{
+		key: 'purchase',
+		label: 'Purchase',
+		context: 'own',
+		routes: [
+			'purchase',
+			'purchaseOrders',
+			'purchaseReceipts',
+			'purchaseBills',
+			'purchasePayables',
+			'purchasePayments',
+			'purchaseReturns',
+			'purchaseSuppliers',
+			'purchaseMaterials',
+			'purchaseJobWork'
+		],
+		// above Reports: buying is daily work, the reports are read now and then
+		phonePriority: 47,
+		create: [
+			{
+				label: 'New purchase order',
+				href: '/purchase/orders?new=1',
+				access: anyOf(P.purchaseOrdersManage),
+				context: 'own'
+			}
+		]
+	},
 	{
 		key: 'reports',
 		label: 'Reports',

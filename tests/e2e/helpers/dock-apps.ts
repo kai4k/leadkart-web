@@ -11,6 +11,7 @@ export const DOCK_APP_KEYS = [
 	'payments',
 	'stock',
 	'dispatch',
+	'purchase',
 	'reports',
 	'team',
 	'companies',
@@ -27,6 +28,7 @@ export const MORE_SHEET_APPS = [
 	'Stock',
 	'Dispatch',
 	'Team',
+	'Purchase',
 	'Reports',
 	'Settings',
 	'People'

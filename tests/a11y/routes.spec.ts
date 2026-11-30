@@ -31,6 +31,8 @@ import {
 	fakeOrderLine,
 	fakePerson,
 	fakePlatformStats,
+	fakePurchaseBill,
+	fakePurchaseOrder,
 	fakeQuotation,
 	fakeReceivable,
 	fakeRole
@@ -1140,6 +1142,99 @@ function defineRoutes() {
 			await registerMocks([TARGET_MOCK]);
 			await page.goto('/reports/targets/set');
 			await expect(page.getByTestId('set-targets')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		// Purchase: every section's list, and a record open beside it (Payables and Job work show their summary)
+		const BUYER: SignInOpts = {
+			tier: 'tenant-admin',
+			permissions: [
+				'purchase.suppliers.read',
+				'purchase.orders.read',
+				'purchase.bills.read',
+				'purchase.payments.read',
+				'purchase.materials.read',
+				'purchase.jobwork.read'
+			]
+		};
+		const PURCHASE_SECTIONS: Array<[string, string]> = [
+			['orders', 'orders'],
+			['receipts', 'goods-receipts'],
+			['bills', 'bills'],
+			['payables', 'payables'],
+			['payments', 'payments'],
+			['returns', 'debit-notes'],
+			['suppliers', 'suppliers'],
+			['materials', 'materials'],
+			['job-work', 'job-work-challans']
+		];
+		for (const [section, endpoint] of PURCHASE_SECTIONS) {
+			test(`purchase ${section} — the list and its summary or empty pane`, async ({ page }) => {
+				await signInAsTier(page, BUYER);
+				const aux = [
+					{ path: '/api/v1/purchase/job-work-balances', body: { items: [] } },
+					{
+						path: '/api/v1/purchase/payables/ageing-buckets',
+						body: Object.fromEntries(
+							['not_due', 'days_1_15', 'days_16_30', 'days_31_60', 'over_60', 'due_soon'].map(
+								(k) => [k, { count: 0, amount_paise: 0 }]
+							)
+						)
+					}
+				];
+				await registerMocks([
+					{
+						method: 'GET',
+						path: `/api/v1/purchase/${endpoint}`,
+						status: 200,
+						body: { items: [], has_more: false }
+					},
+					...aux.map((a) => ({ method: 'GET' as const, path: a.path, status: 200, body: a.body }))
+				]);
+				await page.goto(`/purchase/${section}`);
+				await page.waitForLoadState('networkidle');
+				await expectClean(page, 'main');
+			});
+		}
+
+		test('purchase orders — an order open beside the list', async ({ page }) => {
+			await signInAsTier(page, BUYER);
+			const PO = fakePurchaseOrder({
+				id: RECORD(60),
+				number: 'PO-0001',
+				supplier_name: 'Sun Pharma',
+				state: 'placed'
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/purchase/orders',
+					status: 200,
+					body: { items: [PO], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/purchase/orders/${PO.id}`, status: 200, body: PO }
+			]);
+			await page.goto(`/purchase/orders/${PO.id}`);
+			await expect(page.getByTestId('purchase-order-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('purchase bills — a bill open beside the list', async ({ page }) => {
+			await signInAsTier(page, BUYER);
+			const BILL = fakePurchaseBill({ id: RECORD(61), number: 'PB-0001', review: 'needs_review' });
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/purchase/bills',
+					status: 200,
+					body: { items: [BILL], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/purchase/bills/${BILL.id}`, status: 200, body: BILL }
+			]);
+			await page.goto(`/purchase/bills/${BILL.id}`);
+			await expect(page.getByTestId('purchase-bill-detail')).toBeVisible();
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

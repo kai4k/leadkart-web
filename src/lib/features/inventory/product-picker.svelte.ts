@@ -1,39 +1,22 @@
 /**
- * The "pick a product" typeahead every feature that names a catalogue product uses (a quote line, a target's product
- * line): what is typed, and the products Go's search answers (`GET /inventory/products?search=`, from two characters,
- * the first page). The catalogue is this feature's, so the picker lives here. Same shape as the member, directory and
- * lead pickers (`createTypeahead`). Call it while a component initialises (it creates a query).
+ * The "pick a product" state a document line's typeahead needs: what is typed, and the catalogue products Go's search
+ * answers (`GET /inventory/products?search=`, from two characters, the first page). The ONE product picker: a quotation's
+ * lines, a target's product lines and a purchase order's lines all read it (the product row as the catalogue reads it). The catalogue is this feature's, so the
+ * picker lives here. Same shape as the member, directory and lead pickers (`createTypeahead`). Call it while a
+ * component initialises (it creates a query).
+ *
+ * `saleRate` shows each product's default sale rate beside it (a selling document); a buying one leaves it out.
  */
-import { createQuery } from '@tanstack/svelte-query';
-import { queryRoots } from '#lib/api/query-keys.ts';
 import { createTypeahead } from '#lib/hooks/use-typeahead.svelte.ts';
-import { searchReady } from '#lib/utils/search-text.ts';
-import { listProducts } from './api';
+import { productSearchQuery } from './queries';
 import type { Product } from './schemas';
 import { productOptions } from './view-models';
 
-/** The typeahead shows the first few matches; the person narrows by typing more. */
-const PRODUCT_HITS = 20;
-
-/** What a typeahead shows: a product row as the catalogue reads it. */
-export type ProductHit = Product;
-
-/** The products a field can name, searched as the person types (two characters or more). */
-function productSearchQuery(getSearch: () => string) {
-	return createQuery(() => ({
-		queryKey: [...queryRoots.inventory, 'product-search', getSearch().trim()] as const,
-		queryFn: async ({ signal }: { signal: AbortSignal }) =>
-			(await listProducts({ search: getSearch().trim(), page_size: PRODUCT_HITS }, signal)).items,
-		enabled: searchReady(getSearch()),
-		staleTime: 30_000
-	}));
-}
-
-export function createProductPicker() {
+export function createProductPicker({ saleRate = false }: { saleRate?: boolean } = {}) {
 	return createTypeahead(() => ({
 		search: productSearchQuery,
-		rows: (data: ProductHit[]) => data,
-		toOptions: productOptions,
+		rows: (data: Product[]) => data,
+		toOptions: (rows: Product[]) => productOptions(rows, { saleRate }),
 		noMatch: 'No product matches'
 	}));
 }

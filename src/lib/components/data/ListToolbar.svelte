@@ -14,7 +14,8 @@
 	import SearchInput from './SearchInput.svelte';
 
 	type Props = {
-		search: {
+		/** the search box; a list Go cannot search by text (Purchase's) leaves it out and filters only */
+		search?: {
 			value: string;
 			onSearch: (query: string) => void;
 			label: string;
@@ -44,15 +45,19 @@
 </script>
 
 <div class="flex flex-wrap items-center gap-2">
-	<div class="min-w-40 flex-1">
-		<SearchInput
-			value={search.value}
-			onSearch={search.onSearch}
-			label={search.label}
-			placeholder={search.placeholder}
-			maxlength={search.maxlength}
-		/>
-	</div>
+	{#if search}
+		<div class="min-w-40 flex-1">
+			<SearchInput
+				value={search.value}
+				onSearch={search.onSearch}
+				label={search.label}
+				placeholder={search.placeholder}
+				maxlength={search.maxlength}
+			/>
+		</div>
+	{:else}
+		<span class="flex-1"></span>
+	{/if}
 	<Button
 		variant="secondary"
 		size="sm"

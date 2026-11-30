@@ -11,6 +11,7 @@ const CHORDS: Readonly<Record<string, AppKey>> = {
 	o: 'orders',
 	y: 'payments',
 	s: 'stock',
+	u: 'purchase',
 	t: 'team',
 	',': 'settings',
 	c: 'companies',
