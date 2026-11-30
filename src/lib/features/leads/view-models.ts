@@ -221,6 +221,18 @@ export const validHandoverId = (v: string | undefined): string | undefined => {
 };
 
 /**
+ * The book a view shows ("the book X left", ADR 0077), the one rule for the query and the page (LVR-M14): a valid
+ * hand-over id, never in the pool (a batch names who held the lead, the pool is who holds none: Go refuses both).
+ */
+export const bookIdOf = (view: LeadView, handover: string | undefined): string | undefined =>
+	view === 'unassigned' ? undefined : validHandoverId(handover);
+
+/** How many people hold the book's leads on screen now: the "Assign the whole book" dialog says each loses theirs. */
+export function bookHolders(rows: ReadonlyArray<{ assignee_membership_id?: string }>): number {
+	return new Set(rows.map((r) => r.assignee_membership_id).filter(Boolean)).size;
+}
+
+/**
  * The owner filter needs the member search (`GET /users/search`), which Go opens to `crm.leads.assign`. My leads and
  * Unassigned name their own owner (Go refuses `unassigned` with an `assignee`), so it is offered in the other views.
  */
@@ -255,8 +267,7 @@ export function leadListParams(
 		source,
 		city: clean(f.city),
 		name: clean(name),
-		// a batch names who held the lead, and the pool is who holds none: Go refuses both together
-		handover: view === 'unassigned' ? undefined : validHandoverId(f.handover)
+		handover: bookIdOf(view, f.handover)
 	};
 	if (view === 'mine') params.assignee = myMembershipId;
 	if (view === 'handover') params.assignee_status = 'inactive';

@@ -81,9 +81,7 @@ function open(extra: Partial<ComponentProps<typeof HandoverDialog>> = {}) {
 			onOpenChange: vi.fn(),
 			// the component is generic; `ComponentProps` sees it as `unknown`, so the config is widened for the test
 			config: taskHandover as unknown as ComponentProps<typeof HandoverDialog>['config'],
-			fromMembershipId: 'm-leaver',
-			fromName: 'Ravi Kumar',
-			ids: [],
+			selection: { kind: 'member', membershipId: 'm-leaver', name: 'Ravi Kumar' },
 			rows: [],
 			...extra
 		})
@@ -96,7 +94,7 @@ describe('HandoverDialog (tasks config)', () => {
 		open();
 		expect(document.body.textContent).toContain('every task of Ravi Kumar');
 		unmount(component!);
-		open({ ids: ['a', 'b'] });
+		open({ selection: { kind: 'ids', ids: ['a', 'b'], name: 'Ravi Kumar' } });
 		expect(document.body.textContent).toContain('2 selected tasks of Ravi Kumar');
 	});
 

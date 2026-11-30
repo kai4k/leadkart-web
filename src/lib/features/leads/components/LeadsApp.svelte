@@ -33,6 +33,8 @@
 	import { leadBookHandover } from '../handover/config';
 	import { leadsList } from '../queries';
 	import {
+		bookHolders,
+		bookIdOf,
 		leadListParams,
 		leadRow,
 		leadViews,
@@ -101,9 +103,7 @@
 	// batch id is no customer-identifying token, so it may live in the URL (the notice to the new owner links here).
 	// It names who held a lead, so it does not apply to the pool; its chip is the page's own, since the id is no
 	// field of the filter bar. A person who may assign leads can hand the whole book to a new owner in one action.
-	const bookId = $derived(
-		view === 'unassigned' ? undefined : validHandoverId(filters.filters.handover)
-	);
+	const bookId = $derived(bookIdOf(view, filters.filters.handover));
 	const bookChip = $derived(
 		bookId
 			? [
@@ -262,9 +262,7 @@
 		bind:open={assigningBook}
 		onOpenChange={(o) => (assigningBook = o)}
 		config={leadBookHandover}
-		fromMembershipId={bookId}
-		fromName="the book a leaver left"
-		ids={[]}
+		selection={{ kind: 'batch', batchId: bookId, holders: bookHolders(leads.items) }}
 		rows={leads.items}
 	/>
 {/if}
