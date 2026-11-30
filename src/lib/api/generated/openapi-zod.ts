@@ -1350,6 +1350,14 @@ export const ReviseQuotationRequest = z.object({
 	note: z.string().optional()
 });
 export const ApproveQuotationResponse = z.object({ order_id: z.string().uuid() }).passthrough();
+export const QuotationPricingRulesDto = z
+	.object({
+		limit_bps: z.number().int(),
+		discount_enabled: z.boolean(),
+		cap_bps: z.number().int(),
+		rate_override_allowed: z.boolean()
+	})
+	.passthrough();
 export const RequestDiscountApprovalRequest = z
 	.object({ reason: z.string().min(10).max(1000) })
 	.passthrough();
@@ -1728,6 +1736,15 @@ export const HomeSummary = z
 			.passthrough()
 	})
 	.passthrough();
+export const ReceivableDto = z
+	.object({
+		billed_paise: z.number().int(),
+		received_paise: z.number().int(),
+		credited_paise: z.number().int(),
+		written_off_paise: z.number().int(),
+		outstanding_paise: z.number().int()
+	})
+	.passthrough();
 export const OrderDto = z
 	.object({
 		id: z.string().uuid(),
@@ -1763,7 +1780,8 @@ export const OrderDto = z
 		completed_at: z.string().datetime({ offset: true }).optional(),
 		cancelled_at: z.string().datetime({ offset: true }).optional(),
 		cancellation_reason: z.string().optional(),
-		created_at: z.string().datetime({ offset: true })
+		created_at: z.string().datetime({ offset: true }),
+		receivable: ReceivableDto.optional()
 	})
 	.passthrough();
 export const ListOrdersResponse = z
@@ -1864,7 +1882,7 @@ export const ListWriteOffsResponse = z
 	})
 	.passthrough();
 export const PostWriteOffRequest = z
-	.object({ amount_paise: z.number().int().gte(1), reason: z.string().min(1).max(1000) })
+	.object({ amount_paise: z.number().int().gte(1), reason: z.string().min(10).max(1000) })
 	.passthrough();
 export const PostWriteOffResponse = z
 	.object({ id: z.string().uuid(), status: z.enum(['posted', 'pending_approval']) })
@@ -2272,6 +2290,7 @@ export const schemas = {
 	ListQuotationsResponse,
 	ReviseQuotationRequest,
 	ApproveQuotationResponse,
+	QuotationPricingRulesDto,
 	RequestDiscountApprovalRequest,
 	CreatedIdResponse,
 	ApprovalDto,
@@ -2282,6 +2301,7 @@ export const schemas = {
 	HomeSubject,
 	HomeRow,
 	HomeSummary,
+	ReceivableDto,
 	OrderDto,
 	ListOrdersResponse,
 	RecordTokenPaymentRequest,
@@ -8089,10 +8109,13 @@ under the decide rule (a member below them in the reporting tree, or anyone for 
 Administrator tier; strictly junior; within the caller&#x27;s own limit; never their own; the
 kind&#x27;s approving permission held: &#x60;orders.discounts.approve&#x60; / &#x60;orders.write_offs.approve&#x60;).
 A caller who may decide nothing of the kind gets an empty page. &#x60;box&#x3D;mine&#x60;: the caller&#x27;s own
-requests, any state (&#x60;kind&#x60; optional). Every approvals route needs one of
-&#x60;orders.quotations.manage&#x60;, &#x60;orders.write_offs.manage&#x60;, &#x60;orders.discounts.approve&#x60; or
-&#x60;orders.write_offs.approve&#x60; (403 &#x60;permission_required&#x60; otherwise); the caller&#x27;s own company
-(no operator scope). 400 &#x60;invalid_box&#x60;, &#x60;invalid_kind&#x60;, &#x60;invalid_cursor&#x60;.
+requests, any state (&#x60;kind&#x60; optional). The two reads and the withdraw need one of
+&#x60;orders.quotations.manage&#x60;, &#x60;orders.write_offs.manage&#x60;, &#x60;orders.discounts.approve&#x60;,
+&#x60;orders.write_offs.approve&#x60;, or an Orders read permission (&#x60;orders.quotations.read&#x60;,
+&#x60;orders.orders.read&#x60;, &#x60;orders.invoices.read&#x60;), so a requester who has lost the asking
+permission still sees and withdraws their own; approve and reject need one of the first four.
+403 &#x60;permission_required&#x60; otherwise; the caller&#x27;s own company (no operator scope). 400
+&#x60;invalid_box&#x60;, &#x60;invalid_kind&#x60;, &#x60;invalid_cursor&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -8241,8 +8264,10 @@ requests come from).
 requester), &#x60;over_your_limit&#x60;, &#x60;permission_required&#x60; (&#x60;orders.discounts.approve&#x60; /
 &#x60;orders.write_offs.approve&#x60;), &#x60;impersonation_cannot_decide&#x60;; 404 &#x60;approval_not_found&#x60; for a
 request outside the caller&#x27;s chain. Approving a write-off posts it in the same transaction,
-under the order lock, against the balance still outstanding (422 &#x60;exceeds_outstanding&#x60; when a
-payment came in meanwhile). Answers the request as &#x60;GET&#x60; returns it (ADR 0074), else 204.
+under the order lock, against the balance still outstanding; when a payment or a credit note
+settled that balance while the request waited, the decision closes the request (it reads
+&#x60;superseded&#x60;, leaving every decide box), nothing is written off, and the answer is 409
+&#x60;write_off_outlived&#x60;. Answers the request as &#x60;GET&#x60; returns it (ADR 0074), else 204.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -8281,7 +8306,7 @@ payment came in meanwhile). Answers the request as &#x60;GET&#x60; returns it (A
 			},
 			{
 				status: 409,
-				description: `&#x60;invalid_state_transition&#x60; (no longer pending)`,
+				description: `&#x60;invalid_state_transition&#x60; (no longer pending), &#x60;write_off_outlived&#x60; (the balance was settled while it waited; the request is now closed)`,
 				schema: ErrorResponse
 			},
 			{
@@ -8315,7 +8340,7 @@ requests come from).
 		method: 'post',
 		path: '/api/v1/orders/approvals/:approvalId/cancel',
 		alias: 'postApiv1ordersapprovalsApprovalIdcancel',
-		description: `Only the requester (403 &#x60;not_requester&#x60;); only while pending (409 &#x60;invalid_state_transition&#x60;). Gated like every approvals route (any of &#x60;orders.quotations.manage&#x60;, &#x60;orders.write_offs.manage&#x60;, &#x60;orders.discounts.approve&#x60;, &#x60;orders.write_offs.approve&#x60;).`,
+		description: `Only the requester (403 &#x60;not_requester&#x60;); only while pending (409 &#x60;invalid_state_transition&#x60;). Gated like the two approvals reads (any of &#x60;orders.quotations.manage&#x60;, &#x60;orders.write_offs.manage&#x60;, &#x60;orders.discounts.approve&#x60;, &#x60;orders.write_offs.approve&#x60;, or an Orders read permission), so a requester who has lost the asking permission can still withdraw. An impersonation session is refused.`,
 		requestFormat: 'json',
 		parameters: [
 			{
@@ -9792,10 +9817,13 @@ whatever the caller may read.
 Price integrity (approvals): a line is &#x60;{product_id, quantity, discount_bps}&#x60; only, or
 &#x60;unit_rate_paise&#x60; in place of the discount where the company allows a typed rate and the caller
 holds &#x60;orders.quotations.override_rate&#x60; (else 422 &#x60;rate_override_not_allowed&#x60;). Go prices it
-from the product master: SKU, name, GST rate, MRP (the product&#x27;s newest live batch) and list
+from the product master: SKU, name, GST rate, MRP (the LOWEST printed MRP among the product&#x27;s
+sellable batches: free units, an expiry the company may still sell; 0 when none) and list
 rate (&#x60;default_sale_rate_paise&#x60;, else the MRP); the sale rate is the list rate less the
-discount. A body carrying any other field (a price, an MRP, a GST rate, a SKU, a description)
-is 400 &#x60;invalid_body&#x60; naming the field, and nothing is written. The company&#x27;s discount rules
+discount, the discount amount rounded down so the sale rate never implies more than the stated
+&#x60;discount_bps&#x60;. DPCO: stock allocation never takes a batch whose MRP is below a line&#x27;s sale rate.
+A body carrying any other field (a price, an MRP, a GST rate, a SKU, a description), or
+anything after the JSON object, is 400 &#x60;invalid_body&#x60;, and nothing is written. The company&#x27;s discount rules
 bind everyone: with &#x60;pricing.discount_enabled&#x60; off any discount is 422 &#x60;discount_disabled&#x60;; a
 line above &#x60;pricing.discount_max_bps&#x60; is 422 &#x60;discount_over_company_cap&#x60;. Unknown, inactive
 and unpriced products are 422 &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;product_unpriced&#x60;.
@@ -10071,7 +10099,12 @@ requests come from).
 converting member&#x27;s own limit (their rank tier&#x27;s &#x60;approvals.discount_limit_bps.*&#x60;, bounded
 by the company cap) and the revision has no approved request, the answer is 409
 &#x60;discount_approval_required&#x60; and nothing is written. A manager converting a rep&#x27;s quote
-within the manager&#x27;s own limit is approval by acting, attributed to them.
+within the manager&#x27;s own limit is approval by acting, attributed to them. The company&#x27;s
+discount rules are re-applied to the current revision as they are NOW: 422
+&#x60;discount_disabled&#x60; or &#x60;discount_over_company_cap&#x60; when the company turned discounts off or
+lowered the cap after the revision was priced, whatever approval it carries. Converting
+supersedes any pending discount request on the quotation in the same transaction (an
+approved one stays approved).
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -10132,7 +10165,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				description: `&#x60;discount_disabled&#x60;, &#x60;discount_over_company_cap&#x60; (the company&#x27;s rules as they are now), otherwise validation`,
 				schema: ErrorResponse
 			},
 			{
@@ -10165,8 +10198,11 @@ requests come from).
 above the caller&#x27;s own limit. Any member above the requester in the reporting tree (or of
 the Administrator tier) who strictly outranks them, holds &#x60;orders.discounts.approve&#x60; and
 whose own limit covers the discount may decide it (&#x60;/orders/approvals&#x60;). 409 &#x60;within_limit&#x60;
-when the caller&#x27;s own limit covers it (nothing to ask); 409 &#x60;approval_pending&#x60; when one is
-already pending; 409 &#x60;already_approved&#x60;; 409 &#x60;invalid_state_transition&#x60; on a closed quotation.
+when the caller&#x27;s own limit covers it, a 0% revision included (nothing to ask); 409
+&#x60;approval_pending&#x60; when one is already pending; 409 &#x60;already_approved&#x60;; 409
+&#x60;invalid_state_transition&#x60; on a closed quotation; 422 &#x60;discount_disabled&#x60; /
+&#x60;discount_over_company_cap&#x60; when the revision is outside the company&#x27;s rules as they are now
+(nobody could decide it). An impersonation session is refused (403).
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -10226,7 +10262,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;approval_invalid&#x60; (the reason must be 10 to 1000 characters)`,
+				description: `&#x60;approval_invalid&#x60; (the reason must be 10 to 1000 characters), &#x60;discount_disabled&#x60;, &#x60;discount_over_company_cap&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -10407,6 +10443,70 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 422,
 				description: `&#x60;note_invalid_characters&#x60;, &#x60;sku_invalid_characters&#x60;, &#x60;description_invalid_characters&#x60; — the note, or an item&#x27;s SKU or description, holds the NUL character (U+0000; it used to be a 500); otherwise validation (&#x60;validation_failed&#x60;). Nothing is written.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/quotations/pricing-rules',
+		alias: 'getApiv1ordersquotationspricingRules',
+		description: `What the caller may do when they price a line (APR-I8), so the editor shows each line&#x27;s
+discount against the caller&#x27;s limit on a NEW quote (before anything is saved) and offers a
+typed rate only where it is taken. &#x60;limit_bps&#x60;: the caller&#x27;s own limit (their rank tier&#x27;s
+&#x60;approvals.discount_limit_bps.*&#x60;, the cap for the Administrator tier); &#x60;discount_enabled&#x60; and
+&#x60;cap_bps&#x60;: the company&#x27;s &#x60;pricing.discount_enabled&#x60; and &#x60;pricing.discount_max_bps&#x60;;
+&#x60;rate_override_allowed&#x60;: the company takes a typed rate (&#x60;pricing.rate_override&#x60;) AND the
+caller holds &#x60;orders.quotations.override_rate&#x60;. It names nothing about other tiers.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: QuotationPricingRulesDto,
+		errors: [
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
 				schema: ErrorResponse
 			},
 			{

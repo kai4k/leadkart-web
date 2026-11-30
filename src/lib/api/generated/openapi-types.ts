@@ -14180,10 +14180,13 @@ export interface paths {
 		 *     Price integrity (approvals): a line is `{product_id, quantity, discount_bps}` only, or
 		 *     `unit_rate_paise` in place of the discount where the company allows a typed rate and the caller
 		 *     holds `orders.quotations.override_rate` (else 422 `rate_override_not_allowed`). Go prices it
-		 *     from the product master: SKU, name, GST rate, MRP (the product's newest live batch) and list
+		 *     from the product master: SKU, name, GST rate, MRP (the LOWEST printed MRP among the product's
+		 *     sellable batches: free units, an expiry the company may still sell; 0 when none) and list
 		 *     rate (`default_sale_rate_paise`, else the MRP); the sale rate is the list rate less the
-		 *     discount. A body carrying any other field (a price, an MRP, a GST rate, a SKU, a description)
-		 *     is 400 `invalid_body` naming the field, and nothing is written. The company's discount rules
+		 *     discount, the discount amount rounded down so the sale rate never implies more than the stated
+		 *     `discount_bps`. DPCO: stock allocation never takes a batch whose MRP is below a line's sale rate.
+		 *     A body carrying any other field (a price, an MRP, a GST rate, a SKU, a description), or
+		 *     anything after the JSON object, is 400 `invalid_body`, and nothing is written. The company's discount rules
 		 *     bind everyone: with `pricing.discount_enabled` off any discount is 422 `discount_disabled`; a
 		 *     line above `pricing.discount_max_bps` is 422 `discount_over_company_cap`. Unknown, inactive
 		 *     and unpriced products are 422 `product_not_found`, `product_inactive`, `product_unpriced`.
@@ -14583,7 +14586,12 @@ export interface paths {
 		 *     converting member's own limit (their rank tier's `approvals.discount_limit_bps.*`, bounded
 		 *     by the company cap) and the revision has no approved request, the answer is 409
 		 *     `discount_approval_required` and nothing is written. A manager converting a rep's quote
-		 *     within the manager's own limit is approval by acting, attributed to them.
+		 *     within the manager's own limit is approval by acting, attributed to them. The company's
+		 *     discount rules are re-applied to the current revision as they are NOW: 422
+		 *     `discount_disabled` or `discount_over_company_cap` when the company turned discounts off or
+		 *     lowered the cap after the revision was priced, whatever approval it carries. Converting
+		 *     supersedes any pending discount request on the quotation in the same transaction (an
+		 *     approved one stays approved).
 		 */
 		post: {
 			parameters: {
@@ -14695,11 +14703,130 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				422: components['responses']['Unprocessable'];
+				/** @description `discount_disabled`, `discount_over_company_cap` (the company's rules as they are now), otherwise validation */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				429: components['responses']['TooManyRequests'];
 				500: components['responses']['InternalServerError'];
 			};
 		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/quotations/pricing-rules': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * The caller's own pricing rules, for the quote editor
+		 * @description What the caller may do when they price a line (APR-I8), so the editor shows each line's
+		 *     discount against the caller's limit on a NEW quote (before anything is saved) and offers a
+		 *     typed rate only where it is taken. `limit_bps`: the caller's own limit (their rank tier's
+		 *     `approvals.discount_limit_bps.*`, the cap for the Administrator tier); `discount_enabled` and
+		 *     `cap_bps`: the company's `pricing.discount_enabled` and `pricing.discount_max_bps`;
+		 *     `rate_override_allowed`: the company takes a typed rate (`pricing.rate_override`) AND the
+		 *     caller holds `orders.quotations.override_rate`. It names nothing about other tiers.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The caller's rules */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['QuotationPricingRulesDto'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -14721,8 +14848,11 @@ export interface paths {
 		 *     above the caller's own limit. Any member above the requester in the reporting tree (or of
 		 *     the Administrator tier) who strictly outranks them, holds `orders.discounts.approve` and
 		 *     whose own limit covers the discount may decide it (`/orders/approvals`). 409 `within_limit`
-		 *     when the caller's own limit covers it (nothing to ask); 409 `approval_pending` when one is
-		 *     already pending; 409 `already_approved`; 409 `invalid_state_transition` on a closed quotation.
+		 *     when the caller's own limit covers it, a 0% revision included (nothing to ask); 409
+		 *     `approval_pending` when one is already pending; 409 `already_approved`; 409
+		 *     `invalid_state_transition` on a closed quotation; 422 `discount_disabled` /
+		 *     `discount_over_company_cap` when the revision is outside the company's rules as they are now
+		 *     (nobody could decide it). An impersonation session is refused (403).
 		 */
 		post: {
 			parameters: {
@@ -14838,7 +14968,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `approval_invalid` (the reason must be 10 to 1000 characters) */
+				/** @description `approval_invalid` (the reason must be 10 to 1000 characters), `discount_disabled`, `discount_over_company_cap` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -14871,10 +15001,13 @@ export interface paths {
 		 *     Administrator tier; strictly junior; within the caller's own limit; never their own; the
 		 *     kind's approving permission held: `orders.discounts.approve` / `orders.write_offs.approve`).
 		 *     A caller who may decide nothing of the kind gets an empty page. `box=mine`: the caller's own
-		 *     requests, any state (`kind` optional). Every approvals route needs one of
-		 *     `orders.quotations.manage`, `orders.write_offs.manage`, `orders.discounts.approve` or
-		 *     `orders.write_offs.approve` (403 `permission_required` otherwise); the caller's own company
-		 *     (no operator scope). 400 `invalid_box`, `invalid_kind`, `invalid_cursor`.
+		 *     requests, any state (`kind` optional). The two reads and the withdraw need one of
+		 *     `orders.quotations.manage`, `orders.write_offs.manage`, `orders.discounts.approve`,
+		 *     `orders.write_offs.approve`, or an Orders read permission (`orders.quotations.read`,
+		 *     `orders.orders.read`, `orders.invoices.read`), so a requester who has lost the asking
+		 *     permission still sees and withdraws their own; approve and reject need one of the first four.
+		 *     403 `permission_required` otherwise; the caller's own company (no operator scope). 400
+		 *     `invalid_box`, `invalid_kind`, `invalid_cursor`.
 		 */
 		get: {
 			parameters: {
@@ -14977,8 +15110,10 @@ export interface paths {
 		 *     requester), `over_your_limit`, `permission_required` (`orders.discounts.approve` /
 		 *     `orders.write_offs.approve`), `impersonation_cannot_decide`; 404 `approval_not_found` for a
 		 *     request outside the caller's chain. Approving a write-off posts it in the same transaction,
-		 *     under the order lock, against the balance still outstanding (422 `exceeds_outstanding` when a
-		 *     payment came in meanwhile). Answers the request as `GET` returns it (ADR 0074), else 204.
+		 *     under the order lock, against the balance still outstanding; when a payment or a credit note
+		 *     settled that balance while the request waited, the decision closes the request (it reads
+		 *     `superseded`, leaving every decide box), nothing is written off, and the answer is 409
+		 *     `write_off_outlived`. Answers the request as `GET` returns it (ADR 0074), else 204.
 		 */
 		post: {
 			parameters: {
@@ -15029,7 +15164,7 @@ export interface paths {
 					};
 				};
 				404: components['responses']['NotFound'];
-				/** @description `invalid_state_transition` (no longer pending) */
+				/** @description `invalid_state_transition` (no longer pending), `write_off_outlived` (the balance was settled while it waited; the request is now closed) */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -15162,7 +15297,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Withdraw your own pending request (it reads `withdrawn`)
-		 * @description Only the requester (403 `not_requester`); only while pending (409 `invalid_state_transition`). Gated like every approvals route (any of `orders.quotations.manage`, `orders.write_offs.manage`, `orders.discounts.approve`, `orders.write_offs.approve`).
+		 * @description Only the requester (403 `not_requester`); only while pending (409 `invalid_state_transition`). Gated like the two approvals reads (any of `orders.quotations.manage`, `orders.write_offs.manage`, `orders.discounts.approve`, `orders.write_offs.approve`, or an Orders read permission), so a requester who has lost the asking permission can still withdraw. An impersonation session is refused.
 		 */
 		post: {
 			parameters: {
@@ -22039,6 +22174,23 @@ export interface components {
 				decision_reason?: string;
 			};
 		};
+		/** @description The caller's own pricing rules (GET /orders/quotations/pricing-rules). */
+		QuotationPricingRulesDto: {
+			/**
+			 * Format: int32
+			 * @description The largest line discount the caller may convert without an approval.
+			 */
+			limit_bps: number;
+			/** @description The company's discount switch (`pricing.discount_enabled`). */
+			discount_enabled: boolean;
+			/**
+			 * Format: int32
+			 * @description The company's cap no approval lifts (`pricing.discount_max_bps`).
+			 */
+			cap_bps: number;
+			/** @description A typed rate is taken from this caller: the company allows one AND they hold `orders.quotations.override_rate`. */
+			rate_override_allowed: boolean;
+		};
 		RequestDiscountApprovalRequest: {
 			reason: string;
 		};
@@ -22049,7 +22201,7 @@ export interface components {
 		PostWriteOffRequest: {
 			/** Format: int64 */
 			amount_paise: number;
-			/** @description At least 10 characters when the write-off goes for approval. */
+			/** @description 10 to 1000 characters, whether the write-off posts at once or goes for approval (422 `write_off_invalid` otherwise). */
 			reason: string;
 		};
 		PostWriteOffResponse: {
@@ -22620,6 +22772,21 @@ export interface components {
 			cancellation_reason?: string;
 			/** Format: date-time */
 			created_at: string;
+			/** @description What the order's invoice owes, from Go's receivables projection: on the single read and the order write answers once the order is invoiced, to a caller holding `orders.invoices.read`; absent from the list. The web shows it and never re-computes it. */
+			receivable?: components['schemas']['ReceivableDto'];
+		};
+		/** @description An invoice's receivable: `outstanding_paise` = billed − net received (refunds negative) − credited − written off (and, once the receivables work merges, + bounce charges). It can go negative when a cheque clears after a write-off. */
+		ReceivableDto: {
+			/** Format: int64 */
+			billed_paise: number;
+			/** Format: int64 */
+			received_paise: number;
+			/** Format: int64 */
+			credited_paise: number;
+			/** Format: int64 */
+			written_off_paise: number;
+			/** Format: int64 */
+			outstanding_paise: number;
 		};
 		RecordTokenPaymentRequest: {
 			/** @enum {string} */
