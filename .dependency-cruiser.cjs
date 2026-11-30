@@ -156,7 +156,7 @@ module.exports = {
 			name: 'layouts-no-feature-import',
 			severity: 'error',
 			comment:
-				'lib/layouts/* must not import from lib/features/* except the auth (session shell), search (command palette), notifications (the bell and its inbox overlay), preferences (the shell renders and edits them) and operator/scope (the one Exit flow of the context banner) barrels.',
+				'lib/layouts/* must not import from lib/features/* except the auth (session shell), search (command palette), notifications (the bell and its inbox overlay: NotificationBell.svelte is the one layouts/ file that imports it), preferences (the shell renders and edits them) and operator/scope (the one Exit flow of the context banner) barrels. Notifications is shell chrome of the same class as search: the top bar always shows the bell. No other seam exists, because the only composition root that could hand a feature to the shell, (app)/+layout.svelte, is byte-frozen.',
 			from: { path: '^src/lib/layouts/' },
 			to: {
 				path: '^src/lib/features/',
