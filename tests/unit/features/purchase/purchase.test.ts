@@ -19,8 +19,10 @@ import {
 	billFormSchema,
 	debitNoteFormSchema,
 	paymentFormSchema,
+	receiptFormSchema,
 	supplierFormSchema
 } from '#lib/features/purchase/schemas.ts';
+import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 import {
 	allocateOldestFirst,
 	billLinesFromReceipt,
@@ -32,6 +34,8 @@ import {
 	SECTIONS,
 	supplierFormInitial,
 	toBillBody,
+	toDebitNoteBody,
+	orderTaxable,
 	toOrderBody,
 	toPaymentBody,
 	toReceiptBody,
@@ -175,6 +179,28 @@ describe('order steps', () => {
 	});
 });
 
+describe('an order’s value', () => {
+	it('the taxable value is what is ordered at the rate, free units cost nothing; Go’s total adds the GST', () => {
+		const order = fakePurchaseOrder({
+			lines: [
+				{
+					line_no: 1,
+					kind: 'product',
+					item_id: U(2),
+					description: 'A',
+					gst_rate_bps: 1200,
+					ordered_qty: 100,
+					free_qty: 10,
+					rate_paise: 1250,
+					received_qty: 0,
+					received_free_qty: 0
+				}
+			]
+		});
+		expect(orderTaxable(order)).toBe(125_000);
+	});
+});
+
 describe('forms to bodies: rupees to paise, blank to absent', () => {
 	it('an order sends paise and drops a blank date and note', () => {
 		const body = toOrderBody({
@@ -215,7 +241,7 @@ describe('forms to bodies: rupees to paise, blank to absent', () => {
 					po_line_no: 0,
 					batch_number: 'B-77',
 					mfg_date: '2026-09-01',
-					expiry_date: '2028-08-31',
+					expiry_month: '08/2028',
 					mrp_rupees: 29.99,
 					rate_rupees: 12.5,
 					received_qty: 90,
@@ -228,9 +254,72 @@ describe('forms to bodies: rupees to paise, blank to absent', () => {
 		expect(body.lines[0]).toMatchObject({
 			po_line_no: undefined,
 			batch_number: 'B-77',
+			// the printed month goes as that month's last day, the only date Go takes
+			expiry_date: '2028-08-31',
 			mrp_paise: 2999,
 			rate_paise: 1250,
 			rejected_qty: 2
+		});
+	});
+
+	it('the printed expiry month ends on the real last day of that month', () => {
+		expect(expiryMonthEnd('02/2028')).toBe('2028-02-29');
+		expect(expiryMonthEnd('02/2027')).toBe('2027-02-28');
+		expect(expiryMonthEnd('2028-04')).toBe('2028-04-30');
+		expect(expiryMonthEnd('12/2028')).toBe('2028-12-31');
+		expect(expiryMonthEnd('13/2028')).toBeUndefined();
+		expect(expiryMonthEnd('')).toBeUndefined();
+	});
+
+	describe('a goods receipt line, before Go sees it', () => {
+		const receipt = (line: Record<string, unknown>) => ({
+			supplier_id: U(1),
+			purchase_order_id: '',
+			supplier_ref: 'CH-22',
+			received_on: '2026-11-30',
+			notes: '',
+			lines: [
+				{
+					kind: 'product',
+					item_id: U(2),
+					label: 'A',
+					po_line_no: 0,
+					batch_number: 'B-1',
+					mfg_date: '2026-09-01',
+					expiry_month: '08/2028',
+					mrp_rupees: 29.99,
+					rate_rupees: 12.5,
+					received_qty: 1,
+					free_qty: 0,
+					rejected_qty: 0,
+					...line
+				}
+			]
+		});
+		it('a medicine needs its batch, both dates and MRP', () => {
+			expect(receiptFormSchema.safeParse(receipt({})).success).toBe(true);
+			for (const missing of [
+				{ batch_number: '' },
+				{ mfg_date: undefined },
+				{ expiry_month: '' },
+				{ expiry_month: 'soon' },
+				{ mrp_rupees: undefined }
+			])
+				expect(receiptFormSchema.safeParse(receipt(missing)).success, JSON.stringify(missing)).toBe(
+					false
+				);
+		});
+		it('a packing material needs none of them, and sends no expiry', () => {
+			const bare = receipt({
+				kind: 'material',
+				batch_number: '',
+				mfg_date: undefined,
+				expiry_month: '',
+				mrp_rupees: undefined
+			});
+			const parsed = receiptFormSchema.safeParse(bare);
+			expect(parsed.success).toBe(true);
+			expect(parsed.data && toReceiptBody(parsed.data).lines[0]?.expiry_date).toBeUndefined();
 		});
 	});
 
@@ -376,6 +465,27 @@ describe('what is owing', () => {
 	});
 });
 
+/** A one-line return as the form holds it: 1 unit of a batch with 5 held back, at ₹10 and 12% GST. */
+const returnNote = (reason: string, line: Record<string, unknown>) => ({
+	supplier_id: U(1),
+	bill_id: '',
+	reason,
+	lines: [
+		{
+			product_id: U(2),
+			batch_id: U(3),
+			label: 'Paracetamol · batch B1',
+			description: 'Paracetamol',
+			hsn: '',
+			held_qty: 5,
+			gst_rate_percent: 12,
+			qty: 1,
+			rate_rupees: 10,
+			...line
+		}
+	]
+});
+
 describe('form schemas', () => {
 	it('a supplier needs a name and a two-digit state code; a GSTIN is 15 characters when given', () => {
 		const ok = supplierFormInitial();
@@ -413,14 +523,62 @@ describe('form schemas', () => {
 				allocations: []
 			}).success
 		).toBe(false);
-		expect(
-			debitNoteFormSchema.safeParse({
-				supplier_id: U(1),
-				bill_id: '',
-				reason: 'expired',
-				lines: [{ product_id: U(2), label: 'x', batch_id: '', qty: 1, rate_rupees: 10 }]
-			}).success
-		).toBe(false);
+		expect(debitNoteFormSchema.safeParse(returnNote('expired', { batch_id: '' })).success).toBe(
+			false
+		);
+	});
+});
+
+describe('returns to a supplier (PUR-I15, PUR-I16)', () => {
+	it('an expired or damaged return needs a batch, and no more than the units held back there', () => {
+		expect(debitNoteFormSchema.safeParse(returnNote('expired', {})).success).toBe(true);
+		expect(debitNoteFormSchema.safeParse(returnNote('damaged', { qty: 6 })).success).toBe(false);
+		expect(debitNoteFormSchema.safeParse(returnNote('damaged', { qty: 5 })).success).toBe(true);
+	});
+
+	it('a short or rate-difference note needs a description and the GST rate, and no batch', () => {
+		const note = (over: Record<string, unknown>) =>
+			returnNote('short', {
+				product_id: '',
+				batch_id: '',
+				description: 'Short by 10 strips',
+				held_qty: 0,
+				gst_rate_percent: 12,
+				...over
+			});
+		expect(debitNoteFormSchema.safeParse(note({})).success).toBe(true);
+		expect(debitNoteFormSchema.safeParse(note({ description: '' })).success).toBe(false);
+		expect(debitNoteFormSchema.safeParse(note({ gst_rate_percent: undefined })).success).toBe(
+			false
+		);
+	});
+
+	it('the body carries the GST rate and HSN of each line, and a short note sends no batch', () => {
+		const stock = debitNoteFormSchema.parse(returnNote('expired', { hsn: '3004' }));
+		expect(toDebitNoteBody(stock).lines[0]).toEqual({
+			product_id: U(2),
+			batch_id: U(3),
+			description: 'Paracetamol',
+			hsn: '3004',
+			gst_rate_bps: 1200,
+			qty: 1,
+			rate_paise: 1000
+		});
+		const short = debitNoteFormSchema.parse(
+			returnNote('short', {
+				product_id: '',
+				batch_id: '',
+				description: 'Short by 10 strips',
+				held_qty: 0,
+				gst_rate_percent: 5
+			})
+		);
+		expect(toDebitNoteBody(short).lines[0]).toMatchObject({
+			product_id: undefined,
+			batch_id: undefined,
+			description: 'Short by 10 strips',
+			gst_rate_bps: 500
+		});
 	});
 });
 

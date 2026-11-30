@@ -21,7 +21,7 @@
 	import type { GoodsReceipt } from '../schemas';
 	import { billingTone } from '../view-models';
 	import BillFormSheet from './BillFormSheet.svelte';
-	import LinesTable from './LinesTable.svelte';
+	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
 	let { id }: { id: string } = $props();
 

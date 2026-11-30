@@ -1,80 +1,73 @@
 /**
- * The "pick an item" state a line's typeahead needs: a medicine (searched in the catalogue as the person types, two
- * characters or more) or a packing material (the company's few materials, narrowed as typed). Call it while a component
- * initialises (it creates queries). The kind is read reactively, so one picker serves a line that may be either.
+ * The "pick an item" state a line's typeahead needs: a medicine (the catalogue's ONE product picker, searched as the
+ * person types, two characters or more) or a packing material (the company's few materials, narrowed as typed). Call it
+ * while a component initialises (it creates queries). The kind is read reactively, so one picker serves a line that may
+ * be either.
  */
-import { createQuery } from '@tanstack/svelte-query';
-import { _ } from 'svelte-i18n';
-import { get } from 'svelte/store';
-import { listProducts } from '#lib/features/inventory/index.ts';
-import { searchReady } from '#lib/utils/search-text.ts';
-import { materialOptionsQuery, purchaseKeys } from './queries';
+import { createProductPicker } from '#lib/features/inventory/index.ts';
+import { materialOptionsQuery } from './queries';
 
 export interface PickedItem {
 	kind: 'product' | 'material';
 	id: string;
 	label: string;
-	/** a starting rate in rupees (0 when unknown: the buyer types the supplier's rate) */
-	rateRupees: number;
+	/** the catalogue's GST rate and HSN for a medicine (a return carries them to Go) */
+	gstRateBps?: number;
+	hsn?: string;
 }
-
-const PRODUCT_HITS = 12;
 
 export function createItemPicker(getKind: () => 'product' | 'material') {
 	let typed = $state('');
-	const products = createQuery(() => ({
-		queryKey: [...purchaseKeys.all, 'product-search', typed.trim()],
-		queryFn: async ({ signal }) =>
-			(await listProducts({ search: typed.trim(), page_size: PRODUCT_HITS }, signal)).items,
-		enabled: getKind() === 'product' && searchReady(typed),
-		staleTime: 30_000
-	}));
+	const products = createProductPicker();
 	const materials = materialOptionsQuery(() => getKind() === 'material');
 
-	const hits = $derived.by((): Array<PickedItem & { description: string }> => {
-		if (getKind() === 'product')
-			return (products.data ?? []).map((p) => ({
-				kind: 'product',
-				id: p.id,
-				label: p.name,
-				rateRupees: 0,
-				description: `${p.sku} · ${p.pack_size}`
-			}));
+	const materialHits = $derived.by(() => {
 		const q = typed.trim().toLowerCase();
-		return (materials.data ?? [])
-			.filter((m) => m.is_active && (q === '' || m.name.toLowerCase().includes(q)))
-			.map((m) => ({
-				kind: 'material',
-				id: m.id,
-				label: m.name,
-				rateRupees: 0,
-				description: `${m.quantity_on_hand} ${m.unit} in stock`
-			}));
+		return (materials.data ?? []).filter(
+			(m) => m.is_active && (q === '' || m.name.toLowerCase().includes(q))
+		);
 	});
-	const options = $derived(
-		hits.map((h) => ({ value: h.id, label: h.label, description: h.description }))
+	const materialOptions = $derived(
+		materialHits.map((m) => ({
+			value: m.id,
+			label: m.name,
+			description: `${m.quantity_on_hand} ${m.unit} in stock`
+		}))
 	);
 
 	return {
 		setQuery(q: string): void {
 			typed = q;
+			products.setQuery(q);
 		},
 		get options() {
-			return options;
+			return getKind() === 'product' ? products.options : materialOptions;
 		},
 		/** the item an option stands for */
 		find(id: string): PickedItem | undefined {
-			return hits.find((h) => h.id === id);
+			if (getKind() === 'material') {
+				const m = materialHits.find((h) => h.id === id);
+				return m && { kind: 'material', id: m.id, label: m.name };
+			}
+			const p = products.hits.find((h) => h.id === id);
+			return (
+				p && {
+					kind: 'product',
+					id: p.id,
+					label: p.name,
+					gstRateBps: p.gst_rate_bps,
+					hsn: p.hsn_code
+				}
+			);
 		},
 		get loading() {
-			return getKind() === 'product' ? products.isFetching : materials.isFetching;
+			return getKind() === 'product' ? products.loading : materials.isFetching;
 		},
 		get failed() {
-			return getKind() === 'product' ? products.isError : materials.isError;
+			return getKind() === 'product' ? products.failed : materials.isError;
 		},
 		get emptyState() {
-			if (getKind() === 'material') return 'No packing material matches';
-			return searchReady(typed) ? 'No medicine matches' : get(_)('common.typeAtLeastTwo');
+			return getKind() === 'material' ? 'No packing material matches' : products.emptyState;
 		}
 	};
 }

@@ -3,9 +3,13 @@
  * no stores. Money is integer paise everywhere except the form fields, which a person types in rupees.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
-import type { Product } from '#lib/features/inventory/schemas.ts';
+import type {
+	TableCell,
+	TableColumn,
+	TableFooterRow
+} from '#lib/components/data/LinesTable.svelte';
 import { businessInstant } from '#lib/utils/business-time.ts';
-import { formatMoney } from '#lib/utils/format.ts';
+import { formatBps, formatMoney } from '#lib/utils/format.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
@@ -13,7 +17,6 @@ import { isUuid } from '#lib/utils/uuid.ts';
 import {
 	CUSTOMER_SEARCH_MIN,
 	orderStateSchema,
-	PAYMENT_METHODS,
 	quotationStateSchema,
 	type CreditNote,
 	type LineItem,
@@ -23,7 +26,6 @@ import {
 	type OrderState,
 	type PackOrderForm,
 	type Payment,
-	type PaymentMethod,
 	type QuotationDto,
 	type QuotationLineForm,
 	type QuotationState
@@ -69,16 +71,30 @@ export function lineFormToItem(l: QuotationLineForm): LineItem {
 	};
 }
 
-/** The quote typeahead's options: a product by name, then its SKU, pack and default sale rate. */
-export function productOptions(
-	products: readonly Product[]
-): { value: string; label: string; description: string }[] {
-	return products.map((p) => ({
-		value: p.id,
-		label: p.name,
-		description: `${p.sku} · ${p.pack_size} · ${formatMoney(p.default_sale_rate_paise)}`
-	}));
-}
+/** The lines table of an order, a quotation or an invoice: what, how many, at what price, the GST on it, the amount. */
+export const LINE_TABLE_COLUMNS: readonly TableColumn[] = [
+	{ label: 'Item' },
+	{ label: 'Qty', figure: true },
+	{ label: 'Price', figure: true },
+	{ label: 'GST', figure: true },
+	{ label: 'Amount', figure: true }
+];
+
+export const lineTableRows = (items: readonly LineItem[]): TableCell[][] =>
+	items.map((i) => [
+		{ text: i.description ?? i.sku, sub: i.sku },
+		i.quantity,
+		formatMoney(i.unit_sale_paise),
+		formatBps(i.gst_rate_bps),
+		formatMoney(i.quantity * i.unit_sale_paise)
+	]);
+
+/** `totals` are Go's own figures: the record carries them, so they are shown as sent and never re-added from the lines. */
+export const lineTableFooter = (totals: Totals): TableFooterRow[] => [
+	{ label: 'Subtotal', value: formatMoney(totals.subtotal_paise) },
+	{ label: 'GST', value: formatMoney(totals.tax_paise) },
+	{ label: 'Total', value: formatMoney(totals.grand_total_paise), strong: true }
+];
 
 /** A saved line back into the editor (a revision starts from the quote as it stands). */
 export function itemToLineForm(i: LineItem): QuotationLineForm {
@@ -120,23 +136,6 @@ const PAYMENT_KIND_LABEL: Record<Payment['kind'], string> = {
 	refund: 'Refund'
 };
 export const paymentKindLabel = (kind: Payment['kind']): string => PAYMENT_KIND_LABEL[kind];
-
-const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
-	upi: 'UPI',
-	neft: 'NEFT',
-	rtgs: 'RTGS',
-	imps: 'IMPS',
-	cheque: 'Cheque',
-	cash: 'Cash',
-	card_offline: 'Card (machine)'
-};
-export const paymentMethodLabel = (method: PaymentMethod): string => PAYMENT_METHOD_LABEL[method];
-
-/** The payment form's method picker, in Go's order. */
-export const PAYMENT_METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({
-	value,
-	label: PAYMENT_METHOD_LABEL[value]
-}));
 
 // ── Order state ─────────────────────────────────────────────────────
 

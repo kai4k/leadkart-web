@@ -43,6 +43,7 @@ import {
 	type PurchaseSupplierRequest
 } from '#lib/api/generated/index.ts';
 import { requiredText } from '#lib/api/request-schema.ts';
+import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 
 // ── Records and pages (Go's schemas) ────────────────────────────────
 
@@ -135,13 +136,8 @@ export const MSME_CATEGORIES = [
 	{ value: 'medium', label: 'Medium' }
 ] as const;
 
-export const PAYMENT_METHODS = [
-	{ value: 'neft', label: 'NEFT' },
-	{ value: 'rtgs', label: 'RTGS' },
-	{ value: 'upi', label: 'UPI' },
-	{ value: 'cheque', label: 'Cheque' },
-	{ value: 'cash', label: 'Cash' }
-] as const;
+/** The ways a supplier is paid (the labels are the shared payment-method vocabulary). */
+export const PAYMENT_METHODS = ['neft', 'rtgs', 'upi', 'cheque', 'cash'] as const;
 
 export const RETURN_REASONS = [
 	{ value: 'expired', label: 'Expired' },
@@ -237,7 +233,8 @@ const receiptLineFormSchema = z.object({
 	po_line_no: z.number().int().min(0),
 	batch_number: z.string().trim().max(100),
 	mfg_date: optionalDate,
-	expiry_date: optionalDate,
+	/** the month as printed on the carton (`03/2028`); the body sends that month's last day, which is what Go takes */
+	expiry_month: z.string().trim(),
 	mrp_rupees: optionalRupees,
 	rate_rupees: rupees,
 	received_qty: z.number().int().min(0).max(10_000_000),
@@ -246,14 +243,28 @@ const receiptLineFormSchema = z.object({
 });
 export type ReceiptLineForm = z.output<typeof receiptLineFormSchema>;
 
-export const receiptFormSchema = z.object({
-	supplier_id: z.string().min(1, 'form.required'),
-	purchase_order_id: z.string(),
-	supplier_ref: requiredText(100),
-	received_on: requiredDate,
-	notes: z.string().max(1000),
-	lines: z.array(receiptLineFormSchema).min(1, 'form.required')
-});
+/** A medicine line puts stock into a batch: Go needs the batch, both dates and the MRP (a packing material has none). */
+export const lineNeedsBatch = (l: Pick<ReceiptLineForm, 'kind'>): boolean => l.kind === 'product';
+const batchComplete = (l: ReceiptLineForm): boolean =>
+	!lineNeedsBatch(l) ||
+	(l.batch_number !== '' &&
+		Boolean(l.mfg_date) &&
+		expiryMonthEnd(l.expiry_month) !== undefined &&
+		Boolean(l.mrp_rupees));
+
+export const receiptFormSchema = z
+	.object({
+		supplier_id: z.string().min(1, 'form.required'),
+		purchase_order_id: z.string(),
+		supplier_ref: requiredText(100),
+		received_on: requiredDate,
+		notes: z.string().max(1000),
+		lines: z.array(receiptLineFormSchema).min(1, 'form.required')
+	})
+	.superRefine((v, ctx) => {
+		if (v.lines.every(batchComplete)) return;
+		ctx.addIssue({ code: 'custom', path: ['lines'], message: 'purchase.errors.batchLine' });
+	});
 
 const billLineFormSchema = z.object({
 	grn_id: z.string().min(1),
@@ -275,7 +286,7 @@ export const billFormSchema = z.object({
 export const paymentFormSchema = z.object({
 	supplier_id: z.string().min(1, 'form.required'),
 	amount_rupees: z.number().positive('form.required').max(100_000_000),
-	method: z.enum(['neft', 'rtgs', 'upi', 'cheque', 'cash']),
+	method: z.enum(PAYMENT_METHODS),
 	reference: z.string().trim().max(100),
 	paid_on: requiredDate,
 	/** bill id -> rupees against it; left empty, the amount waits on account */
@@ -283,21 +294,46 @@ export const paymentFormSchema = z.object({
 });
 export type PaymentForm = z.output<typeof paymentFormSchema>;
 
+/**
+ * A return line. A stock return (expired, damaged) names the medicine and the batch the units leave, and carries the
+ * catalogue's GST and HSN for it; a short or rate-difference note has no stock, only a description, a quantity, a rate
+ * and the GST rate the supplier's bill charged.
+ */
 const debitNoteLineFormSchema = z.object({
-	product_id: z.string().min(1),
+	product_id: z.string(),
+	batch_id: z.string(),
+	/** the name a person reads (the medicine and batch, or what the note is for) */
 	label: z.string(),
-	batch_id: z.string().min(1),
+	description: z.string().trim().max(200),
+	hsn: z.string(),
+	/** a stock line's units set apart in its batch: no more than that goes back */
+	held_qty: z.number().int().min(0),
+	gst_rate_percent: z.number().min(0).max(28).optional(),
 	qty,
 	rate_rupees: z.number().positive('form.required').max(100_000_000)
 });
 export type DebitNoteLineForm = z.output<typeof debitNoteLineFormSchema>;
 
-export const debitNoteFormSchema = z.object({
-	supplier_id: z.string().min(1, 'form.required'),
-	bill_id: z.string(),
-	reason: z.enum(['expired', 'damaged', 'short', 'rate_difference']),
-	lines: z.array(debitNoteLineFormSchema).min(1, 'form.required')
-});
+/** Go: `expired` and `damaged` take units out of a batch; `short` and `rate_difference` have no stock lines. */
+export const returnTakesStock = (reason: string): boolean =>
+	reason === 'expired' || reason === 'damaged';
+
+const returnLineComplete = (reason: string, l: DebitNoteLineForm): boolean =>
+	returnTakesStock(reason)
+		? l.product_id !== '' && l.batch_id !== '' && l.qty <= l.held_qty
+		: l.description !== '' && l.gst_rate_percent !== undefined;
+
+export const debitNoteFormSchema = z
+	.object({
+		supplier_id: z.string().min(1, 'form.required'),
+		bill_id: z.string(),
+		reason: z.enum(['expired', 'damaged', 'short', 'rate_difference']),
+		lines: z.array(debitNoteLineFormSchema).min(1, 'form.required')
+	})
+	.superRefine((v, ctx) => {
+		if (v.lines.every((l) => returnLineComplete(v.reason, l))) return;
+		ctx.addIssue({ code: 'custom', path: ['lines'], message: 'purchase.errors.returnLine' });
+	});
 
 export const creditNoteFormSchema = z.object({ supplier_credit_ref: requiredText(100) });
 

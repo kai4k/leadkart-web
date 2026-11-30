@@ -27,6 +27,7 @@
 	import { ChangedElsewhere } from '#lib/components/feedback/index.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
+	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import type { HandoverConfig } from '#lib/components/data/handover-config.ts';
 	import TransferResult from '#lib/components/data/TransferResult.svelte';
 	import IsoBox from '#lib/components/world/IsoBox.svelte';
@@ -276,6 +277,29 @@
 
 	{@render row('LinkedRecords')}
 	<LinkedRecords items={related} label="Related records" />
+
+	{@render row(
+		'LinesTable',
+		'The lines of a saved document, read-only: the item and its small line, figures at the end, the record’s own totals under.'
+	)}
+	<LinesTable
+		heading="Lines of this order"
+		columns={[
+			{ label: 'Item' },
+			{ label: 'Qty', figure: true },
+			{ label: 'Price', figure: true },
+			{ label: 'Amount', figure: true }
+		]}
+		rows={[
+			[{ text: 'Paracetamol 500 mg', sub: 'PCM-500' }, 100, '₹12.50', '₹1,250.00'],
+			[{ text: 'Amoxicillin 250 mg', sub: 'AMX-250' }, 40, '₹48.00', '₹1,920.00']
+		]}
+		footer={[
+			{ label: 'GST', value: '₹380.40' },
+			{ label: 'Total', value: '₹3,550.40', strong: true }
+		]}
+		testId="styleguide-lines-table"
+	/>
 
 	{@render row(
 		'ListToolbar',

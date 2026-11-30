@@ -19,7 +19,7 @@
 	import type { Challan } from '../schemas';
 	import { challanOutstanding, challanTone } from '../view-models';
 	import ChallanReceiptFormSheet from './ChallanReceiptFormSheet.svelte';
-	import LinesTable from './LinesTable.svelte';
+	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
 	let { id }: { id: string } = $props();
 

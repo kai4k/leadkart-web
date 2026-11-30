@@ -7,7 +7,9 @@
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { NavRouteKey } from '#lib/config/nav.ts';
 import { formatDate, formatMoney } from '#lib/utils/format.ts';
+import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 import { paiseToRupees, percentToBps, rupeesToPaise, bpsToPercent } from '#lib/utils/money.ts';
+import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 import type {
 	BillBody,
 	BillLineForm,
@@ -271,13 +273,6 @@ export const RETURN_REASON_LABEL: Readonly<Record<string, string>> = {
 	short: 'Short supply',
 	rate_difference: 'Rate difference'
 };
-export const METHOD_LABEL: Readonly<Record<string, string>> = {
-	neft: 'NEFT',
-	rtgs: 'RTGS',
-	upi: 'UPI',
-	cheque: 'Cheque',
-	cash: 'Cash'
-};
 export const KIND_LABEL: Readonly<Record<string, string>> = {
 	manufacturer: 'Manufacturer',
 	packing: 'Packing supplier',
@@ -357,7 +352,7 @@ export const payableRow = (b: PayableRow): PurchaseRowVm => ({
 export const paymentRow = (p: PaymentRow): PurchaseRowVm => ({
 	id: p.id,
 	title: join(p.number, p.supplier_name),
-	sub: join(METHOD_LABEL[p.method] ?? p.method, p.reference || undefined),
+	sub: join(paymentMethodLabel(p.method), p.reference || undefined),
 	meta: formatDate(p.paid_on),
 	amount: formatMoney(p.amount_paise),
 	badge:
@@ -429,6 +424,10 @@ export function orderSteps(state: OrderState): {
 	};
 }
 
+/** The order's value before GST: what is ordered (free units cost nothing) at each line's rate. Go's `total_paise` adds the GST. */
+export const orderTaxable = (o: Pick<PurchaseOrderDto, 'lines'>): number =>
+	o.lines.reduce((s, l) => s + l.ordered_qty * l.rate_paise, 0);
+
 const lineAmount = (qtyValue: number, ratePaise: number): number => qtyValue * ratePaise;
 
 export const sumLines = (lines: ReadonlyArray<{ qty: number; rate_rupees: number }>): number =>
@@ -497,7 +496,7 @@ export const receiptLinesFromOrder = (o: PurchaseOrderDto): ReceiptLineForm[] =>
 			po_line_no: l.line_no,
 			batch_number: '',
 			mfg_date: undefined,
-			expiry_date: undefined,
+			expiry_month: '',
 			mrp_rupees: undefined,
 			rate_rupees: paiseToRupees(l.rate_paise),
 			received_qty: orderLineOpen(l),
@@ -571,7 +570,7 @@ export const toReceiptBody = (f: Form<typeof receiptFormSchema>): ReceiptBody =>
 		po_line_no: l.po_line_no > 0 ? l.po_line_no : undefined,
 		batch_number: blank(l.batch_number),
 		mfg_date: blank(l.mfg_date),
-		expiry_date: blank(l.expiry_date),
+		expiry_date: expiryMonthEnd(l.expiry_month),
 		mrp_paise: l.mrp_rupees ? rupeesToPaise(l.mrp_rupees) : undefined,
 		rate_paise: rupeesToPaise(l.rate_rupees),
 		received_qty: l.received_qty,
@@ -608,9 +607,14 @@ export const toDebitNoteBody = (f: Form<typeof debitNoteFormSchema>): DebitNoteB
 	supplier_id: f.supplier_id,
 	bill_id: blank(f.bill_id),
 	reason: f.reason,
+	// a stock line names its product and batch; a short or rate-difference line has none and says what it is for. Both
+	// carry the GST rate and the HSN as the data in hand has them (the catalogue's for a medicine, the bill's for the rest)
 	lines: f.lines.map((l) => ({
-		product_id: l.product_id,
+		product_id: blank(l.product_id),
 		batch_id: blank(l.batch_id),
+		description: blank(l.description),
+		hsn: blank(l.hsn),
+		gst_rate_bps: l.gst_rate_percent === undefined ? undefined : percentToBps(l.gst_rate_percent),
 		qty: l.qty,
 		rate_paise: rupeesToPaise(l.rate_rupees)
 	}))

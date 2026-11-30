@@ -8,6 +8,7 @@
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
+	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
@@ -15,11 +16,13 @@
 	import { approveQuotationMutation, quotationQuery, rejectQuotationMutation } from '../queries';
 	import {
 		isOpenQuotation,
+		LINE_TABLE_COLUMNS,
+		lineTableFooter,
+		lineTableRows,
 		QUOTATION_STATE_LABEL,
 		quotationStateVariant,
 		recordTitle
 	} from '../view-models';
-	import LineItemsTable from './LineItemsTable.svelte';
 	import QuotationFormSheet from './QuotationFormSheet.svelte';
 
 	let { id }: { id: string } = $props();
@@ -78,7 +81,14 @@
 					{ label: 'Customer phone', value: q.customer_phone_e164 ?? null }
 				].filter((f) => f.value)}
 			/>
-			<LineItemsTable items={q.items} caption="Lines of this quotation" totals={q} />
+			<LinesTable
+				heading="Lines of this quotation"
+				hideHeading
+				testId="line-items"
+				columns={LINE_TABLE_COLUMNS}
+				rows={lineTableRows(q.items)}
+				footer={lineTableFooter(q)}
+			/>
 			<LinkedRecords
 				label="Related records"
 				items={session.canAny(P.crmLeadsRead)

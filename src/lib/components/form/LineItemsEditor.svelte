@@ -4,12 +4,15 @@
 		label: string;
 		kind: 'integer' | 'money' | 'text' | 'date';
 		min?: number;
-		max?: number;
+		/** the most the field takes; a function when it depends on the line (the units a batch holds) */
+		max?: number | ((line: Line) => number | undefined);
 		/** a blank value is allowed (it is not marked required) */
 		optional?: boolean;
 		/** the field cannot be changed here (a figure the other document fixed) */
 		readonly?: boolean;
 		hint?: string;
+		/** the column is shown for the lines it applies to (a batch has no meaning on a packing material) */
+		when?: (line: Line) => boolean;
 	}
 </script>
 
@@ -65,13 +68,23 @@
 	function set(i: number, key: string, value: unknown) {
 		lines[i][key as keyof L] = value as L[keyof L];
 	}
+
+	// a line keeps its inputs (and their state) when another line before it is removed: rows are keyed by the line's
+	// own identity, not its position
+	const ids = new WeakMap<object, number>();
+	let nextId = 0;
+	function rowId(line: L): number {
+		let id = ids.get(line);
+		if (id === undefined) ids.set(line, (id = nextId++));
+		return id;
+	}
 </script>
 
 <div class="stack" role="group" aria-label={label} data-testid={testId}>
 	{#if adder}{@render adder()}{/if}
 	{#if error}<p class="text-destructive text-sm" role="alert">{error}</p>{/if}
 
-	{#each lines as line, i (i)}
+	{#each lines as line, i (rowId(line))}
 		<div
 			class="material-tray rounded-control grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 p-3"
 			data-testid="{testId}-row"
@@ -94,15 +107,18 @@
 			{/if}
 			<div class="col-span-2 grid grid-cols-2 gap-3">
 				{#each columns as col (col.key)}
-					{#if col.kind === 'integer' || col.kind === 'money'}
+					{#if col.when && !col.when(line)}
+						<!-- the column does not apply to this line -->
+					{:else if col.kind === 'integer' || col.kind === 'money'}
 						<NumberInput
 							label={col.label}
 							hint={col.hint}
 							prefix={col.kind === 'money' ? '₹' : undefined}
 							precision={col.kind === 'money' ? 2 : 0}
 							min={col.min ?? 0}
-							max={col.max}
+							max={typeof col.max === 'function' ? col.max(line) : col.max}
 							required={!col.optional}
+							disabled={col.readonly}
 							bind:value={
 								() => (line[col.key] as number | null | undefined) ?? null,
 								(v) => set(i, col.key, v ?? (col.optional ? undefined : 0))
@@ -113,6 +129,7 @@
 							label={col.label}
 							hint={col.hint}
 							required={!col.optional}
+							readonly={col.readonly}
 							bind:valueString={
 								() => (line[col.key] as string | undefined) ?? '',
 								(v) => set(i, col.key, v || undefined)

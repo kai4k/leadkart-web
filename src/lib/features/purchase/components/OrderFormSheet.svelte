@@ -105,7 +105,8 @@
 								label: item.label,
 								ordered_qty: 1,
 								free_qty: 0,
-								rate_rupees: item.rateRupees
+								// the supplier's rate is typed: the catalogue knows only what the company sells at
+								rate_rupees: 0
 							}
 						];
 					}}

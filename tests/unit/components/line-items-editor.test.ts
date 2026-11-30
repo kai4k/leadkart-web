@@ -83,6 +83,49 @@ describe('LineItemsEditor', () => {
 		expect(target.querySelector('button[aria-label^="Remove"]')).toBeNull();
 	});
 
+	it('a column applies only to the lines it is for (a batch means nothing on a packing material)', () => {
+		render(
+			[
+				{ label: 'Tablet', qty: 1, rate: 1, batch: 'B1' },
+				{ label: 'Carton', qty: 1, rate: 1, batch: '' }
+			],
+			{
+				columns: COLUMNS.map((c) =>
+					c.key === 'batch' ? { ...c, when: (l: Line) => l.batch !== '' } : c
+				)
+			}
+		);
+		expect(rows()[0]?.textContent).toContain('Batch');
+		expect(rows()[1]?.textContent).not.toContain('Batch');
+	});
+
+	it('a removed line takes its own inputs with it: the next line keeps its value', () => {
+		render([
+			{ label: 'A', qty: 1, rate: 1, batch: 'first' },
+			{ label: 'B', qty: 1, rate: 1, batch: 'second' }
+		]);
+		const batchOf = (row: Element | undefined) =>
+			[...(row?.querySelectorAll<HTMLInputElement>('input') ?? [])].find(
+				(i) => i.value === 'second'
+			);
+		const survivor = batchOf(rows()[1]);
+		expect(survivor).toBeDefined();
+		target.querySelector<HTMLButtonElement>('button[aria-label="Remove A"]')?.click();
+		flushSync();
+		// the same input element, not a recycled one that happens to show the same text
+		expect(batchOf(rows()[0])).toBe(survivor);
+	});
+
+	it('a field the other document fixed cannot be changed (readonly reaches every kind)', () => {
+		render([{ label: 'A', qty: 4, rate: 1, batch: 'x' }], {
+			columns: COLUMNS.map((c) => (c.key === 'qty' ? { ...c, readonly: true } : c))
+		});
+		const qty = [...target.querySelectorAll<HTMLInputElement>('input')].find(
+			(i) => i.value === '4'
+		);
+		expect(qty?.disabled).toBe(true);
+	});
+
 	it('shows the form’s error for the group', () => {
 		render([], { error: 'Add at least one line.' });
 		expect(target.querySelector('[role="alert"]')?.textContent).toContain('Add at least one line');

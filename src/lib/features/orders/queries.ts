@@ -10,9 +10,6 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { isApiError } from '#lib/api/errors.ts';
-import { searchReady } from '#lib/utils/search-text.ts';
-import { listProducts } from '#lib/features/inventory/index.ts';
-import type { Product } from '#lib/features/inventory/schemas.ts';
 import * as api from './api';
 import type {
 	ListOrdersParams,
@@ -22,9 +19,6 @@ import type {
 	QuotationDto,
 	RecordPaymentBody
 } from './schemas';
-
-/** The typeahead shows the first few matches; the person narrows by typing more. */
-const PRODUCT_HITS = 20;
 
 /** Orders and quotations share a root so a quote approved into an order refreshes both lists. */
 const root = queryRoots.orders;
@@ -39,8 +33,7 @@ const ordersKeys = {
 	creditNotes: (id: string) => [...root, 'credit-notes', id] as const,
 	quotationLists: () => [...root, 'quotation-list'] as const,
 	quotationList: (p: ListQuotationsParams) => [...ordersKeys.quotationLists(), p] as const,
-	quotation: (id: string) => [...root, 'quotation', id] as const,
-	products: (q: string) => [...root, 'products', q] as const
+	quotation: (id: string) => [...root, 'quotation', id] as const
 };
 
 // ── Reads ───────────────────────────────────────────────────────────
@@ -118,20 +111,6 @@ export function creditNotesQuery(getId: () => string, enabled: () => boolean) {
 		retry: false
 	}));
 }
-
-/** The products a quote line can name, searched as the person types (two characters or more). */
-export function productSearchQuery(getSearch: () => string) {
-	return createQuery(() => ({
-		queryKey: ordersKeys.products(getSearch().trim()),
-		queryFn: async ({ signal }) =>
-			(await listProducts({ search: getSearch().trim(), page_size: PRODUCT_HITS }, signal)).items,
-		enabled: searchReady(getSearch()),
-		staleTime: 30_000
-	}));
-}
-
-/** What a quote line's typeahead shows: a product row as the catalogue reads it. */
-export type ProductHit = Product;
 
 // ── Writes ──────────────────────────────────────────────────────────
 

@@ -876,7 +876,9 @@
 		"errors": {
 			"gstin": "A GSTIN has 15 characters.",
 			"pan": "A PAN has 10 characters.",
-			"stateCode": "Use the two-digit state code, as on the GSTIN."
+			"stateCode": "Use the two-digit state code, as on the GSTIN.",
+			"batchLine": "Each medicine needs its batch number, manufacturing date, expiry month (MM/YYYY) and MRP.",
+			"returnLine": "Each returned line needs a batch and a quantity. A short or rate-difference note needs a description and an amount."
 		}
 	},
 	"statCard": {

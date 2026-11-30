@@ -4,13 +4,7 @@
 	 * on account. Go warns when cash paid to one supplier in a day passes ₹10,000 (section 40A(3)): the payment is
 	 * recorded and the warning shown, because the money has already moved.
 	 */
-	import {
-		DatePicker,
-		FormSheet,
-		NumberInput,
-		Select,
-		TextField
-	} from '#lib/components/form/index.ts';
+	import { DatePicker, FormSheet, NumberInput, PaymentFields } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { owingBillsQuery, recordPaymentMutation } from '../queries';
 	import { PAYMENT_METHODS, paymentFormSchema, type PurchaseBillDto } from '../schemas';
@@ -90,22 +84,14 @@
 				}
 				error={form.errors.amount_rupees}
 			/>
-			<Select
-				label="Method"
-				name="method"
-				options={PAYMENT_METHODS}
-				required
-				bind:value={
+			<PaymentFields
+				methods={PAYMENT_METHODS}
+				bind:method={
 					() => form.values.method, (v) => (form.values.method = v as typeof form.values.method)
 				}
-				error={form.errors.method}
-			/>
-			<TextField
-				label="Reference (UTR, cheque no.)"
-				name="reference"
-				maxlength={100}
-				bind:value={form.values.reference}
-				error={form.errors.reference}
+				bind:reference={form.values.reference}
+				methodError={form.errors.method}
+				referenceError={form.errors.reference}
 			/>
 			<DatePicker
 				label="Paid on"

@@ -8,8 +8,8 @@
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { paymentQuery } from '../queries';
 	import type { SupplierPayment } from '../schemas';
-	import { METHOD_LABEL } from '../view-models';
-	import LinesTable from './LinesTable.svelte';
+	import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
+	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
 	let { id }: { id: string } = $props();
 	const query = paymentQuery(() => id);
@@ -17,7 +17,7 @@
 	const facts = (p: SupplierPayment): DescriptionItem[] => [
 		{ label: 'Supplier', value: p.supplier_name },
 		{ label: 'Amount', value: formatMoney(p.amount_paise) },
-		{ label: 'Method', value: METHOD_LABEL[p.method] ?? p.method },
+		{ label: 'Method', value: paymentMethodLabel(p.method) },
 		{ label: 'Reference', value: p.reference, mono: true },
 		{ label: 'Paid on', value: formatDate(p.paid_on) },
 		{ label: 'On account', value: formatMoney(p.on_account_paise) }

@@ -23,7 +23,7 @@
 	import type { PurchaseBillDto } from '../schemas';
 	import { dueNote, owingTone, reviewTone, taxText, varianceNote } from '../view-models';
 	import DebitNoteFormSheet from './DebitNoteFormSheet.svelte';
-	import LinesTable from './LinesTable.svelte';
+	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import PaymentFormSheet from './PaymentFormSheet.svelte';
 
 	let { id }: { id: string } = $props();

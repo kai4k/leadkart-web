@@ -10,7 +10,7 @@
 	import { describeError } from '#lib/api/errors.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { balancesQuery, downloadItc04, itc04Query } from '../queries';
-	import LinesTable from './LinesTable.svelte';
+	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
 	const balances = balancesQuery();
 	let from = $state('');

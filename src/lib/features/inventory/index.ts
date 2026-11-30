@@ -3,5 +3,6 @@
  * routes. The pages import the app component; the quotation form reads the catalogue through `listProducts`;
  * everything else is reached through the gateway files.
  */
-export { listBatches, listProducts } from './api';
+export { listBatches } from './api';
+export { createProductPicker } from './product-picker.svelte.ts';
 export { default as StockApp } from './components/StockApp.svelte';

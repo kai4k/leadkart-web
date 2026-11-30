@@ -6,14 +6,12 @@
 	import {
 		FormDialog,
 		NumberInput,
-		Select,
-		TextareaField,
-		TextField
+		PaymentFields,
+		TextareaField
 	} from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { recordPaymentMutation, recordTokenPaymentMutation } from '../queries';
-	import { recordPaymentSchema } from '../schemas';
-	import { PAYMENT_METHOD_OPTIONS } from '../view-models';
+	import { PAYMENT_METHODS, recordPaymentSchema } from '../schemas';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 
 	type Props = {
@@ -60,14 +58,6 @@
 	validateOn="blur"
 >
 	{#snippet fields(form)}
-		<Select
-			label="Method"
-			name="method"
-			bind:value={form.values.method as string}
-			options={PAYMENT_METHOD_OPTIONS}
-			required
-			error={form.errors.method}
-		/>
 		<NumberInput
 			label="Amount"
 			name="amount_rupees"
@@ -80,14 +70,15 @@
 			required
 			error={form.errors.amount_rupees}
 		/>
-		<TextField
-			label="Reference (UTR, cheque number)"
-			name="external_reference"
-			maxlength={100}
-			bind:value={
+		<PaymentFields
+			methods={PAYMENT_METHODS}
+			bind:method={() => form.values.method as string, (v) => (form.values.method = v as never)}
+			bind:reference={
 				() => form.values.external_reference ?? '', (v) => (form.values.external_reference = v)
 			}
-			error={form.errors.external_reference}
+			methodError={form.errors.method}
+			referenceError={form.errors.external_reference}
+			referenceName="external_reference"
 		/>
 		<TextareaField
 			label="Notes"

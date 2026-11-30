@@ -13,6 +13,7 @@
 		LineItemsEditor,
 		NumberInput,
 		PasswordField,
+		PaymentFields,
 		RadioGroup,
 		RadioItem,
 		Select,
@@ -20,6 +21,7 @@
 		TagInput,
 		TextareaField,
 		TextField,
+		TypeaheadField,
 		type DateRange,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
@@ -63,6 +65,12 @@
 		normal: demoLine(),
 		invalid: [],
 		disabled: demoLine()
+	});
+
+	let payments = $state<Record<State, { method: string; reference: string }>>({
+		normal: { method: 'upi', reference: 'UTR 4021' },
+		invalid: { method: '', reference: '' },
+		disabled: { method: 'cash', reference: '' }
 	});
 
 	let text = $state({ normal: 'Acme Pharma', invalid: 'Acme', disabled: 'Acme Pharma' });
@@ -325,6 +333,44 @@
 				error={err(s, 'Add at least one line.')}
 				testId="styleguide-lines-{s}"
 			/>
+		{/each}
+	</div>
+
+	{@render row(
+		'TypeaheadField',
+		'A type-to-find Combobox over a createTypeahead picker, with the line that says the search failed.'
+	)}
+	<div class="grid gap-6 md:grid-cols-3">
+		{#each states as s (s)}
+			<TypeaheadField
+				picker={{
+					options: comboOptions,
+					loading: false,
+					failed: s === 'invalid',
+					emptyState: 'No match',
+					setQuery: () => {}
+				}}
+				label="Add a person"
+				placeholder="Type a name"
+				onPick={() => {}}
+			/>
+		{/each}
+	</div>
+
+	{@render row(
+		'PaymentFields',
+		'How a payment was made and its reference: the group every payment form shares.'
+	)}
+	<div class="grid gap-6 md:grid-cols-3">
+		{#each states as s (s)}
+			<div class="stack">
+				<PaymentFields
+					methods={['upi', 'neft', 'cheque', 'cash']}
+					bind:method={payments[s].method}
+					bind:reference={payments[s].reference}
+					methodError={err(s, 'Choose a method.')}
+				/>
+			</div>
 		{/each}
 	</div>
 

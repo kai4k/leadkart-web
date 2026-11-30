@@ -13,6 +13,7 @@ import {
 	movementLine,
 	movementOptions,
 	productListParams,
+	productOptions,
 	productRow,
 	productStatus,
 	stockFigures,
@@ -20,7 +21,7 @@ import {
 	STOCK_VIEWS,
 	updateProductBody
 } from '#lib/features/inventory/view-models.ts';
-import { formatExpiryMonth, parseExpiryMonth } from '#lib/features/inventory/expiry-month.ts';
+import { formatExpiryMonth, parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 import { productFilterAccept } from '#lib/features/inventory/filter-fields.ts';
 import {
 	batchSchema,
@@ -171,6 +172,26 @@ describe('product rows', () => {
 			{ key: 'quarantined', label: 'Held back', value: '150' },
 			{ key: 'unsellable', label: 'Past its last sale day', value: '20' }
 		]);
+	});
+});
+
+describe('productOptions (the one product typeahead)', () => {
+	const hit = p({
+		id: U(9),
+		name: 'Paracetamol 650',
+		sku: 'PCM-650',
+		pack_size: '10x10',
+		default_sale_rate_paise: 12_550
+	});
+	it('reads a product as its name, then SKU and pack', () => {
+		expect(productOptions([hit])).toEqual([
+			{ value: U(9), label: 'Paracetamol 650', description: 'PCM-650 · 10x10' }
+		]);
+	});
+	it('a selling document also shows the default sale rate', () => {
+		expect(productOptions([hit], { saleRate: true })[0]?.description).toBe(
+			'PCM-650 · 10x10 · ₹125.50'
+		);
 	});
 });
 

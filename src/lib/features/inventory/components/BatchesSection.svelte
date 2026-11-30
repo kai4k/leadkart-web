@@ -12,7 +12,7 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.ts';
 	import { ArrowLeftRight, Layers, ScrollText } from '#lib/icons/index.ts';
 	import { batchLedger, batchesList, fefoBatchesQuery } from '../queries';
-	import { formatExpiryMonth } from '../expiry-month';
+	import { formatExpiryMonth } from '#lib/utils/expiry-month.ts';
 	import type { Batch, Product } from '../schemas';
 	import { batchStatus, movementOptions } from '../view-models';
 	import LedgerTable from './LedgerTable.svelte';

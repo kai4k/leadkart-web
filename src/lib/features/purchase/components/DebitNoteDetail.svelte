@@ -21,7 +21,7 @@
 	import { debitNoteQuery, recordCreditNoteMutation } from '../queries';
 	import { creditNoteFormSchema, type DebitNote } from '../schemas';
 	import { RETURN_REASON_LABEL } from '../view-models';
-	import LinesTable from './LinesTable.svelte';
+	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
 	let { id }: { id: string } = $props();
 
