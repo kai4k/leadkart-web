@@ -17,6 +17,8 @@ export const queryRoots = {
 	/** Products, batches and the stock ledger: a batch movement changes the product's totals and every list of it. */
 	inventory: ['inventory'],
 	permissionRequests: ['permission-requests'],
+	/** The sales-target boards, by range of months, and the version history of a member-month. */
+	targets: ['targets'],
 	mySessions: ['me', 'sessions'],
 	home: ['home']
 } as const;

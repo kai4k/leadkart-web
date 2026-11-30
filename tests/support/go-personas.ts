@@ -170,6 +170,8 @@ const ordersRead = [
 ];
 // Which orders a role SEES is its permissions (ADR 0075): none = its own leads', team = plus everyone under it, all = the company's.
 const ordersTeamScope = [P.ordersQuotationsReadTeam, P.ordersOrdersReadTeam];
+// The team-scope roles also set their reports' monthly sales targets (role_catalog.go `targetsSet`).
+const targetsSet = [P.ordersTargetsManage];
 // The accounts roles read and record payments on every order of the company.
 const accountsRead = [
 	P.ordersOrdersRead,
@@ -213,7 +215,8 @@ const SPECS: Record<string, SeededRole> = {
 			...invRead,
 			P.dispatchRead,
 			...ordersRead,
-			...ordersTeamScope
+			...ordersTeamScope,
+			...targetsSet
 		]
 	},
 	'Sales Manager': {
@@ -223,6 +226,7 @@ const SPECS: Record<string, SeededRole> = {
 			...tasksTeam,
 			...ordersFull,
 			...ordersTeamScope,
+			...targetsSet,
 			...directory,
 			...approver,
 			...crmManager
@@ -262,7 +266,15 @@ const SPECS: Record<string, SeededRole> = {
 	},
 	'Team Lead': {
 		level: 30,
-		grants: [...tasksTeam, ...directory, ...approver, ...crmLead, ...ordersExec, ...ordersTeamScope]
+		grants: [
+			...tasksTeam,
+			...directory,
+			...approver,
+			...crmLead,
+			...ordersExec,
+			...ordersTeamScope,
+			...targetsSet
+		]
 	},
 	'Office Executive': { level: 50, grants: tasksMember },
 	'Sales Executive': { level: 50, grants: [...tasksMember, ...ordersExec, ...crmExec] },

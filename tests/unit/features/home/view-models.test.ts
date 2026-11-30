@@ -100,6 +100,7 @@ describe('visibleBoard', () => {
 			'today',
 			'payments_age',
 			'approvals',
+			'sales_target',
 			'top_products',
 			'team_performance',
 			'orders_month',
@@ -122,6 +123,7 @@ describe('visibleBoard', () => {
 			'next_visit',
 			'my_reminders',
 			'follow_ups',
+			'target',
 			'my_orders'
 		]);
 		expect(keysOf('accounts', homeSummary('accounts').widgets)).toEqual([

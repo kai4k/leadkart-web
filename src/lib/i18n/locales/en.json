@@ -406,7 +406,9 @@
 			"account": "Account",
 			"scope": "Tenant context",
 			"roleNew": "New role",
-			"quotations": "Quotations"
+			"quotations": "Quotations",
+			"reportsTargets": "Targets",
+			"reportsTargetsSet": "Set targets"
 		}
 	},
 	"errors": {
@@ -713,8 +715,8 @@
 			"meta": "{count, plural, one {# to do} other {# to do}}",
 			"empty": "Nothing is waiting for you today.",
 			"line": {
-				"title": "{kind, select, follow_ups_to_call {{n, plural, one {# follow-up} other {# follow-ups}} to call} orders_to_pack {{n, plural, one {# order} other {# orders}} to pack} parcels_need_note {{n, plural, one {# parcel needs} other {# parcels need}} a note} overdue_to_collect {{amount} overdue to collect} batch_expiring {{batch} expires in {month}} permission_requests {{n, plural, one {# permission request} other {# permission requests}}} late_deliveries {{n, plural, one {# delivery is} other {# deliveries are}} late} orders_wait_for_invoice {{n, plural, one {# order waits} other {# orders wait}} for an invoice} batches_held {{n, plural, one {# batch is} other {# batches are}} held back} invoices_to_raise {{n, plural, one {# invoice} other {# invoices}} to raise} reminders_to_send {{n, plural, one {# reminder} other {# reminders}} to send} other {}}",
-				"sub": "{kind, select, follow_ups_to_call {First: {name}, {place} at {time}} orders_to_pack {Oldest: {ref}, waiting {waited}} parcels_need_note {{carrier} pickup at {time}} overdue_to_collect {{name}, {days, plural, one {# day} other {# days}} late} batch_expiring {{product} · {boxes, number} boxes left} permission_requests {Latest from {name}} late_deliveries {Latest: {place}, {days, plural, one {# day} other {# days}} late} orders_wait_for_invoice {Over 24 hours · with Accounts} batches_held {{batch} · waiting for QC} invoices_to_raise {Oldest: {name}, {ref}} reminders_to_send {Oldest: {name}, {days, plural, one {# day} other {# days}}} other {}}"
+				"title": "{kind, select, follow_ups_to_call {{n, plural, one {# follow-up} other {# follow-ups}} to call} orders_to_pack {{n, plural, one {# order} other {# orders}} to pack} parcels_need_note {{n, plural, one {# parcel needs} other {# parcels need}} a note} overdue_to_collect {{amount} overdue to collect} batch_expiring {{batch} expires in {month}} permission_requests {{n, plural, one {# permission request} other {# permission requests}}} late_deliveries {{n, plural, one {# delivery is} other {# deliveries are}} late} orders_wait_for_invoice {{n, plural, one {# order waits} other {# orders wait}} for an invoice} batches_held {{n, plural, one {# batch is} other {# batches are}} held back} invoices_to_raise {{n, plural, one {# invoice} other {# invoices}} to raise} reminders_to_send {{n, plural, one {# reminder} other {# reminders}} to send} targets_to_set {{n, plural, one {# member needs} other {# members need}} a target for next month} other {}}",
+				"sub": "{kind, select, follow_ups_to_call {First: {name}, {place} at {time}} orders_to_pack {Oldest: {ref}, waiting {waited}} parcels_need_note {{carrier} pickup at {time}} overdue_to_collect {{name}, {days, plural, one {# day} other {# days}} late} batch_expiring {{product} · {boxes, number} boxes left} permission_requests {Latest from {name}} late_deliveries {Latest: {place}, {days, plural, one {# day} other {# days}} late} orders_wait_for_invoice {Over 24 hours · with Accounts} batches_held {{batch} · waiting for QC} invoices_to_raise {Oldest: {name}, {ref}} reminders_to_send {Oldest: {name}, {days, plural, one {# day} other {# days}}} targets_to_set {Set them under Reports} other {}}"
 			}
 		},
 		"approvals": {
@@ -801,6 +803,24 @@
 			"title": "Team performance",
 			"meta": "{month}, sold so far (before tax)",
 			"empty": "No one has sold anything this month."
+		},
+		"salesTarget": {
+			"title": "Sales against target",
+			"meta": "{month}, day {day} of {days}",
+			"sold": "sold so far (before tax)",
+			"goal": "Goal {goal}",
+			"toGo": "{amount} to go",
+			"noGoal": "No targets set. Set them under Reports.",
+			"pace": "{trend, select, ahead {{amount} ahead of last month at this day} behind {{amount} behind last month at this day} other {Level with last month at this day}}",
+			"empty": "Nothing sold yet this month."
+		},
+		"target": {
+			"title": "My target",
+			"meta": "{month}",
+			"sold": "sold so far (before tax)",
+			"toGo": "{amount} to go, {days, plural, one {# day} other {# days}} left, about {perDay} a day",
+			"done": "Target reached",
+			"empty": "No target set."
 		},
 		"packing": {
 			"title": "Packing progress",
@@ -1112,6 +1132,99 @@
 		"errors": {
 			"noteRequired": "Describe the reason.",
 			"characters": "Use plain letters, numbers and punctuation only."
+		}
+	},
+	"targets": {
+		"app": "Reports",
+		"pageTitle": "Targets · LeadKart",
+		"views": {
+			"label": "Targets views",
+			"view": "{view, select, month {This month} quarter {Quarter} set {Set targets} other {Targets}}"
+		},
+		"quarter": "Q{quarter} FY {start}-{end}",
+		"basis": "{basis, select, billed {Billed, net of returns} booked {Orders booked} other {{basis}}}",
+		"row": {
+			"ofTarget": "{achieved} of {target}",
+			"toGo": "{amount} to go",
+			"noTarget": "No target set",
+			"percent": "{percent}%"
+		},
+		"empty": {
+			"title": "No targets yet",
+			"description": "Targets of your team appear here once they are set."
+		},
+		"pick": {
+			"title": "Pick a member",
+			"description": "Their target, what they achieved and what is to go open here."
+		},
+		"detail": {
+			"title": "Target",
+			"thisQuarter": "This quarter",
+			"left": "Left the company",
+			"target": "Target",
+			"achieved": "Achieved",
+			"toGo": "To go",
+			"perDay": "Per day needed",
+			"daysLeft": "{days, plural, one {# day left} other {# days left}}",
+			"related": "Related",
+			"orders": "{span, select, month {Orders placed in {from}} other {Orders placed {from} to {to}}}",
+			"products": "Products",
+			"boxes": "{sold, number} of {target, number} boxes",
+			"versions": "Versions",
+			"version": "v{version}: {value}",
+			"support": "Support"
+		},
+		"set": {
+			"heading": "Targets for {month}",
+			"earlier": "Earlier month",
+			"copy": "Copy last month",
+			"spread": "Spread quarter",
+			"member": "Member",
+			"lastMonth": "Last month",
+			"target": "Target",
+			"products": "Products",
+			"none": "None",
+			"productCount": "{count, plural, one {# product} other {# products}}",
+			"productsOf": "Product targets of {name}",
+			"reason": "Reason for changing a past month",
+			"reasonHint": "Kept in the target's history. Required.",
+			"caption": "Targets of the members you set targets for",
+			"emptyTitle": "Nobody to set targets for",
+			"emptyDescription": "The members you set targets for appear here.",
+			"save": "Save targets",
+			"saved": "Targets saved",
+			"failed": "The targets could not be saved. Try again.",
+			"conflict": "A target changed since you opened this page. The numbers are reloaded and your changes are kept: save again to apply them over the new numbers.",
+			"productInactive": "A product line names a product that is no longer sold. Remove that line from the member's products, then save again.",
+			"discard": {
+				"title": "Discard your changes?",
+				"description": "{count, plural, one {# change is} other {# changes are}} not saved yet. Switching month discards {count, plural, one {it} other {them}}.",
+				"confirm": "Discard and switch",
+				"cancel": "Keep editing"
+			}
+		},
+		"spread": {
+			"title": "Spread a quarter",
+			"description": "{quarter}: the amount is split evenly over the {count, plural, one {# month} other {# months}} still open, saved together.",
+			"submit": "Spread",
+			"member": "Member",
+			"total": "Quarter target",
+			"chooseMember": "Choose a member",
+			"enterTotal": "Enter the quarter target",
+			"saved": "Quarter spread over its months",
+			"conflict": "A target in one of these months changed since you opened this page. Nothing was saved; the months are reloaded, so spread again."
+		},
+		"lines": {
+			"title": "Product targets: {name}",
+			"description": "Boxes of each product to sell this month. A product that is no longer sold has to be removed before the lines can be saved.",
+			"submit": "Apply",
+			"add": "Add a product",
+			"search": "Search by name or SKU",
+			"searchFailed": "The product search could not be completed. Try again.",
+			"remove": "Remove {name}",
+			"boxes": "Boxes",
+			"boxesMin": "Boxes must be at least 1",
+			"max": "At most 200 products"
 		}
 	}
 }

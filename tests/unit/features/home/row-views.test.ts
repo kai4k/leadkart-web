@@ -51,6 +51,22 @@ describe('todayRow', () => {
 		expect(row.app).toBe('leads');
 	});
 
+	it('words the members still without next month’s target, and leads to Reports', () => {
+		const row = todayRow(
+			{
+				id: 'targets_to_set',
+				kind: 'targets_to_set',
+				flag: null,
+				subject: { items: 3 },
+				amount_paise: null
+			},
+			t()
+		)!;
+		expect(row.title).toBe('3 members need a target for next month');
+		expect(row.sub).toBe('Set them under Reports');
+		expect(row.app).toBe('reports');
+	});
+
 	it('words the oldest order and how long it has waited', () => {
 		const row = todayRow(today('office', 'orders_to_pack'), t())!;
 		expect(row.title).toBe('7 orders to pack');
@@ -319,7 +335,7 @@ describe('the keyed cards', () => {
 		expect(card.note).toBe('3 customers are over 30 days');
 	});
 
-	it('measures the team against its best seller: Go stores no targets', () => {
+	it('measures a member against their target when one is set, else against the best seller', () => {
 		const card = meterWidgetOf(
 			'team_performance',
 			homeSummary('owner').widgets.team_performance,
@@ -327,14 +343,48 @@ describe('the keyed cards', () => {
 		)!;
 		expect(card.meters[0]).toMatchObject({
 			label: 'Priya Nair',
-			valueLabel: '₹6.9L',
+			valueLabel: '₹6.9L of ₹8L',
 			value: 69_000_000,
-			max: 69_000_000,
+			max: 80_000_000,
 			person: true
 		});
-		expect(card.meters[3]).toMatchObject({ label: 'Sneha Kulkarni', max: 69_000_000 });
+		expect(card.meters[3]).toMatchObject({
+			label: 'Sneha Kulkarni',
+			valueLabel: '₹2.2L',
+			max: 69_000_000
+		});
 		// Go's sold_paise is the value of the lines before tax, as top_products' is: both say so
 		expect(card.meta).toBe('November, sold so far (before tax)');
+	});
+
+	it('sets the owner’s month against the goal and last month’s pace; with no goal it says so', () => {
+		const data = homeSummary('owner').widgets.sales_target!;
+		const card = meterWidgetOf('sales_target', data, t())!;
+		expect(card.title).toBe('Sales against target');
+		expect(card.meta).toBe('November, day 24 of 30');
+		expect(card.headline?.value).toBe('₹18.4L');
+		expect(card.meters[0]).toMatchObject({ label: 'Goal ₹24L', valueLabel: '77%' });
+		expect(card.note).toContain('₹5.6L to go');
+		expect(card.note).toContain('₹2L ahead of last month');
+
+		const { goal_paise: _goal, ...noGoal } = data;
+		const open = meterWidgetOf('sales_target', noGoal, t())!;
+		expect(open.meters).toEqual([]);
+		expect(open.note).toContain('No targets set');
+	});
+
+	it('shows the rep’s own month: sold of target, what is to go and the pace the rest has to hold', () => {
+		const card = meterWidgetOf('target', homeSummary('rep').widgets.target, t())!;
+		expect(card.title).toBe('My target');
+		expect(card.headline?.value).toBe('₹5.1L');
+		expect(card.meters[0]).toMatchObject({ label: '₹6.5L', valueLabel: '78%' });
+		expect(card.note).toBe('₹1.4L to go, 6 days left, about ₹23K a day');
+		const done = meterWidgetOf(
+			'target',
+			{ period: '2026-11', sold_paise: 70_000_000, target_paise: 65_000_000, days_left: 2 },
+			t()
+		)!;
+		expect(done.note).toBe('Target reached');
 	});
 
 	it('shows the packing count and no per-order meters: an order is packed whole', () => {

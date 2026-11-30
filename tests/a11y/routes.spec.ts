@@ -10,7 +10,12 @@ import { stockProduct } from '../e2e/helpers/stock-fixtures';
 import { enterAcme } from '../e2e/helpers/enter-scope';
 import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
-import { SearchResponse } from '../../src/lib/api/generated/openapi-zod';
+import { calendarAt } from '../../src/lib/features/targets/view-models';
+import {
+	SalesTargetNode,
+	SalesTargetsResponse,
+	SearchResponse
+} from '../../src/lib/api/generated/openapi-zod';
 import {
 	fake,
 	fakeConsignmentNote,
@@ -835,6 +840,74 @@ function defineRoutes() {
 			]);
 			await page.goto(`/dispatch/${NOTE.id}`);
 			await expect(page.getByTestId('consignment-note-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		// the Targets report: the tree with a member open, and the grid that sets a month
+		// the company's month, by the app's own business clock (never the browser's zone)
+		const TARGET_CAL = calendarAt(new Date());
+		const TARGET_MONTH = TARGET_CAL.thisMonth;
+		const TARGET_MEMBER = RECORD(61);
+		const TARGETS = fake(
+			SalesTargetsResponse,
+			{
+				basis: 'billed',
+				from: TARGET_MONTH,
+				to: TARGET_MONTH,
+				current_period: TARGET_MONTH,
+				current_day: TARGET_CAL.day,
+				may_edit_past: true,
+				nodes: [
+					fake(
+						SalesTargetNode,
+						{
+							membership_id: TARGET_MEMBER,
+							name: 'Asha Rao',
+							active: true,
+							depth: 0,
+							target_paise: 65_000_000,
+							achieved_paise: 51_000_000,
+							team_target_paise: 65_000_000,
+							team_achieved_paise: 51_000_000,
+							version: 1,
+							products: [],
+							can_set: true
+						},
+						{ seed: 'a11y-target-node' }
+					)
+				]
+			},
+			{ seed: 'a11y-targets' }
+		);
+		const TARGET_MOCK = {
+			method: 'GET' as const,
+			path: '/api/v1/sales-targets',
+			status: 200,
+			body: TARGETS
+		};
+
+		test('reports — the targets of the month, a member open', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['orders.orders.read', 'orders.targets.manage']
+			});
+			await registerMocks([TARGET_MOCK]);
+			await page.goto('/reports/targets/month');
+			await page.getByTestId('targets-list').getByText('Asha Rao').click();
+			await expect(page.getByTestId('target-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('reports — set targets', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['orders.orders.read', 'orders.targets.manage']
+			});
+			await registerMocks([TARGET_MOCK]);
+			await page.goto('/reports/targets/set');
+			await expect(page.getByTestId('set-targets')).toBeVisible();
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

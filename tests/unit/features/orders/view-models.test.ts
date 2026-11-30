@@ -21,10 +21,10 @@ import {
 	PAYMENT_METHOD_OPTIONS,
 	paymentKindLabel,
 	paymentMethodLabel,
-	productOptions,
 	quotationRow,
 	recordTitle
 } from '#lib/features/orders/view-models.ts';
+import { productOptions } from '#lib/features/inventory/view-models.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import {
 	fakeOrder,

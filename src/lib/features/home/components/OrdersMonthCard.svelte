@@ -6,7 +6,7 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import * as Stepper from '#lib/components/ui/stepper/index.ts';
-	import { monthName } from '../meter-widgets.ts';
+	import { formatPeriodLong } from '#lib/utils/format.ts';
 	import { stoneCounts } from '../view-models.ts';
 	import type { WidgetProps } from '../widget-props.ts';
 	import Widget from './Widget.svelte';
@@ -19,7 +19,9 @@
 <Widget
 	{slot}
 	title={$_('home.orders.title')}
-	meta={$_('home.orders.meta', { values: { month: monthName(data.period), total: data.total } })}
+	meta={$_('home.orders.meta', {
+		values: { month: formatPeriodLong(data.period), total: data.total }
+	})}
 >
 	<Stepper.Root variant="stones" ariaLabel={$_('home.orders.stages')}>
 		{#each stones as stone, i (stone.id)}

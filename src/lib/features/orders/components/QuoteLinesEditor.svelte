@@ -9,8 +9,7 @@
 	import { Icon, X } from '#lib/icons/index.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { paiseToRupees } from '#lib/utils/money.ts';
-	import { createProductPicker } from '../product-picker.svelte';
-	import type { ProductHit } from '../queries';
+	import { createProductPicker, type ProductHit } from '#lib/features/inventory/index.ts';
 	import type { QuotationLineForm } from '../schemas';
 	import { lineFormToItem, lineTotals } from '../view-models';
 

@@ -138,7 +138,7 @@ describe('Home for the owner', () => {
 		await render(OWNER, homeSummary('owner'));
 		const titles = [...target.querySelectorAll('[data-widget] h2')].map((h) => h.textContent);
 		expect(titles).toContain('Campus');
-		expect(titles).not.toContain('Sales against target');
+		expect(titles).not.toContain('Sales against target'); // the card exists; the integrator places it
 		expect(target.querySelectorAll('.pin')).toHaveLength(6);
 		expect(target.querySelector('svg[role="img"]')).not.toBeNull();
 	});
@@ -233,12 +233,12 @@ describe('Home for the owner', () => {
 });
 
 describe('Home for the other roles', () => {
-	it('gives a sales executive the next visit, follow-ups, reminders and orders, and no route or target', async () => {
+	it('gives a sales executive the next visit, follow-ups, reminders, their target and orders, and no route', async () => {
 		await render(SALES_EXECUTIVE, homeSummary('rep'));
 		expect(state.kinds).toContain('rep');
-		expect(cards()).toEqual(['next_visit', 'my_reminders', 'follow_ups', 'my_orders']);
+		expect(cards()).toEqual(['next_visit', 'my_reminders', 'follow_ups', 'target', 'my_orders']);
 		expect(target.querySelector('[data-widget="route"]')).toBeNull();
-		expect(target.querySelector('[data-widget="target"]')).toBeNull();
+		expect(target.querySelector('[data-widget="target"] h2')?.textContent).toBe('My target');
 		// no world card behind it, so no World / Widgets switch that changes nothing
 		expect(target.querySelector('[data-testid="home-view"]')).toBeNull();
 	});
@@ -264,7 +264,7 @@ describe('Home for the other roles', () => {
 
 	it('draws no card Go left out, and never a locked placeholder', async () => {
 		await render(SALES_EXECUTIVE, homeSummary('rep', ['my_orders']));
-		expect(cards()).toEqual(['next_visit', 'my_reminders', 'follow_ups']);
+		expect(cards()).toEqual(['next_visit', 'my_reminders', 'follow_ups', 'target']);
 		expect(text()).not.toMatch(/locked|upgrade|no access/i);
 	});
 

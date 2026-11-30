@@ -25,5 +25,10 @@ export const params = defineParams({
 	/** The views of the Dispatch app (`/dispatch/in-transit`): a section of its nav, so the open note keeps its view in the path. */
 	dispatchview: oneOf(['all', 'pending', 'dispatched', 'in-transit', 'delivered', 'failed']),
 	/** The two boxes of the Permission requests app: `/permission-requests/mine` and `/permission-requests/queue`. */
-	requestbox: oneOf(['mine', 'queue'])
+	requestbox: oneOf(['mine', 'queue']),
+	/**
+	 * The views of the Targets report (`/reports/targets/quarter`): a section of its nav, so the open member keeps its
+	 * view in the path. "Set targets" is a route of its own (`/reports/targets/set`), guarded by its own permission.
+	 */
+	targetview: oneOf(['month', 'quarter'])
 });

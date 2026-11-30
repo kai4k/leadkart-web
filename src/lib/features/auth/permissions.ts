@@ -81,6 +81,8 @@ export const P = {
 	ordersInvoicesRead: 'orders.invoices.read',
 	ordersPaymentsRead: 'orders.payments.read',
 	ordersPaymentsRecord: 'orders.payments.record',
+	/** Sets the monthly sales targets of the members under the caller (never their own). */
+	ordersTargetsManage: 'orders.targets.manage',
 
 	// Inventory.
 	inventoryCatalogRead: 'inventory.catalog.read',

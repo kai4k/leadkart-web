@@ -72,7 +72,9 @@ const slot = (key: CardKey, app: AppKey): WidgetSlot => ({ key, app });
  *   628 and 267 px of room), 3 leaves no arrangement that fits (measured, home-caps-report.md). The activity card
  *   is counted WITHOUT its footer: its "View all" leads to payments, which has no page yet, so it draws none. When a
  *   payments route enters `NAV_ROUTES` that footer appears (+44 px, 644 > 628) and the owner's FHD fit fails: re-plan
- *   the lanes or the budget in the same change. The reference's "sales against target" has no Go data (no targets).
+ *   the lanes or the budget in the same change. The `sales_target` card (sales against target) is built and
+ *   registered but no lane holds it: no lane has a card's height to spare at 1920 x 945, so the integrator places it
+ *   with the other new cards.
  * - office (the dispatch desk): Today and the road beside the control room; packing and stock alerts under it.
  * - rep: the next visit (the route's next stop: Go has no route geometry) and the reminders first, then the
  *   follow-ups and the orders. The rep has no Today in the reference: their today list is "my reminders".
@@ -108,8 +110,8 @@ export const HOME_BOARDS: Record<HomeKind, HomeBoard> = {
 		lanes: [
 			[slot('next_visit', 'leads')],
 			[slot('my_reminders', 'leads')],
-			[slot('follow_ups', 'leads')],
-			[slot('my_orders', 'orders')]
+			[slot('follow_ups', 'leads'), slot('target', 'reports')],
+			[slot('my_orders', 'orders'), slot('team_performance', 'team')]
 		],
 		first: ['next_visit', 'my_reminders', 'follow_ups', 'my_orders']
 	},

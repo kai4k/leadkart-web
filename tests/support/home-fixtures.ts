@@ -182,11 +182,30 @@ const owner: HomeWidgets = {
 	team_performance: {
 		period: '2026-11',
 		items: [
-			{ person_id: uid(801), name: 'Priya Nair', sold_paise: rupees(690000) },
-			{ person_id: uid(802), name: 'Amit Deshmukh', sold_paise: rupees(510000) },
+			{
+				person_id: uid(801),
+				name: 'Priya Nair',
+				sold_paise: rupees(690000),
+				target_paise: rupees(800000)
+			},
+			{
+				person_id: uid(802),
+				name: 'Amit Deshmukh',
+				sold_paise: rupees(510000),
+				target_paise: rupees(650000)
+			},
 			{ person_id: uid(803), name: 'Karan Thakur', sold_paise: rupees(420000) },
 			{ person_id: uid(804), name: 'Sneha Kulkarni', sold_paise: rupees(220000) }
 		]
+	},
+	sales_target: {
+		period: '2026-11',
+		day: 24,
+		days: 30,
+		sold_paise: rupees(1840000),
+		goal_paise: rupees(2400000),
+		previous_pace_paise: rupees(1640000),
+		series: Array.from({ length: 24 }, (_, i) => rupees(76000 * (i + 1)))
 	},
 	orders_month: {
 		period: '2026-11',
@@ -275,6 +294,12 @@ const office: HomeWidgets = {
 };
 
 const rep: HomeWidgets = {
+	target: {
+		period: '2026-11',
+		sold_paise: rupees(510000),
+		target_paise: rupees(650000),
+		days_left: 6
+	},
 	next_visit: {
 		id: uid(31),
 		name: 'Dr. Mehta Clinic',

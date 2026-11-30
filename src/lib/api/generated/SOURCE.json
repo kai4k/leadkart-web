@@ -1,6 +1,6 @@
 {
 	"repo": "leadkart-go",
-	"commit": "58f0a57752f23a173f2f7262f72a3953b09651fd",
-	"branch": "feat/leavers",
+	"commit": "0d595821e6c051a585986e3ec322cbc1f815ba9e",
+	"branch": "int/backlog",
 	"spec": "api/openapi.yaml"
 }
