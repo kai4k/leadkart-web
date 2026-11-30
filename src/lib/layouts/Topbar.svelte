@@ -155,7 +155,7 @@
 
 	<NewMenu {creates} form="bar" />
 
-	<NotificationBell />
+	<NotificationBell yieldTo={paletteOpen} />
 
 	<!-- the account, the look settings and sign-out live in the user menu; a phone has them in More -->
 	<div class="phone:hidden contents">

@@ -53,8 +53,17 @@ const order = (n: NotificationDto): string =>
 		: resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', { kind: 'orders' });
 
 /** Stock notices name a batch or a product by a composite key, so they open the view that lists them. */
-const stockView = (view: 'expiring' | 'low') => (): string =>
+const stockView = (view: 'medicines' | 'expiring' | 'low') =>
 	resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', { view });
+
+/**
+ * `stock_expiring` covers two source types: a batch nearing its last sale day (`batch_expiry_tier`, listed by the
+ * expiring view) and a batch already expired on hand (`batch_expired`), which the expiring view does NOT list (it
+ * holds sellable batches only), so that one opens the whole catalogue, where its stock shows.
+ * TODO(go-contract: INB-C2): a structured target would open the batch or the product itself.
+ */
+const expiring = (n: NotificationDto): string =>
+	stockView(n.source_entity_type === 'batch_expired' ? 'medicines' : 'expiring');
 
 export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 	lead_assigned: { icon: UserPlus, labelKey: 'notifications.category.lead_assigned', href: lead },
@@ -86,12 +95,12 @@ export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 	stock_expiring: {
 		icon: TriangleAlert,
 		labelKey: 'notifications.category.stock_expiring',
-		href: stockView('expiring')
+		href: expiring
 	},
 	stock_below_reorder: {
 		icon: Boxes,
 		labelKey: 'notifications.category.stock_below_reorder',
-		href: stockView('low')
+		href: () => stockView('low')
 	},
 	reminder: { icon: AlarmClock, labelKey: 'notifications.category.reminder', href: none }
 };

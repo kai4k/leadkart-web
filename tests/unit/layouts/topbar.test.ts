@@ -21,29 +21,54 @@ vi.mock('$app/state', () => ({
 		}
 	}
 }));
+const nav = vi.hoisted(() => ({ after: undefined as undefined | (() => void) }));
 vi.mock('$app/navigation', () => ({
 	beforeNavigate: vi.fn(),
-	afterNavigate: vi.fn(),
+	afterNavigate: (cb: () => void) => {
+		nav.after = cb;
+	},
 	goto: vi.fn(),
 	invalidate: vi.fn()
 }));
 // the bell's badge reads through a query client this test does not mount: the count is the test's own
-const unread = vi.hoisted(() => ({ value: undefined as number | undefined }));
+const unread = vi.hoisted(() => ({
+	value: undefined as number | undefined,
+	stale: false,
+	fetching: false,
+	refetch: vi.fn(),
+	getEnabled: undefined as undefined | (() => boolean)
+}));
 vi.mock('#lib/features/notifications/index.ts', async () => ({
 	Inbox: (await import('../stubs/Empty.svelte')).default,
-	unreadCountQuery: () => ({
-		get data() {
-			return unread.value;
-		}
-	})
+	unreadCountQuery: (getEnabled: () => boolean) => {
+		unread.getEnabled = getEnabled;
+		return {
+			get data() {
+				return getEnabled() ? unread.value : undefined;
+			},
+			get isSuccess() {
+				return getEnabled() && unread.value !== undefined;
+			},
+			get isStale() {
+				return unread.stale;
+			},
+			get isFetching() {
+				return unread.fetching;
+			},
+			refetch: unread.refetch
+		};
+	}
 }));
+// the inbox permissions the caller holds unless a test names the ones it lacks; no other permission is held
+const denied = vi.hoisted(() => ({ names: new Set<string>() }));
 const sessionState = vi.hoisted(() => ({
 	capabilities: null as unknown,
 	inTenantContext: false,
 	isAuthenticated: true,
 	principal: { email: 'asha.rao@acme.test' },
 	canAny: () => false,
-	can: () => false,
+	can: (permission: string) =>
+		permission.startsWith('notifications.') && !denied.names.has(permission),
 	logout: vi.fn()
 }));
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
@@ -280,35 +305,101 @@ describe('search, bell and user', () => {
 		expect(target.querySelector('[data-slot="badge"]')).toBeNull();
 	});
 
-	it('shows the unread count on the bell and says it politely', async () => {
+	it('shows the unread count on the bell, and says nothing for the count a page load reads', async () => {
 		unread.value = 3;
-		const shell = await render();
+		await render();
 		const bell = target.querySelector<HTMLElement>('[data-slot="bell"]')!;
 		expect(bell.getAttribute('aria-label')).toBe('Notifications, 3 new');
 		expect(target.querySelector('[data-slot="badge"]')?.textContent?.trim()).toBe('3');
-		expect(target.querySelector('[role="status"]')?.textContent).toBe('Notifications, 3 new');
-		// the phone's More entry reads the same count from the shell
-		expect(shell.unreadCount).toBe(3);
+		expect(target.querySelector('[role="status"]')?.textContent).toBe('');
 		unread.value = undefined;
 	});
 
-	it('is inert while the forced password change is pending (Go refuses every notification read then)', async () => {
+	it('is inert while the forced password change is pending, and reads nothing (Go refuses every notification read then)', async () => {
 		unread.value = 3;
 		await render({ caps: { ...OWNER, must_change_password: true } });
 		const bell = target.querySelector<HTMLButtonElement>('[data-slot="bell"]')!;
 		expect(bell.disabled).toBe(true);
 		expect(target.querySelector('[data-slot="badge"]')).toBeNull();
+		expect(unread.getEnabled!()).toBe(false);
 		unread.value = undefined;
 	});
 
-	it('opens the inbox overlay, named, from the shell state', async () => {
-		const shell = await render();
-		shell.setInboxOpen(true);
+	it('is inert and reads nothing without the inbox read permission', async () => {
+		denied.names.add('notifications.inbox.read');
+		unread.value = 3;
+		await render();
+		expect(target.querySelector<HTMLButtonElement>('[data-slot="bell"]')!.disabled).toBe(true);
+		expect(unread.getEnabled!()).toBe(false);
+		denied.names.clear();
+		unread.value = undefined;
+	});
+
+	it('reads the count while the caller may read the inbox', async () => {
+		await render();
+		expect(unread.getEnabled!()).toBe(true);
+		expect(target.querySelector<HTMLButtonElement>('[data-slot="bell"]')!.disabled).toBe(false);
+	});
+
+	it('re-reads a stale count when the person navigates, once, and never a fresh or loading one (INB-I3)', async () => {
+		unread.value = 2;
+		await render();
+		unread.refetch.mockClear();
+		nav.after!();
+		expect(unread.refetch).not.toHaveBeenCalled();
+		unread.stale = true;
+		unread.fetching = true;
+		nav.after!();
+		expect(unread.refetch).not.toHaveBeenCalled();
+		unread.fetching = false;
+		nav.after!();
+		expect(unread.refetch).toHaveBeenCalledTimes(1);
+		unread.stale = false;
+		unread.value = undefined;
+	});
+
+	it('does not re-read on a navigation before the first read has landed', async () => {
+		unread.stale = true;
+		await render();
+		unread.refetch.mockClear();
+		nav.after!();
+		expect(unread.refetch).not.toHaveBeenCalled();
+		unread.stale = false;
+	});
+
+	it('opens the inbox overlay, named, on glass', async () => {
+		await render();
+		target.querySelector<HTMLElement>('[data-slot="bell"]')!.click();
+		await new Promise((r) => setTimeout(r, 30));
 		flushSync();
-		await tick();
 		const overlay = document.querySelector('[role="dialog"][aria-label="Notifications"]');
 		expect(overlay).not.toBeNull();
 		expect(overlay?.classList.contains('material-glass')).toBe(true);
+	});
+
+	it('closes the inbox when the command palette opens: one overlay glass at a time', async () => {
+		await render();
+		target.querySelector<HTMLElement>('[data-slot="bell"]')!.click();
+		await new Promise((r) => setTimeout(r, 30));
+		flushSync();
+		expect(document.querySelector('[role="dialog"][aria-label="Notifications"]')).not.toBeNull();
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+		await new Promise((r) => setTimeout(r, 30));
+		flushSync();
+		expect(document.querySelector('[role="dialog"][aria-label="Notifications"]')).toBeNull();
+		expect(document.querySelector('[data-slot="dialog-content"]')).not.toBeNull();
+	});
+
+	it('closes the overlay when a navigation has finished', async () => {
+		await render();
+		target.querySelector<HTMLElement>('[data-slot="bell"]')!.click();
+		await new Promise((r) => setTimeout(r, 30));
+		flushSync();
+		expect(document.querySelector('[role="dialog"][aria-label="Notifications"]')).not.toBeNull();
+		nav.after!();
+		await new Promise((r) => setTimeout(r, 30));
+		flushSync();
+		expect(document.querySelector('[role="dialog"][aria-label="Notifications"]')).toBeNull();
 	});
 
 	it('the user pill carries the name and is a labelled menu trigger', async () => {

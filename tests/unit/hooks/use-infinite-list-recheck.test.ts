@@ -35,6 +35,24 @@ describe('createInfiniteList sentinel', () => {
 		dispose();
 	});
 
+	it('stops auto-loading after a page the owner says shows nothing (continuesAfter)', () => {
+		const fake = createFakeInfiniteQuery();
+		h.query = fake;
+		const io = installFakeIntersectionObserver();
+		const { value: list, dispose } = inRoot(() =>
+			createInfiniteList<number>({
+				queryKey: () => ['t'],
+				queryFn: vi.fn(),
+				continuesAfter: () => false
+			})
+		);
+		list.sentinelRef = document.createElement('div');
+		flushSync();
+		io.live()[0]?.fire(true);
+		expect(fake.fetchNextPage).not.toHaveBeenCalled();
+		dispose();
+	});
+
 	it('disconnects the observer when the owner is destroyed', () => {
 		const fake = createFakeInfiniteQuery();
 		h.query = fake;

@@ -23,6 +23,7 @@
 		phase,
 		error = null,
 		unread,
+		canManage = true,
 		hasMore = false,
 		loadingMore = false,
 		status = '',
@@ -41,6 +42,8 @@
 		error?: string | null;
 		/** How many are unread (Mark all read is offered while there are any). */
 		unread: number;
+		/** The caller may change the inbox (Go's `notifications.inbox.manage`): without it, no Dismiss and no Mark all read. */
+		canManage?: boolean;
 		hasMore?: boolean;
 		loadingMore?: boolean;
 		/** What the last action did, said once to assistive tech ("Notification dismissed"). */
@@ -56,6 +59,10 @@
 	} = $props();
 
 	let heading = $state<HTMLElement | null>(null);
+	// two panels on one page (the catalogue beside the bell's) must not share ids
+	const uid = $props.id();
+	const titleId = `${uid}-title`;
+	const dayId = (g: InboxGroup): string => `${uid}-day-${g.day}`;
 
 	/** The panel's own heading takes focus back when the row that held it is gone. */
 	export function focusHeading(): void {
@@ -72,22 +79,24 @@
 
 <section
 	data-part="inbox"
-	aria-labelledby="inbox-title"
-	class={cn('flex max-h-[min(70dvh,34rem)] min-h-0 flex-col gap-2', className)}
+	aria-labelledby={titleId}
+	class={cn('flex min-h-0 flex-1 flex-col gap-2', className)}
 >
 	<header class="flex items-center justify-between gap-2 px-1">
 		<h2
-			id="inbox-title"
+			id={titleId}
 			bind:this={heading}
 			tabindex="-1"
 			class="h6 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
 		>
 			{$_('notifications.title')}
 		</h2>
-		<Button variant="ghost" size="sm" disabled={unread === 0} onclick={onMarkAllRead}>
-			<Icon icon={Check} size="sm" />
-			{$_('notifications.markAllRead')}
-		</Button>
+		{#if canManage}
+			<Button variant="ghost" size="sm" disabled={unread === 0} onclick={onMarkAllRead}>
+				<Icon icon={Check} size="sm" />
+				{$_('notifications.markAllRead')}
+			</Button>
+		{/if}
 	</header>
 
 	<!-- what the last action did, said once and politely -->
@@ -123,11 +132,8 @@
 			/>
 		{:else}
 			{#each groups as group (group.day)}
-				<section aria-labelledby="inbox-day-{group.day}" class="stack stack-tight">
-					<h3
-						id="inbox-day-{group.day}"
-						class="text-muted-foreground px-3 pt-2 text-xs font-semibold uppercase"
-					>
+				<section aria-labelledby={dayId(group)} class="stack stack-tight">
+					<h3 id={dayId(group)} class="overline px-3 pt-2">
 						{dayLabel(group)}
 					</h3>
 					<ul class="stack stack-tight">
@@ -161,14 +167,16 @@
 										{row.time}
 									{/snippet}
 									{#snippet trailing()}
-										<Button
-											variant="ghost"
-											size="icon-sm"
-											aria-label={$_('notifications.dismiss', { values: { title: row.title } })}
-											onclick={() => onDismiss(row)}
-										>
-											<Icon icon={X} size="sm" />
-										</Button>
+										{#if canManage}
+											<Button
+												variant="ghost"
+												size="icon-sm"
+												aria-label={$_('notifications.dismiss', { values: { title: row.title } })}
+												onclick={() => onDismiss(row)}
+											>
+												<Icon icon={X} size="sm" />
+											</Button>
+										{/if}
 									{/snippet}
 								</ListRow>
 							</li>

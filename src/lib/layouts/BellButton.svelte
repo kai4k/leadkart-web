@@ -2,10 +2,14 @@
 	/**
 	 * The bell: a round clay button with a count on its corner and a popover for the body. It wires no
 	 * data: `count` and `urgent` come from whoever owns notifications (`NotificationBell`), and the popover is whatever
-	 * `children` renders. The count is also said in a polite live region. With no `children` there is nothing to open, so the button is inert (disabled)
+	 * `children` renders. With no `children` there is nothing to open, so the button is inert (disabled)
 	 * and, with a count of 0, shows no badge. Urgent = overdue or at risk, never "more".
+	 *
+	 * The count is also said in a polite live region, but only when it RISES (something new arrived): never for the
+	 * first value read (`ready` says the count is a real read, so the page load is silent) and never for a fall
+	 * caused by the person's own reads.
 	 */
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { Bell, Icon } from '#lib/icons/index.ts';
 	import { Badge, Button, Popover } from '#lib/components/ui/index.ts';
@@ -15,13 +19,16 @@
 	let {
 		count = 0,
 		urgent = false,
+		ready = true,
 		open = $bindable(false),
 		class: className,
 		children
 	}: {
 		count?: number;
 		urgent?: boolean;
-		/** The popover is open: bound by the shell, so the phone's More sheet can open it too. */
+		/** `count` is a value that was read (false while it is still on its way): the first read is never announced. */
+		ready?: boolean;
+		/** The popover is open: bound by the host, which closes it when a notice has taken the person elsewhere. */
 		open?: boolean;
 		class?: string;
 		children?: Snippet;
@@ -33,6 +40,22 @@
 			: $_(urgent ? 'shell.notificationsUrgent' : 'shell.notificationsNew', { values: { count } })
 	);
 	const classes = $derived(cn(buttonVariants({ variant: 'secondary', size: 'icon' }), 'relative'));
+
+	let spoken = $state('');
+	// the last count seen once ready (null: none yet), plain on purpose: it is read only here, never rendered
+	let seen: number | null = null;
+	$effect(() => {
+		if (!ready) return;
+		const rose = seen !== null && count > seen;
+		seen = count;
+		if (rose) void say(label);
+	});
+	/** Cleared first, so the same words said twice are heard twice. */
+	async function say(message: string): Promise<void> {
+		spoken = '';
+		await tick();
+		spoken = message;
+	}
 </script>
 
 {#snippet face()}
@@ -61,13 +84,13 @@
 				align="end"
 				role="dialog"
 				aria-label={$_('notifications.title')}
-				class="material-glass w-[min(24rem,calc(100vw-2rem))]"
+				class="material-glass w-(--inbox-inline) max-w-(--bits-popover-content-available-width) max-h-[min(var(--inbox-block),var(--bits-popover-content-available-height))]"
 			>
 				{@render children()}
 			</Popover.Content>
 		</Popover.Root>
-		<!-- the count, said politely when it changes (the badge is hidden from assistive tech) -->
-		<span role="status" class="sr-only">{count > 0 ? label : ''}</span>
+		<!-- new notices, said politely when the count rises (the badge is hidden from assistive tech) -->
+		<span role="status" class="sr-only">{spoken}</span>
 	{:else}
 		<Button
 			data-slot="bell"

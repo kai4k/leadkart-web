@@ -12,46 +12,41 @@ import {
 const NOW = new Date('2026-11-30T04:30:00Z');
 const LEAD = '3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f607';
 
-let n = 0;
-function notice(
-	category: string,
-	title: string,
-	created_at: string,
-	extra: Partial<NotificationDto> = {}
-): NotificationDto {
-	n += 1;
-	return {
-		id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
-		category,
-		title,
-		state: 'read',
-		created_at,
-		...extra
-	};
-}
+/** A notice of the sample: its id is its place in the list, so nothing is counted between calls. */
+type Sample = Pick<NotificationDto, 'category' | 'title' | 'created_at'> & Partial<NotificationDto>;
+
+const SAMPLE: readonly Sample[] = [
+	{
+		category: 'lead_assigned',
+		title: 'A new lead was assigned to you',
+		created_at: '2026-11-30T03:10:00Z',
+		state: 'unread',
+		source_entity_id: LEAD
+	},
+	{
+		category: 'stock_expiring',
+		title: 'Expiry alert: PCM-500 batch B-2207 has 30 days left to sell',
+		created_at: '2026-11-30T02:00:00Z',
+		state: 'unread',
+		body: 'Paracetamol 500 mg: last day to sell 30 Dec 2026. 120 units are free.'
+	},
+	{ category: 'order_confirmed', title: 'Order confirmed', created_at: '2026-11-29T09:00:00Z' },
+	{ category: 'work_item_overdue', title: 'A task is overdue', created_at: '2026-11-29T05:00:00Z' },
+	// a category a newer Go may send: generic, no link
+	{
+		category: 'invoice_overdue',
+		title: 'An invoice is overdue',
+		created_at: '2026-11-20T05:00:00Z'
+	}
+];
 
 export function inboxSampleGroups(): InboxGroup[] {
-	n = 0;
 	return groupByDay(
-		[
-			notice('lead_assigned', 'A new lead was assigned to you', '2026-11-30T03:10:00Z', {
-				state: 'unread',
-				source_entity_id: LEAD
-			}),
-			notice(
-				'stock_expiring',
-				'Expiry alert: PCM-500 batch B-2207 has 30 days left to sell',
-				'2026-11-30T02:00:00Z',
-				{
-					state: 'unread',
-					body: 'Paracetamol 500 mg: last day to sell 30 Dec 2026. 120 units are free.'
-				}
-			),
-			notice('order_confirmed', 'Order confirmed', '2026-11-29T09:00:00Z'),
-			notice('work_item_overdue', 'A task is overdue', '2026-11-29T05:00:00Z'),
-			// a category a newer Go may send: generic, no link
-			notice('invoice_overdue', 'An invoice is overdue', '2026-11-20T05:00:00Z')
-		],
+		SAMPLE.map((s, i) => ({
+			id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+			state: 'read' as const,
+			...s
+		})),
 		NOW
 	);
 }

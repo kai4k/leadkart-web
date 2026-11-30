@@ -142,6 +142,40 @@ describe('the inbox panel', () => {
 		expect(h.onRetry).toHaveBeenCalledTimes(1);
 	});
 
+	it('without the manage permission there is no Dismiss and no Mark all read (INB-I4)', () => {
+		render({ canManage: false });
+		expect(target.querySelector('li button[aria-label^="Dismiss"]')).toBeNull();
+		expect(
+			[...target.querySelectorAll('button')].some((b) => b.textContent?.includes('Mark all read'))
+		).toBe(false);
+		// the rows still open
+		expect(target.querySelectorAll('li')).toHaveLength(2);
+	});
+
+	it('two panels on one page do not share an id (INB-M7)', () => {
+		render();
+		const second = mount(InboxPanel, {
+			target,
+			props: {
+				groups: sampleGroups(),
+				phase: 'ready',
+				unread: 1,
+				onOpen: vi.fn(),
+				onDismiss: vi.fn(),
+				onMarkAllRead: vi.fn()
+			}
+		});
+		flushSync();
+		const ids = [...target.querySelectorAll('[id]')].map((e) => e.id);
+		expect(new Set(ids).size).toBe(ids.length);
+		for (const section of target.querySelectorAll('section[aria-labelledby]')) {
+			expect(
+				target.querySelectorAll(`[id="${section.getAttribute('aria-labelledby')}"]`)
+			).toHaveLength(1);
+		}
+		unmount(second);
+	});
+
 	it('says what the last action did, politely', () => {
 		render({ status: 'Notification dismissed' });
 		expect(

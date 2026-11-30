@@ -2,29 +2,43 @@
 	/**
 	 * The signed-in person's inbox: reads the notices a page at a time (while this is mounted, i.e. while the
 	 * bell's overlay is open), and wires the panel's events to the three writes. Opening a notice marks it read
-	 * (the overlay closes when the page it opened has loaded: `NotificationBell`); the badge and the list re-read after every write (`queries.ts`).
+	 * (the overlay closes when the page it opened has loaded: `NotificationBell`). A write changes the loaded rows
+	 * at the click and re-reads only the badge (`queries.ts`), so focus and the spoken status follow the click.
+	 *
+	 * The unread count is the bell's own read, handed in: one observer for one value. Without `canManage` (the
+	 * caller may read the inbox but not change it, Go's `notifications.inbox.manage`) the rows only open and
+	 * nothing is written.
 	 */
+	import { tick } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import InboxPanel from './InboxPanel.svelte';
 	import { groupByDay, type InboxRow } from '../view-models.ts';
-	import { inboxList, inboxMutations, unreadCountQuery } from '../queries.ts';
+	import { inboxList, inboxMutations } from '../queries.ts';
+
+	let { unread, canManage = true }: { unread: number; canManage?: boolean } = $props();
 
 	const list = inboxList();
-	const count = unreadCountQuery(() => true);
 	const writes = inboxMutations();
 
 	const groups = $derived(groupByDay(list.items));
 	let status = $state('');
 	let panel = $state<ReturnType<typeof InboxPanel> | null>(null);
 
+	/** A live region says nothing when its text is unchanged: clear it first so a repeated action is heard again. */
+	async function announce(message: string): Promise<void> {
+		status = '';
+		await tick();
+		status = message;
+	}
+
 	function open(row: InboxRow): void {
-		if (row.unread) writes.markRead.mutate(row.id);
+		if (canManage && row.unread) writes.markRead.mutate(row.id);
 	}
 
 	function dismiss(row: InboxRow): void {
 		writes.dismiss.mutate(row.id, {
 			onSuccess: () => {
-				status = $_('notifications.dismissed');
+				void announce($_('notifications.dismissed'));
 				// the row that held focus is gone
 				panel?.focusHeading();
 			}
@@ -33,9 +47,7 @@
 
 	function markAllRead(): void {
 		writes.markAllRead.mutate(undefined, {
-			onSuccess: () => {
-				status = $_('notifications.allRead');
-			}
+			onSuccess: () => void announce($_('notifications.allRead'))
 		});
 	}
 </script>
@@ -47,7 +59,8 @@
 	{groups}
 	phase={list.state}
 	error={list.error}
-	unread={count.data ?? 0}
+	{unread}
+	{canManage}
 	hasMore={list.hasNextPage}
 	loadingMore={list.isFetchingNextPage}
 	{status}

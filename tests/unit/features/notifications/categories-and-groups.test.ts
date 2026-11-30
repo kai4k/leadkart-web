@@ -11,7 +11,12 @@ vi.mock('$app/paths', async () => ({
 
 import { CATEGORIES, categoryEntry } from '#lib/features/notifications/categories.ts';
 import { notificationSchema, type NotificationDto } from '#lib/features/notifications/schemas.ts';
-import { groupByDay } from '#lib/features/notifications/view-models.ts';
+import {
+	groupByDay,
+	showsARow,
+	withAllRead,
+	withNoticeState
+} from '#lib/features/notifications/view-models.ts';
 import { NotificationDto as GeneratedNotification } from '../../../../src/lib/api/generated/openapi-zod.ts';
 import { fakeNotification } from '../../../support/fake/vitest.ts';
 
@@ -41,6 +46,16 @@ describe('the category table', () => {
 		// a stock notice names a batch or a product by a composite key: it opens the view that lists it
 		expect(href('stock_expiring', { source_entity_id: `${ID}:30` })).toBe('/inventory/expiring');
 		expect(href('stock_below_reorder')).toBe('/inventory/low');
+		// a batch already expired on hand is not in the expiring view (sellable batches only): it opens the catalogue
+		expect(
+			href('stock_expiring', {
+				source_entity_type: 'batch_expiry_tier',
+				source_entity_id: `${ID}:30`
+			})
+		).toBe('/inventory/expiring');
+		expect(
+			href('stock_expiring', { source_entity_type: 'batch_expired', source_entity_id: ID })
+		).toBe('/inventory/medicines');
 	});
 
 	it('opens nothing for the categories this build has no page for', () => {
@@ -122,5 +137,38 @@ describe('groupByDay', () => {
 
 	it('is empty for an empty inbox', () => {
 		expect(groupByDay([], NOW)).toEqual([]);
+	});
+});
+
+describe('what a page shows', () => {
+	it('a page of only dismissed notices shows no row (so the sentinel stops there)', () => {
+		const dismissed = notice({ state: 'dismissed', dismissed_at: '2026-11-30T03:30:00Z' });
+		expect(showsARow({ items: [dismissed, dismissed] })).toBe(false);
+		expect(showsARow({ items: [dismissed, notice({ state: 'read' })] })).toBe(true);
+		expect(showsARow({ items: [] })).toBe(false);
+		expect(groupByDay([dismissed, dismissed], new Date('2026-11-30T04:30:00Z'))).toEqual([]);
+	});
+});
+
+describe('projecting a write into the loaded pages', () => {
+	const pages = (...states: NotificationDto['state'][]) => ({
+		pages: [{ items: states.map((state) => notice({ state })) }],
+		pageParams: [undefined]
+	});
+
+	it('reading flips only an unread notice, dismissing flips any, mark all read every unread one', () => {
+		const data = pages('unread', 'read', 'unread');
+		const [first, second] = data.pages[0]!.items;
+		const read = (d: typeof data, id: string, s: 'read' | 'dismissed') =>
+			withNoticeState(d, id, s).pages[0]!.items.map((n) => n.state);
+		expect(read(data, first!.id, 'read')).toEqual(['read', 'read', 'unread']);
+		expect(read(data, second!.id, 'dismissed')).toEqual(['unread', 'dismissed', 'unread']);
+		expect(withAllRead(data).pages[0]!.items.map((n) => n.state)).toEqual(['read', 'read', 'read']);
+	});
+
+	it('leaves the cached value untouched (a snapshot is restored on failure)', () => {
+		const data = pages('unread');
+		withAllRead(data);
+		expect(data.pages[0]!.items[0]!.state).toBe('unread');
 	});
 });

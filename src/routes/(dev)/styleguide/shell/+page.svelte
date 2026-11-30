@@ -138,7 +138,11 @@
 		<Input aria-label="Typing test" class="w-full" />
 		<h1 class="my-4 text-xl font-semibold">{label}</h1>
 		{#if inbox}
-			<div data-fixture="inbox" class="material-milk my-2 w-full max-w-96 rounded-xl p-2.5">
+			<!-- on glass, as the bell shows it, at the overlay's size -->
+			<div
+				data-fixture="inbox"
+				class="material-glass my-2 flex max-h-(--inbox-block) w-full max-w-(--inbox-inline) flex-col rounded-xl p-2"
+			>
 				<InboxPanel
 					groups={INBOX_PHASES[inbox] === 'ready' ? inboxSampleGroups() : []}
 					phase={INBOX_PHASES[inbox]}
