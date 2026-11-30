@@ -1,0 +1,30 @@
+/* ─────────────────────────────────────────────────────────────────────
+ * PRINT — a document made to be printed (a purchase order for the supplier).
+ *
+ * A printable document renders into the page like any content but is hidden on screen
+ * (`[data-print-document]`), and moves itself to the end of <body> (`portal`, `#lib/utils/portal.ts`). When the page is
+ * printed everything else in <body> (the shell, the panes, the toasts) is dropped and the document is the page, on paper
+ * in the light scheme (semantic.css). One rule serves every printable document.
+ * ───────────────────────────────────────────────────────────────────── */
+[data-print-document] {
+	display: none;
+}
+
+@page {
+	margin: 16mm;
+}
+
+@media print {
+	body > :not([data-print-document]) {
+		display: none !important;
+	}
+	[data-print-document] {
+		display: block;
+		background: var(--background);
+		color: var(--foreground);
+	}
+	/* a row of the document is never cut across two pages */
+	[data-print-document] tr {
+		break-inside: avoid;
+	}
+}

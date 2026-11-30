@@ -6,6 +6,7 @@
 	 */
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import {
 		Badge,
@@ -20,7 +21,6 @@
 	import { receiptQuery } from '../queries';
 	import type { GoodsReceipt } from '../schemas';
 	import { billingTone } from '../view-models';
-	import BillFormSheet from './BillFormSheet.svelte';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
 	let { id }: { id: string } = $props();
@@ -105,6 +105,10 @@
 			<Button onclick={() => bill.show()}>Enter the bill</Button>
 		{/snippet}
 
-		<BillFormSheet bind:open={bill.open} onOpenChange={bill.onOpenChange} receipt={g} />
+		<LazyComponent
+			load={() => import('./BillFormSheet.svelte')}
+			when={bill.open}
+			props={{ open: bill.open, onOpenChange: bill.onOpenChange, receipt: g }}
+		/>
 	{/snippet}
 </QueryState>

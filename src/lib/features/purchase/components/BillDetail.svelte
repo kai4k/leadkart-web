@@ -7,6 +7,7 @@
 	 */
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import {
 		Alert,
@@ -22,9 +23,7 @@
 	import { acceptVarianceMutation, billQuery } from '../queries';
 	import type { PurchaseBillDto } from '../schemas';
 	import { dueNote, owingTone, reviewTone, taxText, varianceNote } from '../view-models';
-	import DebitNoteFormSheet from './DebitNoteFormSheet.svelte';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
-	import PaymentFormSheet from './PaymentFormSheet.svelte';
 
 	let { id }: { id: string } = $props();
 
@@ -123,7 +122,15 @@
 			{#if canPay}<Button onclick={() => pay.show()}>Pay this bill</Button>{/if}
 		{/snippet}
 
-		<PaymentFormSheet bind:open={pay.open} onOpenChange={pay.onOpenChange} bill={b} />
-		<DebitNoteFormSheet bind:open={giveBack.open} onOpenChange={giveBack.onOpenChange} bill={b} />
+		<LazyComponent
+			load={() => import('./PaymentFormSheet.svelte')}
+			when={pay.open}
+			props={{ open: pay.open, onOpenChange: pay.onOpenChange, bill: b }}
+		/>
+		<LazyComponent
+			load={() => import('./DebitNoteFormSheet.svelte')}
+			when={giveBack.open}
+			props={{ open: giveBack.open, onOpenChange: giveBack.onOpenChange, bill: b }}
+		/>
 	{/snippet}
 </QueryState>

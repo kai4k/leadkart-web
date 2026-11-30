@@ -5,6 +5,7 @@
 	 * adjustment and a reason, never by editing a number: the movement is kept.
 	 */
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import PagedList from '#lib/components/data/PagedList.svelte';
 	import {
 		Badge,
@@ -26,7 +27,6 @@
 	} from '../queries';
 	import { adjustmentFormSchema, type Material } from '../schemas';
 	import { activeTone, MOVEMENT_LABEL, toAdjustBody } from '../view-models';
-	import MaterialFormSheet from './MaterialFormSheet.svelte';
 
 	let { id }: { id: string } = $props();
 
@@ -103,7 +103,11 @@
 			</span>
 		{/snippet}
 
-		<MaterialFormSheet bind:open={edit.open} onOpenChange={edit.onOpenChange} material={m} />
+		<LazyComponent
+			load={() => import('./MaterialFormSheet.svelte')}
+			when={edit.open}
+			props={{ open: edit.open, onOpenChange: edit.onOpenChange, material: m }}
+		/>
 	{/snippet}
 </QueryState>
 

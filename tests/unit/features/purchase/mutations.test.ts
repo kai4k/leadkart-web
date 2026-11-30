@@ -20,7 +20,10 @@ const gw = vi.hoisted(() => ({
 	recordPayment: vi.fn(),
 	issueDebitNote: vi.fn(),
 	placeOrder: vi.fn(),
-	cancelOrder: vi.fn()
+	cancelOrder: vi.fn(),
+	updateSupplier: vi.fn(),
+	deactivateSupplier: vi.fn(),
+	reactivateSupplier: vi.fn()
 }));
 // the other gateway functions are read when the queries module loads, so only the writes are replaced
 vi.mock('#lib/features/purchase/api.ts', async (importOriginal) => ({
@@ -37,7 +40,9 @@ import {
 	issueDebitNoteMutation,
 	placeOrderMutation,
 	postReceiptMutation,
-	recordPaymentMutation
+	recordPaymentMutation,
+	setSupplierActiveMutation,
+	updateSupplierMutation
 } from '#lib/features/purchase/queries.ts';
 
 let invalidated: unknown[][];
@@ -60,11 +65,25 @@ describe('a change to one document', () => {
 		gw.placeOrder.mockResolvedValue(order);
 		await run(placeOrderMutation, { id: 'o1' });
 		expect(h.qc.getQueryData(['purchase', 'detail', 'order', 'o1'])).toEqual(order);
-		expect(invalidated).toContainEqual(['purchase', 'list']);
+		// only the lists an order moves: its own, not every list of the app
+		expect(invalidated).toContainEqual(['purchase', 'list', 'orders']);
+		expect(invalidated).not.toContainEqual(['purchase', 'list']);
+		expect(invalidated).not.toContainEqual(['purchase', 'list', 'suppliers']);
 		expect(invalidated).toContainEqual(['purchase', 'derived']);
 		expect(invalidated).not.toContainEqual(['purchase']);
 		// placing moves no stock
 		expect(invalidated.filter((k) => k[0] === 'inventory')).toEqual([]);
+	});
+
+	it('a supplier rename re-reads every list (its name is on each document); switching it off re-reads only the suppliers', async () => {
+		gw.updateSupplier.mockResolvedValue({ id: 's1' });
+		await run(updateSupplierMutation, { id: 's1', body: {} });
+		expect(invalidated).toContainEqual(['purchase', 'list']);
+		invalidated.length = 0;
+		gw.deactivateSupplier.mockResolvedValue({ id: 's1' });
+		await run(setSupplierActiveMutation, { id: 's1', active: false });
+		expect(invalidated).toContainEqual(['purchase', 'list', 'suppliers']);
+		expect(invalidated).not.toContainEqual(['purchase', 'list']);
 	});
 
 	it('204: the detail is re-read instead', async () => {

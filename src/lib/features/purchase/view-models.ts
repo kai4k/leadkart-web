@@ -4,50 +4,58 @@
  * Go's bodies (paise, ISO dates). Go decides every rule (GST split, three-way match, MSMED due date, cash limit); the
  * web only decides what to OFFER and what to call things.
  */
+import type { FilterBarField } from '#lib/components/data/FilterBar.svelte';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { NavRouteKey } from '#lib/config/nav.ts';
-import { formatDate, formatMoney } from '#lib/utils/format.ts';
+import type {
+	TableCell,
+	TableColumn,
+	TableFooterRow
+} from '#lib/components/data/LinesTable.svelte';
+import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 import { paiseToRupees, percentToBps, rupeesToPaise, bpsToPercent } from '#lib/utils/money.ts';
 import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
-import type {
-	BillBody,
-	BillLineForm,
-	ChallanBody,
-	ChallanReceiptBody,
-	DebitNoteBody,
-	MaterialBody,
-	OrderBody,
-	PaymentBody,
-	ReceiptBody,
-	SupplierBody,
-	BillRow,
-	Challan,
-	ChallanRow,
-	DebitNoteRow,
-	GoodsReceipt,
-	Material,
-	MaterialForm,
-	MaterialRow,
-	OrderLineForm,
-	OrderRow,
-	OrderState,
-	PayableRow,
-	PaymentForm,
-	PaymentRow,
-	PurchaseOrderDto,
-	ReceiptLineForm,
-	ReceiptRow,
-	Supplier,
-	SupplierForm,
-	SupplierRow,
-	adjustmentFormSchema,
-	billFormSchema,
-	challanFormSchema,
-	challanReceiptFormSchema,
-	debitNoteFormSchema,
-	orderFormSchema,
-	receiptFormSchema
+import {
+	SUPPLIER_KINDS,
+	type Ageing,
+	type BillBody,
+	type BillLineForm,
+	type ChallanBody,
+	type ChallanReceiptBody,
+	type DebitNoteBody,
+	type MaterialBody,
+	type OrderBody,
+	type PaymentBody,
+	type ReceiptBody,
+	type SupplierBody,
+	type BillRow,
+	type Challan,
+	type ChallanRow,
+	type DebitNoteRow,
+	type GoodsReceipt,
+	type Material,
+	type MaterialForm,
+	type MaterialRow,
+	type OrderLineForm,
+	type OrderRow,
+	type OrderState,
+	type PayableRow,
+	type PaymentForm,
+	type PaymentRow,
+	type PurchaseOrderDto,
+	type ReceiptLineForm,
+	type ReceiptRow,
+	type Supplier,
+	type SupplierForm,
+	type SupplierRow,
+	type adjustmentFormSchema,
+	type billFormSchema,
+	type challanFormSchema,
+	type challanReceiptFormSchema,
+	type debitNoteFormSchema,
+	type orderFormSchema,
+	type receiptFormSchema
 } from './schemas';
 import type { z } from 'zod';
 
@@ -216,6 +224,110 @@ const FALLBACK_SECTION: SectionMeta = {
 
 export const sectionMeta = (id: PurchaseSection): SectionMeta =>
 	SECTIONS.find((s) => s.id === id) ?? SECTIONS[0] ?? FALLBACK_SECTION;
+
+// ── Filters of each list ────────────────────────────────────────────
+
+/**
+ * What Go's lists filter by, per section (the URL key is Go's query name). A `supplier` filter is the supplier the
+ * document is with; a `flag` is on or absent. Go has no text search on these lists: the supplier filter is how a
+ * person finds a supplier's documents.
+ */
+type FilterDef =
+	| {
+			key: string;
+			label: string;
+			kind: 'options';
+			options: readonly { value: string; label: string }[];
+	  }
+	| { key: string; label: string; kind: 'flag' }
+	| { key: string; label: string; kind: 'supplier' };
+
+const ACTIVE_OPTIONS = [
+	{ value: 'active', label: 'Active' },
+	{ value: 'inactive', label: 'Inactive' }
+] as const;
+const supplierFilter: FilterDef = { key: 'supplier_id', label: 'Supplier', kind: 'supplier' };
+
+export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDef[]>> = {
+	orders: [
+		{
+			key: 'view',
+			label: 'Show',
+			kind: 'options',
+			options: [
+				{ value: 'draft', label: 'Draft' },
+				{ value: 'awaiting', label: 'Awaiting receipt' },
+				{ value: 'received', label: 'Received' },
+				{ value: 'short_closed', label: 'Closed short' },
+				{ value: 'cancelled', label: 'Cancelled' }
+			]
+		},
+		supplierFilter
+	],
+	receipts: [{ key: 'to_bill', label: 'Waiting to be billed', kind: 'flag' }, supplierFilter],
+	bills: [supplierFilter],
+	payables: [
+		{
+			key: 'bucket',
+			label: 'How late',
+			kind: 'options',
+			options: [
+				{ value: 'not_due', label: 'Not due yet' },
+				{ value: '1_15', label: '1 to 15 days late' },
+				{ value: '16_30', label: '16 to 30 days late' },
+				{ value: '31_60', label: '31 to 60 days late' },
+				{ value: 'over_60', label: 'Over 60 days late' }
+			]
+		},
+		supplierFilter
+	],
+	payments: [supplierFilter],
+	returns: [supplierFilter],
+	suppliers: [
+		{ key: 'active', label: 'Status', kind: 'options', options: ACTIVE_OPTIONS },
+		{ key: 'kind', label: 'Kind', kind: 'options', options: SUPPLIER_KINDS }
+	],
+	materials: [{ key: 'active', label: 'Status', kind: 'options', options: ACTIVE_OPTIONS }],
+	'job-work': [
+		{ key: 'open', label: 'Still out with the worker', kind: 'flag' },
+		{ key: 'job_worker_id', label: 'Job worker', kind: 'supplier' }
+	]
+};
+
+/** What a list says when its filters match nothing. */
+export const NO_MATCH = {
+	title: 'Nothing matches these filters',
+	description: 'Clear a filter to see more.'
+};
+
+/** The filter bar's fields for a section; the supplier choices are the company's suppliers. */
+export function filterFields(
+	section: PurchaseSection,
+	suppliers: ReadonlyArray<{ id: string; name: string }>
+): FilterBarField[] {
+	return SECTION_FILTERS[section].map((d): FilterBarField => {
+		if (d.kind === 'flag') return { key: d.key, label: d.label, type: 'boolean' };
+		if (d.kind === 'supplier')
+			return {
+				key: d.key,
+				label: d.label,
+				type: 'select',
+				options: suppliers.map((s) => ({ value: s.id, label: s.name }))
+			};
+		return { key: d.key, label: d.label, type: 'select', options: [...d.options] };
+	});
+}
+
+/** The keys of a section's filters that name a supplier (the URL may hold any id; Go answers for it). */
+export const supplierFilterKeys = (section: PurchaseSection): string[] =>
+	SECTION_FILTERS[section].filter((d) => d.kind === 'supplier').map((d) => d.key);
+
+/** The filters of a section, as the query Go takes (a flag is `true`, an absent one is not sent). */
+export const filtersToQuery = (
+	section: PurchaseSection,
+	f: Record<string, string | undefined>
+): Record<string, string | undefined> =>
+	Object.fromEntries(SECTION_FILTERS[section].map((d) => [d.key, f[d.key] || undefined]));
 
 // ── States ──────────────────────────────────────────────────────────
 
@@ -419,7 +531,8 @@ export function orderSteps(state: OrderState): {
 		edit: state === 'draft',
 		place: state === 'draft',
 		cancel: state === 'draft' || state === 'placed',
-		shortClose: state === 'part_received',
+		// Go lets an order nothing has arrived against close short as well as one part received
+		shortClose: state === 'placed' || state === 'part_received',
 		receive: state === 'placed' || state === 'part_received'
 	};
 }
@@ -427,6 +540,38 @@ export function orderSteps(state: OrderState): {
 /** The order's value before GST: what is ordered (free units cost nothing) at each line's rate. Go's `total_paise` adds the GST. */
 export const orderTaxable = (o: Pick<PurchaseOrderDto, 'lines'>): number =>
 	o.lines.reduce((s, l) => s + l.ordered_qty * l.rate_paise, 0);
+
+/** The printed order's columns: what is wanted, at what rate and GST, and the value before GST. */
+export const ORDER_PRINT_COLUMNS: readonly TableColumn[] = [
+	{ label: 'Item' },
+	{ label: 'Qty', figure: true },
+	{ label: 'Free', figure: true },
+	{ label: 'Rate', figure: true },
+	{ label: 'GST', figure: true },
+	{ label: 'Amount', figure: true }
+];
+
+export const orderPrintRows = (o: Pick<PurchaseOrderDto, 'lines'>): TableCell[][] =>
+	o.lines.map((l) => [
+		l.description,
+		l.ordered_qty,
+		l.free_qty,
+		formatMoney(l.rate_paise),
+		formatBps(l.gst_rate_bps),
+		formatMoney(l.ordered_qty * l.rate_paise)
+	]);
+
+/** Go's total includes the GST, so the GST is what the total has over the taxable value. */
+export const orderPrintFooter = (
+	o: Pick<PurchaseOrderDto, 'lines' | 'total_paise'>
+): TableFooterRow[] => {
+	const taxable = orderTaxable(o);
+	return [
+		{ label: 'Value before GST', value: formatMoney(taxable) },
+		{ label: 'GST', value: formatMoney(o.total_paise - taxable) },
+		{ label: 'Order value', value: formatMoney(o.total_paise), strong: true }
+	];
+};
 
 const lineAmount = (qtyValue: number, ratePaise: number): number => qtyValue * ratePaise;
 
@@ -678,11 +823,46 @@ export function allocateOldestFirst(
 	return out;
 }
 
-/** The rate-difference note: a bill's lines that cost more than the order said. */
+/** The rate-difference note: a bill's lines whose rate differs from the order's (Go holds a difference either way). */
 export const varianceNote = (review: string): string | null =>
 	review === 'needs_review'
-		? 'A rate on this bill is higher than the purchase order. Check it, then accept the difference to release it for payment.'
+		? 'A rate on this bill differs from the purchase order. Check it, then accept the difference to release it for payment.'
 		: null;
+
+/**
+ * The payables tiles as bands that do not overlap. Go's `due_soon` (due within a week) is counted inside `not_due`, so the
+ * "due later" tile is what is left of `not_due` once those are taken out.
+ */
+export function ageingBands(a: Ageing): Array<{
+	key: string;
+	label: string;
+	count: number;
+	amount_paise: number;
+	accent: 'neutral' | 'warning' | 'danger';
+}> {
+	const band = (
+		key: string,
+		label: string,
+		b: { count: number; amount_paise: number },
+		accent: 'neutral' | 'warning' | 'danger'
+	) => ({ key, label, count: b.count, amount_paise: b.amount_paise, accent });
+	return [
+		band(
+			'not_due',
+			'Due later',
+			{
+				count: a.not_due.count - a.due_soon.count,
+				amount_paise: a.not_due.amount_paise - a.due_soon.amount_paise
+			},
+			'neutral'
+		),
+		band('due_soon', 'Due within a week', a.due_soon, 'warning'),
+		band('days_1_15', '1 to 15 days late', a.days_1_15, 'danger'),
+		band('days_16_30', '16 to 30 days late', a.days_16_30, 'danger'),
+		band('days_31_60', '31 to 60 days late', a.days_31_60, 'danger'),
+		band('over_60', 'Over 60 days late', a.over_60, 'danger')
+	];
+}
 
 /** The label a lines table shows for a bill line's tax. */
 export const taxText = (cgst: number, sgst: number, igst: number): string =>

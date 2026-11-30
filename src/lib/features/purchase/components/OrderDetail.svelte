@@ -7,6 +7,7 @@
 	 */
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import {
 		Badge,
@@ -27,9 +28,8 @@
 	import type { PurchaseOrderDto } from '../schemas';
 	import { orderLineOpen, orderSteps, orderTaxable, orderTone } from '../view-models';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
-	import OrderFormSheet from './OrderFormSheet.svelte';
+	import OrderPrint from './OrderPrint.svelte';
 	import ReasonAction from './ReasonAction.svelte';
-	import ReceiptFormSheet from './ReceiptFormSheet.svelte';
 
 	let { id }: { id: string } = $props();
 
@@ -69,12 +69,14 @@
 	{#snippet children(o)}
 		{@const tone = orderTone(o.state)}
 		{@const steps = orderSteps(o.state)}
+		<!-- a cancelled order is not sent to anyone -->
+		{@const printable = o.state !== 'cancelled'}
 		{@const hasActions =
 			mayManage &&
 			(steps.edit || steps.cancel || steps.shortClose || (steps.receive && mayReceive))}
 		<DetailPane
 			testId="purchase-order-detail"
-			footer={hasActions || (steps.receive && mayReceive) ? orderFooter : undefined}
+			footer={hasActions || (steps.receive && mayReceive) || printable ? orderFooter : undefined}
 		>
 			{#snippet title()}{o.number} · {o.supplier_name}{/snippet}
 			{#snippet meta()}<p>Purchase order · {formatDate(o.created_at)}</p>{/snippet}
@@ -105,11 +107,17 @@
 
 			<LinkedRecords label="Goods received" items={linkedReceipts(o)} />
 		</DetailPane>
+		{#if printable}<OrderPrint order={o} />{/if}
 
 		{#snippet orderFooter()}
-			{#if mayManage && steps.cancel}
-				<Button variant="ghost" onclick={() => cancelling.show()}>Cancel order</Button>
-			{/if}
+			<span class="flex gap-2">
+				{#if mayManage && steps.cancel}
+					<Button variant="ghost" onclick={() => cancelling.show()}>Cancel order</Button>
+				{/if}
+				{#if printable}
+					<Button variant="ghost" onclick={() => window.print()}>Print</Button>
+				{/if}
+			</span>
 			<span class="flex gap-2">
 				{#if mayManage && steps.edit}<Button variant="secondary" onclick={() => edit.show()}
 						>Change</Button
@@ -128,8 +136,16 @@
 			</span>
 		{/snippet}
 
-		<OrderFormSheet bind:open={edit.open} onOpenChange={edit.onOpenChange} order={o} />
-		<ReceiptFormSheet bind:open={receive.open} onOpenChange={receive.onOpenChange} order={o} />
+		<LazyComponent
+			load={() => import('./OrderFormSheet.svelte')}
+			when={edit.open}
+			props={{ open: edit.open, onOpenChange: edit.onOpenChange, order: o }}
+		/>
+		<LazyComponent
+			load={() => import('./ReceiptFormSheet.svelte')}
+			when={receive.open}
+			props={{ open: receive.open, onOpenChange: receive.onOpenChange, order: o }}
+		/>
 	{/snippet}
 </QueryState>
 

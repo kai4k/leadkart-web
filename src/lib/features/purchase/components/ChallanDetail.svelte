@@ -5,6 +5,7 @@
 	 * A challan closes by itself when nothing is left out.
 	 */
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import {
 		Badge,
 		Button,
@@ -18,10 +19,12 @@
 	import { challanQuery } from '../queries';
 	import type { Challan } from '../schemas';
 	import { challanOutstanding, challanTone } from '../view-models';
-	import ChallanReceiptFormSheet from './ChallanReceiptFormSheet.svelte';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
 	let { id }: { id: string } = $props();
+
+	// the sheet is fetched the first time it is opened
+	const receiptSheet = () => import('./ChallanReceiptFormSheet.svelte');
 
 	const query = challanQuery(() => id);
 	const receive = createDialogState();
@@ -95,10 +98,10 @@
 			<Button onclick={() => receive.show()}>Receive from job worker</Button>
 		{/snippet}
 
-		<ChallanReceiptFormSheet
-			bind:open={receive.open}
-			onOpenChange={receive.onOpenChange}
-			challan={c}
+		<LazyComponent
+			load={receiptSheet}
+			when={receive.open}
+			props={{ open: receive.open, onOpenChange: receive.onOpenChange, challan: c }}
 		/>
 	{/snippet}
 </QueryState>

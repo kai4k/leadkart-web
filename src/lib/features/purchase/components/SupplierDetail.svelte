@@ -5,6 +5,7 @@
 	 * supplier cannot be put on a new order but keeps its history.
 	 */
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import PagedList from '#lib/components/data/PagedList.svelte';
 	import {
 		Badge,
@@ -19,8 +20,6 @@
 	import { setSupplierActiveMutation, supplierLedger, supplierQuery } from '../queries';
 	import type { Supplier } from '../schemas';
 	import { activeTone, KIND_LABEL, LEDGER_LABEL } from '../view-models';
-	import PaymentFormSheet from './PaymentFormSheet.svelte';
-	import SupplierFormSheet from './SupplierFormSheet.svelte';
 
 	let { id }: { id: string } = $props();
 
@@ -124,7 +123,15 @@
 			</span>
 		{/snippet}
 
-		<SupplierFormSheet bind:open={edit.open} onOpenChange={edit.onOpenChange} supplier={s} />
-		<PaymentFormSheet bind:open={pay.open} onOpenChange={pay.onOpenChange} supplierId={s.id} />
+		<LazyComponent
+			load={() => import('./SupplierFormSheet.svelte')}
+			when={edit.open}
+			props={{ open: edit.open, onOpenChange: edit.onOpenChange, supplier: s }}
+		/>
+		<LazyComponent
+			load={() => import('./PaymentFormSheet.svelte')}
+			when={pay.open}
+			props={{ open: pay.open, onOpenChange: pay.onOpenChange, supplierId: s.id }}
+		/>
 	{/snippet}
 </QueryState>

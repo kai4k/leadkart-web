@@ -10,17 +10,30 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
-	import { ListPane, ListRow } from '#lib/components/data/index.ts';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { NAV_ROUTES, canSee } from '#lib/config/nav.ts';
 	import { session } from '#lib/features/auth/index.ts';
-	import { createPaneSelection } from '#lib/hooks/index.ts';
+	import { createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
+	import { isUuid } from '#lib/utils/uuid.ts';
 	import { Icon, Plus, ShoppingBag } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
-	import { sectionRows } from '../queries';
-	import { SECTIONS, sectionMeta, type PurchaseRowVm, type PurchaseSection } from '../view-models';
+	import { sectionRows, supplierOptionsQuery } from '../queries';
+	import {
+		filterFields,
+		filtersToQuery,
+		NO_MATCH,
+		SECTION_FILTERS,
+		SECTIONS,
+		sectionMeta,
+		supplierFilterKeys,
+		type PurchaseRowVm,
+		type PurchaseSection
+	} from '../view-models';
 	import { SECTION_VIEWS } from './sections';
 
 	let { section, id }: { section: PurchaseSection; id?: string } = $props();
@@ -34,9 +47,27 @@
 	const available = $derived(readable.some((s) => s.id === section));
 	const mayCreate = $derived(Boolean(view.create && session.canAny(view.create.permission)));
 
-	// the list is built for the section the page opened on; each section is its own route, so it is rebuilt with the page
+	// the list and its filters are built for the section the page opened on; each section is its own route, so they are
+	// rebuilt with the page. The filters live in the URL (Go's own query names), so a link keeps them.
 	// svelte-ignore state_referenced_locally
-	const rows = sectionRows[section]();
+	const filterDefs = SECTION_FILTERS[section];
+	// svelte-ignore state_referenced_locally
+	const supplierKeys = supplierFilterKeys(section);
+	const urlFilters = createUrlFilters<Record<string, string | undefined>>(
+		Object.fromEntries(filterDefs.map((d) => [d.key, { type: 'string' as const, label: d.label }])),
+		{
+			accept: {
+				...filterAccept(filterFields(section, [])),
+				...Object.fromEntries(supplierKeys.map((k) => [k, isUuid]))
+			}
+		}
+	);
+	// the supplier choices are read once the filter bar is opened
+	let filtersOpen = $state(false);
+	const suppliers = supplierOptionsQuery(() => filtersOpen && supplierKeys.length > 0);
+	const fields = $derived(filterFields(section, suppliers.data ?? []));
+	// svelte-ignore state_referenced_locally
+	const rows = sectionRows[section](() => filtersToQuery(section, urlFilters.filters));
 
 	const PATHS: Record<PurchaseSection, (recordId?: string) => string> = {
 		orders: (r) => resolve('/(app)/purchase/orders/[[id=uuid]]', { id: r }),
@@ -50,14 +81,31 @@
 		'job-work': (r) => resolve('/(app)/purchase/job-work/[[id=uuid]]', { id: r })
 	};
 
+	// the list's own filters travel with every path of this section's list and records (the open record's id does not)
+	function filterQuery(): string {
+		const q = new SvelteURLSearchParams();
+		for (const [key, value] of Object.entries(urlFilters.filters)) if (value) q.set(key, value);
+		const text = q.toString();
+		return text ? `?${text}` : '';
+	}
+	const recordPath = (recordId?: string) => `${PATHS[section](recordId)}${filterQuery()}`;
+
 	// the open record is the route's id; opening and closing it are history entries (Back closes it)
 	const selection = createPaneSelection('purchase-record', {
 		id: () => id,
-		path: (recordId) => PATHS[section](recordId)
+		path: (recordId) => recordPath(recordId)
 	});
 
 	// "New purchase order" from the New menu lands here with ?new=1
 	let creating = $state(page.url.searchParams.get('new') === '1');
+
+	/** The sheet opens and closes; the one-shot `?new=1` is dropped once it closes, so a reload does not reopen it. */
+	function setCreating(open: boolean) {
+		creating = open;
+		if (open || !page.url.searchParams.has('new')) return;
+		// not-a-guard: removes the one-shot ?new=1 from the address, on the same page
+		void goto(recordPath(id) as ResolvedPathname, { replace: true, reset: false });
+	}
 
 	function created(recordId: string) {
 		// not-a-guard: opens the record that was just made
@@ -70,7 +118,7 @@
 
 {#snippet newRecord()}
 	{#if mayCreate && view.create}
-		<Button size="sm" onclick={() => (creating = true)}>
+		<Button size="sm" onclick={() => setCreating(true)}>
 			<Icon icon={Plus} size="xs" />
 			{view.create.label}
 		</Button>
@@ -78,7 +126,7 @@
 {/snippet}
 
 {#snippet recordRow(r: PurchaseRowVm)}
-	<ListRow href={PATHS[section](r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
+	<ListRow href={recordPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
 		{#snippet title()}{r.title}{/snippet}
 		{#snippet sub()}{r.sub}{/snippet}
 		{#snippet meta()}{r.meta}{/snippet}
@@ -116,8 +164,11 @@
 					testId="purchase-list"
 					rowKey={(r) => r.id}
 					action={newRecord}
-					empty={meta.empty}
+					empty={urlFilters.hasActive ? NO_MATCH : meta.empty}
 				>
+					{#snippet toolbar()}
+						<ListToolbar {fields} {urlFilters} bind:filtersOpen />
+					{/snippet}
 					{#snippet row(r)}{@render recordRow(r)}{/snippet}
 				</ListPane>
 			{/snippet}
@@ -142,9 +193,10 @@
 </div>
 
 {#if view.create}
-	<view.create.Sheet
-		bind:open={creating}
-		onOpenChange={(o) => (creating = o)}
-		onCreated={created}
+	<!-- the sheet is fetched the first time it is opened -->
+	<LazyComponent
+		load={view.create.Sheet}
+		when={creating}
+		props={{ open: creating, onOpenChange: setCreating, onCreated: created }}
 	/>
 {/if}

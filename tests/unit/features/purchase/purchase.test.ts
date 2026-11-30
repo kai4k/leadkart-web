@@ -163,7 +163,7 @@ describe('the app catalogue', () => {
 describe('order steps', () => {
 	it.each([
 		['draft', { edit: true, place: true, cancel: true, shortClose: false, receive: false }],
-		['placed', { edit: false, place: false, cancel: true, shortClose: false, receive: true }],
+		['placed', { edit: false, place: false, cancel: true, shortClose: true, receive: true }],
 		[
 			'part_received',
 			{ edit: false, place: false, cancel: false, shortClose: true, receive: true }
