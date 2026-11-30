@@ -85,7 +85,7 @@ const LIMIT_COPY: Record<string, Copy> = Object.fromEntries(
 			`approvals.discount_limit_bps.${tier}`,
 			{
 				label: `Largest discount ${who} gives without approval`,
-				hint: 'Never above the largest discount. Each tier at least the one below it.',
+				hint: 'Each tier at least the one below it. Above the largest discount, it counts as the largest discount.',
 				unit: 'bps' as const,
 				suffix: '%'
 			}
