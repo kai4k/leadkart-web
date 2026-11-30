@@ -9,13 +9,18 @@
 import type { z } from 'zod';
 import {
 	AuditEventDto,
+	BankAccountDto,
 	BatchDto,
+	ChequeDto,
+	ChequeLegalDto,
 	CompanyGstRateDto,
 	ConsignmentNoteDto,
 	ApprovalDto,
 	CreditNoteDto,
 	WriteOffDto,
 	CrmLeadDto,
+	CustomerAccountDto,
+	DepositSlipDto,
 	HandoverPreviewDto,
 	HandoverSummaryResponse,
 	HomeSummary,
@@ -32,6 +37,7 @@ import {
 	PlatformStatsResponse,
 	ProductDto,
 	QuotationDto,
+	ReceivableDto,
 	ReminderDto,
 	RoleDto,
 	SearchPersonHit,
@@ -305,6 +311,19 @@ export const fakeApproval = factory(ApprovalDto, {
 	}
 });
 export const fakePayment = factory(PaymentDto);
+
+/** What a customer owes on one invoice: a due date as `YYYY-MM-DD` and a status that matches it is the test's to set. */
+export const fakeReceivable = factory(ReceivableDto, { hints: DOC('INV') });
+/** A cheque, dated as `YYYY-MM-DD`; its state, dates and days-to are the test's to set. */
+export const fakeCheque = factory(ChequeDto);
+/** The Section 138 clock of a bounced cheque. */
+export const fakeChequeLegal = factory(ChequeLegalDto);
+/** A customer's credit account: the state and the position are the test's to set. */
+export const fakeCustomerAccount = factory(CustomerAccountDto);
+/** A bank deposit slip; `cheques` is on the one read. */
+export const fakeDepositSlip = factory(DepositSlipDto);
+/** One of the company's bank accounts (the number is masked). */
+export const fakeBankAccount = factory(BankAccountDto);
 
 /** A docket is the carrier's number for a note that has left: a pending note has none. */
 const docket: Refine<Rec> = (v, c) => {

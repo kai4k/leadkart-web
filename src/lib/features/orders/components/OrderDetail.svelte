@@ -11,7 +11,15 @@
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
-	import { Badge, Button, DescriptionList, Skeleton, Stepper } from '#lib/components/ui/index.ts';
+	import {
+		Alert,
+		Badge,
+		Button,
+		DescriptionList,
+		Skeleton,
+		Stepper
+	} from '#lib/components/ui/index.ts';
+	import { ApiError, ConflictError, describeError, type CreditHold } from '#lib/api/errors.ts';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
@@ -40,6 +48,8 @@
 		recordTitle,
 		type OrderActionKey
 	} from '../view-models';
+	import { creditReasonLine } from '../credit-copy';
+	import CreditHoldTray from './CreditHoldTray.svelte';
 	import CreditNoteDialog from './CreditNoteDialog.svelte';
 	import LineItemsTable from './LineItemsTable.svelte';
 	import OrderWriteOffs from './OrderWriteOffs.svelte';
@@ -88,6 +98,29 @@
 		if (!o) dialog = null;
 	};
 
+	// Go's 409 `credit_hold` on the confirm: the reasons and the position, shown as a tray with the override
+	// The hold stays on screen while the person overrides it: a refused override (`credit_override_denied`) is said on
+	// the reason field, under the tray, and the tray is gone only once the order is confirmed.
+	let creditHold = $state<CreditHold | undefined>();
+	$effect(() => {
+		const e = confirm.error;
+		if (e instanceof ConflictError && e.creditHold) creditHold = e.creditHold;
+		else if (confirm.isSuccess) creditHold = undefined;
+	});
+	const overrideDenied = $derived(
+		confirm.error instanceof ApiError && confirm.error.code === 'credit_override_denied'
+			? confirm.error.message
+			: undefined
+	);
+	const confirmFailure = $derived(
+		confirm.error &&
+			!(confirm.error instanceof ConflictError && confirm.error.creditHold) &&
+			!overrideDenied
+			? describeError(confirm.error)
+			: undefined
+	);
+	const canOverride = $derived(session.canAny(P.ordersCreditOverride));
+
 	function act(key: OrderActionKey) {
 		if (key === 'token') dialog = 'token';
 		else if (key === 'pack') dialog = 'pack';
@@ -105,6 +138,19 @@
 			{ label: 'Invoiced', value: o.invoiced_at ? formatDateTime(o.invoiced_at) : null },
 			{ label: 'Dispatched', value: o.dispatched_at ? formatDateTime(o.dispatched_at) : null },
 			{ label: 'Delivered', value: o.delivered_at ? formatDateTime(o.delivered_at) : null },
+			// what the order was confirmed under, and who let it past a credit hold (and why)
+			{
+				label: 'Credit terms',
+				value: o.credit_terms_days === undefined ? null : `${o.credit_terms_days} days`
+			},
+			{
+				label: 'Credit override',
+				value: o.credit_override
+					? `${o.credit_override.reason} (${formatDateTime(o.credit_override.at)})`
+					: null,
+				span: 2 as const,
+				multiline: true
+			},
 			...(o.cancelled_at
 				? [
 						{ label: 'Cancelled', value: formatDateTime(o.cancelled_at) },
@@ -190,6 +236,23 @@
 					/>
 				{/each}
 			</Stepper.Root>
+
+			{#if creditHold}
+				<CreditHoldTray
+					hold={creditHold}
+					{canOverride}
+					busy={confirm.isPending}
+					error={overrideDenied}
+					onOverride={(reason) => confirm.mutate({ id, override_reason: reason })}
+				/>
+			{:else if confirmFailure}
+				<Alert variant="destructive" data-testid="confirm-failure">{confirmFailure}</Alert>
+			{/if}
+			{#if order.credit_warnings?.length}
+				<Alert variant="tray" tone="warning" data-testid="credit-warning">
+					Confirmed with a credit warning: {creditReasonLine(order.credit_warnings)}.
+				</Alert>
+			{/if}
 
 			<DescriptionList items={facts(order)} />
 			<LineItemsTable items={order.items} caption="Lines of this order" totals={order} />
@@ -290,6 +353,9 @@
 			orderId={order.id}
 			kind={dialog === 'balance' ? 'full' : 'token'}
 			suggested={dialog === 'balance' ? due : undefined}
+			customer={canRecord
+				? { lead_id: order.customer_lead_id, name: order.customer_name }
+				: undefined}
 			open={dialog === 'token' || dialog === 'balance'}
 			onOpenChange={close}
 		/>

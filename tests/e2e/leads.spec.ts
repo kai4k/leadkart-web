@@ -4,6 +4,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
+	fakeCustomerAccount,
 	fakeMemberHit,
 	fakeLead,
 	fakePage,
@@ -84,6 +85,52 @@ test.describe('Leads: the list', () => {
 		await expect(page.getByTestId('lead-name')).toHaveText('Sunita Jain 1');
 		// the list stays beside the lead
 		await expect(list.getByText('Rakesh Gupta 2')).toBeVisible();
+	});
+
+	test("an open lead shows the customer's credit account to a caller who may read payments, and no request without it (RCV-I12)", async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: leads(2) },
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}/calls`, status: 200, body: empty },
+			names,
+			{
+				method: 'GET',
+				path: `/api/v1/orders/customer-accounts/${U(1)}`,
+				status: 200,
+				body: fakeCustomerAccount({
+					customer_lead_id: U(1),
+					customer_name: 'Sunita Jain 1',
+					terms_days: null,
+					effective_terms_days: 45,
+					state: 'ok',
+					exposure_paise: 0,
+					overdue_paise: 0
+				})
+			}
+		]);
+		await open(page, `/leads/all/${U(1)}`, [...MANAGE, 'orders.payments.read']);
+		const tray = page.getByTestId('customer-account');
+		await expect(tray).toContainText('In good standing');
+		await expect(tray).toContainText('45-day terms');
+	});
+
+	test('without the payments permission the lead shows no credit tray and asks Go nothing about it (RCV-I12)', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: leads(2) },
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}/calls`, status: 200, body: empty },
+			names
+		]);
+		await open(page, `/leads/all/${U(1)}`, MANAGE);
+		await expect(page.getByTestId('lead-name')).toHaveText('Sunita Jain 1');
+		await expect(page.getByTestId('customer-account')).toHaveCount(0);
+		expect(
+			(await listMockCalls()).filter((c) => c.path.includes('/customer-accounts/'))
+		).toHaveLength(0);
 	});
 
 	test('a filter is in the URL and on the request; a view has its own Go parameter', async ({

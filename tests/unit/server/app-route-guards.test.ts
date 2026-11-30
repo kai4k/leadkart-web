@@ -195,6 +195,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/approvals',
 				'/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]',
 				'/approvals/[id=uuid]',
+				'/payments',
+				'/payments/[view=paymentview]/[[id=uuid]]',
 				'/reports/targets',
 				'/reports/targets/[view=targetview]',
 				...ACCOUNT

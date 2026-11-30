@@ -4,6 +4,7 @@
 	 * to move it), the owner and temperature, the facts Go holds, the records linked to it and the tabs of what has
 	 * happened. The footer carries the lead's actions; the one primary is "Log call".
 	 */
+	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
@@ -49,7 +50,7 @@
 	import ReassignDialog from './ReassignDialog.svelte';
 	import ReminderDialog from './ReminderDialog.svelte';
 
-	let { id }: { id: string } = $props();
+	let { id, credit }: { id: string; credit?: Snippet<[string]> } = $props();
 
 	const detail = leadDetailQuery(() => id);
 	const owner = memberNamesQuery(() =>
@@ -217,6 +218,7 @@
 			</div>
 
 			<DescriptionList items={facts(lead)} />
+			{@render credit?.(lead.id)}
 			<LinkedRecords label="Related records" items={related(lead)} />
 
 			<LeadActivity

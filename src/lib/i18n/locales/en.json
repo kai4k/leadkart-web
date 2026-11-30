@@ -396,6 +396,7 @@
 			"scopeSettings": "Settings",
 			"tenantSettings": "Tenant Settings",
 			"tenantRules": "Business rules",
+			"tenantBankAccounts": "Bank accounts",
 			"team": "Team",
 			"roles": "Roles",
 			"leads": "Leads",
@@ -408,7 +409,8 @@
 			"roleNew": "New role",
 			"quotations": "Quotations",
 			"reportsTargets": "Targets",
-			"reportsTargetsSet": "Set targets"
+			"reportsTargetsSet": "Set targets",
+			"payments": "Payments"
 		}
 	},
 	"errors": {
@@ -520,6 +522,17 @@
 			"invalid_cursor": "This page of the list is out of date. Reload the list.",
 			"invalid_filter": "One of the filters isn't valid. Clear the filters and try again.",
 			"credit_note_limit_reached": "This invoice already has the most credit notes it can carry (50).",
+			"credit_hold": "This customer is on credit hold, so the order is not confirmed.",
+			"credit_terms_need_manage": "Longer credit terms than the customer's standard need the credit manager's permission.",
+			"credit_override_denied": "Confirming past a credit hold needs the credit override permission.",
+			"customer_account_not_found": "This customer isn't in your view any more. Refresh the list.",
+			"version_conflict": "Someone changed this just now. Reload it and try again.",
+			"invalid_date": "That date is not allowed. A cheque step cannot be dated after today.",
+			"cheque_allocation_fixed": "This cheque has cleared. The orders it already pays stay as they are: only what is left over can go to other orders.",
+			"bounce_charge_needs_order": "Pick the order that owes the bounce charge, or set the charge to 0 to waive it.",
+			"cheque_on_open_slip": "This cheque is on deposit slip {slip}, which is not deposited yet. Deposit or change that slip instead.",
+			"cheque_payment_use_register": "A cheque is not a payment until it clears. Log it in the cheque register.",
+			"cheque_duplicate": "A cheque with this number on this bank is already logged.",
 			"quotation_not_found": "This quotation isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"order_not_found": "This order isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"consignment_note_not_found": "This consignment note isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
@@ -552,6 +565,17 @@
 		"invalidCharacters": "Remove line breaks, tabs and invisible characters.",
 		"errors": {
 			"reasonRequired": "Reason is required.",
+			"chequeNumber": "The cheque number is 6 digits.",
+			"pickCheque": "Tick at least one cheque.",
+			"allocationOver": "The lines add up to more than the cheque.",
+			"chequeSetRunsOut": "The numbers would run past 999999. Use fewer cheques or a lower first number.",
+			"invalidDate": "That date is not allowed. A cheque step cannot be dated after today.",
+			"bounceChargeNeedsOrder": "Pick the order that owes the bounce charge, or set the charge to 0 to waive it.",
+			"chequePaymentUseRegister": "A cheque is not a payment until it clears. Log it in the cheque register.",
+			"chequeDuplicate": "A cheque with this number on this bank is already logged.",
+			"creditTermsNeedManage": "Longer credit terms than the customer's standard need the credit manager's permission.",
+			"ifsc": "IFSC looks like HDFC0001234.",
+			"accountNumber": "The account number is 6 to 20 digits.",
 			"passwordTooShort": "Password is too short.",
 			"legalNameRequired": "Legal name is required.",
 			"displayNameRequired": "Display name is required.",
@@ -736,8 +760,8 @@
 			"meta": "{count, plural, one {# to do} other {# to do}}",
 			"empty": "Nothing is waiting for you today.",
 			"line": {
-				"title": "{kind, select, follow_ups_to_call {{n, plural, one {# follow-up} other {# follow-ups}} to call} orders_to_pack {{n, plural, one {# order} other {# orders}} to pack} parcels_need_note {{n, plural, one {# parcel needs} other {# parcels need}} a note} overdue_to_collect {{amount} overdue to collect} batch_expiring {{batch} expires in {month}} permission_requests {{n, plural, one {# permission request} other {# permission requests}}} discount_requests {{n, plural, one {# discount} other {# discounts}} to approve} write_off_requests {{n, plural, one {# write-off} other {# write-offs}} to approve} late_deliveries {{n, plural, one {# delivery is} other {# deliveries are}} late} orders_wait_for_invoice {{n, plural, one {# order waits} other {# orders wait}} for an invoice} batches_held {{n, plural, one {# batch is} other {# batches are}} held back} invoices_to_raise {{n, plural, one {# invoice} other {# invoices}} to raise} reminders_to_send {{n, plural, one {# reminder} other {# reminders}} to send} targets_to_set {{n, plural, one {# member needs} other {# members need}} a target for next month} other {}}",
-				"sub": "{kind, select, follow_ups_to_call {First: {name}, {place} at {time}} orders_to_pack {Oldest: {ref}, waiting {waited}} parcels_need_note {{carrier} pickup at {time}} overdue_to_collect {{name}, {days, plural, one {# day} other {# days}} late} batch_expiring {{product} · {boxes, number} boxes left} permission_requests {Latest from {name}} discount_requests {Oldest: {name}, {ref}} write_off_requests {Oldest: {name}, {ref}} late_deliveries {Latest: {place}, {days, plural, one {# day} other {# days}} late} orders_wait_for_invoice {Over 24 hours · with Accounts} batches_held {{batch} · waiting for QC} invoices_to_raise {Oldest: {name}, {ref}} reminders_to_send {Oldest: {name}, {days, plural, one {# day} other {# days}}} targets_to_set {Set them under Reports} other {}}"
+				"title": "{kind, select, follow_ups_to_call {{n, plural, one {# follow-up} other {# follow-ups}} to call} orders_to_pack {{n, plural, one {# order} other {# orders}} to pack} parcels_need_note {{n, plural, one {# parcel needs} other {# parcels need}} a note} overdue_to_collect {{amount} overdue to collect} batch_expiring {{batch} expires in {month}} permission_requests {{n, plural, one {# permission request} other {# permission requests}}} discount_requests {{n, plural, one {# discount} other {# discounts}} to approve} write_off_requests {{n, plural, one {# write-off} other {# write-offs}} to approve} late_deliveries {{n, plural, one {# delivery is} other {# deliveries are}} late} orders_wait_for_invoice {{n, plural, one {# order waits} other {# orders wait}} for an invoice} batches_held {{n, plural, one {# batch is} other {# batches are}} held back} invoices_to_raise {{n, plural, one {# invoice} other {# invoices}} to raise} reminders_to_send {{n, plural, one {# reminder} other {# reminders}} to send} cheques_to_deposit {{n, plural, one {# cheque} other {# cheques}} to deposit, {amount}} cheque_notices_due {{n, plural, one {# bounced cheque needs} other {# bounced cheques need}} a demand notice} cheques_bounced {{n, plural, one {# bounced cheque is} other {# bounced cheques are}} open, {amount}} targets_to_set {{n, plural, one {# member needs} other {# members need}} a target for next month} other {}}",
+				"sub": "{kind, select, follow_ups_to_call {First: {name}, {place} at {time}} orders_to_pack {Oldest: {ref}, waiting {waited}} parcels_need_note {{carrier} pickup at {time}} overdue_to_collect {{name}, {days, plural, one {# day} other {# days}} late} batch_expiring {{product} · {boxes, number} boxes left} permission_requests {Latest from {name}} discount_requests {Oldest: {name}, {ref}} write_off_requests {Oldest: {name}, {ref}} late_deliveries {Latest: {place}, {days, plural, one {# day} other {# days}} late} orders_wait_for_invoice {Over 24 hours · with Accounts} batches_held {{batch} · waiting for QC} invoices_to_raise {Oldest: {name}, {ref}} reminders_to_send {Oldest: {name}, {days, plural, one {# day} other {# days}}} cheques_to_deposit {Oldest: {name}, {place} · {ref}} cheque_notices_due {Oldest: {name} · {ref}, {days, plural, =0 {last day to send it} one {# day left} other {# days left}}} cheques_bounced {Latest: {name} · {ref}} targets_to_set {Set them under Reports} other {}}"
 			}
 		},
 		"approvals": {
@@ -791,6 +815,15 @@
 			"empty": "No overdue payments.",
 			"sub": "{ref} · was due {due}"
 		},
+		"cheques": {
+			"title": "Cheques",
+			"meta": "the register",
+			"empty": "No cheque is in play.",
+			"row": {
+				"title": "{kind, select, to_deposit {{n, plural, one {# cheque} other {# cheques}} to deposit} post_dated_7d {{n, plural, one {# cheque} other {# cheques}} post-dated, next 7 days} in_clearing {{n, plural, one {# cheque} other {# cheques}} in clearing} bounced_open {{n, plural, one {# bounced cheque} other {# bounced cheques}} still open} other {}}",
+				"sub": "{amount}"
+			}
+		},
 		"onTheRoad": {
 			"title": "On the road",
 			"meta": "now",
@@ -807,13 +840,13 @@
 			}
 		},
 		"paymentsAge": {
-			"title": "Payments due by age",
+			"title": "Payments by days overdue",
 			"meta": "as of today",
 			"toCollect": "to collect",
 			"overdue": "{amount} overdue",
-			"over30": "{count, plural, one {# customer is} other {# customers are}} over 30 days",
+			"over30": "{count, plural, one {# customer is} other {# customers are}} more than 30 days overdue",
 			"empty": "Nothing to collect.",
-			"bucket": "{bucket, select, b0 {0–15 days} b16 {16–30 days} b31 {31–60 days} b60 {60+ days} other {}}"
+			"bucket": "{bucket, select, nd {Not due yet} b1 {1–30 days overdue} b31 {31–60 days overdue} b61 {61–90 days overdue} b90 {Over 90 days overdue} other {}}"
 		},
 		"topProducts": {
 			"title": "Top products",
@@ -1047,6 +1080,7 @@
 				"statutory": "Statutory IDs",
 				"contact": "Contact",
 				"rules": "Business rules",
+				"bankAccounts": "Bank accounts",
 				"security": "Security",
 				"preferences": "Preferences",
 				"activity": "Activity"

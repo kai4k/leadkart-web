@@ -20,6 +20,19 @@ export const params = defineParams({
 	leadview: oneOf(['all', 'mine', 'unassigned', 'handover']),
 	/** The two lists of the Orders app: `/orders/orders` and `/orders/quotations`. */
 	orderkind: oneOf(['orders', 'quotations']),
+	/** The lists of the Payments app (`/payments/to-deposit`): a section of its nav, so the open record keeps its list in the path. */
+	paymentview: oneOf([
+		'due',
+		'to-deposit',
+		'post-dated',
+		'stale',
+		'in-clearing',
+		'bounced',
+		'settled',
+		'cleared',
+		'returned',
+		'slips'
+	]),
 	/** The views of the Stock app (`/inventory/low`): a section of its nav, so the open product keeps its view in the path. */
 	stockview: oneOf(['medicines', 'low', 'expiring', 'held', 'inactive']),
 	/** The views of the Dispatch app (`/dispatch/in-transit`): a section of its nav, so the open note keeps its view in the path. */

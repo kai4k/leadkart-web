@@ -3,12 +3,18 @@
 	 * Make a quotation for a lead, or revise a draft one. A quote can only be made on a lead the caller may read: Go
 	 * answers 404 `lead_not_found` for any other, which the form shows as "lead not found".
 	 */
+	import { onField } from '#lib/api/on-field.ts';
 	import { Alert } from '#lib/components/ui/index.ts';
-	import { Combobox, FormSheet, TextareaField } from '#lib/components/form/index.ts';
+	import { Combobox, FormSheet, NumberInput, TextareaField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { createLeadPicker } from '#lib/features/leads/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { createQuotationMutation, pricingRulesQuery, reviseQuotationMutation } from '../queries';
+	import { createLeadPicker } from '#lib/features/leads/index.ts';
+	import {
+		createQuotationMutation,
+		customerAccountQuery,
+		pricingRulesQuery,
+		reviseQuotationMutation
+	} from '../queries';
 	import { createQuotationSchema, type QuotationDto, type QuotationLineForm } from '../schemas';
 	import { itemToLineForm, lineFormToRequest, recordTitle } from '../view-models';
 	import QuoteLinesEditor from './QuoteLinesEditor.svelte';
@@ -34,24 +40,50 @@
 		session.can(P.ordersQuotationsOverrideRate) && rules.data?.rate_override_allowed === true
 	);
 
+	// the customer's standard terms, as the hint under the field: read only by a caller who may read payments
+	let customerId = $state('');
+	const account = customerAccountQuery(
+		() => quotation?.customer_lead_id ?? customerId,
+		() => open && session.canAny(P.ordersPaymentsRead)
+	);
+	const standardHint = $derived(
+		account.data
+			? `${account.data.customer_name || 'The customer'}'s standard is ${account.data.effective_terms_days} days. Blank quotes the standard.`
+			: "Blank quotes the customer's standard terms."
+	);
+
 	async function onSubmit(v: {
 		customer_lead_id: string;
 		items: QuotationLineForm[];
 		note?: string;
+		credit_terms_days?: number;
 	}) {
-		const req = { items: v.items.map(lineFormToRequest), note: v.note || undefined };
-		if (quotation) {
-			await revise.mutateAsync({ id: quotation.id, req });
-			return;
+		const req = {
+			items: v.items.map(lineFormToRequest),
+			note: v.note || undefined,
+			credit_terms_days: v.credit_terms_days
+		};
+		try {
+			// a revision is whole: the terms it carries are the quotation's current ones unless the person changed them
+			if (quotation) {
+				await revise.mutateAsync({ id: quotation.id, req });
+				return;
+			}
+			const made = await create.mutateAsync({ customer_lead_id: v.customer_lead_id, ...req });
+			onCreated?.(made.quotation_id);
+		} catch (e) {
+			// longer terms than the customer's standard need `orders.credit.manage`: said on the terms field
+			throw onField(e, { credit_terms_need_manage: 'credit_terms_days' });
 		}
-		const made = await create.mutateAsync({ customer_lead_id: v.customer_lead_id, ...req });
-		onCreated?.(made.quotation_id);
 	}
 </script>
 
 <FormSheet
 	bind:open
-	{onOpenChange}
+	onOpenChange={(o) => {
+		if (!o) customerId = '';
+		onOpenChange(o);
+	}}
 	size="lg"
 	title={quotation ? 'Revise quotation' : 'New quotation'}
 	description={quotation
@@ -62,12 +94,16 @@
 	initial={() => ({
 		customer_lead_id: quotation?.customer_lead_id ?? '',
 		items: quotation ? quotation.items.map(itemToLineForm) : [],
-		note: ''
+		note: '',
+		credit_terms_days: quotation?.credit_terms_days
 	})}
 	{onSubmit}
 	formId="quotation-form"
 	validateOn="blur"
-	errorLines={{ 404: 'That lead was not found.' }}
+	errorLines={{
+		404: 'That lead was not found.',
+		403: "You cannot quote longer terms than the customer's standard. Leave it blank, or ask accounts."
+	}}
 >
 	{#snippet fields(form)}
 		{#if quotation}
@@ -79,7 +115,10 @@
 				placeholder="Type a name"
 				options={picker.options}
 				value={form.values.customer_lead_id}
-				onValueChange={(v) => (form.values.customer_lead_id = v)}
+				onValueChange={(v) => {
+					form.values.customer_lead_id = v;
+					customerId = v;
+				}}
 				onInput={(q) => picker.setQuery(q)}
 				loading={picker.loading}
 				emptyState={picker.emptyState}
@@ -95,6 +134,19 @@
 			error={form.errors.items as string | undefined}
 			{limitBps}
 			{mayTypeRate}
+		/>
+		<NumberInput
+			label="Credit terms (days, optional)"
+			name="credit_terms_days"
+			min={0}
+			max={365}
+			precision={0}
+			hint={standardHint}
+			bind:value={
+				() => form.values.credit_terms_days ?? null,
+				(v) => (form.values.credit_terms_days = v ?? undefined)
+			}
+			error={form.errors.credit_terms_days}
 		/>
 		<TextareaField
 			label="Note (optional)"

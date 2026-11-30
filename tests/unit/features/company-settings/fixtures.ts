@@ -106,7 +106,9 @@ export function settingsFixture(over: Partial<Settings> = {}): Settings {
 				part_payments: true,
 				overpayment: 'customer_credit',
 				dispatch_gate: 'none',
-				completion_rule: 'full_payment'
+				completion_rule: 'full_payment',
+				cheque_bounce_charge_paise: 0,
+				cheque_in_hand_meets_gate: false
 			},
 			credit: {
 				enabled: true,
@@ -114,7 +116,8 @@ export function settingsFixture(over: Partial<Settings> = {}): Settings {
 				default_limit_paise: 5_000_000,
 				default_terms_days: 30,
 				block_on_overdue: false,
-				overdue_grace_days: 7
+				overdue_grace_days: 7,
+				due_soon_days: 3
 			},
 			drug_schedule: { mode: 'optional', classes: [] },
 			targets: { basis: 'billed' },

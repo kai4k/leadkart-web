@@ -105,17 +105,25 @@ const TODAY_APP: Record<string, AppKey> = {
 	batches_held: 'stock',
 	invoices_to_raise: 'orders',
 	reminders_to_send: 'payments',
-	targets_to_set: 'reports'
+	targets_to_set: 'reports',
+	cheques_to_deposit: 'payments',
+	cheque_notices_due: 'payments',
+	cheques_bounced: 'payments'
 };
 
 /**
  * Where a "Today" line leads when it is not to its app's entry: a request is decided in its section of the
- * Approvals app's queue, one line per kind (each with its own count).
+ * Approvals app's queue, one line per kind (each with its own count); a payments line opens its set of the
+ * Payments app.
  */
 const TODAY_TO: Partial<Record<string, HomeLinkKey>> = {
 	permission_requests: 'approvals',
 	discount_requests: 'discountApprovals',
-	write_off_requests: 'writeOffApprovals'
+	write_off_requests: 'writeOffApprovals',
+	overdue_to_collect: 'overdueInvoices',
+	cheques_to_deposit: 'chequesToDeposit',
+	cheque_notices_due: 'chequesBounced',
+	cheques_bounced: 'chequesBounced'
 };
 
 /** One "Today" line. A kind the web has no words for is dropped by the caller (`undefined`), never shown raw. */

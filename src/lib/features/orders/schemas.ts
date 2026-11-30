@@ -12,6 +12,8 @@ import {
 	CreateQuotationResponse,
 	type CreateQuotationRequest,
 	type CreditNoteDto,
+	CustomerAccountDto as GoCustomerAccount,
+	type SetCustomerAccountRequest,
 	InvoiceDto,
 	ListCreditNotesResponse,
 	InvoiceOrderResponse,
@@ -64,6 +66,14 @@ export const recordPaymentResponseSchema = RecordPaymentResponse;
 export const mintCreditNoteResponseSchema = MintCreditNoteResponse;
 export const createQuotationResponseSchema = CreateQuotationResponse;
 export const approveQuotationResponseSchema = ApproveQuotationResponse;
+
+/**
+ * A customer's credit account and the position the confirm gate judges it by (Go's orders module owns it). The
+ * quotation form shows the standard terms from it, and the Payments app reads and changes it.
+ */
+export const customerAccountSchema = GoCustomerAccount;
+export type CustomerAccountDto = z.output<typeof customerAccountSchema>;
+export type SetCustomerAccountBody = z.input<typeof SetCustomerAccountRequest>;
 
 /** Go's request bodies, as generated (what the gateway sends; the forms below are what a person types). */
 export type CreateQuotationBody = z.input<typeof CreateQuotationRequest>;
@@ -134,15 +144,20 @@ export type QuotationLineForm = z.output<typeof quotationLineSchema>;
 
 const quotationLinesSchema = z.array(quotationLineSchema).min(1, 'form.required');
 
+/** The days of credit the rep quotes, when they differ from the customer's standard (blank is the standard). */
+const quotedTermsDays = z.number().int().min(0).max(365).optional();
+
 export const createQuotationSchema = z.object({
 	customer_lead_id: z.string().min(1, 'form.required'),
 	items: quotationLinesSchema,
-	note: z.string().max(1000).optional()
+	note: z.string().max(1000).optional(),
+	credit_terms_days: quotedTermsDays
 });
 
 export const reviseQuotationSchema = z.object({
 	items: quotationLinesSchema,
-	note: z.string().max(1000).optional()
+	note: z.string().max(1000).optional(),
+	credit_terms_days: quotedTermsDays
 });
 
 export const reasonSchema = z.object({

@@ -23,7 +23,20 @@ type GoErrorResponse = components['schemas']['ErrorResponse'];
 export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_names'>> & {
 	errors?: Record<string, readonly string[] | undefined>;
 	holder_names?: readonly string[];
+	/** 409 `credit_hold` (Go's `CreditHoldProblem`): why, and the position the gate judged. */
+	reasons?: readonly string[];
+	exposure_paise?: number;
+	limit_paise?: number;
+	/** 409 `cheque_on_open_slip` (Go's `ChequeOnOpenSlipProblem`): the draft slip holding the cheque, `DS-0007`. */
+	slip_number?: string;
 };
+
+/** What a 409 `credit_hold` says: why the confirm stopped and the customer's position at that moment. */
+export interface CreditHold {
+	readonly reasons: readonly Exclude<components['schemas']['CustomerAccountDto']['state'], 'ok'>[];
+	readonly exposurePaise: number;
+	readonly limitPaise: number;
+}
 
 export const CORRELATION_ID_HEADER = 'x-correlation-id';
 export const SESSION_EXPIRED_CODE = 'session_expired';
@@ -105,6 +118,8 @@ export class ApiError extends Error {
 	code: string | undefined;
 	/** Seconds from `Retry-After` (429 rate limit, 423 account_locked, ...), any status. */
 	retryAfterSeconds: number | undefined;
+	/** The words a code's copy names (`{slip}` of `cheque_on_open_slip`), read from the body; none for most codes. */
+	copyValues: Record<string, string> | undefined;
 
 	constructor(status?: number, traceId?: string, code?: string) {
 		super('An unexpected error occurred.');
@@ -120,7 +135,9 @@ export class ApiError extends Error {
 		const text = firstText(body?.message, body?.detail);
 		const traceId = response.headers.get(CORRELATION_ID_HEADER) ?? undefined;
 		const retryAfter = parseRetryAfter(response.headers.get('retry-after'));
-		const copy = codeCopy(code);
+		const slip = typeof body?.slip_number === 'string' ? body.slip_number.trim() : '';
+		const copyValues = slip ? { slip } : undefined;
+		const copy = codeCopy(code, copyValues);
 		let err: ApiError;
 		if (code !== undefined && GO_SCOPE_EXIT_CODES.has(code)) {
 			err = new ScopeInvalidError(text, traceId, response.status);
@@ -145,7 +162,16 @@ export class ApiError extends Error {
 			case 409:
 				if (code === SCOPE_INVALID_CODE) err = new ScopeInvalidError(text, traceId);
 				else if (code === SCOPE_CHANGED_CODE) err = new ScopeChangedError(text, traceId);
-				else err = new ConflictError(copy, traceId, text, holdersOf(body), existingLeadOf(body));
+				else {
+					err = new ConflictError(
+						copy,
+						traceId,
+						text,
+						holdersOf(body),
+						existingLeadOf(body),
+						code === 'credit_hold' ? creditHoldOf(body) : undefined
+					);
+				}
 				break;
 			case 429:
 				err = new RateLimitError(retryAfter, traceId);
@@ -159,6 +185,7 @@ export class ApiError extends Error {
 				}
 		}
 		if (code) err.code = code;
+		err.copyValues = copyValues;
 		// A 400 (tenant_scope_conflict, invalid_search_include) speaks the fixed copy too; Go's text
 		// stays in `ValidationError.detail`.
 		if (copy !== undefined) err.message = copy;
@@ -351,13 +378,16 @@ export class ConflictError extends ApiError {
 	readonly holderNames: readonly string[];
 	/** 409 `duplicate_phone`: the lead that already holds the number, when the caller may read it; else undefined. */
 	readonly existingLeadId: string | undefined;
+	/** 409 `credit_hold`: why the confirm stopped and the position judged; undefined for any other conflict. */
+	readonly creditHold: CreditHold | undefined;
 
 	constructor(
 		copy?: string,
 		traceId?: string,
 		detail?: string,
 		holders?: { count?: number; names?: readonly string[] },
-		existingLeadId?: string
+		existingLeadId?: string,
+		creditHold?: CreditHold
 	) {
 		super(409, traceId);
 		this.name = 'ConflictError';
@@ -365,6 +395,7 @@ export class ConflictError extends ApiError {
 		this.holders = holders?.count;
 		this.holderNames = holders?.names ?? [];
 		this.existingLeadId = existingLeadId;
+		this.creditHold = creditHold;
 		this.message = copy ?? CONFLICT_COPY;
 	}
 }
@@ -373,6 +404,22 @@ export class ConflictError extends ApiError {
 function existingLeadOf(body: ApiErrorBody | null): string | undefined {
 	const id = body?.existing_lead_id;
 	return typeof id === 'string' && isUuid(id) ? id : undefined;
+}
+
+const CREDIT_REASONS: ReadonlySet<string> = new Set(['over_limit', 'overdue', 'on_hold']);
+
+/** The position a `credit_hold` body carries, typed; a body without a known reason is not a hold we can show. */
+function creditHoldOf(body: ApiErrorBody | null): CreditHold | undefined {
+	const reasons = Array.isArray(body?.reasons)
+		? body.reasons.filter((r): r is CreditHold['reasons'][number] => CREDIT_REASONS.has(r))
+		: [];
+	if (reasons.length === 0) return undefined;
+	const paise = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+	return {
+		reasons,
+		exposurePaise: paise(body?.exposure_paise),
+		limitPaise: paise(body?.limit_paise)
+	};
 }
 
 /** The holder fields of a `role_in_use` body, typed; anything malformed is dropped. */
@@ -471,7 +518,7 @@ export function describeError(err: unknown, options?: DescribeErrorOptions): str
 	const opts = options ?? {};
 	if (!(err instanceof ApiError)) return opts.fallback ?? 'Something went wrong';
 	const own = err.status === undefined ? undefined : opts.status?.[err.status as OwnLineStatus];
-	const known = codeCopy(err.code);
+	const known = codeCopy(err.code, err.copyValues);
 	const callerLineWins = own !== undefined && CALLER_LINE_WINS_CODES.has(err.code ?? '');
 	if (known !== undefined && !callerLineWins) return known;
 	if (

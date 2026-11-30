@@ -6,6 +6,7 @@
 	 * owner and the name search: a member's id and a contact's name never go into the address bar, so both are page
 	 * state (the owner with a named chip).
 	 */
+	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
@@ -45,7 +46,16 @@
 	import LeadDetail from './LeadDetail.svelte';
 	import LeadFormSheet from './LeadFormSheet.svelte';
 
-	let { view, id }: { view: LeadView; id?: string } = $props();
+	let {
+		view,
+		id,
+		credit
+	}: {
+		view: LeadView;
+		id?: string;
+		/** What the page adds to an open lead's detail: the customer's credit account (the Payments app owns it). */
+		credit?: Snippet<[string]>;
+	} = $props();
 
 	const filters = createUrlFilters<LeadUrlFilters>(
 		{
@@ -244,7 +254,7 @@
 
 			{#snippet detail()}
 				{#if id}
-					{#key id}<LeadDetail {id} />{/key}
+					{#key id}<LeadDetail {id} {credit} />{/key}
 				{:else}
 					<EmptyState
 						icon={Users}

@@ -17,7 +17,8 @@ import type {
 	MintCreditNoteBody,
 	OrderDto,
 	QuotationDto,
-	RecordPaymentBody
+	RecordPaymentBody,
+	SetCustomerAccountBody
 } from './schemas';
 
 /** Orders and quotations share a root so a quote approved into an order refreshes both lists. */
@@ -35,7 +36,8 @@ const ordersKeys = {
 	quotationLists: () => [...root, 'quotation-list'] as const,
 	quotationList: (p: ListQuotationsParams) => [...ordersKeys.quotationLists(), p] as const,
 	quotation: (id: string) => [...root, 'quotation', id] as const,
-	pricingRules: () => [...root, 'pricing-rules'] as const
+	pricingRules: () => [...root, 'pricing-rules'] as const,
+	customerAccount: (leadId: string) => [...root, 'customer-account', leadId] as const
 };
 
 // ── Reads ───────────────────────────────────────────────────────────
@@ -63,11 +65,35 @@ export function quotationsList(
 	});
 }
 
-export function orderQuery(getId: () => string) {
+/** A customer's credit account; `enabled` holds it back from a caller who may not read payments (Go: 403). */
+export function customerAccountQuery(getLeadId: () => string, enabled: () => boolean = () => true) {
+	return createQuery(() => ({
+		queryKey: ordersKeys.customerAccount(getLeadId()),
+		queryFn: ({ signal }) => api.getCustomerAccount(getLeadId(), signal),
+		enabled: enabled() && Boolean(getLeadId())
+	}));
+}
+
+/**
+ * A customer's account change answers the account (or 204: re-read). The confirm gate reads it, so nothing else is
+ * cached from it; the tray shows the new position at once.
+ */
+export const setCustomerAccountMutation = () =>
+	createResourceMutation({
+		fn: (v: { leadId: string; req: SetCustomerAccountBody }) =>
+			api.setCustomerAccount(v.leadId, v.req),
+		writes: (v, account) => [[ordersKeys.customerAccount(v.leadId), account]],
+		invalidate: () => [],
+		successToast: 'Credit account saved',
+		inlineErrors: true
+	});
+
+/** `enabled` holds the read back from a caller who may not read orders (Go: 403). */
+export function orderQuery(getId: () => string, enabled: () => boolean = () => true) {
 	return createQuery(() => ({
 		queryKey: ordersKeys.order(getId()),
 		queryFn: ({ signal }) => api.getOrder(getId(), signal),
-		enabled: Boolean(getId())
+		enabled: enabled() && Boolean(getId())
 	}));
 }
 
@@ -166,10 +192,15 @@ export const recordTokenPaymentMutation = () =>
 
 export const confirmOrderMutation = () =>
 	orderWrite(
-		(v: { id: string }) => api.confirmOrder(v.id),
+		(v: { id: string; override_reason?: string }) =>
+			api.confirmOrder(
+				v.id,
+				v.override_reason ? { credit_override_reason: v.override_reason } : {}
+			),
 		'Order confirmed',
 		() => [],
-		false
+		// the credit hold is shown on the order itself (CreditHoldTray); any other failure is an inline alert there (`confirm-failure`)
+		true
 	);
 
 export const packOrderMutation = () =>
@@ -204,7 +235,9 @@ const orderRecords = (id: string) => [
 	ordersKeys.invoice(id),
 	ordersKeys.creditNotes(id),
 	ordersKeys.writeOffs(id),
-	ordersKeys.orderLists()
+	ordersKeys.orderLists(),
+	// what customers owe (the Payments app's receivables) follows the invoices, payments, credit notes and write-offs
+	queryRoots.payments
 ];
 
 /** The toast of a write Go may answer with a number, or with nothing (204: committed, number not shown to this caller). */

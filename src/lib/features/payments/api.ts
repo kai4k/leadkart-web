@@ -1,0 +1,183 @@
+/**
+ * Gateway for receivables and cheques (`/v1/orders/receivables`, `/v1/orders/invoices/{id}/...`, `/v1/orders/cheques`).
+ * Components never call it: they go through `queries.ts`. Every answer is parsed against Go's generated contract.
+ *
+ * A write answers the record exactly as `GET` would (200), or `204` when the caller may write but not read it
+ * (ADR 0074): those return `T | null`. A record outside the caller's lead scope is 404 on reads AND writes
+ * (ADR 0075/0076), before any 409 or 422.
+ */
+import { api, type CreatedId } from '#lib/api/client.ts';
+import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import { seg } from '#lib/utils/path-segment.ts';
+import {
+	chequeSchema,
+	createdIdSchema,
+	depositSlipSchema,
+	listChequesResponseSchema,
+	listDepositSlipsResponseSchema,
+	listOrdersResponseSchema,
+	listReceivablesResponseSchema,
+	receivableDetailSchema,
+	receivableSchema,
+	recordChequeSeriesResponseSchema,
+	type BounceChequeBody,
+	type ChangeDueDateBody,
+	type ChequeDto,
+	type CreateDepositSlipBody,
+	type DepositSlipDto,
+	type ListChequesParams,
+	type ListReceivablesParams,
+	type LogReminderBody,
+	type OrderOfCustomer,
+	type ReceivableDetail,
+	type ReceivableDto,
+	type RecordChequeBody,
+	type RecordChequeSeriesBody,
+	type ReturnChequeBody,
+	type SetChequeAllocationsBody,
+	type SetSlipChequesBody,
+	type SlipDayBody
+} from './schemas';
+
+// ── Receivables ─────────────────────────────────────────────────────
+
+export async function listReceivables(
+	params: ListReceivablesParams & CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<ReceivableDto>> {
+	const { cursor, page_size, ...filters } = params;
+	return toPage(
+		await api.get('/v1/orders/receivables', listReceivablesResponseSchema, {
+			query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+			signal
+		}),
+		'items'
+	);
+}
+
+export const getReceivable = (invoiceId: string, signal?: AbortSignal): Promise<ReceivableDetail> =>
+	api.get(`/v1/orders/receivables/${seg(invoiceId)}`, receivableDetailSchema, { signal });
+
+/** Moves the CURRENT due date (the printed one never changes); answers the receivable, or null on a 204. */
+export const changeDueDate = (
+	invoiceId: string,
+	req: ChangeDueDateBody
+): Promise<ReceivableDto | null> =>
+	api.postResource(`/v1/orders/invoices/${seg(invoiceId)}/due-date-changes`, req, receivableSchema);
+
+/** Logs a reminder sent to the customer: 201 `{ id }`. */
+export const logReminder = (invoiceId: string, req: LogReminderBody) =>
+	api.postJson(`/v1/orders/invoices/${seg(invoiceId)}/reminders`, req, createdIdSchema);
+
+// ── Cheques ─────────────────────────────────────────────────────────
+
+export async function listCheques(
+	params: ListChequesParams & CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<ChequeDto>> {
+	const { cursor, page_size, ...filters } = params;
+	return toPage(
+		await api.get('/v1/orders/cheques', listChequesResponseSchema, {
+			query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+			signal
+		}),
+		'items'
+	);
+}
+
+export const getCheque = (id: string, signal?: AbortSignal): Promise<ChequeDto> =>
+	api.get(`/v1/orders/cheques/${seg(id)}`, chequeSchema, { signal });
+
+/** Logs a cheque the day it arrives: 201 with the cheque, 201 `{ id }` (the caller may not read it back) or null. */
+export const recordCheque = (req: RecordChequeBody): Promise<ChequeDto | CreatedId | null> =>
+	api.createResource('/v1/orders/cheques', req, chequeSchema);
+
+/** Logs the several post-dated cheques of one drawer in ONE transaction (any refused cheque refuses the set): 201 `{ ids }`. */
+export const recordChequeSeries = (req: RecordChequeSeriesBody) =>
+	api.postJson('/v1/orders/cheque-series', req, recordChequeSeriesResponseSchema);
+
+/**
+ * Replaces what a cheque pays. After clearance Go takes only the lines it already has plus new ones on other orders
+ * (`cheque_allocation_fixed`), and writes each new line's payment at once.
+ */
+export const setChequeAllocations = (
+	id: string,
+	req: SetChequeAllocationsBody
+): Promise<ChequeDto | null> =>
+	api.putResource(`/v1/orders/cheques/${seg(id)}/allocations`, req, chequeSchema);
+
+// One step of the cheque's life each; each answers the cheque, or null on a 204.
+
+export const depositCheque = (id: string): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/deposits`, {}, chequeSchema);
+export const clearCheque = (id: string): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/clearances`, {}, chequeSchema);
+export const representCheque = (id: string): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/representations`, {}, chequeSchema);
+export const bounceCheque = (id: string, req: BounceChequeBody): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/bounces`, req, chequeSchema);
+export const returnCheque = (id: string, req: ReturnChequeBody): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/returns`, req, chequeSchema);
+export const sendChequeNotice = (
+	id: string,
+	req: { sent_on: string; served_on?: string }
+): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/notices`, req, chequeSchema);
+export const settleCheque = (id: string): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/settlements`, {}, chequeSchema);
+/** Records the Section 138 complaint (`filed_on` blank is the business day). */
+export const fileChequeComplaint = (
+	id: string,
+	req: { filed_on?: string }
+): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/complaints`, req, chequeSchema);
+
+/** The orders of a customer that have not paid their token yet: what a token cheque can be allocated to. */
+export async function listTokenOrders(
+	customerLeadId: string,
+	signal?: AbortSignal
+): Promise<OrderOfCustomer[]> {
+	const res = await api.get('/v1/orders/orders', listOrdersResponseSchema, {
+		query: { status: 'quotation_approved', customer_lead_id: customerLeadId, page_size: 50 },
+		signal
+	});
+	return res.items;
+}
+
+// ── Deposit slips (accounts' own documents: `orders.cheques.reconcile`) ──
+
+export async function listDepositSlips(
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<DepositSlipDto>> {
+	return toPage(
+		await api.get('/v1/orders/deposit-slips', listDepositSlipsResponseSchema, {
+			query: cursorQuery(params),
+			signal
+		}),
+		'items'
+	);
+}
+
+export const getDepositSlip = (id: string, signal?: AbortSignal): Promise<DepositSlipDto> =>
+	api.get(`/v1/orders/deposit-slips/${seg(id)}`, depositSlipSchema, { signal });
+
+export const createDepositSlip = (
+	req: CreateDepositSlipBody
+): Promise<DepositSlipDto | CreatedId | null> =>
+	api.createResource('/v1/orders/deposit-slips', req, depositSlipSchema);
+
+/** Replaces the cheques of a DRAFT slip (409 once it is deposited); answers the slip, or null on a 204. */
+export const setSlipCheques = (
+	id: string,
+	req: SetSlipChequesBody
+): Promise<DepositSlipDto | null> =>
+	api.putResource(`/v1/orders/deposit-slips/${seg(id)}/cheques`, req, depositSlipSchema);
+
+/** Deposits the slip and every cheque on it in one transaction. */
+export const depositSlip = (id: string, req: SlipDayBody = {}): Promise<DepositSlipDto | null> =>
+	api.postResource(`/v1/orders/deposit-slips/${seg(id)}/deposits`, req, depositSlipSchema);
+
+/** Clears every still-deposited cheque on the slip but the excepted ones. */
+export const clearSlip = (id: string, req: SlipDayBody = {}): Promise<DepositSlipDto | null> =>
+	api.postResource(`/v1/orders/deposit-slips/${seg(id)}/clearances`, req, depositSlipSchema);

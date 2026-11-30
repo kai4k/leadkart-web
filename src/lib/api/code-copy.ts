@@ -61,6 +61,19 @@ const CODES = [
 	'invalid_filter',
 	// the credit-note mint: an invoice carries at most 50 (4t RG2-M11)
 	'credit_note_limit_reached',
+	// receivables: the credit gate at confirm, and the credit account of a customer
+	'credit_hold',
+	'credit_terms_need_manage',
+	'credit_override_denied',
+	'customer_account_not_found',
+	'version_conflict',
+	// receivables: the cheque register (Go cheques_http.go, deposit_slips_http.go, helpers.go)
+	'invalid_date',
+	'cheque_allocation_fixed',
+	'bounce_charge_needs_order',
+	'cheque_on_open_slip',
+	'cheque_payment_use_register',
+	'cheque_duplicate',
 	'quotation_not_found',
 	'order_not_found',
 	'consignment_note_not_found',
@@ -155,11 +168,14 @@ export function goCodeKey(code: string | undefined): string | undefined {
  * built-in line for the code or the status, which says what happened; a generic "something went
  * wrong" would hide a line the caller has.
  */
-export function codeCopy(code: string | undefined): string | undefined {
+export function codeCopy(
+	code: string | undefined,
+	values?: Record<string, string>
+): string | undefined {
 	const key = goCodeKey(code);
 	if (key === undefined) return undefined;
 	try {
-		const text = get(_)(key);
+		const text = get(_)(key, values ? { values } : undefined);
 		if (typeof text === 'string' && text !== key) return text;
 	} catch {
 		// no locale yet

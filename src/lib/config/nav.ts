@@ -157,6 +157,15 @@ export const NAV_ROUTES = {
 		access: anyOf(P.companySettingsRead),
 		hidden: true
 	},
+	// Go: GET /company/bank-accounts needs company_settings.read (or orders.cheques.reconcile, for the deposit slip picker).
+	tenantBankAccounts: {
+		href: '/settings/tenant/bank-accounts',
+		label: 'Bank accounts',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.companySettingsRead),
+		hidden: true
+	},
 	// Go: POST /roles needs identity.roles.create, which no company member holds (LeadKart platform
 	// authority, ADR 0073 addendum), so only an operator with platform.roles.manage under X-Tenant-Id
 	// reaches it: the one list is ACTION.roleCreate. The create form posts through the scope header.
@@ -207,6 +216,15 @@ export const NAV_ROUTES = {
 		context: 'both',
 		access: anyOf(P.ordersQuotationsRead),
 		hidden: true
+	},
+	// Go: GET /orders/receivables and GET /orders/cheques need orders.payments.read; the orders scope tiers narrow
+	// WHICH rows (ADR 0075). The page is the Due list: cheques are another section of the same app.
+	payments: {
+		href: '/payments',
+		label: 'Payments',
+		section: 'crm',
+		context: 'both',
+		access: anyOf(P.ordersPaymentsRead)
 	},
 	// Go: the landing is the product list (catalogRead = catalog.read|manage). Stock
 	// permissions alone reach nothing — batches live under a product.
@@ -401,6 +419,7 @@ export const APPS: readonly App[] = [
 		routes: ['orders', 'quotations'],
 		phonePriority: 80
 	},
+	{ key: 'payments', label: 'Payments', context: 'both', routes: ['payments'], phonePriority: 65 },
 	{ key: 'stock', label: 'Stock', context: 'both', routes: ['inventory'], phonePriority: 60 },
 	{ key: 'dispatch', label: 'Dispatch', context: 'own', routes: ['dispatch'], phonePriority: 55 },
 	{
@@ -455,7 +474,7 @@ export const APPS: readonly App[] = [
 		key: 'settings',
 		label: 'Settings',
 		context: 'own',
-		routes: ['tenantSettings', 'tenantRules', 'approvals', 'account'],
+		routes: ['tenantSettings', 'tenantRules', 'tenantBankAccounts', 'approvals', 'account'],
 		phonePriority: 40
 	}
 ];

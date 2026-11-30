@@ -30,6 +30,14 @@
 		...(session.can(P.companySettingsRead)
 			? [{ href: resolve('/(app)/settings/tenant/rules'), label: $_('pages.tenant.tabs.rules') }]
 			: []),
+		...(session.can(P.companySettingsRead)
+			? [
+					{
+						href: resolve('/(app)/settings/tenant/bank-accounts'),
+						label: $_('pages.tenant.tabs.bankAccounts')
+					}
+				]
+			: []),
 		{ href: resolve('/(app)/settings/tenant/security'), label: $_('pages.tenant.tabs.security') },
 		{
 			href: resolve('/(app)/settings/tenant/preferences'),

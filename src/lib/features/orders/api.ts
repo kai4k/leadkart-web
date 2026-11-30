@@ -21,6 +21,7 @@ import {
 	approveQuotationResponseSchema,
 	createdIdResponseSchema,
 	createQuotationResponseSchema,
+	customerAccountSchema,
 	listWriteOffsSchema,
 	postWriteOffResponseSchema,
 	type PostWriteOffResult,
@@ -37,6 +38,7 @@ import {
 	recordPaymentResponseSchema,
 	type CreateQuotationBody,
 	type CreditNote,
+	type CustomerAccountDto,
 	type Invoice,
 	type ListOrdersParams,
 	type ListQuotationsParams,
@@ -49,7 +51,8 @@ import {
 	type QuotationDto,
 	type RecordPaymentBody,
 	type RecordTokenPaymentBody,
-	type ReviseQuotationBody
+	type ReviseQuotationBody,
+	type SetCustomerAccountBody
 } from './schemas';
 
 type CreateQuotationResponse = z.output<typeof createQuotationResponseSchema>;
@@ -120,6 +123,20 @@ export async function listCreditNotes(
 
 // ── Quotation writes ────────────────────────────────────────────────
 
+/** A customer in scope with no account yet answers every default at version 0; out of scope is 404. */
+export const getCustomerAccount = (
+	leadId: string,
+	signal?: AbortSignal
+): Promise<CustomerAccountDto> =>
+	api.get(`/v1/orders/customer-accounts/${seg(leadId)}`, customerAccountSchema, { signal });
+
+/** Replaces the whole setting against the version read (409 `version_conflict`); answers the account or null on a 204. */
+export const setCustomerAccount = (
+	leadId: string,
+	req: SetCustomerAccountBody
+): Promise<CustomerAccountDto | null> =>
+	api.putResource(`/v1/orders/customer-accounts/${seg(leadId)}`, req, customerAccountSchema);
+
 /** A quote on a lead in the caller's scope (404 `lead_not_found` outside it). 201 `{ quotation_id }`. */
 export function createQuotation(req: CreateQuotationBody): Promise<CreateQuotationResponse> {
 	return api.postJson('/v1/orders/quotations', req, createQuotationResponseSchema);
@@ -154,8 +171,15 @@ export const recordTokenPayment = (
 ): Promise<OrderDto | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/token-payment`, req, orderSchema);
 
-export const confirmOrder = (id: string): Promise<OrderDto | null> =>
-	api.postResource(`/v1/orders/orders/${seg(id)}/confirm`, {}, orderSchema);
+/**
+ * Confirms the order. A customer on credit hold stops it (409 `credit_hold`); a person who holds
+ * `orders.credit.override` sends the reason they confirm anyway under, and `credit_terms_days` asks for terms.
+ */
+export const confirmOrder = (
+	id: string,
+	req: { credit_override_reason?: string; credit_terms_days?: number } = {}
+): Promise<OrderDto | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/confirm`, req, orderSchema);
 
 export const packOrder = (id: string, req: PackOrderBody): Promise<OrderDto | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/pack`, req, orderSchema);

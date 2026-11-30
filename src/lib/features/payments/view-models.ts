@@ -1,0 +1,511 @@
+/**
+ * Pure view-model helpers for the Payments app: DTO in, render-ready shape out. No fetch, no DOM, no stores. Money is
+ * integer paise everywhere except the form fields, which a person types in rupees.
+ *
+ * The colour rule: red means overdue (or a legal deadline five days away or past) and nothing else. A count is neutral,
+ * "due soon" is amber.
+ */
+import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { fromDateOnly, toDateOnly } from '#lib/utils/date-only.ts';
+import { formatDate, formatMoney } from '#lib/utils/format.ts';
+import { serverSearchText } from '#lib/utils/search-text.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
+import type {
+	ChequeDto,
+	ChequeLegal,
+	ChequeListView,
+	ChequeState,
+	DepositSlipChequeDto,
+	DepositSlipDto,
+	ListChequesParams,
+	ListReceivablesParams,
+	OrderOfCustomer,
+	PaymentView,
+	ReceivableDto,
+	ReceivableStatus,
+	ReturnReason
+} from './schemas';
+
+/** Go's customer search starts at three characters. */
+const CUSTOMER_SEARCH_MIN = 3;
+
+// ── The lists ───────────────────────────────────────────────────────
+
+export const PAYMENT_VIEWS: ReadonlyArray<{ view: PaymentView; label: string }> = [
+	{ view: 'due', label: 'Due' },
+	{ view: 'to-deposit', label: 'To deposit' },
+	{ view: 'post-dated', label: 'Post-dated' },
+	{ view: 'stale', label: 'Stale' },
+	{ view: 'in-clearing', label: 'In clearing' },
+	{ view: 'bounced', label: 'Bounced' },
+	{ view: 'settled', label: 'Settled' },
+	{ view: 'cleared', label: 'Cleared' },
+	{ view: 'returned', label: 'Handed back' },
+	{ view: 'slips', label: 'Deposit slips' }
+];
+
+/** The path name of a cheque list is Go's `view` with hyphens. */
+const chequeListView = (view: PaymentView): ChequeListView | undefined =>
+	view === 'due' || view === 'slips' ? undefined : (view.replace('-', '_') as ChequeListView);
+
+/** The cheque lists are every section but Due (receivables) and the deposit slips. */
+export const isChequeView = (view: PaymentView): boolean => view !== 'due' && view !== 'slips';
+
+/** A customer link from a lead (`?customer_lead_id=`): only a real id reaches Go. */
+export const customerLink = (raw: string | null): string | undefined =>
+	raw && isUuid(raw) ? raw : undefined;
+
+const customerSearch = (raw: string): string | undefined =>
+	serverSearchText(raw, CUSTOMER_SEARCH_MIN);
+
+const AGEING_BUCKETS = ['not_due', '1-30', '31-60', '61-90', '90+'] as const;
+
+export const receivableListParams = (
+	filters: { status?: string; bucket?: string },
+	customerLeadId: string | undefined,
+	search: string
+): ListReceivablesParams => ({
+	status: (['not_due', 'due_soon', 'due_today', 'overdue'] as const).find(
+		(s) => s === filters.status
+	),
+	bucket: AGEING_BUCKETS.find((b) => b === filters.bucket),
+	customer_lead_id: customerLeadId,
+	customer: customerSearch(search)
+});
+
+export const chequeListParams = (
+	view: PaymentView,
+	customerLeadId: string | undefined,
+	search: string
+): ListChequesParams => ({
+	view: chequeListView(view),
+	customer_lead_id: customerLeadId,
+	customer: customerSearch(search)
+});
+
+// ── Receivables ─────────────────────────────────────────────────────
+
+export interface StatusVm {
+	label: string;
+	variant: BadgeVariant;
+}
+
+/**
+ * The one place a due status becomes a pill: only `overdue` is red, `due_soon` and `due_today` are amber, a paid or
+ * not-yet-due invoice is quiet.
+ */
+const DUE_STATUSES: Record<ReceivableStatus, StatusVm> = {
+	overdue: { label: 'Overdue', variant: 'danger' },
+	due_today: { label: 'Due today', variant: 'warning' },
+	due_soon: { label: 'Due soon', variant: 'warning' },
+	paid: { label: 'Paid', variant: 'success' },
+	not_due: { label: 'Not due', variant: 'neutral' }
+};
+export const dueStatusView = (status: ReceivableStatus): StatusVm => DUE_STATUSES[status];
+
+/** "12 days late", "due in 3 days", "due today": the line under a due pill. */
+export function dueDistance(r: Pick<ReceivableDto, 'status' | 'days_past_due' | 'due_on'>): string {
+	if (r.status === 'overdue') {
+		return r.days_past_due === 1 ? '1 day late' : `${r.days_past_due} days late`;
+	}
+	if (r.status === 'due_today') return 'due today';
+	return `due ${formatDate(r.due_on)}`;
+}
+
+/** One row of any list of the app (an invoice, a cheque, a deposit slip): the same six things. */
+export interface PaymentRowVm {
+	id: string;
+	title: string;
+	sub: string;
+	meta: string;
+	amount_paise: number;
+	status: StatusVm;
+}
+
+export const dueRow = (r: ReceivableDto): PaymentRowVm => ({
+	id: r.invoice_id,
+	title: r.customer_name || 'Customer',
+	sub: r.invoice_number,
+	meta: dueDistance(r),
+	amount_paise: r.outstanding_paise,
+	status: dueStatusView(r.status)
+});
+
+/** "₹4,000 promised by cheque", or '' when no cheque is waiting on the invoice. */
+export const inChequesNote = (r: Pick<ReceivableDto, 'in_cheques_paise'>): string =>
+	r.in_cheques_paise > 0 ? `${formatMoney(r.in_cheques_paise)} promised by cheque` : '';
+
+/**
+ * A WhatsApp click-to-chat link with the reminder text prefilled, on the customer's number (no provider, no cost): the
+ * person sends it, then logs the reminder. `null` when the lead has no phone.
+ */
+export function whatsappReminderLink(
+	r: Pick<
+		ReceivableDto,
+		| 'customer_phone_e164'
+		| 'customer_name'
+		| 'invoice_number'
+		| 'outstanding_paise'
+		| 'due_on'
+		| 'status'
+	>
+): string | null {
+	const digits = r.customer_phone_e164.replace(/\D/g, '');
+	if (!digits) return null;
+	const when = r.status === 'overdue' ? 'was due on' : 'is due on';
+	const text =
+		`Hello ${r.customer_name}, a gentle reminder: invoice ${r.invoice_number} ` +
+		`for ${formatMoney(r.outstanding_paise)} ${when} ${formatDate(r.due_on)}. Please let us know when we can expect the payment.`;
+	return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+// ── Cheques ─────────────────────────────────────────────────────────
+
+const CHEQUE_STATES: Record<ChequeState, StatusVm> = {
+	in_hand: { label: 'In hand', variant: 'neutral' },
+	deposited: { label: 'In clearing', variant: 'info' },
+	cleared: { label: 'Cleared', variant: 'success' },
+	bounced: { label: 'Bounced', variant: 'danger' },
+	returned: { label: 'Handed back', variant: 'neutral' },
+	settled: { label: 'Settled', variant: 'success' }
+};
+export const chequeStateView = (state: ChequeState): StatusVm => CHEQUE_STATES[state];
+
+/** The section of the app a cheque in this state is listed in: where a link to the cheque lands. */
+const CHEQUE_SECTIONS: Record<ChequeState, PaymentView> = {
+	in_hand: 'to-deposit',
+	deposited: 'in-clearing',
+	cleared: 'cleared',
+	bounced: 'bounced',
+	returned: 'returned',
+	settled: 'settled'
+};
+export const chequeSection = (state: ChequeState): PaymentView => CHEQUE_SECTIONS[state];
+
+/** Days from the cheque date, or to going stale, as a line: "dated in 12 days", "stale in 9 days", "stale". */
+export function chequeTiming(c: ChequeDto): string {
+	if (c.state === 'cleared' || c.state === 'returned' || c.state === 'settled') return '';
+	if (c.days_to_stale < 0) return 'stale';
+	if (c.state === 'in_hand' && c.days_to_date > 0) {
+		return `dated in ${c.days_to_date} ${c.days_to_date === 1 ? 'day' : 'days'}`;
+	}
+	if (c.state === 'in_hand' && c.days_to_stale <= 14) {
+		return `stale in ${c.days_to_stale} ${c.days_to_stale === 1 ? 'day' : 'days'}`;
+	}
+	return '';
+}
+
+export const chequeRow = (c: ChequeDto): PaymentRowVm => ({
+	id: c.id,
+	title: c.drawer_name,
+	sub: `${c.drawee_bank} · ${c.number}`,
+	meta: [formatDate(c.cheque_date), chequeTiming(c)].filter(Boolean).join(' · '),
+	amount_paise: c.amount_paise,
+	status: chequeStateView(c.state)
+});
+
+// ── Deposit slips ───────────────────────────────────────────────────
+
+export const slipStateView = (state: DepositSlipDto['state']): StatusVm =>
+	state === 'deposited'
+		? { label: 'At the bank', variant: 'info' }
+		: { label: 'Draft', variant: 'neutral' };
+
+export const slipRow = (s: DepositSlipDto): PaymentRowVm => ({
+	id: s.id,
+	title: s.number_display,
+	sub: s.bank_label,
+	meta: `${s.cheque_count} ${s.cheque_count === 1 ? 'cheque' : 'cheques'}${
+		s.deposit_on ? ` · ${formatDate(s.deposit_on)}` : ''
+	}`,
+	amount_paise: s.total_paise,
+	status: slipStateView(s.state)
+});
+
+/** One cheque the slip picker offers, whether it comes from the to-deposit list or is already on the slip. */
+export interface SlipPickerRow {
+	id: string;
+	number: string;
+	drawer_name: string;
+	drawee_bank: string;
+	cheque_date: string;
+	amount_paise: number;
+}
+
+/**
+ * The cheques a slip can carry: the slip's own (when it is being edited) first, then the ones in hand and due that are
+ * not already on it. A cheque past its three months is never offered (Go would refuse the whole slip).
+ */
+export function slipPickerRows(
+	offered: ReadonlyArray<ChequeDto>,
+	current: ReadonlyArray<DepositSlipChequeDto> = []
+): SlipPickerRow[] {
+	const own: SlipPickerRow[] = current.map((c) => ({ ...c, id: c.cheque_id }));
+	const ids = new Set(own.map((c) => c.id));
+	return [...own, ...offered.filter((c) => c.days_to_stale >= 0 && !ids.has(c.id))];
+}
+
+// ── Allocating a cheque to what the customer owes ───────────────────
+
+/** One thing a cheque can pay: an invoice's order, or an order's token. */
+export interface AllocationTarget {
+	order_id: string;
+	label: string;
+	owed_paise: number;
+	kind: 'invoice' | 'token';
+}
+
+/**
+ * What the customer's cheques in hand or in clearing already promise each order (a cleared one is a payment, a bounced
+ * or handed-back one promises nothing): the part of an order another cheque already covers is not asked of this one.
+ */
+export function promisedByOrder(
+	cheques: ReadonlyArray<Pick<ChequeDto, 'state' | 'allocations'>>
+): Record<string, number> {
+	const promised: Record<string, number> = {};
+	for (const c of cheques) {
+		if (c.state !== 'in_hand' && c.state !== 'deposited') continue;
+		for (const a of c.allocations)
+			promised[a.order_id] = (promised[a.order_id] ?? 0) + a.amount_paise;
+	}
+	return promised;
+}
+
+/**
+ * The invoices a customer owes, oldest due date first (Go's order), then the orders waiting for their token. `first`
+ * names the order the cheque is for (its invoice is offered first); `promised` is what other cheques already cover of
+ * a token order (an invoice carries its own `in_cheques_paise`).
+ */
+export function allocationTargets(
+	dues: ReadonlyArray<
+		Pick<ReceivableDto, 'order_id' | 'invoice_number' | 'outstanding_paise' | 'in_cheques_paise'>
+	>,
+	tokenOrders: ReadonlyArray<Pick<OrderOfCustomer, 'id' | 'number_display' | 'grand_total_paise'>>,
+	{ first, promised = {} }: { first?: string; promised?: Record<string, number> } = {}
+): AllocationTarget[] {
+	const targets: AllocationTarget[] = [
+		...dues
+			.map((d) => ({
+				order_id: d.order_id,
+				label: `Invoice ${d.invoice_number}`,
+				// what other cheques already promise is not asked of this one again
+				owed_paise: Math.max(d.outstanding_paise - d.in_cheques_paise, 0),
+				kind: 'invoice' as const
+			}))
+			.filter((t) => t.owed_paise > 0),
+		...tokenOrders
+			.map((o) => ({
+				order_id: o.id,
+				label: `Token for ${o.number_display}`,
+				owed_paise: Math.max(o.grand_total_paise - (promised[o.id] ?? 0), 0),
+				kind: 'token' as const
+			}))
+			.filter((t) => t.owed_paise > 0)
+	];
+	const at = first ? targets.findIndex((t) => t.order_id === first) : -1;
+	return at > 0 ? [targets[at], ...targets.slice(0, at), ...targets.slice(at + 1)] : targets;
+}
+
+/** What a read allocation says it pays: "Invoice INV-0007", or the token of an order not yet invoiced. */
+export function allocationLabel(
+	a: Pick<ChequeDto['allocations'][number], 'order_number' | 'invoice_number'>
+): string {
+	if (a.invoice_number) return `Invoice ${a.invoice_number}`;
+	return a.order_number ? `Token for ${a.order_number}` : 'Order';
+}
+
+/**
+ * What an existing cheque can be changed to pay. The cheque's own lines count as owed again (its promise is not
+ * "another cheque's"); a line on an order the readers no longer list stays as it is. After clearance the lines that
+ * were paid are fixed (Go: `cheque_allocation_fixed`), so only the other orders are offered, for the unallocated rest.
+ */
+export function editTargets(
+	c: Pick<ChequeDto, 'id' | 'state' | 'allocations'>,
+	dues: Parameters<typeof allocationTargets>[0],
+	tokenOrders: Parameters<typeof allocationTargets>[1],
+	others: ReadonlyArray<Pick<ChequeDto, 'id' | 'state' | 'allocations'>>
+): AllocationTarget[] {
+	const own = new Map(c.allocations.map((a) => [a.order_id, a.amount_paise]));
+	const counted = c.state === 'in_hand' || c.state === 'deposited';
+	const offered = allocationTargets(
+		dues.map((d) => ({
+			...d,
+			in_cheques_paise: counted
+				? Math.max(d.in_cheques_paise - (own.get(d.order_id) ?? 0), 0)
+				: d.in_cheques_paise
+		})),
+		tokenOrders,
+		{ promised: promisedByOrder(others.filter((o) => o.id !== c.id)) }
+	);
+	if (c.state === 'cleared') return offered.filter((t) => !own.has(t.order_id));
+	const kept: AllocationTarget[] = c.allocations.map((a) => ({
+		order_id: a.order_id,
+		label: allocationLabel(a),
+		owed_paise: Math.max(
+			a.amount_paise,
+			offered.find((t) => t.order_id === a.order_id)?.owed_paise ?? 0
+		),
+		kind: a.invoice_number ? 'invoice' : 'token'
+	}));
+	return [...kept, ...offered.filter((t) => !own.has(t.order_id))];
+}
+
+/** Go takes 1 to 24 cheques in one set. */
+export const MAX_SERIES = 24;
+
+/** One cheque of a post-dated set (what Go's series endpoint takes for each). */
+export type SeriesCheque = {
+	number: string;
+	cheque_date: string;
+	amount_paise: number;
+};
+
+/**
+ * The cheques of a post-dated set the person typed the first of: consecutive numbers (the drawer's book), one a
+ * month, the same amount. The numbers are six digits, so a set that would run past 999999 is empty (the form says so).
+ */
+export function chequeSeries(
+	first: { number: string; cheque_date: string; amount_paise: number },
+	count: number
+): SeriesCheque[] {
+	const start = Number(first.number);
+	const date = fromDateOnly(first.cheque_date);
+	if (!/^\d{6}$/.test(first.number) || !date || !Number.isInteger(count)) return [];
+	if (count < 1 || count > MAX_SERIES || start + count - 1 > 999_999) return [];
+	return Array.from({ length: count }, (_, i) => ({
+		number: String(start + i).padStart(6, '0'),
+		cheque_date: toDateOnly(date.add({ months: i })),
+		amount_paise: first.amount_paise
+	}));
+}
+
+/** One line of the allocation editor: a target and what this cheque puts on it. */
+export interface AllocationLine extends AllocationTarget {
+	amount_paise: number;
+}
+
+/**
+ * First in, first out: the cheque's amount fills the oldest target first, each up to what it owes, and what is left
+ * over stays unallocated (Go shows it on the cheque). Pure; the person can still edit every line.
+ */
+export function fifoAllocate(
+	amount_paise: number,
+	targets: readonly AllocationTarget[]
+): Array<{ order_id: string; amount_paise: number }> {
+	let left = Math.max(amount_paise, 0);
+	const out: Array<{ order_id: string; amount_paise: number }> = [];
+	for (const t of targets) {
+		if (left <= 0) break;
+		const part = Math.min(left, t.owed_paise);
+		if (part > 0) out.push({ order_id: t.order_id, amount_paise: part });
+		left -= part;
+	}
+	return out;
+}
+
+/** The steps the caller may take on a cheque in its state (each also needs the reconcile permission). */
+export interface ChequeStepsVm {
+	deposit: boolean;
+	clear: boolean;
+	bounce: boolean;
+	represent: boolean;
+	handBack: boolean;
+	notice: boolean;
+	settle: boolean;
+	/** The Section 138 complaint: only once the notice was served and the drawer's days to pay are over. */
+	complaint: boolean;
+}
+
+/** Change what the cheque pays; after clearance only its unallocated rest (needs the record permission, not reconcile). */
+export const canAllocate = (c: Pick<ChequeDto, 'state' | 'unallocated_paise'>): boolean =>
+	c.state === 'in_hand' ||
+	c.state === 'deposited' ||
+	c.state === 'bounced' ||
+	(c.state === 'cleared' && c.unallocated_paise > 0);
+
+export function chequeSteps(c: ChequeDto): ChequeStepsVm {
+	const open =
+		c.legal && (c.legal.stage === 'notice_pending' || c.legal.stage === 'awaiting_service');
+	const running =
+		c.legal && !['settled', 'complaint_filed', 'not_eligible'].includes(c.legal.stage);
+	return {
+		deposit: c.state === 'in_hand' && c.days_to_date <= 0 && c.days_to_stale >= 0,
+		clear: c.state === 'deposited',
+		// a late return memo can arrive after clearance: Go takes the money back and the customer owes it again
+		bounce: c.state === 'deposited' || c.state === 'cleared',
+		represent: c.state === 'bounced' && c.days_to_stale >= 0,
+		handBack: c.state === 'in_hand',
+		notice: c.state === 'bounced' && Boolean(open || c.legal?.stage === 'payment_window'),
+		settle: c.state === 'bounced' && Boolean(running),
+		complaint: c.state === 'bounced' && c.legal?.stage === 'complaint_window'
+	};
+}
+
+export const RETURN_REASON_LABELS: Record<ReturnReason, string> = {
+	insufficient_funds: 'Insufficient funds',
+	exceeds_arrangement: 'Exceeds arrangement',
+	payment_stopped: 'Payment stopped',
+	account_closed: 'Account closed',
+	signature_mismatch: 'Signature mismatch',
+	technical: 'Technical (not a Section 138 case)'
+};
+
+export const returnReasonOptions = (): Array<{ value: ReturnReason; label: string }> =>
+	(Object.keys(RETURN_REASON_LABELS) as ReturnReason[]).map((value) => ({
+		value,
+		label: RETURN_REASON_LABELS[value]
+	}));
+
+// ── The Section 138 clock ───────────────────────────────────────────
+
+/** A deadline is red only when five days away or past; otherwise it is plain. */
+const LEGAL_RED_DAYS = 5;
+
+export interface LegalStepVm {
+	label: string;
+	date: string;
+	state: 'done' | 'running' | 'ahead';
+	urgent: boolean;
+}
+
+const STAGE_LABELS: Record<ChequeLegal['stage'], string> = {
+	not_eligible: 'No legal clock: a technical return',
+	notice_pending: 'Send the demand notice',
+	awaiting_service: 'Notice sent: record the day it was served',
+	payment_window: 'The drawer has until this day to pay',
+	complaint_window: 'Complaint window is open',
+	complaint_filed: 'Complaint filed',
+	settled: 'Settled: the drawer paid',
+	lapsed: 'A deadline passed'
+};
+export const legalStageLabel = (stage: ChequeLegal['stage']): string => STAGE_LABELS[stage];
+
+/** The three deadlines of the clock as stones: notice, payment, complaint. */
+export function legalSteps(l: ChequeLegal): LegalStepVm[] {
+	const steps: Array<[string, string | null, 'notice' | 'payment' | 'complaint']> = [
+		['Notice by', l.notice_due_by, 'notice'],
+		['Payment by', l.payment_due_by, 'payment'],
+		['Complaint by', l.complaint_by, 'complaint']
+	];
+	// a lapsed clock has no running deadline: every date it had has passed, and the last of them is the one missed
+	const lapsedAt =
+		l.stage === 'lapsed' ? steps.findLast(([, date]) => date !== null)?.[2] : undefined;
+	const urgent = (key: string) =>
+		key === lapsedAt ||
+		(l.next_deadline_of === key && l.days_left !== null && l.days_left <= LEGAL_RED_DAYS);
+	const stateOf = (key: 'notice' | 'payment' | 'complaint'): LegalStepVm['state'] => {
+		if (l.stage === 'settled' || l.stage === 'complaint_filed') return 'done';
+		if (l.stage === 'lapsed') return steps.find(([, , k]) => k === key)?.[1] ? 'done' : 'ahead';
+		if (l.next_deadline_of === key) return 'running';
+		const order = ['notice', 'payment', 'complaint'];
+		return l.next_deadline_of && order.indexOf(key) < order.indexOf(l.next_deadline_of)
+			? 'done'
+			: 'ahead';
+	};
+	return steps.map(([label, date, key]) => ({
+		label,
+		date: date ? formatDate(date) : 'after service',
+		state: stateOf(key),
+		urgent: urgent(key)
+	}));
+}

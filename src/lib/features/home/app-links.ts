@@ -17,7 +17,18 @@ export type HomeLinkKey =
 	| 'approvals'
 	| 'discountApprovals'
 	| 'writeOffApprovals'
-	| 'invoicesToRaise';
+	| 'invoicesToRaise'
+	| PaymentLinkKey;
+
+/** The sets of the Payments app a Home card or row opens: the overdue invoices and the cheque lists. */
+const PAYMENT_LINKS = {
+	overdueInvoices: 'due?status=overdue',
+	chequesToDeposit: 'to-deposit',
+	chequesPostDated: 'post-dated',
+	chequesInClearing: 'in-clearing',
+	chequesBounced: 'bounced'
+} as const;
+type PaymentLinkKey = keyof typeof PAYMENT_LINKS;
 export type AppLinks = Partial<Record<HomeLinkKey, string>>;
 
 export function appLinksOf(
@@ -44,6 +55,16 @@ export function appLinksOf(
 	// the invoices to raise are Go's packed orders: the orders list (its own route rule) filtered to that state
 	if (canSee(caps, NAV_ROUTES.orders, inTenantContext)) {
 		links.invoicesToRaise = `${resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', { kind: 'orders' })}?status=packed`;
+	}
+	// each set of the Payments app is a path of its own (the page's rule is the catalogue's, as for the app entry)
+	if (canSee(caps, NAV_ROUTES.payments, inTenantContext)) {
+		for (const [key, to] of Object.entries(PAYMENT_LINKS) as [PaymentLinkKey, string][]) {
+			const [view = '', query] = to.split('?');
+			const path = resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', {
+				view: view as 'due' | 'to-deposit' | 'post-dated' | 'in-clearing' | 'bounced'
+			});
+			links[key] = query ? `${path}?${query}` : path;
+		}
 	}
 	return links;
 }

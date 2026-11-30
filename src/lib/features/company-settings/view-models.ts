@@ -205,6 +205,16 @@ const SETTING_COPY: Record<string, Copy> = {
 	'credit.default_terms_days': { label: 'Default payment terms', suffix: 'days' },
 	'credit.block_on_overdue': { label: 'Block a customer with an overdue invoice' },
 	'credit.overdue_grace_days': { label: 'Grace before overdue blocks', suffix: 'days' },
+	'credit.due_soon_days': {
+		label: 'Show "due soon" this many days before the due date',
+		suffix: 'days'
+	},
+	'payment.cheque_bounce_charge_paise': {
+		label: 'Charge the customer when their cheque bounces',
+		hint: 'Added to what they owe. 0 charges nothing; a charge can still be changed on each bounce.',
+		unit: 'paise',
+		prefix: '₹'
+	},
 	'drug_schedule.mode': {
 		label: 'Record the drug schedule on a product',
 		choices: { off: 'Off', optional: 'Optional', required: 'Required' }
@@ -219,6 +229,14 @@ const humanise = (raw: string): string => {
 
 /** Dates, one per financial year: shown, never edited from this form (Go: a date map). */
 const READ_ONLY_KINDS: ReadonlySet<CompanySettingOptionDto['kind']> = new Set(['date_map']);
+
+/**
+ * Settings Go stores that nothing reads yet: a switch that does nothing is not shown (it comes back with the dispatch
+ * gate that reads it). Go still lists them, so they are never sent either: the form holds no draft for them.
+ */
+const NOT_READ_YET: ReadonlySet<string> = new Set(['payment.cheque_in_hand_meets_gate']);
+const isEditable = (option: CompanySettingOptionDto): boolean =>
+	!READ_ONLY_KINDS.has(option.kind) && !NOT_READ_YET.has(option.key);
 
 const fieldOf = (option: CompanySettingOptionDto): SettingField => {
 	const copy = SETTING_COPY[option.key] ?? LIMIT_COPY[option.key];
@@ -241,7 +259,7 @@ const fieldOf = (option: CompanySettingOptionDto): SettingField => {
 export function settingGroups(options: readonly CompanySettingOptionDto[]): SettingGroup[] {
 	const groups = new Map<string, SettingGroup>();
 	for (const option of options) {
-		if (READ_ONLY_KINDS.has(option.kind)) continue;
+		if (!isEditable(option)) continue;
 		const group = groups.get(option.group) ?? {
 			id: option.group,
 			title: GROUP_TITLES[option.group] ?? humanise(option.group),
@@ -269,7 +287,7 @@ const isList = (v: unknown): v is unknown[] => Array.isArray(v);
 export function draftOf(options: readonly CompanySettingOptionDto[], policy: CompanyPolicy): Draft {
 	const draft: Draft = {};
 	for (const option of options) {
-		if (READ_ONLY_KINDS.has(option.kind)) continue;
+		if (!isEditable(option)) continue;
 		const value = settingValue(policy, option.key);
 		if (value !== undefined) draft[option.key] = (isList(value) ? [...value] : value) as DraftValue;
 	}

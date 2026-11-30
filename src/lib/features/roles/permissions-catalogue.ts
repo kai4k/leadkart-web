@@ -264,6 +264,21 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		description: 'Type a quotation line’s rate instead of a discount, where the company allows it',
 		group: 'orders'
 	},
+	{
+		name: 'orders.credit.manage',
+		description: "Move an invoice's due date and set a customer's credit terms",
+		group: 'orders'
+	},
+	{
+		name: 'orders.credit.override',
+		description: "Confirm an order past a customer's credit hold",
+		group: 'orders'
+	},
+	{
+		name: 'orders.cheques.reconcile',
+		description: 'Deposit, clear and bounce cheques',
+		group: 'orders'
+	},
 
 	// --- Company settings (ADR 0070: the company commerce policy) ---
 	{

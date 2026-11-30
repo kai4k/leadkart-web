@@ -37,12 +37,16 @@ const monthName = formatPeriodLong;
 /** A meter's "64%": what is sold of the target. */
 const percentLabel = (sold: number, target: number) => `${percentOf(sold, Math.max(1, target))}%`;
 
-/** An ageing bucket: its locale key and how worried the colour is (past a month it is at risk). */
+/**
+ * An ageing bucket (days past the due date): its locale key and its colour. Red means overdue and nothing else, so
+ * "not due" is neutral and every past-due bucket is red, exactly the overdue set.
+ */
 const BUCKETS: Record<string, { key: string; tone: Tone }> = {
-	'0-15': { key: 'b0', tone: 'neutral' },
-	'16-30': { key: 'b16', tone: 'neutral' },
-	'31-60': { key: 'b31', tone: 'warning' },
-	'60+': { key: 'b60', tone: 'danger' }
+	not_due: { key: 'nd', tone: 'neutral' },
+	'1-30': { key: 'b1', tone: 'danger' },
+	'31-60': { key: 'b31', tone: 'danger' },
+	'61-90': { key: 'b61', tone: 'danger' },
+	'90+': { key: 'b90', tone: 'danger' }
 };
 
 /** A bar card is empty when it has no bar; packing (no bars by design) says so itself. */
@@ -67,7 +71,7 @@ const METER_WIDGETS: Builders = {
 						: undefined
 			},
 			meters: d.buckets.map((b) => {
-				const bucket = BUCKETS[b.id] ?? { key: 'b0', tone: 'neutral' as const };
+				const bucket = BUCKETS[b.id] ?? { key: 'nd', tone: 'neutral' as const };
 				return {
 					id: b.id,
 					label: t('home.paymentsAge.bucket', { bucket: bucket.key }),
