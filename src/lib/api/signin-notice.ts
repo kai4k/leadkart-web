@@ -21,13 +21,15 @@ export const SIGNIN_NOTICE_PATH = '/signin';
 
 export const SIGNIN_NOTICES = [
 	'session_expired',
+	// one device at a time (owner decision 2026-11-29): a sign-in on another device ended this session
+	'session_replaced',
 	'tenant_suspended',
 	'tenant_not_active',
 	'password_changed'
 ] as const;
 export type SigninNotice = (typeof SIGNIN_NOTICES)[number];
 
-/** The notice a value names, or null for anything that is not exactly one of the four. */
+/** The notice a value names, or null for anything that is not exactly one of the five. */
 export function signinNoticeOf(value: unknown): SigninNotice | null {
 	return SIGNIN_NOTICES.find((n) => n === value) ?? null;
 }
@@ -35,6 +37,7 @@ export function signinNoticeOf(value: unknown): SigninNotice | null {
 /** The sentence of each notice. The two company lines are the ones sign-in itself uses for Go's 403. */
 export const SIGNIN_NOTICE_KEYS: Record<SigninNotice, string> = {
 	session_expired: 'auth.signin.notice.sessionExpired',
+	session_replaced: 'auth.signin.notice.sessionReplaced',
 	tenant_suspended: 'auth.errors.tenantSuspended',
 	tenant_not_active: 'auth.errors.tenantNotActive',
 	password_changed: 'auth.signin.notice.passwordChanged'

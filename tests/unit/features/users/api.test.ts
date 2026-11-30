@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SchemaError } from '#lib/api/errors.ts';
+import { SchemaError, ValidationError } from '#lib/api/errors.ts';
 import {
 	assignManager,
 	assignRole,
@@ -81,6 +81,26 @@ describe('createUser: Go answers the DTO, an id, or nothing (204), by what the c
 	it('204: null, not a SchemaError (the member was created)', async () => {
 		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
 		await expect(createUser(req)).resolves.toBeNull();
+	});
+
+	it("Go's field-less 422 password_breached lands on the initial-password field (review PSR-M6)", async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue(json({ error: 'password_breached', message: 'x' }, 422))
+		);
+		const err = await createUser(req).catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(ValidationError);
+		expect((err as ValidationError).fields).toEqual({ password: 'password_breached' });
+		expect((err as ValidationError).code).toBe('password_breached');
+	});
+
+	it('another field-less 422 stays field-less (the banner says it)', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue(json({ error: 'user_invalid', message: 'x' }, 422))
+		);
+		const err = await createUser(req).catch((e: unknown) => e);
+		expect((err as ValidationError).fields).toEqual({});
 	});
 });
 

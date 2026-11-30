@@ -141,12 +141,27 @@ describe('no password reaches a trace', () => {
 
 	it("a spec file's own session is minted, never signed in through a page", () => {
 		const helpers = live('helpers.ts');
-		const start = helpers.indexOf('export function ownSessionFor(');
-		expect(start).toBeGreaterThan(-1);
-		const body = helpers.slice(start, helpers.indexOf('\n}\n', start));
-		expect(body).toContain('mintSession(');
-		for (const traced of ['newPage', 'newContext', 'inOwnContext', 'signIn(', '.fill(', 'request.'])
-			expect(body).not.toContain(traced);
+		const bodyOf = (signature: string) => {
+			const start = helpers.indexOf(signature);
+			expect(start, signature).toBeGreaterThan(-1);
+			return helpers.slice(start, helpers.indexOf('\n}\n', start));
+		};
+		// the file's sign-in, and the re-sign-in a file makes after a test signed its person in elsewhere (one device
+		// at a time), are the same plain HTTP mint
+		const own = bodyOf('export function ownSessionFor(');
+		const mint = bodyOf('export async function mintOwnSession(');
+		expect(own).toContain('mintOwnSession(');
+		expect(mint).toContain('mintSession(');
+		for (const body of [own, mint])
+			for (const traced of [
+				'newPage',
+				'newContext',
+				'inOwnContext',
+				'signIn(',
+				'.fill(',
+				'request.'
+			])
+				expect(body).not.toContain(traced);
 	});
 
 	// the form is what auth.live.spec.ts tests, so it types its person's password: a staff person, never the Super Admin

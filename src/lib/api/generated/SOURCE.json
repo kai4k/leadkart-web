@@ -1,6 +1,6 @@
 {
 	"repo": "leadkart-go",
-	"commit": "11ca9f0b2898d35147747e138b0d47f2fc16340c",
-	"branch": "feat/rw3-1-tenant-names",
+	"commit": "db1c149d038ec2904e1a51d82cba419cdac5088f",
+	"branch": "feat/person-level-signin",
 	"spec": "api/openapi.yaml"
 }

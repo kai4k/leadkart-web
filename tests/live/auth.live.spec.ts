@@ -7,11 +7,15 @@ import {
 	expectClean,
 	fileCredentials,
 	liveEmail,
+	mintOwnSession,
+	ownClient,
 	ownSessionFor,
+	sessionState,
 	signIn,
 	test
 } from './helpers.ts';
 import { addMember, asOwnPersonInCompany, deactivateMember, hydrated } from './flows.ts';
+import { inOwnContext } from './session.ts';
 
 /**
  * Sign-in, sign-out and the wrong-password paths against the real Go. The file's own person (a LeadKart staff member
@@ -36,6 +40,9 @@ test.beforeAll(async ({ browser, baseURL }) => {
 });
 
 test.afterAll(async ({ browser, baseURL }) => {
+	// One device at a time (Go ADR 0068 D15): the first test signs this file's person in through the form, a sign-in
+	// on another device, which ended the saved session. The cleanup signs in again first.
+	await mintOwnSession(import.meta.filename, baseURL!);
 	await asOwnPersonInCompany(browser, baseURL!, (page) =>
 		cleanup(`member ${victim.email}`, () => deactivateMember(page, victim.email))
 	);
@@ -60,6 +67,8 @@ const submitWrongPassword = (page: Page, email: string) =>
 	submitSignIn(page, email, 'Definitely-Not-The-Password-1!');
 
 test('sign in, sign out: the cookies go and a protected route sends you back to sign-in', async ({
+	browser,
+	baseURL,
 	page,
 	context,
 	diag
@@ -75,6 +84,24 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 	expect((await context.cookies()).map((c) => c.name)).toEqual(
 		expect.arrayContaining(['lk_access', 'lk_refresh', 'lk_csrf'])
 	);
+
+	// One device at a time (Go ADR 0068 D15): this sign-in, a device of its own, ended the file's saved session (the
+	// other device). That device's next request lands on sign-in, which says why.
+	await inOwnContext(
+		browser,
+		{ baseURL, storageState: sessionState(import.meta.filename), extraHTTPHeaders: ownClient() },
+		async (other) => {
+			const before = await other.newPage();
+			await before.goto('/home');
+			await before.waitForURL(/\/signin/);
+			await expect(
+				before.getByText('You were signed out because you signed in on another device.')
+			).toBeVisible();
+		}
+	);
+	// this device is untouched
+	await page.reload();
+	await expect(page).toHaveURL(/\/home$/);
 
 	await page.getByRole('button', { name: 'User menu' }).click();
 	await page.getByRole('menuitem', { name: /sign out/i }).click();

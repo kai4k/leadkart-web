@@ -39,6 +39,8 @@ const CODE_KEYS: Record<string, string> = {
 	invalid_address: 'form.errors.addressInvalid',
 	// `revoked` of the permission overrides: a name listed in both arrays
 	also_granted: 'form.errors.alsoGranted',
+	// a breached or common password (Go's field-less 422, put on the password field by its gateway: `codeOnField`)
+	password_breached: 'auth.resetPassword.errors.breached',
 	// the password rule codes of `password_policy_violation` (`errors.new_password: [min_length, ...]`)
 	min_length: 'form.passwordRule.min_length',
 	max_length: 'form.passwordRule.max_length',

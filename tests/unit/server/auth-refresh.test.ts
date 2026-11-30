@@ -130,9 +130,11 @@ describe('refreshTokens status mapping and caching', () => {
 
 	it.each([
 		['session_expired', 'session_expired'],
+		// one device at a time: a sign-in on another device ended this session
+		['session_replaced', 'session_replaced'],
 		['tenant_suspended', 'tenant_suspended'],
 		['tenant_not_active', 'tenant_not_active'],
-		// everything Go does not name, and everything that is not one of its three names
+		// everything Go does not name, and everything that is not one of its four names
 		[undefined, 'session_expired'],
 		['', 'session_expired'],
 		['idle_timeout', 'session_expired'],
@@ -224,6 +226,7 @@ describe('refreshSession', () => {
 
 	it.each([
 		['session_expired', 'session_expired'],
+		['session_replaced', 'session_replaced'],
 		['tenant_suspended', 'tenant_suspended'],
 		['tenant_not_active', 'tenant_not_active'],
 		[undefined, 'session_expired'],

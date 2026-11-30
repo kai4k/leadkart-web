@@ -47,6 +47,8 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 	...gw
 }));
 
+import en from '#lib/i18n/locales/en.json';
+import { ValidationError } from '#lib/api/errors.ts';
 import { holdersIn, reachablePath } from '../helpers/reachable.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
@@ -244,5 +246,23 @@ describe('Add user: the typed password does not outlive the request', () => {
 			expect(() => holders[0]!.take(), 'reading the holder again yields nothing').toThrow();
 		}
 		expect(document.body.textContent).not.toContain(PASSWORD);
+	});
+
+	// review PSR-M6: the gateway puts Go's field-less password_breached on `password` (codeOnField); the sheet shows
+	// the breached line under the initial-password field, not a generic banner
+	it('a breached or common temporary password is that field’s message', async () => {
+		gw.createUser.mockRejectedValue(new ValidationError({ password: 'password_breached' }, 422));
+		mountDrawer();
+		fill('email', 'new@example.com');
+		fill('first_name', 'Aman');
+		fill('last_name', 'Verma');
+		fill('password', 'Aman@2026x');
+		document.querySelector<HTMLFormElement>('#create-user-form')!.requestSubmit();
+		flushSync();
+		await vi.waitFor(() =>
+			expect(document.body.textContent).toContain(en.auth.resetPassword.errors.breached)
+		);
+		const input = document.querySelector<HTMLInputElement>('input[name="password"]')!;
+		expect(input.getAttribute('aria-invalid')).toBe('true');
 	});
 });

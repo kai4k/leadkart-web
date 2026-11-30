@@ -27,7 +27,13 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Tokens issued */
+				/**
+				 * @description Tokens issued. One device at a time (ADR 0068 D15): this sign-in is now the
+				 *     person's one session; every other session of theirs is ended in the same
+				 *     transaction (its refresh token is revoked, reason `session_replaced`, and its
+				 *     access tokens answer `401 session_replaced` from their next request). The last
+				 *     of two racing sign-ins is the one left.
+				 */
 				200: {
 					headers: {
 						[name: string]: unknown;
@@ -111,17 +117,16 @@ export interface paths {
 				};
 				/**
 				 * @description `rate_limited`, with `Retry-After` in whole seconds (rounded up). Sign-in is limited
-				 *     per client address AND account (ADR 0068 D11 addendum, owner decision 2026-11-29):
-				 *     one email from one address may try 12 times in a row, then 6 a minute, so ten wrong
-				 *     passwords always reach the `423` first; colleagues behind the same office or
-				 *     carrier address each have their own budget. Over every email, one address may sign
-				 *     in 300 times a minute (burst 60), and the API-wide limiter of every operation still
-				 *     applies. The account is a keyed hash of the email's canonical form (the one sign-in
+				 *     per PERSON, from every network address together, and no per-address limit applies
+				 *     to it (ADR 0068 D11 addendum 2, owner decision 2026-11-29): one email may be tried 12
+				 *     times in a row, then 6 a minute, so ten wrong passwords always reach the `423`
+				 *     first, and colleagues behind the same office or carrier address each have their own
+				 *     budget. The person is a keyed hash of the email's canonical form (the one sign-in
 				 *     itself uses: trimmed, display name dropped, lowercased), or of the trimmed, lowercased
 				 *     input when it is not an address, so spellings of one address share one budget. It is
 				 *     never looked up, so an unknown, known or malformed email is limited alike and a
-				 *     `429` says nothing about whether an account exists. A body that is not a JSON object with a string `email`
-				 *     counts against the per-address budget only.
+				 *     `429` says nothing about whether an account exists. A body that is not a JSON object
+				 *     with a string `email` is limited by nothing and refused (`400 invalid_body`).
 				 */
 				429: {
 					headers: {
@@ -156,6 +161,7 @@ export interface paths {
 		 * Rotate refresh token + reissue access token
 		 * @description Rotates the refresh token and reissues the access token. Re-presenting a just-rotated token within the grace window (default 30 s, at most 120 s, `Refresh.GraceWindow`) returns the SAME successor (a deterministic derivation: no new token row is written), so two tabs or a retried request after a lost response do not end the session. That holds ONLY for the client that rotated the token (the client address the rate limiters use: behind the BFF its `X-Forwarded-For`; only a keyed hash of it is stored) and for at most 3 replays per token. A replay from another client, a 4th replay, a token whose consumer was not recorded, a replay outside the window, a token two or more generations old, or one whose successor has been used is token reuse: the whole family is revoked and the answer is `401 refresh_rejected`. A client whose address changes inside the window (a phone switching networks) between a lost response and its retry is therefore signed out. A revoked family never answers a replay, whatever the window says (logout, password change and reset revoke every family of the person). The answer to a replay is indistinguishable from the first answer, apart from the access token's own issue time.
 		 *     A session ends `Refresh.AbsoluteTTL` (default 14 days, `LEADKART_REFRESH__ABSOLUTE_TTL`) after the login that opened it, however often it was refreshed: the first refresh after that answers `401 refresh_rejected` with `reason: session_expired` (sign in again) and the family is revoked (`absolute_ttl`). A session also ends when it sits IDLE: each refresh token lives `Refresh.SlidingTTL` (default 24 hours, `LEADKART_REFRESH__SLIDING_TTL`; a session unused for 24 hours ends) from its issue, never past the absolute deadline, and every rotation renews it (a grace replay does not). The first refresh after the token ran out answers the same `401 refresh_rejected` with `reason: session_expired` and the family is revoked (`idle_timeout`). A globally suspended person is refused (the family is revoked), and so is a member of a SUSPENDED company: `401 refresh_rejected` with `reason: tenant_suspended` (the family is revoked as `tenant_suspended`; a reactivated company's members sign in again, the old session does not return). A member of a company that is `pending` is refused the same way with `reason: tenant_not_active` (the family is revoked as `tenant_not_active`; an activated company's members sign in again). Suspending a company also revokes its members' families (outbox subscriber), but an access token already issued stays valid until its own expiry (600 s).
+		 *     Refresh is limited per SESSION (the family the presented token belongs to), never per network address: 30 a minute, burst 20 (`LEADKART_RATE_LIMIT__REFRESH__*`). Over it the answer is `429 rate_limited` with `Retry-After` and nothing is rotated: keep the session and retry. A token that names no session spends nothing.
 		 */
 		post: {
 			parameters: {
@@ -183,7 +189,8 @@ export interface paths {
 				/**
 				 * @description Refresh rejected (consumed / expired / family revoked / reuse). For a session that
 				 *     ended by time (absolute lifetime or idle timeout) the body carries
-				 *     `reason: session_expired`; for a member of a suspended company
+				 *     `reason: session_expired`; for a session a sign-in on another device ended (one
+				 *     device at a time) `reason: session_replaced`; for a member of a suspended company
 				 *     `reason: tenant_suspended`; for a member of a pending
 				 *     company `reason: tenant_not_active`.
 				 */
@@ -262,8 +269,8 @@ export interface paths {
 		 *
 		 *     The link the person receives works for one hour (a fixed product rule, not data). Asking
 		 *     again too soon is refused with `429` and `Retry-After` in whole seconds (5 requests a
-		 *     minute per client address and email, so at most 12 s; 20 a minute per address over
-		 *     every email, burst 10): that is the resend pause the "check your email" screen counts
+		 *     minute per person from every address together, so at most 12 s; no per-address limit
+		 *     applies, ADR 0068 D11 addendum 2): that is the resend pause the "check your email" screen counts
 		 *     down. The email is counted as a keyed hash of its canonical form (the one the reset
 		 *     itself uses: trimmed, display name dropped, lowercased), or of the trimmed, lowercased
 		 *     input when it is not an address, so spellings of one address share one budget. It is
@@ -328,7 +335,8 @@ export interface paths {
 		 *     5 refusals the token is invalidated (`400 reset_token_invalid`), so a link cannot be
 		 *     probed forever. There is no same-as-current check on a reset (with a valid token it
 		 *     would be an oracle for the current password): resetting to the current password
-		 *     succeeds.
+		 *     succeeds. Confirmations are limited per PERSON (the one a live token names), never per
+		 *     network address: 10 a minute, burst 10, before any password work (`429` + `Retry-After`).
 		 */
 		post: {
 			parameters: {
@@ -952,7 +960,9 @@ export interface paths {
 		 *     The first admin's temporary password is checked against the DEFAULT password policy
 		 *     (the new tenant has no stored policy yet; default: 8 characters minimum with an
 		 *     upper-case letter, a lower-case letter, a digit and a symbol): `422 password_policy_violation` with
-		 *     `errors.admin_password`. Nothing is created on a violation.
+		 *     `errors.admin_password`. A breached or common password (the block list every password
+		 *     set consults, ADR 0068 D13 addendum: `Welcome@123`, `Pharma@123`, `P@ssw0rd1!`, a run
+		 *     such as `Abcdefg1!`) is `422 password_breached`. Nothing is created on either.
 		 *
 		 *     Text a person types that other people read is refused when it holds control characters (including CR, LF and TAB), Unicode direction overrides, or invisible or line-breaking characters (zero-width space, soft hyphen, word joiner and invisible operators, Hangul fillers, line and paragraph separators, annotation, object-replacement and tag characters, BOM; a zero-width joiner or non-joiner is accepted only INSIDE a word, between two letters or marks): 422 `tenant_invalid (company names) / person_invalid (admin names)` with `errors{<field>: ["invalid_characters"]}` (or `["required"]` / `["too_long"]` for a blank or over-long name) for `legal_name`, `display_name`, `admin_first_name`, `admin_last_name`, and nothing is written.
 		 */
@@ -1008,7 +1018,8 @@ export interface paths {
 				};
 				/**
 				 * @description Invalid input, nothing is written. `password_policy_violation` with
-				 *     `errors.admin_password` (rule codes). `tenant_invalid` (company names) or
+				 *     `errors.admin_password` (rule codes); `password_breached` (a breached or common
+				 *     password). `tenant_invalid` (company names) or
 				 *     `person_invalid` (admin names) with `errors{<field>: [<code>]}` for `legal_name`,
 				 *     `display_name`, `admin_first_name`, `admin_last_name`; the code is `required`
 				 *     (blank), `too_long` (company names over 200 bytes, admin names over 100) or
@@ -2575,7 +2586,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `password_policy_violation` — the password fails the target tenant's policy (field `errors.password`, see PasswordPolicyViolation); `user_invalid` — the new membership violates a domain invariant (see `message`); `manager_not_eligible` — `manager_id` is unknown, inactive, or would make the tree deeper than 64; `manager_reason_too_long` / `manager_reason_invalid_characters`. Nothing is created on any of these. */
+				/** @description `password_policy_violation` — the password fails the target tenant's policy (field `errors.password`, see PasswordPolicyViolation); `password_breached` — the temporary password is a breached or common one (the block list every password set consults, ADR 0068 D13 addendum); `user_invalid` — the new membership violates a domain invariant (see `message`); `manager_not_eligible` — `manager_id` is unknown, inactive, or would make the tree deeper than 64; `manager_reason_too_long` / `manager_reason_invalid_characters`. Nothing is created on any of these. */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -19019,7 +19030,7 @@ export interface components {
 			status?: number;
 			/** @description RFC 9457 §3.1.4 — human-readable detail */
 			detail?: string;
-			/** @description machine-parseable code (LeadKart legacy) */
+			/** @description machine-parseable code (LeadKart legacy). On an authenticated route a 401 carries `unauthenticated`, `stale_token` (refresh and retry) or `session_replaced` (the person signed in on another device: the session is over, do not refresh). */
 			error: string;
 			/** @description human-readable message (LeadKart legacy) */
 			message?: string;
@@ -19044,6 +19055,8 @@ export interface components {
 			 * @description Refines `error` where a client must react differently to one failure of a code
 			 *     (RFC 9457 extension). Present only on `401 refresh_rejected`: `session_expired`
 			 *     (the session reached its absolute lifetime or sat idle past `Refresh.SlidingTTL`) or
+			 *     `session_replaced` (the person signed in on another device, which ended this
+			 *     session; one device at a time) or
 			 *     `tenant_suspended` (the person's company is suspended) or `tenant_not_active` (it is
 			 *     pending). Absent everywhere else.
 			 */
@@ -21997,11 +22010,12 @@ export interface components {
 		 *     EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 		 *     runs in front of the whole API, and its key map is capped (a new client is refused while
 		 *     the cap is full). The bucket is the client address (the end client the BFF forwards in
-		 *     `X-Forwarded-For`, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
-		 *     request-password-reset, reset-password, confirm-email-change and tenant registration also
-		 *     carry their own tighter per-client limit; login and request-password-reset are limited
-		 *     per client AND email under that per-client ceiling (see those operations).
-		 *     change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+		 *     `X-Forwarded-For`, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
+		 *     and tenant registration also carry their own tighter per-client limit. The four credential
+		 *     operations are the exception (owner decision 2026-11-29): login, request-password-reset
+		 *     and reset-password are limited per PERSON and refresh per SESSION, from every address
+		 *     together, and the global per-client limiter skips them (see those operations).
+		 *     change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 		 *     requests come from).
 		 */
 		TooManyRequests: {

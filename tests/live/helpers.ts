@@ -113,17 +113,22 @@ export const test = base.extend<{ diag: Diagnostics; savedSession: void }>({
  * own `beforeAll`, which may already need the session.
  */
 export function ownSessionFor(specFile: string): void {
-	const state = sessionState(specFile);
 	// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a hook uses from its first parameter
 	test.beforeAll(async ({}, testInfo) => {
-		const session = await mintSession(
-			testInfo.project.use.baseURL!,
-			fileCredentials(specFile),
-			ownClient()
-		);
-		mkdirSync(dirname(state), { recursive: true });
-		writeFileSync(state, JSON.stringify(session));
+		await mintOwnSession(specFile, testInfo.project.use.baseURL!);
 	});
+}
+
+/**
+ * Sign the spec file's own person in (mint.ts) and save the session for the file's contexts. One device at a time (Go
+ * ADR 0068 D15): a sign-in ends the person's other session, so a file whose test signs its own person in on another
+ * "device" (a fresh context, auth.live.spec.ts) mints its saved session again before it uses it.
+ */
+export async function mintOwnSession(specFile: string, baseURL: string): Promise<void> {
+	const state = sessionState(specFile);
+	const session = await mintSession(baseURL, fileCredentials(specFile), ownClient());
+	mkdirSync(dirname(state), { recursive: true });
+	writeFileSync(state, JSON.stringify(session));
 }
 
 /** A spec file whose tests all start signed in as its own person: its own sign-in, and its tests start from it. */

@@ -1,5 +1,6 @@
 import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';
+import { codeOnField } from '#lib/api/errors.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import {
 	registerTenantResponseSchema,
@@ -19,7 +20,10 @@ import type {
  *  internal/identity/ports RegisterTenantResponse); the seed-admin credentials are the caller's input
  *  and must be conveyed out-of-band (UI surfaces them post-201). */
 export function registerTenant(req: RegisterTenantRequest): Promise<RegisterTenantResponse> {
-	return api.postJson('/v1/tenants', req, registerTenantResponseSchema);
+	return api.postJson('/v1/tenants', req, registerTenantResponseSchema).catch((err: unknown) => {
+		// Go names no field on a breached or common temporary password: it is the first admin's
+		throw codeOnField(err, 'password_breached', 'admin_password');
+	});
 }
 
 /** A lifecycle write answers the tenant as GET returns it (ADR 0074), or `null`: 204, the caller cannot read it. */
