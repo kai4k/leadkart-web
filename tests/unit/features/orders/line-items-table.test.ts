@@ -54,5 +54,9 @@ describe('an order’s lines in the shared LinesTable', () => {
 		expect(target.querySelector('tbody tr')?.textContent).toContain('AMX-500');
 		// Go's totals are shown as sent, never re-added from the lines
 		expect(target.querySelector('tfoot')?.textContent).toContain('1,680');
+		// the table names itself (its caption, and its scroll region when it scrolls sideways): the block around it is
+		// no second landmark of the same name (axe landmark-unique, a bill's seven columns scroll)
+		expect(target.querySelector('section[aria-label], section[aria-labelledby]')).toBeNull();
+		expect(target.querySelector('caption')?.textContent).toBe('Lines');
 	});
 });

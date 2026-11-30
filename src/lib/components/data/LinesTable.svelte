@@ -43,7 +43,9 @@
 	}: Props = $props();
 </script>
 
-<section class="stack stack-tight" aria-label={heading} data-testid={testId}>
+<!-- no name on the block: the table names itself (caption, and its scroll region when it scrolls sideways), so the
+     page never has two landmarks of one name -->
+<section class="stack stack-tight" data-testid={testId}>
 	{#if !hideHeading}<h3 class="h6">{heading}</h3>{/if}
 	<div class="overflow-x-auto">
 		<Table.Root label={heading}>

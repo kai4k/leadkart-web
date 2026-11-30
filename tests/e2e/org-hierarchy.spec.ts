@@ -100,7 +100,13 @@ test.describe('Platform access trail', () => {
 				status: 200,
 				body: {
 					entries: [
-						fakePlatformAccess({ id: U(50), tenant_id: ACME.id, reason: 'Onboarding call 4411' })
+						// Go names the company on the row (RW3-1)
+						fakePlatformAccess({
+							id: U(50),
+							tenant_id: ACME.id,
+							tenant_display_name: 'Acme Pharma',
+							reason: 'Onboarding call 4411'
+						})
 					],
 					has_more: false
 				}

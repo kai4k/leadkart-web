@@ -40,7 +40,7 @@ import {
 	PURCHASE_SUMMARY,
 	REP_REMINDERS
 } from '../../support/home-fixtures';
-import { fakePlatformStats } from '../../support/fake/playwright';
+import { fakeCustomerAccount, fakePlatformStats } from '../../support/fake/playwright';
 
 /** The name of Home's `<h1>`: the greeting ("Hello, Asha" before the clock is read, "Good morning, Asha" after). */
 export const HOME_GREETING = /^(Hello|Good (morning|afternoon|evening)), /;
@@ -139,6 +139,19 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 						path: '/api/v1/home/summary',
 						status: 200,
 						body: homeSummaryFor(capabilities, homeKind)
+					}
+				]),
+		// a customer's credit account (receivables): the lead page's tray and the quotation sheet's terms hint read it
+		// for any customer a spec opens; a spec about the account registers its own (last match wins)
+		...(homeKind === 'platform'
+			? []
+			: [
+					{
+						method: 'GET' as const,
+						// a prefix (the contract check reads `…/customer-accounts*` as GET customer-accounts/{leadId})
+						path: '/api/v1/orders/customer-accounts*',
+						status: 200,
+						body: fakeCustomerAccount({ effective_terms_days: 30 })
 					}
 				]),
 		// Home's Purchase card reads Go's purchase summary itself (drawn only for a caller who may read Purchase)

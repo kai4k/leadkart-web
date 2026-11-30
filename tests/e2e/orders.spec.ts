@@ -448,6 +448,13 @@ const rules = (over: Partial<z.output<typeof QuotationPricingRulesDto>> = {}) =>
 		rate_override_allowed: false,
 		...over
 	});
+/** The customer account of a quotation's customer (the quotation sheet's credit terms hint reads it). */
+const accountOf = (q: { customer_lead_id: string }) => ({
+	method: 'GET' as const,
+	path: `/api/v1/orders/customer-accounts/${q.customer_lead_id}`,
+	status: 200,
+	body: fakeCustomerAccount({ customer_lead_id: q.customer_lead_id, effective_terms_days: 30 })
+});
 /** Go's receivable of order 1's invoice (₹1,400 billed): what it still owes is Go's figure, never the web's sum. */
 const owing = (outstanding: number) =>
 	fake(OrderReceivableDto, {
@@ -876,6 +883,8 @@ test.describe('Quotations: the one create action, and a revision', () => {
 				status: 200,
 				body: rules({ rate_override_allowed: true })
 			},
+			// the terms field's hint reads the customer's standard (receivables)
+			accountOf(quotation(1, 'draft')),
 			{
 				method: 'GET',
 				path: '/api/v1/orders/quotations',
@@ -924,6 +933,7 @@ test.describe('Quotations: the one create action, and a revision', () => {
 				status: 200,
 				body: rules({ rate_override_allowed: false })
 			},
+			accountOf(quotation(1, 'draft')),
 			{
 				method: 'GET',
 				path: '/api/v1/orders/quotations',
