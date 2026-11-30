@@ -6,7 +6,7 @@ import {
 	type QuotationDto
 } from '#lib/features/orders/schemas.ts';
 import {
-	balanceDue,
+	amountDue,
 	discountTray,
 	itemToLineForm,
 	lineFormPreview,
@@ -155,9 +155,10 @@ describe('money', () => {
 		).toMatchObject({ rate_rupees: 82.8, discount_pct: 0 });
 	});
 
-	it("previews a line's sale rate as Go prices it: the list less the discount, half up to the paisa", () => {
+	it("previews a line's sale rate as Go prices it: the list less the discount amount rounded down", () => {
 		expect(saleRatePaise(9_000, 800)).toBe(8_280);
-		expect(saleRatePaise(333, 150)).toBe(328);
+		expect(saleRatePaise(333, 150)).toBe(329);
+		expect(saleRatePaise(199, 500)).toBe(190);
 		expect(saleRatePaise(9_000, 0)).toBe(9_000);
 		expect(
 			lineFormPreview({
@@ -233,14 +234,19 @@ describe('the discount against the caller’s limit', () => {
 		).toBe(850);
 	});
 
-	it('counts write-offs as settled in what is due', () => {
+	it("reads what is due from Go's receivable once invoiced, write-offs and all", () => {
+		const receivable = {
+			billed_paise: 100_800,
+			received_paise: 25_000,
+			credited_paise: 0,
+			written_off_paise: 4_500,
+			outstanding_paise: 71_300
+		};
+		// the payments in hand would say 75,800: Go's figure wins (it also counts what the web cannot see)
 		expect(
-			balanceDue(
-				{ grand_total_paise: 100_800 },
-				[{ kind: 'token', amount_paise: 25_000 }],
-				[],
-				[{ amount_paise: 4_500 }]
-			)
+			amountDue({ grand_total_paise: 100_800, receivable }, true, [
+				{ kind: 'token', amount_paise: 25_000 }
+			])
 		).toBe(71_300);
 	});
 });
@@ -303,20 +309,25 @@ describe('payments', () => {
 		);
 	});
 
-	it('says what is still due, and never less than nothing', () => {
-		expect(balanceDue(order(), [pay('token', 50_000)], [])).toBe(90_000);
-		expect(balanceDue(order(), [pay('full', 200_000)], [])).toBe(0);
+	it('before the invoice, says what is still due from the total and the receipts, never less than nothing', () => {
+		expect(amountDue(order(), false, [pay('token', 50_000)])).toBe(90_000);
+		expect(amountDue(order(), false, [pay('full', 200_000)])).toBe(0);
+		expect(amountDue(order(), false, undefined)).toBeUndefined();
 	});
 
-	it('takes the credit notes off what is due, as Go counts receivables', () => {
-		expect(balanceDue(order(), [pay('token', 50_000)], [{ amount_paise: 20_000 }])).toBe(70_000);
-		expect(
-			balanceDue(
-				order(),
-				[pay('token', 50_000)],
-				[{ amount_paise: 20_000 }, { amount_paise: 80_000 }]
-			)
-		).toBe(0);
+	it("once invoiced, says Go's outstanding (never less than nothing), or nothing without a receivable", () => {
+		const receivable = (outstanding: number) => ({
+			billed_paise: 140_000,
+			received_paise: 50_000,
+			credited_paise: 20_000,
+			written_off_paise: 0,
+			outstanding_paise: outstanding
+		});
+		expect(amountDue({ ...order(), receivable: receivable(70_000) }, true, [])).toBe(70_000);
+		// a cheque that clears after a write-off drives Go's figure below zero: nothing is due
+		expect(amountDue({ ...order(), receivable: receivable(-500) }, true, [])).toBe(0);
+		// Go sends no receivable to a caller who may not read invoices: unknown, never re-computed
+		expect(amountDue({ ...order(), receivable: undefined }, true, [pay('token', 50_000)])).toBeUndefined();
 	});
 
 	it('names a payment by its kind and its method as people say them', () => {

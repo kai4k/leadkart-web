@@ -21,7 +21,8 @@ import {
 	MintCreditNoteResponse,
 	type OrderDto,
 	type PaymentDto,
-	type QuotationDto
+	type QuotationDto,
+	QuotationPricingRulesDto
 } from '../../src/lib/api/generated/openapi-zod.ts';
 
 /**
@@ -435,6 +436,23 @@ async function serveOrder(
 /** What order 1 received: its kind and amount are what the balance counts. */
 const payment = (kind: z.output<typeof PaymentDto>['kind'], amount: number) =>
 	fakePayment({ id: U(80), order_id: U(1), kind, amount_paise: amount });
+/** The caller's own pricing rules (`GET /orders/quotations/pricing-rules`): a rep's 5% under a 15% cap by default. */
+const rules = (over: Partial<z.output<typeof QuotationPricingRulesDto>> = {}) =>
+	fake(QuotationPricingRulesDto, {
+		limit_bps: 500,
+		discount_enabled: true,
+		cap_bps: 1500,
+		rate_override_allowed: false,
+		...over
+	});
+/** Go's receivable of order 1's invoice (₹1,400 billed): what it still owes is Go's figure, never the web's sum. */
+const owing = (outstanding: number) => ({
+	billed_paise: 140_000,
+	received_paise: 50_000,
+	credited_paise: 140_000 - 50_000 - outstanding,
+	written_off_paise: 0,
+	outstanding_paise: outstanding
+});
 /** A credit note against order 1's invoice, for `amount`. */
 const creditNote = (amount: number) =>
 	fakeCreditNote({ id: U(81), order_id: U(1), invoice_id: U(70), amount_paise: amount });
@@ -507,10 +525,10 @@ test.describe('Orders: the money writes', () => {
 			.toBeGreaterThan(1);
 	});
 
-	test('the balance is offered at what is due after the token and the credit notes (RW2-I3)', async ({
+	test("the balance is offered at what is due: Go's receivable (RW2-I3, APR-I9)", async ({
 		page
 	}) => {
-		await serveOrder(order(1, 'delivered'), {
+		await serveOrder(order(1, 'delivered', { receivable: owing(70_000) }), {
 			payments: [payment('token', 50_000)],
 			credit_notes: [creditNote(20_000)]
 		});
@@ -538,7 +556,9 @@ test.describe('Orders: the money writes', () => {
 	test('a payment Go commits with a 204 is a success, never "could not be recorded" (RW2-I1)', async ({
 		page
 	}) => {
-		await serveOrder(order(1, 'delivered'), { payments: [payment('token', 50_000)] });
+		await serveOrder(order(1, 'delivered', { receivable: owing(90_000) }), {
+			payments: [payment('token', 50_000)]
+		});
 		await registerMocks([
 			{ method: 'POST', path: `/api/v1/orders/orders/${U(1)}/payments`, status: 204 }
 		]);
@@ -607,6 +627,12 @@ test.describe('Quotations: the one create action, and a revision', () => {
 			{ method: 'GET', path: '/api/v1/orders/quotations', status: 200, body: empty },
 			{
 				method: 'GET',
+				path: '/api/v1/orders/quotations/pricing-rules',
+				status: 200,
+				body: rules()
+			},
+			{
+				method: 'GET',
 				path: '/api/v1/crm/leads',
 				status: 200,
 				body: listOf(lead)
@@ -639,6 +665,8 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		await page.getByRole('combobox', { name: 'Add a product' }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Amox', { delay: 30 });
 		await page.getByRole('option', { name: /Amoxil 500/ }).click();
+		// APR-I8: a new quote shows the caller's own limit, read from Go before anything is saved
+		await expect(page.getByText('Your limit is 5%')).toBeVisible();
 		await page.getByRole('button', { name: 'Create quotation' }).click();
 		await expect(page.getByText('Quotation created')).toBeVisible();
 		await expect(page).toHaveURL(new RegExp(`/orders/quotations/${U(9)}$`));
@@ -690,6 +718,12 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		await registerMocks([
 			{
 				method: 'GET',
+				path: '/api/v1/orders/quotations/pricing-rules',
+				status: 200,
+				body: rules({ rate_override_allowed: true })
+			},
+			{
+				method: 'GET',
 				path: '/api/v1/orders/quotations',
 				status: 200,
 				body: listOf(quotation(1, 'draft'))
@@ -723,6 +757,36 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		expect(await sentTo('/revise')).toEqual({
 			items: [{ product_id: U(50), quantity: 10, unit_rate_paise: 10_000 }]
 		});
+	});
+
+	// APR-I8: the Rate field follows Go's pricing rules, not the permission alone
+	test('where the company prices from the master only, even a member who may type a rate sees no Rate field', async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/orders/quotations/pricing-rules',
+				status: 200,
+				body: rules({ rate_override_allowed: false })
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/orders/quotations',
+				status: 200,
+				body: listOf(quotation(1, 'draft'))
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/quotations/${U(1)}`,
+				status: 200,
+				body: quotation(1, 'draft')
+			}
+		]);
+		await open(page, `/orders/quotations/${U(1)}`, [...PERMS, 'orders.quotations.override_rate']);
+		await page.getByRole('button', { name: 'Revise' }).click();
+		await expect(page.getByLabel('Discount')).toBeVisible();
+		await expect(page.getByLabel('Rate')).toHaveCount(0);
 	});
 });
 

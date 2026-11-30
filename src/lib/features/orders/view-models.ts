@@ -15,7 +15,6 @@ import {
 	orderStateSchema,
 	PAYMENT_METHODS,
 	quotationStateSchema,
-	type CreditNote,
 	type LineItem,
 	type ListOrdersParams,
 	type ListQuotationsParams,
@@ -27,8 +26,7 @@ import {
 	type QuotationDiscount,
 	type QuotationDto,
 	type QuotationLineForm,
-	type QuotationState,
-	type WriteOff
+	type QuotationState
 } from './schemas';
 
 // ── Money ───────────────────────────────────────────────────────────
@@ -59,11 +57,12 @@ export function lineTotals(
 }
 
 /**
- * Go's sale rate of a line: the list rate less the discount, the discount rounded half up to the paisa (the
- * quotation's `PriceLine`). The editor's preview only; the saved line carries Go's own figure.
+ * Go's sale rate of a line: the list rate less the discount AMOUNT rounded DOWN to the paisa (the quotation's
+ * `PriceLine`, APR-M2), so the sale rate never implies more than the stated discount (199 paise at 5% sells at 190,
+ * never 189). The editor's preview only; the saved line carries Go's own figure.
  */
 export function saleRatePaise(listRatePaise: number, discountBps: number): number {
-	return listRatePaise - Math.floor((listRatePaise * discountBps + 5_000) / 10_000);
+	return listRatePaise - Math.floor((listRatePaise * discountBps) / 10_000);
 }
 
 /** The typed rate of a line in paise, 0 when the line takes a discount instead. */
@@ -214,18 +213,21 @@ export function paidTotal(payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount
 }
 
 /**
- * What the customer still owes, as Go's receivables count it: the grand total less what was received and less every
- * credit note issued on the invoice, never below nothing.
+ * What the customer still owes, never below nothing (APR-I9). Once the order is invoiced it is Go's own figure, the
+ * order read's `receivable.outstanding_paise` (billed less what was received, credited and written off, plus any
+ * bounce charges): the web never re-computes Go's receivables. Before the invoice nothing can be credited or written
+ * off, so it is the order's total less what was received. `undefined` when the caller cannot know it (Go sends no
+ * receivable to a caller who may not read invoices; the payments are not read yet).
  */
-export function balanceDue(
-	order: Pick<OrderDto, 'grand_total_paise'>,
-	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>>,
-	creditNotes: ReadonlyArray<Pick<CreditNote, 'amount_paise'>>,
-	writeOffs: ReadonlyArray<Pick<WriteOff, 'amount_paise'>> = []
-): number {
-	const credited = creditNotes.reduce((sum, n) => sum + n.amount_paise, 0);
-	const writtenOff = writeOffs.reduce((sum, w) => sum + w.amount_paise, 0);
-	return Math.max(0, order.grand_total_paise - paidTotal(payments) - credited - writtenOff);
+export function amountDue(
+	order: Pick<OrderDto, 'grand_total_paise' | 'receivable'>,
+	invoiced: boolean,
+	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>> | undefined
+): number | undefined {
+	if (invoiced) {
+		return order.receivable ? Math.max(0, order.receivable.outstanding_paise) : undefined;
+	}
+	return payments ? Math.max(0, order.grand_total_paise - paidTotal(payments)) : undefined;
 }
 
 const PAYMENT_KIND_LABEL: Record<Payment['kind'], string> = {

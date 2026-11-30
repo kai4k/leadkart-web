@@ -41,7 +41,8 @@ const ordersKeys = {
 	quotationLists: () => [...root, 'quotation-list'] as const,
 	quotationList: (p: ListQuotationsParams) => [...ordersKeys.quotationLists(), p] as const,
 	quotation: (id: string) => [...root, 'quotation', id] as const,
-	products: (q: string) => [...root, 'products', q] as const
+	products: (q: string) => [...root, 'products', q] as const,
+	pricingRules: () => [...root, 'pricing-rules'] as const
 };
 
 // ── Reads ───────────────────────────────────────────────────────────
@@ -127,6 +128,19 @@ export function writeOffsQuery(getId: () => string, enabled: () => boolean) {
 		queryFn: ({ signal }) => api.listWriteOffs(getId(), signal),
 		enabled: enabled() && Boolean(getId()),
 		retry: false
+	}));
+}
+
+/**
+ * The caller's own pricing rules, read while the quote editor is open (APR-I8): the limit shows on a new quote too, and
+ * the Rate field only where a typed rate is taken.
+ */
+export function pricingRulesQuery(enabled: () => boolean) {
+	return createQuery(() => ({
+		queryKey: ordersKeys.pricingRules(),
+		queryFn: ({ signal }) => api.getPricingRules(signal),
+		enabled: enabled(),
+		staleTime: 60_000
 	}));
 }
 

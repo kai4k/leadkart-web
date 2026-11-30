@@ -33,6 +33,7 @@ import {
 	ListWriteOffsResponse,
 	PostWriteOffResponse,
 	type QuotationDiscount,
+	QuotationPricingRulesDto,
 	type WriteOffDto
 } from '#lib/api/generated/index.ts';
 
@@ -192,3 +193,9 @@ export type PostWriteOffResult = z.output<typeof PostWriteOffResponse>;
 export const listWriteOffsSchema = ListWriteOffsResponse;
 /** One write-off voucher of an order (`WO-0001`): a non-GST settlement, never a credit note. */
 export type WriteOff = z.output<typeof WriteOffDto>;
+/**
+ * The caller's own pricing rules (`GET /orders/quotations/pricing-rules`): their discount limit, the company's switch
+ * and cap, and whether a typed rate is taken from them.
+ */
+export const pricingRulesSchema = QuotationPricingRulesDto;
+export type PricingRules = z.output<typeof pricingRulesSchema>;

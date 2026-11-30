@@ -8,7 +8,14 @@
  */
 import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
-import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import {
+	cursorQuery,
+	fetchAllPages,
+	MAX_PAGE_SIZE,
+	toPage,
+	type CursorParams,
+	type Page
+} from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	approveQuotationResponseSchema,
@@ -37,6 +44,8 @@ import {
 	type OrderDto,
 	type PackOrderBody,
 	type Payment,
+	pricingRulesSchema,
+	type PricingRules,
 	type QuotationDto,
 	type RecordPaymentBody,
 	type RecordTokenPaymentBody,
@@ -205,15 +214,26 @@ export const postWriteOff = (
 ): Promise<PostWriteOffResult | null> =>
 	api.postResource(`/v1/orders/orders/${seg(orderId)}/write-offs`, req, postWriteOffResponseSchema);
 
-/** Go caps an invoice at 50 write-offs (`writeoff.MaxPerInvoice`), so one keyset page of 50 holds them all. */
-const WRITE_OFFS_PER_INVOICE = 50;
+/**
+ * The caller's own pricing rules for the quote editor: their discount limit, the company's discount switch and cap,
+ * and whether a typed rate is taken from them. Needs `orders.quotations.manage`.
+ */
+export function getPricingRules(signal?: AbortSignal): Promise<PricingRules> {
+	return api.get('/v1/orders/quotations/pricing-rules', pricingRulesSchema, { signal });
+}
 
-/** The write-offs of an order, oldest first: the first (and only) keyset page. */
+/**
+ * The write-offs of an order, oldest first: every keyset page, followed through `has_more` (APR-M11). An invoice
+ * carries few (Go caps them), but the web relies on no private limit of Go's: it reads until Go says there is no more.
+ */
 export async function listWriteOffs(orderId: string, signal?: AbortSignal): Promise<WriteOff[]> {
-	return (
-		await api.get(`/v1/orders/orders/${seg(orderId)}/write-offs`, listWriteOffsSchema, {
-			query: { page_size: WRITE_OFFS_PER_INVOICE },
-			signal
-		})
-	).items;
+	const all = await fetchAllPages(
+		(cursor) =>
+			api.get(`/v1/orders/orders/${seg(orderId)}/write-offs`, listWriteOffsSchema, {
+				query: cursorQuery({ cursor, page_size: MAX_PAGE_SIZE }),
+				signal
+			}),
+		{ signal }
+	);
+	return all.items;
 }

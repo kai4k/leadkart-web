@@ -9,6 +9,7 @@ import {
 	approveQuotation,
 	createQuotation,
 	generateInvoice,
+	getPricingRules,
 	listWriteOffs,
 	mintCreditNote,
 	packOrder,
@@ -22,7 +23,8 @@ import {
 	CreatedIdResponse,
 	InvoiceOrderResponse,
 	MintCreditNoteResponse,
-	PostWriteOffResponse
+	PostWriteOffResponse,
+	QuotationPricingRulesDto
 } from '../../../../src/lib/api/generated/openapi-zod.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -130,11 +132,42 @@ describe('discount approvals and write-offs', () => {
 		).resolves.toBeNull();
 	});
 
-	it("lists an order's write-offs", async () => {
-		const w = fakeWriteOff({ order_id: U(1), amount_paise: 4_500 });
-		const f = answer({ items: [w], has_more: false });
-		await expect(listWriteOffs(U(1))).resolves.toEqual([w]);
-		// one keyset page of 50: an invoice holds at most 50 write-offs
-		expect(urlOf(f)).toBe(`/api/v1/orders/orders/${U(1)}/write-offs?page_size=50`);
+	it("reads the caller's own pricing rules (APR-I8)", async () => {
+		const rules = fake(QuotationPricingRulesDto, {
+			limit_bps: 500,
+			discount_enabled: true,
+			cap_bps: 1500,
+			rate_override_allowed: false
+		});
+		const f = answer(rules);
+		await expect(getPricingRules()).resolves.toEqual(rules);
+		expect(urlOf(f)).toBe('/api/v1/orders/quotations/pricing-rules');
+	});
+
+	it("lists an order's write-offs, following every page Go says there is (APR-M11)", async () => {
+		const w1 = fakeWriteOff({ order_id: U(1), amount_paise: 4_500 });
+		const w2 = fakeWriteOff({ order_id: U(1), amount_paise: 500 });
+		const f = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(
+				new Response(JSON.stringify({ items: [w1], has_more: true, next_cursor: 'c2' }), {
+					status: 200,
+					headers: { 'content-type': 'application/json' }
+				})
+			)
+			.mockResolvedValueOnce(
+				new Response(JSON.stringify({ items: [w2], has_more: false }), {
+					status: 200,
+					headers: { 'content-type': 'application/json' }
+				})
+			);
+		vi.stubGlobal('fetch', f);
+		await expect(listWriteOffs(U(1))).resolves.toEqual([w1, w2]);
+		expect(String(f.mock.calls[0]![0])).toBe(
+			`/api/v1/orders/orders/${U(1)}/write-offs?page_size=200`
+		);
+		expect(String(f.mock.calls[1]![0])).toBe(
+			`/api/v1/orders/orders/${U(1)}/write-offs?cursor=c2&page_size=200`
+		);
 	});
 });

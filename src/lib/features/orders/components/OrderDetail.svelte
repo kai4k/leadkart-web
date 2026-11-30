@@ -28,7 +28,7 @@
 	} from '../queries';
 	import type { OrderDto } from '../schemas';
 	import {
-		balanceDue,
+		amountDue,
 		nextOrderAction,
 		ORDER_STATE_LABEL,
 		orderActions,
@@ -69,19 +69,13 @@
 		() => id,
 		() => invoiced && canSeeInvoice
 	);
-	// What is due is known only from what was received and, once invoiced, every credit note (Go's receivables):
-	// while either is loading, failed or unreadable to this caller, the screen says nothing and pre-fills nothing.
 	const writeOffs = writeOffsQuery(
 		() => id,
 		() => invoiced && canSeeInvoice
 	);
-	const credited = $derived(invoiced ? (canSeeInvoice ? creditNotes.data : undefined) : []);
-	const written = $derived(invoiced ? (canSeeInvoice ? writeOffs.data : undefined) : []);
-	const due = $derived(
-		detail.data && payments.data && credited && written
-			? balanceDue(detail.data, payments.data, credited, written)
-			: undefined
-	);
+	// What is due is Go's receivable once invoiced (APR-I9); unknown to this caller, the screen says nothing and
+	// pre-fills nothing.
+	const due = $derived(detail.data ? amountDue(detail.data, invoiced, payments.data) : undefined);
 	const canWriteOff = $derived(session.canAny(P.ordersWriteOffsManage));
 
 	const confirm = confirmOrderMutation();
