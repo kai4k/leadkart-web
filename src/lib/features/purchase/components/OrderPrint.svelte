@@ -15,7 +15,8 @@
 
 <article {@attach portal} data-print-document data-testid="purchase-order-print" class="stack p-4">
 	<header class="stack stack-tight">
-		<h1 class="h3">Purchase order {order.number}</h1>
+		<!-- not an h1: the page has its own, and this document is out of sight until it is printed -->
+		<h2 class="h3">Purchase order {order.number}</h2>
 		<p class="text-sm">
 			Date {formatDate(order.created_at)}{order.expected_on
 				? ` · Wanted by ${formatDate(order.expected_on)}`

@@ -12,6 +12,7 @@ import {
 	fakeGoodsReceipt,
 	fakePayable,
 	fakePurchaseBill,
+	fakePurchaseMaterial,
 	fakePurchaseOrder
 } from '../support/fake/playwright';
 
@@ -409,14 +410,14 @@ test.describe('Purchase writes', () => {
 				status: 200,
 				body: {
 					items: [
-						{
+						fakePurchaseMaterial({
 							id: MATERIAL_ID,
 							name: 'Carton 10x10',
 							unit: 'pcs',
 							gst_rate_bps: 1800,
 							quantity_on_hand: 500,
 							is_active: true
-						}
+						})
 					]
 				}
 			},
