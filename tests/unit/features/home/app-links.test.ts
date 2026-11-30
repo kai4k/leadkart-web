@@ -10,6 +10,7 @@ vi.mock('$app/paths', () => ({
 		template
 			.replace('/(app)', '')
 			.replace('[box=requestbox]', params.box ?? '')
+			.replace('[kind=approvalkind]', params.kind ?? '')
 			.replace('[kind=orderkind]', params.kind ?? '')
 			.replace('/[[id=uuid]]', params.id ? `/${params.id}` : '')
 }));
@@ -20,8 +21,14 @@ import { caps, OWNER, SALES_EXECUTIVE } from '../../../support/go-personas.ts';
 describe('appLinksOf', () => {
 	it('leads the approvals to the approver queue in the own company', () => {
 		expect(appLinksOf(caps([], { tier: 'owner' }), false).approvals).toBe(
-			'/permission-requests/queue'
+			'/approvals/queue/permissions'
 		);
+	});
+
+	it('leads a discount and a write-off to their own queue', () => {
+		const links = appLinksOf(caps([], { tier: 'owner' }), false);
+		expect(links.discountApprovals).toBe('/approvals/queue/discounts');
+		expect(links.writeOffApprovals).toBe('/approvals/queue/write-offs');
 	});
 
 	it('has no queue link inside another company (Go answers tenant_scope_not_supported there)', () => {
@@ -31,7 +38,7 @@ describe('appLinksOf', () => {
 	it('takes the queue from the catalogue: no capabilities, no link (the route is open to every signed-in member)', () => {
 		expect(appLinksOf(null, false).approvals).toBeUndefined();
 		expect(appLinksOf(caps([], { tier: 'user' }), false).approvals).toBe(
-			'/permission-requests/queue'
+			'/approvals/queue/permissions'
 		);
 	});
 
@@ -48,7 +55,7 @@ describe('appLinksOf', () => {
 			orders: '/orders',
 			stock: '/inventory',
 			dispatch: '/dispatch',
-			approvals: '/permission-requests/queue'
+			approvals: '/approvals/queue/permissions'
 		});
 		// no payments app has a page yet: the payment cards end without a link, never with a shut door
 		expect(owner.payments).toBeUndefined();

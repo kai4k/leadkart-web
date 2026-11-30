@@ -24,8 +24,10 @@ export const params = defineParams({
 	stockview: oneOf(['medicines', 'low', 'expiring', 'held', 'inactive']),
 	/** The views of the Dispatch app (`/dispatch/in-transit`): a section of its nav, so the open note keeps its view in the path. */
 	dispatchview: oneOf(['all', 'pending', 'dispatched', 'in-transit', 'delivered', 'failed']),
-	/** The two boxes of the Permission requests app: `/permission-requests/mine` and `/permission-requests/queue`. */
+	/** The two boxes of the Approvals app: `/approvals/mine/…` (the caller's own) and `/approvals/queue/…` (to decide). */
 	requestbox: oneOf(['mine', 'queue']),
+	/** The three kinds of the Approvals app: permission requests, quotation discounts and write-offs. */
+	approvalkind: oneOf(['permissions', 'discounts', 'write-offs']),
 	/**
 	 * The views of the Targets report (`/reports/targets/quarter`): a section of its nav, so the open member keeps its
 	 * view in the path. "Set targets" is a route of its own (`/reports/targets/set`), guarded by its own permission.

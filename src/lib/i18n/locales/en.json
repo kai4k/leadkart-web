@@ -402,7 +402,7 @@
 			"orders": "Orders",
 			"inventory": "Inventory",
 			"dispatch": "Dispatch",
-			"permissionRequests": "Permission requests",
+			"approvals": "Approvals",
 			"account": "Account",
 			"scope": "Tenant context",
 			"roleNew": "New role",
@@ -481,6 +481,26 @@
 			"order_stock_expired": "Some of the stock held for this order is past its expiry date, so it can't be sold or dispatched.",
 			"order_stock_not_held": "No stock is held for this order, so there is nothing to dispatch.",
 			"order_stock_mismatch": "The stock held for this order doesn't match the quantities ordered, so it can't be dispatched.",
+			"product_not_found": "A product on this quote is not in your catalogue.",
+			"product_unpriced": "A product on this quote has no sale rate or MRP yet. Set its rate in Stock first.",
+			"discount_disabled": "Your company does not allow discounts. Quote at the list rate.",
+			"discount_over_company_cap": "A discount is above your company's highest allowed discount.",
+			"rate_override_not_allowed": "A typed rate is not allowed here. Give a discount off the list rate instead.",
+			"discount_approval_required": "This discount is above your limit. Ask for approval before making the order.",
+			"within_limit": "This is within your own limit, so there is nothing to approve.",
+			"approval_pending": "An approval is already waiting for this.",
+			"already_approved": "This discount is already approved for this revision.",
+			"self_decision": "You can't decide your own request.",
+			"not_senior": "Only someone senior to the person who asked can decide this.",
+			"over_your_limit": "This is above your own limit. Someone with a higher limit has to decide it.",
+			"permission_required": "You don't have permission to decide this kind of request.",
+			"impersonation_cannot_decide": "Approvals can't be decided during an impersonation session.",
+			"not_requester": "Only the person who asked can withdraw this request.",
+			"approval_invalid": "The request could not be accepted. Give a reason of at least 10 characters.",
+			"exceeds_outstanding": "That is more than the customer still owes on this order.",
+			"no_invoice": "This order has no invoice yet, so nothing is owed.",
+			"write_off_limit_reached": "This invoice already carries the most write-offs allowed.",
+			"write_off_outlived": "The customer has paid this balance since it was asked for, so nothing is written off. The request is closed.",
 			"last_owner_protected": "A company must keep at least one active owner.",
 			"owner_protected": "An owner's administrator access can't be removed.",
 			"person_memberships_changing": "This person's memberships are changing right now. Try again in a moment.",
@@ -565,6 +585,7 @@
 			"greaterThanZero": "Enter a number greater than 0.",
 			"ownerRequired": "Pick the new owner.",
 			"reasonTooShort": "Give a reason of at least 10 characters.",
+			"discountRange": "Enter a discount from 0 to 99.99%.",
 			"slugCharacters": "Use lowercase letters, digits and dashes only, starting and ending with a letter or digit.",
 			"slugDoubleHyphen": "Use single dashes only, never two in a row.",
 			"itemsRequired": "Add at least one line item.",
@@ -715,8 +736,8 @@
 			"meta": "{count, plural, one {# to do} other {# to do}}",
 			"empty": "Nothing is waiting for you today.",
 			"line": {
-				"title": "{kind, select, follow_ups_to_call {{n, plural, one {# follow-up} other {# follow-ups}} to call} orders_to_pack {{n, plural, one {# order} other {# orders}} to pack} parcels_need_note {{n, plural, one {# parcel needs} other {# parcels need}} a note} overdue_to_collect {{amount} overdue to collect} batch_expiring {{batch} expires in {month}} permission_requests {{n, plural, one {# permission request} other {# permission requests}}} late_deliveries {{n, plural, one {# delivery is} other {# deliveries are}} late} orders_wait_for_invoice {{n, plural, one {# order waits} other {# orders wait}} for an invoice} batches_held {{n, plural, one {# batch is} other {# batches are}} held back} invoices_to_raise {{n, plural, one {# invoice} other {# invoices}} to raise} reminders_to_send {{n, plural, one {# reminder} other {# reminders}} to send} targets_to_set {{n, plural, one {# member needs} other {# members need}} a target for next month} other {}}",
-				"sub": "{kind, select, follow_ups_to_call {First: {name}, {place} at {time}} orders_to_pack {Oldest: {ref}, waiting {waited}} parcels_need_note {{carrier} pickup at {time}} overdue_to_collect {{name}, {days, plural, one {# day} other {# days}} late} batch_expiring {{product} · {boxes, number} boxes left} permission_requests {Latest from {name}} late_deliveries {Latest: {place}, {days, plural, one {# day} other {# days}} late} orders_wait_for_invoice {Over 24 hours · with Accounts} batches_held {{batch} · waiting for QC} invoices_to_raise {Oldest: {name}, {ref}} reminders_to_send {Oldest: {name}, {days, plural, one {# day} other {# days}}} targets_to_set {Set them under Reports} other {}}"
+				"title": "{kind, select, follow_ups_to_call {{n, plural, one {# follow-up} other {# follow-ups}} to call} orders_to_pack {{n, plural, one {# order} other {# orders}} to pack} parcels_need_note {{n, plural, one {# parcel needs} other {# parcels need}} a note} overdue_to_collect {{amount} overdue to collect} batch_expiring {{batch} expires in {month}} permission_requests {{n, plural, one {# permission request} other {# permission requests}}} discount_requests {{n, plural, one {# discount} other {# discounts}} to approve} write_off_requests {{n, plural, one {# write-off} other {# write-offs}} to approve} late_deliveries {{n, plural, one {# delivery is} other {# deliveries are}} late} orders_wait_for_invoice {{n, plural, one {# order waits} other {# orders wait}} for an invoice} batches_held {{n, plural, one {# batch is} other {# batches are}} held back} invoices_to_raise {{n, plural, one {# invoice} other {# invoices}} to raise} reminders_to_send {{n, plural, one {# reminder} other {# reminders}} to send} targets_to_set {{n, plural, one {# member needs} other {# members need}} a target for next month} other {}}",
+				"sub": "{kind, select, follow_ups_to_call {First: {name}, {place} at {time}} orders_to_pack {Oldest: {ref}, waiting {waited}} parcels_need_note {{carrier} pickup at {time}} overdue_to_collect {{name}, {days, plural, one {# day} other {# days}} late} batch_expiring {{product} · {boxes, number} boxes left} permission_requests {Latest from {name}} discount_requests {Oldest: {name}, {ref}} write_off_requests {Oldest: {name}, {ref}} late_deliveries {Latest: {place}, {days, plural, one {# day} other {# days}} late} orders_wait_for_invoice {Over 24 hours · with Accounts} batches_held {{batch} · waiting for QC} invoices_to_raise {Oldest: {name}, {ref}} reminders_to_send {Oldest: {name}, {days, plural, one {# day} other {# days}}} targets_to_set {Set them under Reports} other {}}"
 			}
 		},
 		"approvals": {
@@ -725,8 +746,8 @@
 			"empty": "Nothing is waiting for your approval.",
 			"oldest": "Oldest: {when}",
 			"line": {
-				"title": "{name}: permission request",
-				"sub": "Waiting for you"
+				"title": "{kind, select, discount_override {{name}: discount override} write_off {{name}: write-off} other {{name}: permission request}}",
+				"sub": "{kind, select, discount_override {{detail} asked, limit {limit} · {ref}} write_off {{amount} · {ref}} other {Waiting for you}}"
 			}
 		},
 		"stock": {

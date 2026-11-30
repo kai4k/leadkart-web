@@ -12,7 +12,9 @@ import {
 	BatchDto,
 	CompanyGstRateDto,
 	ConsignmentNoteDto,
+	ApprovalDto,
 	CreditNoteDto,
+	WriteOffDto,
 	CrmLeadDto,
 	HandoverPreviewDto,
 	HandoverSummaryResponse,
@@ -276,6 +278,32 @@ export const fakeInvoice = factory(InvoiceDto, {
 	refine: both(linesMrp, totals)
 });
 export const fakeCreditNote = factory(CreditNoteDto, { hints: DOC('CN') });
+export const fakeWriteOff = factory(WriteOffDto, { hints: DOC('WO') });
+
+/**
+ * A discount or write-off approval request: a discount names a quotation revision, a write-off an order's invoice; a
+ * pending one has no decision; a rejected one says why.
+ */
+export const fakeApproval = factory(ApprovalDto, {
+	include: ['requester_name'],
+	refine: (v, c) => {
+		if (v.kind === 'discount') {
+			for (const k of ['order_id', 'invoice_id', 'write_off_id']) drop(v, c, k);
+		} else {
+			for (const k of ['quotation_id', 'revision_number']) drop(v, c, k);
+		}
+		if (v.state === 'pending') {
+			for (const k of [
+				'decided_by_membership_id',
+				'decided_by_name',
+				'decided_at',
+				'decision_reason'
+			])
+				drop(v, c, k);
+		}
+		if (v.state === 'rejected') set(v, c, 'decision_reason', c.f.helpers.arrayElement(NOTES));
+	}
+});
 export const fakePayment = factory(PaymentDto);
 
 /** A docket is the carrier's number for a note that has left: a pending note has none. */

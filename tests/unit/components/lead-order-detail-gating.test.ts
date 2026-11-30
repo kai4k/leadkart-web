@@ -70,6 +70,8 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	paymentsQuery: () => query([])(),
 	invoiceQuery: () => query(null)(),
 	creditNotesQuery: () => query([])(),
+	writeOffsQuery: () => query([])(),
+	postWriteOffMutation: mutation,
 	confirmOrderMutation: mutation,
 	completeOrderMutation: mutation,
 	generateInvoiceMutation: mutation,

@@ -8,11 +8,23 @@
  */
 import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
-import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import {
+	cursorQuery,
+	fetchAllPages,
+	MAX_PAGE_SIZE,
+	toPage,
+	type CursorParams,
+	type Page
+} from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	approveQuotationResponseSchema,
+	createdIdResponseSchema,
 	createQuotationResponseSchema,
+	listWriteOffsSchema,
+	postWriteOffResponseSchema,
+	type PostWriteOffResult,
+	type WriteOff,
 	invoiceOrderResponseSchema,
 	invoiceSchema,
 	listCreditNotesSchema,
@@ -32,6 +44,8 @@ import {
 	type OrderDto,
 	type PackOrderBody,
 	type Payment,
+	pricingRulesSchema,
+	type PricingRules,
 	type QuotationDto,
 	type RecordPaymentBody,
 	type RecordTokenPaymentBody,
@@ -173,3 +187,53 @@ export const mintCreditNote = (
 	req: MintCreditNoteBody
 ): Promise<MintCreditNoteResponse | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/credit-notes`, req, mintCreditNoteResponseSchema);
+
+// ── Discount approvals and write-offs ───────────────────────────────
+
+/**
+ * Ask someone above you to approve the quotation's current discount (above your own limit): 201 `{ id }`. 409
+ * `within_limit` (nothing to ask), `approval_pending`, `already_approved`.
+ */
+export const requestDiscountApproval = (
+	quotationId: string,
+	reason: string
+): Promise<z.output<typeof createdIdResponseSchema>> =>
+	api.postJson(
+		`/v1/orders/quotations/${seg(quotationId)}/discount-approvals`,
+		{ reason },
+		createdIdResponseSchema
+	);
+
+/**
+ * Write off part or all of an order's unpaid balance: it posts at once within your own limit, else it goes to someone
+ * whose limit covers it (`status: pending_approval`). 204 when the caller may not read the order.
+ */
+export const postWriteOff = (
+	orderId: string,
+	req: { amount_paise: number; reason: string }
+): Promise<PostWriteOffResult | null> =>
+	api.postResource(`/v1/orders/orders/${seg(orderId)}/write-offs`, req, postWriteOffResponseSchema);
+
+/**
+ * The caller's own pricing rules for the quote editor: their discount limit, the company's discount switch and cap,
+ * and whether a typed rate is taken from them. Needs `orders.quotations.manage`.
+ */
+export function getPricingRules(signal?: AbortSignal): Promise<PricingRules> {
+	return api.get('/v1/orders/quotations/pricing-rules', pricingRulesSchema, { signal });
+}
+
+/**
+ * The write-offs of an order, oldest first: every keyset page, followed through `has_more` (APR-M11). An invoice
+ * carries few (Go caps them), but the web relies on no private limit of Go's: it reads until Go says there is no more.
+ */
+export async function listWriteOffs(orderId: string, signal?: AbortSignal): Promise<WriteOff[]> {
+	const all = await fetchAllPages(
+		(cursor) =>
+			api.get(`/v1/orders/orders/${seg(orderId)}/write-offs`, listWriteOffsSchema, {
+				query: cursorQuery({ cursor, page_size: MAX_PAGE_SIZE }),
+				signal
+			}),
+		{ signal }
+	);
+	return all.items;
+}

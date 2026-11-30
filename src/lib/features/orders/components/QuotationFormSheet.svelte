@@ -7,9 +7,10 @@
 	import { Combobox, FormSheet, TextareaField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { createLeadPicker } from '#lib/features/leads/index.ts';
-	import { createQuotationMutation, reviseQuotationMutation } from '../queries';
+	import { P, session } from '#lib/features/auth/index.ts';
+	import { createQuotationMutation, pricingRulesQuery, reviseQuotationMutation } from '../queries';
 	import { createQuotationSchema, type QuotationDto, type QuotationLineForm } from '../schemas';
-	import { itemToLineForm, lineFormToItem, recordTitle } from '../view-models';
+	import { itemToLineForm, lineFormToRequest, recordTitle } from '../view-models';
 	import QuoteLinesEditor from './QuoteLinesEditor.svelte';
 
 	type Props = {
@@ -25,13 +26,20 @@
 	const revise = reviseQuotationMutation();
 	useResetOnChange(() => open, create, revise);
 	const picker = createLeadPicker();
+	// The caller's own rules (APR-I8): their limit on a new quote too, and a typed rate only where the company takes
+	// one from them. Until they arrive, a revision uses the limit its quotation carries and no Rate field shows.
+	const rules = pricingRulesQuery(() => open);
+	const limitBps = $derived(rules.data?.limit_bps ?? quotation?.discount?.limit_bps);
+	const mayTypeRate = $derived(
+		session.can(P.ordersQuotationsOverrideRate) && rules.data?.rate_override_allowed === true
+	);
 
 	async function onSubmit(v: {
 		customer_lead_id: string;
 		items: QuotationLineForm[];
 		note?: string;
 	}) {
-		const req = { items: v.items.map(lineFormToItem), note: v.note || undefined };
+		const req = { items: v.items.map(lineFormToRequest), note: v.note || undefined };
 		if (quotation) {
 			await revise.mutateAsync({ id: quotation.id, req });
 			return;
@@ -85,6 +93,8 @@
 		<QuoteLinesEditor
 			bind:lines={form.values.items}
 			error={form.errors.items as string | undefined}
+			{limitBps}
+			{mayTypeRate}
 		/>
 		<TextareaField
 			label="Note (optional)"

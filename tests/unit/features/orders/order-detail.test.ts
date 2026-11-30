@@ -38,6 +38,8 @@ const q = vi.hoisted(() => ({
 	payments: undefined as unknown,
 	invoice: undefined as unknown,
 	creditNotes: undefined as unknown,
+	// the order's write-offs (they count as settled in what is due)
+	writeOffs: undefined as unknown,
 	paymentsEnabled: [] as boolean[]
 }));
 const mutation = vi.hoisted(() => () => ({
@@ -55,6 +57,8 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	},
 	invoiceQuery: () => q.invoice,
 	creditNotesQuery: () => q.creditNotes,
+	writeOffsQuery: () => q.writeOffs,
+	postWriteOffMutation: mutation,
 	confirmOrderMutation: mutation,
 	completeOrderMutation: mutation,
 	generateInvoiceMutation: mutation,
@@ -71,7 +75,8 @@ import {
 	fakeInvoice,
 	fakeOrder,
 	fakeOrderLine,
-	fakePayment
+	fakePayment,
+	fakeWriteOff
 } from '../../../support/fake/vitest.ts';
 type OrderState = ReturnType<typeof fakeOrder>['state'];
 import { P } from '#lib/features/auth/permissions.ts';
@@ -97,6 +102,7 @@ beforeEach(() => {
 	q.payments = ready([payment(50_000)]);
 	q.invoice = ready(fakeInvoice({ id: U(30), order_id: U(10), items: [] }));
 	q.creditNotes = ready([]);
+	q.writeOffs = ready([]);
 	q.paymentsEnabled = [];
 	target = document.body.appendChild(document.createElement('div'));
 });
@@ -145,32 +151,45 @@ describe('payments', () => {
 	});
 });
 
-describe('what is due', () => {
-	it('takes the credit notes off, as Go counts receivables', () => {
+describe('what is due (APR-I9: Go is the source of truth)', () => {
+	// ₹1,400 billed, ₹500 received, ₹200 credited or written off: Go says ₹700 is still owed
+	const receivable = {
+		billed_paise: 140_000,
+		received_paise: 50_000,
+		credited_paise: 10_000,
+		written_off_paise: 10_000,
+		outstanding_paise: 70_000
+	};
+
+	it("is Go's receivable once invoiced, whatever the lists in hand would add up to", () => {
+		q.order = ready({ ...order('delivered'), receivable });
 		q.creditNotes = ready([
-			fakeCreditNote({ order_id: U(10), invoice_id: U(30), amount_paise: 20_000 })
+			fakeCreditNote({ order_id: U(10), invoice_id: U(30), amount_paise: 99_000 })
 		]);
+		q.writeOffs = ready([fakeWriteOff({ order_id: U(10), amount_paise: 99_000 })]);
 		render();
 		expect(target.querySelector('[data-testid="order-paid"]')?.textContent).toMatch(
 			/Due ₹700(\.00)?$/
 		);
 	});
 
-	it('is not said while the credit notes are still loading, and Record payment waits for it', () => {
-		held.set.add(P.ordersPaymentsRecord);
-		q.creditNotes = pending();
+	it('is the total less what was received before the invoice', () => {
+		q.order = ready({ ...order('confirmed'), receivable: undefined });
 		render();
+		expect(target.querySelector('[data-testid="order-paid"]')?.textContent).toMatch(
+			/Due ₹900(\.00)?$/
+		);
+	});
+
+	it('is not said when Go sends no receivable (a caller who cannot read invoices), and Record payment waits for it', () => {
+		held.set = new Set([P.ordersOrdersRead, P.ordersPaymentsRead, P.ordersPaymentsRecord]);
+		q.order = ready({ ...order('delivered'), receivable: undefined });
+		render();
+		expect(text()).toContain('Paid');
 		expect(text()).not.toContain('Due');
 		expect(
 			[...target.querySelectorAll('button')].some((b) => /Record payment/.test(b.textContent ?? ''))
 		).toBe(false);
-	});
-
-	it('is not said to a caller who cannot read the credit notes of an invoiced order', () => {
-		held.set = new Set([P.ordersOrdersRead, P.ordersPaymentsRead]);
-		render();
-		expect(text()).toContain('Paid');
-		expect(text()).not.toContain('Due');
 	});
 });
 

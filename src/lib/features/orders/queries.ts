@@ -31,9 +31,11 @@ const ordersKeys = {
 	payments: (id: string) => [...root, 'payments', id] as const,
 	invoice: (id: string) => [...root, 'invoice', id] as const,
 	creditNotes: (id: string) => [...root, 'credit-notes', id] as const,
+	writeOffs: (id: string) => [...root, 'write-offs', id] as const,
 	quotationLists: () => [...root, 'quotation-list'] as const,
 	quotationList: (p: ListQuotationsParams) => [...ordersKeys.quotationLists(), p] as const,
-	quotation: (id: string) => [...root, 'quotation', id] as const
+	quotation: (id: string) => [...root, 'quotation', id] as const,
+	pricingRules: () => [...root, 'pricing-rules'] as const
 };
 
 // ── Reads ───────────────────────────────────────────────────────────
@@ -112,6 +114,29 @@ export function creditNotesQuery(getId: () => string, enabled: () => boolean) {
 	}));
 }
 
+/** The write-offs of an order (beside its credit notes). */
+export function writeOffsQuery(getId: () => string, enabled: () => boolean) {
+	return createQuery(() => ({
+		queryKey: ordersKeys.writeOffs(getId()),
+		queryFn: ({ signal }) => api.listWriteOffs(getId(), signal),
+		enabled: enabled() && Boolean(getId()),
+		retry: false
+	}));
+}
+
+/**
+ * The caller's own pricing rules, read while the quote editor is open (APR-I8): the limit shows on a new quote too, and
+ * the Rate field only where a typed rate is taken.
+ */
+export function pricingRulesQuery(enabled: () => boolean) {
+	return createQuery(() => ({
+		queryKey: ordersKeys.pricingRules(),
+		queryFn: ({ signal }) => api.getPricingRules(signal),
+		enabled: enabled(),
+		staleTime: 60_000
+	}));
+}
+
 // ── Writes ──────────────────────────────────────────────────────────
 
 /** An order write: the order is written into its entry (re-read on a 204) and the lists refresh. */
@@ -178,6 +203,7 @@ const orderRecords = (id: string) => [
 	ordersKeys.payments(id),
 	ordersKeys.invoice(id),
 	ordersKeys.creditNotes(id),
+	ordersKeys.writeOffs(id),
 	ordersKeys.orderLists()
 ];
 
@@ -208,6 +234,28 @@ export function mintCreditNoteMutation() {
 		fn: (v: { id: string; req: MintCreditNoteBody }) => api.mintCreditNote(v.id, v.req),
 		invalidate: (v) => orderRecords(v.id),
 		successToast: (_v, r) => issued('Credit note', r),
+		inlineErrors: true
+	});
+}
+
+/** A write-off: posted at once within the caller's limit, else sent for approval. Every order read refreshes. */
+export function postWriteOffMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; req: { amount_paise: number; reason: string } }) =>
+			api.postWriteOff(v.id, v.req),
+		invalidate: (v) => [...orderRecords(v.id), queryRoots.approvals],
+		successToast: (_v, r) =>
+			r?.status === 'pending_approval' ? 'Write-off sent for approval' : 'Write-off posted',
+		inlineErrors: true
+	});
+}
+
+/** Ask for the quotation's discount to be approved: the quotation (its approval state) and the boxes refresh. */
+export function requestDiscountApprovalMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; reason: string }) => api.requestDiscountApproval(v.id, v.reason),
+		invalidate: (v) => [ordersKeys.quotation(v.id), queryRoots.approvals],
+		successToast: 'Sent for approval',
 		inlineErrors: true
 	});
 }

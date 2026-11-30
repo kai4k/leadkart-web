@@ -125,6 +125,28 @@ describe('settingGroups', () => {
 			.find((f) => f.option.key === 'fulfilment.shortage_default')!;
 		expect(field.choices.map((c) => c.label)).toContain('Part ship, back-order the rest');
 	});
+	// approvals design 2026-11-29: the per-tier limits render through the generic settings view-model
+	it('groups the approval limits as Limits, a discount in percent and a write-off in rupees', () => {
+		const option = (key: string, max: number) =>
+			({
+				key,
+				group: 'approvals',
+				kind: 'int',
+				min: 0,
+				max,
+				default: 0,
+				permission: 'manage'
+			}) as never;
+		const [limits] = settingGroups([
+			option('approvals.discount_limit_bps.team_lead', 10_000),
+			option('approvals.write_off_limit_paise.manager', 1_125_899_906_842_624)
+		]);
+		expect(limits.title).toBe('Limits');
+		expect(limits.fields.map((f) => [f.label, f.unit])).toEqual([
+			['Largest discount a team lead gives without approval', 'bps'],
+			['Largest write-off a manager posts without approval', 'paise']
+		]);
+	});
 });
 
 describe('wire units', () => {

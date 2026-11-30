@@ -216,7 +216,9 @@ const SPECS: Record<string, SeededRole> = {
 			P.dispatchRead,
 			...ordersRead,
 			...ordersTeamScope,
-			...targetsSet
+			...targetsSet,
+			P.ordersDiscountsApprove,
+			P.ordersQuotationsOverrideRate
 		]
 	},
 	'Sales Manager': {
@@ -229,12 +231,22 @@ const SPECS: Record<string, SeededRole> = {
 			...targetsSet,
 			...directory,
 			...approver,
-			...crmManager
+			...crmManager,
+			P.ordersDiscountsApprove,
+			P.ordersQuotationsOverrideRate
 		]
 	},
 	'Accounts Manager': {
 		level: 20,
-		grants: [...tasksTeam, ...directory, ...approver, ...accountsRead, P.ordersOrdersManage]
+		grants: [
+			...tasksTeam,
+			...directory,
+			...approver,
+			...accountsRead,
+			P.ordersOrdersManage,
+			P.ordersWriteOffsManage,
+			P.ordersWriteOffsApprove
+		]
 	},
 	'Purchase Manager': {
 		level: 20,
@@ -273,12 +285,17 @@ const SPECS: Record<string, SeededRole> = {
 			...crmLead,
 			...ordersExec,
 			...ordersTeamScope,
-			...targetsSet
+			...targetsSet,
+			P.ordersDiscountsApprove,
+			P.ordersQuotationsOverrideRate
 		]
 	},
 	'Office Executive': { level: 50, grants: tasksMember },
 	'Sales Executive': { level: 50, grants: [...tasksMember, ...ordersExec, ...crmExec] },
-	'Accounts Executive': { level: 50, grants: [...tasksMember, ...accountsRead] },
+	'Accounts Executive': {
+		level: 50,
+		grants: [...tasksMember, ...accountsRead, P.ordersWriteOffsManage]
+	},
 	'Purchase Executive': { level: 50, grants: [...tasksMember, ...invRead] },
 	// the dispatch team packs and ships every order of the company
 	'Dispatch Executive': {

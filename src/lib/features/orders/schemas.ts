@@ -28,7 +28,13 @@ import {
 	RecordPaymentRequest,
 	RecordPaymentResponse,
 	type RecordTokenPaymentRequest,
-	type ReviseQuotationRequest
+	type ReviseQuotationRequest,
+	CreatedIdResponse,
+	ListWriteOffsResponse,
+	PostWriteOffResponse,
+	type QuotationDiscount,
+	QuotationPricingRulesDto,
+	type WriteOffDto
 } from '#lib/api/generated/index.ts';
 
 // ── Records ─────────────────────────────────────────────────────────
@@ -101,15 +107,28 @@ export interface ListQuotationsParams extends ListRecordsParams {
 
 const rupees = z.number().positive('form.required').max(10_000_000);
 
-/** One line of a quotation as the editor holds it: a product, how many, and the price per unit in rupees. */
+/**
+ * One line of a quotation as the editor holds it: a product, how many, and the discount off its list rate in percent.
+ * Every price comes from Go's product master (approvals, price integrity): the line sends only the product, the
+ * quantity and the discount. The list rate and GST rate are kept for the live preview and the labels, never sent.
+ * A member who may type a rate (`orders.quotations.override_rate`, where the company allows it) may set
+ * `rate_rupees` instead: the line then sends that rate and no discount, and Go measures the discount from it.
+ */
 const quotationLineSchema = z.object({
 	product_id: z.string().min(1),
 	sku: z.string().min(1),
 	description: z.string().optional(),
 	quantity: z.number().int().min(1, 'form.required').max(1_000_000),
-	unit_sale_rupees: rupees,
-	unit_mrp_rupees: z.number().min(0).optional(),
-	gst_rate_bps: z.number().int().min(0).max(10_000)
+	/** the percent off the list rate (Go takes basis points: 8.5% = 850) */
+	discount_pct: z
+		.number()
+		.min(0, 'form.errors.discountRange')
+		.max(99.99, 'form.errors.discountRange'),
+	/** the rate the discount is measured against (paise), from the product master; 0 = priced when saved */
+	list_rate_paise: z.number().int().min(0),
+	gst_rate_bps: z.number().int().min(0).max(10_000),
+	/** a typed sale rate in rupees (0 = none: the list rate less the discount) */
+	rate_rupees: z.number().min(0).max(10_000_000)
 });
 export type QuotationLineForm = z.output<typeof quotationLineSchema>;
 
@@ -151,3 +170,32 @@ export const creditNoteFormSchema = z.object({
 	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(1000),
 	amount_rupees: rupees
 });
+
+// ── Discount approvals and write-offs ───────────────────────────────
+
+/** The quotation's current discount against the caller's own limit, and the approval on that revision. */
+export type QuotationDiscount = z.output<typeof QuotationDiscount>;
+
+/** Asking for a discount above your limit: a reason someone above you can judge (Go: 10 to 1000 characters). */
+export const discountApprovalFormSchema = z.object({
+	reason: z.string().trim().min(10, 'form.errors.reasonTooShort').max(1000)
+});
+
+/** Writing off an unpaid balance: the amount in rupees and why (Go: a request's reason is 10 to 1000 characters). */
+export const writeOffFormSchema = z.object({
+	amount_rupees: rupees,
+	reason: z.string().trim().min(10, 'form.errors.reasonTooShort').max(1000)
+});
+
+export const createdIdResponseSchema = CreatedIdResponse;
+export const postWriteOffResponseSchema = PostWriteOffResponse;
+export type PostWriteOffResult = z.output<typeof PostWriteOffResponse>;
+export const listWriteOffsSchema = ListWriteOffsResponse;
+/** One write-off voucher of an order (`WO-0001`): a non-GST settlement, never a credit note. */
+export type WriteOff = z.output<typeof WriteOffDto>;
+/**
+ * The caller's own pricing rules (`GET /orders/quotations/pricing-rules`): their discount limit, the company's switch
+ * and cap, and whether a typed rate is taken from them.
+ */
+export const pricingRulesSchema = QuotationPricingRulesDto;
+export type PricingRules = z.output<typeof pricingRulesSchema>;

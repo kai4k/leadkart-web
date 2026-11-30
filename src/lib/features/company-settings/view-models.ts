@@ -66,8 +66,41 @@ const GROUP_TITLES: Record<string, string> = {
 	eway: 'E-way bill',
 	payment: 'Payments',
 	credit: 'Credit',
-	drug_schedule: 'Drug schedule'
+	drug_schedule: 'Drug schedule',
+	approvals: 'Limits'
 };
+
+/** The rank tiers of the approval limits (Go `commercepolicy.TierLimits`), as a person names them. */
+const TIERS = {
+	default: 'an executive',
+	team_lead: 'a team lead',
+	manager: 'a manager',
+	senior_manager: 'a senior manager'
+} as const;
+
+/** The two limits per tier: a discount without approval, and a write-off without approval. */
+const LIMIT_COPY: Record<string, Copy> = Object.fromEntries(
+	Object.entries(TIERS).flatMap(([tier, who]) => [
+		[
+			`approvals.discount_limit_bps.${tier}`,
+			{
+				label: `Largest discount ${who} gives without approval`,
+				hint: 'Each tier at least the one below it. Above the largest discount, it counts as the largest discount.',
+				unit: 'bps' as const,
+				suffix: '%'
+			}
+		],
+		[
+			`approvals.write_off_limit_paise.${tier}`,
+			{
+				label: `Largest write-off ${who} posts without approval`,
+				hint: 'Each tier at least the one below it. Administrators have no limit.',
+				unit: 'paise' as const,
+				prefix: '₹'
+			}
+		]
+	])
+);
 
 const SETTING_COPY: Record<string, Copy> = {
 	'expiry.stop_months_before': {
@@ -188,7 +221,7 @@ const humanise = (raw: string): string => {
 const READ_ONLY_KINDS: ReadonlySet<CompanySettingOptionDto['kind']> = new Set(['date_map']);
 
 const fieldOf = (option: CompanySettingOptionDto): SettingField => {
-	const copy = SETTING_COPY[option.key];
+	const copy = SETTING_COPY[option.key] ?? LIMIT_COPY[option.key];
 	const name = option.key.split('.').slice(1).join('.');
 	return {
 		option,

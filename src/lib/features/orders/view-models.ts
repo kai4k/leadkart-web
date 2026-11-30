@@ -4,8 +4,9 @@
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
+import { formatBps } from '#lib/utils/format.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
-import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
+import { bpsToPercent, paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import {
@@ -13,7 +14,6 @@ import {
 	orderStateSchema,
 	PAYMENT_METHODS,
 	quotationStateSchema,
-	type CreditNote,
 	type LineItem,
 	type ListOrdersParams,
 	type ListQuotationsParams,
@@ -22,6 +22,7 @@ import {
 	type PackOrderForm,
 	type Payment,
 	type PaymentMethod,
+	type QuotationDiscount,
 	type QuotationDto,
 	type QuotationLineForm,
 	type QuotationState
@@ -54,18 +55,66 @@ export function lineTotals(
 	return { subtotal_paise: subtotal, tax_paise: tax, grand_total_paise: subtotal + tax };
 }
 
-/** A line as the editor holds it (rupees) to the line Go takes (paise). */
-export function lineFormToItem(l: QuotationLineForm): LineItem {
+/**
+ * Go's sale rate of a line: the list rate less the discount AMOUNT rounded DOWN to the paisa (the quotation's
+ * `PriceLine`, APR-M2), so the sale rate never implies more than the stated discount (199 paise at 5% sells at 190,
+ * never 189). The editor's preview only; the saved line carries Go's own figure.
+ */
+export function saleRatePaise(listRatePaise: number, discountBps: number): number {
+	return listRatePaise - Math.floor((listRatePaise * discountBps) / 10_000);
+}
+
+/** The typed rate of a line in paise, 0 when the line takes a discount instead. */
+const typedRatePaise = (l: Pick<QuotationLineForm, 'rate_rupees'>): number =>
+	l.rate_rupees > 0 ? rupeesToPaise(l.rate_rupees) : 0;
+
+/**
+ * A line's discount in basis points as Go will measure it: the typed percent, or for a typed rate the part of the
+ * list rate it leaves off, rounded UP to the basis point (Go's `PriceLine`), so a typed rate never reads smaller.
+ */
+export function lineDiscountBps(l: QuotationLineForm): number {
+	const rate = typedRatePaise(l);
+	if (rate === 0 || l.list_rate_paise <= 0) return percentToBps(l.discount_pct);
+	if (rate >= l.list_rate_paise) return 0;
+	return Math.ceil(((l.list_rate_paise - rate) * 10_000) / l.list_rate_paise);
+}
+
+/**
+ * The line Go takes: the product, how many, and the discount, or a typed rate in place of the discount (where the
+ * company allows it and the caller may type one). Every other price is the product master's.
+ */
+export function lineFormToRequest(l: QuotationLineForm): {
+	product_id: string;
+	quantity: number;
+	discount_bps?: number;
+	unit_rate_paise?: number;
+} {
+	const rate = typedRatePaise(l);
+	if (rate > 0) return { product_id: l.product_id, quantity: l.quantity, unit_rate_paise: rate };
+	const bps = percentToBps(l.discount_pct);
 	return {
 		product_id: l.product_id,
-		sku: l.sku,
-		description: l.description || undefined,
 		quantity: l.quantity,
-		unit_mrp_paise: l.unit_mrp_rupees === undefined ? undefined : rupeesToPaise(l.unit_mrp_rupees),
-		unit_sale_paise: rupeesToPaise(l.unit_sale_rupees),
+		...(bps > 0 ? { discount_bps: bps } : {})
+	};
+}
+
+/** A line being typed, priced the way Go will price it, for the live totals. */
+export function lineFormPreview(
+	l: QuotationLineForm
+): Pick<LineItem, 'quantity' | 'unit_sale_paise' | 'gst_rate_bps'> {
+	const rate = typedRatePaise(l);
+	return {
+		quantity: l.quantity,
+		unit_sale_paise:
+			rate > 0 ? rate : saleRatePaise(l.list_rate_paise, percentToBps(l.discount_pct)),
 		gst_rate_bps: l.gst_rate_bps
 	};
 }
+
+/** The largest line discount of the lines being typed: what a quotation's discount is measured as. */
+export const maxDiscountBps = (lines: readonly QuotationLineForm[]): number =>
+	lines.reduce((most, l) => Math.max(most, lineDiscountBps(l)), 0);
 
 /** A saved line back into the editor (a revision starts from the quote as it stands). */
 export function itemToLineForm(i: LineItem): QuotationLineForm {
@@ -74,10 +123,73 @@ export function itemToLineForm(i: LineItem): QuotationLineForm {
 		sku: i.sku,
 		description: i.description,
 		quantity: i.quantity,
-		unit_sale_rupees: paiseToRupees(i.unit_sale_paise),
-		unit_mrp_rupees: i.unit_mrp_paise === undefined ? undefined : paiseToRupees(i.unit_mrp_paise),
-		gst_rate_bps: i.gst_rate_bps
+		// a typed rate comes back as the rate it was, not as the discount Go measured from it
+		discount_pct: i.rate_overridden ? 0 : bpsToPercent(i.discount_bps),
+		list_rate_paise: i.list_rate_paise ?? i.unit_sale_paise,
+		gst_rate_bps: i.gst_rate_bps,
+		rate_rupees: i.rate_overridden ? paiseToRupees(i.unit_sale_paise) : 0
 	};
+}
+
+// ── The discount against the caller's limit ─────────────────────────
+
+/** What the quotation detail says about its discount, and whether the rep may ask for approval. */
+export interface DiscountTrayVm {
+	/** the StatusTray tone (`Alert variant="tray"`) */
+	tone: 'warning' | 'info' | 'neutral' | 'danger';
+	title: string;
+	body: string;
+	/** "Ask for approval" (above the limit, nothing pending or approved for this revision) */
+	mayAsk: boolean;
+	/** the request to open in the Approvals app, when there is one */
+	requestId?: string;
+}
+
+/**
+ * The tray of a draft whose discount is above the caller's own limit, or `null` when the discount is within it.
+ * Go ties an approval to one revision: a revised quote needs its own.
+ */
+export function discountTray(
+	q: Pick<QuotationDto, 'state'> & { discount?: QuotationDiscount }
+): DiscountTrayVm | null {
+	const d = q.discount;
+	if (!d || q.state !== 'draft' || d.bps <= d.limit_bps) return null;
+	const over = `${formatBps(d.bps)} is above your ${formatBps(d.limit_bps)} limit.`;
+	switch (d.approval?.state) {
+		case 'pending':
+			return {
+				tone: 'info',
+				title: 'Waiting for approval',
+				body: `${over} Someone above you has been asked; the order can be made once they approve.`,
+				mayAsk: false,
+				requestId: d.approval.request_id
+			};
+		case 'approved':
+			return {
+				tone: 'neutral',
+				title: 'Discount approved',
+				body: `${formatBps(d.bps)} was approved for this revision. You can make the order.`,
+				mayAsk: false,
+				requestId: d.approval.request_id
+			};
+		case 'rejected':
+			return {
+				tone: 'danger',
+				title: 'Discount not approved',
+				body: d.approval.decision_reason
+					? `${over} Reason given: ${d.approval.decision_reason}`
+					: over,
+				mayAsk: true,
+				requestId: d.approval.request_id
+			};
+		default:
+			return {
+				tone: 'warning',
+				title: 'Needs approval',
+				body: `${over} Ask someone above you to approve it before the order is made.`,
+				mayAsk: true
+			};
+	}
 }
 
 /** What has been received on an order: token and balance in, refunds out. */
@@ -89,16 +201,21 @@ export function paidTotal(payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount
 }
 
 /**
- * What the customer still owes, as Go's receivables count it: the grand total less what was received and less every
- * credit note issued on the invoice, never below nothing.
+ * What the customer still owes, never below nothing (APR-I9). Once the order is invoiced it is Go's own figure, the
+ * order read's `receivable.outstanding_paise` (billed less what was received, credited and written off, plus any
+ * bounce charges): the web never re-computes Go's receivables. Before the invoice nothing can be credited or written
+ * off, so it is the order's total less what was received. `undefined` when the caller cannot know it (Go sends no
+ * receivable to a caller who may not read invoices; the payments are not read yet).
  */
-export function balanceDue(
-	order: Pick<OrderDto, 'grand_total_paise'>,
-	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>>,
-	creditNotes: ReadonlyArray<Pick<CreditNote, 'amount_paise'>>
-): number {
-	const credited = creditNotes.reduce((sum, n) => sum + n.amount_paise, 0);
-	return Math.max(0, order.grand_total_paise - paidTotal(payments) - credited);
+export function amountDue(
+	order: Pick<OrderDto, 'grand_total_paise' | 'receivable'>,
+	invoiced: boolean,
+	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>> | undefined
+): number | undefined {
+	if (invoiced) {
+		return order.receivable ? Math.max(0, order.receivable.outstanding_paise) : undefined;
+	}
+	return payments ? Math.max(0, order.grand_total_paise - paidTotal(payments)) : undefined;
 }
 
 const PAYMENT_KIND_LABEL: Record<Payment['kind'], string> = {

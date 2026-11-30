@@ -192,9 +192,9 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/leads/[view=leadview]/[[id=uuid]]',
 				'/orders',
 				'/orders/[kind=orderkind]/[[id=uuid]]',
-				'/permission-requests',
-				'/permission-requests/[box=requestbox]/[[id=uuid]]',
-				'/permission-requests/[id=uuid]',
+				'/approvals',
+				'/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]',
+				'/approvals/[id=uuid]',
 				'/reports/targets',
 				'/reports/targets/[view=targetview]',
 				...ACCOUNT
@@ -211,9 +211,9 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/leads/[view=leadview]/[[id=uuid]]',
 				'/orders',
 				'/orders/[kind=orderkind]/[[id=uuid]]',
-				'/permission-requests',
-				'/permission-requests/[box=requestbox]/[[id=uuid]]',
-				'/permission-requests/[id=uuid]',
+				'/approvals',
+				'/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]',
+				'/approvals/[id=uuid]',
 				'/reports/targets',
 				'/reports/targets/[view=targetview]',
 				'/settings/roles/[[id=uuid]]',
@@ -247,9 +247,9 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/tenant/security',
 				'/settings/tenant/statutory',
 				'/operator/tenants',
-				'/permission-requests',
-				'/permission-requests/[box=requestbox]/[[id=uuid]]',
-				'/permission-requests/[id=uuid]',
+				'/approvals',
+				'/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]',
+				'/approvals/[id=uuid]',
 				...ACCOUNT
 			].sort()
 		);
@@ -283,7 +283,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 					!id.startsWith('/settings/roles/new')
 			)
 		).toEqual([]);
-		expect(ids).not.toContain('/permission-requests');
+		expect(ids).not.toContain('/approvals');
 		expect(await outcome('/(app)/settings/users', OWNER, true)).toBe('303 /operator/scope/profile');
 		// The create form exists in either context (an operator with platform.roles.manage may use it);
 		// an owner's own-tenant identity.roles.create does not count there, so it is simply not theirs.
@@ -294,9 +294,9 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 		expect(await allowedIds(caps([]), false)).toEqual(
 			[
 				'/home',
-				'/permission-requests',
-				'/permission-requests/[box=requestbox]/[[id=uuid]]',
-				'/permission-requests/[id=uuid]',
+				'/approvals',
+				'/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]',
+				'/approvals/[id=uuid]',
 				...ACCOUNT
 			].sort()
 		);

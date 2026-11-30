@@ -12,6 +12,7 @@ import { relativeTime } from '#lib/utils/format.ts';
 import { rowWidgetOf, shownFooter } from '#lib/features/home/row-widgets.ts';
 import {
 	activityRow,
+	approvalRow,
 	flagChip,
 	invoiceToRaiseRow,
 	myReminderRow,
@@ -23,6 +24,53 @@ import {
 } from '#lib/features/home/row-views.ts';
 
 const t = () => translator(get(_));
+
+// approvals design 2026-11-29: the reserved kinds go live, each opening its own queue
+describe('approvalRow', () => {
+	it('words a permission request, a discount override and a write-off, each leading to its queue', () => {
+		expect(
+			approvalRow({ id: 'p1', kind: 'permission', requester_name: 'Ravi' }, t())
+		).toMatchObject({
+			to: 'approvals',
+			path: 'p1',
+			title: 'Ravi: permission request',
+			sub: 'Waiting for you'
+		});
+		expect(
+			approvalRow(
+				{
+					id: 'd1',
+					kind: 'discount_override',
+					requester_name: 'Amit',
+					ref: 'QT-0935',
+					detail_pct: 8,
+					limit_pct: 5
+				},
+				t()
+			)
+		).toMatchObject({
+			to: 'discountApprovals',
+			title: 'Amit: discount override',
+			sub: '8% asked, limit 5% · QT-0935'
+		});
+		expect(
+			approvalRow(
+				{
+					id: 'w1',
+					kind: 'write_off',
+					requester_name: 'Neha',
+					ref: 'SO-1042',
+					amount_paise: 45_000
+				},
+				t()
+			)
+		).toMatchObject({
+			to: 'writeOffApprovals',
+			title: 'Neha: write-off',
+			sub: expect.stringContaining('SO-1042')
+		});
+	});
+});
 
 describe('todayRow', () => {
 	/** The Today row of `kind` on the Home Go sends it to. */
@@ -84,6 +132,34 @@ describe('todayRow', () => {
 		expect(row.title).toBe('PCM-2211 expires in Dec');
 		expect(row.sub).toBe('Paracip 500 · 1,240 boxes left');
 		expect(row.chip).toEqual({ tone: 'warning', label: '37 days' });
+	});
+
+	it('words one approvals line per kind, each with its own count, opening its section of the queue', () => {
+		const line = (kind: string, items: number) =>
+			todayRow(
+				{
+					id: kind,
+					kind,
+					flag: null,
+					subject: { name: 'Ravi', ref: 'QT-0935', items },
+					amount_paise: null
+				},
+				t()
+			)!;
+		expect(line('discount_requests', 3)).toMatchObject({
+			title: '3 discounts to approve',
+			sub: 'Oldest: Ravi, QT-0935',
+			to: 'discountApprovals',
+			app: 'orders'
+		});
+		expect(line('write_off_requests', 1)).toMatchObject({
+			title: '1 write-off to approve',
+			to: 'writeOffApprovals'
+		});
+		expect(line('permission_requests', 2)).toMatchObject({
+			title: '2 permission requests',
+			to: 'approvals'
+		});
 	});
 
 	it('drops a kind Go cannot send: there is no cheque deposit state', () => {

@@ -23,11 +23,12 @@
 		generateInvoiceMutation,
 		invoiceQuery,
 		orderQuery,
-		paymentsQuery
+		paymentsQuery,
+		writeOffsQuery
 	} from '../queries';
 	import type { OrderDto } from '../schemas';
 	import {
-		balanceDue,
+		amountDue,
 		nextOrderAction,
 		ORDER_STATE_LABEL,
 		orderActions,
@@ -41,6 +42,7 @@
 	} from '../view-models';
 	import CreditNoteDialog from './CreditNoteDialog.svelte';
 	import LineItemsTable from './LineItemsTable.svelte';
+	import OrderWriteOffs from './OrderWriteOffs.svelte';
 	import PackDialog from './PackDialog.svelte';
 	import PaymentDialog from './PaymentDialog.svelte';
 
@@ -67,14 +69,14 @@
 		() => id,
 		() => invoiced && canSeeInvoice
 	);
-	// What is due is known only from what was received and, once invoiced, every credit note (Go's receivables):
-	// while either is loading, failed or unreadable to this caller, the screen says nothing and pre-fills nothing.
-	const credited = $derived(invoiced ? (canSeeInvoice ? creditNotes.data : undefined) : []);
-	const due = $derived(
-		detail.data && payments.data && credited
-			? balanceDue(detail.data, payments.data, credited)
-			: undefined
+	const writeOffs = writeOffsQuery(
+		() => id,
+		() => invoiced && canSeeInvoice
 	);
+	// What is due is Go's receivable once invoiced (APR-I9); unknown to this caller, the screen says nothing and
+	// pre-fills nothing.
+	const due = $derived(detail.data ? amountDue(detail.data, invoiced, payments.data) : undefined);
+	const canWriteOff = $derived(session.canAny(P.ordersWriteOffsManage));
 
 	const confirm = confirmOrderMutation();
 	const complete = completeOrderMutation();
@@ -263,6 +265,12 @@
 							{/each}
 						{/snippet}
 					</QueryState>
+					<OrderWriteOffs
+						orderId={order.id}
+						query={writeOffs}
+						{due}
+						canWriteOff={canWriteOff && more.creditNote}
+					/>
 				</section>
 			{/if}
 

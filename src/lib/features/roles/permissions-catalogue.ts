@@ -248,6 +248,22 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		description: 'Set the monthly sales targets of the members in your team',
 		group: 'orders'
 	},
+	{
+		name: 'orders.discounts.approve',
+		description: 'Approve a quotation discount above the requester’s limit',
+		group: 'orders'
+	},
+	{ name: 'orders.write_offs.manage', description: 'Write off an unpaid balance', group: 'orders' },
+	{
+		name: 'orders.write_offs.approve',
+		description: 'Approve a write-off above the requester’s limit',
+		group: 'orders'
+	},
+	{
+		name: 'orders.quotations.override_rate',
+		description: 'Type a quotation line’s rate instead of a discount, where the company allows it',
+		group: 'orders'
+	},
 
 	// --- Company settings (ADR 0070: the company commerce policy) ---
 	{

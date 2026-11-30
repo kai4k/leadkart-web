@@ -83,6 +83,13 @@ export const P = {
 	ordersPaymentsRecord: 'orders.payments.record',
 	/** Sets the monthly sales targets of the members under the caller (never their own). */
 	ordersTargetsManage: 'orders.targets.manage',
+	// Discount and write-off approvals (Go: orders.approval_requests). The decide routes check the kind's approve
+	// permission themselves; the web shows the boxes by it.
+	ordersDiscountsApprove: 'orders.discounts.approve',
+	ordersWriteOffsManage: 'orders.write_offs.manage',
+	ordersWriteOffsApprove: 'orders.write_offs.approve',
+	// Type a quotation line's rate instead of a discount, where the company allows it (pricing.rate_override).
+	ordersQuotationsOverrideRate: 'orders.quotations.override_rate',
 
 	// Inventory.
 	inventoryCatalogRead: 'inventory.catalog.read',
