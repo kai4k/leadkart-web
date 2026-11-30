@@ -1,8 +1,9 @@
 <script lang="ts">
 	/**
-	 * Send goods back to a supplier (expired, damaged, short or at the wrong rate). The stock leaves the godown, batch by
-	 * batch, and the supplier's payable falls by the same value in the one step. Returns are allowed within a year of the
-	 * bill (CGST section 34 / 143): Go refuses a later one. Free stock cannot be returned.
+	 * Send goods back to a supplier (expired, damaged, short or at the wrong rate). An expired or damaged return takes the
+	 * units that are held back in Stock out of their batch, and the supplier's payable falls by the same value in the one
+	 * step; a short or rate-difference note has no stock, only a description, a quantity, a rate and the GST rate. Go
+	 * works the tax on each line from the rate sent and takes the whole note off the bill.
 	 */
 	import {
 		FormSheet,
@@ -10,13 +11,16 @@
 		Select,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import { Button } from '#lib/components/ui/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
-	import { rupeesToPaise, paiseToRupees } from '#lib/utils/money.ts';
+	import { rupeesToPaise, paiseToRupees, bpsToPercent } from '#lib/utils/money.ts';
 	import { billsOfSupplierQuery, issueDebitNoteMutation } from '../queries';
 	import {
 		debitNoteFormSchema,
 		RETURN_REASONS,
+		returnTakesStock,
 		type DebitNoteLineForm,
 		type PurchaseBillDto
 	} from '../schemas';
@@ -42,10 +46,36 @@
 	});
 	const bills = billsOfSupplierQuery(() => supplier);
 
-	const COLUMNS: LineColumn<DebitNoteLineForm>[] = [
-		{ key: 'qty', label: 'Quantity returned', kind: 'integer', min: 1 },
-		{ key: 'rate_rupees', label: 'Rate per unit', kind: 'money' }
-	];
+	// units leave a batch, so a stock return is limited to what is held back there; the other notes are an amount
+	const columnsFor = (reason: string): LineColumn<DebitNoteLineForm>[] =>
+		returnTakesStock(reason)
+			? [
+					{
+						key: 'qty',
+						label: 'Quantity returned',
+						kind: 'integer',
+						min: 1,
+						max: (l) => l.held_qty
+					},
+					{ key: 'rate_rupees', label: 'Rate per unit', kind: 'money' }
+				]
+			: [
+					{ key: 'description', label: 'What the note is for', kind: 'text' },
+					{ key: 'qty', label: 'Quantity', kind: 'integer', min: 1 },
+					{ key: 'rate_rupees', label: 'Amount per unit', kind: 'money' },
+					{
+						key: 'gst_rate_percent',
+						label: 'GST rate (%)',
+						kind: 'integer',
+						max: 28,
+						optional: true,
+						hint: "As on the supplier's bill"
+					}
+				];
+	const subOf = (l: DebitNoteLineForm): string | undefined =>
+		l.batch_id
+			? `${l.held_qty} held back${l.gst_rate_percent === undefined ? '' : ` · GST ${l.gst_rate_percent}%`}`
+			: undefined;
 	const total = (lines: DebitNoteLineForm[]) =>
 		lines.reduce((s, l) => s + l.qty * rupeesToPaise(l.rate_rupees), 0);
 </script>
@@ -55,7 +85,7 @@
 	{onOpenChange}
 	size="lg"
 	title="Return goods to supplier"
-	description="Issues a debit note. The stock leaves the godown and the supplier's payable falls in one step."
+	description="Issues a debit note. The supplier's payable falls, and expired or damaged stock leaves the godown, in one step."
 	submitLabel="Return goods"
 	schema={debitNoteFormSchema}
 	initial={() => ({
@@ -71,7 +101,7 @@
 	formId="debit-note-form"
 	validateOn="blur"
 	errorLines={{
-		409: 'This return cannot be made: more than the batch holds, free stock, or past the one-year return window.',
+		409: 'This return cannot be made: those units are not held back in Stock, or the note is more than the bill still owes.',
 		404: 'That supplier, bill or batch was not found.'
 	}}
 >
@@ -104,34 +134,72 @@
 			options={RETURN_REASONS}
 			required
 			bind:value={
-				() => form.values.reason, (v) => (form.values.reason = v as typeof form.values.reason)
+				() => form.values.reason,
+				(v) => {
+					const reason = v as typeof form.values.reason;
+					// the lines of a stock return and of an amount-only note are different things: start again
+					if (returnTakesStock(reason) !== returnTakesStock(form.values.reason))
+						form.values.lines = [];
+					form.values.reason = reason;
+				}
 			}
 			error={form.errors.reason}
 		/>
 		<LineItemsEditor
 			bind:lines={form.values.lines}
-			columns={COLUMNS}
+			columns={columnsFor(form.values.reason)}
 			label="Goods returned"
-			title={(l) => l.label}
+			title={(l) => l.label || l.description || 'New line'}
+			sub={subOf}
 			error={form.errors.lines as string | undefined}
 			testId="return-lines"
 		>
 			{#snippet adder()}
-				<BatchAdder
-					onPick={(b) => {
-						if (form.values.lines.some((l) => l.batch_id === b.batchId)) return;
-						form.values.lines = [
-							...form.values.lines,
-							{
-								product_id: b.productId,
-								label: `${b.productName} · batch ${b.batchNumber}`,
-								batch_id: b.batchId,
-								qty: 1,
-								rate_rupees: paiseToRupees(b.costPaise)
-							}
-						];
-					}}
-				/>
+				{#if returnTakesStock(form.values.reason)}
+					<BatchAdder
+						onPick={(b) => {
+							if (form.values.lines.some((l) => l.batch_id === b.batchId)) return;
+							form.values.lines = [
+								...form.values.lines,
+								{
+									product_id: b.productId,
+									batch_id: b.batchId,
+									label: `${b.productName} · batch ${b.batchNumber}`,
+									description: b.productName,
+									hsn: b.hsn ?? '',
+									held_qty: b.held,
+									gst_rate_percent:
+										b.gstRateBps === undefined ? undefined : bpsToPercent(b.gstRateBps),
+									qty: Math.min(1, b.held),
+									rate_rupees: paiseToRupees(b.costPaise)
+								}
+							];
+						}}
+					/>
+				{:else}
+					<Button
+						variant="secondary"
+						size="sm"
+						onclick={() =>
+							(form.values.lines = [
+								...form.values.lines,
+								{
+									product_id: '',
+									batch_id: '',
+									label: '',
+									description: '',
+									hsn: '',
+									held_qty: 0,
+									gst_rate_percent: undefined,
+									qty: 1,
+									rate_rupees: 0
+								}
+							])}
+					>
+						<Icon icon={Plus} size="xs" />
+						Add a line
+					</Button>
+				{/if}
 			{/snippet}
 			{#snippet summary()}
 				{#if form.values.lines.length > 0}

@@ -1,12 +1,15 @@
 <script lang="ts">
 	/**
 	 * Adds a returned batch: find the medicine, then choose which of its batches goes back (stock leaves one batch at a
-	 * time, so a return names the batch). Only batches with stock on hand are offered. The picked batch goes to the form,
-	 * which makes the line.
+	 * time, so a return names the batch). Go sends back only units held back (quarantined) in Stock, so only batches with
+	 * held units are offered, and no more than that many; the rest is held in Stock first. The picked batch goes to the
+	 * form, which makes the line.
 	 */
+	import { resolve } from '$app/paths';
 	import { createQuery } from '@tanstack/svelte-query';
 	import { listBatches } from '#lib/features/inventory/index.ts';
 	import { Select } from '#lib/components/form/index.ts';
+	import { Alert } from '#lib/components/ui/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { purchaseKeys } from '../queries';
 	import ItemAdder from './ItemAdder.svelte';
@@ -14,33 +17,40 @@
 	export interface PickedBatch {
 		productId: string;
 		productName: string;
+		hsn?: string;
+		gstRateBps?: number;
 		batchId: string;
 		batchNumber: string;
-		onHand: number;
+		/** the units held back in this batch: the most that can go back */
+		held: number;
 		/** what the batch cost per unit, in paise (the supplier's rate on the return) */
 		costPaise: number;
 	}
 
 	let { onPick }: { onPick: (batch: PickedBatch) => void } = $props();
 
-	let product = $state<{ id: string; name: string } | null>(null);
+	let product = $state<{ id: string; name: string; hsn?: string; gstRateBps?: number } | null>(
+		null
+	);
 	const batches = createQuery(() => ({
 		queryKey: [...purchaseKeys.all, 'batches-of', product?.id ?? ''],
 		queryFn: async ({ signal }) =>
 			product ? (await listBatches(product.id, { page_size: 100 }, signal)).items : [],
 		enabled: product !== null
 	}));
-	const withStock = $derived((batches.data ?? []).filter((b) => b.quantity_on_hand > 0));
+	const held = $derived((batches.data ?? []).filter((b) => b.quantity_quarantined > 0));
 
 	function choose(batchId: string) {
-		const b = withStock.find((x) => x.id === batchId);
+		const b = held.find((x) => x.id === batchId);
 		if (!b || !product) return;
 		onPick({
 			productId: product.id,
 			productName: product.name,
+			hsn: product.hsn,
+			gstRateBps: product.gstRateBps,
 			batchId: b.id,
 			batchNumber: b.batch_number,
-			onHand: b.quantity_on_hand,
+			held: b.quantity_quarantined,
 			costPaise: b.purchase_price_paise
 		});
 		product = null;
@@ -51,21 +61,34 @@
 	<ItemAdder
 		kinds="product"
 		label="Medicine to return"
-		onPick={(item) => (product = { id: item.id, name: item.label })}
+		onPick={(item) =>
+			(product = { id: item.id, name: item.label, hsn: item.hsn, gstRateBps: item.gstRateBps })}
 	/>
 	{#if product}
 		<Select
 			label="Batch of {product.name}"
 			placeholder={batches.isPending
 				? 'Loading batches…'
-				: withStock.length
+				: held.length
 					? 'Choose a batch'
-					: 'No batch has stock'}
-			options={withStock.map((b) => ({
+					: 'No units are held back'}
+			options={held.map((b) => ({
 				value: b.id,
-				label: `${b.batch_number} · exp ${formatDate(b.expiry_date)} · ${b.quantity_on_hand} in stock`
+				label: `${b.batch_number} · exp ${formatDate(b.expiry_date)} · ${b.quantity_quarantined} held back`
 			}))}
 			bind:value={() => '', choose}
 		/>
+		{#if !batches.isPending && held.length === 0}
+			<Alert variant="info">
+				Only units held back in Stock can be sent back to the supplier.
+				<a
+					class="underline"
+					href={resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', {
+						view: 'medicines',
+						id: product.id
+					})}>Hold the units back in Stock</a
+				>, then return them here.
+			</Alert>
+		{/if}
 	{/if}
 </div>
