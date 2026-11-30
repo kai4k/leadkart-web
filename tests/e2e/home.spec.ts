@@ -19,6 +19,15 @@ const OFFICE: SignInOpts = {
 };
 const REP: SignInOpts = { tier: 'tenant-user', permissions: ['crm.leads.read'] };
 const ACCOUNTS: SignInOpts = { tier: 'tenant-user', permissions: ['orders.payments.read'] };
+// the same desks reading Purchase too (the Purchase card is theirs as well)
+const OFFICE_BUYER: SignInOpts = {
+	tier: 'tenant-user',
+	permissions: ['dispatch.consignment_notes.read', 'purchase.orders.read']
+};
+const ACCOUNTS_BUYER: SignInOpts = {
+	tier: 'tenant-user',
+	permissions: ['orders.payments.read', 'purchase.bills.read']
+};
 
 // The greeting can be on screen before every card is (a busy browser, a parallel run, showed part of the list): the
 // lists below are polled until they settle, not sampled once.
@@ -43,9 +52,9 @@ test.describe('Home per role', () => {
 				'today',
 				'approvals',
 				'payments_age',
+				'sales_target',
 				'orders_month',
-				'recent_activity',
-				'top_products',
+				'purchase',
 				'team_performance'
 			]);
 	});
@@ -62,10 +71,34 @@ test.describe('Home per role', () => {
 			'href',
 			/\/approvals\/queue\/permissions\/[0-9a-f-]{36}$/
 		);
-		// the Today line for the same requests goes to the same queue
+		// the owner's Today lists its first five kinds (the approval lines among the rest, each to its own queue, are
+		// counted under the rows: the approvals card holds the requests)
+		await expect(page.locator('[data-widget="today"]')).toContainText('6 more to do');
+	});
+
+	test("the owner's Purchase card counts what waits on a supplier, each counter opening its section", async ({
+		page
+	}) => {
+		await home(page, OWNER);
+		const card = page.locator('[data-widget="purchase"]');
+		await expect(card.locator('a', { hasText: '2 purchase orders are late' })).toHaveAttribute(
+			'href',
+			'/purchase/orders'
+		);
 		await expect(
-			page.locator('[data-widget="today"] a', { hasText: 'permission requests' })
-		).toHaveAttribute('href', '/approvals/queue/permissions');
+			card.locator('a', { hasText: '1 bill is held for a rate difference' })
+		).toHaveAttribute('href', '/purchase/bills');
+		// "View all" opens the app where the dock does (its first section the caller may open)
+		await expect(
+			card.getByRole('link', { name: 'View all, Purchase', exact: true })
+		).toHaveAttribute('href', '/purchase/orders');
+	});
+
+	test("the owner's month against its target sits with the money", async ({ page }) => {
+		await home(page, OWNER);
+		await expect(page.locator('[data-lane="1"] [data-widget="sales_target"]')).toContainText(
+			'Sales against target'
+		);
 	});
 
 	test('a campus pin opens its station card, and pressing it again closes it', async ({ page }) => {
@@ -106,7 +139,7 @@ test.describe('Home per role', () => {
 		await home(page, REP);
 		await expect
 			.poll(() => cards(page))
-			.toEqual(['next_visit', 'my_reminders', 'follow_ups', 'target', 'my_orders']);
+			.toEqual(['next_visit', 'today', 'my_reminders', 'follow_ups', 'target', 'my_orders']);
 		await expect(page.locator('[data-widget="my_reminders"]')).toContainText(
 			'Callback · Confirm the Azee 250 order'
 		);
@@ -118,12 +151,31 @@ test.describe('Home per role', () => {
 		await expect(page.locator('[data-widget="my_reminders"]')).not.toContainText(/\d+\+? open/);
 	});
 
-	test('accounts gets its five cards and no world switch', async ({ page }) => {
+	test('accounts gets its cards, the cheque register among them, and no world switch', async ({
+		page
+	}) => {
 		await home(page, ACCOUNTS);
 		await expect
 			.poll(() => cards(page))
-			.toEqual(['payments_age', 'payment_reminders', 'today', 'collections', 'invoices_to_raise']);
+			.toEqual([
+				'payments_age',
+				'cheques',
+				'payment_reminders',
+				'today',
+				'collections',
+				'invoices_to_raise'
+			]);
 		await expect(page.getByTestId('home-view')).toHaveCount(0);
+	});
+
+	test('a member who reads Purchase gets the Purchase card on their Home; one who does not, none', async ({
+		page
+	}) => {
+		await home(page, ACCOUNTS_BUYER);
+		await expect(page.locator('[data-widget="purchase"]')).toContainText('Purchase');
+		await home(page, OFFICE);
+		await expect(page.locator('[data-widget="campus"]')).toBeVisible();
+		await expect(page.locator('[data-widget="purchase"]')).toHaveCount(0);
 	});
 
 	test('LeadKart staff get the company counts', async ({ page }) => {
@@ -155,7 +207,10 @@ test.describe('Home fits the screen', () => {
 		['owner widgets only', OWNER, 2, true, 'owner'],
 		['office', OFFICE, 3, false, 'office'],
 		['rep', REP, 4, false, 'rep'],
-		['accounts', ACCOUNTS, 4, false, 'accounts']
+		['accounts', ACCOUNTS, 4, false, 'accounts'],
+		// the same Homes with the Purchase card too (a godown or purchase desk; accounts paying suppliers)
+		['office with Purchase', OFFICE_BUYER, 3, false, 'office'],
+		['accounts with Purchase', ACCOUNTS_BUYER, 4, false, 'accounts']
 	] as const;
 
 	/** The Home answered with every list at Go's cap (a busy company), then read again. */

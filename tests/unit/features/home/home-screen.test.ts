@@ -69,6 +69,13 @@ vi.mock('#lib/features/leads/index.ts', async (importOriginal) => {
 		}
 	};
 });
+// the Purchase card reads Go's purchase summary itself (not the Home summary)
+vi.mock('#lib/features/purchase/index.ts', async () => {
+	const { PURCHASE_SUMMARY: data } = await import('../../../support/home-fixtures.ts');
+	return {
+		purchaseSummaryQuery: () => ({ data, isPending: false, isError: false, error: null })
+	};
+});
 // a hoisted mock imports the generator itself; its record is pinned by an explicit seed (no test is running yet)
 vi.mock('#lib/features/operator/index.ts', async () => {
 	const { fakePlatformStats } = await import('../../../support/fake/index.ts');
@@ -127,9 +134,9 @@ describe('Home for the owner', () => {
 			'today',
 			'approvals',
 			'payments_age',
+			'sales_target',
 			'orders_month',
-			'recent_activity',
-			'top_products',
+			'purchase',
 			'team_performance'
 		]);
 	});
@@ -138,7 +145,8 @@ describe('Home for the owner', () => {
 		await render(OWNER, homeSummary('owner'));
 		const titles = [...target.querySelectorAll('[data-widget] h2')].map((h) => h.textContent);
 		expect(titles).toContain('Campus');
-		expect(titles).not.toContain('Sales against target'); // the card exists; the integrator places it
+		expect(titles).toContain('Sales against target');
+		expect(titles).toContain('Purchase');
 		expect(target.querySelectorAll('.pin')).toHaveLength(6);
 		expect(target.querySelector('svg[role="img"]')).not.toBeNull();
 	});
@@ -186,8 +194,8 @@ describe('Home for the owner', () => {
 			);
 		expect(lane('world')).toEqual(['campus']);
 		expect(lane('0')).toEqual(['today', 'approvals']);
-		expect(lane('1')).toEqual(['payments_age', 'orders_month', 'recent_activity']);
-		expect(lane('2')).toEqual(['top_products']);
+		expect(lane('1')).toEqual(['payments_age', 'sales_target', 'orders_month']);
+		expect(lane('2')).toEqual(['purchase']);
 		expect(lane('3')).toEqual(['team_performance']);
 		const first = [...target.querySelectorAll('[data-first-screen]')].map((e) =>
 			e.getAttribute('data-widget')
@@ -209,14 +217,15 @@ describe('Home for the owner', () => {
 	it('links a row only to an app the caller may open', async () => {
 		await render(OWNER, homeSummary('owner'));
 		const today = target.querySelector('[data-widget="today"]')!;
-		// Go's owner kinds: Orders, Dispatch, Stock, Payments and the approver queue are open to the owner
+		// Go's first five owner kinds: Orders, then four sets of the Payments app (the overdue invoices, the cheques to
+		// deposit, the bounced ones for the notices and the open bounces), all open to the owner
 		const hrefs = [...today.querySelectorAll('a')].map((a) => a.getAttribute('href'));
 		expect(hrefs).toContain('/orders');
-		expect(hrefs).toContain('/dispatch');
-		expect(hrefs).toContain('/inventory');
-		// the overdue line opens the Due list (the shared stub of `resolve` keeps the route template)
-		expect(hrefs.filter((h) => h?.includes('/payments/'))).toHaveLength(1);
+		// (the shared stub of `resolve` keeps the route template)
+		expect(hrefs.filter((h) => h?.includes('/payments/'))).toHaveLength(4);
 		expect(hrefs).toHaveLength(5);
+		// the other six kinds are counted under the rows
+		expect(today.textContent).toContain('6 more to do');
 		expect(hrefs.every((h) => h !== null && h.startsWith('/'))).toBe(true);
 	});
 
@@ -237,7 +246,14 @@ describe('Home for the other roles', () => {
 	it('gives a sales executive the next visit, follow-ups, reminders, their target and orders, and no route', async () => {
 		await render(SALES_EXECUTIVE, homeSummary('rep'));
 		expect(state.kinds).toContain('rep');
-		expect(cards()).toEqual(['next_visit', 'my_reminders', 'follow_ups', 'target', 'my_orders']);
+		expect(cards()).toEqual([
+			'next_visit',
+			'today',
+			'my_reminders',
+			'follow_ups',
+			'target',
+			'my_orders'
+		]);
 		expect(target.querySelector('[data-widget="route"]')).toBeNull();
 		expect(target.querySelector('[data-widget="target"] h2')?.textContent).toBe('My target');
 		// no world card behind it, so no World / Widgets switch that changes nothing
@@ -251,21 +267,23 @@ describe('Home for the other roles', () => {
 		expect(packing.textContent).not.toContain('Nothing to pack');
 	});
 
-	it('gives accounts its four cards and no choice of view (it has no world)', async () => {
+	it('gives accounts its cards, the cheque register and the supplier side among them, and no choice of view (it has no world)', async () => {
 		await render(ACCOUNTS_EXECUTIVE, homeSummary('accounts'));
 		expect(cards()).toEqual([
 			'payments_age',
+			'cheques',
 			'payment_reminders',
 			'today',
 			'collections',
-			'invoices_to_raise'
+			'invoices_to_raise',
+			'purchase'
 		]);
 		expect(target.querySelector('[data-testid="home-view"]')).toBeNull();
 	});
 
 	it('draws no card Go left out, and never a locked placeholder', async () => {
 		await render(SALES_EXECUTIVE, homeSummary('rep', ['my_orders']));
-		expect(cards()).toEqual(['next_visit', 'my_reminders', 'follow_ups', 'target']);
+		expect(cards()).toEqual(['next_visit', 'today', 'my_reminders', 'follow_ups', 'target']);
 		expect(text()).not.toMatch(/locked|upgrade|no access/i);
 	});
 

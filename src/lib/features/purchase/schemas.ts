@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import {
 	PurchaseAgeing,
+	PurchaseSummary,
 	PurchaseBalances,
 	PurchaseBill,
 	PurchaseBillPage,
@@ -89,6 +90,10 @@ export const payablePageSchema = PurchasePayablePage;
 export type PayableRow = z.output<typeof PurchasePayablePage>['items'][number];
 export const ageingSchema = PurchaseAgeing;
 export type Ageing = z.output<typeof PurchaseAgeing>;
+
+/** `GET /purchase/summary`: what waits to be received, billed and paid (Home's Purchase card). */
+export const summarySchema = PurchaseSummary;
+export type PurchaseSummaryDto = z.output<typeof PurchaseSummary>;
 
 export const debitNoteSchema = PurchaseDebitNote;
 export type DebitNote = z.output<typeof PurchaseDebitNote>;

@@ -1,7 +1,7 @@
 /**
  * Realistic Home summaries for the four role Homes (Indian pharma PCD: a company in Pune selling to chemists,
  * clinics and distributors, INR in paise, Go's order states), typed from Go's generated `HomeSummary` (A-1). A widget
- * Go does not build (sales target, route, target, cheques, discount and write-off approvals) is not here.
+ * Go does not build (route, leads nearby) is not here.
  * ONE source for the unit tests and the e2e mock server, so a field added to the contract is added here once.
  * The date is the reference's: Tuesday 24 November 2026, 10:42 IST.
  */
@@ -16,6 +16,7 @@ import type {
 	Subject
 } from '../../src/lib/features/home/schemas.ts';
 import type { ListRemindersResponse } from '../../src/lib/features/leads/schemas.ts';
+import type { PurchaseSummaryDto } from '../../src/lib/features/purchase/schemas.ts';
 
 const rupees = (n: number): number => n * 100;
 /** A UUID of the shape Go sends, from a small number. */
@@ -112,10 +113,10 @@ const owner: HomeWidgets = {
 			dispatch: dispatchPeek
 		}
 	},
-	// Go's owner kinds, in Go's order (`todayByKind`, plan.go): waiting for an invoice, overdue to collect, late
-	// deliveries, an expiring batch, permission requests
+	// Go's owner kinds, in Go's order (`todayByKind`, plan.go at int/backlog): waiting for an invoice, overdue to
+	// collect, the cheque register's three, late deliveries, an expiring batch, the three approval queues, targets
 	today: {
-		count: 5,
+		count: 11,
 		items: [
 			row(
 				1,
@@ -128,6 +129,24 @@ const owner: HomeWidgets = {
 				'overdue_to_collect',
 				{ name: 'City Care Chemist', days: 34 },
 				{ flag: 'overdue', amount_paise: rupees(180000) }
+			),
+			row(
+				7,
+				'cheques_to_deposit',
+				{ name: 'Sai Medicals', place: 'HDFC Bank', ref: '004521', items: 3 },
+				{ amount_paise: rupees(45000) }
+			),
+			row(
+				8,
+				'cheque_notices_due',
+				{ name: 'Verma Pharma', ref: '007001', days: 4, items: 1 },
+				{ flag: 'overdue' }
+			),
+			row(
+				9,
+				'cheques_bounced',
+				{ name: 'Verma Pharma', ref: '007001', items: 1 },
+				{ amount_paise: rupees(12500) }
 			),
 			row(
 				3,
@@ -147,7 +166,10 @@ const owner: HomeWidgets = {
 				},
 				{ flag: 'expiring' }
 			),
-			row(6, 'permission_requests', { name: 'Amit Deshmukh', items: 2 })
+			row(6, 'permission_requests', { name: 'Amit Deshmukh', items: 2 }),
+			row(10, 'discount_requests', { name: 'Priya Nair', ref: 'QT-0935', items: 1 }),
+			row(11, 'write_off_requests', { name: 'Kavita Joshi', ref: 'INV-2041', items: 1 }),
+			row(12, 'targets_to_set', { items: 4 })
 		]
 	},
 	payments_age: {
@@ -295,6 +317,19 @@ const office: HomeWidgets = {
 };
 
 const rep: HomeWidgets = {
+	// Go's rep kinds: the follow-ups to call, and (a team lead's, from the 25th) the targets to set
+	today: {
+		count: 2,
+		items: [
+			row(21, 'follow_ups_to_call', {
+				name: 'Dr. Mehta Clinic',
+				place: 'Aundh',
+				at: at('11:30'),
+				items: 3
+			}),
+			row(22, 'targets_to_set', { items: 2 })
+		]
+	},
 	target: {
 		period: '2026-11',
 		sold_paise: rupees(510000),
@@ -351,6 +386,13 @@ const rep: HomeWidgets = {
 
 const accounts: HomeWidgets = {
 	payments_age: owner.payments_age,
+	// the cheque register at a glance (Go: a counter at zero is still sent; the card leaves it out)
+	cheques: {
+		to_deposit: { count: 3, paise: rupees(45000) },
+		post_dated_7d: { count: 2, paise: rupees(30000) },
+		in_clearing: { count: 1, paise: rupees(18000) },
+		bounced_open: { count: 1, paise: rupees(12500) }
+	},
 	collections: {
 		today_paise: rupees(12000),
 		week_paise: rupees(461000),
@@ -534,9 +576,15 @@ export const GO_TODAY_KINDS: Readonly<Record<HomeKind, readonly string[]>> = {
 	owner: [
 		'orders_wait_for_invoice',
 		'overdue_to_collect',
+		'cheques_to_deposit',
+		'cheque_notices_due',
+		'cheques_bounced',
 		'late_deliveries',
 		'batch_expiring',
-		'permission_requests'
+		'permission_requests',
+		'discount_requests',
+		'write_off_requests',
+		'targets_to_set'
 	],
 	office: [
 		'orders_to_pack',
@@ -546,11 +594,24 @@ export const GO_TODAY_KINDS: Readonly<Record<HomeKind, readonly string[]>> = {
 		'batches_held',
 		'orders_wait_for_invoice'
 	],
-	rep: ['follow_ups_to_call'],
-	accounts: ['invoices_to_raise', 'reminders_to_send']
+	rep: ['follow_ups_to_call', 'targets_to_set'],
+	accounts: ['cheques_to_deposit', 'cheque_notices_due', 'invoices_to_raise', 'reminders_to_send']
 };
 
-/** Today is one row per kind the Home has: owner 5, office 6, rep 1, accounts 2. */
+/**
+ * What Go's `GET /purchase/summary` answers a member who reads Purchase (Home's Purchase card): two late orders, a bill
+ * held for its rate, receipts to bill.
+ */
+export const PURCHASE_SUMMARY: PurchaseSummaryDto = {
+	orders_awaiting: 9,
+	orders_late: 2,
+	orders_due_today: 1,
+	receipts_to_bill: 4,
+	bills_held: 1,
+	materials_below_reorder: 0
+};
+
+/** Today is one row per kind the Home has: owner 11, office 6, rep 2, accounts 4. */
 export const GO_TODAY_ROWS: Readonly<Record<HomeKind, number>> = {
 	owner: GO_TODAY_KINDS.owner.length,
 	office: GO_TODAY_KINDS.office.length,

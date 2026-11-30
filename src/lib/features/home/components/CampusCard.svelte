@@ -16,7 +16,7 @@
 	import { AppPebble, Badge, Button } from '#lib/components/ui/index.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import type { AppKey } from '#lib/config/nav.ts';
-	import { Icon, Truck, X } from '#lib/icons/index.ts';
+	import { ArrowRight, Icon, Truck, X } from '#lib/icons/index.ts';
 	import { formatClock, formatMoneyShort, formatMoneyWhole } from '#lib/utils/format.ts';
 	import { useAppLinks } from '../app-links.ts';
 	import { SCENE, viewRectOf } from '../campus-layout.ts';
@@ -124,6 +124,17 @@
 								: unit(station.key, station.count)}
 						</p>
 					</div>
+					<!-- the way into the station's app stands in the card's head, beside its close: the card is no taller
+					     than the drawing on the shortest screen -->
+					{#if link(station.key)}
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							href={link(station.key)}
+							aria-label={$_('home.campus.peek.open', { values: { app: name(station.key) } })}
+							><Icon icon={ArrowRight} size="sm" /></Button
+						>
+					{/if}
 					<Button
 						variant="ghost"
 						size="icon-sm"
@@ -179,12 +190,6 @@
 							</li>
 						{/each}
 					</ul>
-				{/if}
-
-				{#if link(station.key)}
-					<Button variant="ghost" size="sm" href={link(station.key)} class="self-start"
-						>{$_('home.campus.peek.open', { values: { app: name(station.key) } })}</Button
-					>
 				{/if}
 			</aside>
 		{/if}

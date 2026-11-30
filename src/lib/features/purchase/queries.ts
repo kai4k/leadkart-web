@@ -273,6 +273,14 @@ export const materialMovements = (getId: () => string): InfiniteList<MaterialMov
 		queryFn: ({ cursor, signal }) => api.listMaterialMovements(getId(), { cursor }, signal)
 	});
 
+/** Home's Purchase card: what waits to be received, billed and paid (re-read with every purchase write's derived views). */
+export const purchaseSummaryQuery = (enabled: () => boolean) =>
+	createQuery(() => ({
+		queryKey: purchaseKeys.summary(),
+		queryFn: ({ signal }) => api.getSummary(signal),
+		enabled: enabled()
+	}));
+
 export const ageingQuery = (enabled: () => boolean = () => true) =>
 	createQuery(() => ({
 		queryKey: purchaseKeys.ageing(),

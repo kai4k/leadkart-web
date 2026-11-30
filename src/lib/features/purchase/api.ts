@@ -33,6 +33,7 @@ import {
 	receiptPageSchema,
 	receiptSchema,
 	supplierOptionsSchema,
+	summarySchema,
 	supplierPageSchema,
 	supplierSchema,
 	type AdjustBody,
@@ -64,6 +65,7 @@ import {
 	type PaymentRow,
 	type PurchaseBillDto,
 	type PurchaseOrderDto,
+	type PurchaseSummaryDto,
 	type ReceiptBody,
 	type ReceiptRow,
 	type Supplier,
@@ -192,6 +194,10 @@ export const listPayables = (p: Params = {}, s?: AbortSignal): Promise<Page<Paya
 	listPage('/v1/purchase/payables', payablePageSchema, p, s);
 export const payablesAgeing = (signal?: AbortSignal): Promise<Ageing> =>
 	api.get('/v1/purchase/payables/ageing-buckets', ageingSchema, { signal });
+
+/** What waits to be received, billed and paid; a section the caller may not read is absent (any purchase read). */
+export const getSummary = (signal?: AbortSignal): Promise<PurchaseSummaryDto> =>
+	api.get('/v1/purchase/summary', summarySchema, { signal });
 
 // ── Returns to supplier ─────────────────────────────────────────────
 

@@ -71,6 +71,25 @@ describe('appLinksOf', () => {
 		expect(rep.dispatch).toBeUndefined();
 	});
 
+	it('leads each Purchase counter to its section, only for a section the caller may open', () => {
+		const owner = appLinksOf(OWNER, false);
+		expect({
+			orders: owner.purchaseOrders,
+			receipts: owner.purchaseReceipts,
+			bills: owner.purchaseBills,
+			materials: owner.purchaseMaterials
+		}).toEqual({
+			orders: '/purchase/orders',
+			receipts: '/purchase/receipts',
+			bills: '/purchase/bills',
+			materials: '/purchase/materials'
+		});
+		const godown = appLinksOf(caps(['purchase.orders.read', 'purchase.receipts.manage']), false);
+		expect(godown.purchaseOrders).toBe('/purchase/orders');
+		expect(godown.purchaseBills).toBeUndefined();
+		expect(appLinksOf(SALES_EXECUTIVE, false).purchaseOrders).toBeUndefined();
+	});
+
 	it('has no link to the packed orders for a caller who may not open the orders list', () => {
 		expect(appLinksOf(caps(['orders.invoices.read']), false).invoicesToRaise).toBeUndefined();
 		expect(appLinksOf(null, false).invoicesToRaise).toBeUndefined();

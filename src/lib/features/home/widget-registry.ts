@@ -10,6 +10,7 @@ import MetersCard from './components/MetersCard.svelte';
 import MyRemindersCard from './components/MyRemindersCard.svelte';
 import NextVisitCard from './components/NextVisitCard.svelte';
 import OrdersMonthCard from './components/OrdersMonthCard.svelte';
+import PurchaseCard from './components/PurchaseCard.svelte';
 import RowsCard from './components/RowsCard.svelte';
 import { METER_WIDGET_KEYS } from './meter-widgets.ts';
 import { ROW_WIDGET_KEYS } from './row-widgets.ts';
@@ -22,7 +23,8 @@ const SHARED: Partial<Record<CardKey, Card>> = {
 	collections: CollectionsCard,
 	orders_month: OrdersMonthCard,
 	next_visit: NextVisitCard,
-	my_reminders: MyRemindersCard
+	my_reminders: MyRemindersCard,
+	purchase: PurchaseCard
 };
 for (const key of ROW_WIDGET_KEYS) SHARED[key] = RowsCard;
 for (const key of METER_WIDGET_KEYS) SHARED[key] = MetersCard;

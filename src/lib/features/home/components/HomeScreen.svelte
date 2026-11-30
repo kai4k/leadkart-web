@@ -18,7 +18,14 @@
 	import { appLinksOf, provideAppLinks } from '../app-links.ts';
 	import { homeSummaryQuery } from '../queries.ts';
 	import type { HomeKind } from '../schemas.ts';
-	import { boardCards, cardData, hasWorld, homeVariantOf, visibleBoard } from '../home-layout.ts';
+	import {
+		boardCards,
+		cardData,
+		hasWorld,
+		homeVariantOf,
+		visibleBoard,
+		webCardsFor
+	} from '../home-layout.ts';
 	import { dayPeriodOf, type HomeView } from '../view-models.ts';
 	import { WIDGET_COMPONENTS } from '../widget-registry.ts';
 	import CampusCard from './CampusCard.svelte';
@@ -68,7 +75,12 @@
 {:else}
 	<QueryState {query} noun={$_('home.noun')}>
 		{#snippet children(summary)}
-			{@const board = visibleBoard(summary.kind, summary.widgets, view === 'world')}
+			{@const board = visibleBoard(
+				summary.kind,
+				summary.widgets,
+				view === 'world',
+				webCardsFor(session.capabilities)
+			)}
 			{#if boardCards(board).length === 0}
 				<HomeEmpty />
 			{:else}

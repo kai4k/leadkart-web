@@ -18,7 +18,17 @@ export type HomeLinkKey =
 	| 'discountApprovals'
 	| 'writeOffApprovals'
 	| 'invoicesToRaise'
-	| PaymentLinkKey;
+	| PaymentLinkKey
+	| PurchaseLinkKey;
+
+/** The sections of the Purchase app a Home counter opens, each under the catalogue's own rule for that section. */
+const PURCHASE_LINKS = {
+	purchaseOrders: NAV_ROUTES.purchaseOrders,
+	purchaseReceipts: NAV_ROUTES.purchaseReceipts,
+	purchaseBills: NAV_ROUTES.purchaseBills,
+	purchaseMaterials: NAV_ROUTES.purchaseMaterials
+} as const;
+type PurchaseLinkKey = keyof typeof PURCHASE_LINKS;
 
 /** The sets of the Payments app a Home card or row opens: the overdue invoices and the cheque lists. */
 const PAYMENT_LINKS = {
@@ -65,6 +75,12 @@ export function appLinksOf(
 			});
 			links[key] = query ? `${path}?${query}` : path;
 		}
+	}
+	for (const [key, route] of Object.entries(PURCHASE_LINKS) as [
+		PurchaseLinkKey,
+		(typeof PURCHASE_LINKS)[PurchaseLinkKey]
+	][]) {
+		if (canSee(caps, route, inTenantContext)) links[key] = route.href;
 	}
 	return links;
 }

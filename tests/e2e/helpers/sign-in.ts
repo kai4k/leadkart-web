@@ -34,7 +34,12 @@ import {
 import { registerMocks } from './mock';
 import { preferencesMocks } from './preferences-mock';
 import { effectivePermissions, tierOfRank } from '../../support/go-personas';
-import { homeKindFor, homeSummaryFor, REP_REMINDERS } from '../../support/home-fixtures';
+import {
+	homeKindFor,
+	homeSummaryFor,
+	PURCHASE_SUMMARY,
+	REP_REMINDERS
+} from '../../support/home-fixtures';
 import { fakePlatformStats } from '../../support/fake/playwright';
 
 /** The name of Home's `<h1>`: the greeting ("Hello, Asha" before the clock is read, "Good morning, Asha" after). */
@@ -134,6 +139,17 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 						path: '/api/v1/home/summary',
 						status: 200,
 						body: homeSummaryFor(capabilities, homeKind)
+					}
+				]),
+		// Home's Purchase card reads Go's purchase summary itself (drawn only for a caller who may read Purchase)
+		...(homeKind === 'platform'
+			? []
+			: [
+					{
+						method: 'GET' as const,
+						path: '/api/v1/purchase/summary',
+						status: 200,
+						body: PURCHASE_SUMMARY
 					}
 				]),
 		// the rep Home's "My reminders" reads the caller's own reminders from the leads gateway (not the summary)

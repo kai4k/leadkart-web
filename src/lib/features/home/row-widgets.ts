@@ -4,12 +4,15 @@
  * caller passes.
  */
 import type { AppLinks, HomeLinkKey } from './app-links.ts';
+import type { PurchaseSummaryDto } from '#lib/features/purchase/index.ts';
 import { formatClock, formatDayMonth, formatMoneyWhole, parseApiDate } from '#lib/utils/format.ts';
-import type { HomeWidgets, WidgetKey } from './schemas.ts';
+import type { HomeWidgets, RowFlag, WidgetKey } from './schemas.ts';
 import type { CardKey } from './home-layout.ts';
+import { HOME_LIST_ROWS } from './list-rows.ts';
 import {
 	activityRow,
 	approvalRow,
+	flagChip,
 	followUpRow,
 	invoiceToRaiseRow,
 	myOrderRow,
@@ -129,13 +132,28 @@ function sinceLabel(at: string | undefined, now: Date, t: Translate): string | u
 
 type Builders = { [K in RowWidgetKey]: (data: Data<K>, t: Translate, now: Date) => RowWidget };
 
+/**
+ * How many kinds Today lists. Go sends one row per kind with something to do and caps none: the owner's Home has
+ * eleven kinds, more than a card beside the world holds at 1920 x 945. The first ones (Go's order is the role's order
+ * of importance) are rows; the card says how many more there are (each also has its own app, the approvals their
+ * card). Five: the owner's Today and its approvals card stand in one lane beside the world, and at 1920 x 945 five
+ * rows and the footer are what that lane holds with the approvals under them (measured at Go's caps; six leave no
+ * room). The office's sixth kind, on its busiest day, is the only other one cut.
+ */
+export const TODAY_ROWS = 5;
+
 const ROW_WIDGETS: Builders = {
-	today: (d, t) => ({
-		title: t('home.today.title'),
-		meta: t('home.today.meta', { count: d.count }),
-		rows: compact(d.items.map((r) => todayRow(r, t))),
-		empty: t('home.today.empty')
-	}),
+	today: (d, t) => {
+		const rows = compact(d.items.map((r) => todayRow(r, t)));
+		const more = rows.length - TODAY_ROWS;
+		return {
+			title: t('home.today.title'),
+			meta: t('home.today.meta', { count: d.count }),
+			rows: rows.slice(0, TODAY_ROWS),
+			empty: t('home.today.empty'),
+			...(more > 0 ? { footer: { note: t('home.today.more', { n: more }) } } : {})
+		};
+	},
 	approvals: (d, t, now) => ({
 		title: t('home.approvals.title'),
 		// Go counts the queue up to 100: past that `count` is a floor and `count_capped` says so ("100+")
@@ -227,6 +245,48 @@ const ROW_WIDGETS: Builders = {
 		footer: { action: viewAll(t, 'payments', t('home.activity.title')) }
 	})
 };
+
+/**
+ * The Purchase counters, the most urgent first, and the section each opens. A late order is at risk (red); a held bill
+ * and a material under its reorder level need attention (amber); the rest are counts (neutral).
+ */
+const PURCHASE_COUNTERS = [
+	{ key: 'orders_late', to: 'purchaseOrders', flag: 'late' },
+	{ key: 'bills_held', to: 'purchaseBills', flag: 'held' },
+	{ key: 'orders_due_today', to: 'purchaseOrders' },
+	{ key: 'receipts_to_bill', to: 'purchaseReceipts' },
+	{ key: 'materials_below_reorder', to: 'purchaseMaterials', flag: 'low' }
+] as const satisfies ReadonlyArray<{
+	key: keyof PurchaseSummaryDto;
+	to: HomeLinkKey;
+	flag?: RowFlag;
+}>;
+
+/**
+ * Home's Purchase card (`GET /purchase/summary`, read by the card itself: it is not in Go's Home summary): the first
+ * `HOME_LIST_ROWS` counters that are not zero, each opening its section, and "View all" into the app. A section the
+ * caller may not read is absent from Go's answer, so it is never a row.
+ */
+export function purchaseWidget(d: PurchaseSummaryDto, t: Translate): RowWidget {
+	const rows = PURCHASE_COUNTERS.filter((c) => (d[c.key] ?? 0) > 0)
+		.slice(0, HOME_LIST_ROWS)
+		.map(
+			(c): RowView => ({
+				id: c.key,
+				app: 'purchase',
+				to: c.to,
+				title: t('home.purchase.row', { kind: c.key, n: d[c.key] ?? 0 }),
+				chip: 'flag' in c ? flagChip(c.flag, undefined, t) : undefined
+			})
+		);
+	return {
+		title: t('home.purchase.title'),
+		meta: t('home.purchase.meta'),
+		rows,
+		empty: t('home.purchase.empty'),
+		footer: { action: viewAll(t, 'purchase', t('home.purchase.title')) }
+	};
+}
 
 /** The card for `key`, or null when `key` is not a list card. */
 export function rowWidgetOf(

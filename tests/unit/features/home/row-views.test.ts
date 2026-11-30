@@ -9,7 +9,12 @@ import { homeSummary } from '../../../support/home-fixtures.ts';
 import { fakeHomeSummary } from '../../../support/fake/vitest.ts';
 import { meterWidgetOf } from '#lib/features/home/meter-widgets.ts';
 import { relativeTime } from '#lib/utils/format.ts';
-import { rowWidgetOf, shownFooter } from '#lib/features/home/row-widgets.ts';
+import {
+	purchaseWidget,
+	rowWidgetOf,
+	shownFooter,
+	TODAY_ROWS
+} from '#lib/features/home/row-widgets.ts';
 import {
 	activityRow,
 	approvalRow,
@@ -317,6 +322,56 @@ describe('the keyed cards', () => {
 		}
 	});
 
+	it('Today shows its first TODAY_ROWS kinds in Go’s order and says how many more there are', () => {
+		const items = Array.from({ length: TODAY_ROWS + 3 }, (_, i) => ({
+			id: `k${i}`,
+			kind: 'permission_requests',
+			flag: null,
+			subject: { name: 'Ravi', items: i + 1 },
+			amount_paise: null
+		}));
+		const card = rowWidgetOf('today', { count: items.length, items }, t())!;
+		expect(card.rows.map((r) => r.id)).toEqual(items.slice(0, TODAY_ROWS).map((r) => r.id));
+		expect(card.footer?.note).toBe('3 more to do');
+		const few = rowWidgetOf('today', { count: 2, items: items.slice(0, 2) }, t())!;
+		expect(few.footer).toBeUndefined();
+	});
+
+	it('words the Purchase summary as counters, the most urgent first, zero left out, at the list cards’ cap', () => {
+		const card = purchaseWidget(
+			{
+				orders_awaiting: 9,
+				orders_late: 2,
+				orders_due_today: 0,
+				receipts_to_bill: 4,
+				bills_held: 1,
+				materials_below_reorder: 3
+			},
+			t()
+		);
+		expect(card.title).toBe('Purchase');
+		// late orders, held bills, due today, receipts to bill, materials low: the first two that are not zero
+		expect(card.rows.map((r) => r.id)).toEqual(['orders_late', 'bills_held']);
+		expect(card.rows[0]).toMatchObject({
+			app: 'purchase',
+			to: 'purchaseOrders',
+			title: '2 purchase orders are late',
+			chip: { tone: 'danger' }
+		});
+		expect(card.rows[1]).toMatchObject({
+			to: 'purchaseBills',
+			title: '1 bill is held for a rate difference'
+		});
+		expect(card.footer?.action?.link).toBe('purchase');
+		const quiet = purchaseWidget({ orders_late: 0, bills_held: 0 }, t());
+		expect(quiet.rows).toEqual([]);
+		expect(quiet.empty).toBe('Nothing waits on a supplier.');
+		// a section the caller may not read is absent from Go's answer: never a row
+		expect(purchaseWidget({ receipts_to_bill: 5 }, t()).rows.map((r) => r.id)).toEqual([
+			'receipts_to_bill'
+		]);
+	});
+
 	it('answers null for a key that is not a list card', () => {
 		expect(rowWidgetOf('campus', {}, t())).toBeNull();
 		expect(meterWidgetOf('today', {}, t())).toBeNull();
@@ -431,8 +486,10 @@ describe('the keyed cards', () => {
 		expect(card.rows.map((r) => [r.to, r.path])).toEqual(
 			data.items.map((i) => ['approvals', i.id])
 		);
-		const today = rowWidgetOf('today', homeSummary('owner').widgets.today, t(), now)!;
-		const request = today.rows.find((r) => r.title.includes('permission request'))!;
+		const line = homeSummary('owner').widgets.today!.items.find(
+			(r) => r.kind === 'permission_requests'
+		)!;
+		const request = todayRow(line, t())!;
 		expect(request).toMatchObject({ app: 'team', to: 'approvals' });
 		expect(request.path).toBeUndefined();
 	});
