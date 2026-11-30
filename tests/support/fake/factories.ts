@@ -28,6 +28,7 @@ import {
 	InvoiceDto,
 	MemberHitDto,
 	MovementDto,
+	NotificationDto,
 	OrderDto,
 	OrderLineItemDto,
 	PaymentDto,
@@ -506,6 +507,20 @@ export const fakeReminder = factory(ReminderDto, {
 			sent: { at: 'sent_at', after: 'pending' },
 			cancelled: { at: 'cancelled_at', reason: 'cancel_reason', after: 'pending' }
 		}
+	})
+});
+
+/**
+ * An inbox notice: unread by default; read has `read_at`, dismissed has `dismissed_at` (and no `read_at`), and the
+ * source record is named (a test sets `source_entity_id` to the UUID a link needs).
+ */
+export const fakeNotification = factory(NotificationDto, {
+	include: ['body', 'source_module', 'source_entity_type', 'source_entity_id'],
+	refine: lifecycle({
+		state: 'state',
+		path: ['unread', 'read'],
+		stamps: { read: 'read_at' },
+		ends: { dismissed: { at: 'dismissed_at', after: 'unread' } }
 	})
 });
 

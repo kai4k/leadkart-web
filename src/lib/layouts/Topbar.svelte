@@ -20,7 +20,7 @@
 	import NewMenu from './NewMenu.svelte';
 	import { APPS, appForPath, appHref, visibleCreates } from '#lib/config/nav.ts';
 	import { APP_ICONS, HOME_CRUMB_ICON } from '#lib/config/nav-icons.ts';
-	import BellButton from './BellButton.svelte';
+	import NotificationBell from './NotificationBell.svelte';
 	import UserMenu from './UserMenu.svelte';
 	import { getShellContext } from './shell-context.svelte.ts';
 	import { CommandPalette } from '#lib/features/search/index.ts';
@@ -155,7 +155,7 @@
 
 	<NewMenu {creates} form="bar" />
 
-	<BellButton count={0} urgent={false} />
+	<NotificationBell yieldTo={paletteOpen} />
 
 	<!-- the account, the look settings and sign-out live in the user menu; a phone has them in More -->
 	<div class="phone:hidden contents">

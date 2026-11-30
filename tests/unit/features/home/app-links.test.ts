@@ -5,15 +5,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 // the real `resolve` fills the route's parameters; the shared stub returns the template
-vi.mock('$app/paths', () => ({
-	resolve: (template: string, params: Record<string, string> = {}) =>
-		template
-			.replace('/(app)', '')
-			.replace('[box=requestbox]', params.box ?? '')
-			.replace('[kind=approvalkind]', params.kind ?? '')
-			.replace('[kind=orderkind]', params.kind ?? '')
-			.replace('[view=paymentview]', params.view ?? '')
-			.replace('/[[id=uuid]]', params.id ? `/${params.id}` : '')
+vi.mock('$app/paths', async () => ({
+	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
 }));
 
 import { appLinksOf } from '#lib/features/home/app-links.ts';

@@ -150,6 +150,13 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 			: []),
 		// the signed-in shell reads (and, on a panel change, saves) the person's look
 		...(await preferencesMocks(page)),
+		// the bell's badge reads the unread count on every signed-in page; nothing waiting unless a spec says so
+		{
+			method: 'GET',
+			path: '/api/v1/notifications/unread-count',
+			status: 200,
+			body: { unread_count: 0 }
+		},
 		{ method: 'GET', path: `/api/v1/users/${membershipId}`, status: 200, body: user },
 		{ method: 'GET', path: '/api/v1/auth/sessions', status: 200, body: { sessions: [session] } },
 		{ method: 'GET', path: `/api/v1/tenants/${tenantId}`, status: 200, body: tenant },

@@ -44,6 +44,9 @@
 	--shell-bar-band: calc(max(var(--shell-pad), var(--safe-top)) + var(--shell-bar));
 	/* one dock pebble */
 	--shell-dock-pebble: clamp(2rem, 5.6cqh, 2.875rem);
+	/* the bell's inbox overlay: its width and the tallest it grows (the popover also caps both at the room it has) */
+	--inbox-inline: 24rem;
+	--inbox-block: 34rem;
 }
 
 /* ── the shell's parts ───────────────────────────────────────────────────────── */

@@ -33,6 +33,12 @@ export interface InfiniteListOptions<T, M = unknown> {
 	/** Gate the query on a reactive predicate. Defaults to `() => true`. */
 	enabled?: () => boolean;
 	/**
+	 * Whether the sentinel may keep auto-loading after this page landed. Defaults to "the page has items". A list
+	 * the screen filters afterwards (rows it never shows) passes "the page has a row that shows": a page of hidden
+	 * rows stops auto-loading, and the "Load more" button stays for a manual step.
+	 */
+	continuesAfter?: (lastPage: Page<T, M>) => boolean;
+	/**
 	 * IntersectionObserver root margin — bump for earlier prefetch.
 	 * Defaults to `200px` so the next page is requested ~one viewport
 	 * before the user reaches the sentinel.
@@ -75,6 +81,7 @@ export function createInfiniteList<T, M = unknown>(
 ): InfiniteList<T, M> {
 	const enabled = options.enabled ?? (() => true);
 	const rootMargin = options.rootMargin ?? '200px';
+	const continuesAfter = options.continuesAfter ?? ((page: Page<T, M>) => page.items.length > 0);
 
 	const query = createInfiniteQuery(() => ({
 		queryKey: options.queryKey(),
@@ -110,7 +117,7 @@ export function createInfiniteList<T, M = unknown>(
 				for (const entry of entries) {
 					// An empty page earns no more auto-loading (the button stays for a manual retry).
 					const lastPage = query.data?.pages.at(-1);
-					if (lastPage && lastPage.items.length === 0) continue;
+					if (lastPage && !continuesAfter(lastPage)) continue;
 					if (entry.isIntersecting && query.hasNextPage && !query.isFetchingNextPage) {
 						void query.fetchNextPage();
 					}

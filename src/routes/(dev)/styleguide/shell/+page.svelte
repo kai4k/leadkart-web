@@ -9,11 +9,14 @@
 	 *   ?counts=1              Orders 7 and Leads 3 (urgent)
 	 *   ?new=0                 a viewer who may create nothing (no New in the tab bar)
 	 *   ?bar=1                 the real top bar above the screen (on a phone: title, search and bell)
+	 *   ?inbox=ready|more|empty|pending|error   the inbox body (`InboxPanel`) in that state, on sample notices
 	 *
 	 * A click on a dock item is a real client-side navigation to `?app=<key>`. On a phone (`phone`, src/app.css)
 	 * the dock gives way to the tab bar, and ticking a row swaps the bulk bar in for it.
 	 */
 	import { QueryClientProvider } from '@tanstack/svelte-query';
+	import { InboxPanel } from '#lib/features/notifications/index.ts';
+	import { inboxSampleGroups } from './inbox-sample.ts';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { renderQueryClient } from '#lib/api/query-client.ts';
 	import { resolve } from '$app/paths';
@@ -91,6 +94,19 @@
 	// Home is a short screen; every other app has a long one that scrolls
 	const rows = $derived(current === 'home' ? 3 : 60);
 
+	// the inbox body on sample notices: `ready` (two unread), `more` (older pages wait), and the states without rows
+	const INBOX_PHASES = {
+		ready: 'ready',
+		more: 'ready',
+		empty: 'empty',
+		pending: 'pending',
+		error: 'error'
+	} as const;
+	const inbox = $derived.by(() => {
+		const key = params.get('inbox');
+		return key && Object.hasOwn(INBOX_PHASES, key) ? (key as keyof typeof INBOX_PHASES) : null;
+	});
+
 	/** the same fixture, another app: keeps the other query parameters */
 	function hrefOf(app: { key: AppKey }): ResolvedPathname {
 		const next = new SvelteURLSearchParams(params.toString());
@@ -121,6 +137,26 @@
 		<!-- the first control sits flush at the screen's top, start and end edges: the ring there must not be clipped -->
 		<Input aria-label="Typing test" class="w-full" />
 		<h1 class="my-4 text-xl font-semibold">{label}</h1>
+		{#if inbox}
+			<!-- on glass, as the bell shows it, at the overlay's size -->
+			<div
+				data-fixture="inbox"
+				class="material-glass my-2 flex max-h-(--inbox-block) w-full max-w-(--inbox-inline) flex-col rounded-xl p-2"
+			>
+				<InboxPanel
+					groups={INBOX_PHASES[inbox] === 'ready' ? inboxSampleGroups() : []}
+					phase={INBOX_PHASES[inbox]}
+					error={inbox === 'error' ? 'The server is busy. Try again in a moment.' : null}
+					unread={INBOX_PHASES[inbox] === 'ready' ? 2 : 0}
+					hasMore={inbox === 'more'}
+					onOpen={() => {}}
+					onDismiss={() => {}}
+					onMarkAllRead={() => {}}
+					onMore={() => {}}
+					onRetry={() => {}}
+				/>
+			</div>
+		{/if}
 		<div class="my-2 flex gap-4">
 			{#each ROWS as row (row.id)}
 				<Checkbox

@@ -371,6 +371,35 @@
 			"copyright": "© {year} LeadKart · Pharma SaaS"
 		}
 	},
+	"notifications": {
+		"title": "Notifications",
+		"markAllRead": "Mark all read",
+		"today": "Today",
+		"yesterday": "Yesterday",
+		"unread": "Unread",
+		"dismiss": "Dismiss: {title}",
+		"dismissed": "Notification dismissed",
+		"allRead": "All notifications marked read",
+		"showOlder": "Show older",
+		"loading": "Loading notifications",
+		"couldntLoad": "Couldn't load your notifications",
+		"empty": {
+			"title": "You're all caught up",
+			"description": "New notices from your team and your stock show up here."
+		},
+		"category": {
+			"lead_assigned": "New lead",
+			"lead_converted": "Lead converted",
+			"order_confirmed": "Order confirmed",
+			"order_delivered": "Order delivered",
+			"work_item_assigned": "Task assigned",
+			"work_item_overdue": "Task overdue",
+			"stock_expiring": "Stock expiring",
+			"stock_below_reorder": "Below reorder level",
+			"reminder": "Reminder",
+			"other": "Notice"
+		}
+	},
 	"orders": {
 		"quotation": {
 			"revisionLineSummary": "{lineCount, plural, one {# line} other {# lines}} · subtotal {subtotal} · GST {gstTotal}"

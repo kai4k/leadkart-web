@@ -1,0 +1,29 @@
+/**
+ * Notification inbox schemas, derived from Go's generated contract (leadkart-go/api/openapi.yaml via
+ * `npm run openapi:codegen`); nothing here restates a generated shape.
+ *
+ * One deliberate widening: `category` is read as a plain string. Go adds categories as modules ship, and a
+ * web build that predates one must still show the notice (generically, without a link), never fail the whole
+ * inbox on an enum it does not know. `KnownCategory` is the generated list, which keeps the category map
+ * (`categories.ts`) exhaustive at compile time.
+ */
+import { z } from 'zod';
+import {
+	ListNotificationsResponse as ListNotificationsResponseContract,
+	MarkAllReadResponse,
+	NotificationDto as NotificationDtoContract,
+	UnreadCountResponse
+} from '#lib/api/generated/index.ts';
+
+/** The categories this build was generated with. */
+export type KnownCategory = z.output<typeof NotificationDtoContract>['category'];
+
+export const notificationSchema = NotificationDtoContract.extend({ category: z.string() });
+export type NotificationDto = z.output<typeof notificationSchema>;
+
+export const listNotificationsResponseSchema = ListNotificationsResponseContract.extend({
+	items: z.array(notificationSchema)
+});
+
+export const unreadCountSchema = UnreadCountResponse;
+export const markAllReadSchema = MarkAllReadResponse;

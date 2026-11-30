@@ -26,7 +26,9 @@ export const queryRoots = {
 	/** Orders' discount and write-off approval requests (the Approvals app's Discounts and Write-offs sections). */
 	approvals: ['approvals'],
 	mySessions: ['me', 'sessions'],
-	home: ['home']
+	home: ['home'],
+	/** The caller's inbox: the unread badge and the notice list. */
+	notifications: ['notifications']
 } as const;
 
 /**
