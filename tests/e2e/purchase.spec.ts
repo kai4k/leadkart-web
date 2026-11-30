@@ -237,6 +237,27 @@ test.describe('Purchase', () => {
 		await expect(page.getByRole('button', { name: 'Pay this bill' })).toBeVisible();
 	});
 
+	// 5g review fixes: releasing a held bill is the checker's step, its own permission (purchase.bills.accept_variance)
+	test('entering bills is not releasing them: a held bill offers Accept only to a member who may accept a variance', async ({
+		page
+	}) => {
+		await serveBill(bill({ review: 'needs_review' }));
+		await signInAsTier(page, {
+			tier: 'tenant-user',
+			permissions: ['purchase.bills.read', 'purchase.bills.manage']
+		});
+		await page.goto(`/purchase/bills/${BILL_ID}`);
+		await expect(page.getByTestId('bill-variance')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Accept the difference' })).toHaveCount(0);
+
+		await signInAsTier(page, {
+			tier: 'tenant-user',
+			permissions: ['purchase.bills.read', 'purchase.bills.accept_variance']
+		});
+		await page.goto(`/purchase/bills/${BILL_ID}`);
+		await expect(page.getByRole('button', { name: 'Accept the difference' })).toBeVisible();
+	});
+
 	test('a bill shows its GST by head, what is paid and what is still owing', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
 		await serveBill(bill({ paid_paise: 40_000 }));

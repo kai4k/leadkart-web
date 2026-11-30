@@ -58,6 +58,62 @@ describe('the category table', () => {
 		).toBe('/inventory/medicines');
 	});
 
+	it('opens the invoice, the bounced cheque, the purchase order or the bill a backlog notice is about', () => {
+		const href = (category: string, source_entity_id: string) =>
+			categoryEntry(category).href(notice({ category, source_entity_id } as never));
+		// the receivable and purchase scans key their notice by the record and the day it was raised
+		expect(href('invoice_due_soon', `${ID}:2026-11-30`)).toBe(`/payments/due/${ID}`);
+		expect(href('invoice_overdue', `${ID}:2026-11-30`)).toBe(`/payments/due/${ID}`);
+		expect(href('cheque_bounced', ID)).toBe(`/payments/bounced/${ID}`);
+		expect(href('purchase_order_overdue', `${ID}:2026-11-30`)).toBe(`/purchase/orders/${ID}`);
+		expect(href('purchase_bill_due', `${ID}:2026-11-30`)).toBe(`/purchase/bills/${ID}`);
+		// a key that does not start with a record id opens the list, never a path built from it
+		expect(href('invoice_overdue', '../../x:2026-11-30')).toBe('/payments/due');
+		expect(href('purchase_bill_due', 'nope')).toBe('/purchase/bills');
+		// a target notice opens this month's targets
+		expect(href('target_set', `${ID}@3`)).toBe('/reports/targets/month');
+	});
+
+	it('opens an approval request in its box and kind, read from the web route Go names, else the box', () => {
+		const href = (category: string, deep_link: string | undefined) =>
+			categoryEntry(category).href(
+				notice({
+					category,
+					source_entity_type: 'approval_request',
+					source_entity_id: ID,
+					deep_link
+				} as never)
+			);
+		expect(href('approval_requested', `/approvals/queue/write-offs/${ID}`)).toBe(
+			`/approvals/queue/write-offs/${ID}`
+		);
+		expect(href('approval_decided', `/approvals/mine/discounts/${ID}`)).toBe(
+			`/approvals/mine/discounts/${ID}`
+		);
+		// anything that is not that exact shape is never followed: the caller's box of the kind is unknown
+		expect(href('approval_requested', 'https://evil.example/approvals/queue/discounts/x')).toBe(
+			'/approvals/queue/discounts'
+		);
+		expect(href('approval_decided', undefined)).toBe('/approvals/mine/discounts');
+	});
+
+	it("a leaver's hand-over opens what each recipient has to do", () => {
+		const href = (source_entity_type: string) =>
+			categoryEntry('member_handover').href(
+				notice({ category: 'member_handover', source_entity_type, source_entity_id: ID } as never)
+			);
+		// the new owner of the leads sees the book they were handed, in their own leads
+		expect(href('member_handover_receiver_leads')).toBe(`/leads/mine?handover=${ID}`);
+		// the leaver's manager sees the leads still with inactive owners
+		expect(href('member_handover_lead')).toBe('/leads/handover');
+		// the admin who deactivated sees the team; the approver the permission requests now theirs
+		expect(href('member_handover_admin')).toBe('/settings/users');
+		expect(href('member_handover_approver')).toBe('/approvals/queue/permissions');
+		// tasks have no page in this build; a report's new manager needs none
+		expect(href('member_handover_receiver_tasks')).toBeNull();
+		expect(href('member_handover_report')).toBeNull();
+	});
+
 	it('opens nothing for the categories this build has no page for', () => {
 		for (const category of ['work_item_assigned', 'work_item_overdue', 'reminder'] as const)
 			expect(categoryEntry(category).href(notice({ category })), category).toBeNull();
@@ -73,12 +129,12 @@ describe('the category table', () => {
 	});
 
 	it('shows a category it has never heard of generically, with no link, and the contract still parses it', () => {
-		const entry = categoryEntry('invoice_overdue');
+		const entry = categoryEntry('visit_due');
 		expect(entry.labelKey).toBe('notifications.category.other');
 		expect(entry.href(notice())).toBeNull();
 		// a prototype key is not a category
 		expect(categoryEntry('toString').labelKey).toBe('notifications.category.other');
-		const wire = { ...fakeNotification(), category: 'invoice_overdue' };
+		const wire = { ...fakeNotification(), category: 'visit_due' };
 		expect(notificationSchema.safeParse(wire).success).toBe(true);
 	});
 });

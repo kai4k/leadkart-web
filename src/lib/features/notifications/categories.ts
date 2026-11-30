@@ -13,12 +13,21 @@
 import { resolve } from '$app/paths';
 import {
 	AlarmClock,
+	ArrowLeftRight,
+	Ban,
 	Bell,
 	Boxes,
+	Calendar,
+	CircleCheck,
 	Clock,
+	FileText,
+	Inbox,
 	ListTodo,
 	PackageCheck,
+	Receipt,
+	ShoppingBag,
 	ShoppingCart,
+	TrendingUp,
 	TriangleAlert,
 	UserCheck,
 	UserPlus,
@@ -65,6 +74,79 @@ const stockView = (view: 'medicines' | 'expiring' | 'low') =>
 const expiring = (n: NotificationDto): string =>
 	stockView(n.source_entity_type === 'batch_expired' ? 'medicines' : 'expiring');
 
+/**
+ * The record a daily scan's notice is about: Go keys it `<record id>:<day>` (one notice per record per day). Only a
+ * UUID before the colon is a record; anything else is none.
+ */
+const scannedRecord = (n: NotificationDto): string | undefined => {
+	const id = n.source_entity_id?.split(':')[0];
+	return id && isUuid(id) ? id : undefined;
+};
+
+/** An invoice falling due, or overdue: its row in the Payments app's Due list (the list without a record). */
+const dueInvoice = (n: NotificationDto): string =>
+	resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', {
+		view: 'due',
+		id: scannedRecord(n)
+	});
+
+const bouncedCheque = (n: NotificationDto): string =>
+	resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', {
+		view: 'bounced',
+		id: n.source_entity_id && isUuid(n.source_entity_id) ? n.source_entity_id : undefined
+	});
+
+const purchaseOrder = (n: NotificationDto): string =>
+	resolve('/(app)/purchase/orders/[[id=uuid]]', { id: scannedRecord(n) });
+
+const purchaseBill = (n: NotificationDto): string =>
+	resolve('/(app)/purchase/bills/[[id=uuid]]', { id: scannedRecord(n) });
+
+/**
+ * An approval request opens in the caller's box (`queue` for the approver, `mine` for the requester) and its kind.
+ * The kind is not in the notice's source fields; Go's `deep_link` for these names THIS app's route
+ * (`/approvals/{box}/{discounts|write-offs}/{id}`), so it is read, never followed: only that exact shape is taken, its
+ * parts rebuilt into the path. Anything else opens the box's discounts.
+ */
+const APPROVAL_LINK = /^\/approvals\/(queue|mine)\/(discounts|write-offs)\/([0-9a-f-]{36})$/;
+const approval =
+	(box: 'queue' | 'mine') =>
+	(n: NotificationDto): string => {
+		const [, linkBox, kind, id] = APPROVAL_LINK.exec(n.deep_link ?? '') ?? [];
+		const route = '/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]';
+		if (linkBox === box && id && isUuid(id)) {
+			return resolve(route, { box, kind: kind as 'discounts' | 'write-offs', id });
+		}
+		return resolve(route, { box, kind: 'discounts' });
+	};
+
+/**
+ * A leaver's hand-over tells each person what is now theirs (ADR 0077); the source type says which one this is: the
+ * new owner of the leads sees the book they were handed among their own leads, the leaver's manager the leads still
+ * with inactive owners, the admin the team, the approver the permission requests that now wait for them. Tasks have
+ * no page in this build, and a report whose manager moved needs none.
+ */
+const leadsView = (view: 'mine' | 'handover') =>
+	resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view });
+const HANDOVER_LINKS: Readonly<Record<string, (n: NotificationDto) => string>> = {
+	member_handover_receiver_leads: (n) =>
+		n.source_entity_id && isUuid(n.source_entity_id)
+			? `${leadsView('mine')}?handover=${n.source_entity_id}`
+			: leadsView('mine'),
+	member_handover_lead: () => leadsView('handover'),
+	member_handover_admin: () => resolve('/(app)/settings/users'),
+	member_handover_approver: () =>
+		resolve('/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]', {
+			box: 'queue',
+			kind: 'permissions'
+		})
+};
+const handover = (n: NotificationDto): string | null => {
+	const type = n.source_entity_type ?? '';
+	const link = Object.hasOwn(HANDOVER_LINKS, type) ? HANDOVER_LINKS[type] : undefined;
+	return link ? link(n) : null;
+};
+
 export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 	lead_assigned: { icon: UserPlus, labelKey: 'notifications.category.lead_assigned', href: lead },
 	lead_converted: {
@@ -102,7 +184,52 @@ export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 		labelKey: 'notifications.category.stock_below_reorder',
 		href: () => stockView('low')
 	},
-	reminder: { icon: AlarmClock, labelKey: 'notifications.category.reminder', href: none }
+	reminder: { icon: AlarmClock, labelKey: 'notifications.category.reminder', href: none },
+	member_handover: {
+		icon: ArrowLeftRight,
+		labelKey: 'notifications.category.member_handover',
+		href: handover
+	},
+	target_set: {
+		icon: TrendingUp,
+		labelKey: 'notifications.category.target_set',
+		href: () => resolve('/(app)/reports/targets/[view=targetview]', { view: 'month' })
+	},
+	approval_requested: {
+		icon: Inbox,
+		labelKey: 'notifications.category.approval_requested',
+		href: approval('queue')
+	},
+	approval_decided: {
+		icon: CircleCheck,
+		labelKey: 'notifications.category.approval_decided',
+		href: approval('mine')
+	},
+	invoice_due_soon: {
+		icon: Calendar,
+		labelKey: 'notifications.category.invoice_due_soon',
+		href: dueInvoice
+	},
+	invoice_overdue: {
+		icon: Receipt,
+		labelKey: 'notifications.category.invoice_overdue',
+		href: dueInvoice
+	},
+	cheque_bounced: {
+		icon: Ban,
+		labelKey: 'notifications.category.cheque_bounced',
+		href: bouncedCheque
+	},
+	purchase_order_overdue: {
+		icon: ShoppingBag,
+		labelKey: 'notifications.category.purchase_order_overdue',
+		href: purchaseOrder
+	},
+	purchase_bill_due: {
+		icon: FileText,
+		labelKey: 'notifications.category.purchase_bill_due',
+		href: purchaseBill
+	}
 };
 
 /** A category this build does not know: a bell, a generic name, no link. */

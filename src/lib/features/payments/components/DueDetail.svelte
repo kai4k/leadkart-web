@@ -66,6 +66,10 @@
 					{ label: 'Billed', value: formatMoney(r.billed_paise) },
 					{ label: 'Received', value: formatMoney(r.received_paise) },
 					{ label: 'Credited', value: r.credited_paise ? formatMoney(r.credited_paise) : null },
+					{
+						label: 'Written off',
+						value: r.written_off_paise ? formatMoney(r.written_off_paise) : null
+					},
 					{ label: 'By cheque', value: inChequesNote(r) || null },
 					{
 						label: 'Last reminded',

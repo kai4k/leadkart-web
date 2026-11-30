@@ -96,9 +96,9 @@ describe('row 54: the company name comes from the server', () => {
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records leadkart-go feat/person-level-signin db1c149 (sign-in limited per person, one device at a time, the breached-password block); the controller re-pins after merging it', () => {
+	it('SOURCE.json records leadkart-go int/backlog 0d59582 (the backlog merged: RW3-1, person sign-in, leavers, targets, approvals, receivables, purchase, the inbox; BFF 5h)', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
-		expect(pin.branch).toBe('feat/person-level-signin');
-		expect(pin.commit.startsWith('db1c149')).toBe(true);
+		expect(pin.branch).toBe('int/backlog');
+		expect(pin.commit.startsWith('0d59582')).toBe(true);
 	});
 });

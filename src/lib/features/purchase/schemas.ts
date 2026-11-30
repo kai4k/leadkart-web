@@ -280,6 +280,8 @@ export const billFormSchema = z.object({
 	invoice_no: requiredText(100),
 	bill_date: requiredDate,
 	itc_eligible: z.boolean(),
+	/** the total printed on the supplier's invoice: Go's figure must come within a rupee of it */
+	invoice_total_rupees: rupees,
 	lines: z.array(billLineFormSchema).min(1, 'form.required')
 });
 

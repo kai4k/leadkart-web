@@ -245,6 +245,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'purchase'
 	},
 	{
+		name: 'purchase.bills.accept_variance',
+		description: 'Release a supplier bill held for a rate difference (not one you entered)',
+		group: 'purchase'
+	},
+	{
 		name: 'purchase.payments.read',
 		description: 'View supplier payments and what is payable',
 		group: 'purchase'

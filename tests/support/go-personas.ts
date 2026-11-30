@@ -207,6 +207,7 @@ const purchaseFull = [
 	P.purchaseReceiptsDirect,
 	P.purchaseBillsRead,
 	P.purchaseBillsManage,
+	P.purchaseBillsAcceptVariance,
 	P.purchasePaymentsRead,
 	P.purchasePaymentsRecord,
 	P.purchaseMaterialsRead,
@@ -224,8 +225,16 @@ const purchaseExec = [
 	P.purchaseJobworkRead,
 	P.purchaseJobworkManage
 ];
-const purchaseGodown = [P.purchaseOrdersRead, P.purchaseReceiptsManage, P.purchaseMaterialsRead];
+// the godown picks the supplier on a receipt (suppliers.read shows no money)
+const purchaseGodown = [
+	P.purchaseSuppliersRead,
+	P.purchaseOrdersRead,
+	P.purchaseReceiptsManage,
+	P.purchaseMaterialsRead
+];
+// a return names the product and the batch, so accounts reads the catalogue and the stock
 const purchaseAccounts = [
+	...invRead,
 	P.purchaseSuppliersRead,
 	P.purchaseOrdersRead,
 	P.purchaseBillsRead,
@@ -234,6 +243,12 @@ const purchaseAccounts = [
 	P.purchasePaymentsRecord,
 	P.purchaseJobworkRead
 ];
+// the checker of a held bill (maker-checker: never the bill's own maker)
+const purchaseChecker = [P.purchaseBillsAcceptVariance];
+// Receivables: the accounts function moves due dates and reconciles cheques; the Accounts Executive reconciles but
+// does not move terms. The owner holds both.
+const accountsCredit = [P.ordersCreditManage, P.ordersCreditOverride, P.ordersChequesReconcile];
+const accountsReconcile = [P.ordersChequesReconcile];
 
 export interface SeededRole {
 	level: number;
@@ -243,7 +258,7 @@ export interface SeededRole {
 const SPECS: Record<string, SeededRole> = {
 	'Company Owner': {
 		level: 0,
-		grants: [TENANT_ADMIN, ...tasksTeam, ...dispatchOps, ...ordersFull]
+		grants: [TENANT_ADMIN, ...tasksTeam, ...dispatchOps, ...ordersFull, ...accountsCredit]
 	},
 	Administrator: { level: 10, grants: [TENANT_ADMIN] },
 	'Office Administrator': {
@@ -292,7 +307,9 @@ const SPECS: Record<string, SeededRole> = {
 			P.ordersOrdersManage,
 			P.ordersWriteOffsManage,
 			P.ordersWriteOffsApprove,
-			...purchaseAccounts
+			...accountsCredit,
+			...purchaseAccounts,
+			...purchaseChecker
 		]
 	},
 	'Purchase Manager': {
@@ -343,7 +360,13 @@ const SPECS: Record<string, SeededRole> = {
 	'Sales Executive': { level: 50, grants: [...tasksMember, ...ordersExec, ...crmExec] },
 	'Accounts Executive': {
 		level: 50,
-		grants: [...tasksMember, ...accountsRead, P.ordersWriteOffsManage, ...purchaseAccounts]
+		grants: [
+			...tasksMember,
+			...accountsRead,
+			P.ordersWriteOffsManage,
+			...accountsReconcile,
+			...purchaseAccounts
+		]
 	},
 	'Purchase Executive': { level: 50, grants: [...tasksMember, ...invRead, ...purchaseExec] },
 	// the dispatch team packs and ships every order of the company

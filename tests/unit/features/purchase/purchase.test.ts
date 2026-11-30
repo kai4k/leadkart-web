@@ -4,6 +4,9 @@
  * Go's state machines allow.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, ValidationError } from '#lib/api/errors.ts';
+import { onField } from '#lib/api/on-field.ts';
+import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
 import {
 	acceptVariance,
 	createOrder,
@@ -119,6 +122,7 @@ describe('gateway', () => {
 			supplier_id: U(1),
 			invoice_no: 'INV-9',
 			bill_date: '2026-11-30',
+			invoice_total_paise: 560,
 			lines: [{ grn_id: U(3), grn_line_no: 1, qty: 5 }]
 		});
 		await recordPayment({
@@ -323,15 +327,43 @@ describe('forms to bodies: rupees to paise, blank to absent', () => {
 		});
 	});
 
-	it('a bill keeps the rate the person confirmed, in paise', () => {
+	it('a bill keeps the rate the person confirmed, in paise, and the total printed on the invoice (5g review fixes)', () => {
 		const body = toBillBody({
 			supplier_id: U(1),
 			invoice_no: 'INV-9',
 			bill_date: '2026-11-30',
 			itc_eligible: true,
+			invoice_total_rupees: 1.62,
 			lines: [{ grn_id: U(3), grn_line_no: 2, label: 'x', qty: 5, rate_rupees: 0.29 }]
 		});
 		expect(body.lines[0]).toEqual({ grn_id: U(3), grn_line_no: 2, qty: 5, rate_paise: 29 });
+		expect(body.invoice_total_paise).toBe(162);
+	});
+
+	it("Go's invoice_total_mismatch lands on the invoice total field, in words", () => {
+		const err = ApiError.fromResponse(new Response(null, { status: 422 }), {
+			error: 'invoice_total_mismatch',
+			invoice_total_paise: 100_000,
+			computed_total_paise: 101_500
+		} as never);
+		const out = onField(err, { invoice_total_mismatch: 'invoice_total_rupees' });
+		expect(out).toBeInstanceOf(ValidationError);
+		expect((out as ValidationError).fields).toEqual({
+			invoice_total_rupees: 'form.errors.invoiceTotalMismatch'
+		});
+		expect(fieldErrorCopy('form.errors.invoiceTotalMismatch')).toContain('within a rupee');
+	});
+
+	it("the invoice's printed total is asked for: a bill form without it does not pass", () => {
+		const form = {
+			supplier_id: U(1),
+			invoice_no: 'INV-9',
+			bill_date: '2026-11-30',
+			itc_eligible: true,
+			lines: [{ grn_id: U(3), grn_line_no: 2, label: 'x', qty: 5, rate_rupees: 0.29 }]
+		};
+		expect(billFormSchema.safeParse(form).success).toBe(false);
+		expect(billFormSchema.safeParse({ ...form, invoice_total_rupees: 1.62 }).success).toBe(true);
 	});
 
 	it('a payment drops an allocation of nothing, and what is not allocated waits on account', () => {

@@ -131,9 +131,10 @@ describe.skipIf(!haveGo)('the persona builder equals Go at the pinned commit', (
 		const body = src.slice(src.indexOf('func DefaultRoleCatalog'));
 
 		const bundles = new Map<string, string[]>();
-		// `x := []string{...}` and the one-line `x := slices.Concat(otherBundle, []string{...})`
+		// `x := []string{...}` and `x := slices.Concat(otherBundle, []string{...})`, on one line or several (no
+		// parenthesis can occur inside: the atoms are `p.A.B` paths and bundle names)
 		for (const m of body.matchAll(
-			/\b(\w+) := (?:\[\]string\{([^}]*)\}|slices\.Concat\(([^\n]*)\))/g
+			/\b(\w+) := (?:\[\]string\{([^}]*)\}|slices\.Concat\(([^)]*)\))/g
 		)) {
 			bundles.set(m[1]!, names((m[2] ?? m[3])!, paths, bundles));
 		}

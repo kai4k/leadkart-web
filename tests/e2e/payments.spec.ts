@@ -109,6 +109,33 @@ test.describe('Payments: Due', () => {
 		await expect(page.getByRole('button', { name: 'Record payment' })).toBeVisible();
 	});
 
+	// BFF 5h: the row's outstanding subtracts write-offs, so the breakdown names them beside the credit notes
+	test('an invoice breaks its balance down: billed, received, credited and written off', async ({
+		page
+	}) => {
+		const row = due(1, 'overdue', {
+			billed_paise: 120_000,
+			received_paise: 40_000,
+			credited_paise: 10_000,
+			written_off_paise: 20_000,
+			outstanding_paise: 50_000
+		});
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/receivables', status: 200, body: listOf(row) },
+			{
+				method: 'GET',
+				path: `/api/v1/orders/receivables/${U(1)}`,
+				status: 200,
+				body: { ...row, reminders: [] }
+			}
+		]);
+		await open(page, `/payments/due/${U(1)}`);
+		const detail = page.getByTestId('due-detail');
+		await expect(detail.getByText('Credited')).toBeVisible();
+		await expect(detail.getByText('Written off')).toBeVisible();
+		await expect(detail.getByText('₹200.00')).toBeVisible();
+	});
+
 	test('the status filter reaches Go as its own parameter', async ({ page }) => {
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/orders/receivables', status: 200, body: listOf() }

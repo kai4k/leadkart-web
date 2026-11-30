@@ -33,6 +33,11 @@
 	const giveBack = createDialogState();
 	const mayManage = $derived(session.canAny(P.purchaseBillsManage));
 	const mayPay = $derived(session.canAny(P.purchasePaymentsRecord));
+	// releasing a held bill is the checker's step: its own permission, and never the member who entered it (Go: 403
+	// own_bill)
+	const mayAccept = (b: PurchaseBillDto) =>
+		session.canAny(P.purchaseBillsAcceptVariance) &&
+		b.created_by_membership_id !== session.principal?.membershipId;
 
 	const facts = (b: PurchaseBillDto): DescriptionItem[] => [
 		{ label: 'Supplier', value: b.supplier_name },
@@ -75,7 +80,13 @@
 		{@const tone = b.review === 'needs_review' ? reviewTone(b.review) : owingTone(b)}
 		{@const held = varianceNote(b.review)}
 		{@const canPay = mayPay && b.outstanding_paise > 0 && b.review === 'ok'}
-		<DetailPane testId="purchase-bill-detail" footer={mayManage || canPay ? billFooter : undefined}>
+		{@const canAccept = b.review === 'needs_review' && mayAccept(b)}
+		<DetailPane
+			testId="purchase-bill-detail"
+			footer={(mayManage && b.review !== 'needs_review') || canPay || canAccept
+				? billFooter
+				: undefined}
+		>
 			{#snippet title()}{b.number} · {b.supplier_name}{/snippet}
 			{#snippet meta()}<p>Supplier bill · {formatDate(b.bill_date)}</p>{/snippet}
 			{#snippet badge()}<Badge variant={tone.variant}>{tone.label}</Badge>{/snippet}
@@ -112,11 +123,11 @@
 		</DetailPane>
 
 		{#snippet billFooter()}
-			{#if mayManage && b.review === 'needs_review'}
+			{#if canAccept}
 				<Button variant="secondary" loading={accept.isPending} onclick={() => accept.mutate({ id })}
 					>Accept the difference</Button
 				>
-			{:else if mayManage}
+			{:else if mayManage && b.review !== 'needs_review'}
 				<Button variant="ghost" onclick={() => giveBack.show()}>Return goods</Button>
 			{/if}
 			{#if canPay}<Button onclick={() => pay.show()}>Pay this bill</Button>{/if}

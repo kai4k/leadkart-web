@@ -254,12 +254,18 @@ test.describe('Purchase writes', () => {
 			.click();
 		const sheet = page.getByRole('dialog', { name: 'Enter supplier bill' });
 		await sheet.getByLabel("Supplier's invoice number").fill('INV-77');
+		// the total printed on the invoice (5g review fixes): Go checks the lines against it
+		await sheet.getByLabel('Invoice total').fill('1400');
 		await sheet.getByRole('button', { name: 'Save bill' }).click();
 		// the bill is saved from the receipt it bills: the sheet closes and the receipt stays open
 		await expect(sheet).toBeHidden();
 		await expect(page).toHaveURL(new RegExp(`/purchase/receipts/${GRN_ID}$`));
 		const body = await sentTo(`${P}/bills`);
-		expect(body).toMatchObject({ supplier_id: SUPPLIER_ID, invoice_no: 'INV-77' });
+		expect(body).toMatchObject({
+			supplier_id: SUPPLIER_ID,
+			invoice_no: 'INV-77',
+			invoice_total_paise: 140_000
+		});
 		expect(body.lines).toEqual([{ grn_id: GRN_ID, grn_line_no: 1, qty: 100, rate_paise: 1250 }]);
 	});
 

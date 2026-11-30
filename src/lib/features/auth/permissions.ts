@@ -113,6 +113,8 @@ export const P = {
 	purchaseReceiptsDirect: 'purchase.receipts.direct',
 	purchaseBillsRead: 'purchase.bills.read',
 	purchaseBillsManage: 'purchase.bills.manage',
+	/** Releases a bill held for a rate variance: the checker's step, never the member who entered the bill. */
+	purchaseBillsAcceptVariance: 'purchase.bills.accept_variance',
 	purchasePaymentsRead: 'purchase.payments.read',
 	purchasePaymentsRecord: 'purchase.payments.record',
 	purchaseMaterialsRead: 'purchase.materials.read',

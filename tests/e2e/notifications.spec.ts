@@ -353,7 +353,7 @@ test.describe('the inbox', () => {
 			status: 200,
 			body: {
 				items: [
-					{ ...notice(1, { title: 'An invoice is overdue' }), category: 'invoice_overdue' },
+					{ ...notice(1, { title: 'A visit is due' }), category: 'visit_due' },
 					notice(2, { title: 'A known one', category: 'order_delivered' })
 				],
 				has_more: false
@@ -362,7 +362,7 @@ test.describe('the inbox', () => {
 		await bell(page).click();
 		const rows = inbox(page).getByRole('listitem');
 		await expect(rows).toHaveCount(2);
-		await expect(rows.nth(0)).toContainText('An invoice is overdue');
+		await expect(rows.nth(0)).toContainText('A visit is due');
 		await expect(rows.nth(0).getByRole('link')).toHaveCount(0);
 		await expect(rows.nth(1).getByRole('link')).toHaveCount(1);
 	});

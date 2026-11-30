@@ -13,7 +13,8 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
 	cheque_duplicate: 'form.errors.chequeDuplicate',
 	bounce_charge_needs_order: 'form.errors.bounceChargeNeedsOrder',
 	cheque_payment_use_register: 'form.errors.chequePaymentUseRegister',
-	credit_terms_need_manage: 'form.errors.creditTermsNeedManage'
+	credit_terms_need_manage: 'form.errors.creditTermsNeedManage',
+	invoice_total_mismatch: 'form.errors.invoiceTotalMismatch'
 };
 
 /** `byCode` maps a Go error code to the form field it is about. */

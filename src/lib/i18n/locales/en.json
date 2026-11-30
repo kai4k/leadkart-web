@@ -397,6 +397,15 @@
 			"stock_expiring": "Stock expiring",
 			"stock_below_reorder": "Below reorder level",
 			"reminder": "Reminder",
+			"member_handover": "Work handed over",
+			"target_set": "Target set",
+			"approval_requested": "Approval needed",
+			"approval_decided": "Approval decided",
+			"invoice_due_soon": "Invoice due soon",
+			"invoice_overdue": "Invoice overdue",
+			"cheque_bounced": "Cheque bounced",
+			"purchase_order_overdue": "Purchase order late",
+			"purchase_bill_due": "Supplier bill due",
 			"other": "Notice"
 		}
 	},
@@ -614,6 +623,7 @@
 			"chequePaymentUseRegister": "A cheque is not a payment until it clears. Log it in the cheque register.",
 			"chequeDuplicate": "A cheque with this number on this bank is already logged.",
 			"creditTermsNeedManage": "Longer credit terms than the customer's standard need the credit manager's permission.",
+			"invoiceTotalMismatch": "The lines and their GST must come within a rupee of the invoice total. Check the total and the rates.",
 			"ifsc": "IFSC looks like HDFC0001234.",
 			"accountNumber": "The account number is 6 to 20 digits.",
 			"passwordTooShort": "Password is too short.",

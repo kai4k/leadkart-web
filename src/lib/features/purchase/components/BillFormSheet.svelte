@@ -7,10 +7,12 @@
 	 * twice in a financial year.
 	 */
 	import { useQueryClient } from '@tanstack/svelte-query';
+	import { onField } from '#lib/api/on-field.ts';
 	import {
 		DatePicker,
 		FormSheet,
 		LineItemsEditor,
+		NumberInput,
 		Select,
 		Switch,
 		TextField,
@@ -70,11 +72,17 @@
 		invoice_no: '',
 		bill_date: todayIso(),
 		itc_eligible: true,
+		invoice_total_rupees: 0,
 		lines: receipt ? billLinesFromReceipt(receipt) : []
 	})}
 	onSubmit={async (v) => {
-		const made = await post.mutateAsync(toBillBody(v));
-		if (made) onCreated?.(made.id);
+		try {
+			const made = await post.mutateAsync(toBillBody(v));
+			if (made) onCreated?.(made.id);
+		} catch (e) {
+			// the lines and their GST are more than a rupee away from the printed total: said on that field
+			throw onField(e, { invoice_total_mismatch: 'invoice_total_rupees' });
+		}
 	}}
 	formId="purchase-bill-form"
 	validateOn="blur"
@@ -110,6 +118,20 @@
 				error={form.errors.bill_date}
 			/>
 		</div>
+		<NumberInput
+			label="Invoice total"
+			name="invoice_total_rupees"
+			prefix="₹"
+			min={0}
+			precision={2}
+			required
+			hint="As printed on the supplier's invoice, GST included."
+			bind:value={
+				() => form.values.invoice_total_rupees || null,
+				(v) => (form.values.invoice_total_rupees = v ?? 0)
+			}
+			error={form.errors.invoice_total_rupees}
+		/>
 		<Switch label="Claim the GST as input tax credit" bind:checked={form.values.itc_eligible} />
 		{#if form.values.supplier_id && !receipt}
 			<Select

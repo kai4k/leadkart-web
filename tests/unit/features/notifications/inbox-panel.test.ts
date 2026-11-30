@@ -187,7 +187,7 @@ describe('the inbox panel', () => {
 
 	it('a notice of a category this build does not know still reads, with no link', () => {
 		const odd = groupByDay(
-			[{ ...fakeNotification({ state: 'read' }), category: 'invoice_overdue' }],
+			[{ ...fakeNotification({ state: 'read' }), category: 'visit_due' }],
 			NOW
 		);
 		render({ groups: odd, unread: 0 });

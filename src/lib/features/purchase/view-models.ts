@@ -729,6 +729,7 @@ export const toBillBody = (f: Form<typeof billFormSchema>): BillBody => ({
 	invoice_no: f.invoice_no,
 	bill_date: f.bill_date,
 	itc_eligible: f.itc_eligible,
+	invoice_total_paise: rupeesToPaise(f.invoice_total_rupees),
 	lines: f.lines.map((l) => ({
 		grn_id: l.grn_id,
 		grn_line_no: l.grn_line_no,
