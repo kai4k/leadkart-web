@@ -267,7 +267,7 @@ export const UserPermissionOverridesDto = z
 export const UserHandoverDto = z
 	.object({
 		id: z.string().uuid(),
-		status: z.enum(['running', 'done', 'needs_owner']),
+		status: z.enum(['running', 'done', 'needs_owner', 'needs_attention']),
 		requests_cancelled: z.number().int(),
 		reports: z
 			.object({
@@ -382,6 +382,7 @@ export const UpdateUserProfileRequest = z
 export const HandoverPreviewDto = z
 	.object({
 		effective_manager: z.string().uuid().optional(),
+		work_manager: z.string().uuid().optional(),
 		direct_reports: z.number().int(),
 		pending_requests_raised: z.number().int(),
 		requests_waiting_on_them: z.number().int(),
@@ -398,7 +399,7 @@ export const HandoverRequestDto = z
 	})
 	.passthrough();
 export const DeactivateUserRequest = z
-	.object({ reason: z.string().min(1), handover: HandoverRequestDto.optional() })
+	.object({ reason: z.string().min(1).max(500), handover: HandoverRequestDto.optional() })
 	.passthrough();
 export const AssignUserRoleRequest = z.object({ role_id: z.string().uuid() }).passthrough();
 export const ReplaceUserPermissionOverridesRequest = z
@@ -630,6 +631,7 @@ export const PermissionRequestDto = z
 		approver_membership_id: z.string().uuid().optional(),
 		decided_at: z.string().datetime({ offset: true }).optional(),
 		decision_reason: z.string().optional(),
+		cancel_cause: z.literal('requester_left').optional(),
 		expires_at: z.string().datetime({ offset: true }).optional(),
 		created_at: z.string().datetime({ offset: true }),
 		updated_at: z.string().datetime({ offset: true }),
@@ -1253,7 +1255,7 @@ export const BulkReassignWorkItemsResponse = z
 			z
 				.object({
 					work_item_id: z.string().uuid(),
-					code: z.enum(['work_item_not_found', 'work_item_terminal'])
+					code: z.enum(['work_item_not_found', 'work_item_terminal', 'work_item_moved'])
 				})
 				.passthrough()
 		),
@@ -13304,7 +13306,8 @@ move. Each task is its own transaction (a call that stops part-way has moved som
 and is safe to repeat; the CRM call is one all-or-nothing transaction) and its
 reassignment event and history row carry the call&#x27;s &#x60;batch_id&#x60;; a task the caller cannot
 see (or that does not exist) is skipped as &#x60;work_item_not_found&#x60;, a finished one as
-&#x60;work_item_terminal&#x60;. A task already with the target counts as assigned (the CRM rule),
+&#x60;work_item_terminal&#x60;, and with &#x60;from_assignee_membership_id&#x60; one that left that member since
+the selection as &#x60;work_item_moved&#x60; (never pulled back). A task already with the target counts as assigned (the CRM rule),
 so a repeat reports the same number. &#x60;remaining&#x60; counts further open tasks of the source
 member (capped at 500): call again while it is above zero.
 
@@ -14701,7 +14704,7 @@ requests come from).
 		alias: 'postApiv1usersUserIddeactivate',
 		description: `Requires &#x60;identity.users.deactivate&#x60; (satisfied by &#x60;tenant.admin&#x60; in the caller&#x27;s own tenant, or by &#x60;platform.*&#x60; equivalents for platform operators; ADR 0068). Self-target forbidden (&#x60;self_modification_forbidden&#x60;). The caller must strictly outrank the target member (&#x60;insufficient_rank&#x60;; owners may act on owners; super users and exempt platform operators are exempt), decided inside the transaction that holds the tenant&#x27;s authority lock (ADR 0069).
 
-**Handover (ADR 0077).** The body may carry &#x60;handover&#x60;: where the leaver&#x27;s work and reports go. Absent means the team lead (the nearest active manager above them, else an active Company Owner). The deactivation is never blocked by the plan&#x27;s outcome. In the same transaction the member&#x27;s Pending permission requests are cancelled (cause &#x60;requester_left&#x60;), their direct reports move to &#x60;reports_to_membership_id&#x60; (default the team lead; a report that cannot move by the rank rules is skipped and stays), and the plan is stored. Their leads and open tasks then move from the outbox within seconds, to &#x60;work.to&#x60; &#x3D; &#x60;manager&#x60; (the team lead), &#x60;member&#x60; (&#x60;work.membership_id&#x60;) or &#x60;auto&#x60; (the lightest-loaded of the leaver&#x27;s teammates who hold the permission to work that kind; none qualifying means the team lead); every record carries the reason &quot;Left the company: ...&quot; and the admin as the assigner. If the receiver cannot take the work when the job runs, it falls back to the team lead, then stays in today&#x27;s queue under the team lead&#x27;s custody and the handover reads &#x60;needs_owner&#x60;. Only the plan&#x27;s own input is refused, before anything is written: 422 &#x60;assignee_not_eligible&#x60; (the named member is not an active member other than the leaver), 422 &#x60;manager_not_eligible&#x60; (the reports&#x27; new manager, or nobody active above the leaver and no active owner). The answer&#x27;s &#x60;handover&#x60; shows the progress (&#x60;running&#x60; until leads and tasks have both reported).
+**Handover (ADR 0077).** The body may carry &#x60;handover&#x60;: where the leaver&#x27;s work and reports go. Absent means the team lead. The deactivation policy decides first (rank, then the last owner: the company&#x27;s only owner is 409 &#x60;last_owner_protected&#x60;, never a plan error); the deactivation is never blocked by the plan&#x27;s outcome. In the same transaction the member&#x27;s Pending permission requests are cancelled (cause &#x60;requester_left&#x60;), their direct reports move to &#x60;reports_to_membership_id&#x60; (default the team lead: the nearest active manager above them, else an active Company Owner; a report that cannot move by the rank rules is skipped and stays), and the plan is stored. Their leads and open tasks then move from the outbox within seconds, to &#x60;work.to&#x60; &#x3D; &#x60;manager&#x60;, &#x60;member&#x60; (&#x60;work.membership_id&#x60;) or &#x60;auto&#x60; (the lightest-loaded of the leaver&#x27;s teammates who may take that kind; none qualifying means the team lead). &quot;The team lead&quot; for the work is the nearest member up the leaver&#x27;s chain, else a Company Owner, who holds &#x60;crm.leads.manage&#x60; and &#x60;tasks.work_items.manage&#x60;; nobody: the work stays where it is (&#x60;needs_owner&#x60;). Every receiver must be inside the caller&#x27;s lead and task scope (ADR 0076 W5: own, team or company, read from the caller&#x27;s &#x60;read_team&#x60; / &#x60;read_all&#x60;), and is checked again, with the permission, when the work moves. A pending reminder the leaver holds on a colleague&#x27;s lead goes to that lead&#x27;s owner, as does an open task on a lead someone else owns. Every record carries the reason &quot;Left the company: ...&quot; (cut to 500 characters) and the admin as the assigner. If the receiver cannot take the work when the job runs, it falls back to the team lead, then stays in today&#x27;s queue under the team lead&#x27;s custody and the handover reads &#x60;needs_owner&#x60;. Only the plan&#x27;s own input is refused, before anything is written: 422 &#x60;assignee_not_eligible&#x60; (the named member is not an active member other than the leaver, or is outside the caller&#x27;s scope; &#x60;errors[&quot;handover.work.membership_id&quot;] &#x3D; [&quot;lacks_permission&quot;]&#x60; when they cannot work leads and tasks), 422 &#x60;manager_not_eligible&#x60; (the reports&#x27; new manager, or there are reports and nobody active above the leaver and no active owner). The answer&#x27;s &#x60;handover&#x60; shows the progress (&#x60;running&#x60; until leads and tasks have both reported, &#x60;needs_attention&#x60; when a kind has not reported within 15 minutes).
 
 Text a person types that other people read is refused when it holds control characters (including CR, LF and TAB), Unicode direction overrides, or invisible or line-breaking characters (zero-width space, soft hyphen, word joiner and invisible operators, Hangul fillers, line and paragraph separators, annotation, object-replacement and tag characters, BOM; a zero-width joiner or non-joiner is accepted only INSIDE a word, between two letters or marks): 422 &#x60;user_invalid&#x60; with &#x60;errors{&lt;field&gt;: [&quot;invalid_characters&quot;]}&#x60; for &#x60;reason&#x60;, and nothing is written.
 
@@ -14833,6 +14836,88 @@ the lifecycle routes) a header equal to the path tenant is not a scope request, 
 decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
 lookup and is identical for existing, unknown and suspended tenants, so it cannot
 be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/users/:userId/handover-retries',
+		alias: 'postApiv1usersUserIdhandoverRetries',
+		description: `ADR 0077 (review LVR-I4). A hand-over reads &#x60;needs_attention&#x60; when a kind of work (leads or tasks) has not
+reported within 15 minutes of the deactivation or of its latest retry (a module stopped: a dead-lettered
+event, a handler that cannot run). A retry re-sends the plan the deactivation stored to the kinds that never
+reported and records who retried and when (the bound restarts); the modules run it as the first time and
+move only what the leaver still holds. Idempotent: a hand-over that is still running, has settled
+(&#x60;done&#x60;, &#x60;needs_owner&#x60;) or was just retried is answered as it is and nothing is sent. Requires
+&#x60;identity.users.deactivate&#x60;, and the caller must outrank the member (&#x60;insufficient_rank&#x60;), as for the
+deactivation. No body. 404 &#x60;user_not_found&#x60; for a member not in the company, 404 &#x60;handover_not_found&#x60; for
+one with no hand-over.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'userId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: UserDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is one of: &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in
+the effective tenant, or is not a valid actor), &#x60;tenant_scope_forbidden&#x60; (see
+TenantScopeForbidden), &#x60;self_modification_forbidden&#x60; (the caller targeted themself),
+&#x60;insufficient_rank&#x60; (the caller does not strictly outrank the target member or role,
+ADR 0069), &#x60;grant_exceeds_authority&#x60; (the change confers or removes a permission the
+caller does not hold, or &#x60;tenant.admin&#x60; as a non-owner), &#x60;admin_tier_required&#x60; (the change would give
+&#x60;identity.users.create&#x60; to a role or a member below the Administrator tier: a role below the tier cannot
+contain it, it cannot be an override of a member below the tier, and it cannot be requested or approved
+below the tier; owner ruling 2026-11-21), &#x60;ownership_authority_required&#x60;
+(a platform operator acting under &#x60;X-Tenant-Id&#x60; tried to change who OWNS the tenant:
+assign or revoke Company Owner, confer or remove &#x60;tenant.admin&#x60; by role or override, or
+deactivate or reactivate an owner, without &#x60;platform.tenants.ownership&#x60;; super users are unaffected).
+Editing a role acts on its active holders (&#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;); lifting a
+member&#x27;s explicit revoke (an overrides change, or approving a request for a revoked name) needs the Admin
+tier or above (&#x60;grant_exceeds_authority&#x60;).
 (Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
 `,
 				schema: ErrorResponse
