@@ -17,7 +17,10 @@
 	import OrgTreeNode from './OrgTreeNode.svelte';
 
 	/** A leaver's leads and tasks, drawn by the page (see `MemberDetail`). */
-	let { handover }: { handover?: Snippet<[MemberHandover]> } = $props();
+	let {
+		handover,
+		holdings
+	}: { handover?: Snippet<[MemberHandover]>; holdings?: Snippet<[MemberHandover]> } = $props();
 
 	// the picked member: a history entry (Back closes it), the id never in the URL
 	const selection = createPaneSelection('member');
@@ -75,6 +78,7 @@
 						id={selection.id}
 						onOpen={selection.drill}
 						{handover}
+						{holdings}
 					/>{/key}
 			{:else}
 				<EmptyState

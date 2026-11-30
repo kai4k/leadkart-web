@@ -1,5 +1,6 @@
 /** Pure display shapes for the leaver handover. No async, no DOM. */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { plural } from '#lib/utils/format.ts';
 import { transferSummary, type TransferSummary } from '#lib/utils/transfer-summary.ts';
 import { locationLabel, STAGE_LABEL, stageLabel, stageVariant } from '../view-models';
 import type { BulkAssignResult, HandoverLead, HandoverSummary } from './schemas';
@@ -27,8 +28,6 @@ const stageRank = (stage: string): number => {
 	const i = STAGE_ORDER.indexOf(stage);
 	return i === -1 ? STAGE_ORDER.length : i;
 };
-
-const plural = (n: number, one: string, other: string) => `${n} ${n === 1 ? one : other}`;
 
 /** The "waiting on a new owner" card: a headline and one badge per stage; null when no lead waits. */
 export function handoverWaiting(

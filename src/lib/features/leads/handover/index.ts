@@ -1,4 +1,5 @@
 /** Leaver handover (ADR 0076): a leaver's leads wait until the team lead reassigns them. */
 export { default as HandoverLeadsPanel } from './components/HandoverLeadsPanel.svelte';
 export { bulkAssignSummary, handoverCounts } from './view-models.ts';
+export { handoverSummaryQuery } from './queries.ts';
 export type { BulkAssignRequest, BulkAssignResult, HandoverLead } from './schemas.ts';

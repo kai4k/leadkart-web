@@ -8,6 +8,7 @@ import { businessInstant } from '#lib/utils/business-time.ts';
 import { relativeTime } from '#lib/utils/format.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
 import {
 	leadStageSchema,
 	leadTemperatureSchema,
@@ -207,9 +208,29 @@ export interface LeadFilterValues {
 	temperature?: string;
 	source?: string;
 	city?: string;
+	/** the id of a handover or bulk call: "the book X left" (a UUID; anything else is read as absent) */
+	handover?: string;
 }
 
 const clean = (v: string | undefined): string | undefined => v?.trim() || undefined;
+
+/** A handover id Go accepts (a UUID, sent lower-case), else absent: a hand-edited link is never sent on. */
+export const validHandoverId = (v: string | undefined): string | undefined => {
+	const id = v?.trim().toLowerCase();
+	return id && isUuid(id) ? id : undefined;
+};
+
+/**
+ * The book a view shows ("the book X left", ADR 0077), the one rule for the query and the page (LVR-M14): a valid
+ * hand-over id, never in the pool (a batch names who held the lead, the pool is who holds none: Go refuses both).
+ */
+export const bookIdOf = (view: LeadView, handover: string | undefined): string | undefined =>
+	view === 'unassigned' ? undefined : validHandoverId(handover);
+
+/** How many people hold the book's leads on screen now: the "Assign the whole book" dialog says each loses theirs. */
+export function bookHolders(rows: ReadonlyArray<{ assignee_membership_id?: string }>): number {
+	return new Set(rows.map((r) => r.assignee_membership_id).filter(Boolean)).size;
+}
 
 /**
  * The owner filter needs the member search (`GET /users/search`), which Go opens to `crm.leads.assign`. My leads and
@@ -245,7 +266,8 @@ export function leadListParams(
 		assignee: offersOwnerFilter(view, true) ? clean(owner) : undefined,
 		source,
 		city: clean(f.city),
-		name: clean(name)
+		name: clean(name),
+		handover: bookIdOf(view, f.handover)
 	};
 	if (view === 'mine') params.assignee = myMembershipId;
 	if (view === 'handover') params.assignee_status = 'inactive';

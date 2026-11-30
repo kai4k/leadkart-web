@@ -149,6 +149,18 @@ describe('the list query', () => {
 		});
 	});
 
+	it('"the book X left" is a handover id Go accepts, sent lower-case, never to the pool (ADR 0077)', () => {
+		const id = '0191d8a0-7b3c-7e55-9c2a-5d1f3e4a6b70';
+		expect(leadListParams('all', { handover: id.toUpperCase() }, me)).toEqual({ handover: id });
+		expect(leadListParams('handover', { handover: id }, me)).toEqual({
+			assignee_status: 'inactive',
+			handover: id
+		});
+		// Go answers unassigned=true&handover= with 400 invalid_filter; a hand-edited link is read as absent
+		expect(leadListParams('unassigned', { handover: id }, me)).toEqual({ unassigned: true });
+		expect(leadListParams('all', { handover: 'not-an-id' }, me)).toEqual({});
+	});
+
 	it('neither the owner nor the name is a URL filter (a member id and a name stay out of the address bar)', () => {
 		expect(leadListParams('all', { assignee: U(4) } as never, me)).toEqual({});
 		expect(leadListParams('all', { q: 'mahesh' } as never, me)).toEqual({});

@@ -38,6 +38,14 @@ describe('assignmentEntry', () => {
 		expect(e.lines).toEqual(['By Chitra (left) · part of a bulk move']);
 	});
 
+	it('a move made by platform staff reads as support and never names the operator (ADR 0077)', () => {
+		const e = assignmentEntry(
+			{ ...row, assigned_by_membership_id: undefined, by_support: true, batch_id: 'x' },
+			nameOf
+		);
+		expect(e.lines).toEqual(['Asha left', 'By LeadKart support · part of a bulk move']);
+	});
+
 	it('an id nobody resolves never shows raw', () => {
 		const e = assignmentEntry({ ...row, assignee_membership_id: 'zzz-raw-id' }, nameOf);
 		expect(e.title).not.toContain('zzz-raw-id');

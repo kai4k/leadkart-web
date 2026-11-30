@@ -22,7 +22,9 @@ export interface AssignmentRow {
 	id: string;
 	previous_assignee_membership_id?: string;
 	assignee_membership_id: string;
-	assigned_by_membership_id: string;
+	/** The member who moved it; absent when platform staff did (`by_support`), who are never named (ADR 0077). */
+	assigned_by_membership_id?: string;
+	by_support?: boolean;
 	reason?: string;
 	batch_id?: string;
 	assigned_at: string;
@@ -37,7 +39,13 @@ export function assignmentEntry(
 	const title = row.previous_assignee_membership_id
 		? `Reassigned · ${nameOf(row.previous_assignee_membership_id)} → ${to}`
 		: `Assigned · ${to}`;
-	const by = `By ${nameOf(row.assigned_by_membership_id)}${row.batch_id ? ' · part of a bulk move' : ''}`;
+	// platform staff who moved it read as "LeadKart support": the operator is never named
+	const who = row.assigned_by_membership_id
+		? nameOf(row.assigned_by_membership_id)
+		: row.by_support
+			? 'LeadKart support'
+			: nameOf('');
+	const by = `By ${who}${row.batch_id ? ' · part of a bulk move' : ''}`;
 	return {
 		id: row.id,
 		title,

@@ -23,8 +23,10 @@ import * as api from './api';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import type { MemberName, ReportingChange } from './schemas';
 import { TEAM_PAGE_SIZE } from './view-models-team';
+import { handoverPollDelay } from './view-models-handover';
 import type {
 	CreateUserRequest,
+	DeactivateUserRequest,
 	ReplacePermissionOverridesRequest,
 	UserDto,
 	UserFilters,
@@ -52,6 +54,8 @@ export const usersKeys = {
 	/** The prefix of every member's history: a change of reporting lines re-reads them. */
 	reportingHistories: () => [...usersKeys.all, 'reporting-history'] as const,
 	detail: (id: string) => [...usersKeys.all, 'detail', id] as const,
+	/** What deactivating a member would do (ADR 0077): read while the deactivate dialog is open. */
+	handoverPreview: (id: string) => [...usersKeys.all, 'handover-preview', id] as const,
 	/** The prefix of every member detail: a change that moves several members re-reads them all. */
 	details: () => [...usersKeys.all, 'detail'] as const,
 	membershipSearch: (q: string, purpose: api.MemberSearchPurpose = 'lead') =>
@@ -211,17 +215,60 @@ export function reportingHistoryList(getId: () => string): InfiniteList<Reportin
 	});
 }
 
-function userDetailOptions(id: string) {
+/**
+ * The member's detail read. When a re-read finds their hand-over in another state (it settled, or needs
+ * attention), the lists are marked stale too: the Team list's "Work waiting" flag follows the detail instead of
+ * waiting for the next list read (LVR-M16).
+ */
+function userDetailOptions(qc: QueryClient, id: string) {
 	return {
 		queryKey: usersKeys.detail(id),
-		queryFn: ({ signal }: { signal: AbortSignal }) => api.getUser(id, signal),
+		queryFn: async ({ signal }: { signal: AbortSignal }) => {
+			const before = qc.getQueryData<UserDto>(usersKeys.detail(id))?.handover?.status;
+			const member = await api.getUser(id, signal);
+			if (before && member.handover?.status !== before)
+				void qc.invalidateQueries({ queryKey: usersKeys.list() });
+			return member;
+		},
 		enabled: Boolean(id)
 	};
 }
 
-/** Single-membership detail — GET /v1/users/{membershipId}. */
+/**
+ * Single-membership detail — GET /v1/users/{membershipId}. A leaver's work moves from the outbox within seconds
+ * (ADR 0077): while their hand-over runs it is asked again, less often each time, and never past a cap or once it
+ * has settled or needs attention (`handoverPollDelay`).
+ */
 export function userDetailQuery(getId: () => string) {
-	return createQuery(() => userDetailOptions(getId()));
+	const qc = useQueryClient();
+	return createQuery(() => ({
+		...userDetailOptions(qc, getId()),
+		refetchInterval: (query: { state: { data?: UserDto; dataUpdateCount: number } }) =>
+			handoverPollDelay(query.state.data?.handover?.status, query.state.dataUpdateCount)
+	}));
+}
+
+/**
+ * Re-send a leaver's hand-over that needs attention (LVR-I4: a kind of work did not report in time). The answer
+ * is the member, hand-over running again, so the detail is written and polled again; the lists re-read.
+ */
+export function retryHandoverMutation() {
+	return createResourceMutation({
+		fn: (id: string) => api.retryHandover(id),
+		writes: (id, member) => [[usersKeys.detail(id), member]],
+		invalidate: () => [usersKeys.list()],
+		successToast: 'Hand-over sent again'
+	});
+}
+
+/** What deactivating the member would do, read while the dialog is open (an empty id reads nothing). */
+export function handoverPreviewQuery(getId: () => string | undefined) {
+	return createQuery(() => ({
+		queryKey: usersKeys.handoverPreview(getId() ?? ''),
+		queryFn: ({ signal }: { signal: AbortSignal }) => api.getHandoverPreview(getId() ?? '', signal),
+		enabled: Boolean(getId()),
+		staleTime: 0
+	}));
 }
 
 /**
@@ -235,10 +282,11 @@ export function memberDetailWhileOpen<Row extends { membership_id: string }>(
 	isOpen: () => boolean,
 	getRow: () => Row | null | undefined
 ) {
+	const qc = useQueryClient();
 	const query = createQuery(() => {
 		const row = getRow();
 		return {
-			...userDetailOptions(isOpen() && row ? row.membership_id : ''),
+			...userDetailOptions(qc, isOpen() && row ? row.membership_id : ''),
 			// a key change is not a mount, so only a zero stale time re-reads on open
 			staleTime: 0
 		};
@@ -266,7 +314,7 @@ export function createUserMutation() {
 
 export function deactivateUserMutation() {
 	return createResourceMutation({
-		fn: ({ id, reason }: { id: string; reason: string }) => api.deactivateUser(id, { reason }),
+		fn: ({ id, ...body }: { id: string } & DeactivateUserRequest) => api.deactivateUser(id, body),
 		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
 		// `names()`: the attribution names carry the status ("(left)"), cached per id until marked stale here
 		invalidate: () => [

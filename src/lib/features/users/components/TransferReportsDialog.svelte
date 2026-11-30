@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { z } from 'zod';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { Combobox, FormDialog, TextareaField } from '#lib/components/form/index.ts';
+	import { FormDialog, OwnerField, TextareaField } from '#lib/components/form/index.ts';
 	import TransferResult from '#lib/components/data/TransferResult.svelte';
 	import { reasonField } from '#lib/api/request-schema.ts';
 	import { displayName } from '#lib/features/auth/index.ts';
@@ -84,16 +84,13 @@
 	}}
 >
 	{#snippet fields(form)}
-		<Combobox
+		<OwnerField
 			label="New manager"
 			name="manager"
 			placeholder={defaultLabel}
-			options={picker.options}
+			{picker}
 			value={form.values.manager}
 			onValueChange={(v) => (form.values.manager = v)}
-			onInput={picker.setQuery}
-			loading={picker.loading}
-			emptyState={picker.emptyState}
 			error={form.errors.manager}
 			clearable
 		/>

@@ -2331,6 +2331,8 @@ export interface paths {
 		 * @description Requires `identity.users.view` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068).
 		 *
 		 *     `?status=active|inactive|all` (default `active`, so existing callers are unchanged) picks the listing; anything else is 400 `invalid_status_filter`. A deactivated member is listed with `?status=inactive` and can be reactivated from there. The FIRST page (no `cursor`) also carries `status_counts` (`active` and `inactive`, the whole tenant whatever `status` is) for the status chips; later pages omit it.
+		 *
+		 *     Each inactive row carries its latest `handover` (ADR 0077), read for the whole page at once, so a list can flag a leaver whose work still waits for an owner (`handover.status` `needs_owner`); a member who never had a handover, and every active row, has none.
 		 */
 		get: {
 			parameters: {
@@ -3221,6 +3223,119 @@ export interface paths {
 		};
 		trace?: never;
 	};
+	'/api/v1/users/{userId}/handover-previews': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * What deactivating a member would do (the deactivate dialog's counts)
+		 * @description ADR 0077. Requires `identity.users.deactivate`, the gate of the deactivation itself. Counts what the
+		 *     deactivation settles or hands on: the member's direct reports, the Pending permission requests they raised
+		 *     (cancelled by the deactivation), the Pending requests waiting on them to decide (already with the next
+		 *     manager up), and how many teammates auto-assign would choose from (the team lead's other active direct
+		 *     reports who hold `crm.leads.manage` or `tasks.work_items.manage`). `effective_manager` is the team lead, the
+		 *     nearest active manager above the member, absent when nobody active is above. Lead and task counts stay on
+		 *     the two `handover-summary` reads. An unknown member (or one of another company) is 404 `user_not_found`.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					userId: components['parameters']['UserId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The preview */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['HandoverPreviewDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				403: components['responses']['TenantScopeForbidden'];
+				404: components['responses']['NotFound'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/users/{userId}/deactivate': {
 		parameters: {
 			query?: never;
@@ -3231,8 +3346,12 @@ export interface paths {
 		get?: never;
 		put?: never;
 		/**
-		 * Deactivate a user (reason required)
+		 * Deactivate a user (reason required), handing their work on
 		 * @description Requires `identity.users.deactivate` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). Self-target forbidden (`self_modification_forbidden`). The caller must strictly outrank the target member (`insufficient_rank`; owners may act on owners; super users and exempt platform operators are exempt), decided inside the transaction that holds the tenant's authority lock (ADR 0069).
+		 *
+		 *     **Handover (ADR 0077).** The body may carry `handover`: where the leaver's work and reports go. Absent means the team lead. The deactivation policy decides first (rank, then the last owner: the company's only owner is 409 `last_owner_protected`, never a plan error); the deactivation is never blocked by the plan's outcome. In the same transaction the member's Pending permission requests are cancelled (cause `requester_left`), their direct reports move to `reports_to_membership_id` (default the team lead: the nearest active manager above them, else an active Company Owner; a report that cannot move by the rank rules is skipped and stays), and the plan is stored. Their leads and open tasks then move from the outbox within seconds, to `work.to` = `manager`, `member` (`work.membership_id`) or `auto` (the lightest-loaded of the leaver's teammates who may take that kind; none qualifying means the team lead). "The team lead" for the work is the nearest member up the leaver's chain, else a Company Owner, who holds `crm.leads.manage` and `tasks.work_items.manage`; nobody: the work stays where it is (`needs_owner`). Every receiver must be inside the caller's lead and task scope (ADR 0076 W5: own, team or company, read from the caller's `read_team` / `read_all`), and is checked again, with the permission, when the work moves. A pending reminder the leaver holds on a colleague's lead goes to that lead's owner, as does an open task on a lead someone else owns. Every record carries the reason "Left the company: ..." (cut to 500 characters) and the admin as the assigner. If the receiver cannot take the work when the job runs, it falls back to the team lead, then stays in today's queue under the team lead's custody and the handover reads `needs_owner`. Only the plan's own input is refused, before anything is written: 422 `assignee_not_eligible` (the named member is not an active member other than the leaver, or is outside the caller's scope; `errors["handover.work.membership_id"] = ["lacks_permission"]` when they cannot work leads and tasks), 422 `manager_not_eligible` (the reports' new manager, or there are reports and nobody active above the leaver and no active owner). The answer's `handover` shows the progress (`running` until leads and tasks have both reported, `needs_attention` when a kind has not reported within 15 minutes).
+		 *
+		 *     Text a person types that other people read is refused when it holds control characters (including CR, LF and TAB), Unicode direction overrides, or invisible or line-breaking characters (zero-width space, soft hyphen, word joiner and invisible operators, Hangul fillers, line and paragraph separators, annotation, object-replacement and tag characters, BOM; a zero-width joiner or non-joiner is accepted only INSIDE a word, between two letters or marks): 422 `user_invalid` with `errors{<field>: ["invalid_characters"]}` for `reason`, and nothing is written.
 		 *
 		 *     Text a person types that other people read is refused when it holds control characters (including CR, LF and TAB), Unicode direction overrides, or invisible or line-breaking characters (zero-width space, soft hyphen, word joiner and invisible operators, Hangul fillers, line and paragraph separators, annotation, object-replacement and tag characters, BOM; a zero-width joiner or non-joiner is accepted only INSIDE a word, between two letters or marks): 422 `user_invalid` with `errors{<field>: ["invalid_characters"]}` for `reason`, and nothing is written.
 		 */
@@ -3350,6 +3469,143 @@ export interface paths {
 					};
 				};
 				422: components['responses']['Unprocessable'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/users/{userId}/handover-retries': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Retry a leaver's hand-over that needs attention
+		 * @description ADR 0077 (review LVR-I4). A hand-over reads `needs_attention` when a kind of work (leads or tasks) has not
+		 *     reported within 15 minutes of the deactivation or of its latest retry (a module stopped: a dead-lettered
+		 *     event, a handler that cannot run). A retry re-sends the plan the deactivation stored to the kinds that never
+		 *     reported and records who retried and when (the bound restarts); the modules run it as the first time and
+		 *     move only what the leaver still holds. Idempotent: a hand-over that is still running, has settled
+		 *     (`done`, `needs_owner`) or was just retried is answered as it is and nothing is sent. Requires
+		 *     `identity.users.deactivate`, and the caller must outrank the member (`insufficient_rank`), as for the
+		 *     deactivation. No body. 404 `user_not_found` for a member not in the company, 404 `handover_not_found` for
+		 *     one with no hand-over.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					userId: components['parameters']['UserId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The member, with their hand-over (`running` again after a retry), as `GET /users/{userId}` returns it to this caller */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['UserDto'];
+					};
+				};
+				/** @description The retry was recorded; the caller may not read the member */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+				400: components['responses']['BadRequest'];
+				403: components['responses']['AuthorityForbidden'];
+				404: components['responses']['NotFound'];
 				429: components['responses']['TooManyRequests'];
 			};
 		};
@@ -9731,6 +9987,13 @@ export interface paths {
 					 */
 					unassigned?: boolean;
 					/**
+					 * @description The id of a handover (a leaver's `UserDto.handover.id`) or of a bulk call (its
+					 *     `batch_id`): lists the leads that batch moved, "the book X left", wherever they sit
+					 *     now, within the caller's scope (ADR 0077). Combines with the other filters; not with
+					 *     `unassigned` (400 `invalid_filter`); not a UUID is 400 `invalid_filter`.
+					 */
+					handover?: string;
+					/**
 					 * @description Where the lead came from (LB-2): `purchased` leads were minted from a marketplace
 					 *     purchase, `manual` ones were entered by hand. Any other value is 400 `invalid_source`.
 					 */
@@ -10487,8 +10750,10 @@ export interface paths {
 		put?: never;
 		/**
 		 * Transfer many leads to one member (a leaver's leads)
-		 * @description ADR 0076 L6. Name either `lead_ids` (up to 500) or `from_assignee_membership_id`
-		 *     (everything that member holds, optionally only some `stages`); never both. Leads in
+		 * @description ADR 0076 L6. Name exactly one of `lead_ids` (up to 500), `from_assignee_membership_id`
+		 *     (everything that member holds, optionally only some `stages`) or `from_batch_id` (the
+		 *     whole book one handover or earlier call moved, ADR 0077: every lead of that batch not
+		 *     already with the target, optionally only some `stages`). Leads in
 		 *     every stage move, converted and lost included. One transaction of at most 500 leads;
 		 *     each lead gets its own assignment-history row and the rows of one call share
 		 *     `batch_id`; the previous assignee's pending reminders on a moved lead move with it.
@@ -12187,7 +12452,8 @@ export interface paths {
 		 *     and is safe to repeat; the CRM call is one all-or-nothing transaction) and its
 		 *     reassignment event and history row carry the call's `batch_id`; a task the caller cannot
 		 *     see (or that does not exist) is skipped as `work_item_not_found`, a finished one as
-		 *     `work_item_terminal`. A task already with the target counts as assigned (the CRM rule),
+		 *     `work_item_terminal`, and with `from_assignee_membership_id` one that left that member since
+		 *     the selection as `work_item_moved` (never pulled back). A task already with the target counts as assigned (the CRM rule),
 		 *     so a repeat reports the same number. `remaining` counts further open tasks of the source
 		 *     member (capped at 500): call again while it is above zero.
 		 *
@@ -17398,7 +17664,8 @@ export interface paths {
 						| 'work_item_overdue'
 						| 'stock_expiring'
 						| 'stock_below_reorder'
-						| 'reminder';
+						| 'reminder'
+						| 'member_handover';
 				};
 				header?: never;
 				path?: never;
@@ -19673,6 +19940,7 @@ export interface components {
 			permission_overrides?: components['schemas']['UserPermissionOverridesDto'];
 			/** @description Opaque token for the live overrides in `permission_overrides`; present exactly when that field is. Send it back as `overrides_version` in `PATCH .../permission-overrides`. Do not parse or build it. */
 			overrides_version?: string;
+			handover?: components['schemas']['UserHandoverDto'];
 		};
 		/** @description A member's live permission overrides. Present on `GET /users/{userId}` only, and only for a caller who may change them. `granted` lists the grants not yet expired; `revoked` the names taken away. Re-sending a time-bound grant by name in `PATCH .../permission-overrides` keeps its expiry; the request has no way to extend it. The `overrides_version` beside this field on the user names exactly this state; a save must send it back. */
 		UserPermissionOverridesDto: {
@@ -19745,7 +20013,86 @@ export interface components {
 			status_message: string;
 		};
 		DeactivateUserRequest: {
+			/** @description Trimmed, then at most 500 characters (not bytes); longer is 422 `reason_too_long` */
 			reason: string;
+			handover?: components['schemas']['HandoverRequestDto'];
+		};
+		/** @description Where a leaver's work and reports go (ADR 0077). Absent on the deactivation means the team lead. */
+		HandoverRequestDto: {
+			work: {
+				/**
+				 * @description Default manager (the team lead)
+				 * @enum {string}
+				 */
+				to?: 'manager' | 'member' | 'auto';
+				/**
+				 * Format: uuid
+				 * @description Required when `to` is member
+				 */
+				membership_id?: string;
+			};
+			/**
+			 * Format: uuid
+			 * @description The new manager of the leaver's direct reports; default the team lead
+			 */
+			reports_to_membership_id?: string;
+		};
+		/**
+		 * @description What became of a deactivated member's work (ADR 0077). `status` is running until the leads and the tasks
+		 *     have both reported, then done, or needs_owner when records stayed behind (the receiver could not take
+		 *     them): they sit in today's queue under the team lead's custody. A kind that has not reported within 15
+		 *     minutes (of the deactivation or of the latest retry) makes it `needs_attention`: terminal until someone
+		 *     retries it (`POST /users/{userId}/handover-retries`); a late report still settles it. `work` has one
+		 *     entry per kind once its module reported; `assigned` counts every record the hand-over moved (its batch's
+		 *     history rows), `left` what the member still holds.
+		 */
+		UserHandoverDto: {
+			/** Format: uuid */
+			id: string;
+			/** @enum {string} */
+			status: 'running' | 'done' | 'needs_owner' | 'needs_attention';
+			/** @description Pending permission requests the deactivation cancelled (cause requester_left) */
+			requests_cancelled: number;
+			reports: {
+				/**
+				 * Format: uuid
+				 * @description The manager the reports moved under; absent when there were none
+				 */
+				to?: string;
+				moved: number;
+				/** @description Reports that could not move by the rank rules and stay flagged */
+				skipped: number;
+			};
+			work: {
+				/** @enum {string} */
+				kind: 'leads' | 'tasks';
+				/**
+				 * Format: uuid
+				 * @description Who received it; absent when it stayed
+				 */
+				to?: string;
+				/** @enum {string} */
+				chosen: 'manager' | 'member' | 'auto' | 'fallback';
+				assigned: number;
+				/** @description Records the member still holds */
+				left: number;
+			}[];
+		};
+		HandoverPreviewDto: {
+			/**
+			 * Format: uuid
+			 * @description The team lead, who takes the reports by default: the nearest active manager above the member, else an active Company Owner; absent when there is nobody
+			 */
+			effective_manager?: string;
+			/**
+			 * Format: uuid
+			 * @description Who the team-lead choice gives the work to: the nearest member up the chain (else a Company Owner) who holds crm.leads.manage and tasks.work_items.manage and is inside the caller's lead and task scope; absent when nobody may, and the work then waits for an owner
+			 */
+			work_manager?: string;
+			direct_reports: number;
+			pending_requests_raised: number;
+			requests_waiting_on_them: number;
+			auto_candidates: number;
 		};
 		AssignUserRoleRequest: {
 			/** Format: uuid */
@@ -20146,6 +20493,11 @@ export interface components {
 			decided_at?: string;
 			decision_reason?: string;
 			/**
+			 * @description Present on a cancelled request when the requester did not withdraw it: requester_left, their deactivation cancelled it (ADR 0077). Absent when they withdrew it.
+			 * @enum {string}
+			 */
+			cancel_cause?: 'requester_left';
+			/**
 			 * Format: date-time
 			 * @description When the bounded grant expires. Set only after Approve.
 			 */
@@ -20345,6 +20697,11 @@ export interface components {
 			lead_ids?: string[];
 			/** Format: uuid */
 			from_assignee_membership_id?: string;
+			/**
+			 * Format: uuid
+			 * @description The handover id or earlier bulk call's batch_id whose leads move (exclusive with lead_ids and from_assignee_membership_id)
+			 */
+			from_batch_id?: string;
 			stages?: ('new' | 'contacted' | 'interested' | 'negotiation' | 'converted' | 'lost')[];
 		};
 		HandoverSummaryResponse: {
@@ -20367,8 +20724,13 @@ export interface components {
 			previous_assignee_membership_id: string;
 			/** Format: uuid */
 			assignee_membership_id: string;
-			/** Format: uuid */
-			assigned_by_membership_id: string;
+			/**
+			 * Format: uuid
+			 * @description The member who moved it; absent when platform staff did (by_support)
+			 */
+			assigned_by_membership_id?: string;
+			/** @description True when platform staff made the move (ADR 0077); the operator is never named */
+			by_support?: boolean;
 			reason?: string;
 			/**
 			 * Format: uuid
@@ -20407,8 +20769,13 @@ export interface components {
 			previous_assignee_membership_id?: string;
 			/** Format: uuid */
 			assignee_membership_id: string;
-			/** Format: uuid */
-			assigned_by_membership_id: string;
+			/**
+			 * Format: uuid
+			 * @description The member who moved it; absent when platform staff did (by_support)
+			 */
+			assigned_by_membership_id?: string;
+			/** @description True when platform staff made the move (ADR 0077); the operator is never named */
+			by_support?: boolean;
 			reason?: string;
 			/**
 			 * Format: uuid
@@ -20462,8 +20829,13 @@ export interface components {
 			previous_assignee_membership_id?: string;
 			/** Format: uuid */
 			assignee_membership_id: string;
-			/** Format: uuid */
-			assigned_by_membership_id: string;
+			/**
+			 * Format: uuid
+			 * @description The member who moved it; absent when platform staff did (by_support)
+			 */
+			assigned_by_membership_id?: string;
+			/** @description True when platform staff made the move (ADR 0077); the operator is never named */
+			by_support?: boolean;
 			reason?: string;
 			/**
 			 * Format: uuid
@@ -20486,8 +20858,11 @@ export interface components {
 			skipped: {
 				/** Format: uuid */
 				work_item_id: string;
-				/** @enum {string} */
-				code: 'work_item_not_found' | 'work_item_terminal';
+				/**
+				 * @description work_item_moved: with from_assignee_membership_id, the task left that member between the selection and its turn (someone else's reassignment wins)
+				 * @enum {string}
+				 */
+				code: 'work_item_not_found' | 'work_item_terminal' | 'work_item_moved';
 			}[];
 			remaining: number;
 		};
@@ -21766,7 +22141,8 @@ export interface components {
 				| 'work_item_overdue'
 				| 'stock_expiring'
 				| 'stock_below_reorder'
-				| 'reminder';
+				| 'reminder'
+				| 'member_handover';
 			title: string;
 			body?: string;
 			/** @enum {string} */

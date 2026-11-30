@@ -64,6 +64,8 @@ export interface ListLeadsParams {
 	medicine_system?: MedicineSystem;
 	/** Partial match on the contact's name (Go: `name`, pg_trgm). */
 	name?: string;
+	/** "The book X left": the leads one handover (or bulk call) moved, by its id (ADR 0077). Not with `unassigned`. */
+	handover?: string;
 }
 
 /** `purchased` from the marketplace, `manual` typed in by the company. */

@@ -11,6 +11,7 @@ export { default as Switch } from './Switch.svelte';
 export { default as RadioGroup } from './RadioGroup.svelte';
 export { default as RadioItem } from './RadioItem.svelte';
 export { default as Combobox, type ComboboxOption } from './Combobox.svelte';
+export { default as OwnerField } from './OwnerField.svelte';
 export { default as DatePicker } from './DatePicker.svelte';
 export { default as DateRangePicker, type DateRange } from './DateRangePicker.svelte';
 export {

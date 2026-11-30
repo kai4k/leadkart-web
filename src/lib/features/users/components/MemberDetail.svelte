@@ -32,8 +32,11 @@
 		memberNamesQuery,
 		reactivateUserMutation,
 		removeManagerMutation,
+		retryHandoverMutation,
 		userDetailQuery
 	} from '../queries';
+	import { handoverMoving, handoverNameIds, nameLookup } from '../view-models-handover';
+	import HandoverTray from './HandoverTray.svelte';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import type { MemberHandover } from '../types';
 	import { userRoleBadges } from '../view-models';
@@ -56,8 +59,10 @@
 		 * this feature, so it cannot import their panels. Without it the member has no handover tab.
 		 */
 		handover?: Snippet<[MemberHandover]>;
+		/** What the member holds today (lead and task counts), drawn into the deactivate dialog's tray. */
+		holdings?: Snippet<[MemberHandover]>;
 	};
-	let { id, onOpen, scope = 'own', handover }: Props = $props();
+	let { id, onOpen, scope = 'own', handover, holdings }: Props = $props();
 
 	// the open tab is the pane's own state: a member always opens on Profile
 	let tab = $state<'profile' | 'access' | 'team' | 'work'>('profile');
@@ -71,6 +76,12 @@
 
 	const user = $derived(detail.data ?? null);
 	const manager = memberNamesQuery(() => (user?.reports_to ? [user.reports_to] : []));
+	// the hand-over tray names who took the work and the reports (LVR-M12)
+	const handoverNames = memberNamesQuery(() =>
+		user?.handover ? handoverNameIds(user.handover) : []
+	);
+	const nameOf = $derived(nameLookup(handoverNames.data));
+	const retry = retryHandoverMutation();
 	const reports = directReportsQuery(() => id);
 	const reportList = $derived(reports.data ?? []);
 
@@ -105,8 +116,15 @@
 	}
 
 	// a leaver's work waits for a team lead to reassign it: the tab is offered to a caller who may hand it over
+	// and only while something is left: a handover that finished with nothing behind has nothing to hand over,
+	// and one still moving is left to finish (a manual move would race it, LVR-I10)
 	const canHandOver = $derived(
-		handover !== undefined && may.handover && scope === 'own' && user?.status === 'inactive'
+		handover !== undefined &&
+			may.handover &&
+			scope === 'own' &&
+			user?.status === 'inactive' &&
+			user.handover?.status !== 'done' &&
+			!handoverMoving(user.handover?.status)
 	);
 	// the tab shown: the hand-over tab goes with its offer (a reactivated member is back on Profile)
 	const shownTab = $derived(tab === 'work' && !canHandOver ? 'profile' : tab);
@@ -144,6 +162,17 @@
 				<Tabs.Content value="profile">
 					<div class="flex flex-col gap-4 pt-4">
 						<DescriptionList items={facts(member)} />
+
+						{#if member.handover}
+							<HandoverTray
+								handover={member.handover}
+								{nameOf}
+								onRetry={may.deactivate && scope === 'own'
+									? () => retry.mutate(member.membership_id)
+									: undefined}
+								retrying={retry.isPending}
+							/>
+						{/if}
 
 						<section aria-labelledby="line-heading" class="flex flex-col gap-2">
 							<h3 id="line-heading" class="h6">Reports to</h3>
@@ -313,6 +342,9 @@
 		<DeactivateUserDialog
 			bind:open={deactivating}
 			user={member}
+			{holdings}
+			mayReadLeads={may.handoverLeads}
+			mayReadTasks={may.handoverTasks}
 			onOpenChange={(o) => (deactivating = o)}
 			onDeactivated={() => {
 				// L8: offered, never required: the deactivation is done and was not held up by it

@@ -5,6 +5,7 @@
 import { displayName } from '#lib/utils/person-name.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import type { RoleDto, UserDto, UserFilters, UserStatusFilter } from './types';
+import { handoverWaits } from './view-models-handover';
 
 /** What the URL holds for the members list (every value a string; `teamListParams` reads them). */
 export type TeamUrlFilters = {
@@ -51,6 +52,11 @@ export interface MemberRow {
 	sub: string;
 	/** The roles, by name, in the order the member holds them. */
 	roles: string;
+	/**
+	 * A leaver whose leads or tasks still wait for a person (ADR 0077): the handover left records behind, or a
+	 * module never finished it (needs attention, LVR-I4).
+	 */
+	workWaiting: boolean;
 }
 
 /** The role catalogue as id → name: built once per catalogue, so a row looks its roles up instead of scanning. */
@@ -66,6 +72,7 @@ export function memberRow(user: UserDto, roleNames: ReadonlyMap<string, string>)
 		id: user.membership_id,
 		title: displayName(user),
 		sub: work || user.email,
-		roles: names.join(', ')
+		roles: names.join(', '),
+		workWaiting: handoverWaits(user.handover?.status)
 	};
 }
