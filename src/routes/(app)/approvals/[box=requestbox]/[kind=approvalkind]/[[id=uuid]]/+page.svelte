@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ApprovalsApp } from '#lib/features/permission-requests/index.ts';
+	import { ApprovalsApp } from '#lib/features/approvals/index.ts';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();

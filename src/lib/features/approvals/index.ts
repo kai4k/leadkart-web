@@ -1,8 +1,7 @@
 /**
- * Orders' discount and write-off approval requests: the Discounts and Write-offs sections of the Approvals app (whose
- * Permissions section is the permission-requests feature).
+ * The Approvals app and Orders' discount and write-off approval requests (its Discounts and Write-offs sections; its
+ * Permissions section is the permission-requests feature's pieces).
  */
 export * from './schemas';
-export { approvalsList } from './queries';
-export { approvalRow, approvalState, approvalAmount } from './view-models';
-export { default as ApprovalDetail } from './components/ApprovalDetail.svelte';
+/** The Approvals app (`/approvals/{box}/{kind}/{id?}`): permission requests, discounts and write-offs. */
+export { default as ApprovalsApp } from './components/ApprovalsApp.svelte';

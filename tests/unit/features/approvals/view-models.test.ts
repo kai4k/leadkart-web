@@ -7,10 +7,32 @@ import {
 	approvalAmount,
 	approvalMeter,
 	approvalRow,
+	approvalSections,
 	approvalState,
 	decisionLine
 } from '#lib/features/approvals/view-models.ts';
 import { fakeApproval } from '../../../support/fake/vitest.ts';
+
+describe('the Approvals app sections (APR-M10)', () => {
+	it("offers a kind's to-decide box only to a caller who may decide it; the caller's own boxes always", () => {
+		const labels = (may: string[]) =>
+			approvalSections((k) => may.includes(k)).map((s) => `${s.box}/${s.kind}`);
+		expect(labels([])).toEqual([
+			'queue/permissions',
+			'mine/permissions',
+			'mine/discounts',
+			'mine/write-offs'
+		]);
+		expect(labels(['discounts'])).toEqual([
+			'queue/permissions',
+			'queue/discounts',
+			'mine/permissions',
+			'mine/discounts',
+			'mine/write-offs'
+		]);
+		expect(labels(['discounts', 'write-offs'])).toHaveLength(6);
+	});
+});
 
 describe('approvals', () => {
 	it('reads a discount in percent and a write-off in rupees', () => {

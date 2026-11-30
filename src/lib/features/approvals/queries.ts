@@ -48,7 +48,11 @@ function decision<V extends { id: string }>(
 		fn,
 		writes: (v: V, a) => [[approvalsKeys.detail(v.id), a]],
 		invalidate: () => [approvalsKeys.lists(), queryRoots.orders, queryRoots.home],
+		// A refusal is an answer about the request (decided by someone else, closed because the balance was
+		// settled, a limit that changed): the pane and the boxes re-read it.
+		invalidateOnError: (v: V) => [approvalsKeys.detail(v.id), approvalsKeys.lists()],
 		successToast,
+		// The detail pane says why inline (`decisionError`), so no second toast.
 		inlineErrors: true
 	});
 }

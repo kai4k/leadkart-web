@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
 	asked: [] as string[],
 	requests: [] as unknown[],
 	maySubmit: true,
+	mayDecide: true,
 	open: undefined as unknown,
 	namesAsked: [] as string[][],
 	goto: undefined as unknown as Mock,
@@ -23,33 +24,31 @@ vi.mock('$app/state', async () => {
 		page: createReactiveUrlPage(new URL('http://localhost/approvals/mine/permissions'))
 	};
 });
-vi.mock('#lib/features/approvals/index.ts', async () => {
-	const vm = await import('#lib/features/approvals/view-models.ts');
-	const schemas = await import('#lib/features/approvals/schemas.ts');
-	return {
-		...schemas,
-		approvalRow: vm.approvalRow,
-		ApprovalDetail: (await import('../stubs/Empty.svelte')).default,
-		approvalsList: (getBox: () => string, getKind: () => string, enabled: () => boolean) => {
-			if (enabled()) h.orderAsked.push(`${getBox()}/${getKind()}`);
-			return {
-				get items() {
-					return h.orderRequests;
-				},
-				get state() {
-					return h.orderRequests.length === 0 ? 'empty' : 'ready';
-				},
-				query: { isPending: false, isError: false, error: null },
-				hasNextPage: false,
-				isFetchingNextPage: false,
-				sentinelRef: null,
-				rootRef: null,
-				error: null,
-				loadMore: vi.fn()
-			};
-		}
-	};
-});
+const approvalsQueries = vi.hoisted(() => ({
+	approvalsList: (getBox: () => string, getKind: () => string, enabled: () => boolean) => {
+		if (enabled()) h.orderAsked.push(`${getBox()}/${getKind()}`);
+		return {
+			get items() {
+				return h.orderRequests;
+			},
+			get state() {
+				return h.orderRequests.length === 0 ? 'empty' : 'ready';
+			},
+			query: { isPending: false, isError: false, error: null },
+			hasNextPage: false,
+			isFetchingNextPage: false,
+			sentinelRef: null,
+			rootRef: null,
+			error: null,
+			loadMore: () => {}
+		};
+	}
+}));
+vi.mock('#lib/features/approvals/queries.ts', () => approvalsQueries);
+vi.mock('#lib/features/approvals/queries', () => approvalsQueries);
+vi.mock('#lib/features/approvals/components/ApprovalDetail.svelte', async () => ({
+	default: (await import('../stubs/Empty.svelte')).default
+}));
 // the stub resolves a route id to itself; this one fills its params in, as the router does
 vi.mock('$app/paths', () => ({
 	resolve: (route: string, params: Record<string, string | undefined> = {}) =>
@@ -77,55 +76,56 @@ vi.mock('#lib/features/users/index.ts', () => ({
 	attributionName: (names: Map<string, { display_name: string }>, id: string) =>
 		names.get(id)?.display_name ?? 'Unknown member'
 }));
-vi.mock('#lib/features/permission-requests/queries.ts', () => ({
-	permissionRequestDetailQuery: () => ({
-		get data() {
-			return h.open;
+vi.mock('#lib/features/permission-requests/index.ts', async () => {
+	const vm = await import('#lib/features/permission-requests/view-models.ts');
+	const Empty = (await import('../stubs/Empty.svelte')).default;
+	return {
+		PERMISSION_REQUEST_BOXES: vm.PERMISSION_REQUEST_BOXES,
+		permissionRequestRow: vm.permissionRequestRow,
+		PermissionRequestDetail: Empty,
+		CreatePermissionRequestSheet: Empty,
+		permissionRequestDetailQuery: () => ({
+			get data() {
+				return h.open;
+			}
+		}),
+		permissionRequestsList: (getRole: () => string) => {
+			// the role the app asks Go for, read once as the list is made
+			h.asked.push(getRole());
+			return {
+				get items() {
+					return h.requests;
+				},
+				get state() {
+					return h.requests.length === 0 ? 'empty' : 'ready';
+				},
+				query: { isPending: false, isError: false, error: null },
+				hasNextPage: false,
+				isFetchingNextPage: false,
+				sentinelRef: null,
+				rootRef: null,
+				error: null,
+				loadMore: vi.fn()
+			};
 		}
-	}),
-	permissionRequestsList: (getRole: () => string) => {
-		// the role the app asks Go for, read once as the list is made
-		h.asked.push(getRole());
-		return {
-			get items() {
-				return h.requests;
-			},
-			get state() {
-				return h.requests.length === 0 ? 'empty' : 'ready';
-			},
-			query: { isPending: false, isError: false, error: null },
-			hasNextPage: false,
-			isFetchingNextPage: false,
-			sentinelRef: null,
-			rootRef: null,
-			error: null,
-			loadMore: vi.fn()
-		};
-	}
-}));
+	};
+});
 vi.mock('#lib/features/auth/index.ts', async () => {
-	const { ACTION } = await import('#lib/features/auth/permissions.ts');
+	const { ACTION, P } = await import('#lib/features/auth/permissions.ts');
 	return {
 		ACTION,
+		P,
 		session: {
-			canAny: () => h.maySubmit,
+			// the approving permissions are their own switch; anything else is "may submit"
+			canAny: (...p: string[]) =>
+				p.some((x) => (x.endsWith('.approve') ? h.mayDecide : h.maySubmit)),
 			can: () => h.maySubmit,
 			principal: { membershipId: '00000000-0000-4000-8000-000000000777' }
 		}
 	};
 });
-vi.mock(
-	'#lib/features/permission-requests/components/PermissionRequestDetail.svelte',
-	async () => ({
-		default: (await import('../stubs/Empty.svelte')).default
-	})
-);
-vi.mock(
-	'#lib/features/permission-requests/components/CreatePermissionRequestSheet.svelte',
-	async () => ({ default: (await import('../stubs/Empty.svelte')).default })
-);
 
-import ApprovalsApp from '#lib/features/permission-requests/components/ApprovalsApp.svelte';
+import ApprovalsApp from '#lib/features/approvals/components/ApprovalsApp.svelte';
 import { fakeApproval, fakePermissionRequest } from '../../support/fake/vitest.ts';
 
 const REQUEST_ID = '00000000-0000-4000-8000-000000000001';
@@ -144,6 +144,7 @@ beforeEach(() => {
 	h.asked = [];
 	h.requests = [];
 	h.maySubmit = true;
+	h.mayDecide = true;
 	h.open = undefined;
 	h.namesAsked = [];
 	h.orderAsked = [];
@@ -206,6 +207,20 @@ describe('discounts and write-offs (Orders)', () => {
 			'/approvals/queue/permissions',
 			'/approvals/queue/discounts',
 			'/approvals/queue/write-offs',
+			'/approvals/mine/permissions',
+			'/approvals/mine/discounts',
+			'/approvals/mine/write-offs'
+		]);
+	});
+
+	it('a member who may decide neither kind is offered neither to-decide box (APR-M10)', () => {
+		h.mayDecide = false;
+		open({ box: 'queue' });
+		const hrefs = [
+			...target.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Approval boxes"] a')
+		].map((a) => a.getAttribute('href'));
+		expect(hrefs).toEqual([
+			'/approvals/queue/permissions',
 			'/approvals/mine/permissions',
 			'/approvals/mine/discounts',
 			'/approvals/mine/write-offs'

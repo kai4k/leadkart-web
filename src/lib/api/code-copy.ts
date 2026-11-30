@@ -125,6 +125,7 @@ const CODES = [
 	'exceeds_outstanding',
 	'no_invoice',
 	'write_off_limit_reached',
+	'write_off_outlived',
 	// Account and search
 	'incorrect_current_password',
 	// authn/session_policy.go: every route but change-password and capabilities while the flag is set

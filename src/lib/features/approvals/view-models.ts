@@ -7,6 +7,50 @@ import { formatBps, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
 import type { Approval, ApprovalState } from './schemas';
 
+/** The app's two boxes by the name in its path (`/approvals/{queue|mine}/…`, the `requestbox` matcher). */
+export type ApprovalsBox = 'queue' | 'mine';
+
+/**
+ * The three kinds of the Approvals app, by the name in its path: permission requests (Identity), and quotation
+ * discounts and write-offs (Orders), each with the label of its two boxes.
+ */
+export const APPROVAL_KINDS = {
+	permissions: {
+		boxLabel: { queue: 'Permissions to decide', mine: 'My permission requests' },
+		emptyMine: 'Ask for a time-bound permission when you need one.'
+	},
+	discounts: {
+		boxLabel: { queue: 'Discounts to decide', mine: 'My discount requests' },
+		emptyMine: 'A quotation discount above your limit asks for approval from its quotation.'
+	},
+	'write-offs': {
+		boxLabel: { queue: 'Write-offs to decide', mine: 'My write-off requests' },
+		emptyMine: 'A write-off above your limit asks for approval from its order.'
+	}
+} as const satisfies Record<
+	string,
+	{ boxLabel: Record<ApprovalsBox, string>; emptyMine: string }
+>;
+export type ApprovalKindPath = keyof typeof APPROVAL_KINDS;
+
+/**
+ * The section nav of the app: what waits on the caller first, then the caller's own. A "to decide" box of discounts
+ * or write-offs shows only to a caller who may decide that kind (`mayDecide`, the approving permission): Go would
+ * answer anyone else an empty box forever (APR-M10). The caller's own boxes always show.
+ */
+export function approvalSections(mayDecide: (kind: ApprovalKindPath) => boolean): {
+	box: ApprovalsBox;
+	kind: ApprovalKindPath;
+	label: string;
+}[] {
+	const kinds = Object.keys(APPROVAL_KINDS) as ApprovalKindPath[];
+	return (['queue', 'mine'] as const).flatMap((box) =>
+		kinds
+			.filter((kind) => box === 'mine' || kind === 'permissions' || mayDecide(kind))
+			.map((kind) => ({ box, kind, label: APPROVAL_KINDS[kind].boxLabel[box] }))
+	);
+}
+
 export const approvalState = defineStatusMap<ApprovalState>({
 	pending: { label: 'Pending', variant: 'warning' },
 	approved: { label: 'Approved', variant: 'success' },

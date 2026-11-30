@@ -145,6 +145,40 @@ test.describe('Approvals: discounts to decide', () => {
 		await expect(page.getByTestId('approval-detail')).toContainText('Margin too thin');
 		expect(await sentTo('/reject')).toEqual({ reason: 'Margin too thin' });
 	});
+
+	// APR-I7: a refused Approve says why in the pane, in Go's words for the code.
+	for (const [status, code, words] of [
+		[422, 'exceeds_outstanding', 'more than the customer still owes'],
+		[403, 'over_your_limit', 'above your own limit'],
+		[409, 'invalid_state_transition', 'has just been decided']
+	] as const) {
+		test(`a refused Approve (${status} ${code}) says why`, async ({ page }) => {
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/approvals',
+					status: 200,
+					body: listOf(discountRequest())
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/approvals/${U(1)}`,
+					status: 200,
+					body: discountRequest()
+				},
+				{
+					method: 'POST',
+					path: `/api/v1/orders/approvals/${U(1)}/approve`,
+					status,
+					body: { error: code }
+				}
+			]);
+			await open(page, `/approvals/queue/discounts/${U(1)}`, ['orders.discounts.approve']);
+			const detail = page.getByTestId('approval-detail');
+			await detail.getByRole('button', { name: 'Approve' }).click();
+			await expect(detail.getByTestId('approval-decision-error')).toContainText(words);
+		});
+	}
 });
 
 test.describe('Approvals: the quotation above the limit', () => {
@@ -204,12 +238,20 @@ test.describe('Approvals: the quotation above the limit', () => {
 });
 
 test.describe('Approvals: writing off a balance', () => {
-	test('pre-fills what is owed and posts the write-off', async ({ page }) => {
+	test("pre-fills what Go says is owed and posts the write-off (APR-I9)", async ({ page }) => {
+		// Go's receivable: what the order still owes, write-offs and all (the web never re-computes it)
 		const order = fakeOrder({
 			id: U(30),
 			tenant_id: TEST_TENANT_ID,
 			state: 'delivered',
-			items: [item]
+			items: [item],
+			receivable: {
+				billed_paise: 140_000,
+				received_paise: 25_000,
+				credited_paise: 0,
+				written_off_paise: 39_200,
+				outstanding_paise: 75_800
+			}
 		});
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/orders/orders', status: 200, body: listOf(order) },
@@ -256,7 +298,7 @@ test.describe('Approvals: writing off a balance', () => {
 		await page.getByRole('button', { name: 'Write off', exact: true }).click();
 		await expect(page.getByText('Write-off sent for approval')).toBeVisible();
 		expect(await sentTo('/write-offs')).toEqual({
-			amount_paise: order.grand_total_paise,
+			amount_paise: 75_800,
 			reason: 'Short payment on delivery'
 		});
 	});

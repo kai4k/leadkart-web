@@ -11,6 +11,7 @@
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import { Alert, Badge, Button, DescriptionList, Progress } from '#lib/components/ui/index.ts';
+	import { describeError } from '#lib/api/errors.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
 	import {
@@ -56,7 +57,12 @@
 						}
 					]
 				: []),
-			...(session.canAny(P.crmLeadsRead)
+			// The customer opens only where the lead is surely in the caller's read scope (APR-M10): a company-wide
+			// reader, or the requester (Go let them ask on that lead). An approver whose scope does not reach the lead
+			// would land on a not-found page; the customer's name is in the facts above either way.
+			...(session.canAny(P.crmLeadsRead) &&
+			(session.canAny(P.crmLeadsReadAll) ||
+				a.requester_membership_id === session.principal?.membershipId)
 				? [
 						{
 							href: resolve('/(app)/leads/[id=uuid]', { id: a.customer_lead_id }),
@@ -74,6 +80,17 @@
 		notFound: 'This request is no longer available to you.',
 		conflict: 'This request has just been decided. Reload it.'
 	};
+
+	// Approve and Withdraw fail inline (their mutations skip the toast): Go's code says why (an amount no
+	// longer owed, a limit that changed, someone else decided first), else the line for the status.
+	const decisionFailure = $derived.by(() => {
+		const err = approve.error ?? withdraw.error;
+		if (!err) return null;
+		return describeError(err, {
+			fallback: 'The decision could not be saved. Try again.',
+			status: { 403: refused.forbidden, 404: refused.notFound, 409: refused.conflict }
+		});
+	});
 </script>
 
 <QueryState query={detail} noun="request" notFound="This request is no longer available to you.">
@@ -93,6 +110,11 @@
 				</p>{/snippet}
 			{#snippet badge()}<Badge variant={state.variant}>{state.label}</Badge>{/snippet}
 
+			{#if decisionFailure}
+				<Alert variant="tray" tone="danger" data-testid="approval-decision-error"
+					>{decisionFailure}</Alert
+				>
+			{/if}
 			<Progress
 				variant="meter"
 				label={a.kind === 'discount' ? 'Discount against the limit' : 'Write-off against the limit'}

@@ -1,9 +1,11 @@
 /**
  * Permission requests feature barrel — workflow for members to ask for a time-bound permission and for the people
- * above them (or an operator) to decide. The route imports the app component.
+ * above them (or an operator) to decide. Its pieces are the Permissions section of the Approvals app
+ * (`features/approvals`), which owns the app.
  */
 export * from './api';
 export * from './schemas';
 export * from './view-models';
-/** The Approvals app (`/approvals/{box}/{kind}/{id?}`): permission requests, discounts and write-offs. */
-export { default as ApprovalsApp } from './components/ApprovalsApp.svelte';
+export { permissionRequestDetailQuery, permissionRequestsList } from './queries';
+export { default as PermissionRequestDetail } from './components/PermissionRequestDetail.svelte';
+export { default as CreatePermissionRequestSheet } from './components/CreatePermissionRequestSheet.svelte';

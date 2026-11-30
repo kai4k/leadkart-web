@@ -496,6 +496,7 @@
 			"exceeds_outstanding": "That is more than the customer still owes on this order.",
 			"no_invoice": "This order has no invoice yet, so nothing is owed.",
 			"write_off_limit_reached": "This invoice already carries the most write-offs allowed.",
+			"write_off_outlived": "The customer has paid this balance since it was asked for, so nothing is written off. The request is closed.",
 			"last_owner_protected": "A company must keep at least one active owner.",
 			"owner_protected": "An owner's administrator access can't be removed.",
 			"person_memberships_changing": "This person's memberships are changing right now. Try again in a moment.",

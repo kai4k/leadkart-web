@@ -2,9 +2,10 @@
 	/**
 	 * The Approvals app: one inbox for every decision that goes up the reporting chain. An AppFrame of section nav
 	 * (Permissions, Discounts, Write-offs; to decide and mine), the keyset list of the open box and the request beside
-	 * it. The route is `/approvals/{box}/{kind}/{id?}`. Permission requests are Identity's (this feature); discount and
-	 * write-off requests are Orders' (`features/approvals`). Go sends a request only to its requester or to someone who
-	 * may decide it, so a request outside the caller's reach is the not-found state; what may be decided is Go's answer.
+	 * it. The route is `/approvals/{box}/{kind}/{id?}`. Discount and write-off requests are Orders' (this feature);
+	 * permission requests are Identity's (`features/permission-requests`). Go sends a request only to its requester or
+	 * to someone who may decide it, so a request outside the caller's reach is the not-found state; what may be decided
+	 * is Go's answer. One list pane serves every kind: each kind brings its list and its row view-model.
 	 */
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -14,32 +15,34 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Inbox, Plus } from '#lib/icons/index.ts';
-	import { createDialogState, createPaneSelection } from '#lib/hooks/index.ts';
-	import { ACTION, session } from '#lib/features/auth/index.ts';
+	import { createDialogState, createPaneSelection, type InfiniteList } from '#lib/hooks/index.ts';
+	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { permissionDescription } from '#lib/features/roles/index.ts';
 	import {
-		ApprovalDetail,
-		approvalRow,
-		approvalsList,
-		ORDER_APPROVAL_KINDS
-	} from '#lib/features/approvals/index.ts';
-	import { permissionRequestDetailQuery, permissionRequestsList } from '../queries';
+		CreatePermissionRequestSheet,
+		PERMISSION_REQUEST_BOXES,
+		PermissionRequestDetail,
+		permissionRequestDetailQuery,
+		permissionRequestRow,
+		permissionRequestsList,
+		type PermissionRequestDto
+	} from '#lib/features/permission-requests/index.ts';
+	import { approvalsList } from '../queries';
+	import { ORDER_APPROVAL_KINDS, type Approval } from '../schemas';
 	import {
 		APPROVAL_KINDS,
+		approvalRow,
 		approvalSections,
-		PERMISSION_REQUEST_BOXES,
-		permissionRequestRow,
 		type ApprovalKindPath,
-		type PermissionRequestBox
+		type ApprovalRowVm,
+		type ApprovalsBox
 	} from '../view-models';
-	import CreatePermissionRequestSheet from './CreatePermissionRequestSheet.svelte';
-	import PermissionRequestDetail from './PermissionRequestDetail.svelte';
+	import ApprovalDetail from './ApprovalDetail.svelte';
 
-	let { box, kind, id }: { box: PermissionRequestBox; kind: ApprovalKindPath; id?: string } =
-		$props();
+	let { box, kind, id }: { box: ApprovalsBox; kind: ApprovalKindPath; id?: string } = $props();
 
 	const route = '/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]' as const;
 	const isPermissions = $derived(kind === 'permissions');
@@ -92,10 +95,42 @@
 		() => !isPermissions
 	);
 
-	const sections = approvalSections().map((s) => ({
-		href: resolve(route, { box: s.box, kind: s.kind }),
-		label: s.label
-	}));
+	// ── one list pane, whatever the kind ──
+	type Request = PermissionRequestDto | Approval;
+	const pane = $derived(
+		isPermissions
+			? {
+					list: requests as InfiniteList<Request>,
+					noun: 'permission requests',
+					testId: 'permission-requests-list',
+					row: (r: Request): ApprovalRowVm => {
+						const req = r as PermissionRequestDto;
+						return permissionRequestRow(
+							req,
+							permissionDescription(req.permission),
+							requesterOf(req.requester_membership_id)
+						);
+					}
+				}
+			: {
+					list: orderRequests as InfiniteList<Request>,
+					noun: 'requests',
+					testId: 'approvals-list',
+					row: (r: Request): ApprovalRowVm => approvalRow(r as Approval)
+				}
+	);
+
+	// a "to decide" box shows only to a caller who may decide its kind (Go's approving permission)
+	const DECIDES: Record<Exclude<ApprovalKindPath, 'permissions'>, string> = {
+		discounts: P.ordersDiscountsApprove,
+		'write-offs': P.ordersWriteOffsApprove
+	};
+	const sections = $derived(
+		approvalSections((k) => k === 'permissions' || session.canAny(DECIDES[k])).map((s) => ({
+			href: resolve(route, { box: s.box, kind: s.kind }),
+			label: s.label
+		}))
+	);
 
 	const listPath = $derived(resolve(route, { box, kind }));
 	const openPath = (requestId: string) => resolve(route, { box, kind, id: requestId });
@@ -123,68 +158,27 @@
 		{#snippet nav()}<SectionNav items={sections} label="Approval boxes" />{/snippet}
 
 		{#snippet list()}
-			{#if isPermissions}
-				<ListPane
-					list={requests}
-					app="settings"
-					{title}
-					noun="permission requests"
-					testId="permission-requests-list"
-					rowKey={(r) => r.id}
-					{empty}
-				>
-					{#snippet action()}
-						{#if maySubmit}
-							<Button size="sm" onclick={() => create.show()}>
-								<Icon icon={Plus} size="xs" /> Request permission
-							</Button>
-						{/if}
-					{/snippet}
-					{#snippet row(request)}
-						{@const r = permissionRequestRow(
-							request,
-							permissionDescription(request.permission),
-							requesterOf(request.requester_membership_id)
-						)}
-						<ListRow
-							href={openPath(r.id)}
-							onclick={selection.linkClick(r.id)}
-							current={r.id === id}
-						>
-							{#snippet title()}{r.title}{/snippet}
-							{#snippet sub()}{r.sub}{/snippet}
-							{#snippet meta()}{r.meta}{/snippet}
-							{#snippet amount()}<Badge variant={r.stateVariant} size="sm">{r.stateLabel}</Badge
-								>{/snippet}
-						</ListRow>
-					{/snippet}
-				</ListPane>
-			{:else}
-				<ListPane
-					list={orderRequests}
-					app="settings"
-					{title}
-					noun="requests"
-					testId="approvals-list"
-					rowKey={(r) => r.id}
-					{empty}
-				>
-					{#snippet row(request)}
-						{@const r = approvalRow(request)}
-						<ListRow
-							href={openPath(r.id)}
-							onclick={selection.linkClick(r.id)}
-							current={r.id === id}
-						>
-							{#snippet title()}{r.title}{/snippet}
-							{#snippet sub()}{r.sub}{/snippet}
-							{#snippet meta()}{r.meta}{/snippet}
-							{#snippet amount()}<Badge variant={r.stateVariant} size="sm">{r.stateLabel}</Badge
-								>{/snippet}
-						</ListRow>
-					{/snippet}
-				</ListPane>
-			{/if}
+			<ListPane
+				list={pane.list}
+				app="settings"
+				{title}
+				noun={pane.noun}
+				testId={pane.testId}
+				rowKey={(r) => r.id}
+				{empty}
+				action={isPermissions && maySubmit ? submitAction : undefined}
+			>
+				{#snippet row(request)}
+					{@const r = pane.row(request)}
+					<ListRow href={openPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
+						{#snippet title()}{r.title}{/snippet}
+						{#snippet sub()}{r.sub}{/snippet}
+						{#snippet meta()}{r.meta}{/snippet}
+						{#snippet amount()}<Badge variant={r.stateVariant} size="sm">{r.stateLabel}</Badge
+							>{/snippet}
+					</ListRow>
+				{/snippet}
+			</ListPane>
 		{/snippet}
 
 		{#snippet detail()}
@@ -202,6 +196,12 @@
 		{/snippet}
 	</AppFrame>
 </div>
+
+{#snippet submitAction()}
+	<Button size="sm" onclick={() => create.show()}>
+		<Icon icon={Plus} size="xs" /> Request permission
+	</Button>
+{/snippet}
 
 <CreatePermissionRequestSheet
 	bind:open={create.open}

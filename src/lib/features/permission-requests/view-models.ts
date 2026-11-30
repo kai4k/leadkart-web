@@ -19,41 +19,6 @@ export const PERMISSION_REQUEST_BOXES = {
 } as const satisfies Record<string, { label: string; role: 'requester' | 'approver' }>;
 export type PermissionRequestBox = keyof typeof PERMISSION_REQUEST_BOXES;
 
-/**
- * The three kinds of the Approvals app, by the name in its path: permission requests (Identity), and quotation
- * discounts and write-offs (Orders), each with the label of its two boxes.
- */
-export const APPROVAL_KINDS = {
-	permissions: {
-		boxLabel: { queue: 'Permissions to decide', mine: 'My permission requests' },
-		emptyMine: 'Ask for a time-bound permission when you need one.'
-	},
-	discounts: {
-		boxLabel: { queue: 'Discounts to decide', mine: 'My discount requests' },
-		emptyMine: 'A quotation discount above your limit asks for approval from its quotation.'
-	},
-	'write-offs': {
-		boxLabel: { queue: 'Write-offs to decide', mine: 'My write-off requests' },
-		emptyMine: 'A write-off above your limit asks for approval from its order.'
-	}
-} as const satisfies Record<
-	string,
-	{ boxLabel: Record<PermissionRequestBox, string>; emptyMine: string }
->;
-export type ApprovalKindPath = keyof typeof APPROVAL_KINDS;
-
-/** The section nav of the app: what waits on the caller first (every kind), then the caller's own. */
-export function approvalSections(): {
-	box: PermissionRequestBox;
-	kind: ApprovalKindPath;
-	label: string;
-}[] {
-	const kinds = Object.keys(APPROVAL_KINDS) as ApprovalKindPath[];
-	return (['queue', 'mine'] as const).flatMap((box) =>
-		kinds.map((kind) => ({ box, kind, label: APPROVAL_KINDS[kind].boxLabel[box] }))
-	);
-}
-
 export interface PermissionRequestRowVm {
 	id: string;
 	/** what the permission allows */
