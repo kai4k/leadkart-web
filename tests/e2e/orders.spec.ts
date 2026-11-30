@@ -683,6 +683,12 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		await registerMocks([
 			{
 				method: 'GET',
+				path: '/api/v1/orders/quotations/pricing-rules',
+				status: 200,
+				body: rules()
+			},
+			{
+				method: 'GET',
 				path: '/api/v1/orders/quotations',
 				status: 200,
 				body: listOf(quotation(1, 'draft'))
