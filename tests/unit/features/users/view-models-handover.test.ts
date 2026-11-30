@@ -17,7 +17,11 @@ import {
 import { deactivateFieldError } from '#lib/features/users/deactivate-errors.ts';
 import type { HandoverPreview } from '#lib/features/users/types.ts';
 import { permissionRequestStateOf } from '#lib/features/permission-requests/view-models.ts';
-import { fakePermissionRequest, fakeUserHandover } from '../../../support/fake/vitest.ts';
+import {
+	fakeHandoverPreview,
+	fakePermissionRequest,
+	fakeUserHandover
+} from '../../../support/fake/vitest.ts';
 
 const LEAD = '0190a000-0000-7000-8000-00000000000a';
 const UP = '0190a000-0000-7000-8000-00000000000b';
@@ -28,13 +32,14 @@ const names = new Map([
 	[RAVI, { display_name: 'Ravi Kumar' }]
 ]);
 const nameOf = nameLookup(names);
-const preview = (over: Partial<HandoverPreview> = {}): HandoverPreview => ({
-	direct_reports: 0,
-	pending_requests_raised: 0,
-	requests_waiting_on_them: 0,
-	auto_candidates: 3,
-	...over
-});
+const preview = (over: Partial<HandoverPreview> = {}): HandoverPreview =>
+	fakeHandoverPreview({
+		direct_reports: 0,
+		pending_requests_raised: 0,
+		requests_waiting_on_them: 0,
+		auto_candidates: 3,
+		...over
+	});
 
 describe('the handover request the deactivate dialog sends (ADR 0077)', () => {
 	it('names the team lead and sends no manager for the reports by default', () => {

@@ -26,10 +26,9 @@
 	useResetOnChange(() => open, mutation);
 	const schema = $derived(
 		z.object({
-			member: z.string().min(1, $_('targets.spread.chooseMember')),
-			total: z
-				.number({ error: $_('targets.spread.enterTotal') })
-				.min(1, $_('targets.spread.enterTotal'))
+			// a schema's message is a catalogue key: the field's renderer says it (fieldMessageText)
+			member: z.string().min(1, 'targets.errors.chooseMember'),
+			total: z.number({ error: 'targets.errors.enterTotal' }).min(1, 'targets.errors.enterTotal')
 		})
 	);
 </script>

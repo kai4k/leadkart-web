@@ -70,7 +70,9 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 }));
 
 import OrderDetail from '#lib/features/orders/components/OrderDetail.svelte';
+import { OrderReceivableDto } from '#lib/api/generated/openapi-zod.ts';
 import {
+	fake,
 	fakeCreditNote,
 	fakeInvoice,
 	fakeOrder,
@@ -153,13 +155,17 @@ describe('payments', () => {
 
 describe('what is due (APR-I9: Go is the source of truth)', () => {
 	// ₹1,400 billed, ₹500 received, ₹200 credited or written off: Go says ₹700 is still owed
-	const receivable = {
-		billed_paise: 140_000,
-		received_paise: 50_000,
-		credited_paise: 10_000,
-		written_off_paise: 10_000,
-		outstanding_paise: 70_000
-	};
+	const receivable = fake(
+		OrderReceivableDto,
+		{
+			billed_paise: 140_000,
+			received_paise: 50_000,
+			credited_paise: 10_000,
+			written_off_paise: 10_000,
+			outstanding_paise: 70_000
+		},
+		{ seed: 'order-detail:receivable' }
+	);
 
 	it("is Go's receivable once invoiced, whatever the lists in hand would add up to", () => {
 		q.order = ready({ ...order('delivered'), receivable });

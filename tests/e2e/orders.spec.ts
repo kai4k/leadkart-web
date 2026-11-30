@@ -22,6 +22,7 @@ import type { z } from 'zod';
 import {
 	MintCreditNoteResponse,
 	type OrderDto,
+	OrderReceivableDto,
 	type PaymentDto,
 	type QuotationDto,
 	QuotationPricingRulesDto
@@ -448,13 +449,14 @@ const rules = (over: Partial<z.output<typeof QuotationPricingRulesDto>> = {}) =>
 		...over
 	});
 /** Go's receivable of order 1's invoice (₹1,400 billed): what it still owes is Go's figure, never the web's sum. */
-const owing = (outstanding: number) => ({
-	billed_paise: 140_000,
-	received_paise: 50_000,
-	credited_paise: 140_000 - 50_000 - outstanding,
-	written_off_paise: 0,
-	outstanding_paise: outstanding
-});
+const owing = (outstanding: number) =>
+	fake(OrderReceivableDto, {
+		billed_paise: 140_000,
+		received_paise: 50_000,
+		credited_paise: 140_000 - 50_000 - outstanding,
+		written_off_paise: 0,
+		outstanding_paise: outstanding
+	});
 /** A credit note against order 1's invoice, for `amount`. */
 const creditNote = (amount: number) =>
 	fakeCreditNote({ id: U(81), order_id: U(1), invoice_id: U(70), amount_paise: amount });

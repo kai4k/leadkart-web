@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { fakeCheque } from '../../../support/fake/vitest.ts';
+import {
+	ChequeAllocationDto,
+	DepositSlipChequeDto
+} from '../../../../src/lib/api/generated/openapi-zod';
+import { fake, fakeCheque, fakeDepositSlip, fakeReceivable } from '../../../support/fake/vitest.ts';
 import {
 	allocationTargets,
 	chequeSection,
@@ -11,11 +15,13 @@ import {
 } from '../../../../src/lib/features/payments/view-models';
 import type { DepositSlipDto } from '../../../../src/lib/features/payments/schemas';
 
+// a generated invoice row; the pure functions under test key on the order, named here 'o1', 'o2' to read the tables
 const due = (order_id: string, invoice_number: string, outstanding: number, inCheques = 0) => ({
-	order_id,
-	invoice_number,
-	outstanding_paise: outstanding,
-	in_cheques_paise: inCheques
+	...fakeReceivable(
+		{ invoice_number, outstanding_paise: outstanding, in_cheques_paise: inCheques },
+		{ seed: `allocation:due:${invoice_number}` }
+	),
+	order_id
 });
 
 describe('allocating a cheque, first in first out', () => {
@@ -52,7 +58,10 @@ describe('allocating a cheque, first in first out', () => {
 describe('what other cheques already cover', () => {
 	const cheque = (state: string, allocations: Array<[string, number]>) => ({
 		state: state as 'in_hand',
-		allocations: allocations.map(([order_id, amount_paise]) => ({ order_id, amount_paise }))
+		allocations: allocations.map(([order_id, amount_paise]) => ({
+			...fake(ChequeAllocationDto, { amount_paise }, { seed: `allocation:${order_id}` }),
+			order_id
+		}))
 	});
 
 	it('counts the cheques in hand and in clearing, not the cleared, bounced or handed-back', () => {
@@ -100,15 +109,13 @@ describe('the slip picker (RCV-I7, RCV-I17)', () => {
 	const [A, B, C, S1, S2] = [1, 2, 3, 4, 5].map(uid);
 	const offered = (id: string, days_to_stale = 40) =>
 		fakeCheque({ id, number: '000001', drawer_name: `Drawer ${id}`, days_to_stale });
-	const onSlip = (cheque_id: string) => ({
-		cheque_id,
-		number: '000009',
-		drawee_bank: 'HDFC Bank',
-		drawer_name: `Drawer ${cheque_id}`,
-		cheque_date: '2026-12-01',
-		state: 'in_hand' as const,
-		amount_paise: 10_000
-	});
+	const onSlip = (cheque_id: string) =>
+		fake(DepositSlipChequeDto, {
+			cheque_id,
+			number: '000009',
+			drawer_name: `Drawer ${cheque_id}`,
+			state: 'in_hand'
+		});
 
 	it('never offers a stale cheque: the slip would fail whole', () => {
 		const rows = slipPickerRows([offered(A), offered(B, -1), offered(C, 0)]);
@@ -128,19 +135,16 @@ describe('the slip picker (RCV-I7, RCV-I17)', () => {
 });
 
 describe('deposit slips', () => {
-	const slip = (over: Partial<DepositSlipDto> = {}): DepositSlipDto => ({
-		id: '00000000-0000-4000-8000-000000000001',
-		number_display: 'DS-0004',
-		bank_account_id: '00000000-0000-4000-8000-000000000002',
-		bank_label: 'HDFC current (****5678)',
-		state: 'draft',
-		deposit_on: null,
-		cheque_count: 3,
-		total_paise: 250_000,
-		created_at: '2026-12-01T05:00:00.000Z',
-		updated_at: '2026-12-01T05:00:00.000Z',
-		...over
-	});
+	const slip = (over: Partial<DepositSlipDto> = {}): DepositSlipDto =>
+		fakeDepositSlip({
+			number_display: 'DS-0004',
+			bank_label: 'HDFC current (****5678)',
+			state: 'draft',
+			deposit_on: null,
+			cheque_count: 3,
+			total_paise: 250_000,
+			...over
+		});
 
 	it('words a slip as a row with its state', () => {
 		expect(slipRow(slip())).toMatchObject({

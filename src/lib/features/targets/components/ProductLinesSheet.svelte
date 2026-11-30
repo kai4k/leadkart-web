@@ -29,10 +29,11 @@
 					z.object({
 						product_id: z.string(),
 						name: z.string(),
-						quantity: z.number().int().min(1, $_('targets.lines.boxesMin'))
+						// a schema's message is a catalogue key: the field's renderer says it (fieldMessageText)
+						quantity: z.number().int().min(1, 'targets.errors.boxesMin')
 					})
 				)
-				.max(200, $_('targets.lines.max'))
+				.max(200, 'targets.errors.linesMax')
 		})
 	);
 	const picker = createProductPicker();

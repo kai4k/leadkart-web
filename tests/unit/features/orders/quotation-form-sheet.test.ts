@@ -60,15 +60,17 @@ vi.mock('#lib/features/orders/components/QuoteLinesEditor.svelte', async () => (
 
 import QuotationFormSheet from '#lib/features/orders/components/QuotationFormSheet.svelte';
 import { P } from '#lib/features/auth/permissions.ts';
-import { fakeQuotation } from '../../../support/fake/vitest.ts';
+import { QuotationPricingRulesDto } from '#lib/api/generated/openapi-zod.ts';
+import { fake, fakeQuotation } from '../../../support/fake/vitest.ts';
 
 type Captured = { limitBps?: number; mayTypeRate: boolean };
-const rules = (limit: number, typedRate: boolean) => ({
-	limit_bps: limit,
-	discount_enabled: true,
-	cap_bps: 1500,
-	rate_override_allowed: typedRate
-});
+const rules = (limit: number, typedRate: boolean) =>
+	fake(QuotationPricingRulesDto, {
+		limit_bps: limit,
+		discount_enabled: true,
+		cap_bps: 1500,
+		rate_override_allowed: typedRate
+	});
 const captured = () => (globalThis as { __linesEditor?: Captured }).__linesEditor;
 
 let target: HTMLElement;

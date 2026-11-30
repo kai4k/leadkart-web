@@ -65,7 +65,7 @@ vi.mock('#lib/features/users/components/TransferReportsDialog.svelte', empty);
 
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import MemberDetail from '#lib/features/users/components/MemberDetail.svelte';
-import { fakeMember } from '../../support/fake/vitest.ts';
+import { fakeMember, fakeUserHandover } from '../../support/fake/vitest.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const member = (over: Record<string, unknown> = {}) =>
@@ -176,13 +176,11 @@ describe('MemberDetail', () => {
 		const handover = (status: 'running' | 'needs_owner' | 'needs_attention') =>
 			member({
 				status: 'inactive',
-				handover: {
+				handover: fakeUserHandover({
 					id: '44444444-4444-4444-8444-444444444444',
 					status,
-					requests_cancelled: 0,
-					reports: { moved: 0, skipped: 0 },
 					work: []
-				}
+				})
 			});
 		h.member = handover('running');
 		await open();

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fakeCheque, fakeChequeLegal } from '../../../support/fake/vitest.ts';
+import { ChequeAllocationDto } from '#lib/api/generated/openapi-zod.ts';
+import { fake, fakeCheque, fakeChequeLegal, fakeReceivable } from '../../../support/fake/vitest.ts';
 import {
 	allocationLabel,
 	canAllocate,
@@ -54,18 +55,20 @@ describe('the Section 138 complaint', () => {
 });
 
 describe('changing what a cheque pays (RCV-I2)', () => {
-	const due = (order_id: string, invoice_number: string, outstanding: number, inCheques = 0) => ({
-		order_id,
-		invoice_number,
-		outstanding_paise: outstanding,
-		in_cheques_paise: inCheques
-	});
-	const alloc = (order_id: string, amount_paise: number, invoice_number?: string) => ({
-		order_id,
-		amount_paise,
-		order_number: `SO-${order_id}`,
-		invoice_number
-	});
+	const due = (order_id: string, invoice_number: string, outstanding: number, inCheques = 0) =>
+		fakeReceivable({
+			order_id,
+			invoice_number,
+			outstanding_paise: outstanding,
+			in_cheques_paise: inCheques
+		});
+	const alloc = (order_id: string, amount_paise: number, invoice_number?: string) =>
+		fake(ChequeAllocationDto, {
+			order_id,
+			amount_paise,
+			order_number: `SO-${order_id}`,
+			invoice_number
+		});
 
 	it('who may allocate: any live cheque, and a cleared one only while a rest is left', () => {
 		expect(canAllocate({ state: 'in_hand', unallocated_paise: 0 })).toBe(true);
@@ -84,35 +87,38 @@ describe('changing what a cheque pays (RCV-I2)', () => {
 		expect(allocationLabel({})).toBe('Order');
 	});
 
+	// the orders (Go's ids are UUIDs)
+	const [O1, O2, O9] = [1, 2, 9].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+
 	it("counts the cheque's own promise as owed again, and keeps its lines first", () => {
-		const c = { id: 'c1', state: 'in_hand' as const, allocations: [alloc('o1', 40_000, 'INV-1')] };
+		const c = { id: 'c1', state: 'in_hand' as const, allocations: [alloc(O1, 40_000, 'INV-1')] };
 		const targets = editTargets(
 			c,
-			[due('o1', 'INV-1', 60_000, 40_000), due('o2', 'INV-2', 50_000, 10_000)],
+			[due(O1, 'INV-1', 60_000, 40_000), due(O2, 'INV-2', 50_000, 10_000)],
 			[],
-			[c, { id: 'c2', state: 'in_hand', allocations: [alloc('o2', 10_000, 'INV-2')] }]
+			[c, { id: 'c2', state: 'in_hand', allocations: [alloc(O2, 10_000, 'INV-2')] }]
 		);
 		expect(targets.map((t) => [t.order_id, t.owed_paise])).toEqual([
-			['o1', 60_000],
-			['o2', 40_000]
+			[O1, 60_000],
+			[O2, 40_000]
 		]);
 	});
 
 	it('keeps a line whose order the readers no longer list', () => {
-		const c = { id: 'c1', state: 'in_hand' as const, allocations: [alloc('o9', 7_000)] };
+		const c = { id: 'c1', state: 'in_hand' as const, allocations: [alloc(O9, 7_000)] };
 		const [kept] = editTargets(c, [], [], [c]);
-		expect(kept).toMatchObject({ order_id: 'o9', owed_paise: 7_000, kind: 'token' });
+		expect(kept).toMatchObject({ order_id: O9, owed_paise: 7_000, kind: 'token' });
 	});
 
 	it('after clearance offers only the other orders: what was paid stays as it is', () => {
-		const c = { id: 'c1', state: 'cleared' as const, allocations: [alloc('o1', 40_000, 'INV-1')] };
+		const c = { id: 'c1', state: 'cleared' as const, allocations: [alloc(O1, 40_000, 'INV-1')] };
 		const targets = editTargets(
 			c,
-			[due('o1', 'INV-1', 60_000), due('o2', 'INV-2', 50_000)],
-			[{ id: 'o9', number_display: 'SO-9', grand_total_paise: 90_000 }],
+			[due(O1, 'INV-1', 60_000), due(O2, 'INV-2', 50_000)],
+			[{ id: O9, number_display: 'SO-9', grand_total_paise: 90_000 }],
 			[c]
 		);
-		expect(targets.map((t) => t.order_id)).toEqual(['o2', 'o9']);
+		expect(targets.map((t) => t.order_id)).toEqual([O2, O9]);
 	});
 });
 

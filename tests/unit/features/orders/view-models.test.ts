@@ -31,7 +31,9 @@ import {
 } from '#lib/features/orders/view-models.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import { paymentMethodLabel, paymentMethodOptions } from '#lib/utils/payment-method.ts';
+import { OrderReceivableDto } from '#lib/api/generated/openapi-zod.ts';
 import {
+	fake,
 	fakeOrder,
 	fakeOrderLine,
 	fakePayment,
@@ -233,13 +235,13 @@ describe('the discount against the caller’s limit', () => {
 	});
 
 	it("reads what is due from Go's receivable once invoiced, write-offs and all", () => {
-		const receivable = {
+		const receivable = fake(OrderReceivableDto, {
 			billed_paise: 100_800,
 			received_paise: 25_000,
 			credited_paise: 0,
 			written_off_paise: 4_500,
 			outstanding_paise: 71_300
-		};
+		});
 		// the payments in hand would say 75,800: Go's figure wins (it also counts what the web cannot see)
 		expect(
 			amountDue({ grand_total_paise: 100_800, receivable }, true, [
@@ -314,13 +316,14 @@ describe('payments', () => {
 	});
 
 	it("once invoiced, says Go's outstanding (never less than nothing), or nothing without a receivable", () => {
-		const receivable = (outstanding: number) => ({
-			billed_paise: 140_000,
-			received_paise: 50_000,
-			credited_paise: 20_000,
-			written_off_paise: 0,
-			outstanding_paise: outstanding
-		});
+		const receivable = (outstanding: number) =>
+			fake(OrderReceivableDto, {
+				billed_paise: 140_000,
+				received_paise: 50_000,
+				credited_paise: 20_000,
+				written_off_paise: 0,
+				outstanding_paise: outstanding
+			});
 		expect(amountDue({ ...order(), receivable: receivable(70_000) }, true, [])).toBe(70_000);
 		// a cheque that clears after a write-off drives Go's figure below zero: nothing is due
 		expect(amountDue({ ...order(), receivable: receivable(-500) }, true, [])).toBe(0);

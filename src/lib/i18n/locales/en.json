@@ -1335,8 +1335,6 @@
 			"submit": "Spread",
 			"member": "Member",
 			"total": "Quarter target",
-			"chooseMember": "Choose a member",
-			"enterTotal": "Enter the quarter target",
 			"saved": "Quarter spread over its months",
 			"conflict": "A target in one of these months changed since you opened this page. Nothing was saved; the months are reloaded, so spread again."
 		},
@@ -1348,9 +1346,13 @@
 			"search": "Search by name or SKU",
 			"searchFailed": "The product search could not be completed. Try again.",
 			"remove": "Remove {name}",
-			"boxes": "Boxes",
+			"boxes": "Boxes"
+		},
+		"errors": {
+			"chooseMember": "Choose a member",
+			"enterTotal": "Enter the quarter target",
 			"boxesMin": "Boxes must be at least 1",
-			"max": "At most 200 products"
+			"linesMax": "At most 200 products"
 		}
 	}
 }

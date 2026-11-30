@@ -3,6 +3,7 @@ import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import {
+	fake,
 	fakeCheque,
 	fakeChequeLegal,
 	fakeCustomerAccount,
@@ -12,7 +13,11 @@ import {
 	fakeReceivable
 } from '../support/fake/playwright.ts';
 import type { z } from 'zod';
-import type { ChequeDto, ReceivableDto } from '../../src/lib/api/generated/openapi-zod.ts';
+import {
+	ChequeAllocationDto,
+	type ChequeDto,
+	type ReceivableDto
+} from '../../src/lib/api/generated/openapi-zod.ts';
 
 /**
  * Payments (/payments/{due|to-deposit|post-dated|in-clearing|bounced|cleared}/{id?}): what customers owe, with the due
@@ -33,7 +38,8 @@ const WRITE = [
 	'orders.cheques.reconcile'
 ];
 
-const due = (n: number, status: z.output<typeof ReceivableDto>['status'], over = {}) =>
+/** Invoice `n`'s receivable row, generated: the test names what it reads. */
+const fakeDue = (n: number, status: z.output<typeof ReceivableDto>['status'], over = {}) =>
 	fakeReceivable({
 		invoice_id: U(n),
 		customer_name: `Customer ${n}`,
@@ -46,7 +52,8 @@ const due = (n: number, status: z.output<typeof ReceivableDto>['status'], over =
 		last_reminded_at: null,
 		...over
 	});
-const cheque = (n: number, state: z.output<typeof ChequeDto>['state'], over = {}) =>
+/** Cheque `n` in `state`, generated: the test names what it reads. */
+const fakeChequeAt = (n: number, state: z.output<typeof ChequeDto>['state'], over = {}) =>
 	fakeCheque({
 		id: U(n),
 		drawer_name: `Drawer ${n}`,
@@ -89,13 +96,13 @@ test.describe('Payments: Due', () => {
 				method: 'GET',
 				path: '/api/v1/orders/receivables',
 				status: 200,
-				body: listOf(due(1, 'overdue'), due(2, 'due_soon'), due(3, 'not_due'))
+				body: listOf(fakeDue(1, 'overdue'), fakeDue(2, 'due_soon'), fakeDue(3, 'not_due'))
 			},
 			{
 				method: 'GET',
 				path: `/api/v1/orders/receivables/${U(1)}`,
 				status: 200,
-				body: { ...due(1, 'overdue'), reminders: [] }
+				body: { ...fakeDue(1, 'overdue'), reminders: [] }
 			}
 		]);
 		await open(page, '/payments');
@@ -113,7 +120,7 @@ test.describe('Payments: Due', () => {
 	test('an invoice breaks its balance down: billed, received, credited and written off', async ({
 		page
 	}) => {
-		const row = due(1, 'overdue', {
+		const row = fakeDue(1, 'overdue', {
 			billed_paise: 120_000,
 			received_paise: 40_000,
 			credited_paise: 10_000,
@@ -152,13 +159,13 @@ test.describe('Payments: Due', () => {
 				method: 'GET',
 				path: '/api/v1/orders/receivables',
 				status: 200,
-				body: listOf(due(1, 'overdue'))
+				body: listOf(fakeDue(1, 'overdue'))
 			},
 			{
 				method: 'GET',
 				path: `/api/v1/orders/receivables/${U(1)}`,
 				status: 200,
-				body: { ...due(1, 'overdue'), reminders: [] }
+				body: { ...fakeDue(1, 'overdue'), reminders: [] }
 			}
 		]);
 		await open(page, `/payments/due/${U(1)}`, READ);
@@ -173,13 +180,13 @@ test.describe('Payments: Due', () => {
 				method: 'GET',
 				path: '/api/v1/orders/receivables',
 				status: 200,
-				body: listOf(due(1, 'overdue'))
+				body: listOf(fakeDue(1, 'overdue'))
 			},
 			{
 				method: 'GET',
 				path: `/api/v1/orders/receivables/${U(1)}`,
 				status: 200,
-				body: { ...due(1, 'overdue'), reminders: [] }
+				body: { ...fakeDue(1, 'overdue'), reminders: [] }
 			},
 			{
 				method: 'POST',
@@ -221,19 +228,19 @@ test.describe('Payments: cheques', () => {
 				method: 'GET',
 				path: '/api/v1/orders/cheques',
 				status: 200,
-				body: listOf(cheque(1, 'in_hand'), cheque(2, 'deposited'))
+				body: listOf(fakeChequeAt(1, 'in_hand'), fakeChequeAt(2, 'deposited'))
 			},
 			{
 				method: 'GET',
 				path: `/api/v1/orders/cheques/${U(1)}`,
 				status: 200,
-				body: cheque(1, 'in_hand')
+				body: fakeChequeAt(1, 'in_hand')
 			},
 			{
 				method: 'GET',
 				path: `/api/v1/orders/cheques/${U(2)}`,
 				status: 200,
-				body: cheque(2, 'deposited')
+				body: fakeChequeAt(2, 'deposited')
 			}
 		]);
 		await open(page, `/payments/to-deposit/${U(1)}`);
@@ -249,13 +256,13 @@ test.describe('Payments: cheques', () => {
 				method: 'GET',
 				path: '/api/v1/orders/cheques',
 				status: 200,
-				body: listOf(cheque(1, 'deposited'))
+				body: listOf(fakeChequeAt(1, 'deposited'))
 			},
 			{
 				method: 'GET',
 				path: `/api/v1/orders/cheques/${U(1)}`,
 				status: 200,
-				body: cheque(1, 'deposited')
+				body: fakeChequeAt(1, 'deposited')
 			}
 		]);
 		await open(page, `/payments/in-clearing/${U(1)}`, [...READ, 'orders.payments.record']);
@@ -289,13 +296,13 @@ test.describe('Payments: the customer account', () => {
 				method: 'GET',
 				path: '/api/v1/orders/receivables',
 				status: 200,
-				body: listOf(due(1, 'overdue'))
+				body: listOf(fakeDue(1, 'overdue'))
 			},
 			{
 				method: 'GET',
 				path: `/api/v1/orders/receivables/${U(1)}`,
 				status: 200,
-				body: { ...due(1, 'overdue', { customer_lead_id: U(40) }), reminders: [] }
+				body: { ...fakeDue(1, 'overdue', { customer_lead_id: U(40) }), reminders: [] }
 			}
 		]);
 
@@ -361,19 +368,19 @@ test.describe('Payments: a bounce after clearance', () => {
 				method: 'GET',
 				path: '/api/v1/orders/cheques',
 				status: 200,
-				body: listOf(cheque(1, 'cleared', { allocations: [paidBy(71, 40_000)] }))
+				body: listOf(fakeChequeAt(1, 'cleared', { allocations: [paidBy(71, 40_000)] }))
 			},
 			{
 				method: 'GET',
 				path: `/api/v1/orders/cheques/${U(1)}`,
 				status: 200,
-				body: cheque(1, 'cleared', { allocations: [paidBy(71, 40_000)] })
+				body: fakeChequeAt(1, 'cleared', { allocations: [paidBy(71, 40_000)] })
 			},
 			{
 				method: 'POST',
 				path: `/api/v1/orders/cheques/${U(1)}/bounces`,
 				status: 200,
-				body: cheque(1, 'bounced', { allocations: [paidBy(71, 40_000)] })
+				body: fakeChequeAt(1, 'bounced', { allocations: [paidBy(71, 40_000)] })
 			}
 		]);
 		await open(page, `/payments/cleared/${U(1)}`);
@@ -395,13 +402,13 @@ test.describe('Payments: a bounce after clearance', () => {
 				method: 'GET',
 				path: '/api/v1/orders/cheques',
 				status: 200,
-				body: listOf(cheque(1, 'bounced', { days_to_stale: 40 }))
+				body: listOf(fakeChequeAt(1, 'bounced', { days_to_stale: 40 }))
 			},
 			{
 				method: 'GET',
 				path: `/api/v1/orders/cheques/${U(1)}`,
 				status: 200,
-				body: cheque(1, 'bounced', { days_to_stale: 40 })
+				body: fakeChequeAt(1, 'bounced', { days_to_stale: 40 })
 			}
 		]);
 		await open(page, `/payments/bounced/${U(1)}`);
@@ -465,8 +472,8 @@ test.describe('Payments: deposit slips', () => {
 				query: { view: 'to_deposit' },
 				status: 200,
 				body: listOf(
-					cheque(2, 'in_hand', { amount_paise: 20_000 }),
-					cheque(3, 'in_hand', { days_to_stale: -4 })
+					fakeChequeAt(2, 'in_hand', { amount_paise: 20_000 }),
+					fakeChequeAt(3, 'in_hand', { days_to_stale: -4 })
 				)
 			},
 			{
@@ -542,7 +549,7 @@ test.describe('Payments: record a cheque', () => {
 				method: 'GET',
 				path: '/api/v1/orders/receivables',
 				status: 200,
-				body: listOf(due(1, 'overdue'))
+				body: listOf(fakeDue(1, 'overdue'))
 			},
 			{
 				method: 'GET',
@@ -550,12 +557,16 @@ test.describe('Payments: record a cheque', () => {
 				query: { customer_lead_id: U(40) },
 				status: 200,
 				body: listOf(
-					due(1, 'overdue', {
+					fakeDue(1, 'overdue', {
 						customer_lead_id: U(40),
 						order_id: U(71),
 						outstanding_paise: 60_000
 					}),
-					due(2, 'not_due', { customer_lead_id: U(40), order_id: U(72), outstanding_paise: 50_000 })
+					fakeDue(2, 'not_due', {
+						customer_lead_id: U(40),
+						order_id: U(72),
+						outstanding_paise: 50_000
+					})
 				)
 			},
 			{ method: 'GET', path: '/api/v1/orders/orders', status: 200, body: listOf() },
@@ -579,7 +590,7 @@ test.describe('Payments: record a cheque', () => {
 				method: 'POST',
 				path: '/api/v1/orders/cheques',
 				status: 201,
-				body: cheque(5, 'in_hand')
+				body: fakeChequeAt(5, 'in_hand')
 			}
 		]);
 		await open(page, '/payments/due');
@@ -619,7 +630,7 @@ test.describe('Payments: record a cheque', () => {
 
 test.describe('Payments: the cheque hand-off and the allocation lines', () => {
 	const owed = (n: number, order: number, outstanding: number, inCheques = 0) =>
-		due(n, 'overdue', {
+		fakeDue(n, 'overdue', {
 			customer_lead_id: U(40),
 			order_id: U(order),
 			outstanding_paise: outstanding,
@@ -714,12 +725,13 @@ test.describe('Payments: the cheque hand-off and the allocation lines', () => {
 	});
 });
 
-const paidBy = (order: number, amount: number) => ({
-	order_id: U(order),
-	amount_paise: amount,
-	order_number: `SO-00${order}`,
-	invoice_number: `INV-00${order}`
-});
+const paidBy = (order: number, amount: number) =>
+	fake(ChequeAllocationDto, {
+		order_id: U(order),
+		amount_paise: amount,
+		order_number: `SO-00${order}`,
+		invoice_number: `INV-00${order}`
+	});
 
 /** What the customer owes (the allocation editor and the bounce charge read it): invoices 71 and 72. */
 const serveDues = (inCheques71 = 0) =>
@@ -730,14 +742,14 @@ const serveDues = (inCheques71 = 0) =>
 			query: { customer_lead_id: U(40) },
 			status: 200,
 			body: listOf(
-				due(1, 'overdue', {
+				fakeDue(1, 'overdue', {
 					customer_lead_id: U(40),
 					order_id: U(71),
 					invoice_number: 'INV-0071',
 					outstanding_paise: 60_000,
 					in_cheques_paise: inCheques71
 				}),
-				due(2, 'not_due', {
+				fakeDue(2, 'not_due', {
 					customer_lead_id: U(40),
 					order_id: U(72),
 					invoice_number: 'INV-0072',
@@ -762,13 +774,13 @@ test.describe('Payments: the register after the review', () => {
 				method: 'GET',
 				path: '/api/v1/orders/cheques',
 				status: 200,
-				body: listOf(cheque(1, 'settled'))
+				body: listOf(fakeChequeAt(1, 'settled'))
 			},
 			{
 				method: 'GET',
 				path: `/api/v1/orders/cheques/${U(1)}`,
 				status: 200,
-				body: cheque(1, 'settled', { returns: [], days_to_stale: -4 })
+				body: fakeChequeAt(1, 'settled', { returns: [], days_to_stale: -4 })
 			}
 		]);
 		await open(page, `/payments/settled/${U(1)}`);
@@ -798,7 +810,7 @@ test.describe('Payments: the register after the review', () => {
 				method: 'GET',
 				path: `/api/v1/orders/cheques/${U(1)}`,
 				status: 200,
-				body: cheque(1, 'in_hand', {
+				body: fakeChequeAt(1, 'in_hand', {
 					amount_paise: 60_000,
 					unallocated_paise: 20_000,
 					allocations: [paidBy(71, 40_000)]
@@ -815,7 +827,7 @@ test.describe('Payments: the register after the review', () => {
 	test('"Change what it pays" moves the amount between invoices and sends every line', async ({
 		page
 	}) => {
-		const c = cheque(1, 'in_hand', {
+		const c = fakeChequeAt(1, 'in_hand', {
 			customer_lead_id: U(40),
 			amount_paise: 60_000,
 			unallocated_paise: 20_000,
@@ -846,7 +858,7 @@ test.describe('Payments: the register after the review', () => {
 	test('after clearance only the rest can be allocated: what was paid is shown and sent unchanged', async ({
 		page
 	}) => {
-		const c = cheque(1, 'cleared', {
+		const c = fakeChequeAt(1, 'cleared', {
 			customer_lead_id: U(40),
 			amount_paise: 60_000,
 			unallocated_paise: 20_000,
@@ -883,7 +895,7 @@ test.describe('Payments: the register after the review', () => {
 				method: 'GET',
 				path: '/api/v1/orders/receivables',
 				status: 200,
-				body: listOf(due(1, 'overdue'))
+				body: listOf(fakeDue(1, 'overdue'))
 			},
 			{
 				method: 'GET',
@@ -940,7 +952,7 @@ test.describe('Payments: the register after the review', () => {
 	test('a bounce charge on a cheque that pays no order names an order, or the form says so on the field', async ({
 		page
 	}) => {
-		const c = cheque(1, 'deposited', { customer_lead_id: U(40), allocations: [] });
+		const c = fakeChequeAt(1, 'deposited', { customer_lead_id: U(40), allocations: [] });
 		await serveDues();
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf(c) },
@@ -949,7 +961,7 @@ test.describe('Payments: the register after the review', () => {
 				method: 'POST',
 				path: `/api/v1/orders/cheques/${U(1)}/bounces`,
 				status: 200,
-				body: cheque(1, 'bounced', { customer_lead_id: U(40) })
+				body: fakeChequeAt(1, 'bounced', { customer_lead_id: U(40) })
 			},
 			// registered after the success: the refusal answers the first press only
 			{
@@ -977,7 +989,7 @@ test.describe('Payments: the register after the review', () => {
 	test('the Section 138 complaint is recorded once the window is open; a date after today is said on its field', async ({
 		page
 	}) => {
-		const c = cheque(1, 'bounced', {
+		const c = fakeChequeAt(1, 'bounced', {
 			legal: fakeChequeLegal({
 				stage: 'complaint_window',
 				next_deadline_of: 'complaint',
@@ -991,7 +1003,7 @@ test.describe('Payments: the register after the review', () => {
 				method: 'POST',
 				path: `/api/v1/orders/cheques/${U(1)}/complaints`,
 				status: 200,
-				body: cheque(1, 'bounced', {
+				body: fakeChequeAt(1, 'bounced', {
 					legal: fakeChequeLegal({
 						stage: 'complaint_filed',
 						next_deadline_of: '',
@@ -1020,7 +1032,7 @@ test.describe('Payments: the register after the review', () => {
 	test('a cheque on a draft slip cannot be deposited alone, and the toast names the slip', async ({
 		page
 	}) => {
-		const c = cheque(1, 'in_hand');
+		const c = fakeChequeAt(1, 'in_hand');
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf(c) },
 			{ method: 'GET', path: `/api/v1/orders/cheques/${U(1)}`, status: 200, body: c },
@@ -1046,13 +1058,13 @@ test.describe('Payments: fit', () => {
 					method: 'GET',
 					path: '/api/v1/orders/receivables',
 					status: 200,
-					body: fakePage((i) => due(i + 1, i % 3 === 0 ? 'overdue' : 'not_due'), 30)
+					body: fakePage((i) => fakeDue(i + 1, i % 3 === 0 ? 'overdue' : 'not_due'), 30)
 				},
 				{
 					method: 'GET',
 					path: `/api/v1/orders/receivables/${U(1)}`,
 					status: 200,
-					body: { ...due(1, 'overdue'), reminders: [] }
+					body: { ...fakeDue(1, 'overdue'), reminders: [] }
 				}
 			]);
 			await page.setViewportSize({ width: screen.width, height: screen.height });

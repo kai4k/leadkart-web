@@ -32,10 +32,14 @@ function goCatalogue(): string[] | null {
 	if (r.status !== 0) {
 		throw new Error(`cannot read ${GO_FILE} at ${SOURCE.commit}: ${r.stderr.trim()}`);
 	}
-	// Values of the IdentityPermissions literal: `    TenantsView: "platform.tenants.view",`
-	const names = [...r.stdout.matchAll(/^\s+[A-Za-z]+:\s+"([a-z_]+(?:\.[a-z_]+)+)",?\s*$/gm)].map(
-		(m) => m[1]!
-	);
+	// Values of the IdentityPermissions literal: `    TenantsView: "platform.tenants.view",`, one per line, or a
+	// group on one line: `Credit: ordersCreditPermissions{Manage: "orders.credit.manage", Override: "..."},`
+	const names = r.stdout
+		.split('\n')
+		.filter((line) => !line.trim().startsWith('//'))
+		.flatMap((line) =>
+			[...line.matchAll(/\b[A-Za-z]+:\s+"([a-z_]+(?:\.[a-z_]+)+)"/g)].map((m) => m[1]!)
+		);
 	return names;
 }
 
