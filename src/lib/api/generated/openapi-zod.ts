@@ -8,10 +8,10 @@
  */
 import { z } from 'zod';
 
-export const LoginRequest = z
+export const LoginRequest = /*#__PURE__*/ z
 	.object({ email: z.string().email(), password: z.string(), device_label: z.string().optional() })
 	.passthrough();
-export const LoginResponse = z
+export const LoginResponse = /*#__PURE__*/ z
 	.object({
 		access_token: z.string(),
 		refresh_token: z.string(),
@@ -20,7 +20,7 @@ export const LoginResponse = z
 		must_change_password: z.boolean()
 	})
 	.passthrough();
-export const ErrorResponse = z
+export const ErrorResponse = /*#__PURE__*/ z
 	.object({
 		type: z.string().optional(),
 		title: z.string().optional(),
@@ -40,23 +40,29 @@ export const ErrorResponse = z
 		errors: z.record(z.string(), z.array(z.string())).optional()
 	})
 	.passthrough();
-export const RefreshRequest = z.object({ refresh_token: z.string() }).passthrough();
-export const LogoutRequest = z
+export const RefreshRequest = /*#__PURE__*/ z.object({ refresh_token: z.string() }).passthrough();
+export const LogoutRequest = /*#__PURE__*/ z
 	.object({ refresh_token: z.string(), reason: z.string().optional() })
 	.passthrough();
-export const RequestPasswordResetRequest = z.object({ email: z.string().email() }).passthrough();
-export const ResetPasswordRequest = z
+export const RequestPasswordResetRequest = /*#__PURE__*/ z
+	.object({ email: z.string().email() })
+	.passthrough();
+export const ResetPasswordRequest = /*#__PURE__*/ z
 	.object({ token: z.string(), new_password: z.string().min(8) })
 	.passthrough();
-export const ChangePasswordRequest = z
+export const ChangePasswordRequest = /*#__PURE__*/ z
 	.object({ current_password: z.string(), new_password: z.string().min(8) })
 	.passthrough();
-export const RequestEmailChangeRequest = z.object({ new_email: z.string().email() }).passthrough();
-export const ConfirmEmailChangeRequest = z.object({ token: z.string() }).passthrough();
-export const CapabilityRoleDto = z
+export const RequestEmailChangeRequest = /*#__PURE__*/ z
+	.object({ new_email: z.string().email() })
+	.passthrough();
+export const ConfirmEmailChangeRequest = /*#__PURE__*/ z
+	.object({ token: z.string() })
+	.passthrough();
+export const CapabilityRoleDto = /*#__PURE__*/ z
 	.object({ id: z.string().uuid(), name: z.string(), is_super_admin: z.boolean() })
 	.passthrough();
-export const PasswordRulesDto = z
+export const PasswordRulesDto = /*#__PURE__*/ z
 	.object({
 		min_length: z.number().int().gte(8).lte(128),
 		max_length: z.number().int(),
@@ -66,10 +72,10 @@ export const PasswordRulesDto = z
 		requires_symbol: z.boolean()
 	})
 	.passthrough();
-export const ImpersonationContextDto = z
+export const ImpersonationContextDto = /*#__PURE__*/ z
 	.object({ session_id: z.string().uuid(), tenant_display_name: z.string() })
 	.passthrough();
-export const CapabilitiesDto = z
+export const CapabilitiesDto = /*#__PURE__*/ z
 	.object({
 		person_id: z.string().uuid(),
 		membership_id: z.string().uuid(),
@@ -90,7 +96,7 @@ export const CapabilitiesDto = z
 		impersonation: ImpersonationContextDto.optional()
 	})
 	.passthrough();
-export const PreferencesRequest = z
+export const PreferencesRequest = /*#__PURE__*/ z
 	.object({
 		palette: z.enum(['iris', 'ocean', 'coral', 'emerald']),
 		mode: z.enum(['light', 'dark', 'auto']),
@@ -100,10 +106,10 @@ export const PreferencesRequest = z
 		transparency: z.enum(['glass', 'reduced', 'off'])
 	})
 	.passthrough();
-export const PreferencesDto = PreferencesRequest.and(
+export const PreferencesDto = /*#__PURE__*/ PreferencesRequest.and(
 	z.object({ updated_at: z.string().datetime({ offset: true }).nullable() }).passthrough()
 );
-export const AuditEventDto = z
+export const AuditEventDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		action: z.string(),
@@ -120,14 +126,14 @@ export const AuditEventDto = z
 		payload: z.object({}).partial().passthrough().optional()
 	})
 	.passthrough();
-export const ListAuditEventsResponse = z
+export const ListAuditEventsResponse = /*#__PURE__*/ z
 	.object({
 		events: z.array(AuditEventDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const SessionDto = z
+export const SessionDto = /*#__PURE__*/ z
 	.object({
 		family_id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
@@ -137,15 +143,17 @@ export const SessionDto = z
 		is_current: z.boolean()
 	})
 	.passthrough();
-export const ListSessionsResponse = z.object({ sessions: z.array(SessionDto) }).passthrough();
-export const RevokeAllSessionsRequest = z
+export const ListSessionsResponse = /*#__PURE__*/ z
+	.object({ sessions: z.array(SessionDto) })
+	.passthrough();
+export const RevokeAllSessionsRequest = /*#__PURE__*/ z
 	.object({ except_current: z.boolean(), reason: z.string() })
 	.partial()
 	.passthrough();
-export const RevokeAllSessionsResponse = z
+export const RevokeAllSessionsResponse = /*#__PURE__*/ z
 	.object({ revoked_count: z.number().int() })
 	.passthrough();
-export const AdminAddressDto = z
+export const AdminAddressDto = /*#__PURE__*/ z
 	.object({
 		street: z.string(),
 		city: z.string(),
@@ -156,7 +164,7 @@ export const AdminAddressDto = z
 	})
 	.partial()
 	.passthrough();
-export const PasswordPolicyDto = z
+export const PasswordPolicyDto = /*#__PURE__*/ z
 	.object({
 		min_length: z.number().int().gte(8).lte(128),
 		require_uppercase: z.boolean(),
@@ -167,7 +175,7 @@ export const PasswordPolicyDto = z
 		lockout_minutes: z.number().int().gte(0).lte(1440)
 	})
 	.passthrough();
-export const TenantDto = z
+export const TenantDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		version: z.number().int().gte(0),
@@ -190,8 +198,10 @@ export const TenantDto = z
 		currency: z.string().optional()
 	})
 	.passthrough();
-export const ListTenantsResponse = z.object({ tenants: z.array(TenantDto) }).passthrough();
-export const RegisterTenantRequest = z
+export const ListTenantsResponse = /*#__PURE__*/ z
+	.object({ tenants: z.array(TenantDto) })
+	.passthrough();
+export const RegisterTenantRequest = /*#__PURE__*/ z
 	.object({
 		slug: z
 			.string()
@@ -206,21 +216,21 @@ export const RegisterTenantRequest = z
 		admin_last_name: z.string()
 	})
 	.passthrough();
-export const RegisterTenantResponse = z
+export const RegisterTenantResponse = /*#__PURE__*/ z
 	.object({
 		tenant_id: z.string().uuid(),
 		person_id: z.string().uuid(),
 		membership_id: z.string().uuid()
 	})
 	.passthrough();
-export const UpdateTenantProfileRequest = z
+export const UpdateTenantProfileRequest = /*#__PURE__*/ z
 	.object({
 		legal_name: z.string().max(200),
 		display_name: z.string().max(200),
 		expected_version: z.number().int().gte(0).optional()
 	})
 	.passthrough();
-export const UpdateTenantStatutoryRequest = z
+export const UpdateTenantStatutoryRequest = /*#__PURE__*/ z
 	.object({
 		gst_number: z.string(),
 		pan_number: z.string(),
@@ -228,7 +238,7 @@ export const UpdateTenantStatutoryRequest = z
 		expected_version: z.number().int().gte(0).optional()
 	})
 	.passthrough();
-export const AdminAddressInput = z
+export const AdminAddressInput = /*#__PURE__*/ z
 	.object({
 		street: z.string(),
 		city: z.string(),
@@ -238,20 +248,20 @@ export const AdminAddressInput = z
 		pincode: z.string()
 	})
 	.passthrough();
-export const UpdateTenantAdminContactRequest = z
+export const UpdateTenantAdminContactRequest = /*#__PURE__*/ z
 	.object({
 		phone: z.string(),
 		address: AdminAddressInput,
 		expected_version: z.number().int().gte(0).optional()
 	})
 	.passthrough();
-export const UpdateTenantSettingsRequest = z
+export const UpdateTenantSettingsRequest = /*#__PURE__*/ z
 	.object({
 		password_policy: PasswordPolicyDto,
 		expected_version: z.number().int().gte(0).optional()
 	})
 	.passthrough();
-export const UpdateTenantDisplayPreferencesRequest = z
+export const UpdateTenantDisplayPreferencesRequest = /*#__PURE__*/ z
 	.object({
 		locale: z.string(),
 		time_zone: z.string(),
@@ -260,14 +270,16 @@ export const UpdateTenantDisplayPreferencesRequest = z
 		expected_version: z.number().int().gte(0).optional()
 	})
 	.passthrough();
-export const SuspendTenantRequest = z.object({ reason: z.string().min(1) }).passthrough();
-export const GrantedOverrideDto = z
+export const SuspendTenantRequest = /*#__PURE__*/ z
+	.object({ reason: z.string().min(1) })
+	.passthrough();
+export const GrantedOverrideDto = /*#__PURE__*/ z
 	.object({ name: z.string(), expires_at: z.string().datetime({ offset: true }).optional() })
 	.passthrough();
-export const UserPermissionOverridesDto = z
+export const UserPermissionOverridesDto = /*#__PURE__*/ z
 	.object({ granted: z.array(GrantedOverrideDto), revoked: z.array(z.string()) })
 	.passthrough();
-export const UserHandoverDto = z
+export const UserHandoverDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		status: z.enum(['running', 'done', 'needs_owner', 'needs_attention']),
@@ -292,7 +304,7 @@ export const UserHandoverDto = z
 		)
 	})
 	.passthrough();
-export const UserDto = z
+export const UserDto = /*#__PURE__*/ z
 	.object({
 		membership_id: z.string().uuid(),
 		person_id: z.string().uuid(),
@@ -315,7 +327,7 @@ export const UserDto = z
 		handover: UserHandoverDto.optional()
 	})
 	.passthrough();
-export const ListUsersResponse = z
+export const ListUsersResponse = /*#__PURE__*/ z
 	.object({
 		users: z.array(UserDto),
 		has_more: z.boolean(),
@@ -326,7 +338,7 @@ export const ListUsersResponse = z
 			.optional()
 	})
 	.passthrough();
-export const CreateUserRequest = z
+export const CreateUserRequest = /*#__PURE__*/ z
 	.object({
 		email: z.string().email(),
 		password: z.string().min(8),
@@ -336,18 +348,20 @@ export const CreateUserRequest = z
 		manager_reason: z.string().max(500).optional()
 	})
 	.passthrough();
-export const CreateUserResponse = UserDto.and(
+export const CreateUserResponse = /*#__PURE__*/ UserDto.and(
 	z.object({ person_existed: z.boolean() }).passthrough()
 );
-export const MemberHitDto = z
+export const MemberHitDto = /*#__PURE__*/ z
 	.object({
 		membership_id: z.string().uuid(),
 		display_name: z.string(),
 		designation: z.string().optional()
 	})
 	.passthrough();
-export const SearchMembersResponse = z.object({ members: z.array(MemberHitDto) }).passthrough();
-export const MemberNamesResponse = z
+export const SearchMembersResponse = /*#__PURE__*/ z
+	.object({ members: z.array(MemberHitDto) })
+	.passthrough();
+export const MemberNamesResponse = /*#__PURE__*/ z
 	.object({
 		names: z.array(
 			z
@@ -356,7 +370,7 @@ export const MemberNamesResponse = z
 		)
 	})
 	.passthrough();
-export const ReportingChangeDto = z
+export const ReportingChangeDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		previous_manager_id: z.string().uuid().optional(),
@@ -368,21 +382,21 @@ export const ReportingChangeDto = z
 		changed_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ListReportingHistoryResponse = z
+export const ListReportingHistoryResponse = /*#__PURE__*/ z
 	.object({
 		changes: z.array(ReportingChangeDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const UpdateUserProfileRequest = z
+export const UpdateUserProfileRequest = /*#__PURE__*/ z
 	.object({
 		designation: z.string().max(120),
 		department: z.string().max(120),
 		status_message: z.string().max(280)
 	})
 	.passthrough();
-export const HandoverPreviewDto = z
+export const HandoverPreviewDto = /*#__PURE__*/ z
 	.object({
 		effective_manager: z.string().uuid().optional(),
 		work_manager: z.string().uuid().optional(),
@@ -392,7 +406,7 @@ export const HandoverPreviewDto = z
 		auto_candidates: z.number().int()
 	})
 	.passthrough();
-export const HandoverRequestDto = z
+export const HandoverRequestDto = /*#__PURE__*/ z
 	.object({
 		work: z
 			.object({ to: z.enum(['manager', 'member', 'auto']), membership_id: z.string().uuid() })
@@ -401,24 +415,26 @@ export const HandoverRequestDto = z
 		reports_to_membership_id: z.string().uuid().optional()
 	})
 	.passthrough();
-export const DeactivateUserRequest = z
+export const DeactivateUserRequest = /*#__PURE__*/ z
 	.object({ reason: z.string().min(1).max(500), handover: HandoverRequestDto.optional() })
 	.passthrough();
-export const AssignUserRoleRequest = z.object({ role_id: z.string().uuid() }).passthrough();
-export const ReplaceUserPermissionOverridesRequest = z
+export const AssignUserRoleRequest = /*#__PURE__*/ z
+	.object({ role_id: z.string().uuid() })
+	.passthrough();
+export const ReplaceUserPermissionOverridesRequest = /*#__PURE__*/ z
 	.object({
 		granted: z.array(z.string()),
 		revoked: z.array(z.string()),
 		overrides_version: z.string().min(1)
 	})
 	.passthrough();
-export const AssignUserManagerRequest = z
+export const AssignUserManagerRequest = /*#__PURE__*/ z
 	.object({ manager_id: z.string().uuid(), reason: z.string().max(500).optional() })
 	.passthrough();
-export const TransferReportsRequest = z
+export const TransferReportsRequest = /*#__PURE__*/ z
 	.object({ manager_id: z.string().uuid().optional(), reason: z.string().min(1) })
 	.passthrough();
-export const TransferReportsResponse = z
+export const TransferReportsResponse = /*#__PURE__*/ z
 	.object({
 		moved: z.array(z.string().uuid()),
 		skipped: z.array(
@@ -431,7 +447,7 @@ export const TransferReportsResponse = z
 		)
 	})
 	.passthrough();
-export const RoleDto = z
+export const RoleDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
@@ -446,37 +462,39 @@ export const RoleDto = z
 		parent_role_id: z.string().uuid().optional()
 	})
 	.passthrough();
-export const StatusCounts = z
+export const StatusCounts = /*#__PURE__*/ z
 	.object({ active: z.number().int(), inactive: z.number().int() })
 	.passthrough();
-export const ListRolesResponse = z
+export const ListRolesResponse = /*#__PURE__*/ z
 	.object({ roles: z.array(RoleDto), status_counts: StatusCounts.optional() })
 	.passthrough();
-export const CreateRoleRequest = z
+export const CreateRoleRequest = /*#__PURE__*/ z
 	.object({
 		name: z.string().min(2).max(100),
 		hierarchy_level: z.number().int().gte(1).lte(99),
 		parent_role_id: z.string().uuid().optional()
 	})
 	.passthrough();
-export const UpdateRoleRequest = z
+export const UpdateRoleRequest = /*#__PURE__*/ z
 	.object({
 		name: z.string().min(2).max(100),
 		hierarchy_level: z.number().int().gte(1).lte(99).nullable()
 	})
 	.partial()
 	.passthrough();
-export const SetRoleParentRequest = z
+export const SetRoleParentRequest = /*#__PURE__*/ z
 	.object({
 		parent_role_id: z.string().uuid().nullable(),
 		reason: z.string().min(10).max(1024).optional()
 	})
 	.passthrough();
-export const ReplaceRolePermissionsRequest = z
+export const ReplaceRolePermissionsRequest = /*#__PURE__*/ z
 	.object({ permissions: z.array(z.string()) })
 	.passthrough();
-export const RolePermissionRequest = z.object({ permission: z.string() }).passthrough();
-export const ListAllTenantsResponse = z
+export const RolePermissionRequest = /*#__PURE__*/ z
+	.object({ permission: z.string() })
+	.passthrough();
+export const ListAllTenantsResponse = /*#__PURE__*/ z
 	.object({
 		tenants: z.array(TenantDto),
 		has_more: z.boolean(),
@@ -487,7 +505,7 @@ export const ListAllTenantsResponse = z
 			.optional()
 	})
 	.passthrough();
-export const PersonDto = z
+export const PersonDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		email: z.string(),
@@ -500,15 +518,17 @@ export const PersonDto = z
 		created_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ListPersonMembershipsResponse = z
+export const ListPersonMembershipsResponse = /*#__PURE__*/ z
 	.object({ memberships: z.array(UserDto) })
 	.passthrough();
-export const UpdatePersonProfileRequest = z
+export const UpdatePersonProfileRequest = /*#__PURE__*/ z
 	.object({ first_name: z.string(), last_name: z.string() })
 	.partial()
 	.passthrough();
-export const GlobalSuspendPersonRequest = z.object({ reason: z.string().min(1) }).passthrough();
-export const PlatformAccessDto = z
+export const GlobalSuspendPersonRequest = /*#__PURE__*/ z
+	.object({ reason: z.string().min(1) })
+	.passthrough();
+export const PlatformAccessDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		kind: z.enum(['read', 'write']),
@@ -525,14 +545,14 @@ export const PlatformAccessDto = z
 		duration_ms: z.number().int()
 	})
 	.passthrough();
-export const ListPlatformAccessResponse = z
+export const ListPlatformAccessResponse = /*#__PURE__*/ z
 	.object({
 		entries: z.array(PlatformAccessDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PlatformStatsDeltas = z
+export const PlatformStatsDeltas = /*#__PURE__*/ z
 	.object({
 		window: z.enum(['24h', '7d', '30d']),
 		tenants_total: z.number().int(),
@@ -541,7 +561,7 @@ export const PlatformStatsDeltas = z
 		memberships_active: z.number().int()
 	})
 	.passthrough();
-export const PlatformStatsResponse = z
+export const PlatformStatsResponse = /*#__PURE__*/ z
 	.object({
 		tenants_total: z.number().int(),
 		tenants_active: z.number().int(),
@@ -551,14 +571,14 @@ export const PlatformStatsResponse = z
 		deltas: PlatformStatsDeltas.optional()
 	})
 	.passthrough();
-export const CreateImpersonationSessionRequest = z
+export const CreateImpersonationSessionRequest = /*#__PURE__*/ z
 	.object({
 		target_tenant_id: z.string().uuid(),
 		reason: z.string().min(10),
 		duration_minutes: z.number().int().gte(1).lte(240).optional().default(30)
 	})
 	.passthrough();
-export const CreateImpersonationSessionResponse = z
+export const CreateImpersonationSessionResponse = /*#__PURE__*/ z
 	.object({
 		session_id: z.string().uuid(),
 		tenant_display_name: z.string(),
@@ -568,7 +588,7 @@ export const CreateImpersonationSessionResponse = z
 		token_type: z.literal('Bearer')
 	})
 	.passthrough();
-export const ImpersonationSessionDto = z
+export const ImpersonationSessionDto = /*#__PURE__*/ z
 	.object({
 		session_id: z.string().uuid(),
 		operator_id: z.string().uuid(),
@@ -579,10 +599,10 @@ export const ImpersonationSessionDto = z
 		expires_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ListImpersonationSessionsResponse = z
+export const ListImpersonationSessionsResponse = /*#__PURE__*/ z
 	.object({ sessions: z.array(ImpersonationSessionDto) })
 	.passthrough();
-export const SearchPersonHit = z
+export const SearchPersonHit = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		email: z.string(),
@@ -591,7 +611,7 @@ export const SearchPersonHit = z
 		created_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const SearchTenantHit = z
+export const SearchTenantHit = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		slug: z.string(),
@@ -601,28 +621,28 @@ export const SearchTenantHit = z
 		created_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const SearchResponse = z
+export const SearchResponse = /*#__PURE__*/ z
 	.object({
 		persons: z.array(SearchPersonHit),
 		tenants: z.array(SearchTenantHit),
 		has_partial: z.boolean()
 	})
 	.passthrough();
-export const CreatePermissionRequestRequest = z
+export const CreatePermissionRequestRequest = /*#__PURE__*/ z
 	.object({
 		permission: z.string(),
 		duration_days: z.number().int().gte(1).lte(90).optional(),
 		reason: z.string().min(10).max(1024)
 	})
 	.passthrough();
-export const CreatePermissionRequestResponse = z
+export const CreatePermissionRequestResponse = /*#__PURE__*/ z
 	.object({
 		request_id: z.string().uuid(),
 		approver_membership_id: z.string().uuid().optional(),
 		status: z.literal('pending')
 	})
 	.passthrough();
-export const PermissionRequestDto = z
+export const PermissionRequestDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
@@ -641,21 +661,21 @@ export const PermissionRequestDto = z
 		can_approve: z.boolean().optional()
 	})
 	.passthrough();
-export const ListPermissionRequestsResponse = z
+export const ListPermissionRequestsResponse = /*#__PURE__*/ z
 	.object({
 		requests: z.array(PermissionRequestDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const ApprovePermissionRequestRequest = z
+export const ApprovePermissionRequestRequest = /*#__PURE__*/ z
 	.object({ decision_reason: z.string().max(1024) })
 	.partial()
 	.passthrough();
-export const DenyPermissionRequestRequest = z
+export const DenyPermissionRequestRequest = /*#__PURE__*/ z
 	.object({ decision_reason: z.string().min(1).max(1024) })
 	.passthrough();
-export const CreateUnverifiedContactRequest = z
+export const CreateUnverifiedContactRequest = /*#__PURE__*/ z
 	.object({
 		contact_name: z.string().min(2).max(200),
 		mobile_e164: z.string().regex(/^\+91[0-9]{10}$/),
@@ -678,10 +698,10 @@ export const CreateUnverifiedContactRequest = z
 		buy_timeline: z.enum(['WithinWeek', 'Within15Days', 'WithinMonth'])
 	})
 	.passthrough();
-export const CreateUnverifiedContactResponse = z
+export const CreateUnverifiedContactResponse = /*#__PURE__*/ z
 	.object({ contact_id: z.string().uuid() })
 	.passthrough();
-export const UnverifiedContactDto = z
+export const UnverifiedContactDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		state: z.enum(['new', 'in_call', 'verified', 'rejected', 'busy']),
@@ -693,14 +713,14 @@ export const UnverifiedContactDto = z
 		created_by_membership_id: z.string().uuid()
 	})
 	.passthrough();
-export const ListUnverifiedContactsResponse = z
+export const ListUnverifiedContactsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(UnverifiedContactDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const LogVerificationCallRequest = z
+export const LogVerificationCallRequest = /*#__PURE__*/ z
 	.object({
 		outcome: z.enum(['verified', 'rejected', 'busy', 'no_answer', 'wrong_number']),
 		notes: z.string().optional(),
@@ -708,12 +728,16 @@ export const LogVerificationCallRequest = z
 		callback_window_end_at: z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();
-export const LogVerificationCallResponse = z.object({ call_id: z.string().uuid() }).passthrough();
-export const VerifyUnverifiedContactResponse = z
+export const LogVerificationCallResponse = /*#__PURE__*/ z
+	.object({ call_id: z.string().uuid() })
+	.passthrough();
+export const VerifyUnverifiedContactResponse = /*#__PURE__*/ z
 	.object({ platform_lead_id: z.string().uuid() })
 	.passthrough();
-export const RejectUnverifiedContactRequest = z.object({ reason: z.string().min(1) }).passthrough();
-export const MarketplaceLeadDto = z
+export const RejectUnverifiedContactRequest = /*#__PURE__*/ z
+	.object({ reason: z.string().min(1) })
+	.passthrough();
+export const MarketplaceLeadDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		contact_name: z.string(),
@@ -734,33 +758,33 @@ export const MarketplaceLeadDto = z
 		verified_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const BrowseMarketplaceResponse = z
+export const BrowseMarketplaceResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(MarketplaceLeadDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PurchaseLeadRequest = z
+export const PurchaseLeadRequest = /*#__PURE__*/ z
 	.object({ amount_paisa: z.number().int().gte(1) })
 	.passthrough();
-export const PurchaseLeadResponse = z
+export const PurchaseLeadResponse = /*#__PURE__*/ z
 	.object({ purchase_id: z.string().uuid(), platform_lead_id: z.string().uuid() })
 	.passthrough();
-export const TopupLeadCreditsRequest = z
+export const TopupLeadCreditsRequest = /*#__PURE__*/ z
 	.object({
 		tenant_id: z.string().uuid(),
 		delta: z.number().int().gte(1),
 		reason: z.string().min(1)
 	})
 	.passthrough();
-export const TopupLeadCreditsResponse = z
+export const TopupLeadCreditsResponse = /*#__PURE__*/ z
 	.object({ tenant_id: z.string().uuid(), new_balance: z.number().int() })
 	.passthrough();
-export const LeadCreditBalanceResponse = z
+export const LeadCreditBalanceResponse = /*#__PURE__*/ z
 	.object({ tenant_id: z.string().uuid(), balance: z.number().int() })
 	.passthrough();
-export const CreateProductRequest = z
+export const CreateProductRequest = /*#__PURE__*/ z
 	.object({
 		sku: z.string().min(1).max(64),
 		name: z.string().min(1).max(200),
@@ -783,8 +807,10 @@ export const CreateProductRequest = z
 		expiry_alert_threshold_days: z.number().int().gte(0).lte(36500).optional().default(90)
 	})
 	.passthrough();
-export const CreateProductResponse = z.object({ product_id: z.string().uuid() }).passthrough();
-export const ProductDto = z
+export const CreateProductResponse = /*#__PURE__*/ z
+	.object({ product_id: z.string().uuid() })
+	.passthrough();
+export const ProductDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
@@ -817,7 +843,7 @@ export const ProductDto = z
 		earliest_expiry: z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();
-export const ListProductsResponse = z
+export const ListProductsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(ProductDto),
 		has_more: z.boolean(),
@@ -825,7 +851,7 @@ export const ListProductsResponse = z
 		status_counts: StatusCounts.optional()
 	})
 	.passthrough();
-export const UpdateProductRequest = z
+export const UpdateProductRequest = /*#__PURE__*/ z
 	.object({
 		name: z.string().min(1).max(200),
 		gst_rate_id: z.string().uuid(),
@@ -841,11 +867,13 @@ export const UpdateProductRequest = z
 	})
 	.partial()
 	.passthrough();
-export const ProductCategoryDto = z.object({ category: z.string().min(1).max(64) }).passthrough();
-export const ListProductCategoriesResponse = z
+export const ProductCategoryDto = /*#__PURE__*/ z
+	.object({ category: z.string().min(1).max(64) })
+	.passthrough();
+export const ListProductCategoriesResponse = /*#__PURE__*/ z
 	.object({ items: z.array(ProductCategoryDto) })
 	.passthrough();
-export const MovementDto = z
+export const MovementDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		batch_id: z.string().uuid(),
@@ -871,17 +899,17 @@ export const MovementDto = z
 		direction: z.enum(['up', 'down']).optional()
 	})
 	.passthrough();
-export const ProductMovementDto = MovementDto.and(
+export const ProductMovementDto = /*#__PURE__*/ MovementDto.and(
 	z.object({ batch_number: z.string() }).passthrough()
 );
-export const ListProductMovementsResponse = z
+export const ListProductMovementsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(ProductMovementDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const AddBatchRequest = z
+export const AddBatchRequest = /*#__PURE__*/ z
 	.object({
 		batch_number: z.string().min(1).max(100),
 		manufacture_date: z.string().datetime({ offset: true }),
@@ -893,10 +921,10 @@ export const AddBatchRequest = z
 		initial_quantity: z.number().int().gte(0).optional()
 	})
 	.passthrough();
-export const AddBatchResponse = z
+export const AddBatchResponse = /*#__PURE__*/ z
 	.object({ batch_id: z.string().uuid(), warnings: z.array(z.literal('past_sellable_cutoff')) })
 	.passthrough();
-export const BatchDto = z
+export const BatchDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		product_id: z.string().uuid(),
@@ -922,11 +950,13 @@ export const BatchDto = z
 		updated_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ListBatchesResponse = z
+export const ListBatchesResponse = /*#__PURE__*/ z
 	.object({ items: z.array(BatchDto), has_more: z.boolean(), next_cursor: z.string().optional() })
 	.passthrough();
-export const FefoBatchesResponse = z.object({ items: z.array(BatchDto) }).passthrough();
-export const LogMovementRequest = z
+export const FefoBatchesResponse = /*#__PURE__*/ z
+	.object({ items: z.array(BatchDto) })
+	.passthrough();
+export const LogMovementRequest = /*#__PURE__*/ z
 	.object({
 		type: z.enum([
 			'inbound',
@@ -943,7 +973,7 @@ export const LogMovementRequest = z
 		source_reference: z.string().max(200).optional()
 	})
 	.passthrough();
-export const LogMovementResponse = z
+export const LogMovementResponse = /*#__PURE__*/ z
 	.object({
 		movement_id: z.string().uuid(),
 		quantity_on_hand_after: z.number().int().gte(0),
@@ -951,14 +981,14 @@ export const LogMovementResponse = z
 		warnings: z.array(z.literal('past_sellable_cutoff'))
 	})
 	.passthrough();
-export const ListMovementsResponse = z
+export const ListMovementsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(MovementDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const CreateLeadRequest = z.object({
+export const CreateLeadRequest = /*#__PURE__*/ z.object({
 	contact_name: z.string().max(200),
 	phone_e164: z.string(),
 	city: z.string().optional(),
@@ -969,8 +999,8 @@ export const CreateLeadRequest = z.object({
 	medicine_system: z.enum(['Allopathic', 'Ayurvedic']).optional(),
 	assignee_membership_id: z.string().uuid().optional()
 });
-export const CreateLeadResponse = z.object({ id: z.string().uuid() }).passthrough();
-export const CrmLeadDto = z
+export const CreateLeadResponse = /*#__PURE__*/ z.object({ id: z.string().uuid() }).passthrough();
+export const CrmLeadDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
@@ -1008,10 +1038,10 @@ export const CrmLeadDto = z
 		profile_updated_by_membership_id: z.string().uuid().optional()
 	})
 	.passthrough();
-export const ListLeadsResponse = z
+export const ListLeadsResponse = /*#__PURE__*/ z
 	.object({ items: z.array(CrmLeadDto), has_more: z.boolean(), next_cursor: z.string().optional() })
 	.passthrough();
-export const UpdateLeadRequest = z
+export const UpdateLeadRequest = /*#__PURE__*/ z
 	.object({
 		contact_name: z.string().max(200),
 		phone_e164: z.string(),
@@ -1023,23 +1053,23 @@ export const UpdateLeadRequest = z
 		medicine_system: z.enum(['', 'Allopathic', 'Ayurvedic'])
 	})
 	.partial();
-export const AssignLeadRequest = z
+export const AssignLeadRequest = /*#__PURE__*/ z
 	.object({ assignee_membership_id: z.string().uuid(), reason: z.string().optional() })
 	.passthrough();
-export const AssignLeadResponse = z
+export const AssignLeadResponse = /*#__PURE__*/ z
 	.object({
 		assignment_id: z.string().uuid().optional(),
 		assignee_membership_id: z.string().uuid()
 	})
 	.passthrough();
-export const HandoverSummaryResponse = z
+export const HandoverSummaryResponse = /*#__PURE__*/ z
 	.object({
 		assignee_membership_id: z.string().uuid(),
 		leads_by_stage: z.record(z.string(), z.number().int()),
 		pending_reminders: z.number().int()
 	})
 	.passthrough();
-export const BulkAssignLeadsRequest = z
+export const BulkAssignLeadsRequest = /*#__PURE__*/ z
 	.object({
 		to_assignee_membership_id: z.string().uuid(),
 		reason: z.string().max(1000),
@@ -1051,7 +1081,7 @@ export const BulkAssignLeadsRequest = z
 			.optional()
 	})
 	.passthrough();
-export const BulkAssignLeadsResponse = z
+export const BulkAssignLeadsResponse = /*#__PURE__*/ z
 	.object({
 		batch_id: z.string().uuid(),
 		assigned: z.number().int(),
@@ -1063,16 +1093,16 @@ export const BulkAssignLeadsResponse = z
 		remaining: z.number().int()
 	})
 	.passthrough();
-export const ChangeStageRequest = z
+export const ChangeStageRequest = /*#__PURE__*/ z
 	.object({
 		new_stage: z.enum(['new', 'contacted', 'interested', 'negotiation']),
 		reason: z.string().optional()
 	})
 	.passthrough();
-export const ChangeTemperatureRequest = z
+export const ChangeTemperatureRequest = /*#__PURE__*/ z
 	.object({ new_temperature: z.enum(['hot', 'warm', 'cold', 'dead']) })
 	.passthrough();
-export const LeadAssignmentDto = z
+export const LeadAssignmentDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		lead_id: z.string().uuid(),
@@ -1085,14 +1115,14 @@ export const LeadAssignmentDto = z
 		assigned_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ListLeadAssignmentsResponse = z
+export const ListLeadAssignmentsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(LeadAssignmentDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const LeadReminderAssignmentDto = z
+export const LeadReminderAssignmentDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		reminder_id: z.string().uuid(),
@@ -1106,14 +1136,14 @@ export const LeadReminderAssignmentDto = z
 		assigned_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ListLeadReminderAssignmentsResponse = z
+export const ListLeadReminderAssignmentsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(LeadReminderAssignmentDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const ReminderDto = z
+export const ReminderDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
@@ -1134,14 +1164,14 @@ export const ReminderDto = z
 		created_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ListRemindersResponse = z
+export const ListRemindersResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(ReminderDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const LeadCallDto = z
+export const LeadCallDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		lead_id: z.string().uuid(),
@@ -1153,14 +1183,14 @@ export const LeadCallDto = z
 		callback_window_end_at: z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();
-export const ListLeadCallsResponse = z
+export const ListLeadCallsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(LeadCallDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const LogCallRequest = z
+export const LogCallRequest = /*#__PURE__*/ z
 	.object({
 		outcome: z.enum([
 			'connected',
@@ -1176,8 +1206,8 @@ export const LogCallRequest = z
 		notes: z.string().optional()
 	})
 	.passthrough();
-export const LogCallResponse = z.object({ call_id: z.string().uuid() }).passthrough();
-export const CreateWorkItemRequest = z
+export const LogCallResponse = /*#__PURE__*/ z.object({ call_id: z.string().uuid() }).passthrough();
+export const CreateWorkItemRequest = /*#__PURE__*/ z
 	.object({
 		type: z.enum(['manual', 'callback_reminder', 'reorder_reminder', 'follow_up', 'custom']),
 		priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(),
@@ -1188,8 +1218,10 @@ export const CreateWorkItemRequest = z
 		due_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const CreateWorkItemResponse = z.object({ work_item_id: z.string().uuid() }).passthrough();
-export const WorkItemDto = z
+export const CreateWorkItemResponse = /*#__PURE__*/ z
+	.object({ work_item_id: z.string().uuid() })
+	.passthrough();
+export const WorkItemDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
@@ -1213,14 +1245,14 @@ export const WorkItemDto = z
 		created_by_membership_id: z.string().uuid()
 	})
 	.passthrough();
-export const ListWorkItemsResponse = z
+export const ListWorkItemsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(WorkItemDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const DashboardResponse = z
+export const DashboardResponse = /*#__PURE__*/ z
 	.object({
 		today: z.number().int().gte(0),
 		upcoming: z.number().int().gte(0),
@@ -1229,7 +1261,7 @@ export const DashboardResponse = z
 		total_pending: z.number().int().gte(0)
 	})
 	.passthrough();
-export const TasksHandoverSummaryResponse = z
+export const TasksHandoverSummaryResponse = /*#__PURE__*/ z
 	.object({
 		assignee_membership_id: z.string().uuid(),
 		open: z.number().int(),
@@ -1242,7 +1274,7 @@ export const TasksHandoverSummaryResponse = z
 			.passthrough()
 	})
 	.passthrough();
-export const BulkReassignWorkItemsRequest = z
+export const BulkReassignWorkItemsRequest = /*#__PURE__*/ z
 	.object({
 		to_assignee_membership_id: z.string().uuid(),
 		reason: z.string().max(1000),
@@ -1250,7 +1282,7 @@ export const BulkReassignWorkItemsRequest = z
 		from_assignee_membership_id: z.string().uuid().optional()
 	})
 	.passthrough();
-export const BulkReassignWorkItemsResponse = z
+export const BulkReassignWorkItemsResponse = /*#__PURE__*/ z
 	.object({
 		batch_id: z.string().uuid(),
 		assigned: z.number().int(),
@@ -1265,7 +1297,7 @@ export const BulkReassignWorkItemsResponse = z
 		remaining: z.number().int()
 	})
 	.passthrough();
-export const WorkItemAssignmentDto = z
+export const WorkItemAssignmentDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		work_item_id: z.string().uuid(),
@@ -1278,20 +1310,20 @@ export const WorkItemAssignmentDto = z
 		assigned_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ListWorkItemAssignmentsResponse = z
+export const ListWorkItemAssignmentsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(WorkItemAssignmentDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const CancelWorkItemRequest = z
+export const CancelWorkItemRequest = /*#__PURE__*/ z
 	.object({ reason: z.string().min(1).max(1000) })
 	.passthrough();
-export const ReassignWorkItemRequest = z
+export const ReassignWorkItemRequest = /*#__PURE__*/ z
 	.object({ new_assignee_membership_id: z.string().uuid(), reason: z.string().optional() })
 	.passthrough();
-export const CreateConsignmentNoteRequest = z
+export const CreateConsignmentNoteRequest = /*#__PURE__*/ z
 	.object({
 		order_id: z.string().uuid(),
 		carrier_name: z.string().min(1).max(200),
@@ -1300,10 +1332,10 @@ export const CreateConsignmentNoteRequest = z
 		expected_delivery_at: z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();
-export const CreateConsignmentNoteResponse = z
+export const CreateConsignmentNoteResponse = /*#__PURE__*/ z
 	.object({ consignment_note_id: z.string().uuid(), already_existed: z.boolean() })
 	.passthrough();
-export const ConsignmentNoteDto = z
+export const ConsignmentNoteDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
@@ -1325,29 +1357,35 @@ export const ConsignmentNoteDto = z
 		created_by_membership_id: z.string().uuid()
 	})
 	.passthrough();
-export const ListConsignmentNotesResponse = z
+export const ListConsignmentNotesResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(ConsignmentNoteDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const MarkDispatchedRequest = z.object({ docket_number: z.string().min(1) }).passthrough();
-export const MarkFailedRequest = z.object({ reason: z.string().min(1) }).passthrough();
-export const QuotationLineRequest = z.object({
+export const MarkDispatchedRequest = /*#__PURE__*/ z
+	.object({ docket_number: z.string().min(1) })
+	.passthrough();
+export const MarkFailedRequest = /*#__PURE__*/ z
+	.object({ reason: z.string().min(1) })
+	.passthrough();
+export const QuotationLineRequest = /*#__PURE__*/ z.object({
 	product_id: z.string().uuid(),
 	quantity: z.number().int().gte(1),
 	discount_bps: z.number().int().gte(0).lte(9999).optional(),
 	unit_rate_paise: z.number().int().gte(1).optional()
 });
-export const CreateQuotationRequest = z.object({
+export const CreateQuotationRequest = /*#__PURE__*/ z.object({
 	customer_lead_id: z.string().uuid(),
 	items: z.array(QuotationLineRequest).max(200),
 	note: z.string().optional(),
 	credit_terms_days: z.number().int().gte(0).lte(365).optional()
 });
-export const CreateQuotationResponse = z.object({ quotation_id: z.string().uuid() }).passthrough();
-export const OrderLineItemDto = z
+export const CreateQuotationResponse = /*#__PURE__*/ z
+	.object({ quotation_id: z.string().uuid() })
+	.passthrough();
+export const OrderLineItemDto = /*#__PURE__*/ z
 	.object({
 		product_id: z.string().uuid(),
 		sku: z.string(),
@@ -1361,7 +1399,7 @@ export const OrderLineItemDto = z
 		rate_overridden: z.boolean().optional()
 	})
 	.passthrough();
-export const QuotationDiscount = z
+export const QuotationDiscount = /*#__PURE__*/ z
 	.object({
 		bps: z.number().int(),
 		limit_bps: z.number().int(),
@@ -1375,7 +1413,7 @@ export const QuotationDiscount = z
 			.optional()
 	})
 	.passthrough();
-export const QuotationDto = z
+export const QuotationDto = /*#__PURE__*/ z
 	.object({
 		subtotal_paise: z.number().int(),
 		tax_paise: z.number().int(),
@@ -1395,20 +1433,22 @@ export const QuotationDto = z
 		credit_terms_days: z.number().int().gte(0).lte(365).optional()
 	})
 	.passthrough();
-export const ListQuotationsResponse = z
+export const ListQuotationsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(QuotationDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const ReviseQuotationRequest = z.object({
+export const ReviseQuotationRequest = /*#__PURE__*/ z.object({
 	items: z.array(QuotationLineRequest).max(200),
 	note: z.string().optional(),
 	credit_terms_days: z.number().int().gte(0).lte(365).optional()
 });
-export const ApproveQuotationResponse = z.object({ order_id: z.string().uuid() }).passthrough();
-export const QuotationPricingRulesDto = z
+export const ApproveQuotationResponse = /*#__PURE__*/ z
+	.object({ order_id: z.string().uuid() })
+	.passthrough();
+export const QuotationPricingRulesDto = /*#__PURE__*/ z
 	.object({
 		limit_bps: z.number().int(),
 		discount_enabled: z.boolean(),
@@ -1416,11 +1456,11 @@ export const QuotationPricingRulesDto = z
 		rate_override_allowed: z.boolean()
 	})
 	.passthrough();
-export const RequestDiscountApprovalRequest = z
+export const RequestDiscountApprovalRequest = /*#__PURE__*/ z
 	.object({ reason: z.string().min(10).max(1000) })
 	.passthrough();
-export const CreatedIdResponse = z.object({ id: z.string().uuid() }).passthrough();
-export const ApprovalDto = z
+export const CreatedIdResponse = /*#__PURE__*/ z.object({ id: z.string().uuid() }).passthrough();
+export const ApprovalDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		kind: z.enum(['discount', 'write_off']),
@@ -1447,18 +1487,20 @@ export const ApprovalDto = z
 		can_withdraw: z.boolean()
 	})
 	.passthrough();
-export const ListApprovalsResponse = z
+export const ListApprovalsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(ApprovalDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const RejectApprovalRequest = z
+export const RejectApprovalRequest = /*#__PURE__*/ z
 	.object({ reason: z.string().min(1).max(1000) })
 	.passthrough();
-export const RejectQuotationRequest = z.object({ reason: z.string().min(1) }).passthrough();
-export const HomePeekRow = z
+export const RejectQuotationRequest = /*#__PURE__*/ z
+	.object({ reason: z.string().min(1) })
+	.passthrough();
+export const HomePeekRow = /*#__PURE__*/ z
 	.object({
 		id: z.string(),
 		name: z.string(),
@@ -1469,7 +1511,7 @@ export const HomePeekRow = z
 		amount_paise: z.number().int().optional()
 	})
 	.passthrough();
-export const HomeSubject = z
+export const HomeSubject = /*#__PURE__*/ z
 	.object({
 		name: z.string(),
 		ref: z.string(),
@@ -1486,7 +1528,7 @@ export const HomeSubject = z
 	})
 	.partial()
 	.passthrough();
-export const HomeRow = z
+export const HomeRow = /*#__PURE__*/ z
 	.object({
 		id: z.string(),
 		kind: z.string(),
@@ -1498,10 +1540,10 @@ export const HomeRow = z
 		amount_paise: z.union([z.number(), z.null()])
 	})
 	.passthrough();
-export const HomeChequeTotal = z
+export const HomeChequeTotal = /*#__PURE__*/ z
 	.object({ count: z.number().int(), paise: z.number().int() })
 	.passthrough();
-export const HomeSummary = z
+export const HomeSummary = /*#__PURE__*/ z
 	.object({
 		kind: z.enum(['owner', 'office', 'rep', 'accounts']),
 		as_of: z.string().datetime({ offset: true }),
@@ -1828,7 +1870,7 @@ export const HomeSummary = z
 			.passthrough()
 	})
 	.passthrough();
-export const ReceivableDto = z
+export const ReceivableDto = /*#__PURE__*/ z
 	.object({
 		invoice_id: z.string().uuid(),
 		order_id: z.string().uuid(),
@@ -1850,14 +1892,14 @@ export const ReceivableDto = z
 		last_reminded_at: z.union([z.string(), z.null()])
 	})
 	.passthrough();
-export const ListReceivablesResponse = z
+export const ListReceivablesResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(ReceivableDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PaymentReminderDto = z
+export const PaymentReminderDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		channel: z.enum(['whatsapp', 'call', 'email', 'visit', 'other']),
@@ -1866,19 +1908,19 @@ export const PaymentReminderDto = z
 		reminded_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ReceivableDetailDto = ReceivableDto.and(
+export const ReceivableDetailDto = /*#__PURE__*/ ReceivableDto.and(
 	z.object({ reminders: z.array(PaymentReminderDto) }).passthrough()
 );
-export const ChangeDueDateRequest = z
+export const ChangeDueDateRequest = /*#__PURE__*/ z
 	.object({ due_on: z.string(), reason: z.string().min(1).max(500) })
 	.passthrough();
-export const LogReminderRequest = z
+export const LogReminderRequest = /*#__PURE__*/ z
 	.object({
 		channel: z.enum(['whatsapp', 'call', 'email', 'visit', 'other']),
 		note: z.string().max(500).optional()
 	})
 	.passthrough();
-export const DepositSlipChequeDto = z
+export const DepositSlipChequeDto = /*#__PURE__*/ z
 	.object({
 		cheque_id: z.string().uuid(),
 		number: z.string(),
@@ -1889,7 +1931,7 @@ export const DepositSlipChequeDto = z
 		amount_paise: z.number().int()
 	})
 	.passthrough();
-export const DepositSlipDto = z
+export const DepositSlipDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		number_display: z.string(),
@@ -1904,20 +1946,20 @@ export const DepositSlipDto = z
 		cheques: z.array(DepositSlipChequeDto).optional()
 	})
 	.passthrough();
-export const ListDepositSlipsResponse = z
+export const ListDepositSlipsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(DepositSlipDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const CreateDepositSlipRequest = z
+export const CreateDepositSlipRequest = /*#__PURE__*/ z
 	.object({ bank_account_id: z.string().uuid(), cheque_ids: z.array(z.string().uuid()).min(1) })
 	.passthrough();
-export const SetDepositSlipChequesRequest = z
+export const SetDepositSlipChequesRequest = /*#__PURE__*/ z
 	.object({ cheque_ids: z.array(z.string().uuid()).min(1) })
 	.passthrough();
-export const DepositSlipDayRequest = z
+export const DepositSlipDayRequest = /*#__PURE__*/ z
 	.object({
 		deposit_on: z.string(),
 		cleared_on: z.string(),
@@ -1925,7 +1967,7 @@ export const DepositSlipDayRequest = z
 	})
 	.partial()
 	.passthrough();
-export const CustomerAccountDto = z
+export const CustomerAccountDto = /*#__PURE__*/ z
 	.object({
 		customer_lead_id: z.string().uuid(),
 		customer_name: z.string(),
@@ -1944,7 +1986,7 @@ export const CustomerAccountDto = z
 		state: z.enum(['ok', 'over_limit', 'overdue', 'on_hold'])
 	})
 	.passthrough();
-export const SetCustomerAccountRequest = z
+export const SetCustomerAccountRequest = /*#__PURE__*/ z
 	.object({
 		terms_days: z.number().int().gte(0).lte(365).nullish(),
 		limit_paise: z.number().int().gte(0).nullish(),
@@ -1954,7 +1996,7 @@ export const SetCustomerAccountRequest = z
 		expected_version: z.number().int()
 	})
 	.passthrough();
-export const ChequeAllocationDto = z
+export const ChequeAllocationDto = /*#__PURE__*/ z
 	.object({
 		order_id: z.string().uuid(),
 		amount_paise: z.number().int().gte(1),
@@ -1962,7 +2004,7 @@ export const ChequeAllocationDto = z
 		invoice_number: z.string().optional()
 	})
 	.passthrough();
-export const ChequeReturnDto = z
+export const ChequeReturnDto = /*#__PURE__*/ z
 	.object({
 		presentation: z.number().int().gte(1),
 		reason: z.enum([
@@ -1984,7 +2026,7 @@ export const ChequeReturnDto = z
 		complaint_filed_on: z.union([z.string(), z.null()])
 	})
 	.passthrough();
-export const ChequeLegalDto = z
+export const ChequeLegalDto = /*#__PURE__*/ z
 	.object({
 		stage: z.enum([
 			'not_eligible',
@@ -2005,7 +2047,7 @@ export const ChequeLegalDto = z
 		days_left: z.union([z.number(), z.null()])
 	})
 	.passthrough();
-export const ChequeDto = z
+export const ChequeDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		customer_lead_id: z.string().uuid(),
@@ -2036,10 +2078,10 @@ export const ChequeDto = z
 		legal: z.union([ChequeLegalDto, z.null()])
 	})
 	.passthrough();
-export const ListChequesResponse = z
+export const ListChequesResponse = /*#__PURE__*/ z
 	.object({ items: z.array(ChequeDto), has_more: z.boolean(), next_cursor: z.string().optional() })
 	.passthrough();
-export const RecordChequeRequest = z
+export const RecordChequeRequest = /*#__PURE__*/ z
 	.object({
 		customer_lead_id: z.string().uuid(),
 		number: z.string().regex(/^[0-9]{6}$/),
@@ -2060,7 +2102,7 @@ export const RecordChequeRequest = z
 		allocations: z.array(ChequeAllocationDto).optional()
 	})
 	.passthrough();
-export const ChequeSeriesItem = z
+export const ChequeSeriesItem = /*#__PURE__*/ z
 	.object({
 		number: z.string().regex(/^[0-9]{6}$/),
 		cheque_date: z.string(),
@@ -2068,7 +2110,7 @@ export const ChequeSeriesItem = z
 		allocations: z.array(ChequeAllocationDto).optional()
 	})
 	.passthrough();
-export const RecordChequeSeriesRequest = z
+export const RecordChequeSeriesRequest = /*#__PURE__*/ z
 	.object({
 		customer_lead_id: z.string().uuid(),
 		drawee_bank: z.string().max(100),
@@ -2086,14 +2128,14 @@ export const RecordChequeSeriesRequest = z
 		cheques: z.array(ChequeSeriesItem).min(1).max(24)
 	})
 	.passthrough();
-export const RecordChequeSeriesResponse = z
+export const RecordChequeSeriesResponse = /*#__PURE__*/ z
 	.object({ ids: z.array(z.string().uuid()) })
 	.passthrough();
-export const SetChequeAllocationsRequest = z
+export const SetChequeAllocationsRequest = /*#__PURE__*/ z
 	.object({ allocations: z.array(ChequeAllocationDto) })
 	.passthrough();
-export const ChequeDayRequest = z.object({ on: z.string() }).partial().passthrough();
-export const BounceChequeRequest = z
+export const ChequeDayRequest = /*#__PURE__*/ z.object({ on: z.string() }).partial().passthrough();
+export const BounceChequeRequest = /*#__PURE__*/ z
 	.object({
 		on: z.string().optional(),
 		reason: z.enum([
@@ -2110,15 +2152,18 @@ export const BounceChequeRequest = z
 		charged_order_id: z.string().uuid().optional()
 	})
 	.passthrough();
-export const ReturnChequeRequest = z
+export const ReturnChequeRequest = /*#__PURE__*/ z
 	.object({ on: z.string().optional(), reason: z.string().min(1).max(300) })
 	.passthrough();
-export const ChequeNoticeRequest = z
+export const ChequeNoticeRequest = /*#__PURE__*/ z
 	.object({ sent_on: z.string(), served_on: z.string() })
 	.partial()
 	.passthrough();
-export const ChequeComplaintRequest = z.object({ filed_on: z.string() }).partial().passthrough();
-export const OrderReceivableDto = z
+export const ChequeComplaintRequest = /*#__PURE__*/ z
+	.object({ filed_on: z.string() })
+	.partial()
+	.passthrough();
+export const OrderReceivableDto = /*#__PURE__*/ z
 	.object({
 		billed_paise: z.number().int(),
 		received_paise: z.number().int(),
@@ -2127,7 +2172,7 @@ export const OrderReceivableDto = z
 		outstanding_paise: z.number().int()
 	})
 	.passthrough();
-export const OrderDto = z
+export const OrderDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
@@ -2176,10 +2221,10 @@ export const OrderDto = z
 		credit_warnings: z.array(z.enum(['over_limit', 'overdue', 'on_hold'])).optional()
 	})
 	.passthrough();
-export const ListOrdersResponse = z
+export const ListOrdersResponse = /*#__PURE__*/ z
 	.object({ items: z.array(OrderDto), has_more: z.boolean(), next_cursor: z.string().optional() })
 	.passthrough();
-export const RecordTokenPaymentRequest = z
+export const RecordTokenPaymentRequest = /*#__PURE__*/ z
 	.object({
 		method: z.enum(['upi', 'neft', 'rtgs', 'imps', 'cheque', 'cash', 'card_offline']),
 		amount_paise: z.number().int().gte(1),
@@ -2187,14 +2232,14 @@ export const RecordTokenPaymentRequest = z
 		notes: z.string().optional()
 	})
 	.passthrough();
-export const ConfirmOrderRequest = z
+export const ConfirmOrderRequest = /*#__PURE__*/ z
 	.object({
 		credit_override_reason: z.string().min(1).max(300),
 		credit_terms_days: z.number().int().gte(0).lte(365)
 	})
 	.partial()
 	.passthrough();
-export const PackOrderRequest = z
+export const PackOrderRequest = /*#__PURE__*/ z
 	.object({
 		carrier_name: z.string().min(1),
 		box_count: z.number().int().gte(1),
@@ -2202,7 +2247,7 @@ export const PackOrderRequest = z
 		expected_delivery_at: z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();
-export const InvoiceDto = z
+export const InvoiceDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		order_id: z.string().uuid(),
@@ -2214,11 +2259,13 @@ export const InvoiceDto = z
 		issued_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const InvoiceOrderResponse = z
+export const InvoiceOrderResponse = /*#__PURE__*/ z
 	.object({ invoice_id: z.string().uuid(), number_display: z.string() })
 	.passthrough();
-export const CancelOrderRequest = z.object({ reason: z.string().min(1) }).passthrough();
-export const PaymentDto = z
+export const CancelOrderRequest = /*#__PURE__*/ z
+	.object({ reason: z.string().min(1) })
+	.passthrough();
+export const PaymentDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		order_id: z.string().uuid(),
@@ -2229,8 +2276,10 @@ export const PaymentDto = z
 		received_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ListPaymentsResponse = z.object({ payments: z.array(PaymentDto) }).passthrough();
-export const RecordPaymentRequest = z
+export const ListPaymentsResponse = /*#__PURE__*/ z
+	.object({ payments: z.array(PaymentDto) })
+	.passthrough();
+export const RecordPaymentRequest = /*#__PURE__*/ z
 	.object({
 		kind: z.enum(['token', 'full', 'refund']),
 		method: z.enum(['upi', 'neft', 'rtgs', 'imps', 'cheque', 'cash', 'card_offline']),
@@ -2240,8 +2289,10 @@ export const RecordPaymentRequest = z
 		received_at: z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();
-export const RecordPaymentResponse = z.object({ payment_id: z.string().uuid() }).passthrough();
-export const CreditNoteDto = z
+export const RecordPaymentResponse = /*#__PURE__*/ z
+	.object({ payment_id: z.string().uuid() })
+	.passthrough();
+export const CreditNoteDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		order_id: z.string().uuid(),
@@ -2252,16 +2303,16 @@ export const CreditNoteDto = z
 		issued_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ListCreditNotesResponse = z
+export const ListCreditNotesResponse = /*#__PURE__*/ z
 	.object({ credit_notes: z.array(CreditNoteDto) })
 	.passthrough();
-export const MintCreditNoteRequest = z
+export const MintCreditNoteRequest = /*#__PURE__*/ z
 	.object({ reason: z.string().min(1), amount_paise: z.number().int().gte(1) })
 	.passthrough();
-export const MintCreditNoteResponse = z
+export const MintCreditNoteResponse = /*#__PURE__*/ z
 	.object({ credit_note_id: z.string().uuid(), number_display: z.string() })
 	.passthrough();
-export const SalesTargetProduct = z
+export const SalesTargetProduct = /*#__PURE__*/ z
 	.object({
 		product_id: z.string().uuid(),
 		name: z.string().optional(),
@@ -2269,7 +2320,7 @@ export const SalesTargetProduct = z
 		sold_qty: z.number().int()
 	})
 	.passthrough();
-export const SalesTargetNode = z
+export const SalesTargetNode = /*#__PURE__*/ z
 	.object({
 		membership_id: z.string().uuid(),
 		person_id: z.string().uuid(),
@@ -2286,7 +2337,7 @@ export const SalesTargetNode = z
 		can_set: z.boolean()
 	})
 	.passthrough();
-export const SalesTargetsResponse = z
+export const SalesTargetsResponse = /*#__PURE__*/ z
 	.object({
 		basis: z.enum(['billed', 'booked']),
 		from: z.string(),
@@ -2298,10 +2349,10 @@ export const SalesTargetsResponse = z
 		nodes: z.array(SalesTargetNode)
 	})
 	.passthrough();
-export const SetSalesTargetLine = z
+export const SetSalesTargetLine = /*#__PURE__*/ z
 	.object({ product_id: z.string().uuid(), quantity: z.number().int().gte(1) })
 	.passthrough();
-export const SetSalesTargetMonthPlan = z
+export const SetSalesTargetMonthPlan = /*#__PURE__*/ z
 	.object({
 		period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
 		membership_id: z.string().uuid(),
@@ -2310,13 +2361,13 @@ export const SetSalesTargetMonthPlan = z
 		expected_version: z.number().int().gte(0)
 	})
 	.passthrough();
-export const SetSalesTargetMonthsRequest = z
+export const SetSalesTargetMonthsRequest = /*#__PURE__*/ z
 	.object({
 		reason: z.string().max(500).optional(),
 		plans: z.array(SetSalesTargetMonthPlan).max(500)
 	})
 	.passthrough();
-export const SetSalesTargetPlan = z
+export const SetSalesTargetPlan = /*#__PURE__*/ z
 	.object({
 		membership_id: z.string().uuid(),
 		value_paise: z.union([z.number(), z.null()]).optional(),
@@ -2324,10 +2375,10 @@ export const SetSalesTargetPlan = z
 		expected_version: z.number().int().gte(0)
 	})
 	.passthrough();
-export const SetSalesTargetsRequest = z
+export const SetSalesTargetsRequest = /*#__PURE__*/ z
 	.object({ reason: z.string().max(500).optional(), plans: z.array(SetSalesTargetPlan).max(500) })
 	.passthrough();
-export const SalesTargetVersion = z
+export const SalesTargetVersion = /*#__PURE__*/ z
 	.object({
 		version: z.number().int(),
 		value_paise: z.union([z.number(), z.null()]),
@@ -2338,14 +2389,14 @@ export const SalesTargetVersion = z
 		changed_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const SalesTargetHistoryResponse = z
+export const SalesTargetHistoryResponse = /*#__PURE__*/ z
 	.object({
 		membership_id: z.string().uuid(),
 		period: z.string(),
 		versions: z.array(SalesTargetVersion)
 	})
 	.passthrough();
-export const WriteOffDto = z
+export const WriteOffDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		order_id: z.string().uuid(),
@@ -2357,30 +2408,32 @@ export const WriteOffDto = z
 		issued_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ListWriteOffsResponse = z
+export const ListWriteOffsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(WriteOffDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PostWriteOffRequest = z
+export const PostWriteOffRequest = /*#__PURE__*/ z
 	.object({ amount_paise: z.number().int().gte(1), reason: z.string().min(10).max(1000) })
 	.passthrough();
-export const PostWriteOffResponse = z
+export const PostWriteOffResponse = /*#__PURE__*/ z
 	.object({ id: z.string().uuid(), status: z.enum(['posted', 'pending_approval']) })
 	.passthrough();
-export const LoseLeadRequest = z.object({ reason: z.string() }).passthrough();
-export const CreateReminderRequest = z
+export const LoseLeadRequest = /*#__PURE__*/ z.object({ reason: z.string() }).passthrough();
+export const CreateReminderRequest = /*#__PURE__*/ z
 	.object({
 		assigned_to_membership_id: z.string().uuid(),
 		due_at: z.string().datetime({ offset: true }),
 		notes: z.string().optional()
 	})
 	.passthrough();
-export const CreateReminderResponse = z.object({ reminder_id: z.string().uuid() }).passthrough();
-export const CancelReminderRequest = z.object({ reason: z.string() }).passthrough();
-export const NotificationDto = z
+export const CreateReminderResponse = /*#__PURE__*/ z
+	.object({ reminder_id: z.string().uuid() })
+	.passthrough();
+export const CancelReminderRequest = /*#__PURE__*/ z.object({ reason: z.string() }).passthrough();
+export const NotificationDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		category: z.enum([
@@ -2415,16 +2468,20 @@ export const NotificationDto = z
 		dismissed_at: z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();
-export const ListNotificationsResponse = z
+export const ListNotificationsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(NotificationDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const UnreadCountResponse = z.object({ unread_count: z.number().int() }).passthrough();
-export const MarkAllReadResponse = z.object({ marked_read: z.number().int() }).passthrough();
-export const CompanyGstRateDto = z
+export const UnreadCountResponse = /*#__PURE__*/ z
+	.object({ unread_count: z.number().int() })
+	.passthrough();
+export const MarkAllReadResponse = /*#__PURE__*/ z
+	.object({ marked_read: z.number().int() })
+	.passthrough();
+export const CompanyGstRateDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		rate_bps: z.number().int().gte(0).lte(10000),
@@ -2434,10 +2491,10 @@ export const CompanyGstRateDto = z
 		active: z.boolean()
 	})
 	.passthrough();
-export const CompanyScheduleClassDto = z
+export const CompanyScheduleClassDto = /*#__PURE__*/ z
 	.object({ id: z.string().uuid(), label: z.string().max(40), active: z.boolean() })
 	.passthrough();
-export const CompanyApprovalTierLimits = z
+export const CompanyApprovalTierLimits = /*#__PURE__*/ z
 	.object({
 		default: z.number().int().gte(0),
 		team_lead: z.number().int().gte(0),
@@ -2445,7 +2502,7 @@ export const CompanyApprovalTierLimits = z
 		senior_manager: z.number().int().gte(0)
 	})
 	.passthrough();
-export const CompanyCommercePolicy = z
+export const CompanyCommercePolicy = /*#__PURE__*/ z
 	.object({
 		expiry: z
 			.object({
@@ -2527,7 +2584,7 @@ export const CompanyCommercePolicy = z
 			.passthrough()
 	})
 	.passthrough();
-export const CompanySettingOption = z
+export const CompanySettingOption = /*#__PURE__*/ z
 	.object({
 		key: z.string(),
 		group: z.string(),
@@ -2540,7 +2597,7 @@ export const CompanySettingOption = z
 		permission: z.enum(['manage', 'tax.manage'])
 	})
 	.passthrough();
-export const CompanySettingsDto = z
+export const CompanySettingsDto = /*#__PURE__*/ z
 	.object({
 		tenant_id: z.string().uuid(),
 		version: z.number().int(),
@@ -2550,14 +2607,14 @@ export const CompanySettingsDto = z
 		updated_by_membership_id: z.string().uuid().optional()
 	})
 	.passthrough();
-export const PatchCompanySettingsRequest = z
+export const PatchCompanySettingsRequest = /*#__PURE__*/ z
 	.object({
 		expected_version: z.number().int().gte(0),
 		reason: z.string().max(500).optional(),
 		changes: z.record(z.string(), z.object({}).partial().passthrough())
 	})
 	.passthrough();
-export const CompanySettingsHistoryEntry = z
+export const CompanySettingsHistoryEntry = /*#__PURE__*/ z
 	.object({
 		version: z.number().int(),
 		policy: CompanyCommercePolicy,
@@ -2568,17 +2625,17 @@ export const CompanySettingsHistoryEntry = z
 		changed_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ListCompanySettingsHistoryResponse = z
+export const ListCompanySettingsHistoryResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(CompanySettingsHistoryEntry),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const ListCompanyGstRatesResponse = z
+export const ListCompanyGstRatesResponse = /*#__PURE__*/ z
 	.object({ policy_version: z.number().int(), items: z.array(CompanyGstRateDto) })
 	.passthrough();
-export const CreateCompanyGstRateRequest = z
+export const CreateCompanyGstRateRequest = /*#__PURE__*/ z
 	.object({
 		rate_bps: z.number().int().gte(0).lte(10000),
 		label: z.string().max(40),
@@ -2587,10 +2644,10 @@ export const CreateCompanyGstRateRequest = z
 		reason: z.string().max(500)
 	})
 	.passthrough();
-export const CompanyGstRateChangedDto = CompanyGstRateDto.and(
+export const CompanyGstRateChangedDto = /*#__PURE__*/ CompanyGstRateDto.and(
 	z.object({ policy_version: z.number().int() }).passthrough()
 );
-export const PatchCompanyGstRateRequest = z
+export const PatchCompanyGstRateRequest = /*#__PURE__*/ z
 	.object({
 		label: z.string().max(40).optional(),
 		confirmed_by: z.string().max(120).optional(),
@@ -2599,7 +2656,7 @@ export const PatchCompanyGstRateRequest = z
 		reason: z.string().max(500)
 	})
 	.passthrough();
-export const BankAccountDto = z
+export const BankAccountDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		name: z.string(),
@@ -2613,14 +2670,14 @@ export const BankAccountDto = z
 		updated_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const ListBankAccountsResponse = z
+export const ListBankAccountsResponse = /*#__PURE__*/ z
 	.object({
 		items: z.array(BankAccountDto),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const BankAccountRequest = z
+export const BankAccountRequest = /*#__PURE__*/ z
 	.object({
 		name: z.string().min(1).max(100),
 		bank: z.string().min(1).max(100),
@@ -2629,7 +2686,7 @@ export const BankAccountRequest = z
 		account_number: z.string().regex(/^[0-9]{6,20}$/)
 	})
 	.passthrough();
-export const CompanyScheduleClassesDto = z
+export const CompanyScheduleClassesDto = /*#__PURE__*/ z
 	.object({
 		policy_version: z.number().int(),
 		mode: z.enum(['off', 'optional', 'required']).optional(),
@@ -2638,16 +2695,16 @@ export const CompanyScheduleClassesDto = z
 		status_counts: StatusCounts.optional()
 	})
 	.passthrough();
-export const CreateCompanyScheduleClassRequest = z
+export const CreateCompanyScheduleClassRequest = /*#__PURE__*/ z
 	.object({ label: z.string().max(40), reason: z.string().max(500) })
 	.passthrough();
-export const PatchCompanyScheduleClassRequest = z
+export const PatchCompanyScheduleClassRequest = /*#__PURE__*/ z
 	.object({ label: z.string().max(40), reason: z.string().max(500) })
 	.passthrough();
-export const CompanyScheduleClassStatusRequest = z
+export const CompanyScheduleClassStatusRequest = /*#__PURE__*/ z
 	.object({ reason: z.string().max(500) })
 	.passthrough();
-export const PurchaseSupplierRequest = z
+export const PurchaseSupplierRequest = /*#__PURE__*/ z
 	.object({
 		name: z.string().max(200),
 		kind: z.enum(['manufacturer', 'packing', 'other']),
@@ -2665,14 +2722,14 @@ export const PurchaseSupplierRequest = z
 	})
 	.partial()
 	.passthrough();
-export const PurchaseCreatedResponse = z
+export const PurchaseCreatedResponse = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		number: z.string().optional(),
 		warnings: z.array(z.enum(['past_sellable_cutoff', 'cash_over_limit'])).optional()
 	})
 	.passthrough();
-export const PurchaseSupplierRow = z
+export const PurchaseSupplierRow = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		name: z.string(),
@@ -2686,14 +2743,14 @@ export const PurchaseSupplierRow = z
 		created_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const PurchaseSupplierPage = z
+export const PurchaseSupplierPage = /*#__PURE__*/ z
 	.object({
 		items: z.array(PurchaseSupplierRow),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PurchaseSupplierOptions = z
+export const PurchaseSupplierOptions = /*#__PURE__*/ z
 	.object({
 		items: z.array(
 			z
@@ -2708,7 +2765,7 @@ export const PurchaseSupplierOptions = z
 		)
 	})
 	.passthrough();
-export const PurchaseSupplier = z
+export const PurchaseSupplier = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		name: z.string(),
@@ -2732,7 +2789,7 @@ export const PurchaseSupplier = z
 		updated_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const PurchaseLedgerPage = z
+export const PurchaseLedgerPage = /*#__PURE__*/ z
 	.object({
 		items: z.array(
 			z
@@ -2751,7 +2808,7 @@ export const PurchaseLedgerPage = z
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PurchaseMaterialRequest = z
+export const PurchaseMaterialRequest = /*#__PURE__*/ z
 	.object({
 		name: z.string().max(200),
 		unit: z.string().max(20),
@@ -2761,7 +2818,7 @@ export const PurchaseMaterialRequest = z
 	})
 	.partial()
 	.passthrough();
-export const PurchaseMaterialPage = z
+export const PurchaseMaterialPage = /*#__PURE__*/ z
 	.object({
 		items: z.array(
 			z
@@ -2782,7 +2839,7 @@ export const PurchaseMaterialPage = z
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PurchaseMaterialOptions = z
+export const PurchaseMaterialOptions = /*#__PURE__*/ z
 	.object({
 		items: z.array(
 			z
@@ -2799,7 +2856,7 @@ export const PurchaseMaterialOptions = z
 		)
 	})
 	.passthrough();
-export const PurchaseMaterial = z
+export const PurchaseMaterial = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		name: z.string(),
@@ -2814,10 +2871,10 @@ export const PurchaseMaterial = z
 		updated_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const PurchaseMaterialAdjustRequest = z
+export const PurchaseMaterialAdjustRequest = /*#__PURE__*/ z
 	.object({ delta: z.number().int(), reason: z.string().max(200).optional() })
 	.passthrough();
-export const PurchaseMovementPage = z
+export const PurchaseMovementPage = /*#__PURE__*/ z
 	.object({
 		items: z.array(
 			z
@@ -2835,7 +2892,7 @@ export const PurchaseMovementPage = z
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PurchaseOrderLineRequest = z
+export const PurchaseOrderLineRequest = /*#__PURE__*/ z
 	.object({
 		kind: z.enum(['product', 'material']),
 		item_id: z.string().uuid(),
@@ -2844,7 +2901,7 @@ export const PurchaseOrderLineRequest = z
 		rate_paise: z.number().int().gte(0)
 	})
 	.passthrough();
-export const PurchaseOrderRequest = z
+export const PurchaseOrderRequest = /*#__PURE__*/ z
 	.object({
 		supplier_id: z.string().uuid(),
 		expected_on: z.string().optional(),
@@ -2852,7 +2909,7 @@ export const PurchaseOrderRequest = z
 		lines: z.array(PurchaseOrderLineRequest).min(1).max(200)
 	})
 	.passthrough();
-export const PurchaseOrderRow = z
+export const PurchaseOrderRow = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		number: z.string(),
@@ -2864,14 +2921,14 @@ export const PurchaseOrderRow = z
 		created_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const PurchaseOrderPage = z
+export const PurchaseOrderPage = /*#__PURE__*/ z
 	.object({
 		items: z.array(PurchaseOrderRow),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PurchaseOrderLine = z
+export const PurchaseOrderLine = /*#__PURE__*/ z
 	.object({
 		line_no: z.number().int(),
 		kind: z.enum(['product', 'material']),
@@ -2886,7 +2943,7 @@ export const PurchaseOrderLine = z
 		received_free_qty: z.number().int()
 	})
 	.passthrough();
-export const PurchaseLinkedDoc = z
+export const PurchaseLinkedDoc = /*#__PURE__*/ z
 	.object({
 		kind: z.enum(['goods_receipt', 'bill']),
 		id: z.string().uuid(),
@@ -2894,7 +2951,7 @@ export const PurchaseLinkedDoc = z
 		label: z.string().optional()
 	})
 	.passthrough();
-export const PurchaseOrder = z
+export const PurchaseOrder = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		number: z.string(),
@@ -2912,8 +2969,10 @@ export const PurchaseOrder = z
 		updated_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const PurchaseReasonRequest = z.object({ reason: z.string().max(500) }).passthrough();
-export const PurchaseReceiptLineRequest = z
+export const PurchaseReasonRequest = /*#__PURE__*/ z
+	.object({ reason: z.string().max(500) })
+	.passthrough();
+export const PurchaseReceiptLineRequest = /*#__PURE__*/ z
 	.object({
 		kind: z.enum(['product', 'material']),
 		item_id: z.string().uuid(),
@@ -2928,7 +2987,7 @@ export const PurchaseReceiptLineRequest = z
 		rejected_qty: z.number().int().optional()
 	})
 	.passthrough();
-export const PurchaseGoodsReceiptRequest = z
+export const PurchaseGoodsReceiptRequest = /*#__PURE__*/ z
 	.object({
 		supplier_id: z.string().uuid(),
 		purchase_order_id: z.string().uuid().optional(),
@@ -2938,7 +2997,7 @@ export const PurchaseGoodsReceiptRequest = z
 		lines: z.array(PurchaseReceiptLineRequest).min(1).max(200)
 	})
 	.passthrough();
-export const PurchaseGoodsReceiptPage = z
+export const PurchaseGoodsReceiptPage = /*#__PURE__*/ z
 	.object({
 		items: z.array(
 			z
@@ -2959,7 +3018,7 @@ export const PurchaseGoodsReceiptPage = z
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PurchaseReceiptLine = z
+export const PurchaseReceiptLine = /*#__PURE__*/ z
 	.object({
 		line_no: z.number().int(),
 		kind: z.enum(['product', 'material']),
@@ -2980,7 +3039,7 @@ export const PurchaseReceiptLine = z
 		billed_qty: z.number().int()
 	})
 	.passthrough();
-export const PurchaseGoodsReceipt = z
+export const PurchaseGoodsReceipt = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		number: z.string(),
@@ -2997,7 +3056,7 @@ export const PurchaseGoodsReceipt = z
 		created_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const PurchaseBillLineRequest = z
+export const PurchaseBillLineRequest = /*#__PURE__*/ z
 	.object({
 		grn_id: z.string().uuid(),
 		grn_line_no: z.number().int().gte(1),
@@ -3005,7 +3064,7 @@ export const PurchaseBillLineRequest = z
 		rate_paise: z.number().int().gte(0).optional()
 	})
 	.passthrough();
-export const PurchaseBillRequest = z
+export const PurchaseBillRequest = /*#__PURE__*/ z
 	.object({
 		supplier_id: z.string().uuid(),
 		invoice_no: z.string().max(100),
@@ -3015,7 +3074,7 @@ export const PurchaseBillRequest = z
 		lines: z.array(PurchaseBillLineRequest).min(1).max(200)
 	})
 	.passthrough();
-export const PurchaseBillPage = z
+export const PurchaseBillPage = /*#__PURE__*/ z
 	.object({
 		items: z.array(
 			z
@@ -3038,7 +3097,7 @@ export const PurchaseBillPage = z
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PurchaseBillLine = z
+export const PurchaseBillLine = /*#__PURE__*/ z
 	.object({
 		grn_id: z.string().uuid(),
 		grn_line_no: z.number().int(),
@@ -3055,7 +3114,7 @@ export const PurchaseBillLine = z
 		igst_paise: z.number().int()
 	})
 	.passthrough();
-export const PurchaseBill = z
+export const PurchaseBill = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		number: z.string(),
@@ -3087,10 +3146,10 @@ export const PurchaseBill = z
 		updated_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const PurchaseAllocation = z
+export const PurchaseAllocation = /*#__PURE__*/ z
 	.object({ bill_id: z.string().uuid(), amount_paise: z.number().int().gte(1) })
 	.passthrough();
-export const PurchasePaymentRequest = z
+export const PurchasePaymentRequest = /*#__PURE__*/ z
 	.object({
 		supplier_id: z.string().uuid(),
 		amount_paise: z.number().int().gte(1),
@@ -3100,7 +3159,7 @@ export const PurchasePaymentRequest = z
 		allocations: z.array(PurchaseAllocation).max(100).optional()
 	})
 	.passthrough();
-export const PurchasePaymentPage = z
+export const PurchasePaymentPage = /*#__PURE__*/ z
 	.object({
 		items: z.array(
 			z
@@ -3122,7 +3181,7 @@ export const PurchasePaymentPage = z
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PurchasePayment = z
+export const PurchasePayment = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		number: z.string(),
@@ -3140,7 +3199,7 @@ export const PurchasePayment = z
 const postApiv1purchasepaymentsPaymentIdallocations_Body = z
 	.object({ allocations: z.array(PurchaseAllocation).min(1).max(100) })
 	.passthrough();
-export const PurchasePayableRow = z
+export const PurchasePayableRow = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		number: z.string(),
@@ -3155,17 +3214,17 @@ export const PurchasePayableRow = z
 		days_past_due: z.number().int()
 	})
 	.passthrough();
-export const PurchasePayablePage = z
+export const PurchasePayablePage = /*#__PURE__*/ z
 	.object({
 		items: z.array(PurchasePayableRow),
 		has_more: z.boolean(),
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PurchaseBucket = z
+export const PurchaseBucket = /*#__PURE__*/ z
 	.object({ count: z.number().int(), amount_paise: z.number().int() })
 	.passthrough();
-export const PurchaseAgeing = z
+export const PurchaseAgeing = /*#__PURE__*/ z
 	.object({
 		not_due: PurchaseBucket,
 		days_1_15: PurchaseBucket,
@@ -3175,7 +3234,7 @@ export const PurchaseAgeing = z
 		due_soon: PurchaseBucket
 	})
 	.passthrough();
-export const PurchaseDebitNoteLineRequest = z
+export const PurchaseDebitNoteLineRequest = /*#__PURE__*/ z
 	.object({
 		batch_id: z.string().uuid().optional(),
 		product_id: z.string().uuid().optional(),
@@ -3185,7 +3244,7 @@ export const PurchaseDebitNoteLineRequest = z
 		rate_paise: z.number().int().gte(1).optional()
 	})
 	.passthrough();
-export const PurchaseDebitNoteRequest = z
+export const PurchaseDebitNoteRequest = /*#__PURE__*/ z
 	.object({
 		supplier_id: z.string().uuid(),
 		bill_id: z.string().uuid().optional(),
@@ -3193,7 +3252,7 @@ export const PurchaseDebitNoteRequest = z
 		lines: z.array(PurchaseDebitNoteLineRequest).min(1).max(100)
 	})
 	.passthrough();
-export const PurchaseDebitNotePage = z
+export const PurchaseDebitNotePage = /*#__PURE__*/ z
 	.object({
 		items: z.array(
 			z
@@ -3214,7 +3273,7 @@ export const PurchaseDebitNotePage = z
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PurchaseDebitNoteLine = z
+export const PurchaseDebitNoteLine = /*#__PURE__*/ z
 	.object({
 		line_no: z.number().int(),
 		product_id: z.string().uuid().optional(),
@@ -3232,7 +3291,7 @@ export const PurchaseDebitNoteLine = z
 		igst_paise: z.number().int()
 	})
 	.passthrough();
-export const PurchaseDebitNote = z
+export const PurchaseDebitNote = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		number: z.string(),
@@ -3251,17 +3310,17 @@ export const PurchaseDebitNote = z
 		created_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const PurchaseCreditNoteRequest = z
+export const PurchaseCreditNoteRequest = /*#__PURE__*/ z
 	.object({ supplier_credit_ref: z.string().max(100) })
 	.passthrough();
-export const PurchaseChallanLineRequest = z
+export const PurchaseChallanLineRequest = /*#__PURE__*/ z
 	.object({
 		material_id: z.string().uuid(),
 		qty_sent: z.number().int().gte(1),
 		value_paise: z.number().int().gte(0).optional()
 	})
 	.passthrough();
-export const PurchaseChallanRequest = z
+export const PurchaseChallanRequest = /*#__PURE__*/ z
 	.object({
 		job_worker_id: z.string().uuid(),
 		challan_date: z.string(),
@@ -3269,7 +3328,7 @@ export const PurchaseChallanRequest = z
 		lines: z.array(PurchaseChallanLineRequest).min(1).max(100)
 	})
 	.passthrough();
-export const PurchaseChallanPage = z
+export const PurchaseChallanPage = /*#__PURE__*/ z
 	.object({
 		items: z.array(
 			z
@@ -3289,7 +3348,7 @@ export const PurchaseChallanPage = z
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
-export const PurchaseBalances = z
+export const PurchaseBalances = /*#__PURE__*/ z
 	.object({
 		items: z.array(
 			z
@@ -3309,7 +3368,7 @@ export const PurchaseBalances = z
 		)
 	})
 	.passthrough();
-export const PurchaseItc04 = z
+export const PurchaseItc04 = /*#__PURE__*/ z
 	.object({
 		from: z.string(),
 		to: z.string(),
@@ -3361,7 +3420,7 @@ export const PurchaseItc04 = z
 		)
 	})
 	.passthrough();
-export const PurchaseChallanLine = z
+export const PurchaseChallanLine = /*#__PURE__*/ z
 	.object({
 		line_no: z.number().int(),
 		material_id: z.string().uuid(),
@@ -3378,7 +3437,7 @@ export const PurchaseChallanLine = z
 		balance: z.number().int()
 	})
 	.passthrough();
-export const PurchaseChallanReceiptLine = z
+export const PurchaseChallanReceiptLine = /*#__PURE__*/ z
 	.object({
 		line_no: z.number().int().gte(1),
 		qty_returned: z.number().int().gte(0).optional(),
@@ -3386,7 +3445,7 @@ export const PurchaseChallanReceiptLine = z
 		qty_lost: z.number().int().gte(0).optional()
 	})
 	.passthrough();
-export const PurchaseChallanReceipt = z
+export const PurchaseChallanReceipt = /*#__PURE__*/ z
 	.object({
 		receipt_no: z.number().int(),
 		received_on: z.string(),
@@ -3399,7 +3458,7 @@ export const PurchaseChallanReceipt = z
 		grn_id: z.string().uuid().optional()
 	})
 	.passthrough();
-export const PurchaseChallan = z
+export const PurchaseChallan = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		number: z.string(),
@@ -3417,7 +3476,7 @@ export const PurchaseChallan = z
 		updated_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
-export const PurchaseChallanReceiptRequest = z
+export const PurchaseChallanReceiptRequest = /*#__PURE__*/ z
 	.object({
 		received_on: z.string(),
 		challan_ref: z.string().max(100).optional(),
@@ -3429,7 +3488,7 @@ export const PurchaseChallanReceiptRequest = z
 		grn_id: z.string().uuid().optional()
 	})
 	.passthrough();
-export const PurchaseSummary = z
+export const PurchaseSummary = /*#__PURE__*/ z
 	.object({
 		orders_awaiting: z.number().int(),
 		orders_late: z.number().int(),
