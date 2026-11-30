@@ -16,10 +16,12 @@
 		/** The caller holds `orders.credit.override`. */
 		canOverride: boolean;
 		busy?: boolean;
+		/** Go refused the override (`credit_override_denied`): said on the reason field. */
+		error?: string;
 		/** Confirms the order past the hold, with the reason given. */
 		onOverride: (reason: string) => void;
 	};
-	let { hold, canOverride, busy = false, onOverride }: Props = $props();
+	let { hold, canOverride, busy = false, error, onOverride }: Props = $props();
 
 	let reason = $state('');
 	const ready = $derived(reason.trim().length > 0);
@@ -48,6 +50,7 @@
 				rows={2}
 				required
 				hint="Kept on the order."
+				{error}
 			/>
 			<div class="form-footer">
 				<Button type="submit" size="sm" variant="secondary" loading={busy} disabled={!ready}>

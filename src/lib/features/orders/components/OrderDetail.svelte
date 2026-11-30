@@ -19,7 +19,7 @@
 		Skeleton,
 		Stepper
 	} from '#lib/components/ui/index.ts';
-	import { ConflictError, describeError } from '#lib/api/errors.ts';
+	import { ApiError, ConflictError, describeError, type CreditHold } from '#lib/api/errors.ts';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
@@ -97,11 +97,25 @@
 	};
 
 	// Go's 409 `credit_hold` on the confirm: the reasons and the position, shown as a tray with the override
-	const creditHold = $derived(
-		confirm.error instanceof ConflictError ? confirm.error.creditHold : undefined
+	// The hold stays on screen while the person overrides it: a refused override (`credit_override_denied`) is said on
+	// the reason field, under the tray, and the tray is gone only once the order is confirmed.
+	let creditHold = $state<CreditHold | undefined>();
+	$effect(() => {
+		const e = confirm.error;
+		if (e instanceof ConflictError && e.creditHold) creditHold = e.creditHold;
+		else if (confirm.isSuccess) creditHold = undefined;
+	});
+	const overrideDenied = $derived(
+		confirm.error instanceof ApiError && confirm.error.code === 'credit_override_denied'
+			? confirm.error.message
+			: undefined
 	);
 	const confirmFailure = $derived(
-		confirm.error && !creditHold ? describeError(confirm.error) : undefined
+		confirm.error &&
+			!(confirm.error instanceof ConflictError && confirm.error.creditHold) &&
+			!overrideDenied
+			? describeError(confirm.error)
+			: undefined
 	);
 	const canOverride = $derived(session.canAny(P.ordersCreditOverride));
 
@@ -226,6 +240,7 @@
 					hold={creditHold}
 					{canOverride}
 					busy={confirm.isPending}
+					error={overrideDenied}
 					onOverride={(reason) => confirm.mutate({ id, override_reason: reason })}
 				/>
 			{:else if confirmFailure}

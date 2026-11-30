@@ -25,7 +25,10 @@ import {
 	ReceivableDto as GoReceivable,
 	type SetDepositSlipChequesRequest,
 	type RecordChequeRequest,
-	type ReturnChequeRequest
+	RecordChequeSeriesResponse,
+	type RecordChequeSeriesRequest,
+	type ReturnChequeRequest,
+	type SetChequeAllocationsRequest
 } from '#lib/api/generated/index.ts';
 
 // ── Records ─────────────────────────────────────────────────────────
@@ -62,6 +65,9 @@ export type SetSlipChequesBody = z.input<typeof SetDepositSlipChequesRequest>;
 export type ChangeDueDateBody = z.input<typeof ChangeDueDateRequest>;
 export type LogReminderBody = z.input<typeof LogReminderRequest>;
 export type RecordChequeBody = z.input<typeof RecordChequeRequest>;
+export type RecordChequeSeriesBody = z.input<typeof RecordChequeSeriesRequest>;
+export const recordChequeSeriesResponseSchema = RecordChequeSeriesResponse;
+export type SetChequeAllocationsBody = z.input<typeof SetChequeAllocationsRequest>;
 export type BounceChequeBody = z.input<typeof BounceChequeRequest>;
 export type ReturnChequeBody = z.input<typeof ReturnChequeRequest>;
 
@@ -84,8 +90,10 @@ export type PaymentView =
 	| 'due'
 	| 'to-deposit'
 	| 'post-dated'
+	| 'stale'
 	| 'in-clearing'
 	| 'bounced'
+	| 'settled'
 	| 'cleared'
 	| 'returned'
 	| 'slips';
@@ -103,8 +111,10 @@ export interface ListReceivablesParams {
 export type ChequeListView =
 	| 'to_deposit'
 	| 'post_dated'
+	| 'stale'
 	| 'in_clearing'
 	| 'bounced'
+	| 'settled'
 	| 'cleared'
 	| 'returned';
 export interface ListChequesParams {
@@ -145,15 +155,25 @@ const chequeFormSchema = z.object({
 
 /** A cheque logged: the customer is picked, and the amount is allocated to what they owe. */
 export const recordChequeFormSchema = chequeFormSchema.extend({
-	customer_lead_id: z.string().uuid('form.required')
+	customer_lead_id: z.string().uuid('form.required'),
+	/** A post-dated set: this many cheques, one a month from the date, numbered on from this one (1 is a single cheque). */
+	count: z.number().int().min(1, 'form.required').max(24)
 });
+
+/** Changing what a cheque pays has no typed field of its own: the allocation lines are the form. */
+export const allocateFormSchema = z.object({});
+
+/** Go's `cheque_complaint` step: the day the Section 138 complaint was filed (blank is today). */
+export const complaintFormSchema = z.object({ filed_on: z.string().optional() });
 
 export const bounceFormSchema = z.object({
 	reason: z.enum(RETURN_REASONS),
 	memo_received_on: z.string().optional(),
 	bank_charge_rupees: z.number().min(0).max(1_000_000).optional(),
 	/** Blank charges the company's standard bounce charge; 0 waives it. */
-	customer_charge_rupees: z.number().min(0).max(1_000_000).optional()
+	customer_charge_rupees: z.number().min(0).max(1_000_000).optional(),
+	/** The order that owes the charge: one the cheque pays, or (for a cheque that pays none) any open order of the customer. */
+	charged_order_id: z.string().optional()
 });
 
 /** A customer's credit terms, limit and hold (a blank terms or limit is the company default). */

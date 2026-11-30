@@ -23,12 +23,15 @@
 	} from '../queries';
 	import type { ChequeDto } from '../schemas';
 	import {
+		allocationLabel,
+		canAllocate,
 		chequeSteps,
 		chequeStateView,
 		legalSteps,
 		legalStageLabel,
 		RETURN_REASON_LABELS
 	} from '../view-models';
+	import ChequeAllocateSheet from './ChequeAllocateSheet.svelte';
 	import ChequeAllocationRow from './ChequeAllocationRow.svelte';
 	import ChequeStepDialog from './ChequeStepDialog.svelte';
 
@@ -45,21 +48,32 @@
 		deposit.isPending || clear.isPending || represent.isPending || settle.isPending
 	);
 
-	let dialog = $state<'bounce' | 'return' | 'notice' | null>(null);
+	let dialog = $state<'bounce' | 'return' | 'notice' | 'complaint' | null>(null);
+	let allocating = $state(false);
+	const canRecord = $derived(session.canAny(P.ordersPaymentsRecord));
 
 	type Journey = 'in_hand' | 'in_clearing' | 'cleared';
 	const JOURNEY: readonly Journey[] = ['in_hand', 'in_clearing', 'cleared'];
-	const STONE_LABEL: Record<Journey | 'bounced', string> = {
+	const STONE_LABEL: Record<Journey | 'bounced' | 'settled', string> = {
 		in_hand: 'In hand',
 		in_clearing: 'In clearing',
 		cleared: 'Cleared',
-		bounced: 'Bounced'
+		bounced: 'Bounced',
+		settled: 'Settled'
 	};
 	function stones(c: ChequeDto) {
-		if (c.state === 'bounced') return journeyStones(JOURNEY, 'in_clearing', (k) => STONE_LABEL[k]);
+		if (c.state === 'bounced' || c.state === 'settled') {
+			return journeyStones(JOURNEY, 'in_clearing', (k) => STONE_LABEL[k]);
+		}
 		const at: Journey =
 			c.state === 'deposited' ? 'in_clearing' : c.state === 'cleared' ? 'cleared' : 'in_hand';
 		return journeyStones(JOURNEY, at, (k) => STONE_LABEL[k]);
+	}
+
+	/** " on Invoice INV-7": the order a bounce charge was fixed on, when this cheque pays it. */
+	function chargedOn(c: ChequeDto, r: ChequeDto['returns'][number]): string {
+		const a = c.allocations.find((x) => x.order_id === r.charged_order_id);
+		return a ? ` on ${allocationLabel(a)}` : '';
 	}
 
 	function facts(c: ChequeDto) {
@@ -97,11 +111,13 @@
 						index={i + 1}
 						label={stone.label}
 						state={stone.state}
-						last={i === 2 && c.state !== 'bounced'}
+						last={i === 2 && c.state !== 'bounced' && c.state !== 'settled'}
 					/>
 				{/each}
 				{#if c.state === 'bounced'}
 					<Stepper.Step index={4} label={STONE_LABEL.bounced} state="error" last />
+				{:else if c.state === 'settled'}
+					<Stepper.Step index={4} label={STONE_LABEL.settled} state="complete" last />
 				{/if}
 			</Stepper.Root>
 
@@ -119,6 +135,13 @@
 						{formatMoney(c.unallocated_paise)} is not allocated yet.
 					</p>
 				{/if}
+				{#if canRecord && canAllocate(c)}
+					<div>
+						<Button variant="secondary" size="sm" onclick={() => (allocating = true)}>
+							{c.state === 'cleared' ? 'Allocate the rest' : 'Change what it pays'}
+						</Button>
+					</div>
+				{/if}
 			</section>
 
 			{#if c.returns.length}
@@ -130,7 +153,7 @@
 							{#snippet sub()}Memo {formatDate(r.memo_received_on)}{r.bank_charge_paise
 									? ` · bank charge ${formatMoney(r.bank_charge_paise)}`
 									: ''}{r.customer_charge_paise
-									? ` · charged to the customer ${formatMoney(r.customer_charge_paise)}`
+									? ` · charged to the customer ${formatMoney(r.customer_charge_paise)}${chargedOn(c, r)}`
 									: ''}{/snippet}
 							{#snippet meta()}{r.settled_on
 									? `Settled ${formatDate(r.settled_on)}`
@@ -195,6 +218,9 @@
 			{#if steps.notice}
 				<Button variant="secondary" onclick={() => (dialog = 'notice')}>Record notice</Button>
 			{/if}
+			{#if steps.complaint}
+				<Button variant="secondary" onclick={() => (dialog = 'complaint')}>Record complaint</Button>
+			{/if}
 			{#if steps.settle}
 				<Button variant="secondary" loading={busy} onclick={() => settle.mutate({ id })}
 					>Mark settled</Button
@@ -213,6 +239,13 @@
 			{/if}
 		{/snippet}
 
-		<ChequeStepDialog chequeId={c.id} kind={dialog} onClose={() => (dialog = null)} />
+		<ChequeStepDialog cheque={c} kind={dialog} onClose={() => (dialog = null)} />
+		{#if canRecord}
+			<ChequeAllocateSheet
+				cheque={c}
+				bind:open={allocating}
+				onOpenChange={(o) => (allocating = o)}
+			/>
+		{/if}
 	{/snippet}
 </QueryState>

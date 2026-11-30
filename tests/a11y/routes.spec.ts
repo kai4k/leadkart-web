@@ -15,6 +15,7 @@ import {
 	fake,
 	fakeBankAccount,
 	fakeCheque,
+	fakeChequeLegal,
 	fakeConsignmentNote,
 	fakeCustomerAccount,
 	fakeDepositSlip,
@@ -857,6 +858,77 @@ function defineRoutes() {
 			await page.goto(`/payments/in-clearing/${c.id}`);
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
+		});
+
+		test('payments — a bounced cheque with its Section 138 clock, and the sheets that change it', async ({
+			page
+		}) => {
+			const lead = '00000000-0000-4000-8000-000000000a40';
+			const c = fakeCheque(
+				{
+					id: '00000000-0000-4000-8000-000000000a05',
+					customer_lead_id: lead,
+					state: 'bounced',
+					amount_paise: 60_000,
+					unallocated_paise: 20_000,
+					days_to_date: -2,
+					days_to_stale: 60,
+					allocations: [
+						{
+							order_id: '00000000-0000-4000-8000-000000000a71',
+							amount_paise: 40_000,
+							order_number: 'SO-0071',
+							invoice_number: 'INV-0071'
+						}
+					],
+					returns: [],
+					legal: fakeChequeLegal(
+						{ stage: 'complaint_window', next_deadline_of: 'complaint', days_left: 12 },
+						{ seed: 'a11y-payments-legal' }
+					)
+				},
+				{ seed: 'a11y-payments-bounced' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: [
+					'orders.payments.read',
+					'orders.payments.record',
+					'orders.cheques.reconcile',
+					'orders.orders.read',
+					'crm.leads.read'
+				]
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/cheques',
+					status: 200,
+					body: { items: [c], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/orders/cheques/${c.id}`, status: 200, body: c },
+				{
+					method: 'GET',
+					path: '/api/v1/orders/receivables',
+					query: { customer_lead_id: lead },
+					status: 200,
+					body: { items: [], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/orders/orders',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto(`/payments/bounced/${c.id}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+			await page.getByRole('button', { name: 'Change what it pays' }).click();
+			await expect(page.getByRole('dialog', { name: 'Change what it pays' })).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await settleForScan(page);
+			await expectNoBlocking(page, '[role="dialog"]');
 		});
 
 		// RW2-M24: a record open in the detail pane, for each app of the area

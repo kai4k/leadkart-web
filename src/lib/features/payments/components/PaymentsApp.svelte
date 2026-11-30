@@ -5,7 +5,7 @@
 	 * status Go derives on the company's business date (only overdue is red). The cheque lists are the register: to
 	 * deposit, post-dated, in clearing, bounced, cleared, handed back. A cheque is logged with the Record cheque button,
 	 * or the hand-off from "record a payment" / "Pay by cheque" opens the same sheet for a customer and an invoice
-	 * (`?cheque_for=`).
+	 * (carried in the page's state, never the address).
 	 */
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -51,15 +51,16 @@
 	let recording = $state(false);
 	let making = $state(false);
 	// the sheet opened for a customer and an invoice by a hand-off in the address; closing it takes the hand-off off
-	const handoff = $derived(canRecordCheque ? readChequeHandoff(page.url.searchParams) : null);
+	const handoff = $derived(canRecordCheque ? readChequeHandoff(page.state) : null);
 	function recordingChanged(open: boolean) {
 		recording = open;
 		if (!open && handoff) {
-			// not-a-guard: the same address without the hand-off
-			void goto(
-				`${page.url.pathname}${withoutChequeHandoff(page.url.search)}` as ResolvedPathname,
-				{ replace: true, state: page.state }
-			);
+			// not-a-guard: the same address, its state without the hand-off
+			void goto(`${page.url.pathname}${page.url.search}` as ResolvedPathname, {
+				replace: true,
+				shallow: true,
+				state: withoutChequeHandoff(page.state)
+			});
 		}
 	}
 	const title = $derived(PAYMENT_VIEWS.find((v) => v.view === view)?.label ?? 'Payments');

@@ -20,17 +20,23 @@
 	import { createLeadPicker } from '#lib/features/leads/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import type { ChequeHandoff } from '#lib/utils/cheque-handoff.ts';
-	import { formatMoney } from '#lib/utils/format.ts';
+	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 	import { createAllocation } from '../allocation.svelte.ts';
+	import { onField } from '#lib/api/on-field.ts';
 	import {
 		customerChequesQuery,
 		customerDuesQuery,
 		recordChequeMutation,
+		recordChequeSeriesMutation,
 		tokenOrdersQuery
 	} from '../queries';
 	import { recordChequeFormSchema } from '../schemas';
-	import { allocationTargets, promisedByOrder } from '../view-models';
+	import { allocationTargets, chequeSeries, MAX_SERIES, promisedByOrder } from '../view-models';
+	import AllocationLines from './AllocationLines.svelte';
+
+	// Go's refusals that carry a code and no field list, shown on the field they are about
+	const FIELD_OF_CODE = { invalid_date: 'received_on', cheque_duplicate: 'number' } as const;
 
 	type Props = {
 		open: boolean;
@@ -41,7 +47,8 @@
 	let { open = $bindable(false), onOpenChange, prefill = null }: Props = $props();
 
 	const record = recordChequeMutation();
-	useResetOnChange(() => open, record);
+	const recordSet = recordChequeSeriesMutation();
+	useResetOnChange(() => open, record, recordSet);
 	const picker = createLeadPicker();
 
 	let leadId = $state('');
@@ -93,31 +100,52 @@
 		amount_rupees: prefill?.amount_paise ? paiseToRupees(prefill.amount_paise) : 0,
 		cheque_date: '',
 		received_on: '',
+		count: 1,
 		notes: ''
 	})}
 	onSubmit={async (v) => {
-		if (allocation.over) {
-			throw new ValidationError(
-				{ amount_rupees: 'The lines add up to more than the cheque.' },
-				422
-			);
-		}
-		await record.mutateAsync({
-			req: {
-				customer_lead_id: v.customer_lead_id,
-				number: v.number,
-				drawee_bank: v.drawee_bank,
-				drawee_ifsc: v.drawee_ifsc || undefined,
-				drawer_name: v.drawer_name,
-				amount_paise: rupeesToPaise(v.amount_rupees),
-				cheque_date: v.cheque_date,
-				received_on: v.received_on || undefined,
-				notes: v.notes || undefined,
-				allocations: allocation.lines
-					.filter((l) => l.amount_paise > 0)
-					.map((l) => ({ order_id: l.order_id, amount_paise: l.amount_paise }))
+		const shared = {
+			customer_lead_id: v.customer_lead_id,
+			drawee_bank: v.drawee_bank,
+			drawee_ifsc: v.drawee_ifsc || undefined,
+			drawer_name: v.drawer_name,
+			received_on: v.received_on || undefined,
+			notes: v.notes || undefined
+		};
+		try {
+			if (v.count > 1) {
+				// a post-dated set goes whole, in one transaction: any refused cheque refuses all of them
+				const cheques = chequeSeries(
+					{
+						number: v.number,
+						cheque_date: v.cheque_date,
+						amount_paise: rupeesToPaise(v.amount_rupees)
+					},
+					v.count
+				);
+				if (cheques.length === 0) {
+					throw new ValidationError({ count: 'form.errors.chequeSetRunsOut' }, 422);
+				}
+				await recordSet.mutateAsync({ req: { ...shared, cheques } });
+				return;
 			}
-		});
+			if (allocation.over) {
+				throw new ValidationError({ amount_rupees: 'form.errors.allocationOver' }, 422);
+			}
+			await record.mutateAsync({
+				req: {
+					...shared,
+					number: v.number,
+					amount_paise: rupeesToPaise(v.amount_rupees),
+					cheque_date: v.cheque_date,
+					allocations: allocation.lines
+						.filter((l) => l.amount_paise > 0)
+						.map((l) => ({ order_id: l.order_id, amount_paise: l.amount_paise }))
+				}
+			});
+		} catch (e) {
+			throw onField(e, FIELD_OF_CODE);
+		}
 	}}
 	formId="record-cheque-form"
 	validateOn="blur"
@@ -165,6 +193,7 @@
 		</div>
 		<DatePicker
 			label="Received on"
+			name="received_on"
 			hint="Leave blank when it came today."
 			valueString={form.values.received_on ?? ''}
 			onValueStringChange={(v) => (form.values.received_on = v)}
@@ -208,52 +237,47 @@
 					cheque_paise = rupeesToPaise(v ?? 0);
 				}
 			}
+			hint={(form.values.count ?? 1) > 1 ? 'Each cheque of the set is for this amount.' : undefined}
 			required
 			error={form.errors.amount_rupees}
 		/>
+		<NumberInput
+			label="Cheques in the set"
+			name="count"
+			min={1}
+			max={MAX_SERIES}
+			precision={0}
+			hint="One for a single cheque. For post-dated cheques of one drawer: numbered on from this one, one a month from its date."
+			bind:value={() => form.values.count ?? 1, (v) => (form.values.count = v ?? 1)}
+			error={form.errors.count}
+		/>
 
-		{#if leadId}
-			<section
-				class="stack stack-tight"
-				aria-label="What this cheque pays"
-				data-testid="allocations"
-			>
-				<h3 class="h6">What it pays</h3>
-				{#if reading}
-					<p class="text-muted-foreground text-sm">Reading what this customer owes...</p>
-				{:else if allocation.lines.length === 0}
-					<p class="text-muted-foreground text-sm">
-						Nothing is owed and no order waits for its token. The cheque is kept unallocated.
+		{#if (form.values.count ?? 1) > 1}
+			{@const set = chequeSeries(
+				{
+					number: form.values.number ?? '',
+					cheque_date: form.values.cheque_date ?? '',
+					amount_paise: rupeesToPaise(form.values.amount_rupees ?? 0)
+				},
+				form.values.count ?? 1
+			)}
+			<section class="stack stack-tight" aria-label="The cheques of the set" data-testid="series">
+				<h3 class="h6">The set</h3>
+				{#each set as c (c.number)}
+					<p class="text-meta" data-testid="series-cheque">
+						{c.number} · {formatDate(c.cheque_date)} · {formatMoney(c.amount_paise)}
 					</p>
 				{:else}
-					<p class="text-muted-foreground text-meta">
-						Oldest first. Change a line to split it differently.
+					<p class="text-muted-foreground text-sm">
+						Type the first cheque's number and date to see the set.
 					</p>
-					{#each allocation.lines as l (l.order_id)}
-						<NumberInput
-							label={`${l.label} (owes ${formatMoney(l.owed_paise)})`}
-							name={`allocation-${l.order_id}`}
-							prefix="₹"
-							min={0}
-							max={paiseToRupees(l.owed_paise)}
-							precision={2}
-							bind:value={
-								() => (l.amount_paise ? paiseToRupees(l.amount_paise) : null),
-								(v) => allocation.edit(l, v === null ? 0 : rupeesToPaise(v))
-							}
-						/>
-					{/each}
-					<p class="text-meta" data-testid="allocation-total">
-						{formatMoney(allocation.allocated)} of {formatMoney(cheque_paise)} allocated{cheque_paise >
-						allocation.allocated
-							? `, ${formatMoney(cheque_paise - allocation.allocated)} stays on the cheque`
-							: ''}.
-					</p>
-					{#if allocation.over}
-						<Alert variant="destructive">The lines add up to more than the cheque.</Alert>
-					{/if}
-				{/if}
+				{/each}
+				<p class="text-muted-foreground text-meta">
+					They are logged unallocated. Allocate each to what it pays from its own page.
+				</p>
 			</section>
+		{:else if leadId}
+			<AllocationLines {allocation} total_paise={cheque_paise} {reading} />
 		{/if}
 
 		<TextareaField

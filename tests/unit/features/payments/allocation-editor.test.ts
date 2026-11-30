@@ -11,8 +11,8 @@ const target = (order_id: string, owed_paise: number): AllocationTarget => ({
 });
 
 const rigs: Array<() => void> = [];
-function rig(targets: AllocationTarget[], amount: number) {
-	const r = allocationRig(targets, amount);
+function rig(targets: AllocationTarget[], amount: number, initial?: Record<string, number>) {
+	const r = allocationRig(targets, amount, initial);
 	rigs.push(r.dispose);
 	flushSync();
 	return r;
@@ -54,6 +54,15 @@ describe('the allocation editor (RCV-I19: typing never rebuilds the lines)', () 
 		expect(r.allocation.lines[0].owed_paise).toBe(55_000);
 		expect(r.allocation.lines[0].amount_paise).toBe(12_500);
 		expect(r.allocation.allocated).toBe(12_500 + 20_000); // the other line keeps its seeded part
+	});
+
+	it('an existing cheque opens on what it already pays, not on a fresh first-in-first-out split (RCV-I2)', () => {
+		const r = rig([target('o1', 60_000), target('o2', 50_000)], 80_000, { o2: 30_000, o1: 50_000 });
+		expect(r.allocation.lines.map((l) => [l.order_id, l.amount_paise])).toEqual([
+			['o1', 50_000],
+			['o2', 30_000]
+		]);
+		expect(r.allocation.over).toBe(false);
 	});
 
 	it('another customer (other orders) starts the split afresh', () => {

@@ -21,7 +21,9 @@ import type {
 	LogReminderBody,
 	ReceivableDto,
 	RecordChequeBody,
+	RecordChequeSeriesBody,
 	ReturnChequeBody,
+	SetChequeAllocationsBody,
 	SetSlipChequesBody,
 	SlipDayBody
 } from './schemas';
@@ -90,35 +92,46 @@ export function chequeQuery(getId: () => string) {
 const whileOpen = { staleTime: Infinity, refetchOnWindowFocus: false } as const;
 
 /** What one customer owes, oldest due date first: the invoices a new cheque can be allocated to. */
+// The three reads below take the customer once, when the options are made, never again inside the request: a refetch
+// that starts as the sheet closes (the id is then blank) must not ask Go for "every customer".
 export function customerDuesQuery(getLeadId: () => string) {
-	return createQuery(() => ({
-		queryKey: [...paymentsKeys.receivableLists(), 'of-customer', getLeadId()] as const,
-		queryFn: async ({ signal }) =>
-			(await api.listReceivables({ customer_lead_id: getLeadId(), page_size: 50 }, signal)).items,
-		enabled: Boolean(getLeadId()),
-		...whileOpen
-	}));
+	return createQuery(() => {
+		const lead = getLeadId();
+		return {
+			queryKey: [...paymentsKeys.receivableLists(), 'of-customer', lead] as const,
+			queryFn: async ({ signal }: { signal: AbortSignal }) =>
+				(await api.listReceivables({ customer_lead_id: lead, page_size: 50 }, signal)).items,
+			enabled: Boolean(lead),
+			...whileOpen
+		};
+	});
 }
 
 /** The customer's orders still waiting for their token: a token cheque can be allocated to one. */
 export function tokenOrdersQuery(getLeadId: () => string) {
-	return createQuery(() => ({
-		queryKey: paymentsKeys.tokenOrders(getLeadId()),
-		queryFn: ({ signal }) => api.listTokenOrders(getLeadId(), signal),
-		enabled: Boolean(getLeadId()),
-		...whileOpen
-	}));
+	return createQuery(() => {
+		const lead = getLeadId();
+		return {
+			queryKey: paymentsKeys.tokenOrders(lead),
+			queryFn: ({ signal }: { signal: AbortSignal }) => api.listTokenOrders(lead, signal),
+			enabled: Boolean(lead),
+			...whileOpen
+		};
+	});
 }
 
 /** A customer's cheques, every state: what is already promised to a token order is not asked of a new cheque. */
 export function customerChequesQuery(getLeadId: () => string) {
-	return createQuery(() => ({
-		queryKey: [...paymentsKeys.chequeLists(), 'of-customer', getLeadId()] as const,
-		queryFn: async ({ signal }) =>
-			(await api.listCheques({ customer_lead_id: getLeadId(), page_size: 100 }, signal)).items,
-		enabled: Boolean(getLeadId()),
-		...whileOpen
-	}));
+	return createQuery(() => {
+		const lead = getLeadId();
+		return {
+			queryKey: [...paymentsKeys.chequeLists(), 'of-customer', lead] as const,
+			queryFn: async ({ signal }: { signal: AbortSignal }) =>
+				(await api.listCheques({ customer_lead_id: lead, page_size: 100 }, signal)).items,
+			enabled: Boolean(lead),
+			...whileOpen
+		};
+	});
 }
 
 /** What the slip picker offers: in hand and due. Stale ones (past their three months) cannot go to a bank. */
@@ -244,11 +257,25 @@ export const recordChequeMutation = () =>
 		inlineErrors: true
 	});
 
+/** A post-dated set is logged whole: the register, the invoices they cover and the cheques the customer holds refresh. */
+export const recordChequeSeriesMutation = () =>
+	createResourceMutation({
+		fn: (v: { req: RecordChequeSeriesBody }) => api.recordChequeSeries(v.req),
+		invalidate: () => [
+			paymentsKeys.chequeLists(),
+			paymentsKeys.receivableLists(),
+			[...root, 'receivable'],
+			[...root, 'token-orders']
+		],
+		successToast: 'Cheques logged',
+		inlineErrors: true
+	});
+
 /** One step of a cheque's life: the cheque is written into its entry (re-read on a 204) and the lists refresh. */
 function chequeWrite<V extends { id: string }>(
 	fn: (vars: V) => Promise<ChequeDto | null>,
 	successToast: string,
-	{ money = false, inlineErrors = true } = {}
+	{ money = false, inlineErrors = true, tokens = false } = {}
 ) {
 	return createResourceMutation({
 		fn,
@@ -256,7 +283,9 @@ function chequeWrite<V extends { id: string }>(
 		invalidate: () => [
 			paymentsKeys.chequeLists(),
 			// a clearance or a bounce changes what the customer owes and what the orders have received
-			...(money ? [...MONEY_KEYS] : [])
+			...(money ? [...MONEY_KEYS] : []),
+			// what a cheque pays moved: the orders waiting for their token, and the customer's other cheques
+			...(tokens ? [[...root, 'token-orders']] : [])
 		],
 		successToast,
 		inlineErrors
@@ -296,6 +325,18 @@ export const returnChequeMutation = () =>
 		{
 			money: true
 		}
+	);
+/** Changing what a cheque pays: after clearance the new lines are paid at once, so the money keys refresh too. */
+export const setChequeAllocationsMutation = () =>
+	chequeWrite(
+		(v: { id: string; req: SetChequeAllocationsBody }) => api.setChequeAllocations(v.id, v.req),
+		'Allocation saved',
+		{ money: true, tokens: true }
+	);
+export const complaintChequeMutation = () =>
+	chequeWrite(
+		(v: { id: string; req: { filed_on?: string } }) => api.fileChequeComplaint(v.id, v.req),
+		'Complaint recorded'
 	);
 export const noticeChequeMutation = () =>
 	chequeWrite(

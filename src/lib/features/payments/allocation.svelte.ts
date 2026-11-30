@@ -22,15 +22,20 @@ export interface Allocation {
 export function createAllocation(o: {
 	targets: () => AllocationTarget[];
 	amount: () => number;
+	/** What each order already has (paise), when an existing cheque is being changed: it seeds the lines instead of FIFO. */
+	initial?: () => Record<string, number> | undefined;
 }): Allocation {
 	let lines = $state<AllocationLine[]>([]);
 	let edited = false;
 
 	const seed = (targets: readonly AllocationTarget[], amount: number) => {
-		const auto = fifoAllocate(amount, targets);
+		const have = o.initial?.();
+		const auto = have ? [] : fifoAllocate(amount, targets);
 		return targets.map((t) => ({
 			...t,
-			amount_paise: auto.find((a) => a.order_id === t.order_id)?.amount_paise ?? 0
+			amount_paise: have
+				? (have[t.order_id] ?? 0)
+				: (auto.find((a) => a.order_id === t.order_id)?.amount_paise ?? 0)
 		}));
 	};
 

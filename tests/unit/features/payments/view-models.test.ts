@@ -196,7 +196,8 @@ describe('cheques', () => {
 			represent: false,
 			handBack: false,
 			notice: false,
-			settle: false
+			settle: false,
+			complaint: false
 		});
 	});
 

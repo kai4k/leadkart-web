@@ -6,6 +6,7 @@
  * "due soon" is amber.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { fromDateOnly, toDateOnly } from '#lib/utils/date-only.ts';
 import { formatDate, formatMoney } from '#lib/utils/format.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -34,8 +35,10 @@ export const PAYMENT_VIEWS: ReadonlyArray<{ view: PaymentView; label: string }> 
 	{ view: 'due', label: 'Due' },
 	{ view: 'to-deposit', label: 'To deposit' },
 	{ view: 'post-dated', label: 'Post-dated' },
+	{ view: 'stale', label: 'Stale' },
 	{ view: 'in-clearing', label: 'In clearing' },
 	{ view: 'bounced', label: 'Bounced' },
+	{ view: 'settled', label: 'Settled' },
 	{ view: 'cleared', label: 'Cleared' },
 	{ view: 'returned', label: 'Handed back' },
 	{ view: 'slips', label: 'Deposit slips' }
@@ -163,7 +166,8 @@ const CHEQUE_STATES: Record<ChequeState, StatusVm> = {
 	deposited: { label: 'In clearing', variant: 'info' },
 	cleared: { label: 'Cleared', variant: 'success' },
 	bounced: { label: 'Bounced', variant: 'danger' },
-	returned: { label: 'Handed back', variant: 'neutral' }
+	returned: { label: 'Handed back', variant: 'neutral' },
+	settled: { label: 'Settled', variant: 'success' }
 };
 export const chequeStateView = (state: ChequeState): StatusVm => CHEQUE_STATES[state];
 
@@ -173,13 +177,14 @@ const CHEQUE_SECTIONS: Record<ChequeState, PaymentView> = {
 	deposited: 'in-clearing',
 	cleared: 'cleared',
 	bounced: 'bounced',
-	returned: 'returned'
+	returned: 'returned',
+	settled: 'settled'
 };
 export const chequeSection = (state: ChequeState): PaymentView => CHEQUE_SECTIONS[state];
 
 /** Days from the cheque date, or to going stale, as a line: "dated in 12 days", "stale in 9 days", "stale". */
 export function chequeTiming(c: ChequeDto): string {
-	if (c.state === 'cleared' || c.state === 'returned') return '';
+	if (c.state === 'cleared' || c.state === 'returned' || c.state === 'settled') return '';
 	if (c.days_to_stale < 0) return 'stale';
 	if (c.state === 'in_hand' && c.days_to_date > 0) {
 		return `dated in ${c.days_to_date} ${c.days_to_date === 1 ? 'day' : 'days'}`;
@@ -301,6 +306,79 @@ export function allocationTargets(
 	return at > 0 ? [targets[at], ...targets.slice(0, at), ...targets.slice(at + 1)] : targets;
 }
 
+/** What a read allocation says it pays: "Invoice INV-0007", or the token of an order not yet invoiced. */
+export function allocationLabel(
+	a: Pick<ChequeDto['allocations'][number], 'order_number' | 'invoice_number'>
+): string {
+	if (a.invoice_number) return `Invoice ${a.invoice_number}`;
+	return a.order_number ? `Token for ${a.order_number}` : 'Order';
+}
+
+/**
+ * What an existing cheque can be changed to pay. The cheque's own lines count as owed again (its promise is not
+ * "another cheque's"); a line on an order the readers no longer list stays as it is. After clearance the lines that
+ * were paid are fixed (Go: `cheque_allocation_fixed`), so only the other orders are offered, for the unallocated rest.
+ */
+export function editTargets(
+	c: Pick<ChequeDto, 'id' | 'state' | 'allocations'>,
+	dues: Parameters<typeof allocationTargets>[0],
+	tokenOrders: Parameters<typeof allocationTargets>[1],
+	others: ReadonlyArray<Pick<ChequeDto, 'id' | 'state' | 'allocations'>>
+): AllocationTarget[] {
+	const own = new Map(c.allocations.map((a) => [a.order_id, a.amount_paise]));
+	const counted = c.state === 'in_hand' || c.state === 'deposited';
+	const offered = allocationTargets(
+		dues.map((d) => ({
+			...d,
+			in_cheques_paise: counted
+				? Math.max(d.in_cheques_paise - (own.get(d.order_id) ?? 0), 0)
+				: d.in_cheques_paise
+		})),
+		tokenOrders,
+		{ promised: promisedByOrder(others.filter((o) => o.id !== c.id)) }
+	);
+	if (c.state === 'cleared') return offered.filter((t) => !own.has(t.order_id));
+	const kept: AllocationTarget[] = c.allocations.map((a) => ({
+		order_id: a.order_id,
+		label: allocationLabel(a),
+		owed_paise: Math.max(
+			a.amount_paise,
+			offered.find((t) => t.order_id === a.order_id)?.owed_paise ?? 0
+		),
+		kind: a.invoice_number ? 'invoice' : 'token'
+	}));
+	return [...kept, ...offered.filter((t) => !own.has(t.order_id))];
+}
+
+/** Go takes 1 to 24 cheques in one set. */
+export const MAX_SERIES = 24;
+
+/** One cheque of a post-dated set (what Go's series endpoint takes for each). */
+export type SeriesCheque = {
+	number: string;
+	cheque_date: string;
+	amount_paise: number;
+};
+
+/**
+ * The cheques of a post-dated set the person typed the first of: consecutive numbers (the drawer's book), one a
+ * month, the same amount. The numbers are six digits, so a set that would run past 999999 is empty (the form says so).
+ */
+export function chequeSeries(
+	first: { number: string; cheque_date: string; amount_paise: number },
+	count: number
+): SeriesCheque[] {
+	const start = Number(first.number);
+	const date = fromDateOnly(first.cheque_date);
+	if (!/^\d{6}$/.test(first.number) || !date || !Number.isInteger(count)) return [];
+	if (count < 1 || count > MAX_SERIES || start + count - 1 > 999_999) return [];
+	return Array.from({ length: count }, (_, i) => ({
+		number: String(start + i).padStart(6, '0'),
+		cheque_date: toDateOnly(date.add({ months: i })),
+		amount_paise: first.amount_paise
+	}));
+}
+
 /** One line of the allocation editor: a target and what this cheque puts on it. */
 export interface AllocationLine extends AllocationTarget {
 	amount_paise: number;
@@ -334,7 +412,16 @@ export interface ChequeStepsVm {
 	handBack: boolean;
 	notice: boolean;
 	settle: boolean;
+	/** The Section 138 complaint: only once the notice was served and the drawer's days to pay are over. */
+	complaint: boolean;
 }
+
+/** Change what the cheque pays; after clearance only its unallocated rest (needs the record permission, not reconcile). */
+export const canAllocate = (c: Pick<ChequeDto, 'state' | 'unallocated_paise'>): boolean =>
+	c.state === 'in_hand' ||
+	c.state === 'deposited' ||
+	c.state === 'bounced' ||
+	(c.state === 'cleared' && c.unallocated_paise > 0);
 
 export function chequeSteps(c: ChequeDto): ChequeStepsVm {
 	const open =
@@ -349,7 +436,8 @@ export function chequeSteps(c: ChequeDto): ChequeStepsVm {
 		represent: c.state === 'bounced' && c.days_to_stale >= 0,
 		handBack: c.state === 'in_hand',
 		notice: c.state === 'bounced' && Boolean(open || c.legal?.stage === 'payment_window'),
-		settle: c.state === 'bounced' && Boolean(running)
+		settle: c.state === 'bounced' && Boolean(running),
+		complaint: c.state === 'bounced' && c.legal?.stage === 'complaint_window'
 	};
 }
 

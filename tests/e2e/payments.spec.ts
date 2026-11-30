@@ -4,6 +4,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import {
 	fakeCheque,
+	fakeChequeLegal,
 	fakeCustomerAccount,
 	fakeDepositSlip,
 	fakeLead,
@@ -333,29 +334,32 @@ test.describe('Payments: a bounce after clearance', () => {
 				method: 'GET',
 				path: '/api/v1/orders/cheques',
 				status: 200,
-				body: listOf(cheque(1, 'cleared'))
+				body: listOf(cheque(1, 'cleared', { allocations: [paidBy(71, 40_000)] }))
 			},
 			{
 				method: 'GET',
 				path: `/api/v1/orders/cheques/${U(1)}`,
 				status: 200,
-				body: cheque(1, 'cleared')
+				body: cheque(1, 'cleared', { allocations: [paidBy(71, 40_000)] })
 			},
 			{
 				method: 'POST',
 				path: `/api/v1/orders/cheques/${U(1)}/bounces`,
 				status: 200,
-				body: cheque(1, 'bounced')
+				body: cheque(1, 'bounced', { allocations: [paidBy(71, 40_000)] })
 			}
 		]);
 		await open(page, `/payments/cleared/${U(1)}`);
 		await page.getByRole('button', { name: 'Returned after clearing' }).click();
 		const dialog = page.getByRole('dialog');
 		await dialog.getByLabel('Charge to the customer').fill('250');
+		// the charge is fixed on an order of the cheque: the first invoiced one unless another is named
+		await expect(dialog.getByLabel('Order that owes the charge')).toContainText('INV-0071');
 		await dialog.getByRole('button', { name: 'Record bounce' }).click();
 		await expect(page.getByText('Bounce recorded')).toBeVisible();
 		const sent = JSON.parse((await listMockCalls()).find((c) => c.path.endsWith('/bounces'))!.body);
 		expect(sent).toMatchObject({ reason: 'insufficient_funds', customer_charge_paise: 25_000 });
+		expect(sent.charged_order_id).toBeUndefined();
 	});
 
 	test('a bounced cheque is presented again', async ({ page }) => {
@@ -636,8 +640,15 @@ test.describe('Payments: the cheque hand-off and the allocation lines', () => {
 		expect(
 			(await listMockCalls()).filter((c) => c.method === 'POST' && c.path.endsWith('/payments'))
 		).toHaveLength(0);
+		// the customer, the order and the amount travel in page state: never the name or the amount in the address
+		const url = decodeURIComponent(page.url());
+		expect(url).not.toContain('Customer');
+		expect(url).not.toContain('cheque_');
+		expect(url).not.toContain(U(40));
+		expect(new URL(page.url()).search).toBe('');
 		await sheet.getByRole('button', { name: 'Cancel' }).click();
-		await expect(page).not.toHaveURL(/cheque_for/);
+		await expect(sheet).toBeHidden();
+		await expect(page).toHaveURL(new RegExp(`/payments/due/${U(1)}$`));
 	});
 
 	test('"Pay by cheque" opens the same form, and what other cheques promise is not asked again', async ({
@@ -651,6 +662,10 @@ test.describe('Payments: the cheque hand-off and the allocation lines', () => {
 		// invoice 1 is already covered by a cheque in hand: only the second invoice is offered
 		await expect(sheet.getByLabel(/Invoice .* \(owes/)).toHaveCount(1);
 		await expect(sheet.getByLabel(/Invoice .* \(owes ₹300\.00\)/)).toBeVisible();
+		const url = decodeURIComponent(page.url());
+		expect(url).not.toContain('Customer');
+		expect(url).not.toContain('cheque_');
+		expect(new URL(page.url()).search).toBe('');
 	});
 
 	test('typing an amount into an allocation line keeps the caret and the line', async ({
@@ -669,6 +684,329 @@ test.describe('Payments: the cheque hand-off and the allocation lines', () => {
 		await line.pressSequentially('00', { delay: 40 });
 		await expect(line).toHaveValue('12500');
 		await expect(line).toBeFocused();
+	});
+});
+
+const paidBy = (order: number, amount: number) => ({
+	order_id: U(order),
+	amount_paise: amount,
+	order_number: `SO-00${order}`,
+	invoice_number: `INV-00${order}`
+});
+
+/** What the customer owes (the allocation editor and the bounce charge read it): invoices 71 and 72. */
+const serveDues = (inCheques71 = 0) =>
+	registerMocks([
+		{
+			method: 'GET',
+			path: '/api/v1/orders/receivables',
+			query: { customer_lead_id: U(40) },
+			status: 200,
+			body: listOf(
+				due(1, 'overdue', {
+					customer_lead_id: U(40),
+					order_id: U(71),
+					invoice_number: 'INV-0071',
+					outstanding_paise: 60_000,
+					in_cheques_paise: inCheques71
+				}),
+				due(2, 'not_due', {
+					customer_lead_id: U(40),
+					order_id: U(72),
+					invoice_number: 'INV-0072',
+					outstanding_paise: 50_000
+				})
+			)
+		},
+		{ method: 'GET', path: '/api/v1/orders/orders', status: 200, body: listOf() }
+	]);
+
+const putOf = async () =>
+	JSON.parse(
+		(await listMockCalls()).find((c) => c.method === 'PUT' && c.path.endsWith('/allocations'))!.body
+	);
+
+test.describe('Payments: the register after the review', () => {
+	test('stale and settled are sections of their own; a settled cheque has its journey finished and no step', async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/orders/cheques',
+				status: 200,
+				body: listOf(cheque(1, 'settled'))
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/cheques/${U(1)}`,
+				status: 200,
+				body: cheque(1, 'settled', { returns: [], days_to_stale: -4 })
+			}
+		]);
+		await open(page, `/payments/settled/${U(1)}`);
+		expect(
+			(await listMockCalls()).find((c) => c.path === '/api/v1/orders/cheques')!.query
+		).toContain('view=settled');
+		const detail = page.getByTestId('cheque-detail');
+		await expect(detail.getByText('Settled', { exact: true }).first()).toBeVisible();
+		await expect(
+			detail.getByRole('button', { name: /Present again|Mark settled|Deposit/ })
+		).toHaveCount(0);
+		await page.goto('/payments/stale');
+		await expect(page.getByRole('link', { name: 'Stale' })).toBeVisible();
+		await expect
+			.poll(async () =>
+				(await listMockCalls())
+					.filter((c) => c.path === '/api/v1/orders/cheques')
+					.some((c) => c.query.includes('view=stale'))
+			)
+			.toBe(true);
+	});
+
+	test('a cheque says which order and invoice each line pays, from Go', async ({ page }) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf() },
+			{
+				method: 'GET',
+				path: `/api/v1/orders/cheques/${U(1)}`,
+				status: 200,
+				body: cheque(1, 'in_hand', {
+					amount_paise: 60_000,
+					unallocated_paise: 20_000,
+					allocations: [paidBy(71, 40_000)]
+				})
+			}
+		]);
+		await open(page, `/payments/to-deposit/${U(1)}`);
+		const pays = page.getByTestId('cheque-allocations');
+		await expect(pays).toContainText('Order SO-0071');
+		await expect(pays).toContainText('Invoice INV-0071');
+		await expect(pays).toContainText('₹400.00');
+	});
+
+	test('"Change what it pays" moves the amount between invoices and sends every line', async ({
+		page
+	}) => {
+		const c = cheque(1, 'in_hand', {
+			customer_lead_id: U(40),
+			amount_paise: 60_000,
+			unallocated_paise: 20_000,
+			allocations: [paidBy(71, 40_000)]
+		});
+		await serveDues(40_000);
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf(c) },
+			{ method: 'GET', path: `/api/v1/orders/cheques/${U(1)}`, status: 200, body: c },
+			{ method: 'PUT', path: `/api/v1/orders/cheques/${U(1)}/allocations`, status: 200, body: c }
+		]);
+		await open(page, `/payments/to-deposit/${U(1)}`);
+		await page.getByRole('button', { name: 'Change what it pays' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Change what it pays' });
+		// its own promise is owed again: invoice 71 owes its whole 600, and shows the 400 the cheque has on it
+		await expect(sheet.getByLabel(/INV-0071 \(owes ₹600\.00\)/)).toHaveValue('400');
+		await sheet.getByLabel(/INV-0072 \(owes ₹500\.00\)/).fill('200');
+		await sheet.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByText('Allocation saved')).toBeVisible();
+		expect(await putOf()).toEqual({
+			allocations: [
+				{ order_id: U(71), amount_paise: 40_000 },
+				{ order_id: U(72), amount_paise: 20_000 }
+			]
+		});
+	});
+
+	test('after clearance only the rest can be allocated: what was paid is shown and sent unchanged', async ({
+		page
+	}) => {
+		const c = cheque(1, 'cleared', {
+			customer_lead_id: U(40),
+			amount_paise: 60_000,
+			unallocated_paise: 20_000,
+			allocations: [paidBy(71, 40_000)]
+		});
+		await serveDues();
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf(c) },
+			{ method: 'GET', path: `/api/v1/orders/cheques/${U(1)}`, status: 200, body: c },
+			{ method: 'PUT', path: `/api/v1/orders/cheques/${U(1)}/allocations`, status: 200, body: c }
+		]);
+		await open(page, `/payments/cleared/${U(1)}`);
+		await page.getByRole('button', { name: 'Allocate the rest' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Change what it pays' });
+		await expect(sheet.getByTestId('allocations-paid')).toContainText('Invoice INV-0071: ₹400.00');
+		// the paid invoice is not offered again; the rest goes first to the other one
+		await expect(sheet.getByLabel(/INV-0071 \(owes/)).toHaveCount(0);
+		await expect(sheet.getByLabel(/INV-0072 \(owes ₹500\.00\)/)).toHaveValue('200');
+		await sheet.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByText('Allocation saved')).toBeVisible();
+		expect(await putOf()).toEqual({
+			allocations: [
+				{ order_id: U(71), amount_paise: 40_000 },
+				{ order_id: U(72), amount_paise: 20_000 }
+			]
+		});
+	});
+
+	test('a post-dated set is logged in one request: numbered on, one a month', async ({ page }) => {
+		await serveDues();
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf() },
+			{
+				method: 'GET',
+				path: '/api/v1/orders/receivables',
+				status: 200,
+				body: listOf(due(1, 'overdue'))
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				status: 200,
+				body: fakePage(
+					() =>
+						fakeLead({ id: U(40), contact_name: 'Sharma Medicals', phone_e164: '+919876543210' }),
+					1
+				)
+			},
+			{
+				method: 'POST',
+				path: '/api/v1/orders/cheque-series',
+				status: 201,
+				body: { ids: [U(1), U(2), U(3)] }
+			}
+		]);
+		await open(page, '/payments/due');
+		await page.getByRole('button', { name: 'Record cheque' }).click();
+		const sheet = page.getByRole('dialog');
+		await sheet.getByRole('combobox', { name: /Customer/ }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Sha', { delay: 30 });
+		await page.getByRole('option', { name: /Sharma Medicals/ }).click();
+		await sheet.getByLabel('Cheque number').fill('000123');
+		await sheet.getByLabel('Bank').fill('HDFC Bank');
+		await sheet.getByLabel('Drawn by').fill('Sharma Medicals');
+		await sheet.getByLabel('Amount').first().fill('500');
+		await sheet.getByRole('spinbutton', { name: /^day/ }).first().click();
+		await page.keyboard.type('10122026');
+		await sheet.getByLabel('Cheques in the set').fill('3');
+		await sheet.getByRole('heading', { name: 'Log a cheque' }).click(); // leave the field: its number is read
+		await expect(sheet.getByTestId('series-cheque')).toHaveCount(3);
+		await expect(sheet.getByTestId('series-cheque').nth(1)).toContainText('000124');
+		await expect(sheet.getByTestId('allocations')).toHaveCount(0);
+		await sheet.getByRole('button', { name: 'Log cheque' }).click();
+		await expect(page.getByText('Cheques logged')).toBeVisible();
+		const calls = (await listMockCalls()).filter(
+			(c) => c.method === 'POST' && c.path.startsWith('/api/v1/orders/')
+		);
+		// one request for the whole set, never one per cheque
+		expect(calls.map((c) => c.path)).toEqual(['/api/v1/orders/cheque-series']);
+		expect(JSON.parse(calls[0].body)).toMatchObject({
+			customer_lead_id: U(40),
+			drawer_name: 'Sharma Medicals',
+			cheques: [
+				{ number: '000123', cheque_date: '2026-12-10', amount_paise: 50_000 },
+				{ number: '000124', cheque_date: '2027-01-10', amount_paise: 50_000 },
+				{ number: '000125', cheque_date: '2027-02-10', amount_paise: 50_000 }
+			]
+		});
+	});
+
+	test('a bounce charge on a cheque that pays no order names an order, or the form says so on the field', async ({
+		page
+	}) => {
+		const c = cheque(1, 'deposited', { customer_lead_id: U(40), allocations: [] });
+		await serveDues();
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf(c) },
+			{ method: 'GET', path: `/api/v1/orders/cheques/${U(1)}`, status: 200, body: c },
+			{
+				method: 'POST',
+				path: `/api/v1/orders/cheques/${U(1)}/bounces`,
+				status: 200,
+				body: cheque(1, 'bounced', { customer_lead_id: U(40) })
+			},
+			// registered after the success: the refusal answers the first press only
+			{
+				method: 'POST',
+				path: `/api/v1/orders/cheques/${U(1)}/bounces`,
+				status: 422,
+				body: { error: 'bounce_charge_needs_order' },
+				times: 1
+			}
+		]);
+		await open(page, `/payments/in-clearing/${U(1)}`);
+		await page.getByRole('button', { name: 'Bounced', exact: true }).click();
+		const dialog = page.getByRole('dialog');
+		await dialog.getByRole('button', { name: 'Record bounce' }).click();
+		await expect(dialog.getByText('Pick the order that owes the bounce charge')).toBeVisible();
+		await dialog
+			.getByLabel('Order that owes the charge')
+			.selectOption({ label: 'Invoice INV-0072' });
+		await dialog.getByRole('button', { name: 'Record bounce' }).click();
+		await expect(page.getByText('Bounce recorded')).toBeVisible();
+		const presses = (await listMockCalls()).filter((c) => c.path.endsWith('/bounces'));
+		expect(presses.map((p) => JSON.parse(p.body).charged_order_id)).toEqual([undefined, U(72)]);
+	});
+
+	test('the Section 138 complaint is recorded once the window is open; a date after today is said on its field', async ({
+		page
+	}) => {
+		const c = cheque(1, 'bounced', {
+			legal: fakeChequeLegal({
+				stage: 'complaint_window',
+				next_deadline_of: 'complaint',
+				days_left: 20
+			})
+		});
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf(c) },
+			{ method: 'GET', path: `/api/v1/orders/cheques/${U(1)}`, status: 200, body: c },
+			{
+				method: 'POST',
+				path: `/api/v1/orders/cheques/${U(1)}/complaints`,
+				status: 200,
+				body: cheque(1, 'bounced', {
+					legal: fakeChequeLegal({
+						stage: 'complaint_filed',
+						next_deadline_of: '',
+						days_left: null
+					})
+				})
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/orders/cheques/${U(1)}/complaints`,
+				status: 422,
+				body: { error: 'invalid_date' },
+				times: 1
+			}
+		]);
+		await open(page, `/payments/bounced/${U(1)}`);
+		await page.getByRole('button', { name: 'Record complaint' }).click();
+		const dialog = page.getByRole('dialog');
+		await dialog.getByRole('button', { name: 'Record complaint' }).click();
+		await expect(dialog.getByText('That date is not allowed')).toBeVisible();
+		await dialog.getByRole('button', { name: 'Record complaint' }).click();
+		await expect(page.getByText('Complaint recorded')).toBeVisible();
+		expect((await listMockCalls()).filter((p) => p.path.endsWith('/complaints')).length).toBe(2);
+	});
+
+	test('a cheque on a draft slip cannot be deposited alone, and the toast names the slip', async ({
+		page
+	}) => {
+		const c = cheque(1, 'in_hand');
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf(c) },
+			{ method: 'GET', path: `/api/v1/orders/cheques/${U(1)}`, status: 200, body: c },
+			{
+				method: 'POST',
+				path: `/api/v1/orders/cheques/${U(1)}/deposits`,
+				status: 409,
+				body: { error: 'cheque_on_open_slip', slip_number: 'DS-0007' }
+			}
+		]);
+		await open(page, `/payments/to-deposit/${U(1)}`);
+		await page.getByRole('button', { name: 'Deposit', exact: true }).click();
+		await expect(page.getByText(/deposit slip DS-0007/)).toBeVisible();
 	});
 });
 

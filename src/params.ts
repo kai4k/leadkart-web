@@ -25,8 +25,10 @@ export const params = defineParams({
 		'due',
 		'to-deposit',
 		'post-dated',
+		'stale',
 		'in-clearing',
 		'bounced',
+		'settled',
 		'cleared',
 		'returned',
 		'slips'

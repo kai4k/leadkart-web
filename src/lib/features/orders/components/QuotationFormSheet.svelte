@@ -3,6 +3,7 @@
 	 * Make a quotation for a lead, or revise a draft one. A quote can only be made on a lead the caller may read: Go
 	 * answers 404 `lead_not_found` for any other, which the form shows as "lead not found".
 	 */
+	import { onField } from '#lib/api/on-field.ts';
 	import { Alert } from '#lib/components/ui/index.ts';
 	import { Combobox, FormSheet, NumberInput, TextareaField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
@@ -54,12 +55,18 @@
 			note: v.note || undefined,
 			credit_terms_days: v.credit_terms_days
 		};
-		if (quotation) {
-			await revise.mutateAsync({ id: quotation.id, req });
-			return;
+		try {
+			// a revision is whole: the terms it carries are the quotation's current ones unless the person changed them
+			if (quotation) {
+				await revise.mutateAsync({ id: quotation.id, req });
+				return;
+			}
+			const made = await create.mutateAsync({ customer_lead_id: v.customer_lead_id, ...req });
+			onCreated?.(made.quotation_id);
+		} catch (e) {
+			// longer terms than the customer's standard need `orders.credit.manage`: said on the terms field
+			throw onField(e, { credit_terms_need_manage: 'credit_terms_days' });
 		}
-		const made = await create.mutateAsync({ customer_lead_id: v.customer_lead_id, ...req });
-		onCreated?.(made.quotation_id);
 	}
 </script>
 

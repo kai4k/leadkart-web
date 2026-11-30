@@ -19,6 +19,7 @@ import {
 	listReceivablesResponseSchema,
 	receivableDetailSchema,
 	receivableSchema,
+	recordChequeSeriesResponseSchema,
 	type BounceChequeBody,
 	type ChangeDueDateBody,
 	type ChequeDto,
@@ -31,7 +32,9 @@ import {
 	type ReceivableDetail,
 	type ReceivableDto,
 	type RecordChequeBody,
+	type RecordChequeSeriesBody,
 	type ReturnChequeBody,
+	type SetChequeAllocationsBody,
 	type SetSlipChequesBody,
 	type SlipDayBody
 } from './schemas';
@@ -89,6 +92,20 @@ export const getCheque = (id: string, signal?: AbortSignal): Promise<ChequeDto> 
 export const recordCheque = (req: RecordChequeBody): Promise<ChequeDto | CreatedId | null> =>
 	api.createResource('/v1/orders/cheques', req, chequeSchema);
 
+/** Logs the several post-dated cheques of one drawer in ONE transaction (any refused cheque refuses the set): 201 `{ ids }`. */
+export const recordChequeSeries = (req: RecordChequeSeriesBody) =>
+	api.postJson('/v1/orders/cheque-series', req, recordChequeSeriesResponseSchema);
+
+/**
+ * Replaces what a cheque pays. After clearance Go takes only the lines it already has plus new ones on other orders
+ * (`cheque_allocation_fixed`), and writes each new line's payment at once.
+ */
+export const setChequeAllocations = (
+	id: string,
+	req: SetChequeAllocationsBody
+): Promise<ChequeDto | null> =>
+	api.putResource(`/v1/orders/cheques/${seg(id)}/allocations`, req, chequeSchema);
+
 // One step of the cheque's life each; each answers the cheque, or null on a 204.
 
 export const depositCheque = (id: string): Promise<ChequeDto | null> =>
@@ -108,6 +125,12 @@ export const sendChequeNotice = (
 	api.postResource(`/v1/orders/cheques/${seg(id)}/notices`, req, chequeSchema);
 export const settleCheque = (id: string): Promise<ChequeDto | null> =>
 	api.postResource(`/v1/orders/cheques/${seg(id)}/settlements`, {}, chequeSchema);
+/** Records the Section 138 complaint (`filed_on` blank is the business day). */
+export const fileChequeComplaint = (
+	id: string,
+	req: { filed_on?: string }
+): Promise<ChequeDto | null> =>
+	api.postResource(`/v1/orders/cheques/${seg(id)}/complaints`, req, chequeSchema);
 
 /** The orders of a customer that have not paid their token yet: what a token cheque can be allocated to. */
 export async function listTokenOrders(

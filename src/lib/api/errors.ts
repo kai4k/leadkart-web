@@ -27,6 +27,8 @@ export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_name
 	reasons?: readonly string[];
 	exposure_paise?: number;
 	limit_paise?: number;
+	/** 409 `cheque_on_open_slip` (Go's `ChequeOnOpenSlipProblem`): the draft slip holding the cheque, `DS-0007`. */
+	slip_number?: string;
 };
 
 /** What a 409 `credit_hold` says: why the confirm stopped and the customer's position at that moment. */
@@ -116,6 +118,8 @@ export class ApiError extends Error {
 	code: string | undefined;
 	/** Seconds from `Retry-After` (429 rate limit, 423 account_locked, ...), any status. */
 	retryAfterSeconds: number | undefined;
+	/** The words a code's copy names (`{slip}` of `cheque_on_open_slip`), read from the body; none for most codes. */
+	copyValues: Record<string, string> | undefined;
 
 	constructor(status?: number, traceId?: string, code?: string) {
 		super('An unexpected error occurred.');
@@ -131,7 +135,9 @@ export class ApiError extends Error {
 		const text = firstText(body?.message, body?.detail);
 		const traceId = response.headers.get(CORRELATION_ID_HEADER) ?? undefined;
 		const retryAfter = parseRetryAfter(response.headers.get('retry-after'));
-		const copy = codeCopy(code);
+		const slip = typeof body?.slip_number === 'string' ? body.slip_number.trim() : '';
+		const copyValues = slip ? { slip } : undefined;
+		const copy = codeCopy(code, copyValues);
 		let err: ApiError;
 		if (code !== undefined && GO_SCOPE_EXIT_CODES.has(code)) {
 			err = new ScopeInvalidError(text, traceId, response.status);
@@ -179,6 +185,7 @@ export class ApiError extends Error {
 				}
 		}
 		if (code) err.code = code;
+		err.copyValues = copyValues;
 		// A 400 (tenant_scope_conflict, invalid_search_include) speaks the fixed copy too; Go's text
 		// stays in `ValidationError.detail`.
 		if (copy !== undefined) err.message = copy;
@@ -497,7 +504,7 @@ export function describeError(err: unknown, options?: DescribeErrorOptions): str
 	const opts = options ?? {};
 	if (!(err instanceof ApiError)) return opts.fallback ?? 'Something went wrong';
 	const own = err.status === undefined ? undefined : opts.status?.[err.status as OwnLineStatus];
-	const known = codeCopy(err.code);
+	const known = codeCopy(err.code, err.copyValues);
 	const callerLineWins = own !== undefined && CALLER_LINE_WINS_CODES.has(err.code ?? '');
 	if (known !== undefined && !callerLineWins) return known;
 	if (

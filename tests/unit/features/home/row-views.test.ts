@@ -103,6 +103,23 @@ describe('todayRow', () => {
 		expect(notice.chip?.tone).toBe('danger');
 	});
 
+	it('the owner sees the open bounces as a neutral count, led to the Bounced list', () => {
+		const row = todayRow(
+			{
+				id: 'c3',
+				kind: 'cheques_bounced',
+				flag: null,
+				subject: { name: 'Verma Pharma', ref: '007001', items: 3 },
+				amount_paise: 1_250_000
+			},
+			t()
+		)!;
+		expect(row).toMatchObject({ app: 'payments', to: 'chequesBounced' });
+		expect(row.title).toBe('3 bounced cheques are open, ₹12,500');
+		expect(row.sub).toBe('Latest: Verma Pharma · 007001');
+		expect(row.chip).toBeUndefined();
+	});
+
 	it('recent activity is a payment received, the one kind Go sends', () => {
 		const item = homeSummary('owner').widgets.recent_activity!.items[0]!;
 		expect(activityRow(item, t())).toMatchObject({ title: 'Ravi Pharma paid ₹12,000' });

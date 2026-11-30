@@ -13,25 +13,50 @@
 	} from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { rupeesToPaise } from '#lib/utils/money.ts';
-	import { bounceChequeMutation, noticeChequeMutation, returnChequeMutation } from '../queries';
-	import { bounceFormSchema, noticeFormSchema, returnFormSchema } from '../schemas';
-	import { returnReasonOptions } from '../view-models';
+	import { onField } from '#lib/api/on-field.ts';
+	import {
+		bounceChequeMutation,
+		complaintChequeMutation,
+		customerDuesQuery,
+		noticeChequeMutation,
+		returnChequeMutation
+	} from '../queries';
+	import {
+		bounceFormSchema,
+		complaintFormSchema,
+		noticeFormSchema,
+		returnFormSchema,
+		type ChequeDto
+	} from '../schemas';
+	import { allocationLabel, returnReasonOptions } from '../view-models';
 
 	type Props = {
-		chequeId: string;
-		kind: 'bounce' | 'return' | 'notice' | null;
+		cheque: ChequeDto;
+		kind: 'bounce' | 'return' | 'notice' | 'complaint' | null;
 		onClose: () => void;
 	};
-	let { chequeId, kind, onClose }: Props = $props();
+	let { cheque, kind, onClose }: Props = $props();
+	const chequeId = $derived(cheque.id);
 
 	const bounce = bounceChequeMutation();
 	const handBack = returnChequeMutation();
 	const notice = noticeChequeMutation();
-	useResetOnChange(() => kind, bounce, handBack, notice);
+	const complaint = complaintChequeMutation();
+	useResetOnChange(() => kind, bounce, handBack, notice, complaint);
 	const close = (o: boolean) => {
 		if (!o) onClose();
 	};
 	const reasons = returnReasonOptions();
+
+	// The bounce charge is fixed on an order. A cheque that pays orders names one of them (blank is the first invoiced);
+	// one that pays none names any open invoice of the customer, or waives the charge.
+	const pays = $derived(cheque.allocations.length > 0);
+	const dues = customerDuesQuery(() => (kind === 'bounce' && !pays ? cheque.customer_lead_id : ''));
+	const chargeOrders = $derived(
+		pays
+			? cheque.allocations.map((a) => ({ value: a.order_id, label: allocationLabel(a) }))
+			: (dues.data ?? []).map((d) => ({ value: d.order_id, label: `Invoice ${d.invoice_number}` }))
+	);
 </script>
 
 <FormDialog
@@ -44,22 +69,31 @@
 	initial={() => ({
 		reason: 'insufficient_funds' as const,
 		memo_received_on: '',
-		bank_charge_rupees: 0
+		bank_charge_rupees: 0,
+		charged_order_id: ''
 	})}
 	onSubmit={async (v) => {
-		await bounce.mutateAsync({
-			id: chequeId,
-			req: {
-				reason: v.reason,
-				memo_received_on: v.memo_received_on || undefined,
-				bank_charge_paise: rupeesToPaise(v.bank_charge_rupees ?? 0),
-				// blank leaves it to the company's standard bounce charge; an explicit 0 waives it
-				customer_charge_paise:
-					v.customer_charge_rupees === undefined
-						? undefined
-						: rupeesToPaise(v.customer_charge_rupees)
-			}
-		});
+		try {
+			await bounce.mutateAsync({
+				id: chequeId,
+				req: {
+					reason: v.reason,
+					memo_received_on: v.memo_received_on || undefined,
+					bank_charge_paise: rupeesToPaise(v.bank_charge_rupees ?? 0),
+					// blank leaves it to the company's standard bounce charge; an explicit 0 waives it
+					customer_charge_paise:
+						v.customer_charge_rupees === undefined
+							? undefined
+							: rupeesToPaise(v.customer_charge_rupees),
+					charged_order_id: v.charged_order_id || undefined
+				}
+			});
+		} catch (e) {
+			throw onField(e, {
+				bounce_charge_needs_order: 'charged_order_id',
+				invalid_date: 'memo_received_on'
+			});
+		}
 	}}
 	formId="cheque-bounce-form"
 	validateOn="blur"
@@ -75,6 +109,7 @@
 		/>
 		<DatePicker
 			label="Memo received on (blank is today)"
+			name="memo_received_on"
 			valueString={form.values.memo_received_on ?? ''}
 			onValueStringChange={(v) => (form.values.memo_received_on = v)}
 			error={form.errors.memo_received_on}
@@ -103,6 +138,19 @@
 				(v) => (form.values.customer_charge_rupees = v ?? undefined)
 			}
 			error={form.errors.customer_charge_rupees}
+		/>
+		<Select
+			label="Order that owes the charge"
+			name="charged_order_id"
+			bind:value={
+				() => form.values.charged_order_id ?? '', (v) => (form.values.charged_order_id = v)
+			}
+			options={chargeOrders}
+			placeholder={pays ? 'The first invoiced order' : 'Pick an order, or set the charge to 0'}
+			hint={pays
+				? 'Re-allocating the cheque later never moves the charge.'
+				: 'This cheque pays no order: name the order that owes the charge, or waive it with 0.'}
+			error={form.errors.charged_order_id}
 		/>
 	{/snippet}
 </FormDialog>
@@ -142,10 +190,14 @@
 	schema={noticeFormSchema}
 	initial={() => ({ sent_on: '', served_on: '' })}
 	onSubmit={async (v) => {
-		await notice.mutateAsync({
-			id: chequeId,
-			req: { sent_on: v.sent_on, served_on: v.served_on || undefined }
-		});
+		try {
+			await notice.mutateAsync({
+				id: chequeId,
+				req: { sent_on: v.sent_on, served_on: v.served_on || undefined }
+			});
+		} catch (e) {
+			throw onField(e, { invalid_date: 'sent_on' });
+		}
 	}}
 	formId="cheque-notice-form"
 	validateOn="blur"
@@ -153,6 +205,7 @@
 	{#snippet fields(form)}
 		<DatePicker
 			label="Sent on"
+			name="sent_on"
 			required
 			valueString={form.values.sent_on ?? ''}
 			onValueStringChange={(v) => (form.values.sent_on = v)}
@@ -160,9 +213,39 @@
 		/>
 		<DatePicker
 			label="Served on (when known)"
+			name="served_on"
 			valueString={form.values.served_on ?? ''}
 			onValueStringChange={(v) => (form.values.served_on = v)}
 			error={form.errors.served_on}
+		/>
+	{/snippet}
+</FormDialog>
+
+<FormDialog
+	open={kind === 'complaint'}
+	onOpenChange={close}
+	title="Record the complaint"
+	description="The day the Section 138 complaint was filed in court. It needs a served notice and the drawer's days to pay to be over."
+	submitLabel="Record complaint"
+	schema={complaintFormSchema}
+	initial={() => ({ filed_on: '' })}
+	onSubmit={async (v) => {
+		try {
+			await complaint.mutateAsync({ id: chequeId, req: { filed_on: v.filed_on || undefined } });
+		} catch (e) {
+			throw onField(e, { invalid_date: 'filed_on' });
+		}
+	}}
+	formId="cheque-complaint-form"
+	validateOn="blur"
+>
+	{#snippet fields(form)}
+		<DatePicker
+			label="Filed on (blank is today)"
+			name="filed_on"
+			valueString={form.values.filed_on ?? ''}
+			onValueStringChange={(v) => (form.values.filed_on = v)}
+			error={form.errors.filed_on}
 		/>
 	{/snippet}
 </FormDialog>

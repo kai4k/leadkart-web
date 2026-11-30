@@ -453,6 +453,31 @@ test.describe('Orders: the money writes', () => {
 		await expect(page.getByRole('button', { name: 'Confirm order' })).toBeVisible();
 	});
 
+	test('choosing Cheque hands the customer to the cheque register, and neither the name nor the amount is in the address', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'quotation_approved', { customer_name: 'Gupta Pharma' }));
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/receivables', status: 200, body: listOf() },
+			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf() }
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Record token payment' }).click();
+		await page.getByLabel('Amount').fill('500');
+		await page.getByRole('heading', { name: 'Record token payment' }).click(); // leave the field: its amount is read
+		await page.getByRole('dialog').getByLabel('Method').selectOption('cheque');
+		const sheet = page.getByRole('dialog', { name: 'Log a cheque' });
+		await expect(sheet).toBeVisible();
+		await expect(page).toHaveURL(/\/payments\/due$/);
+		await expect(sheet.getByRole('combobox', { name: /Customer/ })).toContainText('Gupta Pharma');
+		await expect(sheet.getByLabel('Amount').first()).toHaveValue('500');
+		const url = decodeURIComponent(page.url());
+		expect(url).not.toContain('Gupta');
+		expect(url).not.toContain('cheque_');
+		expect(url).not.toContain(order(1, 'quotation_approved').customer_lead_id);
+		expect(new URL(page.url()).search).toBe('');
+	});
+
 	test('confirm is one press, and its answer moves the order on', async ({ page }) => {
 		await serveOrder(order(1, 'token_paid'));
 		await registerMocks([
@@ -480,7 +505,11 @@ test.describe('Orders: the money writes', () => {
 				status: 200,
 				body: {
 					...order(1, 'confirmed'),
-					credit_override: { reason: 'owner agreed', at: new Date(FAKE_NOW).toISOString() }
+					credit_override: {
+						reason: 'owner agreed',
+						at: new Date(FAKE_NOW).toISOString(),
+						by_membership_id: U(90)
+					}
 				}
 			},
 			// registered after the success it falls back to: the hold answers the first press only
@@ -512,6 +541,36 @@ test.describe('Orders: the money writes', () => {
 			{},
 			{ credit_override_reason: 'owner agreed' }
 		]);
+	});
+
+	test('a refused override stays on the reason field and keeps the hold in view (credit_override_denied)', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'token_paid'));
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/confirm`,
+				status: 403,
+				body: { error: 'credit_override_denied' },
+				times: 1
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/confirm`,
+				status: 409,
+				body: { error: 'credit_hold', reasons: ['on_hold'], exposure_paise: 0, limit_paise: 0 },
+				times: 1
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`, [...PERMS, 'orders.credit.override']);
+		await page.getByRole('button', { name: 'Confirm order' }).click();
+		const hold = page.getByTestId('credit-hold');
+		await hold.getByLabel('Why confirm anyway?').fill('owner agreed');
+		await hold.getByRole('button', { name: 'Confirm anyway' }).click();
+		await expect(hold).toContainText('needs the credit override permission');
+		await expect(page.getByTestId('confirm-failure')).toHaveCount(0);
+		await expect(hold.getByLabel('Why confirm anyway?')).toHaveValue('owner agreed');
 	});
 
 	test('a person without the override is told to ask for it, and no way past the hold is offered', async ({
@@ -747,6 +806,52 @@ test.describe('Quotations: the one create action, and a revision', () => {
 			credit_terms_days: 60
 		});
 		await expect(page.getByTestId('quotation-detail')).toContainText('Revision 3');
+	});
+
+	test('a revision sends the terms the quotation already has (it is whole), and longer terms refused say so on the field', async ({
+		page
+	}) => {
+		const draft = quotation(1, 'draft', { credit_terms_days: 45 });
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/orders/customer-accounts/${draft.customer_lead_id}`,
+				status: 200,
+				body: fakeCustomerAccount({
+					customer_lead_id: draft.customer_lead_id,
+					effective_terms_days: 30
+				})
+			},
+			{ method: 'GET', path: '/api/v1/orders/quotations', status: 200, body: listOf(draft) },
+			{ method: 'GET', path: `/api/v1/orders/quotations/${U(1)}`, status: 200, body: draft },
+			{
+				method: 'POST',
+				path: `/api/v1/orders/quotations/${U(1)}/revise`,
+				status: 200,
+				body: quotation(1, 'draft', { revision_number: 3, credit_terms_days: 45 })
+			},
+			// registered after the success: the refusal answers the first press only
+			{
+				method: 'POST',
+				path: `/api/v1/orders/quotations/${U(1)}/revise`,
+				status: 403,
+				body: { error: 'credit_terms_need_manage' },
+				times: 1
+			}
+		]);
+		await open(page, `/orders/quotations/${U(1)}`);
+		await page.getByRole('button', { name: 'Revise' }).click();
+		const terms = page.getByLabel('Credit terms (days, optional)');
+		await expect(terms).toHaveValue('45');
+		await page.getByRole('button', { name: 'Save revision' }).click();
+		await expect(terms).toHaveAttribute('aria-invalid', 'true');
+		await expect(page.getByText("Longer credit terms than the customer's standard")).toBeVisible();
+		await page.getByRole('button', { name: 'Save revision' }).click();
+		await expect(page.getByText('Revision saved')).toBeVisible();
+		const presses = (await listMockCalls()).filter(
+			(c) => c.method === 'POST' && c.path.endsWith('/revise')
+		);
+		expect(presses.map((c) => JSON.parse(c.body).credit_terms_days)).toEqual([45, 45]);
 	});
 });
 

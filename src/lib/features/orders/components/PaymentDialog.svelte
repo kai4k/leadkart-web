@@ -10,11 +10,10 @@
 		TextareaField,
 		TextField
 	} from '#lib/components/form/index.ts';
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import type { ResolvedPathname } from '$app/types';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { chequeHandoffHref } from '#lib/utils/cheque-handoff.ts';
+	import { onField } from '#lib/api/on-field.ts';
+	import { openChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 	import { recordPaymentMutation, recordTokenPaymentMutation } from '../queries';
 	import { recordPaymentSchema } from '../schemas';
 	import { PAYMENT_METHOD_OPTIONS } from '../view-models';
@@ -60,14 +59,12 @@
 		const paise = rupeesToPaise(amountRupees || 0);
 		const at =
 			chequeAt ?? resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'due' });
-		void goto(
-			chequeHandoffHref(at, {
-				customer_lead_id: customer.lead_id,
-				customer_name: customer.name,
-				order_id: orderId,
-				amount_paise: paise > 0 ? paise : suggested
-			}) as ResolvedPathname
-		);
+		openChequeHandoff(at, {
+			customer_lead_id: customer.lead_id,
+			customer_name: customer.name,
+			order_id: orderId,
+			amount_paise: paise > 0 ? paise : suggested
+		});
 	}
 </script>
 
@@ -93,8 +90,13 @@
 			external_reference: v.external_reference || undefined,
 			notes: v.notes || undefined
 		};
-		if (kind === 'token') await token.mutateAsync({ id: orderId, req: body });
-		else await balance.mutateAsync({ id: orderId, req: { kind: 'full', ...body } });
+		try {
+			if (kind === 'token') await token.mutateAsync({ id: orderId, req: body });
+			else await balance.mutateAsync({ id: orderId, req: { kind: 'full', ...body } });
+		} catch (e) {
+			// a cheque is a register entry, not a receipt: said on the method
+			throw onField(e, { cheque_payment_use_register: 'method' });
+		}
 	}}
 	formId="payment-form"
 	validateOn="blur"

@@ -5,10 +5,8 @@
 	 * a reminder, a cheque and a new due date sit beside it. What the caller may do comes from their permissions; Go has
 	 * the last word.
 	 */
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import type { ResolvedPathname } from '$app/types';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
@@ -17,7 +15,7 @@
 	import { Icon, MessageCircle, Plus } from '#lib/icons/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { PaymentDialog } from '#lib/features/orders/index.ts';
-	import { chequeHandoffHref } from '#lib/utils/cheque-handoff.ts';
+	import { openChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import type { ReceivableDto } from '../schemas';
 	import { logReminderMutation, receivableQuery } from '../queries';
@@ -41,15 +39,12 @@
 	// "Pay by cheque" is the cheque register's one form: the Record cheque sheet opens for this customer, with this
 	// invoice first and what no other cheque already promises as the amount
 	function payByCheque(r: ReceivableDto) {
-		// not-a-guard: this page's own address, with the hand-off added
-		void goto(
-			chequeHandoffHref(`${page.url.pathname}${page.url.search}`, {
-				customer_lead_id: r.customer_lead_id,
-				customer_name: r.customer_name,
-				order_id: r.order_id,
-				amount_paise: Math.max(r.outstanding_paise - r.in_cheques_paise, 0)
-			}) as ResolvedPathname
-		);
+		openChequeHandoff(`${page.url.pathname}${page.url.search}`, {
+			customer_lead_id: r.customer_lead_id,
+			customer_name: r.customer_name,
+			order_id: r.order_id,
+			amount_paise: Math.max(r.outstanding_paise - r.in_cheques_paise, 0)
+		});
 	}
 </script>
 
