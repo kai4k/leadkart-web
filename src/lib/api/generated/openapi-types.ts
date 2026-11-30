@@ -16477,13 +16477,17 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * The cheque register (cursor-paginated, oldest cheque date first)
+		 * The cheque register (cursor-paginated; work lists oldest cheque date first, history lists newest first)
 		 * @description A cheque is an instrument with a life before it is money: `in_hand`, `deposited`, then `cleared`
 		 *     or `bounced` (or `returned` to the drawer). The payment rows are written only when it clears.
 		 *     `view` picks a list on the company's business date: `to_deposit` (in hand, its date has
-		 *     arrived), `post_dated` (in hand, its date is ahead), `in_clearing` (deposited), `bounced`,
-		 *     `cleared`, `returned`; anything else is 400 `invalid_cheque_view`. Follows the caller's orders
-		 *     lead scope (ADR 0075). Gate `orders.payments.read`.
+		 *     arrived and it is not stale), `post_dated` (in hand, its date is ahead), `stale` (in hand, more
+		 *     than three months past its date: it can only be handed back), `in_clearing` (deposited),
+		 *     `bounced` (open bounces only), `cleared`, `returned`, `settled` (bounced, then paid); anything
+		 *     else is 400 `invalid_cheque_view`. The work lists (`to_deposit`, `post_dated`, `stale`,
+		 *     `in_clearing`, no view) are oldest cheque date first; the history lists (`bounced`, `cleared`,
+		 *     `returned`, `settled`) are newest first, so the latest are on the first page. Follows the
+		 *     caller's orders lead scope (ADR 0075). Gate `orders.payments.read`.
 		 */
 		get: {
 			parameters: {
@@ -16491,7 +16495,15 @@ export interface paths {
 					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
-					view?: 'to_deposit' | 'post_dated' | 'in_clearing' | 'bounced' | 'cleared' | 'returned';
+					view?:
+						| 'to_deposit'
+						| 'post_dated'
+						| 'stale'
+						| 'in_clearing'
+						| 'bounced'
+						| 'cleared'
+						| 'returned'
+						| 'settled';
 					customer_lead_id?: string;
 					customer?: string;
 				};
@@ -16704,6 +16716,142 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/orders/cheque-series': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Log several post-dated cheques of one drawer at once
+		 * @description A distributor hands over a series of PDCs (one a month, say): one entry logs them all, in ONE
+		 *     transaction. The customer, drawee bank (IFSC, MICR), drawer name, `received_on` and notes are
+		 *     shared; each cheque has its own `number`, `cheque_date`, `amount_paise` and `allocations` (the
+		 *     web previews the numbers and monthly dates and sends each). 1 to 24 cheques. Any refused cheque
+		 *     refuses the whole series: 409 `cheque_duplicate` (a number already in play on that bank, or
+		 *     repeated in the series), 422 `cheque_stale`, `allocation_exceeds_amount`, `allocation_order_invalid`,
+		 *     `invalid_date`, `validation_failed` (the detail names the cheque: "cheque 3 of the series").
+		 *     A customer outside the caller's lead scope is 404 `lead_not_found`. Answers 201 `{ids}`, in the
+		 *     order given (the route's own envelope for a create of many, ADR 0074). Gate `orders.payments.record`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['RecordChequeSeriesRequest'];
+				};
+			};
+			responses: {
+				/** @description The ids of the cheques logged, in the order given */
+				201: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RecordChequeSeriesResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				404: components['responses']['NotFound'];
+				409: components['responses']['Conflict'];
+				422: components['responses']['Unprocessable'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/cheques/{chequeId}': {
 		parameters: {
 			query?: never;
@@ -16826,7 +16974,14 @@ export interface paths {
 		get?: never;
 		/**
 		 * Replace the orders a cheque pays
-		 * @description Allowed until the cheque is cleared. The sum may not exceed the amount; the rest is unallocated.
+		 * @description Any line may change until the cheque clears (a bounced cheque's too). After clearance only the
+		 *     unallocated rest can be allocated: every existing line stays exactly as it is (422
+		 *     `cheque_allocation_fixed` otherwise) and new lines name other orders; the payment of each new
+		 *     line (`full`, or `token` for an order waiting for its token) is written in the same transaction,
+		 *     dated the day the cheque cleared. A handed-back or settled cheque's allocations are fixed (409
+		 *     `invalid_cheque_transition`). Each order must be the cheque customer's and not cancelled (422
+		 *     `allocation_order_invalid`). The sum may not exceed the amount (422 `allocation_exceeds_amount`);
+		 *     the rest stays unallocated. A bounce's customer charge stays on the order it was fixed on.
 		 *     Answers 200 with the cheque (ADR 0074). Gate `orders.payments.record`.
 		 */
 		put: {
@@ -16961,7 +17116,9 @@ export interface paths {
 		 * Deposit an in-hand cheque
 		 * @description `in_hand` to `deposited`. `on` defaults to the business date. 422 `cheque_not_due` before the
 		 *     cheque's date; 422 `cheque_stale` more than three months after it (RBI); 409
-		 *     `invalid_cheque_transition` from any other state. Answers 200 with the cheque. Gate
+		 *     `invalid_cheque_transition` from any other state; 409 `cheque_on_open_slip` while a draft deposit
+		 *     slip holds the cheque (deposit the slip, or take the cheque off it first): the problem carries
+		 *     `slip_number` (`DS-0007`). Answers 200 with the cheque. Gate
 		 *     `orders.cheques.reconcile` (so the person who collected a cheque does not also clear it).
 		 */
 		post: {
@@ -17498,7 +17655,8 @@ export interface paths {
 		/**
 		 * Hand an in-hand cheque back to the drawer
 		 * @description `in_hand` to `returned`, with a reason (at most 300 characters). The (bank, number) is free
-		 *     again. Nothing is deleted. Gate `orders.cheques.reconcile`.
+		 *     again. Nothing is deleted. 409 `cheque_on_open_slip` (with `slip_number`) while a draft deposit
+		 *     slip holds the cheque. Gate `orders.cheques.reconcile`.
 		 */
 		post: {
 			parameters: {
@@ -17751,6 +17909,143 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/orders/cheques/{chequeId}/complaints': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Record the day the Section 138 complaint was filed
+		 * @description Stores `complaint_filed_on` on the latest return of a bounced cheque: `legal.stage` becomes
+		 *     `complaint_filed` (it no longer lapses). Needs a Section 138 eligible return whose notice was
+		 *     served, and cannot be filed before the complaint window opens (the day after the drawer's 15
+		 *     days; 422 `validation_failed` otherwise); a late filing (condonation) is recorded. `filed_on`
+		 *     defaults to the business date and is not after it (422 `invalid_date`). The event
+		 *     `orders.cheque_complaint_filed.v1` closes the bounce's legal follow-up tasks. Answers 200 with the
+		 *     cheque. Gate `orders.cheques.reconcile`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					chequeId: components['parameters']['ChequeId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: {
+				content: {
+					'application/json': components['schemas']['ChequeComplaintRequest'];
+				};
+			};
+			responses: {
+				/** @description The cheque */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ChequeDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				404: components['responses']['NotFound'];
+				409: components['responses']['Conflict'];
+				422: components['responses']['Unprocessable'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/cheques/{chequeId}/settlements': {
 		parameters: {
 			query?: never;
@@ -17762,8 +18057,10 @@ export interface paths {
 		put?: never;
 		/**
 		 * Record that the drawer paid after the bounce
-		 * @description Stops the Section 138 clock of the latest return (`legal.stage` becomes `settled`). `on` defaults
-		 *     to the business date. Gate `orders.cheques.reconcile`.
+		 * @description Stops the Section 138 clock of the latest return (`legal.stage` becomes `settled`) and moves the
+		 *     cheque from `bounced` to the terminal state `settled`, so it leaves the Bounced list and the Home's
+		 *     open-bounce counter. `on` defaults to the business date, not after it, not before the bounce.
+		 *     Gate `orders.cheques.reconcile`.
 		 */
 		post: {
 			parameters: {
@@ -18286,14 +18583,18 @@ export interface paths {
 		 * Confirm an order (token_paid → confirmed)
 		 * @description Runs the credit gate first (only when the company turned `credit.enabled` on), inside the
 		 *     confirm transaction with the customer's credit lock held: the customer's exposure (open
-		 *     receivables plus orders confirmed but not yet invoiced) plus this order against the limit, any
-		 *     receivable past due plus `credit.overdue_grace_days` (when `credit.block_on_overdue`), and a
-		 *     manual hold. Under `credit.enforcement=block` a hold is 409 `credit_hold` with the `reasons`
-		 *     (`over_limit`, `overdue`, `on_hold`), `exposure_paise` and `limit_paise`; under `warn` the confirm
-		 *     goes ahead and the answer carries `credit_warnings`. The body is optional: `credit_override_reason`
-		 *     confirms past a hold and needs `orders.credit.override` (without it the hold stands);
-		 *     `credit_terms_days` asks for credit terms for this order, and longer than the customer's standard
-		 *     needs `orders.credit.manage` (403 `credit_terms_need_manage`). The order stores the terms it was
+		 *     receivables plus orders confirmed but not yet invoiced, net of their payments) plus what is still
+		 *     UNPAID of this order (its grand total less the payments it already has: an advance or a token is
+		 *     no credit) against the limit, any receivable past due plus `credit.overdue_grace_days` (when
+		 *     `credit.block_on_overdue`), and a manual hold. Under `credit.enforcement=block` a hold is 409
+		 *     `credit_hold` with the `reasons` (`over_limit`, `overdue`, `on_hold`), `exposure_paise` and
+		 *     `limit_paise`; under `warn` the confirm goes ahead and the answer carries `credit_warnings`. The
+		 *     body is optional: `credit_override_reason` confirms past a hold and needs `orders.credit.override`
+		 *     (a held confirm that carries a reason from a caller without it is 403 `credit_override_denied`);
+		 *     `credit_terms_days` asks for credit terms for this order (else the quotation's), and longer than
+		 *     the customer's standard needs `orders.credit.manage` of the CONFIRMER (403
+		 *     `credit_terms_need_manage`; the standard may have changed since the quotation, so it is checked
+		 *     again here). A confirmer without it may send the customer's standard terms instead. The order stores the terms it was
 		 *     confirmed under (`credit_terms_days`) and the invoice copies them; an override is recorded on the
 		 *     order (`credit_override`).
 		 */
@@ -24723,7 +25024,7 @@ export interface components {
 			customer_lead_id: string;
 			items: components['schemas']['OrderLineItemDto'][];
 			note?: string;
-			/** @description Credit terms this quotation asks for; the order carries them to the confirm, where longer than the customer's standard needs `orders.credit.manage`. Absent = the standard terms. */
+			/** @description Credit terms this quotation asks for. Longer than the customer's standard (the account's own terms, else the company default) needs `orders.credit.manage` of the writer: 403 `credit_terms_need_manage` here, where they are typed; the confirm checks again against the confirmer. The order carries them to the confirm. Absent = the standard terms. */
 			credit_terms_days?: number;
 		};
 		CreateQuotationResponse: {
@@ -24733,7 +25034,7 @@ export interface components {
 		ReviseQuotationRequest: {
 			items: components['schemas']['OrderLineItemDto'][];
 			note?: string;
-			/** @description Replaces the credit terms the quotation asks for; absent keeps them. */
+			/** @description The credit terms this revision asks for. A revision is whole, like its items: absent goes back to the customer's standard terms (send the current value to keep it). Longer than the standard needs `orders.credit.manage` (403 `credit_terms_need_manage`). */
 			credit_terms_days?: number;
 		};
 		RejectQuotationRequest: {
@@ -24916,7 +25217,7 @@ export interface components {
 						};
 					};
 				};
-				/** @description All four Homes. One row per kind the caller may see and that has something to do (`follow_ups_to_call`, `orders_to_pack`, `parcels_need_note` (consignment notes waiting to be sent), `overdue_to_collect`, `batch_expiring`, `permission_requests`, `late_deliveries`, `orders_wait_for_invoice`, `batches_held`, `invoices_to_raise`, `reminders_to_send`, `cheques_to_deposit`, `cheque_notices_due`); `subject.items` is how many there are. `parcels_need_note` and `late_deliveries` are counted inside the caller's orders lead scope. `cheques_to_deposit` (Owner and Accounts Homes, `orders.payments.read`): the in-hand cheque that has waited longest since its date and how many are due to deposit (`amount_paise` is their total); `flag` is `late` (amber) once its date is more than 2 days past and `overdue` (red) within 7 days of going stale (three months from its date). `cheque_notices_due`: the bounced cheque whose Section 138 demand notice has waited longest and how many wait; `subject.days` is the days left to send it (negative once the 30 days after the bank's return memo have passed), `flag` `late` within 5 days and `overdue` once past. */
+				/** @description All four Homes. One row per kind the caller may see and that has something to do (`follow_ups_to_call`, `orders_to_pack`, `parcels_need_note` (consignment notes waiting to be sent), `overdue_to_collect`, `batch_expiring`, `permission_requests`, `late_deliveries`, `orders_wait_for_invoice`, `batches_held`, `invoices_to_raise`, `reminders_to_send`, `cheques_to_deposit`, `cheque_notices_due`, `cheques_bounced`); `subject.items` is how many there are. `cheques_bounced` (Owner Home, `orders.payments.read`): the open bounced cheque with the latest date, `subject.items` how many bounced cheques are open and `amount_paise` what they add up to; no flag (a count is neutral). A cheque stale (more than three months past its date) is not counted in `cheques_to_deposit`, a settled bounce is not open, and a notice whose 30 days have run out is not in `cheque_notices_due`. `overdue_to_collect` / `reminders_to_send` leave out an invoice that cheques in hand or at the bank already cover. `parcels_need_note` and `late_deliveries` are counted inside the caller's orders lead scope. `cheques_to_deposit` (Owner and Accounts Homes, `orders.payments.read`): the in-hand cheque that has waited longest since its date and how many are due to deposit (`amount_paise` is their total); `flag` is `late` (amber) once its date is more than 2 days past and `overdue` (red) within 7 days of going stale (three months from its date). `cheque_notices_due`: the bounced cheque whose Section 138 demand notice has waited longest and how many wait; `subject.days` is the days left to send it (negative once the 30 days after the bank's return memo have passed), `flag` `late` within 5 days and `overdue` once past. */
 				today?: {
 					items: components['schemas']['HomeRow'][];
 					/** Format: int64 */
@@ -25199,8 +25500,10 @@ export interface components {
 			created_at: string;
 			/** @description The credit terms the order was confirmed under; the invoice copies them. Absent before confirm. */
 			credit_terms_days?: number;
-			/** @description Set when the order was confirmed past a credit hold. */
+			/** @description Set when the order was confirmed past a credit hold: who, why and when. */
 			credit_override?: {
+				/** Format: uuid */
+				by_membership_id: string;
 				reason: string;
 				/** Format: date-time */
 				at: string;
@@ -25209,7 +25512,10 @@ export interface components {
 			credit_warnings?: ('over_limit' | 'overdue' | 'on_hold')[];
 		};
 		RecordTokenPaymentRequest: {
-			/** @enum {string} */
+			/**
+			 * @description `cheque` is 422 `cheque_payment_use_register`: log the cheque with `POST /orders/cheques` (allocated to this order, it pays the token when it clears).
+			 * @enum {string}
+			 */
 			method: 'upi' | 'neft' | 'rtgs' | 'imps' | 'cheque' | 'cash' | 'card_offline';
 			/** Format: int64 */
 			amount_paise: number;
@@ -25236,7 +25542,10 @@ export interface components {
 		RecordPaymentRequest: {
 			/** @enum {string} */
 			kind: 'token' | 'full' | 'refund';
-			/** @enum {string} */
+			/**
+			 * @description `cheque` is refused for a receipt (422 `cheque_payment_use_register`): a cheque is logged with `POST /orders/cheques` and becomes a payment when it clears. A refund paid out by cheque is accepted.
+			 * @enum {string}
+			 */
 			method: 'upi' | 'neft' | 'rtgs' | 'imps' | 'cheque' | 'cash' | 'card_offline';
 			/** Format: int64 */
 			amount_paise: number;
@@ -25369,6 +25678,13 @@ export interface components {
 			 * @description 0 = no limit.
 			 */
 			effective_limit_paise: number;
+			/** @description The company default (`credit.default_terms_days`) a null `terms_days` falls back to: the form's hint. */
+			default_terms_days: number;
+			/**
+			 * Format: int64
+			 * @description The company default (`credit.default_limit_paise`; 0 = no limit) a null `limit_paise` falls back to.
+			 */
+			default_limit_paise: number;
 			/** @enum {string} */
 			hold: 'auto' | 'on' | 'off';
 			hold_reason: string;
@@ -25423,7 +25739,7 @@ export interface components {
 			/** Format: date */
 			cheque_date: string;
 			/** @enum {string} */
-			state: 'in_hand' | 'deposited' | 'cleared' | 'bounced' | 'returned';
+			state: 'in_hand' | 'deposited' | 'cleared' | 'bounced' | 'returned' | 'settled';
 			/** Format: int64 */
 			amount_paise: number;
 		};
@@ -25458,9 +25774,11 @@ export interface components {
 		CreateDepositSlipRequest: {
 			/** Format: uuid */
 			bank_account_id: string;
+			/** @description At least one in-hand cheque: an empty slip is 422 `validation_failed`. */
 			cheque_ids: string[];
 		};
 		SetDepositSlipChequesRequest: {
+			/** @description The whole new set; at least one (a draft is never emptied: 422 `validation_failed`). */
 			cheque_ids: string[];
 		};
 		DepositSlipDayRequest: {
@@ -25512,6 +25830,10 @@ export interface components {
 			order_id: string;
 			/** Format: int64 */
 			amount_paise: number;
+			/** @description On a read: the order's number (SO-0012). A write sends order_id and amount only. */
+			readonly order_number?: string;
+			/** @description On a read: the invoice's printed number; absent before the order is invoiced. */
+			readonly invoice_number?: string;
 		};
 		ChequeReturnDto: {
 			presentation: number;
@@ -25530,6 +25852,11 @@ export interface components {
 			bank_charge_paise: number;
 			/** Format: int64 */
 			customer_charge_paise: number;
+			/**
+			 * Format: uuid
+			 * @description The order whose receivable owes `customer_charge_paise`, fixed at the bounce; null when there is no charge.
+			 */
+			charged_order_id: string | null;
 			/** Format: date */
 			notice_sent_on: string | null;
 			/** Format: date */
@@ -25597,8 +25924,11 @@ export interface components {
 			cheque_date: string;
 			/** Format: date */
 			received_on: string;
-			/** @enum {string} */
-			state: 'in_hand' | 'deposited' | 'cleared' | 'bounced' | 'returned';
+			/**
+			 * @description `settled`: bounced, then the drawer paid (terminal; not an open bounce).
+			 * @enum {string}
+			 */
+			state: 'in_hand' | 'deposited' | 'cleared' | 'bounced' | 'returned' | 'settled';
 			presentations: number;
 			post_dated: boolean;
 			/**
@@ -25645,11 +25975,37 @@ export interface components {
 			cheque_date: string;
 			/**
 			 * Format: date
-			 * @description Defaults to the business date.
+			 * @description Defaults to the business date; not after it (422 `invalid_date`).
 			 */
 			received_on?: string;
 			notes?: string;
 			allocations?: components['schemas']['ChequeAllocationDto'][];
+		};
+		ChequeSeriesItem: {
+			number: string;
+			/** Format: date */
+			cheque_date: string;
+			/** Format: int64 */
+			amount_paise: number;
+			allocations?: components['schemas']['ChequeAllocationDto'][];
+		};
+		RecordChequeSeriesRequest: {
+			/** Format: uuid */
+			customer_lead_id: string;
+			drawee_bank: string;
+			drawee_ifsc?: string;
+			drawee_micr?: string;
+			drawer_name: string;
+			/**
+			 * Format: date
+			 * @description Shared by the series; defaults to the business date, not after it.
+			 */
+			received_on?: string;
+			notes?: string;
+			cheques: components['schemas']['ChequeSeriesItem'][];
+		};
+		RecordChequeSeriesResponse: {
+			ids: string[];
 		};
 		SetChequeAllocationsRequest: {
 			allocations: components['schemas']['ChequeAllocationDto'][];
@@ -25657,7 +26013,7 @@ export interface components {
 		ChequeDayRequest: {
 			/**
 			 * Format: date
-			 * @description The day it happened; defaults to the business date.
+			 * @description The day it happened; defaults to the business date. A day after the business date is 422 `invalid_date`, and so is a day before the step it follows (a deposit before the cheque was received, a clearance or bounce before the deposit, a settlement before the bounce).
 			 */
 			on?: string;
 		};
@@ -25674,29 +26030,44 @@ export interface components {
 				| 'technical';
 			/**
 			 * Format: date
-			 * @description Defaults to `on`.
+			 * @description Defaults to `on`. Not after the business date and not before the deposit (422 `invalid_date` / `validation_failed`).
 			 */
 			memo_received_on?: string;
 			/** Format: int64 */
 			bank_charge_paise?: number;
 			/**
 			 * Format: int64
-			 * @description The charge owed by the customer; omitted = the company's `payment.cheque_bounce_charge_paise`.
+			 * @description The charge owed by the customer; omitted = the company's `payment.cheque_bounce_charge_paise`; 0 waives it.
 			 */
 			customer_charge_paise?: number;
+			/**
+			 * Format: uuid
+			 * @description The order whose receivable owes the charge, fixed now (a later change of the allocations never moves or drops it). One of the orders the cheque pays; for a cheque that pays none, any open order of the customer (422 `allocation_order_invalid` otherwise). Omitted = the first (by id) allocated order that is invoiced, else the first allocated order. A charge with no order is 422 `bounce_charge_needs_order` (name one or waive it with 0).
+			 */
+			charged_order_id?: string;
 		};
 		ReturnChequeRequest: {
 			/** Format: date */
 			on?: string;
 			reason: string;
 		};
+		ChequeComplaintRequest: {
+			/**
+			 * Format: date
+			 * @description Defaults to the business date; not after it, not before the complaint window opens.
+			 */
+			filed_on?: string;
+		};
 		ChequeNoticeRequest: {
 			/**
 			 * Format: date
-			 * @description Defaults to the business date.
+			 * @description Defaults to the business date. Not after the business date (422 `invalid_date`), not before the return memo.
 			 */
 			sent_on?: string;
-			/** Format: date */
+			/**
+			 * Format: date
+			 * @description Not after the business date (422 `invalid_date`), not before `sent_on`.
+			 */
 			served_on?: string;
 		};
 		CreditNoteDto: {

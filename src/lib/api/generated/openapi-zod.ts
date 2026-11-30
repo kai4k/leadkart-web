@@ -1737,7 +1737,7 @@ export const DepositSlipChequeDto = z
 		drawee_bank: z.string(),
 		drawer_name: z.string(),
 		cheque_date: z.string(),
-		state: z.enum(['in_hand', 'deposited', 'cleared', 'bounced', 'returned']),
+		state: z.enum(['in_hand', 'deposited', 'cleared', 'bounced', 'returned', 'settled']),
 		amount_paise: z.number().int()
 	})
 	.passthrough();
@@ -1764,10 +1764,10 @@ export const ListDepositSlipsResponse = z
 	})
 	.passthrough();
 export const CreateDepositSlipRequest = z
-	.object({ bank_account_id: z.string().uuid(), cheque_ids: z.array(z.string().uuid()) })
+	.object({ bank_account_id: z.string().uuid(), cheque_ids: z.array(z.string().uuid()).min(1) })
 	.passthrough();
 export const SetDepositSlipChequesRequest = z
-	.object({ cheque_ids: z.array(z.string().uuid()) })
+	.object({ cheque_ids: z.array(z.string().uuid()).min(1) })
 	.passthrough();
 export const DepositSlipDayRequest = z
 	.object({
@@ -1785,6 +1785,8 @@ export const CustomerAccountDto = z
 		effective_terms_days: z.number().int(),
 		limit_paise: z.number().int().gte(0).nullable(),
 		effective_limit_paise: z.number().int(),
+		default_terms_days: z.number().int(),
+		default_limit_paise: z.number().int(),
 		hold: z.enum(['auto', 'on', 'off']),
 		hold_reason: z.string(),
 		version: z.number().int(),
@@ -1805,7 +1807,12 @@ export const SetCustomerAccountRequest = z
 	})
 	.passthrough();
 export const ChequeAllocationDto = z
-	.object({ order_id: z.string().uuid(), amount_paise: z.number().int().gte(1) })
+	.object({
+		order_id: z.string().uuid(),
+		amount_paise: z.number().int().gte(1),
+		order_number: z.string().optional(),
+		invoice_number: z.string().optional()
+	})
 	.passthrough();
 export const ChequeReturnDto = z
 	.object({
@@ -1822,6 +1829,7 @@ export const ChequeReturnDto = z
 		memo_received_on: z.string(),
 		bank_charge_paise: z.number().int(),
 		customer_charge_paise: z.number().int(),
+		charged_order_id: z.union([z.string(), z.null()]),
 		notice_sent_on: z.union([z.string(), z.null()]),
 		notice_served_on: z.union([z.string(), z.null()]),
 		settled_on: z.union([z.string(), z.null()]),
@@ -1862,7 +1870,7 @@ export const ChequeDto = z
 		amount_paise: z.number().int(),
 		cheque_date: z.string(),
 		received_on: z.string(),
-		state: z.enum(['in_hand', 'deposited', 'cleared', 'bounced', 'returned']),
+		state: z.enum(['in_hand', 'deposited', 'cleared', 'bounced', 'returned', 'settled']),
 		presentations: z.number().int().gte(1),
 		post_dated: z.boolean(),
 		stale_on: z.string(),
@@ -1904,6 +1912,35 @@ export const RecordChequeRequest = z
 		allocations: z.array(ChequeAllocationDto).optional()
 	})
 	.passthrough();
+export const ChequeSeriesItem = z
+	.object({
+		number: z.string().regex(/^[0-9]{6}$/),
+		cheque_date: z.string(),
+		amount_paise: z.number().int().gte(1),
+		allocations: z.array(ChequeAllocationDto).optional()
+	})
+	.passthrough();
+export const RecordChequeSeriesRequest = z
+	.object({
+		customer_lead_id: z.string().uuid(),
+		drawee_bank: z.string().max(100),
+		drawee_ifsc: z
+			.string()
+			.regex(/^([A-Z]{4}0[A-Z0-9]{6})?$/)
+			.optional(),
+		drawee_micr: z
+			.string()
+			.regex(/^([0-9]{9})?$/)
+			.optional(),
+		drawer_name: z.string().max(150),
+		received_on: z.string().optional(),
+		notes: z.string().max(500).optional(),
+		cheques: z.array(ChequeSeriesItem).min(1).max(24)
+	})
+	.passthrough();
+export const RecordChequeSeriesResponse = z
+	.object({ ids: z.array(z.string().uuid()) })
+	.passthrough();
 export const SetChequeAllocationsRequest = z
 	.object({ allocations: z.array(ChequeAllocationDto) })
 	.passthrough();
@@ -1921,7 +1958,8 @@ export const BounceChequeRequest = z
 		]),
 		memo_received_on: z.string().optional(),
 		bank_charge_paise: z.number().int().gte(0).optional(),
-		customer_charge_paise: z.number().int().gte(0).optional()
+		customer_charge_paise: z.number().int().gte(0).optional(),
+		charged_order_id: z.string().uuid().optional()
 	})
 	.passthrough();
 export const ReturnChequeRequest = z
@@ -1931,6 +1969,7 @@ export const ChequeNoticeRequest = z
 	.object({ sent_on: z.string(), served_on: z.string() })
 	.partial()
 	.passthrough();
+export const ChequeComplaintRequest = z.object({ filed_on: z.string() }).partial().passthrough();
 export const OrderDto = z
 	.object({
 		id: z.string().uuid(),
@@ -1969,7 +2008,11 @@ export const OrderDto = z
 		created_at: z.string().datetime({ offset: true }),
 		credit_terms_days: z.number().int().gte(0).lte(365).optional(),
 		credit_override: z
-			.object({ reason: z.string(), at: z.string().datetime({ offset: true }) })
+			.object({
+				by_membership_id: z.string().uuid(),
+				reason: z.string(),
+				at: z.string().datetime({ offset: true })
+			})
 			.passthrough()
 			.optional(),
 		credit_warnings: z.array(z.enum(['over_limit', 'overdue', 'on_hold'])).optional()
@@ -2508,11 +2551,15 @@ export const schemas = {
 	ChequeDto,
 	ListChequesResponse,
 	RecordChequeRequest,
+	ChequeSeriesItem,
+	RecordChequeSeriesRequest,
+	RecordChequeSeriesResponse,
 	SetChequeAllocationsRequest,
 	ChequeDayRequest,
 	BounceChequeRequest,
 	ReturnChequeRequest,
 	ChequeNoticeRequest,
+	ChequeComplaintRequest,
 	OrderDto,
 	ListOrdersResponse,
 	RecordTokenPaymentRequest,
@@ -8686,15 +8733,115 @@ requests come from).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/orders/cheque-series',
+		alias: 'postApiv1orderschequeSeries',
+		description: `A distributor hands over a series of PDCs (one a month, say): one entry logs them all, in ONE
+transaction. The customer, drawee bank (IFSC, MICR), drawer name, &#x60;received_on&#x60; and notes are
+shared; each cheque has its own &#x60;number&#x60;, &#x60;cheque_date&#x60;, &#x60;amount_paise&#x60; and &#x60;allocations&#x60; (the
+web previews the numbers and monthly dates and sends each). 1 to 24 cheques. Any refused cheque
+refuses the whole series: 409 &#x60;cheque_duplicate&#x60; (a number already in play on that bank, or
+repeated in the series), 422 &#x60;cheque_stale&#x60;, &#x60;allocation_exceeds_amount&#x60;, &#x60;allocation_order_invalid&#x60;,
+&#x60;invalid_date&#x60;, &#x60;validation_failed&#x60; (the detail names the cheque: &quot;cheque 3 of the series&quot;).
+A customer outside the caller&#x27;s lead scope is 404 &#x60;lead_not_found&#x60;. Answers 201 &#x60;{ids}&#x60;, in the
+order given (the route&#x27;s own envelope for a create of many, ADR 0074). Gate &#x60;orders.payments.record&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: RecordChequeSeriesRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: RecordChequeSeriesResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `Conflict with the current state of the resource (see the &#x60;error&#x60; code)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/orders/cheques',
 		alias: 'getApiv1orderscheques',
 		description: `A cheque is an instrument with a life before it is money: &#x60;in_hand&#x60;, &#x60;deposited&#x60;, then &#x60;cleared&#x60;
 or &#x60;bounced&#x60; (or &#x60;returned&#x60; to the drawer). The payment rows are written only when it clears.
 &#x60;view&#x60; picks a list on the company&#x27;s business date: &#x60;to_deposit&#x60; (in hand, its date has
-arrived), &#x60;post_dated&#x60; (in hand, its date is ahead), &#x60;in_clearing&#x60; (deposited), &#x60;bounced&#x60;,
-&#x60;cleared&#x60;, &#x60;returned&#x60;; anything else is 400 &#x60;invalid_cheque_view&#x60;. Follows the caller&#x27;s orders
-lead scope (ADR 0075). Gate &#x60;orders.payments.read&#x60;.
+arrived and it is not stale), &#x60;post_dated&#x60; (in hand, its date is ahead), &#x60;stale&#x60; (in hand, more
+than three months past its date: it can only be handed back), &#x60;in_clearing&#x60; (deposited),
+&#x60;bounced&#x60; (open bounces only), &#x60;cleared&#x60;, &#x60;returned&#x60;, &#x60;settled&#x60; (bounced, then paid); anything
+else is 400 &#x60;invalid_cheque_view&#x60;. The work lists (&#x60;to_deposit&#x60;, &#x60;post_dated&#x60;, &#x60;stale&#x60;,
+&#x60;in_clearing&#x60;, no view) are oldest cheque date first; the history lists (&#x60;bounced&#x60;, &#x60;cleared&#x60;,
+&#x60;returned&#x60;, &#x60;settled&#x60;) are newest first, so the latest are on the first page. Follows the
+caller&#x27;s orders lead scope (ADR 0075). Gate &#x60;orders.payments.read&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -8717,7 +8864,16 @@ lead scope (ADR 0075). Gate &#x60;orders.payments.read&#x60;.
 				name: 'view',
 				type: 'Query',
 				schema: z
-					.enum(['to_deposit', 'post_dated', 'in_clearing', 'bounced', 'cleared', 'returned'])
+					.enum([
+						'to_deposit',
+						'post_dated',
+						'stale',
+						'in_clearing',
+						'bounced',
+						'cleared',
+						'returned',
+						'settled'
+					])
 					.optional()
 			},
 			{
@@ -8953,7 +9109,14 @@ requests come from).
 		method: 'put',
 		path: '/api/v1/orders/cheques/:chequeId/allocations',
 		alias: 'putApiv1orderschequesChequeIdallocations',
-		description: `Allowed until the cheque is cleared. The sum may not exceed the amount; the rest is unallocated.
+		description: `Any line may change until the cheque clears (a bounced cheque&#x27;s too). After clearance only the
+unallocated rest can be allocated: every existing line stays exactly as it is (422
+&#x60;cheque_allocation_fixed&#x60; otherwise) and new lines name other orders; the payment of each new
+line (&#x60;full&#x60;, or &#x60;token&#x60; for an order waiting for its token) is written in the same transaction,
+dated the day the cheque cleared. A handed-back or settled cheque&#x27;s allocations are fixed (409
+&#x60;invalid_cheque_transition&#x60;). Each order must be the cheque customer&#x27;s and not cancelled (422
+&#x60;allocation_order_invalid&#x60;). The sum may not exceed the amount (422 &#x60;allocation_exceeds_amount&#x60;);
+the rest stays unallocated. A bounce&#x27;s customer charge stays on the order it was fixed on.
 Answers 200 with the cheque (ADR 0074). Gate &#x60;orders.payments.record&#x60;.
 `,
 		requestFormat: 'json',
@@ -9241,11 +9404,112 @@ requests come from).
 	},
 	{
 		method: 'post',
+		path: '/api/v1/orders/cheques/:chequeId/complaints',
+		alias: 'postApiv1orderschequesChequeIdcomplaints',
+		description: `Stores &#x60;complaint_filed_on&#x60; on the latest return of a bounced cheque: &#x60;legal.stage&#x60; becomes
+&#x60;complaint_filed&#x60; (it no longer lapses). Needs a Section 138 eligible return whose notice was
+served, and cannot be filed before the complaint window opens (the day after the drawer&#x27;s 15
+days; 422 &#x60;validation_failed&#x60; otherwise); a late filing (condonation) is recorded. &#x60;filed_on&#x60;
+defaults to the business date and is not after it (422 &#x60;invalid_date&#x60;). The event
+&#x60;orders.cheque_complaint_filed.v1&#x60; closes the bounce&#x27;s legal follow-up tasks. Answers 200 with the
+cheque. Gate &#x60;orders.cheques.reconcile&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ filed_on: z.string() }).partial().passthrough().optional()
+			},
+			{
+				name: 'chequeId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ChequeDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `Conflict with the current state of the resource (see the &#x60;error&#x60; code)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Login, refresh,
+request-password-reset, reset-password, confirm-email-change and tenant registration also
+carry their own tighter per-client limit; login and request-password-reset are limited
+per client AND email under that per-client ceiling (see those operations).
+change-password is limited per PERSON (5 per minute, burst 5, whichever address the
+requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
 		path: '/api/v1/orders/cheques/:chequeId/deposits',
 		alias: 'postApiv1orderschequesChequeIddeposits',
 		description: `&#x60;in_hand&#x60; to &#x60;deposited&#x60;. &#x60;on&#x60; defaults to the business date. 422 &#x60;cheque_not_due&#x60; before the
 cheque&#x27;s date; 422 &#x60;cheque_stale&#x60; more than three months after it (RBI); 409
-&#x60;invalid_cheque_transition&#x60; from any other state. Answers 200 with the cheque. Gate
+&#x60;invalid_cheque_transition&#x60; from any other state; 409 &#x60;cheque_on_open_slip&#x60; while a draft deposit
+slip holds the cheque (deposit the slip, or take the cheque off it first): the problem carries
+&#x60;slip_number&#x60; (&#x60;DS-0007&#x60;). Answers 200 with the cheque. Gate
 &#x60;orders.cheques.reconcile&#x60; (so the person who collected a cheque does not also clear it).
 `,
 		requestFormat: 'json',
@@ -9529,7 +9793,8 @@ requests come from).
 		path: '/api/v1/orders/cheques/:chequeId/returns',
 		alias: 'postApiv1orderschequesChequeIdreturns',
 		description: `&#x60;in_hand&#x60; to &#x60;returned&#x60;, with a reason (at most 300 characters). The (bank, number) is free
-again. Nothing is deleted. Gate &#x60;orders.cheques.reconcile&#x60;.
+again. Nothing is deleted. 409 &#x60;cheque_on_open_slip&#x60; (with &#x60;slip_number&#x60;) while a draft deposit
+slip holds the cheque. Gate &#x60;orders.cheques.reconcile&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -9622,8 +9887,10 @@ requests come from).
 		method: 'post',
 		path: '/api/v1/orders/cheques/:chequeId/settlements',
 		alias: 'postApiv1orderschequesChequeIdsettlements',
-		description: `Stops the Section 138 clock of the latest return (&#x60;legal.stage&#x60; becomes &#x60;settled&#x60;). &#x60;on&#x60; defaults
-to the business date. Gate &#x60;orders.cheques.reconcile&#x60;.
+		description: `Stops the Section 138 clock of the latest return (&#x60;legal.stage&#x60; becomes &#x60;settled&#x60;) and moves the
+cheque from &#x60;bounced&#x60; to the terminal state &#x60;settled&#x60;, so it leaves the Bounced list and the Home&#x27;s
+open-bounce counter. &#x60;on&#x60; defaults to the business date, not after it, not before the bounce.
+Gate &#x60;orders.cheques.reconcile&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -10931,14 +11198,18 @@ requests come from).
 		alias: 'postApiv1ordersordersOrderIdconfirm',
 		description: `Runs the credit gate first (only when the company turned &#x60;credit.enabled&#x60; on), inside the
 confirm transaction with the customer&#x27;s credit lock held: the customer&#x27;s exposure (open
-receivables plus orders confirmed but not yet invoiced) plus this order against the limit, any
-receivable past due plus &#x60;credit.overdue_grace_days&#x60; (when &#x60;credit.block_on_overdue&#x60;), and a
-manual hold. Under &#x60;credit.enforcement&#x3D;block&#x60; a hold is 409 &#x60;credit_hold&#x60; with the &#x60;reasons&#x60;
-(&#x60;over_limit&#x60;, &#x60;overdue&#x60;, &#x60;on_hold&#x60;), &#x60;exposure_paise&#x60; and &#x60;limit_paise&#x60;; under &#x60;warn&#x60; the confirm
-goes ahead and the answer carries &#x60;credit_warnings&#x60;. The body is optional: &#x60;credit_override_reason&#x60;
-confirms past a hold and needs &#x60;orders.credit.override&#x60; (without it the hold stands);
-&#x60;credit_terms_days&#x60; asks for credit terms for this order, and longer than the customer&#x27;s standard
-needs &#x60;orders.credit.manage&#x60; (403 &#x60;credit_terms_need_manage&#x60;). The order stores the terms it was
+receivables plus orders confirmed but not yet invoiced, net of their payments) plus what is still
+UNPAID of this order (its grand total less the payments it already has: an advance or a token is
+no credit) against the limit, any receivable past due plus &#x60;credit.overdue_grace_days&#x60; (when
+&#x60;credit.block_on_overdue&#x60;), and a manual hold. Under &#x60;credit.enforcement&#x3D;block&#x60; a hold is 409
+&#x60;credit_hold&#x60; with the &#x60;reasons&#x60; (&#x60;over_limit&#x60;, &#x60;overdue&#x60;, &#x60;on_hold&#x60;), &#x60;exposure_paise&#x60; and
+&#x60;limit_paise&#x60;; under &#x60;warn&#x60; the confirm goes ahead and the answer carries &#x60;credit_warnings&#x60;. The
+body is optional: &#x60;credit_override_reason&#x60; confirms past a hold and needs &#x60;orders.credit.override&#x60;
+(a held confirm that carries a reason from a caller without it is 403 &#x60;credit_override_denied&#x60;);
+&#x60;credit_terms_days&#x60; asks for credit terms for this order (else the quotation&#x27;s), and longer than
+the customer&#x27;s standard needs &#x60;orders.credit.manage&#x60; of the CONFIRMER (403
+&#x60;credit_terms_need_manage&#x60;; the standard may have changed since the quotation, so it is checked
+again here). A confirmer without it may send the customer&#x27;s standard terms instead. The order stores the terms it was
 confirmed under (&#x60;credit_terms_days&#x60;) and the invoice copies them; an override is recorded on the
 order (&#x60;credit_override&#x60;).
 `,
