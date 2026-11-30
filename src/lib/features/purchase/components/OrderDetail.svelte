@@ -25,8 +25,8 @@
 		shortCloseOrderMutation
 	} from '../queries';
 	import type { PurchaseOrderDto } from '../schemas';
-	import { orderLineOpen, orderSteps, orderTone } from '../view-models';
-	import LinesTable from './LinesTable.svelte';
+	import { orderLineOpen, orderSteps, orderTaxable, orderTone } from '../view-models';
+	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import OrderFormSheet from './OrderFormSheet.svelte';
 	import ReasonAction from './ReasonAction.svelte';
 	import ReceiptFormSheet from './ReceiptFormSheet.svelte';
@@ -47,7 +47,8 @@
 	const facts = (o: PurchaseOrderDto): DescriptionItem[] => [
 		{ label: 'Supplier', value: o.supplier_name },
 		{ label: 'Expected on', value: o.expected_on ? formatDate(o.expected_on) : null },
-		{ label: 'Order value before GST', value: formatMoney(o.total_paise) },
+		{ label: 'Taxable value', value: formatMoney(orderTaxable(o)) },
+		{ label: 'Order value with GST', value: formatMoney(o.total_paise) },
 		...(o.reason ? [{ label: 'Reason', value: o.reason, span: 2 as const, multiline: true }] : []),
 		...(o.notes ? [{ label: 'Notes', value: o.notes, span: 2 as const, multiline: true }] : [])
 	];

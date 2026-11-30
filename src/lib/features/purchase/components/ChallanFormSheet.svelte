@@ -62,7 +62,6 @@
 	{#snippet fields(form)}
 		<SupplierSelect
 			label="Job worker"
-			kinds={['packing', 'other']}
 			value={form.values.job_worker_id}
 			onChange={(id) => (form.values.job_worker_id = id)}
 			error={form.errors.job_worker_id}

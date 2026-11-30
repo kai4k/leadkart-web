@@ -19,7 +19,12 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import * as api from '../api';
 	import { awaitingOrdersQuery, postReceiptMutation, purchaseKeys } from '../queries';
-	import { receiptFormSchema, type PurchaseOrderDto, type ReceiptLineForm } from '../schemas';
+	import {
+		lineNeedsBatch,
+		receiptFormSchema,
+		type PurchaseOrderDto,
+		type ReceiptLineForm
+	} from '../schemas';
 	import { receiptLinesFromOrder, todayIso, toReceiptBody } from '../view-models';
 	import ItemAdder from './ItemAdder.svelte';
 	import SupplierSelect from './SupplierSelect.svelte';
@@ -48,6 +53,8 @@
 		() => !order
 	);
 
+	let picked = 0;
+
 	/** The lines an order still waits for (the order is read once and kept). */
 	async function linesOf(orderId: string): Promise<ReceiptLineForm[]> {
 		const po = await client.fetchQuery({
@@ -57,11 +64,18 @@
 		return receiptLinesFromOrder(po);
 	}
 
+	// Go needs a medicine's batch, both dates and MRP, so they are asked for (a packing material has none of them)
 	const COLUMNS: LineColumn<ReceiptLineForm>[] = [
-		{ key: 'batch_number', label: 'Batch number', kind: 'text', optional: true },
-		{ key: 'mfg_date', label: 'Manufactured', kind: 'date', optional: true },
-		{ key: 'expiry_date', label: 'Expiry', kind: 'date', optional: true },
-		{ key: 'mrp_rupees', label: 'MRP', kind: 'money', optional: true },
+		{ key: 'batch_number', label: 'Batch number', kind: 'text', when: lineNeedsBatch },
+		{ key: 'mfg_date', label: 'Manufactured', kind: 'date', when: lineNeedsBatch },
+		{
+			key: 'expiry_month',
+			label: 'Expiry (as printed)',
+			kind: 'text',
+			hint: 'Month and year, like 03/2028',
+			when: lineNeedsBatch
+		},
+		{ key: 'mrp_rupees', label: 'MRP', kind: 'money', when: lineNeedsBatch },
 		{ key: 'rate_rupees', label: 'Rate per unit', kind: 'money' },
 		{ key: 'received_qty', label: 'Received', kind: 'integer' },
 		{ key: 'free_qty', label: 'Free', kind: 'integer', optional: true },
@@ -122,7 +136,12 @@
 					(id) => {
 						form.values.purchase_order_id = id;
 						form.values.lines = [];
-						if (id) void linesOf(id).then((lines) => (form.values.lines = lines));
+						// the answer of the order picked last wins, however late an earlier one arrives
+						const mine = ++picked;
+						if (id)
+							void linesOf(id).then((lines) => {
+								if (mine === picked) form.values.lines = lines;
+							});
 					}
 				}
 			/>
@@ -165,9 +184,9 @@
 									po_line_no: 0,
 									batch_number: '',
 									mfg_date: undefined,
-									expiry_date: undefined,
+									expiry_month: '',
 									mrp_rupees: undefined,
-									rate_rupees: item.rateRupees,
+									rate_rupees: 0,
 									received_qty: 1,
 									free_qty: 0,
 									rejected_qty: 0

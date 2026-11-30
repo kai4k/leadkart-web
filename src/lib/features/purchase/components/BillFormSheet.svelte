@@ -125,9 +125,11 @@
 					() => '',
 					(id) => {
 						if (!id || form.values.lines.some((l) => l.grn_id === id)) return;
-						void linesOf(id).then(
-							(lines) => (form.values.lines = [...form.values.lines, ...lines])
-						);
+						// checked again when the receipt arrives: picking it twice quickly must not bill it twice
+						void linesOf(id).then((lines) => {
+							if (form.values.lines.some((l) => l.grn_id === id)) return;
+							form.values.lines = [...form.values.lines, ...lines];
+						});
 					}
 				}
 			/>

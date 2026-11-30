@@ -1,6 +1,6 @@
 /**
  * Stock feature barrel: the medicine catalogue, its batches (FEFO) and the stock ledger, on Go's `/inventory`
- * routes. The pages import the app component; the quotation form reads the catalogue through `listProducts`;
+ * routes. The pages import the app component; the one product picker (a quotation's and a purchase order's lines) and a product's batches are read through here;
  * everything else is reached through the gateway files.
  */
 export { listBatches } from './api';

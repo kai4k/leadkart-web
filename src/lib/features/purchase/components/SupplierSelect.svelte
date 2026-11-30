@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
 	 * The supplier a document is with: a list of the company's active suppliers (a company has tens, not thousands, so the
-	 * whole list is one read and a plain select is quickest on a phone). `kind` narrows it (a job worker is a packing or
-	 * other supplier, never a manufacturer of medicines).
+	 * whole list is one read and a plain select is quickest on a phone). Every kind is offered: the job worker is often
+	 * the contract manufacturer itself.
 	 */
 	import { Select } from '#lib/components/form/index.ts';
 	import { supplierOptionsQuery } from '../queries';
@@ -11,8 +11,6 @@
 		value: string;
 		onChange: (id: string) => void;
 		label?: string;
-		/** only suppliers of these kinds */
-		kinds?: readonly string[];
 		error?: string | null;
 		disabled?: boolean;
 		required?: boolean;
@@ -21,7 +19,6 @@
 		value,
 		onChange,
 		label = 'Supplier',
-		kinds,
 		error,
 		disabled = false,
 		required = true
@@ -30,7 +27,7 @@
 	const options = supplierOptionsQuery();
 	const choices = $derived(
 		(options.data ?? [])
-			.filter((s) => (s.is_active || s.id === value) && (!kinds || kinds.includes(s.kind)))
+			.filter((s) => s.is_active || s.id === value)
 			.map((s) => ({ value: s.id, label: s.name }))
 	);
 </script>
