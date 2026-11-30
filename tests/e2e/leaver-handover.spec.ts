@@ -75,8 +75,8 @@ test.describe('Leaver handover', () => {
 		const tray = page.getByTestId('handover-counts');
 		await expect(tray).toContainText('2 people report to them');
 		await expect(tray).toContainText('1 permission request they raised will be cancelled');
-		await expect(tray.getByTestId('holdings-leads')).toContainText(/\d+ leads move with them/); // the generator adds stages of its own to the open-ended map
-		await expect(tray.getByTestId('holdings-tasks')).toContainText('3 open tasks move with them');
+		await expect(tray.getByTestId('holdings-leads')).toContainText(/They hold \d+ leads/); // the generator adds stages of its own to the open-ended map
+		await expect(tray.getByTestId('holdings-tasks')).toContainText('They hold 3 open tasks');
 		await expect(page.getByRole('radio', { name: /their team lead/i })).toBeChecked();
 		await page.getByRole('radio', { name: /auto-assign/i }).check();
 		await expect(page.getByText(/lightest-loaded of 3 teammates/i)).toBeVisible();
@@ -179,5 +179,57 @@ test.describe('Leaver handover', () => {
 		await expect(tray.getByTestId('handover-row-tasks')).toContainText('Moving now');
 		await expect(tray).toContainText('1 permission request cancelled, requester left');
 		await expect(tray).toContainText('2 reports moved');
+	});
+
+	test('a hand-over that needs attention says so and is sent again in one press (LVR-I4)', async ({
+		page
+	}) => {
+		await signIn(page);
+		const stuck = {
+			...LEAVER,
+			status: 'inactive' as const,
+			handover: fakeUserHandover({
+				status: 'needs_attention',
+				requests_cancelled: 0,
+				reports: { moved: 0, skipped: 0 },
+				work: [{ kind: 'leads', chosen: 'manager', assigned: 4, left: 0 }]
+			})
+		};
+		const running = {
+			...stuck,
+			handover: { ...stuck.handover, status: 'running' as const }
+		};
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				status: 200,
+				body: { users: [stuck], has_more: false }
+			},
+			{ method: 'GET', path: `/api/v1/users/${LEAVER.membership_id}`, status: 200, body: stuck },
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				query: { reports_to: LEAVER.membership_id },
+				status: 200,
+				body: { users: [], has_more: false }
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/users/${LEAVER.membership_id}/handover-retries`,
+				status: 200,
+				body: running
+			},
+			...memberReads(LEAVER.membership_id)
+		]);
+		await page.goto('/settings/users?status=inactive');
+		await page.getByRole('button', { name: /Alice Anderson/ }).click();
+		const tray = page.getByTestId('handover-tray');
+		await expect(tray.getByTestId('handover-row-tasks')).toContainText('Did not finish');
+		await tray.getByTestId('handover-retry').click();
+		await expect(tray.getByTestId('handover-row-tasks')).toContainText('Moving now');
+		await expect(tray.getByTestId('handover-retry')).toHaveCount(0);
+		const posts = (await listMockCalls()).filter((c) => c.path.endsWith('/handover-retries'));
+		expect(posts).toHaveLength(1);
 	});
 });

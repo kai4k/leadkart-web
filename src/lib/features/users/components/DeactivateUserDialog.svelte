@@ -2,17 +2,35 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { z } from 'zod';
-	import { FormDialog, RadioGroup, RadioItem, TextareaField } from '#lib/components/form/index.ts';
-	import OwnerField from '#lib/components/data/OwnerField.svelte';
+	import {
+		FormDialog,
+		OwnerField,
+		RadioGroup,
+		RadioItem,
+		TextareaField
+	} from '#lib/components/form/index.ts';
 	import { Alert } from '#lib/components/ui/alert/index.ts';
 	import { reasonField } from '#lib/api/request-schema.ts';
-	import { deactivateUserMutation, handoverPreviewQuery } from '#lib/features/users/queries.ts';
+	import {
+		deactivateUserMutation,
+		handoverPreviewQuery,
+		memberNamesQuery
+	} from '#lib/features/users/queries.ts';
 	import type { MemberHandover, UserDto } from '#lib/features/users/types.ts';
 	import { displayName } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import { createMemberPicker } from '../member-picker.svelte';
 	import { createDirectoryPicker } from '../directory-picker.svelte';
-	import { handoverRequest, handoverTrayLines, type WorkTo } from '../view-models-handover';
+	import { deactivateFieldError } from '../deactivate-errors';
+	import {
+		autoHint,
+		handoverRequest,
+		handoverTrayLines,
+		managerChoice,
+		nameLookup,
+		type WorkTo
+	} from '../view-models-handover';
 
 	/**
 	 * Deactivate a member and hand their work on (ADR 0077). The dialog shows what the act settles, asks where
@@ -71,6 +89,14 @@
 
 	const preview = handoverPreviewQuery(() => (open ? user?.membership_id : undefined));
 	const lines = $derived(handoverTrayLines(preview.data));
+	// the team lead and the work manager, by name (LVR-M12)
+	const chainNames = memberNamesQuery(() =>
+		[preview.data?.effective_manager, preview.data?.work_manager].filter((id): id is string =>
+			Boolean(id)
+		)
+	);
+	const managerOption = $derived(managerChoice(preview.data, nameLookup(chainNames.data)));
+	const may = createMemberPermissions();
 
 	// the pickers offer active members only, never the leaver (Go refuses both with 422 anyway)
 	const memberPicker = createMemberPicker('lead');
@@ -84,15 +110,20 @@
 	async function onSubmit(values: z.output<typeof schema>) {
 		if (!user) return;
 		const member = user;
-		await mutation.mutateAsync({
-			id: member.membership_id,
-			reason: values.reason,
-			handover: handoverRequest({
-				workTo: values.work_to,
-				workMember: values.work_member,
-				reportsTo: values.reports_to
-			})
-		});
+		try {
+			await mutation.mutateAsync({
+				id: member.membership_id,
+				reason: values.reason,
+				handover: handoverRequest({
+					workTo: values.work_to,
+					workMember: values.work_member,
+					reportsTo: values.reports_to
+				})
+			});
+		} catch (err) {
+			// Go's refusals of the receiver and of the reports' manager land on their fields (LVR-M13)
+			throw deactivateFieldError(err);
+		}
 		deactivated = member;
 	}
 
@@ -155,19 +186,14 @@
 			name="work_to"
 			error={form.errors.work_to}
 		>
-			<RadioItem
-				value="manager"
-				label={preview.data?.effective_manager
-					? 'Their team lead'
-					: 'Their team lead (the company owner)'}
-			/>
-			<RadioItem value="member" label="Someone else" />
+			<RadioItem value="manager" label={managerOption.label} hint={managerOption.hint} />
+			{#if may.pickReceiver}
+				<RadioItem value="member" label="Someone else" />
+			{/if}
 			<RadioItem
 				value="auto"
 				label="Auto-assign"
-				hint={preview.data
-					? `The lightest-loaded of ${preview.data.auto_candidates} teammates`
-					: undefined}
+				hint={autoHint(preview.data)}
 				disabled={preview.data?.auto_candidates === 0}
 			/>
 		</RadioGroup>
@@ -192,6 +218,7 @@
 				picker={managerPicker}
 				value={form.values.reports_to}
 				onValueChange={(v) => (form.values.reports_to = v)}
+				error={form.errors.reports_to}
 				clearable
 			/>
 		{/if}

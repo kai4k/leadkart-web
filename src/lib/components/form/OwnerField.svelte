@@ -1,7 +1,7 @@
-<!-- src/lib/components/data/OwnerField.svelte -->
+<!-- src/lib/components/form/OwnerField.svelte -->
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { Combobox, type ComboboxOption } from '#lib/components/form/index.ts';
+	import Combobox, { type ComboboxOption } from './Combobox.svelte';
 	import { Alert } from '#lib/components/ui/index.ts';
 
 	/**

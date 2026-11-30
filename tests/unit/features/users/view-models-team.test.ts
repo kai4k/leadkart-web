@@ -71,7 +71,7 @@ describe('memberRow', () => {
 	});
 
 	it('flags a leaver whose work still waits for an owner, and no one else (ADR 0077)', () => {
-		const handover = (status: 'running' | 'done' | 'needs_owner') =>
+		const handover = (status: 'running' | 'done' | 'needs_owner' | 'needs_attention') =>
 			member({
 				status: 'inactive',
 				handover: {
@@ -83,6 +83,8 @@ describe('memberRow', () => {
 				}
 			});
 		expect(memberRow(handover('needs_owner'), names).workWaiting).toBe(true);
+		// a module that never reported is work waiting too (LVR-I4)
+		expect(memberRow(handover('needs_attention'), names).workWaiting).toBe(true);
 		expect(memberRow(handover('running'), names).workWaiting).toBe(false);
 		expect(memberRow(handover('done'), names).workWaiting).toBe(false);
 		expect(memberRow(member(), names).workWaiting).toBe(false);

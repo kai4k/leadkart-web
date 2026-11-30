@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { z } from 'zod';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { FormDialog, TextareaField } from '#lib/components/form/index.ts';
-	import OwnerField from '#lib/components/data/OwnerField.svelte';
+	import { FormDialog, OwnerField, TextareaField } from '#lib/components/form/index.ts';
 	import TransferResult from '#lib/components/data/TransferResult.svelte';
 	import { reasonField } from '#lib/api/request-schema.ts';
 	import { displayName } from '#lib/features/auth/index.ts';

@@ -14,11 +14,11 @@ export const permissionRequestState = defineStatusMap<PermissionRequestState>({
 
 /**
  * The state of one request, worded: a request cancelled because its requester left the company (ADR 0077;
- * Go keeps the cause as the decision reason `requester_left`) reads "Cancelled · requester left".
+ * Go's typed `cancel_cause`, an OpenAPI enum the generated types carry, LVR-M8) reads "Cancelled · requester left".
  */
 export function permissionRequestStateOf(req: PermissionRequestDto) {
 	const state = permissionRequestState(req.state);
-	return req.state === 'cancelled' && req.decision_reason === 'requester_left'
+	return req.state === 'cancelled' && req.cancel_cause === 'requester_left'
 		? { ...state, label: 'Cancelled · requester left' }
 		: state;
 }

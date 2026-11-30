@@ -15,7 +15,6 @@
 		LinkedRecords,
 		ListRow,
 		ListToolbar,
-		OwnerField,
 		PagedList,
 		Pagination,
 		SearchInput,
@@ -25,6 +24,7 @@
 	} from '#lib/components/data/index.ts';
 	import { createUrlFilters, type InfiniteList } from '#lib/hooks/index.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import { OwnerField } from '#lib/components/form/index.ts';
 	import { ChangedElsewhere } from '#lib/components/feedback/index.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
@@ -129,7 +129,18 @@
 		failed: false,
 		emptyState: 'No team member matches'
 	};
-	// HandoverTray: the two states worth seeing
+	// HandoverTray: the states worth seeing (running, needs an owner with names, needs attention with its retry)
+	const demoNames = (id: string | undefined) =>
+		id === 'm-receiver' ? 'Asha Rao' : id === 'm-lead' ? 'Dev Mehta' : '';
+	const handoverNeedsAttention = {
+		id: 'demo-needs-attention',
+		status: 'needs_attention' as const,
+		requests_cancelled: 0,
+		reports: { moved: 0, skipped: 0 },
+		work: [
+			{ kind: 'leads' as const, to: 'm-receiver', chosen: 'manager' as const, assigned: 9, left: 0 }
+		]
+	};
 	const handoverRunning = {
 		id: 'demo-running',
 		status: 'running' as const,
@@ -141,9 +152,15 @@
 		id: 'demo-needs-owner',
 		status: 'needs_owner' as const,
 		requests_cancelled: 0,
-		reports: { moved: 1, skipped: 1 },
+		reports: { to: 'm-lead', moved: 1, skipped: 1 },
 		work: [
-			{ kind: 'leads' as const, chosen: 'manager' as const, assigned: 12, left: 0 },
+			{
+				kind: 'leads' as const,
+				to: 'm-receiver',
+				chosen: 'manager' as const,
+				assigned: 12,
+				left: 0
+			},
 			{ kind: 'tasks' as const, chosen: 'fallback' as const, assigned: 0, left: 4 }
 		]
 	};
@@ -334,11 +351,12 @@
 
 	{@render row(
 		'HandoverTray',
-		"What became of a deactivated member's work, per kind: running, done, or needs an owner (ADR 0077)."
+		"What became of a deactivated member's work, per kind and by new owner: running, done, needs an owner, or needs attention with a retry (ADR 0077)."
 	)}
 	<div class="flex max-w-md flex-col gap-3">
 		<HandoverTray handover={handoverRunning} />
-		<HandoverTray handover={handoverNeedsOwner} />
+		<HandoverTray handover={handoverNeedsOwner} nameOf={demoNames} />
+		<HandoverTray handover={handoverNeedsAttention} nameOf={demoNames} onRetry={() => {}} />
 	</div>
 
 	{@render row(
@@ -427,9 +445,7 @@
 		bind:open={handoverOpen}
 		onOpenChange={(next) => (handoverOpen = next)}
 		config={demoHandover}
-		fromMembershipId="m-leaver"
-		fromName="Karan Thakur"
-		ids={[]}
+		selection={{ kind: 'member', membershipId: 'm-leaver', name: 'Karan Thakur' }}
 		rows={[]}
 	/>
 

@@ -1,10 +1,14 @@
 <script lang="ts">
 	import { z } from 'zod';
 	import { _ } from 'svelte-i18n';
-	import { FormDialog, TextareaField, type ComboboxOption } from '#lib/components/form/index.ts';
+	import {
+		FormDialog,
+		OwnerField,
+		TextareaField,
+		type ComboboxOption
+	} from '#lib/components/form/index.ts';
 	import { reasonField } from '#lib/api/request-schema.ts';
 	import type { TransferSummary } from '#lib/utils/transfer-summary.ts';
-	import OwnerField from './OwnerField.svelte';
 	import TransferResult from './TransferResult.svelte';
 
 	/**

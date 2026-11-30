@@ -37,7 +37,8 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 		return { data: [] };
 	},
 	reactivateUserMutation: () => ({ isPending: false, mutate: vi.fn() }),
-	removeManagerMutation: () => ({ isPending: false, mutate: vi.fn() })
+	removeManagerMutation: () => ({ isPending: false, mutate: vi.fn() }),
+	retryHandoverMutation: () => ({ isPending: false, mutate: vi.fn() })
 }));
 vi.mock('#lib/features/roles/index.ts', () => ({
 	rolesListQuery: () => ({ data: { roles: [] } })
@@ -168,6 +169,30 @@ describe('MemberDetail', () => {
 		h.held = [];
 		await open();
 		expect(tab('Hand over work')).toBeUndefined();
+	});
+
+	it('keeps the Hand over tab closed while the hand-over is still moving, so a manual move never races it (LVR-I10)', async () => {
+		h.held = [...ACTION.leadAssign, ...ACTION.leadRead];
+		const handover = (status: 'running' | 'needs_owner' | 'needs_attention') =>
+			member({
+				status: 'inactive',
+				handover: {
+					id: '44444444-4444-4444-8444-444444444444',
+					status,
+					requests_cancelled: 0,
+					reports: { moved: 0, skipped: 0 },
+					work: []
+				}
+			});
+		h.member = handover('running');
+		await open();
+		expect(tab('Hand over work')).toBeUndefined();
+		h.member = handover('needs_owner');
+		await open();
+		expect(tab('Hand over work')).toBeDefined();
+		h.member = handover('needs_attention');
+		await open();
+		expect(tab('Hand over work')).toBeDefined();
 	});
 
 	it('a leaver’s work is read only once Hand over work is opened, not on every look at them', async () => {

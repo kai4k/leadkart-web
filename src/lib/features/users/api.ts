@@ -149,6 +149,14 @@ export function deactivateUser(
 	return api.postResource(`/v1/users/${seg(membershipId)}/deactivate`, body, userDtoSchema);
 }
 
+/**
+ * Re-send a leaver's hand-over that needs attention (ADR 0077, `POST /users/{id}/handover-retries`): idempotent,
+ * the member as GET returns it (hand-over running again), or `null` on 204.
+ */
+export function retryHandover(membershipId: string): Promise<UserDto | null> {
+	return api.postResource(`/v1/users/${seg(membershipId)}/handover-retries`, {}, userDtoSchema);
+}
+
 export function reactivateUser(membershipId: string): Promise<UserDto | null> {
 	return api.postResource(`/v1/users/${seg(membershipId)}/reactivate`, {}, userDtoSchema);
 }

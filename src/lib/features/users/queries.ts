@@ -23,6 +23,7 @@ import * as api from './api';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import type { MemberName, ReportingChange } from './schemas';
 import { TEAM_PAGE_SIZE } from './view-models-team';
+import { handoverPollDelay } from './view-models-handover';
 import type {
 	CreateUserRequest,
 	DeactivateUserRequest,
@@ -214,25 +215,51 @@ export function reportingHistoryList(getId: () => string): InfiniteList<Reportin
 	});
 }
 
-function userDetailOptions(id: string) {
+/**
+ * The member's detail read. When a re-read finds their hand-over in another state (it settled, or needs
+ * attention), the lists are marked stale too: the Team list's "Work waiting" flag follows the detail instead of
+ * waiting for the next list read (LVR-M16).
+ */
+function userDetailOptions(qc: QueryClient, id: string) {
 	return {
 		queryKey: usersKeys.detail(id),
-		queryFn: ({ signal }: { signal: AbortSignal }) => api.getUser(id, signal),
+		queryFn: async ({ signal }: { signal: AbortSignal }) => {
+			const before = qc.getQueryData<UserDto>(usersKeys.detail(id))?.handover?.status;
+			const member = await api.getUser(id, signal);
+			if (before && member.handover?.status !== before)
+				void qc.invalidateQueries({ queryKey: usersKeys.list() });
+			return member;
+		},
 		enabled: Boolean(id)
 	};
 }
 
-/** Single-membership detail — GET /v1/users/{membershipId}. */
+/**
+ * Single-membership detail — GET /v1/users/{membershipId}. A leaver's work moves from the outbox within seconds
+ * (ADR 0077): while their hand-over runs it is asked again, less often each time, and never past a cap or once it
+ * has settled or needs attention (`handoverPollDelay`).
+ */
 export function userDetailQuery(getId: () => string) {
+	const qc = useQueryClient();
 	return createQuery(() => ({
-		...userDetailOptions(getId()),
-		// a leaver's work moves from the outbox within seconds (ADR 0077): ask again while it runs
-		refetchInterval: (query: { state: { data?: { handover?: { status: string } } } }) =>
-			query.state.data?.handover?.status === 'running' ? HANDOVER_POLL_MS : false
+		...userDetailOptions(qc, getId()),
+		refetchInterval: (query: { state: { data?: UserDto; dataUpdateCount: number } }) =>
+			handoverPollDelay(query.state.data?.handover?.status, query.state.dataUpdateCount)
 	}));
 }
 
-const HANDOVER_POLL_MS = 3000;
+/**
+ * Re-send a leaver's hand-over that needs attention (LVR-I4: a kind of work did not report in time). The answer
+ * is the member, hand-over running again, so the detail is written and polled again; the lists re-read.
+ */
+export function retryHandoverMutation() {
+	return createResourceMutation({
+		fn: (id: string) => api.retryHandover(id),
+		writes: (id, member) => [[usersKeys.detail(id), member]],
+		invalidate: () => [usersKeys.list()],
+		successToast: 'Hand-over sent again'
+	});
+}
 
 /** What deactivating the member would do, read while the dialog is open (an empty id reads nothing). */
 export function handoverPreviewQuery(getId: () => string | undefined) {
@@ -255,10 +282,11 @@ export function memberDetailWhileOpen<Row extends { membership_id: string }>(
 	isOpen: () => boolean,
 	getRow: () => Row | null | undefined
 ) {
+	const qc = useQueryClient();
 	const query = createQuery(() => {
 		const row = getRow();
 		return {
-			...userDetailOptions(isOpen() && row ? row.membership_id : ''),
+			...userDetailOptions(qc, isOpen() && row ? row.membership_id : ''),
 			// a key change is not a mount, so only a zero stale time re-reads on open
 			staleTime: 0
 		};

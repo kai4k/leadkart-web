@@ -46,6 +46,7 @@ export function handoverPreviewRead(membershipId: string) {
 		status: 200,
 		body: fakeHandoverPreview({
 			effective_manager: '00000000-0000-4000-8000-0000000001ff',
+			work_manager: '00000000-0000-4000-8000-0000000001ff',
 			direct_reports: 2,
 			pending_requests_raised: 1,
 			requests_waiting_on_them: 1,

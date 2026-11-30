@@ -195,3 +195,8 @@ export function formatClock(value: string | null | undefined): string {
 	const date = parseApiDate(value);
 	return date ? clockFmt.format(date) : EMPTY;
 }
+
+/** A count with its noun, singular or plural: "1 lead", "3 leads" (English only for now; a locale makes it ICU). */
+export function plural(n: number, one: string, many: string): string {
+	return `${n} ${n === 1 ? one : many}`;
+}

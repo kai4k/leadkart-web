@@ -32,8 +32,10 @@
 		memberNamesQuery,
 		reactivateUserMutation,
 		removeManagerMutation,
+		retryHandoverMutation,
 		userDetailQuery
 	} from '../queries';
+	import { handoverMoving, handoverNameIds, nameLookup } from '../view-models-handover';
 	import HandoverTray from './HandoverTray.svelte';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import type { MemberHandover } from '../types';
@@ -74,6 +76,12 @@
 
 	const user = $derived(detail.data ?? null);
 	const manager = memberNamesQuery(() => (user?.reports_to ? [user.reports_to] : []));
+	// the hand-over tray names who took the work and the reports (LVR-M12)
+	const handoverNames = memberNamesQuery(() =>
+		user?.handover ? handoverNameIds(user.handover) : []
+	);
+	const nameOf = $derived(nameLookup(handoverNames.data));
+	const retry = retryHandoverMutation();
 	const reports = directReportsQuery(() => id);
 	const reportList = $derived(reports.data ?? []);
 
@@ -108,13 +116,15 @@
 	}
 
 	// a leaver's work waits for a team lead to reassign it: the tab is offered to a caller who may hand it over
-	// and only while something is left: a handover that finished with nothing behind has nothing to hand over
+	// and only while something is left: a handover that finished with nothing behind has nothing to hand over,
+	// and one still moving is left to finish (a manual move would race it, LVR-I10)
 	const canHandOver = $derived(
 		handover !== undefined &&
 			may.handover &&
 			scope === 'own' &&
 			user?.status === 'inactive' &&
-			user.handover?.status !== 'done'
+			user.handover?.status !== 'done' &&
+			!handoverMoving(user.handover?.status)
 	);
 	// the tab shown: the hand-over tab goes with its offer (a reactivated member is back on Profile)
 	const shownTab = $derived(tab === 'work' && !canHandOver ? 'profile' : tab);
@@ -154,7 +164,14 @@
 						<DescriptionList items={facts(member)} />
 
 						{#if member.handover}
-							<HandoverTray handover={member.handover} />
+							<HandoverTray
+								handover={member.handover}
+								{nameOf}
+								onRetry={may.deactivate && scope === 'own'
+									? () => retry.mutate(member.membership_id)
+									: undefined}
+								retrying={retry.isPending}
+							/>
 						{/if}
 
 						<section aria-labelledby="line-heading" class="flex flex-col gap-2">

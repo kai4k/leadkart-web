@@ -7,6 +7,7 @@ export * from './types';
 export * from './view-models';
 export * from './view-models-lifecycle';
 export * from './view-models-team';
+export { holdingsLines } from './view-models-handover';
 export * from './queries';
 export { createMemberPermissions } from './member-permissions.svelte.ts';
 export { createMemberPicker, type MemberPicker } from './member-picker.svelte.ts';
