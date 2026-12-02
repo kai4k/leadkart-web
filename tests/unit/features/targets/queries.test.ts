@@ -89,9 +89,16 @@ describe('the board query', () => {
 		expect(h.query!().queryKey).toEqual(['targets', 'board', '2026-11', '2026-11']);
 	});
 
-	it('waits while there is no range (the grid view reads no tree)', () => {
+	it('waits while there is no range (the grid view reads no tree)', async () => {
 		targetsBoardQuery(() => null);
-		expect(h.query!().enabled).toBe(false);
+		const off = h.query!();
+		expect(off.enabled).toBe(false);
+		expect(off.queryKey).toEqual(['targets', 'board', '', '']);
+		// a disabled query's key and read are inert placeholders
+		await (off.queryFn as (c: { signal: AbortSignal }) => Promise<unknown>)({
+			signal: new AbortController().signal
+		});
+		expect(gw.getBoard).toHaveBeenCalledWith('', '', expect.anything());
 	});
 });
 
@@ -109,7 +116,11 @@ describe('the history query', () => {
 		await (on.queryFn as (c: { signal: AbortSignal }) => Promise<unknown>)({ signal });
 		expect(gw.getHistory).toHaveBeenCalledWith(M, '2026-11', signal);
 		key = null;
-		expect(h.query!().enabled).toBe(false);
+		const off = h.query!();
+		expect(off.enabled).toBe(false);
+		expect(off.queryKey).toEqual(['targets', 'history', '', '']);
+		await (off.queryFn as (c: { signal: AbortSignal }) => Promise<unknown>)({ signal });
+		expect(gw.getHistory).toHaveBeenLastCalledWith('', '', signal);
 	});
 });
 
