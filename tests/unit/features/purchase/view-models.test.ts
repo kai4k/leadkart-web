@@ -1,0 +1,733 @@
+/**
+ * Purchase view-models: the tones a state wears, the one row shape every list shares, the filters a section offers, the
+ * forms' starting values and their bodies for Go (paise, ISO dates, blanks left out), and the money steps (oldest bill
+ * first, ageing bands that do not overlap).
+ */
+import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
+import {
+	activeTone,
+	ageingBands,
+	allocateOldestFirst,
+	billLinesFromReceipt,
+	billRow,
+	billingTone,
+	challanOutstanding,
+	challanReceiptLines,
+	challanRow,
+	challanTone,
+	debitNoteRow,
+	dueNote,
+	filterFields,
+	filtersToQuery,
+	materialFormInitial,
+	materialRow,
+	orderLineOpen,
+	orderLinesToForm,
+	orderPrintFooter,
+	orderPrintRows,
+	orderRow,
+	orderTone,
+	owingTone,
+	payableRow,
+	paymentFormInitial,
+	paymentRow,
+	receiptLinesFromOrder,
+	receiptRow,
+	reviewTone,
+	sumLines,
+	supplierFilterKeys,
+	supplierRow,
+	taxText,
+	toAdjustBody,
+	toChallanBody,
+	toChallanReceiptBody,
+	toDebitNoteBody,
+	toMaterialBody,
+	toOrderBody,
+	toPaymentBody,
+	toReceiptBody,
+	toSupplierBody,
+	varianceNote,
+	WARNING_COPY
+} from '#lib/features/purchase/view-models.ts';
+import {
+	PurchaseChallanLine,
+	PurchaseReceiptLine,
+	PurchaseBillPage,
+	PurchaseChallanPage,
+	PurchaseDebitNotePage,
+	PurchaseGoodsReceiptPage,
+	PurchaseMaterialPage,
+	PurchaseOrderPage,
+	PurchasePayablePage,
+	PurchasePaymentPage,
+	PurchaseSupplierPage
+} from '#lib/api/generated/index.ts';
+import {
+	fake,
+	fakeChallan,
+	fakeGoodsReceipt,
+	fakePurchaseMaterial,
+	fakePurchaseOrder,
+	fakePurchaseSupplier
+} from '../../../support/fake/vitest.ts';
+
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+describe('tones', () => {
+	it('an order state is worded; an unknown one shows as sent, neutral', () => {
+		expect(orderTone('part_received')).toEqual({ label: 'Part received', variant: 'warning' });
+		expect(orderTone('short_closed').label).toBe('Closed short');
+		expect(orderTone('mystery')).toEqual({ label: 'mystery', variant: 'neutral' });
+	});
+	it('billing, review, challan and active each have a wording', () => {
+		expect(billingTone('unbilled').label).toBe('To bill');
+		expect(billingTone('billed').variant).toBe('success');
+		expect(billingTone('odd')).toEqual({ label: 'odd', variant: 'neutral' });
+		expect(reviewTone('needs_review').label).toBe('Rate differs');
+		expect(reviewTone('ok').label).toBe('Entered');
+		expect(challanTone('closed').label).toBe('Closed');
+		expect(challanTone('open').variant).toBe('warning');
+		expect(activeTone(true).label).toBe('Active');
+		expect(activeTone(false).label).toBe('Inactive');
+	});
+	it('what is owing: paid, late by days (singular at one), or still to pay', () => {
+		expect(owingTone({ outstanding_paise: 0 })).toEqual({ label: 'Paid', variant: 'success' });
+		expect(owingTone({ outstanding_paise: -5 }).label).toBe('Paid');
+		expect(owingTone({ outstanding_paise: 100 }, 1)).toEqual({
+			label: '1 day late',
+			variant: 'danger'
+		});
+		expect(owingTone({ outstanding_paise: 100 }, 12).label).toBe('12 days late');
+		expect(owingTone({ outstanding_paise: 100 }, 0).label).toBe('To pay');
+		expect(owingTone({ outstanding_paise: 100 }).label).toBe('To pay');
+	});
+	it('every warning Go sends has words', () => {
+		expect(WARNING_COPY.cash_over_limit).toContain('40A(3)');
+		expect(WARNING_COPY.past_sellable_cutoff).toContain('expiry');
+	});
+});
+
+describe('rows: one shape for every list', () => {
+	/** One row of a page schema, with what the test cares about set. */
+	const row = <S extends { shape: { items: { element: z.ZodType } } }>(
+		page: S,
+		over: Record<string, unknown> = {}
+	) =>
+		fake(page.shape.items.element, over as never, { lenient: true }) as z.output<
+			S['shape']['items']['element']
+		>;
+
+	it('an order row says when it is expected, or that no date was promised', () => {
+		const o = row(PurchaseOrderPage, {
+			number: 'PO-7',
+			supplier_name: 'Alpha',
+			state: 'placed',
+			expected_on: '2026-12-05',
+			total_paise: 123456
+		});
+		const vm = orderRow(o);
+		expect(vm.title).toBe('PO-7 · Alpha');
+		expect(vm.sub).toMatch(/^Expected /);
+		expect(vm.amount).toContain('1,234.56');
+		expect(vm.badge.label).toBe('Placed');
+		const bare = row(PurchaseOrderPage, { expected_on: undefined });
+		expect(orderRow(bare).sub).toBe('No date promised');
+	});
+
+	it('a receipt row names the supplier reference or its absence', () => {
+		const withRef = row(PurchaseGoodsReceiptPage, { supplier_ref: 'DC-1', billing: 'part_billed' });
+		expect(receiptRow(withRef).sub).toBe('Their ref DC-1');
+		expect(receiptRow(withRef).badge.label).toBe('Part billed');
+		const without = row(PurchaseGoodsReceiptPage, { supplier_ref: '' });
+		expect(receiptRow(without).sub).toBe('No supplier reference');
+	});
+
+	it('a bill row shows what is outstanding; a held bill wears the review tone over the owing one', () => {
+		const owing = row(PurchaseBillPage, {
+			review: 'ok',
+			outstanding_paise: 5000,
+			invoice_no: 'INV-1'
+		});
+		expect(billRow(owing).badge.label).toBe('To pay');
+		expect(billRow(owing).sub).toContain('Invoice INV-1');
+		const held = row(PurchaseBillPage, { review: 'needs_review', outstanding_paise: 5000 });
+		expect(billRow(held).badge.label).toBe('Rate differs');
+		const settled = row(PurchaseBillPage, { review: 'ok', outstanding_paise: 0 });
+		expect(billRow(settled).badge.label).toBe('Paid');
+	});
+
+	it('a payable row counts the days late', () => {
+		const late = row(PurchasePayablePage, { outstanding_paise: 900, days_past_due: 3 });
+		expect(payableRow(late).badge).toEqual({ label: '3 days late', variant: 'danger' });
+	});
+
+	it('a payment row says what is on account, or that it is settled', () => {
+		const onAccount = row(PurchasePaymentPage, {
+			on_account_paise: 25000,
+			method: 'neft',
+			reference: 'UTR9'
+		});
+		const vm = paymentRow(onAccount);
+		expect(vm.badge.label).toContain('on account');
+		expect(vm.badge.variant).toBe('info');
+		expect(vm.sub).toContain('UTR9');
+		const settled = row(PurchasePaymentPage, { on_account_paise: 0, reference: '' });
+		expect(paymentRow(settled).badge.label).toBe('Settled');
+	});
+
+	it('a return row is credited once the supplier gave a credit reference', () => {
+		const credited = row(PurchaseDebitNotePage, { reason: 'damaged', supplier_credit_ref: 'CN-3' });
+		expect(debitNoteRow(credited).badge.label).toBe('Credited');
+		expect(debitNoteRow(credited).sub).toBe('Damaged');
+		const waiting = row(PurchaseDebitNotePage, {
+			reason: 'expired',
+			supplier_credit_ref: undefined
+		});
+		expect(debitNoteRow(waiting).badge.label).toBe('Awaiting credit');
+	});
+
+	it('a supplier row joins kind, GSTIN and phone; the terms are days or nothing', () => {
+		const s = row(PurchaseSupplierPage, {
+			name: 'Alpha Labs',
+			kind: 'packing',
+			gstin: '27AAAAA0000A1Z5',
+			phone: '9876543210',
+			payment_terms_days: 45,
+			is_active: true
+		});
+		const vm = supplierRow(s);
+		expect(vm.title).toBe('Alpha Labs');
+		expect(vm.sub).toBe('Packing supplier · 27AAAAA0000A1Z5 · 9876543210');
+		expect(vm.meta).toBe('45 days');
+		expect(supplierRow({ ...s, payment_terms_days: 0 }).meta).toBe('');
+		expect(supplierRow({ ...s, is_active: false }).badge.label).toBe('Inactive');
+	});
+
+	it('a material row: stock with Indian grouping, HSN, and Reorder only at or under the level', () => {
+		const m = row(PurchaseMaterialPage, {
+			name: 'Carton',
+			unit: 'pcs',
+			quantity_on_hand: 12500,
+			hsn: '4819',
+			reorder_level: 100,
+			is_active: true
+		});
+		const vm = materialRow(m);
+		expect(vm.sub).toBe('12,500 pcs in stock');
+		expect(vm.meta).toBe('HSN 4819');
+		expect(vm.badge.label).toBe('Active');
+		expect(materialRow({ ...m, quantity_on_hand: 100 }).badge.label).toBe('Reorder');
+		expect(materialRow({ ...m, quantity_on_hand: 5, reorder_level: 0 }).badge.label).toBe('Active');
+		expect(materialRow({ ...m, hsn: undefined }).meta).toBe('');
+		expect(materialRow({ ...m, is_active: false, quantity_on_hand: 0 }).badge.label).toBe(
+			'Inactive'
+		);
+	});
+
+	it('a challan row carries its value and state', () => {
+		const c = row(PurchaseChallanPage, {
+			number: 'JW-2',
+			job_worker_name: 'Beta',
+			state: 'closed',
+			value_paise: 5000
+		});
+		const vm = challanRow(c);
+		expect(vm.title).toBe('JW-2 · Beta');
+		expect(vm.badge.label).toBe('Closed');
+		expect(vm.amount).toContain('50.00');
+	});
+});
+
+describe('filters', () => {
+	const suppliers = [
+		{ id: U(1), name: 'Alpha' },
+		{ id: U(2), name: 'Beta' }
+	];
+	it('a flag filter is a boolean field, a supplier filter offers the company suppliers, the rest their own options', () => {
+		const fields = filterFields('job-work', suppliers);
+		expect(fields.find((f) => f.key === 'open')).toMatchObject({ type: 'boolean' });
+		const worker = fields.find((f) => f.key === 'job_worker_id');
+		expect(worker).toMatchObject({ type: 'select' });
+		expect(worker && 'options' in worker && worker.options).toEqual([
+			{ value: U(1), label: 'Alpha' },
+			{ value: U(2), label: 'Beta' }
+		]);
+		const status = filterFields('suppliers', suppliers).find((f) => f.key === 'active');
+		expect(status && 'options' in status && status.options?.length).toBeGreaterThan(0);
+	});
+	it('the keys that name a supplier are known so a URL id can be checked', () => {
+		expect(supplierFilterKeys('job-work')).toEqual(['job_worker_id']);
+		expect(supplierFilterKeys('materials')).toEqual([]);
+	});
+	it('the query keeps only the section keys, and an empty value is not sent', () => {
+		expect(filtersToQuery('job-work', { open: 'true', job_worker_id: '', other: 'x' })).toEqual({
+			open: 'true',
+			job_worker_id: undefined
+		});
+	});
+});
+
+describe('order and receipt lines', () => {
+	const makeOrder = () =>
+		fakePurchaseOrder({
+			lines: [
+				{
+					line_no: 1,
+					kind: 'product',
+					item_id: U(3),
+					description: 'Syrup',
+					gst_rate_bps: 1200,
+					ordered_qty: 100,
+					free_qty: 10,
+					rate_paise: 1250,
+					received_qty: 40,
+					received_free_qty: 0
+				},
+				{
+					line_no: 2,
+					kind: 'material',
+					item_id: U(4),
+					description: 'Carton',
+					gst_rate_bps: 1800,
+					ordered_qty: 50,
+					free_qty: 0,
+					rate_paise: 200,
+					received_qty: 50,
+					received_free_qty: 0
+				}
+			],
+			total_paise: 140000
+		});
+
+	it('what an order still waits for never goes below zero', () => {
+		expect(orderLineOpen({ ordered_qty: 10, received_qty: 4 })).toBe(6);
+		expect(orderLineOpen({ ordered_qty: 10, received_qty: 14 })).toBe(0);
+	});
+	it('the order back into the editor turns paise into rupees', () => {
+		const lines = orderLinesToForm(makeOrder());
+		expect(lines).toHaveLength(2);
+		expect(lines[0]).toMatchObject({
+			kind: 'product',
+			item_id: U(3),
+			label: 'Syrup',
+			ordered_qty: 100,
+			free_qty: 10,
+			rate_rupees: 12.5
+		});
+	});
+	it('a receipt against an order lists only what is still open, at the order rate', () => {
+		const lines = receiptLinesFromOrder(makeOrder());
+		expect(lines).toHaveLength(1);
+		expect(lines[0]).toMatchObject({
+			item_id: U(3),
+			po_line_no: 1,
+			received_qty: 60,
+			rate_rupees: 12.5,
+			free_qty: 0,
+			rejected_qty: 0,
+			batch_number: ''
+		});
+	});
+	it('the printed order: value before GST, GST as the difference, the order value', () => {
+		const order = makeOrder();
+		expect(orderPrintRows(order)[0]).toEqual([
+			'Syrup',
+			100,
+			10,
+			expect.stringContaining('12.50'),
+			expect.any(String),
+			expect.stringContaining('1,250.00')
+		]);
+		const [before, gst, value] = orderPrintFooter(order);
+		expect(before?.value).toContain('1,350.00');
+		expect(gst?.value).toContain('50.00');
+		expect(value).toMatchObject({ strong: true });
+		expect(value?.value).toContain('1,400.00');
+	});
+	it('the sum of lines is paise-exact for rupee rates', () => {
+		expect(
+			sumLines([
+				{ qty: 3, rate_rupees: 10.1 },
+				{ qty: 2, rate_rupees: 0.07 }
+			])
+		).toBe(3 * 1010 + 2 * 7);
+		expect(sumLines([])).toBe(0);
+	});
+});
+
+describe('bill lines from a receipt', () => {
+	it('only what is received and not yet billed, named with the receipt and batch', () => {
+		const g = fakeGoodsReceipt({
+			id: U(9),
+			number: 'GRN-4',
+			lines: [
+				fake(PurchaseReceiptLine, {
+					line_no: 1,
+					description: 'Syrup',
+					batch_number: 'B1',
+					received_qty: 10,
+					billed_qty: 4,
+					rate_paise: 500
+				}),
+				fake(PurchaseReceiptLine, {
+					line_no: 2,
+					description: 'Tablet',
+					batch_number: '',
+					received_qty: 5,
+					billed_qty: 5,
+					rate_paise: 100
+				})
+			]
+		});
+		const lines = billLinesFromReceipt(g);
+		expect(lines).toEqual([
+			{ grn_id: U(9), grn_line_no: 1, label: 'GRN-4 · Syrup · batch B1', qty: 6, rate_rupees: 5 }
+		]);
+	});
+	it('a line without a batch has no batch in its label', () => {
+		const g = fakeGoodsReceipt({
+			number: 'GRN-5',
+			lines: [
+				fake(PurchaseReceiptLine, {
+					line_no: 1,
+					description: 'Pack',
+					batch_number: undefined,
+					received_qty: 1,
+					billed_qty: 0,
+					rate_paise: 100
+				})
+			]
+		});
+		expect(billLinesFromReceipt(g)[0]?.label).toBe('GRN-5 · Pack');
+	});
+});
+
+describe('dates and dues', () => {
+	const today = new Date(2026, 11, 3);
+	it('says paid, late, due today, or due in', () => {
+		expect(dueNote('2026-12-01', 0, today)).toBe('Paid');
+		expect(dueNote('2026-12-02', 10, today)).toBe('1 day late');
+		expect(dueNote('2026-11-30', 10, today)).toBe('3 days late');
+		expect(dueNote('2026-12-03', 10, today)).toBe('Due today');
+		expect(dueNote('2026-12-04', 10, today)).toBe('Due in 1 day');
+		expect(dueNote('2026-12-10', 10, today)).toBe('Due in 7 days');
+	});
+});
+
+describe('forms: starting values', () => {
+	it('a new supplier is a manufacturer on 30 days; an existing one is as saved', () => {
+		const blank = materialFormInitial();
+		expect(blank).toMatchObject({ unit: 'pcs', gst_rate_percent: 18, reorder_level: 0 });
+		const m = fakePurchaseMaterial({
+			name: 'Foil',
+			unit: 'kg',
+			hsn: '7607',
+			gst_rate_bps: 1200,
+			reorder_level: 20
+		});
+		expect(materialFormInitial(m)).toEqual({
+			name: 'Foil',
+			unit: 'kg',
+			hsn: '7607',
+			gst_rate_percent: 12,
+			reorder_level: 20
+		});
+		const s = fakePurchaseSupplier({ payment_terms_days: 0, name: 'Gamma' });
+		expect(toSupplierBody({ ...s, msme_category: '' } as never).name).toBe('Gamma');
+	});
+	it('a payment starts empty for NEFT today, for the supplier it is given', () => {
+		expect(paymentFormInitial(U(5))).toMatchObject({
+			supplier_id: U(5),
+			amount_rupees: 0,
+			method: 'neft',
+			allocations: []
+		});
+		expect(paymentFormInitial().supplier_id).toBe('');
+		expect(paymentFormInitial().paid_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+	});
+});
+
+describe('forms: what Go is sent', () => {
+	it('a material: GST percent becomes basis points', () => {
+		expect(
+			toMaterialBody({
+				name: 'Foil',
+				unit: 'kg',
+				hsn: '7607',
+				gst_rate_percent: 12,
+				reorder_level: 20
+			})
+		).toEqual({
+			name: 'Foil',
+			unit: 'kg',
+			hsn: '7607',
+			gst_rate_bps: 1200,
+			reorder_level: 20
+		});
+	});
+	it('a stock adjustment leaves a blank reason out', () => {
+		expect(toAdjustBody({ delta: -3, reason: '  ' })).toEqual({ delta: -3, reason: undefined });
+		expect(toAdjustBody({ delta: 4, reason: 'Recount' })).toEqual({ delta: 4, reason: 'Recount' });
+	});
+	it('an order: rupees to paise, blanks out', () => {
+		const body = toOrderBody({
+			supplier_id: U(1),
+			expected_on: '',
+			notes: ' ',
+			lines: [
+				{
+					kind: 'product',
+					item_id: U(2),
+					label: 'X',
+					ordered_qty: 5,
+					free_qty: 1,
+					rate_rupees: 12.34
+				}
+			]
+		});
+		expect(body).toEqual({
+			supplier_id: U(1),
+			expected_on: undefined,
+			notes: undefined,
+			lines: [{ kind: 'product', item_id: U(2), ordered_qty: 5, free_qty: 1, rate_paise: 1234 }]
+		});
+	});
+	it('a receipt: a line against an order carries its number, expiry is the last day of the month, no MRP is none', () => {
+		const body = toReceiptBody({
+			supplier_id: U(1),
+			purchase_order_id: '',
+			supplier_ref: 'DC-1',
+			received_on: '2026-12-03',
+			notes: '',
+			lines: [
+				{
+					kind: 'product',
+					item_id: U(2),
+					label: 'X',
+					po_line_no: 2,
+					batch_number: 'B1',
+					mfg_date: '',
+					expiry_month: '2027-02',
+					mrp_rupees: 99.5,
+					rate_rupees: 10,
+					received_qty: 8,
+					free_qty: 1,
+					rejected_qty: 0
+				},
+				{
+					kind: 'material',
+					item_id: U(3),
+					label: 'Y',
+					po_line_no: 0,
+					batch_number: '',
+					mfg_date: undefined,
+					expiry_month: '',
+					mrp_rupees: undefined,
+					rate_rupees: 1.5,
+					received_qty: 2,
+					free_qty: 0,
+					rejected_qty: 0
+				}
+			]
+		} as never);
+		expect(body.purchase_order_id).toBeUndefined();
+		expect(body.notes).toBeUndefined();
+		expect(body.lines[0]).toMatchObject({
+			po_line_no: 2,
+			batch_number: 'B1',
+			mfg_date: undefined,
+			expiry_date: '2027-02-28',
+			mrp_paise: 9950,
+			rate_paise: 1000
+		});
+		expect(body.lines[1]).toMatchObject({
+			po_line_no: undefined,
+			batch_number: undefined,
+			mrp_paise: undefined,
+			rate_paise: 150
+		});
+	});
+	it('a payment: allocations of nothing are dropped and the reference may be blank', () => {
+		const body = toPaymentBody({
+			supplier_id: U(1),
+			amount_rupees: 250.5,
+			method: 'upi',
+			reference: '',
+			paid_on: '2026-12-03',
+			allocations: [
+				{ bill_id: U(7), amount_rupees: 100 },
+				{ bill_id: U(8), amount_rupees: 0 }
+			]
+		} as never);
+		expect(body).toEqual({
+			supplier_id: U(1),
+			amount_paise: 25050,
+			method: 'upi',
+			reference: undefined,
+			paid_on: '2026-12-03',
+			allocations: [{ bill_id: U(7), amount_paise: 10000 }]
+		});
+	});
+	it('a return: a stock line names product and batch, a rate line a description; GST percent becomes bps', () => {
+		const body = toDebitNoteBody({
+			supplier_id: U(1),
+			bill_id: '',
+			reason: 'damaged',
+			lines: [
+				{
+					product_id: U(2),
+					batch_id: U(3),
+					description: '',
+					hsn: '3004',
+					gst_rate_percent: 12,
+					qty: 2,
+					rate_rupees: 5
+				},
+				{
+					product_id: '',
+					batch_id: '',
+					description: 'Rate difference',
+					hsn: '',
+					gst_rate_percent: undefined,
+					qty: 1,
+					rate_rupees: 1.25
+				}
+			]
+		} as never);
+		expect(body.bill_id).toBeUndefined();
+		expect(body.lines[0]).toMatchObject({
+			product_id: U(2),
+			batch_id: U(3),
+			description: undefined,
+			hsn: '3004',
+			gst_rate_bps: 1200,
+			rate_paise: 500
+		});
+		expect(body.lines[1]).toMatchObject({
+			product_id: undefined,
+			description: 'Rate difference',
+			hsn: undefined,
+			gst_rate_bps: undefined,
+			rate_paise: 125
+		});
+	});
+	it('a job-work challan and its receipt', () => {
+		expect(
+			toChallanBody({
+				job_worker_id: U(1),
+				challan_date: '2026-12-03',
+				purpose: '',
+				lines: [{ material_id: U(2), qty_sent: 10, value_rupees: 40 }]
+			} as never)
+		).toEqual({
+			job_worker_id: U(1),
+			challan_date: '2026-12-03',
+			purpose: undefined,
+			lines: [{ material_id: U(2), qty_sent: 10, value_paise: 4000 }]
+		});
+		expect(
+			toChallanReceiptBody({
+				received_on: '2026-12-04',
+				challan_ref: '',
+				fg_description: 'Tablets',
+				fg_qty: 90,
+				lines: [{ line_no: 1, qty_returned: 3, qty_consumed: 7 }]
+			} as never)
+		).toEqual({
+			received_on: '2026-12-04',
+			challan_ref: undefined,
+			fg_description: 'Tablets',
+			fg_qty: 90,
+			lines: [{ line_no: 1, qty_returned: 3, qty_consumed: 7 }]
+		});
+	});
+});
+
+describe('job work balances', () => {
+	const makeChallan = () =>
+		fakeChallan({
+			lines: [
+				fake(PurchaseChallanLine, { line_no: 1, description: 'Foil', balance: 4 }),
+				fake(PurchaseChallanLine, { line_no: 2, description: 'Carton', balance: 0 }),
+				fake(PurchaseChallanLine, { line_no: 3, description: 'Label', balance: 6 })
+			]
+		});
+	it('what the worker still holds is the sum of the balances', () => {
+		expect(challanOutstanding(makeChallan())).toBe(10);
+	});
+	it('a receipt offers only lines still out, returning all of it by default', () => {
+		expect(challanReceiptLines(makeChallan())).toEqual([
+			{ line_no: 1, label: 'Foil', qty_returned: 4, qty_consumed: 0 },
+			{ line_no: 3, label: 'Label', qty_returned: 6, qty_consumed: 0 }
+		]);
+	});
+});
+
+describe('payments: oldest bill first', () => {
+	const bills = [
+		{ id: 'late', due_on: '2026-12-20', outstanding_paise: 500 },
+		{ id: 'early', due_on: '2026-11-01', outstanding_paise: 300 },
+		{ id: 'mid', due_on: '2026-12-01', outstanding_paise: 400 }
+	];
+	it('fills in due-date order, each up to what it owes', () => {
+		const m = allocateOldestFirst(600, bills);
+		expect([...m.entries()]).toEqual([
+			['early', 300],
+			['mid', 300],
+			['late', 0]
+		]);
+	});
+	it('what is paid over the total owing stays unallocated (on account)', () => {
+		const m = allocateOldestFirst(5000, bills);
+		expect([...m.values()].reduce((a, b) => a + b, 0)).toBe(1200);
+	});
+	it('a negative or fractional amount is clamped and rounded in paise', () => {
+		expect([...allocateOldestFirst(-10, bills).values()]).toEqual([0, 0, 0]);
+		expect(allocateOldestFirst(100.4, bills).get('early')).toBe(100);
+	});
+	it('does not reorder the caller list', () => {
+		const copy = [...bills];
+		allocateOldestFirst(100, bills);
+		expect(bills).toEqual(copy);
+	});
+});
+
+describe('payables ageing and bills', () => {
+	const bucket = (count: number, amount_paise: number) => ({ count, amount_paise });
+	it('"due later" is not_due less the due-soon bills counted inside it, so the bands do not overlap', () => {
+		const bands = ageingBands({
+			not_due: bucket(10, 10_000),
+			due_soon: bucket(4, 3_000),
+			days_1_15: bucket(1, 100),
+			days_16_30: bucket(2, 200),
+			days_31_60: bucket(3, 300),
+			over_60: bucket(5, 500)
+		});
+		expect(bands.map((b) => b.key)).toEqual([
+			'not_due',
+			'due_soon',
+			'days_1_15',
+			'days_16_30',
+			'days_31_60',
+			'over_60'
+		]);
+		expect(bands[0]).toMatchObject({
+			label: 'Due later',
+			count: 6,
+			amount_paise: 7_000,
+			accent: 'neutral'
+		});
+		expect(bands[1]!.accent).toBe('warning');
+		expect(bands.slice(2).every((b) => b.accent === 'danger')).toBe(true);
+	});
+	it('a bill held for its rate says why; one that is fine says nothing', () => {
+		expect(varianceNote('needs_review')).toContain('differs from the purchase order');
+		expect(varianceNote('ok')).toBeNull();
+	});
+	it('the tax text is IGST between states, CGST and SGST within', () => {
+		expect(taxText(0, 0, 12_345)).toContain('IGST');
+		expect(taxText(100, 100, 0)).toMatch(/^CGST .* · SGST /);
+	});
+});
