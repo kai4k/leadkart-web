@@ -143,6 +143,24 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 	};
 }
 
+/** The catalogue's product picker, answering with `world.data.products` (any text typed finds them all). */
+export function productPickerStub() {
+	const products = () =>
+		(world.data.products as Array<{ id: string; name: string }> | undefined) ?? [];
+	return {
+		setQuery: () => {},
+		get options() {
+			return products().map((p) => ({ value: p.id, label: p.name }));
+		},
+		get hits() {
+			return products();
+		},
+		loading: false,
+		failed: false,
+		emptyState: 'No product matches'
+	};
+}
+
 let mounted: ReturnType<typeof mount> | undefined;
 export function mountIn(component: unknown, props: Record<string, unknown> = {}): HTMLElement {
 	const target = document.body.appendChild(document.createElement('div'));
@@ -167,6 +185,39 @@ export function fill(root: ParentNode, name: string, value: string): void {
 	el.value = value;
 	el.dispatchEvent(new Event('input', { bubbles: true }));
 	el.dispatchEvent(new FocusEvent('blur'));
+	flushSync();
+}
+/** The input a label names (a line editor's fields carry no name, only their label). */
+export function fieldByLabel(root: ParentNode, text: string | RegExp): HTMLInputElement {
+	const label = [...root.querySelectorAll<HTMLLabelElement>('label')].find((l) =>
+		typeof text === 'string'
+			? (l.textContent ?? '').trim().startsWith(text)
+			: text.test(l.textContent ?? '')
+	);
+	const el = label?.htmlFor ? document.getElementById(label.htmlFor) : null;
+	if (!el) throw new Error(`no field labelled ${String(text)}`);
+	return el as HTMLInputElement;
+}
+/** Type into a field already found, then leave it. */
+export function typeInto(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+	el.value = value;
+	el.dispatchEvent(new Event('input', { bubbles: true }));
+	el.dispatchEvent(new FocusEvent('blur'));
+	flushSync();
+}
+/** The line trays of an editor given its `testId`. */
+export const lineRows = (testId: string): HTMLElement[] => [
+	...document.querySelectorAll<HTMLElement>(`[data-testid="${testId}-row"]`)
+];
+/** Choose the option with this value in whichever select offers it (a select without a name). */
+export function chooseOffered(value: string): void {
+	const el = [...document.querySelectorAll<HTMLSelectElement>('select')].find((s) =>
+		[...s.options].some((o) => o.value === value)
+	);
+	if (!el) throw new Error(`no select offers ${value}`);
+	el.value = value;
+	el.dispatchEvent(new Event('change', { bubbles: true }));
+	el.dispatchEvent(new Event('input', { bubbles: true }));
 	flushSync();
 }
 /** Choose an option of the named select. */
