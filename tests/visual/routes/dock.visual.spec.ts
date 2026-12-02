@@ -88,7 +88,8 @@ test.describe('@visual dock', () => {
 
 	test('phone tab bar with the More sheet open (390 x 844)', async ({ page }) => {
 		await open(page, {}, 390, 844);
-		await page.getByRole('button', { name: 'More' }).click();
+		// the tab bar's More, exactly: Home's Today card has its own "N more to do"
+		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await expect(page.getByRole('dialog', { name: 'More apps' })).toBeVisible();
 		await shoot(page, 'tabbar-phone-more-open');
 	});

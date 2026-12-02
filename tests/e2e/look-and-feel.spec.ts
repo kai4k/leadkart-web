@@ -284,7 +284,8 @@ test.describe('Look and feel on a phone', () => {
 		page
 	}) => {
 		await signIn(page);
-		await page.getByRole('button', { name: 'More' }).click();
+		// the tab bar's More, exactly: Home's Today card has its own "N more to do"
+		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('button', { name: 'Look and feel…' }).click();
 		const dialog = page.getByRole('dialog', { name: 'Look and feel' });
 		await expect(dialog).toBeVisible();
