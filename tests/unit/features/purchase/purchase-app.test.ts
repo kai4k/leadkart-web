@@ -145,8 +145,13 @@ describe('the sections', () => {
 		const nav = [
 			...root.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Purchase sections"] a')
 		].map((a) => a.getAttribute('href'));
-		// goods in is read with the orders it is booked against
-		expect(nav).toEqual(['/purchase/orders', '/purchase/receipts', '/purchase/suppliers']);
+		// goods in is read with the orders it is booked against, and so are the reorder suggestions
+		expect(nav).toEqual([
+			'/purchase/orders',
+			'/purchase/receipts',
+			'/purchase/suppliers',
+			'/purchase/reorder'
+		]);
 		expect(nav).not.toContain('/purchase/bills');
 	});
 

@@ -489,6 +489,7 @@ describe('supplier', () => {
 
 	it('the ledger says when there is nothing yet, and lists entries newest first', () => {
 		world.data.supplier = fakePurchaseSupplier({});
+		hold(P.purchaseBillsRead);
 		let root = mountIn(SupplierDetail, { id: ID });
 		expect(root.textContent).toContain('Nothing yet');
 		cleanup();
@@ -636,7 +637,8 @@ describe('job work overview', () => {
 		world.data.balances = [];
 		const root = mountIn(JobWorkOverview);
 		expect(button(root, 'Show the return')!.disabled).toBe(true);
-		expect(button(root, 'Download CSV')!.disabled).toBe(true);
+		expect(button(root, 'Download table 4 (CSV)')!.disabled).toBe(true);
+		expect(button(root, 'Download table 5A (CSV)')!.disabled).toBe(true);
 	});
 
 	it('shows the ITC-04 tables once a period is chosen and the return asked for', () => {
@@ -659,9 +661,9 @@ describe('job work overview', () => {
 			);
 	});
 
-	it('Download CSV saves the period as a file, and says so when Go refuses', async () => {
+	it('each table downloads the period as a file of its own', async () => {
 		world.data.balances = [];
-		const save = vi.fn();
+		const saved: string[] = [];
 		vi.stubGlobal(
 			'URL',
 			Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} })
@@ -670,10 +672,19 @@ describe('job work overview', () => {
 		const [start, end] = dateGroups(root);
 		enterDate(start!, '01042026');
 		enterDate(end!, '30062026');
-		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(save);
-		button(root, 'Download CSV')!.click();
+		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+			this: HTMLAnchorElement
+		) {
+			saved.push(this.download);
+		});
+		button(root, 'Download table 4 (CSV)')!.click();
 		await settle();
-		expect(save).toHaveBeenCalled();
+		button(root, 'Download table 5A (CSV)')!.click();
+		await settle();
+		expect(saved).toEqual([
+			'itc-04-table-4-2026-04-01-to-2026-06-30.csv',
+			'itc-04-table-5A-2026-04-01-to-2026-06-30.csv'
+		]);
 		click.mockRestore();
 		vi.unstubAllGlobals();
 	});

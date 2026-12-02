@@ -81,15 +81,18 @@ import ReceiptFormSheet from '#lib/features/purchase/components/ReceiptFormSheet
 import SupplierFormSheet from '#lib/features/purchase/components/SupplierFormSheet.svelte';
 import {
 	fake,
+	fakeBatch,
 	fakeChallan,
 	fakeGoodsReceipt,
 	fakePayable,
+	fakeProduct,
 	fakePurchaseBill,
 	fakePurchaseMaterial,
 	fakePurchaseOrder,
 	fakePurchaseSupplier
 } from '../../../support/fake/vitest.ts';
 import {
+	PurchaseBillLine,
 	PurchaseChallanLine,
 	PurchaseOrderLine,
 	PurchaseReceiptLine
@@ -135,17 +138,16 @@ beforeEach(() => {
 		{ id: 'inactive-1', name: 'Gone Ltd', kind: 'other', is_active: false }
 	];
 	world.data.materialOptions = [
-		{
+		fakePurchaseMaterial({
 			id: ITEM,
 			name: 'Carton 5ply',
 			unit: 'pcs',
 			quantity_on_hand: 50,
-			is_active: true,
-			gst_rate_bps: 1800
-		}
+			is_active: true
+		})
 	];
 	(globalThis as never as { __products: unknown }).__products = [
-		{ id: ITEM, name: 'Cough Syrup 100ml', gst_rate_bps: 1200, hsn_code: '3004' }
+		fakeProduct({ id: ITEM, name: 'Cough Syrup 100ml', gst_rate_bps: 1800, hsn_code: '3004' })
 	];
 });
 afterEach(cleanup);
@@ -262,15 +264,16 @@ describe('packing material form', () => {
 		expect(invalid()).toBeGreaterThan(0);
 	});
 
-	it('changing a material sends only an update, with the GST percent as basis points', async () => {
+	it('changing a material sends only an update, with the picked GST slab as basis points', async () => {
 		const m = fakePurchaseMaterial({
 			name: 'Foil',
 			unit: 'kg',
-			gst_rate_bps: 1200,
+			hsn: '7607',
+			gst_rate_bps: 1800,
 			reorder_level: 10
 		});
 		open(MaterialFormSheet, { material: m });
-		fill(document, 'gst_rate_percent', '5');
+		choose(document, 'gst_rate_slab', '500');
 		await submit('material-form');
 		expect(sentTo('updateMaterial')).toEqual([
 			{
@@ -664,23 +667,11 @@ describe('return to supplier form', () => {
 		expect(invalid()).toBeGreaterThan(0);
 	});
 
-	it('a stock return takes a medicine from a batch with units held back, at its cost, and sends its product and batch', async () => {
+	it('a stock return takes a medicine from a batch with units held back, and sends only its product, batch and quantity (Go stamps the rest)', async () => {
 		const BATCH = '00000000-0000-4000-8000-0000000000e1';
 		g.__batches = [
-			{
-				id: BATCH,
-				batch_number: 'B-77',
-				expiry_date: '2026-09-30',
-				quantity_quarantined: 6,
-				purchase_price_paise: 1250
-			},
-			{
-				id: 'b-ok',
-				batch_number: 'B-OK',
-				expiry_date: '2027-01-31',
-				quantity_quarantined: 0,
-				purchase_price_paise: 900
-			}
+			fakeBatch({ id: BATCH, batch_number: 'B-77', quantity_quarantined: 6 }),
+			fakeBatch({ batch_number: 'B-OK', quantity_quarantined: 0 })
 		];
 		const b = bill();
 		const { onCreated } = open(DebitNoteFormSheet, { bill: b });
@@ -696,7 +687,7 @@ describe('return to supplier form', () => {
 		await settle();
 		const lines = document.querySelector('[data-testid="return-lines"]')!;
 		expect(lines.textContent).toContain('Cough Syrup 100ml · batch B-77');
-		expect(lines.textContent).toContain('6 held back · GST 12%');
+		expect(lines.textContent).toContain('6 held back');
 		// the same batch again adds nothing
 		expect(lineRows('return-lines').length).toBe(1);
 		await submit('debit-note-form');
@@ -705,30 +696,13 @@ describe('return to supplier form', () => {
 			lines: Array<Record<string, unknown>>;
 		};
 		expect(body.reason).toBe('expired');
-		expect(body.lines).toEqual([
-			expect.objectContaining({
-				product_id: ITEM,
-				batch_id: BATCH,
-				hsn: '3004',
-				gst_rate_bps: 1200,
-				qty: 1,
-				rate_paise: 1250
-			})
-		]);
+		expect(body.lines).toEqual([{ product_id: ITEM, batch_id: BATCH, qty: 1 }]);
 		expect(onCreated).toHaveBeenCalledWith('new-id');
 	});
 
 	it('more than the batch holds back cannot be returned', async () => {
 		const BATCH = '00000000-0000-4000-8000-0000000000e1';
-		g.__batches = [
-			{
-				id: BATCH,
-				batch_number: 'B-77',
-				expiry_date: '2026-09-30',
-				quantity_quarantined: 3,
-				purchase_price_paise: 1250
-			}
-		];
+		g.__batches = [fakeBatch({ id: BATCH, batch_number: 'B-77', quantity_quarantined: 3 })];
 		open(DebitNoteFormSheet, { bill: bill() });
 		await searchCombobox(comboboxTrigger('Medicine to return'), 'Cough');
 		await pickStarting('Cough Syrup 100ml');
@@ -751,22 +725,30 @@ describe('return to supplier form', () => {
 		expect(document.querySelector('a[href*="/inventory/medicines/"]')).not.toBeNull();
 	});
 
-	it('a short-supply note is an amount: a line is added by hand, needs a rate, and is sent without stock', async () => {
-		const b = bill();
+	const billWithLines = () => {
+		const b = fakePurchaseBill({
+			supplier_id: SUP,
+			number: 'PB-2',
+			lines: [
+				fake(PurchaseBillLine, { description: 'Caps', qty: 10, rate_paise: 4000 }),
+				fake(PurchaseBillLine, { description: 'Syrup', qty: 5, rate_paise: 900 })
+			]
+		});
+		world.data.bill = b;
+		return b;
+	};
+
+	it('a short-supply note names a line of its bill and the quantity short; Go stamps the rate, HSN and GST', async () => {
+		const b = billWithLines();
 		const { onCreated } = open(DebitNoteFormSheet, { bill: b });
 		choose(document, 'reason', 'short');
 		await settle();
-		button(document.body, 'Add a line')!.click();
+		chooseOffered('2');
 		await settle();
 		const lines = document.querySelector('[data-testid="return-lines"]')!;
-		typeInto(fieldByLabel(lines, 'What the note is for'), 'Short supply of caps');
-		typeInto(fieldByLabel(lines, 'Amount per unit'), '40');
-		await settle();
-		expect(document.body.textContent).toContain('Value before GST');
-		// the GST rate the supplier's bill charged is needed on a note that has no catalogue to read it from
-		await submit('debit-note-form');
-		expect(sentTo('issueDebitNote')).toEqual([]);
-		typeInto(fieldByLabel(lines, 'GST rate'), '12');
+		expect(lines.textContent).toContain('Line 2 · Syrup');
+		expect(lines.textContent).toContain('5 billed');
+		typeInto(fieldByLabel(lines, 'Quantity short'), '3');
 		await submit('debit-note-form');
 		const body = sentTo('issueDebitNote')[0] as {
 			reason: string;
@@ -774,31 +756,43 @@ describe('return to supplier form', () => {
 			lines: Array<Record<string, unknown>>;
 		};
 		expect(body).toMatchObject({ supplier_id: SUP, bill_id: b.id, reason: 'short' });
-		expect(body.lines[0]).toMatchObject({
-			product_id: undefined,
-			batch_id: undefined,
-			description: 'Short supply of caps',
-			gst_rate_bps: 1200,
-			qty: 1,
-			rate_paise: 4000
-		});
+		expect(body.lines).toEqual([{ bill_line_no: 2, qty: 3 }]);
 		expect(onCreated).toHaveBeenCalledWith('new-id');
 	});
 
-	it('changing the reason between a stock return and an amount note starts the lines again', async () => {
-		open(DebitNoteFormSheet, { bill: bill() });
+	it('a rate-difference line needs the difference per unit, sent in paise', async () => {
+		billWithLines();
+		open(DebitNoteFormSheet, { bill: world.data.bill });
+		choose(document, 'reason', 'rate_difference');
+		await settle();
+		chooseOffered('1');
+		await settle();
+		const lines = document.querySelector('[data-testid="return-lines"]')!;
+		await submit('debit-note-form');
+		expect(sentTo('issueDebitNote')).toEqual([]);
+		typeInto(fieldByLabel(lines, 'Difference per unit'), '2.5');
+		await settle();
+		expect(document.body.textContent).toContain('Difference before GST');
+		await submit('debit-note-form');
+		const body = sentTo('issueDebitNote')[0] as { lines: Array<Record<string, unknown>> };
+		expect(body.lines).toEqual([{ bill_line_no: 1, qty: 1, rate_paise: 250 }]);
+	});
+
+	it('changing the reason between a stock return and a bill-line note starts the lines again', async () => {
+		billWithLines();
+		open(DebitNoteFormSheet, { bill: world.data.bill });
 		choose(document, 'reason', 'short');
 		await settle();
-		button(document.body, 'Add a line')!.click();
+		chooseOffered('1');
 		await settle();
 		expect(lineRows('return-lines').length).toBe(1);
 		choose(document, 'reason', 'damaged');
 		await settle();
 		expect(lineRows('return-lines').length).toBe(0);
-		// short -> rate difference is still an amount note: nothing is lost
+		// short -> rate difference both name bill lines: nothing is lost
 		choose(document, 'reason', 'short');
 		await settle();
-		button(document.body, 'Add a line')!.click();
+		chooseOffered('1');
 		await settle();
 		choose(document, 'reason', 'rate_difference');
 		await settle();

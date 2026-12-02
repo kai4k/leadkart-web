@@ -320,10 +320,10 @@ describe('derived views and pickers', () => {
 		await lastQuery().queryFn({ signal });
 		expect(gw.itc04).toHaveBeenCalledWith('2026-04-01', '2026-06-30', signal);
 	});
-	it('the ITC-04 file is the gateway’s CSV for the period', async () => {
+	it('the ITC-04 file is the gateway’s CSV of the named table for the period', async () => {
 		const blob = new Blob(['a']);
 		gw.itc04Csv.mockResolvedValue(blob);
-		expect(await downloadItc04('2026-04-01', '2026-06-30')).toBe(blob);
-		expect(gw.itc04Csv).toHaveBeenCalledWith('2026-04-01', '2026-06-30');
+		expect(await downloadItc04('2026-04-01', '2026-06-30', '4')).toBe(blob);
+		expect(gw.itc04Csv).toHaveBeenCalledWith('2026-04-01', '2026-06-30', '4');
 	});
 });

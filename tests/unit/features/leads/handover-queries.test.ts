@@ -44,6 +44,8 @@ vi.mock('#lib/features/leads/handover/api', () => gw);
 import { ApiError } from '#lib/api/errors.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { movedBeforeError } from '#lib/api/bulk-transfer.ts';
+import { BulkAssignLeadsResponse } from '#lib/api/generated/index.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 import {
 	bookAssignMutation,
 	bulkAssignMutation,
@@ -52,12 +54,8 @@ import {
 } from '#lib/features/leads/handover/queries.ts';
 
 const signal = new AbortController().signal;
-const done = (assigned: number, remaining = 0) => ({
-	batch_id: 'b1',
-	assigned,
-	skipped: [],
-	remaining
-});
+const done = (assigned: number, remaining = 0) =>
+	fake(BulkAssignLeadsResponse, { assigned, skipped: [], remaining });
 const ROOTS = [queryRoots.crmLeads, queryRoots.tasks];
 
 let invalidated: unknown[][];

@@ -38,6 +38,7 @@ vi.mock('#lib/features/orders/index.ts', async () => ({
 	PaymentDialog: (await import('../../stubs/PropsProbe.svelte')).default,
 	CREDIT_STATE_LABEL: {},
 	customerAccountQuery: () => ({ data: undefined }),
+	customerAccountsList: (await import('./queries-double.ts')).queriesDouble.customerAccountsList,
 	setCustomerAccountMutation: () => ({ reset: () => {}, mutateAsync: async () => {} })
 }));
 vi.mock('#lib/features/company-settings/index.ts', () => ({
@@ -109,13 +110,14 @@ const button = (label: string) =>
 const lastAsked = (list: string) => state.asked.filter((a) => a.list === list).at(-1);
 
 describe('the section nav', () => {
-	it('offers Due, every cheque list and the deposit slips, each as a link of its own', () => {
+	it('offers Due, Customers, every cheque list and the deposit slips, each as a link of its own', () => {
 		open('due');
 		const hrefs = [
 			...target.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Payments views"] a')
 		].map((a) => a.getAttribute('href'));
 		expect(hrefs).toEqual([
 			'/payments/due',
+			'/payments/customers',
 			'/payments/to-deposit',
 			'/payments/post-dated',
 			'/payments/stale',

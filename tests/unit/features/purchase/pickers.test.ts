@@ -57,7 +57,12 @@ vi.mock('#lib/features/purchase/queries', () => ({
 vi.mock('#lib/features/inventory/index.ts', () => ({
 	createProductPicker: () => ({
 		setQuery: (q: string) => (seen.query = q),
-		options: [{ value: 'p1', label: 'Cough Syrup' }],
+		get options() {
+			return (seen.productHits as Array<{ id: string; name: string }>).map((p) => ({
+				value: p.id,
+				label: p.name
+			}));
+		},
 		get hits() {
 			return seen.productHits;
 		},
@@ -74,13 +79,16 @@ import { SECTION_VIEWS } from '#lib/features/purchase/components/sections.ts';
 import { SECTIONS } from '#lib/features/purchase/view-models.ts';
 
 const P1 = '00000000-0000-4000-8000-0000000000f1';
+const HIT = '00000000-0000-4000-8000-0000000000f2';
 beforeEach(() => {
 	seen.materials = [
 		{ id: 'm1', name: 'Carton 5ply', unit: 'pcs', quantity_on_hand: 50, is_active: true },
 		{ id: 'm2', name: 'Foil Roll', unit: 'kg', quantity_on_hand: 7, is_active: true },
 		{ id: 'm3', name: 'Old Carton', unit: 'pcs', quantity_on_hand: 0, is_active: false }
 	];
-	seen.productHits = [{ id: 'p1', name: 'Cough Syrup', gst_rate_bps: 1200, hsn_code: '3004' }];
+	seen.productHits = [
+		fakeProduct({ id: HIT, name: 'Cough Syrup', gst_rate_bps: 1800, hsn_code: '3004' })
+	];
 	seen.materialsPending = false;
 	seen.materialsError = false;
 	seen.query = '';
@@ -89,12 +97,12 @@ beforeEach(() => {
 describe('the item picker', () => {
 	it('a medicine is found by the catalogue search, and carries its GST rate and HSN to the line', () => {
 		const { value: picker, dispose } = inRoot(() => createItemPicker(() => 'product'));
-		expect(picker.options).toEqual([{ value: 'p1', label: 'Cough Syrup' }]);
-		expect(picker.find('p1')).toEqual({
+		expect(picker.options).toEqual([{ value: HIT, label: 'Cough Syrup' }]);
+		expect(picker.find(HIT)).toEqual({
 			kind: 'product',
-			id: 'p1',
+			id: HIT,
 			label: 'Cough Syrup',
-			gstRateBps: 1200,
+			gstRateBps: 1800,
 			hsn: '3004'
 		});
 		expect(picker.find('nope')).toBeUndefined();
@@ -134,7 +142,7 @@ describe('the item picker', () => {
 	it('one picker serves a line that may be either, by what the kind is when it is read', () => {
 		let kind: 'product' | 'material' = 'product';
 		const { value: picker, dispose } = inRoot(() => createItemPicker(() => kind));
-		expect(picker.options[0]).toMatchObject({ value: 'p1' });
+		expect(picker.options[0]).toMatchObject({ value: HIT });
 		kind = 'material';
 		expect(picker.options[0]).toMatchObject({ value: 'm1' });
 		dispose();
@@ -194,6 +202,11 @@ describe('the create sheets', () => {
 			payments: 'Pay supplier',
 			'job-work': 'Send to job worker'
 		});
-		for (const s of SECTIONS) expect(SECTION_VIEWS[s.id].create?.permission).toMatch(/^purchase\./);
+		// reorder suggestions make nothing of their own: an order is made from a suggestion's detail
+		expect(labels.reorder).toBeUndefined();
+		for (const s of SECTIONS) {
+			const create = SECTION_VIEWS[s.id].create;
+			if (create) expect(create.permission).toMatch(/^purchase\./);
+		}
 	});
 });

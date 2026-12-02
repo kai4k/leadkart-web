@@ -29,7 +29,6 @@ const gw = vi.hoisted(() => ({
 vi.mock('#lib/features/notifications/api.ts', () => gw);
 
 import { inboxList, unreadCountQuery } from '#lib/features/notifications/queries.ts';
-import { fakeNotification } from '../../../support/fake/vitest.ts';
 
 const signal = new AbortController().signal;
 
@@ -68,13 +67,8 @@ describe('inboxList', () => {
 		expect(gw.listNotifications).toHaveBeenCalledWith({ cursor: 'c3' }, signal);
 	});
 
-	it('stops auto-loading on a page where every notice was dismissed', () => {
+	it('has no stop rule of its own: Go leaves dismissed notices out, so every page is one to show (INB-C1)', () => {
 		inboxList();
-		const continues = h.lists[0]!.continuesAfter!;
-		const page = (...states: Array<'unread' | 'read' | 'dismissed'>) => ({
-			items: states.map((state) => fakeNotification({ state }))
-		});
-		expect(continues(page('dismissed', 'dismissed') as never)).toBe(false);
-		expect(continues(page('dismissed', 'read') as never)).toBe(true);
+		expect(h.lists[0]!.continuesAfter).toBeUndefined();
 	});
 });

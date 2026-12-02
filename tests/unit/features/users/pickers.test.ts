@@ -41,7 +41,7 @@ vi.mock('#lib/features/users/queries', () => ({
 
 import { createDirectoryPicker } from '#lib/features/users/directory-picker.svelte.ts';
 import { createMemberPicker } from '#lib/features/users/member-picker.svelte.ts';
-import { fakeMember } from '../../../support/fake/vitest.ts';
+import { fakeMember, fakeMemberHit } from '../../../support/fake/vitest.ts';
 
 beforeEach(() => {
 	h.result = { data: undefined, isFetching: false, isError: false };
@@ -58,17 +58,14 @@ describe('createMemberPicker', () => {
 	});
 
 	it('hands what is typed to the search and reads the answer as options', () => {
-		h.result = {
-			data: {
-				members: [{ membership_id: 'm1', display_name: 'Asha Rao', designation: 'Manager' }]
-			},
-			isFetching: true,
-			isError: false
-		};
+		const asha = fakeMemberHit({ display_name: 'Asha Rao', designation: 'Manager' });
+		h.result = { data: { members: [asha] }, isFetching: true, isError: false };
 		const picker = createMemberPicker();
 		picker.setQuery('as');
 		expect(h.typed[0]!()).toBe('as');
-		expect(picker.options).toEqual([{ value: 'm1', label: 'Asha Rao', description: 'Manager' }]);
+		expect(picker.options).toEqual([
+			{ value: asha.membership_id, label: 'Asha Rao', description: 'Manager' }
+		]);
 		expect(picker.loading).toBe(true);
 		expect(picker.failed).toBe(false);
 	});

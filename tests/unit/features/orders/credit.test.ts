@@ -122,7 +122,7 @@ describe('the customer account hooks', () => {
 		expect((h.query!() as Opts).enabled).toBe(false);
 	});
 
-	it('an account change fills the account entry (which the confirm gate reads) and re-reads nothing else', async () => {
+	it('an account change fills the account entry (which the confirm gate reads) and re-reads only the customers list', async () => {
 		const account = fakeCustomerAccount({ customer_lead_id: LEAD, version: 5 });
 		const spy = vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
 		const putResource = vi.spyOn(gw, 'setCustomerAccount').mockResolvedValue(account);
@@ -135,7 +135,7 @@ describe('the customer account hooks', () => {
 		await observer.mutate({ leadId: LEAD, req } as never);
 		expect(putResource).toHaveBeenCalledWith(LEAD, req);
 		expect(h.qc.getQueryData(['orders', 'customer-account', LEAD])).toEqual(account);
-		expect(spy).not.toHaveBeenCalled();
+		expect(spy.mock.calls).toEqual([[{ queryKey: ['orders', 'customer-account-list'] }]]);
 		expect(toast.success).toHaveBeenCalledWith('Credit account saved', undefined);
 	});
 

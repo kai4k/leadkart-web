@@ -419,19 +419,19 @@ describe('dates and dues', () => {
 describe('forms: starting values', () => {
 	it('a new supplier is a manufacturer on 30 days; an existing one is as saved', () => {
 		const blank = materialFormInitial();
-		expect(blank).toMatchObject({ unit: 'pcs', gst_rate_percent: 18, reorder_level: 0 });
+		expect(blank).toMatchObject({ unit: 'pcs', gst_rate_slab: '1800', reorder_level: 0 });
 		const m = fakePurchaseMaterial({
 			name: 'Foil',
 			unit: 'kg',
 			hsn: '7607',
-			gst_rate_bps: 1200,
+			gst_rate_bps: 500,
 			reorder_level: 20
 		});
 		expect(materialFormInitial(m)).toEqual({
 			name: 'Foil',
 			unit: 'kg',
 			hsn: '7607',
-			gst_rate_percent: 12,
+			gst_rate_slab: '500',
 			reorder_level: 20
 		});
 		const s = fakePurchaseSupplier({ payment_terms_days: 0, name: 'Gamma' });
@@ -450,20 +450,20 @@ describe('forms: starting values', () => {
 });
 
 describe('forms: what Go is sent', () => {
-	it('a material: GST percent becomes basis points', () => {
+	it('a material: the picked GST slab is sent as its basis points', () => {
 		expect(
 			toMaterialBody({
 				name: 'Foil',
 				unit: 'kg',
 				hsn: '7607',
-				gst_rate_percent: 12,
+				gst_rate_slab: '1800',
 				reorder_level: 20
 			})
 		).toEqual({
 			name: 'Foil',
 			unit: 'kg',
 			hsn: '7607',
-			gst_rate_bps: 1200,
+			gst_rate_bps: 1800,
 			reorder_level: 20
 		});
 	});
@@ -570,48 +570,39 @@ describe('forms: what Go is sent', () => {
 			allocations: [{ bill_id: U(7), amount_paise: 10000 }]
 		});
 	});
-	it('a return: a stock line names product and batch, a rate line a description; GST percent becomes bps', () => {
-		const body = toDebitNoteBody({
+	it('a return: a stock line names product and batch; a bill-line note its line, with the difference only on a rate note', () => {
+		const line = (over: Record<string, unknown>) => ({
+			product_id: '',
+			batch_id: '',
+			bill_line_no: 0,
+			label: '',
+			held_qty: 10,
+			qty: 1,
+			rate_rupees: 0,
+			...over
+		});
+		const stock = toDebitNoteBody({
 			supplier_id: U(1),
 			bill_id: '',
 			reason: 'damaged',
-			lines: [
-				{
-					product_id: U(2),
-					batch_id: U(3),
-					description: '',
-					hsn: '3004',
-					gst_rate_percent: 12,
-					qty: 2,
-					rate_rupees: 5
-				},
-				{
-					product_id: '',
-					batch_id: '',
-					description: 'Rate difference',
-					hsn: '',
-					gst_rate_percent: undefined,
-					qty: 1,
-					rate_rupees: 1.25
-				}
-			]
-		} as never);
-		expect(body.bill_id).toBeUndefined();
-		expect(body.lines[0]).toMatchObject({
-			product_id: U(2),
-			batch_id: U(3),
-			description: undefined,
-			hsn: '3004',
-			gst_rate_bps: 1200,
-			rate_paise: 500
+			lines: [line({ product_id: U(2), batch_id: U(3), qty: 2, rate_rupees: 5 })]
 		});
-		expect(body.lines[1]).toMatchObject({
-			product_id: undefined,
-			description: 'Rate difference',
-			hsn: undefined,
-			gst_rate_bps: undefined,
-			rate_paise: 125
+		expect(stock.bill_id).toBeUndefined();
+		expect(stock.lines).toEqual([{ product_id: U(2), batch_id: U(3), qty: 2 }]);
+		const short = toDebitNoteBody({
+			supplier_id: U(1),
+			bill_id: U(4),
+			reason: 'short',
+			lines: [line({ bill_line_no: 2, qty: 3, rate_rupees: 9 })]
 		});
+		expect(short.lines).toEqual([{ bill_line_no: 2, qty: 3 }]);
+		const rate = toDebitNoteBody({
+			supplier_id: U(1),
+			bill_id: U(4),
+			reason: 'rate_difference',
+			lines: [line({ bill_line_no: 1, rate_rupees: 1.25 })]
+		});
+		expect(rate.lines).toEqual([{ bill_line_no: 1, qty: 1, rate_paise: 125 }]);
 	});
 	it('a job-work challan and its receipt', () => {
 		expect(
