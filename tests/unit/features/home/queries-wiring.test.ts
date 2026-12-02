@@ -61,13 +61,13 @@ describe('homeSummaryQuery', () => {
 				})
 			)
 		);
-		homeSummaryQuery(() => 'sales');
+		homeSummaryQuery(() => 'rep');
 		const options = h.options!();
-		expect(options.queryKey).toEqual(['home', 'summary', 'sales']);
+		expect(options.queryKey).toEqual(['home', 'summary', 'rep']);
 		expect(options.enabled).toBe(true);
 		await options.queryFn({ signal: new AbortController().signal });
 		expect(String((fetch as ReturnType<typeof vi.fn>).mock.calls[0]![0])).toBe(
-			'/api/v1/home/summary?kind=sales'
+			'/api/v1/home/summary?kind=rep'
 		);
 	});
 

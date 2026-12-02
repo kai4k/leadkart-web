@@ -137,6 +137,15 @@ describe('submitting', () => {
 		expect(gw.saveMonths).not.toHaveBeenCalled();
 	});
 
+	it('a total typed and then cleared is a missing total, not zero rupees', async () => {
+		choose(M);
+		typeTotal('5000');
+		typeTotal('');
+		submit();
+		await vi.waitFor(() => expect(document.body.textContent).toContain('Enter the quarter target'));
+		expect(gw.saveMonths).not.toHaveBeenCalled();
+	});
+
 	it('a month that changed meanwhile (409) says nothing was saved', async () => {
 		gw.saveMonths.mockRejectedValue(new ConflictError('stale'));
 		choose(M);
