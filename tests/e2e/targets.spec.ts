@@ -3,7 +3,7 @@ import { listMockCalls, registerMock, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID } from './helpers/fake-jwt';
-import { fake, type Overrides } from '../support/fake/playwright';
+import { FAKE_NOW, fake, type Overrides } from '../support/fake/playwright';
 import {
 	SalesTargetHistoryResponse,
 	SalesTargetNode,
@@ -35,7 +35,8 @@ const BINA = '00000000-0000-4000-8000-0000000000b1';
 const READ = ['orders.orders.read'];
 const MANAGE = [...READ, 'orders.targets.manage'];
 
-const CAL = calendarAt(new Date());
+// the browser's clock runs from FAKE_NOW (the fixedClock fixture): the spec's month is the page's, never the machine's
+const CAL = calendarAt(new Date(FAKE_NOW));
 const MONTH = CAL.thisMonth;
 const LAST = addMonths(MONTH, -1);
 

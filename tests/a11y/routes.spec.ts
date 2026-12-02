@@ -18,6 +18,7 @@ import {
 	SearchResponse
 } from '../../src/lib/api/generated/openapi-zod';
 import {
+	FAKE_NOW,
 	fake,
 	fakeApproval,
 	fakeBankAccount,
@@ -1117,7 +1118,8 @@ function defineRoutes() {
 
 		// the Targets report: the tree with a member open, and the grid that sets a month
 		// the company's month, by the app's own business clock (never the browser's zone)
-		const TARGET_CAL = calendarAt(new Date());
+		// the page's clock runs from FAKE_NOW (the fixedClock fixture), never the machine's
+		const TARGET_CAL = calendarAt(new Date(FAKE_NOW));
 		const TARGET_MONTH = TARGET_CAL.thisMonth;
 		const TARGET_MEMBER = RECORD(61);
 		const TARGETS = fake(
