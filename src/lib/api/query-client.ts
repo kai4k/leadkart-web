@@ -36,7 +36,13 @@
  *     any more (the consumer unmounted, or a later `mutate()` of the same consumer superseded
  *     it) has no inline surface left, so it toasts like any other. One rule, no per-page cases.
  */
-import { QueryClient, QueryCache, MutationCache, type Mutation } from '@tanstack/svelte-query';
+import {
+	QueryClient,
+	QueryCache,
+	MutationCache,
+	notifyManager,
+	type Mutation
+} from '@tanstack/svelte-query';
 import { onDestroy } from 'svelte';
 import { browser } from '$app/env';
 import { goto } from '$app/navigation';
@@ -78,6 +84,12 @@ function createRateLimitGate(now: () => number = Date.now) {
 
 /** A client with the app's defaults and the session guard wired to it. */
 export function createQueryClient(): QueryClient {
+	// Observer results reach the screen in the order they happened. The Svelte adapter applies each result as the
+	// snapshot taken when it happened, on the notify manager's schedule; on TanStack's default (a 0 ms timer per
+	// batch) a later snapshot can be applied first (a timer set during a click came due after the one set when the
+	// answer arrived), and a stale `pending` landed over the `error` for good: a confirm stuck busy with nothing in
+	// flight. Microtasks keep their order, and run before the next paint. Process-wide and idempotent: config, not state.
+	notifyManager.setScheduler(queueMicrotask);
 	const rateLimitDelay = createRateLimitGate();
 	const sessionGuard = createSessionGuard({
 		// Targets are internal constants plus an encoded `next`; resolve() takes route ids, not query strings.
