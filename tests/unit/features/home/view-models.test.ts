@@ -79,7 +79,9 @@ describe('visibleBoard', () => {
 			'sales_target',
 			'orders_month',
 			'purchase',
-			'team_performance'
+			'top_products',
+			'team_performance',
+			'recent_activity'
 		]);
 	});
 
@@ -109,8 +111,8 @@ describe('visibleBoard', () => {
 		expect(board.lanes.map((lane) => lane.map((s) => s.key))).toEqual([
 			['today', 'approvals'],
 			['payments_age', 'sales_target', 'orders_month'],
-			['purchase'],
-			['team_performance']
+			['purchase', 'top_products'],
+			['team_performance', 'recent_activity']
 		]);
 	});
 

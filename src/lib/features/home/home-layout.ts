@@ -87,14 +87,13 @@ const slot = (key: CardKey, app: AppKey): WidgetSlot => ({ key, app });
 
 /**
  * Each Home, by importance (the reference's cards, ordered for the role's job; at 1920 x 945 every card of every
- * role fits with no scroll at Go's caps, pinned by the e2e fit test; heights measured at FHD, integration 2026-11-30):
- * - owner: Today (its first `TODAY_ROWS` kinds, the approval queues among them) with the approvals card, and the money
- *   (payments due), sales against the month's target and the month's orders, beside the campus; under it the
- *   Purchase card and the team. Lane by lane at FHD: Today 380 + approvals 218, payments 276 + target 156 + orders
- *   155 (+ gaps of 13) beside the world; 183 and 230 under it, against about 628 and 267 px of room. No lane has a
- *   card's height to spare, so two cards of before have no place: the best sellers (`top_products`) and the activity
- *   (`recent_activity`, the payments received, which Payments lists). Go still sends both; the integration report
- *   names them for the owner.
+ * role but the owner's fits with no scroll at Go's caps, pinned by the e2e fit test; owner decision 2026-12-03: the
+ * owner's board scrolls at FHD, its first screen being the world and the key cards whole):
+ * - owner: Today (the five most urgent kinds, the rest in a sheet; the approval queues among them) with the approvals
+ *   card, and the money (payments due), sales against the month's target and the month's orders, beside the campus;
+ *   under it the Purchase card and the team, then the best sellers and the activity (the payments received) after
+ *   the first screen. Beside the world, Today 380 + approvals 218, payments 276 + target 156 + orders 155 (+ gaps of
+ *   13); the two lanes under it hold what the first screen has no room for, so the owner's page scrolls at FHD.
  * - office (the dispatch desk, and the purchase and godown desks): Today and the Purchase card beside the control
  *   room, then the road; packing and stock alerts under it.
  * - rep: the next visit (the route's next stop: Go has no route geometry) and Today (the follow-ups to call, and a
@@ -112,8 +111,8 @@ export const HOME_BOARDS: Record<HomeKind, HomeBoard> = {
 				slot('sales_target', 'reports'),
 				slot('orders_month', 'orders')
 			],
-			[slot('purchase', 'purchase')],
-			[slot('team_performance', 'team')]
+			[slot('purchase', 'purchase'), slot('top_products', 'reports')],
+			[slot('team_performance', 'team'), slot('recent_activity', 'payments')]
 		],
 		first: ['campus', 'today', 'payments_age']
 	},

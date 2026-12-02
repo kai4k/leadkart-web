@@ -5,7 +5,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthError, NetworkError, ServerError } from '#lib/api/errors.ts';
 import { sharedKeys } from '#lib/api/query-keys.ts';
-import { getPurchaseSummary } from '#lib/features/home/api.ts';
+import { leadsKeys } from '#lib/features/leads/queries.ts';
+import { getMyReminders, getPurchaseSummary } from '#lib/features/home/api.ts';
 import { homeRefetchInterval } from '#lib/features/home/queries.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -27,6 +28,28 @@ describe("Home's Purchase card read", () => {
 
 	it('keeps its cache entry under Purchase’s derived views, so every purchase write re-reads it', () => {
 		expect(sharedKeys.purchaseSummary()).toEqual(['purchase', 'derived', 'summary']);
+	});
+});
+
+describe("Home's own read of the reminders", () => {
+	const json = (body: unknown) =>
+		new Response(JSON.stringify(body), {
+			status: 200,
+			headers: { 'content-type': 'application/json' }
+		});
+
+	it('asks Go for the reminders that remind me, the first page_size of them', async () => {
+		const f = vi.fn().mockResolvedValue(json({ items: [], has_more: false }));
+		vi.stubGlobal('fetch', f);
+		await getMyReminders(5);
+		const url = new URL(String(f.mock.calls[0]![0]), 'http://x');
+		expect(url.pathname).toBe('/api/v1/crm/reminders');
+		expect(url.searchParams.get('responsible')).toBe('me');
+		expect(url.searchParams.get('page_size')).toBe('5');
+	});
+
+	it('keeps the reminders under the Leads reminders, so every reminder write re-reads them', () => {
+		expect(sharedKeys.myReminders(5).slice(0, 2)).toEqual(leadsKeys.remindersRoot());
 	});
 });
 

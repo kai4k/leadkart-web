@@ -112,7 +112,7 @@
 		<span
 			id={labelId}
 			title={label}
-			class="text-foreground w-[38%] max-w-[12rem] min-w-0 shrink-0 truncate font-medium"
+			class="text-foreground line-clamp-2 w-[38%] max-w-[12rem] min-w-0 shrink-0 font-medium break-words"
 			>{label}</span
 		>
 		{@render meterBar('min-w-8 flex-1')}

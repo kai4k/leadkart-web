@@ -49,43 +49,41 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 		can: (p: string) => (state.capabilities as Capabilities).effective_permissions.includes(p)
 	}
 }));
-vi.mock('#lib/features/home/queries.ts', () => ({
-	// the Purchase card reads Go's purchase summary itself (not the Home summary)
-	purchaseSummaryQuery: () => ({
-		data: PURCHASE.data,
-		isPending: false,
-		isError: false,
-		error: null
-	}),
-	homeSummaryQuery: (read: () => string | null) => {
-		state.kinds.push(read());
-		return {
-			get data() {
-				return state.summary ?? undefined;
-			},
-			isPending: false,
-			get isError() {
-				return state.error !== null;
-			},
-			get error() {
-				return state.error;
-			},
-			refetch: () => undefined
-		};
-	}
-}));
-// the rep's reminders are the leads gateway's read (`?responsible=me`), not the summary's
+// the rep's reminders are Home's own read (`?responsible=me`), not the summary's
 const reminderReads = vi.hoisted(() => [] as unknown[][]);
-vi.mock('#lib/features/leads/index.ts', async (importOriginal) => {
-	const { REP_REMINDERS: data } = await import('../../../support/home-fixtures.ts');
+vi.mock('#lib/features/home/queries.ts', async () => {
+	const { REP_REMINDERS: reminders } = await import('../../../support/home-fixtures.ts');
 	return {
-		...(await importOriginal<Record<string, unknown>>()),
 		myRemindersQuery: (...args: unknown[]) => {
 			reminderReads.push(args);
-			return { data, isPending: false, isError: false, error: null };
+			return { data: reminders, isPending: false, isError: false, error: null };
+		},
+		// the Purchase card reads Go's purchase summary itself (not the Home summary)
+		purchaseSummaryQuery: () => ({
+			data: PURCHASE.data,
+			isPending: false,
+			isError: false,
+			error: null
+		}),
+		homeSummaryQuery: (read: () => string | null) => {
+			state.kinds.push(read());
+			return {
+				get data() {
+					return state.summary ?? undefined;
+				},
+				isPending: false,
+				get isError() {
+					return state.error !== null;
+				},
+				get error() {
+					return state.error;
+				},
+				refetch: () => undefined
+			};
 		}
 	};
 });
+
 // a hoisted mock imports the generator itself; its record is pinned by an explicit seed (no test is running yet)
 vi.mock('#lib/features/operator/index.ts', async () => {
 	const { fakePlatformStats } = await import('../../../support/fake/index.ts');
@@ -147,7 +145,9 @@ describe('Home for the owner', () => {
 			'sales_target',
 			'orders_month',
 			'purchase',
-			'team_performance'
+			'top_products',
+			'team_performance',
+			'recent_activity'
 		]);
 	});
 
@@ -205,8 +205,8 @@ describe('Home for the owner', () => {
 		expect(lane('world')).toEqual(['campus']);
 		expect(lane('0')).toEqual(['today', 'approvals']);
 		expect(lane('1')).toEqual(['payments_age', 'sales_target', 'orders_month']);
-		expect(lane('2')).toEqual(['purchase']);
-		expect(lane('3')).toEqual(['team_performance']);
+		expect(lane('2')).toEqual(['purchase', 'top_products']);
+		expect(lane('3')).toEqual(['team_performance', 'recent_activity']);
 		const first = [...target.querySelectorAll('[data-first-screen]')].map((e) =>
 			e.getAttribute('data-widget')
 		);
@@ -346,7 +346,8 @@ describe('Home for LeadKart staff', () => {
 		const staff = { ...OWNER, is_platform: true, effective_permissions: ['platform.tenants.view'] };
 		await render(staff as Capabilities, null);
 		expect(state.kinds.every((k) => k === null)).toBe(true);
-		expect(text()).toContain('Companies');
+		// the staff Home is loaded on its own (a lazy import), so its tiles arrive a moment after the greeting
+		await vi.waitFor(() => expect(text()).toContain('Companies'));
 		expect(text()).toContain('12');
 		expect(target.querySelector('[data-widget]')).toBeNull();
 	});
@@ -354,8 +355,8 @@ describe('Home for LeadKart staff', () => {
 	it('gives a staff member who may not read the company counts the empty Home, not a bare greeting', async () => {
 		const staff = { ...OWNER, is_platform: true, effective_permissions: [] };
 		await render(staff as Capabilities, null);
+		await vi.waitFor(() => expect(text()).toContain('Nothing to show yet'));
 		expect(text()).not.toContain('Companies');
-		expect(text()).toContain('Nothing to show yet');
 	});
 });
 

@@ -9,7 +9,15 @@
  * once a target is set, and absent until then.
  */
 import type { z } from 'zod';
-import { HomeSummary as GoHomeSummary } from '#lib/api/generated/index.ts';
+import {
+	HomeSummary as GoHomeSummary,
+	ListRemindersResponse as GoListRemindersResponse
+} from '#lib/api/generated/index.ts';
+
+/** The reminders that remind the caller (`GET /crm/reminders?responsible=me`): the rep Home's card reads them itself. */
+export const myRemindersSchema = GoListRemindersResponse;
+export type MyReminders = z.output<typeof myRemindersSchema>;
+export type MyReminderDto = MyReminders['items'][number];
 
 export const homeSummarySchema = GoHomeSummary;
 export type HomeSummary = z.output<typeof homeSummarySchema>;

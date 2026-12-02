@@ -293,6 +293,19 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		test("tenant-admin Home with the Today list open in its sheet ('N more to do')", async ({
+			page
+		}) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['tenant.admin']
+			});
+			await page.goto('/home');
+			await page.getByRole('button', { name: /more to do/ }).click();
+			await expect(page.getByRole('dialog', { name: 'To do today' })).toBeVisible();
+			await expectClean(page, '[role="dialog"]');
+		});
+
 		test('tenant-user Home (the field rep)', async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'tenant-user',

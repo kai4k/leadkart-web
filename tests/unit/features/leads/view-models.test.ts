@@ -8,7 +8,6 @@ import {
 	leadRow,
 	leadViews,
 	locationLabel,
-	myReminderRows,
 	offersOwnerFilter,
 	phoneLabel,
 	REMINDER_TIMES,
@@ -250,36 +249,5 @@ describe('calls and reminders', () => {
 			now
 		);
 		expect(cancelled.outcome).toBe('Cancelled · Spoke today');
-	});
-
-	it('lists my reminders in the order Go sends (due_at ascending) and notes the ones I hold for a leaver', () => {
-		const rows = myReminderRows(
-			[
-				reminder({
-					id: U(22),
-					due_at: '2026-11-26T09:00:00Z',
-					assigned_to_membership_id: U(8),
-					responsible_membership_id: U(7)
-				}),
-				reminder({ id: U(21), due_at: '2026-11-28T09:00:00Z' })
-			],
-			U(7),
-			now
-		);
-		expect(rows.map((r) => r.id)).toEqual([U(22), U(21)]);
-		expect(rows[0]).toMatchObject({ standingIn: true, overdue: true });
-	});
-
-	it('never re-sorts by the text of the instant (RW2-M8): offsets differ, the instants do not', () => {
-		// 10:00 IST is 04:30Z, before 05:00Z; as text it sorts after
-		const rows = myReminderRows(
-			[
-				reminder({ id: U(31), due_at: '2026-11-28T10:00:00+05:30' }),
-				reminder({ id: U(32), due_at: '2026-11-28T05:00:00Z' })
-			],
-			U(7),
-			now
-		);
-		expect(rows.map((r) => r.id)).toEqual([U(31), U(32)]);
 	});
 });

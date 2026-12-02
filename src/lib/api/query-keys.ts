@@ -50,5 +50,8 @@ export const sharedKeys = {
 	/** every batch's own ledger */
 	batchLedgers: () => [...queryRoots.inventory, 'batch-ledger'] as const,
 	/** Purchase's summary (Home's Purchase card reads it): under Purchase's derived views, so every purchase write re-reads it */
-	purchaseSummary: () => [...queryRoots.purchase, 'derived', 'summary'] as const
+	purchaseSummary: () => [...queryRoots.purchase, 'derived', 'summary'] as const,
+	/** The rep Home's "reminders that remind me": under the Leads reminders, so every reminder write re-reads it */
+	myReminders: (pageSize: number) =>
+		[...queryRoots.crmLeads, 'reminders', 'mine', pageSize] as const
 };

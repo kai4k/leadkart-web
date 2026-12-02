@@ -9,6 +9,7 @@ import { relativeTime } from '#lib/utils/format.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
+import { LEAD_STAGE_LABEL, leadStageLabel } from '#lib/utils/wire-labels.ts';
 import {
 	leadStageSchema,
 	leadTemperatureSchema,
@@ -28,18 +29,10 @@ import {
 
 // ── Stage ───────────────────────────────────────────────────────────
 
-export const STAGE_LABEL: Record<LeadStage, string> = {
-	new: 'New',
-	contacted: 'Contacted',
-	interested: 'Interested',
-	negotiation: 'Negotiation',
-	converted: 'Converted',
-	lost: 'Lost'
-};
+export const STAGE_LABEL: Record<LeadStage, string> = LEAD_STAGE_LABEL;
 
-/** The label of a stage Go named, for a reader that only has the wire string (Home, the handover): an unknown stage shows as sent. */
-export const stageLabel = (stage: string): string =>
-	Object.hasOwn(STAGE_LABEL, stage) ? STAGE_LABEL[stage as LeadStage] : stage;
+/** The label of a stage Go named, for a reader that only has the wire string (the handover): an unknown stage shows as sent. */
+export const stageLabel = leadStageLabel;
 
 const STAGE_VARIANT: Record<LeadStage, BadgeVariant> = {
 	new: 'info',
@@ -386,37 +379,4 @@ export function reminderRow(
 					: '',
 		holder
 	};
-}
-
-export interface MyReminderRow {
-	id: string;
-	leadId: string;
-	kind: string;
-	notes?: string;
-	dueAt: string;
-	overdue: boolean;
-	/** The reminder is a leaver's, held for me as their manager (`responsible_membership_id`). */
-	standingIn: boolean;
-}
-
-/**
- * The reminders that remind me (`?responsible=me`), overdue ones flagged, in Go's order (`due_at` ascending, the
- * soonest first): the page is never re-sorted here.
- */
-export function myReminderRows(
-	reminders: ReadonlyArray<ReminderDto>,
-	myMembershipId: string | undefined,
-	now: Date = new Date()
-): MyReminderRow[] {
-	return reminders.map((r) => ({
-		id: r.id,
-		leadId: r.lead_id,
-		kind: REMINDER_KIND_LABEL[r.type],
-		notes: r.notes,
-		dueAt: r.due_at,
-		overdue: new Date(r.due_at).getTime() < now.getTime(),
-		standingIn:
-			r.responsible_membership_id === myMembershipId &&
-			r.assigned_to_membership_id !== myMembershipId
-	}));
 }

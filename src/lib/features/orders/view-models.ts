@@ -14,6 +14,7 @@ import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import { bpsToPercent, paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
+import { ORDER_STATE_LABEL as SHARED_ORDER_STATE_LABEL } from '#lib/utils/wire-labels.ts';
 import {
 	CUSTOMER_SEARCH_MIN,
 	orderStateSchema,
@@ -256,22 +257,7 @@ export const paymentKindLabel = (kind: Payment['kind']): string => PAYMENT_KIND_
 
 // ── Order state ─────────────────────────────────────────────────────
 
-export const ORDER_STATE_LABEL: Record<OrderState, string> = {
-	quotation_draft: 'Quote draft',
-	quotation_approved: 'Quote approved',
-	token_paid: 'Token paid',
-	confirmed: 'Confirmed',
-	packed: 'Packed',
-	invoiced: 'Invoiced',
-	dispatched: 'Dispatched',
-	delivered: 'Delivered',
-	complete: 'Complete',
-	cancelled: 'Cancelled'
-};
-
-/** The label of an order state Go named, for a reader that only has the wire string (Home): an unknown state shows as sent. */
-export const orderStateLabel = (state: string): string =>
-	Object.hasOwn(ORDER_STATE_LABEL, state) ? ORDER_STATE_LABEL[state as OrderState] : state;
+export const ORDER_STATE_LABEL: Record<OrderState, string> = SHARED_ORDER_STATE_LABEL;
 
 const ORDER_STATE_VARIANT: Record<OrderState, BadgeVariant> = {
 	quotation_draft: 'neutral',
