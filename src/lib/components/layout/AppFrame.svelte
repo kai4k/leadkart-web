@@ -117,6 +117,7 @@
 		</div>
 		{#if detail && !onePane}
 			<!-- before the frame is measured (the server render) the one-pane CSS keeps it out of sight -->
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex (a scroll region a keyboard user must be able to scroll) -->
 			<div
 				data-region="detail"
 				class={cn(
