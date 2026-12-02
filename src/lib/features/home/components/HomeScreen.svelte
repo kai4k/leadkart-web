@@ -26,13 +26,13 @@
 		visibleBoard,
 		webCardsFor
 	} from '../home-layout.ts';
+	import { loadPlatformHome } from '../platform-home.ts';
 	import { dayPeriodOf, type HomeView } from '../view-models.ts';
 	import { WIDGET_COMPONENTS } from '../widget-registry.ts';
 	import CampusCard from './CampusCard.svelte';
 	import HomeEmpty from './HomeEmpty.svelte';
 	import HomeLanes from './HomeLanes.svelte';
 	import HomeViewSwitch from './HomeViewSwitch.svelte';
-	import PlatformHome from './PlatformHome.svelte';
 
 	const variant = $derived(homeVariantOf(session.capabilities));
 	const kind = $derived<HomeKind | null>(variant === 'platform' ? null : variant);
@@ -71,7 +71,10 @@
 </PageHeader>
 
 {#if variant === 'platform'}
-	<PlatformHome />
+	<!-- the staff Home is its own chunk: it reads the operator feature, which no other Home loads -->
+	{#await loadPlatformHome() then { default: PlatformHome }}
+		<PlatformHome />
+	{/await}
 {:else}
 	<QueryState {query} noun={$_('home.noun')}>
 		{#snippet children(summary)}

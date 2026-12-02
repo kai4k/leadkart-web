@@ -5,8 +5,7 @@
  */
 import type { AppKey } from '#lib/config/nav.ts';
 import type { HomeLinkKey } from './app-links.ts';
-import { stageLabel, type MyReminderRow } from '#lib/features/leads/index.ts';
-import { orderStateLabel } from '#lib/features/orders/index.ts';
+import { leadStageLabel, orderStateLabel } from '#lib/utils/wire-labels.ts';
 import {
 	formatClock,
 	formatDate,
@@ -16,6 +15,7 @@ import {
 	relativeTime
 } from '#lib/utils/format.ts';
 import type { HomeWidgets, Row, RowFlag, Subject } from './schemas.ts';
+import type { MyReminderRow } from './view-models.ts';
 
 export type Translate = (key: string, values?: Record<string, string | number>) => string;
 export type Tone = 'warning' | 'danger' | 'neutral';
@@ -201,7 +201,7 @@ export function followUpRow(item: Widget<'follow_ups'>['items'][number], t: Tran
 		title: item.name,
 		sub: t('home.followUps.sub', {
 			when: formatClock(item.at),
-			stage: stageLabel(item.stage)
+			stage: leadStageLabel(item.stage)
 		}),
 		chip:
 			item.temperature === 'hot' ? { tone: 'danger', label: t('home.followUps.hot') } : undefined
@@ -276,7 +276,7 @@ export function activityRow(
 }
 
 /**
- * One of the reminders that remind me (the leads gateway's `?responsible=me`, worded by the leads view-model): its
+ * One of the reminders that remind me (Home's own read of `?responsible=me`, shaped by `myReminderRows`): its
  * kind and note, when it is due, and its lead (the row opens it). A leaver's reminder held for me as their manager
  * says so; an overdue one says so in words.
  */

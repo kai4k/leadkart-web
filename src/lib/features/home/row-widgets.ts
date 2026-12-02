@@ -30,6 +30,15 @@ export interface RowWidget {
 	readonly rows: readonly RowView[];
 	readonly empty: string;
 	readonly footer?: ViewAll;
+	/** The whole list in a sheet, when the card shows only its top rows (Today): nothing is hidden. */
+	readonly more?: MoreRows;
+}
+
+/** The sheet behind a card's "N more": the button's words, the sheet's title, every row of the list. */
+interface MoreRows {
+	readonly label: string;
+	readonly title: string;
+	readonly rows: readonly RowView[];
 }
 
 /**
@@ -133,12 +142,11 @@ function sinceLabel(at: string | undefined, now: Date, t: Translate): string | u
 type Builders = { [K in RowWidgetKey]: (data: Data<K>, t: Translate, now: Date) => RowWidget };
 
 /**
- * How many kinds Today lists. Go sends one row per kind with something to do and caps none: the owner's Home has
- * eleven kinds, more than a card beside the world holds at 1920 x 945. The first ones (Go's order is the role's order
- * of importance) are rows; the card says how many more there are (each also has its own app, the approvals their
- * card). Five: the owner's Today and its approvals card stand in one lane beside the world, and at 1920 x 945 five
- * rows and the footer are what that lane holds with the approvals under them (measured at Go's caps; six leave no
- * room). The office's sixth kind, on its busiest day, is the only other one cut.
+ * How many kinds the Today card shows. Go sends one row per kind with something to do, most urgent first (BFF 5j:
+ * overdue, at risk, money, the rest) and caps none: the owner's Home has up to seventeen kinds, more than a card beside
+ * the world holds. The card shows the first five; "N more to do" opens the whole list in a sheet (`more`), so nothing
+ * is hidden. Five: the owner's Today and its approvals card stand in one lane beside the world, and five rows and the
+ * button are what that lane holds on the first screen.
  */
 export const TODAY_ROWS = 5;
 
@@ -151,7 +159,15 @@ const ROW_WIDGETS: Builders = {
 			meta: t('home.today.meta', { count: d.count }),
 			rows: rows.slice(0, TODAY_ROWS),
 			empty: t('home.today.empty'),
-			...(more > 0 ? { footer: { note: t('home.today.more', { n: more }) } } : {})
+			...(more > 0
+				? {
+						more: {
+							label: t('home.today.more', { n: more }),
+							title: t('home.today.sheetTitle'),
+							rows
+						}
+					}
+				: {})
 		};
 	},
 	approvals: (d, t, now) => ({

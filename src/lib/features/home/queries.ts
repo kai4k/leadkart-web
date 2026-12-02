@@ -31,6 +31,14 @@ export function purchaseSummaryQuery() {
 	}));
 }
 
+/** The rep Home's reminders card. Its key is under the Leads reminders, so every reminder write re-reads it. */
+export function myRemindersQuery(pageSize: number) {
+	return createQuery(() => ({
+		queryKey: sharedKeys.myReminders(pageSize),
+		queryFn: ({ signal }) => api.getMyReminders(pageSize, signal)
+	}));
+}
+
 export function homeSummaryQuery(getKind: () => HomeKind | null) {
 	return createQuery(() => {
 		const kind = getKind();

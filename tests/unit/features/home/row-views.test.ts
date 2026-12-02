@@ -128,7 +128,8 @@ describe('todayRow', () => {
 
 	it('puts a status in words next to an overdue line (red), never colour alone', () => {
 		const row = todayRow(today('owner', 'overdue_to_collect'), t())!;
-		expect(row.title).toBe('₹1,80,000 overdue to collect');
+		// the chip says "Overdue", so the title keeps its width for the number
+		expect(row.title).toBe('₹1,80,000 to collect');
 		expect(row.chip).toEqual({ tone: 'danger', label: 'Overdue' });
 	});
 
@@ -181,9 +182,9 @@ describe('todayRow', () => {
 		expect(deposit).toMatchObject({
 			app: 'payments',
 			to: 'chequesToDeposit',
-			title: '3 cheques to deposit, ₹45,000'
+			title: '3 cheques to deposit'
 		});
-		expect(deposit.sub).toBe('Oldest: Sai Medicals, HDFC Bank · 004521');
+		expect(deposit.sub).toBe('₹45,000 · Oldest: Sai Medicals, HDFC Bank · 004521');
 		expect(deposit.chip?.tone).toBe('danger');
 		const notice = todayRow(
 			{
@@ -196,7 +197,7 @@ describe('todayRow', () => {
 			t()
 		)!;
 		expect(notice.to).toBe('chequesBounced');
-		expect(notice.title).toBe('1 bounced cheque needs a demand notice');
+		expect(notice.title).toBe('1 demand notice to send');
 		expect(notice.chip?.tone).toBe('danger');
 	});
 
@@ -212,8 +213,8 @@ describe('todayRow', () => {
 			t()
 		)!;
 		expect(row).toMatchObject({ app: 'payments', to: 'chequesBounced' });
-		expect(row.title).toBe('3 bounced cheques are open, ₹12,500');
-		expect(row.sub).toBe('Latest: Verma Pharma · 007001');
+		expect(row.title).toBe('3 bounced cheques are open');
+		expect(row.sub).toBe('₹12,500 · Latest: Verma Pharma · 007001');
 		expect(row.chip).toBeUndefined();
 	});
 
@@ -332,9 +333,13 @@ describe('the keyed cards', () => {
 		}));
 		const card = rowWidgetOf('today', { count: items.length, items }, t())!;
 		expect(card.rows.map((r) => r.id)).toEqual(items.slice(0, TODAY_ROWS).map((r) => r.id));
-		expect(card.footer?.note).toBe('3 more to do');
+		// nothing is hidden: "3 more to do" opens the whole list, in Go's order, in a sheet
+		expect(card.more?.label).toBe('3 more to do');
+		expect(card.more?.rows.map((r) => r.id)).toEqual(items.map((r) => r.id));
+		expect(card.more?.title).toBe('To do today');
+		expect(card.footer).toBeUndefined();
 		const few = rowWidgetOf('today', { count: 2, items: items.slice(0, 2) }, t())!;
-		expect(few.footer).toBeUndefined();
+		expect(few.more).toBeUndefined();
 	});
 
 	it('words the Purchase summary as counters, the most urgent first, zero left out, at the list cards’ cap', () => {
@@ -523,10 +528,11 @@ describe('the keyed cards', () => {
 		const card = meterWidgetOf('payments_age', homeSummary('owner').widgets.payments_age, t())!;
 		expect(card.meters.map((m) => [m.label, m.tone, m.valueLabel])).toEqual([
 			['Not due yet', 'neutral', '₹2.9L'],
-			['1–30 days overdue', 'danger', '₹1.5L'],
-			['31–60 days overdue', 'danger', '₹1.2L'],
-			['61–90 days overdue', 'danger', '₹40K'],
-			['Over 90 days overdue', 'danger', '₹20K']
+			// the card's title says "days overdue", so a bucket is the range alone: whole in a narrow lane
+			['1–30 days', 'danger', '₹1.5L'],
+			['31–60 days', 'danger', '₹1.2L'],
+			['61–90 days', 'danger', '₹40K'],
+			['Over 90 days', 'danger', '₹20K']
 		]);
 		expect(card.headline).toMatchObject({
 			value: '₹6.2L',

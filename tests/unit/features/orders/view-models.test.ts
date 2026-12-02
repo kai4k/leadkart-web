@@ -20,7 +20,6 @@ import {
 	orderActions,
 	orderListParams,
 	orderRow,
-	orderStateLabel,
 	quotationListParams,
 	orderStones,
 	packBody,
@@ -63,15 +62,6 @@ function order(over: Partial<OrderDto> = {}): OrderDto {
 		...over
 	} as never);
 }
-
-describe('order state label from the wire string (Home)', () => {
-	it('names a known state, and shows an unknown one as Go sent it', () => {
-		expect(orderStateLabel('quotation_approved')).toBe('Quote approved');
-		expect(orderStateLabel('complete')).toBe('Complete');
-		expect(orderStateLabel('on_hold')).toBe('on_hold');
-		expect(orderStateLabel('constructor')).toBe('constructor');
-	});
-});
 
 describe('money', () => {
 	it('turns typed rupees into whole paise without float drift', () => {

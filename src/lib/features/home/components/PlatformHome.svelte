@@ -3,7 +3,8 @@
 	 * PlatformHome: Home for LeadKart staff (the operator tier). There is no campus: their world is the companies
 	 * LeadKart serves, so Home is the company and people counts (`GET /v1/platform/stats`, refreshed every minute) as
 	 * KPI tiles on the widget grid. The tiles show only for a caller who may read them (`platform.tenants.view`); anyone
-	 * else gets the empty Home.
+	 * else gets the empty Home. Loaded on its own (`HomeScreen` imports it lazily): the staff Home reads the operator
+	 * feature's stats, and no other Home pays for that app.
 	 */
 	import { _ } from 'svelte-i18n';
 	import WidgetGrid from '#lib/components/data/WidgetGrid.svelte';

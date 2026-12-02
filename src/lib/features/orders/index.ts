@@ -2,7 +2,6 @@
  * Orders feature barrel: the Orders app (orders and quotations, list + record). Everything else is imported by its
  * path.
  */
-export { orderStateLabel } from './view-models';
 /** The Payments app names the orders a cheque pays (number and state) from the order itself. */
 export { orderQuery } from './queries';
 /** The customer's credit account is Go's orders module: the Payments app and the quotation form both read it. */
