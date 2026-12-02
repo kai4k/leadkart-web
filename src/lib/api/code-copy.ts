@@ -150,7 +150,26 @@ const CODES = [
 	'search_category_forbidden',
 	'invalid_search_include',
 	// LB-10 customer search on the orders and quotations lists
-	'customer_query_too_broad'
+	'customer_query_too_broad',
+	// Purchase (BFF 5g review fixes and 5i): a bill, a delivery, a return, a payment, the ITC-04 export, the search
+	'own_bill',
+	'invoice_total_mismatch',
+	'duplicate_receipt',
+	'batch_conflict',
+	'invalid_batch',
+	'batch_not_from_supplier',
+	'bill_line_required',
+	'credit_note_recorded',
+	'receipt_mismatch',
+	'period_too_large',
+	'exceeds_on_account',
+	'date_in_future',
+	'search_query_too_short',
+	'search_query_too_long',
+	'search_too_broad',
+	// GST 2.0: a rate is one of the slabs; a sale line needs its product's HSN
+	'not_a_gst_slab',
+	'product_hsn_missing'
 ] as const;
 
 export const GO_CODE_KEYS: ReadonlyMap<string, string> = new Map(

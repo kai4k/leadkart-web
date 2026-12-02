@@ -137,17 +137,22 @@ describe('gateway', () => {
 		expect(call(f, 2).url.pathname).toBe(`/api/v1/purchase/bills/${U(7)}/variance-acceptances`);
 	});
 
-	it('the ITC-04 file is asked as CSV for the period', async () => {
+	it('the ITC-04 file is asked as CSV for the period, one table to a file', async () => {
 		const f = vi
 			.fn()
-			.mockResolvedValue(new Response('table,x\n', { headers: { 'content-type': 'text/csv' } }));
+			.mockImplementation(() =>
+				Promise.resolve(new Response('table,x\n', { headers: { 'content-type': 'text/csv' } }))
+			);
 		vi.stubGlobal('fetch', f);
-		const blob = await itc04Csv('2026-04-01', '2026-06-30');
+		const blob = await itc04Csv('2026-04-01', '2026-06-30', '5A');
 		const { url } = call(f);
 		expect(url.pathname).toBe('/api/v1/purchase/job-work-returns');
 		expect(url.searchParams.get('format')).toBe('csv');
 		expect(url.searchParams.get('from')).toBe('2026-04-01');
+		expect(url.searchParams.get('table')).toBe('5A');
 		expect(blob.type).toBe('text/csv');
+		await itc04Csv('2026-04-01', '2026-06-30', '4');
+		expect(call(f, 1).url.searchParams.get('table')).toBe('4');
 	});
 });
 
@@ -351,7 +356,7 @@ describe('forms to bodies: rupees to paise, blank to absent', () => {
 		expect((out as ValidationError).fields).toEqual({
 			invoice_total_rupees: 'form.errors.invoiceTotalMismatch'
 		});
-		expect(fieldErrorCopy('form.errors.invoiceTotalMismatch')).toContain('within a rupee');
+		expect(fieldErrorCopy('form.errors.invoiceTotalMismatch')).toContain('allowed difference');
 	});
 
 	it("the invoice's printed total is asked for: a bill form without it does not pass", () => {
@@ -497,8 +502,12 @@ describe('what is owing', () => {
 	});
 });
 
-/** A one-line return as the form holds it: 1 unit of a batch with 5 held back, at ₹10 and 12% GST. */
-const returnNote = (reason: string, line: Record<string, unknown>) => ({
+/** A one-line return as the form holds it: 1 unit of a batch with 5 held back (Go stamps the rate and the GST). */
+const returnNote = (
+	reason: string,
+	line: Record<string, unknown>,
+	over: Record<string, unknown> = {}
+) => ({
 	supplier_id: U(1),
 	bill_id: '',
 	reason,
@@ -506,16 +515,15 @@ const returnNote = (reason: string, line: Record<string, unknown>) => ({
 		{
 			product_id: U(2),
 			batch_id: U(3),
+			bill_line_no: 0,
 			label: 'Paracetamol · batch B1',
-			description: 'Paracetamol',
-			hsn: '',
 			held_qty: 5,
-			gst_rate_percent: 12,
 			qty: 1,
-			rate_rupees: 10,
+			rate_rupees: 0,
 			...line
 		}
-	]
+	],
+	...over
 });
 
 describe('form schemas', () => {
@@ -568,49 +576,43 @@ describe('returns to a supplier (PUR-I15, PUR-I16)', () => {
 		expect(debitNoteFormSchema.safeParse(returnNote('damaged', { qty: 5 })).success).toBe(true);
 	});
 
-	it('a short or rate-difference note needs a description and the GST rate, and no batch', () => {
-		const note = (over: Record<string, unknown>) =>
-			returnNote('short', {
-				product_id: '',
-				batch_id: '',
-				description: 'Short by 10 strips',
-				held_qty: 0,
-				gst_rate_percent: 12,
-				...over
-			});
-		expect(debitNoteFormSchema.safeParse(note({})).success).toBe(true);
-		expect(debitNoteFormSchema.safeParse(note({ description: '' })).success).toBe(false);
-		expect(debitNoteFormSchema.safeParse(note({ gst_rate_percent: undefined })).success).toBe(
-			false
-		);
+	it('a short or rate-difference note is against a bill and names a line of it, no batch', () => {
+		const note = (reason: string, line: Record<string, unknown>, over = {}) =>
+			returnNote(
+				reason,
+				{ product_id: '', batch_id: '', bill_line_no: 2, held_qty: 40, ...line },
+				{ bill_id: U(9), ...over }
+			);
+		expect(debitNoteFormSchema.safeParse(note('short', {})).success).toBe(true);
+		// no bill line, or no bill: refused
+		expect(debitNoteFormSchema.safeParse(note('short', { bill_line_no: 0 })).success).toBe(false);
+		expect(debitNoteFormSchema.safeParse(note('short', {}, { bill_id: '' })).success).toBe(false);
+		// a rate difference also needs the difference per unit
+		expect(debitNoteFormSchema.safeParse(note('rate_difference', {})).success).toBe(false);
+		expect(
+			debitNoteFormSchema.safeParse(note('rate_difference', { rate_rupees: 2.5 })).success
+		).toBe(true);
 	});
 
-	it('the body carries the GST rate and HSN of each line, and a short note sends no batch', () => {
-		const stock = debitNoteFormSchema.parse(returnNote('expired', { hsn: '3004' }));
+	it('the body says only what goes back: Go stamps every line rate, HSN, GST and tax', () => {
+		const stock = debitNoteFormSchema.parse(returnNote('expired', {}));
 		expect(toDebitNoteBody(stock).lines[0]).toEqual({
 			product_id: U(2),
 			batch_id: U(3),
-			description: 'Paracetamol',
-			hsn: '3004',
-			gst_rate_bps: 1200,
-			qty: 1,
-			rate_paise: 1000
+			qty: 1
 		});
-		const short = debitNoteFormSchema.parse(
-			returnNote('short', {
-				product_id: '',
-				batch_id: '',
-				description: 'Short by 10 strips',
-				held_qty: 0,
-				gst_rate_percent: 5
-			})
+		const line = { product_id: '', batch_id: '', bill_line_no: 3, qty: 4, held_qty: 40 };
+		const short = debitNoteFormSchema.parse(returnNote('short', line, { bill_id: U(9) }));
+		expect(toDebitNoteBody(short).lines[0]).toEqual({ bill_line_no: 3, qty: 4 });
+		const rate = debitNoteFormSchema.parse(
+			returnNote('rate_difference', { ...line, rate_rupees: 2.5 }, { bill_id: U(9) })
 		);
-		expect(toDebitNoteBody(short).lines[0]).toMatchObject({
-			product_id: undefined,
-			batch_id: undefined,
-			description: 'Short by 10 strips',
-			gst_rate_bps: 500
+		expect(toDebitNoteBody(rate).lines[0]).toEqual({
+			bill_line_no: 3,
+			qty: 4,
+			rate_paise: 250
 		});
+		expect(toDebitNoteBody(rate).bill_id).toBe(U(9));
 	});
 });
 

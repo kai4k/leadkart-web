@@ -32,11 +32,15 @@ import {
 	paymentSchema,
 	receiptPageSchema,
 	receiptSchema,
+	reorderSchema,
 	supplierOptionsSchema,
 	supplierPageSchema,
 	supplierSchema,
 	type AdjustBody,
+	type AllocateBody,
 	type Ageing,
+	type Itc04Table,
+	type ReorderSuggestion,
 	type BillBody,
 	type BillRow,
 	type Challan,
@@ -188,6 +192,9 @@ export const getPayment = (id: string, signal?: AbortSignal): Promise<SupplierPa
 	api.get(`/v1/purchase/payments/${seg(id)}`, paymentSchema, { signal });
 export const recordPayment = (body: PaymentBody): Promise<Created | null> =>
 	api.postResource('/v1/purchase/payments', body, createdSchema);
+/** Sets money the payment holds on account against later bills of its supplier (answers the payment, or 204). */
+export const allocatePayment = (id: string, body: AllocateBody): Promise<SupplierPayment | null> =>
+	api.postResource(`/v1/purchase/payments/${seg(id)}/allocations`, body, paymentSchema);
 export const listPayables = (p: Params = {}, s?: AbortSignal): Promise<Page<PayableRow>> =>
 	listPage('/v1/purchase/payables', payablePageSchema, p, s);
 export const payablesAgeing = (signal?: AbortSignal): Promise<Ageing> =>
@@ -219,9 +226,20 @@ export const jobWorkBalances = async (signal?: AbortSignal): Promise<JobWorkBala
 	(await api.get('/v1/purchase/job-work-balances', balancesSchema, { signal })).items;
 export const itc04 = (from: string, to: string, signal?: AbortSignal): Promise<Itc04> =>
 	api.get('/v1/purchase/job-work-returns', itc04Schema, { query: { from, to }, signal });
-/** The same return as a CSV file (the ITC-04 tables 4 and 5A). */
-export const itc04Csv = (from: string, to: string, signal?: AbortSignal): Promise<Blob> =>
+/** One table of the return as the CSV file Go makes: Go writes one table per file, so the table is always named. */
+export const itc04Csv = (
+	from: string,
+	to: string,
+	table: Itc04Table,
+	signal?: AbortSignal
+): Promise<Blob> =>
 	api.getBlob('/v1/purchase/job-work-returns', 'text/csv', {
-		query: { format: 'csv', from, to },
+		query: { format: 'csv', from, to, table },
 		signal
 	});
+
+// ── Buying again ────────────────────────────────────────────────────
+
+/** What is under its reorder level and not on order, with its last supplier (the lowest stock first, 100 of each kind). */
+export const reorderSuggestions = async (signal?: AbortSignal): Promise<ReorderSuggestion[]> =>
+	(await api.get('/v1/purchase/reorder-suggestions', reorderSchema, { signal })).items;

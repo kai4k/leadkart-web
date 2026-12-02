@@ -38,14 +38,15 @@ const sampleGroups = () =>
 				title: 'A new lead was assigned to you',
 				state: 'unread',
 				created_at: '2026-11-30T03:00:00Z',
-				source_entity_id: LEAD
+				target: { kind: 'lead', id: LEAD }
 			}),
 			fakeNotification({
 				category: 'work_item_overdue',
 				title: 'A task is overdue',
 				state: 'read',
 				read_at: '2026-11-29T10:00:00Z',
-				created_at: '2026-11-29T05:00:00Z'
+				created_at: '2026-11-29T05:00:00Z',
+				target: undefined
 			})
 		],
 		NOW

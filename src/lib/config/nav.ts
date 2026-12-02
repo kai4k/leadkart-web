@@ -339,6 +339,14 @@ export const NAV_ROUTES = {
 		context: 'own',
 		access: anyOf(P.purchaseMaterialsRead)
 	},
+	// what is under its reorder level and not on order, with its last supplier (Go: `purchase.orders.read`)
+	purchaseReorder: {
+		href: '/purchase/reorder',
+		label: 'Reorder',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseOrdersRead)
+	},
 	purchaseJobWork: {
 		href: '/purchase/job-work',
 		label: 'Job work',
@@ -518,6 +526,7 @@ export const APPS: readonly App[] = [
 			'purchaseReturns',
 			'purchaseSuppliers',
 			'purchaseMaterials',
+			'purchaseReorder',
 			'purchaseJobWork'
 		],
 		// above Reports: buying is daily work, the reports are read now and then

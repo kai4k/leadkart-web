@@ -111,8 +111,8 @@ export const PRODUCTS: readonly Product[] = [
 
 /** HSN codes a medicine is billed under (chapter 30). */
 export const HSN_CODES = ['30049099', '30049011', '30042019', '30049039', '30041090', '30039090'];
-/** The GST slabs medicines are sold at, in basis points. */
-export const GST_RATES_BPS = [500, 1200, 1800];
+/** The GST slabs (GST 2.0) medicines are sold at, in basis points: Go takes only 0, 500, 1800 and 4000. */
+export const GST_RATES_BPS = [0, 500, 1800];
 export const CARRIERS = [
 	'DTDC',
 	'Blue Dart',

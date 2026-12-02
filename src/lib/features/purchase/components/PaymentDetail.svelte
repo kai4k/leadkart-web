@@ -2,9 +2,17 @@
 	/** One supplier payment: how it was paid, the bills it settled and what was left on account (applied to a later bill). */
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
-	import { Badge, DescriptionList, type DescriptionItem } from '#lib/components/ui/index.ts';
+	import {
+		Badge,
+		Button,
+		DescriptionList,
+		type DescriptionItem
+	} from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
+	import { P, session } from '#lib/features/auth/index.ts';
+	import { createDialogState } from '#lib/hooks/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { paymentQuery } from '../queries';
 	import type { SupplierPayment } from '../schemas';
@@ -13,6 +21,9 @@
 
 	let { id }: { id: string } = $props();
 	const query = paymentQuery(() => id);
+	const apply = createDialogState();
+	// money a payment holds on account is set against later bills by whoever may record payments (Go's gate)
+	const mayApply = $derived(session.canAny(P.purchasePaymentsRecord));
 
 	const facts = (p: SupplierPayment): DescriptionItem[] => [
 		{ label: 'Supplier', value: p.supplier_name },
@@ -32,7 +43,10 @@
 
 <QueryState {query} noun="payment" notFound="This payment doesn't exist or you don't have access.">
 	{#snippet children(p)}
-		<DetailPane testId="supplier-payment-detail">
+		<DetailPane
+			testId="supplier-payment-detail"
+			footer={mayApply && p.on_account_paise > 0 ? paymentFooter : undefined}
+		>
 			{#snippet title()}{p.number} · {p.supplier_name}{/snippet}
 			{#snippet meta()}<p>Supplier payment · {formatDate(p.paid_on)}</p>{/snippet}
 			{#snippet badge()}
@@ -52,5 +66,15 @@
 			{/if}
 			<LinkedRecords label="Bills" items={linked(p)} />
 		</DetailPane>
+
+		{#snippet paymentFooter()}
+			<Button onclick={() => apply.show()}>Use money on account</Button>
+		{/snippet}
+
+		<LazyComponent
+			load={() => import('./AllocateOnAccountSheet.svelte')}
+			when={apply.open}
+			props={{ open: apply.open, onOpenChange: apply.onOpenChange, payment: p }}
+		/>
 	{/snippet}
 </QueryState>

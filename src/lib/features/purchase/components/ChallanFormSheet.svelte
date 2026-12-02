@@ -11,6 +11,7 @@
 		TextareaField,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import { onField } from '#lib/api/on-field.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { sendChallanMutation } from '../queries';
 	import { challanFormSchema, type ChallanLineForm } from '../schemas';
@@ -49,8 +50,12 @@
 	schema={challanFormSchema}
 	initial={() => ({ job_worker_id: '', challan_date: todayIso(), purpose: '', lines: [] })}
 	onSubmit={async (v) => {
-		const made = await send.mutateAsync(toChallanBody(v));
-		if (made) onCreated?.(made.id);
+		try {
+			const made = await send.mutateAsync(toChallanBody(v));
+			if (made) onCreated?.(made.id);
+		} catch (e) {
+			throw onField(e, { date_in_future: 'challan_date' });
+		}
 	}}
 	formId="job-work-challan-form"
 	validateOn="blur"

@@ -40,20 +40,22 @@ export interface Totals {
 }
 
 /**
- * The editor's LIVE PREVIEW of a quote's totals, by Go's rule (ADR 0061): GST per line on the taxable value, integer
- * division, so the paisa is floored. Every saved quotation carries Go's own totals (`QuotationDto`), which the list and
- * the detail show; this sum is only for lines still being typed.
+ * The editor's LIVE PREVIEW of a quote's totals, by Go's rule (`common/gsttax`): each head per line on the taxable
+ * value, rounded half up. The preview cannot know the place of supply, so it works the heads of a supply within the
+ * state (CGST + SGST, each half the rate); an interstate quote differs by at most a paisa a line. Every saved
+ * quotation carries Go's own totals (`QuotationDto`), which the list and the detail show; this sum is only for lines
+ * still being typed.
  */
 export function lineTotals(
-	lines: ReadonlyArray<Pick<LineItem, 'quantity' | 'unit_sale_paise' | 'gst_rate_bps'>>
+	lines: ReadonlyArray<{ quantity: number; unit_sale_paise: number; gst_rate_bps: number }>
 ): Totals {
 	let subtotal = 0;
 	let tax = 0;
 	for (const l of lines) {
 		const taxable = l.quantity * l.unit_sale_paise;
 		subtotal += taxable;
-		// every factor is a non-negative integer, so floor is Go's truncating division
-		tax += Math.floor((taxable * l.gst_rate_bps) / 10_000);
+		// one head is taxable x rate / 2, half up; every factor is a non-negative integer
+		tax += 2 * Math.floor((taxable * l.gst_rate_bps + 10_000) / 20_000);
 	}
 	return { subtotal_paise: subtotal, tax_paise: tax, grand_total_paise: subtotal + tax };
 }
@@ -103,9 +105,11 @@ export function lineFormToRequest(l: QuotationLineForm): {
 }
 
 /** A line being typed, priced the way Go will price it, for the live totals. */
-export function lineFormPreview(
-	l: QuotationLineForm
-): Pick<LineItem, 'quantity' | 'unit_sale_paise' | 'gst_rate_bps'> {
+export function lineFormPreview(l: QuotationLineForm): {
+	quantity: number;
+	unit_sale_paise: number;
+	gst_rate_bps: number;
+} {
 	const rate = typedRatePaise(l);
 	return {
 		quantity: l.quantity,

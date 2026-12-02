@@ -25,9 +25,11 @@
 		onOpenChange: (open: boolean) => void;
 		/** the draft being changed; absent = a new order */
 		order?: PurchaseOrderDto;
+		/** a new order starts from this supplier and these lines (a reorder suggestion) */
+		start?: { supplier_id: string; lines: OrderLineForm[] };
 		onCreated?: (id: string) => void;
 	};
-	let { open = $bindable(false), onOpenChange, order, onCreated }: Props = $props();
+	let { open = $bindable(false), onOpenChange, order, start, onCreated }: Props = $props();
 
 	const create = createOrderMutation();
 	const edit = editOrderMutation();
@@ -51,10 +53,10 @@
 	submitLabel={order ? 'Save order' : 'Save as draft'}
 	schema={orderFormSchema}
 	initial={() => ({
-		supplier_id: order?.supplier_id ?? '',
+		supplier_id: order?.supplier_id ?? start?.supplier_id ?? '',
 		expected_on: order?.expected_on ?? undefined,
 		notes: order?.notes ?? '',
-		lines: order ? orderLinesToForm(order) : []
+		lines: order ? orderLinesToForm(order) : (start?.lines ?? [])
 	})}
 	onSubmit={async (v) => {
 		const body = toOrderBody(v);

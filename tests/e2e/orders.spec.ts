@@ -65,7 +65,7 @@ const item = fakeOrderLine(
 		list_rate_paise: 12_500,
 		discount_bps: 0,
 		rate_overridden: false,
-		gst_rate_bps: 1200
+		gst_rate_bps: 1800
 	},
 	{ seed: 'orders.spec: the one line' }
 );
@@ -752,7 +752,7 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		tenant_id: TEST_TENANT_ID,
 		name: 'Amoxil 500',
 		default_sale_rate_paise: 4500,
-		gst_rate_bps: 1200
+		gst_rate_bps: 1800
 	});
 
 	test('a new quotation names a lead and a product, and Go answers its id, which opens', async ({

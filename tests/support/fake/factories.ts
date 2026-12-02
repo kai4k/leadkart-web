@@ -137,7 +137,11 @@ function lifecycle(spec: Lifecycle): Refine<Rec> {
 	};
 }
 
-/** A bill's money: subtotal is the lines, tax is each line's GST, the grand total is both. */
+/**
+ * A bill's money, by Go's rule (`common/gsttax`): subtotal is the lines; each line's tax is worked out by head, CGST and
+ * SGST each half the rate rounded half up (a supply within the state); the tax is the heads; the grand total is the
+ * subtotal, the tax and the round-off (none).
+ */
 const totals: Refine<Rec> = (v, c) => {
 	const lines = (v.items ?? []) as Array<{
 		quantity: number;
@@ -145,6 +149,8 @@ const totals: Refine<Rec> = (v, c) => {
 		gst_rate_bps: number;
 	}>;
 	const net = (l: (typeof lines)[number]) => l.quantity * l.unit_sale_paise;
+	const head = (l: (typeof lines)[number]) =>
+		Math.floor((net(l) * l.gst_rate_bps + 10_000) / 20_000);
 	set(
 		v,
 		c,
@@ -154,10 +160,14 @@ const totals: Refine<Rec> = (v, c) => {
 	set(
 		v,
 		c,
-		'tax_paise',
-		lines.reduce((sum, l) => sum + Math.round((net(l) * l.gst_rate_bps) / 10_000), 0)
+		'cgst_paise',
+		lines.reduce((sum, l) => sum + head(l), 0)
 	);
-	set(v, c, 'grand_total_paise', v.subtotal_paise + v.tax_paise);
+	set(v, c, 'sgst_paise', v.cgst_paise);
+	set(v, c, 'igst_paise', 0);
+	set(v, c, 'round_off_paise', 0);
+	set(v, c, 'tax_paise', v.cgst_paise + v.sgst_paise + v.igst_paise);
+	set(v, c, 'grand_total_paise', v.subtotal_paise + v.tax_paise + v.round_off_paise);
 };
 
 const both =
@@ -278,6 +288,7 @@ export const fakeQuotation = factory(QuotationDto, {
 	hints: DOC('QT'),
 	refine: both(
 		linesMrp,
+		totals,
 		lifecycle({
 			state: 'state',
 			path: ['draft', 'approved'],
@@ -508,7 +519,7 @@ export const fakeReminder = factory(ReminderDto, {
 
 /**
  * An inbox notice: unread by default; read has `read_at`, dismissed has `dismissed_at` (and no `read_at`), and the
- * source record is named (a test sets `source_entity_id` to the UUID a link needs).
+ * source record is named (a test sets `target` to the `{ kind, id }` a link needs).
  */
 export const fakeNotification = factory(NotificationDto, {
 	include: ['body', 'source_module', 'source_entity_type', 'source_entity_id'],

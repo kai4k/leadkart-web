@@ -14,10 +14,16 @@ import type {
 } from '#lib/components/data/LinesTable.svelte';
 import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
-import { paiseToRupees, percentToBps, rupeesToPaise, bpsToPercent } from '#lib/utils/money.ts';
+import { slabFromText } from '#lib/utils/gst-slabs.ts';
+import { serverSearchText } from '#lib/utils/search-text.ts';
+import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 import {
+	returnTakesStock,
 	SUPPLIER_KINDS,
+	type AllocateBody,
+	type AllocateForm,
+	type PurchaseBillDto,
 	type Ageing,
 	type BillBody,
 	type BillLineForm,
@@ -55,7 +61,8 @@ import {
 	type challanReceiptFormSchema,
 	type debitNoteFormSchema,
 	type orderFormSchema,
-	type receiptFormSchema
+	type receiptFormSchema,
+	type ReorderSuggestion
 } from './schemas';
 import type { z } from 'zod';
 
@@ -73,6 +80,7 @@ export type PurchaseSection =
 	| 'returns'
 	| 'suppliers'
 	| 'materials'
+	| 'reorder'
 	| 'job-work';
 
 export interface SectionMeta {
@@ -196,6 +204,22 @@ export const SECTIONS: readonly SectionMeta[] = [
 		pick: { title: 'Pick a material', description: 'Its stock and every movement open here.' }
 	},
 	{
+		id: 'reorder',
+		navKey: 'purchaseReorder',
+		label: 'Reorder',
+		noun: 'items to reorder',
+		record: 'Reorder suggestion',
+		empty: {
+			title: 'Nothing to reorder',
+			description:
+				'Medicines and packing material under their reorder level, and not on order, appear here.'
+		},
+		pick: {
+			title: 'Pick an item',
+			description: 'How much to buy, and who you bought it from last, open here.'
+		}
+	},
+	{
 		id: 'job-work',
 		navKey: 'purchaseJobWork',
 		label: 'Job work',
@@ -288,6 +312,7 @@ export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDe
 		{ key: 'kind', label: 'Kind', kind: 'options', options: SUPPLIER_KINDS }
 	],
 	materials: [{ key: 'active', label: 'Status', kind: 'options', options: ACTIVE_OPTIONS }],
+	reorder: [],
 	'job-work': [
 		{ key: 'open', label: 'Still out with the worker', kind: 'flag' },
 		{ key: 'job_worker_id', label: 'Job worker', kind: 'supplier' }
@@ -317,6 +342,27 @@ export function filterFields(
 		return { key: d.key, label: d.label, type: 'select', options: [...d.options] };
 	});
 }
+
+/**
+ * The lists Go searches by text (`q`): a document number of the list's kind (`PO-0012`, `12`) or the start of the
+ * supplier's name. What is typed is the page's, never the URL's (a name is not an address); the other lists (payables,
+ * payments, packing material, reorder) have no search.
+ */
+export const SECTION_SEARCH: Readonly<Partial<Record<PurchaseSection, { label: string }>>> = {
+	orders: { label: 'Search by order number or supplier' },
+	receipts: { label: 'Search by receipt number or supplier' },
+	bills: { label: 'Search by bill number or supplier' },
+	returns: { label: 'Search by return number or supplier' },
+	suppliers: { label: 'Search by supplier name' },
+	'job-work': { label: 'Search by challan number or job worker' }
+};
+
+/** What a section's list asks Go beyond its filters: `q`, once the typed text is long enough for Go to take. */
+export const searchToQuery = (
+	section: PurchaseSection,
+	typed: string
+): Record<string, string | undefined> =>
+	SECTION_SEARCH[section] ? { q: serverSearchText(typed) } : {};
 
 /** The keys of a section's filters that name a supplier (the URL may hold any id; Go answers for it). */
 export const supplierFilterKeys = (section: PurchaseSection): string[] =>
@@ -350,8 +396,13 @@ export const orderTone = (state: string): Tone =>
 const BILLING: Readonly<Record<string, Tone>> = {
 	unbilled: { label: 'To bill', variant: 'warning' },
 	part_billed: { label: 'Part billed', variant: 'info' },
-	billed: { label: 'Billed', variant: 'success' }
+	billed: { label: 'Billed', variant: 'success' },
+	// a delivery of rejected units only: nothing came in, so there is nothing for a bill to take
+	nothing_to_bill: { label: 'Nothing to bill', variant: 'neutral' }
 };
+/** A receipt a bill can still be entered against: some of it is not yet billed. */
+export const canBillReceipt = (billing: string): boolean =>
+	billing === 'unbilled' || billing === 'part_billed';
 export const billingTone = (b: string): Tone => BILLING[b] ?? { label: b, variant: 'neutral' };
 
 /** A bill held for a rate that differs from the order: it waits for someone to accept it before it can be paid. */
@@ -504,6 +555,28 @@ export const materialRow = (m: MaterialRow): PurchaseRowVm => ({
 			: activeTone(true)
 });
 
+/** A reorder suggestion: what is short, how much to buy, and what it stands at. */
+export const reorderRow = (r: ReorderSuggestion): PurchaseRowVm => ({
+	id: r.item_id,
+	title: r.name,
+	sub: `${qty(r.on_hand)} on hand · level ${qty(r.reorder_level)}${r.on_order > 0 ? ` · ${qty(r.on_order)} on order` : ''}`,
+	meta: r.kind === 'material' ? 'Packing material' : 'Medicine',
+	badge: { label: `Buy ${qty(r.suggested_qty)}`, variant: 'warning' }
+});
+
+/**
+ * The order line a suggestion starts: the item, the quantity that takes it back to its level and, when the last
+ * purchase is known, its rate (the supplier's rate is typed otherwise: the catalogue knows only what is sold at).
+ */
+export const reorderLineForm = (r: ReorderSuggestion): OrderLineForm => ({
+	kind: r.kind,
+	item_id: r.item_id,
+	label: r.name,
+	ordered_qty: Math.max(1, r.suggested_qty),
+	free_qty: 0,
+	rate_rupees: r.last_rate_paise === undefined ? 0 : paiseToRupees(r.last_rate_paise)
+});
+
 export const challanRow = (c: ChallanRow): PurchaseRowVm => ({
 	id: c.id,
 	title: join(c.number, c.job_worker_name),
@@ -615,7 +688,7 @@ export const materialFormInitial = (m?: Material): MaterialForm => ({
 	name: m?.name ?? '',
 	unit: m?.unit ?? 'pcs',
 	hsn: m?.hsn ?? '',
-	gst_rate_percent: bpsToPercent(m?.gst_rate_bps ?? 1800),
+	gst_rate_slab: String(m?.gst_rate_bps ?? 1800) as MaterialForm['gst_rate_slab'],
 	reorder_level: m?.reorder_level ?? 0
 });
 
@@ -681,7 +754,7 @@ export const toMaterialBody = (f: MaterialForm): MaterialBody => ({
 	name: f.name,
 	unit: f.unit,
 	hsn: f.hsn,
-	gst_rate_bps: percentToBps(f.gst_rate_percent),
+	gst_rate_bps: slabFromText(f.gst_rate_slab),
 	reorder_level: f.reorder_level
 });
 
@@ -749,22 +822,43 @@ export const toPaymentBody = (f: PaymentForm): PaymentBody => ({
 		.map((a) => ({ bill_id: a.bill_id, amount_paise: rupeesToPaise(a.amount_rupees) }))
 });
 
+/**
+ * Go stamps every line's rate, HSN, GST and tax, so a line says only what goes back: a stock line its product and batch
+ * and how many; a short note the bill line and how many short; a rate-difference note the bill line, the units and the
+ * difference per unit (the one rate Go takes from the caller).
+ */
+/** The bills a payment's on-account money is set against: only what was put against a bill is sent. */
+export const toAllocateBody = (f: AllocateForm): AllocateBody => ({
+	allocations: f.allocations
+		.filter((a) => a.amount_rupees > 0)
+		.map((a) => ({ bill_id: a.bill_id, amount_paise: rupeesToPaise(a.amount_rupees) }))
+});
+
 export const toDebitNoteBody = (f: Form<typeof debitNoteFormSchema>): DebitNoteBody => ({
 	supplier_id: f.supplier_id,
 	bill_id: blank(f.bill_id),
 	reason: f.reason,
-	// a stock line names its product and batch; a short or rate-difference line has none and says what it is for. Both
-	// carry the GST rate and the HSN as the data in hand has them (the catalogue's for a medicine, the bill's for the rest)
-	lines: f.lines.map((l) => ({
-		product_id: blank(l.product_id),
-		batch_id: blank(l.batch_id),
-		description: blank(l.description),
-		hsn: blank(l.hsn),
-		gst_rate_bps: l.gst_rate_percent === undefined ? undefined : percentToBps(l.gst_rate_percent),
-		qty: l.qty,
-		rate_paise: rupeesToPaise(l.rate_rupees)
-	}))
+	lines: f.lines.map((l) =>
+		returnTakesStock(f.reason)
+			? { product_id: blank(l.product_id), batch_id: blank(l.batch_id), qty: l.qty }
+			: {
+					bill_line_no: l.bill_line_no,
+					qty: l.qty,
+					...(f.reason === 'rate_difference' ? { rate_paise: rupeesToPaise(l.rate_rupees) } : {})
+				}
+	)
 });
+
+/** The lines of a bill a short or rate-difference note can name: a place on the bill (from 1) and what it says. */
+export const billLineChoices = (
+	b: Pick<PurchaseBillDto, 'lines'>
+): Array<{ value: string; label: string; qty: number; ratePaise: number }> =>
+	b.lines.map((l, i) => ({
+		value: String(i + 1),
+		label: `Line ${i + 1} · ${l.description} · ${l.qty} at ${formatMoney(l.rate_paise)}`,
+		qty: l.qty,
+		ratePaise: l.rate_paise
+	}));
 
 export const toChallanBody = (f: Form<typeof challanFormSchema>): ChallanBody => ({
 	job_worker_id: f.job_worker_id,

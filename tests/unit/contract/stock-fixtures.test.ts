@@ -60,8 +60,8 @@ const fixtures = [
 			items: [
 				{
 					id: GST_12_ID,
-					rate_bps: 1200,
-					label: '12%',
+					rate_bps: 1800,
+					label: '18%',
 					confirmed_by: 'Asha Rao',
 					confirmed_on: '2026-04-01',
 					active: true

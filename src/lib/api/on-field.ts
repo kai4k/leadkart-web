@@ -14,7 +14,15 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
 	bounce_charge_needs_order: 'form.errors.bounceChargeNeedsOrder',
 	cheque_payment_use_register: 'form.errors.chequePaymentUseRegister',
 	credit_terms_need_manage: 'form.errors.creditTermsNeedManage',
-	invoice_total_mismatch: 'form.errors.invoiceTotalMismatch'
+	invoice_total_mismatch: 'form.errors.invoiceTotalMismatch',
+	// Purchase (5g): the batch of a goods receipt or a return, the line of a short note, the payment's on-account money
+	invalid_batch: 'form.errors.invalidBatch',
+	batch_not_from_supplier: 'form.errors.batchNotFromSupplier',
+	bill_line_required: 'form.errors.billLineRequired',
+	credit_note_recorded: 'form.errors.creditNoteRecorded',
+	exceeds_on_account: 'form.errors.exceedsOnAccount',
+	exceeds_outstanding: 'form.errors.exceedsOutstanding',
+	date_in_future: 'form.errors.dateInFuture'
 };
 
 /** `byCode` maps a Go error code to the form field it is about. */

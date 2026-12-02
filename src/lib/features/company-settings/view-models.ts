@@ -67,6 +67,7 @@ const GROUP_TITLES: Record<string, string> = {
 	payment: 'Payments',
 	credit: 'Credit',
 	drug_schedule: 'Drug schedule',
+	purchase: 'Purchase',
 	approvals: 'Limits'
 };
 
@@ -221,6 +222,33 @@ const SETTING_COPY: Record<string, Copy> = {
 	}
 };
 
+/**
+ * The purchase tolerances (PUR-M4). Keyed by the bare setting name and joined to the group here, because a dotted
+ * string that starts with a namespace of `en.json` is read by the key gate as a message key (`purchase` is one).
+ */
+const PURCHASE_COPY: Record<string, Copy> = Object.fromEntries(
+	Object.entries({
+		over_receipt_bps: {
+			label: 'Goods in above the order allowed',
+			hint: '0 takes in no more than was ordered. A delivery over the order plus this is refused.',
+			unit: 'bps' as const,
+			suffix: '%'
+		},
+		rate_tolerance_bps: {
+			label: "Rate difference allowed on a supplier's bill",
+			hint: "A bill whose rate is further than this from the order's is held until someone accepts the difference.",
+			unit: 'bps' as const,
+			suffix: '%'
+		},
+		invoice_total_tolerance_paise: {
+			label: 'Invoice total difference allowed',
+			hint: "The bill's lines and GST may differ from the total printed on the supplier's invoice by this much; the rest is rounded off.",
+			unit: 'paise' as const,
+			prefix: '₹'
+		}
+	}).map(([name, copy]) => [['purchase', name].join('.'), copy])
+);
+
 /** `partial_backorder` read as words, for a value Go added before the table was told. */
 const humanise = (raw: string): string => {
 	const words = raw.replaceAll('_', ' ');
@@ -239,7 +267,7 @@ const isEditable = (option: CompanySettingOptionDto): boolean =>
 	!READ_ONLY_KINDS.has(option.kind) && !NOT_READ_YET.has(option.key);
 
 const fieldOf = (option: CompanySettingOptionDto): SettingField => {
-	const copy = SETTING_COPY[option.key] ?? LIMIT_COPY[option.key];
+	const copy = SETTING_COPY[option.key] ?? LIMIT_COPY[option.key] ?? PURCHASE_COPY[option.key];
 	const name = option.key.split('.').slice(1).join('.');
 	return {
 		option,

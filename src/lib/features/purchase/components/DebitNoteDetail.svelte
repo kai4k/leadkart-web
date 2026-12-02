@@ -4,6 +4,7 @@
 	 * they send it. Until the supplier credits it, the return is awaiting credit; the payable already fell when it was issued.
 	 */
 	import { resolve } from '$app/paths';
+	import { onField } from '#lib/api/on-field.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import {
@@ -96,7 +97,11 @@
 	schema={creditNoteFormSchema}
 	initial={() => ({ supplier_credit_ref: '' })}
 	onSubmit={async (v) => {
-		await credit.mutateAsync({ id, body: v });
+		try {
+			await credit.mutateAsync({ id, body: v });
+		} catch (e) {
+			throw onField(e, { credit_note_recorded: 'supplier_credit_ref' });
+		}
 	}}
 	formId="credit-note-form"
 >

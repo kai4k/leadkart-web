@@ -68,7 +68,16 @@ export const OPTIONS: Option[] = [
 		max: 1125899906842624,
 		default: 0
 	}),
-	manage({ key: 'credit.default_terms_days', kind: 'int', min: 0, max: 365, default: 30 })
+	manage({ key: 'credit.default_terms_days', kind: 'int', min: 0, max: 365, default: 30 }),
+	manage({ key: 'purchase.over_receipt_bps', kind: 'int', min: 0, max: 10000, default: 0 }),
+	manage({ key: 'purchase.rate_tolerance_bps', kind: 'int', min: 0, max: 10000, default: 200 }),
+	manage({
+		key: 'purchase.invoice_total_tolerance_paise',
+		kind: 'int',
+		min: 0,
+		max: 10000,
+		default: 100
+	})
 ];
 
 export function settingsFixture(over: Partial<Settings> = {}): Settings {
@@ -120,6 +129,11 @@ export function settingsFixture(over: Partial<Settings> = {}): Settings {
 				due_soon_days: 3
 			},
 			drug_schedule: { mode: 'optional', classes: [] },
+			purchase: {
+				over_receipt_bps: 0,
+				rate_tolerance_bps: 200,
+				invoice_total_tolerance_paise: 100
+			},
 			targets: { basis: 'billed' },
 			approvals: {
 				discount_limit_bps: { default: 500, team_lead: 800, manager: 1200, senior_manager: 1500 },

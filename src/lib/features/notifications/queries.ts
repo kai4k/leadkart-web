@@ -16,7 +16,7 @@ import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, useOptimisticMutation, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api.ts';
 import type { NotificationDto } from './schemas.ts';
-import { showsARow, withAllRead, withNoticeState, type InboxPages } from './view-models.ts';
+import { withAllRead, withNoticeState, type InboxPages } from './view-models.ts';
 
 const notificationKeys = {
 	all: queryRoots.notifications,
@@ -35,13 +35,10 @@ export function unreadCountQuery(getEnabled: () => boolean) {
 
 /** Every page of the inbox, newest first, loaded as the panel scrolls. */
 export function inboxList(): InfiniteList<NotificationDto> {
-	// TODO(go-contract: INB-C1): Go's list keeps dismissed notices and `state` takes one value, so "everything but
-	// dismissed" cannot be asked for. Until the list leaves them out by default, the view-model drops them and a
-	// page that shows nothing stops the auto-loading (the "Show older" button steps on).
+	// Go's list leaves dismissed notices out by default (INB-C1), so every row of a page is one to show
 	return createInfiniteList<NotificationDto>({
 		queryKey: () => notificationKeys.list(),
-		queryFn: ({ cursor, signal }) => api.listNotifications({ cursor }, signal),
-		continuesAfter: showsARow
+		queryFn: ({ cursor, signal }) => api.listNotifications({ cursor }, signal)
 	});
 }
 

@@ -6,6 +6,7 @@
 	 * A line may also carry free stock and rejected stock: rejected units are counted but never enter the godown.
 	 */
 	import { useQueryClient } from '@tanstack/svelte-query';
+	import { onField } from '#lib/api/on-field.ts';
 	import {
 		DatePicker,
 		FormSheet,
@@ -100,8 +101,14 @@
 		lines: order ? receiptLinesFromOrder(order) : []
 	})}
 	onSubmit={async (v) => {
-		const made = await post.mutateAsync(toReceiptBody(v));
-		if (made) onCreated?.(made.id);
+		try {
+			const made = await post.mutateAsync(toReceiptBody(v));
+			if (made) onCreated?.(made.id);
+		} catch (e) {
+			// a bad batch spec and a date after today are said on what caused them; a delivery already booked
+			// (`duplicate_receipt`, which names its GRN) and a batch made at the same moment stay in the banner
+			throw onField(e, { invalid_batch: 'lines', date_in_future: 'received_on' });
+		}
 	}}
 	formId="goods-receipt-form"
 	validateOn="blur"

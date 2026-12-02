@@ -12,6 +12,7 @@
 		TextField,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import { onField } from '#lib/api/on-field.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { receiveChallanMutation } from '../queries';
 	import { challanReceiptFormSchema, type Challan, type ChallanReceiptLineForm } from '../schemas';
@@ -44,7 +45,11 @@
 		lines: challanReceiptLines(challan)
 	})}
 	onSubmit={async (v) => {
-		await receive.mutateAsync({ id: challan.id, body: toChallanReceiptBody(v) });
+		try {
+			await receive.mutateAsync({ id: challan.id, body: toChallanReceiptBody(v) });
+		} catch (e) {
+			throw onField(e, { date_in_future: 'received_on' });
+		}
 	}}
 	formId="job-work-receipt-form"
 	validateOn="blur"

@@ -20,7 +20,7 @@
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { receiptQuery } from '../queries';
 	import type { GoodsReceipt } from '../schemas';
-	import { billingTone } from '../view-models';
+	import { billingTone, canBillReceipt } from '../view-models';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
 	let { id }: { id: string } = $props();
@@ -63,7 +63,7 @@
 		{@const tone = billingTone(g.billing)}
 		<DetailPane
 			testId="goods-receipt-detail"
-			footer={mayBill && g.billing !== 'billed' ? receiptFooter : undefined}
+			footer={mayBill && canBillReceipt(g.billing) ? receiptFooter : undefined}
 		>
 			{#snippet title()}{g.number} · {g.supplier_name}{/snippet}
 			{#snippet meta()}<p>Goods receipt · {formatDate(g.received_on)}</p>{/snippet}

@@ -1,7 +1,8 @@
 <script lang="ts">
 	/** Add a packing material (cartons, labels, foils) or change one. Its stock is counted in the unit named here. */
-	import { FormSheet, NumberInput, TextField } from '#lib/components/form/index.ts';
+	import { FormSheet, NumberInput, Select, TextField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { GST_SLAB_OPTIONS } from '#lib/utils/gst-slabs.ts';
 	import { createMaterialMutation, updateMaterialMutation } from '../queries';
 	import { materialFormSchema, type Material } from '../schemas';
 	import { materialFormInitial, toMaterialBody } from '../view-models';
@@ -64,17 +65,13 @@
 				bind:value={form.values.hsn}
 				error={form.errors.hsn}
 			/>
-			<NumberInput
+			<Select
 				label="GST rate"
-				name="gst_rate_percent"
-				suffix="%"
-				min={0}
-				max={28}
-				precision={2}
-				bind:value={
-					() => form.values.gst_rate_percent, (v) => (form.values.gst_rate_percent = v ?? 0)
-				}
-				error={form.errors.gst_rate_percent}
+				name="gst_rate_slab"
+				options={GST_SLAB_OPTIONS}
+				required
+				bind:value={form.values.gst_rate_slab}
+				error={form.errors.gst_rate_slab}
 			/>
 			<NumberInput
 				label="Reorder level"
