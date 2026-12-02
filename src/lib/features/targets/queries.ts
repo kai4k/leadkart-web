@@ -86,9 +86,10 @@ export function spreadQuarterMutation(savedToast: string) {
 				}))
 			});
 		},
+		// a 204 (may write, not read) re-reads this same board instead (rule 11)
 		writes: (vars, board) => {
 			const [from, to] = span(vars.months);
-			return board ? [[targetKeys.board(from, to), board] as const] : [];
+			return [[targetKeys.board(from, to), board] as const];
 		},
 		invalidate: (vars) => {
 			const written = span(vars.months);
@@ -118,8 +119,8 @@ export function saveTargetsMutation(savedToast: string) {
 	return createResourceMutation({
 		fn: (vars: { period: Period; body: SetTargetsRequest }) =>
 			api.saveMonth(vars.period, vars.body),
-		writes: (vars, board) =>
-			board ? [[targetKeys.board(vars.period, vars.period), board] as const] : [],
+		// a 204 (may write, not read) re-reads the month's board instead (rule 11)
+		writes: (vars, board) => [[targetKeys.board(vars.period, vars.period), board] as const],
 		invalidate: (vars) => [
 			...quarterKeyOf(vars.period, [vars.period, vars.period]),
 			...vars.body.plans.map((p) => targetKeys.history(p.membership_id, vars.period)),

@@ -154,10 +154,12 @@ describe('the grid save', () => {
 		expect(toast.success).toHaveBeenCalledWith('Saved', undefined);
 	});
 
-	it('204 (may write, not read): nothing is written; the quarter, histories and Home are still re-read', async () => {
+	it('204 (may write, not read): nothing is written; the saved month is re-read instead, and the quarter, histories and Home as ever', async () => {
 		gw.saveMonth.mockResolvedValue(null);
 		await run();
 		expect(h.qc.getQueryData(['targets', 'board', '2026-11', '2026-11'])).toBeUndefined();
+		// rule 11: a 204 re-reads the very keys the answer would have written
+		expect(invalidated).toContainEqual(['targets', 'board', '2026-11', '2026-11']);
 		expect(invalidated).toContainEqual(['targets', 'board', '2026-10', '2026-12']);
 		expect(invalidated).toContainEqual(['targets', 'history', M, '2026-11']);
 		expect(invalidated).toContainEqual(['home']);
@@ -213,7 +215,8 @@ describe('the quarter spread', () => {
 		expect(gw.saveMonths).toHaveBeenCalledWith({
 			plans: [{ period: '2026-12', membership_id: M, value_paise: 100, expected_version: 0 }]
 		});
-		// a 204 writes nothing; the quarter holding the month is re-read
+		// a 204 writes nothing: the board it would have written is re-read, and the quarter holding the month
+		expect(invalidated).toContainEqual(['targets', 'board', '2026-12', '2026-12']);
 		expect(invalidated).toContainEqual(['targets', 'board', '2026-10', '2026-12']);
 	});
 
