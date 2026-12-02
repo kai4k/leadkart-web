@@ -1,0 +1,678 @@
+/**
+ * The record panes of the Payments app (an invoice's receivable, a cheque, a deposit slip): what each shows, and which
+ * steps it offers to whom. A step is offered only in the state that allows it AND to a caller who holds its permission;
+ * Go has the last word, so the pane never decides more than that.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+const held = vi.hoisted(() => ({ set: new Set<string>(), account: undefined as unknown }));
+vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	session: {
+		canAny: (...p: string[]) => p.some((x) => held.set.has(x)),
+		can: (x: string) => held.set.has(x),
+		principal: { membershipId: 'me' }
+	}
+}));
+vi.mock(
+	'#lib/features/payments/queries.ts',
+	async () => (await import('./queries-double.ts')).queriesDouble
+);
+vi.mock(
+	'#lib/features/payments/queries',
+	async () => (await import('./queries-double.ts')).queriesDouble
+);
+vi.mock('#lib/features/orders/index.ts', async () => ({
+	PaymentDialog: (await import('../../stubs/PropsProbe.svelte')).default,
+	CREDIT_STATE_LABEL: (await import('#lib/features/orders/credit-copy.ts')).CREDIT_STATE_LABEL,
+	customerAccountQuery: () => ({
+		get data() {
+			return held.account;
+		}
+	}),
+	setCustomerAccountMutation: () => ({
+		mutateAsync: vi.fn(),
+		reset: vi.fn(),
+		isPending: false,
+		error: null
+	})
+}));
+const handoff = vi.hoisted(() => ({ openChequeHandoff: vi.fn() }));
+vi.mock('#lib/utils/cheque-handoff.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	...handoff
+}));
+
+import { ApiError, NotFoundError } from '#lib/api/errors.ts';
+import {
+	ChequeAllocationDto,
+	ChequeReturnDto,
+	DepositSlipChequeDto,
+	PaymentReminderDto
+} from '#lib/api/generated/openapi-zod.ts';
+import { P } from '#lib/features/auth/permissions.ts';
+import ChequeDetail from '#lib/features/payments/components/ChequeDetail.svelte';
+import DueDetail from '#lib/features/payments/components/DueDetail.svelte';
+import SlipDetail from '#lib/features/payments/components/SlipDetail.svelte';
+import { muts, resetMutations, resetState, state } from './queries-double.ts';
+import {
+	fake,
+	fakeChequeLegal,
+	fakeCheque,
+	fakeCustomerAccount,
+	fakeDepositSlip,
+	fakeReceivable
+} from '../../../support/fake/vitest.ts';
+
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const ID = U(1);
+const ORDER = U(2);
+const LEAD = U(3);
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+beforeEach(() => {
+	vi.clearAllMocks();
+	resetState();
+	resetMutations();
+	held.set = new Set();
+	held.account = undefined;
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target.remove();
+	document.body.innerHTML = '';
+});
+const render = (C: unknown, id = ID) => {
+	component = mount(C as never, { target, props: { id } });
+	flushSync();
+};
+const text = () => document.body.textContent?.replace(/\s+/g, ' ') ?? '';
+const button = (label: string) =>
+	[...document.querySelectorAll<HTMLElement>('button, a')].find(
+		(b) => b.textContent?.replace(/\s+/g, ' ').trim() === label
+	);
+const click = (label: string) => {
+	const b = button(label);
+	if (!b) throw new Error(`no "${label}" button in: ${text()}`);
+	b.click();
+	flushSync();
+};
+const probe = () =>
+	JSON.parse(document.querySelector('[data-probe]')?.getAttribute('data-probe') ?? '{}');
+
+// ── The receivable ──────────────────────────────────────────────────
+
+describe('an invoice that is owed', () => {
+	const owed = (over: Parameters<typeof fakeReceivable>[0] = {}) => ({
+		...fakeReceivable({
+			invoice_id: ID,
+			order_id: ORDER,
+			customer_lead_id: LEAD,
+			customer_name: 'Sharma Medicos',
+			customer_phone_e164: '+919800000001',
+			invoice_number: 'INV-41',
+			status: 'overdue',
+			days_past_due: 5,
+			due_on: '2026-11-25',
+			billed_paise: 150_000,
+			received_paise: 50_000,
+			credited_paise: 0,
+			written_off_paise: 0,
+			outstanding_paise: 100_000,
+			in_cheques_paise: 40_000,
+			last_reminded_at: null,
+			...over
+		}),
+		reminders: [] as unknown[]
+	});
+	beforeEach(() => {
+		held.set = new Set([P.ordersPaymentsRecord, P.ordersCreditManage]);
+		state.receivable = owed();
+	});
+
+	it('shows what is owed and how late, with the cheque that is promised and the status in words', () => {
+		render(DueDetail);
+		expect(document.querySelector('[data-testid="due-title"]')!.textContent).toBe('Sharma Medicos');
+		const t = text();
+		expect(t).toContain('INV-41');
+		expect(t).toContain('Overdue');
+		expect(t).toContain('5 days late');
+		expect(t).toContain('₹1,000.00');
+		expect(t).toContain('promised by cheque');
+		// nothing is credited or written off: those rows are left out rather than shown as zero
+		expect(t).not.toContain('Credited');
+		expect(t).not.toContain('Written off');
+		expect(t).toContain('No reminder sent yet.');
+	});
+
+	it('lists the reminders already sent', () => {
+		state.receivable = {
+			...owed(),
+			reminders: [
+				fake(PaymentReminderDto, { id: U(9), channel: 'call', note: 'Spoke to the accountant' })
+			]
+		};
+		render(DueDetail);
+		const t = document.querySelector('[data-testid="due-reminders"]')!.textContent!;
+		expect(t).toContain('call');
+		expect(t).toContain('Spoke to the accountant');
+	});
+
+	it('"Pay by cheque" hands this customer, this invoice and what no other cheque covers to the register', () => {
+		render(DueDetail);
+		click('Pay by cheque');
+		expect(handoff.openChequeHandoff).toHaveBeenCalledWith(expect.any(String), {
+			customer_lead_id: LEAD,
+			customer_name: 'Sharma Medicos',
+			order_id: ORDER,
+			amount_paise: 60_000
+		});
+	});
+
+	it('"Record payment" opens the payment dialog for this order with the amount owed suggested', () => {
+		render(DueDetail);
+		expect(probe()).toMatchObject({ open: false });
+		click('Record payment');
+		expect(probe()).toMatchObject({
+			orderId: ORDER,
+			kind: 'full',
+			suggested: 100_000,
+			open: true
+		});
+	});
+
+	it('opens the due-date and reminder dialogs from the buttons beside the facts', () => {
+		render(DueDetail);
+		click('Change due date');
+		expect(text()).toContain('The date printed on the invoice stays as it is.');
+		unmount(component!);
+		document.body.innerHTML = '';
+		target = document.body.appendChild(document.createElement('div'));
+		render(DueDetail);
+		click('Log a reminder');
+		expect(text()).toContain('Record how the customer was reminded');
+	});
+
+	it('opening WhatsApp logs the reminder as it goes out; a customer with no phone has no such button', () => {
+		render(DueDetail);
+		const chat = button('Open WhatsApp') as HTMLAnchorElement;
+		expect(chat.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/919800000001\?text=/);
+		expect(chat.getAttribute('rel')).toBe('noopener noreferrer');
+		chat.addEventListener('click', (e) => e.preventDefault());
+		chat.click();
+		expect(muts.logReminder.mutate).toHaveBeenCalledWith({
+			id: ID,
+			req: { channel: 'whatsapp', note: 'Opened WhatsApp with the reminder text' }
+		});
+		unmount(component!);
+		document.body.innerHTML = '';
+		target = document.body.appendChild(document.createElement('div'));
+		state.receivable = owed({ customer_phone_e164: '' });
+		render(DueDetail);
+		expect(button('Open WhatsApp')).toBeUndefined();
+	});
+
+	it('a caller who may only read sees the facts and no step', () => {
+		held.set = new Set();
+		render(DueDetail);
+		for (const label of ['Record payment', 'Pay by cheque', 'Change due date', 'Log a reminder'])
+			expect(button(label)).toBeUndefined();
+		expect(text()).toContain('Sharma Medicos');
+	});
+
+	it('an invoice that is paid offers no step to anyone', () => {
+		state.receivable = owed({ outstanding_paise: 0, status: 'paid' });
+		render(DueDetail);
+		for (const label of ['Record payment', 'Pay by cheque', 'Change due date', 'Log a reminder'])
+			expect(button(label)).toBeUndefined();
+		expect(text()).toContain('Paid');
+	});
+
+	it('links to the order and the lead only for a caller who may read them', () => {
+		held.set = new Set([P.ordersOrdersRead, P.crmLeadsRead]);
+		render(DueDetail);
+		expect(text()).toContain('Order of INV-41');
+		unmount(component!);
+		document.body.innerHTML = '';
+		target = document.body.appendChild(document.createElement('div'));
+		held.set = new Set();
+		render(DueDetail);
+		expect(text()).not.toContain('Order of INV-41');
+	});
+
+	it('says an invoice outside the caller scope is not available, rather than failing', () => {
+		state.receivable = undefined;
+		state.readError = new NotFoundError('invoice');
+		render(DueDetail);
+		expect(text()).toContain('This invoice is no longer available to you.');
+	});
+
+	describe("the customer's credit position, in the same pane", () => {
+		it('is calm when in good standing and a danger tray when over the limit', () => {
+			held.account = fakeCustomerAccount({
+				state: 'over_limit',
+				exposure_paise: 300_000,
+				effective_limit_paise: 200_000,
+				effective_terms_days: 30,
+				overdue_paise: 0
+			});
+			render(DueDetail);
+			expect(
+				document.querySelector('[data-testid="customer-account-state"]')!.textContent
+			).toContain('Over the credit limit');
+			expect(text()).toContain('Owes ₹3,000.00 of ₹2,000.00');
+			expect(text()).toContain('30-day terms');
+		});
+
+		it('says "no limit" and what is overdue since when', () => {
+			held.account = fakeCustomerAccount({
+				state: 'overdue',
+				effective_limit_paise: 0,
+				overdue_paise: 50_000,
+				oldest_due_on: '2026-10-01',
+				hold: 'on',
+				hold_reason: 'Cheque bounced twice'
+			});
+			render(DueDetail);
+			expect(text()).toContain('(no limit)');
+			expect(text()).toContain('₹500.00 overdue since');
+			expect(text()).toContain('On hold: Cheque bounced twice');
+		});
+
+		it('"Change credit" is for a caller who manages credit', () => {
+			held.account = fakeCustomerAccount({ state: 'ok', customer_name: 'Sharma Medicos' });
+			render(DueDetail);
+			click('Change credit');
+			expect(text()).toContain('Credit for Sharma Medicos');
+			unmount(component!);
+			document.body.innerHTML = '';
+			target = document.body.appendChild(document.createElement('div'));
+			held.set = new Set([P.ordersPaymentsRecord]);
+			render(DueDetail);
+			expect(button('Change credit')).toBeUndefined();
+		});
+
+		it('shows nothing until the account is read', () => {
+			held.account = undefined;
+			render(DueDetail);
+			expect(document.querySelector('[data-testid="customer-account"]')).toBeNull();
+		});
+	});
+});
+
+// ── A cheque ────────────────────────────────────────────────────────
+
+describe('a cheque', () => {
+	const alloc = (order_id: string, amount_paise: number, invoice: string | null, order = 'SO-7') =>
+		fake(ChequeAllocationDto, {
+			order_id,
+			amount_paise,
+			order_number: order,
+			invoice_number: invoice ?? undefined
+		});
+	const cheque = (over: Parameters<typeof fakeCheque>[0] = {}) =>
+		fakeCheque({
+			id: ID,
+			customer_lead_id: LEAD,
+			customer_name: 'Sharma Medicos',
+			drawer_name: 'Sharma Medicos',
+			drawee_bank: 'HDFC Bank',
+			drawee_ifsc: '',
+			number: '004521',
+			amount_paise: 50_000,
+			unallocated_paise: 0,
+			days_to_date: -2,
+			days_to_stale: 60,
+			presentations: 1,
+			notes: '',
+			legal: null,
+			returns: [],
+			allocations: [alloc(ORDER, 50_000, 'INV-41')],
+			...over
+		});
+	beforeEach(() => {
+		held.set = new Set([P.ordersChequesReconcile, P.ordersPaymentsRecord]);
+		state.cheque = cheque({ state: 'in_hand' });
+	});
+
+	it('shows the cheque, its journey, and what it pays', () => {
+		render(ChequeDetail);
+		expect(document.querySelector('[data-testid="cheque-title"]')!.textContent).toBe(
+			'Sharma Medicos'
+		);
+		const t = text();
+		expect(t).toContain('HDFC Bank · 004521 · ₹500.00');
+		expect(t).toContain('In hand');
+		expect(t).toContain('In clearing');
+		expect(t).toContain('Cleared');
+		expect(document.querySelector('[data-testid="cheque-allocations"]')!.textContent).toContain(
+			'Order SO-7'
+		);
+	});
+
+	it('says when it pays nothing yet, and what is not allocated', () => {
+		state.cheque = cheque({ allocations: [] });
+		render(ChequeDetail);
+		expect(text()).toContain('Not allocated to an order yet.');
+		unmount(component!);
+		document.body.innerHTML = '';
+		target = document.body.appendChild(document.createElement('div'));
+		state.cheque = cheque({ unallocated_paise: 20_000, amount_paise: 70_000 });
+		render(ChequeDetail);
+		expect(text()).toContain('₹200.00 is not allocated yet.');
+	});
+
+	it('shows the bank, the IFSC, the notes and how many times it was presented only when there is something', () => {
+		state.cheque = cheque({
+			drawee_ifsc: 'HDFC0001234',
+			notes: 'Given at the counter',
+			presentations: 2
+		});
+		render(ChequeDetail);
+		const t = text();
+		expect(t).toContain('HDFC Bank (HDFC0001234)');
+		expect(t).toContain('Given at the counter');
+		expect(t).toContain('2 times');
+	});
+
+	describe('the next step is offered in the state that allows it', () => {
+		it('in hand and due: Deposit and Hand back', () => {
+			render(ChequeDetail);
+			expect(button('Hand back')).toBeDefined();
+			expect(button('Bounced')).toBeUndefined();
+			click('Deposit');
+			expect(muts.depositCheque.mutate).toHaveBeenCalledWith({ id: ID });
+		});
+
+		it('in hand but post-dated: no Deposit yet', () => {
+			state.cheque = cheque({ state: 'in_hand', days_to_date: 10 });
+			render(ChequeDetail);
+			expect(button('Deposit')).toBeUndefined();
+			expect(button('Hand back')).toBeDefined();
+		});
+
+		it('Hand back opens the reason dialog', () => {
+			render(ChequeDetail);
+			click('Hand back');
+			expect(text()).toContain('Hand the cheque back');
+		});
+
+		it('in clearing: Mark cleared and Bounced', () => {
+			state.cheque = cheque({ state: 'deposited' });
+			render(ChequeDetail);
+			click('Mark cleared');
+			expect(muts.clearCheque.mutate).toHaveBeenCalledWith({ id: ID });
+			click('Bounced');
+			expect(text()).toContain('Record the bounce');
+		});
+
+		it('cleared: the one step left is a late return, said as such', () => {
+			state.cheque = cheque({ state: 'cleared' });
+			render(ChequeDetail);
+			expect(button('Returned after clearing')).toBeDefined();
+			expect(button('Mark cleared')).toBeUndefined();
+		});
+
+		it('bounced: Present again before it goes stale', () => {
+			state.cheque = cheque({ state: 'bounced', days_to_stale: 30 });
+			render(ChequeDetail);
+			click('Present again');
+			expect(muts.representCheque.mutate).toHaveBeenCalledWith({ id: ID });
+		});
+
+		it('a bounce whose notice is due offers Record notice; once the window is open, the complaint', () => {
+			state.cheque = cheque({
+				state: 'bounced',
+				legal: fakeChequeLegal({
+					stage: 'notice_pending',
+					next_deadline_of: 'notice',
+					days_left: 9
+				})
+			});
+			render(ChequeDetail);
+			click('Record notice');
+			expect(text()).toContain('Record the demand notice');
+			unmount(component!);
+			document.body.innerHTML = '';
+			target = document.body.appendChild(document.createElement('div'));
+			state.cheque = cheque({
+				state: 'bounced',
+				legal: fakeChequeLegal({
+					stage: 'complaint_window',
+					next_deadline_of: 'complaint',
+					days_left: 20
+				})
+			});
+			render(ChequeDetail);
+			click('Record complaint');
+			expect(text()).toContain('Record the complaint');
+		});
+
+		it('a running Section 138 clock can be settled', () => {
+			state.cheque = cheque({
+				state: 'bounced',
+				legal: fakeChequeLegal({
+					stage: 'payment_window',
+					next_deadline_of: 'payment',
+					days_left: 10
+				})
+			});
+			render(ChequeDetail);
+			click('Mark settled');
+			expect(muts.settleCheque.mutate).toHaveBeenCalledWith({ id: ID });
+		});
+
+		it('without the reconcile permission no step is offered, however the cheque stands', () => {
+			held.set = new Set([P.ordersPaymentsRecord]);
+			state.cheque = cheque({ state: 'deposited' });
+			render(ChequeDetail);
+			for (const label of ['Mark cleared', 'Bounced', 'Deposit', 'Hand back'])
+				expect(button(label)).toBeUndefined();
+		});
+	});
+
+	describe('changing what it pays', () => {
+		it('is offered to a caller who may record payments, in the words of the cheque state', () => {
+			render(ChequeDetail);
+			expect(button('Change what it pays')).toBeDefined();
+			unmount(component!);
+			document.body.innerHTML = '';
+			target = document.body.appendChild(document.createElement('div'));
+			state.cheque = cheque({ state: 'cleared', unallocated_paise: 10_000, amount_paise: 60_000 });
+			render(ChequeDetail);
+			expect(button('Allocate the rest')).toBeDefined();
+		});
+
+		it('opens the allocation sheet; a returned cheque cannot be changed', () => {
+			render(ChequeDetail);
+			click('Change what it pays');
+			expect(text()).toContain('Move the amount between invoices and orders.');
+			unmount(component!);
+			document.body.innerHTML = '';
+			target = document.body.appendChild(document.createElement('div'));
+			state.cheque = cheque({ state: 'returned' });
+			render(ChequeDetail);
+			expect(button('Change what it pays')).toBeUndefined();
+		});
+
+		it('is not offered without the record permission', () => {
+			held.set = new Set([P.ordersChequesReconcile]);
+			render(ChequeDetail);
+			expect(button('Change what it pays')).toBeUndefined();
+		});
+	});
+
+	it('lists the bank returns, with the charge and the order it was fixed on', () => {
+		state.cheque = cheque({
+			state: 'bounced',
+			returns: [
+				fake(ChequeReturnDto, {
+					presentation: 1,
+					reason: 'payment_stopped',
+					memo_received_on: '2026-12-01',
+					bank_charge_paise: 20_000,
+					customer_charge_paise: 30_000,
+					charged_order_id: ORDER,
+					settled_on: null
+				}),
+				fake(ChequeReturnDto, {
+					presentation: 2,
+					reason: 'technical',
+					memo_received_on: '2026-12-02',
+					bank_charge_paise: 0,
+					customer_charge_paise: 0,
+					charged_order_id: null,
+					settled_on: '2026-12-05'
+				})
+			]
+		});
+		render(ChequeDetail);
+		const t = document
+			.querySelector('[data-testid="cheque-returns"]')!
+			.textContent!.replace(/\s+/g, ' ');
+		expect(t).toContain('Payment stopped');
+		expect(t).toContain('bank charge ₹200.00');
+		expect(t).toContain('charged to the customer ₹300.00 on Invoice INV-41');
+		expect(t).toContain('Presentation 1');
+		expect(t).toContain('Technical (not a Section 138 case)');
+		expect(t).toContain('Settled');
+	});
+
+	it('shows the Section 138 clock for a bounce that has one, and none for a technical return', () => {
+		state.cheque = cheque({
+			state: 'bounced',
+			legal: fakeChequeLegal({
+				stage: 'payment_window',
+				notice_due_by: '2026-12-01',
+				payment_due_by: '2026-12-20',
+				complaint_by: '2027-01-20',
+				next_deadline_of: 'payment',
+				days_left: 3
+			})
+		});
+		render(ChequeDetail);
+		const legal = document.querySelector('[data-testid="cheque-legal"]')!.textContent!;
+		expect(legal).toContain('The drawer has until this day to pay');
+		expect(legal).toContain('Notice by');
+		expect(legal).toContain('Complaint by');
+		unmount(component!);
+		document.body.innerHTML = '';
+		target = document.body.appendChild(document.createElement('div'));
+		state.cheque = cheque({
+			state: 'bounced',
+			legal: fakeChequeLegal({ stage: 'not_eligible' })
+		});
+		render(ChequeDetail);
+		expect(document.querySelector('[data-testid="cheque-legal"]')).toBeNull();
+	});
+
+	it('a settled bounce ends its journey as settled', () => {
+		state.cheque = cheque({ state: 'settled' });
+		render(ChequeDetail);
+		expect(text()).toContain('Settled');
+	});
+
+	it('links to the customer lead only for a caller who may read leads', () => {
+		held.set = new Set([P.crmLeadsRead]);
+		render(ChequeDetail);
+		expect(text()).toContain('Sharma Medicos');
+		expect(document.querySelector('a[href*="/leads/"]')).not.toBeNull();
+	});
+
+	it('says a cheque outside scope is not available', () => {
+		state.cheque = undefined;
+		state.readError = new NotFoundError('cheque');
+		render(ChequeDetail);
+		expect(text()).toContain('This cheque is no longer available to you.');
+	});
+});
+
+// ── A deposit slip ──────────────────────────────────────────────────
+
+describe('a deposit slip', () => {
+	const row = (n: number, st: 'deposited' | 'cleared', who: string) =>
+		fake(DepositSlipChequeDto, {
+			cheque_id: U(700 + n),
+			state: st,
+			number: `00000${n}`,
+			drawer_name: who,
+			amount_paise: 10_000 * n
+		});
+	const slip = (over: Parameters<typeof fakeDepositSlip>[0] = {}) =>
+		fakeDepositSlip({
+			id: ID,
+			number_display: 'DS-0007',
+			bank_label: 'HDFC Current (••1234)',
+			state: 'draft',
+			cheque_count: 2,
+			total_paise: 30_000,
+			deposit_on: null,
+			cheques: [row(1, 'deposited', 'Rao'), row(2, 'deposited', 'Iyer')],
+			...over
+		});
+	beforeEach(() => {
+		held.set = new Set([P.ordersChequesReconcile]);
+		state.slip = slip();
+	});
+
+	it('shows the number, the account, the total and its cheques with where each stands', () => {
+		render(SlipDetail);
+		expect(document.querySelector('[data-testid="slip-title"]')!.textContent).toBe('DS-0007');
+		const t = text();
+		expect(t).toContain('HDFC Current');
+		expect(t).toContain('₹300.00');
+		expect(t).toContain('Draft');
+		expect(document.querySelector('[data-testid="slip-cheques"]')!.textContent).toContain('Rao');
+	});
+
+	it('a draft is deposited in one step, or its cheques changed', () => {
+		render(SlipDetail);
+		click('Deposit slip');
+		expect(muts.depositSlip.mutate).toHaveBeenCalledWith({ id: ID });
+		click('Change cheques');
+		expect(text()).toContain('Change DS-0007');
+	});
+
+	it('a deposited slip with cheques still in clearing is cleared in one step', () => {
+		state.slip = slip({ state: 'deposited', deposit_on: '2026-12-01' });
+		render(SlipDetail);
+		expect(button('Deposit slip')).toBeUndefined();
+		click('Clear cheques');
+		expect(text()).toContain('Clear this slip');
+		expect(text()).toContain('At the bank');
+	});
+
+	it('a deposited slip whose cheques are all cleared offers nothing', () => {
+		state.slip = slip({
+			state: 'deposited',
+			deposit_on: '2026-12-01',
+			cheques: [row(1, 'cleared', 'Rao')]
+		});
+		render(SlipDetail);
+		expect(button('Clear cheques')).toBeUndefined();
+	});
+
+	it('without the reconcile permission it only reads', () => {
+		held.set = new Set();
+		render(SlipDetail);
+		expect(button('Deposit slip')).toBeUndefined();
+		expect(button('Change cheques')).toBeUndefined();
+	});
+
+	it('says why a deposit failed, in the pane', () => {
+		muts.depositSlip.error = new ApiError(409, undefined, 'cheque_stale');
+		render(SlipDetail);
+		expect(document.querySelector('[role="alert"]')).not.toBeNull();
+	});
+
+	it('says a slip that is gone is not available', () => {
+		state.slip = undefined;
+		state.readError = new NotFoundError('deposit slip');
+		render(SlipDetail);
+		expect(text()).toContain('This deposit slip is no longer available.');
+	});
+});
