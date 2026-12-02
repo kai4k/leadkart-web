@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
 	ENABLED_LOCALES,
@@ -24,6 +25,13 @@ describe('English only for now (owner decision 2026-11-21)', () => {
 	it('enabling hi restores the negotiation', () => {
 		expect(negotiateLocale('hi-IN,hi;q=0.9,en;q=0.8', ['en', 'hi'])).toBe('hi');
 		expect(negotiateLocale('hi-IN', ['en'])).toBe('en');
+	});
+	// a dynamic import the code never takes is still a chunk the client build ships (and the shared budget counts):
+	// the browser's loaders name the enabled dictionaries only
+	it('the browser build holds a dictionary for each enabled locale and none other', () => {
+		const source = readFileSync('src/lib/i18n/index.ts', 'utf8');
+		const loaded = [...source.matchAll(/import\('\.\/locales\/(\w+)\.json'\)/g)].map((m) => m[1]);
+		expect(loaded.sort()).toEqual([...ENABLED_LOCALES].sort());
 	});
 });
 
