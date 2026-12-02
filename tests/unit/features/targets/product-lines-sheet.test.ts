@@ -143,13 +143,22 @@ describe('adding a product', () => {
 });
 
 describe('boxes', () => {
-	it('under one is refused and nothing is applied', async () => {
-		open([{ product_id: P1, name: 'Amoxicillin 500', quantity: 0 }]);
+	it('under one is refused on that line’s Boxes field, and nothing is applied', async () => {
+		open([
+			{ product_id: P1, name: 'Amoxicillin 500', quantity: 0 },
+			{ product_id: P2, name: 'Cefixime 200', quantity: 4 }
+		]);
 		submit();
-		// the schema's refusal reaches the sheet as the form's own line (a line's field shows no message of its own)
-		await vi.waitFor(() =>
-			expect(document.body.textContent).toContain('Check the values and try again')
-		);
+		const [short, fine] = boxes();
+		await vi.waitFor(() => expect(short!.getAttribute('aria-invalid')).toBe('true'));
+		const said = (i: HTMLInputElement) =>
+			(i.getAttribute('aria-describedby') ?? '')
+				.split(' ')
+				.map((id) => document.getElementById(id)?.textContent ?? '')
+				.join(' ');
+		expect(said(short!)).toContain('Boxes must be at least 1');
+		expect(fine!.getAttribute('aria-invalid')).not.toBe('true');
+		expect(said(fine!)).not.toContain('Boxes must be at least 1');
 		expect(onApply).not.toHaveBeenCalled();
 	});
 });

@@ -86,11 +86,15 @@
 					<Icon icon={X} size="xs" />
 				</Button>
 				<div class="col-span-2">
+					<!-- the schema refuses the lines as a whole (`lines`): its boxes rule is said on each line it is about -->
 					<NumberInput
 						label={$_('targets.lines.boxes')}
 						min={1}
 						precision={0}
 						bind:value={() => line.quantity, (v) => (line.quantity = v ?? 1)}
+						error={form.errors.lines && line.quantity < 1
+							? $_('targets.errors.boxesMin')
+							: undefined}
 					/>
 				</div>
 			</div>
