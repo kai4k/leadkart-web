@@ -21,3 +21,9 @@ describe('the styleguide draws the shared pieces of the page rebuild', () => {
 		expect(catalogue).toMatch(new RegExp(`<${name}\\b`));
 	});
 });
+
+describe('the styleguide draws the shared variants added since', () => {
+	it.each([['ListRow', 'wrap']])('%s %s', (name, variant) => {
+		expect(catalogue).toMatch(new RegExp(`<${name}\\b[^>]*\\b${variant}\\b`));
+	});
+});

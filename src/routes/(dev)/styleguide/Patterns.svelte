@@ -293,7 +293,10 @@
 		<IdChip value="3f2c9d6e-1b7a-4c3d-9e51-0a8f6d2b7c41" label="Order id" />
 	</div>
 
-	{@render row('ListRow', 'Plain, a link and a button; a long title never pushes the amount out.')}
+	{@render row(
+		'ListRow',
+		'Plain, a link and a button; a long title never pushes the amount out. With wrap (a dashboard card in a narrow lane) the title takes a second line before it is cut.'
+	)}
 	<div class="stack stack-tight">
 		{#each [{ t: 'Sharma Medical Hall and Sons Distributors', s: 'Order 1042', a: '₹ 1,24,000.00' }, { t: 'Gupta Pharma', s: 'Order 1041', a: '₹ 8,250.00' }] as r, i (r.s)}
 			<ListRow
@@ -307,6 +310,12 @@
 				{#snippet amount()}{r.a}{/snippet}
 			</ListRow>
 		{/each}
+		<div class="max-w-xs">
+			<ListRow wrap>
+				{#snippet title()}3 cheques to deposit from Sharma Medical Hall and Sons{/snippet}
+				{#snippet sub()}₹ 1,24,000.00 · oldest 4 days{/snippet}
+			</ListRow>
+		</div>
 	</div>
 
 	{@render row(
