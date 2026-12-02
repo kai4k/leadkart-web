@@ -174,12 +174,14 @@ describe('fake(): realistic Indian pharma values by field name', () => {
 describe('the factories keep their DTO invariants', () => {
 	it('an order and an invoice total their lines: subtotal + GST = grand total', () => {
 		const lines = [
-			fakeOrderLine({ quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1200 }),
+			fakeOrderLine({ quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1800 }),
 			fakeOrderLine({ quantity: 3, unit_sale_paise: 4_500, gst_rate_bps: 500 })
 		];
 		for (const bill of [fakeOrder({ items: lines }), fakeInvoice({ items: lines })]) {
 			expect(bill.subtotal_paise).toBe(125_000 + 13_500);
-			expect(bill.tax_paise).toBe(15_000 + 675);
+			// 3 x 45.00 at 5%: 6.75 of tax, CGST and SGST each 3.375 rounded half up to 3.38
+			expect(bill.tax_paise).toBe(22_500 + 676);
+			expect(bill.cgst_paise + bill.sgst_paise + bill.igst_paise).toBe(bill.tax_paise);
 			expect(bill.grand_total_paise).toBe(bill.subtotal_paise + bill.tax_paise);
 		}
 		for (const seed of SEEDS) {

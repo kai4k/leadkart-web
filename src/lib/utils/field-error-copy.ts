@@ -37,6 +37,12 @@ const CODE_KEYS: Record<string, string> = {
 	gstin_pan_mismatch: 'form.errors.gstinPanMismatch',
 	// the whole-address fallback under `address`
 	invalid_address: 'form.errors.addressInvalid',
+	// a date after the business day (`errors.received_on`, `bill_date`, `paid_on`, a challan's date), and a GST rate
+	// outside the slabs (`errors.rate_bps`), and a quotation line whose product has no HSN
+	date_in_future: 'form.errors.dateInFuture',
+	not_a_gst_slab: 'form.errors.notAGstSlab',
+	product_hsn_missing: 'form.errors.productHsnMissing',
+	invalid_batch: 'form.errors.invalidBatch',
 	// `revoked` of the permission overrides: a name listed in both arrays
 	also_granted: 'form.errors.alsoGranted',
 	// a breached or common password (Go's field-less 422, put on the password field by its gateway: `codeOnField`)

@@ -66,7 +66,7 @@ const order = (over: Overrides<typeof PurchaseOrder> = {}) =>
 				kind: 'product',
 				item_id: U(0xe1),
 				description: 'Paracetamol 500 mg',
-				gst_rate_bps: 1200,
+				gst_rate_bps: 1800,
 				ordered_qty: 100,
 				free_qty: 10,
 				rate_paise: 1250,
@@ -88,8 +88,8 @@ const bill = (over: Record<string, unknown> = {}) =>
 		bill_date: '2026-11-20',
 		due_on: '2026-12-20',
 		taxable_paise: 125_000,
-		cgst_paise: 7_500,
-		sgst_paise: 7_500,
+		cgst_paise: 11_250,
+		sgst_paise: 11_250,
 		igst_paise: 0,
 		paid_paise: 0,
 		debited_paise: 0,
@@ -100,12 +100,12 @@ const bill = (over: Record<string, unknown> = {}) =>
 				kind: 'product',
 				item_id: U(0xe1),
 				description: 'Paracetamol 500 mg',
-				gst_rate_bps: 1200,
+				gst_rate_bps: 1800,
 				qty: 100,
 				rate_paise: 1250,
 				taxable_paise: 125_000,
-				cgst_paise: 7_500,
-				sgst_paise: 7_500,
+				cgst_paise: 11_250,
+				sgst_paise: 11_250,
 				igst_paise: 0
 			}
 		],
@@ -266,8 +266,8 @@ test.describe('Purchase', () => {
 		await expect(detail.getByText('CGST', { exact: true })).toBeVisible();
 		await expect(detail.getByText('SGST', { exact: true })).toBeVisible();
 		await expect(detail.getByText('IGST', { exact: true })).toHaveCount(0);
-		await expect(detail.getByText('₹1,400.00')).toBeVisible();
-		await expect(detail.getByText('₹1,000.00').first()).toBeVisible(); // 1,400.00 less 400.00 paid
+		await expect(detail.getByText('₹1,475.00')).toBeVisible();
+		await expect(detail.getByText('₹1,075.00').first()).toBeVisible(); // 1,475.00 less 400.00 paid
 	});
 
 	test('a GSTIN fills the state code; saving a supplier opens it beside the list', async ({

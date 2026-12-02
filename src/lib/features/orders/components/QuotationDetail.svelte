@@ -21,6 +21,7 @@
 		LINE_TABLE_COLUMNS,
 		lineTableFooter,
 		lineTableRows,
+		placeOfSupplyText,
 		QUOTATION_STATE_LABEL,
 		quotationStateVariant,
 		recordTitle
@@ -112,6 +113,7 @@
 				items={[
 					{ label: 'Quotation', value: q.number_display, mono: true },
 					{ label: 'Customer phone', value: q.customer_phone_e164 ?? null },
+					{ label: 'Place of supply', value: placeOfSupplyText(q) },
 					{
 						label: 'Credit terms asked',
 						value: q.credit_terms_days === undefined ? null : `${q.credit_terms_days} days`

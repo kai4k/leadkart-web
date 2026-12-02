@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { devices, type Page } from '@playwright/test';
 import { expect, test } from './helpers/servers';
 import { milk, paint, setPrefs } from './helpers/materials';
+import { animationsEnded } from './helpers/settle';
 
 /**
  * DatePicker and DateRangePicker on the REAL components (the styleguide's Fields and Overlays demos): typed entry and the
@@ -19,7 +20,8 @@ async function openSheetPicker(page: Page) {
 	await page.getByRole('button', { name: 'Open sheet' }).click();
 	const sheet = page.locator('[data-slot="sheet-content"]');
 	await expect(sheet).toBeVisible();
-	await page.waitForTimeout(400);
+	// painted at rest: the slide-in has ended (a pause guessed at it, and a loaded runner took longer)
+	await animationsEnded(page);
 	return sheet;
 }
 const segs = (scope: ReturnType<Page['locator']>) =>
@@ -346,7 +348,7 @@ test.describe('the popover is milk, at rest and inside a sheet', () => {
 			.click();
 		const pop = page.locator('[data-slot="popover-content"]');
 		await expect(pop).toBeVisible();
-		await page.waitForTimeout(300);
+		await animationsEnded(page);
 		milk(await paint(pop), 'date popover at rest');
 		await page.keyboard.press('Escape');
 		await expect(pop).toBeHidden();
@@ -355,7 +357,7 @@ test.describe('the popover is milk, at rest and inside a sheet', () => {
 		milk(await paint(sheet), 'sheet');
 		await sheet.getByRole('button', { name: /Open calendar/ }).click();
 		await expect(pop).toBeVisible();
-		await page.waitForTimeout(300);
+		await animationsEnded(page);
 		milk(await paint(pop), 'date popover inside a sheet');
 		milk(await paint(sheet), 'the sheet beneath keeps its material');
 	});
@@ -409,7 +411,7 @@ test.describe('axe (serious or critical = fail)', () => {
 				.first()
 				.click();
 			await expect(page.locator('[data-slot="popover-content"]')).toBeVisible();
-			await page.waitForTimeout(300);
+			await animationsEnded(page);
 			await scan('calendar open');
 		});
 });

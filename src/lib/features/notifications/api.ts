@@ -12,7 +12,7 @@ import {
 	type NotificationDto
 } from './schemas.ts';
 
-/** One keyset page of the inbox, newest first (Go also keeps the dismissed ones; the view-model drops them). */
+/** One keyset page of the inbox, newest first (Go leaves the dismissed ones out unless `include=dismissed` is asked). */
 export async function listNotifications(
 	params: CursorParams = {},
 	signal?: AbortSignal

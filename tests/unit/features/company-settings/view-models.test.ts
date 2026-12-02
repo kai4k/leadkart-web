@@ -94,6 +94,31 @@ describe('mayChange', () => {
 	});
 });
 
+describe('the purchase tolerances (PUR-M4)', () => {
+	const purchase = settingGroups(OPTIONS).find((g) => g.id === 'purchase');
+
+	it('are a Purchase group of three settings, each said in its own unit', () => {
+		expect(purchase?.title).toBe('Purchase');
+		expect(purchase?.fields.map((f) => [f.option.key, f.unit, f.suffix ?? f.prefix])).toEqual([
+			['purchase.over_receipt_bps', 'bps', '%'],
+			['purchase.rate_tolerance_bps', 'bps', '%'],
+			['purchase.invoice_total_tolerance_paise', 'paise', '₹']
+		]);
+	});
+
+	it('read from the policy and change by their dotted keys', () => {
+		const draft = {
+			...draftOf(OPTIONS, policy),
+			'purchase.rate_tolerance_bps': 300,
+			'purchase.invoice_total_tolerance_paise': 500
+		};
+		expect(draftOf(OPTIONS, policy)['purchase.rate_tolerance_bps']).toBe(200);
+		expect(changesOf(OPTIONS, policy, draft).changes).toEqual({
+			purchase: { rate_tolerance_bps: 300, invoice_total_tolerance_paise: 500 }
+		});
+	});
+});
+
 describe('settingGroups', () => {
 	const groups = settingGroups(OPTIONS);
 	it('keeps Go order and titles each group', () => {
@@ -103,7 +128,8 @@ describe('settingGroups', () => {
 			'pricing',
 			'doc',
 			'payment',
-			'credit'
+			'credit',
+			'purchase'
 		]);
 		expect(groups.find((g) => g.id === 'doc')?.title).toBe('Documents');
 	});

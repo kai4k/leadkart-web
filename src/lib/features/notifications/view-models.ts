@@ -52,10 +52,6 @@ function toRow(n: NotificationDto): InboxRow {
 	};
 }
 
-/** A page shows a row unless every notice on it was dismissed (Go keeps dismissed ones in the list). */
-export const showsARow = (page: { items: readonly NotificationDto[] }): boolean =>
-	page.items.some((n) => n.state !== 'dismissed');
-
 /** The loaded pages of the inbox, as the infinite query holds them. */
 export interface InboxPages {
 	pages: Array<{ items: NotificationDto[] }>;
@@ -67,16 +63,20 @@ function mapNotices<D extends InboxPages>(data: D, f: (n: NotificationDto) => No
 
 /**
  * What Go's answer to a write means for the pages already loaded: 204 says the transition happened, so the
- * cache is projected instead of re-read. Reading is only ever unread -> read; dismissing takes any state.
+ * cache is projected instead of re-read. Reading is only ever unread -> read. Go's list leaves dismissed notices
+ * out, so a dismissal takes the notice out of the pages, as the next read would.
  */
 export function withNoticeState<D extends InboxPages>(
 	data: D,
 	id: string,
 	state: 'read' | 'dismissed'
 ): D {
-	return mapNotices(data, (n) =>
-		n.id === id && (state === 'dismissed' || n.state === 'unread') ? { ...n, state } : n
-	);
+	if (state === 'dismissed')
+		return {
+			...data,
+			pages: data.pages.map((p) => ({ ...p, items: p.items.filter((n) => n.id !== id) }))
+		};
+	return mapNotices(data, (n) => (n.id === id && n.state === 'unread' ? { ...n, state } : n));
 }
 
 /** Mark all read: every unread notice of the loaded pages is read. */
@@ -85,7 +85,7 @@ export function withAllRead<D extends InboxPages>(data: D): D {
 }
 
 /**
- * The inbox in the order Go sent it (newest first), dismissed notices left out, consecutive notices of one
+ * The inbox in the order Go sent it (newest first; Go leaves the dismissed ones out), consecutive notices of one
  * business day under one heading.
  */
 export function groupByDay(
@@ -96,7 +96,6 @@ export function groupByDay(
 	const yesterday = businessDay(new Date(now.getTime() - DAY_MS));
 	const groups: InboxGroup[] = [];
 	for (const n of items) {
-		if (n.state === 'dismissed') continue;
 		const day = businessDay(new Date(n.created_at));
 		let group = groups.at(-1);
 		if (group?.day !== day) {

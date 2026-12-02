@@ -76,12 +76,12 @@ describe('the inbox writes', () => {
 		expect(states()).toEqual(['read', 'unread', 'read']);
 	});
 
-	it('dismiss turns any state into dismissed; mark all read reads every unread one', async () => {
+	it('dismiss takes the notice out of the pages, as Go leaves it out; mark all read reads every unread one', async () => {
 		const w = writes();
 		await w.dismiss.onMutate(c.id);
-		expect(states()).toEqual(['unread', 'unread', 'dismissed']);
+		expect(states()).toEqual(['unread', 'unread']);
 		await w.markAllRead.onMutate(undefined);
-		expect(states()).toEqual(['read', 'read', 'dismissed']);
+		expect(states()).toEqual(['read', 'read']);
 	});
 
 	it('re-reads the badge and only marks the list stale: no page is fetched again', async () => {
@@ -96,7 +96,7 @@ describe('the inbox writes', () => {
 	it('puts the pages back when the write fails', async () => {
 		const w = writes();
 		const ctx = await w.dismiss.onMutate(a.id);
-		expect(states()[0]).toBe('dismissed');
+		expect(states()).toEqual(['unread', 'read']);
 		await w.dismiss.onError(new Error('no'), a.id, ctx);
 		expect(states()).toEqual(['unread', 'unread', 'read']);
 	});

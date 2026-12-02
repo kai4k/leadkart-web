@@ -24,7 +24,13 @@
 	let { id }: { id: string } = $props();
 
 	const query = supplierQuery(() => id);
-	const ledger = supplierLedger(() => id);
+	// the money of a supplier (what is owed, the ledger) is for those who may read bills or payments: the godown, which
+	// picks a supplier for a receipt, sees neither, and Go answers the ledger 403 to it
+	const mayReadMoney = $derived(session.canAny(P.purchaseBillsRead, P.purchasePaymentsRead));
+	const ledger = supplierLedger(
+		() => id,
+		() => mayReadMoney
+	);
 	const setActive = setSupplierActiveMutation();
 	const edit = createDialogState();
 	const pay = createDialogState();
@@ -68,43 +74,49 @@
 			{#snippet meta()}<p>Supplier · added {formatDate(s.created_at)}</p>{/snippet}
 			{#snippet badge()}<Badge variant={tone.variant}>{tone.label}</Badge>{/snippet}
 
-			<dl class="grid grid-cols-2 gap-3" aria-label="Balance">
-				<div class="material-clay rounded-control p-3">
-					<dt class="text-muted-foreground text-meta">You owe</dt>
-					<dd class="h5 tabular-nums" data-testid="supplier-outstanding">
-						{formatMoney(s.outstanding_paise)}
-					</dd>
-				</div>
-				<div class="material-clay rounded-control p-3">
-					<dt class="text-muted-foreground text-meta">Held on account</dt>
-					<dd class="h5 tabular-nums">{formatMoney(s.on_account_paise)}</dd>
-				</div>
-			</dl>
+			{#if s.outstanding_paise !== undefined || s.on_account_paise !== undefined}
+				<dl class="grid grid-cols-2 gap-3" aria-label="Balance">
+					<div class="material-clay rounded-control p-3">
+						<dt class="text-muted-foreground text-meta">You owe</dt>
+						<dd class="h5 tabular-nums" data-testid="supplier-outstanding">
+							{formatMoney(s.outstanding_paise)}
+						</dd>
+					</div>
+					<div class="material-clay rounded-control p-3">
+						<dt class="text-muted-foreground text-meta">Held on account</dt>
+						<dd class="h5 tabular-nums">{formatMoney(s.on_account_paise)}</dd>
+					</div>
+				</dl>
+			{/if}
 
 			<DescriptionList items={facts(s)} />
 
-			<section class="stack stack-tight" aria-label="Ledger">
-				<h3 class="h6">Ledger</h3>
-				<PagedList
-					list={ledger}
-					noun="ledger entries"
-					empty={{
-						title: 'Nothing yet',
-						description: 'Bills, payments and returns with this supplier appear here.'
-					}}
-					rowKey={(e) => `${e.kind}-${e.document_id}`}
-				>
-					{#snippet row(e)}
-						<div class="flex items-baseline justify-between gap-3 py-2 text-sm">
-							<span class="min-w-0 truncate">{LEDGER_LABEL[e.kind] ?? e.kind} {e.number}</span>
-							<span class="text-muted-foreground text-meta shrink-0">{formatDate(e.date)}</span>
-							<span class="shrink-0 tabular-nums">
-								{e.debit_paise > 0 ? `-${formatMoney(e.debit_paise)}` : formatMoney(e.credit_paise)}
-							</span>
-						</div>
-					{/snippet}
-				</PagedList>
-			</section>
+			{#if mayReadMoney}
+				<section class="stack stack-tight" aria-label="Ledger">
+					<h3 class="h6">Ledger</h3>
+					<PagedList
+						list={ledger}
+						noun="ledger entries"
+						empty={{
+							title: 'Nothing yet',
+							description: 'Bills, payments and returns with this supplier appear here.'
+						}}
+						rowKey={(e) => `${e.kind}-${e.document_id}`}
+					>
+						{#snippet row(e)}
+							<div class="flex items-baseline justify-between gap-3 py-2 text-sm">
+								<span class="min-w-0 truncate">{LEDGER_LABEL[e.kind] ?? e.kind} {e.number}</span>
+								<span class="text-muted-foreground text-meta shrink-0">{formatDate(e.date)}</span>
+								<span class="shrink-0 tabular-nums">
+									{e.debit_paise > 0
+										? `-${formatMoney(e.debit_paise)}`
+										: formatMoney(e.credit_paise)}
+								</span>
+							</div>
+						{/snippet}
+					</PagedList>
+				</section>
+			{/if}
 		</DetailPane>
 
 		{#snippet supplierFooter()}

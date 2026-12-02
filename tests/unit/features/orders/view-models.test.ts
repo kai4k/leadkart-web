@@ -43,13 +43,13 @@ import { ORDER_FILTER_FIELDS } from '#lib/features/orders/filter-fields.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-// 10 packs at ₹125 and 12% GST: ₹1,400 in all (the order's money is generated from its lines)
+// 10 packs at ₹125 and 18% GST: ₹1,475 in all (the order's money is generated from its lines)
 const line = (over = {}) =>
 	fakeOrderLine({
 		product_id: U(50),
 		quantity: 10,
 		unit_sale_paise: 12_500,
-		gst_rate_bps: 1200,
+		gst_rate_bps: 1800,
 		...over
 	});
 
@@ -80,14 +80,14 @@ describe('money', () => {
 		expect(rupeesToPaise(19.99)).toBe(1_999);
 	});
 
-	it("totals a quote as Go's computeTotals does: GST per line on the taxable value, the paisa floored", () => {
+	it("previews a quote's totals by Go's rule: each head (CGST, SGST) per line, rounded half up", () => {
 		const t = lineTotals([
 			line(),
-			// 3 x 99.99 at 5% is 1499.85 paise of tax: Go's integer division keeps 1499, the order it makes says so
+			// 3 x 99.99 at 5% is 1499.85 paise of tax: each head 749.925 rounds half up to 750, so 1500
 			line({ quantity: 3, unit_sale_paise: 9_999, gst_rate_bps: 500 })
 		]);
 		expect(t.subtotal_paise).toBe(125_000 + 29_997);
-		expect(t.tax_paise).toBe(15_000 + 1_499);
+		expect(t.tax_paise).toBe(22_500 + 1_500);
 		expect(t.grand_total_paise).toBe(t.subtotal_paise + t.tax_paise);
 	});
 
@@ -310,7 +310,7 @@ describe('payments', () => {
 	});
 
 	it('before the invoice, says what is still due from the total and the receipts, never less than nothing', () => {
-		expect(amountDue(order(), false, [pay('token', 50_000)])).toBe(90_000);
+		expect(amountDue(order(), false, [pay('token', 50_000)])).toBe(97_500);
 		expect(amountDue(order(), false, [pay('full', 200_000)])).toBe(0);
 		expect(amountDue(order(), false, undefined)).toBeUndefined();
 	});
@@ -442,7 +442,7 @@ describe('list rows', () => {
 		).toMatchObject({
 			title: 'Gupta Pharma, Indore',
 			sub: 'SO-1042',
-			amount_paise: 140_000,
+			amount_paise: 147_500,
 			stateLabel: 'Quote approved'
 		});
 	});

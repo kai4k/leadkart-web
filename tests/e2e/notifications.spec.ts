@@ -3,6 +3,7 @@ import { expect, test } from './helpers/test';
 import { listMockCalls, registerMock, registerMocks, registerOutOfContract } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { FIT_SCREENS } from './helpers/screens';
+import { animationsEnded } from './helpers/settle';
 import { effectivePermissions } from '../support/go-personas';
 import { LEAD, LEAD_OWNER_NAMES } from './helpers/materials';
 import {
@@ -155,10 +156,15 @@ test.describe('the inbox', () => {
 				notice(1, {
 					category: 'lead_assigned',
 					title: 'A new lead was assigned to you',
-					source_entity_id: LEAD_ID
+					target: { kind: 'lead', id: LEAD_ID }
 				}),
 				notice(2, { category: 'order_confirmed', title: 'Order confirmed', created_at: ago(0.01) }),
-				notice(3, { category: 'stock_expiring', state: 'read', created_at: ago(24) })
+				notice(3, {
+					category: 'stock_expiring',
+					state: 'read',
+					created_at: ago(24),
+					target: { kind: 'batch', id: LEAD_ID }
+				})
 			])
 		]);
 		await bell(page).click();
@@ -200,7 +206,7 @@ test.describe('the inbox', () => {
 				notice(1, {
 					category: 'lead_assigned',
 					title: 'A new lead was assigned to you',
-					source_entity_id: LEAD_ID
+					target: { kind: 'lead', id: LEAD_ID }
 				}),
 				notice(2, { category: 'order_confirmed', title: 'Order confirmed' })
 			])
@@ -295,24 +301,17 @@ test.describe('the inbox', () => {
 			.toEqual(['Notification dismissed', 'Notification dismissed']);
 	});
 
-	test('a page of only dismissed notices stops the auto-loading: older ones come by the button', async ({
+	test('asks for the inbox as it is: Go leaves the dismissed out, so no filter is sent and none applied', async ({
 		page
 	}) => {
-		const gone = [1, 2].map((n) => notice(n, { state: 'dismissed' }));
-		await signedIn(page, [
-			unreadCount(0),
-			inboxPage(gone, { nextCursor: 'c2' }),
-			inboxPage([notice(3, { title: 'Behind the dismissed ones' })], { cursor: 'c2' })
-		]);
+		await signedIn(page, [unreadCount(0), inboxPage([notice(1, { title: 'Still here' })])]);
 		await bell(page).click();
-		const more = inbox(page).getByRole('button', { name: 'Show older' });
-		await expect(more).toBeVisible();
-		await page.waitForTimeout(500);
-		expect(await listReads()).toBe(1);
-		await expect(inbox(page).getByRole('listitem')).toHaveCount(0);
-		await more.click();
-		await expect(inbox(page).getByText('Behind the dismissed ones')).toBeVisible();
-		expect(await listReads()).toBe(2);
+		await expect(inbox(page).getByText('Still here')).toBeVisible();
+		const lists = (await listMockCalls()).filter(
+			(c) => c.method === 'GET' && c.path === NOTIFICATIONS
+		);
+		// no `include`, no `state`: the default answer is the one the inbox shows
+		expect(lists.map((c) => c.query)).toEqual(['']);
 	});
 
 	test('Mark all read reads everything and clears the badge', async ({ page }) => {
@@ -354,7 +353,11 @@ test.describe('the inbox', () => {
 			body: {
 				items: [
 					{ ...notice(1, { title: 'A visit is due' }), category: 'visit_due' },
-					notice(2, { title: 'A known one', category: 'order_delivered' })
+					notice(2, {
+						title: 'A known one',
+						category: 'order_delivered',
+						target: { kind: 'order', id: LEAD_ID }
+					})
 				],
 				has_more: false
 			}
@@ -407,7 +410,7 @@ test.describe('the inbox', () => {
 				notice(1, {
 					category: 'lead_assigned',
 					title: 'A new lead was assigned to you',
-					source_entity_id: LEAD_ID
+					target: { kind: 'lead', id: LEAD_ID }
 				})
 			])
 		]);
@@ -453,6 +456,8 @@ for (const screen of FIT_SCREENS) {
 		await bell(page).click();
 		await expect(inbox(page).getByRole('listitem').first()).toBeVisible();
 		await page.waitForLoadState('networkidle');
+		// the overlay's own box is measured where it rests: its slide-in has ended (a loaded runner is slower than a pause)
+		await animationsEnded(page);
 		// the overlay floats: the page behind it is exactly as tall as it was (and never scrolls sideways)
 		expect(await screenOverflow(page)).toEqual(before);
 		expect(before.inline).toBeLessThanOrEqual(0);

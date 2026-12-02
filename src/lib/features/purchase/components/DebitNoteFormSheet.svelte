@@ -2,21 +2,21 @@
 	/**
 	 * Send goods back to a supplier (expired, damaged, short or at the wrong rate). An expired or damaged return takes the
 	 * units that are held back in Stock out of their batch, and the supplier's payable falls by the same value in the one
-	 * step; a short or rate-difference note has no stock, only a description, a quantity, a rate and the GST rate. Go
-	 * works the tax on each line from the rate sent and takes the whole note off the bill.
+	 * step. A short or rate-difference note is against a bill: each line names the line of the bill it is about. Go
+	 * stamps every line's rate, HSN, GST and the tax by head, so a line says only what goes back (a rate-difference line
+	 * also says the difference per unit) and the note is taken off the bill.
 	 */
+	import { onField } from '#lib/api/on-field.ts';
 	import {
 		FormSheet,
 		LineItemsEditor,
 		Select,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
-	import { Button } from '#lib/components/ui/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
-	import { rupeesToPaise, paiseToRupees, bpsToPercent } from '#lib/utils/money.ts';
-	import { billsOfSupplierQuery, issueDebitNoteMutation } from '../queries';
+	import { rupeesToPaise } from '#lib/utils/money.ts';
+	import { billQuery, billsOfSupplierQuery, issueDebitNoteMutation } from '../queries';
 	import {
 		debitNoteFormSchema,
 		RETURN_REASONS,
@@ -24,7 +24,7 @@
 		type DebitNoteLineForm,
 		type PurchaseBillDto
 	} from '../schemas';
-	import { toDebitNoteBody } from '../view-models';
+	import { billLineChoices, toDebitNoteBody } from '../view-models';
 	import BatchAdder from './BatchAdder.svelte';
 	import SupplierSelect from './SupplierSelect.svelte';
 
@@ -41,12 +41,18 @@
 	useResetOnChange(() => open, issue);
 
 	let supplier = $state('');
+	let billId = $state('');
 	$effect(() => {
-		if (open) supplier = bill?.supplier_id ?? '';
+		if (!open) return;
+		supplier = bill?.supplier_id ?? '';
+		billId = bill?.id ?? '';
 	});
 	const bills = billsOfSupplierQuery(() => supplier);
+	// the lines of the chosen bill, for a note that is about one of them
+	const chosenBill = billQuery(() => billId);
+	const choices = $derived(chosenBill.data ? billLineChoices(chosenBill.data) : []);
 
-	// units leave a batch, so a stock return is limited to what is held back there; the other notes are an amount
+	// units leave a batch, so a stock return is limited to what is held back there; the other notes name a bill line
 	const columnsFor = (reason: string): LineColumn<DebitNoteLineForm>[] =>
 		returnTakesStock(reason)
 			? [
@@ -56,27 +62,27 @@
 						kind: 'integer',
 						min: 1,
 						max: (l) => l.held_qty
-					},
-					{ key: 'rate_rupees', label: 'Rate per unit', kind: 'money' }
+					}
 				]
 			: [
-					{ key: 'description', label: 'What the note is for', kind: 'text' },
-					{ key: 'qty', label: 'Quantity', kind: 'integer', min: 1 },
-					{ key: 'rate_rupees', label: 'Amount per unit', kind: 'money' },
 					{
-						key: 'gst_rate_percent',
-						label: 'GST rate (%)',
+						key: 'qty',
+						label: reason === 'short' ? 'Quantity short' : 'Quantity',
 						kind: 'integer',
-						max: 28,
-						optional: true,
-						hint: "As on the supplier's bill"
-					}
+						min: 1,
+						max: (l) => l.held_qty
+					},
+					...(reason === 'rate_difference'
+						? [{ key: 'rate_rupees', label: 'Difference per unit', kind: 'money' } as const]
+						: [])
 				];
 	const subOf = (l: DebitNoteLineForm): string | undefined =>
 		l.batch_id
-			? `${l.held_qty} held back${l.gst_rate_percent === undefined ? '' : ` · GST ${l.gst_rate_percent}%`}`
-			: undefined;
-	const total = (lines: DebitNoteLineForm[]) =>
+			? `${l.held_qty} held back`
+			: l.bill_line_no > 0
+				? `${l.held_qty} billed`
+				: undefined;
+	const difference = (lines: DebitNoteLineForm[]) =>
 		lines.reduce((s, l) => s + l.qty * rupeesToPaise(l.rate_rupees), 0);
 </script>
 
@@ -95,8 +101,13 @@
 		lines: []
 	})}
 	onSubmit={async (v) => {
-		const made = await issue.mutateAsync(toDebitNoteBody(v));
-		if (made) onCreated?.(made.id);
+		try {
+			const made = await issue.mutateAsync(toDebitNoteBody(v));
+			if (made) onCreated?.(made.id);
+		} catch (e) {
+			// a batch the supplier did not send, a short or rate-difference line without its bill line: said on the lines
+			throw onField(e, { batch_not_from_supplier: 'lines', bill_line_required: 'lines' });
+		}
 	}}
 	formId="debit-note-form"
 	validateOn="blur"
@@ -110,6 +121,7 @@
 			value={form.values.supplier_id}
 			onChange={(id) => {
 				supplier = id;
+				billId = '';
 				form.values.supplier_id = id;
 				form.values.bill_id = '';
 			}}
@@ -119,13 +131,25 @@
 		{#if form.values.supplier_id}
 			<Select
 				label="Against bill"
-				hint="Optional: the bill the goods came on"
+				hint={returnTakesStock(form.values.reason)
+					? 'Optional: the bill the goods came on'
+					: 'The bill the note is about'}
 				placeholder="No bill"
+				required={!returnTakesStock(form.values.reason)}
 				options={(bills.data ?? []).map((b) => ({
 					value: b.id,
 					label: `${b.number} · invoice ${b.invoice_no}`
 				}))}
-				bind:value={form.values.bill_id}
+				bind:value={
+					() => form.values.bill_id,
+					(id) => {
+						if (id !== form.values.bill_id && !returnTakesStock(form.values.reason))
+							form.values.lines = [];
+						billId = id;
+						form.values.bill_id = id;
+					}
+				}
+				error={form.errors.bill_id}
 			/>
 		{/if}
 		<Select
@@ -137,7 +161,7 @@
 				() => form.values.reason,
 				(v) => {
 					const reason = v as typeof form.values.reason;
-					// the lines of a stock return and of an amount-only note are different things: start again
+					// the lines of a stock return and of a bill-line note are different things: start again
 					if (returnTakesStock(reason) !== returnTakesStock(form.values.reason))
 						form.values.lines = [];
 					form.values.reason = reason;
@@ -149,7 +173,7 @@
 			bind:lines={form.values.lines}
 			columns={columnsFor(form.values.reason)}
 			label="Goods returned"
-			title={(l) => l.label || l.description || 'New line'}
+			title={(l) => l.label || 'New line'}
 			sub={subOf}
 			error={form.errors.lines as string | undefined}
 			testId="return-lines"
@@ -164,48 +188,50 @@
 								{
 									product_id: b.productId,
 									batch_id: b.batchId,
+									bill_line_no: 0,
 									label: `${b.productName} · batch ${b.batchNumber}`,
-									description: b.productName,
-									hsn: b.hsn ?? '',
 									held_qty: b.held,
-									gst_rate_percent:
-										b.gstRateBps === undefined ? undefined : bpsToPercent(b.gstRateBps),
 									qty: Math.min(1, b.held),
-									rate_rupees: paiseToRupees(b.costPaise)
+									rate_rupees: 0
 								}
 							];
 						}}
 					/>
 				{:else}
-					<Button
-						variant="secondary"
-						size="sm"
-						onclick={() =>
-							(form.values.lines = [
-								...form.values.lines,
-								{
-									product_id: '',
-									batch_id: '',
-									label: '',
-									description: '',
-									hsn: '',
-									held_qty: 0,
-									gst_rate_percent: undefined,
-									qty: 1,
-									rate_rupees: 0
-								}
-							])}
-					>
-						<Icon icon={Plus} size="xs" />
-						Add a line
-					</Button>
+					<Select
+						label="Add a line of the bill"
+						placeholder={form.values.bill_id ? 'Choose a bill line' : 'Pick the bill first'}
+						disabled={!form.values.bill_id}
+						options={choices.filter(
+							(c) => !form.values.lines.some((l) => String(l.bill_line_no) === c.value)
+						)}
+						bind:value={
+							() => '',
+							(no) => {
+								const c = choices.find((x) => x.value === no);
+								if (!c) return;
+								form.values.lines = [
+									...form.values.lines,
+									{
+										product_id: '',
+										batch_id: '',
+										bill_line_no: Number(c.value),
+										label: c.label,
+										held_qty: c.qty,
+										qty: 1,
+										rate_rupees: 0
+									}
+								];
+							}
+						}
+					/>
 				{/if}
 			{/snippet}
 			{#snippet summary()}
-				{#if form.values.lines.length > 0}
+				{#if form.values.reason === 'rate_difference' && form.values.lines.length > 0}
 					<p class="flex justify-between text-sm font-semibold">
-						<span>Value before GST</span>
-						<span class="tabular-nums">{formatMoney(total(form.values.lines))}</span>
+						<span>Difference before GST</span>
+						<span class="tabular-nums">{formatMoney(difference(form.values.lines))}</span>
 					</p>
 				{/if}
 			{/snippet}

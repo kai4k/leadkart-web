@@ -33,7 +33,7 @@ const item = fakeOrderLine(
 		unit_sale_paise: 12_500,
 		list_rate_paise: 12_500,
 		discount_bps: 0,
-		gst_rate_bps: 1200
+		gst_rate_bps: 1800
 	},
 	{ seed: 'approvals.spec: the one line' }
 );

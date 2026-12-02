@@ -20,6 +20,7 @@ import OrderDetail from './OrderDetail.svelte';
 import PayablesOverview from './PayablesOverview.svelte';
 import PaymentDetail from './PaymentDetail.svelte';
 import ReceiptDetail from './ReceiptDetail.svelte';
+import ReorderDetail from './ReorderDetail.svelte';
 import SupplierDetail from './SupplierDetail.svelte';
 
 type Loader<Props extends Record<string, unknown>> = () => Promise<{ default: Component<Props> }>;
@@ -117,6 +118,8 @@ export const SECTION_VIEWS: Readonly<Record<PurchaseSection, SectionView>> = {
 			Sheet: asSheet(() => import('./MaterialFormSheet.svelte'))
 		}
 	},
+	// a list of what to buy: no create action of its own (the record pane starts the order)
+	reorder: { Detail: ReorderDetail },
 	'job-work': {
 		Detail: ChallanDetail,
 		Overview: JobWorkOverview,

@@ -41,6 +41,7 @@ const PURCHASE_PAGES = [
 	'/purchase/returns',
 	'/purchase/suppliers',
 	'/purchase/materials',
+	'/purchase/reorder',
 	'/purchase/job-work'
 ];
 

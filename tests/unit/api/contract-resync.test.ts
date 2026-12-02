@@ -96,9 +96,9 @@ describe('row 54: the company name comes from the server', () => {
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records leadkart-go int/backlog 0d59582 (the backlog merged: RW3-1, person sign-in, leavers, targets, approvals, receivables, purchase, the inbox; BFF 5h)', () => {
+	it('SOURCE.json records leadkart-go int/backlog 18276cb (the backlog merged plus its follow-ups: sales GST, GST 2.0 slabs, purchase search, customer accounts, inbox targets; BFF 5i)', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
 		expect(pin.branch).toBe('int/backlog');
-		expect(pin.commit.startsWith('0d59582')).toBe(true);
+		expect(pin.commit.startsWith('18276cb')).toBe(true);
 	});
 });

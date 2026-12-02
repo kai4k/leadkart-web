@@ -13,9 +13,11 @@ import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type {
 	AdjustBody,
+	AllocateBody,
 	ChallanReceiptBody,
 	Created,
 	CreditNoteBody,
+	Itc04Table,
 	LedgerEntry,
 	MaterialBody,
 	MaterialMovement,
@@ -31,6 +33,7 @@ import {
 	payableRow,
 	paymentRow,
 	receiptRow,
+	reorderRow,
 	supplierRow,
 	WARNING_COPY,
 	type PurchaseRowVm,
@@ -58,6 +61,7 @@ export const purchaseKeys = {
 	derived: () => [...purchaseKeys.all, 'derived'] as const,
 	ageing: () => [...purchaseKeys.derived(), 'ageing'] as const,
 	balances: () => [...purchaseKeys.derived(), 'balances'] as const,
+	reorder: () => [...purchaseKeys.derived(), 'reorder'] as const,
 	itc04: (from: string, to: string) => [...purchaseKeys.derived(), 'itc04', from, to] as const,
 	options: (what: 'suppliers' | 'materials') => [...purchaseKeys.all, 'options', what] as const,
 	ledger: (id: string) => [...purchaseKeys.all, 'ledger', id] as const,
@@ -83,8 +87,16 @@ const CARRIED_BY: Readonly<Record<DocKind, readonly DocKind[]>> = {
 const LISTS_MOVED: Readonly<Record<DocKind, readonly string[]>> = {
 	supplier: ['suppliers'],
 	material: ['materials'],
-	order: ['orders', 'of-supplier-orders'],
-	receipt: ['receipts', 'orders', 'of-supplier-orders', 'of-supplier-receipts', 'materials'],
+	// what is on order is taken off what to reorder
+	order: ['orders', 'of-supplier-orders', 'reorder'],
+	receipt: [
+		'receipts',
+		'orders',
+		'of-supplier-orders',
+		'of-supplier-receipts',
+		'materials',
+		'reorder'
+	],
 	bill: [
 		'bills',
 		'receipts',
@@ -180,6 +192,17 @@ export const sectionRows: Readonly<
 	returns: (f) => rowsList('debit-notes', api.listDebitNotes, debitNoteRow, f),
 	suppliers: (f) => rowsList('suppliers', api.listSuppliers, supplierRow, f),
 	materials: (f) => rowsList('materials', api.listMaterials, materialRow, f),
+	// not paged: Go answers at most 100 of each kind, the lowest stock first
+	reorder: (f) =>
+		rowsList(
+			'reorder',
+			async (_params, signal) => ({
+				items: await api.reorderSuggestions(signal),
+				has_more: false
+			}),
+			reorderRow,
+			f
+		),
 	'job-work': (f) => rowsList('challans', api.listChallans, challanRow, f)
 };
 
@@ -259,10 +282,14 @@ export const owingBillsQuery = ofSupplier('of-supplier-payables', api.listPayabl
 export const billsOfSupplierQuery = ofSupplier('of-supplier-bills', api.listBills);
 
 /** The ledger of a supplier (bills, payments, returns), newest first. */
-export const supplierLedger = (getId: () => string): InfiniteList<LedgerEntry> =>
+export const supplierLedger = (
+	getId: () => string,
+	enabled: () => boolean = () => true
+): InfiniteList<LedgerEntry> =>
 	createInfiniteList({
 		queryKey: () => purchaseKeys.ledger(getId()),
-		queryFn: ({ cursor, signal }) => api.listSupplierLedger(getId(), { cursor }, signal)
+		queryFn: ({ cursor, signal }) => api.listSupplierLedger(getId(), { cursor }, signal),
+		enabled
 	});
 
 /** The stock movements of a packing material, newest first. */
@@ -302,6 +329,14 @@ export const materialOptionsQuery = (enabled: () => boolean = () => true) =>
 	}));
 
 /** The ITC-04 return of a period, read when the person asks for it. */
+/** One suggestion to reorder, found by its item id among what Go lists (the pane opens from the list's own read). */
+export const reorderQuery = (getId: () => string) =>
+	createQuery(() => ({
+		queryKey: purchaseKeys.reorder(),
+		queryFn: ({ signal }) => api.reorderSuggestions(signal),
+		select: (items) => items.find((i) => i.item_id === getId()) ?? null
+	}));
+
 export const itc04Query = (getRange: () => { from: string; to: string } | null) =>
 	createQuery(() => {
 		const r = getRange();
@@ -313,8 +348,9 @@ export const itc04Query = (getRange: () => { from: string; to: string } | null) 
 		};
 	});
 
-/** The ITC-04 return of a period as the CSV file Go makes (the tables 4 and 5A), for the person to save. */
-export const downloadItc04 = (from: string, to: string): Promise<Blob> => api.itc04Csv(from, to);
+/** One table of the ITC-04 return of a period as the CSV file Go makes (4 or 5A), for the person to save. */
+export const downloadItc04 = (from: string, to: string, table: Itc04Table): Promise<Blob> =>
+	api.itc04Csv(from, to, table);
 
 // ── Writes ──────────────────────────────────────────────────────────
 
@@ -429,6 +465,13 @@ export const postBillMutation = () => creating('bill', api.postBill, named('Bill
 export const acceptVarianceMutation = () =>
 	changing('bill', (v: { id: string }) => api.acceptVariance(v.id), 'Rate difference accepted');
 export const recordPaymentMutation = () => creating('payment', api.recordPayment, named('Payment'));
+/** Money a payment holds on account, set against later bills of its supplier: the payment and the bills move. */
+export const allocatePaymentMutation = () =>
+	changing(
+		'payment',
+		({ id, body }: { id: string; body: AllocateBody }) => api.allocatePayment(id, body),
+		'Money on account applied'
+	);
 export const issueDebitNoteMutation = () =>
 	creating('debitNote', api.issueDebitNote, named('Return'), 'stock');
 export const recordCreditNoteMutation = () =>

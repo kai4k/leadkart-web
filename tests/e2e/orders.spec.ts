@@ -54,8 +54,9 @@ const PERMS = [
 ];
 
 /**
- * The one line every bill here carries: product 50, ten strips at ₹125 with 12% GST. So an order's money is
- * ₹1,250 + ₹150 = ₹1,400 (the generator totals the lines), which the balance test below counts down from.
+ * The one line every bill here carries: product 50, ten strips at ₹125 with 18% GST. So an order's money is
+ * ₹1,250 + ₹225 = ₹1,475 (the generator totals the lines, each head half up), which the balance test below counts
+ * down from.
  */
 const item = fakeOrderLine(
 	{
@@ -65,7 +66,7 @@ const item = fakeOrderLine(
 		list_rate_paise: 12_500,
 		discount_bps: 0,
 		rate_overridden: false,
-		gst_rate_bps: 1200
+		gst_rate_bps: 1800
 	},
 	{ seed: 'orders.spec: the one line' }
 );
@@ -318,6 +319,69 @@ test.describe('Orders: one order', () => {
 			page.getByRole('button', { name: /Pack order|Generate invoice|Confirm order/ })
 		).toHaveCount(0);
 	});
+
+	test('an invoiced order says where the supply is made, its tax by head, and the invoice its HSN summary', async ({
+		page
+	}) => {
+		// a supply between states: Go's heads are IGST, and the invoice's summary is stored with it
+		const igst = { place_of_supply: '27', igst_paise: 22_500, cgst_paise: 0 };
+		const line = { ...item, hsn: '30049099' };
+		const inv = fakeInvoice({
+			id: U(70),
+			order_id: U(1),
+			number_display: 'INV-2041',
+			items: [line],
+			...igst,
+			tax_lines: [
+				{
+					hsn_code: '30049099',
+					gst_rate_bps: 1800,
+					taxable_value_paise: 125_000,
+					cgst_paise: 0,
+					sgst_paise: 0,
+					igst_paise: 22_500,
+					tax_amount_paise: 22_500
+				}
+			]
+		});
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}`,
+				status: 200,
+				body: order(1, 'invoiced', { invoice_id: U(70), items: [line], ...igst })
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/orders/orders',
+				status: 200,
+				body: listOf(order(1, 'invoiced'))
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/credit-notes`,
+				status: 200,
+				body: { credit_notes: [] }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/write-offs`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
+			{ method: 'GET', path: `/api/v1/orders/orders/${U(1)}/invoice`, status: 200, body: inv }
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		const detail = page.getByTestId('order-detail');
+		await expect(detail).toContainText('Maharashtra (27)');
+		const lines = detail.getByTestId('line-items');
+		await expect(lines).toContainText('IGST');
+		await expect(lines).toContainText('HSN');
+		await expect(lines.getByText('CGST')).toHaveCount(0);
+		const summary = detail.getByTestId('invoice-tax-lines');
+		await expect(summary).toContainText('30049099');
+		await expect(summary).toContainText('₹225.00');
+	});
 });
 
 test.describe('Quotations', () => {
@@ -455,12 +519,12 @@ const accountOf = (q: { customer_lead_id: string }) => ({
 	status: 200,
 	body: fakeCustomerAccount({ customer_lead_id: q.customer_lead_id, effective_terms_days: 30 })
 });
-/** Go's receivable of order 1's invoice (₹1,400 billed): what it still owes is Go's figure, never the web's sum. */
+/** Go's receivable of order 1's invoice (₹1,475 billed): what it still owes is Go's figure, never the web's sum. */
 const owing = (outstanding: number) =>
 	fake(OrderReceivableDto, {
-		billed_paise: 140_000,
+		billed_paise: 147_500,
 		received_paise: 50_000,
-		credited_paise: 140_000 - 50_000 - outstanding,
+		credited_paise: 147_500 - 50_000 - outstanding,
 		written_off_paise: 0,
 		outstanding_paise: outstanding
 	});
@@ -555,7 +619,8 @@ test.describe('Orders: the money writes', () => {
 					credit_override: {
 						reason: 'owner agreed',
 						at: new Date(FAKE_NOW).toISOString(),
-						by_membership_id: U(90)
+						by_membership_id: U(90),
+						by_name: 'Asha Rao'
 					}
 				}
 			},
@@ -581,6 +646,8 @@ test.describe('Orders: the money writes', () => {
 		await hold.getByLabel('Why confirm anyway?').fill('owner agreed');
 		await hold.getByRole('button', { name: 'Confirm anyway' }).click();
 		await expect(page.getByText('Order confirmed')).toBeVisible();
+		// who let it past the hold is named, from Go's own answer (no members lookup)
+		await expect(page.getByText(/Asha Rao: owner agreed/)).toBeVisible();
 		const presses = (await listMockCalls()).filter(
 			(c) => c.method === 'POST' && c.path.endsWith('/confirm')
 		);
@@ -613,6 +680,9 @@ test.describe('Orders: the money writes', () => {
 		await open(page, `/orders/orders/${U(1)}`, [...PERMS, 'orders.credit.override']);
 		await page.getByRole('button', { name: 'Confirm order' }).click();
 		const hold = page.getByTestId('credit-hold');
+		// the hold is said before the reason is typed into it: a field typed into while the answer is still being drawn is
+		// drawn over (WebKit on a loaded runner), and the second press would carry no reason
+		await expect(hold).toContainText('On a manual hold');
 		await hold.getByLabel('Why confirm anyway?').fill('owner agreed');
 		await hold.getByRole('button', { name: 'Confirm anyway' }).click();
 		await expect(hold).toContainText('needs the credit override permission');
@@ -752,7 +822,7 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		tenant_id: TEST_TENANT_ID,
 		name: 'Amoxil 500',
 		default_sale_rate_paise: 4500,
-		gst_rate_bps: 1200
+		gst_rate_bps: 1800
 	});
 
 	test('a new quotation names a lead and a product, and Go answers its id, which opens', async ({

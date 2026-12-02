@@ -14,8 +14,36 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
 	bounce_charge_needs_order: 'form.errors.bounceChargeNeedsOrder',
 	cheque_payment_use_register: 'form.errors.chequePaymentUseRegister',
 	credit_terms_need_manage: 'form.errors.creditTermsNeedManage',
-	invoice_total_mismatch: 'form.errors.invoiceTotalMismatch'
+	invoice_total_mismatch: 'form.errors.invoiceTotalMismatch',
+	// Purchase (5g): the batch of a goods receipt or a return, the line of a short note, the payment's on-account money
+	invalid_batch: 'form.errors.invalidBatch',
+	batch_not_from_supplier: 'form.errors.batchNotFromSupplier',
+	bill_line_required: 'form.errors.billLineRequired',
+	credit_note_recorded: 'form.errors.creditNoteRecorded',
+	exceeds_on_account: 'form.errors.exceedsOnAccount',
+	exceeds_outstanding: 'form.errors.exceedsOutstanding',
+	date_in_future: 'form.errors.dateInFuture'
 };
+
+/**
+ * Go names a refused line of a list by its place (`items[2].product_id`, a product without an HSN): a form shows its
+ * lines under the one list field, so the first refusal of a line is put there, as the line's own message. Everything
+ * else (the other fields, an error that is not a field refusal) is kept as it is.
+ */
+export function onLines(err: unknown, list: string): unknown {
+	if (!(err instanceof ValidationError)) return err;
+	const line = Object.entries(err.fields).find(([field]) => field.startsWith(`${list}[`));
+	if (!line) return err;
+	const rest = Object.entries(err.fields).filter(([field]) => !field.startsWith(`${list}[`));
+	const wrapped = new ValidationError(
+		{ ...Object.fromEntries(rest), [list]: line[1] },
+		err.status,
+		err.detail,
+		err.traceId
+	);
+	wrapped.code = err.code;
+	return wrapped;
+}
 
 /** `byCode` maps a Go error code to the form field it is about. */
 export function onField(err: unknown, byCode: Readonly<Record<string, string>>): unknown {

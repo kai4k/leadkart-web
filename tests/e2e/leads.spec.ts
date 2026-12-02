@@ -347,6 +347,9 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 		]);
 		await open(page, '/leads/all');
 		await page.getByRole('button', { name: 'Add lead' }).click();
+		// the sheet is open before it is typed into: a form is reset as it opens, and a field filled before that is wiped
+		// (WebKit on a loaded runner), which left the submit refused for the empty name instead of answered by Go
+		await expect(page.getByText('It starts in New, held by you.')).toBeVisible();
 		await page.getByLabel('Contact name').fill('Kavita Rathore');
 		await page.getByLabel('Mobile').fill('+919876543212');
 		await page.getByLabel('PIN code').fill('452001');

@@ -7,6 +7,7 @@
 	 * twice in a financial year.
 	 */
 	import { useQueryClient } from '@tanstack/svelte-query';
+	import { ApiError } from '#lib/api/errors.ts';
 	import { onField } from '#lib/api/on-field.ts';
 	import {
 		DatePicker,
@@ -40,8 +41,12 @@
 	const client = useQueryClient();
 
 	let supplier = $state('');
+	/** what Go said when the lines and their GST were too far from the printed total: what they come to, and the allowance */
+	let mismatch = $state<Record<string, string> | undefined>();
 	$effect(() => {
-		if (open) supplier = receipt?.supplier_id ?? '';
+		if (!open) return;
+		supplier = receipt?.supplier_id ?? '';
+		mismatch = undefined;
 	});
 	const receipts = unbilledReceiptsQuery(() => supplier);
 
@@ -81,7 +86,11 @@
 			if (made) onCreated?.(made.id);
 		} catch (e) {
 			// the lines and their GST are more than a rupee away from the printed total: said on that field
-			throw onField(e, { invoice_total_mismatch: 'invoice_total_rupees' });
+			if (e instanceof ApiError && e.code === 'invoice_total_mismatch') mismatch = e.copyValues;
+			throw onField(e, {
+				invoice_total_mismatch: 'invoice_total_rupees',
+				date_in_future: 'bill_date'
+			});
 		}
 	}}
 	formId="purchase-bill-form"
@@ -125,7 +134,9 @@
 			min={0}
 			precision={2}
 			required
-			hint="As printed on the supplier's invoice, GST included."
+			hint={mismatch?.computed && mismatch.tolerance
+				? `The lines and GST come to ${mismatch.computed}. The total printed on the invoice must be within ${mismatch.tolerance} of that.`
+				: "As printed on the supplier's invoice, GST included."}
 			bind:value={
 				() => form.values.invoice_total_rupees || null,
 				(v) => (form.values.invoice_total_rupees = v ?? 0)

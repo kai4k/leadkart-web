@@ -93,6 +93,7 @@ export {
 	Play,
 	Plus,
 	RefreshCw,
+	Repeat,
 	RotateCcw,
 	ScrollText,
 	Search,

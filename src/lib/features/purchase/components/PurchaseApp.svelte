@@ -17,7 +17,8 @@
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { NAV_ROUTES, canSee } from '#lib/config/nav.ts';
 	import { session } from '#lib/features/auth/index.ts';
-	import { createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
+	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
+	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { isUuid } from '#lib/utils/uuid.ts';
 	import { Icon, Plus, ShoppingBag } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
@@ -27,7 +28,9 @@
 		filterFields,
 		filtersToQuery,
 		NO_MATCH,
+		searchToQuery,
 		SECTION_FILTERS,
+		SECTION_SEARCH,
 		SECTIONS,
 		sectionMeta,
 		supplierFilterKeys,
@@ -66,8 +69,16 @@
 	let filtersOpen = $state(false);
 	const suppliers = supplierOptionsQuery(() => filtersOpen && supplierKeys.length > 0);
 	const fields = $derived(filterFields(section, suppliers.data ?? []));
+	// the text searched for (a document number or the start of a supplier's name) is the page's, never the URL's: Go
+	// searches the six lists that have a `q`, from two characters
+	const search = createListSearch();
 	// svelte-ignore state_referenced_locally
-	const rows = sectionRows[section](() => filtersToQuery(section, urlFilters.filters));
+	const searchable = SECTION_SEARCH[section];
+	// svelte-ignore state_referenced_locally
+	const rows = sectionRows[section](() => ({
+		...filtersToQuery(section, urlFilters.filters),
+		...searchToQuery(section, search.value)
+	}));
 
 	const PATHS: Record<PurchaseSection, (recordId?: string) => string> = {
 		orders: (r) => resolve('/(app)/purchase/orders/[[id=uuid]]', { id: r }),
@@ -78,6 +89,7 @@
 		returns: (r) => resolve('/(app)/purchase/returns/[[id=uuid]]', { id: r }),
 		suppliers: (r) => resolve('/(app)/purchase/suppliers/[[id=uuid]]', { id: r }),
 		materials: (r) => resolve('/(app)/purchase/materials/[[id=uuid]]', { id: r }),
+		reorder: (r) => resolve('/(app)/purchase/reorder/[[id=uuid]]', { id: r }),
 		'job-work': (r) => resolve('/(app)/purchase/job-work/[[id=uuid]]', { id: r })
 	};
 
@@ -164,10 +176,25 @@
 					testId="purchase-list"
 					rowKey={(r) => r.id}
 					action={newRecord}
-					empty={urlFilters.hasActive ? NO_MATCH : meta.empty}
+					empty={urlFilters.hasActive || search.value ? NO_MATCH : meta.empty}
 				>
 					{#snippet toolbar()}
-						<ListToolbar {fields} {urlFilters} bind:filtersOpen />
+						{#if searchable || filterDefs.length > 0}
+							<ListToolbar
+								search={searchable
+									? {
+											value: search.value,
+											onSearch: (q) => (search.value = q),
+											label: searchable.label,
+											placeholder: searchable.label,
+											maxlength: SEARCH_MAX
+										}
+									: undefined}
+								{fields}
+								{urlFilters}
+								bind:filtersOpen
+							/>
+						{/if}
 					{/snippet}
 					{#snippet row(r)}{@render recordRow(r)}{/snippet}
 				</ListPane>

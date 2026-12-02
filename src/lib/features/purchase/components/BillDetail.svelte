@@ -58,6 +58,7 @@
 					{ label: 'CGST', value: formatMoney(b.cgst_paise) },
 					{ label: 'SGST', value: formatMoney(b.sgst_paise) }
 				]),
+		...(b.round_off_paise ? [{ label: 'Round off', value: formatMoney(b.round_off_paise) }] : []),
 		{ label: 'Bill total', value: formatMoney(b.total_paise) },
 		{ label: 'Paid', value: formatMoney(b.paid_paise) },
 		{ label: 'Returned', value: formatMoney(b.debited_paise) },

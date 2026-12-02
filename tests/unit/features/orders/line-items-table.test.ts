@@ -19,7 +19,7 @@ const line = fakeOrderLine(
 		sku: 'AMX-500',
 		quantity: 10,
 		unit_sale_paise: 12_500,
-		gst_rate_bps: 1200
+		gst_rate_bps: 1800
 	},
 	{ seed: 'line-items-table' }
 );

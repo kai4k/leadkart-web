@@ -1,5 +1,6 @@
 import { isUuid } from '#lib/utils/uuid.ts';
 import type { components } from './generated/index.ts';
+import { formatMoney } from '#lib/utils/format.ts';
 import { codeCopy } from './code-copy.ts';
 import {
 	SCOPE_CHANGED_CODE,
@@ -29,6 +30,11 @@ export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_name
 	limit_paise?: number;
 	/** 409 `cheque_on_open_slip` (Go's `ChequeOnOpenSlipProblem`): the draft slip holding the cheque, `DS-0007`. */
 	slip_number?: string;
+	/** 409 `duplicate_receipt`: the goods receipt that already books this delivery, `GRN-0007`. */
+	existing_number?: string;
+	/** 422 `invoice_total_mismatch`: the lines and their GST, and how far from the printed total is allowed. */
+	computed_total_paise?: number;
+	tolerance_paise?: number;
 };
 
 /** What a 409 `credit_hold` says: why the confirm stopped and the customer's position at that moment. */
@@ -89,6 +95,24 @@ function firstText(...values: Array<string | undefined>): string | undefined {
 	return undefined;
 }
 
+/**
+ * The words a code's copy names, read from the body: `{slip}` of `cheque_on_open_slip`, `{number}` of
+ * `duplicate_receipt` (the receipt that holds the delivery), `{computed}` and `{tolerance}` of
+ * `invoice_total_mismatch` (rupees). Each is read only when the body has a usable one; none for most codes.
+ */
+function copyValuesOf(body: ApiErrorBody | null): Record<string, string> | undefined {
+	const out: Record<string, string> = {};
+	const slip = typeof body?.slip_number === 'string' ? body.slip_number.trim() : '';
+	if (slip) out.slip = slip;
+	const existing = typeof body?.existing_number === 'string' ? body.existing_number.trim() : '';
+	if (existing) out.number = existing;
+	if (Number.isSafeInteger(body?.computed_total_paise))
+		out.computed = formatMoney(body?.computed_total_paise);
+	if (Number.isSafeInteger(body?.tolerance_paise))
+		out.tolerance = formatMoney(body?.tolerance_paise);
+	return Object.keys(out).length > 0 ? out : undefined;
+}
+
 /** First non-blank message per field. Malformed input (non-object, non-array values, non-string entries) is ignored. */
 export function flattenFieldErrors(errors: unknown): Record<string, string> {
 	const out: Record<string, string> = {};
@@ -135,8 +159,7 @@ export class ApiError extends Error {
 		const text = firstText(body?.message, body?.detail);
 		const traceId = response.headers.get(CORRELATION_ID_HEADER) ?? undefined;
 		const retryAfter = parseRetryAfter(response.headers.get('retry-after'));
-		const slip = typeof body?.slip_number === 'string' ? body.slip_number.trim() : '';
-		const copyValues = slip ? { slip } : undefined;
+		const copyValues = copyValuesOf(body);
 		const copy = codeCopy(code, copyValues);
 		let err: ApiError;
 		if (code !== undefined && GO_SCOPE_EXIT_CODES.has(code)) {

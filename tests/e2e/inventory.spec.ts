@@ -45,7 +45,7 @@ const GST = fake(
 	ListCompanyGstRatesResponse,
 	{
 		policy_version: 3,
-		items: [fakeGstRate({ id: GST_12_ID, rate_bps: 1200, label: '12%', active: true })]
+		items: [fakeGstRate({ id: GST_12_ID, rate_bps: 1800, label: '18%', active: true })]
 	},
 	{ seed: 'gst-policy' }
 );

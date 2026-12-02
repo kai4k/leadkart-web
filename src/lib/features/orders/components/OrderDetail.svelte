@@ -39,6 +39,7 @@
 	import type { OrderDto } from '../schemas';
 	import {
 		amountDue,
+		creditOverrideText,
 		LINE_TABLE_COLUMNS,
 		lineTableFooter,
 		lineTableRows,
@@ -49,6 +50,9 @@
 		orderStones,
 		paidTotal,
 		paymentKindLabel,
+		placeOfSupplyText,
+		TAX_SUMMARY_COLUMNS,
+		taxSummaryRows,
 		recordTitle,
 		type OrderActionKey
 	} from '../view-models';
@@ -146,10 +150,11 @@
 				label: 'Credit terms',
 				value: o.credit_terms_days === undefined ? null : `${o.credit_terms_days} days`
 			},
+			{ label: 'Place of supply', value: placeOfSupplyText(o) },
 			{
 				label: 'Credit override',
 				value: o.credit_override
-					? `${o.credit_override.reason} (${formatDateTime(o.credit_override.at)})`
+					? creditOverrideText(o.credit_override, formatDateTime(o.credit_override.at))
 					: null,
 				span: 2 as const,
 				multiline: true
@@ -322,6 +327,13 @@
 									{#snippet sub()}Issued {formatDate(inv.issued_at)}{/snippet}
 									{#snippet amount()}{formatMoney(inv.grand_total_paise)}{/snippet}
 								</ListRow>
+								<!-- the GSTR-1 HSN summary, as Go stored it with the invoice: one row per HSN and rate -->
+								<LinesTable
+									heading="Tax by HSN"
+									testId="invoice-tax-lines"
+									columns={TAX_SUMMARY_COLUMNS}
+									rows={taxSummaryRows(inv.tax_lines)}
+								/>
 							{:else}
 								<p class="text-muted-foreground text-sm">Not issued yet.</p>
 							{/if}

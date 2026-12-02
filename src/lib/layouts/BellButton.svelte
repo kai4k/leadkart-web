@@ -80,8 +80,10 @@
 				{@render face()}
 			</Popover.Trigger>
 			<!-- the bell's body is one of the three overlay glasses (spec 6.2) -->
+			<!-- kept 8 px off the viewport's edges: a box allowed to end exactly at the edge overshoots it by a fraction of a pixel in WebKit -->
 			<Popover.Content
 				align="end"
+				collisionPadding={8}
 				role="dialog"
 				aria-label={$_('notifications.title')}
 				class="material-glass w-(--inbox-inline) max-w-(--bits-popover-content-available-width) max-h-[min(var(--inbox-block),var(--bits-popover-content-available-height))]"

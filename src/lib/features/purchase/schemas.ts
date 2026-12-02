@@ -95,6 +95,29 @@ export type Ageing = z.output<typeof PurchaseAgeing>;
 export const summarySchema = PurchaseSummary;
 export type PurchaseSummaryDto = z.output<typeof PurchaseSummary>;
 
+/**
+ * `GET /purchase/reorder-suggestions`: the products and packing materials under their reorder level, less what is
+ * already on order, with the last supplier, rate and date. The contract has no named schema for it (an inline
+ * response), so it is spelled here; `tests/unit/contract/reorder-suggestions.test.ts` holds it to the contract.
+ */
+const reorderItemSchema = z
+	.object({
+		kind: z.enum(['product', 'material']),
+		item_id: z.string().uuid(),
+		name: z.string(),
+		on_hand: z.number().int(),
+		reorder_level: z.number().int(),
+		on_order: z.number().int(),
+		suggested_qty: z.number().int(),
+		last_supplier_id: z.string().uuid().optional(),
+		last_supplier_name: z.string().optional(),
+		last_rate_paise: z.number().int().optional(),
+		last_received_on: z.string().optional()
+	})
+	.passthrough();
+export const reorderSchema = z.object({ items: z.array(reorderItemSchema) }).passthrough();
+export type ReorderSuggestion = z.output<typeof reorderItemSchema>;
+
 export const debitNoteSchema = PurchaseDebitNote;
 export type DebitNote = z.output<typeof PurchaseDebitNote>;
 export const debitNotePageSchema = PurchaseDebitNotePage;
@@ -113,6 +136,9 @@ export type Itc04 = z.output<typeof PurchaseItc04>;
 export const createdSchema = PurchaseCreatedResponse;
 export type Created = z.output<typeof PurchaseCreatedResponse>;
 
+/** The two tables of the ITC-04 return a CSV file holds one of: 4 (goods sent) and 5A (goods received back). */
+export type Itc04Table = '4' | '5A';
+
 /** Go's request bodies, as generated (what the gateway sends; the forms below are what a person types). */
 export type SupplierBody = z.input<typeof PurchaseSupplierRequest>;
 export type MaterialBody = z.input<typeof PurchaseMaterialRequest>;
@@ -123,6 +149,8 @@ export type BillBody = z.input<typeof PurchaseBillRequest>;
 export type PaymentBody = z.input<typeof PurchasePaymentRequest>;
 export type DebitNoteBody = z.input<typeof PurchaseDebitNoteRequest>;
 export type CreditNoteBody = z.input<typeof PurchaseCreditNoteRequest>;
+/** Money a payment holds on account, set against later bills of its supplier. */
+export type AllocateBody = { allocations: Array<{ bill_id: string; amount_paise: number }> };
 export type ChallanBody = z.input<typeof PurchaseChallanRequest>;
 export type ChallanReceiptBody = z.input<typeof PurchaseChallanReceiptRequest>;
 
@@ -200,7 +228,8 @@ export const materialFormSchema = z.object({
 	name: requiredText(200),
 	unit: requiredText(20),
 	hsn: z.string().trim().max(8),
-	gst_rate_percent: z.number().min(0).max(28),
+	/** one of the GST slabs, as the select holds it (the basis points as text) */
+	gst_rate_slab: z.enum(['0', '500', '1800', '4000']),
 	reorder_level: z.number().int().min(0).max(100_000_000)
 });
 export type MaterialForm = z.output<typeof materialFormSchema>;
@@ -301,23 +330,32 @@ export const paymentFormSchema = z.object({
 });
 export type PaymentForm = z.output<typeof paymentFormSchema>;
 
+/** Money a payment holds on account, put against bills of its supplier: bill id -> rupees, at least one above nothing. */
+export const allocateFormSchema = z.object({
+	allocations: z
+		.array(z.object({ bill_id: z.string().min(1), amount_rupees: rupees }))
+		.refine((a) => a.some((x) => x.amount_rupees > 0), 'purchase.errors.allocateNothing')
+});
+export type AllocateForm = z.output<typeof allocateFormSchema>;
+
 /**
- * A return line. A stock return (expired, damaged) names the medicine and the batch the units leave, and carries the
- * catalogue's GST and HSN for it; a short or rate-difference note has no stock, only a description, a quantity, a rate
- * and the GST rate the supplier's bill charged.
+ * A return line. Go stamps the rate, HSN, GST and tax of every line, so a line says only WHAT goes back: a stock return
+ * (expired, damaged) names the medicine and the batch the units leave; a short or rate-difference note names the line of
+ * the bill it is about (`bill_line_no`, the line's place on the bill, from 1). A rate-difference note also says the
+ * difference per unit.
  */
 const debitNoteLineFormSchema = z.object({
 	product_id: z.string(),
 	batch_id: z.string(),
-	/** the name a person reads (the medicine and batch, or what the note is for) */
+	/** the line's place on the bill (from 1): a short or rate-difference line; 0 on a stock line */
+	bill_line_no: z.number().int().min(0),
+	/** the name a person reads (the medicine and batch, or the bill line) */
 	label: z.string(),
-	description: z.string().trim().max(200),
-	hsn: z.string(),
 	/** a stock line's units set apart in its batch: no more than that goes back */
 	held_qty: z.number().int().min(0),
-	gst_rate_percent: z.number().min(0).max(28).optional(),
 	qty,
-	rate_rupees: z.number().positive('form.required').max(100_000_000)
+	/** the difference per unit of a rate-difference note, at most the billed rate; 0 where Go stamps the rate */
+	rate_rupees: z.number().min(0).max(100_000_000)
 });
 export type DebitNoteLineForm = z.output<typeof debitNoteLineFormSchema>;
 
@@ -325,10 +363,11 @@ export type DebitNoteLineForm = z.output<typeof debitNoteLineFormSchema>;
 export const returnTakesStock = (reason: string): boolean =>
 	reason === 'expired' || reason === 'damaged';
 
-const returnLineComplete = (reason: string, l: DebitNoteLineForm): boolean =>
-	returnTakesStock(reason)
-		? l.product_id !== '' && l.batch_id !== '' && l.qty <= l.held_qty
-		: l.description !== '' && l.gst_rate_percent !== undefined;
+const returnLineComplete = (reason: string, l: DebitNoteLineForm): boolean => {
+	if (returnTakesStock(reason))
+		return l.product_id !== '' && l.batch_id !== '' && l.qty <= l.held_qty;
+	return l.bill_line_no > 0 && (reason !== 'rate_difference' || l.rate_rupees > 0);
+};
 
 export const debitNoteFormSchema = z
 	.object({
@@ -338,6 +377,9 @@ export const debitNoteFormSchema = z
 		lines: z.array(debitNoteLineFormSchema).min(1, 'form.required')
 	})
 	.superRefine((v, ctx) => {
+		// a short or rate-difference note is against a bill: its lines are the bill's
+		if (!returnTakesStock(v.reason) && v.bill_id === '')
+			ctx.addIssue({ code: 'custom', path: ['bill_id'], message: 'purchase.errors.returnBill' });
 		if (v.lines.every((l) => returnLineComplete(v.reason, l))) return;
 		ctx.addIssue({ code: 'custom', path: ['lines'], message: 'purchase.errors.returnLine' });
 	});

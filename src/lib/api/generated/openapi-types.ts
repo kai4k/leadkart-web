@@ -14467,6 +14467,9 @@ export interface paths {
 		 *     bind everyone: with `pricing.discount_enabled` off any discount is 422 `discount_disabled`; a
 		 *     line above `pricing.discount_max_bps` is 422 `discount_over_company_cap`. Unknown, inactive
 		 *     and unpriced products are 422 `product_not_found`, `product_inactive`, `product_unpriced`.
+		 *     GSTR-1 needs an HSN on every taxable sale: a product without an HSN code is 422
+		 *     `product_hsn_missing` with `errors: {"items[i].product_id": ["product_hsn_missing"]}` naming
+		 *     the line (0-based), and nothing is written.
 		 */
 		post: {
 			parameters: {
@@ -17183,6 +17186,121 @@ export interface paths {
 				500: components['responses']['InternalServerError'];
 			};
 		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/customer-accounts': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List customer accounts
+		 * @description RCV-I12, the Payments > Customers list: every customer in the caller's lead scope (ADR 0075/0076; a
+		 *     scope that sees no lead is an empty page) who owes something on an open invoice or whose account was
+		 *     set (terms, limit or hold). Ordered longest overdue first: by the oldest open due date, then the
+		 *     customers who owe nothing, then by lead id (keyset; pass `next_cursor` back as `cursor`).
+		 *     `outstanding_paise` sums the open receivables; `overdue_paise` is the part due before today less the
+		 *     company's `credit.overdue_grace_days`. The unbilled exposure and the credit `state` are on the single
+		 *     read (`GET /orders/customer-accounts/{leadId}`). Gate `orders.payments.read`.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description One page */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListCustomerAccountsResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -22438,6 +22556,8 @@ export interface paths {
 		 * @description Returns the authenticated membership's own notifications, newest first.
 		 *     Optional `?state=` and `?category=` filters. Recipient scoping is
 		 *     enforced server-side — a caller only ever sees their own inbox.
+		 *     INB-C1: dismissed notifications are left out unless `include=dismissed`
+		 *     (or `state=dismissed`, which lists only those); a `state` filter decides on its own.
 		 */
 		get: {
 			parameters: {
@@ -22446,6 +22566,8 @@ export interface paths {
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					state?: 'unread' | 'read' | 'dismissed';
+					/** @description `dismissed` keeps the dismissed notifications in a list with no `state` filter. Any other value is 400 `invalid_include`. */
+					include?: 'dismissed';
 					category?:
 						| 'lead_assigned'
 						| 'lead_converted'
@@ -23195,7 +23317,10 @@ export interface paths {
 		 *     company confirms each rate by name (`confirmed_by`, `confirmed_on`);
 		 *     LeadKart does not check a rate against the law. `reason` is required. The same
 		 *     `rate_bps` under the same `label` (any case) is `422` with
-		 *     `errors.label: [duplicate]`. Adding a rate moves the policy to a new version.
+		 *     `errors.label: [duplicate]`. GST 2.0: a rate that is not one of the slabs 0, 5, 18
+		 *     and 40% is `422` with `errors.rate_bps: [not_a_gst_slab]` (above 40% or below 0:
+		 *     `out_of_range`; see CreateCompanyGstRateRequest). Adding a rate moves the policy to a
+		 *     new version.
 		 *     Returns `201` with the rate and the new `policy_version`.
 		 */
 		post: {
@@ -23327,7 +23452,8 @@ export interface paths {
 		 * @description Requires `company_settings.tax.manage` (Administrator tier or above). A rate is
 		 *     deactivated (`active: false`), never deleted, because products and documents
 		 *     refer to it; the rate itself (`rate_bps`) never changes: add a new rate
-		 *     instead. Supplied-key partial update; `reason` is required. An edit that
+		 *     instead. Every listed rate is a GST 2.0 slab (the list never held another).
+		 *     Supplied-key partial update; `reason` is required. An edit that
 		 *     changes nothing leaves the policy version where it is. Returns `200` with the
 		 *     rate and the `policy_version`.
 		 */
@@ -24680,11 +24806,20 @@ export interface paths {
 		};
 		/**
 		 * List suppliers
-		 * @description Newest first, keyset on `(created_at, id)` DESC. Gate `purchase.suppliers.read`.
+		 * @description Newest first, keyset on `(created_at, id)` DESC. Gate `purchase.suppliers.read`. `q` keeps the suppliers whose name starts with it.
 		 */
 		get: {
 			parameters: {
 				query?: {
+					/**
+					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
+					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
+					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
+					 *     a prefix that starts more than 500 supplier names: 400 `search_too_broad` (type more of it). Combines with the
+					 *     list's other filters.
+					 */
+					q?: components['parameters']['PurchaseSearch'];
 					active?: 'active' | 'inactive';
 					kind?: 'manufacturer' | 'packing' | 'other';
 					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
@@ -26802,11 +26937,20 @@ export interface paths {
 		};
 		/**
 		 * List purchase orders
-		 * @description Newest first (keyset). `view=awaiting` (or `open`) lists the orders placed or part received. Gate `purchase.orders.read`.
+		 * @description Newest first (keyset). `view=awaiting` (or `open`) lists the orders placed or part received. Gate `purchase.orders.read`. `q` is an order number (`PO-0012`, `po12`, `12`) or the start of the supplier's name.
 		 */
 		get: {
 			parameters: {
 				query?: {
+					/**
+					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
+					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
+					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
+					 *     a prefix that starts more than 500 supplier names: 400 `search_too_broad` (type more of it). Combines with the
+					 *     list's other filters.
+					 */
+					q?: components['parameters']['PurchaseSearch'];
 					view?:
 						| 'open'
 						| 'awaiting'
@@ -27744,11 +27888,20 @@ export interface paths {
 		};
 		/**
 		 * List goods receipts
-		 * @description Newest first (keyset). `to_bill=true` lists the receipts a bill has not fully taken. Gate `purchase.orders.read`.
+		 * @description Newest first (keyset). `to_bill=true` lists the receipts a bill has not fully taken. Gate `purchase.orders.read`. `q` is a receipt number (`GRN-0012`) or the start of the supplier's name.
 		 */
 		get: {
 			parameters: {
 				query?: {
+					/**
+					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
+					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
+					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
+					 *     a prefix that starts more than 500 supplier names: 400 `search_too_broad` (type more of it). Combines with the
+					 *     list's other filters.
+					 */
+					q?: components['parameters']['PurchaseSearch'];
 					to_bill?: boolean;
 					supplier_id?: string;
 					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
@@ -27953,7 +28106,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `po_not_receivable`, `over_receipt` (accepted units above the order, or free units above the scheme), `batch_mismatch` (the batch exists with another expiry or MRP), `batch_expired`, `batch_conflict` (another receipt created the same new batch at the same moment: post again), `insufficient_material_stock`, `duplicate_receipt` (this challan's line is already booked; `existing_number` names the receipt) */
+				/** @description `po_not_receivable`, `over_receipt` (accepted units above the order plus the company's `purchase.over_receipt_bps` allowance, default 0, or free units above the scheme), `batch_mismatch` (the batch exists with another expiry or MRP), `batch_expired`, `batch_conflict` (another receipt created the same new batch at the same moment: post again), `insufficient_material_stock`, `duplicate_receipt` (this challan's line is already booked; `existing_number` names the receipt) */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -28099,11 +28252,20 @@ export interface paths {
 		};
 		/**
 		 * List bills
-		 * @description Newest first (keyset). Gate `purchase.bills.read`.
+		 * @description Newest first (keyset). Gate `purchase.bills.read`. `q` is a bill number (`PB-0012`) or the start of the supplier's name.
 		 */
 		get: {
 			parameters: {
 				query?: {
+					/**
+					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
+					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
+					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
+					 *     a prefix that starts more than 500 supplier names: 400 `search_too_broad` (type more of it). Combines with the
+					 *     list's other filters.
+					 */
+					q?: components['parameters']['PurchaseSearch'];
 					supplier_id?: string;
 					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
 					cursor?: components['parameters']['Cursor'];
@@ -28315,7 +28477,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise` and `computed_total_paise`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `company_state_unknown` (set the company GSTIN) */
+				/** @description `invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise`, `computed_total_paise` and the company's `tolerance_paise`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `company_state_unknown` (set the company GSTIN) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -29462,11 +29624,20 @@ export interface paths {
 		};
 		/**
 		 * List debit notes
-		 * @description Newest first (keyset). Gate `purchase.bills.read`.
+		 * @description Newest first (keyset). Gate `purchase.bills.read`. `q` is a debit-note number (`DN-0012`) or the start of the supplier's name.
 		 */
 		get: {
 			parameters: {
 				query?: {
+					/**
+					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
+					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
+					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
+					 *     a prefix that starts more than 500 supplier names: 400 `search_too_broad` (type more of it). Combines with the
+					 *     list's other filters.
+					 */
+					q?: components['parameters']['PurchaseSearch'];
 					supplier_id?: string;
 					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
 					cursor?: components['parameters']['Cursor'];
@@ -29957,11 +30128,20 @@ export interface paths {
 		};
 		/**
 		 * List job-work challans
-		 * @description Newest first (keyset). `open=true` lists the challans that still have material with the job worker. Gate `purchase.jobwork.read`.
+		 * @description Newest first (keyset). `open=true` lists the challans that still have material with the job worker. Gate `purchase.jobwork.read`. `q` is a challan number (`JW-0012`) or the start of the job worker's name.
 		 */
 		get: {
 			parameters: {
 				query?: {
+					/**
+					 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
+					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
+					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
+					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
+					 *     a prefix that starts more than 500 supplier names: 400 `search_too_broad` (type more of it). Combines with the
+					 *     list's other filters.
+					 */
+					q?: components['parameters']['PurchaseSearch'];
 					open?: boolean;
 					job_worker_id?: string;
 					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
@@ -30984,6 +31164,18 @@ export interface components {
 				discount_limit_bps: components['schemas']['CompanyApprovalTierLimits'];
 				write_off_limit_paise: components['schemas']['CompanyApprovalTierLimits'];
 			};
+			/** @description PUR-M4: how far a supplier's goods and documents may stray from the order before Purchase holds or refuses them. PATCH keys `purchase.<name>` (`company_settings.manage`). */
+			purchase: {
+				/** @description Accepted units a goods receipt may take in above the ordered quantity, in basis points of it (default 0: none). Beyond it: 409 `over_receipt`. */
+				over_receipt_bps: number;
+				/** @description Variance of a billed rate against its reference rate (the order's, else the receipt's) a bill accepts without review (default 200 = 2%). */
+				rate_tolerance_bps: number;
+				/**
+				 * Format: int64
+				 * @description How far the supplier's invoice total may be from the lines and their tax; the difference is the bill's round-off line (default 100 = one rupee). Beyond it: 422 `invoice_total_mismatch`.
+				 */
+				invoice_total_tolerance_paise: number;
+			};
 		};
 		/** @description One limit per rank tier below the Administrator tier (bps for a discount, paise for a write-off). */
 		CompanyApprovalTierLimits: {
@@ -31100,7 +31292,11 @@ export interface components {
 		CompanyGstRateDto: {
 			/** Format: uuid */
 			id: string;
-			rate_bps: number;
+			/**
+			 * @description A GST 2.0 slab (0, 5, 18 or 40%).
+			 * @enum {integer}
+			 */
+			rate_bps: 0 | 500 | 1800 | 4000;
 			label: string;
 			/** @description The person who confirmed the rate for the company. */
 			confirmed_by: string;
@@ -31121,13 +31317,19 @@ export interface components {
 			items: components['schemas']['CompanyGstRateDto'][];
 		};
 		/**
-		 * @description Refusals: `errors.rate_bps` (`required`, `out_of_range`), `errors.label` /
+		 * @description GST 2.0 (in force since 22 Sept 2025): `rate_bps` is one of the slabs 0, 500,
+		 *     1800 and 4000 (0, 5, 18 and 40%); any other rate, the retired 12% and 28%
+		 *     included, is refused with `not_a_gst_slab` (below 0 or above 4000: `out_of_range`).
+		 *     A product takes its rate only from this list, and the product master refuses any
+		 *     other rate too.
+		 *     Refusals: `errors.rate_bps` (`required`, `out_of_range`, `not_a_gst_slab`), `errors.label` /
 		 *     `errors.confirmed_by` (`required`, `too_long`, `invalid_characters`; `label` also
 		 *     `duplicate`), `errors.confirmed_on` (`invalid_format`, `in_future`),
 		 *     `errors.reason` (`required`, `too_long`, `invalid_characters`).
 		 */
 		CreateCompanyGstRateRequest: {
-			rate_bps: number;
+			/** @enum {integer} */
+			rate_bps: 0 | 500 | 1800 | 4000;
 			label: string;
 			confirmed_by: string;
 			/** Format: date */
@@ -32629,8 +32831,11 @@ export interface components {
 			pack_size: string;
 			/** @description Indian HSN code; 4..10 digits */
 			hsn_code: string;
-			/** @description GST rate in basis points (1200 = 12%) */
-			gst_rate_bps: number;
+			/**
+			 * @description GST rate in basis points, a GST 2.0 slab (0, 5, 18 or 40%): the product master refuses any other.
+			 * @enum {integer}
+			 */
+			gst_rate_bps: 0 | 500 | 1800 | 4000;
 			manufacturer?: string;
 			is_active: boolean;
 			/** Format: date-time */
@@ -33134,8 +33339,17 @@ export interface components {
 			discount_bps: number;
 			/** Format: int64 */
 			unit_sale_paise: number;
-			/** Format: int32 */
-			gst_rate_bps: number;
+			/**
+			 * Format: int32
+			 * @description From the product master: a GST 2.0 slab (0, 5, 18 or 40%), the only rates the tax rule takes.
+			 * @enum {integer}
+			 */
+			gst_rate_bps: 0 | 500 | 1800 | 4000;
+			/**
+			 * @description PUR-I26: the product's HSN code from the product master, stamped when the line is priced. Every priced line carries one (a product without an HSN is 422 `product_hsn_missing`).
+			 * @example 30049099
+			 */
+			hsn?: string;
 			/** @description A quotation line whose sale rate a permitted member typed (`unit_rate_paise`); its `discount_bps` is measured from it. Absent otherwise. */
 			rate_overridden?: boolean;
 		};
@@ -33329,13 +33543,41 @@ export interface components {
 		QuotationDto: {
 			/**
 			 * Format: int64
-			 * @description RW2-1: the current revision's totals, by the rule the order and the invoice use (ADR 0061: GST per line, floored)
+			 * @description RW2-1: the current revision's totals, by the rule the order and the invoice use (PUR-I26: GST by head, see `place_of_supply`)
 			 */
 			subtotal_paise: number;
-			/** Format: int64 */
+			/**
+			 * Format: int64
+			 * @description cgst + sgst + igst
+			 */
 			tax_paise: number;
-			/** Format: int64 */
+			/**
+			 * Format: int64
+			 * @description subtotal + tax + round-off
+			 */
 			grand_total_paise: number;
+			/**
+			 * @description PUR-I26: the GST of a quotation (its current revision), an order and an invoice, by head, and the states
+			 *     it was worked out between. The quotation reads them when each revision is made; the order copies the
+			 *     approved revision's and the invoice its order's, so the three print the same figures. `place_of_supply`
+			 *     is the customer lead's state as a GST state code, else the company's own; `company_state_code` is the
+			 *     first two digits of the company's GSTIN; either is "" when unknown. IGST when both are known and differ,
+			 *     else CGST + SGST. Each head is worked out per line on its own and rounded half up to the paisa (the
+			 *     purchase bill's rule). `round_off_paise` (-50..50) takes the total to the rupee when the company's
+			 *     `invoice.round_off` is `nearest_rupee` (else 0).
+			 * @example 27
+			 */
+			place_of_supply: string;
+			/** @example 29 */
+			company_state_code: string;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
+			/** Format: int64 */
+			round_off_paise: number;
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
@@ -33800,6 +34042,17 @@ export interface components {
 			tax_paise: number;
 			/** Format: int64 */
 			grand_total_paise: number;
+			/** @description PUR-I26: frozen from the approved quotation revision (see QuotationDto.place_of_supply). */
+			place_of_supply: string;
+			company_state_code: string;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
+			/** Format: int64 */
+			round_off_paise: number;
 			/** Format: uuid */
 			invoice_id?: string;
 			/** Format: uuid */
@@ -33829,6 +34082,8 @@ export interface components {
 			credit_override?: {
 				/** Format: uuid */
 				by_membership_id: string;
+				/** @description RCV-M27: the overrider's display name (as `GET /users/names` says it); empty for a member gone from the directory. */
+				by_name: string;
 				reason: string;
 				/** Format: date-time */
 				at: string;
@@ -34140,6 +34395,39 @@ export interface components {
 			credit_override_reason?: string;
 			/** @description Credit terms for this order; longer than the customer's standard needs `orders.credit.manage`. */
 			credit_terms_days?: number;
+		};
+		ListCustomerAccountsResponse: {
+			items: components['schemas']['CustomerAccountRowDto'][];
+			has_more: boolean;
+			/** @description Present when has_more is true; pass it back as `cursor`. */
+			next_cursor?: string;
+		};
+		/** @description One customer of the Payments > Customers list. A null `terms_days` / `limit_paise` is the company default (the `effective_*` fields say what applies; a limit of 0 is no limit); `version` 0 = never set. */
+		CustomerAccountRowDto: {
+			/** Format: uuid */
+			customer_lead_id: string;
+			/** @description The lead's contact name; empty when the lead is gone. */
+			customer_name: string;
+			/** Format: int64 */
+			outstanding_paise: number;
+			/** Format: int64 */
+			overdue_paise: number;
+			/**
+			 * Format: date
+			 * @description The oldest open due date; null when nothing is owed.
+			 */
+			oldest_due_on: string | null;
+			terms_days: number | null;
+			effective_terms_days: number;
+			/** Format: int64 */
+			limit_paise: number | null;
+			/** Format: int64 */
+			effective_limit_paise: number;
+			/** @enum {string} */
+			hold: 'auto' | 'on' | 'off';
+			hold_reason: string;
+			/** Format: int64 */
+			version: number;
 		};
 		CustomerAccountDto: {
 			/** Format: uuid */
@@ -34577,8 +34865,50 @@ export interface components {
 			tax_paise: number;
 			/** Format: int64 */
 			grand_total_paise: number;
+			/** @description PUR-I26: copied from the order (see QuotationDto.place_of_supply). */
+			place_of_supply: string;
+			company_state_code: string;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
+			/** Format: int64 */
+			round_off_paise: number;
+			/**
+			 * @description The per-HSN summary of the tax invoice (GSTR-1's HSN table), built from the lines
+			 *     when the invoice is issued: one row per HSN and rate, in the order each first appears
+			 *     on the lines. Each head is the sum of the lines' heads (each line rounded half up to
+			 *     the paisa), so the rows add up to `subtotal_paise`, `cgst_paise`, `sgst_paise`,
+			 *     `igst_paise` and `tax_paise`. Every row has an HSN: a product without one is never
+			 *     priced onto a line (422 `product_hsn_missing`), and the invoice refuses a line without one.
+			 */
+			tax_lines: components['schemas']['InvoiceTaxLineDto'][];
 			/** Format: date-time */
 			issued_at: string;
+		};
+		InvoiceTaxLineDto: {
+			/** @example 30049099 */
+			hsn_code: string;
+			/**
+			 * Format: int32
+			 * @enum {integer}
+			 */
+			gst_rate_bps: 0 | 500 | 1800 | 4000;
+			/** Format: int64 */
+			taxable_value_paise: number;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
+			/**
+			 * Format: int64
+			 * @description cgst_paise + sgst_paise + igst_paise
+			 */
+			tax_amount_paise: number;
 		};
 		NotificationDto: {
 			/** Format: uuid */
@@ -34610,7 +34940,38 @@ export interface components {
 			source_module?: string;
 			source_entity_type?: string;
 			source_entity_id?: string;
+			/** @description Go's own path, kept for compatibility; the web routes from `target`. */
 			deep_link?: string;
+			/**
+			 * @description INB-C2: the record or page the notification is about, so the web maps `kind` to its own route and never
+			 *     parses `source_entity_id` (several carry a date or a tier for the dedup window). `id` is the record's id
+			 *     (a UUID) and is present only for a record whose id may stand in a URL; the page-only kinds (`leads`,
+			 *     `tasks`, `targets`, `team`, `permission_requests`) and anything that would name a person or a member carry
+			 *     none. Absent for a notice with no page (a manual one, or a source this list does not know yet).
+			 */
+			target?: {
+				/** @enum {string} */
+				kind:
+					| 'lead'
+					| 'leads'
+					| 'lead_batch'
+					| 'lead_handover'
+					| 'work_item'
+					| 'tasks'
+					| 'order'
+					| 'invoice'
+					| 'cheque'
+					| 'approval_request'
+					| 'targets'
+					| 'batch'
+					| 'product'
+					| 'purchase_order'
+					| 'purchase_bill'
+					| 'team'
+					| 'permission_requests';
+				/** Format: uuid */
+				id?: string;
+			};
 			/** Format: date-time */
 			created_at: string;
 			/** Format: date-time */
@@ -34753,7 +35114,11 @@ export interface components {
 			name?: string;
 			unit?: string;
 			hsn?: string;
-			gst_rate_bps?: number;
+			/**
+			 * @description GST 2.0 (in force since 22 Sept 2025): one of the slabs 0, 5, 18 and 40%. Any other rate (the retired 12% and 28% included) is 422 invalid.
+			 * @enum {integer}
+			 */
+			gst_rate_bps?: 0 | 500 | 1800 | 4000;
 			/** Format: int64 */
 			reorder_level?: number;
 		};
@@ -35087,8 +35452,11 @@ export interface components {
 			/**
 			 * Format: int64
 			 * @description The total printed on the supplier's invoice. The lines and their tax (each head on its own) must
-			 *     come within one rupee of it; the difference is `round_off_paise` and the bill owes exactly this
-			 *     total. Beyond a rupee: 422 `invoice_total_mismatch` with `invoice_total_paise` and `computed_total_paise`.
+			 *     come within the company's `purchase.invoice_total_tolerance_paise` of it (commerce policy, default
+			 *     100 = one rupee, at most 10000); the difference is `round_off_paise` and the bill owes exactly this
+			 *     total. Beyond it: 422 `invoice_total_mismatch` with `invoice_total_paise`, `computed_total_paise`
+			 *     and `tolerance_paise`. A rate further than `purchase.rate_tolerance_bps` (default 200) from its
+			 *     reference rate holds the bill for review.
 			 */
 			invoice_total_paise: number;
 			lines: components['schemas']['PurchaseBillLineRequest'][];
@@ -35316,7 +35684,8 @@ export interface components {
 			bill_line_no?: number;
 			description: string;
 			hsn?: string;
-			gst_rate_bps: number;
+			/** @enum {integer} */
+			gst_rate_bps: 0 | 500 | 1800 | 4000;
 			/** Format: int64 */
 			qty: number;
 			/** Format: int64 */
@@ -35387,7 +35756,7 @@ export interface components {
 			igst_paise?: number;
 			/**
 			 * Format: int64
-			 * @description The value with GST
+			 * @description The value with GST, what comes off the bill
 			 */
 			amount_paise: number;
 			/** Format: int64 */
@@ -35439,7 +35808,7 @@ export interface components {
 			qty_consumed?: number;
 			/**
 			 * Format: int64
-			 * @description Losses and wastes (ITC-04 table 5A); off the balance
+			 * @description Losses and wastes (ITC-04 table 5A); off the balance, never back into stock
 			 */
 			qty_lost?: number;
 		};
@@ -35982,6 +36351,15 @@ export interface components {
 		/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
 		Cursor: string;
 		PageSize: number;
+		/**
+		 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
+		 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
+		 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
+		 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
+		 *     a prefix that starts more than 500 supplier names: 400 `search_too_broad` (type more of it). Combines with the
+		 *     list's other filters.
+		 */
+		PurchaseSearch: string;
 		/** @description Which records the list returns (ADR 0073: records are made inactive, never deleted). Default `active`; anything else than `active`, `inactive` or `all` is 400 `invalid_status_filter`. */
 		StatusFilter: 'active' | 'inactive' | 'all';
 		/**

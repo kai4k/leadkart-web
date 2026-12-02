@@ -23,12 +23,14 @@
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { DUE_FILTER_FIELDS, type DueUrlFilters } from '../filter-fields';
 	import { P, session } from '#lib/features/auth/index.ts';
+	import { customerAccountsList } from '#lib/features/orders/index.ts';
 	import { chequesList, depositSlipsList, receivablesList } from '../queries';
 	import type { PaymentView } from '../schemas';
 	import {
 		chequeListParams,
 		chequeRow,
 		customerLink,
+		customerRow,
 		dueRow,
 		isChequeView,
 		PAYMENT_VIEWS,
@@ -37,6 +39,7 @@
 		type PaymentRowVm
 	} from '../view-models';
 	import ChequeDetail from './ChequeDetail.svelte';
+	import CustomerDetail from './CustomerDetail.svelte';
 	import DueDetail from './DueDetail.svelte';
 	import RecordChequeSheet from './RecordChequeSheet.svelte';
 	import SlipDetail from './SlipDetail.svelte';
@@ -46,6 +49,7 @@
 
 	const cheques = $derived(isChequeView(view));
 	const slips = $derived(view === 'slips');
+	const customers = $derived(view === 'customers');
 	const canRecordCheque = $derived(session.canAny(P.ordersPaymentsRecord));
 	const canReconcile = $derived(session.canAny(P.ordersChequesReconcile));
 	let recording = $state(false);
@@ -74,8 +78,9 @@
 
 	const dues = receivablesList(
 		() => receivableListParams(filters.filters, customerLeadId, search.value),
-		() => !cheques && !slips
+		() => !cheques && !slips && !customers
 	);
+	const customerRows = customerAccountsList(() => customers);
 	const chequeRows = chequesList(
 		() => chequeListParams(view, customerLeadId, search.value),
 		() => cheques
@@ -128,7 +133,7 @@
 <div data-app-fit>
 	<AppFrame
 		bind:detailOpen={selection.detailOpen}
-		detailTitle={slips ? 'Deposit slip' : cheques ? 'Cheque' : 'Invoice'}
+		detailTitle={slips ? 'Deposit slip' : cheques ? 'Cheque' : customers ? 'Customer' : 'Invoice'}
 	>
 		{#snippet nav()}
 			<SectionNav
@@ -164,6 +169,21 @@
 						{/if}
 					{/snippet}
 					{#snippet row(s)}{@render rowOf(slipRow(s))}{/snippet}
+				</ListPane>
+			{:else if customers}
+				<ListPane
+					list={customerRows}
+					app="payments"
+					title="Customers"
+					noun="customers"
+					testId="customers-list"
+					rowKey={(c) => c.customer_lead_id}
+					empty={{
+						title: 'No customer owes anything',
+						description: 'Customers with an open invoice, or an account you set, show here.'
+					}}
+				>
+					{#snippet row(c)}{@render rowOf(customerRow(c))}{/snippet}
 				</ListPane>
 			{:else if cheques}
 				<ListPane
@@ -218,19 +238,27 @@
 		{#snippet detail()}
 			{#if id}
 				{#key `${view}:${id}`}
-					{#if slips}<SlipDetail {id} />{:else if cheques}<ChequeDetail {id} />{:else}<DueDetail
+					{#if slips}<SlipDetail {id} />{:else if cheques}<ChequeDetail
 							{id}
-						/>{/if}
+						/>{:else if customers}<CustomerDetail {id} />{:else}<DueDetail {id} />{/if}
 				{/key}
 			{:else}
 				<EmptyState
 					icon={Coins}
-					title={slips ? 'Pick a slip' : cheques ? 'Pick a cheque' : 'Pick an invoice'}
+					title={slips
+						? 'Pick a slip'
+						: cheques
+							? 'Pick a cheque'
+							: customers
+								? 'Pick a customer'
+								: 'Pick an invoice'}
 					description={slips
 						? 'Its bank account, cheques and total open here.'
 						: cheques
 							? 'Where it is, what it pays and its next step open here.'
-							: 'What is owed, how late, and what to do next open here.'}
+							: customers
+								? 'What they owe, their terms and limit, and their credit hold open here.'
+								: 'What is owed, how late, and what to do next open here.'}
 				/>
 			{/if}
 		{/snippet}

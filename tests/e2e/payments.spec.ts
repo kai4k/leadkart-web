@@ -7,6 +7,7 @@ import {
 	fakeCheque,
 	fakeChequeLegal,
 	fakeCustomerAccount,
+	fakeCustomerAccountRow,
 	fakeDepositSlip,
 	fakeLead,
 	fakePage,
@@ -288,6 +289,76 @@ const account = (over = {}) =>
 		state: 'over_limit',
 		...over
 	});
+
+test.describe('Payments: Customers (the credit accounts)', () => {
+	test('lists who owes, longest overdue first, and a row opens the customer with their credit position', async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/orders/customer-accounts',
+				status: 200,
+				body: listOf(
+					fakeCustomerAccountRow({
+						customer_lead_id: U(40),
+						customer_name: 'Customer 1',
+						outstanding_paise: 150_000,
+						overdue_paise: 50_000,
+						oldest_due_on: '2026-12-01',
+						hold: 'auto'
+					}),
+					fakeCustomerAccountRow({
+						customer_lead_id: U(41),
+						customer_name: 'Customer 2',
+						outstanding_paise: 0,
+						overdue_paise: 0,
+						oldest_due_on: null,
+						hold: 'auto'
+					})
+				)
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/customer-accounts/${U(40)}`,
+				status: 200,
+				body: account()
+			}
+		]);
+		await open(page, '/payments/customers');
+		await expect(page.getByRole('link', { name: 'Customers' })).toBeVisible();
+		const list = page.getByTestId('customers-list');
+		await expect(list.getByText('Customer 1')).toBeVisible();
+		await expect(list.getByText('Overdue', { exact: true })).toHaveCount(1);
+		await expect(list.getByText('Nothing owed').first()).toBeVisible();
+		await list.getByRole('link').first().click();
+		await expect(page).toHaveURL(new RegExp(`/payments/customers/${U(40)}$`));
+		const detail = page.getByTestId('customer-detail');
+		await expect(detail).toContainText('Over the credit limit');
+		// the ways on to what they owe: the lists the app already has, filtered to them
+		await expect(detail.getByRole('link', { name: 'Their invoices' })).toHaveAttribute(
+			'href',
+			`/payments/due?customer_lead_id=${U(40)}`
+		);
+		await expect(detail.getByRole('link', { name: 'Their cheques' })).toHaveAttribute(
+			'href',
+			`/payments/to-deposit?customer_lead_id=${U(40)}`
+		);
+	});
+
+	test('an empty list says no customer owes anything', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/orders/customer-accounts',
+				status: 200,
+				body: listOf()
+			}
+		]);
+		await open(page, '/payments/customers');
+		await expect(page.getByText('No customer owes anything')).toBeVisible();
+	});
+});
 
 test.describe('Payments: the customer account', () => {
 	const serveInvoice = () =>
@@ -784,9 +855,13 @@ test.describe('Payments: the register after the review', () => {
 			}
 		]);
 		await open(page, `/payments/settled/${U(1)}`);
-		expect(
-			(await listMockCalls()).find((c) => c.path === '/api/v1/orders/cheques')!.query
-		).toContain('view=settled');
+		// the list is read by the page once it hydrates: the recorded call is waited for, not assumed to be there already
+		await expect
+			.poll(
+				async () =>
+					(await listMockCalls()).find((c) => c.path === '/api/v1/orders/cheques')?.query ?? ''
+			)
+			.toContain('view=settled');
 		const detail = page.getByTestId('cheque-detail');
 		await expect(detail.getByText('Settled', { exact: true }).first()).toBeVisible();
 		await expect(

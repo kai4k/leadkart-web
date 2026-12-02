@@ -223,12 +223,12 @@ describe('reference data', () => {
 		const f = answer(
 			fake(ListCompanyGstRatesResponse, {
 				policy_version: 4,
-				items: [fakeGstRate({ id: GST_12, rate_bps: 1200, label: '12%', active: true })]
+				items: [fakeGstRate({ id: GST_12, rate_bps: 1800, label: '18%', active: true })]
 			})
 		);
 		const rates = await listGstRates();
 		expect(urlOf(f)).toBe('/api/v1/company/gst-rates?active=true');
-		expect(rates[0]).toMatchObject({ id: GST_12, rate_bps: 1200 });
+		expect(rates[0]).toMatchObject({ id: GST_12, rate_bps: 1800 });
 	});
 
 	it('drug schedule classes and the mode of the field', async () => {

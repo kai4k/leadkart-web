@@ -819,7 +819,7 @@ export const ProductDto = /*#__PURE__*/ z
 		dosage_form: z.string().min(1).max(50),
 		pack_size: z.string().min(1).max(100),
 		hsn_code: z.string().min(4).max(10),
-		gst_rate_bps: z.number().int().gte(0).lte(10000),
+		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
 		manufacturer: z.string().max(200).optional(),
 		is_active: z.boolean(),
 		created_at: z.string().datetime({ offset: true }),
@@ -1395,7 +1395,8 @@ export const OrderLineItemDto = /*#__PURE__*/ z
 		list_rate_paise: z.number().int().gte(0).optional(),
 		discount_bps: z.number().int().gte(0).lte(9999),
 		unit_sale_paise: z.number().int().gte(1),
-		gst_rate_bps: z.number().int().gte(0).lte(10000),
+		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
+		hsn: z.string().optional(),
 		rate_overridden: z.boolean().optional()
 	})
 	.passthrough();
@@ -1418,6 +1419,12 @@ export const QuotationDto = /*#__PURE__*/ z
 		subtotal_paise: z.number().int(),
 		tax_paise: z.number().int(),
 		grand_total_paise: z.number().int(),
+		place_of_supply: z.string().regex(/^([0-9]{2})?$/),
+		company_state_code: z.string().regex(/^([0-9]{2})?$/),
+		cgst_paise: z.number().int().gte(0),
+		sgst_paise: z.number().int().gte(0),
+		igst_paise: z.number().int().gte(0),
+		round_off_paise: z.number().int().gte(-50).lte(50),
 		id: z.string().uuid(),
 		tenant_id: z.string().uuid(),
 		number_display: z.string(),
@@ -1967,6 +1974,29 @@ export const DepositSlipDayRequest = /*#__PURE__*/ z
 	})
 	.partial()
 	.passthrough();
+export const CustomerAccountRowDto = /*#__PURE__*/ z
+	.object({
+		customer_lead_id: z.string().uuid(),
+		customer_name: z.string(),
+		outstanding_paise: z.number().int().gte(0),
+		overdue_paise: z.number().int().gte(0),
+		oldest_due_on: z.union([z.string(), z.null()]),
+		terms_days: z.union([z.number(), z.null()]),
+		effective_terms_days: z.number().int().gte(0).lte(365),
+		limit_paise: z.union([z.number(), z.null()]),
+		effective_limit_paise: z.number().int().gte(0),
+		hold: z.enum(['auto', 'on', 'off']),
+		hold_reason: z.string(),
+		version: z.number().int().gte(0)
+	})
+	.passthrough();
+export const ListCustomerAccountsResponse = /*#__PURE__*/ z
+	.object({
+		items: z.array(CustomerAccountRowDto),
+		has_more: z.boolean(),
+		next_cursor: z.string().optional()
+	})
+	.passthrough();
 export const CustomerAccountDto = /*#__PURE__*/ z
 	.object({
 		customer_lead_id: z.string().uuid(),
@@ -2197,6 +2227,12 @@ export const OrderDto = /*#__PURE__*/ z
 		subtotal_paise: z.number().int(),
 		tax_paise: z.number().int(),
 		grand_total_paise: z.number().int(),
+		place_of_supply: z.string().regex(/^([0-9]{2})?$/),
+		company_state_code: z.string().regex(/^([0-9]{2})?$/),
+		cgst_paise: z.number().int().gte(0),
+		sgst_paise: z.number().int().gte(0),
+		igst_paise: z.number().int().gte(0),
+		round_off_paise: z.number().int().gte(-50).lte(50),
 		invoice_id: z.string().uuid().optional(),
 		consignment_note_id: z.string().uuid().optional(),
 		confirmed_at: z.string().datetime({ offset: true }).optional(),
@@ -2213,6 +2249,7 @@ export const OrderDto = /*#__PURE__*/ z
 		credit_override: z
 			.object({
 				by_membership_id: z.string().uuid(),
+				by_name: z.string(),
 				reason: z.string(),
 				at: z.string().datetime({ offset: true })
 			})
@@ -2247,6 +2284,17 @@ export const PackOrderRequest = /*#__PURE__*/ z
 		expected_delivery_at: z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();
+export const InvoiceTaxLineDto = /*#__PURE__*/ z
+	.object({
+		hsn_code: z.string().min(4),
+		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
+		taxable_value_paise: z.number().int().gte(0),
+		cgst_paise: z.number().int().gte(0),
+		sgst_paise: z.number().int().gte(0),
+		igst_paise: z.number().int().gte(0),
+		tax_amount_paise: z.number().int().gte(0)
+	})
+	.passthrough();
 export const InvoiceDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
@@ -2256,6 +2304,13 @@ export const InvoiceDto = /*#__PURE__*/ z
 		subtotal_paise: z.number().int(),
 		tax_paise: z.number().int(),
 		grand_total_paise: z.number().int(),
+		place_of_supply: z.string().regex(/^([0-9]{2})?$/),
+		company_state_code: z.string().regex(/^([0-9]{2})?$/),
+		cgst_paise: z.number().int().gte(0),
+		sgst_paise: z.number().int().gte(0),
+		igst_paise: z.number().int().gte(0),
+		round_off_paise: z.number().int().gte(-50).lte(50),
+		tax_lines: z.array(InvoiceTaxLineDto),
 		issued_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
@@ -2463,6 +2518,31 @@ export const NotificationDto = /*#__PURE__*/ z
 		source_entity_type: z.string().optional(),
 		source_entity_id: z.string().optional(),
 		deep_link: z.string().optional(),
+		target: z
+			.object({
+				kind: z.enum([
+					'lead',
+					'leads',
+					'lead_batch',
+					'lead_handover',
+					'work_item',
+					'tasks',
+					'order',
+					'invoice',
+					'cheque',
+					'approval_request',
+					'targets',
+					'batch',
+					'product',
+					'purchase_order',
+					'purchase_bill',
+					'team',
+					'permission_requests'
+				]),
+				id: z.string().uuid().optional()
+			})
+			.passthrough()
+			.optional(),
 		created_at: z.string().datetime({ offset: true }),
 		read_at: z.string().datetime({ offset: true }).optional(),
 		dismissed_at: z.string().datetime({ offset: true }).optional()
@@ -2484,7 +2564,7 @@ export const MarkAllReadResponse = /*#__PURE__*/ z
 export const CompanyGstRateDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
-		rate_bps: z.number().int().gte(0).lte(10000),
+		rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
 		label: z.string().max(40),
 		confirmed_by: z.string().max(120),
 		confirmed_on: z.string(),
@@ -2581,6 +2661,13 @@ export const CompanyCommercePolicy = /*#__PURE__*/ z
 				discount_limit_bps: CompanyApprovalTierLimits,
 				write_off_limit_paise: CompanyApprovalTierLimits
 			})
+			.passthrough(),
+		purchase: z
+			.object({
+				over_receipt_bps: z.number().int().gte(0).lte(10000),
+				rate_tolerance_bps: z.number().int().gte(0).lte(10000),
+				invoice_total_tolerance_paise: z.number().int().gte(0).lte(10000)
+			})
 			.passthrough()
 	})
 	.passthrough();
@@ -2637,7 +2724,7 @@ export const ListCompanyGstRatesResponse = /*#__PURE__*/ z
 	.passthrough();
 export const CreateCompanyGstRateRequest = /*#__PURE__*/ z
 	.object({
-		rate_bps: z.number().int().gte(0).lte(10000),
+		rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
 		label: z.string().max(40),
 		confirmed_by: z.string().max(120),
 		confirmed_on: z.string(),
@@ -2813,7 +2900,7 @@ export const PurchaseMaterialRequest = /*#__PURE__*/ z
 		name: z.string().max(200),
 		unit: z.string().max(20),
 		hsn: z.string().max(8),
-		gst_rate_bps: z.number().int().gte(0).lte(2800),
+		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
 		reorder_level: z.number().int().gte(0)
 	})
 	.partial()
@@ -3283,7 +3370,7 @@ export const PurchaseDebitNoteLine = /*#__PURE__*/ z
 		bill_line_no: z.number().int().optional(),
 		description: z.string().max(200),
 		hsn: z.string().optional(),
-		gst_rate_bps: z.number().int().gte(0).lte(2800),
+		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
 		qty: z.number().int().gte(1),
 		rate_paise: z.number().int().gte(1),
 		cgst_paise: z.number().int(),
@@ -3696,6 +3783,8 @@ export const schemas = {
 	CreateDepositSlipRequest,
 	SetDepositSlipChequesRequest,
 	DepositSlipDayRequest,
+	CustomerAccountRowDto,
+	ListCustomerAccountsResponse,
 	CustomerAccountDto,
 	SetCustomerAccountRequest,
 	ChequeAllocationDto,
@@ -3719,6 +3808,7 @@ export const schemas = {
 	RecordTokenPaymentRequest,
 	ConfirmOrderRequest,
 	PackOrderRequest,
+	InvoiceTaxLineDto,
 	InvoiceDto,
 	InvoiceOrderResponse,
 	CancelOrderRequest,
@@ -5812,7 +5902,10 @@ requests come from).
 company confirms each rate by name (&#x60;confirmed_by&#x60;, &#x60;confirmed_on&#x60;);
 LeadKart does not check a rate against the law. &#x60;reason&#x60; is required. The same
 &#x60;rate_bps&#x60; under the same &#x60;label&#x60; (any case) is &#x60;422&#x60; with
-&#x60;errors.label: [duplicate]&#x60;. Adding a rate moves the policy to a new version.
+&#x60;errors.label: [duplicate]&#x60;. GST 2.0: a rate that is not one of the slabs 0, 5, 18
+and 40% is &#x60;422&#x60; with &#x60;errors.rate_bps: [not_a_gst_slab]&#x60; (above 40% or below 0:
+&#x60;out_of_range&#x60;; see CreateCompanyGstRateRequest). Adding a rate moves the policy to a
+new version.
 Returns &#x60;201&#x60; with the rate and the new &#x60;policy_version&#x60;.
 `,
 		requestFormat: 'json',
@@ -5887,7 +5980,8 @@ requests come from).
 		description: `Requires &#x60;company_settings.tax.manage&#x60; (Administrator tier or above). A rate is
 deactivated (&#x60;active: false&#x60;), never deleted, because products and documents
 refer to it; the rate itself (&#x60;rate_bps&#x60;) never changes: add a new rate
-instead. Supplied-key partial update; &#x60;reason&#x60; is required. An edit that
+instead. Every listed rate is a GST 2.0 slab (the list never held another).
+Supplied-key partial update; &#x60;reason&#x60; is required. An edit that
 changes nothing leaves the policy version where it is. Returns &#x60;200&#x60; with the
 rate and the &#x60;policy_version&#x60;.
 `,
@@ -9720,6 +9814,8 @@ requests come from).
 		description: `Returns the authenticated membership&#x27;s own notifications, newest first.
 Optional &#x60;?state&#x3D;&#x60; and &#x60;?category&#x3D;&#x60; filters. Recipient scoping is
 enforced server-side — a caller only ever sees their own inbox.
+INB-C1: dismissed notifications are left out unless &#x60;include&#x3D;dismissed&#x60;
+(or &#x60;state&#x3D;dismissed&#x60;, which lists only those); a &#x60;state&#x60; filter decides on its own.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -9737,6 +9833,11 @@ enforced server-side — a caller only ever sees their own inbox.
 				name: 'state',
 				type: 'Query',
 				schema: z.enum(['unread', 'read', 'dismissed']).optional()
+			},
+			{
+				name: 'include',
+				type: 'Query',
+				schema: z.literal('dismissed').optional()
 			},
 			{
 				name: 'category',
@@ -11686,6 +11787,70 @@ and reset-password are limited per PERSON and refresh per SESSION, from every ad
 together, and the global per-client limiter skips them (see those operations).
 change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
 requests come from).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/customer-accounts',
+		alias: 'getApiv1orderscustomerAccounts',
+		description: `RCV-I12, the Payments &gt; Customers list: every customer in the caller&#x27;s lead scope (ADR 0075/0076; a
+scope that sees no lead is an empty page) who owes something on an open invoice or whose account was
+set (terms, limit or hold). Ordered longest overdue first: by the oldest open due date, then the
+customers who owe nothing, then by lead id (keyset; pass &#x60;next_cursor&#x60; back as &#x60;cursor&#x60;).
+&#x60;outstanding_paise&#x60; sums the open receivables; &#x60;overdue_paise&#x60; is the part due before today less the
+company&#x27;s &#x60;credit.overdue_grace_days&#x60;. The unbilled exposure and the credit &#x60;state&#x60; are on the single
+read (&#x60;GET /orders/customer-accounts/{leadId}&#x60;). Gate &#x60;orders.payments.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListCustomerAccountsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
 `,
 				schema: ErrorResponse
 			},
@@ -13929,6 +14094,9 @@ anything after the JSON object, is 400 &#x60;invalid_body&#x60;, and nothing is 
 bind everyone: with &#x60;pricing.discount_enabled&#x60; off any discount is 422 &#x60;discount_disabled&#x60;; a
 line above &#x60;pricing.discount_max_bps&#x60; is 422 &#x60;discount_over_company_cap&#x60;. Unknown, inactive
 and unpriced products are 422 &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;product_unpriced&#x60;.
+GSTR-1 needs an HSN on every taxable sale: a product without an HSN code is 422
+&#x60;product_hsn_missing&#x60; with &#x60;errors: {&quot;items[i].product_id&quot;: [&quot;product_hsn_missing&quot;]}&#x60; naming
+the line (0-based), and nothing is written.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -16835,7 +17003,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_bill&#x60;, &#x60;invoice_total_mismatch&#x60; (carries &#x60;invoice_total_paise&#x60; and &#x60;computed_total_paise&#x60;), &#x60;invalid_goods_receipt&#x60;, &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;company_state_unknown&#x60; (set the company GSTIN)`,
+				description: `&#x60;invalid_bill&#x60;, &#x60;invoice_total_mismatch&#x60; (carries &#x60;invoice_total_paise&#x60;, &#x60;computed_total_paise&#x60; and the company&#x27;s &#x60;tolerance_paise&#x60;), &#x60;invalid_goods_receipt&#x60;, &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;company_state_unknown&#x60; (set the company GSTIN)`,
 				schema: ErrorResponse
 			},
 			{
@@ -16865,9 +17033,14 @@ requests come from).
 		method: 'get',
 		path: '/api/v1/purchase/bills',
 		alias: 'getApiv1purchasebills',
-		description: `Newest first (keyset). Gate &#x60;purchase.bills.read&#x60;.`,
+		description: `Newest first (keyset). Gate &#x60;purchase.bills.read&#x60;. &#x60;q&#x60; is a bill number (&#x60;PB-0012&#x60;) or the start of the supplier&#x27;s name.`,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			},
 			{
 				name: 'supplier_id',
 				type: 'Query',
@@ -17178,9 +17351,14 @@ requests come from).
 		method: 'get',
 		path: '/api/v1/purchase/debit-notes',
 		alias: 'getApiv1purchasedebitNotes',
-		description: `Newest first (keyset). Gate &#x60;purchase.bills.read&#x60;.`,
+		description: `Newest first (keyset). Gate &#x60;purchase.bills.read&#x60;. &#x60;q&#x60; is a debit-note number (&#x60;DN-0012&#x60;) or the start of the supplier&#x27;s name.`,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			},
 			{
 				name: 'supplier_id',
 				type: 'Query',
@@ -17461,7 +17639,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;po_not_receivable&#x60;, &#x60;over_receipt&#x60; (accepted units above the order, or free units above the scheme), &#x60;batch_mismatch&#x60; (the batch exists with another expiry or MRP), &#x60;batch_expired&#x60;, &#x60;batch_conflict&#x60; (another receipt created the same new batch at the same moment: post again), &#x60;insufficient_material_stock&#x60;, &#x60;duplicate_receipt&#x60; (this challan&#x27;s line is already booked; &#x60;existing_number&#x60; names the receipt)`,
+				description: `&#x60;po_not_receivable&#x60;, &#x60;over_receipt&#x60; (accepted units above the order plus the company&#x27;s &#x60;purchase.over_receipt_bps&#x60; allowance, default 0, or free units above the scheme), &#x60;batch_mismatch&#x60; (the batch exists with another expiry or MRP), &#x60;batch_expired&#x60;, &#x60;batch_conflict&#x60; (another receipt created the same new batch at the same moment: post again), &#x60;insufficient_material_stock&#x60;, &#x60;duplicate_receipt&#x60; (this challan&#x27;s line is already booked; &#x60;existing_number&#x60; names the receipt)`,
 				schema: ErrorResponse
 			},
 			{
@@ -17496,9 +17674,14 @@ requests come from).
 		method: 'get',
 		path: '/api/v1/purchase/goods-receipts',
 		alias: 'getApiv1purchasegoodsReceipts',
-		description: `Newest first (keyset). &#x60;to_bill&#x3D;true&#x60; lists the receipts a bill has not fully taken. Gate &#x60;purchase.orders.read&#x60;.`,
+		description: `Newest first (keyset). &#x60;to_bill&#x3D;true&#x60; lists the receipts a bill has not fully taken. Gate &#x60;purchase.orders.read&#x60;. &#x60;q&#x60; is a receipt number (&#x60;GRN-0012&#x60;) or the start of the supplier&#x27;s name.`,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			},
 			{
 				name: 'to_bill',
 				type: 'Query',
@@ -17795,9 +17978,14 @@ requests come from).
 		method: 'get',
 		path: '/api/v1/purchase/job-work-challans',
 		alias: 'getApiv1purchasejobWorkChallans',
-		description: `Newest first (keyset). &#x60;open&#x3D;true&#x60; lists the challans that still have material with the job worker. Gate &#x60;purchase.jobwork.read&#x60;.`,
+		description: `Newest first (keyset). &#x60;open&#x3D;true&#x60; lists the challans that still have material with the job worker. Gate &#x60;purchase.jobwork.read&#x60;. &#x60;q&#x60; is a challan number (&#x60;JW-0012&#x60;) or the start of the job worker&#x27;s name.`,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			},
 			{
 				name: 'open',
 				type: 'Query',
@@ -18895,9 +19083,14 @@ requests come from).
 		method: 'get',
 		path: '/api/v1/purchase/orders',
 		alias: 'getApiv1purchaseorders',
-		description: `Newest first (keyset). &#x60;view&#x3D;awaiting&#x60; (or &#x60;open&#x60;) lists the orders placed or part received. Gate &#x60;purchase.orders.read&#x60;.`,
+		description: `Newest first (keyset). &#x60;view&#x3D;awaiting&#x60; (or &#x60;open&#x60;) lists the orders placed or part received. Gate &#x60;purchase.orders.read&#x60;. &#x60;q&#x60; is an order number (&#x60;PO-0012&#x60;, &#x60;po12&#x60;, &#x60;12&#x60;) or the start of the supplier&#x27;s name.`,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			},
 			{
 				name: 'view',
 				type: 'Query',
@@ -20122,9 +20315,14 @@ requests come from).
 		method: 'get',
 		path: '/api/v1/purchase/suppliers',
 		alias: 'getApiv1purchasesuppliers',
-		description: `Newest first, keyset on &#x60;(created_at, id)&#x60; DESC. Gate &#x60;purchase.suppliers.read&#x60;.`,
+		description: `Newest first, keyset on &#x60;(created_at, id)&#x60; DESC. Gate &#x60;purchase.suppliers.read&#x60;. &#x60;q&#x60; keeps the suppliers whose name starts with it.`,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'q',
+				type: 'Query',
+				schema: z.string().min(2).max(100).optional()
+			},
 			{
 				name: 'active',
 				type: 'Query',

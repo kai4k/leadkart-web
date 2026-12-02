@@ -13,7 +13,8 @@ import {
 	fakePayable,
 	fakePurchaseBill,
 	fakePurchaseMaterial,
-	fakePurchaseOrder
+	fakePurchaseOrder,
+	fakePurchasePayment
 } from '../support/fake/playwright';
 
 /**
@@ -96,7 +97,7 @@ const order = (over: Record<string, unknown> = {}) =>
 				kind: 'product',
 				item_id: stockId(PRODUCT),
 				description: 'Paracip 500',
-				gst_rate_bps: 1200,
+				gst_rate_bps: 1800,
 				ordered_qty: 100,
 				free_qty: 10,
 				rate_paise: 1250,
@@ -122,7 +123,7 @@ const receipt = fakeGoodsReceipt({
 			item_id: stockId(PRODUCT),
 			description: 'Paracip 500',
 			po_line_no: 1,
-			gst_rate_bps: 1200,
+			gst_rate_bps: 1800,
 			mrp_paise: 2999,
 			rate_paise: 1250,
 			received_qty: 100,
@@ -328,23 +329,16 @@ test.describe('Purchase writes', () => {
 		await expect(batches.locator('option').nth(1)).toContainText('40 held back');
 		await batches.selectOption({ index: 1 });
 		const row = sheet.getByTestId('return-lines-row');
-		await expect(row).toContainText('40 held back · GST 12%');
+		await expect(row).toContainText('40 held back');
 		await row.getByLabel('Quantity returned').fill('10');
 		await row.getByLabel('Quantity returned').press('Tab');
 		await sheet.getByRole('button', { name: 'Return goods' }).click();
 		await expect(page).toHaveURL(new RegExp(`/purchase/returns/${NOTE_ID}$`));
 		const body = await sentTo(`${P}/debit-notes`);
 		expect(body).toMatchObject({ supplier_id: SUPPLIER_ID, reason: 'expired' });
+		// Go stamps the rate, HSN, GST and tax of the line: only what goes back is sent
 		expect(body.lines).toEqual([
-			{
-				product_id: stockId(PRODUCT),
-				batch_id: stockId(BATCH_HELD),
-				description: 'Paracip 500',
-				hsn: '30049099',
-				gst_rate_bps: 1200,
-				qty: 10,
-				rate_paise: 3100
-			}
+			{ product_id: stockId(PRODUCT), batch_id: stockId(BATCH_HELD), qty: 10 }
 		]);
 	});
 
@@ -372,31 +366,107 @@ test.describe('Purchase writes', () => {
 		);
 	});
 
-	test('a short-supply note is a description and an amount with its GST rate, and no batch', async ({
+	/** A bill the supplier has, with the line a short or rate-difference note is about. */
+	const billOfSupplier = () =>
+		fakePurchaseBill(
+			{
+				id: BILL_ID,
+				number: 'PB-0001',
+				invoice_no: 'INV-77',
+				supplier_id: SUPPLIER_ID,
+				supplier_name: 'Sun Pharma'
+			},
+			{ seed: 'purchase-writes: the bill of a short note' }
+		);
+
+	const billMocks = async () => {
+		const bill = billOfSupplier();
+		await registerMocks([
+			{ method: 'GET', path: `${P}/bills`, status: 200, body: listOf(bill) },
+			{ method: 'GET', path: `${P}/bills/${BILL_ID}`, status: 200, body: bill }
+		]);
+		return bill;
+	};
+
+	test('a short-supply note is against a bill and names its line: Go stamps the rest', async ({
 		page
 	}) => {
 		await returnMocks();
+		const bill = await billMocks();
 		await page.goto('/purchase/returns');
 		await page.getByRole('button', { name: 'Return goods' }).first().click();
 		const sheet = page.getByRole('dialog', { name: 'Return goods to supplier' });
 		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Sun Pharma' });
 		await sheet.getByLabel('Reason').selectOption('short');
-		// no batch picker for a note with no stock
+		// no batch picker for a note with no stock; the lines are the bill's
 		await expect(sheet.getByRole('combobox', { name: 'Medicine to return' })).toHaveCount(0);
-		await sheet.getByRole('button', { name: 'Add a line' }).click();
+		await sheet.getByLabel('Against bill').selectOption(BILL_ID);
+		await sheet.getByLabel('Add a line of the bill').selectOption({ index: 1 });
 		const row = sheet.getByTestId('return-lines-row');
-		await row.getByLabel('What the note is for').fill('Short by 10 strips');
-		await row.getByLabel('Quantity').fill('10');
-		await row.getByLabel('Amount per unit').fill('25');
-		await row.getByLabel('GST rate (%)').fill('12');
-		await row.getByLabel('GST rate (%)').press('Tab');
+		await expect(row).toContainText(bill.lines[0]!.description);
+		await row.getByLabel('Quantity short').fill('1');
+		await row.getByLabel('Quantity short').press('Tab');
 		await sheet.getByRole('button', { name: 'Return goods' }).click();
 		await expect(page).toHaveURL(new RegExp(`/purchase/returns/${NOTE_ID}$`));
 		const body = await sentTo(`${P}/debit-notes`);
-		expect(body.reason).toBe('short');
-		expect(body.lines).toEqual([
-			{ description: 'Short by 10 strips', gst_rate_bps: 1200, qty: 10, rate_paise: 2500 }
+		expect(body).toMatchObject({ bill_id: BILL_ID, reason: 'short' });
+		// the bill line and the units: no rate, no GST, no HSN, no description
+		expect(body.lines).toEqual([{ bill_line_no: 1, qty: 1 }]);
+	});
+
+	test('a rate-difference note sends the difference per unit, and a note with no bill is not sent', async ({
+		page
+	}) => {
+		await returnMocks();
+		await billMocks();
+		await page.goto('/purchase/returns');
+		await page.getByRole('button', { name: 'Return goods' }).first().click();
+		const sheet = page.getByRole('dialog', { name: 'Return goods to supplier' });
+		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Sun Pharma' });
+		await sheet.getByLabel('Reason').selectOption('rate_difference');
+		// the lines are the bill's: with no bill there is nothing to pick
+		await expect(sheet.getByLabel('Add a line of the bill')).toBeDisabled();
+		await sheet.getByLabel('Against bill').selectOption(BILL_ID);
+		await sheet.getByLabel('Add a line of the bill').selectOption({ index: 1 });
+		const row = sheet.getByTestId('return-lines-row');
+		await row.getByLabel('Quantity').fill('4');
+		await row.getByLabel('Difference per unit').fill('2.5');
+		await row.getByLabel('Difference per unit').press('Tab');
+		await sheet.getByRole('button', { name: 'Return goods' }).click();
+		await expect(page).toHaveURL(new RegExp(`/purchase/returns/${NOTE_ID}$`));
+		const body = await sentTo(`${P}/debit-notes`);
+		expect(body.lines).toEqual([{ bill_line_no: 1, qty: 4, rate_paise: 250 }]);
+	});
+
+	test('a goods receipt Go says is already booked names its GRN, and a batch it refuses says so on the lines', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: `${P}/orders`, status: 200, body: listOf(order()) },
+			{ method: 'GET', path: `${P}/orders/${ORDER_ID}`, status: 200, body: order() },
+			supplierOptions,
+			{
+				method: 'POST',
+				path: `${P}/goods-receipts`,
+				status: 409,
+				body: { error: 'duplicate_receipt', existing_number: 'GRN-0007' }
+			}
 		]);
+		await page.goto(`/purchase/orders/${ORDER_ID}`);
+		await footer(page, 'purchase-order-detail')
+			.getByRole('button', { name: 'Receive goods' })
+			.click();
+		const sheet = page.getByRole('dialog', { name: 'Book goods in' });
+		await sheet.getByLabel("Supplier's challan or invoice no.").fill('CH-118');
+		const row = sheet.getByTestId('receipt-lines-row');
+		await row.getByLabel('Batch number').fill('B-77');
+		await typeDate(row, page, '01092026');
+		await row.getByLabel('Expiry (as printed)').fill('02/2028');
+		await row.getByLabel('MRP').fill('29.99');
+		await row.getByLabel('MRP').press('Tab');
+		await sheet.getByRole('button', { name: 'Book goods in' }).click();
+		await expect(sheet.getByRole('alert')).toContainText('already booked as GRN-0007');
+		await expect(sheet).toBeVisible();
 	});
 
 	test('material goes to a job worker who is a manufacturer', async ({ page }) => {
@@ -657,6 +727,167 @@ test.describe('Purchase lists: filters', () => {
 		await page.keyboard.press('Escape');
 		await expect(sheet).toBeHidden();
 		await expect(page).not.toHaveURL(/new=1/);
+	});
+
+	test('the search box asks Go (q) and never writes the text in the address', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${P}/orders`,
+				status: 200,
+				body: listOf(order({ number: 'PO-0002' }))
+			},
+			{
+				method: 'GET',
+				path: `${P}/orders`,
+				query: { q: 'PO-0001' },
+				status: 200,
+				body: listOf(order())
+			},
+			supplierOptions
+		]);
+		await page.goto('/purchase/orders');
+		const list = page.getByTestId('purchase-list');
+		await expect(list.getByText(/PO-0002/)).toBeVisible();
+		await list
+			.getByRole('searchbox', { name: /Search by order number or supplier/ })
+			.fill('PO-0001');
+		await expect(list.getByText(/PO-0001/)).toBeVisible();
+		await expect(list.getByText(/PO-0002/)).toHaveCount(0);
+		// a name or a number someone searches for is not an address (rule 10): the page's state, not the URL's
+		expect(page.url()).not.toContain('PO-0001');
+		expect(page.url()).not.toContain('q=');
+		// the lists Go does not search have no box
+		await registerMocks([{ method: 'GET', path: `${P}/payments`, status: 200, body: page0 }]);
+		await page.goto('/purchase/payments');
+		await expect(page.getByRole('searchbox')).toHaveCount(0);
+	});
+});
+
+test.describe('Reorder suggestions and money on account', () => {
+	const PAYMENT_ID = U(0xb4);
+	const suggestion = {
+		kind: 'product',
+		item_id: stockId(PRODUCT),
+		name: 'Paracip 500',
+		on_hand: 40,
+		reorder_level: 100,
+		on_order: 20,
+		suggested_qty: 40,
+		last_supplier_id: SUPPLIER_ID,
+		last_supplier_name: 'Sun Pharma',
+		last_rate_paise: 1250,
+		last_received_on: '2026-11-02'
+	};
+
+	test.beforeEach(async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
+	});
+
+	test('a suggestion starts an order to its last supplier at its last rate', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${P}/reorder-suggestions`,
+				status: 200,
+				body: { items: [suggestion] }
+			},
+			supplierOptions,
+			{
+				method: 'POST',
+				path: `${P}/orders`,
+				status: 201,
+				body: { id: ORDER_ID, number: 'PO-0001' }
+			},
+			{ method: 'GET', path: `${P}/orders`, status: 200, body: page0 },
+			{ method: 'GET', path: `${P}/orders/${ORDER_ID}`, status: 200, body: order() }
+		]);
+		await page.goto('/purchase/reorder');
+		const list = page.getByTestId('purchase-list');
+		await expect(list.getByText('Paracip 500')).toBeVisible();
+		await expect(list.getByText('Buy 40')).toBeVisible();
+		// no search and no filters on a list Go does not page
+		await expect(page.getByRole('searchbox')).toHaveCount(0);
+		await list.getByText('Paracip 500').click();
+		const detail = page.getByTestId('reorder-detail');
+		await expect(detail).toContainText('Sun Pharma');
+		await footer(page, 'reorder-detail').getByRole('button', { name: 'Make an order' }).click();
+		const sheet = page.getByRole('dialog', { name: 'New purchase order' });
+		await expect(sheet.locator('select[name="supplier_id"]')).toHaveValue(SUPPLIER_ID);
+		const row = sheet.getByTestId('order-lines-row');
+		await expect(row.getByRole('spinbutton', { name: 'Quantity', exact: true })).toHaveValue('40');
+		await expect(row.getByLabel('Rate per unit')).toHaveValue('12.5');
+		await sheet.getByRole('button', { name: 'Save as draft' }).click();
+		await expect(page).toHaveURL(new RegExp(`/purchase/orders/${ORDER_ID}$`));
+		const body = await sentTo(`${P}/orders`);
+		expect(body.supplier_id).toBe(SUPPLIER_ID);
+		expect(body.lines).toEqual([
+			{ kind: 'product', item_id: stockId(PRODUCT), ordered_qty: 40, free_qty: 0, rate_paise: 1250 }
+		]);
+	});
+
+	test('money a payment holds on account is set against a later bill', async ({ page }) => {
+		const payment = fakePurchasePayment(
+			{
+				id: PAYMENT_ID,
+				number: 'SP-0001',
+				supplier_id: SUPPLIER_ID,
+				supplier_name: 'Sun Pharma',
+				amount_paise: 50_000,
+				on_account_paise: 50_000,
+				allocations: []
+			},
+			{ seed: 'purchase-writes: a payment on account' }
+		);
+		const owing = fakePayable({
+			id: BILL_ID,
+			number: 'PB-0001',
+			supplier_id: SUPPLIER_ID,
+			supplier_name: 'Sun Pharma',
+			invoice_no: 'INV-77',
+			outstanding_paise: 80_000,
+			due_on: '2026-12-20'
+		});
+		await registerMocks([
+			{ method: 'GET', path: `${P}/payments`, status: 200, body: page0 },
+			{ method: 'GET', path: `${P}/payments/${PAYMENT_ID}`, status: 200, body: payment },
+			{ method: 'GET', path: `${P}/payables`, status: 200, body: listOf(owing) },
+			supplierOptions,
+			{
+				method: 'POST',
+				path: `${P}/payments/${PAYMENT_ID}/allocations`,
+				status: 200,
+				body: {
+					...payment,
+					on_account_paise: 0,
+					allocations: [{ bill_id: BILL_ID, amount_paise: 50_000 }]
+				}
+			}
+		]);
+		await page.goto(`/purchase/payments/${PAYMENT_ID}`);
+		await footer(page, 'supplier-payment-detail')
+			.getByRole('button', { name: 'Use money on account' })
+			.click();
+		const sheet = page.getByRole('dialog', { name: 'Use money on account' });
+		await sheet.getByRole('button', { name: 'Settle oldest first' }).click();
+		await sheet.getByRole('button', { name: 'Apply to bills' }).click();
+		await expect(sheet).toBeHidden();
+		const body = await sentTo(`${P}/payments/${PAYMENT_ID}/allocations`);
+		expect(body).toEqual({ allocations: [{ bill_id: BILL_ID, amount_paise: 50_000 }] });
+	});
+
+	test('a payment with nothing on account offers no way to apply it', async ({ page }) => {
+		const settled = fakePurchasePayment(
+			{ id: PAYMENT_ID, supplier_id: SUPPLIER_ID, on_account_paise: 0 },
+			{ seed: 'purchase-writes: a settled payment' }
+		);
+		await registerMocks([
+			{ method: 'GET', path: `${P}/payments`, status: 200, body: page0 },
+			{ method: 'GET', path: `${P}/payments/${PAYMENT_ID}`, status: 200, body: settled }
+		]);
+		await page.goto(`/purchase/payments/${PAYMENT_ID}`);
+		await expect(page.getByTestId('supplier-payment-detail')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Use money on account' })).toHaveCount(0);
 	});
 });
 

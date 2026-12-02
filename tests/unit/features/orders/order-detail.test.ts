@@ -84,14 +84,14 @@ type OrderState = ReturnType<typeof fakeOrder>['state'];
 import { P } from '#lib/features/auth/permissions.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-// 10 packs at ₹125 and 12% GST: ₹1,400 in all (the bill's money is generated from its lines)
+// 10 packs at ₹125 and 18% GST: ₹1,475 in all (the bill's money is generated from its lines)
 const order = (state: OrderState) =>
 	fakeOrder({
 		id: U(10),
 		number_display: 'SO-0412',
 		customer_name: 'Gupta Pharma',
 		state,
-		items: [fakeOrderLine({ quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1200 })]
+		items: [fakeOrderLine({ quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1800 })]
 	});
 const payment = (amount: number) =>
 	fakePayment({ order_id: U(10), kind: 'token', method: 'card_offline', amount_paise: amount });
@@ -183,7 +183,7 @@ describe('what is due (APR-I9: Go is the source of truth)', () => {
 		q.order = ready({ ...order('confirmed'), receivable: undefined });
 		render();
 		expect(target.querySelector('[data-testid="order-paid"]')?.textContent).toMatch(
-			/Due ₹900(\.00)?$/
+			/Due ₹975(\.00)?$/
 		);
 	});
 

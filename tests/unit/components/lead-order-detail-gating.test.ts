@@ -195,7 +195,7 @@ describe('the order', () => {
 		fakeOrder({
 			id: U(10),
 			state: st,
-			items: [fakeOrderLine({ quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1200 })]
+			items: [fakeOrderLine({ quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1800 })]
 		});
 	const render = (st: Parameters<typeof order>[0]) => {
 		state.order = order(st);
