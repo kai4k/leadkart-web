@@ -39,7 +39,11 @@ const bodyOf = (f: ReturnType<typeof answer>) => JSON.parse(String(initOf(f).bod
 
 describe('receivables', () => {
 	it('lists with the filters and the cursor as the query, and answers a keyset Page', async () => {
-		const f = answer({ items: [fakeReceivable({ invoice_id: ID })], has_more: true, next_cursor: 'c2' });
+		const f = answer({
+			items: [fakeReceivable({ invoice_id: ID })],
+			has_more: true,
+			next_cursor: 'c2'
+		});
 		const page = await gw.listReceivables({
 			status: 'overdue',
 			bucket: '31-60',
@@ -92,7 +96,9 @@ describe('receivables', () => {
 
 	it('logs a reminder and answers the created id', async () => {
 		const f = answer({ id: ID }, 201);
-		await expect(gw.logReminder(ID, { channel: 'call', note: 'Rang twice' })).resolves.toMatchObject({
+		await expect(
+			gw.logReminder(ID, { channel: 'call', note: 'Rang twice' })
+		).resolves.toMatchObject({
 			id: ID
 		});
 		expect(urlOf(f)).toBe(`/api/v1/orders/invoices/${ID}/reminders`);
@@ -274,12 +280,15 @@ describe('deposit slips', () => {
 			() => gw.clearSlip(ID, { except_cheque_ids: [LEAD] } as never),
 			{ except_cheque_ids: [LEAD] }
 		]
-	])('%s: posts the day body (default empty) and answers the slip, or null on 204', async (noun, call, body) => {
-		const f = answer(fakeDepositSlip({ id: ID }));
-		await expect(call()).resolves.toMatchObject({ id: ID });
-		expect(urlOf(f)).toBe(`/api/v1/orders/deposit-slips/${ID}/${noun}`);
-		expect(bodyOf(f)).toEqual(body);
-		answer(null, 204);
-		await expect(call()).resolves.toBeNull();
-	});
+	])(
+		'%s: posts the day body (default empty) and answers the slip, or null on 204',
+		async (noun, call, body) => {
+			const f = answer(fakeDepositSlip({ id: ID }));
+			await expect(call()).resolves.toMatchObject({ id: ID });
+			expect(urlOf(f)).toBe(`/api/v1/orders/deposit-slips/${ID}/${noun}`);
+			expect(bodyOf(f)).toEqual(body);
+			answer(null, 204);
+			await expect(call()).resolves.toBeNull();
+		}
+	);
 });

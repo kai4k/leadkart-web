@@ -40,7 +40,6 @@ import CreditHoldTray from '#lib/features/orders/components/CreditHoldTray.svelt
 import { fakeCustomerAccount } from '../../../support/fake/vitest.ts';
 
 const LEAD = '00000000-0000-4000-8000-0000000000d2';
-const signal = new AbortController().signal;
 
 describe('the words for a credit position', () => {
 	it('names every state of the account, in good standing included', () => {
@@ -127,7 +126,11 @@ describe('the customer account hooks', () => {
 		const account = fakeCustomerAccount({ customer_lead_id: LEAD, version: 5 });
 		const spy = vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
 		const putResource = vi.spyOn(gw, 'setCustomerAccount').mockResolvedValue(account);
-		const observer = setCustomerAccountMutation() as unknown as MutationObserver<unknown, Error, never>;
+		const observer = setCustomerAccountMutation() as unknown as MutationObserver<
+			unknown,
+			Error,
+			never
+		>;
 		const req = { hold: 'on', reason: 'Cheque bounced', expected_version: 4 } as const;
 		await observer.mutate({ leadId: LEAD, req } as never);
 		expect(putResource).toHaveBeenCalledWith(LEAD, req);
@@ -139,8 +142,15 @@ describe('the customer account hooks', () => {
 	it('a 204 re-reads the account instead', async () => {
 		const spy = vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
 		vi.spyOn(gw, 'setCustomerAccount').mockResolvedValue(null);
-		const observer = setCustomerAccountMutation() as unknown as MutationObserver<unknown, Error, never>;
-		await observer.mutate({ leadId: LEAD, req: { hold: 'auto', reason: 'x', expected_version: 1 } } as never);
+		const observer = setCustomerAccountMutation() as unknown as MutationObserver<
+			unknown,
+			Error,
+			never
+		>;
+		await observer.mutate({
+			leadId: LEAD,
+			req: { hold: 'auto', reason: 'x', expected_version: 1 }
+		} as never);
 		expect(h.qc.getQueryData(['orders', 'customer-account', LEAD])).toBeUndefined();
 		expect(spy).toHaveBeenCalledWith({ queryKey: ['orders', 'customer-account', LEAD] });
 	});
@@ -157,9 +167,16 @@ describe('the credit hold tray', () => {
 		component = undefined;
 		target.remove();
 	});
-	const hold = { reasons: ['over_limit', 'overdue'], exposurePaise: 150_000, limitPaise: 100_000 } as const;
+	const hold = {
+		reasons: ['over_limit', 'overdue'],
+		exposurePaise: 150_000,
+		limitPaise: 100_000
+	} as const;
 	const render = (props: Record<string, unknown>) => {
-		component = mount(CreditHoldTray, { target, props: { hold, canOverride: false, onOverride: vi.fn(), ...props } });
+		component = mount(CreditHoldTray, {
+			target,
+			props: { hold, canOverride: false, onOverride: vi.fn(), ...props }
+		});
 		flushSync();
 	};
 	const text = () => target.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -179,18 +196,25 @@ describe('the credit hold tray', () => {
 
 	it('tells a person who cannot override who to ask, and offers no form', () => {
 		render({ canOverride: false });
-		expect(text()).toContain('Ask someone who can override a credit hold, or take a payment first.');
+		expect(text()).toContain(
+			'Ask someone who can override a credit hold, or take a payment first.'
+		);
 		expect(target.querySelector('form')).toBeNull();
 	});
 
 	describe('for a person who can override', () => {
 		const typeReason = (v: string) => {
-			const ta = target.querySelector<HTMLTextAreaElement>('textarea[name="credit_override_reason"]')!;
+			const ta = target.querySelector<HTMLTextAreaElement>(
+				'textarea[name="credit_override_reason"]'
+			)!;
 			ta.value = v;
 			ta.dispatchEvent(new Event('input', { bubbles: true }));
 			flushSync();
 		};
-		const confirm = () => [...target.querySelectorAll('button')].find((b) => b.textContent?.includes('Confirm anyway'))!;
+		const confirm = () =>
+			[...target.querySelectorAll('button')].find((b) =>
+				b.textContent?.includes('Confirm anyway')
+			)!;
 
 		it('cannot confirm without a reason, and a blank one is not a reason', () => {
 			const onOverride = vi.fn();

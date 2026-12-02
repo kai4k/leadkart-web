@@ -10,15 +10,13 @@ const h = vi.hoisted(() => ({
 	lead: [] as Array<() => string>,
 	dues: [] as unknown[]
 }));
-const mut = vi.hoisted(
-	() => () => ({
-		mutateAsync: vi.fn().mockResolvedValue(null),
-		mutate: vi.fn(),
-		reset: vi.fn(),
-		isPending: false,
-		error: null
-	})
-);
+const mut = vi.hoisted(() => () => ({
+	mutateAsync: vi.fn().mockResolvedValue(null),
+	mutate: vi.fn(),
+	reset: vi.fn(),
+	isPending: false,
+	error: null
+}));
 const m = vi.hoisted(() => ({
 	remind: undefined as unknown as ReturnType<typeof mut>,
 	due: undefined as unknown as ReturnType<typeof mut>,
@@ -58,12 +56,7 @@ import DueDateDialog from '#lib/features/payments/components/DueDateDialog.svelt
 import ReminderDialog from '#lib/features/payments/components/ReminderDialog.svelte';
 import SlipClearDialog from '#lib/features/payments/components/SlipClearDialog.svelte';
 import { DepositSlipChequeDto } from '#lib/api/generated/openapi-zod.ts';
-import {
-	fake,
-	fakeCheque,
-	fakeDepositSlip,
-	fakeReceivable
-} from '../../../support/fake/vitest.ts';
+import { fake, fakeCheque, fakeDepositSlip, fakeReceivable } from '../../../support/fake/vitest.ts';
 
 const ID = '00000000-0000-4000-8000-0000000000c1';
 const ORDER = '00000000-0000-4000-8000-0000000000e1';
@@ -161,7 +154,9 @@ describe('change the due date', () => {
 	it('refuses a move without a reason, before anything is sent', async () => {
 		open();
 		submit('due-date-form');
-		await vi.waitFor(() => expect(document.body.querySelector('[role="alert"], [id$="-error"]')).not.toBeNull());
+		await vi.waitFor(() =>
+			expect(document.body.querySelector('[role="alert"], [id$="-error"]')).not.toBeNull()
+		);
 		expect(m.due.mutateAsync).not.toHaveBeenCalled();
 	});
 });
@@ -171,9 +166,24 @@ describe('clear a deposited slip', () => {
 		fakeDepositSlip({
 			id: ID,
 			cheques: [
-				fake(DepositSlipChequeDto, { cheque_id: C1, state: 'deposited', number: '000001', drawer_name: 'Sharma' }),
-				fake(DepositSlipChequeDto, { cheque_id: C2, state: 'deposited', number: '000002', drawer_name: 'Gupta' }),
-				fake(DepositSlipChequeDto, { cheque_id: C3, state: 'cleared', number: '000003', drawer_name: 'Rao' })
+				fake(DepositSlipChequeDto, {
+					cheque_id: C1,
+					state: 'deposited',
+					number: '000001',
+					drawer_name: 'Sharma'
+				}),
+				fake(DepositSlipChequeDto, {
+					cheque_id: C2,
+					state: 'deposited',
+					number: '000002',
+					drawer_name: 'Gupta'
+				}),
+				fake(DepositSlipChequeDto, {
+					cheque_id: C3,
+					state: 'cleared',
+					number: '000003',
+					drawer_name: 'Rao'
+				})
 			]
 		});
 	const open = () => {
@@ -202,7 +212,9 @@ describe('clear a deposited slip', () => {
 	it('a ticked cheque is left in clearing, and ticking it off again puts it back', async () => {
 		open();
 		const box = (n: string) =>
-			el<HTMLButtonElement>(`button[aria-label="Cheque ${n} of ${n === '000001' ? 'Sharma' : 'Gupta'} was not paid"]`);
+			el<HTMLButtonElement>(
+				`button[aria-label="Cheque ${n} of ${n === '000001' ? 'Sharma' : 'Gupta'} was not paid"]`
+			);
 		box('000002').click();
 		box('000001').click();
 		flushSync();
@@ -269,7 +281,9 @@ describe('the cheque steps that need something typed', () => {
 				})
 			);
 			expect(h.lead.at(-1)!()).toBe('');
-			expect(document.body.textContent).toContain('Re-allocating the cheque later never moves the charge.');
+			expect(document.body.textContent).toContain(
+				'Re-allocating the cheque later never moves the charge.'
+			);
 		});
 
 		it('a cheque that pays nothing reads the customer dues and asks for an order or a waiver', () => {
@@ -281,7 +295,9 @@ describe('the cheque steps that need something typed', () => {
 		});
 
 		it('says the charge needs an order on that field when Go refuses with its code', async () => {
-			m.bounce.mutateAsync.mockRejectedValue(new ApiError(422, undefined, 'bounce_charge_needs_order'));
+			m.bounce.mutateAsync.mockRejectedValue(
+				new ApiError(422, undefined, 'bounce_charge_needs_order')
+			);
 			open('bounce');
 			submit('cheque-bounce-form');
 			await vi.waitFor(() => expect(m.bounce.mutateAsync).toHaveBeenCalledTimes(1));
@@ -294,7 +310,9 @@ describe('the cheque steps that need something typed', () => {
 	it('hands the cheque back with the reason', async () => {
 		open('return');
 		submit('cheque-return-form');
-		await vi.waitFor(() => expect(document.body.querySelector('[id$="-error"], [role="alert"]')).not.toBeNull());
+		await vi.waitFor(() =>
+			expect(document.body.querySelector('[id$="-error"], [role="alert"]')).not.toBeNull()
+		);
 		expect(m.handBack.mutateAsync).not.toHaveBeenCalled();
 		type('textarea[name="reason"]', 'Customer paid in cash');
 		submit('cheque-return-form');
@@ -330,16 +348,17 @@ describe('the cheque steps that need something typed', () => {
 			id: ID,
 			req: { sent_on: '2026-12-01', served_on: '2026-12-05' }
 		});
-		await vi.waitFor(() =>
-			expect(document.body.textContent).toContain('That date is not allowed')
-		);
+		await vi.waitFor(() => expect(document.body.textContent).toContain('That date is not allowed'));
 	});
 
 	it('the complaint takes the filing day, or none for today', async () => {
 		open('complaint');
 		submit('cheque-complaint-form');
 		await vi.waitFor(() => expect(m.complaint.mutateAsync).toHaveBeenCalledTimes(1));
-		expect(m.complaint.mutateAsync).toHaveBeenLastCalledWith({ id: ID, req: { filed_on: undefined } });
+		expect(m.complaint.mutateAsync).toHaveBeenLastCalledWith({
+			id: ID,
+			req: { filed_on: undefined }
+		});
 	});
 
 	it('shows no form while no step is open', () => {

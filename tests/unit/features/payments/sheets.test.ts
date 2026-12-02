@@ -15,15 +15,13 @@ const h = vi.hoisted(() => ({
 	accounts: [] as unknown[],
 	accountsOk: true
 }));
-const mut = vi.hoisted(
-	() => () => ({
-		mutateAsync: vi.fn().mockResolvedValue(null),
-		mutate: vi.fn(),
-		reset: vi.fn(),
-		isPending: false,
-		error: null
-	})
-);
+const mut = vi.hoisted(() => () => ({
+	mutateAsync: vi.fn().mockResolvedValue(null),
+	mutate: vi.fn(),
+	reset: vi.fn(),
+	isPending: false,
+	error: null
+}));
 const m = vi.hoisted(() => ({
 	record: undefined as unknown as ReturnType<typeof mut>,
 	series: undefined as unknown as ReturnType<typeof mut>,
@@ -31,19 +29,17 @@ const m = vi.hoisted(() => ({
 	create: undefined as unknown as ReturnType<typeof mut>,
 	setCheques: undefined as unknown as ReturnType<typeof mut>
 }));
-const list = vi.hoisted(
-	() => (key: 'dues' | 'tokens' | 'others') => (getLead: () => string) => {
-		h.leads.push(getLead);
-		return {
-			get data() {
-				return h[key];
-			},
-			get isPending() {
-				return h[key] === undefined && getLead() !== '';
-			}
-		};
-	}
-);
+const list = vi.hoisted(() => (key: 'dues' | 'tokens' | 'others') => (getLead: () => string) => {
+	h.leads.push(getLead);
+	return {
+		get data() {
+			return h[key];
+		},
+		get isPending() {
+			return h[key] === undefined && getLead() !== '';
+		}
+	};
+});
 const queries = vi.hoisted(() => ({
 	recordChequeMutation: () => m.record,
 	recordChequeSeriesMutation: () => m.series,
@@ -158,8 +154,7 @@ const submit = (formId: string) => {
 	el<HTMLFormElement>(`#${formId}`).requestSubmit();
 	flushSync();
 };
-const slipTotal = () =>
-	el('[data-testid="slip-total"]').textContent!.replace(/\s+/g, ' ').trim();
+const slipTotal = () => el('[data-testid="slip-total"]').textContent!.replace(/\s+/g, ' ').trim();
 const lineInput = (order: string) => `input[name="allocation-${order}"]`;
 
 describe('log a cheque', () => {

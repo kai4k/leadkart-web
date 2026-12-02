@@ -150,7 +150,10 @@ describe('what the Record cheque sheet allocates against is read once while the 
 		expect(o.staleTime).toBe(Infinity);
 		expect(o.refetchOnWindowFocus).toBe(false);
 		await expect(o.queryFn({ signal })).resolves.toHaveLength(1);
-		expect(gw.listReceivables).toHaveBeenCalledWith({ customer_lead_id: LEAD, page_size: 50 }, signal);
+		expect(gw.listReceivables).toHaveBeenCalledWith(
+			{ customer_lead_id: LEAD, page_size: 50 },
+			signal
+		);
 	});
 
 	it('the token orders and the customer cheques', async () => {
@@ -223,7 +226,14 @@ describe('a cheque step writes the cheque into its own entry and refreshes the l
 	it.each([
 		['deposit', q.depositChequeMutation, gw.depositCheque, 'Cheque deposited', false, false],
 		['clear', q.clearChequeMutation, gw.clearCheque, 'Cheque cleared', true, false],
-		['represent', q.representChequeMutation, gw.representCheque, 'Cheque back in hand', true, false],
+		[
+			'represent',
+			q.representChequeMutation,
+			gw.representCheque,
+			'Cheque back in hand',
+			true,
+			false
+		],
 		['settle', q.settleChequeMutation, gw.settleCheque, 'Marked as settled', false, false]
 	])('%s (errors are toasted, not inline)', async (_n, make, call, copy, money, inline) => {
 		const cheque = fakeCheque({ id: ID });
@@ -240,8 +250,22 @@ describe('a cheque step writes the cheque into its own entry and refreshes the l
 	});
 
 	it.each([
-		['bounce', q.bounceChequeMutation, gw.bounceCheque, { id: ID, req: { reason: 'technical' } }, true, false],
-		['return', q.returnChequeMutation, gw.returnCheque, { id: ID, req: { reason: 'x' } }, true, false],
+		[
+			'bounce',
+			q.bounceChequeMutation,
+			gw.bounceCheque,
+			{ id: ID, req: { reason: 'technical' } },
+			true,
+			false
+		],
+		[
+			'return',
+			q.returnChequeMutation,
+			gw.returnCheque,
+			{ id: ID, req: { reason: 'x' } },
+			true,
+			false
+		],
 		[
 			'allocate',
 			q.setChequeAllocationsMutation,
@@ -250,7 +274,14 @@ describe('a cheque step writes the cheque into its own entry and refreshes the l
 			true,
 			true
 		],
-		['complaint', q.complaintChequeMutation, gw.fileChequeComplaint, { id: ID, req: {} }, false, false],
+		[
+			'complaint',
+			q.complaintChequeMutation,
+			gw.fileChequeComplaint,
+			{ id: ID, req: {} },
+			false,
+			false
+		],
 		[
 			'notice',
 			q.noticeChequeMutation,
@@ -280,7 +311,14 @@ describe('a cheque step writes the cheque into its own entry and refreshes the l
 
 describe('a slip step writes the slip and refreshes the cheque register', () => {
 	it.each([
-		['set cheques', q.setSlipChequesMutation, gw.setSlipCheques, { id: ID, req: { cheque_ids: [] } }, 'Slip changed', false],
+		[
+			'set cheques',
+			q.setSlipChequesMutation,
+			gw.setSlipCheques,
+			{ id: ID, req: { cheque_ids: [] } },
+			'Slip changed',
+			false
+		],
 		['deposit', q.depositSlipMutation, gw.depositSlip, { id: ID }, 'Slip deposited', false],
 		['clear', q.clearSlipMutation, gw.clearSlip, { id: ID }, 'Cheques cleared', true]
 	])('%s', async (_n, make, call, vars, copy, money) => {
@@ -307,7 +345,9 @@ describe('a slip step writes the slip and refreshes the cheque register', () => 
 
 	it('making a slip refreshes the slips and the register, with no entry of its own to write', async () => {
 		gw.createDepositSlip.mockResolvedValue({ id: ID });
-		const m = run(q.createDepositSlipMutation, { req: { bank_account_id: LEAD, cheque_ids: [ID] } });
+		const m = run(q.createDepositSlipMutation, {
+			req: { bank_account_id: LEAD, cheque_ids: [ID] }
+		});
 		await m.go();
 		expect(m.invalidated).toEqual([LISTS.slips, LISTS.cheques]);
 		expect(toast.success).toHaveBeenCalledWith('Deposit slip made', undefined);
@@ -316,8 +356,20 @@ describe('a slip step writes the slip and refreshes the cheque register', () => 
 
 describe('the receivable and the cheque log', () => {
 	it.each([
-		['due date', q.changeDueDateMutation, gw.changeDueDate, { id: ID, req: { due_on: '2026-12-20', reason: 'r' } }, 'Due date moved'],
-		['reminder', q.logReminderMutation, gw.logReminder, { id: ID, req: { channel: 'call' } }, 'Reminder logged']
+		[
+			'due date',
+			q.changeDueDateMutation,
+			gw.changeDueDate,
+			{ id: ID, req: { due_on: '2026-12-20', reason: 'r' } },
+			'Due date moved'
+		],
+		[
+			'reminder',
+			q.logReminderMutation,
+			gw.logReminder,
+			{ id: ID, req: { channel: 'call' } },
+			'Reminder logged'
+		]
 	])('a %s re-reads the receivable and its list', async (_n, make, call, vars, copy) => {
 		call.mockResolvedValue({ id: ID });
 		const m = run(make, vars);
@@ -330,14 +382,22 @@ describe('the receivable and the cheque log', () => {
 	it.each([
 		['one cheque', q.recordChequeMutation, gw.recordCheque, 'Cheque logged'],
 		['a post-dated set', q.recordChequeSeriesMutation, gw.recordChequeSeries, 'Cheques logged']
-	])('logging %s refreshes the register, the invoices it covers and the token orders', async (_n, make, call, copy) => {
-		call.mockResolvedValue({ id: ID });
-		const m = run(make, { req: { number: '000001' } });
-		await m.go();
-		expect(call).toHaveBeenCalledWith({ number: '000001' });
-		expect(m.invalidated).toEqual([LISTS.cheques, LISTS.receivables, LISTS.receivable, LISTS.tokens]);
-		expect(toast.success).toHaveBeenCalledWith(copy, undefined);
-	});
+	])(
+		'logging %s refreshes the register, the invoices it covers and the token orders',
+		async (_n, make, call, copy) => {
+			call.mockResolvedValue({ id: ID });
+			const m = run(make, { req: { number: '000001' } });
+			await m.go();
+			expect(call).toHaveBeenCalledWith({ number: '000001' });
+			expect(m.invalidated).toEqual([
+				LISTS.cheques,
+				LISTS.receivables,
+				LISTS.receivable,
+				LISTS.tokens
+			]);
+			expect(toast.success).toHaveBeenCalledWith(copy, undefined);
+		}
+	);
 
 	it('a failed write toasts nothing as a success and re-reads nothing', async () => {
 		gw.recordCheque.mockRejectedValue(new Error('boom'));

@@ -15,8 +15,14 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 		principal: { membershipId: 'me' }
 	}
 }));
-vi.mock('#lib/features/payments/queries.ts', async () => (await import('./queries-double.ts')).queriesDouble);
-vi.mock('#lib/features/payments/queries', async () => (await import('./queries-double.ts')).queriesDouble);
+vi.mock(
+	'#lib/features/payments/queries.ts',
+	async () => (await import('./queries-double.ts')).queriesDouble
+);
+vi.mock(
+	'#lib/features/payments/queries',
+	async () => (await import('./queries-double.ts')).queriesDouble
+);
 vi.mock('#lib/features/orders/index.ts', async () => ({
 	PaymentDialog: (await import('../../stubs/PropsProbe.svelte')).default,
 	CREDIT_STATE_LABEL: (await import('#lib/features/orders/credit-copy.ts')).CREDIT_STATE_LABEL,
@@ -42,6 +48,7 @@ import { ApiError, NotFoundError } from '#lib/api/errors.ts';
 import {
 	ChequeAllocationDto,
 	ChequeReturnDto,
+	DepositSlipChequeDto,
 	PaymentReminderDto
 } from '#lib/api/generated/openapi-zod.ts';
 import { P } from '#lib/features/auth/permissions.ts';
@@ -57,7 +64,6 @@ import {
 	fakeDepositSlip,
 	fakeReceivable
 } from '../../../support/fake/vitest.ts';
-import { DepositSlipChequeDto } from '#lib/api/generated/openapi-zod.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ID = U(1);
@@ -95,7 +101,8 @@ const click = (label: string) => {
 	b.click();
 	flushSync();
 };
-const probe = () => JSON.parse(document.querySelector('[data-probe]')?.getAttribute('data-probe') ?? '{}');
+const probe = () =>
+	JSON.parse(document.querySelector('[data-probe]')?.getAttribute('data-probe') ?? '{}');
 
 // ── The receivable ──────────────────────────────────────────────────
 
@@ -145,7 +152,9 @@ describe('an invoice that is owed', () => {
 	it('lists the reminders already sent', () => {
 		state.receivable = {
 			...owed(),
-			reminders: [fake(PaymentReminderDto, { id: U(9), channel: 'call', note: 'Spoke to the accountant' })]
+			reminders: [
+				fake(PaymentReminderDto, { id: U(9), channel: 'call', note: 'Spoke to the accountant' })
+			]
 		};
 		render(DueDetail);
 		const t = document.querySelector('[data-testid="due-reminders"]')!.textContent!;
@@ -252,9 +261,9 @@ describe('an invoice that is owed', () => {
 				overdue_paise: 0
 			});
 			render(DueDetail);
-			expect(document.querySelector('[data-testid="customer-account-state"]')!.textContent).toContain(
-				'Over the credit limit'
-			);
+			expect(
+				document.querySelector('[data-testid="customer-account-state"]')!.textContent
+			).toContain('Over the credit limit');
 			expect(text()).toContain('Owes ₹3,000.00 of ₹2,000.00');
 			expect(text()).toContain('30-day terms');
 		});
@@ -332,7 +341,9 @@ describe('a cheque', () => {
 
 	it('shows the cheque, its journey, and what it pays', () => {
 		render(ChequeDetail);
-		expect(document.querySelector('[data-testid="cheque-title"]')!.textContent).toBe('Sharma Medicos');
+		expect(document.querySelector('[data-testid="cheque-title"]')!.textContent).toBe(
+			'Sharma Medicos'
+		);
 		const t = text();
 		expect(t).toContain('HDFC Bank · 004521 · ₹500.00');
 		expect(t).toContain('In hand');
@@ -356,7 +367,11 @@ describe('a cheque', () => {
 	});
 
 	it('shows the bank, the IFSC, the notes and how many times it was presented only when there is something', () => {
-		state.cheque = cheque({ drawee_ifsc: 'HDFC0001234', notes: 'Given at the counter', presentations: 2 });
+		state.cheque = cheque({
+			drawee_ifsc: 'HDFC0001234',
+			notes: 'Given at the counter',
+			presentations: 2
+		});
 		render(ChequeDetail);
 		const t = text();
 		expect(t).toContain('HDFC Bank (HDFC0001234)');
@@ -412,7 +427,11 @@ describe('a cheque', () => {
 		it('a bounce whose notice is due offers Record notice; once the window is open, the complaint', () => {
 			state.cheque = cheque({
 				state: 'bounced',
-				legal: fakeChequeLegal({ stage: 'notice_pending', next_deadline_of: 'notice', days_left: 9 })
+				legal: fakeChequeLegal({
+					stage: 'notice_pending',
+					next_deadline_of: 'notice',
+					days_left: 9
+				})
 			});
 			render(ChequeDetail);
 			click('Record notice');
@@ -422,7 +441,11 @@ describe('a cheque', () => {
 			target = document.body.appendChild(document.createElement('div'));
 			state.cheque = cheque({
 				state: 'bounced',
-				legal: fakeChequeLegal({ stage: 'complaint_window', next_deadline_of: 'complaint', days_left: 20 })
+				legal: fakeChequeLegal({
+					stage: 'complaint_window',
+					next_deadline_of: 'complaint',
+					days_left: 20
+				})
 			});
 			render(ChequeDetail);
 			click('Record complaint');
@@ -432,7 +455,11 @@ describe('a cheque', () => {
 		it('a running Section 138 clock can be settled', () => {
 			state.cheque = cheque({
 				state: 'bounced',
-				legal: fakeChequeLegal({ stage: 'payment_window', next_deadline_of: 'payment', days_left: 10 })
+				legal: fakeChequeLegal({
+					stage: 'payment_window',
+					next_deadline_of: 'payment',
+					days_left: 10
+				})
 			});
 			render(ChequeDetail);
 			click('Mark settled');
@@ -504,7 +531,9 @@ describe('a cheque', () => {
 			]
 		});
 		render(ChequeDetail);
-		const t = document.querySelector('[data-testid="cheque-returns"]')!.textContent!.replace(/\s+/g, ' ');
+		const t = document
+			.querySelector('[data-testid="cheque-returns"]')!
+			.textContent!.replace(/\s+/g, ' ');
 		expect(t).toContain('Payment stopped');
 		expect(t).toContain('bank charge ₹200.00');
 		expect(t).toContain('charged to the customer ₹300.00 on Invoice INV-41');

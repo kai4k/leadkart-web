@@ -130,7 +130,9 @@ describe('the credit sheet', () => {
 
 	it('a hold on keeps its reason, and asks for it', async () => {
 		open(account({ hold: 'on', hold_reason: 'Cheque bounced twice' }));
-		expect(el<HTMLTextAreaElement>('textarea[name="hold_reason"]').value).toBe('Cheque bounced twice');
+		expect(el<HTMLTextAreaElement>('textarea[name="hold_reason"]').value).toBe(
+			'Cheque bounced twice'
+		);
 		type('textarea[name="reason"]', 'Hold after the second bounce');
 		submit();
 		await vi.waitFor(() => expect(save.mutateAsync).toHaveBeenCalledTimes(1));

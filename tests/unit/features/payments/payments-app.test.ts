@@ -26,8 +26,14 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 		principal: { membershipId: 'me' }
 	}
 }));
-vi.mock('#lib/features/payments/queries.ts', async () => (await import('./queries-double.ts')).queriesDouble);
-vi.mock('#lib/features/payments/queries', async () => (await import('./queries-double.ts')).queriesDouble);
+vi.mock(
+	'#lib/features/payments/queries.ts',
+	async () => (await import('./queries-double.ts')).queriesDouble
+);
+vi.mock(
+	'#lib/features/payments/queries',
+	async () => (await import('./queries-double.ts')).queriesDouble
+);
 vi.mock('#lib/features/orders/index.ts', async () => ({
 	PaymentDialog: (await import('../../stubs/PropsProbe.svelte')).default,
 	CREDIT_STATE_LABEL: {},
@@ -57,11 +63,7 @@ import { P } from '#lib/features/auth/permissions.ts';
 import PaymentsApp from '#lib/features/payments/components/PaymentsApp.svelte';
 import type { PaymentView } from '#lib/features/payments/schemas.ts';
 import { resetMutations, resetState, state } from './queries-double.ts';
-import {
-	fakeCheque,
-	fakeDepositSlip,
-	fakeReceivable
-} from '../../../support/fake/vitest.ts';
+import { fakeCheque, fakeDepositSlip, fakeReceivable } from '../../../support/fake/vitest.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const INVOICE = U(11);
