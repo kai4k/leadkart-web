@@ -22,6 +22,7 @@ import {
 	createdIdResponseSchema,
 	createQuotationResponseSchema,
 	customerAccountSchema,
+	listCustomerAccountsSchema,
 	listWriteOffsSchema,
 	postWriteOffResponseSchema,
 	type PostWriteOffResult,
@@ -39,6 +40,7 @@ import {
 	type CreateQuotationBody,
 	type CreditNote,
 	type CustomerAccountDto,
+	type CustomerAccountRow,
 	type Invoice,
 	type ListOrdersParams,
 	type ListQuotationsParams,
@@ -122,6 +124,23 @@ export async function listCreditNotes(
 }
 
 // ── Quotation writes ────────────────────────────────────────────────
+
+/**
+ * The customers in the caller's lead scope who owe on an open invoice or whose account was set, longest overdue first
+ * (a keyset page). The credit state and the unbilled exposure are on the single read below.
+ */
+export async function listCustomerAccounts(
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<CustomerAccountRow>> {
+	return toPage(
+		await api.get('/v1/orders/customer-accounts', listCustomerAccountsSchema, {
+			query: cursorQuery(params),
+			signal
+		}),
+		'items'
+	);
+}
 
 /** A customer in scope with no account yet answers every default at version 0; out of scope is 404. */
 export const getCustomerAccount = (

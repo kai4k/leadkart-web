@@ -20,6 +20,7 @@ import {
 	WriteOffDto,
 	CrmLeadDto,
 	CustomerAccountDto,
+	CustomerAccountRowDto,
 	DepositSlipDto,
 	HandoverPreviewDto,
 	HomeSummary,
@@ -340,6 +341,8 @@ export const fakeCheque = factory(ChequeDto);
 export const fakeChequeLegal = factory(ChequeLegalDto);
 /** A customer's credit account: the state and the position are the test's to set. */
 export const fakeCustomerAccount = factory(CustomerAccountDto);
+/** A row of the Payments > Customers list (the account's terms, limit and hold, and what is owed and overdue). */
+export const fakeCustomerAccountRow = factory(CustomerAccountRowDto);
 /** A bank deposit slip; `cheques` is on the one read. */
 export const fakeDepositSlip = factory(DepositSlipDto);
 /** One of the company's bank accounts (the number is masked). */

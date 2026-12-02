@@ -42,6 +42,8 @@
 	onSubmit={async (v) => {
 		try {
 			await allocate.mutateAsync({ id: payment.id, body: toAllocateBody(v) });
+			// the answer rewrites the payment this sheet was opened on, which the form reads as a new opening: it is closed here
+			onOpenChange(false);
 		} catch (e) {
 			throw onField(e, { exceeds_on_account: 'allocations', exceeds_outstanding: 'allocations' });
 		}

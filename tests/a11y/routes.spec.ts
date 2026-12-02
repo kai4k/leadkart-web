@@ -26,6 +26,7 @@ import {
 	fakeChequeLegal,
 	fakeConsignmentNote,
 	fakeCustomerAccount,
+	fakeCustomerAccountRow,
 	fakeDepositSlip,
 	fakeInvoice,
 	fakeLead,
@@ -809,6 +810,37 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		test('payments — a customer open beside the Customers list', async ({ page }) => {
+			const row = fakeCustomerAccountRow(
+				{ outstanding_paise: 150_000, overdue_paise: 50_000, oldest_due_on: '2026-12-01' },
+				{ seed: 'a11y-payments-customers' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['orders.payments.read', 'orders.credit.manage', 'crm.leads.read']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/customer-accounts',
+					status: 200,
+					body: { items: [row], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/customer-accounts/${row.customer_lead_id}`,
+					status: 200,
+					body: fakeCustomerAccount(
+						{ customer_lead_id: row.customer_lead_id, state: 'over_limit', hold: 'auto' },
+						{ seed: 'a11y-payments-customer-account' }
+					)
+				}
+			]);
+			await page.goto(`/payments/customers/${row.customer_lead_id}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
 		test('payments — a deposit slip open beside the slips', async ({ page }) => {
 			const slip = fakeDepositSlip(
 				{
@@ -1206,6 +1238,7 @@ function defineRoutes() {
 			['returns', 'debit-notes'],
 			['suppliers', 'suppliers'],
 			['materials', 'materials'],
+			['reorder', 'reorder-suggestions'],
 			['job-work', 'job-work-challans']
 		];
 		for (const [section, endpoint] of PURCHASE_SECTIONS) {

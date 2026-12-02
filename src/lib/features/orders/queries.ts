@@ -12,6 +12,7 @@ import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { isApiError } from '#lib/api/errors.ts';
 import * as api from './api';
 import type {
+	CustomerAccountRow,
 	ListOrdersParams,
 	ListQuotationsParams,
 	MintCreditNoteBody,
@@ -37,7 +38,9 @@ const ordersKeys = {
 	quotationList: (p: ListQuotationsParams) => [...ordersKeys.quotationLists(), p] as const,
 	quotation: (id: string) => [...root, 'quotation', id] as const,
 	pricingRules: () => [...root, 'pricing-rules'] as const,
-	customerAccount: (leadId: string) => [...root, 'customer-account', leadId] as const
+	customerAccount: (leadId: string) => [...root, 'customer-account', leadId] as const,
+	// the Payments > Customers list: under the orders root, so every money move re-reads it
+	customerAccountList: () => [...root, 'customer-account-list'] as const
 };
 
 // ── Reads ───────────────────────────────────────────────────────────
@@ -65,6 +68,17 @@ export function quotationsList(
 	});
 }
 
+/** The customers who owe or have an account set, longest overdue first; `enabled` holds it back while another view is open. */
+export function customerAccountsList(
+	enabled: () => boolean = () => true
+): InfiniteList<CustomerAccountRow> {
+	return createInfiniteList<CustomerAccountRow>({
+		queryKey: () => ordersKeys.customerAccountList(),
+		queryFn: ({ cursor, signal }) => api.listCustomerAccounts({ cursor }, signal),
+		enabled
+	});
+}
+
 /** A customer's credit account; `enabled` holds it back from a caller who may not read payments (Go: 403). */
 export function customerAccountQuery(getLeadId: () => string, enabled: () => boolean = () => true) {
 	return createQuery(() => ({
@@ -83,7 +97,8 @@ export const setCustomerAccountMutation = () =>
 		fn: (v: { leadId: string; req: SetCustomerAccountBody }) =>
 			api.setCustomerAccount(v.leadId, v.req),
 		writes: (v, account) => [[ordersKeys.customerAccount(v.leadId), account]],
-		invalidate: () => [],
+		// the customers list shows each account's terms, limit and hold
+		invalidate: () => [ordersKeys.customerAccountList()],
 		successToast: 'Credit account saved',
 		inlineErrors: true
 	});

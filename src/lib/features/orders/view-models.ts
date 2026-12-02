@@ -10,6 +10,7 @@ import type {
 } from '#lib/components/data/LinesTable.svelte';
 import { businessInstant } from '#lib/utils/business-time.ts';
 import { formatBps, formatMoney } from '#lib/utils/format.ts';
+import { stateText } from '#lib/utils/gst-states.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import { bpsToPercent, paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
@@ -18,6 +19,7 @@ import {
 	CUSTOMER_SEARCH_MIN,
 	orderStateSchema,
 	quotationStateSchema,
+	type Invoice,
 	type LineItem,
 	type ListOrdersParams,
 	type ListQuotationsParams,
@@ -134,19 +136,78 @@ export const LINE_TABLE_COLUMNS: readonly TableColumn[] = [
 
 export const lineTableRows = (items: readonly LineItem[]): TableCell[][] =>
 	items.map((i) => [
-		{ text: i.description ?? i.sku, sub: i.sku },
+		// the product's HSN (stamped by Go when the line was priced) is on the line, as it is on the printed invoice
+		{ text: i.description ?? i.sku, sub: i.hsn ? `${i.sku} · HSN ${i.hsn}` : i.sku },
 		i.quantity,
 		formatMoney(i.unit_sale_paise),
 		formatBps(i.gst_rate_bps),
 		formatMoney(i.quantity * i.unit_sale_paise)
 	]);
 
-/** `totals` are Go's own figures: the record carries them, so they are shown as sent and never re-added from the lines. */
-export const lineTableFooter = (totals: Totals): TableFooterRow[] => [
-	{ label: 'Subtotal', value: formatMoney(totals.subtotal_paise) },
-	{ label: 'GST', value: formatMoney(totals.tax_paise) },
-	{ label: 'Total', value: formatMoney(totals.grand_total_paise), strong: true }
+/** The tax heads of a record Go priced (quotation, order, invoice): CGST + SGST within the state, IGST between states. */
+export interface TaxHeads {
+	cgst_paise: number;
+	sgst_paise: number;
+	igst_paise: number;
+	round_off_paise: number;
+}
+
+/**
+ * `totals` are Go's own figures: the record carries them, so they are shown as sent and never re-added from the lines.
+ * A record with Go's heads names them (IGST for a supply between states, else CGST and SGST) and any round-off; the
+ * editor's preview has no heads and says GST.
+ */
+export const lineTableFooter = (totals: Totals & Partial<TaxHeads>): TableFooterRow[] => {
+	const tax: TableFooterRow[] =
+		totals.cgst_paise === undefined
+			? [{ label: 'GST', value: formatMoney(totals.tax_paise) }]
+			: (totals.igst_paise ?? 0) > 0
+				? [{ label: 'IGST', value: formatMoney(totals.igst_paise) }]
+				: [
+						{ label: 'CGST', value: formatMoney(totals.cgst_paise) },
+						{ label: 'SGST', value: formatMoney(totals.sgst_paise) }
+					];
+	return [
+		{ label: 'Subtotal', value: formatMoney(totals.subtotal_paise) },
+		...tax,
+		...(totals.round_off_paise
+			? [{ label: 'Round off', value: formatMoney(totals.round_off_paise) }]
+			: []),
+		{ label: 'Total', value: formatMoney(totals.grand_total_paise), strong: true }
+	];
+};
+
+/** Where the supply is made, from the record's place-of-supply code: the state's name, or nothing when Go has none. */
+export const placeOfSupplyText = (record: { place_of_supply: string }): string | null =>
+	stateText(record.place_of_supply);
+
+/** Who let the order past a credit hold, why and when: "Asha Rao: a long-standing customer (12 Nov, 4:10 pm)". */
+export const creditOverrideText = (
+	o: NonNullable<OrderDto['credit_override']>,
+	when: string
+): string => `${o.by_name ? `${o.by_name}: ` : ''}${o.reason} (${when})`;
+
+/** The invoice's HSN summary (the GSTR-1 table), from the rows Go stored with it. */
+export const TAX_SUMMARY_COLUMNS: readonly TableColumn[] = [
+	{ label: 'HSN' },
+	{ label: 'GST', figure: true },
+	{ label: 'Taxable', figure: true },
+	{ label: 'CGST', figure: true },
+	{ label: 'SGST', figure: true },
+	{ label: 'IGST', figure: true },
+	{ label: 'Tax', figure: true }
 ];
+
+export const taxSummaryRows = (lines: Invoice['tax_lines']): TableCell[][] =>
+	lines.map((l) => [
+		l.hsn_code,
+		formatBps(l.gst_rate_bps),
+		formatMoney(l.taxable_value_paise),
+		formatMoney(l.cgst_paise),
+		formatMoney(l.sgst_paise),
+		formatMoney(l.igst_paise),
+		formatMoney(l.tax_amount_paise)
+	]);
 
 /** A saved line back into the editor (a revision starts from the quote as it stands). */
 export function itemToLineForm(i: LineItem): QuotationLineForm {

@@ -23,6 +23,7 @@ export const params = defineParams({
 	/** The lists of the Payments app (`/payments/to-deposit`): a section of its nav, so the open record keeps its list in the path. */
 	paymentview: oneOf([
 		'due',
+		'customers',
 		'to-deposit',
 		'post-dated',
 		'stale',

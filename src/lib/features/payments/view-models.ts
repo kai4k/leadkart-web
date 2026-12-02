@@ -8,6 +8,7 @@
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { fromDateOnly, toDateOnly } from '#lib/utils/date-only.ts';
 import { formatDate, formatMoney } from '#lib/utils/format.ts';
+import type { CustomerAccountRow } from '#lib/features/orders/schemas.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import type {
@@ -33,6 +34,7 @@ const CUSTOMER_SEARCH_MIN = 3;
 
 export const PAYMENT_VIEWS: ReadonlyArray<{ view: PaymentView; label: string }> = [
 	{ view: 'due', label: 'Due' },
+	{ view: 'customers', label: 'Customers' },
 	{ view: 'to-deposit', label: 'To deposit' },
 	{ view: 'post-dated', label: 'Post-dated' },
 	{ view: 'stale', label: 'Stale' },
@@ -46,10 +48,11 @@ export const PAYMENT_VIEWS: ReadonlyArray<{ view: PaymentView; label: string }> 
 
 /** The path name of a cheque list is Go's `view` with hyphens. */
 const chequeListView = (view: PaymentView): ChequeListView | undefined =>
-	view === 'due' || view === 'slips' ? undefined : (view.replace('-', '_') as ChequeListView);
+	isChequeView(view) ? (view.replace('-', '_') as ChequeListView) : undefined;
 
-/** The cheque lists are every section but Due (receivables) and the deposit slips. */
-export const isChequeView = (view: PaymentView): boolean => view !== 'due' && view !== 'slips';
+/** The cheque lists are every section but Due (receivables), Customers (credit accounts) and the deposit slips. */
+export const isChequeView = (view: PaymentView): boolean =>
+	view !== 'due' && view !== 'customers' && view !== 'slips';
 
 /** A customer link from a lead (`?customer_lead_id=`): only a real id reaches Go. */
 export const customerLink = (raw: string | null): string | undefined =>
@@ -129,6 +132,38 @@ export const dueRow = (r: ReceivableDto): PaymentRowVm => ({
 	meta: dueDistance(r),
 	amount_paise: r.outstanding_paise,
 	status: dueStatusView(r.status)
+});
+
+/**
+ * A customer's standing in one word: red only for what is overdue (the colour rule above), amber for a hold the company
+ * put on their next order, quiet for what is merely owed or settled.
+ */
+export const customerStanding = (
+	r: Pick<CustomerAccountRow, 'overdue_paise' | 'outstanding_paise' | 'hold'>
+): StatusVm =>
+	r.overdue_paise > 0
+		? { label: 'Overdue', variant: 'danger' }
+		: r.hold === 'on'
+			? { label: 'On hold', variant: 'warning' }
+			: r.outstanding_paise > 0
+				? { label: 'Owes', variant: 'info' }
+				: { label: 'Nothing owed', variant: 'neutral' };
+
+/** One customer of the Customers list: what they owe, how late, and the terms they buy on. */
+export const customerRow = (r: CustomerAccountRow): PaymentRowVm => ({
+	id: r.customer_lead_id,
+	title: r.customer_name || 'Customer',
+	sub:
+		r.overdue_paise > 0
+			? `${formatMoney(r.overdue_paise)} overdue${r.oldest_due_on ? ` since ${formatDate(r.oldest_due_on)}` : ''}`
+			: r.outstanding_paise > 0
+				? r.oldest_due_on
+					? `Next due ${formatDate(r.oldest_due_on)}`
+					: 'Owes, nothing due yet'
+				: 'Nothing owed',
+	meta: `${r.effective_terms_days}-day terms`,
+	amount_paise: r.outstanding_paise,
+	status: customerStanding(r)
 });
 
 /** "₹4,000 promised by cheque", or '' when no cheque is waiting on the invoice. */

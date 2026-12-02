@@ -3,7 +3,7 @@
 	 * Make a quotation for a lead, or revise a draft one. A quote can only be made on a lead the caller may read: Go
 	 * answers 404 `lead_not_found` for any other, which the form shows as "lead not found".
 	 */
-	import { onField } from '#lib/api/on-field.ts';
+	import { onField, onLines } from '#lib/api/on-field.ts';
 	import {
 		FormSheet,
 		NumberInput,
@@ -77,7 +77,8 @@
 			onCreated?.(made.quotation_id);
 		} catch (e) {
 			// longer terms than the customer's standard need `orders.credit.manage`: said on the terms field
-			throw onField(e, { credit_terms_need_manage: 'credit_terms_days' });
+			// and a product with no HSN (`items[i].product_id`) is said under the lines, with the line it is on
+			throw onLines(onField(e, { credit_terms_need_manage: 'credit_terms_days' }), 'items');
 		}
 	}
 </script>

@@ -88,6 +88,7 @@ export type ReturnReason = (typeof RETURN_REASONS)[number];
 /** The lists of the app, as the path names them: `/payments/due`, `/payments/to-deposit`. */
 export type PaymentView =
 	| 'due'
+	| 'customers'
 	| 'to-deposit'
 	| 'post-dated'
 	| 'stale'

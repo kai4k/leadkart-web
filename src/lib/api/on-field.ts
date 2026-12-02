@@ -25,6 +25,26 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
 	date_in_future: 'form.errors.dateInFuture'
 };
 
+/**
+ * Go names a refused line of a list by its place (`items[2].product_id`, a product without an HSN): a form shows its
+ * lines under the one list field, so the first refusal of a line is put there, as the line's own message. Everything
+ * else (the other fields, an error that is not a field refusal) is kept as it is.
+ */
+export function onLines(err: unknown, list: string): unknown {
+	if (!(err instanceof ValidationError)) return err;
+	const line = Object.entries(err.fields).find(([field]) => field.startsWith(`${list}[`));
+	if (!line) return err;
+	const rest = Object.entries(err.fields).filter(([field]) => !field.startsWith(`${list}[`));
+	const wrapped = new ValidationError(
+		{ ...Object.fromEntries(rest), [list]: line[1] },
+		err.status,
+		err.detail,
+		err.traceId
+	);
+	wrapped.code = err.code;
+	return wrapped;
+}
+
 /** `byCode` maps a Go error code to the form field it is about. */
 export function onField(err: unknown, byCode: Readonly<Record<string, string>>): unknown {
 	if (!(err instanceof ApiError) || err.code === undefined) return err;

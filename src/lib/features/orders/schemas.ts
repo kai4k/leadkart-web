@@ -16,6 +16,7 @@ import {
 	type SetCustomerAccountRequest,
 	InvoiceDto,
 	ListCreditNotesResponse,
+	ListCustomerAccountsResponse,
 	InvoiceOrderResponse,
 	ListOrdersResponse as GoListOrdersResponse,
 	ListPaymentsResponse,
@@ -73,6 +74,9 @@ export const approveQuotationResponseSchema = ApproveQuotationResponse;
  */
 export const customerAccountSchema = GoCustomerAccount;
 export type CustomerAccountDto = z.output<typeof customerAccountSchema>;
+/** The Payments > Customers list: who owes or has an account set, longest overdue first (keyset). */
+export const listCustomerAccountsSchema = ListCustomerAccountsResponse;
+export type CustomerAccountRow = z.output<typeof listCustomerAccountsSchema>['items'][number];
 export type SetCustomerAccountBody = z.input<typeof SetCustomerAccountRequest>;
 
 /** Go's request bodies, as generated (what the gateway sends; the forms below are what a person types). */
