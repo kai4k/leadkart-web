@@ -3,7 +3,6 @@
  * `/orders/customer-accounts`; a row says what is owed and how late, and the section is part of the app's nav.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CustomerAccountRowDto } from '#lib/api/generated/index.ts';
 import { listCustomerAccounts } from '#lib/features/orders/api.ts';
 import {
 	chequeListParams,
@@ -12,12 +11,9 @@ import {
 	isChequeView,
 	PAYMENT_VIEWS
 } from '#lib/features/payments/view-models.ts';
-import { fake } from '../../../support/fake/vitest.ts';
+import { fakeCustomerAccountRow } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
-
-const row = (over: Parameters<typeof fake<typeof CustomerAccountRowDto>>[1] = {}) =>
-	fake(CustomerAccountRowDto, over);
 
 describe('the Customers section', () => {
 	it('is a view of the app after Due, and not a cheque list', () => {
@@ -59,7 +55,7 @@ describe('a customer row', () => {
 
 	it('names the customer, what is owed, how late, and the terms they buy on', () => {
 		const late = customerRow(
-			row({
+			fakeCustomerAccountRow({
 				customer_lead_id: '00000000-0000-4000-8000-000000000001',
 				customer_name: 'Gupta Pharma, Indore',
 				outstanding_paise: 250_000,
@@ -81,7 +77,7 @@ describe('a customer row', () => {
 
 	it('says nothing owed for an account set with no debt, and "Customer" for a lead without a name', () => {
 		const set = customerRow(
-			row({
+			fakeCustomerAccountRow({
 				customer_name: '',
 				outstanding_paise: 0,
 				overdue_paise: 0,
@@ -92,7 +88,7 @@ describe('a customer row', () => {
 		expect(set.title).toBe('Customer');
 		expect(set.sub).toBe('Nothing owed');
 		const owes = customerRow(
-			row({
+			fakeCustomerAccountRow({
 				outstanding_paise: 5_000,
 				overdue_paise: 0,
 				oldest_due_on: '2026-12-10',

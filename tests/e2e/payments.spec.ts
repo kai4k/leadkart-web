@@ -290,19 +290,6 @@ const account = (over = {}) =>
 		...over
 	});
 
-/** A row of Go's Customers list, generated: the test names what it reads. */
-const customerRowOf = (over = {}) =>
-	fakeCustomerAccountRow({
-		customer_lead_id: U(40),
-		customer_name: 'Customer 1',
-		outstanding_paise: 150_000,
-		overdue_paise: 50_000,
-		oldest_due_on: '2026-12-01',
-		effective_terms_days: 30,
-		hold: 'auto',
-		...over
-	});
-
 test.describe('Payments: Customers (the credit accounts)', () => {
 	test('lists who owes, longest overdue first, and a row opens the customer with their credit position', async ({
 		page
@@ -313,13 +300,21 @@ test.describe('Payments: Customers (the credit accounts)', () => {
 				path: '/api/v1/orders/customer-accounts',
 				status: 200,
 				body: listOf(
-					customerRowOf(),
-					customerRowOf({
+					fakeCustomerAccountRow({
+						customer_lead_id: U(40),
+						customer_name: 'Customer 1',
+						outstanding_paise: 150_000,
+						overdue_paise: 50_000,
+						oldest_due_on: '2026-12-01',
+						hold: 'auto'
+					}),
+					fakeCustomerAccountRow({
 						customer_lead_id: U(41),
 						customer_name: 'Customer 2',
 						outstanding_paise: 0,
 						overdue_paise: 0,
-						oldest_due_on: null
+						oldest_due_on: null,
+						hold: 'auto'
 					})
 				)
 			},

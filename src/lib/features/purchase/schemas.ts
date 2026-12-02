@@ -100,7 +100,7 @@ export type PurchaseSummaryDto = z.output<typeof PurchaseSummary>;
  * already on order, with the last supplier, rate and date. The contract has no named schema for it (an inline
  * response), so it is spelled here; `tests/unit/contract/reorder-suggestions.test.ts` holds it to the contract.
  */
-export const reorderItemSchema = z
+const reorderItemSchema = z
 	.object({
 		kind: z.enum(['product', 'material']),
 		item_id: z.string().uuid(),

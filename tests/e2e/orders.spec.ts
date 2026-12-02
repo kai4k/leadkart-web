@@ -324,14 +324,7 @@ test.describe('Orders: one order', () => {
 		page
 	}) => {
 		// a supply between states: Go's heads are IGST, and the invoice's summary is stored with it
-		const igst = {
-			place_of_supply: '27',
-			company_state_code: '23',
-			cgst_paise: 0,
-			sgst_paise: 0,
-			igst_paise: 22_500,
-			round_off_paise: 0
-		};
+		const igst = { place_of_supply: '27', igst_paise: 22_500, cgst_paise: 0 };
 		const line = { ...item, hsn: '30049099' };
 		const inv = fakeInvoice({
 			id: U(70),

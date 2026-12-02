@@ -15,7 +15,12 @@ import {
 } from '#lib/features/orders/view-models.ts';
 import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
 import { stateText } from '#lib/utils/gst-states.ts';
-import { fakeInvoice, fakeOrder, fakeOrderLine } from '../../../support/fake/vitest.ts';
+import {
+	fakeInvoice,
+	fakeInvoiceTaxLine,
+	fakeOrder,
+	fakeOrderLine
+} from '../../../support/fake/vitest.ts';
 
 describe('the place of supply', () => {
 	it('is the state the code names, with the code; none when Go has none', () => {
@@ -31,17 +36,17 @@ describe('the place of supply', () => {
 });
 
 describe('the totals of a record Go priced', () => {
-	const base = { subtotal_paise: 100_000, tax_paise: 18_000, grand_total_paise: 118_000 };
-
 	it('name the heads within a state: CGST and SGST, each as Go sent', () => {
-		const rows = lineTableFooter({
-			...base,
+		const order = fakeOrder({
+			subtotal_paise: 100_000,
+			tax_paise: 18_000,
+			grand_total_paise: 118_000,
 			cgst_paise: 9_000,
 			sgst_paise: 9_000,
 			igst_paise: 0,
 			round_off_paise: 0
 		});
-		expect(rows.map((r) => [r.label, r.value])).toEqual([
+		expect(lineTableFooter(order).map((r) => [r.label, r.value])).toEqual([
 			['Subtotal', '₹1,000.00'],
 			['CGST', '₹90.00'],
 			['SGST', '₹90.00'],
@@ -50,15 +55,16 @@ describe('the totals of a record Go priced', () => {
 	});
 
 	it('name IGST between states, and the round-off when there is one', () => {
-		const rows = lineTableFooter({
-			...base,
+		const invoice = fakeInvoice({
+			subtotal_paise: 100_000,
+			tax_paise: 18_000,
 			grand_total_paise: 118_020,
 			cgst_paise: 0,
 			sgst_paise: 0,
 			igst_paise: 18_000,
 			round_off_paise: 20
 		});
-		expect(rows.map((r) => [r.label, r.value])).toEqual([
+		expect(lineTableFooter(invoice).map((r) => [r.label, r.value])).toEqual([
 			['Subtotal', '₹1,000.00'],
 			['IGST', '₹180.00'],
 			['Round off', '₹0.20'],
@@ -67,7 +73,8 @@ describe('the totals of a record Go priced', () => {
 	});
 
 	it('say GST where there are no heads: the editor’s preview of lines still being typed', () => {
-		expect(lineTableFooter(base).map((r) => r.label)).toEqual(['Subtotal', 'GST', 'Total']);
+		const preview = { subtotal_paise: 100_000, tax_paise: 18_000, grand_total_paise: 118_000 };
+		expect(lineTableFooter(preview).map((r) => r.label)).toEqual(['Subtotal', 'GST', 'Total']);
 	});
 
 	it('are read off a generated record: its heads add up to its tax', () => {
@@ -90,7 +97,7 @@ describe('the lines', () => {
 describe('the invoice HSN summary', () => {
 	it('is one row per HSN and rate, with each head and the tax, as Go stored it', () => {
 		const rows = taxSummaryRows([
-			{
+			fakeInvoiceTaxLine({
 				hsn_code: '30049099',
 				gst_rate_bps: 500,
 				taxable_value_paise: 200_000,
@@ -98,7 +105,7 @@ describe('the invoice HSN summary', () => {
 				sgst_paise: 5_000,
 				igst_paise: 0,
 				tax_amount_paise: 10_000
-			}
+			})
 		]);
 		expect(rows).toEqual([['30049099', '5%', '₹2,000.00', '₹50.00', '₹50.00', '₹0.00', '₹100.00']]);
 	});

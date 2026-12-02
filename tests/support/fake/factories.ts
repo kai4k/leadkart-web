@@ -21,6 +21,7 @@ import {
 	CrmLeadDto,
 	CustomerAccountDto,
 	CustomerAccountRowDto,
+	InvoiceTaxLineDto,
 	DepositSlipDto,
 	HandoverPreviewDto,
 	HomeSummary,
@@ -343,6 +344,8 @@ export const fakeChequeLegal = factory(ChequeLegalDto);
 export const fakeCustomerAccount = factory(CustomerAccountDto);
 /** A row of the Payments > Customers list (the account's terms, limit and hold, and what is owed and overdue). */
 export const fakeCustomerAccountRow = factory(CustomerAccountRowDto);
+/** One row of an invoice's HSN summary (GSTR-1): an HSN and rate with their taxable value and heads. */
+export const fakeInvoiceTaxLine = factory(InvoiceTaxLineDto);
 /** A bank deposit slip; `cheques` is on the one read. */
 export const fakeDepositSlip = factory(DepositSlipDto);
 /** One of the company's bank accounts (the number is masked). */

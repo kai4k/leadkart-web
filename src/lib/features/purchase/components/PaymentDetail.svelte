@@ -22,6 +22,8 @@
 	let { id }: { id: string } = $props();
 	const query = paymentQuery(() => id);
 	const apply = createDialogState();
+	// fetched when it is first opened (a person who only reads never loads it)
+	const allocateSheet = () => import('./AllocateOnAccountSheet.svelte');
 	// money a payment holds on account is set against later bills by whoever may record payments (Go's gate)
 	const mayApply = $derived(session.canAny(P.purchasePaymentsRecord));
 
@@ -72,7 +74,7 @@
 		{/snippet}
 
 		<LazyComponent
-			load={() => import('./AllocateOnAccountSheet.svelte')}
+			load={allocateSheet}
 			when={apply.open}
 			props={{ open: apply.open, onOpenChange: apply.onOpenChange, payment: p }}
 		/>
