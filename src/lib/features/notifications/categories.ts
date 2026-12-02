@@ -62,6 +62,7 @@ const stockView = (view: 'medicines' | 'expiring' | 'low', id?: string) =>
  * The target names the request, not its kind (discounts or write-offs); Go's `deep_link` for these names THIS app's
  * route (`/approvals/{box}/{discounts|write-offs}/{id}`), so it is read for the kind only, never followed: only that
  * exact shape is taken, its parts rebuilt into the path. Anything else opens the box's discounts.
+ * TODO(go-contract: INB-C3): the kind on the target itself; then `deep_link` is no longer read.
  */
 const APPROVAL_LINK = /^\/approvals\/(queue|mine)\/(discounts|write-offs)\/([0-9a-f-]{36})$/;
 const approval = (t: Target, n: NotificationDto): string => {
