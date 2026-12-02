@@ -86,7 +86,10 @@ const write = (name: string) => () => ({
 	mutateAsync: (v: unknown) => {
 		world.sent.push([name, v]);
 		if (world.rejects[name] !== undefined) return Promise.reject(world.rejects[name]);
-		return Promise.resolve(world.answers[name] ?? { id: 'new-id', number: 'NEW-1' });
+		// an answer set to null is Go's 204 (the caller may write, not read)
+		return Promise.resolve(
+			name in world.answers ? world.answers[name] : { id: 'new-id', number: 'NEW-1' }
+		);
 	},
 	reset: () => {}
 });
@@ -103,6 +106,7 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 		paymentQuery: () => read('payment')(),
 		debitNoteQuery: () => read('debitNote')(),
 		challanQuery: () => read('challan')(),
+		reorderQuery: () => read('reorder')(),
 		supplierLedger: list('ledger'),
 		materialMovements: list('movements'),
 		sectionRows: new Proxy({}, { get: () => list('rows') }),
@@ -134,6 +138,7 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 				'postBill',
 				'acceptVariance',
 				'recordPayment',
+				'allocatePayment',
 				'issueDebitNote',
 				'recordCreditNote',
 				'sendChallan',

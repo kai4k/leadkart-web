@@ -18,11 +18,24 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 		fetchQuery: (o: { queryFn: (c: { signal: AbortSignal }) => unknown }) =>
 			Promise.resolve(o.queryFn({ signal: new AbortController().signal }))
 	}),
-	createQuery: () => ({
+	// the batches of the medicine a return picks (BatchAdder): its options are read as the binding would, and its
+	// read runs once it is enabled (the inventory gateway is a stand-in)
+	createQuery: (
+		options: () => {
+			queryKey: unknown[];
+			queryFn: (c: { signal: AbortSignal }) => unknown;
+			enabled: boolean;
+		}
+	) => ({
 		get data() {
+			const o = options();
+			if (o.enabled && o.queryKey.includes('batches-of'))
+				void o.queryFn({ signal: new AbortController().signal });
 			return (globalThis as never as { __batches: unknown }).__batches;
 		},
-		isPending: false
+		get isPending() {
+			return (globalThis as never as { __batchesPending?: boolean }).__batchesPending ?? false;
+		}
 	})
 }));
 vi.mock('#lib/features/purchase/api.ts', async (importOriginal) => ({
@@ -70,6 +83,7 @@ vi.mock('$app/paths', async () => ({
 }));
 
 import { P } from '#lib/features/auth/index.ts';
+import AllocateOnAccountSheet from '#lib/features/purchase/components/AllocateOnAccountSheet.svelte';
 import BillFormSheet from '#lib/features/purchase/components/BillFormSheet.svelte';
 import ChallanFormSheet from '#lib/features/purchase/components/ChallanFormSheet.svelte';
 import ChallanReceiptFormSheet from '#lib/features/purchase/components/ChallanReceiptFormSheet.svelte';
@@ -89,6 +103,7 @@ import {
 	fakePurchaseBill,
 	fakePurchaseMaterial,
 	fakePurchaseOrder,
+	fakePurchasePayment,
 	fakePurchaseSupplier
 } from '../../../support/fake/vitest.ts';
 import {
@@ -119,8 +134,10 @@ const g = globalThis as never as {
 	__order: unknown;
 	__receipt: unknown;
 	__batches: unknown;
+	__batchesPending: boolean;
 };
 const SUP = '00000000-0000-4000-8000-0000000000a1';
+const GONE = '00000000-0000-4000-8000-0000000000a9';
 const ITEM = '00000000-0000-4000-8000-0000000000c1';
 const hold = (...p: string[]) => {
 	world.held = new Set(p);
@@ -133,6 +150,7 @@ beforeEach(() => {
 	resetWorld();
 	g.__held = world.held;
 	g.__batches = [];
+	g.__batchesPending = false;
 	world.data.supplierOptions = [
 		{ id: SUP, name: 'Alpha Labs', kind: 'manufacturer', is_active: true },
 		{ id: 'inactive-1', name: 'Gone Ltd', kind: 'other', is_active: false }
@@ -716,6 +734,16 @@ describe('return to supplier form', () => {
 		expect(sentTo('issueDebitNote')).toEqual([]);
 	});
 
+	it('while a medicine’s batches load it says so, and says nothing about units held back yet', async () => {
+		g.__batches = undefined;
+		g.__batchesPending = true;
+		open(DebitNoteFormSheet, { bill: bill() });
+		await searchCombobox(comboboxTrigger('Medicine to return'), 'Cough');
+		await pickStarting('Cough Syrup 100ml');
+		expect(document.body.textContent).toContain('Loading batches');
+		expect(document.body.textContent).not.toContain('Only units held back');
+	});
+
 	it('a medicine with nothing held back says where to hold units back', async () => {
 		g.__batches = [];
 		open(DebitNoteFormSheet, { bill: bill() });
@@ -880,5 +908,183 @@ describe('job-work receipt form', () => {
 				})
 			}
 		]);
+	});
+
+	it('a cleared quantity of goods back is sent as none', async () => {
+		const c = fakeChallan({
+			lines: [fake(PurchaseChallanLine, { line_no: 1, description: 'Foil', balance: 4 })]
+		});
+		open(ChallanReceiptFormSheet, { challan: c });
+		fill(document, 'challan_ref', 'W-3');
+		fill(document, 'fg_qty', '90');
+		fill(document, 'fg_qty', '');
+		await submit('job-work-receipt-form');
+		expect(sentTo('receiveChallan')).toEqual([
+			{ id: c.id, body: expect.objectContaining({ fg_qty: 0 }) }
+		]);
+	});
+});
+
+describe('what a form does with less than it asked for', () => {
+	it('a supplier’s GSTIN fills a blank state code from its first two digits, never one already typed', () => {
+		open(SupplierFormSheet);
+		const state = () => (document.querySelector('[name="state_code"]') as HTMLInputElement).value;
+		fill(document, 'gstin', '27AAAAA0000A1Z5');
+		expect(state()).toBe('27');
+		fill(document, 'state_code', '29');
+		fill(document, 'gstin', '24AAAAA0000A1Z5');
+		expect(state()).toBe('29');
+	});
+
+	it('a supplier saved by someone who may not read it back (204) opens nothing; cleared terms are none', async () => {
+		world.answers.createSupplier = null;
+		const { onCreated } = open(SupplierFormSheet);
+		fill(document, 'name', 'Alpha Labs');
+		fill(document, 'state_code', '27');
+		fill(document, 'payment_terms_days', '');
+		await submit('supplier-form');
+		expect(sentTo('createSupplier')[0]).toMatchObject({ payment_terms_days: 0 });
+		expect(onCreated).not.toHaveBeenCalled();
+	});
+
+	it('a material saved without a read back opens nothing; a cleared reorder level is none', async () => {
+		world.answers.createMaterial = null;
+		const { onCreated } = open(MaterialFormSheet);
+		fill(document, 'name', 'Foil');
+		fill(document, 'reorder_level', '');
+		await submit('material-form');
+		expect(sentTo('createMaterial')[0]).toMatchObject({ reorder_level: 0 });
+		expect(onCreated).not.toHaveBeenCalled();
+	});
+
+	it('a challan takes a material once, and one sent without a read back opens nothing', async () => {
+		world.answers.sendChallan = null;
+		const { onCreated } = open(ChallanFormSheet);
+		choose(document, 'supplier_id', SUP);
+		await searchCombobox(comboboxTrigger(), 'Cart');
+		await pickStarting('Carton 5ply');
+		await searchCombobox(comboboxTrigger(), 'Cart');
+		await pickStarting('Carton 5ply');
+		expect(lineRows('challan-lines').length).toBe(1);
+		await submit('job-work-challan-form');
+		expect(sentTo('sendChallan')).toHaveLength(1);
+		expect(onCreated).not.toHaveBeenCalled();
+	});
+
+	it('the supplier list says it is loading, and keeps an inactive supplier that is the current one', () => {
+		world.data.supplierOptions = undefined;
+		open(PaymentFormSheet);
+		expect(document.querySelector('select[name="supplier_id"]')?.textContent).toContain(
+			'Loading suppliers'
+		);
+		cleanup();
+		world.data.supplierOptions = [
+			{ id: SUP, name: 'Alpha Labs', kind: 'manufacturer', is_active: true },
+			{ id: GONE, name: 'Gone Ltd', kind: 'other', is_active: false }
+		];
+		open(PaymentFormSheet, { supplierId: GONE });
+		const offered = document.querySelector('select[name="supplier_id"]')!.textContent;
+		expect(offered).toContain('Gone Ltd');
+		cleanup();
+		open(PaymentFormSheet, { supplierId: SUP });
+		expect(document.querySelector('select[name="supplier_id"]')!.textContent).not.toContain(
+			'Gone Ltd'
+		);
+	});
+
+	it('an order line can be a packing material or a medicine, and the search says which', () => {
+		open(OrderFormSheet);
+		chooseOffered('material');
+		expect(document.body.innerHTML).toContain('Search packing material');
+		chooseOffered('product');
+		expect(document.body.innerHTML).toContain('Search by name or SKU');
+	});
+
+	it('money allocated beyond the payment is said as such; a bill no longer owing reads as a bill', async () => {
+		world.data.owingBills = [
+			fakePayable({
+				id: '00000000-0000-4000-8000-0000000000b1',
+				number: 'PB-1',
+				invoice_no: 'A',
+				outstanding_paise: 30000,
+				due_on: '2026-12-20'
+			})
+		];
+		open(PaymentFormSheet, { supplierId: SUP });
+		fill(document, 'amount_rupees', '100');
+		await settle();
+		typeInto(fieldByLabel(document, 'Pay against this bill'), '250');
+		await settle();
+		expect(document.body.textContent).toContain('Allocated beyond the amount');
+		expect(document.querySelector('[data-testid="on-account"]')!.textContent).toContain('150.00');
+	});
+
+	it('money on account goes against later bills of the supplier, and a refusal is said on the bills', async () => {
+		const payment = fakePurchasePayment({
+			supplier_id: SUP,
+			number: 'SP-4',
+			on_account_paise: 20000
+		});
+		world.data.owingBills = [
+			fakePayable({
+				id: '00000000-0000-4000-8000-0000000000b1',
+				number: 'PB-1',
+				invoice_no: 'A',
+				outstanding_paise: 30000,
+				due_on: '2026-12-20'
+			})
+		];
+		const { onOpenChange } = open(AllocateOnAccountSheet, { payment });
+		expect(document.body.textContent).toContain('SP-4 holds');
+		button(document.body, 'Settle oldest first')!.click();
+		await settle();
+		await submit('payment-allocate-form');
+		expect(sentTo('allocatePayment')).toEqual([
+			{
+				id: payment.id,
+				body: {
+					allocations: [{ bill_id: '00000000-0000-4000-8000-0000000000b1', amount_paise: 20000 }]
+				}
+			}
+		]);
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+		cleanup();
+		world.sent = [];
+		world.rejects.allocatePayment = Object.assign(new ConflictError('x'), {
+			code: 'exceeds_on_account'
+		});
+		const again = open(AllocateOnAccountSheet, { payment });
+		button(document.body, 'Settle oldest first')!.click();
+		await settle();
+		await submit('payment-allocate-form');
+		expect(sentTo('allocatePayment')).toHaveLength(1);
+		expect(again.onOpenChange).not.toHaveBeenCalledWith(false);
+		expect(document.body.textContent).toContain('more than this payment holds on account');
+	});
+
+	it('nothing put against any bill is refused under the bills, before anything is sent', async () => {
+		world.data.owingBills = [
+			fakePayable({
+				id: '00000000-0000-4000-8000-0000000000b1',
+				outstanding_paise: 30000,
+				due_on: '2026-12-20'
+			})
+		];
+		open(AllocateOnAccountSheet, {
+			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 20000 })
+		});
+		await submit('payment-allocate-form');
+		expect(sentTo('allocatePayment')).toEqual([]);
+		expect(document.querySelector('p[role="alert"]')?.textContent).toContain(
+			'Put an amount against at least one bill'
+		);
+	});
+
+	it('before the bills owing are read it offers no bill to put money against', () => {
+		world.data.owingBills = undefined;
+		open(AllocateOnAccountSheet, {
+			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 100 })
+		});
+		expect(lineRows('payment-allocations')).toHaveLength(0);
 	});
 });

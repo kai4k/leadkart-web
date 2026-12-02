@@ -25,6 +25,10 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 vi.mock('$app/paths', async () => ({
 	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
 }));
+vi.mock('$app/navigation', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	goto: vi.fn(() => Promise.resolve())
+}));
 
 import { P } from '#lib/features/auth/index.ts';
 import BillDetail from '#lib/features/purchase/components/BillDetail.svelte';
@@ -34,8 +38,11 @@ import JobWorkOverview from '#lib/features/purchase/components/JobWorkOverview.s
 import MaterialDetail from '#lib/features/purchase/components/MaterialDetail.svelte';
 import OrderDetail from '#lib/features/purchase/components/OrderDetail.svelte';
 import PayablesOverview from '#lib/features/purchase/components/PayablesOverview.svelte';
+import OrderPrint from '#lib/features/purchase/components/OrderPrint.svelte';
 import PaymentDetail from '#lib/features/purchase/components/PaymentDetail.svelte';
 import ReceiptDetail from '#lib/features/purchase/components/ReceiptDetail.svelte';
+import ReorderDetail from '#lib/features/purchase/components/ReorderDetail.svelte';
+import { reorderSchema } from '#lib/features/purchase/schemas.ts';
 import SupplierDetail from '#lib/features/purchase/components/SupplierDetail.svelte';
 import {
 	fake,
@@ -56,7 +63,8 @@ import {
 	PurchaseChallanReceipt,
 	PurchaseItc04,
 	PurchaseLinkedDoc,
-	PurchaseOrderLine
+	PurchaseOrderLine,
+	PurchaseReceiptLine
 } from '#lib/api/generated/index.ts';
 import { flushSync } from 'svelte';
 import {
@@ -578,6 +586,160 @@ describe('packing material', () => {
 		dialog.querySelector<HTMLFormElement>('form')!.requestSubmit();
 		await settle(60);
 		expect(sentTo('adjustMaterial')).toEqual([{ id: ID, body: { delta: -3, reason: 'Recount' } }]);
+	});
+});
+
+// the reorder list is an inline contract schema (no generated name): its item is built from the app's own schema,
+// which `contract/reorder-suggestions.test.ts` holds to the contract
+const REORDER_ITEM = reorderSchema.shape.items.element;
+
+describe('reorder suggestion', () => {
+	it('a medicine never bought yet: no last supplier, rate or date, and a reader is offered no order', () => {
+		world.data.reorder = fake(REORDER_ITEM, {
+			kind: 'product',
+			name: 'Azee 250',
+			suggested_qty: 40,
+			last_supplier_id: undefined,
+			last_supplier_name: undefined,
+			last_rate_paise: undefined,
+			last_received_on: undefined
+		});
+		const root = mountIn(ReorderDetail, { id: ID });
+		expect(root.textContent).toContain('Azee 250');
+		expect(root.textContent).toContain('Medicine');
+		expect(root.textContent).toContain('None yet');
+		expect(root.textContent).not.toContain('₹');
+		expect(button(root, 'Make an order')).toBeUndefined();
+	});
+
+	it('a material bought before names its supplier, rate and date; a manager is offered the order', () => {
+		world.data.reorder = fake(REORDER_ITEM, {
+			kind: 'material',
+			last_supplier_id: OTHER,
+			last_supplier_name: 'Alpha Labs',
+			last_rate_paise: 1250,
+			last_received_on: '2026-11-20'
+		});
+		world.data.supplierOptions = [];
+		hold(P.purchaseOrdersManage);
+		const root = mountIn(ReorderDetail, { id: ID });
+		expect(root.textContent).toContain('Packing material');
+		expect(root.textContent).toContain('Alpha Labs');
+		expect(root.textContent).toContain('12.50');
+		// the order form itself (started from the last supplier and rate) is the purchase order form's own test
+		expect(button(root, 'Make an order')).toBeDefined();
+	});
+
+	it('an item no longer under its level says so', () => {
+		world.data.reorder = null;
+		const root = mountIn(ReorderDetail, { id: ID });
+		expect(root.textContent).toContain('not under its reorder level any more');
+	});
+});
+
+describe('the printed order', () => {
+	it('names the wanted-by date and the notes only when the order has them', () => {
+		const lines = [orderLine({ description: 'Syrup', ordered_qty: 1, rate_paise: 100 })];
+		mountIn(OrderPrint, {
+			order: fakePurchaseOrder({
+				number: 'PO-1',
+				expected_on: '2026-12-20',
+				notes: 'Deliver to gate 2',
+				lines
+			})
+		});
+		const doc = () => document.querySelector('[data-testid="purchase-order-print"]')!;
+		expect(doc().textContent).toContain('Wanted by');
+		expect(doc().textContent).toContain('Deliver to gate 2');
+		cleanup();
+		mountIn(OrderPrint, {
+			order: fakePurchaseOrder({ expected_on: undefined, notes: undefined, lines })
+		});
+		expect(doc().textContent).not.toContain('Wanted by');
+		expect(doc().textContent).not.toContain('Notes');
+	});
+});
+
+describe('the optional parts of a document', () => {
+	it('a goods receipt shows its notes, and a line without batch, expiry or MRP leaves those blank', () => {
+		world.data.receipt = fakeGoodsReceipt({
+			notes: 'Two cartons dented',
+			bills: [],
+			lines: [
+				fake(PurchaseReceiptLine, {
+					description: 'Caps',
+					batch_number: undefined,
+					expiry_date: undefined,
+					mrp_paise: 0
+				}),
+				fake(PurchaseReceiptLine, {
+					description: 'Syrup',
+					batch_number: 'B-9',
+					expiry_date: '2027-06-30',
+					mrp_paise: 9900
+				})
+			]
+		});
+		const root = mountIn(ReceiptDetail, { id: ID });
+		expect(root.textContent).toContain('Two cartons dented');
+		expect(root.textContent).toContain('B-9');
+		expect(root.textContent).toContain('99.00');
+	});
+
+	it('a challan shows its purpose; a receipt that brought back no goods leaves the goods blank', () => {
+		world.data.challan = fakeChallan({
+			state: 'open',
+			purpose: 'Strip packing',
+			lines: [],
+			receipts: [
+				fake(PurchaseChallanReceipt, {
+					challan_ref: 'W-2',
+					fg_description: '',
+					lines: []
+				})
+			]
+		});
+		const root = mountIn(ChallanDetail, { id: ID });
+		expect(root.textContent).toContain('Strip packing');
+		const receipts = root.querySelector('[data-testid="challan-receipts-table"]')!;
+		expect(receipts.textContent).toContain('W-2');
+		expect(receipts.textContent).not.toContain('×');
+	});
+
+	it('a payment holding money on account offers it to whoever records payments, and only then', async () => {
+		world.data.payment = fakePurchasePayment({ on_account_paise: 5000, allocations: [] });
+		world.data.owingBills = [];
+		let root = mountIn(PaymentDetail, { id: ID });
+		expect(button(root, 'Use money on account')).toBeUndefined();
+		cleanup();
+		hold(P.purchasePaymentsRecord);
+		root = mountIn(PaymentDetail, { id: ID });
+		button(root, 'Use money on account')!.click();
+		await settle(60);
+		expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+			'Use money on account'
+		);
+		cleanup();
+		world.data.payment = fakePurchasePayment({ on_account_paise: 0, allocations: [] });
+		root = mountIn(PaymentDetail, { id: ID });
+		expect(button(root, 'Use money on account')).toBeUndefined();
+	});
+
+	it('a movement of a kind the screen has no word for shows Go’s kind; no change reads without a sign', () => {
+		world.data.material = fakePurchaseMaterial({ is_active: true });
+		world.data.movements = [
+			{
+				id: 'mv3',
+				kind: 'stocktake',
+				occurred_at: '2026-12-01T10:00:00Z',
+				quantity: 0,
+				on_hand_after: 7
+			}
+		];
+		const root = mountIn(MaterialDetail, { id: ID });
+		expect(root.textContent).toContain('stocktake');
+		expect(root.textContent).toContain('0 → 7');
+		expect(root.textContent).not.toContain('+0');
 	});
 });
 
