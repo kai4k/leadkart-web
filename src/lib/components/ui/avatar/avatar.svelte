@@ -43,5 +43,7 @@
 	data-slot="avatar"
 	class={cn(avatarVariants({ size }), className)}
 	aria-hidden="true"
-	{...rest}>{initials}</span
+	{...rest}
 >
+	{initials}
+</span>

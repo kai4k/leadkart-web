@@ -12,8 +12,7 @@
 	// field (TagInput's frame). The wrapper owns the material, so nothing has to be overridden with `!`.
 	type Props = WithElementRef<
 		Omit<HTMLInputAttributes, 'type'> & { bare?: boolean } & (
-				| { type: 'file'; files?: FileList | null }
-				| { type?: InputType; files?: undefined }
+				{ type: 'file'; files?: FileList | null } | { type?: InputType; files?: undefined }
 			)
 	>;
 

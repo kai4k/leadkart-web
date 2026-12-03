@@ -57,7 +57,7 @@
 							class={cn(
 								'min-w-8',
 								p.value === page
-									? 'border-transparent bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground'
+									? 'bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground border-transparent'
 									: 'border-border bg-muted text-foreground hover:bg-secondary'
 							)}
 						/>

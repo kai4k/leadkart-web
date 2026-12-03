@@ -119,20 +119,23 @@
 				{/if}
 			</span>
 			<span class="flex gap-2">
-				{#if mayManage && steps.edit}<Button variant="secondary" onclick={() => edit.show()}
-						>Change</Button
-					>{/if}
+				{#if mayManage && steps.edit}<Button variant="secondary" onclick={() => edit.show()}>
+						Change
+					</Button>{/if}
 				{#if mayManage && steps.shortClose}<Button
 						variant="secondary"
-						onclick={() => closing.show()}>Close short</Button
-					>{/if}
-				{#if mayManage && steps.place}
-					<Button loading={place.isPending} onclick={() => place.mutate({ id })}>Place order</Button
+						onclick={() => closing.show()}
 					>
+						Close short
+					</Button>{/if}
+				{#if mayManage && steps.place}
+					<Button loading={place.isPending} onclick={() => place.mutate({ id })}>
+						Place order
+					</Button>
 				{/if}
-				{#if mayReceive && steps.receive}<Button onclick={() => receive.show()}
-						>Receive goods</Button
-					>{/if}
+				{#if mayReceive && steps.receive}<Button onclick={() => receive.show()}>
+						Receive goods
+					</Button>{/if}
 			</span>
 		{/snippet}
 

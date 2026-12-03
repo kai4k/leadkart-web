@@ -96,9 +96,9 @@
 							<span class="label text-foreground font-mono text-xs">{entry.name}</span>
 							<ScopeTierChip name={entry.name} />
 							{#if entry.name in refused}
-								<span id="refused-{entry.name}" class="caption text-muted-foreground"
-									>{refused[entry.name]}</span
-								>
+								<span id="refused-{entry.name}" class="caption text-muted-foreground">
+									{refused[entry.name]}
+								</span>
 							{/if}
 						</label>
 						<Tooltip.Root>

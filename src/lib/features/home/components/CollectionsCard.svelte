@@ -21,30 +21,32 @@
 
 <Widget {slot} title={$_('home.collections.title')} meta={$_('home.collections.meta')}>
 	<p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-		<span class="text-foreground text-2xl font-semibold tabular-nums"
-			>{formatMoneyShort(data.today_paise)}</span
-		>
+		<span class="text-foreground text-2xl font-semibold tabular-nums">
+			{formatMoneyShort(data.today_paise)}
+		</span>
 		<span class="text-muted-foreground text-meta">{$_('home.collections.today')}</span>
-		<span class="text-muted-foreground text-meta"
-			>· {$_('home.collections.week', {
+		<span class="text-muted-foreground text-meta">
+			· {$_('home.collections.week', {
 				values: { amount: formatMoneyShort(data.week_paise) }
-			})}</span
-		>
+			})}
+		</span>
 	</p>
-	<ul class="m-0 grid h-32 list-none grid-flow-col auto-cols-fr items-end gap-2 p-0">
+	<ul class="m-0 grid h-32 list-none auto-cols-fr grid-flow-col items-end gap-2 p-0">
 		{#each data.days as day, i (day.date)}
 			<li class="flex h-full min-w-0 flex-col items-center justify-end gap-1">
-				<span class="text-muted-foreground text-meta tabular-nums"
-					>{day.paise > 0 ? formatMoneyShort(day.paise) : ''}</span
-				>
+				<span class="text-muted-foreground text-meta tabular-nums">
+					{day.paise > 0 ? formatMoneyShort(day.paise) : ''}
+				</span>
 				<span
-					class="bg-primary-indicator w-full max-w-8 rounded-t-control"
+					class="bg-primary-indicator rounded-t-control w-full max-w-8"
 					style:height="{Math.max(heights[i] ?? 0, day.paise > 0 ? 0.06 : 0) * 100}%"
 					aria-hidden="true"
 				></span>
-				<span class="text-muted-foreground text-meta border-border w-full border-t pt-1 text-center"
-					>{weekday(day.date)}</span
+				<span
+					class="text-muted-foreground text-meta border-border w-full border-t pt-1 text-center"
 				>
+					{weekday(day.date)}
+				</span>
 			</li>
 		{/each}
 	</ul>

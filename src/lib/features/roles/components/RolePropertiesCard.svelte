@@ -138,8 +138,8 @@
 	</Card.Content>
 	<Card.Footer>
 		<!-- the card footer of this page (the same as its two sibling cards), so the form is submitted from here -->
-		<Button disabled={!dirty || busy} loading={busy} onclick={() => formEl?.requestSubmit()}
-			>Save properties</Button
-		>
+		<Button disabled={!dirty || busy} loading={busy} onclick={() => formEl?.requestSubmit()}>
+			Save properties
+		</Button>
 	</Card.Footer>
 </Card.Root>

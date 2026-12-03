@@ -66,9 +66,9 @@
 			<div class="stack stack-tight">
 				<p>{message}</p>
 				<div>
-					<Button variant="ghost" size="sm" onclick={() => void list.query.refetch()}
-						>{$_('common.query.tryAgain')}</Button
-					>
+					<Button variant="ghost" size="sm" onclick={() => void list.query.refetch()}>
+						{$_('common.query.tryAgain')}
+					</Button>
 				</div>
 			</div>
 		</Alert>

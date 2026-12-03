@@ -61,7 +61,7 @@
 	{onOpenChange}
 >
 	<Sheet.Content {size}>
-		<Sheet.Header class="border-b border-border pe-14">
+		<Sheet.Header class="border-border border-b pe-14">
 			<Sheet.Title>{title}</Sheet.Title>
 			{#if description}<Sheet.Description>{description}</Sheet.Description>{/if}
 		</Sheet.Header>
@@ -79,18 +79,18 @@
 			{/if}
 		</Sheet.Body>
 		{#if !(done && surface.result)}
-			<Sheet.Footer class="flex-row justify-end border-t border-border">
+			<Sheet.Footer class="border-border flex-row justify-end border-t">
 				<ActionFooter stack="none">
 					<Sheet.Close>
 						{#snippet child({ props })}
-							<Button {...props} variant="secondary" disabled={form.isSubmitting}
-								>{$_('common.cancel')}</Button
-							>
+							<Button {...props} variant="secondary" disabled={form.isSubmitting}>
+								{$_('common.cancel')}
+							</Button>
 						{/snippet}
 					</Sheet.Close>
-					<Button type="submit" form={formId} variant={submitVariant} loading={form.isSubmitting}
-						>{submitLabel}</Button
-					>
+					<Button type="submit" form={formId} variant={submitVariant} loading={form.isSubmitting}>
+						{submitLabel}
+					</Button>
 				</ActionFooter>
 			</Sheet.Footer>
 		{/if}

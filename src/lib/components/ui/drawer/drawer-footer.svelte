@@ -12,7 +12,7 @@
 <div
 	bind:this={ref}
 	data-slot="drawer-footer"
-	class={cn('mt-auto flex flex-col-reverse gap-2 border-t border-border px-5 py-4', className)}
+	class={cn('border-border mt-auto flex flex-col-reverse gap-2 border-t px-5 py-4', className)}
 	{...rest}
 >
 	{@render children?.()}

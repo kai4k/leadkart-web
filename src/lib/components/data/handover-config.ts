@@ -11,8 +11,7 @@ import type { TransferSummary } from '#lib/utils/transfer-summary.ts';
  * whose records move, `HandoverSelection` `batch`).
  */
 export type HandoverVars = { to: string; reason: string } & (
-	| { ids: readonly string[]; from?: undefined }
-	| { from: string; ids?: undefined }
+	{ ids: readonly string[]; from?: undefined } | { from: string; ids?: undefined }
 );
 
 /**

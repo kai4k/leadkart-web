@@ -42,12 +42,7 @@ export const DOWNLOAD_MAX_BYTES = 100 * 1024 * 1024;
 /** Default client timeout for reads. Must exceed 3 x the BFF upstream timeout; see timeouts.ts. */
 export const DEFAULT_TIMEOUT_MS = DEFAULT_READ_TIMEOUT_MS;
 export type QueryValue =
-	| string
-	| number
-	| boolean
-	| null
-	| undefined
-	| readonly (string | number)[];
+	string | number | boolean | null | undefined | readonly (string | number)[];
 export type QueryParams = Readonly<Record<string, QueryValue>>;
 export interface RequestOptions {
 	query?: QueryParams;

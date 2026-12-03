@@ -87,7 +87,7 @@
 			id={titleId}
 			bind:this={heading}
 			tabindex="-1"
-			class="h6 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+			class="h6 text-foreground focus-visible:ring-ring outline-none focus-visible:ring-2"
 		>
 			{$_('notifications.title')}
 		</h2>
@@ -116,9 +116,9 @@
 					{#if error}<p>{error}</p>{/if}
 					{#if onRetry}
 						<div>
-							<Button variant="ghost" size="sm" onclick={onRetry}
-								>{$_('common.query.tryAgain')}</Button
-							>
+							<Button variant="ghost" size="sm" onclick={onRetry}>
+								{$_('common.query.tryAgain')}
+							</Button>
 						</div>
 					{/if}
 				</div>
@@ -133,7 +133,7 @@
 		{:else}
 			{#each groups as group (group.day)}
 				<section aria-labelledby={dayId(group)} class="stack stack-tight">
-					<h3 id={dayId(group)} class="overline px-3 pt-2">
+					<h3 id={dayId(group)} class="px-3 pt-2 overline">
 						{dayLabel(group)}
 					</h3>
 					<ul class="stack stack-tight">
@@ -155,9 +155,9 @@
 									{/snippet}
 									{#snippet title()}
 										<span class={row.unread ? 'font-semibold' : 'font-normal'}>
-											{#if row.unread}<span class="sr-only"
-													>{`${$_('notifications.unread')}: `}</span
-												>{/if}{row.title}
+											{#if row.unread}<span class="sr-only">
+													{`${$_('notifications.unread')}: `}
+												</span>{/if}{row.title}
 										</span>
 									{/snippet}
 									{#snippet sub()}
@@ -186,9 +186,9 @@
 			{/each}
 			{#if hasMore}
 				<div bind:this={sentinelRef} class="flex justify-center py-2">
-					<Button variant="ghost" size="sm" loading={loadingMore} onclick={onMore}
-						>{$_('notifications.showOlder')}</Button
-					>
+					<Button variant="ghost" size="sm" loading={loadingMore} onclick={onMore}>
+						{$_('notifications.showOlder')}
+					</Button>
 				</div>
 			{/if}
 		{/if}

@@ -76,7 +76,7 @@
 		bind:ref
 		data-slot="dialog-content"
 		class={cn(
-			'material-milk text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95  flex max-h-[90vh] max-w-[calc(100%_-_2rem)] flex-col gap-0 overflow-hidden rounded-xl p-0 text-sm   duration-100 fixed top-1/2 left-1/2 z-(--z-modal) w-full -translate-x-1/2 -translate-y-1/2 outline-none',
+			'material-milk text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95  fixed top-1/2 left-1/2 z-(--z-modal) flex max-h-[90vh] w-full max-w-[calc(100%_-_2rem)] -translate-x-1/2   -translate-y-1/2 flex-col gap-0 overflow-hidden rounded-xl p-0 text-sm duration-100 outline-none',
 			dialogSizes({ size }),
 			className
 		)}
@@ -93,7 +93,7 @@
 		{#if showCloseButton}
 			<DialogPrimitive.Close data-slot="dialog-close">
 				{#snippet child({ props })}
-					<Button variant="ghost" class="absolute top-3 end-3" size="icon-sm" {...props}>
+					<Button variant="ghost" class="absolute end-3 top-3" size="icon-sm" {...props}>
 						<XIcon />
 						<span class="sr-only">{closeLabel ?? $_('common.close')}</span>
 					</Button>

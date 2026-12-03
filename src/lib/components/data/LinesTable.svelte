@@ -81,9 +81,9 @@
 							<Table.Cell colspan={Math.max(1, columns.length - 1)} class="text-end">
 								<span class={f.strong ? 'font-semibold' : ''}>{f.label}</span>
 							</Table.Cell>
-							<Table.Cell class="text-end tabular-nums {f.strong ? 'font-semibold' : ''}"
-								>{f.value}</Table.Cell
-							>
+							<Table.Cell class="text-end tabular-nums {f.strong ? 'font-semibold' : ''}">
+								{f.value}
+							</Table.Cell>
 						</Table.Row>
 					{/each}
 				</Table.Footer>

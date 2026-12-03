@@ -29,9 +29,9 @@
 	const rest = $derived(parts.slice(1).join(''));
 </script>
 
-{#snippet isolated()}<bdi class="inline-block max-w-full align-bottom break-words" title={name}
-		>{name}</bdi
-	>{/snippet}
+{#snippet isolated()}<bdi class="inline-block max-w-full align-bottom break-words" title={name}>
+		{name}
+	</bdi>{/snippet}
 
 {#if heading}
 	{parts[0]}

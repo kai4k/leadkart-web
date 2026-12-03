@@ -220,14 +220,14 @@
 
 			{#if changedElsewhere}<ChangedElsewhere noun="role" onReload={showSaved} />{/if}
 			{#if protectedRole}
-				<Alert variant="info"
-					>This role is protected by the system. Properties and permissions can't be edited.</Alert
-				>
+				<Alert variant="info">
+					This role is protected by the system. Properties and permissions can't be edited.
+				</Alert>
 			{:else if !role.is_active}
-				<Alert variant="info"
-					>This role is inactive: it confers nothing and can't be given to anyone.
-					{#if may.lifecycle}Reactivate it to edit it.{/if}</Alert
-				>
+				<Alert variant="info">
+					This role is inactive: it confers nothing and can't be given to anyone.
+					{#if may.lifecycle}Reactivate it to edit it.{/if}
+				</Alert>
 			{:else if !may.update && !session.inTenantContext}
 				<p class="caption text-muted-foreground">{$_('pages.roles.readOnly')}</p>
 			{/if}
@@ -260,10 +260,10 @@
 							<Card.Root>
 								<Card.Header>
 									<Card.Title>Organizational hierarchy</Card.Title>
-									<Card.Description
-										>The role above this one in the org tree (one parent, ADR 0054). Used by
-										hierarchy-scoped lists.</Card.Description
-									>
+									<Card.Description>
+										The role above this one in the org tree (one parent, ADR 0054). Used by
+										hierarchy-scoped lists.
+									</Card.Description>
 								</Card.Header>
 								<Card.Content class="stack stack-relaxed">
 									<Select
@@ -280,8 +280,10 @@
 									<Button
 										disabled={!parent.dirty || isMutating}
 										loading={parentMutation.isPending}
-										onclick={saveParent}>Save parent</Button
+										onclick={saveParent}
 									>
+										Save parent
+									</Button>
 								</Card.Footer>
 							</Card.Root>
 						{:else}
@@ -291,10 +293,9 @@
 						<Card.Root>
 							<Card.Header>
 								<Card.Title>Records this role reaches</Card.Title>
-								<Card.Description
-									>Own records, the holder's team, or the whole company, set by the read
-									permissions.</Card.Description
-								>
+								<Card.Description>
+									Own records, the holder's team, or the whole company, set by the read permissions.
+								</Card.Description>
 							</Card.Header>
 							<Card.Content>
 								<ScopeSummary
@@ -334,8 +335,10 @@
 									<Button
 										disabled={!perms.dirty || isMutating}
 										loading={isMutating}
-										onclick={savePerms}>Save permissions</Button
+										onclick={savePerms}
 									>
+										Save permissions
+									</Button>
 								</Card.Footer>
 							{/if}
 						</Card.Root>

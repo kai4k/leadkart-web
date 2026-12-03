@@ -30,8 +30,10 @@
 			size="sm"
 			class="ms-auto"
 			aria-haspopup="dialog"
-			onclick={() => (moreOpen = true)}>{card.more.label}</Button
+			onclick={() => (moreOpen = true)}
 		>
+			{card.more.label}
+		</Button>
 	{:else if footer}
 		<ViewAllFooter {footer} />
 	{/if}

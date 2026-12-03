@@ -60,13 +60,13 @@
 			<p>{$_(`reload.${resetBlock.kind}.body`)}</p>
 			<div class="mt-3">
 				{#if resetBlock.kind === 'loop'}
-					<Button size="sm" onclick={() => replaceLocation('/signin')}
-						>{$_('reload.loop.action')}</Button
-					>
+					<Button size="sm" onclick={() => replaceLocation('/signin')}>
+						{$_('reload.loop.action')}
+					</Button>
 				{:else}
-					<Button size="sm" onclick={() => replaceLocation(location.pathname + location.search)}
-						>{$_(`reload.${resetBlock.kind}.action`)}</Button
-					>
+					<Button size="sm" onclick={() => replaceLocation(location.pathname + location.search)}>
+						{$_(`reload.${resetBlock.kind}.action`)}
+					</Button>
 				{/if}
 			</div>
 		</Alert>

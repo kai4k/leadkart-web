@@ -100,7 +100,7 @@
 	<div class="relative">
 		{#if leading}
 			<span
-				class="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-muted-foreground"
+				class="text-muted-foreground pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3"
 				aria-hidden="true"
 			>
 				{@render leading()}

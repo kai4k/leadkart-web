@@ -77,9 +77,9 @@
 			<div class="flex flex-wrap items-baseline justify-between gap-2">
 				<p class="body-sm text-foreground font-medium">{title}</p>
 				{#if time}
-					<time class="caption text-muted-foreground tabular-nums" datetime={datetime ?? undefined}
-						>{time}</time
-					>
+					<time class="caption text-muted-foreground tabular-nums" datetime={datetime ?? undefined}>
+						{time}
+					</time>
 				{/if}
 			</div>
 			{#if description}

@@ -126,8 +126,9 @@
 						{#snippet sub()}{company.legal_name}{/snippet}
 						{#snippet amount()}
 							<span class="inline-flex items-center gap-1">
-								{#if isPlatformTenant(company)}<Badge variant="brand" size="sm">Platform</Badge
-									>{/if}
+								{#if isPlatformTenant(company)}<Badge variant="brand" size="sm">
+										Platform
+									</Badge>{/if}
 								<Badge variant={s.variant} size="sm">{s.label}</Badge>
 							</span>
 						{/snippet}

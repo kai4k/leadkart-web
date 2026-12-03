@@ -233,7 +233,7 @@
 		<div class="relative flex-1">
 			{#if prefix}
 				<span
-					class="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-sm text-muted-foreground"
+					class="text-muted-foreground pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-sm"
 					aria-hidden="true"
 				>
 					{prefix}
@@ -269,7 +269,7 @@
 
 			{#if suffix}
 				<span
-					class="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3 text-sm text-muted-foreground"
+					class="text-muted-foreground pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3 text-sm"
 					aria-hidden="true"
 				>
 					{suffix}

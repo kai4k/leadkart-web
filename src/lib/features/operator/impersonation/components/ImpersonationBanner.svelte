@@ -92,18 +92,18 @@
 			})}
 		</span>
 		{#if impersonation.more > 0}
-			<span class="ms-2"
-				>{$_('shell.impersonation.more', { values: { count: impersonation.more } })}</span
-			>
+			<span class="ms-2">
+				{$_('shell.impersonation.more', { values: { count: impersonation.more } })}
+			</span>
 		{/if}
 		{#if impersonation.endError}
 			<span class="ms-2 font-medium" role="alert">{impersonation.endError}</span>
 		{:else if impersonation.readError}
 			<span class="ms-2">
 				{$_('shell.impersonation.refreshFailed')}
-				<Button variant="link" size="sm" onclick={retryRead}
-					>{$_('shell.impersonation.retry')}</Button
-				>
+				<Button variant="link" size="sm" onclick={retryRead}>
+					{$_('shell.impersonation.retry')}
+				</Button>
 			</span>
 		{/if}
 		{#snippet action({ stale })}
@@ -123,11 +123,11 @@
 	</ContextBanner>
 {:else if canImpersonate && impersonation.unknown}
 	<ContextBanner tone="warning" icon={Eye} label={$_('shell.impersonation.region')}>
-		<span class="font-medium"
-			>{impersonation.checking
+		<span class="font-medium">
+			{impersonation.checking
 				? $_('shell.impersonation.checking')
-				: $_('shell.impersonation.unknown')}</span
-		>
+				: $_('shell.impersonation.unknown')}
+		</span>
 		{#snippet action({ stale })}
 			<Button
 				variant="secondary"

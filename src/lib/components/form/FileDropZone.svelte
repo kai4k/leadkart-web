@@ -174,17 +174,17 @@
 	{#if hasFiles}
 		<div
 			class={cn(
-				'flex items-start gap-3 rounded-md border border-border bg-card px-4 py-3',
+				'border-border bg-card flex items-start gap-3 rounded-md border px-4 py-3',
 				disabled && 'opacity-50',
 				(error || localError) && 'border-destructive'
 			)}
 		>
-			<Icon icon={UploadCloud} size="md" class="mt-0.5 shrink-0 text-primary-text" />
+			<Icon icon={UploadCloud} size="md" class="text-primary-text mt-0.5 shrink-0" />
 			<div class="flex min-w-0 flex-1 flex-col gap-1">
 				{#each files as f, i (`${f.name}-${i}`)}
 					<div class="min-w-0">
-						<p class="truncate text-sm text-foreground">{f.name}</p>
-						<p class="text-sm text-muted-foreground">{formatBytes(f.size)}</p>
+						<p class="text-foreground truncate text-sm">{f.name}</p>
+						<p class="text-muted-foreground text-sm">{formatBytes(f.size)}</p>
 					</div>
 				{/each}
 			</div>
@@ -210,7 +210,7 @@
 			data-drag-over={isDragOver ? 'true' : undefined}
 			class={cn(
 				'flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-6 py-10 transition-colors duration-200',
-				'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none',
+				'focus-visible:border-ring focus-visible:ring-ring focus-visible:ring-3 focus-visible:outline-none',
 				'disabled:cursor-not-allowed disabled:opacity-50',
 				error || localError
 					? 'border-destructive bg-card'
@@ -229,9 +229,9 @@
 				size="xl"
 				class={cn(isDragOver ? 'text-primary-text' : 'text-muted-foreground')}
 			/>
-			<p class="text-sm font-medium text-foreground">{placeholder ?? $_('form.file.drop')}</p>
+			<p class="text-foreground text-sm font-medium">{placeholder ?? $_('form.file.drop')}</p>
 			{#if hint}
-				<p class="text-sm text-muted-foreground">{hint}</p>
+				<p class="text-muted-foreground text-sm">{hint}</p>
 			{/if}
 		</button>
 	{/if}

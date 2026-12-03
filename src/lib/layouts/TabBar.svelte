@@ -190,9 +190,9 @@
 				{/if}
 				<section aria-label={$_('shell.userMenu.label')} class="stack stack-tight">
 					{#if email}
-						<p class="truncate px-2 text-xs text-muted-foreground">
+						<p class="text-muted-foreground truncate px-2 text-xs">
 							{$_('shell.userMenu.signedInAs')}
-							<span class="font-medium text-foreground">{email}</span>
+							<span class="text-foreground font-medium">{email}</span>
 						</p>
 					{/if}
 					{#each ACCOUNT_ENTRIES as entry (entry.key)}

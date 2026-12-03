@@ -9,6 +9,8 @@
 <button
 	type="button"
 	data-testid="set"
-	onclick={(e) => (valueString = e.currentTarget.dataset.to ?? next)}>set</button
+	onclick={(e) => (valueString = e.currentTarget.dataset.to ?? next)}
 >
+	set
+</button>
 <button type="button" data-testid="reset" onclick={() => (valueString = '')}>reset</button>

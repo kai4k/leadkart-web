@@ -135,7 +135,7 @@
 				{/if}
 			</div>
 			{#if maxlength}
-				<span id={counterId} class="ms-auto shrink-0 text-sm text-muted-foreground tabular-nums">
+				<span id={counterId} class="text-muted-foreground ms-auto shrink-0 text-sm tabular-nums">
 					<span aria-hidden="true">{value.length}/{maxlength}</span>
 					<span class="sr-only">
 						{$_('form.counter.characters', { values: { n: value.length, max: maxlength } })}

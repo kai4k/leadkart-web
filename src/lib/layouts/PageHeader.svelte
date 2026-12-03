@@ -83,8 +83,9 @@
 								<a
 									href={crumb.href}
 									class="hover:text-foreground focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2"
-									>{crumb.label}</a
 								>
+									{crumb.label}
+								</a>
 							{:else if crumb.isolate}
 								<bdi>{crumb.label}</bdi>
 							{:else}

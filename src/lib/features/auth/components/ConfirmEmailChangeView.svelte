@@ -73,8 +73,9 @@
 			<a
 				href={resolve('settings/account/security')}
 				class="text-primary-text underline underline-offset-2 hover:no-underline"
-				>{$_('common.cancel')}</a
 			>
+				{$_('common.cancel')}
+			</a>
 		{/if}
 	{/snippet}
 </AuthCard>

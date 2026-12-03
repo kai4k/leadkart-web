@@ -12,7 +12,7 @@
 <h2
 	bind:this={ref}
 	data-slot="card-title"
-	class={cn('text-base font-semibold leading-tight text-foreground', className)}
+	class={cn('text-foreground text-base leading-tight font-semibold', className)}
 	{...rest}
 >
 	{@render children?.()}

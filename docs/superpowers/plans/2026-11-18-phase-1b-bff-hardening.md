@@ -526,8 +526,7 @@ export const tokenPairSchema = z.object({
 export type TokenPair = z.infer<typeof tokenPairSchema>;
 
 export type RefreshResult =
-	| { ok: true; tokens: TokenPair }
-	| { ok: false; reason: 'rejected' | 'unavailable' };
+	{ ok: true; tokens: TokenPair } | { ok: false; reason: 'rejected' | 'unavailable' };
 
 const GRACE_MS = 10_000;
 const inflight = new Map<string, Promise<RefreshResult>>();

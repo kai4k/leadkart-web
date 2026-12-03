@@ -174,8 +174,9 @@
 						{#snippet title()}{r.title}{/snippet}
 						{#snippet sub()}{r.sub}{/snippet}
 						{#snippet meta()}{r.meta}{/snippet}
-						{#snippet amount()}<Badge variant={r.stateVariant} size="sm">{r.stateLabel}</Badge
-							>{/snippet}
+						{#snippet amount()}<Badge variant={r.stateVariant} size="sm">
+								{r.stateLabel}
+							</Badge>{/snippet}
 					</ListRow>
 				{/snippet}
 			</ListPane>

@@ -14,7 +14,7 @@
 
 <div class="mx-auto mt-auto w-full max-w-(--shell-content-max) print:hidden">
 	<footer
-		class="flex h-(--shell-footer-height) items-center border-t border-border text-sm text-muted-foreground"
+		class="border-border text-muted-foreground flex h-(--shell-footer-height) items-center border-t text-sm"
 		aria-label={$_('shell.footer.label')}
 	>
 		{$_('shell.footer.copyright', { values: { year } })}

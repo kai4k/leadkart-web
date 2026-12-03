@@ -53,14 +53,14 @@
 		subtitle={$_('auth.checkEmail.body', { values: { email } })}
 		icon={Mail}
 	>
-		<Button variant="secondary" size="lg" class="w-full" href={resolve('signin')}
-			>{$_('auth.forgotPassword.backToSignin')}</Button
-		>
+		<Button variant="secondary" size="lg" class="w-full" href={resolve('signin')}>
+			{$_('auth.forgotPassword.backToSignin')}
+		</Button>
 		{#snippet footer()}
 			{#if resend.remaining > 0}
-				<span role="status"
-					>{$_('auth.checkEmail.wait', { values: { seconds: resend.remaining } })}</span
-				>
+				<span role="status">
+					{$_('auth.checkEmail.wait', { values: { seconds: resend.remaining } })}
+				</span>
 			{:else}
 				{$_('auth.checkEmail.nothing')}
 				<!-- a link, so it works without JavaScript; with it, back to the form with the address kept -->
@@ -70,8 +70,10 @@
 					onclick={(e) => {
 						e.preventDefault();
 						again = true;
-					}}>{$_('auth.checkEmail.again')}</a
+					}}
 				>
+					{$_('auth.checkEmail.again')}
+				</a>
 			{/if}
 		{/snippet}
 	</AuthCard>
@@ -107,8 +109,9 @@
 			<a
 				href={resolve('signin')}
 				class="text-primary-text underline underline-offset-2 hover:no-underline"
-				>{$_('auth.signin.title')}</a
 			>
+				{$_('auth.signin.title')}
+			</a>
 		{/snippet}
 	</AuthCard>
 {/if}

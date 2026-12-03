@@ -38,7 +38,7 @@
 	icon={kind === 'account' ? Ban : Building2}
 	tone="danger"
 >
-	<Button variant="secondary" size="lg" class="w-full" onclick={onback}
-		>{$_('auth.suspended.back')}</Button
-	>
+	<Button variant="secondary" size="lg" class="w-full" onclick={onback}>
+		{$_('auth.suspended.back')}
+	</Button>
 </AuthCard>

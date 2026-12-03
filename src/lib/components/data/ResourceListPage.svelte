@@ -133,7 +133,7 @@
 							onclick={() => savedViews.activate(v.id)}
 							class={[
 								'label -mb-px inline-flex items-center gap-2 border-b-2 px-4 py-2 transition-colors',
-								'focus-visible:rounded focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none',
+								'focus-visible:ring-offset-background focus-visible:rounded focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
 								'focus-visible:ring-ring',
 								active
 									? 'border-primary-indicator text-primary-text'

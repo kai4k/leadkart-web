@@ -35,11 +35,7 @@ import {
 import type { Tenant } from './types.ts';
 
 export type TenantSection =
-	| 'profile'
-	| 'statutory'
-	| 'admin-contact'
-	| 'settings'
-	| 'display-preferences';
+	'profile' | 'statutory' | 'admin-contact' | 'settings' | 'display-preferences';
 
 export interface TenantSectionBodies {
 	profile: UpdateTenantProfileInput;

@@ -10,9 +10,7 @@ import type { UserFilters, UserStatusFilter } from './types';
  * whose manager has left (they have no one above them in the active tree until someone moves them).
  */
 export type OrgLevel =
-	| { kind: 'roots' }
-	| { kind: 'leavers' }
-	| { kind: 'reports'; managerId: string };
+	{ kind: 'roots' } | { kind: 'leavers' } | { kind: 'reports'; managerId: string };
 
 /** The directory read one level stands for (active members: the chart of the team as it is). */
 export function orgLevelParams(level: OrgLevel): {
