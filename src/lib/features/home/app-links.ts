@@ -17,6 +17,7 @@ export type HomeLinkKey =
 	| 'approvals'
 	| 'discountApprovals'
 	| 'writeOffApprovals'
+	| 'emailChangeApprovals'
 	| 'invoicesToRaise'
 	| PaymentLinkKey
 	| PurchaseLinkKey;
@@ -53,7 +54,7 @@ export function appLinksOf(
 	// context and access: the page is open to every member of their own company, and Go answers
 	// `tenant_scope_not_supported` inside another company's scope), the `queue` box of it
 	if (canSee(caps, NAV_ROUTES.approvals, inTenantContext)) {
-		const queue = (kind: 'permissions' | 'discounts' | 'write-offs') =>
+		const queue = (kind: 'permissions' | 'discounts' | 'write-offs' | 'email-changes') =>
 			resolve('/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]', {
 				box: 'queue',
 				kind
@@ -61,6 +62,7 @@ export function appLinksOf(
 		links.approvals = queue('permissions');
 		links.discountApprovals = queue('discounts');
 		links.writeOffApprovals = queue('write-offs');
+		links.emailChangeApprovals = queue('email-changes');
 	}
 	// the invoices to raise are Go's packed orders: the orders list (its own route rule) filtered to that state
 	if (canSee(caps, NAV_ROUTES.orders, inTenantContext)) {

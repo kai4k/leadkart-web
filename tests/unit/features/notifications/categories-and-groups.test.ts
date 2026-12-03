@@ -83,6 +83,24 @@ describe('the category table', () => {
 		expect(open('email_change', 'account')).toBe('/settings/account/security');
 	});
 
+	it('opens a waiting email-change request where its decider decides it (a request id may stand in the URL)', () => {
+		// a company approver: the Approvals app's Email changes queue, the request open
+		expect(open('approval_requested', 'email_change_request', ID)).toBe(
+			`/approvals/queue/email-changes/${ID}`
+		);
+		// LeadKart staff: the People app's queue of requests, the request open
+		expect(open('approval_requested', 'staff_email_change_request', ID)).toBe(
+			`/operator/email-change-requests/${ID}`
+		);
+		// a target without a usable record opens the queue, never a path built from it
+		expect(open('approval_requested', 'email_change_request')).toBe(
+			'/approvals/queue/email-changes'
+		);
+		expect(open('approval_requested', 'staff_email_change_request', '../x')).toBe(
+			'/operator/email-change-requests'
+		);
+	});
+
 	it('opens an approval request in its box (by the category) and kind (read from the web route Go names)', () => {
 		const href = (category: string, deep_link: string | undefined) =>
 			open(category, 'approval_request', ID, { deep_link });

@@ -18,8 +18,10 @@
 		/** staff's queue: the request itself and its decisions (the People app owns LeadKart staff's routes) */
 		request?: EmailChangeRequest;
 		staffDecisions?: StaffDecisions;
+		/** the request left the caller's queue (404 on a decision): the app closes the pane */
+		onGone?: () => void;
 	};
-	let { id = '', request, staffDecisions }: Props = $props();
+	let { id = '', request, staffDecisions, onGone }: Props = $props();
 
 	// asked only when the request is not in hand
 	const query = emailChangeDetailQuery(
@@ -29,7 +31,7 @@
 </script>
 
 {#if request}
-	<EmailChangePane {request} {staffDecisions} />
+	<EmailChangePane {request} {staffDecisions} {onGone} />
 {:else}
 	<QueryState
 		{query}
@@ -38,7 +40,7 @@
 		skeleton={detailSkeleton}
 	>
 		{#snippet children(found)}
-			<EmailChangePane request={found} />
+			<EmailChangePane request={found} {onGone} />
 		{/snippet}
 	</QueryState>
 {/if}

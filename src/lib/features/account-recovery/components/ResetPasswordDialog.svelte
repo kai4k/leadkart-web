@@ -56,7 +56,8 @@
 	{#snippet fields()}
 		<p class="body-sm text-muted-foreground">
 			Their current password stops working and they are signed out on every device. At the next
-			sign-in they must choose a new password.
+			sign-in they must choose a new password. The temporary password works for 24 hours; after that
+			you reset it again.
 		</p>
 	{/snippet}
 </FormDialog>
@@ -64,7 +65,8 @@
 {#snippet done(result: TemporaryPassword)}
 	<div class="stack stack-relaxed">
 		<Alert variant="tray" tone="neutral">
-			Shown only now. Give it to {name} by phone, then close this. It cannot be shown again.
+			Shown only now. Give it to {name} by phone, then close this. It cannot be shown again, and it works
+			for 24 hours.
 		</Alert>
 		<div class="cluster material-trough rounded-md px-3 py-2">
 			<code class="font-mono body-lg select-all break-all" data-testid="temporary-password"

@@ -105,6 +105,10 @@ const CODES = [
 	'permission_request_invalid',
 	// Account recovery without email (ADR 0078): an admin resets or edits a sign-in; a member asks for an email change
 	'not_allowed_cross_company',
+	// the sign-in of a company owner or a super-admin member is LeadKart staff work (the company routes refuse it)
+	'staff_authority_required',
+	// the platform person routes: no such person
+	'person_not_found',
 	'user_inactive',
 	'email_taken',
 	'email_same',

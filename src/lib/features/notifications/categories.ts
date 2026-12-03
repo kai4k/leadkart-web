@@ -116,6 +116,15 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 		team: () => resolve('/(app)/settings/users'),
 		// the member's own sign-in email changed, or their request was not approved: Account, under Security (no id)
 		account: () => resolve('/(app)/settings/account/security'),
+		// a sign-in email change waiting for its decider (ADR 0078): a company approver's queue, or LeadKart staff's
+		email_change_request: (t) =>
+			resolve('/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]', {
+				box: 'queue',
+				kind: 'email-changes',
+				id: recordId(t)
+			}),
+		staff_email_change_request: (t) =>
+			resolve('/(app)/operator/email-change-requests/[[id=uuid]]', { id: recordId(t) }),
 		permission_requests: () =>
 			resolve('/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]', {
 				box: 'queue',

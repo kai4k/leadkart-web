@@ -168,12 +168,14 @@ type Widget<K extends keyof HomeWidgets> = NonNullable<HomeWidgets[K]>;
 const APPROVAL_TO: Record<string, HomeLinkKey> = {
 	permission: 'approvals',
 	discount_override: 'discountApprovals',
-	write_off: 'writeOffApprovals'
+	write_off: 'writeOffApprovals',
+	email_change: 'emailChangeApprovals'
 };
 
 /**
  * One request waiting for the caller: a permission request, a discount above the requester's limit (`8% asked,
- * limit 5% · QT-0935`) or a write-off (`₹450 · SO-1042`). The row opens the request in its queue.
+ * limit 5% · QT-0935`), a write-off (`₹450 · SO-1042`) or a member's sign-in email change. The row opens the request
+ * in its queue.
  */
 export function approvalRow(item: Widget<'approvals'>['items'][number], t: Translate): RowView {
 	const values = {

@@ -275,6 +275,15 @@ describe('too many requests and a busy service count down like the lockout, in t
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
+	it('an expired temporary password is a line on the form that says to ask the company admin', () => {
+		remount(failure('auth.errors.temporaryPasswordExpired'));
+		expect(target.querySelector('form')).not.toBeNull();
+		const text = target.textContent ?? '';
+		expect(text).toContain(en.auth.errors.temporaryPasswordExpired);
+		expect(en.auth.errors.temporaryPasswordExpired).toMatch(/expired/);
+		expect(en.auth.errors.temporaryPasswordExpired).toMatch(/company admin/);
+	});
+
 	it('a suspended account is sent to LeadKart support, who can lift it, not to the company admin', () => {
 		// Go answers account_suspended only for a person LeadKart paused (inactive or globally suspended,
 		// person.MaySignIn); a company admin has no control that lifts it.

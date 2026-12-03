@@ -82,6 +82,16 @@ export const NAV_ROUTES = {
 		context: 'both',
 		access: anyOf(P.platformUsersView)
 	},
+	// LeadKart staff's queue of email-change requests (ADR 0078), the People app's other view; Go's notification link
+	// is /operator/email-change-requests/{id}. Go: GET and the decisions need platform.users.manage.
+	staffEmailChanges: {
+		href: '/operator/email-change-requests',
+		label: 'Email changes',
+		section: 'operator',
+		context: 'own',
+		access: anyOf(P.platformUsersManage),
+		hidden: true
+	},
 	// Go: GET /platform/audit/access needs platform.audit.view (platform-reserved: tenant.admin never implies it).
 	// Platform-wide, so it exists in LeadKart's own context, not inside a company.
 	platformAudit: {
@@ -586,7 +596,13 @@ export const APPS: readonly App[] = [
 		phonePriority: 70
 	},
 	// own: inside a company the dock is Home, Companies, Leads, Orders, Stock (spec 6.5), not People
-	{ key: 'people', label: 'People', context: 'own', routes: ['persons'], phonePriority: 30 },
+	{
+		key: 'people',
+		label: 'People',
+		context: 'own',
+		routes: ['persons', 'staffEmailChanges'],
+		phonePriority: 30
+	},
 	// Settings is last in every dock: the rule before it separates "the work" from "me and my account"
 	{
 		key: 'settings',

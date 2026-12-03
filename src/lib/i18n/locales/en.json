@@ -75,6 +75,7 @@
 			"tenantSuspended": "Your company's account is suspended. Contact your administrator or LeadKart support.",
 			"tenantNotActive": "Your company's account is not active. Contact your administrator or LeadKart support.",
 			"accountSuspended": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted. Contact LeadKart support to have it turned back on.",
+			"temporaryPasswordExpired": "This temporary password has expired. Ask your company admin to reset your password again.",
 			"unexpected": "Something went wrong. Please try again.",
 			"rateLimited": "Too many attempts. Wait a moment and try again.",
 			"rateLimitedWait": "Too many requests. Try again in {seconds, plural, one {# second} other {# seconds}}.",
@@ -386,6 +387,7 @@
 			"home": "Home",
 			"tenants": "Tenants",
 			"persons": "People",
+			"staffEmailChanges": "Email changes",
 			"platformAudit": "Platform access",
 			"scopeProfile": "Profile",
 			"scopeMembers": "Members",
@@ -483,7 +485,9 @@
 			"permission_request_pending_exists": "You already have a pending request for this permission.",
 			"permission_request_not_pending": "This request has already been decided or withdrawn.",
 			"permission_request_invalid": "The request could not be accepted. Check the reason and try again.",
-			"not_allowed_cross_company": "LeadKart support makes this change: this is a company owner's account, or the person belongs to more than one company.",
+			"not_allowed_cross_company": "This person is active in another company too, so LeadKart support makes this change.",
+			"staff_authority_required": "Only LeadKart staff can change this person's sign-in.",
+			"person_not_found": "This person is no longer available.",
 			"user_inactive": "This member is no longer active. Reactivate them first.",
 			"email_taken": "That email address is already in use.",
 			"email_same": "That is already the sign-in email. Enter a different one.",
@@ -545,7 +549,7 @@
 			"last_owner_protected": "A company must keep at least one active owner.",
 			"owner_protected": "An owner's administrator access can't be removed.",
 			"person_memberships_changing": "This person's memberships are changing right now. Try again in a moment.",
-			"member_roles_inconsistent": "This member's roles need attention from support before they can be changed.",
+			"member_roles_inconsistent": "This member's roles are being updated right now. Try again in a moment.",
 			"manager_not_eligible": "This person can't be set as the manager. They must be an active, more senior member, and a reporting line can be at most 64 levels deep.",
 			"assignee_not_eligible": "That person can't take this work. They must be an active member within your team.",
 			"reason_too_long": "The reason is too long. Keep it to 500 characters.",
@@ -826,8 +830,8 @@
 			"empty": "Nothing is waiting for your approval.",
 			"oldest": "Oldest: {when}",
 			"line": {
-				"title": "{kind, select, discount_override {{name}: discount override} write_off {{name}: write-off} other {{name}: permission request}}",
-				"sub": "{kind, select, discount_override {{detail} asked, limit {limit} · {ref}} write_off {{amount} · {ref}} other {Waiting for you}}"
+				"title": "{kind, select, discount_override {{name}: discount override} write_off {{name}: write-off} email_change {{name}: email change} other {{name}: permission request}}",
+				"sub": "{kind, select, discount_override {{detail} asked, limit {limit} · {ref}} write_off {{amount} · {ref}} email_change {Wants a different sign-in email} other {Waiting for you}}"
 			}
 		},
 		"stock": {

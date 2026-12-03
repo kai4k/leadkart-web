@@ -88,6 +88,24 @@ describe('the code table', () => {
 		);
 	});
 
+	it('the account-recovery fix wave: who may change a sign-in, and the retry-later answers', () => {
+		expect(codeCopy('staff_authority_required')).toBe(
+			"Only LeadKart staff can change this person's sign-in."
+		);
+		expect(codeCopy('not_allowed_cross_company')).toBe(
+			'This person is active in another company too, so LeadKart support makes this change.'
+		);
+		expect(codeCopy('admin_tier_required')).toBe(
+			'Only the Company Owner and Administrators can do this.'
+		);
+		expect(codeCopy('email_change_request_not_found')).toBe(
+			'This request is no longer available to you.'
+		);
+		expect(codeCopy('member_roles_inconsistent')).toMatch(/try again in a moment/i);
+		expect(codeCopy('person_memberships_changing')).toMatch(/try again in a moment/i);
+		expect(codeCopy('person_not_found')).toBeDefined();
+	});
+
 	it('a code Go no longer sends has no copy (ADR 0069: no not_approver, no role_deleted)', () => {
 		for (const gone of ['not_approver', 'role_deleted'])
 			expect(goCodeKey(gone), gone).toBeUndefined();

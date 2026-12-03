@@ -3,6 +3,7 @@
  */
 import { createQuery } from '@tanstack/svelte-query';
 import * as api from './api';
+import type { EmailChangeApprover } from './api';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
@@ -19,7 +20,8 @@ export const peopleKeys = {
 	detail: (id: string) => [...peopleKeys.all, 'detail', id] as const,
 	memberships: (id: string) => [...peopleKeys.all, 'memberships', id] as const,
 	// LeadKart staff's queue of email-change requests: under the requests' own root, so a member's decision reaches it
-	emailChanges: () => [...queryRoots.emailChangeRequests, 'staff'] as const
+	emailChanges: (approver?: EmailChangeApprover) =>
+		[...queryRoots.emailChangeRequests, 'staff', ...(approver ? [approver] : [])] as const
 };
 
 // ── Query hooks ────────────────────────────────────────────────────
@@ -85,13 +87,18 @@ export function liftGlobalSuspensionMutation() {
 
 // ── LeadKart staff's queue of email-change requests (ADR 0078) ──
 
-/** Every company's pending requests that only LeadKart staff can decide (approver `platform`), oldest first. */
+/**
+ * Every company's pending requests, oldest first (staff may decide any); `getApprover` narrows them to the ones only
+ * staff may decide (`platform`) or the rest (`company`), none for all.
+ */
 export function staffEmailChangeList(
-	enabled: () => boolean = () => true
+	enabled: () => boolean = () => true,
+	getApprover: () => EmailChangeApprover | undefined = () => undefined
 ): InfiniteList<EmailChangeRequest> {
 	return createInfiniteList<EmailChangeRequest>({
-		queryKey: () => peopleKeys.emailChanges(),
-		queryFn: ({ cursor, signal }) => api.listStaffEmailChangeRequests({ cursor }, signal),
+		queryKey: () => peopleKeys.emailChanges(getApprover()),
+		queryFn: ({ cursor, signal }) =>
+			api.listStaffEmailChangeRequests({ cursor, approver: getApprover() }, signal),
 		enabled
 	});
 }

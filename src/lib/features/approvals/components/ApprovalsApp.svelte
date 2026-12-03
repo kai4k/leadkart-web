@@ -233,7 +233,7 @@
 			{#if id && isPermissions}
 				{#key id}<PermissionRequestDetail {id} />{/key}
 			{:else if id && isEmailChanges}
-				{#key id}<EmailChangeDetail {id} />{/key}
+				{#key id}<EmailChangeDetail {id} onGone={selection.close} />{/key}
 			{:else if id}
 				{#key id}<ApprovalDetail {id} />{/key}
 			{:else}

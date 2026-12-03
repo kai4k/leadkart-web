@@ -114,6 +114,16 @@ describe('signin action', () => {
 		// BFF_API_CHANGES 4p A-2: the person's own sign-in is off (deactivated or globally suspended),
 		// answered only after the password verified. The form's suspended screen, no countdown.
 		[403, 'account_suspended', undefined, 403, 'auth.errors.accountSuspended', undefined],
+		// ADR 0078 fix wave: the right temporary password an admin set outlived its 24 hours. The form's own line
+		// (ask the admin for a new one), no countdown, never a suspended screen.
+		[
+			403,
+			'temporary_password_expired',
+			undefined,
+			403,
+			'auth.errors.temporaryPasswordExpired',
+			undefined
+		],
 		// a Retry-After on a company refusal is not a wait: nothing is retried
 		[403, 'tenant_suspended', '30', 403, 'auth.errors.tenantSuspended', undefined],
 		// any other 403 stays the status-class line (never the operator-scope sentence)
@@ -211,7 +221,12 @@ describe('signin action', () => {
 	});
 
 	it('a refusal after the password never reads the operator-scope sentence', async () => {
-		for (const code of ['tenant_suspended', 'tenant_not_active', 'account_suspended']) {
+		for (const code of [
+			'tenant_suspended',
+			'tenant_not_active',
+			'account_suspended',
+			'temporary_password_expired'
+		]) {
 			stubFetch(() => Promise.resolve(goError(403, code)));
 			expect(String(asFail(await signin()).data.formErrorKey)).not.toMatch(/^errors\.code\./);
 		}

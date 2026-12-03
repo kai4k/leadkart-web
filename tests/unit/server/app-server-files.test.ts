@@ -242,7 +242,12 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// it for every address, so it tells nothing Go did not; nothing logged). Go call unchanged (the one
 	// login via goAuthFetch); cookies unchanged (establishSession on success, takeSigninNotice in the
 	// load); no new import. Re-read in full.
-	'(auth)/signin/+page.server.ts': '00c6fe182e86d7ac147b865e',
+	// Account recovery fix wave (2026-12-04, BFF_API_CHANGES 5l): 403 temporary_password_expired joins the
+	// after-the-password refusals as its own form line (auth.errors.temporaryPasswordExpired: ask the admin for a
+	// new reset), never the suspended screen. Go answers it only after the password verified, so it says nothing
+	// about an account to a stranger. Go call unchanged (the one login via goAuthFetch); cookies unchanged
+	// (establishSession on success, takeSigninNotice in the load); no new import, nothing logged. Re-read in full.
+	'(auth)/signin/+page.server.ts': 'c59be2492924c0b99ba6383d',
 	// Account recovery without email (ADR 0078, 2026-12-03): the three email-link files are REMOVED, their
 	// pins with them. Each was read in full before it went: forgot-password made one Go call
 	// (goAuthFetch POST /v1/auth/request-password-reset), reset-password one (goAuthFetch POST

@@ -3,14 +3,15 @@
 	 * One email-change request, in a detail pane: the address asked for, why, who decides it and how it was decided.
 	 * What is OFFERED comes from the request alone: its requester may withdraw it while it waits; anyone else who can
 	 * read a pending request is a decider (Go shows it to the requester or to someone who may decide it, and answers
-	 * `self_modification_forbidden`, `insufficient_rank` and `not_allowed_cross_company` itself). Approve is the one
+	 * `self_modification_forbidden`, `admin_tier_required`, `insufficient_rank` and `not_allowed_cross_company` itself; a caller who
+	 * may not decide it, or no longer may, gets 404 `email_change_request_not_found`: the pane closes, `onGone`). Approve is the one
 	 * primary action; Deny takes the reason the requester reads. `staff` decides through LeadKart staff's
 	 * routes and hands the answer to `onDecided` (the queue lists pending requests only, so the decided one leaves it).
 	 */
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
-	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
-	import { describeError } from '#lib/api/errors.ts';
+	import { Alert, Badge, Button, DescriptionList, toast } from '#lib/components/ui/index.ts';
+	import { describeError, NotFoundError } from '#lib/api/errors.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
@@ -27,8 +28,10 @@
 		request: EmailChangeRequest;
 		/** LeadKart staff's queue: its decisions (no names to read there); without it, the member's own or their company's. */
 		staffDecisions?: StaffDecisions;
+		/** The request left the caller's queue (404 on a decision): the app closes the pane. */
+		onGone?: () => void;
 	};
-	let { request, staffDecisions }: Props = $props();
+	let { request, staffDecisions, onGone }: Props = $props();
 
 	const staff = $derived(staffDecisions !== undefined);
 	const approveCompany = approveEmailChangeMutation();
@@ -89,17 +92,41 @@
 	const status = $derived(emailChangeStateOf(request));
 	const decided = $derived(emailChangeDecisionLine(request));
 
+	// Go answers a caller who may not decide the request (or no longer may) 404 `email_change_request_not_found`,
+	// whatever its state: it has left their queue. The mutation already re-reads the lists; the pane closes and says so.
+	const isGone = (err: unknown) =>
+		err instanceof NotFoundError && err.code === 'email_change_request_not_found';
+	function leave() {
+		toast('That request is no longer in your queue.');
+		onGone?.();
+	}
+
 	async function onApprove() {
 		try {
 			const answer = await approve.mutateAsync({ id: request.id });
 			staffDecisions?.onDecided(answer);
-		} catch {
-			/* said inline */
+		} catch (err) {
+			if (isGone(err)) leave();
+			/* anything else is said inline */
+		}
+	}
+	async function onWithdraw() {
+		try {
+			await withdraw.mutateAsync({ id: request.id });
+		} catch (err) {
+			if (isGone(err)) leave();
 		}
 	}
 	async function onDeny(reason: string) {
 		const vars = { id: request.id, reason };
-		const answer = await deny.mutateAsync(vars);
+		let answer: EmailChangeRequest | null;
+		try {
+			answer = await deny.mutateAsync(vars);
+		} catch (err) {
+			// the dialog closes with the pane; any other refusal stays in the dialog
+			if (isGone(err)) return leave();
+			throw err;
+		}
 		staffDecisions?.onDecided(answer);
 	}
 </script>
@@ -128,11 +155,7 @@
 
 {#snippet actions()}
 	{#if mayWithdraw}
-		<Button
-			variant="ghost"
-			loading={withdraw.isPending}
-			onclick={() => withdraw.mutate({ id: request.id })}>Withdraw</Button
-		>
+		<Button variant="ghost" loading={withdraw.isPending} onclick={onWithdraw}>Withdraw</Button>
 	{:else}
 		<span class="flex gap-2">
 			<Button variant="secondary" onclick={() => (denying = true)}>Deny</Button>

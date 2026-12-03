@@ -701,10 +701,11 @@ function defineRoutes() {
 			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('radio', { name: 'Email changes' }).click();
 			await expect(page.getByTestId('staff-email-changes-list')).toContainText(request.new_email);
-			await page.getByRole('button', { name: new RegExp(request.new_email) }).click();
+			await page.getByRole('link', { name: new RegExp(request.new_email) }).click();
 			await expect(page.getByTestId('email-change-detail')).toBeVisible();
 			await expectClean(page, 'main');
 			await page.getByRole('radio', { name: 'People' }).click();
+			await page.waitForURL(/\/operator\/persons$/);
 			await page.getByRole('searchbox', { name: /search people/i }).fill('asha');
 			await page.getByRole('button', { name: /Asha Rao/ }).click();
 			await page.getByRole('button', { name: 'Reset password' }).click();

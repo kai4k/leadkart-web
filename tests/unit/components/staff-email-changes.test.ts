@@ -1,0 +1,115 @@
+/**
+ * LeadKart staff's queue of email-change requests (ADR 0078), the People app's other view at
+ * `/operator/email-change-requests/{id?}` (Go's notification link). It lists every pending request and narrows by who
+ * decides it; a request is a link; one asked for by link that is not (or no longer) in the queue says so.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
+
+const h = vi.hoisted(() => ({
+	items: [] as unknown[],
+	state: 'ready' as string,
+	hasNextPage: false,
+	approverAsked: [] as Array<string | undefined>
+}));
+
+vi.mock('#lib/features/operator/people/queries.ts', () => ({
+	staffEmailChangeList: (_enabled: () => boolean, getApprover: () => string | undefined) => ({
+		query: { isPending: false, isError: false, error: null },
+		get items() {
+			h.approverAsked.push(getApprover());
+			return h.items;
+		},
+		get state() {
+			return h.state;
+		},
+		get hasNextPage() {
+			return h.hasNextPage;
+		},
+		isFetching: false,
+		isFetchingNextPage: false,
+		sentinelRef: null,
+		rootRef: null,
+		error: null,
+		truncated: false
+	}),
+	approveStaffEmailChangeMutation: () => ({ isPending: false, error: null }),
+	denyStaffEmailChangeMutation: () => ({ isPending: false, error: null })
+}));
+vi.mock('#lib/features/email-change-requests/components/EmailChangeDetail.svelte', async () => ({
+	default: (await import('../stubs/Empty.svelte')).default
+}));
+vi.mock('$app/paths', async () => ({
+	resolve: (await import('../helpers/kit-resolve.ts')).fillRoute
+}));
+vi.mock('$app/navigation', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	goto: vi.fn(() => Promise.resolve())
+}));
+vi.mock('$app/state', async () => {
+	const { createReactiveUrlPage } = await import('../helpers/reactive-page.svelte.ts');
+	return {
+		page: createReactiveUrlPage(new URL('http://localhost/operator/email-change-requests'))
+	};
+});
+
+import StaffEmailChanges from '#lib/features/operator/people/components/StaffEmailChanges.svelte';
+import { fakeEmailChangeRequest } from '../../support/fake/vitest.ts';
+
+const ID = '00000000-0000-4000-8000-000000000042';
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+beforeEach(() => {
+	h.items = [];
+	h.state = 'ready';
+	h.hasNextPage = false;
+	h.approverAsked = [];
+	target = document.body.appendChild(document.createElement('div'));
+});
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target.remove();
+	document.body.innerHTML = '';
+});
+const open = (id?: string) => {
+	component = mount(StaffEmailChanges, { target, props: { id } });
+	flushSync();
+};
+
+describe('StaffEmailChanges', () => {
+	it('asks for every pending request, then narrows to staff-only or to the company approvers', () => {
+		open();
+		expect(h.approverAsked.at(-1)).toBeUndefined();
+		const chip = (label: string) =>
+			[...target.querySelectorAll<HTMLElement>('[data-slot="toggle-group-item"], button')].find(
+				(b) => b.textContent?.trim() === label
+			)!;
+		chip('Staff only').click();
+		flushSync();
+		expect(h.approverAsked.at(-1)).toBe('platform');
+		chip('Company').click();
+		flushSync();
+		expect(h.approverAsked.at(-1)).toBe('company');
+	});
+
+	it('a request is a link to its own path, a record that may stand in the URL', () => {
+		h.items = [fakeEmailChangeRequest({ id: ID, state: 'pending', new_email: 'new@sunrise.in' })];
+		open();
+		const link = target.querySelector<HTMLAnchorElement>(
+			'[data-testid="staff-email-changes-list"] a'
+		)!;
+		expect(link.getAttribute('href')).toBe(`/operator/email-change-requests/${ID}`);
+	});
+
+	it('a request asked for by link that has left the queue says it is not waiting any more', () => {
+		open(ID);
+		expect(target.textContent).toContain('Not waiting any more');
+	});
+
+	it('while the queue still loads, it says it is looking', () => {
+		h.state = 'pending';
+		open(ID);
+		expect(target.textContent).toContain('Looking for the request');
+	});
+});

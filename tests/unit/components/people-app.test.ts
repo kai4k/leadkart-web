@@ -11,23 +11,7 @@ const h = vi.hoisted(() => ({
 	asked: [] as string[]
 }));
 
-const emptyList = {
-	items: [],
-	state: 'empty',
-	query: { isPending: false, isError: false, error: null },
-	hasNextPage: false,
-	isFetchingNextPage: false,
-	sentinelRef: null,
-	rootRef: null,
-	error: null,
-	loadMore: () => {}
-};
-const idleMutation = { isPending: false, error: null, mutateAsync: () => Promise.resolve(null) };
 vi.mock('#lib/features/operator/people/queries.ts', () => ({
-	// LeadKart staff's email-change queue: not what this suite reads
-	staffEmailChangeList: () => emptyList,
-	approveStaffEmailChangeMutation: () => idleMutation,
-	denyStaffEmailChangeMutation: () => idleMutation,
 	personsList: (getQuery: () => string) => ({
 		get query() {
 			return { data: { pages: [{ items: h.items, has_more: false, partial: h.partial }] } };
@@ -53,15 +37,6 @@ vi.mock('#lib/features/auth/index.ts', async () => ({
 	P: (await import('#lib/features/auth/permissions.ts')).P,
 	session: { can: () => false }
 }));
-// the queue's rows and pane are not what this suite reads
-vi.mock('#lib/features/email-change-requests/index.ts', async () => {
-	const Empty = (await import('../stubs/Empty.svelte')).default;
-	return {
-		EmailChangeDetail: Empty,
-		EmailChangeRow: Empty,
-		emailChangeRow: () => ({})
-	};
-});
 vi.mock('#lib/features/operator/people/components/PersonDetail.svelte', async () => ({
 	default: (await import('../stubs/Empty.svelte')).default
 }));

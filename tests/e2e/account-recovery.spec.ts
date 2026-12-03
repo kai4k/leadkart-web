@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './helpers/test';
-import { listMockCalls, registerMocks } from './helpers/mock';
+import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { fakeUserDto, TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { memberReads, NO_LEAVER_REPORTS } from './helpers/member-reads';
@@ -78,6 +78,30 @@ test.describe('Account → Security: the member asks for an email change', () =>
 				new_email: 'asha.rao@sunrisepharma.in',
 				reason: 'My surname changed'
 			});
+	});
+
+	test('a 429 on the request says how long to wait', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/email-change-requests',
+				status: 200,
+				body: { requests: [], has_more: false }
+			},
+			{
+				method: 'POST',
+				path: '/api/v1/email-change-requests',
+				status: 429,
+				body: { error: 'rate_limited' },
+				headers: { 'retry-after': '52' }
+			}
+		]);
+		await open(page, '/settings/account/security');
+		await page.getByRole('button', { name: 'Request email change' }).click();
+		await page.getByLabel('New email').fill('asha.rao@sunrisepharma.in');
+		await page.getByLabel('Why do you need it changed?').fill('My surname changed');
+		await page.getByRole('button', { name: 'Send request' }).click();
+		await expect(page.getByRole('dialog').getByRole('alert')).toContainText('52 seconds');
 	});
 
 	test('shows the waiting request, who decides it, and withdraws it', async ({ page }) => {
@@ -172,6 +196,50 @@ test.describe('Approvals: Email changes', () => {
 				)
 			)
 			.toBe(true);
+	});
+
+	test('a decision answered 404 closes the pane, re-reads the queue and says so neutrally', async ({
+		page
+	}) => {
+		const waiting = queue();
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/email-change-requests',
+				status: 200,
+				body: { requests: [waiting], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/email-change-requests/${REQUEST_ID}`,
+				status: 200,
+				body: waiting
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/email-change-requests/${REQUEST_ID}/approve`,
+				status: 404,
+				body: { error: 'email_change_request_not_found' }
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/users/names',
+				status: 200,
+				body: { names: [{ id: U(7), display_name: 'Ravi Kumar', is_active: true }] }
+			}
+		]);
+		await open(page, `/approvals/queue/email-changes/${REQUEST_ID}`);
+		await expect(page.getByTestId('email-change-detail')).toBeVisible();
+		const listReads = async () =>
+			(await listMockCalls()).filter(
+				(c) => c.method === 'GET' && c.path === '/api/v1/email-change-requests'
+			).length;
+		const before = await listReads();
+		await page.getByRole('button', { name: 'Approve' }).click();
+		await expect(page.getByText('That request is no longer in your queue.')).toBeVisible();
+		await expect(page.getByTestId('email-change-detail')).toHaveCount(0);
+		await expect(page).toHaveURL(/\/approvals\/queue\/email-changes$/);
+		await expect.poll(listReads).toBeGreaterThan(before);
 	});
 
 	test('Deny asks for a reason and sends it', async ({ page }) => {
@@ -276,6 +344,7 @@ test.describe('Team: an admin recovers a member’s account', () => {
 		const secret = page.getByTestId('temporary-password');
 		await expect(secret).toHaveText('Brisk-Maple-Quartz-4821');
 		await expect(page.getByRole('dialog')).toContainText('by phone');
+		await expect(page.getByRole('dialog')).toContainText('24 hours');
 		await expect(page.getByRole('button', { name: 'Copy temporary password' })).toBeVisible();
 		// the member is not in the URL and the secret is in no storage
 		expect(page.url()).not.toContain(meera.membership_id);
@@ -303,6 +372,50 @@ test.describe('Team: an admin recovers a member’s account', () => {
 		await page.getByRole('dialog').getByRole('button', { name: 'Reset password' }).click();
 		await expect(page.getByRole('dialog').getByRole('alert')).toContainText('below your own level');
 		await expect(page.getByTestId('temporary-password')).toHaveCount(0);
+	});
+
+	test.describe('the codes of Go’s fix wave are said in the dialog', () => {
+		test.describe.configure({ mode: 'parallel' });
+		for (const [status, code, said] of [
+			[403, 'admin_tier_required', 'Only the Company Owner and Administrators'],
+			[403, 'staff_authority_required', 'Only LeadKart staff can change this person'],
+			[403, 'not_allowed_cross_company', 'active in another company too'],
+			[409, 'person_memberships_changing', 'Try again in a moment'],
+			[409, 'member_roles_inconsistent', 'Try again in a moment']
+		] as const) {
+			test(`Reset password: ${status} ${code}`, async ({ page }) => {
+				await openMeera(page);
+				await registerMocks([
+					{
+						method: 'POST',
+						path: `/api/v1/users/${meera.membership_id}/password-resets`,
+						status,
+						body: { error: code }
+					}
+				]);
+				await page.getByRole('button', { name: 'Reset password' }).click();
+				await page.getByRole('dialog').getByRole('button', { name: 'Reset password' }).click();
+				await expect(page.getByRole('dialog').getByRole('alert')).toContainText(said);
+				await expect(page.getByTestId('temporary-password')).toHaveCount(0);
+			});
+		}
+
+		test('Change email: 429 says how long to wait', async ({ page }) => {
+			await openMeera(page);
+			await registerMocks([
+				{
+					method: 'PUT',
+					path: `/api/v1/users/${meera.membership_id}/email`,
+					status: 429,
+					body: { error: 'rate_limited' },
+					headers: { 'retry-after': '37' }
+				}
+			]);
+			await page.getByRole('button', { name: 'Change email' }).click();
+			await page.getByLabel('New email').fill('meera.iyer@sunrisepharma.in');
+			await page.getByRole('dialog').getByRole('button', { name: 'Change email' }).click();
+			await expect(page.getByRole('dialog').getByRole('alert')).toContainText('37 seconds');
+		});
 	});
 
 	test('Change email sends the new address', async ({ page }) => {
@@ -421,44 +534,108 @@ test.describe('People (LeadKart staff)', () => {
 			.toEqual({ email: 'alice@acme.example' });
 	});
 
-	test('the staff queue lists requests only staff can decide and approves one', async ({
+	test('Change email says how long to wait when Go rate-limits it (429 Retry-After)', async ({
 		page
 	}) => {
-		const waiting = request({
-			requester_membership_id: U(8),
-			approver: 'platform',
-			new_email: 'owner@acme.example'
-		});
-		await signInAsTier(page, {
-			tier: 'platform-super',
-			permissions: ['platform.users.view', 'platform.users.manage']
-		});
+		await openPerson(page);
 		await registerMocks([
 			{
-				method: 'GET',
-				path: '/api/v1/platform/email-change-requests',
-				status: 200,
-				body: { requests: [waiting], has_more: false }
-			},
-			{
-				method: 'POST',
-				path: `/api/v1/platform/email-change-requests/${REQUEST_ID}/approve`,
-				status: 200,
-				body: { ...waiting, state: 'approved', decided_by_staff: true }
+				method: 'PUT',
+				path: `/api/v1/platform/persons/${PERSON.id}/email`,
+				status: 429,
+				body: { error: 'rate_limited' },
+				headers: { 'retry-after': '41' }
 			}
 		]);
-		await open(page, '/operator/persons');
-		await page.getByRole('radio', { name: 'Email changes' }).click();
-		await page.getByRole('button', { name: /owner@acme\.example/ }).click();
-		await expect(page.getByTestId('email-change-detail')).toContainText('owner@acme.example');
-		expect(page.url()).not.toContain(REQUEST_ID);
-		await page.getByRole('button', { name: 'Approve' }).click();
-		await expect
-			.poll(async () =>
-				(await listMockCalls()).some(
-					(c) => c.path === `/api/v1/platform/email-change-requests/${REQUEST_ID}/approve`
+		await page.getByRole('button', { name: 'Change email' }).click();
+		await page.getByLabel('New email').fill('alice@acme.example');
+		await page.getByRole('dialog').getByRole('button', { name: 'Change email' }).click();
+		await expect(page.getByRole('dialog').getByRole('alert')).toContainText('41 seconds');
+	});
+
+	test.describe('the staff queue of email-change requests', () => {
+		const waiting = () =>
+			request({
+				requester_membership_id: U(8),
+				approver: 'platform',
+				new_email: 'owner@acme.example'
+			});
+		const signInStaff = (page: Page) =>
+			signInAsTier(page, {
+				tier: 'platform-super',
+				permissions: ['platform.users.view', 'platform.users.manage']
+			});
+		const listOf = (requests: unknown[], query?: Record<string, string>): MockFixture => ({
+			method: 'GET',
+			path: '/api/v1/platform/email-change-requests',
+			...(query ? { query } : {}),
+			status: 200,
+			body: { requests, has_more: false }
+		});
+
+		test('lists every pending request, a request is a link, and staff approve one', async ({
+			page
+		}) => {
+			const pending = waiting();
+			await signInStaff(page);
+			await registerMocks([
+				listOf([pending]),
+				{
+					method: 'POST',
+					path: `/api/v1/platform/email-change-requests/${REQUEST_ID}/approve`,
+					status: 200,
+					body: { ...pending, state: 'approved', decided_by_staff: true }
+				}
+			]);
+			await open(page, '/operator/persons');
+			await page.getByRole('radio', { name: 'Email changes' }).click();
+			await expect(page).toHaveURL(/\/operator\/email-change-requests$/);
+			await page.getByRole('link', { name: /owner@acme\.example/ }).click();
+			await expect(page.getByTestId('email-change-detail')).toContainText('owner@acme.example');
+			// a request is a business record: its id may stand in the URL
+			await expect(page).toHaveURL(new RegExp(`/operator/email-change-requests/${REQUEST_ID}$`));
+			await page.getByRole('button', { name: 'Approve' }).click();
+			await expect
+				.poll(async () =>
+					(await listMockCalls()).some(
+						(c) => c.path === `/api/v1/platform/email-change-requests/${REQUEST_ID}/approve`
+					)
 				)
-			)
-			.toBe(true);
+				.toBe(true);
+		});
+
+		test('Go’s notification link opens the request', async ({ page }) => {
+			await signInStaff(page);
+			await registerMocks([listOf([waiting()])]);
+			await open(page, `/operator/email-change-requests/${REQUEST_ID}`);
+			await expect(page.getByTestId('email-change-detail')).toContainText('owner@acme.example');
+		});
+
+		test('a link to a request that is no longer waiting says so', async ({ page }) => {
+			await signInStaff(page);
+			await registerMocks([listOf([])]);
+			await open(page, `/operator/email-change-requests/${REQUEST_ID}`);
+			await expect(page.getByText('Not waiting any more')).toBeVisible();
+		});
+
+		test('narrows to the ones only staff decide, or to the company approvers', async ({ page }) => {
+			const staffOnly = waiting();
+			const company = request({ id: U(2), approver: 'company', new_email: 'rep@acme.example' });
+			await signInStaff(page);
+			await registerMocks([
+				listOf([staffOnly, company]),
+				listOf([staffOnly], { approver: 'platform' }),
+				listOf([company], { approver: 'company' })
+			]);
+			await open(page, '/operator/email-change-requests');
+			const list = page.getByTestId('staff-email-changes-list');
+			await expect(list).toContainText('owner@acme.example');
+			await expect(list).toContainText('rep@acme.example');
+			await page.getByRole('radio', { name: 'Staff only' }).click();
+			await expect(list).not.toContainText('rep@acme.example');
+			await page.getByRole('radio', { name: 'Company' }).click();
+			await expect(list).not.toContainText('owner@acme.example');
+			await expect(list).toContainText('rep@acme.example');
+		});
 	});
 });

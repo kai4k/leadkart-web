@@ -22,6 +22,7 @@ describe('appLinksOf', () => {
 	it('leads a discount and a write-off to their own queue', () => {
 		const links = appLinksOf(caps([], { tier: 'owner' }), false);
 		expect(links.discountApprovals).toBe('/approvals/queue/discounts');
+		expect(links.emailChangeApprovals).toBe('/approvals/queue/email-changes');
 		expect(links.writeOffApprovals).toBe('/approvals/queue/write-offs');
 	});
 

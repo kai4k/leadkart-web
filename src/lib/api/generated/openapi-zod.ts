@@ -592,6 +592,7 @@ export const PlatformStatsResponse = /*#__PURE__*/ z
 		tenants_suspended: z.number().int(),
 		persons_total: z.number().int(),
 		memberships_active: z.number().int(),
+		email_change_requests_pending: z.number().int(),
 		deltas: PlatformStatsDeltas.optional()
 	})
 	.passthrough();
@@ -1756,7 +1757,7 @@ export const HomeSummary = /*#__PURE__*/ z
 								z
 									.object({
 										id: z.string().uuid(),
-										kind: z.enum(['permission', 'discount_override', 'write_off']),
+										kind: z.enum(['permission', 'discount_override', 'write_off', 'email_change']),
 										requester_name: z.string(),
 										ref: z.string().optional(),
 										detail_pct: z.number().optional(),
@@ -2638,7 +2639,9 @@ export const NotificationDto = /*#__PURE__*/ z
 					'purchase_bill',
 					'team',
 					'permission_requests',
-					'account'
+					'account',
+					'email_change_request',
+					'staff_email_change_request'
 				]),
 				id: z.string().uuid().optional()
 			})
@@ -4180,6 +4183,12 @@ brings them back). A company registered by an operator is created &#x60;active&#
 its first admin signs in. A company with no usable membership stays
 &#x60;401 invalid_credentials&#x60;. A company is never deleted: it is pending, active or
 suspended.
+
+&#x60;temporary_password_expired&#x60;: the password was CORRECT but it is a temporary
+password an admin set (ADR 0078) that outlived &#x60;identity.temporary_password_ttl&#x60;
+(24 hours by default). Answered only after the password was verified, like the
+codes above. The web says &quot;This temporary password has expired. Ask your admin to
+reset it again.&quot;
 `,
 				schema: ErrorResponse
 			},
@@ -8401,14 +8410,17 @@ ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
 		path: '/api/v1/email-change-requests',
 		alias: 'postApiv1emailChangeRequests',
 		description: `LeadKart sends no email (ADR 0078): a member asks, with a reason, for their sign-in email to
-change, and an admin of their company who strictly outranks them and holds
-&#x60;identity.users.update&#x60; decides (&#x60;approver: company&#x60;). The request of a company owner, of a
-super-admin member, or of a person who belongs (or belonged) to another company too is
-decided by LeadKart staff (&#x60;approver: platform&#x60;). Any member may ask; never an impersonation
-session (403 &#x60;impersonation_not_allowed&#x60;) and never under a foreign &#x60;X-Tenant-Id&#x60;.
+change, and an Administrator-tier member of their company who strictly outranks them and
+holds &#x60;identity.users.update&#x60; decides (&#x60;approver: company&#x60;). The request of a company owner
+or of a super-admin member is decided by LeadKart staff (&#x60;approver: platform&#x60;); staff may
+decide any request. Any member may ask; never an impersonation session (403
+&#x60;impersonation_not_allowed&#x60;) and never under a foreign &#x60;X-Tenant-Id&#x60;. The deciders are told
+in their inbox (category &#x60;approval_requested&#x60;).
 
-The new address must be free (409 &#x60;email_taken&#x60;) and differ from the current one (422
-&#x60;email_same&#x60;). One pending request per person: a pending one of the caller in this company is
+Limited per ACTING person (&#x60;rate_limit.email_change&#x60;, 1 a minute, burst 5, by default): &#x60;429&#x60;
+with &#x60;Retry-After&#x60;. The whole request is validated (reason, same address) before the address
+is looked up, so an invalid request never answers &#x60;email_taken&#x60;. The new address must be
+free (409 &#x60;email_taken&#x60;) and differ from the current one (422 &#x60;email_same&#x60;). One pending request per person: a pending one of the caller in this company is
 superseded (cancelled with &#x60;cancel_cause: superseded&#x60;); one in another company answers 409
 &#x60;email_change_pending&#x60;. &#x60;reason&#x60; is 1 to 500 characters (422 &#x60;email_change_request_invalid&#x60;
 with &#x60;errors.reason&#x60;; control and invisible characters are refused with
@@ -8603,18 +8615,22 @@ ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
 		method: 'post',
 		path: '/api/v1/email-change-requests/:requestId/approve',
 		alias: 'postApiv1emailChangeRequestsRequestIdapprove',
-		description: `No body. Decided by the credential policy inside the transaction that holds the company&#x27;s
-authority lock: the caller holds &#x60;identity.users.update&#x60;, strictly outranks the requester, is
-not the requester (&#x60;self_modification_forbidden&#x60;), and is not an impersonation session. A
-request staff decide (&#x60;approver: platform&#x60;) answers 403 &#x60;not_allowed_cross_company&#x60;.
+		description: `No body. Decided by the credential policy, and again inside the transaction that holds the
+company&#x27;s authority lock: the caller is of the Administrator tier, holds
+&#x60;identity.users.update&#x60;, strictly outranks the requester, is not the requester
+(&#x60;self_modification_forbidden&#x60;), and is not an impersonation session.
 
 Approving changes the person&#x27;s sign-in email in the same transaction (the address is checked
-free again: 409 &#x60;email_taken&#x60;), rotates the security stamp, ends every refresh session of the
-person, and tells the requester in their inbox (notification category &#x60;email_change&#x60;).
+free again: 409 &#x60;email_taken&#x60;, and the request stays pending), rotates the security stamp,
+ends every refresh session of the person, and tells the requester in their inbox
+(notification category &#x60;email_change&#x60;).
 
-Check order: unknown request (404) → state (409 &#x60;email_change_request_not_pending&#x60;) →
-approver (403 &#x60;not_allowed_cross_company&#x60;) → requester still active and in no other company
-(409 &#x60;user_inactive&#x60;, 403 &#x60;not_allowed_cross_company&#x60;) → authority (403).
+Check order (as the permission requests): unknown request (404) → the caller&#x27;s own (403
+&#x60;self_modification_forbidden&#x60;) → a caller who may not decide it, including a request staff
+decide (&#x60;approver: platform&#x60;): 404 &#x60;email_change_request_not_found&#x60;, whatever its state →
+state (409 &#x60;email_change_request_not_pending&#x60;) → under the lock: requester still active and
+in no other active company (409 &#x60;user_inactive&#x60;, 403 &#x60;not_allowed_cross_company&#x60;) and the
+authority again (403).
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -8643,8 +8659,9 @@ approver (403 &#x60;not_allowed_cross_company&#x60;) → requester still active 
 			},
 			{
 				status: 403,
-				description: `&#x60;forbidden&#x60;, &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;, &#x60;not_allowed_cross_company&#x60;,
-&#x60;impersonation_not_allowed&#x60;, or &#x60;tenant_scope_not_supported&#x60;.
+				description: `&#x60;forbidden&#x60;, &#x60;admin_tier_required&#x60;, &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;,
+&#x60;staff_authority_required&#x60;, &#x60;not_allowed_cross_company&#x60;, &#x60;impersonation_not_allowed&#x60;, or
+&#x60;tenant_scope_not_supported&#x60;.
 `,
 				schema: ErrorResponse
 			},
@@ -8655,7 +8672,7 @@ approver (403 &#x60;not_allowed_cross_company&#x60;) → requester still active 
 			},
 			{
 				status: 409,
-				description: `&#x60;email_change_request_not_pending&#x60;, &#x60;email_taken&#x60;, or &#x60;user_inactive&#x60;; nothing was changed`,
+				description: `&#x60;email_change_request_not_pending&#x60;, &#x60;email_taken&#x60;, &#x60;user_inactive&#x60;, &#x60;person_memberships_changing&#x60; or &#x60;member_roles_inconsistent&#x60;; nothing was changed`,
 				schema: ErrorResponse
 			},
 			{
@@ -8780,8 +8797,9 @@ eligibility and check order as approve. The requester is told in their inbox.
 			},
 			{
 				status: 403,
-				description: `&#x60;forbidden&#x60;, &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;, &#x60;not_allowed_cross_company&#x60;,
-&#x60;impersonation_not_allowed&#x60;, or &#x60;tenant_scope_not_supported&#x60;.
+				description: `&#x60;forbidden&#x60;, &#x60;admin_tier_required&#x60;, &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;,
+&#x60;staff_authority_required&#x60;, &#x60;not_allowed_cross_company&#x60;, &#x60;impersonation_not_allowed&#x60;, or
+&#x60;tenant_scope_not_supported&#x60;.
 `,
 				schema: ErrorResponse
 			},
@@ -8792,7 +8810,7 @@ eligibility and check order as approve. The requester is told in their inbox.
 			},
 			{
 				status: 409,
-				description: `&#x60;email_change_request_not_pending&#x60;, or &#x60;user_inactive&#x60;`,
+				description: `&#x60;email_change_request_not_pending&#x60;, &#x60;user_inactive&#x60;, &#x60;person_memberships_changing&#x60; or &#x60;member_roles_inconsistent&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -15855,9 +15873,10 @@ ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
 		method: 'get',
 		path: '/api/v1/platform/email-change-requests',
 		alias: 'getApiv1platformemailChangeRequests',
-		description: `ADR 0078. Every company&#x27;s pending requests with &#x60;approver: platform&#x60; (a company owner, a
-super-admin member, a person in more than one company), oldest first, keyset-paginated.
-Requires &#x60;platform.users.manage&#x60;.
+		description: `ADR 0078. Every company&#x27;s pending requests (staff may decide any), oldest first,
+keyset-paginated. &#x60;approver&#x3D;platform&#x60; keeps the ones only staff may decide (a company
+owner&#x27;s, a super-admin member&#x27;s); &#x60;approver&#x3D;company&#x60; the rest (for example one whose
+requester&#x27;s company has nobody left to decide it). Requires &#x60;platform.users.manage&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -15870,6 +15889,11 @@ Requires &#x60;platform.users.manage&#x60;.
 				name: 'page_size',
 				type: 'Query',
 				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'approver',
+				type: 'Query',
+				schema: z.enum(['platform', 'company']).optional()
 			}
 		],
 		response: ListEmailChangeRequestsResponse,
@@ -16672,7 +16696,8 @@ ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
 free (409 &#x60;email_taken&#x60;) and new (422 &#x60;email_same&#x60;); the stamp rotates, every session ends,
 the person&#x27;s pending email-change request (any company) is cancelled (&#x60;email_changed&#x60;), and
 the person is told in the inbox of their active membership. Requires &#x60;platform.users.manage&#x60;;
-never the caller&#x27;s own person; another staff member&#x27;s sign-in is a super user&#x27;s only.
+never the caller&#x27;s own person; another staff member&#x27;s sign-in is a super user&#x27;s only. Limited
+per acting person (&#x60;rate_limit.email_change&#x60;): &#x60;429&#x60; with &#x60;Retry-After&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -16706,7 +16731,7 @@ never the caller&#x27;s own person; another staff member&#x27;s sign-in is a sup
 			},
 			{
 				status: 404,
-				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				description: `&#x60;person_not_found&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -16961,9 +16986,11 @@ ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
 company owner, a super-admin member, a person in more than one company. The temporary
 password is at least the longest minimum length among the person&#x27;s active companies. Shown
 once (&#x60;Cache-Control: no-store&#x60;, &#x60;X-Command-Id&#x60; ignored); &#x60;must_change_password&#x60; is set, the
-stamp rotates and every session of the person ends.
+stamp rotates, every session of the person ends and a login lockout is cleared; the
+temporary password expires like the company route&#x27;s (&#x60;identity.temporary_password_ttl&#x60;).
 
-Requires &#x60;platform.users.manage&#x60; held by a platform-tenant operator. Never the caller&#x27;s own
+Requires &#x60;platform.users.manage&#x60; held by a platform-tenant operator, decided before the
+person is looked up, an attempt spent or a password hashed. Never the caller&#x27;s own
 person (&#x60;self_modification_forbidden&#x60;), never an impersonation session; another LeadKart
 staff member&#x27;s sign-in is a super user&#x27;s only (&#x60;insufficient_rank&#x60;). Limited per acting
 person like the company route.
@@ -16995,7 +17022,7 @@ person like the company route.
 			},
 			{
 				status: 404,
-				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				description: `&#x60;person_not_found&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -25105,10 +25132,11 @@ session of the person ends, the person&#x27;s pending email-change request (if a
 (&#x60;email_changed&#x60;), and the member is told in their inbox (notification category
 &#x60;email_change&#x60;). Audited (&#x60;identity.person_email_changed.v1&#x60;).
 
-Decided like the password reset (same company, &#x60;identity.users.update&#x60;, strictly outranks,
-never self, never an impersonation session or a foreign &#x60;X-Tenant-Id&#x60;; an owner&#x27;s, a
-super-admin member&#x27;s or a multi-company person&#x27;s sign-in is LeadKart staff&#x27;s:
-&#x60;not_allowed_cross_company&#x60;).
+Decided like the password reset (Administrator tier, same company, &#x60;identity.users.update&#x60;,
+strictly outranks, never self, never an impersonation session or a foreign &#x60;X-Tenant-Id&#x60;; an
+owner&#x27;s or a super-admin member&#x27;s sign-in is LeadKart staff&#x27;s: &#x60;staff_authority_required&#x60;;
+a person active in another company too: &#x60;not_allowed_cross_company&#x60;). Limited per ACTING
+person (&#x60;rate_limit.email_change&#x60;, 1 a minute, burst 5, by default): &#x60;429&#x60; with &#x60;Retry-After&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -25142,8 +25170,9 @@ super-admin member&#x27;s or a multi-company person&#x27;s sign-in is LeadKart s
 			},
 			{
 				status: 403,
-				description: `&#x60;forbidden&#x60;, &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;, &#x60;not_allowed_cross_company&#x60;,
-&#x60;impersonation_not_allowed&#x60;, or &#x60;tenant_scope_not_supported&#x60;.
+				description: `&#x60;forbidden&#x60;, &#x60;admin_tier_required&#x60;, &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;,
+&#x60;staff_authority_required&#x60;, &#x60;not_allowed_cross_company&#x60;, &#x60;impersonation_not_allowed&#x60;, or
+&#x60;tenant_scope_not_supported&#x60;.
 `,
 				schema: ErrorResponse
 			},
@@ -25154,7 +25183,7 @@ super-admin member&#x27;s or a multi-company person&#x27;s sign-in is LeadKart s
 			},
 			{
 				status: 409,
-				description: `&#x60;email_taken&#x60; (with &#x60;errors.email&#x60;), or &#x60;user_inactive&#x60;; nothing was changed`,
+				description: `&#x60;email_taken&#x60; (with &#x60;errors.email&#x60;), &#x60;user_inactive&#x60;, &#x60;person_memberships_changing&#x60; or &#x60;member_roles_inconsistent&#x60;; nothing was changed`,
 				schema: ErrorResponse
 			},
 			{
@@ -25515,14 +25544,20 @@ least the company&#x27;s minimum length, one of each character class) ONCE, with
 &#x60;Cache-Control: no-store&#x60;; it is never stored in clear, logged or replayed (&#x60;X-Command-Id&#x60;
 is ignored on this route). The person must change it at the next sign-in
 (&#x60;must_change_password&#x60;), the security stamp rotates and every refresh session of the
-person ends in the same transaction. Audited (&#x60;identity.person_password_reset_by_admin.v1&#x60;).
+person ends in the same transaction, and a login lockout of the person is cleared. Audited
+(&#x60;identity.person_password_reset_by_admin.v1&#x60;; the event carries no password). The temporary
+password expires after &#x60;identity.temporary_password_ttl&#x60; (24 hours by default): after that
+the sign-in answers &#x60;403 temporary_password_expired&#x60; and an admin resets again. Deactivating
+the member, or adding the person to another company, voids a pending temporary password.
 
-Decided by the credential policy inside the transaction that holds the company&#x27;s authority
-lock: the caller holds &#x60;identity.users.update&#x60;, is a member of the same company, is not the
-target (&#x60;self_modification_forbidden&#x60;), and strictly outranks the target
-(&#x60;insufficient_rank&#x60;). A company owner&#x27;s or a super-admin member&#x27;s sign-in, and that of a
-person who belongs (or belonged) to another company too, is LeadKart staff&#x27;s
-(&#x60;not_allowed_cross_company&#x60;; staff use &#x60;POST /platform/persons/{personId}/password-resets&#x60;).
+Decided by the credential policy before the target is looked at, an attempt spent or a
+password hashed, and again inside the transaction that holds the company&#x27;s authority lock:
+the caller is of the Administrator tier (&#x60;admin_tier_required&#x60;), holds
+&#x60;identity.users.update&#x60;, is a member of the same company, is not the target
+(&#x60;self_modification_forbidden&#x60;), and strictly outranks the target (&#x60;insufficient_rank&#x60;). A
+company owner&#x27;s or a super-admin member&#x27;s sign-in is LeadKart staff&#x27;s
+(&#x60;staff_authority_required&#x60;; staff use &#x60;POST /platform/persons/{personId}/password-resets&#x60;),
+and so is that of a person ACTIVE in another company too (&#x60;not_allowed_cross_company&#x60;).
 An impersonation session is refused (&#x60;impersonation_not_allowed&#x60;), and so is a foreign
 &#x60;X-Tenant-Id&#x60; (&#x60;tenant_scope_not_supported&#x60;). The target must be an active member
 (&#x60;user_inactive&#x60;).
@@ -25556,9 +25591,11 @@ Limited per ACTING person (1 every 5 minutes, burst 5, by default): &#x60;429&#x
 			},
 			{
 				status: 403,
-				description: `&#x60;forbidden&#x60; (no &#x60;identity.users.update&#x60;, or not a valid acting member), &#x60;insufficient_rank&#x60;,
-&#x60;self_modification_forbidden&#x60;, &#x60;not_allowed_cross_company&#x60; (the person&#x27;s sign-in is LeadKart
-staff&#x27;s), &#x60;impersonation_not_allowed&#x60;, or &#x60;tenant_scope_not_supported&#x60;.
+				description: `&#x60;forbidden&#x60; (no &#x60;identity.users.update&#x60;, or not a valid acting member), &#x60;admin_tier_required&#x60;
+(below the Administrator tier), &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;,
+&#x60;staff_authority_required&#x60; (an owner&#x27;s or a super-admin member&#x27;s sign-in),
+&#x60;not_allowed_cross_company&#x60; (the person is active in another company too),
+&#x60;impersonation_not_allowed&#x60;, or &#x60;tenant_scope_not_supported&#x60;.
 `,
 				schema: ErrorResponse
 			},
@@ -25569,7 +25606,7 @@ staff&#x27;s), &#x60;impersonation_not_allowed&#x60;, or &#x60;tenant_scope_not_
 			},
 			{
 				status: 409,
-				description: `&#x60;user_inactive&#x60;: the member is not active in this company; nothing was changed`,
+				description: `&#x60;user_inactive&#x60; (the member is not active in this company), &#x60;person_memberships_changing&#x60; or &#x60;member_roles_inconsistent&#x60; (retry); nothing was changed`,
 				schema: ErrorResponse
 			},
 			{

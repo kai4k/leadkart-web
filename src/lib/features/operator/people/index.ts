@@ -2,6 +2,7 @@
  * Barrel - public surface of this feature module.
  */
 export { default as PeopleApp } from './components/PeopleApp.svelte';
+export { default as StaffEmailChanges } from './components/StaffEmailChanges.svelte';
 export {
 	personDtoSchema,
 	listPersonMembershipsResponseSchema,

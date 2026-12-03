@@ -58,8 +58,11 @@ describe('ResetPasswordDialog', () => {
 		const { answer, mutation } = setup();
 		expect(text()).toContain("Reset Ravi Kumar's password");
 		expect(text()).not.toContain(answer.temporary_password);
+		// the person has 24 hours to sign in with it: said before and after the reset
+		expect(text()).toContain('24 hours');
 		submit('reset-password-form');
 		await settle();
+		expect(text()).toContain('24 hours');
 		expect(mutation.mutateAsync).toHaveBeenCalledOnce();
 		expect(document.querySelector('[data-testid="temporary-password"]')?.textContent).toBe(
 			answer.temporary_password

@@ -81,14 +81,20 @@ export function liftGlobalSuspension(personId: string): Promise<PersonDto | null
 
 // ── LeadKart staff's queue of email-change requests (ADR 0078) ──
 
-/** LeadKart staff (`platform.users.manage`): every company's pending requests whose approver is `platform`, oldest first. */
+/** Who decides a request: the company's admin, or LeadKart staff alone (a company owner's, a super-admin member's). */
+export type EmailChangeApprover = 'platform' | 'company';
+
+/**
+ * LeadKart staff (`platform.users.manage`): every company's pending requests, oldest first (staff may decide any).
+ * `approver` narrows the queue to the ones only staff may decide (`platform`) or the rest (`company`).
+ */
 export async function listStaffEmailChangeRequests(
-	params: CursorParams = {},
+	params: CursorParams & { approver?: EmailChangeApprover } = {},
 	signal?: AbortSignal
 ): Promise<Page<EmailChangeRequest>> {
 	return toPage(
 		await api.get('/v1/platform/email-change-requests', listEmailChangeRequestsSchema, {
-			query: cursorQuery(params),
+			query: { ...cursorQuery(params), approver: params.approver },
 			signal
 		}),
 		'requests'

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './helpers/test';
 import AxeBuilder from '@axe-core/playwright';
-import { registerMocks, resetMock } from './helpers/mock';
+import { registerMocks, resetMock, type MockFixture } from './helpers/mock';
 import { settleForScan } from './helpers/settle';
 import { appOrigin } from './helpers/worker-ports';
 
@@ -161,5 +161,48 @@ test.describe('the screens of the family', () => {
 		await expectNoBlocking(page);
 		await page.getByRole('button', { name: 'Back to sign in' }).click();
 		await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+	});
+
+	// ADR 0078: a temporary password an admin set lasts 24 hours; Go says it expired only after the password was right.
+	// A line on the form (not a suspended screen), and the same without JavaScript (a plain POST and the page back).
+	test.describe('temporary password expired', () => {
+		const expired: MockFixture[] = [
+			{
+				method: 'POST',
+				path: '/api/v1/auth/login',
+				status: 403,
+				body: problem(403, 'Forbidden', 'temporary_password_expired')
+			}
+		];
+		const LINE =
+			'This temporary password has expired. Ask your company admin to reset your password again.';
+
+		async function signIn(page: Page) {
+			await page.getByRole('textbox', { name: /email/i }).fill('member@example.com');
+			await page.getByRole('textbox', { name: /password/i }).fill('Brisk-Maple-Quartz-4821');
+			await page.getByRole('button', { name: /^sign in$/i }).click();
+		}
+
+		test('says to ask the company admin, on the form', async ({ page }) => {
+			await registerMocks(expired);
+			await open(page, '/signin');
+			await signIn(page);
+			await expect(page.getByRole('alert').filter({ hasText: LINE })).toBeVisible();
+			await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+			await expect(page.getByRole('textbox', { name: /email/i })).toHaveValue('member@example.com');
+		});
+
+		test('the same line comes back with the page without JavaScript', async ({ browser }) => {
+			await registerMocks(expired);
+			const context = await browser.newContext({ javaScriptEnabled: false });
+			try {
+				const noJs = await context.newPage();
+				await noJs.goto('/signin', { waitUntil: 'domcontentloaded' });
+				await signIn(noJs);
+				await expect(noJs.getByText(LINE)).toBeVisible();
+			} finally {
+				await context.close();
+			}
+		});
 	});
 });

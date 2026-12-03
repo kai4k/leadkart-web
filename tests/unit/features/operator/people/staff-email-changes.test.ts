@@ -26,6 +26,20 @@ describe('LeadKart staff email-change queue gateway', () => {
 		expect(fetchMock.mock.calls[0]![0]).toContain('cursor=c2');
 	});
 
+	it('asks for every pending request by default and narrows by approver on request', async () => {
+		const fetchMock = vi
+			.fn()
+			.mockImplementation(() => Promise.resolve(json({ requests: [], has_more: false })));
+		vi.stubGlobal('fetch', fetchMock);
+		await listStaffEmailChangeRequests({});
+		await listStaffEmailChangeRequests({ approver: 'platform' });
+		await listStaffEmailChangeRequests({ approver: 'company' });
+		const asked = fetchMock.mock.calls.map((c) => String(c[0]));
+		expect(asked[0]).not.toContain('approver=');
+		expect(asked[1]).toContain('approver=platform');
+		expect(asked[2]).toContain('approver=company');
+	});
+
 	it.each([
 		[
 			'approve',

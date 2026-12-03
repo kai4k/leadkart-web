@@ -75,6 +75,18 @@ describe('approvalRow', () => {
 			sub: expect.stringContaining('SO-1042')
 		});
 	});
+
+	it('words an email change and opens it in the Email changes queue (ADR 0078)', () => {
+		expect(
+			approvalRow({ id: 'e1', kind: 'email_change', requester_name: 'Meena' }, t())
+		).toMatchObject({
+			to: 'emailChangeApprovals',
+			path: 'e1',
+			person: 'Meena',
+			title: 'Meena: email change',
+			sub: 'Wants a different sign-in email'
+		});
+	});
 });
 
 describe('todayRow', () => {
