@@ -113,6 +113,7 @@ import {
 	PurchaseReceiptLine
 } from '#lib/api/generated/index.ts';
 import { comboboxTrigger, searchCombobox } from '../../helpers/combobox.ts';
+import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
 import {
 	button,
 	choose,
@@ -612,6 +613,40 @@ describe('payment form', () => {
 		expect(body).toMatchObject({ supplier_id: SUP, amount_paise: 125000, method: 'neft' });
 		expect(body.allocations).toEqual([{ bill_id: b.id, amount_paise: 125000 }]);
 		expect(onCreated).toHaveBeenCalledWith('new-id', []);
+	});
+
+	it("paying a bill whose supplier's bills are not read yet keeps the amount against that bill once they arrive (FWR-C1)", async () => {
+		const b = bill();
+		// the bill's detail never reads the supplier's payables: the read starts cold, as it does in the app
+		world.data = reactiveProps<Record<string, unknown>>({});
+		open(PaymentFormSheet, { bill: b });
+		await settle();
+		world.data.owingBills = [
+			fakePayable({ id: b.id, number: 'PB-2', outstanding_paise: 125000 }),
+			fakePayable({ id: '00000000-0000-4000-8000-0000000000b9', outstanding_paise: 9000 })
+		];
+		await settle();
+		const [first, second] = lineRows('payment-allocations');
+		expect(fieldByLabel(first!, 'Pay against this bill').value).toBe('1250');
+		expect(fieldByLabel(second!, 'Pay against this bill').value).toBe('0');
+		await submit('supplier-payment-form');
+		const body = sentTo('recordPayment')[0] as Record<string, unknown>;
+		expect(body.allocations).toEqual([{ bill_id: b.id, amount_paise: 125000 }]);
+	});
+
+	it('a pre-filled bill that no longer owes, once the bills are read, drops its line (FWR-C1)', async () => {
+		const b = bill();
+		world.data = reactiveProps<Record<string, unknown>>({});
+		open(PaymentFormSheet, { bill: b });
+		await settle();
+		world.data.owingBills = [
+			fakePayable({ id: '00000000-0000-4000-8000-0000000000b9', outstanding_paise: 9000 })
+		];
+		await settle();
+		expect(lineRows('payment-allocations')).toHaveLength(1);
+		await submit('supplier-payment-form');
+		const body = sentTo('recordPayment')[0] as Record<string, unknown>;
+		expect(body.allocations).toEqual([]);
 	});
 
 	it('the supplier is fixed when paying a bill, and an amount is needed', async () => {

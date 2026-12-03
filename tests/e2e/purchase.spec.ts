@@ -313,6 +313,76 @@ test.describe('Purchase', () => {
 		});
 	});
 
+	test('"Pay this bill" puts the payment against that bill, even when the bills owing arrive after the sheet opens (FWR-C1)', async ({
+		page
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		const open = bill();
+		await serveBill(open);
+		const owing = fakePayable({
+			id: BILL_ID,
+			number: 'PB-0001',
+			supplier_id: SUPPLIER_ID,
+			supplier_name: 'Sun Pharma',
+			invoice_no: 'INV-9',
+			outstanding_paise: open.outstanding_paise,
+			review: 'ok'
+		});
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${P}/payables`,
+				status: 200,
+				body: { items: [owing], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: `${P}/suppliers/options`,
+				status: 200,
+				body: {
+					items: [
+						{
+							id: SUPPLIER_ID,
+							name: 'Sun Pharma',
+							kind: 'manufacturer',
+							state_code: '27',
+							is_active: true
+						}
+					]
+				}
+			},
+			{ method: 'POST', path: `${P}/payments`, status: 201, body: { id: PAYMENT_ID } }
+		]);
+		// the bill's detail never reads the supplier's bills owing: the sheet's read starts cold and lands late
+		let release!: () => void;
+		const held = new Promise<void>((r) => (release = r));
+		await page.route('**/api/v1/purchase/payables?*', async (route) => {
+			await held;
+			await route.continue();
+		});
+		await page.goto(`/purchase/bills/${BILL_ID}`);
+		await page.getByRole('button', { name: 'Pay this bill' }).click();
+		const sheet = page.getByRole('dialog', { name: /Pay/ });
+		await expect(sheet.locator('[role="status"]').first()).toBeVisible();
+		release();
+		const row = sheet.getByTestId('payment-allocations-row');
+		await expect(row.getByLabel('Pay against this bill')).toHaveValue(
+			String(open.outstanding_paise / 100)
+		);
+		await sheet.getByRole('button', { name: 'Record payment' }).click();
+		await expect
+			.poll(async () =>
+				(await listMockCalls()).some((c) => c.method === 'POST' && c.path === `${P}/payments`)
+			)
+			.toBe(true);
+		const sent = (await listMockCalls()).find(
+			(c) => c.method === 'POST' && c.path === `${P}/payments`
+		);
+		expect(JSON.parse(sent?.body ?? '{}').allocations).toEqual([
+			{ bill_id: BILL_ID, amount_paise: open.outstanding_paise }
+		]);
+	});
+
 	test('a payment is put against the oldest bill first; the cash warning is said and the payment is kept', async ({
 		page
 	}) => {

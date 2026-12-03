@@ -29,8 +29,10 @@
 
 	const bills = $derived(owing.data ?? []);
 
-	// one line per bill that still owes, keeping what was already typed against it
+	// one line per bill that still owes, keeping what was already typed or pre-filled against it; only once the bills
+	// are read: reconciled against none, a bill being paid would lose its amount and the money would go on account
 	$effect(() => {
+		if (owing.data === undefined) return;
 		const ids = bills.map((b) => b.id).join(',');
 		if (ids === allocations.map((a) => a.bill_id).join(',')) return;
 		const typed = new Map(allocations.map((a) => [a.bill_id, a.amount_rupees]));
