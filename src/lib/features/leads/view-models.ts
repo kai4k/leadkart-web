@@ -6,6 +6,7 @@ import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
 import { relativeTime } from '#lib/utils/format.ts';
+import { stateText } from '#lib/utils/gst-states.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -128,6 +129,13 @@ export function locationLabel(lead: Pick<CrmLeadDto, 'city' | 'state' | 'pincode
 	const place = [lead.city, lead.state].filter((s): s is string => Boolean(s)).join(', ');
 	return [place, lead.pincode].filter(Boolean).join(' · ');
 }
+
+/** What a lead without a state says: a quotation's GST needs the customer's state (GOR-I1), so it is named, not hidden. */
+export const STATE_NOT_SET = 'State not set';
+
+/** The lead's GST state as "Madhya Pradesh (23)", or that it is not set. */
+export const leadStateText = (lead: Pick<CrmLeadDto, 'state_code'>): string =>
+	lead.state_code ? stateText(lead.state_code) : STATE_NOT_SET;
 
 /** An Indian mobile in groups ("+91 98765 43210"); any other number as given. */
 export function phoneLabel(e164: string): string {

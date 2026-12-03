@@ -73,16 +73,19 @@ describe("an order's child writes (invoice, payment, credit note)", () => {
 		).resolves.toBeNull();
 	});
 
-	it('mints a credit note, and reads a 204 as committed (null)', async () => {
-		answer(fake(MintCreditNoteResponse, { credit_note_id: U(7), number_display: 'CN-0007' }), 201);
-		await expect(mintCreditNote(U(1), { reason: 'Return', amount_paise: 2_000 })).resolves.toEqual({
+	it('mints a credit note by invoice line and taxable value, and reads a 204 as committed (null)', async () => {
+		const req = { reason: 'Return', lines: [{ line: 1, taxable_value_paise: 2_000 }] };
+		const f = answer(
+			fake(MintCreditNoteResponse, { credit_note_id: U(7), number_display: 'CN-0007' }),
+			201
+		);
+		await expect(mintCreditNote(U(1), req)).resolves.toEqual({
 			credit_note_id: U(7),
 			number_display: 'CN-0007'
 		});
+		expect(bodyOf(f)).toEqual(req);
 		answer(null, 204);
-		await expect(
-			mintCreditNote(U(1), { reason: 'Return', amount_paise: 2_000 })
-		).resolves.toBeNull();
+		await expect(mintCreditNote(U(1), req)).resolves.toBeNull();
 	});
 });
 

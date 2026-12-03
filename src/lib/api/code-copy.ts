@@ -169,7 +169,14 @@ const CODES = [
 	'search_too_broad',
 	// GST 2.0: a rate is one of the slabs; a sale line needs its product's HSN
 	'not_a_gst_slab',
-	'product_hsn_missing'
+	'product_hsn_missing',
+	// GST law (BFF 5k): the state of a lead from the one list; nothing is quoted without the state of the customer or
+	// the GSTIN of the company (one code for it on the sales and purchase sides); the lines of a credit note
+	'state_code_invalid',
+	'customer_state_missing',
+	'company_gstin_missing',
+	'credit_note_exceeds_invoice',
+	'credit_note_invalid'
 ] as const;
 
 export const GO_CODE_KEYS: ReadonlyMap<string, string> = new Map(

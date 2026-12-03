@@ -225,8 +225,17 @@ const DOC = (prefix: string): Hints => ({
 
 // ── the factories ───────────────────────────────────────────────────
 
+// a lead's state is a GST state code with its name beside it (BFF 5k): both from the lead's one place
 export const fakeLead = factory(CrmLeadDto, {
-	include: ['city', 'district', 'state', 'pincode', 'business_type', 'medicine_system'],
+	include: [
+		'city',
+		'district',
+		'state_code',
+		'state',
+		'pincode',
+		'business_type',
+		'medicine_system'
+	],
 	refine: lifecycle({
 		state: 'stage',
 		path: ['new', 'contacted', 'interested', 'negotiation', 'converted'],
@@ -305,7 +314,33 @@ export const fakeInvoice = factory(InvoiceDto, {
 	hints: DOC('INV'),
 	refine: both(linesMrp, totals)
 });
-export const fakeCreditNote = factory(CreditNoteDto, { hints: DOC('CN') });
+/**
+ * A credit note's GST adds up as Go works it out (BFF 5k, GOR-I6): each credited line's heads are CGST and SGST, each
+ * half its rate rounded half up (a supply within the state, as the invoice's `totals`); the note's taxable value and
+ * heads are its lines'; the amount is those plus the round-off (none).
+ */
+const creditNoteMoney: Refine<Rec> = (v, c) => {
+	if (!c.isGiven('lines')) {
+		for (const l of v.lines as Rec[]) {
+			const head = Math.floor((l.taxable_value_paise * l.gst_rate_bps + 10_000) / 20_000);
+			Object.assign(l, { cgst_paise: head, sgst_paise: head, igst_paise: 0 });
+		}
+	}
+	const sum = (key: string) => (v.lines as Rec[]).reduce((s, l) => s + (l[key] as number), 0);
+	for (const key of ['taxable_value_paise', 'cgst_paise', 'sgst_paise', 'igst_paise'])
+		set(v, c, key, sum(key));
+	set(v, c, 'round_off_paise', 0);
+	set(
+		v,
+		c,
+		'amount_paise',
+		v.taxable_value_paise + v.cgst_paise + v.sgst_paise + v.igst_paise + v.round_off_paise
+	);
+};
+export const fakeCreditNote = factory(CreditNoteDto, {
+	hints: { ...DOC('CN'), kind: () => 'credit_note' },
+	refine: creditNoteMoney
+});
 export const fakeWriteOff = factory(WriteOffDto, { hints: DOC('WO') });
 
 /**
@@ -334,8 +369,19 @@ export const fakeApproval = factory(ApprovalDto, {
 });
 export const fakePayment = factory(PaymentDto);
 
+/** Go's receivable adds up (a database CHECK, BFF 5k GOR-M14): billed − received − credited − written off + charges. */
+const receivableAddsUp: Refine<Rec> = (v, c) =>
+	set(
+		v,
+		c,
+		'outstanding_paise',
+		v.billed_paise - v.received_paise - v.credited_paise - v.written_off_paise + v.charges_paise
+	);
 /** What a customer owes on one invoice: a due date as `YYYY-MM-DD` and a status that matches it is the test's to set. */
-export const fakeReceivable = factory(ReceivableDto, { hints: DOC('INV') });
+export const fakeReceivable = factory(ReceivableDto, {
+	hints: DOC('INV'),
+	refine: receivableAddsUp
+});
 /** A cheque, dated as `YYYY-MM-DD`; its state, dates and days-to are the test's to set. */
 export const fakeCheque = factory(ChequeDto);
 /** The Section 138 clock of a bounced cheque. */

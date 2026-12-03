@@ -69,9 +69,10 @@ export const OPTIONS: Option[] = [
 		default: 0
 	}),
 	manage({ key: 'credit.default_terms_days', kind: 'int', min: 0, max: 365, default: 30 }),
-	manage({ key: 'purchase.over_receipt_bps', kind: 'int', min: 0, max: 10000, default: 0 }),
-	manage({ key: 'purchase.rate_tolerance_bps', kind: 'int', min: 0, max: 10000, default: 200 }),
-	manage({
+	// GOR-M13: the purchase tolerances are money controls (tax.manage), capped at 10% and 20%
+	tax({ key: 'purchase.over_receipt_bps', kind: 'int', min: 0, max: 1000, default: 0 }),
+	tax({ key: 'purchase.rate_tolerance_bps', kind: 'int', min: 0, max: 2000, default: 200 }),
+	tax({
 		key: 'purchase.invoice_total_tolerance_paise',
 		kind: 'int',
 		min: 0,

@@ -4,18 +4,29 @@
  * under the quote's lines.
  */
 import { describe, expect, it } from 'vitest';
-import { ApiError, ValidationError } from '#lib/api/errors.ts';
-import { onLines } from '#lib/api/on-field.ts';
+import { ApiError, describeError, ValidationError } from '#lib/api/errors.ts';
+import { onField, onLines } from '#lib/api/on-field.ts';
 import {
+	creditLineChoices,
+	creditLineForm,
+	creditNoteFooter,
+	creditNoteRows,
 	creditOverrideText,
 	lineTableFooter,
 	lineTableRows,
 	placeOfSupplyText,
-	taxSummaryRows
+	refusedLines,
+	TAX_SUMMARY_COLUMNS,
+	taxSummaryRows,
+	toCreditNoteBody
 } from '#lib/features/orders/view-models.ts';
+import { CreditNoteLineDto } from '#lib/api/generated/openapi-zod.ts';
 import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
-import { stateText } from '#lib/utils/gst-states.ts';
+import { GstStateCode } from '#lib/api/generated/index.ts';
+import { GST_STATE_OPTIONS, stateText } from '#lib/utils/gst-states.ts';
 import {
+	fake,
+	fakeCreditNote,
 	fakeInvoice,
 	fakeInvoiceTaxLine,
 	fakeOrder,
@@ -23,15 +34,30 @@ import {
 } from '../../../support/fake/vitest.ts';
 
 describe('the place of supply', () => {
-	it('is the state the code names, with the code; none when Go has none', () => {
+	it('is the state the code names, with the code: Go always names it (BFF 5k)', () => {
 		expect(stateText('27')).toBe('Maharashtra (27)');
 		expect(stateText('23')).toBe('Madhya Pradesh (23)');
-		expect(stateText('')).toBeNull();
-		expect(stateText(undefined)).toBeNull();
-		// a code this table does not know is shown as Go sent it, never dropped
+		expect(stateText('37')).toBe('Andhra Pradesh (37)');
+		expect(stateText('26')).toBe('Dadra and Nagar Haveli and Daman and Diu (26)');
+		// a code this table does not know (a retired one on an old GSTIN) is shown as Go sent it, never dropped
 		expect(stateText('25')).toBe('25');
 		expect(placeOfSupplyText({ place_of_supply: '07' })).toBe('Delhi (07)');
-		expect(placeOfSupplyText({ place_of_supply: '' })).toBeNull();
+	});
+});
+
+describe('the one list of GST states (GOR-I1)', () => {
+	it("is Go's GstStateCode, named, in the order a person looks for a name", () => {
+		const codes = GST_STATE_OPTIONS.map((o) => o.value);
+		expect([...codes].sort()).toEqual([...GstStateCode.options].sort());
+		const names = GST_STATE_OPTIONS.map((o) => o.label);
+		expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+		expect(GST_STATE_OPTIONS).toContainEqual({ value: '36', label: 'Telangana' });
+		expect(GST_STATE_OPTIONS).toContainEqual({ value: '97', label: 'Other Territory' });
+	});
+
+	it('never offers a retired code (25, 28) or one that is no place of supply (99)', () => {
+		const codes: string[] = GST_STATE_OPTIONS.map((o) => o.value);
+		for (const gone of ['25', '28', '99']) expect(codes).not.toContain(gone);
 	});
 });
 
@@ -95,10 +121,12 @@ describe('the lines', () => {
 });
 
 describe('the invoice HSN summary', () => {
-	it('is one row per HSN and rate, with each head and the tax, as Go stored it', () => {
+	it('is one row per HSN and rate, with its UQC and quantity (GSTR-1 table 12), each head and the tax, as Go stored it', () => {
 		const rows = taxSummaryRows([
 			fakeInvoiceTaxLine({
 				hsn_code: '30049099',
+				uqc: 'PAC',
+				quantity: 40,
 				gst_rate_bps: 500,
 				taxable_value_paise: 200_000,
 				cgst_paise: 5_000,
@@ -107,12 +135,119 @@ describe('the invoice HSN summary', () => {
 				tax_amount_paise: 10_000
 			})
 		]);
-		expect(rows).toEqual([['30049099', '5%', '₹2,000.00', '₹50.00', '₹50.00', '₹0.00', '₹100.00']]);
+		expect(rows).toEqual([
+			['30049099', 'PAC', 40, '5%', '₹2,000.00', '₹50.00', '₹50.00', '₹0.00', '₹100.00']
+		]);
+		expect(TAX_SUMMARY_COLUMNS.map((c) => c.label)).toEqual([
+			'HSN',
+			'UQC',
+			'Qty',
+			'GST',
+			'Taxable',
+			'CGST',
+			'SGST',
+			'IGST',
+			'Tax'
+		]);
 	});
 
 	it('is read off a generated invoice row for row', () => {
 		const inv = fakeInvoice({}, { seed: 'invoice-tax-lines' });
 		expect(taxSummaryRows(inv.tax_lines)).toHaveLength(inv.tax_lines.length);
+	});
+});
+
+describe('a credit note by line and head (GOR-I6)', () => {
+	const items = [
+		fakeOrderLine(
+			{ sku: 'AMX-500', description: 'Amoxil 500', quantity: 10, unit_sale_paise: 12_500 },
+			{ seed: 'credit-line-0' }
+		),
+		fakeOrderLine(
+			{ sku: 'PCM-650', description: 'Paracip 650', quantity: 4, unit_sale_paise: 5_000 },
+			{ seed: 'credit-line-1' }
+		)
+	];
+	const invoice = fakeInvoice({ items }, { seed: 'credit-invoice' });
+	const noteLine = (line: number, taxable: number, heads: [number, number, number] = [0, 0, 0]) =>
+		fake(CreditNoteLineDto, {
+			line,
+			hsn_code: '30049099',
+			gst_rate_bps: 1800,
+			taxable_value_paise: taxable,
+			cgst_paise: heads[0],
+			sgst_paise: heads[1],
+			igst_paise: heads[2]
+		});
+
+	it('offers each invoice line with what it still stands for after the notes already issued', () => {
+		const issued = fakeCreditNote({ lines: [noteLine(0, 25_000)] });
+		const choices = creditLineChoices(invoice, [issued]);
+		expect(choices.map((c) => [c.value, c.label, c.open_paise])).toEqual([
+			['0', 'Amoxil 500 · 10 × ₹125.00', 100_000],
+			['1', 'Paracip 650 · 4 × ₹50.00', 20_000]
+		]);
+		// a line credited in full is not offered again
+		const full = fakeCreditNote({ lines: [noteLine(1, 20_000)] });
+		expect(creditLineChoices(invoice, [full]).map((c) => c.value)).toEqual(['0']);
+	});
+
+	it('sends each picked line and its value in paise, never a rate, a head or an amount', () => {
+		const [first] = creditLineChoices(invoice, []);
+		const body = toCreditNoteBody({
+			reason: 'Two strips returned',
+			lines: [{ ...creditLineForm(first!), packs: 2, value_rupees: 250 }]
+		});
+		expect(body).toEqual({
+			reason: 'Two strips returned',
+			lines: [{ line: 0, taxable_value_paise: 25_000 }]
+		});
+	});
+
+	it("puts Go's refusal of a line (lines[i], as sent) on the invoice line it names", () => {
+		const sent = [{ line: 3 }, { line: 1 }];
+		const refused = refusedLines(
+			{
+				'lines[1].taxable_value_paise': 'credit_note_exceeds_invoice',
+				reason: 'too_long',
+				'lines[9].taxable_value_paise': 'credit_note_invalid'
+			},
+			sent
+		);
+		expect([...refused]).toEqual([[1, 'credit_note_exceeds_invoice']]);
+	});
+
+	it("prints each credited line with its HSN, rate and Go's heads, and the note's totals with any round-off", () => {
+		const note = fakeCreditNote({
+			lines: [noteLine(0, 25_000, [2_250, 2_250, 0])],
+			taxable_value_paise: 25_000,
+			cgst_paise: 2_250,
+			sgst_paise: 2_250,
+			igst_paise: 0,
+			round_off_paise: -50,
+			amount_paise: 29_450
+		});
+		expect(creditNoteRows(note, invoice.items)).toEqual([
+			[{ text: 'Amoxil 500', sub: 'HSN 30049099' }, '18%', '₹250.00', '₹22.50', '₹22.50', '₹0.00']
+		]);
+		expect(creditNoteFooter(note).map((r) => [r.label, r.value])).toEqual([
+			['Taxable value', '₹250.00'],
+			['CGST', '₹22.50'],
+			['SGST', '₹22.50'],
+			['Round off', '-₹0.50'],
+			['Total', '₹294.50']
+		]);
+		const between = fakeCreditNote({
+			lines: [noteLine(1, 10_000, [0, 0, 1_800])],
+			igst_paise: 1_800,
+			cgst_paise: 0,
+			sgst_paise: 0
+		});
+		expect(creditNoteFooter(between).map((r) => r.label)).toEqual([
+			'Taxable value',
+			'IGST',
+			'Total'
+		]);
 	});
 });
 
@@ -133,6 +268,50 @@ describe('who overrode a credit hold', () => {
 		expect(creditOverrideText({ ...override, by_name: '' } as never, 'then')).toBe(
 			'Long-standing customer (then)'
 		);
+	});
+});
+
+describe("GST's refusals, each said where it belongs (BFF 5k)", () => {
+	const problem = (body: Record<string, unknown>) =>
+		ApiError.fromResponse(new Response(null, { status: 422 }), body);
+
+	it('a state that is not on the list is said on the lead form’s state field', () => {
+		const out = onField(problem({ error: 'state_code_invalid' }), {
+			state_code_invalid: 'state_code'
+		}) as ValidationError;
+		expect(out).toBeInstanceOf(ValidationError);
+		expect(fieldErrorCopy(out.fields.state_code!)).toContain('Pick the state from the list');
+	});
+
+	it("a customer with no state is said on the quotation's customer", () => {
+		const e = problem({
+			error: 'customer_state_missing',
+			errors: { customer_lead_id: ['customer_state_missing'] }
+		}) as ValidationError;
+		expect(fieldErrorCopy(e.fields.customer_lead_id!)).toContain('has no state');
+	});
+
+	it('a company without a GSTIN is the banner, worded the same on sales and purchase', () => {
+		expect(describeError(problem({ error: 'company_gstin_missing' }), {})).toContain('GSTIN');
+	});
+
+	it("a credit note's refused line is said under the lines, past what it still stands for or not a line", () => {
+		const over = onLines(
+			problem({
+				error: 'credit_note_exceeds_invoice',
+				errors: { 'lines[1].taxable_value_paise': ['credit_note_exceeds_invoice'] }
+			}),
+			'lines'
+		) as ValidationError;
+		expect(fieldErrorCopy(over.fields.lines!)).toContain('more than the line still stands for');
+		const invalid = onLines(
+			problem({
+				error: 'credit_note_invalid',
+				errors: { 'lines[0].taxable_value_paise': ['credit_note_invalid'] }
+			}),
+			'lines'
+		) as ValidationError;
+		expect(fieldErrorCopy(invalid.fields.lines!)).toContain('once');
 	});
 });
 

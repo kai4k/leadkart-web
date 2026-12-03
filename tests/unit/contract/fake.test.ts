@@ -10,6 +10,7 @@ import {
 	fake,
 	fakeBatch,
 	fakeConsignmentNote,
+	fakeCreditNote,
 	fakeHomeSummary,
 	fakeInvoice,
 	fakeLead,
@@ -20,6 +21,7 @@ import {
 	fakePage,
 	fakeProduct,
 	fakeQuotation,
+	fakeReceivable,
 	fakeReminder,
 	fakeRole,
 	fakeTenant,
@@ -29,6 +31,7 @@ import {
 	titleSeed,
 	exact
 } from '../../support/fake/vitest.ts';
+import { stateText } from '#lib/utils/gst-states.ts';
 
 const SEEDS = [1, 2, 3, 'parallel-worker-7'] as const;
 
@@ -141,6 +144,14 @@ describe('fake(): realistic Indian pharma values by field name', () => {
 		expect(lead.pincode).toMatch(/^[1-9]\d{5}$/);
 		expect(lead.city).toBeTruthy();
 		expect(lead.state).toBeTruthy();
+	});
+
+	it("a lead's state is a GST state code with its own name; a sale is made within that state (BFF 5k)", () => {
+		const lead = fakeLead({}, { seed: 'gst-state' });
+		expect(stateText(lead.state_code!)).toBe(`${lead.state} (${lead.state_code})`);
+		const o = fakeOrder({}, { seed: 'supply' });
+		expect(o.place_of_supply).toMatch(/^\d{2}$/);
+		expect(o.company_state_code).toBe(o.place_of_supply);
 	});
 
 	it("a company's GSTIN carries its state code and its PAN", () => {
@@ -275,6 +286,42 @@ describe('the factories keep their DTO invariants', () => {
 		expect(more.next_cursor).toBeTruthy();
 		expect(generated.ListLeadsResponse.safeParse(more).success).toBe(true);
 		expect('next_cursor' in fakePage(() => fakeLead(), 1)).toBe(false);
+	});
+
+	it('a credit note is its lines: taxable value and heads summed, the amount their total (GOR-I6)', () => {
+		for (const seed of SEEDS) {
+			const n = fakeCreditNote({}, { seed });
+			const sum = (k: 'taxable_value_paise' | 'cgst_paise' | 'sgst_paise' | 'igst_paise') =>
+				n.lines.reduce((s, l) => s + l[k], 0);
+			expect(n.taxable_value_paise).toBe(sum('taxable_value_paise'));
+			expect([n.cgst_paise, n.sgst_paise, n.igst_paise]).toEqual([
+				sum('cgst_paise'),
+				sum('sgst_paise'),
+				sum('igst_paise')
+			]);
+			expect(n.amount_paise).toBe(
+				n.taxable_value_paise + n.cgst_paise + n.sgst_paise + n.igst_paise + n.round_off_paise
+			);
+			expect(generated.CreditNoteDto.safeParse(n).success).toBe(true);
+		}
+	});
+
+	it('a receivable adds up, with no bounce charge unless a test gives one (GOR-M14)', () => {
+		for (const seed of SEEDS) {
+			const r = fakeReceivable({}, { seed });
+			expect(r.charges_paise).toBe(0);
+			expect(r.outstanding_paise).toBe(
+				r.billed_paise - r.received_paise - r.credited_paise - r.written_off_paise
+			);
+		}
+		const charged = fakeReceivable({
+			billed_paise: 100_000,
+			received_paise: 100_000,
+			credited_paise: 0,
+			written_off_paise: 0,
+			charges_paise: 50_000
+		});
+		expect(charged.outstanding_paise).toBe(50_000);
 	});
 
 	it('the remaining factories make what their schema takes', () => {

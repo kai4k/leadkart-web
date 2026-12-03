@@ -70,6 +70,11 @@
 						label: 'Written off',
 						value: r.written_off_paise ? formatMoney(r.written_off_paise) : null
 					},
+					// GOR-M14: bounce charges owed on top of the bill are part of what is owed
+					{
+						label: 'Bounce charges',
+						value: r.charges_paise ? formatMoney(r.charges_paise) : null
+					},
 					{ label: 'By cheque', value: inChequesNote(r) || null },
 					{
 						label: 'Last reminded',

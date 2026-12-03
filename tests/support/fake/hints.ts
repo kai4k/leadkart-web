@@ -145,6 +145,8 @@ const TABLE: ReadonlyArray<readonly [RegExp, Hint]> = [
 	[/^district$/, ({ record }) => record.place.district],
 	[/^state$/, (c) => (isAddress(c) ? c.record.place.state : undefined)],
 	[/^state_code$/, ({ record }) => record.place.stateCode],
+	// a sale within the record's state (Go always names both, BFF 5k): the heads a record carries are CGST and SGST
+	[/^(place_of_supply|company_state_code)$/, ({ record }) => record.place.stateCode],
 	[/^(pincode|pin_code)$/, ({ record }) => record.place.pincode],
 	[/^street$/, ({ f }) => `${f.number.int({ min: 1, max: 240 })}, Station Road`],
 	[/^(gst_number|gstin)$/, ({ record }) => gstin(record.place.stateCode, record.pan)],
@@ -189,6 +191,8 @@ const TABLE: ReadonlyArray<readonly [RegExp, Hint]> = [
 	[/^lockout_minutes$/, oneOf([15, 30, 60])],
 	// a strip or a bottle costs tens to hundreds of rupees; a bill, a payment or a balance thousands
 	[/^(unit_|mrp|purchase|default_sale|rate)\w*_paise$/, ({ f }) => rupees(f, 20, 600)],
+	// a bounced cheque's charge is rare: a receivable owes none unless a test says so
+	[/^charges_paise$/, () => 0],
 	[/_paise$/, ({ f }) => rupees(f, 500, 50_000)],
 	[/(^|_)(count|total|waiting|late|open)$/, int(0, 30)],
 	[/(reason|notes|note|status_message)$/, oneOf(NOTES)],

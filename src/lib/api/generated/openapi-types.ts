@@ -10215,7 +10215,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `phone_invalid`, `pincode_invalid`, `contact_name_required`, `business_type_invalid`, `medicine_system_invalid`, `assignee_not_eligible`, or `<field>_too_long` / `<field>_invalid_characters` */
+				/** @description `phone_invalid`, `pincode_invalid`, `state_code_invalid` (not a code of `GstStateCode`), `contact_name_required`, `business_type_invalid`, `medicine_system_invalid`, `assignee_not_eligible`, or `<field>_too_long` / `<field>_invalid_characters` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -10473,7 +10473,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `phone_invalid`, `pincode_invalid`, `contact_name_required`, `business_type_invalid`, `medicine_system_invalid`, or `<field>_too_long` / `<field>_invalid_characters` */
+				/** @description `phone_invalid`, `pincode_invalid`, `state_code_invalid` (not a code of `GstStateCode`, nor ""), `contact_name_required`, `business_type_invalid`, `medicine_system_invalid`, or `<field>_too_long` / `<field>_invalid_characters` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -14469,7 +14469,10 @@ export interface paths {
 		 *     and unpriced products are 422 `product_not_found`, `product_inactive`, `product_unpriced`.
 		 *     GSTR-1 needs an HSN on every taxable sale: a product without an HSN code is 422
 		 *     `product_hsn_missing` with `errors: {"items[i].product_id": ["product_hsn_missing"]}` naming
-		 *     the line (0-based), and nothing is written.
+		 *     the line (0-based), and nothing is written. The place of supply is never inferred (GOR-I1,
+		 *     GOR-I2): a customer lead with no state recorded is 422 `customer_state_missing` with
+		 *     `errors: {"customer_lead_id": ["customer_state_missing"]}`, and a company without a GSTIN is 422
+		 *     `company_gstin_missing` (it may not charge GST); nothing is written.
 		 */
 		post: {
 			parameters: {
@@ -14715,7 +14718,9 @@ export interface paths {
 		 *     canonical form); a malformed one is 400 `invalid_body`. Lines are priced from the product
 		 *     master exactly as on create (a client price is 400 `invalid_body`). A revision supersedes
 		 *     the quotation's pending and approved discount requests in the same transaction: an approval
-		 *     is tied to one revision.
+		 *     is tied to one revision. Each revision reads the two states again: 422 `customer_state_missing`
+		 *     (on `customer_lead_id`, the quotation's customer) when the lead's state is no longer recorded,
+		 *     422 `company_gstin_missing` when the company has no GSTIN; nothing is written.
 		 */
 		post: {
 			parameters: {
@@ -14832,7 +14837,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `note_invalid_characters`, `sku_invalid_characters`, `description_invalid_characters` — the note, or an item's SKU or description, holds the NUL character (U+0000; it used to be a 500); otherwise validation (`validation_failed`). Nothing is written. */
+				/** @description `note_invalid_characters`, `sku_invalid_characters`, `description_invalid_characters` — the note, or an item's SKU or description, holds the NUL character (U+0000; it used to be a 500); `customer_state_missing`, `company_gstin_missing` (see the description); the pricing refusals of create; otherwise validation (`validation_failed`). Nothing is written. */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -20820,14 +20825,19 @@ export interface paths {
 		 *     answers: 401, 403, 400, 404, then 409 and 422.
 		 *
 		 *     Post-delivery return (BRD §A-014). Mints a credit_note (partial amount
-		 *     allowed) against the order's invoice with a gapless number. Requires
-		 *     `orders.orders.manage`. 404 if the order has no invoice.
+		 *     allowed) against the order's invoice with a gapless number: the lines it
+		 *     credits, by taxable value; Go works out each line's tax by head on the
+		 *     invoice's place of supply (GOR-I6). Requires `orders.orders.manage`. 404 if
+		 *     the order has no invoice.
 		 *
-		 *     The notes on one invoice (credit notes and the cancellation note
-		 *     together) may never add up to more than the invoice's grand total:
-		 *     a note that would pass it is `422 credit_note_exceeds_invoice` and
-		 *     nothing is written. The check counts the notes already issued and runs
-		 *     under a lock, so two concurrent notes cannot both fit.
+		 *     A line is never credited past what it still stands for, in taxable value or in
+		 *     any tax head, and the notes on one invoice (credit notes and the cancellation
+		 *     note together) never add up to more than its grand total: a line that would pass
+		 *     it is `422 credit_note_exceeds_invoice` with `errors: {"lines[i].taxable_value_paise":
+		 *     ["credit_note_exceeds_invoice"]}` (i the request line), and nothing is written. A
+		 *     line the invoice does not have, named twice, or with no value is `422
+		 *     credit_note_invalid` on the same field. The check counts the notes already issued
+		 *     and runs under a lock, so two concurrent notes cannot both fit.
 		 */
 		post: {
 			parameters: {
@@ -24816,7 +24826,8 @@ export interface paths {
 					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
 					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
 					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
-					 *     a prefix that starts more than 500 supplier names: 400 `search_too_broad` (type more of it). Combines with the
+					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
+					 *     page's cost to those suppliers' documents). Combines with the
 					 *     list's other filters.
 					 */
 					q?: components['parameters']['PurchaseSearch'];
@@ -26947,7 +26958,8 @@ export interface paths {
 					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
 					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
 					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
-					 *     a prefix that starts more than 500 supplier names: 400 `search_too_broad` (type more of it). Combines with the
+					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
+					 *     page's cost to those suppliers' documents). Combines with the
 					 *     list's other filters.
 					 */
 					q?: components['parameters']['PurchaseSearch'];
@@ -27898,7 +27910,8 @@ export interface paths {
 					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
 					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
 					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
-					 *     a prefix that starts more than 500 supplier names: 400 `search_too_broad` (type more of it). Combines with the
+					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
+					 *     page's cost to those suppliers' documents). Combines with the
 					 *     list's other filters.
 					 */
 					q?: components['parameters']['PurchaseSearch'];
@@ -28262,7 +28275,8 @@ export interface paths {
 					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
 					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
 					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
-					 *     a prefix that starts more than 500 supplier names: 400 `search_too_broad` (type more of it). Combines with the
+					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
+					 *     page's cost to those suppliers' documents). Combines with the
 					 *     list's other filters.
 					 */
 					q?: components['parameters']['PurchaseSearch'];
@@ -28477,7 +28491,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise`, `computed_total_paise` and the company's `tolerance_paise`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `company_state_unknown` (set the company GSTIN) */
+				/** @description `invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise`, `computed_total_paise` and the company's `tolerance_paise`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `company_gstin_missing` (record the company GSTIN; the code the sales side answers too) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -29634,7 +29648,8 @@ export interface paths {
 					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
 					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
 					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
-					 *     a prefix that starts more than 500 supplier names: 400 `search_too_broad` (type more of it). Combines with the
+					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
+					 *     page's cost to those suppliers' documents). Combines with the
 					 *     list's other filters.
 					 */
 					q?: components['parameters']['PurchaseSearch'];
@@ -29847,7 +29862,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_debit_note`, `supplier_mismatch`, `batch_not_from_supplier`, `item_mismatch`, `bill_line_required`, `company_state_unknown` */
+				/** @description `invalid_debit_note`, `supplier_mismatch`, `batch_not_from_supplier`, `item_mismatch`, `bill_line_required`, `company_gstin_missing` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -30138,7 +30153,8 @@ export interface paths {
 					 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
 					 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
 					 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
-					 *     a prefix that starts more than 500 supplier names: 400 `search_too_broad` (type more of it). Combines with the
+					 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
+					 *     page's cost to those suppliers' documents). Combines with the
 					 *     list's other filters.
 					 */
 					q?: components['parameters']['PurchaseSearch'];
@@ -31164,11 +31180,11 @@ export interface components {
 				discount_limit_bps: components['schemas']['CompanyApprovalTierLimits'];
 				write_off_limit_paise: components['schemas']['CompanyApprovalTierLimits'];
 			};
-			/** @description PUR-M4: how far a supplier's goods and documents may stray from the order before Purchase holds or refuses them. PATCH keys `purchase.<name>` (`company_settings.manage`). */
+			/** @description PUR-M4: how far a supplier's goods and documents may stray from the order before Purchase holds or refuses them. PATCH keys `purchase.<name>`; like the other money controls they need `company_settings.tax.manage` (GOR-M13: 403 otherwise, naming the keys). */
 			purchase: {
-				/** @description Accepted units a goods receipt may take in above the ordered quantity, in basis points of it (default 0: none). Beyond it: 409 `over_receipt`. */
+				/** @description Accepted units a goods receipt may take in above the ordered quantity, in basis points of it (default 0: none; at most 10%, so the check cannot be switched off). Beyond it: 409 `over_receipt`. */
 				over_receipt_bps: number;
-				/** @description Variance of a billed rate against its reference rate (the order's, else the receipt's) a bill accepts without review (default 200 = 2%). */
+				/** @description Variance of a billed rate against its reference rate (the order's, else the receipt's) a bill accepts without review (default 200 = 2%; at most 20%, so the variance review cannot be switched off). */
 				rate_tolerance_bps: number;
 				/**
 				 * Format: int64
@@ -32356,6 +32372,8 @@ export interface components {
 			phone_e164: string;
 			city?: string;
 			district?: string;
+			state_code?: components['schemas']['GstStateCode'];
+			/** @description GOR-I1: the name of `state_code` from the one list (absent with it). Read-only: a lead's state is written as `state_code`. */
 			state?: string;
 			pincode?: string;
 			/** @enum {string} */
@@ -32407,14 +32425,60 @@ export interface components {
 			/** Format: uuid */
 			profile_updated_by_membership_id?: string;
 		};
-		/** @description An unknown field is 400 `invalid_body`. contact_name, city, district and state are stored trimmed. */
+		/**
+		 * @description GOR-I1: an Indian state or union territory as its GST state code (the two digits that open a
+		 *     GSTIN), from the one list Go keeps (common/gststate.Current): 26 is Dadra and Nagar Haveli and Daman
+		 *     and Diu, 37 is Andhra Pradesh; the retired 25 and 28 are not taken. A customer lead's state is
+		 *     picked from this list, never typed: the sales documents take their place of supply from it. Any
+		 *     other value is 422 `state_code_invalid`.
+		 * @enum {string}
+		 */
+		GstStateCode:
+			| '01'
+			| '02'
+			| '03'
+			| '04'
+			| '05'
+			| '06'
+			| '07'
+			| '08'
+			| '09'
+			| '10'
+			| '11'
+			| '12'
+			| '13'
+			| '14'
+			| '15'
+			| '16'
+			| '17'
+			| '18'
+			| '19'
+			| '20'
+			| '21'
+			| '22'
+			| '23'
+			| '24'
+			| '26'
+			| '27'
+			| '29'
+			| '30'
+			| '31'
+			| '32'
+			| '33'
+			| '34'
+			| '35'
+			| '36'
+			| '37'
+			| '38'
+			| '97';
+		/** @description An unknown field is 400 `invalid_body`. contact_name, city and district are stored trimmed. */
 		CreateLeadRequest: {
 			contact_name: string;
 			/** @description +91 followed by 10 digits */
 			phone_e164: string;
 			city?: string;
 			district?: string;
-			state?: string;
+			state_code?: components['schemas']['GstStateCode'];
 			/** @description India-Post, 6 digits, first digit 1-9 */
 			pincode: string;
 			/** @enum {string} */
@@ -32436,7 +32500,8 @@ export interface components {
 			phone_e164?: string;
 			city?: string;
 			district?: string;
-			state?: string;
+			/** @description GOR-I1: a code of `GstStateCode`; "" clears it (the lead then cannot be quoted). */
+			state_code?: components['schemas']['GstStateCode'] | string;
 			pincode?: string;
 			/** @enum {string} */
 			business_type?: '' | 'PCD' | 'ThirdParty';
@@ -33560,8 +33625,10 @@ export interface components {
 			 * @description PUR-I26: the GST of a quotation (its current revision), an order and an invoice, by head, and the states
 			 *     it was worked out between. The quotation reads them when each revision is made; the order copies the
 			 *     approved revision's and the invoice its order's, so the three print the same figures. `place_of_supply`
-			 *     is the customer lead's state as a GST state code, else the company's own; `company_state_code` is the
-			 *     first two digits of the company's GSTIN; either is "" when unknown. IGST when both are known and differ,
+			 *     is the state recorded on the customer lead (`CrmLeadDto.state_code`); `company_state_code` is the
+			 *     first two digits of the company's GSTIN. Both are always set: a lead with no state is never quoted
+			 *     (422 `customer_state_missing`), nor is anything quoted by a company without a GSTIN (422
+			 *     `company_gstin_missing`); neither side is ever inferred (GOR-I1, GOR-I2). IGST when they differ,
 			 *     else CGST + SGST. Each head is worked out per line on its own and rounded half up to the paisa (the
 			 *     purchase bill's rule). `round_off_paise` (-50..50) takes the total to the rupee when the company's
 			 *     `invoice.round_off` is `nearest_rupee` (else 0).
@@ -33731,7 +33798,7 @@ export interface components {
 						};
 					};
 				};
-				/** @description All four Homes. The rows come **most urgent first**, a fixed order (the same facts always give the same list): rows flagged `overdue` first, then the at-risk ones (`late`, `over_24h`, `expiring`, `expired`), then rows with no flag that carry an `amount_paise` (cheques to deposit, bounced cheques), then the rest; inside a tier the larger `amount_paise` first, and on equal amounts the order the Home lists its kinds in. `count` is how many rows there are, all of them returned: the web shows the first five and opens the rest in a sheet. One row per kind the caller may see and that has something to do (`follow_ups_to_call`, `orders_to_pack`, `parcels_need_note` (consignment notes waiting to be sent), `overdue_to_collect`, `batch_expiring`, `permission_requests`, `discount_requests`, `write_off_requests` (the approver queue, one row per kind of request, each counting only its own kind; `subject.ref` is the quotation or order number), `late_deliveries`, `orders_wait_for_invoice`, `batches_held`, `invoices_to_raise`, `reminders_to_send`, `targets_to_set` (`orders.targets.manage`, from day 25 of the month: the members in the caller's scope with no target for next month; `id` is the kind), `cheques_to_deposit`, `cheque_notices_due`, `cheques_bounced`); `subject.items` is how many there are. `cheques_bounced` (Owner Home, `orders.payments.read`): the open bounced cheque with the latest date, `subject.items` how many bounced cheques are open and `amount_paise` what they add up to; no flag (a count is neutral). A cheque stale (more than three months past its date) is not counted in `cheques_to_deposit`, a settled bounce is not open, and a notice whose 30 days have run out is not in `cheque_notices_due`. `overdue_to_collect` / `reminders_to_send` leave out an invoice that cheques in hand or at the bank already cover. `parcels_need_note` and `late_deliveries` are counted inside the caller's orders lead scope. `cheques_to_deposit` (Owner and Accounts Homes, `orders.payments.read`): the in-hand cheque that has waited longest since its date and how many are due to deposit (`amount_paise` is their total); `flag` is `late` (amber) once its date is more than 2 days past and `overdue` (red) within 7 days of going stale (three months from its date). `cheque_notices_due`: the bounced cheque whose Section 138 demand notice has waited longest and how many wait; `subject.days` is the days left to send it (negative once the 30 days after the bank's return memo have passed), `flag` `late` within 5 days and `overdue` once past. */
+				/** @description All four Homes. The rows come **most urgent first**, a fixed order (the same facts always give the same list): rows flagged `overdue` or `expired` first (red: already past), then the at-risk ones (`late`, `over_24h`, `expiring`), then rows with no flag that carry an `amount_paise` (cheques to deposit, bounced cheques), then the rest; inside a tier the larger `amount_paise` first, and on equal amounts the order the Home lists its kinds in. `count` is how many rows there are, all of them returned: the web shows the first five and opens the rest in a sheet. One row per kind the caller may see and that has something to do (`follow_ups_to_call`, `orders_to_pack`, `parcels_need_note` (consignment notes waiting to be sent), `overdue_to_collect`, `batch_expiring`, `permission_requests`, `discount_requests`, `write_off_requests` (the approver queue, one row per kind of request, each counting only its own kind; `subject.ref` is the quotation or order number), `late_deliveries`, `orders_wait_for_invoice`, `batches_held`, `invoices_to_raise`, `reminders_to_send`, `targets_to_set` (`orders.targets.manage`, from day 25 of the month: the members in the caller's scope with no target for next month; `id` is the kind), `cheques_to_deposit`, `cheque_notices_due`, `cheques_bounced`); `subject.items` is how many there are. `cheques_bounced` (Owner Home, `orders.payments.read`): the open bounced cheque with the latest date, `subject.items` how many bounced cheques are open and `amount_paise` what they add up to; no flag (a count is neutral). A cheque stale (more than three months past its date) is not counted in `cheques_to_deposit`, a settled bounce is not open, and a notice whose 30 days have run out is not in `cheque_notices_due`. `overdue_to_collect` / `reminders_to_send` leave out an invoice that cheques in hand or at the bank already cover. `parcels_need_note` and `late_deliveries` are counted inside the caller's orders lead scope. `cheques_to_deposit` (Owner and Accounts Homes, `orders.payments.read`): the in-hand cheque that has waited longest since its date and how many are due to deposit (`amount_paise` is their total); `flag` is `late` (amber) once its date is more than 2 days past and `overdue` (red) within 7 days of going stale (three months from its date). `cheque_notices_due`: the bounced cheque whose Section 138 demand notice has waited longest and how many wait; `subject.days` is the days left to send it (negative once the 30 days after the bank's return memo have passed), `flag` `late` within 5 days and `overdue` once past. */
 				today?: {
 					items: components['schemas']['HomeRow'][];
 					/** Format: int64 */
@@ -34101,6 +34168,11 @@ export interface components {
 			credited_paise: number;
 			/** Format: int64 */
 			written_off_paise: number;
+			/**
+			 * Format: int64
+			 * @description GOR-M14: the bounce charges owed on this order, on top of the bill. billed − received − credited − written off + charges = outstanding, always.
+			 */
+			charges_paise: number;
 			/** Format: int64 */
 			outstanding_paise: number;
 		};
@@ -34288,10 +34360,22 @@ export interface components {
 			/** Format: uuid */
 			payment_id: string;
 		};
+		/**
+		 * @description GOR-I6: a credit note credits lines of the order's invoice by taxable value (returned units
+		 *     at the line's sale rate, or a price correction). Go works out each line's CGST / SGST / IGST
+		 *     on the invoice's place of supply by the invoice's own rule and stamps the line's HSN and rate.
+		 */
 		MintCreditNoteRequest: {
 			reason: string;
-			/** Format: int64 */
-			amount_paise: number;
+			lines: {
+				/** @description the invoice line, its 0-based position in `InvoiceDto.items`; each line at most once */
+				line: number;
+				/**
+				 * Format: int64
+				 * @description taxable value credited on the line, before tax; at most what the line still stands for
+				 */
+				taxable_value_paise: number;
+			}[];
 		};
 		MintCreditNoteResponse: {
 			/** Format: uuid */
@@ -34355,6 +34439,11 @@ export interface components {
 			credited_paise: number;
 			/** Format: int64 */
 			written_off_paise: number;
+			/**
+			 * Format: int64
+			 * @description GOR-M14: the bounce charges owed on the order, on top of the bill; the row adds up: billed − received − credited − written off + charges = outstanding.
+			 */
+			charges_paise: number;
 			/**
 			 * Format: int64
 			 * @description billed − received (refunds and cheque returns negative) − credited − written off + bounce charges owed on the order.
@@ -34834,6 +34923,13 @@ export interface components {
 			 */
 			served_on?: string;
 		};
+		/**
+		 * @description GOR-I6: a credit note carries its GST like the invoice it reverses: the credited lines with their
+		 *     HSN, rate and heads, worked out on the invoice's place of supply (IGST between states, CGST + SGST
+		 *     within one), for GSTR-1 table 9B. `amount_paise` = taxable + heads + round-off; `round_off_paise`
+		 *     is non-zero only on the note that credits the last of the invoice (it takes what is left of the
+		 *     invoice's round-off, so the notes add up to the invoice to the paisa).
+		 */
 		CreditNoteDto: {
 			/** Format: uuid */
 			id: string;
@@ -34843,11 +34939,41 @@ export interface components {
 			invoice_id: string;
 			/** @description gapless, e.g. CDN/2026-27/00001 */
 			number_display: string;
+			/** @enum {string} */
+			kind: 'credit_note' | 'cancellation_note';
 			reason: string;
 			/** Format: int64 */
+			taxable_value_paise: number;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
+			/** Format: int64 */
+			round_off_paise: number;
+			/** Format: int64 */
 			amount_paise: number;
+			lines: components['schemas']['CreditNoteLineDto'][];
 			/** Format: date-time */
 			issued_at: string;
+		};
+		CreditNoteLineDto: {
+			/** @description the invoice line credited (0-based position in `InvoiceDto.items`) */
+			line: number;
+			/** Format: uuid */
+			product_id: string;
+			hsn_code: string;
+			/** @enum {integer} */
+			gst_rate_bps: 0 | 500 | 1800 | 4000;
+			/** Format: int64 */
+			taxable_value_paise: number;
+			/** Format: int64 */
+			cgst_paise: number;
+			/** Format: int64 */
+			sgst_paise: number;
+			/** Format: int64 */
+			igst_paise: number;
 		};
 		ListCreditNotesResponse: {
 			credit_notes: components['schemas']['CreditNoteDto'][];
@@ -34891,6 +35017,16 @@ export interface components {
 		InvoiceTaxLineDto: {
 			/** @example 30049099 */
 			hsn_code: string;
+			/**
+			 * @description GOR-M7: the GST unit quantity code of `quantity` (GSTR-1 table 12). Every sales line counts the product's sale packs, so it is PAC.
+			 * @enum {string}
+			 */
+			uqc: 'PAC';
+			/**
+			 * Format: int64
+			 * @description The sum of the quantities of the lines with this HSN and rate (sale packs).
+			 */
+			quantity: number;
 			/**
 			 * Format: int32
 			 * @enum {integer}
@@ -36356,7 +36492,8 @@ export interface components {
 		 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
 		 *     suppliers whose name STARTS with it, any case (the customer search's rule). A name no supplier starts with is an
 		 *     empty page. Shorter than 2 or longer than 100 characters: 400 `search_query_too_short` / `search_query_too_long`;
-		 *     a prefix that starts more than 500 supplier names: 400 `search_too_broad` (type more of it). Combines with the
+		 *     a prefix that starts more than 50 supplier names: 400 `search_too_broad` (type more of it; GOR-M9: the bound keeps a
+		 *     page's cost to those suppliers' documents). Combines with the
 		 *     list's other filters.
 		 */
 		PurchaseSearch: string;

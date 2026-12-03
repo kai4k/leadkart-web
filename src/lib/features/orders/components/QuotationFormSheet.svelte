@@ -3,6 +3,8 @@
 	 * Make a quotation for a lead, or revise a draft one. A quote can only be made on a lead the caller may read: Go
 	 * answers 404 `lead_not_found` for any other, which the form shows as "lead not found".
 	 */
+	import { resolve } from '$app/paths';
+	import { ApiError, ValidationError } from '#lib/api/errors.ts';
 	import { onField, onLines } from '#lib/api/on-field.ts';
 	import {
 		FormSheet,
@@ -54,6 +56,20 @@
 		account.data
 			? `${account.data.customer_name || 'The customer'}'s standard is ${account.data.effective_terms_days} days. Blank quotes the standard.`
 			: "Blank quotes the customer's standard terms."
+	);
+
+	// Go quotes nothing without the customer's state (GOR-I1) or the company's GSTIN (GOR-I2): each refusal says where
+	// it is put right. A lead the picker found without a state says so before the quote is sent.
+	const failure = $derived(quotation ? revise.error : create.error);
+	const gstinMissing = $derived(
+		failure instanceof ApiError && failure.code === 'company_gstin_missing'
+	);
+	const stateRefused = $derived(
+		failure instanceof ValidationError &&
+			failure.fields.customer_lead_id === 'customer_state_missing'
+	);
+	const pickedWithoutState = $derived(
+		leadPicker.hits.some((l) => l.id === customerId && !l.state_code)
 	);
 
 	async function onSubmit(v: {
@@ -111,6 +127,13 @@
 	}}
 >
 	{#snippet fields(form)}
+		{#if gstinMissing}
+			<p class="body-sm">
+				<a class="link" href={resolve('/(app)/settings/tenant/statutory')}
+					>Record the GSTIN in the company profile</a
+				>
+			</p>
+		{/if}
 		{#if quotation}
 			<p class="text-sm">Customer: <strong>{recordTitle(quotation)}</strong></p>
 		{:else}
@@ -127,6 +150,15 @@
 				required
 				error={form.errors.customer_lead_id}
 			/>
+		{/if}
+		{@const customerLeadId = quotation?.customer_lead_id ?? form.values.customer_lead_id}
+		{#if customerLeadId && (stateRefused || pickedWithoutState)}
+			<p class="body-sm" data-testid="customer-state-missing">
+				{#if !stateRefused}This lead has no state yet, and GST is worked out from it.{/if}
+				<a class="link" href={resolve('/(app)/leads/[id=uuid]', { id: customerLeadId })}
+					>Open the lead to pick its state</a
+				>
+			</p>
 		{/if}
 		<QuoteLinesEditor
 			bind:lines={form.values.items}

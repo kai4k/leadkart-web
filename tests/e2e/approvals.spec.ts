@@ -250,6 +250,7 @@ test.describe('Approvals: writing off a balance', () => {
 				received_paise: 25_000,
 				credited_paise: 0,
 				written_off_paise: 39_200,
+				charges_paise: 0,
 				outstanding_paise: 75_800
 			}
 		});

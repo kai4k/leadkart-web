@@ -39,6 +39,10 @@
 	import type { OrderDto } from '../schemas';
 	import {
 		amountDue,
+		chargesNote,
+		CREDIT_NOTE_COLUMNS,
+		creditNoteFooter,
+		creditNoteRows,
 		creditOverrideText,
 		LINE_TABLE_COLUMNS,
 		lineTableFooter,
@@ -58,7 +62,7 @@
 	} from '../view-models';
 	import { creditReasonLine } from '../credit-copy';
 	import CreditHoldTray from './CreditHoldTray.svelte';
-	import CreditNoteDialog from './CreditNoteDialog.svelte';
+	import CreditNoteSheet from './CreditNoteSheet.svelte';
 	import OrderWriteOffs from './OrderWriteOffs.svelte';
 	import PackDialog from './PackDialog.svelte';
 	import PaymentDialog from './PaymentDialog.svelte';
@@ -280,7 +284,7 @@
 							<span class="text-muted-foreground text-meta" data-testid="order-paid">
 								Paid {formatMoney(paidTotal(payments.data))}{due === undefined
 									? ''
-									: ` · Due ${formatMoney(due)}`}
+									: ` · Due ${formatMoney(due)}${chargesNote(order.receivable)}`}
 							</span>
 						{/if}
 						{#if canRecord && more.balance && due !== undefined}
@@ -347,6 +351,15 @@
 									{#snippet sub()}{note.reason}{/snippet}
 									{#snippet amount()}{formatMoney(note.amount_paise)}{/snippet}
 								</ListRow>
+								<!-- the note by line and head, as Go worked it out on the invoice's place of supply -->
+								<LinesTable
+									heading="Lines of credit note {note.number_display}"
+									hideHeading
+									testId="credit-note-lines"
+									columns={CREDIT_NOTE_COLUMNS}
+									rows={creditNoteRows(note, invoice.data?.items ?? [])}
+									footer={creditNoteFooter(note)}
+								/>
 							{/each}
 						{/snippet}
 					</QueryState>
@@ -382,7 +395,13 @@
 			onOpenChange={close}
 		/>
 		<PackDialog orderId={order.id} open={dialog === 'pack'} onOpenChange={close} />
-		<CreditNoteDialog orderId={order.id} open={dialog === 'credit'} onOpenChange={close} />
+		<CreditNoteSheet
+			orderId={order.id}
+			invoice={invoice.data}
+			notes={creditNotes.data}
+			open={dialog === 'credit'}
+			onOpenChange={close}
+		/>
 		<ReasonConfirmDialog
 			open={dialog === 'cancel'}
 			onOpenChange={close}

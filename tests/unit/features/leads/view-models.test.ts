@@ -6,6 +6,7 @@ import {
 	callEntry,
 	leadListParams,
 	leadRow,
+	leadStateText,
 	leadViews,
 	locationLabel,
 	offersOwnerFilter,
@@ -16,7 +17,8 @@ import {
 	stageLabel,
 	stageStones,
 	stageTargets,
-	stageVariant
+	stageVariant,
+	STATE_NOT_SET
 } from '#lib/features/leads/view-models.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -85,6 +87,12 @@ describe('display helpers', () => {
 		expect(locationLabel(lead())).toBe('Indore, Madhya Pradesh · 452001');
 		expect(locationLabel(lead({ city: undefined, state: undefined }))).toBe('452001');
 		expect(locationLabel(lead({ city: undefined, state: undefined, pincode: undefined }))).toBe('');
+	});
+
+	it('names the GST state by name and code, or says it is not set (a quotation needs it, GOR-I1)', () => {
+		expect(leadStateText(lead({ state_code: '23' }))).toBe('Madhya Pradesh (23)');
+		expect(leadStateText(lead({ state_code: undefined, state: undefined }))).toBe(STATE_NOT_SET);
+		expect(STATE_NOT_SET).toBe('State not set');
 	});
 
 	it('writes an Indian mobile in groups, and leaves anything else as given', () => {

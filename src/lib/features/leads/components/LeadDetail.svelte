@@ -34,6 +34,7 @@
 	import type { CrmLeadDto, LeadTemperature } from '../schemas';
 	import {
 		isTerminal,
+		leadStateText,
 		locationLabel,
 		phoneLabel,
 		profileLabels,
@@ -92,6 +93,8 @@
 			{ label: 'Mobile', value: phoneLabel(lead.phone_e164) },
 			{ label: 'Place', value: locationLabel(lead) },
 			{ label: 'District', value: lead.district },
+			// a quotation's GST is worked out from the state: a lead without one says so (GOR-I1)
+			{ label: 'GST state', value: leadStateText(lead) },
 			{ label: 'Business', value: profile.business },
 			{ label: 'Medicine system', value: profile.medicineSystem },
 			{ label: 'Expected order', value: profile.orderValue },

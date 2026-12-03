@@ -117,6 +117,27 @@ describe('the purchase tolerances (PUR-M4)', () => {
 			purchase: { rate_tolerance_bps: 300, invoice_total_tolerance_paise: 500 }
 		});
 	});
+
+	it('are money controls: only a caller with tax.manage changes them, and saying why is asked (GOR-M13)', () => {
+		const held = { manage: true, taxManage: false };
+		for (const field of purchase?.fields ?? []) {
+			expect(mayChange(field.option, held)).toBe(false);
+			expect(mayChange(field.option, { ...held, taxManage: true })).toBe(true);
+		}
+		expect(reasonRequired(OPTIONS, ['purchase.rate_tolerance_bps'])).toBe(true);
+	});
+
+	it('are bounded where Go bounds them: goods in over the order at most 10%, a rate difference at most 20%', () => {
+		const draft = (key: string, bps: number) => ({ ...draftOf(OPTIONS, policy), [key]: bps });
+		expect(validateDraft(OPTIONS, draft('purchase.over_receipt_bps', 1000))).toEqual({});
+		expect(validateDraft(OPTIONS, draft('purchase.over_receipt_bps', 1001))).toEqual({
+			'purchase.over_receipt_bps': 'out_of_range'
+		});
+		expect(validateDraft(OPTIONS, draft('purchase.rate_tolerance_bps', 2000))).toEqual({});
+		expect(validateDraft(OPTIONS, draft('purchase.rate_tolerance_bps', 2001))).toEqual({
+			'purchase.rate_tolerance_bps': 'out_of_range'
+		});
+	});
 });
 
 describe('settingGroups', () => {

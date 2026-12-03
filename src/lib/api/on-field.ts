@@ -22,7 +22,9 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
 	credit_note_recorded: 'form.errors.creditNoteRecorded',
 	exceeds_on_account: 'form.errors.exceedsOnAccount',
 	exceeds_outstanding: 'form.errors.exceedsOutstanding',
-	date_in_future: 'form.errors.dateInFuture'
+	date_in_future: 'form.errors.dateInFuture',
+	// GOR-I1: a lead's state is a code of Go's one list (a field-less 422 from CRM)
+	state_code_invalid: 'form.errors.stateCodeInvalid'
 };
 
 /**
