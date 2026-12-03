@@ -184,10 +184,27 @@ export const packOrderSchema = z.object({
 });
 export type PackOrderForm = z.output<typeof packOrderSchema>;
 
+/**
+ * One line a credit note credits, as the form holds it (GOR-I6): the invoice line (0-based in `InvoiceDto.items`), what
+ * it is and still stands for (shown, never sent), the packs returned (a help: packs at the line's sale rate fill the
+ * value) and the value credited before GST, in rupees. Go works out the line's heads.
+ */
+const creditNoteLineSchema = z.object({
+	line: z.number().int().min(0),
+	label: z.string(),
+	qty: z.number().int(),
+	rate_paise: z.number().int(),
+	open_paise: z.number().int(),
+	packs: z.number().int().min(0).optional(),
+	value_rupees: rupees
+});
+export type CreditNoteLineForm = z.output<typeof creditNoteLineSchema>;
+
 export const creditNoteFormSchema = z.object({
 	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(1000),
-	amount_rupees: rupees
+	lines: z.array(creditNoteLineSchema).min(1, 'form.required')
 });
+export type CreditNoteForm = z.output<typeof creditNoteFormSchema>;
 
 // ── Discount approvals and write-offs ───────────────────────────────
 

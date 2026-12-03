@@ -146,7 +146,17 @@ describe('an invoice that is owed', () => {
 		// nothing is credited or written off: those rows are left out rather than shown as zero
 		expect(t).not.toContain('Credited');
 		expect(t).not.toContain('Written off');
+		expect(t).not.toContain('Bounce charges');
 		expect(t).toContain('No reminder sent yet.');
+	});
+
+	it('explains what is owed with the bounce charges owed on top of the bill (GOR-M14)', () => {
+		state.receivable = owed({ charges_paise: 50_000, outstanding_paise: 150_000 });
+		render(DueDetail);
+		const charges = [...document.querySelectorAll('dt')].find(
+			(dt) => dt.textContent === 'Bounce charges'
+		);
+		expect(charges?.nextElementSibling?.textContent).toContain('₹500.00');
 	});
 
 	it('lists the reminders already sent', () => {

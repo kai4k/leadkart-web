@@ -73,7 +73,7 @@
 		phone_e164: lead?.phone_e164 ?? '',
 		city: lead?.city ?? '',
 		district: lead?.district ?? '',
-		state_code: lead?.state_code ?? '',
+		state_code: lead?.state_code ?? ('' as const),
 		pincode: lead?.pincode ?? '',
 		business_type: lead?.business_type ?? '',
 		medicine_system: lead?.medicine_system ?? ''

@@ -9,6 +9,7 @@ import {
 	fakeCreditNote,
 	fakeCustomerAccount,
 	fakeInvoice,
+	fakeInvoiceTaxLine,
 	fakeLead,
 	fakeOrder,
 	fakeOrderLine,
@@ -20,6 +21,7 @@ import {
 } from '../support/fake/playwright.ts';
 import type { z } from 'zod';
 import {
+	CreditNoteLineDto,
 	MintCreditNoteResponse,
 	type OrderDto,
 	OrderReceivableDto,
@@ -333,15 +335,14 @@ test.describe('Orders: one order', () => {
 			items: [line],
 			...igst,
 			tax_lines: [
-				{
+				fakeInvoiceTaxLine({
 					hsn_code: '30049099',
-					gst_rate_bps: 1800,
-					taxable_value_paise: 125_000,
+					quantity: 10,
 					cgst_paise: 0,
 					sgst_paise: 0,
 					igst_paise: 22_500,
 					tax_amount_paise: 22_500
-				}
+				})
 			]
 		});
 		await registerMocks([
@@ -381,6 +382,10 @@ test.describe('Orders: one order', () => {
 		const summary = detail.getByTestId('invoice-tax-lines');
 		await expect(summary).toContainText('30049099');
 		await expect(summary).toContainText('₹225.00');
+		// GSTR-1 table 12 also wants the unit and the quantity (GOR-M7)
+		await expect(summary.getByRole('columnheader', { name: 'UQC' })).toBeVisible();
+		await expect(summary.getByRole('cell', { name: 'PAC' })).toBeVisible();
+		await expect(summary.getByRole('cell', { name: '10', exact: true })).toBeVisible();
 	});
 });
 
@@ -774,7 +779,9 @@ test.describe('Orders: the money writes', () => {
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 	});
 
-	test('a credit note is minted in paise and named by the number Go answers', async ({ page }) => {
+	test('a credit note credits invoice lines by taxable value, packs at the sale rate, and is named by the number Go answers (GOR-I6)', async ({
+		page
+	}) => {
 		await serveOrder(order(1, 'invoiced', { invoice_id: U(70) }));
 		await registerMocks([
 			{
@@ -786,14 +793,73 @@ test.describe('Orders: the money writes', () => {
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
 		await page.getByRole('button', { name: 'Credit note' }).click();
-		await page.getByLabel('Amount').fill('200');
-		await page.getByLabel('Reason').fill('Two strips returned');
-		await page.getByRole('button', { name: 'Issue credit note' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Issue credit note' });
+		await sheet.getByLabel('Add a line of the invoice').selectOption({ index: 1 });
+		const row = sheet.getByTestId('credit-lines-row');
+		// two packs back at the line's ₹125.00 sale rate: ₹250.00 before GST, Go works out the heads
+		await row.getByLabel('Packs returned').fill('2');
+		await row.getByLabel('Packs returned').press('Tab');
+		await expect(row.getByLabel('Value credited, before GST')).toHaveValue(/250/);
+		await sheet.getByLabel('Reason').fill('Two packs returned');
+		await sheet.getByRole('button', { name: 'Issue credit note' }).click();
 		await expect(page.getByText('Credit note CN-0007 issued')).toBeVisible();
 		expect(await sentTo('/credit-notes')).toEqual({
-			reason: 'Two strips returned',
-			amount_paise: 20_000
+			reason: 'Two packs returned',
+			lines: [{ line: 0, taxable_value_paise: 25_000 }]
 		});
+	});
+
+	test("a line credited past what it still stands for is said under the lines; the notes print Go's heads", async ({
+		page
+	}) => {
+		const issued = fakeCreditNote({
+			id: U(82),
+			order_id: U(1),
+			invoice_id: U(70),
+			number_display: 'CN-0006',
+			lines: [
+				fake(CreditNoteLineDto, {
+					line: 0,
+					hsn_code: '30049099',
+					gst_rate_bps: 1800,
+					taxable_value_paise: 25_000,
+					cgst_paise: 2_250,
+					sgst_paise: 2_250,
+					igst_paise: 0
+				})
+			]
+		});
+		await serveOrder(order(1, 'invoiced', { invoice_id: U(70) }), { credit_notes: [issued] });
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/credit-notes`,
+				status: 422,
+				body: {
+					error: 'credit_note_exceeds_invoice',
+					message: 'raw',
+					errors: { 'lines[0].taxable_value_paise': ['credit_note_exceeds_invoice'] }
+				}
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		const printed = page.getByTestId('credit-note-lines');
+		await expect(printed).toContainText('HSN 30049099');
+		await expect(printed).toContainText('₹22.50');
+		await page.getByRole('button', { name: 'Credit note' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Issue credit note' });
+		await sheet.getByLabel('Add a line of the invoice').selectOption({ index: 1 });
+		// what the earlier note credited is no longer the line's to credit
+		await expect(sheet.getByTestId('credit-lines-row')).toContainText('₹1,000.00 left to credit');
+		await sheet
+			.getByTestId('credit-lines-row')
+			.getByLabel('Value credited, before GST')
+			.fill('900');
+		await sheet.getByLabel('Reason').fill('Rate corrected');
+		await sheet.getByRole('button', { name: 'Issue credit note' }).click();
+		await expect(sheet.getByTestId('credit-lines')).toContainText(
+			'That is more than the line still stands for.'
+		);
 	});
 
 	test('a caller without payments.read is never sent to Go for payments (RW2-I4)', async ({
@@ -910,7 +976,7 @@ test.describe('Quotations: the one create action, and a revision', () => {
 			},
 			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: listOf(stateless) },
 			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: listOf(product) },
-			accountOf(stateless),
+			accountOf({ customer_lead_id: stateless.id }),
 			// the company's GSTIN is refused first, then (once recorded) the customer's state
 			{
 				method: 'POST',

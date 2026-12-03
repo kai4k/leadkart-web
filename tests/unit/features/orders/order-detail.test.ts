@@ -70,7 +70,7 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 }));
 
 import OrderDetail from '#lib/features/orders/components/OrderDetail.svelte';
-import { OrderReceivableDto } from '#lib/api/generated/openapi-zod.ts';
+import { CreditNoteLineDto, OrderReceivableDto } from '#lib/api/generated/openapi-zod.ts';
 import {
 	fake,
 	fakeCreditNote,
@@ -179,6 +179,17 @@ describe('what is due (APR-I9: Go is the source of truth)', () => {
 		);
 	});
 
+	it("names the bounce charges inside it, as Go's receivable carries them (GOR-M14)", () => {
+		q.order = ready({
+			...order('delivered'),
+			receivable: { ...receivable, charges_paise: 50_000, outstanding_paise: 120_000 }
+		});
+		render();
+		expect(target.querySelector('[data-testid="order-paid"]')?.textContent).toMatch(
+			/Due ₹1,200\.00 \(incl\. ₹500\.00 bounce charges\)$/
+		);
+	});
+
 	it('is the total less what was received before the invoice', () => {
 		q.order = ready({ ...order('confirmed'), receivable: undefined });
 		render();
@@ -200,6 +211,40 @@ describe('what is due (APR-I9: Go is the source of truth)', () => {
 });
 
 describe('the invoice and credit notes', () => {
+	it("print each credit note by line and head, as Go answered it, beside the invoice's own line", () => {
+		q.invoice = ready(
+			fakeInvoice({
+				id: U(30),
+				order_id: U(10),
+				items: [fakeOrderLine({ description: 'Amoxil 500', quantity: 10, unit_sale_paise: 12_500 })]
+			})
+		);
+		q.creditNotes = ready([
+			fakeCreditNote({
+				order_id: U(10),
+				invoice_id: U(30),
+				number_display: 'CN-0007',
+				lines: [
+					fake(CreditNoteLineDto, {
+						line: 0,
+						hsn_code: '30049099',
+						gst_rate_bps: 1800,
+						taxable_value_paise: 25_000,
+						cgst_paise: 2_250,
+						sgst_paise: 2_250,
+						igst_paise: 0
+					})
+				]
+			})
+		]);
+		render();
+		const lines = target.querySelector('[data-testid="credit-note-lines"]');
+		expect(lines?.textContent).toContain('Amoxil 500');
+		expect(lines?.textContent).toContain('HSN 30049099');
+		expect(lines?.textContent).toContain('₹22.50');
+		expect(lines?.textContent).toContain('Taxable value');
+	});
+
 	it('show their loading and failed states', () => {
 		q.invoice = pending();
 		q.creditNotes = failed();

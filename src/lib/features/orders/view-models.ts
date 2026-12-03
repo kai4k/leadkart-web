@@ -20,10 +20,14 @@ import {
 	CUSTOMER_SEARCH_MIN,
 	orderStateSchema,
 	quotationStateSchema,
+	type CreditNote,
+	type CreditNoteForm,
+	type CreditNoteLineForm,
 	type Invoice,
 	type LineItem,
 	type ListOrdersParams,
 	type ListQuotationsParams,
+	type MintCreditNoteBody,
 	type OrderDto,
 	type OrderState,
 	type PackOrderForm,
@@ -158,25 +162,25 @@ export interface TaxHeads {
  * A record with Go's heads names them (IGST for a supply between states, else CGST and SGST) and any round-off; the
  * editor's preview has no heads and says GST.
  */
-export const lineTableFooter = (totals: Totals & Partial<TaxHeads>): TableFooterRow[] => {
-	const tax: TableFooterRow[] =
-		totals.cgst_paise === undefined
-			? [{ label: 'GST', value: formatMoney(totals.tax_paise) }]
-			: (totals.igst_paise ?? 0) > 0
-				? [{ label: 'IGST', value: formatMoney(totals.igst_paise) }]
-				: [
-						{ label: 'CGST', value: formatMoney(totals.cgst_paise) },
-						{ label: 'SGST', value: formatMoney(totals.sgst_paise) }
-					];
-	return [
-		{ label: 'Subtotal', value: formatMoney(totals.subtotal_paise) },
-		...tax,
-		...(totals.round_off_paise
-			? [{ label: 'Round off', value: formatMoney(totals.round_off_paise) }]
-			: []),
-		{ label: 'Total', value: formatMoney(totals.grand_total_paise), strong: true }
-	];
-};
+export const lineTableFooter = (totals: Totals & Partial<TaxHeads>): TableFooterRow[] => [
+	{ label: 'Subtotal', value: formatMoney(totals.subtotal_paise) },
+	...(totals.cgst_paise === undefined
+		? [{ label: 'GST', value: formatMoney(totals.tax_paise) }]
+		: headRows({ ...totals, cgst_paise: totals.cgst_paise })),
+	...roundOffRow(totals.round_off_paise),
+	{ label: 'Total', value: formatMoney(totals.grand_total_paise), strong: true }
+];
+
+/** Go's heads as it named them: IGST for a supply between states, else CGST and SGST. */
+const headRows = (h: Partial<TaxHeads> & Pick<TaxHeads, 'cgst_paise'>): TableFooterRow[] =>
+	(h.igst_paise ?? 0) > 0
+		? [{ label: 'IGST', value: formatMoney(h.igst_paise) }]
+		: [
+				{ label: 'CGST', value: formatMoney(h.cgst_paise) },
+				{ label: 'SGST', value: formatMoney(h.sgst_paise) }
+			];
+const roundOffRow = (paise: number | undefined): TableFooterRow[] =>
+	paise ? [{ label: 'Round off', value: formatMoney(paise) }] : [];
 
 /** Where the supply is made, from the record's place-of-supply code (Go always names it, BFF 5k): the state's name. */
 export const placeOfSupplyText = (record: { place_of_supply: string }): string =>
@@ -188,9 +192,11 @@ export const creditOverrideText = (
 	when: string
 ): string => `${o.by_name ? `${o.by_name}: ` : ''}${o.reason} (${when})`;
 
-/** The invoice's HSN summary (the GSTR-1 table), from the rows Go stored with it. */
+/** The invoice's HSN summary (the GSTR-1 table 12), from the rows Go stored with it: UQC and quantity included. */
 export const TAX_SUMMARY_COLUMNS: readonly TableColumn[] = [
 	{ label: 'HSN' },
+	{ label: 'UQC' },
+	{ label: 'Qty', figure: true },
 	{ label: 'GST', figure: true },
 	{ label: 'Taxable', figure: true },
 	{ label: 'CGST', figure: true },
@@ -202,6 +208,8 @@ export const TAX_SUMMARY_COLUMNS: readonly TableColumn[] = [
 export const taxSummaryRows = (lines: Invoice['tax_lines']): TableCell[][] =>
 	lines.map((l) => [
 		l.hsn_code,
+		l.uqc,
+		l.quantity,
 		formatBps(l.gst_rate_bps),
 		formatMoney(l.taxable_value_paise),
 		formatMoney(l.cgst_paise),
@@ -209,6 +217,104 @@ export const taxSummaryRows = (lines: Invoice['tax_lines']): TableCell[][] =>
 		formatMoney(l.igst_paise),
 		formatMoney(l.tax_amount_paise)
 	]);
+
+// ── Credit notes by line and head (GOR-I6) ──────────────────────────
+
+/** An invoice line a credit note may still credit: what it is, how many at what rate, and what it still stands for. */
+export interface CreditLineChoice {
+	value: string;
+	label: string;
+	line: number;
+	qty: number;
+	rate_paise: number;
+	open_paise: number;
+}
+
+const itemName = (i: Pick<LineItem, 'description' | 'sku'>): string => i.description || i.sku;
+
+/**
+ * The invoice's lines with what each still stands for in taxable value: the line less what the notes already issued
+ * credited on it. A line credited in full is not offered. Go stays the judge (a line past it is 422).
+ */
+export function creditLineChoices(
+	invoice: Pick<Invoice, 'items'>,
+	notes: ReadonlyArray<Pick<CreditNote, 'lines'>>
+): CreditLineChoice[] {
+	const credited = new Map<number, number>();
+	for (const l of notes.flatMap((n) => n.lines))
+		credited.set(l.line, (credited.get(l.line) ?? 0) + l.taxable_value_paise);
+	return invoice.items
+		.map((item, line) => ({
+			value: String(line),
+			label: `${itemName(item)} · ${item.quantity} × ${formatMoney(item.unit_sale_paise)}`,
+			line,
+			qty: item.quantity,
+			rate_paise: item.unit_sale_paise,
+			open_paise: item.quantity * item.unit_sale_paise - (credited.get(line) ?? 0)
+		}))
+		.filter((c) => c.open_paise > 0);
+}
+
+/** A picked line as the form holds it: nothing returned or credited yet. */
+export const creditLineForm = (c: CreditLineChoice): CreditNoteLineForm => ({
+	line: c.line,
+	label: c.label,
+	qty: c.qty,
+	rate_paise: c.rate_paise,
+	open_paise: c.open_paise,
+	packs: undefined,
+	value_rupees: 0
+});
+
+/** Go's body: the reason, and each line by its place on the invoice with its taxable value in paise. */
+export const toCreditNoteBody = (v: CreditNoteForm): MintCreditNoteBody => ({
+	reason: v.reason,
+	lines: v.lines.map((l) => ({ line: l.line, taxable_value_paise: rupeesToPaise(l.value_rupees) }))
+});
+
+/** A credit note's lines, printed as Go stamped them: the item and its HSN, the rate and each head. */
+export const CREDIT_NOTE_COLUMNS: readonly TableColumn[] = [
+	{ label: 'Item' },
+	{ label: 'GST', figure: true },
+	{ label: 'Taxable', figure: true },
+	{ label: 'CGST', figure: true },
+	{ label: 'SGST', figure: true },
+	{ label: 'IGST', figure: true }
+];
+
+export const creditNoteRows = (
+	note: Pick<CreditNote, 'lines'>,
+	items: ReadonlyArray<Pick<LineItem, 'description' | 'sku'>>
+): TableCell[][] =>
+	note.lines.map((l) => {
+		const item = items[l.line];
+		return [
+			{ text: item ? itemName(item) : `Line ${l.line + 1}`, sub: `HSN ${l.hsn_code}` },
+			formatBps(l.gst_rate_bps),
+			formatMoney(l.taxable_value_paise),
+			formatMoney(l.cgst_paise),
+			formatMoney(l.sgst_paise),
+			formatMoney(l.igst_paise)
+		];
+	});
+
+/** The note's own totals, as Go sent them: taxable value, its heads, the round-off it took, and what it credits. */
+export const creditNoteFooter = (
+	n: Pick<
+		CreditNote,
+		| 'taxable_value_paise'
+		| 'cgst_paise'
+		| 'sgst_paise'
+		| 'igst_paise'
+		| 'round_off_paise'
+		| 'amount_paise'
+	>
+): TableFooterRow[] => [
+	{ label: 'Taxable value', value: formatMoney(n.taxable_value_paise) },
+	...headRows(n),
+	...roundOffRow(n.round_off_paise),
+	{ label: 'Total', value: formatMoney(n.amount_paise), strong: true }
+];
 
 /** A saved line back into the editor (a revision starts from the quote as it stands). */
 export function itemToLineForm(i: LineItem): QuotationLineForm {
@@ -311,6 +417,14 @@ export function amountDue(
 	}
 	return payments ? Math.max(0, order.grand_total_paise - paidTotal(payments)) : undefined;
 }
+
+/** The bounce charges inside what is due (GOR-M14), said beside it: Go's figure, never added here. */
+export const chargesNote = (
+	receivable: Pick<NonNullable<OrderDto['receivable']>, 'charges_paise'> | undefined
+): string =>
+	receivable && receivable.charges_paise > 0
+		? ` (incl. ${formatMoney(receivable.charges_paise)} bounce charges)`
+		: '';
 
 const PAYMENT_KIND_LABEL: Record<Payment['kind'], string> = {
 	token: 'Token',

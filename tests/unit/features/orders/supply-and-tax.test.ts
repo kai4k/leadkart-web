@@ -7,16 +7,25 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, describeError, ValidationError } from '#lib/api/errors.ts';
 import { onField, onLines } from '#lib/api/on-field.ts';
 import {
+	creditLineChoices,
+	creditLineForm,
+	creditNoteFooter,
+	creditNoteRows,
 	creditOverrideText,
 	lineTableFooter,
 	lineTableRows,
 	placeOfSupplyText,
-	taxSummaryRows
+	TAX_SUMMARY_COLUMNS,
+	taxSummaryRows,
+	toCreditNoteBody
 } from '#lib/features/orders/view-models.ts';
+import { CreditNoteLineDto } from '#lib/api/generated/openapi-zod.ts';
 import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
 import { GstStateCode } from '#lib/api/generated/index.ts';
 import { GST_STATE_OPTIONS, stateText } from '#lib/utils/gst-states.ts';
 import {
+	fake,
+	fakeCreditNote,
 	fakeInvoice,
 	fakeInvoiceTaxLine,
 	fakeOrder,
@@ -111,10 +120,12 @@ describe('the lines', () => {
 });
 
 describe('the invoice HSN summary', () => {
-	it('is one row per HSN and rate, with each head and the tax, as Go stored it', () => {
+	it('is one row per HSN and rate, with its UQC and quantity (GSTR-1 table 12), each head and the tax, as Go stored it', () => {
 		const rows = taxSummaryRows([
 			fakeInvoiceTaxLine({
 				hsn_code: '30049099',
+				uqc: 'PAC',
+				quantity: 40,
 				gst_rate_bps: 500,
 				taxable_value_paise: 200_000,
 				cgst_paise: 5_000,
@@ -123,12 +134,106 @@ describe('the invoice HSN summary', () => {
 				tax_amount_paise: 10_000
 			})
 		]);
-		expect(rows).toEqual([['30049099', '5%', '₹2,000.00', '₹50.00', '₹50.00', '₹0.00', '₹100.00']]);
+		expect(rows).toEqual([
+			['30049099', 'PAC', 40, '5%', '₹2,000.00', '₹50.00', '₹50.00', '₹0.00', '₹100.00']
+		]);
+		expect(TAX_SUMMARY_COLUMNS.map((c) => c.label)).toEqual([
+			'HSN',
+			'UQC',
+			'Qty',
+			'GST',
+			'Taxable',
+			'CGST',
+			'SGST',
+			'IGST',
+			'Tax'
+		]);
 	});
 
 	it('is read off a generated invoice row for row', () => {
 		const inv = fakeInvoice({}, { seed: 'invoice-tax-lines' });
 		expect(taxSummaryRows(inv.tax_lines)).toHaveLength(inv.tax_lines.length);
+	});
+});
+
+describe('a credit note by line and head (GOR-I6)', () => {
+	const items = [
+		fakeOrderLine(
+			{ sku: 'AMX-500', description: 'Amoxil 500', quantity: 10, unit_sale_paise: 12_500 },
+			{ seed: 'credit-line-0' }
+		),
+		fakeOrderLine(
+			{ sku: 'PCM-650', description: 'Paracip 650', quantity: 4, unit_sale_paise: 5_000 },
+			{ seed: 'credit-line-1' }
+		)
+	];
+	const invoice = fakeInvoice({ items }, { seed: 'credit-invoice' });
+	const noteLine = (line: number, taxable: number, heads: [number, number, number] = [0, 0, 0]) =>
+		fake(CreditNoteLineDto, {
+			line,
+			hsn_code: '30049099',
+			gst_rate_bps: 1800,
+			taxable_value_paise: taxable,
+			cgst_paise: heads[0],
+			sgst_paise: heads[1],
+			igst_paise: heads[2]
+		});
+
+	it('offers each invoice line with what it still stands for after the notes already issued', () => {
+		const issued = fakeCreditNote({ lines: [noteLine(0, 25_000)] });
+		const choices = creditLineChoices(invoice, [issued]);
+		expect(choices.map((c) => [c.value, c.label, c.open_paise])).toEqual([
+			['0', 'Amoxil 500 · 10 × ₹125.00', 100_000],
+			['1', 'Paracip 650 · 4 × ₹50.00', 20_000]
+		]);
+		// a line credited in full is not offered again
+		const full = fakeCreditNote({ lines: [noteLine(1, 20_000)] });
+		expect(creditLineChoices(invoice, [full]).map((c) => c.value)).toEqual(['0']);
+	});
+
+	it('sends each picked line and its value in paise, never a rate, a head or an amount', () => {
+		const [first] = creditLineChoices(invoice, []);
+		const body = toCreditNoteBody({
+			reason: 'Two strips returned',
+			lines: [{ ...creditLineForm(first!), packs: 2, value_rupees: 250 }]
+		});
+		expect(body).toEqual({
+			reason: 'Two strips returned',
+			lines: [{ line: 0, taxable_value_paise: 25_000 }]
+		});
+	});
+
+	it("prints each credited line with its HSN, rate and Go's heads, and the note's totals with any round-off", () => {
+		const note = fakeCreditNote({
+			lines: [noteLine(0, 25_000, [2_250, 2_250, 0])],
+			taxable_value_paise: 25_000,
+			cgst_paise: 2_250,
+			sgst_paise: 2_250,
+			igst_paise: 0,
+			round_off_paise: -50,
+			amount_paise: 29_450
+		});
+		expect(creditNoteRows(note, invoice.items)).toEqual([
+			[{ text: 'Amoxil 500', sub: 'HSN 30049099' }, '18%', '₹250.00', '₹22.50', '₹22.50', '₹0.00']
+		]);
+		expect(creditNoteFooter(note).map((r) => [r.label, r.value])).toEqual([
+			['Taxable value', '₹250.00'],
+			['CGST', '₹22.50'],
+			['SGST', '₹22.50'],
+			['Round off', '-₹0.50'],
+			['Total', '₹294.50']
+		]);
+		const between = fakeCreditNote({
+			lines: [noteLine(1, 10_000, [0, 0, 1_800])],
+			igst_paise: 1_800,
+			cgst_paise: 0,
+			sgst_paise: 0
+		});
+		expect(creditNoteFooter(between).map((r) => r.label)).toEqual([
+			'Taxable value',
+			'IGST',
+			'Total'
+		]);
 	});
 });
 

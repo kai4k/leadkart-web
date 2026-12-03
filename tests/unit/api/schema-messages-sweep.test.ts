@@ -190,7 +190,19 @@ const cases: [string, z.ZodType, Record<string, unknown>[]][] = [
 			{ method: 'nope', amount_rupees: -5, external_reference: long(300) }
 		]
 	],
-	['creditNote', creditNoteFormSchema, [{ reason: '', amount_rupees: 0 }]],
+	[
+		'creditNote',
+		creditNoteFormSchema,
+		[
+			{ reason: '', lines: [] },
+			{
+				reason: long(1001),
+				lines: [
+					{ line: 0, label: 'x', qty: 1, rate_paise: 1, open_paise: 1, packs: -1, value_rupees: 0 }
+				]
+			}
+		]
+	],
 	[
 		'createProduct',
 		createProductFormSchema,
