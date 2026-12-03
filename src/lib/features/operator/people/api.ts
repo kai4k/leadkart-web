@@ -1,5 +1,11 @@
 import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';
+import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import {
+	emailChangeRequestSchema,
+	listEmailChangeRequestsSchema,
+	type EmailChangeRequest
+} from '#lib/features/email-change-requests/schemas.ts';
 import { omniSearch, type SearchPersonHit } from '#lib/features/search/index.ts';
 import { personDtoSchema, listPersonMembershipsResponseSchema } from './schemas';
 import type { PersonDto, ListPersonMembershipsResponse, GlobalSuspendRequest } from './types';
@@ -72,3 +78,36 @@ export function liftGlobalSuspension(personId: string): Promise<PersonDto | null
 		personDtoSchema
 	);
 }
+
+// ── LeadKart staff's queue of email-change requests (ADR 0078) ──
+
+/** LeadKart staff (`platform.users.manage`): every company's pending requests whose approver is `platform`, oldest first. */
+export async function listStaffEmailChangeRequests(
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<EmailChangeRequest>> {
+	return toPage(
+		await api.get('/v1/platform/email-change-requests', listEmailChangeRequestsSchema, {
+			query: cursorQuery(params),
+			signal
+		}),
+		'requests'
+	);
+}
+
+export const approveStaffEmailChange = (id: string): Promise<EmailChangeRequest | null> =>
+	api.postResource(
+		`/v1/platform/email-change-requests/${seg(id)}/approve`,
+		{},
+		emailChangeRequestSchema
+	);
+
+export const denyStaffEmailChange = (
+	id: string,
+	decision_reason: string
+): Promise<EmailChangeRequest | null> =>
+	api.postResource(
+		`/v1/platform/email-change-requests/${seg(id)}/deny`,
+		{ decision_reason },
+		emailChangeRequestSchema
+	);

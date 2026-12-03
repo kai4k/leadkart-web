@@ -24,11 +24,7 @@ const KEPT: Readonly<Record<string, string>> = {
 	// concern 2), a reviewed change of its own
 	'auth:ProfileForm': 'hash-pinned (auth) pages',
 	'auth:ChangePasswordForm': 'hash-pinned (auth) pages',
-	'auth:ChangeEmailForm': 'hash-pinned (auth) pages',
 	'auth:SessionsList': 'hash-pinned (auth) pages',
-	'auth:ConfirmEmailChangeView': 'hash-pinned (auth) pages',
-	'auth:ForgotPasswordForm': 'hash-pinned (auth) pages',
-	'auth:ResetPasswordForm': 'hash-pinned (auth) pages',
 	'auth:SigninForm': 'hash-pinned (auth) pages',
 	// the shell mounts these on every page, so whoever else reads their barrel loads nothing the shell did not
 	'preferences:PreferencesSync': 'the shell (root layout)',

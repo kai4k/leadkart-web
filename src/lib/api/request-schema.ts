@@ -123,9 +123,8 @@ export const formEmailField = z
 	.regex(EMAIL_SHAPE, 'auth.changeEmail.errors.invalid');
 
 /**
- * Sign-in and forgot-password: trimmed, non-empty and at most 254 characters (Go's cap; nothing
- * else). Go answers a malformed address
- * with the same 401 / 204 as an unknown one, so a shape check here would reveal more than Go does.
+ * Sign-in: trimmed, non-empty and at most 254 characters (Go's cap; nothing else). Go answers a
+ * malformed address with the same 401 as an unknown one, so a shape check here would reveal more than Go does.
  */
 export const lookupEmailField = z
 	.string()
@@ -138,14 +137,10 @@ export const lookupEmailField = z
  * to the 512 KB request limit would reach Go's password hasher. Plain lengths, no pattern.
  */
 const PASSWORD_MAX_LENGTH = 1024;
-const TOKEN_MAX_LENGTH = 512;
 
 /** The sign-in password (and any "current password"): present, and not absurdly long. Nothing else is Go's call. */
 export const currentPasswordField = (requiredMessage = 'auth.errors.passwordRequired') =>
 	z.string().min(1, requiredMessage).max(PASSWORD_MAX_LENGTH, 'auth.errors.passwordTooLong');
-
-/** An emailed / URL token (password reset, email change): present, and at most 512 characters. */
-export const tokenField = z.string().min(1).max(TOKEN_MAX_LENGTH);
 
 /** The contract's password floor (identical for change-password, create-user and register-tenant). */
 const PASSWORD_MIN_LENGTH = ChangePasswordRequest.shape.new_password.minLength ?? 12;

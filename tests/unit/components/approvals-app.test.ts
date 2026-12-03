@@ -15,7 +15,8 @@ const h = vi.hoisted(() => ({
 	namesAsked: [] as string[][],
 	goto: undefined as unknown as Mock,
 	orderAsked: [] as string[],
-	orderRequests: [] as unknown[]
+	orderRequests: [] as unknown[],
+	emailRolesAsked: [] as string[]
 }));
 
 vi.mock('$app/state', async () => {
@@ -103,6 +104,30 @@ vi.mock('#lib/features/permission-requests/index.ts', async () => {
 		}
 	};
 });
+vi.mock('#lib/features/email-change-requests/index.ts', async () => {
+	const vm = await import('#lib/features/email-change-requests/view-models.ts');
+	const Empty = (await import('../stubs/Empty.svelte')).default;
+	return {
+		EMAIL_CHANGE_BOXES: vm.EMAIL_CHANGE_BOXES,
+		emailChangeRow: vm.emailChangeRow,
+		EmailChangeDetail: Empty,
+		EmailChangeRow: Empty,
+		emailChangeList: (getRole: () => string, enabled: () => boolean) => {
+			if (enabled()) h.emailRolesAsked.push(getRole());
+			return {
+				items: [],
+				state: 'empty',
+				query: { isPending: false, isError: false, error: null },
+				hasNextPage: false,
+				isFetchingNextPage: false,
+				sentinelRef: null,
+				rootRef: null,
+				error: null,
+				loadMore: vi.fn()
+			};
+		}
+	};
+});
 vi.mock('#lib/features/auth/index.ts', async () => {
 	const { ACTION, P } = await import('#lib/features/auth/permissions.ts');
 	return {
@@ -142,6 +167,7 @@ beforeEach(() => {
 	h.namesAsked = [];
 	h.orderAsked = [];
 	h.orderRequests = [];
+	h.emailRolesAsked = [];
 	h.goto?.mockClear();
 	target = document.body.appendChild(document.createElement('div'));
 });
@@ -153,7 +179,7 @@ afterEach(() => {
 });
 const open = (props: {
 	box: 'mine' | 'queue';
-	kind?: 'permissions' | 'discounts' | 'write-offs';
+	kind?: 'permissions' | 'discounts' | 'write-offs' | 'email-changes';
 	id?: string;
 }) => {
 	component = mount(ApprovalsApp, { target, props: { kind: 'permissions', ...props } });
@@ -200,10 +226,22 @@ describe('discounts and write-offs (Orders)', () => {
 			'/approvals/queue/permissions',
 			'/approvals/queue/discounts',
 			'/approvals/queue/write-offs',
+			'/approvals/queue/email-changes',
 			'/approvals/mine/permissions',
 			'/approvals/mine/discounts',
-			'/approvals/mine/write-offs'
+			'/approvals/mine/write-offs',
+			'/approvals/mine/email-changes'
 		]);
+	});
+
+	it('Email changes: each box asks for its own role and the Orders requests are not read', () => {
+		open({ box: 'queue', kind: 'email-changes' });
+		expect(h.emailRolesAsked.at(-1)).toBe('approver');
+		expect(h.orderAsked).toEqual([]);
+		unmount(component!);
+		open({ box: 'mine', kind: 'email-changes' });
+		expect(h.emailRolesAsked.at(-1)).toBe('requester');
+		expect(target.textContent).toContain('No requests yet');
 	});
 
 	it('a member who may decide neither kind is offered neither to-decide box (APR-M10)', () => {
@@ -214,9 +252,11 @@ describe('discounts and write-offs (Orders)', () => {
 		].map((a) => a.getAttribute('href'));
 		expect(hrefs).toEqual([
 			'/approvals/queue/permissions',
+			'/approvals/queue/email-changes',
 			'/approvals/mine/permissions',
 			'/approvals/mine/discounts',
-			'/approvals/mine/write-offs'
+			'/approvals/mine/write-offs',
+			'/approvals/mine/email-changes'
 		]);
 	});
 });

@@ -251,136 +251,6 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/api/v1/auth/request-password-reset': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		get?: never;
-		put?: never;
-		/**
-		 * Request password reset email
-		 * @description ALWAYS returns 204 regardless of whether the email is registered (Auth0/Okta canon — defeats account
-		 *     enumeration). The answer is released no earlier than a fixed 300 ms after the handler starts, so
-		 *     response time does not reveal whether the address has an account either. The 300 ms is measured
-		 *     from when the handler starts: the limiters and middleware before it are not included.
-		 *
-		 *     The link the person receives works for one hour (a fixed product rule, not data). Asking
-		 *     again too soon is refused with `429` and `Retry-After` in whole seconds (5 requests a
-		 *     minute per person from every address together, so at most 12 s; no per-address limit
-		 *     applies, ADR 0068 D11 addendum 2): that is the resend pause the "check your email" screen counts
-		 *     down. The email is counted as a keyed hash of its canonical form (the one the reset
-		 *     itself uses: trimmed, display name dropped, lowercased), or of the trimmed, lowercased
-		 *     input when it is not an address, so spellings of one address share one budget. It is
-		 *     never looked up, so the `429` is the same for a registered, unregistered or malformed
-		 *     email. The `204` stays
-		 *     empty and is never refused by a rule about the address.
-		 *
-		 *     One person gets at most one reset email a minute, whoever asks and from wherever: a
-		 *     request within 60 s of the person's pending reset answers the same `204` and sends
-		 *     nothing, and the link already sent stays the valid one. After 60 s a new request
-		 *     sends a fresh link and the earlier one stops working.
-		 */
-		post: {
-			parameters: {
-				query?: never;
-				header?: never;
-				path?: never;
-				cookie?: never;
-			};
-			requestBody: {
-				content: {
-					'application/json': components['schemas']['RequestPasswordResetRequest'];
-				};
-			};
-			responses: {
-				/** @description Reset request accepted (silent success) */
-				204: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content?: never;
-				};
-				400: components['responses']['BadRequest'];
-				429: components['responses']['TooManyRequests'];
-			};
-		};
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/api/v1/auth/reset-password': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		get?: never;
-		put?: never;
-		/**
-		 * Confirm password reset using emailed token
-		 * @description The token is validated FIRST (state and expiry), before any password work: an unknown,
-		 *     consumed, expired, or suspended-person's token answers `400 reset_token_invalid`
-		 *     whatever the password is (an expired pending reset is cleared), so the answer
-		 *     reveals nothing about whether an account exists or which tenant it belongs to.
-		 *     Only then is the new password checked against the policy of the tenant of the person's
-		 *     active membership (the default policy when there is none): only a holder of a live
-		 *     token can see `422 password_policy_violation` (field `errors.new_password`) or
-		 *     `422 password_breached`. A refused password leaves the token usable but counts: after
-		 *     5 refusals the token is invalidated (`400 reset_token_invalid`), so a link cannot be
-		 *     probed forever. There is no same-as-current check on a reset (with a valid token it
-		 *     would be an oracle for the current password): resetting to the current password
-		 *     succeeds. Confirmations are limited per PERSON (the one a live token names), never per
-		 *     network address: 10 a minute, burst 10, before any password work (`429` + `Retry-After`).
-		 */
-		post: {
-			parameters: {
-				query?: never;
-				header?: never;
-				path?: never;
-				cookie?: never;
-			};
-			requestBody: {
-				content: {
-					'application/json': components['schemas']['ResetPasswordRequest'];
-				};
-			};
-			responses: {
-				/** @description Password reset complete */
-				204: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content?: never;
-				};
-				400: components['responses']['BadRequest'];
-				/**
-				 * @description `password_policy_violation` (see PasswordPolicyViolation; field `new_password`)
-				 *     or `password_breached`. (`password_same_as_current` is change-password only.)
-				 */
-				422: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['ErrorResponse'];
-					};
-				};
-				429: components['responses']['TooManyRequests'];
-				503: components['responses']['ServiceBusy'];
-			};
-		};
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
 	'/api/v1/auth/change-password': {
 		parameters: {
 			query?: never;
@@ -462,102 +332,6 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/api/v1/auth/request-email-change': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		get?: never;
-		put?: never;
-		/**
-		 * Request email-change confirmation link (authenticated)
-		 * @description Authenticated route — PersonID derived from JWT Subject; new email
-		 *     in the body. Confirmation link is emailed to the NEW address.
-		 *     Per Auth0 / Okta / Microsoft Entra ID canon: ALWAYS returns 204
-		 *     regardless of whether the target email is already taken — defeats
-		 *     account enumeration. The unique-index at apply time enforces the
-		 *     actual constraint via POST /api/v1/auth/confirm-email-change.
-		 *     A malformed new email is 400 `invalid_email` with `errors{new_email: ["invalid_email"]}`.
-		 */
-		post: {
-			parameters: {
-				query?: never;
-				header?: never;
-				path?: never;
-				cookie?: never;
-			};
-			requestBody: {
-				content: {
-					'application/json': components['schemas']['RequestEmailChangeRequest'];
-				};
-			};
-			responses: {
-				/** @description Email-change request accepted (silent on collision) */
-				204: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content?: never;
-				};
-				400: components['responses']['BadRequest'];
-				403: components['responses']['SessionRefused'];
-				429: components['responses']['TooManyRequests'];
-			};
-		};
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/api/v1/auth/confirm-email-change': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		get?: never;
-		put?: never;
-		/**
-		 * Confirm email change via emailed token
-		 * @description Anonymous endpoint (the confirmation token IS the proof). The
-		 *     uniqueness check on the target email happens here; a 400 with
-		 *     `email_change_token_invalid` covers both expired tokens AND
-		 *     target-email collisions.
-		 */
-		post: {
-			parameters: {
-				query?: never;
-				header?: never;
-				path?: never;
-				cookie?: never;
-			};
-			requestBody: {
-				content: {
-					'application/json': components['schemas']['ConfirmEmailChangeRequest'];
-				};
-			};
-			responses: {
-				/** @description Email changed */
-				204: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content?: never;
-				};
-				400: components['responses']['BadRequest'];
-				429: components['responses']['TooManyRequests'];
-			};
-		};
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
 	'/api/v1/auth/me/capabilities': {
 		parameters: {
 			query?: never;
@@ -586,12 +360,9 @@ export interface paths {
 		 *     impersonated tenant's rules (the token's tenant is the impersonated one);
 		 *     change-password itself is refused to it.
 		 *
-		 *     There is deliberately NO anonymous policy endpoint. The password-reset page
-		 *     learns the rules only from the 422 `password_policy_violation` answer to a
-		 *     reset made with a valid token (`errors` lists the failed rule codes): a
-		 *     holder of a valid emailed token is the only anonymous party that is told
-		 *     anything about the tenant's settings, and the answer is limited to rule
-		 *     codes.
+		 *     There is deliberately NO anonymous policy endpoint: there is no anonymous
+		 *     password route (no email is sent; an admin resets a forgotten password,
+		 *     ADR 0078), so no anonymous party is told anything about a tenant's settings.
 		 */
 		get: {
 			parameters: {
@@ -4407,6 +4178,344 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/users/{userId}/password-resets': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Reset a member's forgotten password (temporary password, shown once)
+		 * @description ADR 0078. LeadKart sends no email: a member who forgot their password asks their admin, who
+		 *     resets it here. The answer carries a random temporary password (at least 16 characters, at
+		 *     least the company's minimum length, one of each character class) ONCE, with
+		 *     `Cache-Control: no-store`; it is never stored in clear, logged or replayed (`X-Command-Id`
+		 *     is ignored on this route). The person must change it at the next sign-in
+		 *     (`must_change_password`), the security stamp rotates and every refresh session of the
+		 *     person ends in the same transaction. Audited (`identity.person_password_reset_by_admin.v1`).
+		 *
+		 *     Decided by the credential policy inside the transaction that holds the company's authority
+		 *     lock: the caller holds `identity.users.update`, is a member of the same company, is not the
+		 *     target (`self_modification_forbidden`), and strictly outranks the target
+		 *     (`insufficient_rank`). A company owner's or a super-admin member's sign-in, and that of a
+		 *     person who belongs (or belonged) to another company too, is LeadKart staff's
+		 *     (`not_allowed_cross_company`; staff use `POST /platform/persons/{personId}/password-resets`).
+		 *     An impersonation session is refused (`impersonation_not_allowed`), and so is a foreign
+		 *     `X-Tenant-Id` (`tenant_scope_not_supported`). The target must be an active member
+		 *     (`user_inactive`).
+		 *
+		 *     Limited per ACTING person (1 every 5 minutes, burst 5, by default): `429` with `Retry-After`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					userId: components['parameters']['UserId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The temporary password, shown once (`Cache-Control: no-store`) */
+				201: {
+					headers: {
+						/** @description Always `no-store`. */
+						'Cache-Control'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['TemporaryPasswordResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				/**
+				 * @description `forbidden` (no `identity.users.update`, or not a valid acting member), `insufficient_rank`,
+				 *     `self_modification_forbidden`, `not_allowed_cross_company` (the person's sign-in is LeadKart
+				 *     staff's), `impersonation_not_allowed`, or `tenant_scope_not_supported`.
+				 */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				404: components['responses']['NotFound'];
+				/** @description `user_inactive`: the member is not active in this company; nothing was changed */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				503: components['responses']['ServiceBusy'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/users/{userId}/email': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/**
+		 * Change a member's sign-in email
+		 * @description ADR 0078. An admin changes a member's sign-in email directly (no confirmation email is sent).
+		 *     The address is a person's global sign-in: it must be free (409 `email_taken`, field `email`)
+		 *     and differ from the current one (422 `email_same`). The security stamp rotates, every refresh
+		 *     session of the person ends, the person's pending email-change request (if any) is cancelled
+		 *     (`email_changed`), and the member is told in their inbox (notification category
+		 *     `email_change`). Audited (`identity.person_email_changed.v1`).
+		 *
+		 *     Decided like the password reset (same company, `identity.users.update`, strictly outranks,
+		 *     never self, never an impersonation session or a foreign `X-Tenant-Id`; an owner's, a
+		 *     super-admin member's or a multi-company person's sign-in is LeadKart staff's:
+		 *     `not_allowed_cross_company`).
+		 */
+		put: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					userId: components['parameters']['UserId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['ChangeUserEmailRequest'];
+				};
+			};
+			responses: {
+				/** @description The updated user, as `GET /users/{userId}` returns it to this caller */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['UserDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				/** @description `invalid_body`, or `invalid_email` with `errors.email` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/**
+				 * @description `forbidden`, `insufficient_rank`, `self_modification_forbidden`, `not_allowed_cross_company`,
+				 *     `impersonation_not_allowed`, or `tenant_scope_not_supported`.
+				 */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				404: components['responses']['NotFound'];
+				/** @description `email_taken` (with `errors.email`), or `user_inactive`; nothing was changed */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `email_same`: the new address is the current one */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/users/{userId}/reports/transfer': {
 		parameters: {
 			query?: never;
@@ -6358,6 +6467,417 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/platform/persons/{personId}/password-resets': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Reset a person's forgotten password (LeadKart staff)
+		 * @description ADR 0078. As `POST /users/{userId}/password-resets`, by LeadKart staff for any person: a
+		 *     company owner, a super-admin member, a person in more than one company. The temporary
+		 *     password is at least the longest minimum length among the person's active companies. Shown
+		 *     once (`Cache-Control: no-store`, `X-Command-Id` ignored); `must_change_password` is set, the
+		 *     stamp rotates and every session of the person ends.
+		 *
+		 *     Requires `platform.users.manage` held by a platform-tenant operator. Never the caller's own
+		 *     person (`self_modification_forbidden`), never an impersonation session; another LeadKart
+		 *     staff member's sign-in is a super user's only (`insufficient_rank`). Limited per acting
+		 *     person like the company route.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path: {
+					personId: components['parameters']['PersonId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The temporary password, shown once (`Cache-Control: no-store`) */
+				201: {
+					headers: {
+						/** @description Always `no-store`. */
+						'Cache-Control'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['TemporaryPasswordResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				/** @description `forbidden`, `self_modification_forbidden`, `insufficient_rank`, or `impersonation_not_allowed` */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				404: components['responses']['NotFound'];
+				429: components['responses']['TooManyRequests'];
+				503: components['responses']['ServiceBusy'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/platform/persons/{personId}/email': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/**
+		 * Change a person's sign-in email (LeadKart staff)
+		 * @description ADR 0078. As `PUT /users/{userId}/email`, by LeadKart staff for any person. The address must be
+		 *     free (409 `email_taken`) and new (422 `email_same`); the stamp rotates, every session ends,
+		 *     the person's pending email-change request (any company) is cancelled (`email_changed`), and
+		 *     the person is told in the inbox of their active membership. Requires `platform.users.manage`;
+		 *     never the caller's own person; another staff member's sign-in is a super user's only.
+		 */
+		put: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path: {
+					personId: components['parameters']['PersonId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['ChangeUserEmailRequest'];
+				};
+			};
+			responses: {
+				/** @description The person, as `GET /platform/persons/{personId}` returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['PersonDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				/** @description `invalid_body`, or `invalid_email` with `errors.email` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `forbidden`, `self_modification_forbidden`, `insufficient_rank`, or `impersonation_not_allowed` */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				404: components['responses']['NotFound'];
+				/** @description `email_taken` (with `errors.email`) */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `email_same` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/platform/email-change-requests': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * The email-change requests LeadKart staff decide (every company)
+		 * @description ADR 0078. Every company's pending requests with `approver: platform` (a company owner, a
+		 *     super-admin member, a person in more than one company), oldest first, keyset-paginated.
+		 *     Requires `platform.users.manage`.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+				};
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description Page of requests */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListEmailChangeRequestsResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				403: components['responses']['Forbidden'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/platform/email-change-requests/{requestId}/approve': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Approve any company's pending email-change request (LeadKart staff)
+		 * @description ADR 0078. Staff may decide any pending request (`approver` company or platform). Approving
+		 *     changes the email (checked free again), rotates the stamp, ends every session of the person
+		 *     and tells the requester in their inbox. Requires `platform.users.manage`; never the caller's
+		 *     own request (`self_modification_forbidden`); another staff member's request is a super
+		 *     user's only (`insufficient_rank`).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path: {
+					/** @description The email-change request (ADR 0078); a value that is not a UUID is 400 `invalid_email_change_request_id`. */
+					requestId: components['parameters']['EmailChangeRequestId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The request (now approved) */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['EmailChangeRequestDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				/** @description `forbidden`, `self_modification_forbidden`, `insufficient_rank`, or `impersonation_not_allowed` */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				404: components['responses']['NotFound'];
+				/** @description `email_change_request_not_pending`, or `email_taken` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/platform/email-change-requests/{requestId}/deny': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Deny any company's pending email-change request (LeadKart staff)
+		 * @description ADR 0078. `decision_reason` is required. Same eligibility as the staff approve; the requester
+		 *     is told in their inbox.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path: {
+					/** @description The email-change request (ADR 0078); a value that is not a UUID is 400 `invalid_email_change_request_id`. */
+					requestId: components['parameters']['EmailChangeRequestId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['DenyEmailChangeRequestRequest'];
+				};
+			};
+			responses: {
+				/** @description The request (now denied) */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['EmailChangeRequestDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				/** @description `forbidden`, `self_modification_forbidden`, `insufficient_rank`, or `impersonation_not_allowed` */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				404: components['responses']['NotFound'];
+				/** @description `email_change_request_not_pending` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `email_change_request_invalid` with `errors.decision_reason` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/platform/persons': {
 		parameters: {
 			query?: never;
@@ -7568,6 +8088,838 @@ export interface paths {
 				403: components['responses']['TenantScopeNotSupported'];
 				404: components['responses']['NotFound'];
 				/** @description Request is not in pending state */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/email-change-requests': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List the caller's requests (?role=requester|approver)
+		 * @description Default `role=requester`: the caller's own requests in this company, every state, newest
+		 *     first. `role=approver`: the company's pending requests the caller may decide (oldest first),
+		 *     filtered through the credential policy: one call examines at most `page_size` pending
+		 *     requests (capped at 100), so a page may hold fewer items while `has_more` is true. A caller
+		 *     who may decide nothing, or an impersonation session, gets an empty page. Keyset-paginated
+		 *     (ADR 0038).
+		 */
+		get: {
+			parameters: {
+				query?: {
+					role?: 'requester' | 'approver';
+					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description Page of requests */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListEmailChangeRequestsResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				403: components['responses']['TenantScopeNotSupported'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		put?: never;
+		/**
+		 * Ask for the caller's own sign-in email to change
+		 * @description LeadKart sends no email (ADR 0078): a member asks, with a reason, for their sign-in email to
+		 *     change, and an admin of their company who strictly outranks them and holds
+		 *     `identity.users.update` decides (`approver: company`). The request of a company owner, of a
+		 *     super-admin member, or of a person who belongs (or belonged) to another company too is
+		 *     decided by LeadKart staff (`approver: platform`). Any member may ask; never an impersonation
+		 *     session (403 `impersonation_not_allowed`) and never under a foreign `X-Tenant-Id`.
+		 *
+		 *     The new address must be free (409 `email_taken`) and differ from the current one (422
+		 *     `email_same`). One pending request per person: a pending one of the caller in this company is
+		 *     superseded (cancelled with `cancel_cause: superseded`); one in another company answers 409
+		 *     `email_change_pending`. `reason` is 1 to 500 characters (422 `email_change_request_invalid`
+		 *     with `errors.reason`; control and invisible characters are refused with
+		 *     `invalid_characters`, like every text other people read).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['CreateEmailChangeRequestRequest'];
+				};
+			};
+			responses: {
+				/** @description The request, as `GET /email-change-requests/{requestId}` returns it */
+				201: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['EmailChangeRequestDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				/** @description `invalid_body`, or `invalid_email` with `errors.new_email` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `impersonation_not_allowed`, or `tenant_scope_not_supported` */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `email_taken` (with `errors.email`), `email_change_pending` (a pending request in another company), or `user_inactive` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `email_same`, or `email_change_request_invalid` with `errors.reason` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/email-change-requests/{requestId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Get one email-change request
+		 * @description The requester's own request, or one the caller may decide (credential policy); every other
+		 *     caller, and a missing id, get the same 404 (`email_change_request_not_found`, ADR 0044).
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					/** @description The email-change request (ADR 0078); a value that is not a UUID is 400 `invalid_email_change_request_id`. */
+					requestId: components['parameters']['EmailChangeRequestId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The request */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['EmailChangeRequestDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				403: components['responses']['TenantScopeNotSupported'];
+				404: components['responses']['NotFound'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/email-change-requests/{requestId}/approve': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Approve a pending request (the company's decision)
+		 * @description No body. Decided by the credential policy inside the transaction that holds the company's
+		 *     authority lock: the caller holds `identity.users.update`, strictly outranks the requester, is
+		 *     not the requester (`self_modification_forbidden`), and is not an impersonation session. A
+		 *     request staff decide (`approver: platform`) answers 403 `not_allowed_cross_company`.
+		 *
+		 *     Approving changes the person's sign-in email in the same transaction (the address is checked
+		 *     free again: 409 `email_taken`), rotates the security stamp, ends every refresh session of the
+		 *     person, and tells the requester in their inbox (notification category `email_change`).
+		 *
+		 *     Check order: unknown request (404) → state (409 `email_change_request_not_pending`) →
+		 *     approver (403 `not_allowed_cross_company`) → requester still active and in no other company
+		 *     (409 `user_inactive`, 403 `not_allowed_cross_company`) → authority (403).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					/** @description The email-change request (ADR 0078); a value that is not a UUID is 400 `invalid_email_change_request_id`. */
+					requestId: components['parameters']['EmailChangeRequestId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The request (now approved), as `GET /email-change-requests/{requestId}` returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['EmailChangeRequestDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				/**
+				 * @description `forbidden`, `insufficient_rank`, `self_modification_forbidden`, `not_allowed_cross_company`,
+				 *     `impersonation_not_allowed`, or `tenant_scope_not_supported`.
+				 */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				404: components['responses']['NotFound'];
+				/** @description `email_change_request_not_pending`, `email_taken`, or `user_inactive`; nothing was changed */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/email-change-requests/{requestId}/deny': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Deny a pending request (the company's decision)
+		 * @description `decision_reason` is required (1 to 500 characters: 422 `email_change_request_invalid`). Same
+		 *     eligibility and check order as approve. The requester is told in their inbox.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					/** @description The email-change request (ADR 0078); a value that is not a UUID is 400 `invalid_email_change_request_id`. */
+					requestId: components['parameters']['EmailChangeRequestId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['DenyEmailChangeRequestRequest'];
+				};
+			};
+			responses: {
+				/** @description The request (now denied), as `GET /email-change-requests/{requestId}` returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['EmailChangeRequestDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				/**
+				 * @description `forbidden`, `insufficient_rank`, `self_modification_forbidden`, `not_allowed_cross_company`,
+				 *     `impersonation_not_allowed`, or `tenant_scope_not_supported`.
+				 */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				404: components['responses']['NotFound'];
+				/** @description `email_change_request_not_pending`, or `user_inactive` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `email_change_request_invalid` with `errors.decision_reason` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/email-change-requests/{requestId}/cancel': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Withdraw the caller's own pending request
+		 * @description Requester only; anyone else's request answers 404 (ADR 0044). The request is cancelled with
+		 *     `cancel_cause: withdrawn`. An impersonation session is refused.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					/** @description The email-change request (ADR 0078); a value that is not a UUID is 400 `invalid_email_change_request_id`. */
+					requestId: components['parameters']['EmailChangeRequestId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The request (now cancelled), as `GET /email-change-requests/{requestId}` returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['EmailChangeRequestDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				/** @description `impersonation_not_allowed`, or `tenant_scope_not_supported` */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				404: components['responses']['NotFound'];
+				/** @description `email_change_request_not_pending` */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -22596,7 +23948,8 @@ export interface paths {
 						| 'invoice_overdue'
 						| 'cheque_bounced'
 						| 'purchase_order_overdue'
-						| 'purchase_bill_due';
+						| 'purchase_bill_due'
+						| 'email_change';
 				};
 				header?: never;
 				path?: never;
@@ -31395,27 +32748,86 @@ export interface components {
 			refresh_token: string;
 			reason?: string;
 		};
-		RequestPasswordResetRequest: {
-			/** Format: email */
-			email: string;
-		};
-		ResetPasswordRequest: {
-			token: string;
-			/** Format: password */
-			new_password: string;
-		};
 		ChangePasswordRequest: {
 			/** Format: password */
 			current_password: string;
 			/** Format: password */
 			new_password: string;
 		};
-		RequestEmailChangeRequest: {
+		/**
+		 * @description An admin's password reset. `temporary_password` is shown ONCE (never stored in clear,
+		 *     logged or replayed); the person must change it at the next sign-in.
+		 */
+		TemporaryPasswordResponse: {
+			/** Format: password */
+			temporary_password: string;
+			/** @description Always true. */
+			must_change_password: boolean;
+		};
+		ChangeUserEmailRequest: {
+			/** Format: email */
+			email: string;
+		};
+		CreateEmailChangeRequestRequest: {
 			/** Format: email */
 			new_email: string;
+			reason: string;
 		};
-		ConfirmEmailChangeRequest: {
-			token: string;
+		DenyEmailChangeRequestRequest: {
+			decision_reason: string;
+		};
+		EmailChangeRequestDto: {
+			/** Format: uuid */
+			id: string;
+			/** Format: uuid */
+			tenant_id: string;
+			/** Format: uuid */
+			requester_membership_id: string;
+			/** Format: uuid */
+			person_id: string;
+			/**
+			 * Format: email
+			 * @description The sign-in email when the request was made.
+			 */
+			current_email: string;
+			/** Format: email */
+			new_email: string;
+			reason: string;
+			/**
+			 * @description Who decides it, fixed at creation. `platform` = LeadKart staff (a company owner, a super-admin member, a person in more than one company).
+			 * @enum {string}
+			 */
+			approver: 'company' | 'platform';
+			/** @enum {string} */
+			state: 'pending' | 'approved' | 'denied' | 'cancelled';
+			/**
+			 * Format: uuid
+			 * @description The company admin who approved or denied it; absent while pending, when cancelled, or when staff decided (`decided_by_staff`).
+			 */
+			decided_by_membership_id?: string;
+			/** @description True when LeadKart staff decided it (the staff member is not named to the company). */
+			decided_by_staff: boolean;
+			/**
+			 * Format: date-time
+			 * @description When it was approved, denied or cancelled; absent while pending.
+			 */
+			decided_at?: string;
+			/** @description The deny's reason; absent otherwise. */
+			decision_reason?: string;
+			/**
+			 * @description Set when `state` is cancelled.
+			 * @enum {string}
+			 */
+			cancel_cause?: 'withdrawn' | 'superseded' | 'requester_left' | 'email_changed';
+			/** Format: date-time */
+			created_at: string;
+			/** Format: date-time */
+			updated_at: string;
+		};
+		ListEmailChangeRequestsResponse: {
+			requests: components['schemas']['EmailChangeRequestDto'][];
+			has_more: boolean;
+			next_cursor?: string;
 		};
 		/** @description The PUT body, a full replace (every key required). */
 		PreferencesRequest: {
@@ -35068,7 +36480,8 @@ export interface components {
 				| 'invoice_overdue'
 				| 'cheque_bounced'
 				| 'purchase_order_overdue'
-				| 'purchase_bill_due';
+				| 'purchase_bill_due'
+				| 'email_change';
 			title: string;
 			body?: string;
 			/** @enum {string} */
@@ -35082,7 +36495,8 @@ export interface components {
 			 * @description INB-C2: the record or page the notification is about, so the web maps `kind` to its own route and never
 			 *     parses `source_entity_id` (several carry a date or a tier for the dedup window). `id` is the record's id
 			 *     (a UUID) and is present only for a record whose id may stand in a URL; the page-only kinds (`leads`,
-			 *     `tasks`, `targets`, `team`, `permission_requests`) and anything that would name a person or a member carry
+			 *     `tasks`, `targets`, `team`, `permission_requests`, `account`: the member's own sign-in email and
+			 *     email-change requests, ADR 0078) and anything that would name a person or a member carry
 			 *     none. Absent for a notice with no page (a manual one, or a source this list does not know yet).
 			 */
 			target?: {
@@ -35104,7 +36518,8 @@ export interface components {
 					| 'purchase_order'
 					| 'purchase_bill'
 					| 'team'
-					| 'permission_requests';
+					| 'permission_requests'
+					| 'account';
 				/** Format: uuid */
 				id?: string;
 			};
@@ -36389,13 +37804,13 @@ export interface components {
 		 *     EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
 		 *     runs in front of the whole API, and its key map is capped (a new client is refused while
 		 *     the cap is full). The bucket is the client address (the end client the BFF forwards in
-		 *     `X-Forwarded-For`, never the BFF; IPv6 clients share a bucket per /64). Confirm-email-change
-		 *     and tenant registration also carry their own tighter per-client limit. The four credential
-		 *     operations are the exception (owner decision 2026-11-29): login, request-password-reset
-		 *     and reset-password are limited per PERSON and refresh per SESSION, from every address
-		 *     together, and the global per-client limiter skips them (see those operations).
-		 *     change-password is limited per PERSON too (5 per minute, burst 5, whichever address the
-		 *     requests come from).
+		 *     `X-Forwarded-For`, never the BFF; IPv6 clients share a bucket per /64). Tenant
+		 *     registration also carries its own tighter per-client limit. The two anonymous credential
+		 *     operations are the exception (owner decision 2026-11-29): login is limited per PERSON and
+		 *     refresh per SESSION, from every address together, and the global per-client limiter skips
+		 *     them (see those operations). change-password is limited per PERSON too (5 per minute,
+		 *     burst 5, whichever address the requests come from), and an admin's password reset per
+		 *     ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
 		 */
 		TooManyRequests: {
 			headers: {
@@ -36434,8 +37849,7 @@ export interface components {
 		 *     `requires_uppercase`, `requires_lowercase`, `requires_digit`, `requires_symbol`.
 		 *     `max_length` is answered alone: a password over 1024 bytes is refused before any
 		 *     class counting or hashing. `detail` is a fixed sentence; the answer never echoes the
-		 *     password. A violation changes nothing (a reset token stays valid, the session stays
-		 *     alive). Which tenant's policy applies is stated on each operation. The policy is
+		 *     password. A violation changes nothing (the session stays alive). Which tenant's policy applies is stated on each operation. The policy is
 		 *     enforced when a password is SET: a weakened policy never locks an existing member out
 		 *     and a strengthened one applies at the next password set, not at login. The system
 		 *     default, used by a tenant that never stored a policy, is 8 characters minimum (so
@@ -36565,6 +37979,8 @@ export interface components {
 		RoleId: string;
 		PersonId: string;
 		PermissionRequestId: string;
+		/** @description The email-change request (ADR 0078); a value that is not a UUID is 400 `invalid_email_change_request_id`. */
+		EmailChangeRequestId: string;
 		/** @description Generic resource path-parameter (Platform module routes). */
 		PathID: string;
 		LeadId: string;

@@ -23,9 +23,15 @@
 		type DescriptionItem
 	} from '#lib/components/ui/index.ts';
 	import { Edit, Icon, Inbox, Lock, Shield, UserPlus, Users } from '#lib/icons/index.ts';
-	import { displayName, userStatus } from '#lib/features/auth/index.ts';
+	import { displayName, session, userStatus } from '#lib/features/auth/index.ts';
+	import {
+		AccountRecoveryActions,
+		changeEmailMutation,
+		resetPasswordMutation
+	} from '#lib/features/account-recovery/index.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
+	import { userDtoSchema } from '../schemas';
 	import { initials } from '#lib/utils/person-name.ts';
 	import {
 		directReportsQuery,
@@ -33,7 +39,8 @@
 		reactivateUserMutation,
 		removeManagerMutation,
 		retryHandoverMutation,
-		userDetailQuery
+		userDetailQuery,
+		usersKeys
 	} from '../queries';
 	import { handoverMoving, handoverNameIds, nameLookup } from '../view-models-handover';
 	import HandoverTray from './HandoverTray.svelte';
@@ -85,6 +92,23 @@
 	const reports = directReportsQuery(() => id);
 	const reportList = $derived(reports.data ?? []);
 
+	// the admin's credential actions (ADR 0078): an operator inside a company is refused (`tenant_scope_not_supported`)
+	const changeEmail = changeEmailMutation({
+		base: '/v1/users',
+		schema: userDtoSchema,
+		detail: usersKeys.detail,
+		// the lists and the names show the address
+		lists: () => [usersKeys.list(), usersKeys.membershipSearches(), usersKeys.names()]
+	});
+	const resetPassword = resetPasswordMutation('/v1/users');
+	/** an active member who is not the caller: Go decides rank and the owner / multi-company cases per target */
+	const canRecover = $derived(
+		scope === 'own' &&
+			may.recoverAccounts &&
+			user?.status === 'active' &&
+			user.membership_id !== session.principal?.membershipId
+	);
+
 	let deactivating = $state(false);
 	let rolesOpen = $state(false);
 	let managerOpen = $state(false);
@@ -132,7 +156,7 @@
 	/** the footer is drawn only when it offers something (a caller who may only read gets no empty bar) */
 	function hasActions(member: NonNullable<typeof user>): boolean {
 		return member.status === 'active'
-			? may.deactivate
+			? may.deactivate || canRecover
 			: canHandOver || canMoveReports || may.reactivate;
 	}
 </script>
@@ -311,7 +335,18 @@
 
 		{#snippet actions()}
 			{#if member.status === 'active'}
-				<Button variant="ghost" onclick={() => (deactivating = true)}>Deactivate</Button>
+				{#if canRecover}
+					<AccountRecoveryActions
+						id={member.membership_id}
+						name={displayName(member)}
+						email={member.email}
+						{changeEmail}
+						{resetPassword}
+					/>
+				{/if}
+				{#if may.deactivate}
+					<Button variant="ghost" onclick={() => (deactivating = true)}>Deactivate</Button>
+				{/if}
 			{:else}
 				{#if canHandOver || canMoveReports}
 					<span class="flex flex-wrap gap-2">

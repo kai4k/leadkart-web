@@ -5,16 +5,21 @@ import { createQuery } from '@tanstack/svelte-query';
 import * as api from './api';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import { queryRoots } from '#lib/api/query-keys.ts';
+import type { EmailChangeRequest } from '#lib/features/email-change-requests/schemas.ts';
 import { searchReady } from '#lib/utils/search-text.ts';
 import type { SearchPersonHit } from '#lib/features/search/schemas.ts';
 
 // ── Query key factory ──────────────────────────────────────────────
 
-const peopleKeys = {
+export const peopleKeys = {
 	all: ['persons'] as const,
+	searches: () => [...peopleKeys.all, 'search'] as const,
 	search: (q: string) => [...peopleKeys.all, 'search', q] as const,
 	detail: (id: string) => [...peopleKeys.all, 'detail', id] as const,
-	memberships: (id: string) => [...peopleKeys.all, 'memberships', id] as const
+	memberships: (id: string) => [...peopleKeys.all, 'memberships', id] as const,
+	// LeadKart staff's queue of email-change requests: under the requests' own root, so a member's decision reaches it
+	emailChanges: () => [...queryRoots.emailChangeRequests, 'staff'] as const
 };
 
 // ── Query hooks ────────────────────────────────────────────────────
@@ -77,3 +82,39 @@ export function liftGlobalSuspensionMutation() {
 		successToast: 'Suspension lifted'
 	});
 }
+
+// ── LeadKart staff's queue of email-change requests (ADR 0078) ──
+
+/** Every company's pending requests that only LeadKart staff can decide (approver `platform`), oldest first. */
+export function staffEmailChangeList(
+	enabled: () => boolean = () => true
+): InfiniteList<EmailChangeRequest> {
+	return createInfiniteList<EmailChangeRequest>({
+		queryKey: () => peopleKeys.emailChanges(),
+		queryFn: ({ cursor, signal }) => api.listStaffEmailChangeRequests({ cursor }, signal),
+		enabled
+	});
+}
+
+/** A decision answers the decided request; the queue lists pending ones only, so it re-reads, and so do the members. */
+function staffDecision<V extends { id: string }>(
+	fn: (v: V) => Promise<EmailChangeRequest | null>,
+	successToast: string
+) {
+	return createResourceMutation({
+		fn,
+		invalidate: () => [peopleKeys.emailChanges(), queryRoots.users, peopleKeys.all],
+		invalidateOnError: () => [peopleKeys.emailChanges()],
+		successToast,
+		inlineErrors: true
+	});
+}
+
+export const approveStaffEmailChangeMutation = () =>
+	staffDecision((v: { id: string }) => api.approveStaffEmailChange(v.id), 'Email change approved');
+
+export const denyStaffEmailChangeMutation = () =>
+	staffDecision(
+		(v: { id: string; reason: string }) => api.denyStaffEmailChange(v.id, v.reason),
+		'Email change denied'
+	);

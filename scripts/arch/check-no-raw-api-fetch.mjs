@@ -52,9 +52,7 @@ export const ALLOWED_FILES = {
 		'goFetch: the server-to-server call to Go (the one transport of every action and load).',
 	'src/lib/server/auth-refresh.ts': 'The silent refresh: a server-to-server call to Go.',
 	'src/lib/server/proxy.ts':
-		'The proxy helpers: the upstream URL, and the upstream fetch with its timeout.',
-	'src/routes/(auth)/confirm-email-change/+page.ts':
-		'A universal load: receives the load fetch of SvelteKit itself and hands it to the gateway.'
+		'The proxy helpers: the upstream URL, and the upstream fetch with its timeout.'
 };
 
 /**
@@ -65,9 +63,8 @@ export const ALLOWED_FILES = {
  */
 export const URL_ONLY_FILES = {
 	'src/lib/features/auth/api.ts': {
-		urls: ['/auth/logout', '/auth/confirm-email-change'],
-		reason:
-			'logout and confirm-email-change POST to the BFF /auth/* routes (not /api), the second with the load fetch of SvelteKit.'
+		urls: ['/auth/logout'],
+		reason: 'logout POSTs to the BFF /auth/logout route (not /api).'
 	}
 };
 

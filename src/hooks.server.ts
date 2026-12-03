@@ -42,7 +42,7 @@ export const init: ServerInit = async () => {
  */
 // Pre-login / session-ending pages: refreshing here would rotate a refresh
 // token the page is about to discard, orphaning its token family.
-const NO_REFRESH_PREFIXES = ['/auth/', '/signin', '/forgot-password', '/reset-password'];
+const NO_REFRESH_PREFIXES = ['/auth/', '/signin'];
 
 const sessionRefresh: Handle = async ({ event, resolve }) => {
 	if (

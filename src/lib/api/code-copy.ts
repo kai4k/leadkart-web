@@ -103,6 +103,15 @@ const CODES = [
 	'permission_request_pending_exists',
 	'permission_request_not_pending',
 	'permission_request_invalid',
+	// Account recovery without email (ADR 0078): an admin resets or edits a sign-in; a member asks for an email change
+	'not_allowed_cross_company',
+	'user_inactive',
+	'email_taken',
+	'email_same',
+	'email_change_pending',
+	'email_change_request_invalid',
+	'email_change_request_not_pending',
+	'email_change_request_not_found',
 	// Inventory (inventory/ports/dto.go: ErrCodeInsufficientStock, ErrCodeBatchExpired, ErrCodeProductHasStock)
 	'already_exists',
 	'product_sku_taken_by_inactive',

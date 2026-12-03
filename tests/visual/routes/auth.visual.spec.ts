@@ -7,13 +7,11 @@ import { VIEWPORTS } from '../fixtures/viewports';
  *
  * Covers every public route the unauthenticated visitor can reach:
  *   - /signin
- *   - /forgot-password
- *   - /reset-password (with mock token in query)
  *   - /verify-email (with mock token in query)
  *
  * No backend mocking needed — these routes render the form shells
- * without server-side data. `/reset-password` + `/verify-email` accept
- * any token at render-time; the API call only fires on submit.
+ * without server-side data. `/verify-email` accepts any token at
+ * render-time; the API call only fires on submit.
  *
  * Each viewport snapshots `fullPage: true` so footer / mobile-stacked
  * layouts are verified end-to-end.
@@ -27,24 +25,6 @@ for (const vp of VIEWPORTS) {
 			await page.goto('/signin');
 			await stabilise(page);
 			await expectShots(page, `signin`, vp.name);
-		});
-
-		test('forgot-password', async ({ page }) => {
-			await page.goto('/forgot-password');
-			await stabilise(page);
-			await expectShots(page, `forgot-password`, vp.name);
-		});
-
-		test('reset-password — with token', async ({ page }) => {
-			await page.goto('/reset-password?token=mock-token-for-visual');
-			await stabilise(page);
-			await expectShots(page, `reset-password-with-token`, vp.name);
-		});
-
-		test('reset-password — missing token', async ({ page }) => {
-			await page.goto('/reset-password');
-			await stabilise(page);
-			await expectShots(page, `reset-password-missing-token`, vp.name);
 		});
 
 		test('verify-email — with token', async ({ page }) => {

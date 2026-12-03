@@ -6,8 +6,8 @@ import { appOrigin } from './helpers/worker-ports';
 
 /**
  * The sign-in family on the Split desk (owner decision 2026-11-26, option 2): a calm brand panel on the wallpaper
- * and the form on an opaque sheet; on a phone the logo sits on top of the sheet. One frame serves sign-in, forgot
- * password, check your email, reset password, signed out and suspended.
+ * and the form on an opaque sheet; on a phone the logo sits on top of the sheet. One frame serves sign-in, signed
+ * out and suspended (a forgotten password is the company admin's to reset: no screen of its own).
  *
  * It is rendered on the server (SSR on for the group), so the frame and the form are in the first response with no
  * JavaScript at all. Fit (no document scroll from 1280 x 585 up) is `auth-fit.spec.ts`; this file is the frame, the
@@ -107,27 +107,16 @@ test.describe('the screens of the family', () => {
 		await resetMock();
 	});
 
-	test('forgot password -> check your email -> back to the form with the address in it', async ({
+	test("a forgotten password is the company admin's to reset: a plain line, no link, no forgot-password page", async ({
 		page
 	}) => {
-		await registerMocks([
-			{ method: 'POST', path: '/api/v1/auth/request-password-reset', status: 204 }
-		]);
-		await open(page, '/forgot-password');
-		await expect(
-			page.getByRole('heading', { level: 1, name: 'Forgot your password?' })
-		).toBeVisible();
-		await page.getByRole('textbox', { name: /email/i }).fill('priya@shreelifecare.in');
-		await page.getByRole('button', { name: 'Send the link' }).click();
-		await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
-		await expect(
-			page.getByText('If priya@shreelifecare.in has a LeadKart account, a link is on its way.')
-		).toBeVisible();
-		await expect(page.getByRole('status')).toContainText('You can send it again in');
-		await expect(page.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute(
-			'href',
-			'/signin'
-		);
+		await open(page, '/signin');
+		await expect(page.getByText('Ask your company admin to reset your password.')).toBeVisible();
+		await expect(page.getByRole('link', { name: /forgot/i })).toHaveCount(0);
+		// no such page: a signed-out visitor is sent to sign in, nothing is rendered at that address
+		const gone = await page.request.get('/forgot-password', { maxRedirects: 0 });
+		expect([302, 303, 307, 404]).toContain(gone.status());
+		expect(await gone.text()).not.toMatch(/forgot|reset your password/i);
 		await expectNoBlocking(page);
 	});
 
@@ -172,14 +161,5 @@ test.describe('the screens of the family', () => {
 		await expectNoBlocking(page);
 		await page.getByRole('button', { name: 'Back to sign in' }).click();
 		await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-	});
-
-	test('reset password: the lock icon, the new-password field and the policy line', async ({
-		page
-	}) => {
-		await open(page, '/reset-password?token=dummy-token');
-		await expect(page.getByRole('heading', { level: 1, name: 'Set a new password' })).toBeVisible();
-		await expect(page.locator('input[autocomplete="new-password"]').first()).toBeVisible();
-		await expectNoBlocking(page);
 	});
 });

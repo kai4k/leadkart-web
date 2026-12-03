@@ -154,10 +154,7 @@ describe('check-no-raw-api-fetch: a URL-only file keeps to its exact URLs', () =
 	it('accepts the shapes the file really uses', () => {
 		expect(
 			flagged(
-				`export async function logout() { await fetch('/auth/logout', { method: 'POST' }); }
-export async function confirm(token: string, fetchFn: typeof fetch = fetch) {
-	return fetchFn('/auth/confirm-email-change', { method: 'POST', body: token });
-}`,
+				`export async function logout() { await fetch('/auth/logout', { method: 'POST' }); }`,
 				file
 			)
 		).toBe(false);

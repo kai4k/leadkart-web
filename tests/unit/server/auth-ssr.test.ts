@@ -12,7 +12,6 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import en from '../../../src/lib/i18n/locales/en.json';
 import AuthShell from '#lib/layouts/AuthShell.svelte';
 import SigninForm from '#lib/features/auth/components/SigninForm.svelte';
-import ForgotPasswordForm from '#lib/features/auth/components/ForgotPasswordForm.svelte';
 
 beforeAll(async () => {
 	addMessages('en', en);
@@ -87,48 +86,15 @@ describe('server render of the frame and the screens', () => {
 		}
 	);
 
-	it('forgot password, answered without JavaScript, names the address typed (the answer echoes it)', () => {
-		const { body } = render(ForgotPasswordForm, {
-			props: { form: { submitted: true, values: { email: 'priya@shreelifecare.in' } } }
-		});
-		expect(body).toContain('If priya@shreelifecare.in has a LeadKart account');
-		expect(body).not.toContain('If  has');
-	});
-
-	it('"Send it again" is a link, so it works without JavaScript', () => {
-		const { body } = render(ForgotPasswordForm, {
-			props: { form: { submitted: true, values: { email: 'priya@shreelifecare.in' } } }
-		});
-		expect(body).toMatch(
-			new RegExp(`<a[^>]*href="[^"]*forgot-password"[^>]*>${en.auth.checkEmail.again}</a>`)
-		);
-	});
-
-	it('forgot password, refused (429) without JavaScript: the wait in words, the button on', () => {
-		const { body } = render(ForgotPasswordForm, {
-			props: {
-				form: {
-					values: { email: 'priya@shreelifecare.in' },
-					fieldKeys: {},
-					fieldMessages: {},
-					formErrorKey: 'auth.errors.rateLimitedWait',
-					retryAfterSeconds: 30
-				} as never
-			}
-		});
-		expect(body).toContain('30 seconds');
-		expect(submitTag(body)).not.toMatch(DISABLED_ATTR);
+	it('the sign-in sheet says who resets a forgotten password, as plain text (no link, so no script needed)', () => {
+		const { body } = render(SigninForm, { props: {} });
+		expect(body).toContain('Ask your company admin to reset your password.');
+		expect(body).not.toMatch(/href="[^"]*(forgot|reset)-password/);
 	});
 
 	it('a suspended company is told on the server too, with no form', () => {
 		const { body } = render(SigninForm, { props: { notice: 'tenant_suspended' } });
 		expect(body).toContain(en.auth.suspended.company.title);
 		expect(body).not.toContain('<form');
-	});
-
-	it('forgot password paints its form', () => {
-		const { body } = render(ForgotPasswordForm, { props: {} });
-		expect(body).toContain(en.auth.forgotPassword.title);
-		expect(body).toContain(en.auth.forgotPassword.submit);
 	});
 });

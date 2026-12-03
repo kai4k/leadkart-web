@@ -1,6 +1,6 @@
 /**
  * createActionWait: the wait an auth form action asks for (a lockout, too many requests, a busy service), shared by
- * sign-in and forgot-password. The action passes Go's `Retry-After` as `retryAfterSeconds`; this counts it down,
+ * sign-in. The action passes Go's `Retry-After` as `retryAfterSeconds`; this counts it down,
  * says it in the line that counts seconds while it runs, "You can try again now" when it ran out, and the plain line
  * when Go sent no usable number. Nothing is ever retried on its own.
  *

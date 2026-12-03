@@ -35,7 +35,16 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 			]
 		}
 	}),
-	liftGlobalSuspensionMutation: () => ({ isPending: false, mutate: vi.fn() })
+	liftGlobalSuspensionMutation: () => ({ isPending: false, mutate: vi.fn() }),
+	peopleKeys: {
+		detail: (id: string) => ['persons', 'detail', id],
+		searches: () => ['persons', 'search']
+	}
+}));
+vi.mock('#lib/features/account-recovery/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	changeEmailMutation: () => ({ isPending: false, mutateAsync: vi.fn(), reset: vi.fn() }),
+	resetPasswordMutation: () => ({ isPending: false, mutateAsync: vi.fn(), reset: vi.fn() })
 }));
 vi.mock('#lib/features/operator/scope/index.ts', async () => ({
 	createEnterScope: () => ({ entering: null, start: () => true, dialog: { open: false } }),

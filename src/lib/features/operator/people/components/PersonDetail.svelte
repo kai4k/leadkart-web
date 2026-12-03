@@ -24,8 +24,15 @@
 	import {
 		personDetailQuery,
 		personMembershipsQuery,
-		liftGlobalSuspensionMutation
+		liftGlobalSuspensionMutation,
+		peopleKeys
 	} from '../queries';
+	import {
+		AccountRecoveryActions,
+		changeEmailMutation,
+		resetPasswordMutation
+	} from '#lib/features/account-recovery/index.ts';
+	import { personDtoSchema } from '../schemas';
 	import {
 		personDisplayName,
 		personLifecycle,
@@ -50,6 +57,22 @@
 	const memberships = $derived(membershipsQuery.data?.memberships ?? []);
 	const canManage = $derived(session.can(P.platformUsersManage));
 
+	// LeadKart staff's credential actions (ADR 0078): platform.users.manage, never one's own person, and a person who can
+	// sign in (Go says the rest: a staff member's sign-in is a super user's only, `insufficient_rank`)
+	const changeEmail = changeEmailMutation({
+		base: '/v1/platform/persons',
+		schema: personDtoSchema,
+		detail: peopleKeys.detail,
+		// the search hits show the address
+		lists: () => [peopleKeys.searches()]
+	});
+	const resetPassword = resetPasswordMutation('/v1/platform/persons');
+	const canRecover = (p: PersonDto): boolean =>
+		canManage &&
+		p.is_active &&
+		p.id !== session.principal?.personId &&
+		session.capabilities?.impersonation === undefined;
+
 	/**
 	 * Open a company the person belongs to: the one entry (ADR 0076 P3: a reason first, except for the operator's
 	 * own company). The slug and the reason go to the scope POST, never into the URL bar.
@@ -67,7 +90,9 @@
 		{@const lifecycle = personLifecycle(personLifecycleKey(p))}
 		<DetailPane
 			testId="person-detail"
-			footer={canManage && (canGloballySuspend(p) || canLiftSuspension(p)) ? actions : undefined}
+			footer={canManage && (canGloballySuspend(p) || canLiftSuspension(p) || canRecover(p))
+				? actions
+				: undefined}
 		>
 			{#snippet leading()}<Avatar initials={initials(personDisplayName(p))} />{/snippet}
 			{#snippet title()}{personDisplayName(p)}{/snippet}
@@ -142,11 +167,20 @@
 		</DetailPane>
 
 		{#snippet actions()}
+			{#if canRecover(p)}
+				<AccountRecoveryActions
+					id={p.id}
+					name={personDisplayName(p)}
+					email={p.email}
+					{changeEmail}
+					{resetPassword}
+				/>
+			{/if}
 			{#if canGloballySuspend(p)}
 				<Button variant="ghost" onclick={() => suspendDialog.show(p)}>
 					<Icon icon={Pause} size="sm" /> Globally suspend
 				</Button>
-			{:else}
+			{:else if canLiftSuspension(p)}
 				<Button loading={liftMutation.isPending} onclick={() => liftMutation.mutate(p.id)}>
 					<Icon icon={Play} size="sm" /> Lift suspension
 				</Button>

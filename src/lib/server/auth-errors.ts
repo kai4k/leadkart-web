@@ -1,5 +1,5 @@
 /**
- * One mapping for every Go password error (reset, change, forced change).
+ * One mapping for every Go password error (change, forced change).
  * Codes are Go's `error` values: leadkart-go internal/identity/ports/errcodes.go.
  * `invalid_body` (undecodable JSON) is deliberately not mapped: it is a bug,
  * not something the user can fix, so callers show the generic message.
@@ -11,20 +11,12 @@ import { endSession } from './auth-refresh.ts';
 import { goFetch, readGoFailure } from './go.ts';
 import { callGoForAction, goFailureKey } from './form-action.ts';
 
-export const RESET_TOKEN_INVALID = 'reset_token_invalid';
-
 /** 422: the password does not satisfy the tenant's policy; `errors.new_password` lists the unmet rule codes. */
 const PASSWORD_POLICY_VIOLATION = 'password_policy_violation';
 
 /**
- * Which screen asks. Go answers `password_same_as_current` on change-password only: a reset to the
- * current password is accepted, so the reset screen has no line for it.
- */
-export type PasswordFlow = 'reset' | 'change';
-
-/**
  * The field a Go password refusal is about, and its sentence. `null` = no field is to blame (a busy
- * service, a rate limit, a dead link, a bug): the caller shows a banner.
+ * service, a rate limit, a bug): the caller shows a banner.
  *
  * A policy violation maps here to the one "does not meet the rules" line: that is what a caller
  * shows when it reads the code alone. `changePasswordViaGo` goes further and names the unmet rule
@@ -32,14 +24,13 @@ export type PasswordFlow = 'reset' | 'change';
  */
 export function passwordErrorKey(
 	status: number,
-	code: string | undefined,
-	flow: PasswordFlow = 'reset'
+	code: string | undefined
 ): { field: 'new' | 'current'; key: string } | null {
 	if (status === 401 && code === 'incorrect_current_password')
 		return { field: 'current', key: 'account.security.changePassword.errors.incorrectCurrent' };
 	if (code === 'password_breached')
 		return { field: 'new', key: 'auth.resetPassword.errors.breached' };
-	if (code === 'password_same_as_current' && flow === 'change')
+	if (code === 'password_same_as_current')
 		return { field: 'new', key: 'auth.resetPassword.errors.same' };
 	if (code === 'invalid_password') return { field: 'new', key: 'auth.resetPassword.errors.weak' };
 	if (code === PASSWORD_POLICY_VIOLATION)
@@ -49,7 +40,7 @@ export function passwordErrorKey(
 
 /**
  * The i18n key for a failed pre-auth / credential field, by what the schema objected to. The same
- * table serves sign-in, forgot-password and change-email, so "email too long" is worded once.
+ * table serves the sign-in field, so "email too long" is worded once.
  */
 const FIELD_ISSUE_KEYS: Record<string, Record<string, string>> = {
 	email: {
@@ -75,11 +66,6 @@ export function validationFieldKeys(error: z.ZodError): Record<string, string> {
 		if (field && !(field in out)) out[field] = issueKey(field, issue.code);
 	}
 	return out;
-}
-
-/** The same for a bare field schema (`lookupEmailField`): `{ [field]: key }` from its first issue. */
-export function fieldValidationKeys(field: string, error: z.ZodError): Record<string, string> {
-	return { [field]: issueKey(field, error.issues[0]?.code ?? '') };
 }
 
 /** What `failForm` takes beyond the status: the field keys, a field's API code, and the banner key. */
@@ -168,7 +154,7 @@ export async function changePasswordViaGo(
 	const rule = code === PASSWORD_POLICY_VIOLATION ? failure.fields.new_password : undefined;
 	if (rule !== undefined) return { ok: false, status, parts: { fieldMessages: { new: rule } } };
 
-	const mapped = passwordErrorKey(status, code, 'change');
+	const mapped = passwordErrorKey(status, code);
 	if (mapped) return { ok: false, status, parts: { fieldKeys: { [mapped.field]: mapped.key } } };
 	// No field to blame: the line of the code when the table has one (503 service_busy: "The service
 	// is busy.", 403 impersonation_not_allowed), else of the status class (429, 5xx).

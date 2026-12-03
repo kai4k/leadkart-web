@@ -8,7 +8,7 @@
  * tRPC, TanStack Query). Schema mismatch surfaces here, not deep in
  * the call stack.
  *
- * BFF auth model: sign-in, forgot / reset password and the forced change are
+ * BFF auth model: sign-in and the forced change are
  * form actions (src/routes/(auth)/*, (app)/must-change-password); logout POSTs
  * to /auth/logout, which handles cookie management. All other API calls
  * go through /api/[...path] proxy which injects Bearer from cookie.
@@ -52,36 +52,6 @@ export async function logout(): Promise<void> {
 		},
 		credentials: 'same-origin'
 	});
-}
-
-/** What the confirm-email-change link did, as the page needs it. */
-export type ConfirmEmailChangeOutcome = 'success' | 'invalid' | 'unreachable' | 'rateLimited';
-
-/**
- * Public — no auth. Confirms the email change with the token Go emailed (single-use, time-boxed
- * server-side) through the BFF route `/auth/confirm-email-change`. Never throws: the page shows a
- * state, not an error. `fetchFn` is SvelteKit's load `fetch`.
- *   2xx → success · 429 → rateLimited (token still valid, retry) · 5xx / network → unreachable
- *   (token still valid, retry) · any other 4xx → invalid (expired / consumed / malformed).
- */
-export async function confirmEmailChange(
-	token: string,
-	fetchFn: typeof fetch = fetch
-): Promise<ConfirmEmailChangeOutcome> {
-	try {
-		const resp = await fetchFn('/auth/confirm-email-change', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			credentials: 'same-origin',
-			body: JSON.stringify({ token })
-		});
-		if (resp.ok) return 'success';
-		if (resp.status === 429) return 'rateLimited';
-		if (resp.status >= 500) return 'unreachable';
-		return 'invalid';
-	} catch {
-		return 'unreachable';
-	}
 }
 
 /**

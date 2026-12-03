@@ -21,6 +21,7 @@ import {
 	FAKE_NOW,
 	fake,
 	fakeApproval,
+	fakeEmailChangeRequest,
 	fakeBankAccount,
 	fakeCheque,
 	fakeChequeLegal,
@@ -229,24 +230,9 @@ function defineRoutes() {
 			await expectClean(page);
 		});
 
-		test('forgot-password', async ({ page }) => {
-			await page.goto('/forgot-password');
-			await expectClean(page);
-		});
-
 		// the whole catalogue in one scan; a finding names the catalogue section it is in
 		test('styleguide', async ({ page }) => {
 			await page.goto('/styleguide');
-			await expectClean(page);
-		});
-
-		test('reset-password — with token', async ({ page }) => {
-			await page.goto('/reset-password?token=mock');
-			await expectClean(page);
-		});
-
-		test('reset-password — missing token', async ({ page }) => {
-			await page.goto('/reset-password');
 			await expectClean(page);
 		});
 
@@ -409,6 +395,27 @@ function defineRoutes() {
 			await signInAsTier(page, TENANT_ADMIN);
 			await page.goto('/settings/account/security');
 			await expectClean(page, 'main');
+		});
+
+		// ADR 0078: the waiting request, then the sheet that asks for a change
+		test('account/security — an email change request waits and the request sheet opens', async ({
+			page
+		}) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/email-change-requests',
+					status: 200,
+					body: { requests: [fakeEmailChangeRequest({ state: 'pending' })], has_more: false }
+				}
+			]);
+			await page.goto('/settings/account/security');
+			await expect(page.getByTestId('email-change-pending')).toBeVisible();
+			await expectClean(page, 'main');
+			await page.getByRole('button', { name: 'Replace request' }).click();
+			await expect(page.getByRole('dialog')).toBeVisible();
+			await expectClean(page);
 		});
 
 		test('account/sessions', async ({ page }) => {
@@ -658,6 +665,51 @@ function defineRoutes() {
 			await page.getByRole('button', { name: /Asha Rao/ }).click();
 			await expect(page.getByTestId('person-detail')).toBeVisible();
 			await expectClean(page, 'main');
+		});
+
+		test('persons directory — the staff email-change queue and the reset-password dialog', async ({
+			page
+		}) => {
+			await signInAsTier(page, {
+				tier: 'platform-super',
+				is_super_user: true,
+				permissions: ['platform.users.view', 'platform.users.manage']
+			});
+			const request = fakeEmailChangeRequest({ state: 'pending', approver: 'platform' });
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/platform/email-change-requests',
+					status: 200,
+					body: { requests: [request], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/search',
+					status: 200,
+					body: fake(SearchResponse, { persons: [PERSON], tenants: [], has_partial: false })
+				},
+				{ method: 'GET', path: `/api/v1/platform/persons/${PERSON.id}`, status: 200, body: PERSON },
+				{
+					method: 'GET',
+					path: `/api/v1/platform/persons/${PERSON.id}/memberships`,
+					status: 200,
+					body: { memberships: [] }
+				}
+			]);
+			await page.goto('/operator/persons');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await page.getByRole('radio', { name: 'Email changes' }).click();
+			await expect(page.getByTestId('staff-email-changes-list')).toContainText(request.new_email);
+			await page.getByRole('button', { name: new RegExp(request.new_email) }).click();
+			await expect(page.getByTestId('email-change-detail')).toBeVisible();
+			await expectClean(page, 'main');
+			await page.getByRole('radio', { name: 'People' }).click();
+			await page.getByRole('searchbox', { name: /search people/i }).fill('asha');
+			await page.getByRole('button', { name: /Asha Rao/ }).click();
+			await page.getByRole('button', { name: 'Reset password' }).click();
+			await expect(page.getByRole('dialog')).toBeVisible();
+			await expectClean(page);
 		});
 
 		// the scope tree's header is the tenant-context banner (the company's name is its <h1>), so the scan takes
@@ -1406,6 +1458,28 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/approvals/${ID}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('approvals — an email change to decide', async ({ page }) => {
+			await signInAsTier(page, TENANT_CRM);
+			const request = fakeEmailChangeRequest({ id: ID, state: 'pending' });
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/email-change-requests',
+					status: 200,
+					body: { requests: [request], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/email-change-requests/${ID}`,
+					status: 200,
+					body: request
+				}
+			]);
+			await page.goto(`/approvals/queue/email-changes/${ID}`);
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

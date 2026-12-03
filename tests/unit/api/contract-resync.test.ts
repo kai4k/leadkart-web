@@ -96,9 +96,9 @@ describe('row 54: the company name comes from the server', () => {
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records leadkart-go int/backlog 41ef150 (the backlog with GST law, its final review and the lenient typed state; the contract is 1ae0e16 unchanged)', () => {
+	it('SOURCE.json records leadkart-go feat/account-recovery 1216291 (admin-managed account recovery, ADR 0078, §5l)', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
-		expect(pin.branch).toBe('int/backlog');
-		expect(pin.commit.startsWith('41ef150')).toBe(true);
+		expect(pin.branch).toBe('feat/account-recovery');
+		expect(pin.commit.startsWith('1216291')).toBe(true);
 	});
 });

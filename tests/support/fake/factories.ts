@@ -25,6 +25,7 @@ import {
 	DepositSlipDto,
 	HandoverPreviewDto,
 	HomeSummary,
+	EmailChangeRequestDto,
 	ImpersonationSessionDto,
 	InvoiceDto,
 	MemberHitDto,
@@ -517,6 +518,36 @@ const requestDecision: Refine<Rec> = (v, c) => {
 export const fakePermissionRequest = factory(PermissionRequestDto, {
 	include: [],
 	refine: both(requestDecision, touched)
+});
+
+/**
+ * An email-change request (ADR 0078): a pending one has no decision; a decided one says who and when (denied: why),
+ * a cancelled one says why it was cancelled. The tests say the state and the addresses they care about.
+ */
+const emailChangeDecision: Refine<Rec> = (v, c) => {
+	if (v.state === 'pending') {
+		for (const key of ['decided_by_membership_id', 'decided_at', 'decision_reason', 'cancel_cause'])
+			drop(v, c, key);
+		set(v, c, 'decided_by_staff', false);
+		return;
+	}
+	set(v, c, 'decided_at', later(v.created_at, c.f.number.int({ min: 1, max: 48 })));
+	if (v.state === 'cancelled') {
+		set(v, c, 'cancel_cause', 'withdrawn');
+		drop(v, c, 'decision_reason');
+		drop(v, c, 'decided_by_membership_id');
+		set(v, c, 'decided_by_staff', false);
+		return;
+	}
+	drop(v, c, 'cancel_cause');
+	if (!v.decided_by_staff) set(v, c, 'decided_by_membership_id', c.f.string.uuid());
+	else drop(v, c, 'decided_by_membership_id');
+	if (v.state === 'denied') set(v, c, 'decision_reason', c.f.helpers.arrayElement(NOTES));
+	else drop(v, c, 'decision_reason');
+};
+export const fakeEmailChangeRequest = factory(EmailChangeRequestDto, {
+	include: [],
+	refine: both(emailChangeDecision, touched)
 });
 
 /** What deactivating a member would do (the dialog's counts, ADR 0077). */

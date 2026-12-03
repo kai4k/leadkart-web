@@ -1,5 +1,5 @@
 /**
- * The four self-service account actions (forced password change, profile, password, email) need no
+ * The three self-service account actions (forced password change, profile, password) need no
  * permission, but each acts on "the person this page shows". The page can be stale: tab 1 shows X's
  * profile form, tab 2 signs out and in as Y, tab 1 submits. So each checks, with the real scope
  * code, the session first (renewal pending keeps the form, no session signs in) and then the page's
@@ -81,14 +81,6 @@ const CASES: Case[] = [
 					{ current_password: 'Old.Pass.123!', new_password: NEW_PW, confirm_password: NEW_PW },
 					context
 				),
-				cookies
-			})
-	},
-	{
-		name: 'security changeEmail',
-		run: (cookies, context) =>
-			call(securityActions.changeEmail, {
-				request: withContext({ new_email: 'new@example.com' }, context),
 				cookies
 			})
 	}

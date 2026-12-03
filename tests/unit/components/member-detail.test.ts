@@ -12,7 +12,9 @@ const h = vi.hoisted(() => ({
 	member: undefined as unknown as Record<string, unknown>,
 	reports: [] as unknown[],
 	held: [] as string[],
-	rosterAsked: false
+	rosterAsked: false,
+	// the caller: their own membership, rank and (when impersonating) the impersonation context
+	me: { membershipId: '', rank: 5, impersonating: false }
 }));
 
 vi.mock('#lib/features/users/queries.ts', () => ({
@@ -32,6 +34,12 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 		isSuccess: true
 	}),
 	memberNamesQuery: () => ({ data: new Map() }),
+	usersKeys: {
+		detail: (id: string) => ['users', 'detail', id],
+		list: () => ['users', 'list'],
+		membershipSearches: () => ['users', 'ms'],
+		names: () => ['users', 'names']
+	},
 	usersListQuery: () => {
 		h.rosterAsked = true;
 		return { data: [] };
@@ -40,17 +48,31 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 	removeManagerMutation: () => ({ isPending: false, mutate: vi.fn() }),
 	retryHandoverMutation: () => ({ isPending: false, mutate: vi.fn() })
 }));
+vi.mock('#lib/features/account-recovery/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	changeEmailMutation: () => ({ isPending: false, mutateAsync: vi.fn(), reset: vi.fn() }),
+	resetPasswordMutation: () => ({ isPending: false, mutateAsync: vi.fn(), reset: vi.fn() })
+}));
 vi.mock('#lib/features/roles/index.ts', () => ({
 	rolesListQuery: () => ({ data: { roles: [] } })
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
 	const { userStatus, displayName } = await import('#lib/features/auth/view-models.ts');
-	const { ACTION } = await import('#lib/features/auth/permissions.ts');
+	const { ACTION, isBelowAdminTier } = await import('#lib/features/auth/permissions.ts');
 	return {
 		userStatus,
 		displayName,
 		ACTION,
-		session: { canAny: (...perms: string[]) => perms.some((p) => h.held.includes(p)) }
+		isBelowAdminTier,
+		session: {
+			canAny: (...perms: string[]) => perms.some((p) => h.held.includes(p)),
+			get principal() {
+				return { membershipId: h.me.membershipId };
+			},
+			get capabilities() {
+				return { rank: h.me.rank, ...(h.me.impersonating && { impersonation: {} }) };
+			}
+		}
 	};
 });
 const empty = vi.hoisted(() => async () => ({
@@ -108,6 +130,7 @@ beforeEach(() => {
 	h.reports = [];
 	h.held = [];
 	h.rosterAsked = false;
+	h.me = { membershipId: U(99), rank: 5, impersonating: false };
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -145,6 +168,44 @@ describe('MemberDetail', () => {
 		h.held = [...ACTION.userDeactivate];
 		await open();
 		expect(buttons()).toContain('Deactivate');
+	});
+
+	// ADR 0078: an admin changes a sign-in email or resets a password; Go decides rank and company per target
+	describe('account recovery', () => {
+		const offered = () => buttons().filter((b) => b === 'Change email' || b === 'Reset password');
+
+		it('is offered for an active member to an Administrator-tier caller who may update', async () => {
+			h.held = [...ACTION.userUpdate];
+			await open();
+			expect(offered()).toEqual(['Change email', 'Reset password']);
+		});
+
+		it('is not offered without the permission, below the Administrator tier, to oneself, or for a leaver', async () => {
+			await open();
+			expect(offered()).toEqual([]);
+			h.held = [...ACTION.userUpdate];
+			h.me.rank = 15;
+			await open();
+			expect(offered()).toEqual([]);
+			h.me.rank = 5;
+			h.me.membershipId = U(1);
+			await open();
+			expect(offered()).toEqual([]);
+			h.me.membershipId = U(99);
+			h.member = member({ status: 'inactive' });
+			await open();
+			expect(offered()).toEqual([]);
+		});
+
+		it('is not offered in an impersonation session, nor to an operator inside a company', async () => {
+			h.held = [...ACTION.userUpdate];
+			h.me.impersonating = true;
+			await open();
+			expect(offered()).toEqual([]);
+			h.me.impersonating = false;
+			await open({ scope: 'operator' });
+			expect(offered()).toEqual([]);
+		});
 	});
 
 	it('offers Reactivate for a leaver only with its permission', async () => {

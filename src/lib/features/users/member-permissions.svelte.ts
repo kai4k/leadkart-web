@@ -1,4 +1,4 @@
-import { ACTION, session } from '#lib/features/auth/index.ts';
+import { ACTION, isBelowAdminTier, session } from '#lib/features/auth/index.ts';
 
 /**
  * What the caller may do to a team member, by the permission each Go route needs
@@ -49,6 +49,20 @@ export function createMemberPermissions() {
 		/** The handover page is worth opening for either kind of work. */
 		get handover() {
 			return this.handoverLeads || this.handoverTasks;
+		},
+		/**
+		 * Change a member's sign-in email or reset their password (ADR 0078): `identity.users.update` at the Administrator
+		 * tier or above, and never in an impersonation session. Whose account (not the caller's own, an active member, a
+		 * lower rank, not an owner's) is Go's call per target, said by the dialog that asked.
+		 */
+		get recoverAccounts() {
+			const caps = session.capabilities;
+			return (
+				may(ACTION.userUpdate) &&
+				caps !== null &&
+				caps.impersonation === undefined &&
+				!isBelowAdminTier(caps.rank)
+			);
 		},
 		get deactivate() {
 			return may(ACTION.userDeactivate);

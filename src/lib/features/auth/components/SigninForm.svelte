@@ -2,7 +2,6 @@
 	import { untrack } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import type { ActionResult } from '$app/forms';
-	import { resolve } from '$app/paths';
 	import { announceSessionChange } from '#lib/features/auth/session-change.ts';
 	import { SIGNIN_NOTICE_KEYS, signinNoticeOf, type SigninNotice } from '#lib/api/signin-notice.ts';
 	import { Alert, AuthCard } from '#lib/components/ui/index.ts';
@@ -141,12 +140,5 @@
 				/>
 			{/snippet}
 		</ActionForm>
-		{#snippet footer()}
-			<a
-				href={resolve('forgot-password')}
-				class="text-primary-text underline underline-offset-2 hover:no-underline"
-				>{$_('auth.signin.forgotPassword')}</a
-			>
-		{/snippet}
 	</AuthCard>
 {/if}

@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handle } from '../../../src/hooks.server.ts';
 import { actions as signinActions } from '../../../src/routes/(auth)/signin/+page.server.ts';
-import { actions as forgotActions } from '../../../src/routes/(auth)/forgot-password/+page.server.ts';
-import { actions as resetActions } from '../../../src/routes/(auth)/reset-password/+page.server.ts';
 import { actions as mustChangeActions } from '../../../src/routes/(app)/must-change-password/+page.server.ts';
 import { actions as securityActions } from '../../../src/routes/(app)/settings/account/security/+page.server.ts';
 import { clearAuthCookies } from '#lib/server/cookies.ts';
@@ -291,109 +289,6 @@ describe('signin action', () => {
 	});
 });
 
-describe('forgot-password action', () => {
-	const forgot = (email: string) => run(forgotActions.default, { request: form({ email }) });
-
-	// The answer echoes what was typed (never what Go knows), so "Check your email" names it without JavaScript too;
-	// it is the same for every address, registered or not (no enumeration).
-	it('sends a trimmed, Go-valid address and answers submitted, echoing what was typed', async () => {
-		const f = stubFetch(() => Promise.resolve(new Response(null, { status: 204 })));
-		expect(await forgot(' josé@example.com ')).toEqual({
-			submitted: true,
-			values: { email: ' josé@example.com ' }
-		});
-		expect(sentBody(f).email).toBe('josé@example.com');
-	});
-
-	it('a malformed address is not rejected (the answer is the same as for an unknown one)', async () => {
-		const f = stubFetch(() => Promise.resolve(new Response(null, { status: 204 })));
-		expect(await forgot('not-an-email')).toEqual({
-			submitted: true,
-			values: { email: 'not-an-email' }
-		});
-		expect(f).toHaveBeenCalledTimes(1);
-	});
-
-	it('empty -> 422 and Go is not called', async () => {
-		const f = stubFetch(() => Promise.resolve(new Response(null, { status: 204 })));
-		expect(asFail(await forgot('  ')).status).toBe(422);
-		expect(f).not.toHaveBeenCalled();
-	});
-
-	it('429 -> rate limited; 5xx -> generic; transport -> upstream unavailable', async () => {
-		stubFetch(() => Promise.resolve(goError(429, 'rate_limited')));
-		expect(asFail(await forgot('a@b.co')).data.formErrorKey).toBe('auth.errors.rateLimited');
-		stubFetch(() => Promise.resolve(new Response('', { status: 503 })));
-		const r = asFail(await forgot('a@b.co'));
-		expect([r.status, r.data.formErrorKey]).toEqual([503, 'auth.errors.unexpected']);
-		stubFetch(() => Promise.reject(new TypeError('fetch failed')));
-		expect(asFail(await forgot('a@b.co')).data.formErrorKey).toBe(
-			'auth.errors.upstreamUnavailable'
-		);
-	});
-
-	/**
-	 * BFF_API_CHANGES 4p A-4: the reset request's 429 carries Retry-After (whole seconds, at most 12).
-	 * The action passes the wait on for the resend pause; no number (absent, zero, not seconds) is
-	 * no key, and a runaway value is held to the shared 24 h ceiling of parseRetryAfter.
-	 */
-	it.each([
-		['7', 7],
-		['12', 12],
-		['999999', 86_400],
-		['0', undefined],
-		['soon', undefined],
-		[undefined, undefined]
-	] as const)('429 Retry-After %s -> retryAfterSeconds %s', async (header, seconds) => {
-		stubFetch(() =>
-			Promise.resolve(
-				json(
-					429,
-					{ type: 'x', title: 't', status: 429, error: 'rate_limited' },
-					header === undefined ? {} : { 'retry-after': header }
-				)
-			)
-		);
-		const r = asFail(await forgot('a@b.co'));
-		// with Go's number the line counts it (the words sign-in uses); without one it is the plain line
-		expect([r.status, r.data.formErrorKey]).toEqual([
-			429,
-			seconds === undefined ? 'auth.errors.rateLimited' : 'auth.errors.rateLimitedWait'
-		]);
-		expect('retryAfterSeconds' in r.data).toBe(seconds !== undefined);
-		expect(r.data.retryAfterSeconds).toBe(seconds);
-		expect(r.data.values).toEqual({ email: 'a@b.co' });
-	});
-
-	it('a Retry-After on a 5xx is not a resend pause', async () => {
-		stubFetch(() =>
-			Promise.resolve(new Response('', { status: 503, headers: { 'retry-after': '5' } }))
-		);
-		const r = asFail(await forgot('a@b.co'));
-		expect([r.status, 'retryAfterSeconds' in r.data]).toEqual([503, false]);
-	});
-});
-
-describe('reset-password action outages read like sign-in', () => {
-	const reset = () =>
-		run(resetActions.default, {
-			request: form({ new_password: NEW_PW, confirm: NEW_PW }),
-			url: new URL('http://x/reset-password?token=t')
-		});
-
-	it('transport failure -> upstream unavailable (not "unexpected")', async () => {
-		stubFetch(() => Promise.reject(new TypeError('fetch failed')));
-		const r = asFail(await reset());
-		expect([r.status, r.data.formErrorKey]).toEqual([502, 'auth.errors.upstreamUnavailable']);
-	});
-
-	it('429 -> rate limited', async () => {
-		stubFetch(() => Promise.resolve(goError(429, 'rate_limited')));
-		const r = asFail(await reset());
-		expect([r.status, r.data.formErrorKey]).toEqual([429, 'auth.errors.rateLimited']);
-	});
-});
-
 describe.each([
 	[
 		'must-change-password',
@@ -537,38 +432,6 @@ describe('must-change-password: where the person was going survives the sign-in'
 	});
 });
 
-describe('security changeEmail action', () => {
-	const change = (email: string, cookies = jar({ lk_access: 'tok' })) =>
-		run(securityActions.changeEmail, { request: form({ new_email: email }), cookies });
-
-	it('sends a trimmed address Go accepts (josé@example.com)', async () => {
-		const f = stubFetch(() => Promise.resolve(new Response(null, { status: 204 })));
-		const r = (await change(' josé@example.com ')) as { submitted: boolean };
-		expect(r.submitted).toBe(true);
-		expect(sentBody(f).new_email).toBe('josé@example.com');
-	});
-
-	it('Go 400 invalid_email -> the field message', async () => {
-		stubFetch(() => Promise.resolve(goError(400, 'invalid_email')));
-		const r = asFail(await change('a@b.co'));
-		expect(r.status).toBe(400);
-		expect(r.data.fieldKeys).toEqual({ email: 'auth.changeEmail.errors.invalid' });
-	});
-
-	it('empty or shapeless input -> 422, Go not called', async () => {
-		const f = stubFetch(() => Promise.resolve(new Response(null, { status: 204 })));
-		expect(asFail(await change('')).status).toBe(422);
-		expect(asFail(await change('nope')).status).toBe(422);
-		expect(f).not.toHaveBeenCalled();
-	});
-
-	it('transport failure -> form error, not a 500 page', async () => {
-		stubFetch(() => Promise.reject(new TypeError('fetch failed')));
-		const r = asFail(await change('a@b.co'));
-		expect([r.status, r.data.formErrorKey]).toEqual([502, 'auth.errors.upstreamUnavailable']);
-	});
-});
-
 describe('an action reached with an expired access cookie goes through the hook refresh', () => {
 	it('the hook renews the cookies first, so the action calls Go with the new Bearer', async () => {
 		const cookies = jar({ lk_refresh: 'rt-hook', lk_csrf: 'c' });
@@ -587,12 +450,17 @@ describe('an action reached with an expired access cookie goes through the hook 
 			url: new URL('http://x/settings/account/security'),
 			route: { id: '/(app)/settings/account/security' },
 			locals: {} as Record<string, unknown>,
-			request: form({ new_email: 'a@b.co' })
+			request: form({
+				current_password: 'Old.Pass.123!',
+				new_password: NEW_PW,
+				confirm_password: NEW_PW
+			})
 		};
 		const res = await handle({
 			event: event as never,
 			resolve: async () => {
-				await run(securityActions.changeEmail, event);
+				// a changed password ends the session: the action answers with its redirect to sign-in
+				await run(securityActions.changePassword, event).catch(() => undefined);
 				return new Response('ok');
 			}
 		});
@@ -600,7 +468,7 @@ describe('an action reached with an expired access cookie goes through the hook 
 		expect(event.locals.refreshOutcome).toBe('renewed');
 		expect(calls.map((c) => c.url.split('/api')[1])).toEqual([
 			'/v1/auth/refresh',
-			'/v1/auth/request-email-change'
+			'/v1/auth/change-password'
 		]);
 		expect(calls[1].auth).toBe('Bearer fresh-access');
 	});
@@ -643,42 +511,6 @@ describe('pre-auth input maxima (the body limit is 512 KB; Go hashes what it is 
 		expect(f).not.toHaveBeenCalled();
 	});
 
-	it('forgot-password: an email over 254 characters is a key, Go is not called', async () => {
-		const f = noGo();
-		const r = asFail(
-			await run(forgotActions.default, { request: form({ email: 'a'.repeat(255) }) })
-		);
-		expect(r.data.fieldKeys).toEqual({ email: 'auth.errors.emailTooLong' });
-		expect(f).not.toHaveBeenCalled();
-	});
-
-	it('reset-password: a token over 512 characters is the invalid-link banner, Go is not called', async () => {
-		const f = noGo();
-		const r = asFail(
-			await run(resetActions.default, {
-				request: form({ new_password: NEW_PW, confirm: NEW_PW }),
-				url: new URL(`http://x/reset-password?token=${'t'.repeat(513)}`)
-			})
-		);
-		expect([r.status, r.data.formErrorKey]).toEqual([
-			400,
-			'auth.resetPassword.errors.invalidToken'
-		]);
-		expect(f).not.toHaveBeenCalled();
-	});
-
-	it('reset-password: a new password over 1024 characters is a key, Go is not called', async () => {
-		const f = noGo();
-		const r = asFail(
-			await run(resetActions.default, {
-				request: form({ new_password: tooLong, confirm: tooLong }),
-				url: new URL('http://x/reset-password?token=t')
-			})
-		);
-		expect(r.data.fieldKeys).toEqual({ new_password: 'auth.errors.passwordTooLong' });
-		expect(f).not.toHaveBeenCalled();
-	});
-
 	it('change-password (forced and settings): over 1024 is a key, Go is not called', async () => {
 		const f = noGo();
 		const r = asFail(
@@ -700,18 +532,13 @@ describe('every form action fails in ONE shape: { values, fieldKeys, fieldMessag
 			.filter((k) => k !== 'which' && k !== 'retryAfterSeconds')
 			.sort();
 
-	it('sign-in, forgot, reset, forced change, settings password and email', async () => {
+	it('sign-in, forced change and settings password', async () => {
 		stubFetch(() => Promise.resolve(goError(401, 'invalid_credentials')));
 		const results = [
 			await run(signinActions.default, {
 				request: form({ email: 'u@x.co', password: 'pw' }),
 				cookies: jar(),
 				url: new URL('http://x/signin')
-			}),
-			await run(forgotActions.default, { request: form({ email: ' ' }) }),
-			await run(resetActions.default, {
-				request: form({ new_password: 'a', confirm: 'b' }),
-				url: new URL('http://x/reset-password?token=t')
 			}),
 			await run(mustChangeActions.default, {
 				request: form({ current_password: 'a', new_password: 'b', confirm: 'c' }),
@@ -720,10 +547,6 @@ describe('every form action fails in ONE shape: { values, fieldKeys, fieldMessag
 			}),
 			await run(securityActions.changePassword, {
 				request: form({ current_password: 'a', new_password: 'b', confirm_password: 'c' }),
-				cookies: jar({ lk_access: 'tok' })
-			}),
-			await run(securityActions.changeEmail, {
-				request: form({ new_email: 'nope' }),
 				cookies: jar({ lk_access: 'tok' })
 			})
 		];

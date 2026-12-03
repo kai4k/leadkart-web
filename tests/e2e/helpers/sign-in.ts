@@ -129,6 +129,14 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 			})
 		},
 		{ method: 'GET', path: '/api/v1/auth/me/capabilities', status: 200, body: capabilities },
+		// Account → Security reads the caller's own waiting email-change request (ADR 0078): none by default; a spec about
+		// it registers its own (last match wins)
+		{
+			method: 'GET',
+			path: '/api/v1/email-change-requests',
+			status: 200,
+			body: { requests: [], has_more: false }
+		},
 		// Home asks for the summary of the Home this caller gets (the mock matches the path, not the `kind`
 		// query, so the right kind is registered here); LeadKart staff read the platform stats instead.
 		...(homeKind === 'platform'

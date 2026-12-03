@@ -11,8 +11,8 @@ import type { Approval, ApprovalState } from './schemas';
 export type ApprovalsBox = 'queue' | 'mine';
 
 /**
- * The three kinds of the Approvals app, by the name in its path: permission requests (Identity), and quotation
- * discounts and write-offs (Orders), each with the label of its two boxes.
+ * The kinds of the Approvals app, by the name in its path: permission requests and email changes (Identity), and
+ * quotation discounts and write-offs (Orders), each with the label of its two boxes.
  */
 export const APPROVAL_KINDS = {
 	permissions: {
@@ -26,6 +26,10 @@ export const APPROVAL_KINDS = {
 	'write-offs': {
 		boxLabel: { queue: 'Write-offs to decide', mine: 'My write-off requests' },
 		emptyMine: 'A write-off above your limit asks for approval from its order.'
+	},
+	'email-changes': {
+		boxLabel: { queue: 'Email changes to decide', mine: 'My email changes' },
+		emptyMine: 'Ask for a different sign-in email from Account, under Security.'
 	}
 } as const satisfies Record<string, { boxLabel: Record<ApprovalsBox, string>; emptyMine: string }>;
 export type ApprovalKindPath = keyof typeof APPROVAL_KINDS;

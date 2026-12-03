@@ -79,6 +79,10 @@ describe('the category table', () => {
 		expect(open('target_set', 'targets')).toBe('/reports/targets/month');
 	});
 
+	it('opens Account → Security for an email-change notice (no id: the member reads their own request there)', () => {
+		expect(open('email_change', 'account')).toBe('/settings/account/security');
+	});
+
 	it('opens an approval request in its box (by the category) and kind (read from the web route Go names)', () => {
 		const href = (category: string, deep_link: string | undefined) =>
 			open(category, 'approval_request', ID, { deep_link });

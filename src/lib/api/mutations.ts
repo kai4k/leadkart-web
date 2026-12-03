@@ -74,6 +74,12 @@ export interface ResourceMutationOptions<TVars, TData> {
 	toastDurationMs?: number;
 	mutationKey?: QueryKey;
 	/**
+	 * How long TanStack keeps the finished mutation (its answer) once nothing observes it; the default is 5 minutes.
+	 * `0` for an answer that is a one-time secret (a temporary password): it goes the moment the dialog that asked
+	 * lets go of the mutation (`useResetOnChange`), so it never sits in the mutation cache.
+	 */
+	gcTime?: number;
+	/**
 	 * Keys re-read when the mutation FAILS: for a multi-call write whose earlier calls committed (a bulk transfer in
 	 * batches), so the screen shows what moved instead of the state before the run.
 	 */
@@ -86,6 +92,7 @@ export function resourceMutationOptions<TVars, TData>(
 ) {
 	return {
 		mutationKey: o.mutationKey,
+		...(o.gcTime !== undefined && { gcTime: o.gcTime }),
 		mutationFn: o.fn,
 		meta: o.inlineErrors ? INLINE_ERRORS_META : undefined,
 		onError: async (error: Error, vars: TVars) => {

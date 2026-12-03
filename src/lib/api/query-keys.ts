@@ -21,6 +21,8 @@ export const queryRoots = {
 	/** Products, batches and the stock ledger: a batch movement changes the product's totals and every list of it. */
 	inventory: ['inventory'],
 	permissionRequests: ['permission-requests'],
+	/** Requests to change a member's sign-in email: the caller's own, a company's queue, LeadKart staff's queue. */
+	emailChangeRequests: ['email-change-requests'],
 	/** The sales-target boards, by range of months, and the version history of a member-month. */
 	targets: ['targets'],
 	/** Orders' discount and write-off approval requests (the Approvals app's Discounts and Write-offs sections). */

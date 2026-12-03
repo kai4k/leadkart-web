@@ -112,7 +112,8 @@ describe('approvalSections', () => {
 			'queue/permissions',
 			'mine/permissions',
 			'mine/discounts',
-			'mine/write-offs'
+			'mine/write-offs',
+			'mine/email-changes'
 		]);
 	});
 
