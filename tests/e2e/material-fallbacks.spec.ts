@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from './helpers/test';
 import { registerMocks, resetMock } from './helpers/mock';
+import { tabBarMore } from './helpers/shell';
 import { signInAsTier } from './helpers/sign-in';
 import { expectNoMotion } from './helpers/motion';
 import { leads, opaque, overlay, paint, setPrefs } from './helpers/materials';
@@ -205,7 +206,7 @@ test.describe('glass degrades to opaque', () => {
 		const topbar = await paint(page.locator(SHELL.topbar));
 		expect(topbar.filter).toContain('blur(12px)');
 		// the phone's account lives in the tab bar's More sheet: its Look and feel is a milk dialog
-		await page.getByRole('button', { name: 'More' }).click();
+		await tabBarMore(page).click();
 		await page.getByRole('button', { name: 'Look and feel…' }).click();
 		const look = page.getByRole('dialog', { name: 'Look and feel' });
 		await expect(look).toBeVisible();

@@ -71,6 +71,12 @@ export const screenOf = (page: Page) => page.locator('[data-shell="screen"]');
 export const barOf = (page: Page) => page.locator('[data-shell="topbar"]');
 export const dockOf = (page: Page) => page.locator('[data-shell="dock"] nav');
 export const tabbarOf = (page: Page) => page.locator('[data-shell="tabbar"]');
+/**
+ * The phone tab bar's More, found inside the tab bar and by its exact name: a page's own button whose name holds
+ * "more" (Home's Today card says "N more to do") is never taken for it (FWR-M8).
+ */
+export const tabBarMore = (page: Page) =>
+	tabbarOf(page).getByRole('button', { name: 'More', exact: true });
 
 /**
  * The whole painted box of the focus ring of the first or last focusable control inside the screen: the control's

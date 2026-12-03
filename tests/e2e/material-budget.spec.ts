@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './helpers/test';
 import { registerMocks, resetMock } from './helpers/mock';
+import { tabBarMore } from './helpers/shell';
 import { inboxPage, notice, unreadCount } from './helpers/notification-fixtures';
 import {
 	countFilteredLayers,
@@ -249,7 +250,7 @@ test.describe('filtered-layer budget, coarse pointer 390 x 844', () => {
 		await openLeadsAt(page, true);
 		const rest = await countFilteredLayers(page);
 		// the phone's account is in the tab bar's More sheet; its Look and feel is a milk dialog
-		await page.getByRole('button', { name: 'More' }).click();
+		await tabBarMore(page).click();
 		await page.getByRole('button', { name: 'Look and feel…' }).click();
 		await expect(page.getByRole('dialog', { name: 'Look and feel' })).toBeVisible();
 		await page.waitForTimeout(300);

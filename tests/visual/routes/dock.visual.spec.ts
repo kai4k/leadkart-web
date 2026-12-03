@@ -4,6 +4,7 @@ import { signInForVisual } from '../fixtures/auth';
 import { SNAPSHOT_OPTIONS, setPreferencesCookie, stabilise } from '../fixtures/stability';
 import type { Preferences } from '../../../src/lib/features/preferences/schema';
 import { registerMocks } from '../../e2e/helpers/mock';
+import { tabBarMore } from '../../e2e/helpers/shell';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from '../../e2e/helpers/fake-jwt';
 import { giveScopeReason, openCompany } from '../../e2e/helpers/enter-scope';
 
@@ -89,7 +90,7 @@ test.describe('@visual dock', () => {
 	test('phone tab bar with the More sheet open (390 x 844)', async ({ page }) => {
 		await open(page, {}, 390, 844);
 		// the tab bar's More, exactly: Home's Today card has its own "N more to do"
-		await page.getByRole('button', { name: 'More', exact: true }).click();
+		await tabBarMore(page).click();
 		await expect(page.getByRole('dialog', { name: 'More apps' })).toBeVisible();
 		await shoot(page, 'tabbar-phone-more-open');
 	});

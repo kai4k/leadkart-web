@@ -12,6 +12,7 @@ import {
 	screenOf,
 	signInForShell,
 	tabbarOf,
+	tabBarMore,
 	visit
 } from './helpers/shell';
 
@@ -149,7 +150,7 @@ test.describe('the phone: the tab bar replaces the dock', () => {
 			await visit(page, '/settings/users');
 			await expect(page.locator('[data-shell="dock"]')).toBeHidden();
 			await expect(tabbarOf(page)).toBeVisible();
-			const more = page.getByRole('button', { name: 'More' });
+			const more = tabBarMore(page);
 			await more.click();
 			const dialog = page.getByRole('dialog', { name: 'More apps' });
 			await expect(dialog).toBeVisible();

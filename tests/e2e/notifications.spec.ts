@@ -3,6 +3,7 @@ import { expect, test } from './helpers/test';
 import { listMockCalls, registerMock, registerMocks, registerOutOfContract } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { FIT_SCREENS } from './helpers/screens';
+import { tabBarMore } from './helpers/shell';
 import { animationsEnded } from './helpers/settle';
 import { effectivePermissions } from '../support/go-personas';
 import { LEAD, LEAD_OWNER_NAMES } from './helpers/materials';
@@ -489,7 +490,7 @@ test.describe('on a phone', () => {
 		expect(box.x + box.width).toBeLessThanOrEqual(390);
 		expect(box.y + box.height).toBeLessThanOrEqual(844);
 		await page.keyboard.press('Escape');
-		await page.locator('[data-shell="tabbar"]').getByRole('button', { name: 'More' }).tap();
+		await tabBarMore(page).tap();
 		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 		await expect(
 			page.locator('[data-shell="tabbar"], [role="dialog"]').getByText('Notifications')
