@@ -3,8 +3,8 @@ import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { countFilteredLayers, setPrefs } from './helpers/materials';
 import { DOCK_APP_KEYS } from './helpers/dock-apps';
-import { animationsEnded } from './helpers/settle';
-import { useWidestFace } from './helpers/fonts';
+import { animationsEnded, pointerOffDock, scrollSettled } from './helpers/settle';
+import { useWidestFace, WIDEST_NAME_EM } from './helpers/fonts';
 
 /**
  * The dock on the catalogue fixture `/styleguide/shell` (the dock is mounted in AppShell by Task 18; the same
@@ -71,8 +71,7 @@ async function tabIntoDock(page: Page) {
  * away from the dock first (a hovered pebble lifts, which is not a shape) and the transitions settled.
  */
 async function shape(page: Page) {
-	await page.mouse.move(700, 300);
-	await page.waitForTimeout(350);
+	await pointerOffDock(page, 700, 300);
 	const nav = await box(dockNav(page));
 	const widths = await items(page).evaluateAll((els) => {
 		const rect = (e: Element | null) => {
@@ -145,7 +144,7 @@ test.describe('dock', () => {
 
 			const last = page.getByTestId('last-control');
 			await last.focus();
-			await page.waitForTimeout(400);
+			await scrollSettled(page);
 			const covered = await last.evaluate((el) => {
 				const r = el.getBoundingClientRect();
 				const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
@@ -165,7 +164,9 @@ test.describe('dock', () => {
 				[page.getByTestId('last-control'), ['start', 'end', 'bottom']]
 			] as const) {
 				await control.focus();
-				await page.waitForTimeout(300);
+				// the focus brings it into view, and its ring transitions in
+				await scrollSettled(page);
+				await animationsEnded(page);
 				const m = await control.evaluate((el) => {
 					const sc = el.closest('[data-shell="screen"]')!;
 					const cs = getComputedStyle(el);
@@ -214,7 +215,9 @@ test.describe('dock', () => {
 			await handle.click();
 			await page.mouse.move(5, 5);
 			await expect(handle).toHaveAttribute('aria-pressed', 'true');
-			await page.waitForTimeout(500);
+			// hidden: the band is only the handle's; pinned: the screen gives the dock its room, then settles
+			await expect.poll(async () => (await box(screen)).height).toBeLessThan(small.height);
+			await animationsEnded(page);
 			const pinned = await box(screen);
 			const nav = await box(dockNav(page));
 			// hidden: the band is only the handle's; pinned: the screen ends above the dock itself
@@ -451,10 +454,11 @@ test.describe('dock', () => {
 			expect(badges.every(Boolean)).toBe(true);
 		});
 
-		// the names' room follows the name, never the window: in the widest face the stack meets, no name is cut at
-		// any width either dock shows (the side rail was 2 px short at 1440 and 16 px at 1024 before, 2026-12-04)
+		// the names' room follows the name, never the window: in Arial's metrics (the widest face the CI image has), no
+		// name is cut at any width either dock shows (the side rail was 2 px short at 1440 and 16 px at 1024 before,
+		// 2026-12-04)
 		for (const width of [800, 1024, 1280, 1440, 1920])
-			test(`${position}: in the widest system face every name is whole at ${width} px`, async ({
+			test(`${position}: in Arial's metrics every name is whole at ${width} px`, async ({
 				page
 			}) => {
 				await open(page, '?apps=all', { prefs: { dock: position }, size: { width, height: 900 } });
@@ -473,6 +477,24 @@ test.describe('dock', () => {
 				expect(cut).toEqual([]);
 			});
 	}
+
+	// the rail's name room holds "Companies" in DejaVu Sans (Linux's system-ui), the widest face measured: the CI
+	// image has no DejaVu, so the room is checked against its measured width
+	for (const width of [1024, 1920])
+		test(`side: the rail's name room holds the widest measured face at ${width} px`, async ({
+			page
+		}) => {
+			await open(page, '?apps=all', { prefs: { dock: 'side' }, size: { width, height: 900 } });
+			const label = dockNav(page).getByText('Companies', { exact: true });
+			const room = await label.evaluate((e) => {
+				const own = e.closest('a')!;
+				const pad = getComputedStyle(own);
+				const inner =
+					own.clientWidth - parseFloat(pad.paddingInlineStart) - parseFloat(pad.paddingInlineEnd);
+				return inner / parseFloat(getComputedStyle(e).fontSize);
+			});
+			expect(room).toBeGreaterThanOrEqual(WIDEST_NAME_EM);
+		});
 
 	test('six apps at 768 px fit, and the page does not overflow', async ({ page }) => {
 		await open(page, '?apps=six', { size: { width: 768, height: 800 } });

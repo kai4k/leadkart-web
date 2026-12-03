@@ -120,11 +120,11 @@ const NAME_SCREENS = [
 	{ name: '1093x525', width: 1093, height: 525 }
 ];
 
-// in the system face, and in the widest face the stack meets (its headline wraps the most and leaves the drawing the
-// least room: at 1093 x 525 a 22ch headline took five lines and the names were left out, 2026-12-04)
+// in the system face, and in Arial's metrics, the widest face the CI image has (its headline wraps more and leaves
+// the drawing less room: at 1093 x 525 a 22ch headline took five lines and the names were left out, 2026-12-04)
 for (const screen of NAME_SCREENS)
 	for (const face of ['system', 'widest'] as const) {
-		test(`${screen.name}${face === 'widest' ? ', widest face' : ''}: every name is 12 px or more, inside the art's box, and no two names overlap`, async ({
+		test(`${screen.name}${face === 'widest' ? ", Arial's metrics" : ''}: every name is 12 px or more, inside the art's box, and no two names overlap`, async ({
 			page
 		}) => {
 			await page.setViewportSize({ width: screen.width, height: screen.height });

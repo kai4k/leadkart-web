@@ -3,7 +3,7 @@ import { resetMock } from './helpers/mock';
 import { glass, opaque, paint } from './helpers/materials';
 import { enterAcme } from './helpers/enter-scope';
 import { DOCK_APP_KEYS } from './helpers/dock-apps';
-import { animationsEnded } from './helpers/settle';
+import { animationsEnded, pointerOffDock } from './helpers/settle';
 import {
 	barOf,
 	box,
@@ -196,7 +196,9 @@ test.describe('the phone: the tab bar replaces the dock', () => {
 		await visit(page, '/home');
 		for (const width of [390, 360, 320]) {
 			await page.setViewportSize({ width, height: 780 });
-			await page.waitForTimeout(150);
+			// a frame at the new width (its resize handled), then the reflow's motion ended
+			await page.waitForFunction((w) => window.innerWidth === w, width);
+			await animationsEnded(page);
 			const cut = await tabbarOf(page).evaluate((bar) =>
 				[
 					...bar.querySelectorAll<HTMLElement>(
@@ -284,8 +286,7 @@ test.describe('the dock has one shape on every route (the owner rule)', () => {
 
 	/** The dock's whole shape: its box and, per item, its box, the pebble's box and transform, the label's box and look. */
 	async function shape(page: Page) {
-		await page.mouse.move(640, 300);
-		await page.waitForTimeout(350);
+		await pointerOffDock(page, 640, 300);
 		return dockOf(page).evaluate((nav) => {
 			const rect = (e: Element | null) => {
 				const r = e?.getBoundingClientRect();
