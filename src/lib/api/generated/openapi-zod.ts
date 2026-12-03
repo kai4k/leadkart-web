@@ -988,12 +988,51 @@ export const ListMovementsResponse = /*#__PURE__*/ z
 		next_cursor: z.string().optional()
 	})
 	.passthrough();
+export const GstStateCode = /*#__PURE__*/ z.enum([
+	'01',
+	'02',
+	'03',
+	'04',
+	'05',
+	'06',
+	'07',
+	'08',
+	'09',
+	'10',
+	'11',
+	'12',
+	'13',
+	'14',
+	'15',
+	'16',
+	'17',
+	'18',
+	'19',
+	'20',
+	'21',
+	'22',
+	'23',
+	'24',
+	'26',
+	'27',
+	'29',
+	'30',
+	'31',
+	'32',
+	'33',
+	'34',
+	'35',
+	'36',
+	'37',
+	'38',
+	'97'
+]);
 export const CreateLeadRequest = /*#__PURE__*/ z.object({
 	contact_name: z.string().max(200),
 	phone_e164: z.string(),
 	city: z.string().optional(),
 	district: z.string().optional(),
-	state: z.string().optional(),
+	state_code: GstStateCode.optional(),
 	pincode: z.string(),
 	business_type: z.enum(['PCD', 'ThirdParty']).optional(),
 	medicine_system: z.enum(['Allopathic', 'Ayurvedic']).optional(),
@@ -1011,6 +1050,7 @@ export const CrmLeadDto = /*#__PURE__*/ z
 		phone_e164: z.string(),
 		city: z.string().optional(),
 		district: z.string().optional(),
+		state_code: GstStateCode.optional(),
 		state: z.string().optional(),
 		pincode: z.string().optional(),
 		business_type: z.enum(['', 'PCD', 'ThirdParty']).optional(),
@@ -1047,7 +1087,7 @@ export const UpdateLeadRequest = /*#__PURE__*/ z
 		phone_e164: z.string(),
 		city: z.string(),
 		district: z.string(),
-		state: z.string(),
+		state_code: z.union([GstStateCode, z.string()]),
 		pincode: z.string(),
 		business_type: z.enum(['', 'PCD', 'ThirdParty']),
 		medicine_system: z.enum(['', 'Allopathic', 'Ayurvedic'])
@@ -1419,8 +1459,8 @@ export const QuotationDto = /*#__PURE__*/ z
 		subtotal_paise: z.number().int(),
 		tax_paise: z.number().int(),
 		grand_total_paise: z.number().int(),
-		place_of_supply: z.string().regex(/^([0-9]{2})?$/),
-		company_state_code: z.string().regex(/^([0-9]{2})?$/),
+		place_of_supply: z.string().regex(/^[0-9]{2}$/),
+		company_state_code: z.string().regex(/^[0-9]{2}$/),
 		cgst_paise: z.number().int().gte(0),
 		sgst_paise: z.number().int().gte(0),
 		igst_paise: z.number().int().gte(0),
@@ -1894,6 +1934,7 @@ export const ReceivableDto = /*#__PURE__*/ z
 		received_paise: z.number().int(),
 		credited_paise: z.number().int(),
 		written_off_paise: z.number().int(),
+		charges_paise: z.number().int().gte(0),
 		outstanding_paise: z.number().int(),
 		in_cheques_paise: z.number().int(),
 		last_reminded_at: z.union([z.string(), z.null()])
@@ -2199,6 +2240,7 @@ export const OrderReceivableDto = /*#__PURE__*/ z
 		received_paise: z.number().int(),
 		credited_paise: z.number().int(),
 		written_off_paise: z.number().int(),
+		charges_paise: z.number().int().gte(0),
 		outstanding_paise: z.number().int()
 	})
 	.passthrough();
@@ -2227,8 +2269,8 @@ export const OrderDto = /*#__PURE__*/ z
 		subtotal_paise: z.number().int(),
 		tax_paise: z.number().int(),
 		grand_total_paise: z.number().int(),
-		place_of_supply: z.string().regex(/^([0-9]{2})?$/),
-		company_state_code: z.string().regex(/^([0-9]{2})?$/),
+		place_of_supply: z.string().regex(/^[0-9]{2}$/),
+		company_state_code: z.string().regex(/^[0-9]{2}$/),
 		cgst_paise: z.number().int().gte(0),
 		sgst_paise: z.number().int().gte(0),
 		igst_paise: z.number().int().gte(0),
@@ -2287,6 +2329,8 @@ export const PackOrderRequest = /*#__PURE__*/ z
 export const InvoiceTaxLineDto = /*#__PURE__*/ z
 	.object({
 		hsn_code: z.string().min(4),
+		uqc: z.literal('PAC'),
+		quantity: z.number().int().gte(1),
 		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
 		taxable_value_paise: z.number().int().gte(0),
 		cgst_paise: z.number().int().gte(0),
@@ -2304,8 +2348,8 @@ export const InvoiceDto = /*#__PURE__*/ z
 		subtotal_paise: z.number().int(),
 		tax_paise: z.number().int(),
 		grand_total_paise: z.number().int(),
-		place_of_supply: z.string().regex(/^([0-9]{2})?$/),
-		company_state_code: z.string().regex(/^([0-9]{2})?$/),
+		place_of_supply: z.string().regex(/^[0-9]{2}$/),
+		company_state_code: z.string().regex(/^[0-9]{2}$/),
 		cgst_paise: z.number().int().gte(0),
 		sgst_paise: z.number().int().gte(0),
 		igst_paise: z.number().int().gte(0),
@@ -2347,14 +2391,33 @@ export const RecordPaymentRequest = /*#__PURE__*/ z
 export const RecordPaymentResponse = /*#__PURE__*/ z
 	.object({ payment_id: z.string().uuid() })
 	.passthrough();
+export const CreditNoteLineDto = /*#__PURE__*/ z
+	.object({
+		line: z.number().int().gte(0),
+		product_id: z.string().uuid(),
+		hsn_code: z.string().min(4),
+		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
+		taxable_value_paise: z.number().int().gte(1),
+		cgst_paise: z.number().int().gte(0),
+		sgst_paise: z.number().int().gte(0),
+		igst_paise: z.number().int().gte(0)
+	})
+	.passthrough();
 export const CreditNoteDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		order_id: z.string().uuid(),
 		invoice_id: z.string().uuid(),
 		number_display: z.string(),
+		kind: z.enum(['credit_note', 'cancellation_note']),
 		reason: z.string(),
+		taxable_value_paise: z.number().int().gte(1),
+		cgst_paise: z.number().int().gte(0),
+		sgst_paise: z.number().int().gte(0),
+		igst_paise: z.number().int().gte(0),
+		round_off_paise: z.number().int().gte(-50).lte(50),
 		amount_paise: z.number().int(),
+		lines: z.array(CreditNoteLineDto).min(1),
 		issued_at: z.string().datetime({ offset: true })
 	})
 	.passthrough();
@@ -2362,7 +2425,16 @@ export const ListCreditNotesResponse = /*#__PURE__*/ z
 	.object({ credit_notes: z.array(CreditNoteDto) })
 	.passthrough();
 export const MintCreditNoteRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(1), amount_paise: z.number().int().gte(1) })
+	.object({
+		reason: z.string().min(1),
+		lines: z
+			.array(
+				z
+					.object({ line: z.number().int().gte(0), taxable_value_paise: z.number().int().gte(1) })
+					.passthrough()
+			)
+			.min(1)
+	})
 	.passthrough();
 export const MintCreditNoteResponse = /*#__PURE__*/ z
 	.object({ credit_note_id: z.string().uuid(), number_display: z.string() })
@@ -2664,8 +2736,8 @@ export const CompanyCommercePolicy = /*#__PURE__*/ z
 			.passthrough(),
 		purchase: z
 			.object({
-				over_receipt_bps: z.number().int().gte(0).lte(10000),
-				rate_tolerance_bps: z.number().int().gte(0).lte(10000),
+				over_receipt_bps: z.number().int().gte(0).lte(1000),
+				rate_tolerance_bps: z.number().int().gte(0).lte(2000),
 				invoice_total_tolerance_paise: z.number().int().gte(0).lte(10000)
 			})
 			.passthrough()
@@ -3710,6 +3782,7 @@ export const schemas = {
 	LogMovementRequest,
 	LogMovementResponse,
 	ListMovementsResponse,
+	GstStateCode,
 	CreateLeadRequest,
 	CreateLeadResponse,
 	CrmLeadDto,
@@ -3816,6 +3889,7 @@ export const schemas = {
 	ListPaymentsResponse,
 	RecordPaymentRequest,
 	RecordPaymentResponse,
+	CreditNoteLineDto,
 	CreditNoteDto,
 	ListCreditNotesResponse,
 	MintCreditNoteRequest,
@@ -6121,7 +6195,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;phone_invalid&#x60;, &#x60;pincode_invalid&#x60;, &#x60;contact_name_required&#x60;, &#x60;business_type_invalid&#x60;, &#x60;medicine_system_invalid&#x60;, &#x60;assignee_not_eligible&#x60;, or &#x60;&lt;field&gt;_too_long&#x60; / &#x60;&lt;field&gt;_invalid_characters&#x60;`,
+				description: `&#x60;phone_invalid&#x60;, &#x60;pincode_invalid&#x60;, &#x60;state_code_invalid&#x60; (not a code of &#x60;GstStateCode&#x60;), &#x60;contact_name_required&#x60;, &#x60;business_type_invalid&#x60;, &#x60;medicine_system_invalid&#x60;, &#x60;assignee_not_eligible&#x60;, or &#x60;&lt;field&gt;_too_long&#x60; / &#x60;&lt;field&gt;_invalid_characters&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -6378,7 +6452,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;phone_invalid&#x60;, &#x60;pincode_invalid&#x60;, &#x60;contact_name_required&#x60;, &#x60;business_type_invalid&#x60;, &#x60;medicine_system_invalid&#x60;, or &#x60;&lt;field&gt;_too_long&#x60; / &#x60;&lt;field&gt;_invalid_characters&#x60;`,
+				description: `&#x60;phone_invalid&#x60;, &#x60;pincode_invalid&#x60;, &#x60;state_code_invalid&#x60; (not a code of &#x60;GstStateCode&#x60;, nor &quot;&quot;), &#x60;contact_name_required&#x60;, &#x60;business_type_invalid&#x60;, &#x60;medicine_system_invalid&#x60;, or &#x60;&lt;field&gt;_too_long&#x60; / &#x60;&lt;field&gt;_invalid_characters&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -13283,14 +13357,19 @@ first (ADR 0076 W1): a record outside it answers 404 &#x60;quotation_not_found&#
 answers: 401, 403, 400, 404, then 409 and 422.
 
 Post-delivery return (BRD §A-014). Mints a credit_note (partial amount
-allowed) against the order&#x27;s invoice with a gapless number. Requires
-&#x60;orders.orders.manage&#x60;. 404 if the order has no invoice.
+allowed) against the order&#x27;s invoice with a gapless number: the lines it
+credits, by taxable value; Go works out each line&#x27;s tax by head on the
+invoice&#x27;s place of supply (GOR-I6). Requires &#x60;orders.orders.manage&#x60;. 404 if
+the order has no invoice.
 
-The notes on one invoice (credit notes and the cancellation note
-together) may never add up to more than the invoice&#x27;s grand total:
-a note that would pass it is &#x60;422 credit_note_exceeds_invoice&#x60; and
-nothing is written. The check counts the notes already issued and runs
-under a lock, so two concurrent notes cannot both fit.
+A line is never credited past what it still stands for, in taxable value or in
+any tax head, and the notes on one invoice (credit notes and the cancellation
+note together) never add up to more than its grand total: a line that would pass
+it is &#x60;422 credit_note_exceeds_invoice&#x60; with &#x60;errors: {&quot;lines[i].taxable_value_paise&quot;:
+[&quot;credit_note_exceeds_invoice&quot;]}&#x60; (i the request line), and nothing is written. A
+line the invoice does not have, named twice, or with no value is &#x60;422
+credit_note_invalid&#x60; on the same field. The check counts the notes already issued
+and runs under a lock, so two concurrent notes cannot both fit.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -14096,7 +14175,10 @@ line above &#x60;pricing.discount_max_bps&#x60; is 422 &#x60;discount_over_compa
 and unpriced products are 422 &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;product_unpriced&#x60;.
 GSTR-1 needs an HSN on every taxable sale: a product without an HSN code is 422
 &#x60;product_hsn_missing&#x60; with &#x60;errors: {&quot;items[i].product_id&quot;: [&quot;product_hsn_missing&quot;]}&#x60; naming
-the line (0-based), and nothing is written.
+the line (0-based), and nothing is written. The place of supply is never inferred (GOR-I1,
+GOR-I2): a customer lead with no state recorded is 422 &#x60;customer_state_missing&#x60; with
+&#x60;errors: {&quot;customer_lead_id&quot;: [&quot;customer_state_missing&quot;]}&#x60;, and a company without a GSTIN is 422
+&#x60;company_gstin_missing&#x60; (it may not charge GST); nothing is written.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -14658,7 +14740,9 @@ requests come from).
 canonical form); a malformed one is 400 &#x60;invalid_body&#x60;. Lines are priced from the product
 master exactly as on create (a client price is 400 &#x60;invalid_body&#x60;). A revision supersedes
 the quotation&#x27;s pending and approved discount requests in the same transaction: an approval
-is tied to one revision.
+is tied to one revision. Each revision reads the two states again: 422 &#x60;customer_state_missing&#x60;
+(on &#x60;customer_lead_id&#x60;, the quotation&#x27;s customer) when the lead&#x27;s state is no longer recorded,
+422 &#x60;company_gstin_missing&#x60; when the company has no GSTIN; nothing is written.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -14718,7 +14802,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;note_invalid_characters&#x60;, &#x60;sku_invalid_characters&#x60;, &#x60;description_invalid_characters&#x60; — the note, or an item&#x27;s SKU or description, holds the NUL character (U+0000; it used to be a 500); otherwise validation (&#x60;validation_failed&#x60;). Nothing is written.`,
+				description: `&#x60;note_invalid_characters&#x60;, &#x60;sku_invalid_characters&#x60;, &#x60;description_invalid_characters&#x60; — the note, or an item&#x27;s SKU or description, holds the NUL character (U+0000; it used to be a 500); &#x60;customer_state_missing&#x60;, &#x60;company_gstin_missing&#x60; (see the description); the pricing refusals of create; otherwise validation (&#x60;validation_failed&#x60;). Nothing is written.`,
 				schema: ErrorResponse
 			},
 			{
@@ -17003,7 +17087,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_bill&#x60;, &#x60;invoice_total_mismatch&#x60; (carries &#x60;invoice_total_paise&#x60;, &#x60;computed_total_paise&#x60; and the company&#x27;s &#x60;tolerance_paise&#x60;), &#x60;invalid_goods_receipt&#x60;, &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;company_state_unknown&#x60; (set the company GSTIN)`,
+				description: `&#x60;invalid_bill&#x60;, &#x60;invoice_total_mismatch&#x60; (carries &#x60;invoice_total_paise&#x60;, &#x60;computed_total_paise&#x60; and the company&#x27;s &#x60;tolerance_paise&#x60;), &#x60;invalid_goods_receipt&#x60;, &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;company_gstin_missing&#x60; (record the company GSTIN; the code the sales side answers too)`,
 				schema: ErrorResponse
 			},
 			{
@@ -17321,7 +17405,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_debit_note&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;batch_not_from_supplier&#x60;, &#x60;item_mismatch&#x60;, &#x60;bill_line_required&#x60;, &#x60;company_state_unknown&#x60;`,
+				description: `&#x60;invalid_debit_note&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;batch_not_from_supplier&#x60;, &#x60;item_mismatch&#x60;, &#x60;bill_line_required&#x60;, &#x60;company_gstin_missing&#x60;`,
 				schema: ErrorResponse
 			},
 			{
