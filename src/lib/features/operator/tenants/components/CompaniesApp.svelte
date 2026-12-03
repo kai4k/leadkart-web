@@ -21,7 +21,7 @@
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/scope/index.ts';
-	import { ImpersonateModal } from '../../impersonation';
+	import ImpersonateModal from '../../impersonation/components/ImpersonateModal.svelte';
 	import { companiesList } from '../queries';
 	import type { TenantDto } from '../types';
 	import { COMPANY_STATUSES, companyStatusOf, type CompanyStatus } from '../view-models';
