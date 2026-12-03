@@ -117,6 +117,8 @@ export function createPreferencesSync(opts: PreferencesSyncOptions): Preferences
 		async pull() {
 			if (!serverCopy()) return;
 			const before = store.all;
+			// the device's look (the cookie) as the read starts: only a move from it is newer than the saved look
+			const device = store.stored();
 			const known = opts.session?.known() ?? null;
 			if (known !== null) {
 				// read earlier in this session: the look Go last answered is the baseline, and the cookie's difference
@@ -137,7 +139,7 @@ export function createPreferencesSync(opts: PreferencesSyncOptions): Preferences
 			else {
 				synced = read.look;
 				const now = store.stored();
-				if (!same(now, before))
+				if (!same(now, device))
 					// the device's look (the cookie) moved while the read was in flight (another tab, a cookie just set):
 					// the newer look stands, in this tab too, never overwritten by the older saved one, and is saved below
 					store.set(now);

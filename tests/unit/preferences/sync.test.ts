@@ -159,6 +159,32 @@ describe('preferences sync: after sign-in', () => {
 		await vi.advanceTimersByTimeAsync(500);
 		expect(save).toHaveBeenCalledWith(elsewhere);
 	});
+
+	it('a cookie that already differed from this tab before the read (another tab, earlier) is no newer: the saved look wins', async () => {
+		const { sync, store, save, storage, writeCookie } = setup({ server: SERVER });
+		// written while this tab sat on the sign-in page, before the pull began; nothing moves while it reads
+		writeCookie({ ...DEFAULT_PREFERENCES, palette: 'coral' });
+		await sync.pull();
+		expect(store.all).toEqual(SERVER);
+		expect(storage.read()).toEqual(SERVER);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(save).not.toHaveBeenCalled();
+	});
+
+	it('another tab applying the saved look while the read was in flight sends nothing', async () => {
+		const { sync, load, store, save, writeCookie } = setup({ server: SERVER });
+		let release: (r: { look: Preferences; savedAt: string | null }) => void = () => {};
+		load.mockImplementationOnce(
+			() => new Promise((r) => (release = r as typeof release)) as ReturnType<typeof load>
+		);
+		const pulling = sync.pull();
+		writeCookie(SERVER);
+		release({ look: SERVER, savedAt: SAVED_AT });
+		await pulling;
+		expect(store.all).toEqual(SERVER);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(save).not.toHaveBeenCalled();
+	});
 });
 
 describe('preferences sync: a change in the panel', () => {
