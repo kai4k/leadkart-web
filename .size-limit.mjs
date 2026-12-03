@@ -41,23 +41,23 @@ const AREAS = [
  * gzip kB, measured 2026-11-30 on int/backlog and rounded up to the next 5. Only ratchet down. Re-measured 2026-12-03
  * (the barrel split): the barrels other apps read no longer carry an app (`<feature>/app.ts`), so each app's own code
  * left the shared chunks: shared 525 -> 485, and leads, orders, payments, stock and team took their own code back
- * (the sum of the budgets is unchanged).
+ * (the sum of the budgets is unchanged). The notes read the Linux CI measurement of 2026-12-04 (chore/web-ci-linux).
  */
 const LIMITS = {
-	shared: '485 kB', // 484.88 (was 525: 524.08)
-	home: '20 kB', // 15.58
-	leads: '10 kB', // 9.41 (was 5: the Payments app came with the credit tray, so the Leads app counted as shared)
-	orders: '15 kB', // 12.84 (was 5: Payments read the Orders app with the credit account)
+	shared: '485 kB', // 484.35 (was 525: 524.08)
+	home: '20 kB', // 17.35
+	leads: '10 kB', // 9.54 (was 5: the Payments app came with the credit tray, so the Leads app counted as shared)
+	orders: '15 kB', // 13.86 (was 5: Payments read the Orders app with the credit account)
 	payments: '20 kB', // 18.02 (was 5: the Leads page read the Payments app with the credit tray)
-	stock: '10 kB', // 8.99 (was 5: Orders, Purchase and Targets read the Stock app with the product picker)
+	stock: '10 kB', // 8.97 (was 5: Orders, Purchase and Targets read the Stock app with the product picker)
 	dispatch: '10 kB', // 5.13
-	purchase: '40 kB', // 35.63
-	reports: '10 kB', // 8.52
-	team: '10 kB', // 5.89 (was 5: a leaver's leads and tasks panels were read by Leads, Orders and Payments)
-	companies: '15 kB', // 12.79
+	purchase: '40 kB', // 39.12
+	reports: '10 kB', // 8.38
+	team: '10 kB', // 5.86 (was 5: a leaver's leads and tasks panels were read by Leads, Orders and Payments)
+	companies: '15 kB', // 12.74
 	people: '5 kB', // 3.98
-	settings: '20 kB', // 16.41
-	auth: '10 kB' // 6.45
+	settings: '20 kB', // 16.33
+	auth: '10 kB' // 6.43
 	// no catalogue entry: the dev-only style catalogue (/styleguide) answers 404 in production (owner, 2026-12-03)
 };
 
