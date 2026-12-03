@@ -36,7 +36,13 @@ const text = () => document.body.textContent ?? '';
 const button = (label: string) =>
 	[...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
 const submit = (id: string) => document.querySelector<HTMLFormElement>(`#${id}`)!.requestSubmit();
-const settle = () => new Promise<void>((r) => setTimeout(r, 30)).then(() => flushSync());
+/** wait for what the page shows (never for a fixed time): flush Svelte, then expect */
+const until = (expectation: () => void) =>
+	vi.waitFor(() => {
+		flushSync();
+		expectation();
+	});
+const secret = () => document.querySelector('[data-testid="temporary-password"]');
 
 describe('ResetPasswordDialog', () => {
 	function setup() {
@@ -61,22 +67,26 @@ describe('ResetPasswordDialog', () => {
 		// the person has 24 hours to sign in with it: said before and after the reset
 		expect(text()).toContain('24 hours');
 		submit('reset-password-form');
-		await settle();
+		await until(() => expect(secret()).not.toBeNull());
 		expect(text()).toContain('24 hours');
 		expect(mutation.mutateAsync).toHaveBeenCalledOnce();
-		expect(document.querySelector('[data-testid="temporary-password"]')?.textContent).toBe(
-			answer.temporary_password
-		);
+		expect(secret()?.textContent).toBe(answer.temporary_password);
 		expect(text()).toContain('by phone');
 		expect(document.querySelector('[aria-label="Copy temporary password"]')).not.toBeNull();
 		expect(text()).toContain('It cannot be shown again');
 	});
 
+	it('announces the password when it replaces the form (a live status region around it)', async () => {
+		setup();
+		submit('reset-password-form');
+		await until(() => expect(secret()).not.toBeNull());
+		expect(secret()?.closest('[role="status"]')).not.toBeNull();
+	});
+
 	it('drops the password when the dialog closes and does not show it again on reopening', async () => {
 		const { answer, props } = setup();
 		submit('reset-password-form');
-		await settle();
-		expect(text()).toContain(answer.temporary_password);
+		await until(() => expect(text()).toContain(answer.temporary_password));
 		props.open = false;
 		flushSync();
 		props.open = true;
@@ -88,7 +98,7 @@ describe('ResetPasswordDialog', () => {
 	it('keeps the password out of web storage and the page URL', async () => {
 		const { answer } = setup();
 		submit('reset-password-form');
-		await settle();
+		await until(() => expect(text()).toContain(answer.temporary_password));
 		expect(JSON.stringify({ ...localStorage })).not.toContain(answer.temporary_password);
 		expect(JSON.stringify({ ...sessionStorage })).not.toContain(answer.temporary_password);
 		expect(location.href).not.toContain(answer.temporary_password);
@@ -105,9 +115,8 @@ describe('ResetPasswordDialog', () => {
 		});
 		flushSync();
 		submit('reset-password-form');
-		await settle();
-		expect(document.querySelector('[data-testid="temporary-password"]')).toBeNull();
-		expect(document.querySelector('[role="alert"]')).not.toBeNull();
+		await until(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+		expect(secret()).toBeNull();
 	});
 });
 
@@ -132,8 +141,9 @@ describe('ChangeEmailDialog', () => {
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
 		submit('change-email-form');
-		await settle();
-		expect(mutation.mutateAsync).toHaveBeenCalledWith({ id: 'm-1', email: 'new@example.in' });
+		await until(() =>
+			expect(mutation.mutateAsync).toHaveBeenCalledWith({ id: 'm-1', email: 'new@example.in' })
+		);
 	});
 
 	it('refuses an address that is not one without calling Go', async () => {
@@ -148,7 +158,8 @@ describe('ChangeEmailDialog', () => {
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
 		submit('change-email-form');
-		await settle();
+		// the form says why, and Go is never asked
+		await until(() => expect(document.querySelector('[aria-invalid="true"]')).not.toBeNull());
 		expect(mutation.mutateAsync).not.toHaveBeenCalled();
 	});
 });

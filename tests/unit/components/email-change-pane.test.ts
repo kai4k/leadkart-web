@@ -9,6 +9,7 @@ import { flushSync, mount, unmount } from 'svelte';
 
 const h = vi.hoisted(() => ({
 	toast: vi.fn(),
+	approveCalls: 0,
 	approve: undefined as unknown as { mutateAsync: (v: unknown) => Promise<unknown> }
 }));
 
@@ -36,13 +37,17 @@ vi.mock('#lib/features/email-change-requests/queries.ts', () => ({
 		error: null,
 		mutate: () => {},
 		reset: () => {},
-		mutateAsync: (v: unknown) => h.approve.mutateAsync(v)
+		mutateAsync: (v: unknown) => {
+			h.approveCalls += 1;
+			return h.approve.mutateAsync(v);
+		}
 	}),
 	denyEmailChangeMutation: idle(() => Promise.resolve(null)),
 	withdrawEmailChangeMutation: idle(() => Promise.resolve(null))
 }));
 
 import { ApiError } from '#lib/api/errors.ts';
+import CompanyEmailChange from '#lib/features/email-change-requests/components/CompanyEmailChange.svelte';
 import EmailChangePane from '#lib/features/email-change-requests/components/EmailChangePane.svelte';
 import { fakeEmailChangeRequest } from '../../support/fake/vitest.ts';
 
@@ -50,6 +55,7 @@ let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 beforeEach(() => {
 	vi.clearAllMocks();
+	h.approveCalls = 0;
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -60,14 +66,19 @@ afterEach(() => {
 
 const refusal = (status: number, code: string) =>
 	ApiError.fromResponse(new Response(null, { status }), { error: code });
-const settle = () => new Promise<void>((r) => setTimeout(r, 20)).then(() => flushSync());
+/** wait for what the page shows, never for a fixed time */
+const until = (expectation: () => void) =>
+	vi.waitFor(() => {
+		flushSync();
+		expectation();
+	});
 
 function open(onGone = vi.fn()) {
 	const request = fakeEmailChangeRequest({
 		state: 'pending',
 		requester_membership_id: '00000000-0000-4000-8000-000000000005'
 	});
-	component = mount(EmailChangePane, { target, props: { request, onGone } });
+	component = mount(CompanyEmailChange, { target, props: { request, onGone } });
 	flushSync();
 	return { onGone };
 }
@@ -81,8 +92,7 @@ describe('a decision answered 404 email_change_request_not_found', () => {
 		};
 		const { onGone } = open();
 		approveButton().click();
-		await settle();
-		expect(onGone).toHaveBeenCalledOnce();
+		await until(() => expect(onGone).toHaveBeenCalledOnce());
 		expect(h.toast).toHaveBeenCalledWith('That request is no longer in your queue.');
 	});
 
@@ -92,8 +102,27 @@ describe('a decision answered 404 email_change_request_not_found', () => {
 		};
 		const { onGone } = open();
 		approveButton().click();
-		await settle();
+		// the mutation's answer reaches the pane (it has no error to show here: the mock keeps `error` null)
+		await until(() => expect(h.approveCalls).toBe(1));
+		// the rejection is handled in the microtasks that follow the call
+		await new Promise<void>((r) => queueMicrotask(r));
+		await new Promise<void>((r) => queueMicrotask(r));
 		expect(onGone).not.toHaveBeenCalled();
 		expect(h.toast).not.toHaveBeenCalled();
+	});
+});
+
+describe('the requester sees who decides while it waits', () => {
+	it('labels the approver "Who decides" on their own pending request, "Decided by" once decided', () => {
+		const mine = '00000000-0000-4000-8000-000000000777';
+		const pending = fakeEmailChangeRequest({ state: 'pending', requester_membership_id: mine });
+		const decisions = {
+			approve: { isPending: false, error: null, mutateAsync: () => Promise.resolve(null) },
+			deny: { isPending: false, error: null, mutateAsync: () => Promise.resolve(null) }
+		};
+		component = mount(EmailChangePane, { target, props: { request: pending, decisions } });
+		flushSync();
+		expect(target.textContent).toContain('Who decides');
+		expect(target.textContent).not.toContain('Decided by');
 	});
 });

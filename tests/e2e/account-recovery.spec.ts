@@ -588,7 +588,10 @@ test.describe('People (LeadKart staff)', () => {
 				}
 			]);
 			await open(page, '/operator/persons');
-			await page.getByRole('radio', { name: 'Email changes' }).click();
+			await page
+				.getByRole('navigation', { name: 'People views' })
+				.getByRole('link', { name: 'Email changes' })
+				.click();
 			await expect(page).toHaveURL(/\/operator\/email-change-requests$/);
 			await page.getByRole('link', { name: /owner@acme\.example/ }).click();
 			await expect(page.getByTestId('email-change-detail')).toContainText('owner@acme.example');

@@ -109,6 +109,8 @@ const CODES = [
 	'staff_authority_required',
 	// the platform person routes: no such person
 	'person_not_found',
+	// the company routes: no such member (or one of another company)
+	'user_not_found',
 	'user_inactive',
 	'email_taken',
 	'email_same',
@@ -116,6 +118,7 @@ const CODES = [
 	'email_change_request_invalid',
 	'email_change_request_not_pending',
 	'email_change_request_not_found',
+	'invalid_email_change_request_id',
 	// Inventory (inventory/ports/dto.go: ErrCodeInsufficientStock, ErrCodeBatchExpired, ErrCodeProductHasStock)
 	'already_exists',
 	'product_sku_taken_by_inactive',

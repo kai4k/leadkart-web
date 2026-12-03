@@ -29,12 +29,13 @@ export function passwordErrorKey(
 	if (status === 401 && code === 'incorrect_current_password')
 		return { field: 'current', key: 'account.security.changePassword.errors.incorrectCurrent' };
 	if (code === 'password_breached')
-		return { field: 'new', key: 'auth.resetPassword.errors.breached' };
+		return { field: 'new', key: 'account.security.changePassword.errors.breached' };
 	if (code === 'password_same_as_current')
-		return { field: 'new', key: 'auth.resetPassword.errors.same' };
-	if (code === 'invalid_password') return { field: 'new', key: 'auth.resetPassword.errors.weak' };
+		return { field: 'new', key: 'account.security.changePassword.errors.same' };
+	if (code === 'invalid_password')
+		return { field: 'new', key: 'account.security.changePassword.errors.weak' };
 	if (code === PASSWORD_POLICY_VIOLATION)
-		return { field: 'new', key: 'auth.resetPassword.newPasswordHint' };
+		return { field: 'new', key: 'account.security.changePassword.newPasswordHint' };
 	return null;
 }
 
@@ -46,7 +47,7 @@ const FIELD_ISSUE_KEYS: Record<string, Record<string, string>> = {
 	email: {
 		too_small: 'auth.errors.emailRequired',
 		too_big: 'auth.errors.emailTooLong',
-		invalid_format: 'auth.changeEmail.errors.invalid'
+		invalid_format: 'form.errors.emailInvalid'
 	},
 	password: {
 		too_small: 'auth.errors.passwordRequired',

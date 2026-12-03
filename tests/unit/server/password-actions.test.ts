@@ -109,9 +109,9 @@ describe.each([
 			'incorrect_current_password',
 			{ current: 'account.security.changePassword.errors.incorrectCurrent' }
 		],
-		[422, 'password_breached', { new: 'auth.resetPassword.errors.breached' }],
-		[422, 'password_same_as_current', { new: 'auth.resetPassword.errors.same' }],
-		[400, 'invalid_password', { new: 'auth.resetPassword.errors.weak' }]
+		[422, 'password_breached', { new: 'account.security.changePassword.errors.breached' }],
+		[422, 'password_same_as_current', { new: 'account.security.changePassword.errors.same' }],
+		[400, 'invalid_password', { new: 'account.security.changePassword.errors.weak' }]
 	])('%i %s -> field message', async (status, code, fieldKeys) => {
 		const r = await run(status, code);
 		expect(r.status).toBe(status);

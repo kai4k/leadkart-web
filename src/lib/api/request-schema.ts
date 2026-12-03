@@ -120,7 +120,7 @@ export const formEmailField = z
 	.min(1, 'auth.errors.emailRequired')
 	// Go's own cap. Checked BEFORE the pattern (abort) so an oversized body never reaches it.
 	.max(EMAIL_MAX_LENGTH, { error: 'auth.errors.emailTooLong', abort: true })
-	.regex(EMAIL_SHAPE, 'auth.changeEmail.errors.invalid');
+	.regex(EMAIL_SHAPE, 'form.errors.emailInvalid');
 
 /**
  * Sign-in: trimmed, non-empty and at most 254 characters (Go's cap; nothing else). Go answers a

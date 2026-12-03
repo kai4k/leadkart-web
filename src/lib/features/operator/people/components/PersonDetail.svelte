@@ -24,15 +24,10 @@
 	import {
 		personDetailQuery,
 		personMembershipsQuery,
-		liftGlobalSuspensionMutation,
-		peopleKeys
+		personRecovery,
+		liftGlobalSuspensionMutation
 	} from '../queries';
-	import {
-		AccountRecoveryActions,
-		changeEmailMutation,
-		resetPasswordMutation
-	} from '#lib/features/account-recovery/index.ts';
-	import { personDtoSchema } from '../schemas';
+	import { AccountRecoveryActions } from '#lib/features/account-recovery/index.ts';
 	import {
 		personDisplayName,
 		personLifecycle,
@@ -59,14 +54,6 @@
 
 	// LeadKart staff's credential actions (ADR 0078): platform.users.manage, never one's own person, and a person who can
 	// sign in (Go says the rest: a staff member's sign-in is a super user's only, `insufficient_rank`)
-	const changeEmail = changeEmailMutation({
-		base: '/v1/platform/persons',
-		schema: personDtoSchema,
-		detail: peopleKeys.detail,
-		// the search hits show the address
-		lists: () => [peopleKeys.searches()]
-	});
-	const resetPassword = resetPasswordMutation('/v1/platform/persons');
 	const canRecover = (p: PersonDto): boolean =>
 		canManage &&
 		p.is_active &&
@@ -172,8 +159,7 @@
 					id={p.id}
 					name={personDisplayName(p)}
 					email={p.email}
-					{changeEmail}
-					{resetPassword}
+					target={personRecovery}
 				/>
 			{/if}
 			{#if canGloballySuspend(p)}

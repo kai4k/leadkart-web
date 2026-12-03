@@ -15,7 +15,8 @@ import { calendarAt } from '../../src/lib/features/targets/view-models';
 import {
 	SalesTargetNode,
 	SalesTargetsResponse,
-	SearchResponse
+	SearchResponse,
+	TemporaryPasswordResponse
 } from '../../src/lib/api/generated/openapi-zod';
 import {
 	FAKE_NOW,
@@ -549,6 +550,57 @@ function defineRoutes() {
 			}
 		});
 
+		// ADR 0078: the two credential dialogs of a member, and the one-time password once it replaces the form
+		test('users — a member open, change email, reset password and the shown password', async ({
+			page
+		}) => {
+			await signInAsTier(page, {
+				...TENANT_ADMIN,
+				permissions: [...(TENANT_ADMIN.permissions ?? []), 'identity.users.update']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					status: 200,
+					body: { users: [ALICE], has_more: false, status_counts: { active: 1, inactive: 0 } }
+				},
+				{ method: 'GET', path: `/api/v1/users/${ALICE.membership_id}`, status: 200, body: ALICE },
+				{
+					method: 'GET',
+					path: `/api/v1/users/${ALICE.membership_id}/reporting-history`,
+					status: 200,
+					body: { changes: [], has_more: false }
+				},
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
+				{
+					method: 'POST',
+					path: `/api/v1/users/${ALICE.membership_id}/password-resets`,
+					status: 201,
+					body: fake(TemporaryPasswordResponse, { temporary_password: 'Brisk-Maple-Quartz-4821' }),
+					headers: { 'cache-control': 'no-store' }
+				}
+			]);
+			await page.goto('/settings/users');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await page.getByRole('button', { name: /Alice Anderson/ }).click();
+			const detail = page.getByTestId('member-detail');
+			await expect(detail).toBeVisible();
+
+			await detail.getByRole('button', { name: 'Change email' }).click();
+			await expect(page.getByRole('dialog')).toBeVisible();
+			await expectClean(page);
+			await page.keyboard.press('Escape');
+			await expect(page.getByRole('dialog')).toHaveCount(0);
+
+			await detail.getByRole('button', { name: 'Reset password' }).click();
+			await expect(page.getByRole('dialog')).toBeVisible();
+			await expectClean(page);
+			await page.getByRole('dialog').getByRole('button', { name: 'Reset password' }).click();
+			await expect(page.getByTestId('temporary-password')).toHaveText('Brisk-Maple-Quartz-4821');
+			await expectClean(page);
+		});
+
 		test('roles — a role open, the permission grid', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await registerMocks([
@@ -699,12 +751,14 @@ function defineRoutes() {
 			]);
 			await page.goto('/operator/persons');
 			await page.waitForSelector('html[data-hydrated="true"]');
-			await page.getByRole('radio', { name: 'Email changes' }).click();
+			const views = page.getByRole('navigation', { name: 'People views' });
+			await views.getByRole('link', { name: 'Email changes' }).click();
 			await expect(page.getByTestId('staff-email-changes-list')).toContainText(request.new_email);
-			await page.getByRole('link', { name: new RegExp(request.new_email) }).click();
+			// a string name matches as text, so the address's dots are not wildcards
+			await page.getByRole('link', { name: request.new_email }).click();
 			await expect(page.getByTestId('email-change-detail')).toBeVisible();
 			await expectClean(page, 'main');
-			await page.getByRole('radio', { name: 'People' }).click();
+			await views.getByRole('link', { name: 'People' }).click();
 			await page.waitForURL(/\/operator\/persons$/);
 			await page.getByRole('searchbox', { name: /search people/i }).fill('asha');
 			await page.getByRole('button', { name: /Asha Rao/ }).click();

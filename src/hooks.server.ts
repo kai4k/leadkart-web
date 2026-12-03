@@ -35,7 +35,7 @@ export const init: ServerInit = async () => {
  * present → refresh now. Later `event.cookies.get(...)` calls in the same
  * request see the new value; the outcome is kept on `event.locals.refreshOutcome`.
  *
- * Skips NO_REFRESH_PREFIXES (signin/logout/reset handle their own session):
+ * Skips NO_REFRESH_PREFIXES (signin and logout handle their own session):
  * static assets and signed-out visitors carry no refresh cookie, and a
  * request that still has its access cookie is skipped, so this does nothing
  * for them.

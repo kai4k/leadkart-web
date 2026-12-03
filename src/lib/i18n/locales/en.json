@@ -54,19 +54,6 @@
 				"body": "Nobody at this company can sign in yet. Nothing has been deleted. Ask your administrator or contact LeadKart."
 			}
 		},
-		"resetPassword": {
-			"newPasswordHint": "The new password does not meet the password rules.",
-			"errors": {
-				"breached": "This password is too common or too easy to guess (a known breached password, or one built on your own name or email) — choose a different one.",
-				"same": "New password must differ from the current one.",
-				"weak": "Password doesn't meet the strength requirements."
-			}
-		},
-		"changeEmail": {
-			"errors": {
-				"invalid": "Invalid email format."
-			}
-		},
 		"errors": {
 			"invalidCredentials": "Email or password is incorrect.",
 			"invalidCredentialsLeft": "Email or password is incorrect. {attempts, plural, one {# attempt left} other {# attempts left}} before this sign-in is locked for a while.",
@@ -75,7 +62,7 @@
 			"tenantSuspended": "Your company's account is suspended. Contact your administrator or LeadKart support.",
 			"tenantNotActive": "Your company's account is not active. Contact your administrator or LeadKart support.",
 			"accountSuspended": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted. Contact LeadKart support to have it turned back on.",
-			"temporaryPasswordExpired": "This temporary password has expired. Ask your company admin to reset your password again.",
+			"temporaryPasswordExpired": "This temporary password has expired. Ask your admin or LeadKart support to reset it again.",
 			"unexpected": "Something went wrong. Please try again.",
 			"rateLimited": "Too many attempts. Wait a moment and try again.",
 			"rateLimitedWait": "Too many requests. Try again in {seconds, plural, one {# second} other {# seconds}}.",
@@ -114,6 +101,9 @@
 				"submit": "Update password",
 				"errors": {
 					"incorrectCurrent": "That doesn't match your current password.",
+					"breached": "This password is too common or too easy to guess (a known breached password, or one built on your own name or email) — choose a different one.",
+					"same": "New password must differ from the current one.",
+					"weak": "Password doesn't meet the strength requirements.",
 					"mismatch": "Passwords don't match.",
 					"generic": "Couldn't update your password. Please try again."
 				},
@@ -488,6 +478,7 @@
 			"not_allowed_cross_company": "This person is active in another company too, so LeadKart support makes this change.",
 			"staff_authority_required": "Only LeadKart staff can change this person's sign-in.",
 			"person_not_found": "This person is no longer available.",
+			"user_not_found": "This member is no longer available to you.",
 			"user_inactive": "This member is no longer active. Reactivate them first.",
 			"email_taken": "That email address is already in use.",
 			"email_same": "That is already the sign-in email. Enter a different one.",
@@ -495,6 +486,7 @@
 			"email_change_request_invalid": "The request could not be accepted. Check the reason and try again.",
 			"email_change_request_not_pending": "This request has already been decided or withdrawn.",
 			"email_change_request_not_found": "This request is no longer available to you.",
+			"invalid_email_change_request_id": "This request link is not valid. Open the request from the list.",
 			"tenant_scope_not_supported": "Not available while acting in a tenant. Exit the tenant context first.",
 			"tenant_scope_read_only": "Read-only while acting in a tenant. Exit the tenant context to make this change.",
 			"tenant_scope_forbidden": "You don't have permission to act in another tenant.",

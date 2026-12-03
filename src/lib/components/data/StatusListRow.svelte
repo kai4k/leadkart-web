@@ -1,15 +1,16 @@
 <script lang="ts">
 	/**
-	 * One email-change request as a list row: the address asked for, why, who and when, and where it stands. The Approvals
-	 * app's boxes and LeadKart staff's queue in the People app draw it the same way.
+	 * StatusListRow: one request as a list row: a title, a sub-line, a meta line and a status badge. Every kind of
+	 * request in the Approvals app (permissions, discounts, write-offs, email changes) and LeadKart staff's queue of
+	 * email changes draw it, so each kind brings a view-model of this shape and none re-draws the row.
 	 */
-	import { ListRow } from '#lib/components/data/index.ts';
 	import { Badge } from '#lib/components/ui/index.ts';
-	import type { EmailChangeRowVm } from '../view-models';
+	import ListRow from './ListRow.svelte';
+	import type { StatusRow } from './status-row';
 
 	type Props = {
-		row: EmailChangeRowVm;
-		/** a resolved path: the row is a link (the Approvals app's path pane) */
+		row: StatusRow;
+		/** a resolved path: the row is a link (a path pane) */
 		href?: string;
 		onclick?: (event: MouseEvent) => void;
 		current?: boolean;

@@ -8,7 +8,7 @@
 	 * answer.
 	 */
 	import { resolve } from '$app/paths';
-	import { ListPane, StatusChips } from '#lib/components/data/index.ts';
+	import { ListPane, StatusChips, StatusListRow } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { EmptyState } from '#lib/components/ui/index.ts';
 	import { Inbox } from '#lib/icons/index.ts';
@@ -16,17 +16,18 @@
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import {
 		EmailChangeDetail,
-		EmailChangeRow,
 		emailChangeRow,
+		type EmailChangeApprover,
 		type EmailChangeRequest
 	} from '#lib/features/email-change-requests/index.ts';
-	import type { EmailChangeApprover } from '../api';
 	import {
 		approveStaffEmailChangeMutation,
 		denyStaffEmailChangeMutation,
 		staffEmailChangeList
 	} from '../queries';
-	import PeopleViews from './PeopleViews.svelte';
+	import { session } from '#lib/features/auth/index.ts';
+	import { appViews } from '#lib/config/nav.ts';
+	import SectionNav from '#lib/layouts/SectionNav.svelte';
 
 	let { id }: { id?: string } = $props();
 
@@ -37,6 +38,7 @@
 		path: (requestId) => (requestId ? resolve(route, { id: requestId }) : listPath)
 	});
 
+	const views = $derived(appViews('people', session.capabilities));
 	let approver = $state<EmailChangeApprover | null>(null);
 	const requests = staffEmailChangeList(
 		() => true,
@@ -61,6 +63,8 @@
 
 <div data-app-fit>
 	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Request">
+		{#snippet nav()}<SectionNav items={views} label="People views" />{/snippet}
+
 		{#snippet list()}
 			<ListPane
 				list={requests}
@@ -72,7 +76,6 @@
 				empty={{ title: 'Inbox zero', description: 'No email change is waiting.' }}
 			>
 				{#snippet toolbar()}
-					<PeopleViews current="email-changes" />
 					<StatusChips
 						label="Who decides"
 						allLabel="All"
@@ -86,7 +89,7 @@
 					/>
 				{/snippet}
 				{#snippet row(request)}
-					<EmailChangeRow
+					<StatusListRow
 						row={emailChangeRow(request)}
 						href={resolve(route, { id: request.id })}
 						onclick={selection.linkClick(request.id)}

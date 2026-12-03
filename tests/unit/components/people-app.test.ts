@@ -8,7 +8,8 @@ import { flushSync, mount, unmount } from 'svelte';
 const h = vi.hoisted(() => ({
 	items: [] as unknown[],
 	partial: false,
-	asked: [] as string[]
+	asked: [] as string[],
+	perms: [] as string[]
 }));
 
 vi.mock('#lib/features/operator/people/queries.ts', () => ({
@@ -32,10 +33,15 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 		truncated: false
 	})
 }));
-// the staff queue's switch is shown to a caller who may change sign-ins; this suite reads the people list
+// the app's views come from nav.ts by the caller's capabilities: `h.perms` are the permissions the caller holds
 vi.mock('#lib/features/auth/index.ts', async () => ({
 	P: (await import('#lib/features/auth/permissions.ts')).P,
-	session: { can: () => false }
+	session: {
+		can: () => false,
+		get capabilities() {
+			return h.perms.length > 0 ? { effective_permissions: h.perms, is_super_user: false } : null;
+		}
+	}
 }));
 vi.mock('#lib/features/operator/people/components/PersonDetail.svelte', async () => ({
 	default: (await import('../stubs/Empty.svelte')).default
@@ -88,6 +94,7 @@ beforeEach(() => {
 	h.items = [hit(0), hit(1), hit(2)];
 	h.partial = false;
 	h.asked = [];
+	h.perms = [];
 	nav.page.state = {};
 	target = document.body.appendChild(document.createElement('div'));
 });
@@ -102,6 +109,25 @@ const rowTitles = () =>
 	[...document.querySelectorAll('[data-slot="list-row"] [data-part="title"]')].map((e) =>
 		e.textContent?.trim()
 	);
+
+describe('PeopleApp views (SectionNav, from nav.ts)', () => {
+	const views = () =>
+		[...document.querySelectorAll('nav[aria-label="People views"] a')].map((a) => ({
+			text: a.textContent?.trim(),
+			href: a.getAttribute('href')
+		}));
+
+	it('links to the staff queue only for a caller who may decide sign-ins (platform.users.manage)', async () => {
+		const { P } = await import('#lib/features/auth/permissions.ts');
+		h.perms = [P.platformUsersView];
+		open();
+		expect(views()).toEqual([]); // a single view needs no nav
+		h.perms = [P.platformUsersView, P.platformUsersManage];
+		open();
+		expect(views().map((v) => v.text)).toEqual(['People', 'Email changes']);
+		expect(views()[1]!.href).toBe('/operator/email-change-requests');
+	});
+});
 
 describe('PeopleApp', () => {
 	it('asks nothing until there is a search: it says to search', () => {

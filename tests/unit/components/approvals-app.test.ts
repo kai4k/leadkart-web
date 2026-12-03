@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
 	requests: [] as unknown[],
 	maySubmit: true,
 	mayDecide: true,
+	mayRecover: true,
 	open: undefined as unknown,
 	namesAsked: [] as string[][],
 	goto: undefined as unknown as Mock,
@@ -59,6 +60,12 @@ vi.mock('$app/navigation', async (importOriginal) => {
 	return { ...(await importOriginal<Record<string, unknown>>()), goto: h.goto };
 });
 vi.mock('#lib/features/users/index.ts', () => ({
+	// the Administrator-tier rule for acting on a sign-in (identity.users.update, not below the tier, no impersonation)
+	createMemberPermissions: () => ({
+		get recoverAccounts() {
+			return h.mayRecover;
+		}
+	}),
 	memberNamesQuery: (getIds: () => string[]) => {
 		h.namesAsked.push(getIds());
 		return {
@@ -111,7 +118,6 @@ vi.mock('#lib/features/email-change-requests/index.ts', async () => {
 		EMAIL_CHANGE_BOXES: vm.EMAIL_CHANGE_BOXES,
 		emailChangeRow: vm.emailChangeRow,
 		EmailChangeDetail: Empty,
-		EmailChangeRow: Empty,
 		emailChangeList: (getRole: () => string, enabled: () => boolean) => {
 			if (enabled()) h.emailRolesAsked.push(getRole());
 			return {
@@ -163,6 +169,7 @@ beforeEach(() => {
 	h.requests = [];
 	h.maySubmit = true;
 	h.mayDecide = true;
+	h.mayRecover = true;
 	h.open = undefined;
 	h.namesAsked = [];
 	h.orderAsked = [];
@@ -244,15 +251,26 @@ describe('discounts and write-offs (Orders)', () => {
 		expect(target.textContent).toContain('No requests yet');
 	});
 
+	it('a Manager-tier holder of identity.users.update gets no "Email changes to decide" box (Go keeps it empty)', () => {
+		h.mayRecover = false;
+		open({ box: 'queue' });
+		const hrefs = [...document.querySelectorAll('nav[aria-label="Approval boxes"] a')].map((a) =>
+			a.getAttribute('href')
+		);
+		expect(hrefs).not.toContain('/approvals/queue/email-changes');
+		// their own requests are still theirs to read
+		expect(hrefs).toContain('/approvals/mine/email-changes');
+	});
+
 	it('a member who may decide neither kind is offered neither to-decide box (APR-M10)', () => {
 		h.mayDecide = false;
+		h.mayRecover = false;
 		open({ box: 'queue' });
 		const hrefs = [
 			...target.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Approval boxes"] a')
 		].map((a) => a.getAttribute('href'));
 		expect(hrefs).toEqual([
 			'/approvals/queue/permissions',
-			'/approvals/queue/email-changes',
 			'/approvals/mine/permissions',
 			'/approvals/mine/discounts',
 			'/approvals/mine/write-offs',

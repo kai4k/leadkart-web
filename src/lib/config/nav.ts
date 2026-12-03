@@ -89,8 +89,7 @@ export const NAV_ROUTES = {
 		label: 'Email changes',
 		section: 'operator',
 		context: 'own',
-		access: anyOf(P.platformUsersManage),
-		hidden: true
+		access: anyOf(P.platformUsersManage)
 	},
 	// Go: GET /platform/audit/access needs platform.audit.view (platform-reserved: tenant.admin never implies it).
 	// Platform-wide, so it exists in LeadKart's own context, not inside a company.
@@ -660,6 +659,16 @@ export function appHref(app: App, caps?: Caps, inTenantContext = false): Resolve
 		appSections(app, caps, inTenantContext)[0]?.href ??
 		NAV_ROUTES[app.routes[0] as NavRouteKey].href
 	);
+}
+
+/** The section nav of the app `key` (the apps' own views read the one list, never repeat an access rule). */
+export function appViews(
+	key: AppKey,
+	caps: Caps,
+	inTenantContext = false
+): Array<{ label: string; href: ResolvedPathname }> {
+	const app = APPS.find((a) => a.key === key);
+	return app ? appSections(app, caps, inTenantContext) : [];
 }
 
 /** An app's section nav for the caller: its visible, listed routes, then its filtered links. */

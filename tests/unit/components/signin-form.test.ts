@@ -281,7 +281,7 @@ describe('too many requests and a busy service count down like the lockout, in t
 		const text = target.textContent ?? '';
 		expect(text).toContain(en.auth.errors.temporaryPasswordExpired);
 		expect(en.auth.errors.temporaryPasswordExpired).toMatch(/expired/);
-		expect(en.auth.errors.temporaryPasswordExpired).toMatch(/company admin/);
+		expect(en.auth.errors.temporaryPasswordExpired).toMatch(/LeadKart support/);
 	});
 
 	it('a suspended account is sent to LeadKart support, who can lift it, not to the company admin', () => {
@@ -423,10 +423,6 @@ describe('the password policy text states the server policy, not 12', () => {
 		expect(hint).toContain('8 characters');
 		expect(hint).not.toContain('12');
 		for (const part of ['uppercase', 'lowercase', 'digit', 'symbol']) expect(hint).toContain(part);
-		for (const generic of [
-			en.auth.resetPassword.newPasswordHint,
-			en.account.security.changePassword.newPasswordHint
-		])
-			expect(generic).not.toMatch(/\d/);
+		expect(en.account.security.changePassword.newPasswordHint).not.toMatch(/\d/);
 	});
 });

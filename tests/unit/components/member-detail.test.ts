@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
 	member: undefined as unknown as Record<string, unknown>,
 	reports: [] as unknown[],
 	held: [] as string[],
+	roles: [] as unknown[],
 	rosterAsked: false,
 	// the caller: their own membership, rank and (when impersonating) the impersonation context
 	me: { membershipId: '', rank: 5, impersonating: false }
@@ -44,17 +45,26 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 		h.rosterAsked = true;
 		return { data: [] };
 	},
+	memberRecovery: {
+		change: vi.fn(),
+		reset: vi.fn(),
+		detail: (id: string) => ['users', 'detail', id],
+		lists: () => []
+	},
 	reactivateUserMutation: () => ({ isPending: false, mutate: vi.fn() }),
 	removeManagerMutation: () => ({ isPending: false, mutate: vi.fn() }),
 	retryHandoverMutation: () => ({ isPending: false, mutate: vi.fn() })
 }));
-vi.mock('#lib/features/account-recovery/index.ts', async (importOriginal) => ({
-	...(await importOriginal<Record<string, unknown>>()),
+vi.mock('#lib/features/account-recovery/queries.ts', () => ({
 	changeEmailMutation: () => ({ isPending: false, mutateAsync: vi.fn(), reset: vi.fn() }),
 	resetPasswordMutation: () => ({ isPending: false, mutateAsync: vi.fn(), reset: vi.fn() })
 }));
 vi.mock('#lib/features/roles/index.ts', () => ({
-	rolesListQuery: () => ({ data: { roles: [] } })
+	rolesListQuery: () => ({
+		get data() {
+			return { roles: h.roles };
+		}
+	})
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
 	const { userStatus, displayName } = await import('#lib/features/auth/view-models.ts');
@@ -87,7 +97,7 @@ vi.mock('#lib/features/users/components/TransferReportsDialog.svelte', empty);
 
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import MemberDetail from '#lib/features/users/components/MemberDetail.svelte';
-import { fakeMember, fakeUserHandover } from '../../support/fake/vitest.ts';
+import { fakeMember, fakeRole, fakeUserHandover } from '../../support/fake/vitest.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const member = (over: Record<string, unknown> = {}) =>
@@ -129,6 +139,7 @@ beforeEach(() => {
 	h.member = member();
 	h.reports = [];
 	h.held = [];
+	h.roles = [];
 	h.rosterAsked = false;
 	h.me = { membershipId: U(99), rank: 5, impersonating: false };
 	target = document.body.appendChild(document.createElement('div'));
@@ -195,6 +206,29 @@ describe('MemberDetail', () => {
 			h.member = member({ status: 'inactive' });
 			await open();
 			expect(offered()).toEqual([]);
+		});
+
+		// what Go requires (staff_authority_required, insufficient_rank): not an owner or a super-admin, strictly below the caller
+		it('is not offered for an owner, a super-admin or a member the caller does not outrank', async () => {
+			const role = (id: string, over: Record<string, unknown>) =>
+				fakeRole({ id, is_super_admin: false, ...over });
+			const U2 = (n: number) => `00000000-0000-4000-8000-00000000010${n}`;
+			h.held = [...ACTION.userUpdate];
+			h.roles = [
+				role(U2(1), { hierarchy_level: 0 }),
+				role(U2(2), { is_super_admin: true, hierarchy_level: 1 }),
+				role(U2(3), { hierarchy_level: 5 }),
+				role(U2(4), { hierarchy_level: 20 })
+			];
+			for (const roleId of [U2(1), U2(2), U2(3)]) {
+				h.member = member({ role_ids: [roleId] });
+				await open();
+				expect(offered(), roleId).toEqual([]);
+			}
+			// caller rank 5 outranks level 20
+			h.member = member({ role_ids: [U2(4)] });
+			await open();
+			expect(offered()).toEqual(['Change email', 'Reset password']);
 		});
 
 		it('is not offered in an impersonation session, nor to an operator inside a company', async () => {

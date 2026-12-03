@@ -1,7 +1,7 @@
 /**
  * Pure view-model helpers for email-change requests: DTO in, render-ready shape out.
  */
-import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import type { StatusRow } from '#lib/components/data/status-row.ts';
 import { formatDateTime } from '#lib/utils/format.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
 import type { EmailChangeApprover, EmailChangeRequest, EmailChangeState } from './schemas';
@@ -35,29 +35,24 @@ export const APPROVER_LABEL: Record<EmailChangeApprover, string> = {
 	platform: 'LeadKart support'
 };
 
+/** Who decides it, in the middle of a sentence ("waiting for a decision from …"). */
+export const APPROVER_IN_SENTENCE: Record<EmailChangeApprover, string> = {
+	company: 'your company admin',
+	platform: 'LeadKart support'
+};
+
 /** The two boxes of the Approvals app, by the name in its path: the caller's own, and what waits on their decision. */
 export const EMAIL_CHANGE_BOXES = {
 	mine: { role: 'requester' },
 	queue: { role: 'approver' }
 } as const;
 
-export interface EmailChangeRowVm {
-	id: string;
-	/** the address asked for */
-	title: string;
-	/** why */
-	sub: string;
-	/** who asked (a decider's box) and when */
-	meta: string;
-	stateLabel: string;
-	stateVariant: BadgeVariant;
-}
-
 /**
- * One row of a box. `requester` is the name of who asked: shown in a decider's box, absent in the caller's own
- * (and in LeadKart staff's queue, where the current address says who it is).
+ * One row of a box: the address asked for, why, who asked (a decider's box) and when. `requester` is the name of who
+ * asked: shown in a decider's box, absent in the caller's own (and in LeadKart staff's queue, where the current address
+ * says who it is).
  */
-export function emailChangeRow(req: EmailChangeRequest, requester?: string): EmailChangeRowVm {
+export function emailChangeRow(req: EmailChangeRequest, requester?: string): StatusRow {
 	const state = emailChangeStateOf(req);
 	const when = formatDateTime(req.created_at);
 	return {

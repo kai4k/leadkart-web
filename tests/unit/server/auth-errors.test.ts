@@ -9,10 +9,10 @@ import { passwordErrorKey } from '#lib/server/auth-errors.ts';
  * actions (password-actions.test.ts).
  */
 describe('passwordErrorKey', () => {
-	const SAME = { field: 'new', key: 'auth.resetPassword.errors.same' };
-	const BREACHED = { field: 'new', key: 'auth.resetPassword.errors.breached' };
-	const WEAK = { field: 'new', key: 'auth.resetPassword.errors.weak' };
-	const RULES = { field: 'new', key: 'auth.resetPassword.newPasswordHint' };
+	const SAME = { field: 'new', key: 'account.security.changePassword.errors.same' };
+	const BREACHED = { field: 'new', key: 'account.security.changePassword.errors.breached' };
+	const WEAK = { field: 'new', key: 'account.security.changePassword.errors.weak' };
+	const RULES = { field: 'new', key: 'account.security.changePassword.newPasswordHint' };
 	const CURRENT = {
 		field: 'current',
 		key: 'account.security.changePassword.errors.incorrectCurrent'

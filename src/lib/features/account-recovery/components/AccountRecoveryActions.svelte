@@ -2,26 +2,33 @@
 	/**
 	 * An admin's two credential actions on one account (ADR 0078), as the buttons of a detail pane's footer and the
 	 * dialogs they open: change the sign-in email, or reset the password (a one-time temporary password). The Team app
-	 * (a company admin, a member) and the People app (LeadKart staff, a person) both draw it and hand in the two
-	 * mutations for their own routes; whether it is offered at all is the caller's rule.
+	 * (a company admin, a member) and the People app (LeadKart staff, a person) both draw it and hand in their own
+	 * gateway calls (`target`); whether it is offered at all is the caller's rule. The dialogs are fetched when
+	 * first opened, so their code stays out of the apps' shared chunk.
 	 */
-	import type { ComponentProps } from 'svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
 	import { Icon, KeyRound, Mail } from '#lib/icons/index.ts';
-	import ChangeEmailDialog from './ChangeEmailDialog.svelte';
-	import ResetPasswordDialog from './ResetPasswordDialog.svelte';
+	import { changeEmailMutation, resetPasswordMutation } from '../queries';
+	import type { RecoveryTarget } from '../types';
 
 	type Props = {
-		/** whose account: the id the mutations' routes take (a membership or a person) */
+		/** the owning screen's gateway calls and cache keys: they name the routes */
+		target: RecoveryTarget;
+		/** whose account: the id the routes take (a membership or a person) */
 		id: string;
 		/** who, named in the dialogs */
 		name: string;
 		/** the address now */
 		email: string;
-		changeEmail: ComponentProps<typeof ChangeEmailDialog>['mutation'];
-		resetPassword: ComponentProps<typeof ResetPasswordDialog>['mutation'];
 	};
-	let { id, name, email, changeEmail, resetPassword }: Props = $props();
+	let { target, id, name, email }: Props = $props();
+
+	// the target is one owning screen's constant: the mutations are made once
+	// svelte-ignore state_referenced_locally
+	const changeEmail = changeEmailMutation(target);
+	// svelte-ignore state_referenced_locally
+	const resetPassword = resetPasswordMutation(target);
 
 	let changingEmail = $state(false);
 	let resettingPassword = $state(false);
@@ -35,18 +42,26 @@
 		<Icon icon={KeyRound} size="sm" /> Reset password
 	</Button>
 </span>
-<ChangeEmailDialog
-	bind:open={changingEmail}
-	onOpenChange={(o) => (changingEmail = o)}
-	{id}
-	{name}
-	currentEmail={email}
-	mutation={changeEmail}
+<LazyComponent
+	load={() => import('./ChangeEmailDialog.svelte')}
+	when={changingEmail}
+	props={{
+		open: changingEmail,
+		onOpenChange: (o: boolean) => (changingEmail = o),
+		id,
+		name,
+		currentEmail: email,
+		mutation: changeEmail
+	}}
 />
-<ResetPasswordDialog
-	bind:open={resettingPassword}
-	onOpenChange={(o) => (resettingPassword = o)}
-	{id}
-	{name}
-	mutation={resetPassword}
+<LazyComponent
+	load={() => import('./ResetPasswordDialog.svelte')}
+	when={resettingPassword}
+	props={{
+		open: resettingPassword,
+		onOpenChange: (o: boolean) => (resettingPassword = o),
+		id,
+		name,
+		mutation: resetPassword
+	}}
 />

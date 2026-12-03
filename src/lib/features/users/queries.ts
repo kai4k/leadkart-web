@@ -20,6 +20,7 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { searchReady } from '#lib/utils/search-text.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
+import type { RecoveryTarget } from '#lib/features/account-recovery/types.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import type { MemberName, ReportingChange } from './schemas';
 import { TEAM_PAGE_SIZE } from './view-models-team';
@@ -327,6 +328,17 @@ export function deactivateUserMutation() {
 		inlineErrors: true
 	});
 }
+
+/**
+ * A company admin's account recovery on a member (ADR 0078): the gateway's two calls and the keys a change refreshes
+ * (the lists and the names show the address). The shared actions make the mutations from it.
+ */
+export const memberRecovery: RecoveryTarget<UserDto> = {
+	change: (id, email) => api.changeMemberEmail(id, email),
+	reset: (id) => api.resetMemberPassword(id),
+	detail: usersKeys.detail,
+	lists: () => [usersKeys.list(), usersKeys.membershipSearches(), usersKeys.names()]
+};
 
 export function reactivateUserMutation() {
 	return createResourceMutation({

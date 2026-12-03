@@ -12,8 +12,8 @@
 	import { z } from 'zod';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { FormDialog } from '#lib/components/form/index.ts';
-	import { Alert, Button } from '#lib/components/ui/index.ts';
-	import CopyButton from '#lib/components/ui/CopyButton.svelte';
+	import { OneTimeSecret } from '#lib/components/data/index.ts';
+	import { Button } from '#lib/components/ui/index.ts';
 	import type { TemporaryPassword } from '../schemas';
 
 	type Props = {
@@ -64,16 +64,14 @@
 
 {#snippet done(result: TemporaryPassword)}
 	<div class="stack stack-relaxed">
-		<Alert variant="tray" tone="neutral">
+		<OneTimeSecret
+			value={result.temporary_password}
+			copyLabel="Copy temporary password"
+			testId="temporary-password"
+		>
 			Shown only now. Give it to {name} by phone, then close this. It cannot be shown again, and it works
 			for 24 hours.
-		</Alert>
-		<div class="cluster material-trough rounded-md px-3 py-2">
-			<code class="font-mono body-lg select-all break-all" data-testid="temporary-password"
-				>{result.temporary_password}</code
-			>
-			<CopyButton value={result.temporary_password} label="Copy temporary password" />
-		</div>
+		</OneTimeSecret>
 		<div class="cluster">
 			<Button onclick={() => onOpenChange(false)}>Done</Button>
 		</div>

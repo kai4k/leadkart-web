@@ -18,9 +18,10 @@
 	import { personsList } from '../queries';
 	import { SEARCH_MAX, searchReady } from '#lib/utils/search-text.ts';
 	import { PERSON_PANE, personDisplayName } from '../view-models';
-	import PeopleViews from './PeopleViews.svelte';
 	import PersonDetail from './PersonDetail.svelte';
-	import { P, session } from '#lib/features/auth/index.ts';
+	import { session } from '#lib/features/auth/index.ts';
+	import { appViews } from '#lib/config/nav.ts';
+	import SectionNav from '#lib/layouts/SectionNav.svelte';
 
 	let { search }: { search: ListSearch } = $props();
 
@@ -28,8 +29,9 @@
 	// app with `paneEntryState('person', id)`, a row picked here goes through the same selection.
 	const selection = createPaneSelection(PERSON_PANE);
 
-	// the queue of email-change requests is offered to a caller who may change sign-ins
-	const mayDecideEmails = $derived(session.can(P.platformUsersManage));
+	// the app's views (the queue of email-change requests is offered by its own nav entry's access rule); one view
+	// needs no nav
+	const views = $derived(appViews('people', session.capabilities));
 
 	const text = $derived(search.value.trim());
 	const asked = $derived(searchReady(text));
@@ -54,8 +56,14 @@
 
 <PageHeader title="People" />
 
+{#snippet navPane()}<SectionNav items={views} label="People views" />{/snippet}
+
 <div data-app-fit>
-	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Person">
+	<AppFrame
+		bind:detailOpen={selection.detailOpen}
+		detailTitle="Person"
+		nav={views.length > 1 ? navPane : undefined}
+	>
 		{#snippet list()}
 			<ListPane
 				list={people}
@@ -67,7 +75,6 @@
 				{empty}
 			>
 				{#snippet toolbar()}
-					{#if mayDecideEmails}<PeopleViews current="people" />{/if}
 					<SearchInput
 						value={search.value}
 						onSearch={(q) => (search.value = limitSearchBytes(q))}

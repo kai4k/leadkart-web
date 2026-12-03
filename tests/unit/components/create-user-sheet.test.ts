@@ -260,7 +260,9 @@ describe('Add user: the typed password does not outlive the request', () => {
 		document.querySelector<HTMLFormElement>('#create-user-form')!.requestSubmit();
 		flushSync();
 		await vi.waitFor(() =>
-			expect(document.body.textContent).toContain(en.auth.resetPassword.errors.breached)
+			expect(document.body.textContent).toContain(
+				en.account.security.changePassword.errors.breached
+			)
 		);
 		const input = document.querySelector<HTMLInputElement>('input[name="password"]')!;
 		expect(input.getAttribute('aria-invalid')).toBe('true');

@@ -154,6 +154,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/home',
 				'/operator/tenants',
 				'/operator/persons',
+				// the People app's second view, offered by its own access rule (SectionNav reads it)
+				'/operator/email-change-requests',
 				'/operator/audit',
 				'/settings/tenant',
 				'/settings/users',

@@ -10,6 +10,7 @@
 	import { emailChangeDetailQuery } from '../queries';
 	import type { EmailChangeRequest } from '../schemas';
 	import type { StaffDecisions } from '../types';
+	import CompanyEmailChange from './CompanyEmailChange.svelte';
 	import EmailChangePane from './EmailChangePane.svelte';
 
 	type Props = {
@@ -30,8 +31,10 @@
 	);
 </script>
 
-{#if request}
-	<EmailChangePane {request} {staffDecisions} {onGone} />
+{#if request && staffDecisions}
+	<EmailChangePane {request} decisions={staffDecisions} staff {onGone} />
+{:else if request}
+	<CompanyEmailChange {request} {onGone} />
 {:else}
 	<QueryState
 		{query}
@@ -40,7 +43,7 @@
 		skeleton={detailSkeleton}
 	>
 		{#snippet children(found)}
-			<EmailChangePane request={found} {onGone} />
+			<CompanyEmailChange request={found} {onGone} />
 		{/snippet}
 	</QueryState>
 {/if}

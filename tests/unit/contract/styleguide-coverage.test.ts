@@ -17,6 +17,9 @@ describe('the styleguide draws the shared pieces of the page rebuild', () => {
 		'SettingsFrame',
 		'SectionFrame',
 		'ChangedElsewhere',
+		// account recovery's review: one request row for every approval kind, one display for a one-time secret
+		'StatusListRow',
+		'OneTimeSecret',
 		// FWR-I4: the one "add a line of the other document"
 		'LineAdder'
 	])('%s', (name) => {

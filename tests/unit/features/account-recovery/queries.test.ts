@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, type MutationObserver } from '@tanstack/svelte-query';
 import { fake, fakeMember } from '../../../support/fake/vitest.ts';
 import { TemporaryPasswordResponse } from '../../../../src/lib/api/generated/openapi-zod.ts';
-import { UserDto } from '../../../../src/lib/api/generated/index.ts';
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
 // Real mutation machinery against a real QueryClient; only the context lookup and the Svelte binding are replaced.
@@ -14,16 +13,18 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 );
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.fn() }));
 vi.mock('#lib/components/ui/index.ts', () => ({ toast: toastMock }));
+// the owning gateways' calls, handed to the shared mutations
 const gw = vi.hoisted(() => ({ changeEmail: vi.fn(), resetPassword: vi.fn() }));
-vi.mock('#lib/features/account-recovery/api.ts', () => gw);
-vi.mock('#lib/features/account-recovery/api', () => gw);
 
 import {
 	changeEmailMutation,
 	resetPasswordMutation
 } from '#lib/features/account-recovery/queries.ts';
 
-type Row = MutationObserver<unknown, Error, never> & { reset: () => void };
+type Row = MutationObserver<unknown, Error, never> & {
+	reset: () => void;
+	getCurrentResult: () => { isSuccess: boolean };
+};
 
 let invalidated: unknown[][];
 beforeEach(() => {
@@ -37,8 +38,8 @@ beforeEach(() => {
 });
 
 const target = {
-	base: '/v1/users',
-	schema: UserDto,
+	change: (id: string, email: string) => gw.changeEmail(id, email) as Promise<unknown>,
+	reset: (id: string) => gw.resetPassword(id),
 	detail: (id: string) => ['users', 'detail', id] as const,
 	lists: () => [['users', 'list']] as const
 };
@@ -54,7 +55,7 @@ describe('changing an email: the answer is the refetch (ADR 0074), 204 re-reads'
 		await vi.waitFor(() =>
 			expect(toastMock.success).toHaveBeenCalledWith('Email changed', undefined)
 		);
-		expect(gw.changeEmail).toHaveBeenCalledWith('/v1/users', 'm1', 'new@example.in', UserDto);
+		expect(gw.changeEmail).toHaveBeenCalledWith('m1', 'new@example.in');
 		expect(h.qc.getQueryData(['users', 'detail', 'm1'])).toEqual(member);
 		expect(invalidated).toContainEqual(['users', 'list']);
 	});
@@ -74,9 +75,11 @@ describe('a password reset answers a one-time secret (ADR 0078)', () => {
 	it('writes nothing into the cache, shows no toast, and the answer is not kept once let go', async () => {
 		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'one-time-secret-value' });
 		gw.resetPassword.mockResolvedValue(answer);
-		const m = resetPasswordMutation('/v1/users') as unknown as Row;
+		const m = resetPasswordMutation(target) as unknown as Row;
 		m.mutate('m1' as never);
-		await vi.waitFor(() => expect(gw.resetPassword).toHaveBeenCalledWith('/v1/users', 'm1'));
+		// the mutation has finished (onSuccess ran) before "no toast" means anything
+		await vi.waitFor(() => expect(m.getCurrentResult().isSuccess).toBe(true));
+		expect(gw.resetPassword).toHaveBeenCalledWith('m1');
 		expect(toastMock.success).not.toHaveBeenCalled();
 		// the answer is in no query: only the dialog's own surface holds it
 		expect(

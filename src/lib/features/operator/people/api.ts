@@ -2,8 +2,13 @@ import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import {
+	temporaryPasswordSchema,
+	type TemporaryPassword
+} from '#lib/features/account-recovery/schemas.ts';
+import {
 	emailChangeRequestSchema,
 	listEmailChangeRequestsSchema,
+	type EmailChangeApprover,
 	type EmailChangeRequest
 } from '#lib/features/email-change-requests/schemas.ts';
 import { omniSearch, type SearchPersonHit } from '#lib/features/search/index.ts';
@@ -79,10 +84,27 @@ export function liftGlobalSuspension(personId: string): Promise<PersonDto | null
 	);
 }
 
-// ── LeadKart staff's queue of email-change requests (ADR 0078) ──
+/**
+ * LeadKart staff change a person's sign-in email (ADR 0078, `platform.users.manage`): the person as `GET` returns it,
+ * or `null` on 204 (the caller may not read it).
+ */
+export function changePersonEmail(personId: string, email: string): Promise<PersonDto | null> {
+	return api.putResource(`/v1/platform/persons/${seg(personId)}/email`, { email }, personDtoSchema);
+}
 
-/** Who decides a request: the company's admin, or LeadKart staff alone (a company owner's, a super-admin member's). */
-export type EmailChangeApprover = 'platform' | 'company';
+/**
+ * LeadKart staff reset a person's password (ADR 0078): the temporary password, answered ONCE (Go sends
+ * `Cache-Control: no-store`, the BFF keeps it so). Never replayed by the web, never logged.
+ */
+export function resetPersonPassword(personId: string): Promise<TemporaryPassword> {
+	return api.postJson(
+		`/v1/platform/persons/${seg(personId)}/password-resets`,
+		{},
+		temporaryPasswordSchema
+	);
+}
+
+// ── LeadKart staff's queue of email-change requests (ADR 0078) ──
 
 /**
  * LeadKart staff (`platform.users.manage`): every company's pending requests, oldest first (staff may decide any).

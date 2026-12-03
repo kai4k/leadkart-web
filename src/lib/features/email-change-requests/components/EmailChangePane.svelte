@@ -15,35 +15,29 @@
 	import { session } from '#lib/features/auth/index.ts';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
-	import {
-		approveEmailChangeMutation,
-		denyEmailChangeMutation,
-		withdrawEmailChangeMutation
-	} from '../queries';
+	import type { EmailChangeDecisions } from '../types';
 	import type { EmailChangeRequest } from '../schemas';
-	import type { StaffDecisions } from '../types';
 	import { APPROVER_LABEL, emailChangeDecisionLine, emailChangeStateOf } from '../view-models';
 
 	type Props = {
 		request: EmailChangeRequest;
-		/** LeadKart staff's queue: its decisions (no names to read there); without it, the member's own or their company's. */
-		staffDecisions?: StaffDecisions;
+		/** The calls the pane makes: the member's own and their company's, or LeadKart staff's (the caller owns the mutations). */
+		decisions: EmailChangeDecisions;
+		/** LeadKart staff's queue (no names to read there, no withdrawing). */
+		staff?: boolean;
 		/** The request left the caller's queue (404 on a decision): the app closes the pane. */
 		onGone?: () => void;
 	};
-	let { request, staffDecisions, onGone }: Props = $props();
+	let { request, decisions, staff = false, onGone }: Props = $props();
 
-	const staff = $derived(staffDecisions !== undefined);
-	const approveCompany = approveEmailChangeMutation();
-	const denyCompany = denyEmailChangeMutation();
-	const withdraw = withdrawEmailChangeMutation();
-	const approve = $derived(staffDecisions?.approve ?? approveCompany);
-	const deny = $derived(staffDecisions?.deny ?? denyCompany);
+	const approve = $derived(decisions.approve);
+	const deny = $derived(decisions.deny);
+	const withdraw = $derived(decisions.withdraw);
 	let denying = $state(false);
 
 	const mine = $derived(request.requester_membership_id === session.principal?.membershipId);
 	const pending = $derived(request.state === 'pending');
-	const mayWithdraw = $derived(pending && mine && !staff);
+	const mayWithdraw = $derived(pending && mine && !staff && withdraw !== undefined);
 	const mayDecide = $derived(pending && !mine);
 
 	// who asked: a request someone else submitted names them (the caller's own, and staff's, do not)
@@ -65,7 +59,14 @@
 			{ label: 'Current email', value: request.current_email },
 			{ label: 'New email', value: request.new_email },
 			{ label: 'Reason', value: request.reason, span: 2 as const, multiline: true },
-			...(mine ? [{ label: 'Decided by', value: APPROVER_LABEL[request.approver] }] : []),
+			...(mine
+				? [
+						{
+							label: pending ? 'Who decides' : 'Decided by',
+							value: APPROVER_LABEL[request.approver]
+						}
+					]
+				: []),
 			{ label: 'Submitted', value: formatDateTime(request.created_at) },
 			{ label: 'Decided', value: request.decided_at ? formatDateTime(request.decided_at) : null }
 		].filter((f) => f.value)
@@ -81,7 +82,7 @@
 	// Approve and Withdraw fail inline (their mutations skip the toast): Go's code says why (the address was taken
 	// meanwhile, someone else decided first, not yours to decide), else the line for the status.
 	const decisionFailure = $derived.by(() => {
-		const err = approve.error ?? withdraw.error;
+		const err = approve.error ?? withdraw?.error;
 		if (!err) return null;
 		return describeError(err, {
 			fallback: 'The decision could not be saved. Try again.',
@@ -104,7 +105,7 @@
 	async function onApprove() {
 		try {
 			const answer = await approve.mutateAsync({ id: request.id });
-			staffDecisions?.onDecided(answer);
+			decisions.onDecided?.(answer);
 		} catch (err) {
 			if (isGone(err)) leave();
 			/* anything else is said inline */
@@ -112,7 +113,7 @@
 	}
 	async function onWithdraw() {
 		try {
-			await withdraw.mutateAsync({ id: request.id });
+			await withdraw?.mutateAsync({ id: request.id });
 		} catch (err) {
 			if (isGone(err)) leave();
 		}
@@ -127,7 +128,7 @@
 			if (isGone(err)) return leave();
 			throw err;
 		}
-		staffDecisions?.onDecided(answer);
+		decisions.onDecided?.(answer);
 	}
 </script>
 
@@ -155,7 +156,7 @@
 
 {#snippet actions()}
 	{#if mayWithdraw}
-		<Button variant="ghost" loading={withdraw.isPending} onclick={onWithdraw}>Withdraw</Button>
+		<Button variant="ghost" loading={withdraw?.isPending} onclick={onWithdraw}>Withdraw</Button>
 	{:else}
 		<span class="flex gap-2">
 			<Button variant="secondary" onclick={() => (denying = true)}>Deny</Button>

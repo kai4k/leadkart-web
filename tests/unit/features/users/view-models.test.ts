@@ -4,7 +4,8 @@ import {
 	userRoleBadges,
 	managerLabel,
 	canRevokeRole,
-	isEligibleManager
+	isEligibleManager,
+	mayRecover
 } from '#lib/features/users/view-models.ts';
 import type { UserDto, RoleDto } from '#lib/features/users/types.ts';
 import { fakeMember, fakeRole } from '../../../support/fake/vitest.ts';
@@ -37,6 +38,33 @@ describe('managerLabel', () => {
 		const mgr: UserDto = { ...u, membership_id: 'm2', first_name: 'Bob', last_name: 'M' };
 		const subordinate: UserDto = { ...u, reports_to: 'm2' };
 		expect(managerLabel(subordinate, [mgr])).toBe('Bob M');
+	});
+});
+
+describe('mayRecover (what Go requires of a credential action on a member)', () => {
+	const roles: RoleDto[] = [
+		{ ...role, id: 'owner', hierarchy_level: 0, is_super_admin: false },
+		{ ...role, id: 'super', hierarchy_level: 1, is_super_admin: true },
+		{ ...role, id: 'admin', hierarchy_level: 5, is_super_admin: false },
+		{ ...role, id: 'user', hierarchy_level: 50, is_super_admin: false }
+	];
+	const who = (role_ids: string[]): UserDto => ({ ...u, role_ids });
+
+	it('never for an owner or a super-admin, whatever the caller outranks', () => {
+		expect(mayRecover(who(['owner']), roles, 0)).toBe(false);
+		expect(mayRecover(who(['super']), roles, 0)).toBe(false);
+		expect(mayRecover(who(['user', 'super']), roles, 2)).toBe(false);
+	});
+
+	it('only for a member the caller strictly outranks (a lower level number)', () => {
+		expect(mayRecover(who(['user']), roles, 5)).toBe(true);
+		expect(mayRecover(who(['admin']), roles, 5)).toBe(false); // a peer
+		expect(mayRecover(who(['admin']), roles, 10)).toBe(false); // above the caller
+		expect(mayRecover(who(['user', 'admin']), roles, 5)).toBe(false); // the most senior role is the rank
+	});
+
+	it('an unknown rank (a role missing from the list) stays offered: Go decides', () => {
+		expect(mayRecover(who(['not-loaded']), roles, 5)).toBe(true);
 	});
 });
 

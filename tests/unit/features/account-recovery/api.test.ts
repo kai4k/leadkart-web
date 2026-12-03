@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fake, fakeMember, fakePerson } from '../../../support/fake/vitest.ts';
 import { TemporaryPasswordResponse } from '../../../../src/lib/api/generated/openapi-zod.ts';
-import { UserDto, PersonDto } from '../../../../src/lib/api/generated/index.ts';
-import { changeEmail, resetPassword } from '#lib/features/account-recovery/api.ts';
+import { changeMemberEmail, resetMemberPassword } from '#lib/features/users/api.ts';
+import { changePersonEmail, resetPersonPassword } from '#lib/features/operator/people/api.ts';
 import { changeEmailSchema } from '#lib/features/account-recovery/schemas.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals());
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-describe('an admin changes a sign-in email (member: company routes, person: staff routes)', () => {
+describe("a company admin changes a member's sign-in email (the owning gateway names the route)", () => {
 	it('PUTs the address and answers the resource, or null on 204', async () => {
 		const member = fakeMember({ email: 'new@example.in' });
 		const fetchMock = vi
@@ -18,35 +18,38 @@ describe('an admin changes a sign-in email (member: company routes, person: staf
 			.mockImplementationOnce(() => Promise.resolve(json(member)))
 			.mockImplementationOnce(() => Promise.resolve(new Response(null, { status: 204 })));
 		vi.stubGlobal('fetch', fetchMock);
-		await expect(changeEmail('/v1/users', 'm1', 'new@example.in', UserDto)).resolves.toMatchObject({
+		await expect(changeMemberEmail('m1', 'new@example.in')).resolves.toMatchObject({
 			email: 'new@example.in'
 		});
 		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/users/m1/email');
 		expect(fetchMock.mock.calls[0]![1].method).toBe('PUT');
 		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ email: 'new@example.in' });
-		await expect(changeEmail('/v1/users', 'm1', 'new@example.in', UserDto)).resolves.toBeNull();
+		await expect(changeMemberEmail('m1', 'new@example.in')).resolves.toBeNull();
 	});
+});
 
-	it('staff use the platform person route', async () => {
+describe("LeadKart staff change a person's sign-in email (the platform person route)", () => {
+	it('PUTs the address and answers the person', async () => {
 		const person = fakePerson({ email: 'new@example.in' });
 		const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json(person)));
 		vi.stubGlobal('fetch', fetchMock);
-		await expect(
-			changeEmail('/v1/platform/persons', 'p1', 'new@example.in', PersonDto)
-		).resolves.toMatchObject({ email: 'new@example.in' });
+		await expect(changePersonEmail('p1', 'new@example.in')).resolves.toMatchObject({
+			email: 'new@example.in'
+		});
 		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/platform/persons/p1/email');
+		expect(fetchMock.mock.calls[0]![1].method).toBe('PUT');
 	});
 });
 
 describe('an admin resets a password', () => {
-	it('POSTs an empty body and answers the temporary password', async () => {
+	it('POSTs an empty body and answers the temporary password (member and person routes)', async () => {
 		const answer = fake(TemporaryPasswordResponse);
 		const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json(answer)));
 		vi.stubGlobal('fetch', fetchMock);
-		await expect(resetPassword('/v1/users', 'm1')).resolves.toMatchObject(answer);
+		await expect(resetMemberPassword('m1')).resolves.toMatchObject(answer);
 		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/users/m1/password-resets');
 		expect(fetchMock.mock.calls[0]![1].method).toBe('POST');
-		await expect(resetPassword('/v1/platform/persons', 'p1')).resolves.toMatchObject(answer);
+		await expect(resetPersonPassword('p1')).resolves.toMatchObject(answer);
 		expect(fetchMock.mock.calls[1]![0]).toBe('/api/v1/platform/persons/p1/password-resets');
 	});
 
@@ -55,7 +58,8 @@ describe('an admin resets a password', () => {
 			'fetch',
 			vi.fn().mockImplementation(() => Promise.resolve(json({ must_change_password: true })))
 		);
-		await expect(resetPassword('/v1/users', 'm1')).rejects.toThrow();
+		await expect(resetMemberPassword('m1')).rejects.toThrow();
+		await expect(resetPersonPassword('p1')).rejects.toThrow();
 	});
 });
 

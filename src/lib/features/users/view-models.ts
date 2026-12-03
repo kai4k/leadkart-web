@@ -55,6 +55,23 @@ export function isEligibleManager(
 	};
 }
 
+/**
+ * May the caller be offered a credential action (change email, reset password) on `user`? Go refuses an owner's and a
+ * super-admin's (LeadKart staff's to act on) and any member the caller does not STRICTLY outrank (`staff_authority_required`,
+ * `insufficient_rank`). An unknown rank (a role missing from the list) stays offered and Go decides, as in
+ * `isEligibleManager`.
+ */
+export function mayRecover(
+	user: UserDto,
+	roles: ReadonlyArray<RoleDto>,
+	callerRank: number
+): boolean {
+	const held = roles.filter((r) => user.role_ids.includes(r.id));
+	if (held.some((r) => r.is_super_admin || r.hierarchy_level <= 0)) return false;
+	const rank = memberRank(user, roles);
+	return rank === null || callerRank < rank;
+}
+
 /** The picker's rows: the value POSTed is the membership id, never the name. */
 export function memberSearchOptions(
 	members: ReadonlyArray<{ membership_id: string; display_name: string; designation?: string }>

@@ -20,7 +20,7 @@
 	bind:open
 	{onOpenChange}
 	title="Request an email change"
-	description="Your company admin decides it. When it is approved your sign-in email changes at once and you sign in again on every device."
+	description="Your company admin decides it (LeadKart support for a company owner). When it is approved your sign-in email changes at once and you sign in again on every device."
 	submitLabel="Send request"
 	schema={requestEmailChangeSchema}
 	initial={() => ({ new_email: '', reason: '' })}

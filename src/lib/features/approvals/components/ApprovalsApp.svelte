@@ -12,15 +12,19 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
-	import { ListPane, ListRow } from '#lib/components/data/index.ts';
+	import { ListPane, StatusListRow, type StatusRow } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
-	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
+	import { Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Inbox, Plus } from '#lib/icons/index.ts';
 	import { createDialogState, createPaneSelection, type InfiniteList } from '#lib/hooks/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
-	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
+	import {
+		attributionName,
+		createMemberPermissions,
+		memberNamesQuery
+	} from '#lib/features/users/index.ts';
 	import { permissionDescription } from '#lib/features/roles/index.ts';
 	import {
 		CreatePermissionRequestSheet,
@@ -34,7 +38,6 @@
 	import {
 		EMAIL_CHANGE_BOXES,
 		EmailChangeDetail,
-		EmailChangeRow,
 		emailChangeList,
 		emailChangeRow,
 		type EmailChangeRequest
@@ -46,7 +49,6 @@
 		approvalRow,
 		approvalSections,
 		type ApprovalKindPath,
-		type ApprovalRowVm,
 		type ApprovalsBox
 	} from '../view-models';
 	import ApprovalDetail from './ApprovalDetail.svelte';
@@ -126,7 +128,7 @@
 					list: emailChanges as InfiniteList<Request>,
 					noun: 'email change requests',
 					testId: 'email-changes-list',
-					row: (r: Request): ApprovalRowVm => {
+					row: (r: Request): StatusRow => {
 						const req = r as EmailChangeRequest;
 						return emailChangeRow(req, requesterOf(req.requester_membership_id));
 					}
@@ -136,7 +138,7 @@
 						list: requests as InfiniteList<Request>,
 						noun: 'permission requests',
 						testId: 'permission-requests-list',
-						row: (r: Request): ApprovalRowVm => {
+						row: (r: Request): StatusRow => {
 							const req = r as PermissionRequestDto;
 							return permissionRequestRow(
 								req,
@@ -149,19 +151,23 @@
 						list: orderRequests as InfiniteList<Request>,
 						noun: 'requests',
 						testId: 'approvals-list',
-						row: (r: Request): ApprovalRowVm => approvalRow(r as Approval)
+						row: (r: Request): StatusRow => approvalRow(r as Approval)
 					}
 	);
 
 	// a "to decide" box shows only to a caller who may decide its kind (Go's approving permission)
-	const DECIDES: Record<Exclude<ApprovalKindPath, 'permissions'>, string> = {
+	const DECIDES: Record<'discounts' | 'write-offs', string> = {
 		discounts: P.ordersDiscountsApprove,
-		'write-offs': P.ordersWriteOffsApprove,
-		// Go's gate for acting on a member's sign-in (rank and company are its own answer, per request)
-		'email-changes': P.identityUsersUpdate
+		'write-offs': P.ordersWriteOffsApprove
 	};
+	// Go's gate for acting on a member's sign-in is the Administrator tier holding `identity.users.update` (never in an
+	// impersonation): a lower tier's box would stay empty forever. Rank and company stay Go's answer, per request.
+	const may = createMemberPermissions();
+	const mayDecide = (k: ApprovalKindPath): boolean =>
+		k === 'permissions' ||
+		(k === 'email-changes' ? may.recoverAccounts : session.canAny(DECIDES[k]));
 	const sections = $derived(
-		approvalSections((k) => k === 'permissions' || session.canAny(DECIDES[k])).map((s) => ({
+		approvalSections(mayDecide).map((s) => ({
 			href: resolve(route, { box: s.box, kind: s.kind }),
 			label: s.label
 		}))
@@ -205,26 +211,12 @@
 			>
 				{#snippet row(request)}
 					{@const r = pane.row(request)}
-					{#if isEmailChanges}
-						<EmailChangeRow
-							row={r}
-							href={openPath(r.id)}
-							onclick={selection.linkClick(r.id)}
-							current={r.id === id}
-						/>
-					{:else}
-						<ListRow
-							href={openPath(r.id)}
-							onclick={selection.linkClick(r.id)}
-							current={r.id === id}
-						>
-							{#snippet title()}{r.title}{/snippet}
-							{#snippet sub()}{r.sub}{/snippet}
-							{#snippet meta()}{r.meta}{/snippet}
-							{#snippet amount()}<Badge variant={r.stateVariant} size="sm">{r.stateLabel}</Badge
-								>{/snippet}
-						</ListRow>
-					{/if}
+					<StatusListRow
+						row={r}
+						href={openPath(r.id)}
+						onclick={selection.linkClick(r.id)}
+						current={r.id === id}
+					/>
 				{/snippet}
 			</ListPane>
 		{/snippet}

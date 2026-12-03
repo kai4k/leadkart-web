@@ -3,17 +3,21 @@
  */
 import { createQuery } from '@tanstack/svelte-query';
 import * as api from './api';
-import type { EmailChangeApprover } from './api';
 import { createResourceMutation } from '#lib/api/mutations.ts';
+import type { RecoveryTarget } from '#lib/features/account-recovery/types.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
-import type { EmailChangeRequest } from '#lib/features/email-change-requests/schemas.ts';
+import type {
+	EmailChangeApprover,
+	EmailChangeRequest
+} from '#lib/features/email-change-requests/schemas.ts';
 import { searchReady } from '#lib/utils/search-text.ts';
+import type { PersonDto } from './types';
 import type { SearchPersonHit } from '#lib/features/search/schemas.ts';
 
 // ── Query key factory ──────────────────────────────────────────────
 
-export const peopleKeys = {
+const peopleKeys = {
 	all: ['persons'] as const,
 	searches: () => [...peopleKeys.all, 'search'] as const,
 	search: (q: string) => [...peopleKeys.all, 'search', q] as const,
@@ -84,6 +88,19 @@ export function liftGlobalSuspensionMutation() {
 		successToast: 'Suspension lifted'
 	});
 }
+
+// ── LeadKart staff's credential actions on a person (ADR 0078) ──
+
+/**
+ * LeadKart staff's account recovery on a person: the gateway's two calls and the keys a change refreshes (the search
+ * hits show the address). The shared actions make the mutations from it.
+ */
+export const personRecovery: RecoveryTarget<PersonDto> = {
+	change: (id, email) => api.changePersonEmail(id, email),
+	reset: (id) => api.resetPersonPassword(id),
+	detail: peopleKeys.detail,
+	lists: () => [peopleKeys.searches()]
+};
 
 // ── LeadKart staff's queue of email-change requests (ADR 0078) ──
 

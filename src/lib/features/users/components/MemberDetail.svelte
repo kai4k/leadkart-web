@@ -24,29 +24,24 @@
 	} from '#lib/components/ui/index.ts';
 	import { Edit, Icon, Inbox, Lock, Shield, UserPlus, Users } from '#lib/icons/index.ts';
 	import { displayName, session, userStatus } from '#lib/features/auth/index.ts';
-	import {
-		AccountRecoveryActions,
-		changeEmailMutation,
-		resetPasswordMutation
-	} from '#lib/features/account-recovery/index.ts';
+	import { AccountRecoveryActions } from '#lib/features/account-recovery/index.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
-	import { userDtoSchema } from '../schemas';
 	import { initials } from '#lib/utils/person-name.ts';
 	import {
 		directReportsQuery,
 		memberNamesQuery,
+		memberRecovery,
 		reactivateUserMutation,
 		removeManagerMutation,
 		retryHandoverMutation,
-		userDetailQuery,
-		usersKeys
+		userDetailQuery
 	} from '../queries';
 	import { handoverMoving, handoverNameIds, nameLookup } from '../view-models-handover';
 	import HandoverTray from './HandoverTray.svelte';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import type { MemberHandover } from '../types';
-	import { userRoleBadges } from '../view-models';
+	import { mayRecover, userRoleBadges } from '../view-models';
 	import { attributionName } from '../view-models-lifecycle';
 	import DeactivateUserDialog from './DeactivateUserDialog.svelte';
 	import ManagerSelectorDrawer from './ManagerSelectorDrawer.svelte';
@@ -93,20 +88,16 @@
 	const reportList = $derived(reports.data ?? []);
 
 	// the admin's credential actions (ADR 0078): an operator inside a company is refused (`tenant_scope_not_supported`)
-	const changeEmail = changeEmailMutation({
-		base: '/v1/users',
-		schema: userDtoSchema,
-		detail: usersKeys.detail,
-		// the lists and the names show the address
-		lists: () => [usersKeys.list(), usersKeys.membershipSearches(), usersKeys.names()]
-	});
-	const resetPassword = resetPasswordMutation('/v1/users');
-	/** an active member who is not the caller: Go decides rank and the owner / multi-company cases per target */
+	/**
+	 * an active member who is not the caller, not an owner or super-admin, and strictly below the caller's rank (what
+	 * Go requires; it stays the authority and answers a refusal for anything else, such as a multi-company member)
+	 */
 	const canRecover = $derived(
 		scope === 'own' &&
 			may.recoverAccounts &&
 			user?.status === 'active' &&
-			user.membership_id !== session.principal?.membershipId
+			user.membership_id !== session.principal?.membershipId &&
+			mayRecover(user, roles, session.capabilities?.rank ?? Number.POSITIVE_INFINITY)
 	);
 
 	let deactivating = $state(false);
@@ -340,8 +331,7 @@
 						id={member.membership_id}
 						name={displayName(member)}
 						email={member.email}
-						{changeEmail}
-						{resetPassword}
+						target={memberRecovery}
 					/>
 				{/if}
 				{#if may.deactivate}
