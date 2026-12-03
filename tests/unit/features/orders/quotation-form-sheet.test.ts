@@ -89,7 +89,8 @@ import QuotationFormSheet from '#lib/features/orders/components/QuotationFormShe
 import { P } from '#lib/features/auth/permissions.ts';
 import { QuotationPricingRulesDto } from '#lib/api/generated/openapi-zod.ts';
 import { ApiError } from '#lib/api/errors.ts';
-import { fake, fakeQuotation } from '../../../support/fake/vitest.ts';
+import { fake, fakeOrderLine, fakeQuotation } from '../../../support/fake/vitest.ts';
+import { itemToLineForm } from '#lib/features/orders/view-models.ts';
 import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
 
 type Captured = { limitBps?: number; mayTypeRate: boolean };
@@ -185,15 +186,10 @@ describe('GST law on the quotation form (BFF 5k)', () => {
 		flushSync();
 	}
 	beforeEach(() => {
-		(globalThis as { __seedLine?: unknown }).__seedLine = {
-			product_id: 'p1',
-			sku: 'AMX-500',
-			quantity: 1,
-			discount_pct: 0,
-			list_rate_paise: 0,
-			gst_rate_bps: 1200,
-			rate_rupees: 0
-		};
+		// one line as the form holds it, from a generated quote line
+		(globalThis as { __seedLine?: unknown }).__seedLine = itemToLineForm(
+			fakeOrderLine({ quantity: 1, discount_bps: 0, rate_overridden: false })
+		);
 	});
 
 	it('a customer picked without a state says so, with the way to its lead, before anything is sent', () => {
