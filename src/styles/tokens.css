@@ -134,6 +134,9 @@
 	--space-fluid-card: clamp(1.25rem, 3.5vw, 2.5rem);
 	/* the auth card's measure: one column of fields, never wider than its space */
 	--size-auth-card: 26rem;
+	/* the brand panel headline's measure: four lines in the widest system face (Arial / Liberation Sans) on a short
+	   screen, so the drawing under it keeps the room its names need (1366 x 768 at 125 %: 22ch wrapped to five) */
+	--size-auth-headline: 26ch;
 
 	/* ═══ FIT SPACING — vertical rhythm that follows the available BLOCK size
 	 * A frame that has to fit the screen (the auth pages: no document scroll from 1280 x 585 up) takes its gaps,

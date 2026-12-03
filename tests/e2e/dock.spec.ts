@@ -4,6 +4,7 @@ import { resetMock } from './helpers/mock';
 import { countFilteredLayers, setPrefs } from './helpers/materials';
 import { DOCK_APP_KEYS } from './helpers/dock-apps';
 import { animationsEnded } from './helpers/settle';
+import { useWidestFace } from './helpers/fonts';
 
 /**
  * The dock on the catalogue fixture `/styleguide/shell` (the dock is mounted in AppShell by Task 18; the same
@@ -36,6 +37,8 @@ async function open(
 
 const dockNav = (page: Page) => page.getByRole('navigation', { name: 'Apps' });
 const items = (page: Page) => dockNav(page).locator('a[data-app]');
+/** Each dock item's name (not its pebble or its count) */
+const DOCK_NAMES = 'a[data-app] > span:not([data-app-pebble]):not([data-slot])';
 const box = async (l: Locator): Promise<Box> => {
 	const b = await l.boundingBox();
 	if (!b) throw new Error('not rendered');
@@ -426,7 +429,7 @@ test.describe('dock', () => {
 		}) => {
 			await open(page, '?apps=all&counts=1', { prefs: { dock: position } });
 			const cut = await dockNav(page)
-				.locator('a[data-app] > span:not([data-app-pebble]):not([data-slot])')
+				.locator(DOCK_NAMES)
 				.evaluateAll((els) =>
 					els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)
 				);
@@ -447,6 +450,28 @@ test.describe('dock', () => {
 			expect(badges.length).toBe(2);
 			expect(badges.every(Boolean)).toBe(true);
 		});
+
+		// the names' room follows the name, never the window: in the widest face the stack meets, no name is cut at
+		// any width either dock shows (the side rail was 2 px short at 1440 and 16 px at 1024 before, 2026-12-04)
+		for (const width of [800, 1024, 1280, 1440, 1920])
+			test(`${position}: in the widest system face every name is whole at ${width} px`, async ({
+				page
+			}) => {
+				await open(page, '?apps=all', { prefs: { dock: position }, size: { width, height: 900 } });
+				await useWidestFace(page);
+				await expect(dockNav(page).getByText('Companies', { exact: true })).toHaveCSS(
+					'font-family',
+					/^Arial/
+				);
+				const cut = await dockNav(page)
+					.locator(DOCK_NAMES)
+					.evaluateAll((els) =>
+						els
+							.filter((e) => e.scrollWidth > e.clientWidth)
+							.map((e) => `${e.textContent} ${e.scrollWidth}/${e.clientWidth}`)
+					);
+				expect(cut).toEqual([]);
+			});
 	}
 
 	test('six apps at 768 px fit, and the page does not overflow', async ({ page }) => {
