@@ -178,8 +178,8 @@ export const lineTableFooter = (totals: Totals & Partial<TaxHeads>): TableFooter
 	];
 };
 
-/** Where the supply is made, from the record's place-of-supply code: the state's name, or nothing when Go has none. */
-export const placeOfSupplyText = (record: { place_of_supply: string }): string | null =>
+/** Where the supply is made, from the record's place-of-supply code (Go always names it, BFF 5k): the state's name. */
+export const placeOfSupplyText = (record: { place_of_supply: string }): string =>
 	stateText(record.place_of_supply);
 
 /** Who let the order past a credit hold, why and when: "Asha Rao: a long-standing customer (12 Nov, 4:10 pm)". */

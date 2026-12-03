@@ -42,6 +42,11 @@ const CODE_KEYS: Record<string, string> = {
 	date_in_future: 'form.errors.dateInFuture',
 	not_a_gst_slab: 'form.errors.notAGstSlab',
 	product_hsn_missing: 'form.errors.productHsnMissing',
+	// GST law (BFF 5k): a quotation's customer with no state; a credit note's line past what it still stands for, or not
+	// a line of the invoice
+	customer_state_missing: 'form.errors.customerStateMissing',
+	credit_note_exceeds_invoice: 'form.errors.creditNoteExceedsLine',
+	credit_note_invalid: 'form.errors.creditNoteLineInvalid',
 	invalid_batch: 'form.errors.invalidBatch',
 	// `revoked` of the permission overrides: a name listed in both arrays
 	also_granted: 'form.errors.alsoGranted',

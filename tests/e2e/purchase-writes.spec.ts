@@ -414,6 +414,33 @@ test.describe('Purchase writes', () => {
 		expect(body.lines).toEqual([{ bill_line_no: 1, qty: 1 }]);
 	});
 
+	test('a company without a GSTIN is told to record it, in the words the sales side uses (company_gstin_missing)', async ({
+		page
+	}) => {
+		await returnMocks();
+		await billMocks();
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `${P}/debit-notes`,
+				status: 422,
+				body: { error: 'company_gstin_missing', message: 'raw' }
+			}
+		]);
+		await page.goto('/purchase/returns');
+		await page.getByRole('button', { name: 'Return goods' }).first().click();
+		const sheet = page.getByRole('dialog', { name: 'Return goods to supplier' });
+		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Sun Pharma' });
+		await sheet.getByLabel('Reason').selectOption('short');
+		await sheet.getByLabel('Against bill').selectOption(BILL_ID);
+		await sheet.getByLabel('Add a line of the bill').selectOption({ index: 1 });
+		await sheet.getByTestId('return-lines-row').getByLabel('Quantity short').fill('1');
+		await sheet.getByRole('button', { name: 'Return goods' }).click();
+		await expect(sheet.getByRole('alert').first()).toContainText(
+			"Your company has no GSTIN, so it can't charge or claim GST"
+		);
+	});
+
 	test('a rate-difference note sends the difference per unit, and a note with no bill is not sent', async ({
 		page
 	}) => {

@@ -5,11 +5,18 @@
 	 */
 	import { resolve } from '$app/paths';
 	import { ConflictError } from '#lib/api/errors.ts';
+	import { onField } from '#lib/api/on-field.ts';
 	import { FormSheet, Select, TextField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { GST_STATE_OPTIONS } from '#lib/utils/gst-states.ts';
 	import { createLeadMutation, updateLeadMutation } from '../queries';
 	import { createLeadSchema, type CrmLeadDto } from '../schemas';
-	import { BUSINESS_TYPE_LABEL, MEDICINE_SYSTEM_LABEL, profileOptions } from '../view-models';
+	import {
+		BUSINESS_TYPE_LABEL,
+		MEDICINE_SYSTEM_LABEL,
+		profileOptions,
+		STATE_NOT_SET
+	} from '../view-models';
 
 	type Props = {
 		open: boolean;
@@ -34,13 +41,21 @@
 		failure instanceof ConflictError ? failure.existingLeadId : undefined
 	);
 
+	// the one list of GST states (GOR-I1), after "Not set": a lead may be saved without one, but not quoted
+	const stateOptions = [{ value: '', label: STATE_NOT_SET }, ...GST_STATE_OPTIONS];
+
 	async function onSubmit(values: Parameters<typeof create.mutateAsync>[0]) {
-		if (lead) {
-			await update.mutateAsync({ id: lead.id, req: values });
-			return;
+		try {
+			if (lead) {
+				await update.mutateAsync({ id: lead.id, req: values });
+				return;
+			}
+			const made = await create.mutateAsync(values);
+			onCreated?.(made.id);
+		} catch (e) {
+			// a state Go does not take (its list moved on) is said on the state field
+			throw onField(e, { state_code_invalid: 'state_code' });
 		}
-		const made = await create.mutateAsync(values);
-		onCreated?.(made.id);
 	}
 </script>
 
@@ -58,7 +73,7 @@
 		phone_e164: lead?.phone_e164 ?? '',
 		city: lead?.city ?? '',
 		district: lead?.district ?? '',
-		state: lead?.state ?? '',
+		state_code: lead?.state_code ?? '',
 		pincode: lead?.pincode ?? '',
 		business_type: lead?.business_type ?? '',
 		medicine_system: lead?.medicine_system ?? ''
@@ -106,12 +121,13 @@
 				maxlength={120}
 				error={form.errors.district}
 			/>
-			<TextField
+			<Select
 				label="State"
-				name="state"
-				bind:value={form.values.state}
-				maxlength={120}
-				error={form.errors.state}
+				name="state_code"
+				hint="A quotation's GST is worked out from it."
+				bind:value={form.values.state_code as string}
+				options={stateOptions}
+				error={form.errors.state_code}
 			/>
 			<TextField
 				label="PIN code"

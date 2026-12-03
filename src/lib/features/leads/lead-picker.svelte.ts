@@ -8,7 +8,7 @@ import { createTypeahead } from '#lib/hooks/use-typeahead.svelte.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { listLeads } from './api';
 import { leadsKeys } from './queries';
-import { locationLabel, phoneLabel } from './view-models';
+import { locationLabel, phoneLabel, STATE_NOT_SET } from './view-models';
 import type { CrmLeadDto } from './schemas';
 
 /**
@@ -33,7 +33,14 @@ export function createLeadPicker() {
 			leads.map((l) => ({
 				value: l.id,
 				label: l.contact_name,
-				description: [phoneLabel(l.phone_e164), locationLabel(l)].filter(Boolean).join(' · ')
+				// a lead without a state cannot be quoted (GOR-I1): the picker says so before it is chosen
+				description: [
+					phoneLabel(l.phone_e164),
+					locationLabel(l),
+					l.state_code ? undefined : STATE_NOT_SET
+				]
+					.filter(Boolean)
+					.join(' · ')
 			})),
 		noMatch: 'No lead matches'
 	}));

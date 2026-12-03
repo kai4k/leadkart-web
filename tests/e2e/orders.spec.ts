@@ -889,6 +889,78 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		});
 	});
 
+	test('a customer without a state is named before the quote and on Go’s refusal, each with the way to put it right (BFF 5k)', async ({
+		page
+	}) => {
+		const stateless = fakeLead({
+			id: U(40),
+			tenant_id: TEST_TENANT_ID,
+			stage: 'contacted',
+			contact_name: 'Gupta Pharma',
+			state_code: undefined,
+			state: undefined
+		});
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/quotations', status: 200, body: empty },
+			{
+				method: 'GET',
+				path: '/api/v1/orders/quotations/pricing-rules',
+				status: 200,
+				body: rules()
+			},
+			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: listOf(stateless) },
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: listOf(product) },
+			accountOf(stateless),
+			// the company's GSTIN is refused first, then (once recorded) the customer's state
+			{
+				method: 'POST',
+				path: '/api/v1/orders/quotations',
+				status: 422,
+				body: { error: 'company_gstin_missing', message: 'raw' },
+				times: 1
+			},
+			{
+				method: 'POST',
+				path: '/api/v1/orders/quotations',
+				status: 422,
+				body: {
+					error: 'customer_state_missing',
+					message: 'raw',
+					errors: { customer_lead_id: ['customer_state_missing'] }
+				}
+			}
+		]);
+		await open(page, '/orders/quotations');
+		await page.getByRole('button', { name: 'New quotation' }).click();
+		await page.getByRole('combobox', { name: /Customer/ }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Gup', { delay: 30 });
+		// the picker says which lead cannot be quoted yet
+		await expect(page.getByRole('option', { name: /Gupta Pharma/ })).toContainText('State not set');
+		await page.getByRole('option', { name: /Gupta Pharma/ }).click();
+		const stateNote = page.getByTestId('customer-state-missing');
+		await expect(stateNote).toContainText('no state yet');
+		await expect(
+			stateNote.getByRole('link', { name: 'Open the lead to pick its state' })
+		).toHaveAttribute('href', `/leads/${U(40)}`);
+		await page.getByRole('combobox', { name: 'Add a product' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Amox', { delay: 30 });
+		await page.getByRole('option', { name: /Amoxil 500/ }).click();
+
+		await page.getByRole('button', { name: 'Create quotation' }).click();
+		await expect(page.getByText('Your company has no GSTIN')).toBeVisible();
+		await expect(
+			page.getByRole('link', { name: 'Record the GSTIN in the company profile' })
+		).toHaveAttribute('href', '/settings/tenant/statutory');
+
+		await page.getByRole('button', { name: 'Create quotation' }).click();
+		await expect(
+			page.getByText('This customer has no state. Pick it on the lead first')
+		).toBeVisible();
+		await expect(
+			stateNote.getByRole('link', { name: 'Open the lead to pick its state' })
+		).toBeVisible();
+	});
+
 	test("a draft's revision sends its lines as product, quantity and discount, and the answer fills the page", async ({
 		page
 	}) => {

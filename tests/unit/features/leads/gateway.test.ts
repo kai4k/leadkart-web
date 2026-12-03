@@ -11,8 +11,10 @@ import {
 	listLeadClosedReminders,
 	listLeadTasks,
 	listLeads,
-	loseLead
+	loseLead,
+	updateLead
 } from '#lib/features/leads/api.ts';
+import { createLeadSchema } from '#lib/features/leads/schemas.ts';
 import { fakeLead } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -74,6 +76,17 @@ describe('the lead writes', () => {
 		expect(c.body).toEqual({ reason: 'Chose another company' });
 	});
 
+	it('edits the state by its code; an emptied state is sent as "" so Go clears it (GOR-I1)', async () => {
+		const m = stub(json({ ...GO_LEAD, state_code: '27', state: 'Maharashtra' }));
+		const out = await updateLead(U(1), { state_code: '27' });
+		expect(call(m).init.method).toBe('PATCH');
+		expect(call(m).body).toEqual({ state_code: '27' });
+		expect(out?.state).toBe('Maharashtra');
+		const cleared = stub(json({ ...GO_LEAD, state_code: undefined, state: undefined }));
+		await updateLead(U(1), { state_code: '' });
+		expect(call(cleared).body).toEqual({ state_code: '' });
+	});
+
 	it('refuses a lead that is not Go`s (a drifted contract is a SchemaError, never a half-drawn screen)', async () => {
 		stub(json({ id: U(1), stage: 'mystery' }));
 		await expect(convertLead(U(1))).rejects.toMatchObject({ name: 'SchemaError' });
@@ -125,7 +138,7 @@ describe('creating a lead (LB-3)', () => {
 			phone_e164: '+919876543210',
 			city: '',
 			district: '',
-			state: 'Madhya Pradesh',
+			state_code: '23',
 			pincode: '452001',
 			business_type: '',
 			medicine_system: 'Allopathic'
@@ -136,11 +149,47 @@ describe('creating a lead (LB-3)', () => {
 		expect(c.body).toEqual({
 			contact_name: 'Mahesh Agarwal',
 			phone_e164: '+919876543210',
-			state: 'Madhya Pradesh',
+			state_code: '23',
 			pincode: '452001',
 			medicine_system: 'Allopathic'
 		});
 		expect(out).toEqual({ id: U(5) });
+	});
+
+	it('sends the state as its GST code, and a lead with no state picked without one (GOR-I1)', async () => {
+		const m = stub(json({ id: U(5) }, 201));
+		await createLead({
+			contact_name: 'Mahesh Agarwal',
+			phone_e164: '+919876543210',
+			city: 'Indore',
+			district: '',
+			state_code: '',
+			pincode: '452001',
+			business_type: '',
+			medicine_system: ''
+		});
+		expect(call(m).body).toEqual({
+			contact_name: 'Mahesh Agarwal',
+			phone_e164: '+919876543210',
+			city: 'Indore',
+			pincode: '452001'
+		});
+	});
+
+	it('the form takes a state only from the one list: never typed text, never a retired code', () => {
+		const base = {
+			contact_name: 'A',
+			phone_e164: '+919876543210',
+			city: '',
+			district: '',
+			pincode: '452001',
+			business_type: '',
+			medicine_system: ''
+		};
+		expect(createLeadSchema.safeParse({ ...base, state_code: '27' }).success).toBe(true);
+		expect(createLeadSchema.safeParse({ ...base, state_code: '' }).success).toBe(true);
+		expect(createLeadSchema.safeParse({ ...base, state_code: 'Maharashtra' }).success).toBe(false);
+		expect(createLeadSchema.safeParse({ ...base, state_code: '28' }).success).toBe(false);
 	});
 
 	it('sends only the fields of CreateLeadRequest: Go refuses any other field with 400 invalid_body (4t RG2-M3)', async () => {

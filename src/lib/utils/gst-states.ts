@@ -1,8 +1,11 @@
 /**
- * The GST state and territory codes (the first two characters of a GSTIN, and the place of supply of an invoice), with
- * the name each stands for. Go carries only the code; a person reads the name.
+ * THE list of GST states and union territories (GOR-I1): Go's `GstStateCode` (the two digits that open a GSTIN, and the
+ * place of supply of a sale), with the name each stands for. Go carries only the code; a person reads and picks the
+ * name. Held equal to the generated enum by a unit test (a leaf of `lib/utils` imports nothing of `lib/api`), so a code
+ * Go adds or retires fails until this table follows: the retired 25 and 28 are not here, 26 is Dadra and Nagar Haveli
+ * and Daman and Diu, 37 is Andhra Pradesh.
  */
-const GST_STATES: Readonly<Record<string, string>> = {
+const GST_STATES = {
 	'01': 'Jammu and Kashmir',
 	'02': 'Himachal Pradesh',
 	'03': 'Punjab',
@@ -39,13 +42,20 @@ const GST_STATES: Readonly<Record<string, string>> = {
 	'36': 'Telangana',
 	'37': 'Andhra Pradesh',
 	'38': 'Ladakh',
-	'97': 'Other Territory',
-	'99': 'Centre Jurisdiction'
-};
+	'97': 'Other Territory'
+} as const satisfies Readonly<Record<string, string>>;
 
-/** "Maharashtra (27)", the bare code for one this table does not know, and `null` when Go has no state for the supply. */
-export function stateText(code: string | null | undefined): string | null {
-	if (!code) return null;
-	const name = Object.hasOwn(GST_STATES, code) ? GST_STATES[code] : undefined;
+export type GstStateCode = keyof typeof GST_STATES;
+
+/** The state picker's choices: every state by its name, alphabetical (a native select jumps to a typed letter). */
+export const GST_STATE_OPTIONS: ReadonlyArray<{ value: GstStateCode; label: string }> = (
+	Object.entries(GST_STATES) as Array<[GstStateCode, string]>
+)
+	.map(([value, label]) => ({ value, label }))
+	.sort((a, b) => a.label.localeCompare(b.label));
+
+/** "Maharashtra (27)"; a code this table does not know (a retired one on an old GSTIN) as Go sent it. */
+export function stateText(code: string): string {
+	const name = Object.hasOwn(GST_STATES, code) ? GST_STATES[code as GstStateCode] : undefined;
 	return name ? `${name} (${code})` : code;
 }
