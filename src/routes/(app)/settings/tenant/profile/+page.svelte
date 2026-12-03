@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { Card } from '#lib/components/ui/index.ts';
-	import { TenantProfileForm } from '#lib/features/tenant/index.ts';
+	import { TenantProfileForm } from '#lib/features/tenant/app.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { TENANT_SECTION_PERMISSION } from '#lib/config/tenant-sections.ts';
 	import { getShellContext } from '#lib/layouts/shell-context.svelte.ts';

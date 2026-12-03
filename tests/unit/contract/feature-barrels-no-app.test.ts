@@ -30,12 +30,7 @@ const KEPT: Readonly<Record<string, string>> = {
 	// but load all of them; each wants an entry of its own like `<feature>/app.ts`
 	'audit:ActivityFeed': 'follow-up: per-section entries',
 	'audit:ActivityFilters': 'follow-up: per-section entries',
-	'audit:ActivityTimeline': 'follow-up: per-section entries',
-	'tenant:TenantContactForm': 'follow-up: per-section entries',
-	'tenant:TenantDisplayPreferencesForm': 'follow-up: per-section entries',
-	'tenant:TenantProfileForm': 'follow-up: per-section entries',
-	'tenant:TenantSecurityForm': 'follow-up: per-section entries',
-	'tenant:TenantStatutoryForm': 'follow-up: per-section entries'
+	'audit:ActivityTimeline': 'follow-up: per-section entries'
 };
 
 type Files = Readonly<Record<string, string>>;

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { TenantSecurityForm } from '#lib/features/tenant/index.ts';
+	import { TenantSecurityForm } from '#lib/features/tenant/app.ts';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
