@@ -1,12 +1,8 @@
 /**
- * Barrel - public surface of this feature module. Only the Companies app reads it, so it also carries the "act as a
- * member" dialog (impersonation): the impersonation barrel is read by the shell for its banner on every page, and a
- * Svelte component module is never tree-shaken, so the dialog there would load in every app.
+ * Barrel - public surface of this feature module: schemas, view-models, the company picker and types. The Companies
+ * app's components are reached by its own pages through `app.ts`: other operator pieces read this barrel for the
+ * picker, and a Svelte component module is never tree-shaken, so a component here would load wherever it is read.
  */
-export { default as TenantActionPanel } from './components/TenantActionPanel.svelte';
-export { default as SuspendDialog } from './components/SuspendDialog.svelte';
-export { default as CompaniesApp } from './components/CompaniesApp.svelte';
-export { default as ImpersonateModal } from '../impersonation/components/ImpersonateModal.svelte';
 export {
 	registerTenantRequestSchema,
 	registerTenantResponseSchema,

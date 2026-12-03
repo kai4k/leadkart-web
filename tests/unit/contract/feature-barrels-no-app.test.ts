@@ -1,6 +1,7 @@
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { existsSync, globSync } from 'node:fs';
 import { posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { createModuleGraph, importsOf, type ModuleGraph } from '../../support/module-graph.ts';
 
 /**
  * A feature barrel (`src/lib/features/<name>/index.ts`) is the one door other features may use
@@ -8,9 +9,11 @@ import { describe, expect, it } from 'vitest';
  * never tree-shaken (it registers its events when it loads), so a component in a barrel loads wherever the barrel is
  * read: the Leads page once loaded the Payments app for its credit tray, and Orders and Payments loaded the Leads app
  * for the lead picker. The property (FWR-I2): every component a barrel carries, directly or through a nested barrel,
- * is named by each importer outside the feature; a namespace import of a barrel that carries a component loads them
- * all and fails. A component that other features' pages do not render is reached by its own pages through
- * `<feature>/app.ts` (or `leaver.ts`), never the barrel.
+ * is named by each importer outside the feature; a namespace, side-effect or dynamic import of a barrel that carries a
+ * component loads them all and fails. A sub-feature's barrel (`operator/impersonation/index.ts`, which the shell reads
+ * for its banner) is a feature barrel too, and an import is read by what it resolves to, whatever its spelling
+ * (`#lib/`, relative, a re-export: `tests/support/module-graph.ts`). A component that other features' pages do not
+ * render is reached by its own pages through `<feature>/app.ts` (or `leaver.ts`), never the barrel.
  *
  * KEPT is the list of components a barrel carries on purpose although some of its importers do not render them. It only
  * shrinks: an entry that no longer excuses anything fails, and a new one is a reviewed change.
@@ -42,63 +45,50 @@ const KEPT: Readonly<Record<string, string>> = {
 
 type Files = Readonly<Record<string, string>>;
 
-/** The module a relative specifier names, among `files` (`./x`, `./x.ts`, `./x/index.ts`, `./x.svelte.ts`). */
-function resolveIn(files: Files, from: string, spec: string): string | undefined {
-	const base = posix.join(posix.dirname(from), spec);
-	return [base, `${base}.ts`, `${base}/index.ts`, `${base}.svelte.ts`].find((f) => f in files);
-}
-
-/** The components a module exports, by exported name, following re-exports through nested modules. */
-export function componentsOf(files: Files, file: string, seen = new Set<string>()): Set<string> {
+/**
+ * The components a module exports, by exported name, following re-exports through nested modules (a namespace
+ * re-export of a module that carries components counts by its name).
+ */
+export function componentsOf(
+	graph: ModuleGraph,
+	file: string,
+	memo = new Map<string, Set<string>>()
+): Set<string> {
+	const done = memo.get(file);
+	if (done) return done;
 	const found = new Set<string>();
-	const source = files[file];
-	if (source === undefined || seen.has(file)) return found;
-	seen.add(file);
-	for (const m of source.matchAll(/export\s+(type\s+)?(\*|\{([^}]*)\})\s*from\s*'([^']+)'/g)) {
-		if (m[1] || !m[4]!.startsWith('.')) continue;
-		const spec = m[4]!;
-		if (spec.endsWith('.svelte')) {
-			for (const part of (m[3] ?? '').split(',')) {
-				const [name, alias] = part.trim().split(/\s+as\s+/);
-				if (name === 'default' && alias) found.add(alias);
-			}
+	memo.set(file, found); // a cycle reads what is found so far
+	for (const { kind, typeOnly, target, bindings } of graph.edges(file)) {
+		if (kind !== 'export' || typeOnly || target === undefined) continue;
+		if (target.endsWith('.svelte')) {
+			for (const b of bindings) if (b.imported === 'default') found.add(b.local);
 			continue;
 		}
-		const target = resolveIn(files, file, spec);
-		if (target === undefined) continue;
-		const nested = componentsOf(files, target, seen);
-		if (m[2] === '*') nested.forEach((c) => found.add(c));
-		for (const part of (m[3] ?? '').split(',')) {
-			const [name, alias] = part
-				.trim()
-				.replace(/^type\s+/, '')
-				.split(/\s+as\s+/);
-			if (name && nested.has(name)) found.add(alias ?? name);
+		const nested = componentsOf(graph, target, memo);
+		for (const b of bindings) {
+			if (b.imported !== '*') {
+				if (nested.has(b.imported)) found.add(b.local);
+			} else if (b.local === '*') nested.forEach((c) => found.add(c));
+			else if (nested.size > 0) found.add(b.local);
 		}
 	}
 	return found;
 }
 
-/** Each top-level feature barrel `source` imports, with the names it takes (`*` for a namespace import). */
-export function barrelImports(source: string): { feature: string; names: string[] }[] {
-	const found: { feature: string; names: string[] }[] = [];
-	const re =
-		/import\s+(type\s+)?(\*\s+as\s+\w+|\{([^}]*)\})\s+from\s+'#lib\/features\/([a-z-]+)\/index\.ts'/g;
-	for (const m of source.matchAll(re)) {
-		if (m[1]) continue; // a type import loads nothing
-		const names =
-			m[3] === undefined
-				? ['*']
-				: m[3].split(',').map(
-						(n) =>
-							n
-								.trim()
-								.replace(/^type\s+/, '')
-								.split(/\s+as\s+/)[0]!
-					);
-		found.push({ feature: m[4]!, names: names.filter(Boolean) });
-	}
-	return found;
+const BARREL = /^src\/lib\/features\/(.+)\/index\.ts$/;
+
+/**
+ * Each feature barrel `file` loads, top-level or nested (`operator/impersonation`), by any spelling (`#lib/`, relative,
+ * a re-export, a side-effect or dynamic import), with the names it takes (`*` for a namespace or dynamic import).
+ */
+export function barrelImports(
+	graph: ModuleGraph,
+	file: string
+): { feature: string; names: string[] }[] {
+	return graph.edges(file).flatMap(({ typeOnly, target, bindings }) => {
+		const feature = typeOnly || target === undefined ? undefined : BARREL.exec(target)?.[1];
+		return feature ? [{ feature, names: bindings.map((b) => b.imported) }] : [];
+	});
 }
 
 /**
@@ -106,20 +96,17 @@ export function barrelImports(source: string): { feature: string; names: string[
  * name (all of them for a namespace import), and the `feature:Component` keys of `kept` each excuse.
  */
 export function unrendered(
-	files: Files,
-	sources: Files,
+	graph: ModuleGraph,
+	readers: readonly string[],
 	kept: Readonly<Record<string, string>> = {}
 ): { problems: string[]; used: Set<string> } {
 	const problems: string[] = [];
 	const used = new Set<string>();
-	const carried = new Map<string, Set<string>>();
-	const carriedBy = (feature: string) => {
-		if (!carried.has(feature))
-			carried.set(feature, componentsOf(files, `src/lib/features/${feature}/index.ts`));
-		return carried.get(feature)!;
-	};
-	for (const [file, source] of Object.entries(sources)) {
-		for (const { feature, names } of barrelImports(source)) {
+	const memo = new Map<string, Set<string>>();
+	const carriedBy = (feature: string) =>
+		componentsOf(graph, `src/lib/features/${feature}/index.ts`, memo);
+	for (const file of readers) {
+		for (const { feature, names } of barrelImports(graph, file)) {
 			if (file.startsWith(`src/lib/features/${feature}/`)) continue;
 			for (const component of carriedBy(feature)) {
 				if (names.includes(component)) continue;
@@ -138,21 +125,52 @@ describe('a feature barrel loads no component its importer does not render', () 
 		"export { default as CustomerAccountTray } from './components/CustomerAccountTray.svelte';\n";
 	const app = "export { default as PaymentsApp } from './components/PaymentsApp.svelte';\n";
 	const leadsPage = "import { CustomerAccountTray } from '#lib/features/payments/index.ts';";
-	const problemsOf = (barrel: Files, sources: Files) => unrendered(barrel, sources).problems;
+	/** A fixture graph: `files`, plus an empty component for each `.svelte` file they import or re-export. */
+	const graphOf = (files: Files) => {
+		const stubs: Record<string, string> = {};
+		for (const [f, source] of Object.entries(files))
+			for (const { spec } of importsOf(source, f))
+				if (spec.endsWith('.svelte')) stubs[posix.join(posix.dirname(f), spec)] = '';
+		return createModuleGraph({ ...stubs, ...files });
+	};
+	const run = (files: Files, sources: Files) =>
+		unrendered(graphOf({ ...files, ...sources }), Object.keys(sources));
+	const problemsOf = (barrel: Files, sources: Files) => run(barrel, sources).problems;
 
 	it('finds every component a barrel carries, an app or not', () => {
-		expect([...componentsOf({ [B]: app + tray }, B)].sort()).toEqual([
+		expect([...componentsOf(graphOf({ [B]: app + tray }), B)].sort()).toEqual([
 			'CustomerAccountTray',
 			'PaymentsApp'
 		]);
-		expect([...componentsOf({ [B]: "export { listPayments } from './api';" }, B)]).toEqual([]);
+		const api = {
+			[B]: "export { listPayments } from './api';",
+			'src/lib/features/payments/api.ts': ''
+		};
+		expect([...componentsOf(graphOf(api), B)]).toEqual([]);
 	});
 
 	it('flags a page that reads a barrel for a piece while the barrel carries an app', () => {
-		expect(problemsOf({ [B]: app + tray }, { 'leads/+page.svelte': leadsPage })).toEqual([
-			'leads/+page.svelte: payments barrel loads PaymentsApp'
+		expect(problemsOf({ [B]: app + tray }, { 'leads/page.ts': leadsPage })).toEqual([
+			'leads/page.ts: payments barrel loads PaymentsApp'
 		]);
-		expect(problemsOf({ [B]: tray }, { 'leads/+page.svelte': leadsPage })).toEqual([]);
+		expect(problemsOf({ [B]: tray }, { 'leads/page.ts': leadsPage })).toEqual([]);
+	});
+
+	it('flags a side-effect or dynamic import of the barrel, and a module re-exporting from it', () => {
+		expect(
+			problemsOf(
+				{ [B]: tray },
+				{
+					'a.ts': "import '#lib/features/payments/index.ts';",
+					'b.ts': "const lazy = () => import('#lib/features/payments/index.ts');",
+					'c.ts': "export { listPayments } from '#lib/features/payments/index.ts';"
+				}
+			)
+		).toEqual([
+			'a.ts: payments barrel loads CustomerAccountTray',
+			'b.ts: payments barrel loads CustomerAccountTray',
+			'c.ts: payments barrel loads CustomerAccountTray'
+		]);
 	});
 
 	// FWR-I2: the components SPLIT moved out for the same reason were not caught; each is now
@@ -161,11 +179,11 @@ describe('a feature barrel loads no component its importer does not render', () 
 			"export { default as HandoverLeadsPanel } from './components/HandoverLeadsPanel.svelte';";
 		const L = 'src/lib/features/leads/index.ts';
 		expect(
-			unrendered(
+			problemsOf(
 				{ [L]: `${barrel}\nexport { createLeadPicker } from './lead-picker.svelte.ts';` },
-				{ 'orders/x.svelte': "import { createLeadPicker } from '#lib/features/leads/index.ts';" }
-			).problems
-		).toEqual(['orders/x.svelte: leads barrel loads HandoverLeadsPanel']);
+				{ 'orders/x.ts': "import { createLeadPicker } from '#lib/features/leads/index.ts';" }
+			)
+		).toEqual(['orders/x.ts: leads barrel loads HandoverLeadsPanel']);
 	});
 
 	it('follows a component through a nested barrel, named or star re-export', () => {
@@ -177,14 +195,35 @@ describe('a feature barrel loads no component its importer does not render', () 
 				"export { default as TransferReportsDialog } from './components/TransferReportsDialog.svelte';"
 		};
 		const reader = {
-			'team/+page.svelte': "import { usersList } from '#lib/features/users/index.ts';"
+			'team/page.ts': "import { usersList } from '#lib/features/users/index.ts';"
 		};
 		expect(
-			unrendered({ ...nested, [U]: "export { HandoverTray, x } from './handover';" }, reader)
-				.problems
-		).toEqual(['team/+page.svelte: users barrel loads HandoverTray']);
-		expect(unrendered({ ...nested, [U]: "export * from './panels';" }, reader).problems).toEqual([
-			'team/+page.svelte: users barrel loads TransferReportsDialog'
+			problemsOf({ ...nested, [U]: "export { HandoverTray, x } from './handover';" }, reader)
+		).toEqual(['team/page.ts: users barrel loads HandoverTray']);
+		expect(problemsOf({ ...nested, [U]: "export * from './panels';" }, reader)).toEqual([
+			'team/page.ts: users barrel loads TransferReportsDialog'
+		]);
+	});
+
+	// I2 (shared diet review): the shell reads the impersonation barrel for its banner on every page
+	it('flags a nested feature barrel (operator/impersonation) by any spelling', () => {
+		const I = 'src/lib/features/operator/impersonation/index.ts';
+		const barrel = {
+			[I]: "export { default as ImpersonationBanner } from './components/ImpersonationBanner.svelte';\nexport { default as ImpersonateModal } from './components/ImpersonateModal.svelte';"
+		};
+		expect(
+			problemsOf(barrel, {
+				'src/lib/layouts/Shell.ts':
+					"import { ImpersonationBanner } from '#lib/features/operator/impersonation/index.ts';",
+				'src/lib/features/operator/tenants/components/CompanyDetail.ts':
+					"import { impersonation } from '../../impersonation';",
+				'src/lib/features/operator/impersonation/components/X.ts':
+					"import { ImpersonationBanner } from '../index.ts';"
+			})
+		).toEqual([
+			'src/lib/layouts/Shell.ts: operator/impersonation barrel loads ImpersonateModal',
+			'src/lib/features/operator/tenants/components/CompanyDetail.ts: operator/impersonation barrel loads ImpersonationBanner',
+			'src/lib/features/operator/tenants/components/CompanyDetail.ts: operator/impersonation barrel loads ImpersonateModal'
 		]);
 	});
 
@@ -192,9 +231,9 @@ describe('a feature barrel loads no component its importer does not render', () 
 		expect(
 			problemsOf(
 				{ [B]: tray },
-				{ 'leads/+page.svelte': "import * as payments from '#lib/features/payments/index.ts';" }
+				{ 'leads/page.ts': "import * as payments from '#lib/features/payments/index.ts';" }
 			)
-		).toEqual(['leads/+page.svelte: payments barrel loads CustomerAccountTray']);
+		).toEqual(['leads/page.ts: payments barrel loads CustomerAccountTray']);
 	});
 
 	it('passes the page that renders the component, a type import, and the feature itself', () => {
@@ -202,35 +241,38 @@ describe('a feature barrel loads no component its importer does not render', () 
 			problemsOf(
 				{ [B]: app + tray },
 				{
-					'payments/+page.svelte':
+					'payments/page.ts':
 						"import { PaymentsApp, CustomerAccountTray } from '#lib/features/payments/index.ts';",
-					'orders/x.svelte': "import type { X } from '#lib/features/payments/index.ts';",
-					'src/lib/features/payments/y.svelte':
+					'orders/x.ts': "import type { X } from '#lib/features/payments/index.ts';",
+					'src/lib/features/payments/y.ts':
 						"import { CustomerAccountTray } from '#lib/features/payments/index.ts';"
 				}
 			)
 		).toEqual([]);
 	});
 
-	it('reads multi-line and aliased named imports', () => {
-		const source =
-			"import {\n\tcreateLeadPicker as pick,\n\ttype LeadDto\n} from '#lib/features/leads/index.ts';";
-		expect(barrelImports(source)).toEqual([
-			{ feature: 'leads', names: ['createLeadPicker', 'LeadDto'] }
+	it('reads multi-line, aliased and Svelte imports, leaving type specifiers out', () => {
+		const graph = createModuleGraph({
+			'src/lib/features/leads/index.ts': '',
+			'x.ts':
+				"import {\n\tcreateLeadPicker as pick,\n\ttype LeadDto\n} from '#lib/features/leads/index.ts';",
+			'y.svelte':
+				'<script lang="ts">\n\timport { LeadRow } from \'#lib/features/leads/index.ts\';\n</script>\n<LeadRow />'
+		});
+		expect(barrelImports(graph, 'x.ts')).toEqual([
+			{ feature: 'leads', names: ['createLeadPicker'] }
 		]);
+		expect(barrelImports(graph, 'y.svelte')).toEqual([{ feature: 'leads', names: ['LeadRow'] }]);
 	});
 
 	it('holds for every importer in src, and every kept entry still excuses something', () => {
 		const norm = (f: string) => f.replaceAll('\\', '/');
-		const files = Object.fromEntries(
-			globSync('src/**/*.{ts,svelte}')
-				.map(norm)
-				.filter((f) => !/\.(test|spec)\.ts$/.test(f) && !f.startsWith('src/lib/api/generated/'))
-				.map((f) => [f, readFileSync(f, 'utf8')])
-		);
+		const readers = globSync('src/**/*.{ts,svelte}')
+			.map(norm)
+			.filter((f) => !/\.(test|spec)\.ts$/.test(f) && !f.startsWith('src/lib/api/generated/'));
 		expect(globSync('src/lib/features/*/index.ts').length).toBeGreaterThan(10);
 		expect(existsSync('src/lib/features/users/app.ts')).toBe(true);
-		const { problems, used } = unrendered(files, files, KEPT);
+		const { problems, used } = unrendered(createModuleGraph(), readers, KEPT);
 		expect(problems).toEqual([]);
 		expect(Object.keys(KEPT).filter((k) => !used.has(k))).toEqual([]);
 	});

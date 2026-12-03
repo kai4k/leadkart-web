@@ -1,57 +1,131 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { globSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { createModuleGraph, type ModuleGraph } from '../../support/module-graph.ts';
 
 /**
  * A components barrel (`src/lib/components/<group>/index.ts`) is read by the shell and by nearly every app, and a
  * Svelte component module is never tree-shaken (it registers its events when it loads), so every component a barrel
  * carries loads wherever the barrel is read: in the chunks every app shares (`.size-limit.mjs`, `shared`). A piece that
- * one app renders, or only the catalogue, is imported by its own file and is not in the barrel; its file still lives in
- * `lib/components` (a second app imports it the same way, or puts it back in the barrel with this list shrinking).
+ * one app renders, or only the catalogue, is imported by its own file (or its own folder's index) and is not in the
+ * barrel. `readers` are the globs of the files allowed to import it: a new reader is a reviewed edit, either widening
+ * the globs or putting the piece back in the barrel with this list shrinking. Stories never ship and are not readers.
  */
-const BY_FILE: Readonly<Record<string, { file: string; reader: string }>> = {
-	'ui:Slider': { file: 'ui/slider/Slider.svelte', reader: 'the catalogue only' },
-	'ui:Accordion': { file: 'ui/accordion/accordion.svelte', reader: 'the catalogue only' },
-	'ui:AvatarGroup': { file: 'ui/avatar/avatar-group.svelte', reader: 'the catalogue only' },
-	'ui:Breadcrumb': { file: 'ui/breadcrumb/breadcrumb.svelte', reader: 'the catalogue only' },
-	'ui:Breadcrumbs': { file: 'ui/breadcrumb/breadcrumb.svelte', reader: 'the catalogue only' },
-	'form:FileDropZone': { file: 'form/FileDropZone.svelte', reader: 'the catalogue only' },
-	'data:IdentityCell': {
-		file: 'data/IdentityCell.svelte',
-		reader: 'the catalogue and table bench'
+const DEV = 'src/routes/(dev)/**';
+const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[] }>> = {
+	'ui:Slider': { file: 'ui/slider/Slider.svelte', readers: [DEV] },
+	'ui:Accordion': { file: 'ui/accordion/accordion.svelte', readers: [DEV] },
+	'ui:AvatarGroup': { file: 'ui/avatar/avatar-group.svelte', readers: [DEV] },
+	'ui:Breadcrumb': { file: 'ui/breadcrumb/breadcrumb.svelte', readers: [DEV] },
+	'form:FileDropZone': { file: 'form/FileDropZone.svelte', readers: [DEV] },
+	'data:IdentityCell': { file: 'data/IdentityCell.svelte', readers: [DEV] },
+	'data:WidgetGrid': { file: 'data/WidgetGrid.svelte', readers: ['src/lib/features/home/**', DEV] },
+	'data:MoneyCell': {
+		file: 'data/MoneyCell.svelte',
+		readers: ['src/lib/features/targets/**', DEV] // Reports (the targets grid)
 	},
-	'data:WidgetGrid': { file: 'data/WidgetGrid.svelte', reader: 'Home' },
-	'data:MoneyCell': { file: 'data/MoneyCell.svelte', reader: 'Reports (the targets grid)' },
-	'data:RowActionsMenu': { file: 'data/RowActionsMenu.svelte', reader: 'Stock (batches)' }
+	'data:RowActionsMenu': {
+		file: 'data/RowActionsMenu.svelte',
+		readers: ['src/lib/features/inventory/**'] // Stock (batches)
+	}
 };
 
-/** The value names a barrel exports: `export { a, default as B }`, `export * as C`, `export { D } from`. */
-export function exportedNames(source: string): Set<string> {
-	const names = new Set<string>();
-	for (const m of source.matchAll(/export\s+\*\s+as\s+(\w+)/g)) names.add(m[1]!);
-	for (const m of source.matchAll(/export\s+(type\s+)?\{([^}]*)\}/g)) {
-		if (m[1]) continue;
-		for (const part of m[2]!.split(',')) {
-			const p = part.trim();
-			if (!p || p.startsWith('type ')) continue;
-			const [name, alias] = p.split(/\s+as\s+/);
-			names.add((alias ?? name)!.trim());
+const norm = (f: string) => f.replaceAll('\\', '/');
+
+/**
+ * The modules among `modules` that load `piece`: the piece's file, and every module that imports or re-exports a
+ * carrier (a folder's `import Root from './x.svelte'; export { Root as X }` as much as `export … from`).
+ */
+export function carriersOf(
+	graph: ModuleGraph,
+	modules: readonly string[],
+	piece: string
+): Set<string> {
+	const carriers = new Set([piece]);
+	for (let grew = true; grew; ) {
+		grew = false;
+		for (const m of modules) {
+			if (carriers.has(m)) continue;
+			const loads = graph
+				.edges(m)
+				.some((e) => !e.typeOnly && e.target !== undefined && carriers.has(e.target));
+			if (loads) {
+				carriers.add(m);
+				grew = true;
+			}
 		}
 	}
-	return names;
+	return carriers;
+}
+
+/** The files among `files` that load a carrier of the piece (any import but a type-only one), carriers left out. */
+export function importersOf(
+	graph: ModuleGraph,
+	files: readonly string[],
+	carriers: ReadonlySet<string>
+): string[] {
+	return files.filter(
+		(f) =>
+			!carriers.has(f) &&
+			graph.edges(f).some((e) => !e.typeOnly && e.target !== undefined && carriers.has(e.target))
+	);
 }
 
 describe('a components barrel carries no piece one reader renders', () => {
-	it('reads named, aliased and namespace exports, not type exports', () => {
-		const names = exportedNames(
-			"export { default as A, b } from './a';\nexport * as C from './c';\nexport type { D } from './d';\nexport { type E, F } from './e';"
-		);
-		expect([...names].sort()).toEqual(['A', 'C', 'F', 'b']);
+	const PIECE = 'src/lib/components/data/Cell.svelte';
+	const fixture = createModuleGraph({
+		[PIECE]: '',
+		'src/lib/components/data/cell/index.ts':
+			"import Root from '../Cell.svelte';\nexport { Root as Cell };",
+		'src/lib/components/data/index.ts': "export * from './cell/index.ts';",
+		'src/lib/components/data/other.ts': "import type { default as C } from './Cell.svelte';",
+		'src/lib/features/home/A.svelte':
+			'<script lang="ts">\n\timport Cell from \'#lib/components/data/Cell.svelte\';\n</script>\n<Cell />',
+		'src/lib/features/leads/B.ts': "export const lazy = () => import('#lib/components/data/cell');"
+	});
+	const modules = [
+		PIECE,
+		'src/lib/components/data/cell/index.ts',
+		'src/lib/components/data/index.ts',
+		'src/lib/components/data/other.ts'
+	];
+
+	it('finds the modules that load a piece, through a folder index and a star re-export', () => {
+		expect([...carriersOf(fixture, modules, PIECE)].sort()).toEqual([
+			PIECE,
+			'src/lib/components/data/cell/index.ts',
+			'src/lib/components/data/index.ts'
+		]);
 	});
 
-	it.each(Object.entries(BY_FILE))('%s is imported by its file (%o)', (key, { file }) => {
-		const [group, name] = key.split(':') as [string, string];
-		const barrel = readFileSync(`src/lib/components/${group}/index.ts`, 'utf8');
-		expect(exportedNames(barrel).has(name)).toBe(false);
-		expect(existsSync(`src/lib/components/${file}`)).toBe(true);
+	it('finds every file that loads the piece, by its file, its folder or dynamically', () => {
+		const carriers = carriersOf(fixture, modules, PIECE);
+		expect(
+			importersOf(
+				fixture,
+				[...modules, 'src/lib/features/home/A.svelte', 'src/lib/features/leads/B.ts'],
+				carriers
+			)
+		).toEqual(['src/lib/features/home/A.svelte', 'src/lib/features/leads/B.ts']);
 	});
+
+	const graph = createModuleGraph();
+	const components = globSync('src/lib/components/**/*.{ts,svelte}').map(norm);
+	const sources = globSync('src/**/*.{ts,svelte}')
+		.map(norm)
+		.filter((f) => !/\.(test|spec|stories)\.(ts|svelte)$/.test(f));
+
+	it.each(Object.entries(BY_FILE))(
+		'%s is not in its barrel, and only its readers import it (%o)',
+		(key, { file, readers }) => {
+			const group = key.split(':')[0]!;
+			const piece = `src/lib/components/${file}`;
+			expect(components).toContain(piece);
+			const carriers = carriersOf(graph, components, piece);
+			expect(carriers.has(`src/lib/components/${group}/index.ts`)).toBe(false);
+			const allowed = new Set(readers.flatMap((g) => globSync(g)).map(norm));
+			const importers = importersOf(graph, sources, carriers);
+			expect(importers.length).toBeGreaterThan(0);
+			expect(importers.filter((f) => !allowed.has(f))).toEqual([]);
+		}
+	);
 });

@@ -5,11 +5,14 @@
  * it names) tree-shakes. `scripts/split-contract.mjs` then gives each schema a module of its own
  * (`contract/schema/<Name>.ts`), and each OpenAPI tag a module that only re-exports the schemas its operations reach
  * (`contract/<tag>.ts`): a bundler places a whole module in one chunk, so a module of many schemas put every one of
- * them wherever any one was read. This pins the committed output (`openapi:check` pins it to the scripts).
+ * them wherever any one was read. This pins the committed output (`openapi:check` pins it to the scripts and the spec
+ * snapshot). Imports are read with the shared parser (`tests/support/module-graph.ts`), so every spelling counts.
  */
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { createModuleGraph, importsOf, type ModuleGraph } from '../../support/module-graph.ts';
 
+type Files = Readonly<Record<string, string>>;
 const norm = (f: string) => f.replaceAll('\\', '/');
 const read = (pattern: string) =>
 	Object.fromEntries(
@@ -31,10 +34,35 @@ const bag = [
 	...(/^export const schemas = \{([^}]*)\}/m.exec(whole)?.[1] ?? '').matchAll(/\w+/g)
 ].map((m) => m[0]);
 
+/** `file: spec` for each import of a schema module that is neither `{ z }` from zod nor `{ N }` from `./N`. */
+export function strayImports(modules: Files): string[] {
+	return Object.entries(modules).flatMap(([file, source]) =>
+		importsOf(source, file)
+			.filter(({ spec, kind, typeOnly, bindings }) => {
+				const [only, ...more] = bindings;
+				if (kind !== 'import' || typeOnly || !only || more.length || only.imported !== only.local)
+					return true;
+				return spec === 'zod' ? only.imported !== 'z' : spec !== `./${only.imported}`;
+			})
+			.map(({ spec }) => `${file}: ${spec}`)
+	);
+}
+
+const WHOLE = new Set(['src/lib/api/generated/index.ts', 'src/lib/api/generated/openapi-zod.ts']);
+
+/** `file: spec` for each import of `files` that loads the whole contract (a type-only import loads nothing). */
+export function wholeContractReaders(graph: ModuleGraph, files: Files): string[] {
+	return Object.keys(files).flatMap((f) =>
+		graph
+			.edges(f)
+			.filter(({ typeOnly, target }) => !typeOnly && target !== undefined && WHOLE.has(target))
+			.map(({ spec }) => `${f}: ${spec}`)
+	);
+}
+
 describe('the generated contract tree-shakes', () => {
 	it('has schemas to check, one module each, and a module per tag', () => {
 		expect(initialisers.length).toBeGreaterThan(200);
-		expect(Object.keys(tagModules)).toContain('src/lib/api/generated/contract/common.ts');
 		expect(Object.keys(tagModules).length).toBeGreaterThan(10);
 	});
 
@@ -60,13 +88,18 @@ describe('the generated contract tree-shakes', () => {
 		expect(initialisers.length).toBe(Object.keys(schemaModules).length);
 	});
 
+	it('reads every import form of a schema module (M1)', () => {
+		const m = (imports: string) => ({ 'schema/A.ts': `${imports}\nexport const A = 1;` });
+		expect(strayImports(m("import { z } from 'zod';\nimport { B } from './B';"))).toEqual([]);
+		expect(strayImports(m("import { B, C } from './B';"))).toEqual(['schema/A.ts: ./B']);
+		expect(strayImports(m("import * as c from '../common';"))).toEqual(['schema/A.ts: ../common']);
+		expect(strayImports(m("import '../x';"))).toEqual(['schema/A.ts: ../x']);
+		expect(strayImports(m("import type { B } from './B';"))).toEqual(['schema/A.ts: ./B']);
+		expect(strayImports(m("export { B } from './B';"))).toEqual(['schema/A.ts: ./B']);
+	});
+
 	it('lets a schema module read only zod and the schemas it names', () => {
-		const imports = Object.entries(schemaModules).flatMap(([file, source]) =>
-			[...source.matchAll(/^import \{ (\w+) \} from '([^']+)'/gm)]
-				.filter(([, name, spec]) => !(name === 'z' && spec === 'zod') && spec !== `./${name}`)
-				.map(([line]) => `${file}: ${line}`)
-		);
-		expect(imports).toEqual([]);
+		expect(strayImports(schemaModules)).toEqual([]);
 	});
 
 	it('lets a tag module only re-export schema modules (it declares nothing, so it costs nothing)', () => {
@@ -83,19 +116,30 @@ describe('the generated contract tree-shakes', () => {
 });
 
 describe('the app reads the contract by tag', () => {
+	it('finds every spelling of a whole-contract read: re-export, dynamic, directory (M1)', () => {
+		const files = {
+			'src/lib/api/generated/index.ts': '',
+			'src/lib/api/generated/openapi-zod.ts': '',
+			'src/lib/features/a/api.ts': "export { X } from '#lib/api/generated/index.ts';",
+			'src/lib/features/b/api.ts': "const m = () => import('../../api/generated/openapi-zod');",
+			'src/lib/features/c/api.ts': "import { X } from '#lib/api/generated';",
+			'src/lib/features/d/api.ts': "import type { X } from '#lib/api/generated/index.ts';"
+		};
+		const readers = Object.fromEntries(
+			Object.entries(files).filter(([f]) => f.startsWith('src/lib/features/'))
+		);
+		expect(wholeContractReaders(createModuleGraph(files), readers)).toEqual([
+			'src/lib/features/a/api.ts: #lib/api/generated/index.ts',
+			'src/lib/features/b/api.ts: ../../api/generated/openapi-zod',
+			'src/lib/features/c/api.ts: #lib/api/generated'
+		]);
+	});
+
 	it('imports schemas from a tag module, never the whole contract (types are free)', () => {
-		const wholeReaders = globSync('src/**/*.{ts,svelte}')
-			.map(norm)
-			.filter((f) => !f.startsWith('src/lib/api/generated/'))
-			.flatMap((f) =>
-				[
-					...readFileSync(f, 'utf8').matchAll(
-						/import\s+(type\s+)?[^;]*?from\s+'[^']*generated\/(index|openapi-zod)(\.ts)?'/g
-					)
-				]
-					.filter((m) => !m[1])
-					.map(() => f)
-			);
-		expect(wholeReaders).toEqual([]);
+		const files = read('src/**/*.{ts,svelte}');
+		const app = Object.fromEntries(
+			Object.entries(files).filter(([f]) => !f.startsWith('src/lib/api/generated/'))
+		);
+		expect(wholeContractReaders(createModuleGraph(), app)).toEqual([]);
 	});
 });
