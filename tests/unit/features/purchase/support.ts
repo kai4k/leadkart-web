@@ -178,11 +178,6 @@ export function cleanup(): void {
 	mounted = undefined;
 	document.body.innerHTML = '';
 }
-/** Let lazy imports and microtasks land, then flush. */
-export async function settle(ms = 20): Promise<void> {
-	await new Promise((r) => setTimeout(r, ms));
-	flushSync();
-}
 /** Type into the named field as a person does: the text lands, then the field is left (a number field commits on blur). */
 export function fill(root: ParentNode, name: string, value: string): void {
 	const el = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`);

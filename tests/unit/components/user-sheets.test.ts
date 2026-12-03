@@ -107,6 +107,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 }));
 
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { quiet } from '../helpers/wait.ts';
 import {
 	clearCombobox,
 	comboboxOptions,
@@ -179,7 +180,6 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-const tick = () => new Promise((r) => setTimeout(r, 20));
 const banner = () => document.querySelector('[role="alert"]')?.textContent?.trim();
 const press = (label: string) =>
 	[...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!;
@@ -250,7 +250,7 @@ describe('ManagerSelectorDrawer', () => {
 		open(fakeUser(7, { reports_to: 'gone', role_ids: ['r-user'] }) as never);
 		expect(field().textContent).toContain('Current manager (no longer an active member)');
 		save();
-		await tick();
+		await quiet();
 		expect(gw.assignManager).not.toHaveBeenCalled();
 		expect(gw.removeManager).not.toHaveBeenCalled();
 	});
@@ -294,7 +294,7 @@ describe('ManagerSelectorDrawer', () => {
 	it('no manager for a user who has none sends nothing', async () => {
 		open(users[1]);
 		save();
-		await tick();
+		await quiet();
 		expect(gw.assignManager).not.toHaveBeenCalled();
 		expect(gw.removeManager).not.toHaveBeenCalled();
 	});

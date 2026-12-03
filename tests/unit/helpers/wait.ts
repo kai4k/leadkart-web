@@ -1,0 +1,47 @@
+/**
+ * Wait for the app, never for a fixed time: a loaded CI runner overruns any fixed sleep (a 60 ms wait for a lazy
+ * dialog went red on shard 1). Each helper retries after a Svelte flush until its check passes, and fails with the
+ * check's own message once the patience runs out.
+ */
+import { flushSync } from 'svelte';
+import { vi } from 'vitest';
+
+const PATIENCE = { timeout: 3000, interval: 10 } as const;
+
+/** Retries `check` (an assertion, or a lookup that throws) until it passes, and returns what it returns. */
+export function until<T>(check: () => T): Promise<T> {
+	return vi.waitFor(() => {
+		flushSync();
+		return check();
+	}, PATIENCE);
+}
+
+/** The first element matching `selector` (and showing `text`, when given) under `root`, once it is there. */
+export function shown<E extends Element = HTMLElement>(
+	selector: string,
+	text = '',
+	root: ParentNode = document
+): Promise<E> {
+	return until(() => {
+		const found = [...root.querySelectorAll<E>(selector)].find((el) =>
+			(el.textContent ?? '').includes(text)
+		);
+		if (!found) throw new Error(`nothing matches ${selector}${text ? ` showing "${text}"` : ''}`);
+		return found;
+	});
+}
+
+/**
+ * Before a check that something does NOT happen: gives the app `ms` (past bits-ui's 10 ms outside-press debounce) to
+ * do it, then flushes. The one wait with no condition to wait on, so it never comes before a positive check: on a slow
+ * machine it can only miss a regression, never fail a correct build.
+ */
+export async function quiet(ms = 50): Promise<void> {
+	await new Promise((resolve) => setTimeout(resolve, ms));
+	flushSync();
+}
+
+/** The open dialog (or alert dialog) once it shows `text`: bits-ui mounts it on a later tick. */
+export function openDialog(text = ''): Promise<HTMLElement> {
+	return shown('[role="dialog"], [role="alertdialog"]', text);
+}

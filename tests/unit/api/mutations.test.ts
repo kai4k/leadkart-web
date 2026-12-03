@@ -14,6 +14,7 @@ vi.mock('#lib/api/client.ts', () => ({ api: { delete: vi.fn() } }));
 import { createQueryClient } from '#lib/api/query-client.ts';
 import { ApiError } from '#lib/api/errors.ts';
 import { resourceMutationOptions } from '#lib/api/mutations.ts';
+import { quiet } from '../helpers/wait.ts';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -173,7 +174,7 @@ describe('resourceMutationOptions', () => {
 		toastOpts.action.onClick();
 		await vi.waitFor(() => expect(toastMock.error).toHaveBeenCalledTimes(1));
 		expect(toastMock.error).toHaveBeenCalledWith('An unexpected error occurred.');
-		await new Promise((r) => setTimeout(r, 10));
+		await quiet();
 		process.off('unhandledRejection', unhandled);
 		expect(unhandled).not.toHaveBeenCalled();
 	});

@@ -28,6 +28,7 @@ vi.mock('#lib/features/orders/queries', () => queries);
 import CreditNoteSheet from '#lib/features/orders/components/CreditNoteSheet.svelte';
 import { CreditNoteLineDto } from '#lib/api/generated/openapi-zod.ts';
 import { fake, fakeCreditNote, fakeInvoice, fakeOrderLine } from '../../../support/fake/vitest.ts';
+import { until } from '../../helpers/wait.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 type Q = {
@@ -75,13 +76,10 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-const settle = async () => {
-	await new Promise((r) => setTimeout(r, 60));
-	flushSync();
-};
-const submit = async () => {
+/** Submits the note and waits until `outcome` holds, never for a fixed time. */
+const submit = async (outcome: () => void) => {
 	document.querySelector<HTMLFormElement>('#credit-note-form')!.requestSubmit();
-	await settle();
+	await until(outcome);
 };
 const lines = () => document.querySelector<HTMLFieldSetElement>('fieldset[name="lines"]');
 const typeInto = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
@@ -123,9 +121,8 @@ describe('the credit note lines', () => {
 	it('a note with no line is refused under the lines, before anything is sent, and not in the banner', async () => {
 		render();
 		typeInto(document.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!, 'Returned');
-		await submit();
+		await submit(() => expect(lines()?.querySelector('[role="alert"]')).not.toBeNull());
 		expect(h.sent).toEqual([]);
-		expect(lines()?.querySelector('[role="alert"]')).not.toBeNull();
 		expect(document.querySelector('[data-form-error]')).toBeNull();
 	});
 
@@ -136,12 +133,13 @@ describe('the credit note lines', () => {
 		);
 		render();
 		addLineAndReason('900');
-		await submit();
+		await submit(() =>
+			expect(labelled('Value credited, before GST')!.getAttribute('aria-invalid')).toBe('true')
+		);
 		expect(h.sent).toHaveLength(1);
 		const said = lines()?.textContent ?? '';
 		expect(said.split('more than the line still stands for').length).toBe(2);
 		expect(lines()?.querySelector('[role="alert"]')).toBeNull();
-		expect(labelled('Value credited, before GST')!.getAttribute('aria-invalid')).toBe('true');
 		expect(document.querySelector('[data-form-error]')).toBeNull();
 	});
 

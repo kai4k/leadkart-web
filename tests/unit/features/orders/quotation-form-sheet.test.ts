@@ -92,6 +92,7 @@ import { ApiError } from '#lib/api/errors.ts';
 import { fake, fakeOrderLine, fakeQuotation } from '../../../support/fake/vitest.ts';
 import { itemToLineForm } from '#lib/features/orders/view-models.ts';
 import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
+import { until } from '../../helpers/wait.ts';
 
 type Captured = { limitBps?: number; mayTypeRate: boolean };
 const rules = (limit: number, typedRate: boolean) =>
@@ -179,11 +180,10 @@ describe('GST law on the quotation form (BFF 5k)', () => {
 			error: 'customer_state_missing',
 			errors: { customer_lead_id: ['customer_state_missing'] }
 		});
-	/** Sends the form with one valid line (the stub editor puts it in), and lets the refusal land. */
-	async function send() {
+	/** Sends the form with one valid line (the stub editor puts it in), and waits until the refusal points at `lead`. */
+	async function send(lead: string) {
 		document.querySelector<HTMLFormElement>('#quotation-form')!.requestSubmit();
-		await new Promise((r) => setTimeout(r, 30));
-		flushSync();
+		await until(() => expect(leadLink()?.getAttribute('href')).toBe(`/leads/${lead}`));
 	}
 	beforeEach(() => {
 		// one line as the form holds it, from a generated quote line
@@ -206,9 +206,8 @@ describe('GST law on the quotation form (BFF 5k)', () => {
 	it("Go's customer_state_missing on a revision points at the quotation's own customer", async () => {
 		h.reject = stateMissing();
 		render({ quotation: fakeQuotation({ state: 'draft', customer_lead_id: U(42), items: [] }) });
-		await send();
 		// the lead's own page, by its id (FWR-M7: the stub's echo of the route id proved nothing)
-		expect(leadLink()?.getAttribute('href')).toBe(`/leads/${U(42)}`);
+		await send(U(42));
 		expect(leadLink()?.closest('p')?.textContent).not.toContain('no state yet');
 	});
 
@@ -232,8 +231,7 @@ describe('GST law on the quotation form (BFF 5k)', () => {
 		h.reject = stateMissing();
 		render();
 		pick(U(40));
-		await send();
-		expect(leadLink()?.getAttribute('href')).toBe(`/leads/${U(40)}`);
+		await send(U(40));
 		pick(U(41));
 		expect(leadLink()).toBeNull();
 	});

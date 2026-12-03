@@ -3,7 +3,8 @@
  * `link` navigation (a dirty form asks once; a clean one just goes), and open-in-new-tab / middle click work.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, tick, unmount } from 'svelte';
+import { flushSync, mount, unmount } from 'svelte';
+import { shown, until } from '../helpers/wait.ts';
 import { fakeRouter } from '../helpers/fake-router.svelte.ts';
 import { guardInRoot } from '../helpers/guard-root.svelte.ts';
 
@@ -93,36 +94,23 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-const settle = async () => {
-	flushSync();
-	await new Promise((res) => setTimeout(res, 30));
-	flushSync();
-};
-
+/** Opens the user menu and answers its Account link once the menu shows it. */
 async function openUserMenu() {
 	component = mount(UserMenu, { target });
 	flushSync();
 	const trigger = target.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
 	trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-	await settle();
-	return document.querySelector<HTMLAnchorElement>('[role="menuitem"][href]');
+	return shown<HTMLAnchorElement>('[role="menuitem"][href]');
 }
 
+/** Opens the palette, searches "ravi", and answers the person hit once it is listed. */
 async function openPalette() {
 	const onOpenChange = vi.fn();
 	component = mount(CommandPalette, { target, props: { open: true, onOpenChange } });
-	await settle();
-	const input = document.querySelector<HTMLInputElement>('input[aria-label="Search"]')!;
+	const input = await shown<HTMLInputElement>('input[aria-label="Search"]');
 	input.value = 'ravi';
 	input.dispatchEvent(new Event('input', { bubbles: true }));
-	await settle();
-	await tick();
-	return {
-		onOpenChange,
-		hit: [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) =>
-			el.textContent?.includes('Ravi Kumar')
-		)
-	};
+	return { onOpenChange, hit: await shown('[role="option"]', 'Ravi Kumar') };
 }
 
 describe('the user menu "Account" entry', () => {
@@ -165,11 +153,9 @@ describe('the command palette person hits', () => {
 
 	it('opens the People app with the person as page state, the URL carrying no id', async () => {
 		const { hit, onOpenChange } = await openPalette();
-		expect(hit, 'the person hit').toBeDefined();
-		hit!.click();
-		await settle();
+		hit.click();
+		await until(() => expect(gotoSpy).toHaveBeenCalledTimes(1));
 		expect(ask).not.toHaveBeenCalled();
-		expect(gotoSpy).toHaveBeenCalledTimes(1);
 		const [href, options] = gotoSpy.mock.calls[0] as [string, { state: unknown }];
 		expect(href).toContain('operator/persons');
 		expect(href).not.toContain('p1');
@@ -181,9 +167,8 @@ describe('the command palette person hits', () => {
 	it('dirty form: asks once, and goes nowhere when declined', async () => {
 		dirty = true;
 		const { hit, onOpenChange } = await openPalette();
-		hit!.click();
-		await settle();
-		expect(ask).toHaveBeenCalledTimes(1);
+		hit.click();
+		await until(() => expect(ask).toHaveBeenCalledTimes(1));
 		expect(gotoSpy).not.toHaveBeenCalled();
 		expect(onOpenChange).not.toHaveBeenCalledWith(false);
 	});
@@ -192,10 +177,9 @@ describe('the command palette person hits', () => {
 		dirty = true;
 		ask.mockReturnValue(true);
 		const { hit } = await openPalette();
-		hit!.click();
-		await settle();
+		hit.click();
+		await until(() => expect(gotoSpy).toHaveBeenCalledTimes(1));
 		expect(ask).toHaveBeenCalledTimes(1);
-		expect(gotoSpy).toHaveBeenCalledTimes(1);
 	});
 });
 
@@ -241,43 +225,40 @@ describe('entering or leaving a company moves the page: a user action, asked abo
 
 describe('signing out from the user menu (M-5)', () => {
 	beforeEach(async () => (await logout()).mockClear());
-	async function signOut() {
+	/** Picks Sign out from the user menu and waits until `outcome` holds. */
+	async function signOut(outcome: () => void) {
 		await openUserMenu();
-		const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) =>
-			e.textContent?.includes('Sign out')
-		)!;
-		item.click();
-		await settle();
+		(await shown('[role="menuitem"]', 'Sign out')).click();
+		await until(outcome);
 	}
 	const logout = async () =>
 		(await import('#lib/features/auth/index.ts')).session.logout as ReturnType<typeof vi.fn>;
 
 	it('dirty form: asks once BEFORE the request; declining changes nothing', async () => {
 		dirty = true;
-		await signOut();
-		expect(ask).toHaveBeenCalledTimes(1);
+		await signOut(() => expect(ask).toHaveBeenCalledTimes(1));
 		expect(await logout()).not.toHaveBeenCalled();
 	});
 
 	it('dirty form, confirmed: asks once, then signs out', async () => {
 		dirty = true;
 		ask.mockReturnValue(true);
-		await signOut();
+		const out = await logout();
+		await signOut(() => expect(out).toHaveBeenCalledTimes(1));
 		expect(ask).toHaveBeenCalledTimes(1);
-		expect(await logout()).toHaveBeenCalledTimes(1);
 	});
 
 	it('guards already released (a security reset or a sign-out in flight): never asks', async () => {
 		dirty = true;
 		releaseLeaveGuards(true);
-		await signOut();
+		const out = await logout();
+		await signOut(() => expect(out).toHaveBeenCalledTimes(1));
 		expect(ask).not.toHaveBeenCalled();
-		expect(await logout()).toHaveBeenCalledTimes(1);
 	});
 
 	it('clean form: signs out without asking', async () => {
-		await signOut();
+		const out = await logout();
+		await signOut(() => expect(out).toHaveBeenCalledTimes(1));
 		expect(ask).not.toHaveBeenCalled();
-		expect(await logout()).toHaveBeenCalledTimes(1);
 	});
 });

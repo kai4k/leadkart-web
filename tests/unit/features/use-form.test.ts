@@ -7,6 +7,7 @@ import en from '../../../src/lib/i18n/locales/en.json';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { formInRoot } from '../helpers/form-root.svelte.ts';
+import { quiet } from '../helpers/wait.ts';
 import { NetworkError, ValidationError } from '#lib/api/errors.ts';
 
 const testSchema = z.object({
@@ -401,7 +402,7 @@ describe('Form.submit: focus moves to the first invalid field', () => {
 		(document.activeElement as HTMLElement | null)?.blur();
 		const form = formInRoot(testSchema, { email: 'a@b.com', name: 'Alice' }).form;
 		await form.submit(eventFor(el), () => Promise.resolve());
-		await new Promise((r) => setTimeout(r, 20));
+		await quiet();
 		expect(el.contains(document.activeElement)).toBe(false);
 		el.remove();
 	});

@@ -3,8 +3,9 @@
  * `bg-popover`; the scrim is `bg-scrim`; the dialog still has its modal layer; no shadow or ring of its own.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { mount, unmount } from 'svelte';
 import MaterialHost from '../stubs/MaterialHost.svelte';
+import { shown } from '../helpers/wait.ts';
 
 let component: ReturnType<typeof mount> | undefined;
 afterEach(() => {
@@ -18,9 +19,7 @@ async function open(which: string) {
 		target: document.body.appendChild(document.createElement('div')),
 		props: { which } as never
 	});
-	flushSync();
-	await new Promise((r) => setTimeout(r, 30));
-	flushSync();
+	await shown(`[data-slot="${which}-content"]`);
 }
 const slot = (name: string) => document.querySelector<HTMLElement>(`[data-slot="${name}"]`);
 

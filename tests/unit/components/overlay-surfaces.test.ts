@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { quiet, until } from '../helpers/wait.ts';
 import DialogHost from '../stubs/DialogHost.svelte';
 import DrawerHost from '../stubs/DrawerHost.svelte';
 import SheetHost from '../stubs/SheetHost.svelte';
@@ -37,8 +38,9 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
-// bits-ui settles an outside press 10ms after the pointerdown (a debounce), so wait it out.
-const pressOutside = async () => {
+// bits-ui settles an outside press 10ms after the pointerdown (a debounce): a check that it closes waits with
+// `until`, a check that it does not gives it `quiet()`.
+const pressOutside = () => {
 	const init = {
 		bubbles: true,
 		cancelable: true,
@@ -50,8 +52,6 @@ const pressOutside = async () => {
 	document.body.dispatchEvent(new PointerEvent('pointerdown', init));
 	document.body.dispatchEvent(new PointerEvent('pointerup', init));
 	document.body.dispatchEvent(new MouseEvent('click', init));
-	await new Promise((resolve) => setTimeout(resolve, 40));
-	flushSync();
 };
 const escape = () => {
 	document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -67,7 +67,8 @@ describe.each([
 	beforeEach(() => mountHost(Host as typeof DialogHost));
 
 	it('refuses an outside press while a save is in flight', async () => {
-		await pressOutside();
+		pressOutside();
+		await quiet();
 		expect(onOpenChange).not.toHaveBeenCalled();
 		expect(props.open).toBe(true);
 		expect(field()).not.toBeNull();
@@ -76,9 +77,11 @@ describe.each([
 	it('honours an outside press once the save is over', async () => {
 		props.busy = false;
 		flushSync();
-		await pressOutside();
-		expect(props.open).toBe(false);
-		expect(field()).toBeNull();
+		pressOutside();
+		await until(() => {
+			expect(props.open).toBe(false);
+			expect(field()).toBeNull();
+		});
 	});
 
 	it('the content unmounts on close, so an uncontrolled field starts empty on reopen (a bound field is reset on open by the form layer, Task 18)', async () => {
@@ -88,8 +91,7 @@ describe.each([
 		field()!.dispatchEvent(new Event('input', { bubbles: true }));
 		escape();
 		expect(props.open).toBe(false);
-		await new Promise((resolve) => setTimeout(resolve, 40)); // the closed content unmounts
-		expect(field()).toBeNull();
+		await until(() => expect(field()).toBeNull()); // the closed content unmounts
 		props.open = true;
 		flushSync();
 		expect(field()).not.toBeNull();
@@ -115,7 +117,8 @@ describe('Drawer shim: the vaul props it still accepts', () => {
 		props.busy = false;
 		flushSync();
 		escape();
-		await pressOutside();
+		pressOutside();
+		await quiet();
 		expect(onOpenChange).not.toHaveBeenCalled();
 		expect(props.open).toBe(true);
 	});

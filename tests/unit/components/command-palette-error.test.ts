@@ -3,7 +3,8 @@
  * again. "No matches." is only said for a search that ran and found nothing.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, tick, unmount } from 'svelte';
+import { mount, unmount } from 'svelte';
+import { shown, until } from '../helpers/wait.ts';
 
 const search = vi.hoisted(() => ({
 	state: {} as Record<string, unknown>,
@@ -54,27 +55,20 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-const settle = async () => {
-	flushSync();
-	await new Promise((res) => setTimeout(res, 30));
-	flushSync();
-};
-async function searchFor(text: string) {
+/** Opens the palette, types `text`, and waits until `outcome` holds. */
+async function searchFor(text: string, outcome: () => void) {
 	component = mount(CommandPalette, { target, props: { open: true, onOpenChange: vi.fn() } });
-	await settle();
-	const input = document.querySelector<HTMLInputElement>('input[aria-label="Search"]')!;
+	const input = await shown<HTMLInputElement>('input[aria-label="Search"]');
 	input.value = text;
 	input.dispatchEvent(new Event('input', { bubbles: true }));
-	await settle();
-	await tick();
+	await until(outcome);
 }
 const text = () => document.body.textContent ?? '';
 
 describe('the command palette directory search', () => {
 	it('a failed search says it failed, never "No matches", and Try again runs it again', async () => {
 		search.state = { data: undefined, isPending: false, isError: true };
-		await searchFor('ravi');
-		expect(text()).toContain('The search could not be completed');
+		await searchFor('ravi', () => expect(text()).toContain('The search could not be completed'));
 		expect(text()).not.toContain('No matches');
 		const retry = [...document.querySelectorAll('button')].find(
 			(b) => b.textContent?.trim() === 'Try again'
@@ -85,8 +79,7 @@ describe('the command palette directory search', () => {
 
 	it('a search that ran and found nothing says "No matches."', async () => {
 		search.state = { data: { persons: [], tenants: [] }, isPending: false, isError: false };
-		await searchFor('zzzz');
-		expect(text()).toContain('No matches.');
+		await searchFor('zzzz', () => expect(text()).toContain('No matches.'));
 		expect(text()).not.toContain('could not be completed');
 	});
 });

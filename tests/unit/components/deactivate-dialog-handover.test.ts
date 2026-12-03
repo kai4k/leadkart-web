@@ -70,6 +70,7 @@ import { createQueryClient } from '#lib/api/query-client.ts';
 import DeactivateUserDialog from '#lib/features/users/components/DeactivateUserDialog.svelte';
 import type { UserDto } from '#lib/features/users/types.ts';
 import { comboboxTrigger, pickComboboxOption, searchCombobox } from '../helpers/combobox.ts';
+import { quiet } from '../helpers/wait.ts';
 import { fakeHandoverPreview } from '../../support/fake/vitest.ts';
 import en from '../../../src/lib/i18n/locales/en.json';
 
@@ -157,7 +158,7 @@ describe('a named receiver', () => {
 		flushSync();
 		expect(text()).toContain('New owner of their leads and tasks');
 		reasonAndSubmit();
-		await new Promise((r) => setTimeout(r, 30));
+		await quiet();
 		expect(gw.deactivateUser).not.toHaveBeenCalled();
 	});
 

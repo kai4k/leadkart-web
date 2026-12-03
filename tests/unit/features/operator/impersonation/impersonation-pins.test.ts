@@ -30,6 +30,7 @@ import {
 	DEFAULT_UPSTREAM_TIMEOUT_MS
 } from '#lib/api/timeouts.ts';
 import { fakeImpersonationSession } from '../../../../support/fake/vitest.ts';
+import { until } from '../../../helpers/wait.ts';
 
 const dto = (id: string) =>
 	fakeImpersonationSession(
@@ -41,7 +42,7 @@ const dto = (id: string) =>
 		{ seed: `session:${id}`, lenient: true }
 	);
 const START = { target_tenant_id: 't', reason: 'a reason that is long enough' } as never;
-const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+const tick = () => new Promise((r) => setTimeout(r, 0));
 
 let person: string | null;
 let store: Impersonation | undefined;
@@ -123,12 +124,10 @@ describe('I10 / I20: forget() abandons the old person queue', () => {
 		store.forget();
 		person = 'B';
 		api.listImpersonationSessions.mockResolvedValue({ sessions: [dto('B1')] });
-		const outcome = await Promise.race([
-			store.reconcile().then(() => 'read'),
-			tick(200).then(() => 'blocked')
-		]);
-		expect(outcome).toBe('read');
-		expect(store.active?.session_id).toBe('B1');
+		// a blocked read never lands, so the wait fails; it never races a fixed time
+		const b = store;
+		void b.reconcile();
+		await until(() => expect(b.active?.session_id).toBe('B1'));
 	});
 });
 
