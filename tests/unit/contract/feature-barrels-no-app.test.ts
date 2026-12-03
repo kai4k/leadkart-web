@@ -20,6 +20,13 @@ const KEPT: Readonly<Record<string, string>> = {
 	'orders:PaymentDialog': 'shared with Payments (the same dialog the order detail uses)',
 	// the Team app picks permissions with the roles editor's picker; other readers take the catalogue and queries
 	'roles:PermissionPicker': 'shared with Team (member permissions)',
+	// the account sections load with `session` everywhere. Measured 2026-12-04 (shared diet): moved to an entry of
+	// their own, SessionsList takes TanStack Table out of the shell's chunk into chunks of its own, and the shared
+	// total GREW 1.7 kB while Settings grew 3.0 kB; they stay until that split costs less
+	'auth:ProfileForm': 'measured: moving them grows the shared chunks (see above)',
+	'auth:ChangePasswordForm': 'measured: moving them grows the shared chunks (see above)',
+	'auth:ChangeEmailForm': 'measured: moving them grows the shared chunks (see above)',
+	'auth:SessionsList': 'measured: moving them grows the shared chunks (see above)',
 	// the shell mounts these on every page, so whoever else reads their barrel loads nothing the shell did not
 	'preferences:PreferencesSync': 'the shell (root layout)',
 	'notifications:Inbox': 'the shell (AppShell)',
