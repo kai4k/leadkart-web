@@ -10,11 +10,11 @@ import {
 	type Locator,
 	type Page
 } from '@playwright/test';
+import { COMPANY } from './company.ts';
 import { ownClient, signIn, sessionState, test } from './helpers.ts';
 import { inOwnContext } from './session.ts';
 
-/** The company the suite acts in: it is not LeadKart's own `platform` tenant, whose settings the suite never touches. */
-export const COMPANY = 'Acme Pharma';
+export { COMPANY };
 
 export const hydrated = (page: Page): Promise<void> =>
 	expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
