@@ -22,9 +22,11 @@ function setup(
 		cookie?: Preferences;
 	} = {}
 ) {
+	// the device's cookie: what the store writes, and what another tab may write meanwhile (`writeCookie`)
+	let cookie: Preferences = over.cookie ?? DEFAULT_PREFERENCES;
 	const storage = {
-		read: vi.fn(() => over.cookie ?? DEFAULT_PREFERENCES),
-		write: vi.fn()
+		read: vi.fn(() => cookie),
+		write: vi.fn((p: Preferences) => void (cookie = p))
 	} satisfies PreferencesStorage;
 	const store = createPreferences(over.cookie ?? DEFAULT_PREFERENCES, storage, () => null);
 	let serverCopy = over.serverCopy ?? true;
@@ -51,7 +53,8 @@ function setup(
 		save,
 		onError,
 		sync,
-		setServerCopy: (v: boolean) => (serverCopy = v)
+		setServerCopy: (v: boolean) => (serverCopy = v),
+		writeCookie: (p: Preferences) => void (cookie = p)
 	};
 }
 
@@ -137,6 +140,24 @@ describe('preferences sync: after sign-in', () => {
 		expect(store.density).toBe('compact');
 		await vi.advanceTimersByTimeAsync(500);
 		expect(save).toHaveBeenCalledWith({ ...DEFAULT_PREFERENCES, density: 'compact' });
+	});
+
+	it('a look written to the cookie while the read was in flight (another tab) is kept over the saved look, and saved', async () => {
+		const { sync, load, store, save, storage, writeCookie } = setup({ server: SERVER });
+		let release: (r: { look: Preferences; savedAt: string | null }) => void = () => {};
+		load.mockImplementationOnce(
+			() => new Promise((r) => (release = r as typeof release)) as ReturnType<typeof load>
+		);
+		const pulling = sync.pull();
+		const elsewhere: Preferences = { ...DEFAULT_PREFERENCES, dock: 'side', autoHideDock: 'on' };
+		writeCookie(elsewhere);
+		release({ look: SERVER, savedAt: SAVED_AT });
+		await pulling;
+		// the newer device look stands: neither this tab nor the cookie takes the older saved look
+		expect(storage.read()).toEqual(elsewhere);
+		expect(store.all).toEqual(elsewhere);
+		await vi.advanceTimersByTimeAsync(500);
+		expect(save).toHaveBeenCalledWith(elsewhere);
 	});
 });
 
