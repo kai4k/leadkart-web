@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { plainTitle } from '#lib/utils/page-title.ts';
-	import { TeamApp } from '#lib/features/users/index.ts';
+	import { TeamApp } from '#lib/features/users/app.ts';
 	import { createListSearch } from '#lib/hooks/index.ts';
 	import { rulesOfTenantPolicy } from '#lib/utils/password-policy.ts';
 	import ScopeSectionNav from '../ScopeSectionNav.svelte';

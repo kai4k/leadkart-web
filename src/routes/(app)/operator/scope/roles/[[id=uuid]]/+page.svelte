@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { plainTitle } from '#lib/utils/page-title.ts';
-	import { RolesApp } from '#lib/features/roles/index.ts';
+	import { RolesApp } from '#lib/features/roles/app.ts';
 	import { createListSearch } from '#lib/hooks/index.ts';
 	import ScopeSectionNav from '../../ScopeSectionNav.svelte';
 	import type { LayoutData } from '../../$types';

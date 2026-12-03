@@ -51,7 +51,7 @@ describe('LineItemsEditor', () => {
 			{ label: 'Paracetamol 500', qty: 10, rate: 12.5, batch: 'B1' },
 			{ label: 'Amoxicillin 250', qty: 5, rate: 40, batch: 'B2' }
 		]);
-		expect(target.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Order lines');
+		expect(target.querySelector('fieldset')?.getAttribute('aria-label')).toBe('Order lines');
 		expect(rows()).toHaveLength(2);
 		expect(rows()[0]?.textContent).toContain('Paracetamol 500');
 		expect(rows()[1]?.textContent).toContain('batch B2');
@@ -129,6 +129,18 @@ describe('LineItemsEditor', () => {
 	it('shows the form’s error for the group', () => {
 		render([], { error: 'Add at least one line.' });
 		expect(target.querySelector('[role="alert"]')?.textContent).toContain('Add at least one line');
+	});
+
+	// a refusal of the whole list (Go's code, or a line it names) is a field the form renders: said here, not in the banner
+	it('is the form field its name says, described by its error', () => {
+		render([{ label: 'A', qty: 1, rate: 1, batch: 'x' }], {
+			name: 'lines',
+			error: 'More than the bill owes.'
+		});
+		const group = target.querySelector<HTMLFieldSetElement>('fieldset[name="lines"]');
+		expect(group).not.toBeNull();
+		const said = document.getElementById(group!.getAttribute('aria-describedby') ?? '');
+		expect(said?.textContent).toContain('More than the bill owes.');
 	});
 
 	// a quotation's lines: a discount in percent, a rate typed in place of it, a line above the caller's limit

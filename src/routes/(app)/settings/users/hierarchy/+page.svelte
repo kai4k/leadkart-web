@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { HierarchyApp } from '#lib/features/users/index.ts';
+	import { HierarchyApp } from '#lib/features/users/app.ts';
 	import MemberHandoverPanels from '../MemberHandoverPanels.svelte';
 	import MemberHoldings from '../MemberHoldings.svelte';
 </script>

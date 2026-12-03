@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { plainTitle } from '#lib/utils/page-title.ts';
-	import { CompanySettingsPanel } from '#lib/features/company-settings/index.ts';
+	import { CompanySettingsPanel } from '#lib/features/company-settings/app.ts';
 	import {
 		TenantActionPanel,
 		SuspendDialog,

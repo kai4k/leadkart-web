@@ -175,6 +175,7 @@
 			label="Goods returned"
 			title={(l) => l.label || 'New line'}
 			sub={subOf}
+			name="lines"
 			error={form.errors.lines as string | undefined}
 			testId="return-lines"
 		>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { StockApp } from '#lib/features/inventory/index.ts';
+	import { StockApp } from '#lib/features/inventory/app.ts';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();

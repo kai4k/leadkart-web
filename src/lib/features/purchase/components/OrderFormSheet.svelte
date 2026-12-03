@@ -92,6 +92,7 @@
 			columns={COLUMNS}
 			label="Order lines"
 			title={(l) => l.label}
+			name="lines"
 			error={form.errors.lines as string | undefined}
 			testId="order-lines"
 		>

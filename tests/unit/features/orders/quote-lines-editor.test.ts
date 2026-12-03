@@ -62,6 +62,12 @@ const type = (el: HTMLInputElement, value: string) => {
 	flushSync();
 };
 
+// the form puts a line Go refuses (a product with no HSN, `items[i].product_id`) on `items`: the lines are that field
+it("the lines are the quotation form's items field, so a refused line is said under them", () => {
+	render(false);
+	expect(target.querySelector('fieldset[name="items"]')).not.toBeNull();
+});
+
 describe('a typed rate on a quote line', () => {
 	it('is offered only to a caller who may type one', () => {
 		render(false);

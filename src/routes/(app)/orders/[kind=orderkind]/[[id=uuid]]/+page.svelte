@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { OrdersApp } from '#lib/features/orders/index.ts';
+	import { OrdersApp } from '#lib/features/orders/app.ts';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();

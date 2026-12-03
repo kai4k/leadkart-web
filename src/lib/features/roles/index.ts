@@ -1,5 +1,6 @@
 /**
- * Roles feature barrel — RBAC role + capability assignment surface.
+ * Roles feature barrel — RBAC role + capability assignment surface: what other features and pages use. The app itself
+ * is `app.ts` (its own pages).
  */
 export * from './api';
 export * from './schemas';
@@ -8,7 +9,5 @@ export * from './view-models';
 export * from './queries';
 export * from './permissions-catalogue';
 export { createRolePermissions } from './role-permissions.svelte.ts';
-export { default as RolesApp } from './components/RolesApp.svelte';
-export { default as PermissionTree } from './components/PermissionTree.svelte';
+/** A permission request picks its permission with the same tree the role detail uses. */
 export { default as PermissionPicker } from './components/PermissionPicker.svelte';
-export { default as RoleDetail } from './components/RoleDetail.svelte';

@@ -28,7 +28,7 @@
 	import { ChangedElsewhere } from '#lib/components/feedback/index.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
-	import { HandoverTray } from '#lib/features/users/index.ts';
+	import { HandoverTray } from '#lib/features/users/app.ts';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import type { HandoverConfig } from '#lib/components/data/handover-config.ts';
 	import TransferResult from '#lib/components/data/TransferResult.svelte';

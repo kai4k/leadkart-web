@@ -175,6 +175,7 @@
 			label="Goods received"
 			title={(l) => l.label}
 			sub={(l) => (l.po_line_no > 0 ? `Order line ${l.po_line_no}` : 'Not on an order')}
+			name="lines"
 			error={form.errors.lines as string | undefined}
 			testId="receipt-lines"
 		>
