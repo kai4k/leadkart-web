@@ -44,7 +44,7 @@ const AREAS = [
  * (the sum of the budgets is unchanged).
  */
 const LIMITS = {
-	shared: '485 kB', // 482.90 (was 525: 524.08)
+	shared: '485 kB', // 484.88 (was 525: 524.08)
 	home: '20 kB', // 15.58
 	leads: '10 kB', // 9.41 (was 5: the Payments app came with the credit tray, so the Leads app counted as shared)
 	orders: '15 kB', // 12.84 (was 5: Payments read the Orders app with the credit account)
