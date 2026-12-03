@@ -2,6 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { registerMocks, resetMock } from './helpers/mock';
 import { tabBarMore } from './helpers/shell';
 import { inboxPage, notice, unreadCount } from './helpers/notification-fixtures';
+import { animationsEnded } from './helpers/settle';
 import {
 	countFilteredLayers,
 	hasFixedDescendant,
@@ -175,12 +176,14 @@ test.describe('the bell inbox, fine pointer 1280 x 800', () => {
 		await page.setViewportSize(FINE);
 		await STATES.inbox(page);
 		await page.keyboard.press('Control+k');
-		await page.waitForTimeout(300);
 		await expect(page.locator('[data-slot="dialog-content"]')).toBeVisible();
+		// the inbox closed under the palette (a web-first wait for its close: WebKit on Linux, painting in software, was
+		// still running its exit after a 300 ms pause), and the layers are counted once the motion has ended
+		await expect(page.getByRole('dialog', { name: 'Notifications' })).toHaveCount(0);
+		await animationsEnded(page);
 		const c = await countFilteredLayers(page);
 		await note(page, 'inbox then command palette', c);
-		// the inbox closed under the palette: no popover glass is left, only the palette's own (as in the `command` state)
-		expect(await page.getByRole('dialog', { name: 'Notifications' }).count()).toBe(0);
+		// no popover glass is left, only the palette's own (as in the `command` state)
 		expect(c.names).not.toContain('popover-content');
 		expect(c.total).toBeLessThanOrEqual(4);
 		expect(c.overScroll).toBeLessThanOrEqual(3);

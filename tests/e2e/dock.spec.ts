@@ -3,6 +3,7 @@ import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { countFilteredLayers, setPrefs } from './helpers/materials';
 import { DOCK_APP_KEYS } from './helpers/dock-apps';
+import { animationsEnded } from './helpers/settle';
 
 /**
  * The dock on the catalogue fixture `/styleguide/shell` (the dock is mounted in AppShell by Task 18; the same
@@ -471,7 +472,9 @@ test.describe('dock', () => {
 			if (name === 'tucked then opened') await page.keyboard.press('Tab');
 			const focused = page.locator('[data-shell="dock"] a[data-app]:focus-visible');
 			await expect(focused).toBeFocused();
-			await page.waitForTimeout(400);
+			// read where the dock rests: a tucked dock's reveal has ended (a pause guessed at it; WebKit starts the slide
+			// at its next rendering update, late on a loaded runner)
+			await animationsEnded(page);
 			const covered = await focused.evaluate((el) => {
 				const r = el.getBoundingClientRect();
 				const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
