@@ -117,6 +117,7 @@ import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
 import {
 	button,
 	choose,
+	addOffered,
 	chooseOffered,
 	cleanup,
 	fieldByLabel,
@@ -806,7 +807,7 @@ describe('return to supplier form', () => {
 		const { onCreated } = open(DebitNoteFormSheet, { bill: b });
 		choose(document, 'reason', 'short');
 		await settle();
-		chooseOffered('2');
+		addOffered('2');
 		await settle();
 		const lines = document.querySelector('[data-testid="return-lines"]')!;
 		expect(lines.textContent).toContain('Line 2 · Syrup');
@@ -828,7 +829,7 @@ describe('return to supplier form', () => {
 		open(DebitNoteFormSheet, { bill: world.data.bill });
 		choose(document, 'reason', 'rate_difference');
 		await settle();
-		chooseOffered('1');
+		addOffered('1');
 		await settle();
 		const lines = document.querySelector('[data-testid="return-lines"]')!;
 		await submit('debit-note-form');
@@ -846,7 +847,7 @@ describe('return to supplier form', () => {
 		open(DebitNoteFormSheet, { bill: world.data.bill });
 		choose(document, 'reason', 'short');
 		await settle();
-		chooseOffered('1');
+		addOffered('1');
 		await settle();
 		expect(lineRows('return-lines').length).toBe(1);
 		choose(document, 'reason', 'damaged');
@@ -855,7 +856,7 @@ describe('return to supplier form', () => {
 		// short -> rate difference both name bill lines: nothing is lost
 		choose(document, 'reason', 'short');
 		await settle();
-		chooseOffered('1');
+		addOffered('1');
 		await settle();
 		choose(document, 'reason', 'rate_difference');
 		await settle();
@@ -1126,26 +1127,9 @@ describe('what a form does with less than it asked for', () => {
 		expect(fieldByLabel(second!, 'Pay against this bill').getAttribute('aria-invalid')).not.toBe(
 			'true'
 		);
-		expect(document.querySelector('[data-form-error]')).toBeNull();
-	});
-
-	it('a refused line Go names in its fields is said under the bills', async () => {
-		world.data.owingBills = [
-			fakePayable({ id: '00000000-0000-4000-8000-0000000000b1', outstanding_paise: 30000 })
-		];
-		world.rejects.allocatePayment = new ValidationError(
-			{ 'allocations[0].amount_paise': 'form.errors.exceedsOutstanding' },
-			422
-		);
-		open(AllocateOnAccountSheet, {
-			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 20000 })
-		});
-		button(document.body, 'Settle oldest first')!.click();
-		await settle();
-		await submit('payment-allocate-form');
-		expect(document.querySelector('[data-testid="payment-allocations"]')?.textContent).toContain(
-			'more than the bill still owes'
-		);
+		// said once (FWR-I1): on the line, not again under the bills
+		const said = document.querySelector('[data-testid="payment-allocations"]')?.textContent ?? '';
+		expect(said.split('more than the bill still owes').length).toBe(2);
 		expect(document.querySelector('[data-form-error]')).toBeNull();
 	});
 

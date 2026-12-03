@@ -225,6 +225,19 @@ export function chooseOffered(value: string): void {
 	el.dispatchEvent(new Event('input', { bubbles: true }));
 	flushSync();
 }
+/** Add a line of the other document (`LineAdder`): choose it, then press its Add. */
+export function addOffered(value: string): void {
+	chooseOffered(value);
+	const select = [...document.querySelectorAll<HTMLSelectElement>('select')].find(
+		(s) => s.value === value
+	)!;
+	const add = [
+		...(select.closest('[data-slot="line-adder"]')?.querySelectorAll('button') ?? [])
+	].find((b) => b.textContent?.trim() === 'Add');
+	if (!add) throw new Error(`no Add beside the select offering ${value}`);
+	add.click();
+	flushSync();
+}
 /** Choose an option of the named select. */
 export function choose(root: ParentNode, name: string, value: string): void {
 	const el = root.querySelector<HTMLSelectElement>(`select[name="${name}"]`);

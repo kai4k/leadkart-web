@@ -68,7 +68,8 @@ const submit = () => {
 };
 const boxes = () =>
 	[...document.querySelectorAll<HTMLInputElement>('input')].filter(
-		(i) => i.labels?.[0]?.textContent?.trim() === 'Boxes'
+		// a required field's label carries its required mark after the name
+		(i) => i.labels?.[0]?.textContent?.trim().startsWith('Boxes')
 	);
 const pick = async (name: string) => {
 	document.querySelector<HTMLButtonElement>('button[role="combobox"]')!.click();
@@ -159,6 +160,33 @@ describe('boxes', () => {
 		expect(said(short!)).toContain('Boxes must be at least 1');
 		expect(fine!.getAttribute('aria-invalid')).not.toBe('true');
 		expect(said(fine!)).not.toContain('Boxes must be at least 1');
+		// said once, on the line (the shared line editor, FWR-I1), and not in the form's banner
+		expect(document.body.textContent?.split('Boxes must be at least 1').length).toBe(2);
+		expect(document.querySelector('[data-form-error]')).toBeNull();
+		expect(onApply).not.toHaveBeenCalled();
+	});
+});
+
+describe('the list', () => {
+	it('is the shared line editor: one named group, the form field `lines`', () => {
+		open();
+		expect(document.querySelector('fieldset[name="lines"] > legend')).not.toBeNull();
+	});
+
+	it('more than 200 products is said under the lines, not lost (FWR-I1)', async () => {
+		open(
+			Array.from({ length: 201 }, (_, i) => ({
+				product_id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+				name: `Product ${i}`,
+				quantity: 1
+			}))
+		);
+		submit();
+		await vi.waitFor(() =>
+			expect(
+				document.querySelector('fieldset[name="lines"] [role="alert"]')?.textContent
+			).toContain('At most 200 products')
+		);
 		expect(onApply).not.toHaveBeenCalled();
 	});
 });

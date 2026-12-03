@@ -9,6 +9,7 @@
 	import { onField } from '#lib/api/on-field.ts';
 	import {
 		FormSheet,
+		LineAdder,
 		LineItemsEditor,
 		Select,
 		type LineColumn
@@ -176,7 +177,7 @@
 			title={(l) => l.label || 'New line'}
 			sub={subOf}
 			name="lines"
-			error={form.errors.lines as string | undefined}
+			errors={form.errors}
 			testId="return-lines"
 		>
 			{#snippet adder()}
@@ -199,32 +200,29 @@
 						}}
 					/>
 				{:else}
-					<Select
+					<LineAdder
 						label="Add a line of the bill"
 						placeholder={form.values.bill_id ? 'Choose a bill line' : 'Pick the bill first'}
 						disabled={!form.values.bill_id}
 						options={choices.filter(
 							(c) => !form.values.lines.some((l) => String(l.bill_line_no) === c.value)
 						)}
-						bind:value={
-							() => '',
-							(no) => {
-								const c = choices.find((x) => x.value === no);
-								if (!c) return;
-								form.values.lines = [
-									...form.values.lines,
-									{
-										product_id: '',
-										batch_id: '',
-										bill_line_no: Number(c.value),
-										label: c.label,
-										held_qty: c.qty,
-										qty: 1,
-										rate_rupees: 0
-									}
-								];
-							}
-						}
+						onAdd={(no) => {
+							const c = choices.find((x) => x.value === no);
+							if (!c) return;
+							form.values.lines = [
+								...form.values.lines,
+								{
+									product_id: '',
+									batch_id: '',
+									bill_line_no: Number(c.value),
+									label: c.label,
+									held_qty: c.qty,
+									qty: 1,
+									rate_rupees: 0
+								}
+							];
+						}}
 					/>
 				{/if}
 			{/snippet}

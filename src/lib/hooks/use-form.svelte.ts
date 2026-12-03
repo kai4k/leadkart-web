@@ -22,8 +22,7 @@
  */
 import { describeError, ValidationError, type DescribeErrorOptions } from '#lib/api/errors.ts';
 import { focusFirstInvalid } from '#lib/utils/focus-first-invalid.ts';
-import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
-import { clientProblems, serverProblems } from '#lib/hooks/unshown-banner.ts';
+import { clientProblems, recheck, serverProblems } from '#lib/hooks/unshown-banner.ts';
 import type { z } from 'zod';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- z.ZodObject's generic args are intentionally any-typed at the call-site of useForm
@@ -123,29 +122,21 @@ export function useForm<TSchema extends AnyObjectSchema>(
 		bannerError = null;
 	}
 
-	/** The first message the schema has for one field right now, or undefined. */
-	function problemWith(field: string): string | undefined {
+	/** The schema's first message per field (and per line of a list, `line-errors.ts`) right now. */
+	function recheckField(field: string, on: 'leave' | 'input'): void {
 		const result = schema.safeParse(values);
-		if (result.success) return undefined;
-		return (result.error.flatten().fieldErrors as Record<string, string[] | undefined>)[field]?.[0];
-	}
-
-	function dropError(field: string): void {
-		if (!(field in errors)) return;
-		const { [field]: _omitted, ...rest } = errors;
-		errors = rest;
+		const next = recheck(errors, result.success ? null : result.error, field, on);
+		if (next) errors = next;
 	}
 
 	function validateField(field: string): void {
 		if (!submitAttempted || opts.validateOn !== 'blur') return;
-		const problem = problemWith(field);
-		if (problem) errors = { ...errors, [field]: fieldErrorCopy(problem) };
-		else dropError(field);
+		recheckField(field, 'leave');
 	}
 
 	/** Re-check on input: a message that no longer applies goes at once, a new one waits for the field to be left. */
 	function clearIfValid(field: string): void {
-		if (opts.validateOn === 'blur' && field in errors && !problemWith(field)) dropError(field);
+		if (opts.validateOn === 'blur') recheckField(field, 'input');
 	}
 
 	async function submit(

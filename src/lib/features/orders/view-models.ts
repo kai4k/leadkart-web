@@ -272,23 +272,6 @@ export const toCreditNoteBody = (v: CreditNoteForm): MintCreditNoteBody => ({
 	lines: v.lines.map((l) => ({ line: l.line, taxable_value_paise: rupeesToPaise(l.value_rupees) }))
 });
 
-/**
- * Go's refusals of a credit note's lines (`lines[i].taxable_value_paise`, i the line as sent), by the invoice line each
- * names, so each is said on its own line of the form.
- */
-export function refusedLines(
-	fields: Readonly<Record<string, string>>,
-	sent: ReadonlyArray<Pick<CreditNoteLineForm, 'line'>>
-): Map<number, string> {
-	const out = new Map<number, string>();
-	for (const [field, code] of Object.entries(fields)) {
-		const at = /^lines\[(\d+)\]\./.exec(field)?.[1];
-		const line = at === undefined ? undefined : sent[Number(at)]?.line;
-		if (line !== undefined) out.set(line, code);
-	}
-	return out;
-}
-
 /** A credit note's lines, printed as Go stamped them: the item and its HSN, the rate and each head. */
 export const CREDIT_NOTE_COLUMNS: readonly TableColumn[] = [
 	{ label: 'Item' },

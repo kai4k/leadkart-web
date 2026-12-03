@@ -17,7 +17,6 @@
 		ListToolbar,
 		PagedList,
 		Pagination,
-		SearchInput,
 		StatusChips,
 		type FilterBarField,
 		type PageFilterChip
@@ -338,7 +337,7 @@
 
 	{@render row(
 		'OwnerField',
-		'The "pick a member" field of every hand-over surface (a transfer, the reports of a leaver, the receiver of a deactivated member\'s work): a typeahead over the members Go would accept, with one banner when the search failed.'
+		'The "pick a member" field of every hand-over: a typeahead over the members Go would accept; one banner when the search failed.'
 	)}
 	<div class="flex max-w-md flex-col gap-3">
 		<OwnerField
@@ -402,14 +401,9 @@
 		chips={ownerChip ? [ownerChip] : []}
 	/>
 
-	{@render row('SearchInput and StatusChips and Pagination')}
+	<!-- SearchInput is drawn once, inside the ListToolbar above -->
+	{@render row('StatusChips and Pagination')}
 	<div class="stack stack-tight">
-		<SearchInput
-			value={search}
-			onSearch={(q) => (search = q)}
-			label="Search orders"
-			placeholder="Search orders"
-		/>
 		<StatusChips
 			label="Order status"
 			options={chipOptions}
@@ -436,7 +430,7 @@
 
 	{@render row(
 		'WorldStage, WorldName, WorldVehicle (the living world)',
-		'A place named on an HTML clay tag at a fixed text size (it never scales with the drawing); a van and a field rep that drive their road, stop on the way, turn round and come back. Transform-only CSS motion, none under reduced motion, paused while the page is hidden or the scene is off-screen. Below: the sign-in scene (AuthArt) they build.'
+		'A place named on a clay tag at a fixed text size; a van and a field rep driving their road (transform-only, still under reduced motion). Below: the sign-in scene (AuthArt).'
 	)}
 	<WorldStage width={320} height={150} class="h-52 w-full max-w-md">
 		<polygon points={strip([60, 130], [260, 30], 10)} class="fill-muted" />

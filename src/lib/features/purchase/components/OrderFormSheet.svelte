@@ -93,7 +93,7 @@
 			label="Order lines"
 			title={(l) => l.label}
 			name="lines"
-			error={form.errors.lines as string | undefined}
+			errors={form.errors}
 			testId="order-lines"
 		>
 			{#snippet adder()}

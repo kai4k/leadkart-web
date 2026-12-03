@@ -3,10 +3,10 @@
 	 * Put the money a payment holds on account against bills of the same supplier that came later (Tally's "Agst Ref from
 	 * On Account"). Every bill still owing is listed with what to put against it; "Settle oldest first" fills them from
 	 * the money on account. Go checks the sum against what the payment holds (`exceeds_on_account`) and each bill against
-	 * what it owes (`exceeds_outstanding`); a held bill takes none. Either refusal, and a line Go names in its fields,
-	 * is said under the bills.
+	 * what it owes (`exceeds_outstanding`); a held bill takes none. Either refusal is a code with no line: said under the
+	 * bills, or on the bill put beyond what it owes.
 	 */
-	import { onField, onLines } from '#lib/api/on-field.ts';
+	import { onField } from '#lib/api/on-field.ts';
 	import { FormSheet } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
@@ -46,10 +46,8 @@
 			// the answer rewrites the payment this sheet was opened on, which the form reads as a new opening: it is closed here
 			onOpenChange(false);
 		} catch (e) {
-			throw onLines(
-				onField(e, { exceeds_on_account: 'allocations', exceeds_outstanding: 'allocations' }),
-				'allocations'
-			);
+			// Go answers both with a code and no line (409): said under the bills
+			throw onField(e, { exceeds_on_account: 'allocations', exceeds_outstanding: 'allocations' });
 		}
 	}}
 	formId="payment-allocate-form"
@@ -64,7 +62,7 @@
 			{owing}
 			bind:allocations={form.values.allocations}
 			amountRupees={paiseToRupees(payment.on_account_paise)}
-			error={form.errors.allocations}
+			errors={form.errors}
 		/>
 	{/snippet}
 </FormSheet>

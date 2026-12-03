@@ -402,6 +402,7 @@ test.describe('Purchase writes', () => {
 		await expect(sheet.getByRole('combobox', { name: 'Medicine to return' })).toHaveCount(0);
 		await sheet.getByLabel('Against bill').selectOption(BILL_ID);
 		await sheet.getByLabel('Add a line of the bill').selectOption({ index: 1 });
+		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
 		const row = sheet.getByTestId('return-lines-row');
 		await expect(row).toContainText(bill.lines[0]!.description);
 		await row.getByLabel('Quantity short').fill('1');
@@ -434,6 +435,7 @@ test.describe('Purchase writes', () => {
 		await sheet.getByLabel('Reason').selectOption('short');
 		await sheet.getByLabel('Against bill').selectOption(BILL_ID);
 		await sheet.getByLabel('Add a line of the bill').selectOption({ index: 1 });
+		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
 		await sheet.getByTestId('return-lines-row').getByLabel('Quantity short').fill('1');
 		await sheet.getByRole('button', { name: 'Return goods' }).click();
 		await expect(sheet.getByRole('alert').first()).toContainText(
@@ -455,6 +457,7 @@ test.describe('Purchase writes', () => {
 		await expect(sheet.getByLabel('Add a line of the bill')).toBeDisabled();
 		await sheet.getByLabel('Against bill').selectOption(BILL_ID);
 		await sheet.getByLabel('Add a line of the bill').selectOption({ index: 1 });
+		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
 		const row = sheet.getByTestId('return-lines-row');
 		await row.getByLabel('Quantity').fill('4');
 		await row.getByLabel('Difference per unit').fill('2.5');

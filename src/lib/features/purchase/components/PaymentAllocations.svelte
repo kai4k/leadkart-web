@@ -3,8 +3,8 @@
 	 * Which of a supplier's bills a payment settles. Every bill still owing is listed with the amount to put against it;
 	 * "Settle oldest first" fills them in due-date order from the amount being paid. Anything not put against a bill waits
 	 * on account and is applied to a later bill. Until the bills are read it shows them loading (a failed read says so),
-	 * never that none is owing. The lines are the form's `allocations` field: Go's refusal of them (a code, or a line it
-	 * names) is said under the bills, and a line put beyond what its bill owes says so on its own amount.
+	 * never that none is owing. The lines are the form's `allocations` field: Go's refusal of them (a code; it names no
+	 * line) is said under the bills, or, for a bill paid beyond what it owes, on that bill's amount alone.
 	 */
 	import { _ } from 'svelte-i18n';
 	import { QueryState, type QueryLike } from '#lib/components/feedback/index.ts';
@@ -14,6 +14,7 @@
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 	import type { PayableRow, PaymentForm } from '../schemas';
 	import { allocateOldestFirst } from '../view-models';
+	import { lineKey } from '#lib/utils/line-errors.ts';
 
 	type Allocation = PaymentForm['allocations'][number];
 	type Props = {
@@ -22,10 +23,10 @@
 		allocations: Allocation[];
 		/** the amount being paid, in rupees */
 		amountRupees: number;
-		/** the form's error on `allocations` */
-		error?: string;
+		/** the form's errors (its refusal of the bills is under `allocations`) */
+		errors?: Readonly<Record<string, string | undefined>>;
 	};
-	let { owing, allocations = $bindable(), amountRupees, error }: Props = $props();
+	let { owing, allocations = $bindable(), amountRupees, errors = {} }: Props = $props();
 
 	const bills = $derived(owing.data ?? []);
 
@@ -47,15 +48,19 @@
 	const beyondOwed = (a: Allocation) =>
 		rupeesToPaise(a.amount_rupees) > (byId.get(a.bill_id)?.outstanding_paise ?? Infinity);
 
+	// Go refuses the bills with a code and names no line (`exceeds_outstanding`): the line put beyond what its bill owes
+	// is the one that says so, as a line's error (`line-errors.ts`), so the sentence is not said under the bills again
+	const shown = $derived.by(() => {
+		const refusal = errors.allocations;
+		if (refusal !== $_('form.errors.exceedsOutstanding')) return errors;
+		const lines = allocations.flatMap((a, i) =>
+			beyondOwed(a) ? [[lineKey('allocations', i), refusal]] : []
+		);
+		return { ...errors, ...Object.fromEntries(lines) };
+	});
+
 	const COLUMNS: LineColumn<Allocation>[] = [
-		{
-			key: 'amount_rupees',
-			label: 'Pay against this bill',
-			kind: 'money',
-			optional: true,
-			// once the bills are refused, the line put beyond what its bill owes is the one that says so
-			error: (a) => (error && beyondOwed(a) ? $_('form.errors.exceedsOutstanding') : undefined)
-		}
+		{ key: 'amount_rupees', label: 'Pay against this bill', kind: 'money', optional: true }
 	];
 
 	function settle() {
@@ -81,9 +86,9 @@
 		<LineItemsEditor
 			bind:lines={allocations}
 			columns={COLUMNS}
-			label="Bills this payment settles"
+			label="Bills to settle"
 			name="allocations"
-			{error}
+			errors={shown}
 			title={(a) =>
 				`${byId.get(a.bill_id)?.number ?? 'Bill'} · invoice ${byId.get(a.bill_id)?.invoice_no ?? ''}`}
 			sub={(a) => {

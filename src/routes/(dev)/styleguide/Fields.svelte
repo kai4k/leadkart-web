@@ -10,6 +10,7 @@
 		DatePicker,
 		DateRangePicker,
 		FileDropZone,
+		LineAdder,
 		LineItemsEditor,
 		NumberInput,
 		PasswordField,
@@ -331,8 +332,8 @@
 	</div>
 
 	{@render row(
-		'LineItemsEditor',
-		'The lines of a document: a tray per line, the columns say which fields it has.'
+		'LineItemsEditor and LineAdder',
+		"A tray per line; the list's error under the lines, a line's on that line. LineAdder: choose, then Add."
 	)}
 	<div class="grid gap-6 md:grid-cols-3">
 		{#each states as s (s)}
@@ -340,12 +341,23 @@
 				bind:lines={lineSets[s]}
 				columns={LINE_COLUMNS}
 				label="Order lines ({s})"
+				name="lines"
 				title={(l) => l.label}
 				sub={(l) => `Batch ${l.batch}`}
 				removable={s !== 'disabled'}
-				error={err(s, 'Add at least one line.')}
+				errors={{ lines: err(s, 'Add at least one line.') ?? undefined }}
 				testId="styleguide-lines-{s}"
-			/>
+			>
+				{#snippet adder()}
+					<LineAdder
+						label="Add a line"
+						placeholder="Choose a line"
+						options={selectOptions}
+						disabled={s === 'disabled'}
+						onAdd={() => (lineSets[s] = [...lineSets[s], ...demoLine()])}
+					/>
+				{/snippet}
+			</LineItemsEditor>
 		{/each}
 	</div>
 

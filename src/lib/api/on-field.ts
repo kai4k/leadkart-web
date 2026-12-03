@@ -5,6 +5,7 @@
  * key, never a sentence (`field-error-copy.ts`), so each code that can land on a field has its line under
  * `form.errors` here. Anything else passes through unchanged.
  */
+import { lineKey } from '#lib/utils/line-errors.ts';
 import { ApiError, ValidationError } from './errors.ts';
 
 /** The form line of each code that can be said on a field. */
@@ -28,21 +29,28 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Go names a refused line of a list by its place (`items[2].product_id`, a product without an HSN): a form shows its
- * lines under the one list field, so the first refusal of a line is put there, as the line's own message. Everything
- * else (the other fields, an error that is not a field refusal) is kept as it is.
+ * Go names a refused line of a list by its place in the request (`items[2].product_id`, a product without an HSN): each
+ * refused line's code is kept under that line (`items.2`, `line-errors.ts`) and the first under the list (`items`), so
+ * the line editor says it on the line. The form's lines must be sent in their order. Everything else (the other
+ * fields, an error that is not a field refusal) is kept as it is.
  */
 export function onLines(err: unknown, list: string): unknown {
 	if (!(err instanceof ValidationError)) return err;
-	const line = Object.entries(err.fields).find(([field]) => field.startsWith(`${list}[`));
-	if (!line) return err;
-	const rest = Object.entries(err.fields).filter(([field]) => !field.startsWith(`${list}[`));
-	const wrapped = new ValidationError(
-		{ ...Object.fromEntries(rest), [list]: line[1] },
-		err.status,
-		err.detail,
-		err.traceId
-	);
+	const at = new RegExp(`^${list}\\[(\\d+)\\]`);
+	const fields: Record<string, string> = {};
+	let first: string | undefined;
+	for (const [field, code] of Object.entries(err.fields)) {
+		const index = at.exec(field)?.[1];
+		if (index === undefined) {
+			fields[field] = code;
+			continue;
+		}
+		first ??= code;
+		fields[lineKey(list, Number(index))] ??= code;
+	}
+	if (first === undefined) return err;
+	fields[list] = first;
+	const wrapped = new ValidationError(fields, err.status, err.detail, err.traceId);
 	wrapped.code = err.code;
 	return wrapped;
 }

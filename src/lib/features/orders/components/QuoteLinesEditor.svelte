@@ -18,13 +18,14 @@
 
 	type Props = {
 		lines: QuotationLineForm[];
-		error?: string | null;
+		/** the form's errors: the list's under `items`, a line's under `items.<i>` (`line-errors.ts`) */
+		errors?: Readonly<Record<string, string | undefined>>;
 		/** the caller's own discount limit in basis points, when known */
 		limitBps?: number;
 		/** the caller may type a line's rate instead of a discount */
 		mayTypeRate?: boolean;
 	};
-	let { lines = $bindable(), error, limitBps, mayTypeRate = false }: Props = $props();
+	let { lines = $bindable(), errors, limitBps, mayTypeRate = false }: Props = $props();
 
 	const picker = createProductPicker({ saleRate: true });
 	const totals = $derived(lineTotals(lines.map(lineFormPreview)));
@@ -104,7 +105,7 @@
 	name="items"
 	title={(l) => l.description ?? l.sku}
 	{sub}
-	{error}
+	{errors}
 	fieldsPerRow={mayTypeRate ? 3 : 2}
 	testId="quote-lines"
 >

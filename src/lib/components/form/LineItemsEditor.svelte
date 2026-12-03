@@ -46,6 +46,7 @@
 	import DatePicker from './DatePicker.svelte';
 	import NumberInput from './NumberInput.svelte';
 	import TextField from './TextField.svelte';
+	import { lineKey } from '#lib/utils/line-errors.ts';
 
 	type Props = {
 		lines: L[];
@@ -57,11 +58,12 @@
 		/** names the group of lines for assistive technology ("Order lines") */
 		label: string;
 		/**
-		 * The form field the lines are (`lines`, `allocations`): a refusal of the list as a whole, Go's code or a line it
-		 * names, is then said here (`error`) and not only in the form's banner.
+		 * The form field the lines are (`lines`, `allocations`). With the form's `errors`, the list's own error is said
+		 * under the lines and a line's error (`<name>.<index>`, `line-errors.ts`) on that line's first field; the list's
+		 * error is not repeated when a line already says it. Neither falls to the form's banner.
 		 */
 		name?: string;
-		error?: string | null;
+		errors?: Readonly<Record<string, string | undefined>>;
 		/** what adds a line: a typeahead, a picker */
 		adder?: Snippet;
 		/** what follows the lines: the totals */
@@ -79,7 +81,7 @@
 		sub,
 		label,
 		name,
-		error,
+		errors = {},
 		adder,
 		summary,
 		removable = true,
@@ -113,17 +115,28 @@
 	}
 
 	const errorId = $props.id();
+	const lineError = (i: number): string | undefined =>
+		name === undefined ? undefined : errors[lineKey(name, i)];
+	// the list's own error, unless a line already says it
+	const listError = $derived.by(() => {
+		const own = name === undefined ? undefined : errors[name];
+		return own && !lines.some((_line, i) => lineError(i) === own) ? own : undefined;
+	});
+	/** The column a line's error is said on: its first field shown for that line. */
+	const firstColumn = (line: L) => columns.find((c) => !c.when || c.when(line));
+	const errorOf = (col: LineColumn<L>, line: L, i: number): string | undefined =>
+		col.error?.(line) ?? (firstColumn(line) === col ? lineError(i) : undefined);
 </script>
 
 <fieldset
 	class="stack min-w-0"
 	{name}
-	aria-label={label}
-	aria-describedby={error ? errorId : undefined}
+	aria-describedby={listError ? errorId : undefined}
 	data-testid={testId}
 >
+	<legend class="sr-only">{label}</legend>
 	{#if adder}{@render adder()}{/if}
-	{#if error}<p id={errorId} class="text-destructive text-sm" role="alert">{error}</p>{/if}
+	{#if listError}<p id={errorId} class="text-destructive text-sm" role="alert">{listError}</p>{/if}
 
 	{#each lines as line, i (rowId(line))}
 		<div
@@ -154,7 +167,7 @@
 						<NumberInput
 							label={col.label}
 							hint={col.hint}
-							error={col.error?.(line)}
+							error={errorOf(col, line, i)}
 							prefix={col.kind === 'money' ? '₹' : undefined}
 							suffix={col.kind === 'percent' ? '%' : undefined}
 							precision={col.kind === 'integer' ? 0 : 2}
@@ -168,7 +181,7 @@
 						<DatePicker
 							label={col.label}
 							hint={col.hint}
-							error={col.error?.(line)}
+							error={errorOf(col, line, i)}
 							required={!col.optional}
 							readonly={fixed(col, line)}
 							bind:valueString={
@@ -180,7 +193,7 @@
 						<TextField
 							label={col.label}
 							hint={col.hint}
-							error={col.error?.(line)}
+							error={errorOf(col, line, i)}
 							required={!col.optional}
 							readonly={fixed(col, line)}
 							bind:value={() => (line[col.key] as string | undefined) ?? '', (v) => set(i, col, v)}

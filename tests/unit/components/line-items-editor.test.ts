@@ -51,7 +51,9 @@ describe('LineItemsEditor', () => {
 			{ label: 'Paracetamol 500', qty: 10, rate: 12.5, batch: 'B1' },
 			{ label: 'Amoxicillin 250', qty: 5, rate: 40, batch: 'B2' }
 		]);
-		expect(target.querySelector('fieldset')?.getAttribute('aria-label')).toBe('Order lines');
+		// one name for the group: its legend (FWR-M6)
+		expect(target.querySelector('fieldset > legend')?.textContent).toBe('Order lines');
+		expect(target.querySelector('fieldset')?.hasAttribute('aria-label')).toBe(false);
 		expect(rows()).toHaveLength(2);
 		expect(rows()[0]?.textContent).toContain('Paracetamol 500');
 		expect(rows()[1]?.textContent).toContain('batch B2');
@@ -127,7 +129,7 @@ describe('LineItemsEditor', () => {
 	});
 
 	it('shows the form’s error for the group', () => {
-		render([], { error: 'Add at least one line.' });
+		render([], { name: 'lines', errors: { lines: 'Add at least one line.' } });
 		expect(target.querySelector('[role="alert"]')?.textContent).toContain('Add at least one line');
 	});
 
@@ -135,12 +137,41 @@ describe('LineItemsEditor', () => {
 	it('is the form field its name says, described by its error', () => {
 		render([{ label: 'A', qty: 1, rate: 1, batch: 'x' }], {
 			name: 'lines',
-			error: 'More than the bill owes.'
+			errors: { lines: 'More than the bill owes.' }
 		});
 		const group = target.querySelector<HTMLFieldSetElement>('fieldset[name="lines"]');
 		expect(group).not.toBeNull();
 		const said = document.getElementById(group!.getAttribute('aria-describedby') ?? '');
 		expect(said?.textContent).toContain('More than the bill owes.');
+	});
+
+	// FWR-I1: one mechanism for every line form; a line's error is said once, on that line
+	it("a line's error (`<name>.<index>`) is said on that line's first field, and not again under the lines", () => {
+		render(
+			[
+				{ label: 'A', qty: 1, rate: 1, batch: 'x' },
+				{ label: 'B', qty: 0, rate: 1, batch: 'y' }
+			],
+			{ name: 'lines', errors: { lines: 'Enter 1 or more.', 'lines.1': 'Enter 1 or more.' } }
+		);
+		expect(rows()[0]?.textContent).not.toContain('Enter 1 or more.');
+		expect(rows()[1]?.textContent).toContain('Enter 1 or more.');
+		const qty = rows()[1]?.querySelector('input');
+		expect(qty?.getAttribute('aria-invalid')).toBe('true');
+		// said once: on the line, not in the list's alert as well
+		expect(target.textContent?.split('Enter 1 or more.').length).toBe(2);
+		expect(target.querySelector('fieldset[name="lines"]')?.hasAttribute('aria-describedby')).toBe(
+			false
+		);
+	});
+
+	it("the list's own error that no line carries is still said under the lines", () => {
+		render([{ label: 'A', qty: 0, rate: 1, batch: 'x' }], {
+			name: 'lines',
+			errors: { lines: 'At most 200 lines.', 'lines.0': 'Enter 1 or more.' }
+		});
+		expect(target.querySelector('[role="alert"]')?.textContent).toContain('At most 200 lines.');
+		expect(rows()[0]?.textContent).toContain('Enter 1 or more.');
 	});
 
 	// a quotation's lines: a discount in percent, a rate typed in place of it, a line above the caller's limit

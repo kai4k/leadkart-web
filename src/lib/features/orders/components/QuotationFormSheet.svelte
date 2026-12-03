@@ -162,7 +162,7 @@
 		{/if}
 		<QuoteLinesEditor
 			bind:lines={form.values.items}
-			error={form.errors.items as string | undefined}
+			errors={form.errors}
 			{limitBps}
 			{mayTypeRate}
 		/>

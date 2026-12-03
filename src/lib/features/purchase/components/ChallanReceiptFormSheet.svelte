@@ -93,7 +93,7 @@
 			sub={(l) => `Line ${l.line_no}`}
 			removable={false}
 			name="lines"
-			error={form.errors.lines as string | undefined}
+			errors={form.errors}
 			testId="challan-receipt-lines"
 		/>
 	{/snippet}

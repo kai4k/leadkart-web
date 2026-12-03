@@ -15,7 +15,6 @@ import {
 	lineTableFooter,
 	lineTableRows,
 	placeOfSupplyText,
-	refusedLines,
 	TAX_SUMMARY_COLUMNS,
 	taxSummaryRows,
 	toCreditNoteBody
@@ -204,19 +203,6 @@ describe('a credit note by line and head (GOR-I6)', () => {
 		});
 	});
 
-	it("puts Go's refusal of a line (lines[i], as sent) on the invoice line it names", () => {
-		const sent = [{ line: 3 }, { line: 1 }];
-		const refused = refusedLines(
-			{
-				'lines[1].taxable_value_paise': 'credit_note_exceeds_invoice',
-				reason: 'too_long',
-				'lines[9].taxable_value_paise': 'credit_note_invalid'
-			},
-			sent
-		);
-		expect([...refused]).toEqual([[1, 'credit_note_exceeds_invoice']]);
-	});
-
 	it("prints each credited line with its HSN, rate and Go's heads, and the note's totals with any round-off", () => {
 		const note = fakeCreditNote({
 			lines: [noteLine(0, 25_000, [2_250, 2_250, 0])],
@@ -304,6 +290,7 @@ describe("GST's refusals, each said where it belongs (BFF 5k)", () => {
 			'lines'
 		) as ValidationError;
 		expect(fieldErrorCopy(over.fields.lines!)).toContain('more than the line still stands for');
+		expect(over.fields['lines.1']).toBe('credit_note_exceeds_invoice');
 		const invalid = onLines(
 			problem({
 				error: 'credit_note_invalid',
@@ -325,10 +312,23 @@ describe('a product with no HSN, named under the quote lines', () => {
 		return e;
 	};
 
-	it('lands on the lines with the catalogue line, not in a banner', () => {
+	it('lands on the lines and on the line it names (its place in the request), with the catalogue line', () => {
 		const out = onLines(refused(), 'items') as ValidationError;
-		expect(Object.keys(out.fields)).toEqual(['items']);
-		expect(fieldErrorCopy(out.fields.items!)).toContain('no HSN code');
+		expect(Object.keys(out.fields).sort()).toEqual(['items', 'items.1']);
+		expect(fieldErrorCopy(out.fields['items.1']!)).toContain('no HSN code');
+		expect(out.fields.items).toBe(out.fields['items.1']);
+		expect(out.code).toBe('validation_failed');
+	});
+
+	it('names every refused line, not only the first (FWR-I1)', () => {
+		const two = new ValidationError(
+			{ 'items[0].product_id': 'product_hsn_missing', 'items[3].quantity': 'too_large' },
+			422
+		);
+		const out = (onLines(two, 'items') as ValidationError).fields;
+		expect(out['items.0']).toBe('product_hsn_missing');
+		expect(out['items.3']).toBe('too_large');
+		expect(out.items).toBe('product_hsn_missing');
 	});
 
 	it('keeps every other field, and an error that is not a field refusal', () => {
@@ -338,7 +338,8 @@ describe('a product with no HSN, named under the quote lines', () => {
 		);
 		expect(Object.keys((onLines(mixed, 'items') as ValidationError).fields).sort()).toEqual([
 			'credit_terms_days',
-			'items'
+			'items',
+			'items.0'
 		]);
 		const plain = new Error('x');
 		expect(onLines(plain, 'items')).toBe(plain);

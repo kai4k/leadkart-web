@@ -397,8 +397,8 @@
 		<PackDialog orderId={order.id} open={dialog === 'pack'} onOpenChange={close} />
 		<CreditNoteSheet
 			orderId={order.id}
-			invoice={invoice.data}
-			notes={creditNotes.data}
+			{invoice}
+			notes={creditNotes}
 			open={dialog === 'credit'}
 			onOpenChange={close}
 		/>

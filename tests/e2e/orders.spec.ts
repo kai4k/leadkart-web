@@ -795,6 +795,7 @@ test.describe('Orders: the money writes', () => {
 		await page.getByRole('button', { name: 'Credit note' }).click();
 		const sheet = page.getByRole('dialog', { name: 'Issue credit note' });
 		await sheet.getByLabel('Add a line of the invoice').selectOption({ index: 1 });
+		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
 		const row = sheet.getByTestId('credit-lines-row');
 		// two packs back at the line's ₹125.00 sale rate: ₹250.00 before GST, Go works out the heads
 		await row.getByLabel('Packs returned').fill('2');
@@ -849,6 +850,7 @@ test.describe('Orders: the money writes', () => {
 		await page.getByRole('button', { name: 'Credit note' }).click();
 		const sheet = page.getByRole('dialog', { name: 'Issue credit note' });
 		await sheet.getByLabel('Add a line of the invoice').selectOption({ index: 1 });
+		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
 		// what the earlier note credited is no longer the line's to credit
 		await expect(sheet.getByTestId('credit-lines-row')).toContainText('₹1,000.00 left to credit');
 		await sheet

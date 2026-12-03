@@ -42,6 +42,59 @@ describe('useForm never refuses silently', () => {
 		expect(form.bannerError).toBe(GENERIC);
 	});
 
+	// FWR-I1: one mechanism for a refused line, client and server: under the list and under that line (`lines.<i>`)
+	describe('a refused line of a list', () => {
+		const lines = z.object({
+			lines: z.array(z.object({ qty: z.number().min(1, 'form.required') })).min(1, 'form.required')
+		});
+
+		it("the schema's refusal of a line keeps which line: under the list and under the line, no banner", async () => {
+			const { form } = formInRoot(lines, { lines: [{ qty: 2 }, { qty: 0 }] });
+			await form.submit(formWith(['lines']), vi.fn());
+			expect(form.errors['lines.1']).toBeDefined();
+			expect(form.errors.lines).toBe(form.errors['lines.1']);
+			expect(form.errors['lines.0']).toBeUndefined();
+			expect(form.bannerError).toBeNull();
+		});
+
+		it("Go's refusal of a line (as onLines puts it) is shown with the list: no banner", async () => {
+			const { form } = formInRoot(lines, { lines: [{ qty: 2 }] });
+			const refuse = vi
+				.fn()
+				.mockRejectedValue(
+					new ValidationError({ lines: 'too_large', 'lines.0': 'too_large' }, 422)
+				);
+			await form.submit(formWith(['lines']), refuse);
+			expect(form.errors['lines.0']).toBeDefined();
+			expect(form.bannerError).toBeNull();
+		});
+
+		it('a line of a list the form does not render still reaches the banner', async () => {
+			const { form } = formInRoot(lines, { lines: [{ qty: 0 }] });
+			await form.submit(formWith([]), vi.fn());
+			expect(form.bannerError).toBe(GENERIC);
+		});
+
+		it('leaving the list after the line is fixed clears both (blur validation, FWR-M6)', async () => {
+			const { form } = formInRoot(lines, { lines: [] }, { validateOn: 'blur' });
+			await form.submit(formWith(['lines']), vi.fn());
+			expect(form.errors.lines).toBeDefined();
+			expect(form.errors['lines.0']).toBeUndefined();
+			// a line is added (the adder is inside the list): leaving it checks the list and its lines
+			form.values.lines = [{ qty: 2 }];
+			form.validateField('lines');
+			expect(form.errors.lines).toBeUndefined();
+			form.values.lines = [{ qty: 2 }, { qty: 0 }];
+			form.validateField('lines');
+			expect(form.errors['lines.1']).toBeDefined();
+			expect(form.errors.lines).toBe(form.errors['lines.1']);
+			form.values.lines[1]!.qty = 3;
+			form.clearIfValid('lines');
+			expect(form.errors['lines.1']).toBeUndefined();
+			expect(form.errors.lines).toBeUndefined();
+		});
+	});
+
 	it('the server branch uses the same rule: a field not rendered reaches the banner', async () => {
 		const { form } = formInRoot(schema, { name: 'Asha', hidden: 'x' });
 		const refuse = vi.fn().mockRejectedValue(new ValidationError({ hidden: 'too_long' }, 422));

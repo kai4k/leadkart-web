@@ -91,7 +91,7 @@
 			label="Material sent"
 			title={(l) => l.label}
 			name="lines"
-			error={form.errors.lines as string | undefined}
+			errors={form.errors}
 			testId="challan-lines"
 		>
 			{#snippet adder()}

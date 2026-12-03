@@ -1384,7 +1384,6 @@
 			"add": "Add a product",
 			"search": "Search by name or SKU",
 			"searchFailed": "The product search could not be completed. Try again.",
-			"remove": "Remove {name}",
 			"boxes": "Boxes"
 		},
 		"errors": {

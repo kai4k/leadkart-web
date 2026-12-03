@@ -2,20 +2,21 @@
 	/**
 	 * Issue a credit note on an order's invoice (GOR-I6): the invoice lines it credits and, for each, the value before GST
 	 * (the packs returned at the line's sale rate, or a correction). Go works out each line's CGST, SGST or IGST on the
-	 * invoice's place of supply and stamps its HSN and rate; the browser never works out tax. A line past what it still
-	 * stands for, or named twice, is refused under the lines (the form's `lines` field) and on that line.
+	 * invoice's place of supply and stamps its HSN and rate; the browser never works out tax. What each line still
+	 * stands for is the invoice less the notes already issued, so lines are offered only once BOTH are read (loading,
+	 * failed with a retry, or no invoice, each said as such). A line past what it still stands for, or named twice, is
+	 * refused on that line (the form's `lines`, `line-errors.ts`).
 	 */
-	import { ValidationError } from '#lib/api/errors.ts';
 	import { onLines } from '#lib/api/on-field.ts';
+	import { QueryState, type QueryLike } from '#lib/components/feedback/index.ts';
 	import {
 		FormSheet,
+		LineAdder,
 		LineItemsEditor,
-		Select,
 		TextareaField,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 	import { mintCreditNoteMutation } from '../queries';
@@ -25,19 +26,14 @@
 		type CreditNoteLineForm,
 		type Invoice
 	} from '../schemas';
-	import {
-		creditLineChoices,
-		creditLineForm,
-		refusedLines,
-		toCreditNoteBody
-	} from '../view-models';
+	import { creditLineChoices, creditLineForm, toCreditNoteBody } from '../view-models';
 
 	type Props = {
 		orderId: string;
-		/** the order's invoice, whose lines are credited; undefined while it loads */
-		invoice: Invoice | null | undefined;
-		/** the notes already issued on it: what each line still stands for */
-		notes: readonly CreditNote[] | undefined;
+		/** the read of the order's invoice, whose lines are credited (null: the order has none) */
+		invoice: QueryLike<Invoice | null>;
+		/** the read of the notes already issued on it: what each line still stands for */
+		notes: QueryLike<readonly CreditNote[]>;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
 	};
@@ -46,21 +42,13 @@
 	const mutation = mintCreditNoteMutation();
 	useResetOnChange(() => open, mutation);
 
-	const choices = $derived(invoice ? creditLineChoices(invoice, notes ?? []) : []);
-	// Go's refusal of a line, said on that line (by its place on the invoice)
-	let refused = $state(new Map<number, string>());
-
 	// the value first: the packs fill it as they are left, and a field never takes a value while it has focus
 	const columns: LineColumn<CreditNoteLineForm>[] = [
 		{
 			key: 'value_rupees',
 			label: 'Value credited, before GST',
 			kind: 'money',
-			max: (l) => paiseToRupees(l.open_paise),
-			error: (l) => {
-				const code = refused.get(l.line);
-				return code === undefined ? undefined : fieldErrorCopy(code);
-			}
+			max: (l) => paiseToRupees(l.open_paise)
 		},
 		{
 			key: 'packs',
@@ -89,12 +77,10 @@
 	schema={creditNoteFormSchema}
 	initial={() => ({ reason: '', lines: [] })}
 	onSubmit={async (v) => {
-		refused = new Map();
 		try {
 			await mutation.mutateAsync({ id: orderId, req: toCreditNoteBody(v) });
 		} catch (e) {
-			// a line past what it still stands for, or not a line of the invoice: said under the lines and on that line
-			if (e instanceof ValidationError) refused = refusedLines(e.fields, v.lines);
+			// the lines are sent in their order: Go's `lines[i]` is the form's line i
 			throw onLines(e, 'lines');
 		}
 	}}
@@ -103,40 +89,48 @@
 	errorLines={{ 404: 'This order has no invoice to credit.' }}
 >
 	{#snippet fields(form)}
-		<LineItemsEditor
-			bind:lines={form.values.lines}
-			{columns}
-			label="Lines credited"
-			name="lines"
-			title={(l) => l.label}
-			sub={subOf}
-			error={form.errors.lines as string | undefined}
-			testId="credit-lines"
-		>
-			{#snippet adder()}
-				<Select
-					label="Add a line of the invoice"
-					placeholder={invoice ? 'Choose an invoice line' : 'The invoice is loading'}
-					disabled={!invoice}
-					options={choices.filter((c) => !form.values.lines.some((l) => l.line === c.line))}
-					bind:value={
-						() => '',
-						(picked) => {
-							const c = choices.find((x) => x.value === picked);
-							if (c) form.values.lines = [...form.values.lines, creditLineForm(c)];
-						}
-					}
-				/>
+		<QueryState query={invoice} noun="the invoice" isEmpty={(inv) => inv === null}>
+			{#snippet empty()}
+				<p class="text-muted-foreground text-sm">This order has no invoice to credit.</p>
 			{/snippet}
-			{#snippet summary()}
-				{#if form.values.lines.length > 0}
-					<p class="flex justify-between text-sm font-semibold">
-						<span>Value before GST</span>
-						<span class="tabular-nums">{formatMoney(beforeGst(form.values.lines))}</span>
-					</p>
-				{/if}
+			{#snippet children(inv)}
+				<QueryState query={notes} noun="the credit notes already issued">
+					{#snippet children(issued)}
+						{@const choices = inv ? creditLineChoices(inv, issued) : []}
+						<LineItemsEditor
+							bind:lines={form.values.lines}
+							{columns}
+							label="Lines credited"
+							name="lines"
+							title={(l) => l.label}
+							sub={subOf}
+							errors={form.errors}
+							testId="credit-lines"
+						>
+							{#snippet adder()}
+								<LineAdder
+									label="Add a line of the invoice"
+									placeholder="Choose an invoice line"
+									options={choices.filter((c) => !form.values.lines.some((l) => l.line === c.line))}
+									onAdd={(picked) => {
+										const c = choices.find((x) => x.value === picked);
+										if (c) form.values.lines = [...form.values.lines, creditLineForm(c)];
+									}}
+								/>
+							{/snippet}
+							{#snippet summary()}
+								{#if form.values.lines.length > 0}
+									<p class="flex justify-between text-sm font-semibold">
+										<span>Value before GST</span>
+										<span class="tabular-nums">{formatMoney(beforeGst(form.values.lines))}</span>
+									</p>
+								{/if}
+							{/snippet}
+						</LineItemsEditor>
+					{/snippet}
+				</QueryState>
 			{/snippet}
-		</LineItemsEditor>
+		</QueryState>
 		<TextareaField
 			label="Reason"
 			name="reason"
