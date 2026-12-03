@@ -25,7 +25,7 @@ const line = (code?: string): string => codeCopy(code) ?? get(_)('auth.errors.va
  * line of a list (`lines[3].quantity`) both under the list (`lines`) and under that line (`lines.3`, `line-errors.ts`).
  * A refusal of the whole object (no path) is `root`.
  */
-export function schemaProblems(error: z.ZodError): {
+function schemaProblems(error: z.ZodError): {
 	fields: Record<string, string>;
 	root: boolean;
 } {
