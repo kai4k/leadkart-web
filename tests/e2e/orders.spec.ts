@@ -857,7 +857,7 @@ test.describe('Orders: the money writes', () => {
 			.fill('900');
 		await sheet.getByLabel('Reason').fill('Rate corrected');
 		await sheet.getByRole('button', { name: 'Issue credit note' }).click();
-		await expect(sheet.getByTestId('credit-lines')).toContainText(
+		await expect(sheet.getByTestId('credit-lines-row')).toContainText(
 			'That is more than the line still stands for.'
 		);
 	});
@@ -977,14 +977,7 @@ test.describe('Quotations: the one create action, and a revision', () => {
 			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: listOf(stateless) },
 			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: listOf(product) },
 			accountOf({ customer_lead_id: stateless.id }),
-			// the company's GSTIN is refused first, then (once recorded) the customer's state
-			{
-				method: 'POST',
-				path: '/api/v1/orders/quotations',
-				status: 422,
-				body: { error: 'company_gstin_missing', message: 'raw' },
-				times: 1
-			},
+			// the company's GSTIN is refused first (the later fixture, once), then the customer's state
 			{
 				method: 'POST',
 				path: '/api/v1/orders/quotations',
@@ -994,6 +987,13 @@ test.describe('Quotations: the one create action, and a revision', () => {
 					message: 'raw',
 					errors: { customer_lead_id: ['customer_state_missing'] }
 				}
+			},
+			{
+				method: 'POST',
+				path: '/api/v1/orders/quotations',
+				status: 422,
+				body: { error: 'company_gstin_missing', message: 'raw' },
+				times: 1
 			}
 		]);
 		await open(page, '/orders/quotations');

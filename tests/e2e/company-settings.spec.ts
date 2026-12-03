@@ -110,11 +110,9 @@ test.describe('Company settings: business rules', () => {
 		await open(page);
 		await page.getByLabel("Rate difference allowed on a supplier's bill").fill('25');
 		await page.getByLabel("Rate difference allowed on a supplier's bill").blur();
-		await page.getByRole('button', { name: 'Save changes' }).click();
-		await expect(page.getByLabel("Rate difference allowed on a supplier's bill")).toHaveAttribute(
-			'aria-invalid',
-			'true'
-		);
+		// Go's 20% cap is the field's own: past it the field says so and nothing can be saved
+		await expect(page.getByText('Enter 20 or less.')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
 		expect((await listMockCalls()).some((c) => c.method === 'PATCH')).toBe(false);
 	});
 

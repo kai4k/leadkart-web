@@ -5,6 +5,7 @@
 	 * invoice's place of supply and stamps its HSN and rate; the browser never works out tax. A line past what it still
 	 * stands for, or named twice, is refused on the lines.
 	 */
+	import { ValidationError } from '#lib/api/errors.ts';
 	import { onLines } from '#lib/api/on-field.ts';
 	import {
 		FormSheet,
@@ -14,6 +15,7 @@
 		type LineColumn
 	} from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 	import { mintCreditNoteMutation } from '../queries';
@@ -23,7 +25,12 @@
 		type CreditNoteLineForm,
 		type Invoice
 	} from '../schemas';
-	import { creditLineChoices, creditLineForm, toCreditNoteBody } from '../view-models';
+	import {
+		creditLineChoices,
+		creditLineForm,
+		refusedLines,
+		toCreditNoteBody
+	} from '../view-models';
 
 	type Props = {
 		orderId: string;
@@ -40,8 +47,21 @@
 	useResetOnChange(() => open, mutation);
 
 	const choices = $derived(invoice ? creditLineChoices(invoice, notes ?? []) : []);
+	// Go's refusal of a line, said on that line (by its place on the invoice)
+	let refused = $state(new Map<number, string>());
 
+	// the value first: the packs fill it as they are left, and a field never takes a value while it has focus
 	const columns: LineColumn<CreditNoteLineForm>[] = [
+		{
+			key: 'value_rupees',
+			label: 'Value credited, before GST',
+			kind: 'money',
+			max: (l) => paiseToRupees(l.open_paise),
+			error: (l) => {
+				const code = refused.get(l.line);
+				return code === undefined ? undefined : fieldErrorCopy(code);
+			}
+		},
 		{
 			key: 'packs',
 			label: 'Packs returned',
@@ -49,14 +69,9 @@
 			min: 0,
 			max: (l) => l.qty,
 			optional: true,
+			hint: "Fills the value at the line's sale rate",
 			// returned packs at the line's sale rate are the value credited; a correction is typed as the value
 			onChange: (l) => (l.value_rupees = paiseToRupees((l.packs ?? 0) * l.rate_paise))
-		},
-		{
-			key: 'value_rupees',
-			label: 'Value credited, before GST',
-			kind: 'money',
-			max: (l) => paiseToRupees(l.open_paise)
 		}
 	];
 	const subOf = (l: CreditNoteLineForm) => `${formatMoney(l.open_paise)} left to credit`;
@@ -74,10 +89,12 @@
 	schema={creditNoteFormSchema}
 	initial={() => ({ reason: '', lines: [] })}
 	onSubmit={async (v) => {
+		refused = new Map();
 		try {
 			await mutation.mutateAsync({ id: orderId, req: toCreditNoteBody(v) });
 		} catch (e) {
-			// a line past what it still stands for, or not a line of the invoice: said under the lines
+			// a line past what it still stands for, or not a line of the invoice: said on that line, and in the banner
+			if (e instanceof ValidationError) refused = refusedLines(e.fields, v.lines);
 			throw onLines(e, 'lines');
 		}
 	}}

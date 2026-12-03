@@ -15,6 +15,7 @@ import {
 	lineTableFooter,
 	lineTableRows,
 	placeOfSupplyText,
+	refusedLines,
 	TAX_SUMMARY_COLUMNS,
 	taxSummaryRows,
 	toCreditNoteBody
@@ -201,6 +202,19 @@ describe('a credit note by line and head (GOR-I6)', () => {
 			reason: 'Two strips returned',
 			lines: [{ line: 0, taxable_value_paise: 25_000 }]
 		});
+	});
+
+	it("puts Go's refusal of a line (lines[i], as sent) on the invoice line it names", () => {
+		const sent = [{ line: 3 }, { line: 1 }];
+		const refused = refusedLines(
+			{
+				'lines[1].taxable_value_paise': 'credit_note_exceeds_invoice',
+				reason: 'too_long',
+				'lines[9].taxable_value_paise': 'credit_note_invalid'
+			},
+			sent
+		);
+		expect([...refused]).toEqual([[1, 'credit_note_exceeds_invoice']]);
 	});
 
 	it("prints each credited line with its HSN, rate and Go's heads, and the note's totals with any round-off", () => {
