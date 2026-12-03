@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { SigninForm } from '#lib/features/auth/index.ts';
+	import { SigninForm } from '#lib/features/auth/app.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { form, data }: { form: ActionData; data: PageData } = $props();

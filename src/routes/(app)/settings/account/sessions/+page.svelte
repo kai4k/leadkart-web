@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Skeleton } from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
-	import { SessionsList } from '#lib/features/auth/index.ts';
+	import { SessionsList } from '#lib/features/auth/account.ts';
 	import { mySessionsQuery } from '#lib/features/auth/queries.ts';
 
 	const sessionsQuery = mySessionsQuery();

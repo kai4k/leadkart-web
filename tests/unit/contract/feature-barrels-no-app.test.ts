@@ -20,16 +20,6 @@ const KEPT: Readonly<Record<string, string>> = {
 	'orders:PaymentDialog': 'shared with Payments (the same dialog the order detail uses)',
 	// the Team app picks permissions with the roles editor's picker; other readers take the catalogue and queries
 	'roles:PermissionPicker': 'shared with Team (member permissions)',
-	// the auth barrel's forms load with `session` everywhere: moving them touches the hash-pinned (auth) pages (SPLIT
-	// concern 2), a reviewed change of its own
-	'auth:ProfileForm': 'hash-pinned (auth) pages',
-	'auth:ChangePasswordForm': 'hash-pinned (auth) pages',
-	'auth:ChangeEmailForm': 'hash-pinned (auth) pages',
-	'auth:SessionsList': 'hash-pinned (auth) pages',
-	'auth:ConfirmEmailChangeView': 'hash-pinned (auth) pages',
-	'auth:ForgotPasswordForm': 'hash-pinned (auth) pages',
-	'auth:ResetPasswordForm': 'hash-pinned (auth) pages',
-	'auth:SigninForm': 'hash-pinned (auth) pages',
 	// the shell mounts these on every page, so whoever else reads their barrel loads nothing the shell did not
 	'preferences:PreferencesSync': 'the shell (root layout)',
 	'notifications:Inbox': 'the shell (AppShell)',
