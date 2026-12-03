@@ -42,7 +42,7 @@ import {
 	PurchaseSupplierOptions,
 	PurchaseSupplierPage,
 	type PurchaseSupplierRequest
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/purchase.ts';
 import { requiredText } from '#lib/api/request-schema.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 

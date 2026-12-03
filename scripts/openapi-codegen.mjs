@@ -104,14 +104,21 @@ try {
 	writeFileSync(spec, show.stdout);
 	runPackageBin('openapi-typescript', [spec, '-o', `${OUT}/openapi-types.ts`]);
 	runPackageBin('openapi-zod-client', [spec, '-o', `${OUT}/openapi-zod.ts`, '--export-schemas']);
+	const strip = run(process.execPath, ['scripts/strip-zodios.mjs', `${OUT}/openapi-zod.ts`], {
+		stdio: 'inherit',
+		encoding: undefined
+	});
+	if (strip.status !== 0) fail('strip-zodios failed');
+	// one module per tag (contract/), so a page loads only its own operations' schemas
+	const split = run(
+		process.execPath,
+		['scripts/split-contract.mjs', `${OUT}/openapi-zod.ts`, spec],
+		{ stdio: 'inherit', encoding: undefined }
+	);
+	if (split.status !== 0) fail('split-contract failed');
 } finally {
 	rmSync(tmp, { recursive: true, force: true });
 }
-const strip = run(process.execPath, ['scripts/strip-zodios.mjs', `${OUT}/openapi-zod.ts`], {
-	stdio: 'inherit',
-	encoding: undefined
-});
-if (strip.status !== 0) fail('strip-zodios failed');
 
 // Deterministic: no timestamps.
 writeFileSync(SOURCE_FILE, `${JSON.stringify(source, null, '\t')}\n`);

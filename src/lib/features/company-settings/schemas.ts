@@ -11,7 +11,7 @@ import {
 	type CompanyCommercePolicy,
 	type CompanySettingOption,
 	type PatchCompanySettingsRequest
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/company.ts';
 
 export const companySettingsSchema = CompanySettingsDto;
 

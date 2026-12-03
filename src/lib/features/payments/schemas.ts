@@ -29,7 +29,7 @@ import {
 	type RecordChequeSeriesRequest,
 	type ReturnChequeRequest,
 	type SetChequeAllocationsRequest
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/orders.ts';
 
 // ── Records ─────────────────────────────────────────────────────────
 

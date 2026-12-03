@@ -7,7 +7,7 @@ import {
 	SearchPersonHit as SearchPersonHitContract,
 	SearchResponse as SearchResponseContract,
 	SearchTenantHit as SearchTenantHitContract
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/search.ts';
 
 export const searchPersonHitSchema = SearchPersonHitContract;
 export const searchTenantHitSchema = SearchTenantHitContract;

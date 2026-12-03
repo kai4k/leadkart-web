@@ -10,7 +10,7 @@ import {
 	RoleDto,
 	RolePermissionRequest,
 	UpdateRoleRequest
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/roles.ts';
 
 export const roleDtoSchema = RoleDto;
 

@@ -11,7 +11,10 @@
  */
 import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
-import { PreferencesDto, type PreferencesRequest } from '#lib/api/generated/index.ts';
+import {
+	PreferencesDto,
+	type PreferencesRequest
+} from '#lib/api/generated/contract/preferences.ts';
 import type { Preferences } from './schema';
 
 type WirePreferences = z.output<typeof PreferencesRequest>;

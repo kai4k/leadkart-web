@@ -13,7 +13,7 @@ import {
 	MarkAllReadResponse,
 	NotificationDto as NotificationDtoContract,
 	UnreadCountResponse
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/notifications.ts';
 
 /** The categories this build was generated with. */
 export type KnownCategory = z.output<typeof NotificationDtoContract>['category'];
