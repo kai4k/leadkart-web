@@ -3,6 +3,7 @@ import { resetMock } from './helpers/mock';
 import { glass, opaque, paint } from './helpers/materials';
 import { enterAcme } from './helpers/enter-scope';
 import { DOCK_APP_KEYS } from './helpers/dock-apps';
+import { animationsEnded } from './helpers/settle';
 import {
 	barOf,
 	box,
@@ -82,12 +83,14 @@ test.describe('dock positions', () => {
 			// (the slide ends on a sub-pixel in Firefox: one pixel, as dock.spec allows)
 			if (dock === 'bottom') expect(hidden.y).toBeGreaterThanOrEqual(799);
 			else expect(hidden.right).toBeLessThanOrEqual(1);
-			// Tab reaches the dock and it slides into view
+			// Tab reaches the dock and it slides into view. The slide is read once it has ENDED, not after a pause: WebKit
+			// starts a transition at its next rendering update, which on a loaded Linux runner came after the 400 ms the
+			// pause allowed (the dock had not moved at all).
 			for (let i = 0; i < 30; i++) {
 				await page.keyboard.press('Tab');
 				if ((await page.locator('[data-shell="dock"] :focus-visible').count()) > 0) break;
 			}
-			await page.waitForTimeout(400);
+			await animationsEnded(page);
 			const shown = await box(nav);
 			if (dock === 'bottom') expect(shown.bottom).toBeLessThanOrEqual(800);
 			else expect(shown.x).toBeGreaterThanOrEqual(0);
@@ -96,8 +99,9 @@ test.describe('dock positions', () => {
 			await expect(handle).toHaveAttribute('aria-pressed', 'false');
 			await handle.click();
 			await expect(handle).toHaveAttribute('aria-pressed', 'true');
+			// the pointer leaves: a dock that was not kept would start its slide away now; read it once any slide has ended
 			await page.mouse.move(640, 10);
-			await page.waitForTimeout(400);
+			await animationsEnded(page);
 			const kept = await box(nav);
 			expect(kept.x).toBeGreaterThanOrEqual(0);
 			expect(kept.bottom).toBeLessThanOrEqual(800);
@@ -440,7 +444,7 @@ test.describe('leaving a dirty form is declined', () => {
 		const bg = () => newButton.evaluate((b) => getComputedStyle(b).backgroundColor);
 
 		await page.getByLabel(/display name/i).fill('Typed but not saved');
-		await page.waitForTimeout(500); // the button's own colour transition settles
+		await animationsEnded(page); // the button's own colour transition has ended (a pause guessed at it; WebKit took longer)
 		const before = await bg();
 		let asked = '';
 		page.once('dialog', (d) => {
@@ -452,7 +456,8 @@ test.describe('leaving a dirty form is declined', () => {
 		await expect(page).toHaveURL(/\/settings\/tenant\/profile/);
 		// declined: still the same page, so still its crumb and its main action
 		await expect(crumbs.getByText('Profile')).toBeVisible();
-		await page.waitForTimeout(500);
+		// a flag that had moved would be fading now: read the fill once any transition has ended
+		await animationsEnded(page);
 		expect(await bg()).toBe(before);
 
 		// confirmed: the route changes and the shell forgets the old page's crumb

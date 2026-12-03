@@ -451,8 +451,19 @@ for (const screen of FIT_SCREENS) {
 				created_at: ago(i * 5)
 			})
 		);
-		await signedIn(page, [unreadCount(14), inboxPage(many, { nextCursor: 'c2' })]);
+		// the older page the list's sentinel may read once "Show older" scrolls into view: its own notices and a further
+		// page, so the button stays (the first page again would echo cursor c2, which ends the list and drops the button)
+		const older = Array.from({ length: 14 }, (_, i) => notice(i + 15, { created_at: ago(72 + i) }));
+		await signedIn(page, [
+			unreadCount(14),
+			inboxPage(many, { nextCursor: 'c2' }),
+			inboxPage(older, { cursor: 'c2', nextCursor: 'c3' })
+		]);
 		await page.waitForLoadState('networkidle');
+		// the Home behind is measured at its final height: its cards' own reads have landed (a skeleton is another
+		// height) and they have risen into place (a card still moving adds to the scroll height)
+		await expect(page.locator('[data-widget] [data-slot="skeleton"]')).toHaveCount(0);
+		await animationsEnded(page);
 		const before = await screenOverflow(page);
 		await bell(page).click();
 		await expect(inbox(page).getByRole('listitem').first()).toBeVisible();
