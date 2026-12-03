@@ -263,6 +263,13 @@ describe('flagChip and waited', () => {
 		expect(flagChip(null, undefined, t())).toBeUndefined();
 		expect(flagChip(undefined, undefined, t())).toBeUndefined();
 	});
+	it('colours an expired batch red, in the tier Go puts it in with overdue (GOR-M2); expiring stays amber', () => {
+		expect(flagChip('expired', undefined, t())?.tone).toBe('danger');
+		expect(flagChip('expired', undefined, t())?.tone).toBe(
+			flagChip('overdue', undefined, t())?.tone
+		);
+		expect(flagChip('expiring', 30, t())?.tone).toBe('warning');
+	});
 	it('reads minutes below an hour and hours above', () => {
 		expect(waited(35, t())).toBe('35 min');
 		expect(waited(120, t())).toBe('2 hrs');

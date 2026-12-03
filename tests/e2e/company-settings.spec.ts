@@ -98,6 +98,26 @@ test.describe('Company settings: business rules', () => {
 		await expect(page.getByLabel('Default payment terms')).toHaveValue('45');
 	});
 
+	test('the purchase tolerances are money controls: disabled without tax.manage, and bounded at 10% and 20% (GOR-M13)', async ({
+		page
+	}) => {
+		await open(page, ['identity.tenants.view', 'company_settings.read', 'company_settings.manage']);
+		const overReceipt = page.getByLabel('Goods in above the order allowed');
+		await expect(page.getByLabel('Largest discount')).toBeEnabled();
+		await expect(overReceipt).toBeDisabled();
+		await expect(page.getByLabel("Rate difference allowed on a supplier's bill")).toBeDisabled();
+
+		await open(page);
+		await page.getByLabel("Rate difference allowed on a supplier's bill").fill('25');
+		await page.getByLabel("Rate difference allowed on a supplier's bill").blur();
+		await page.getByRole('button', { name: 'Save changes' }).click();
+		await expect(page.getByLabel("Rate difference allowed on a supplier's bill")).toHaveAttribute(
+			'aria-invalid',
+			'true'
+		);
+		expect((await listMockCalls()).some((c) => c.method === 'PATCH')).toBe(false);
+	});
+
 	test('a reader sees the rules disabled and nothing to press', async ({ page }) => {
 		await open(page, ['identity.tenants.view', 'company_settings.read']);
 		await expect(page.getByLabel('Largest discount')).toBeDisabled();
