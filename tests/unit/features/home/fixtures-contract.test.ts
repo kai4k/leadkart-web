@@ -14,8 +14,7 @@ import {
 	PURCHASE_SUMMARY,
 	REP_REMINDERS
 } from '../../../support/home-fixtures.ts';
-import { summarySchema } from '#lib/features/purchase/schemas.ts';
-import { homeSummarySchema } from '#lib/features/home/schemas.ts';
+import { homeSummarySchema, purchaseSummarySchema } from '#lib/features/home/schemas.ts';
 import { listRemindersResponseSchema } from '#lib/features/leads/schemas.ts';
 
 /** Today's cap is the kinds the Home has; every other list's is Go's `HomeListRows`. */
@@ -57,7 +56,7 @@ describe.each(['owner', 'office', 'rep', 'accounts'] as const)('the %s Home fixt
 
 describe('the Purchase summary fixture (Go: GET /v1/purchase/summary)', () => {
 	it('parses with the generated Go contract', () => {
-		const parsed = summarySchema.safeParse(PURCHASE_SUMMARY);
+		const parsed = purchaseSummarySchema.safeParse(PURCHASE_SUMMARY);
 		expect(parsed.success, parsed.success ? '' : JSON.stringify(parsed.error.issues)).toBe(true);
 	});
 });

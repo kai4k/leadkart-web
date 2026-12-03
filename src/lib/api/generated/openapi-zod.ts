@@ -7,362 +7,336 @@
  * we use TanStack Query, not Zodios.
  */
 import { z } from 'zod';
-import {
-	ErrorResponse,
-	AdminAddressDto,
-	PasswordPolicyDto,
-	TenantDto,
-	GrantedOverrideDto,
-	UserPermissionOverridesDto,
-	UserHandoverDto,
-	UserDto,
-	StatusCounts
-} from './contract/common';
-import { AuditEventDto, ListAuditEventsResponse } from './contract/audit';
-import {
-	LoginRequest,
-	LoginResponse,
-	RefreshRequest,
-	LogoutRequest,
-	RequestPasswordResetRequest,
-	ResetPasswordRequest,
-	ChangePasswordRequest,
-	RequestEmailChangeRequest,
-	ConfirmEmailChangeRequest
-} from './contract/auth';
-import {
-	CapabilityRoleDto,
-	PasswordRulesDto,
-	ImpersonationContextDto,
-	CapabilitiesDto
-} from './contract/capabilities';
-import {
-	CompanyGstRateDto,
-	CompanyScheduleClassDto,
-	CompanyApprovalTierLimits,
-	CompanyCommercePolicy,
-	CompanySettingOption,
-	CompanySettingsDto,
-	PatchCompanySettingsRequest,
-	CompanySettingsHistoryEntry,
-	ListCompanySettingsHistoryResponse,
-	ListCompanyGstRatesResponse,
-	CreateCompanyGstRateRequest,
-	CompanyGstRateChangedDto,
-	PatchCompanyGstRateRequest,
-	BankAccountDto,
-	ListBankAccountsResponse,
-	BankAccountRequest,
-	CompanyScheduleClassesDto,
-	CreateCompanyScheduleClassRequest,
-	PatchCompanyScheduleClassRequest,
-	CompanyScheduleClassStatusRequest
-} from './contract/company';
-import {
-	GstStateCode,
-	CreateLeadRequest,
-	CreateLeadResponse,
-	CrmLeadDto,
-	ListLeadsResponse,
-	UpdateLeadRequest,
-	AssignLeadRequest,
-	AssignLeadResponse,
-	HandoverSummaryResponse,
-	BulkAssignLeadsRequest,
-	BulkAssignLeadsResponse,
-	ChangeStageRequest,
-	ChangeTemperatureRequest,
-	LeadAssignmentDto,
-	ListLeadAssignmentsResponse,
-	LeadReminderAssignmentDto,
-	ListLeadReminderAssignmentsResponse,
-	ReminderDto,
-	ListRemindersResponse,
-	LeadCallDto,
-	ListLeadCallsResponse,
-	LogCallRequest,
-	LogCallResponse,
-	LoseLeadRequest,
-	CreateReminderRequest,
-	CreateReminderResponse,
-	CancelReminderRequest
-} from './contract/crm';
-import {
-	CreateConsignmentNoteRequest,
-	CreateConsignmentNoteResponse,
-	ConsignmentNoteDto,
-	ListConsignmentNotesResponse,
-	MarkDispatchedRequest,
-	MarkFailedRequest
-} from './contract/dispatch';
-import { HomePeekRow, HomeSubject, HomeRow, HomeChequeTotal, HomeSummary } from './contract/home';
-import {
-	CreateProductRequest,
-	CreateProductResponse,
-	ProductDto,
-	ListProductsResponse,
-	UpdateProductRequest,
-	ProductCategoryDto,
-	ListProductCategoriesResponse,
-	MovementDto,
-	ProductMovementDto,
-	ListProductMovementsResponse,
-	AddBatchRequest,
-	AddBatchResponse,
-	BatchDto,
-	ListBatchesResponse,
-	FefoBatchesResponse,
-	LogMovementRequest,
-	LogMovementResponse,
-	ListMovementsResponse
-} from './contract/inventory';
-import {
-	NotificationDto,
-	ListNotificationsResponse,
-	UnreadCountResponse,
-	MarkAllReadResponse
-} from './contract/notifications';
-import {
-	QuotationLineRequest,
-	CreateQuotationRequest,
-	CreateQuotationResponse,
-	OrderLineItemDto,
-	QuotationDiscount,
-	QuotationDto,
-	ListQuotationsResponse,
-	ReviseQuotationRequest,
-	ApproveQuotationResponse,
-	QuotationPricingRulesDto,
-	RequestDiscountApprovalRequest,
-	CreatedIdResponse,
-	ApprovalDto,
-	ListApprovalsResponse,
-	RejectApprovalRequest,
-	RejectQuotationRequest,
-	ReceivableDto,
-	ListReceivablesResponse,
-	PaymentReminderDto,
-	ReceivableDetailDto,
-	ChangeDueDateRequest,
-	LogReminderRequest,
-	DepositSlipChequeDto,
-	DepositSlipDto,
-	ListDepositSlipsResponse,
-	CreateDepositSlipRequest,
-	SetDepositSlipChequesRequest,
-	DepositSlipDayRequest,
-	CustomerAccountRowDto,
-	ListCustomerAccountsResponse,
-	CustomerAccountDto,
-	SetCustomerAccountRequest,
-	ChequeAllocationDto,
-	ChequeReturnDto,
-	ChequeLegalDto,
-	ChequeDto,
-	ListChequesResponse,
-	RecordChequeRequest,
-	ChequeSeriesItem,
-	RecordChequeSeriesRequest,
-	RecordChequeSeriesResponse,
-	SetChequeAllocationsRequest,
-	ChequeDayRequest,
-	BounceChequeRequest,
-	ReturnChequeRequest,
-	ChequeNoticeRequest,
-	ChequeComplaintRequest,
-	OrderReceivableDto,
-	OrderDto,
-	ListOrdersResponse,
-	RecordTokenPaymentRequest,
-	ConfirmOrderRequest,
-	PackOrderRequest,
-	InvoiceTaxLineDto,
-	InvoiceDto,
-	InvoiceOrderResponse,
-	CancelOrderRequest,
-	PaymentDto,
-	ListPaymentsResponse,
-	RecordPaymentRequest,
-	RecordPaymentResponse,
-	CreditNoteLineDto,
-	CreditNoteDto,
-	ListCreditNotesResponse,
-	MintCreditNoteRequest,
-	MintCreditNoteResponse,
-	SalesTargetProduct,
-	SalesTargetNode,
-	SalesTargetsResponse,
-	SetSalesTargetLine,
-	SetSalesTargetMonthPlan,
-	SetSalesTargetMonthsRequest,
-	SetSalesTargetPlan,
-	SetSalesTargetsRequest,
-	SalesTargetVersion,
-	SalesTargetHistoryResponse,
-	WriteOffDto,
-	ListWriteOffsResponse,
-	PostWriteOffRequest,
-	PostWriteOffResponse
-} from './contract/orders';
-import {
-	CreatePermissionRequestRequest,
-	CreatePermissionRequestResponse,
-	PermissionRequestDto,
-	ListPermissionRequestsResponse,
-	ApprovePermissionRequestRequest,
-	DenyPermissionRequestRequest
-} from './contract/permission-requests';
-import {
-	ListAllTenantsResponse,
-	PersonDto,
-	ListPersonMembershipsResponse,
-	UpdatePersonProfileRequest,
-	GlobalSuspendPersonRequest,
-	PlatformAccessDto,
-	ListPlatformAccessResponse,
-	PlatformStatsDeltas,
-	PlatformStatsResponse,
-	CreateImpersonationSessionRequest,
-	CreateImpersonationSessionResponse,
-	ImpersonationSessionDto,
-	ListImpersonationSessionsResponse,
-	CreateUnverifiedContactRequest,
-	CreateUnverifiedContactResponse,
-	UnverifiedContactDto,
-	ListUnverifiedContactsResponse,
-	LogVerificationCallRequest,
-	LogVerificationCallResponse,
-	VerifyUnverifiedContactResponse,
-	RejectUnverifiedContactRequest,
-	MarketplaceLeadDto,
-	BrowseMarketplaceResponse,
-	PurchaseLeadRequest,
-	PurchaseLeadResponse,
-	TopupLeadCreditsRequest,
-	TopupLeadCreditsResponse,
-	LeadCreditBalanceResponse
-} from './contract/platform';
-import { PreferencesRequest, PreferencesDto } from './contract/preferences';
-import {
-	PurchaseSupplierRequest,
-	PurchaseCreatedResponse,
-	PurchaseSupplierRow,
-	PurchaseSupplierPage,
-	PurchaseSupplierOptions,
-	PurchaseSupplier,
-	PurchaseLedgerPage,
-	PurchaseMaterialRequest,
-	PurchaseMaterialPage,
-	PurchaseMaterialOptions,
-	PurchaseMaterial,
-	PurchaseMaterialAdjustRequest,
-	PurchaseMovementPage,
-	PurchaseOrderLineRequest,
-	PurchaseOrderRequest,
-	PurchaseOrderRow,
-	PurchaseOrderPage,
-	PurchaseOrderLine,
-	PurchaseLinkedDoc,
-	PurchaseOrder,
-	PurchaseReasonRequest,
-	PurchaseReceiptLineRequest,
-	PurchaseGoodsReceiptRequest,
-	PurchaseGoodsReceiptPage,
-	PurchaseReceiptLine,
-	PurchaseGoodsReceipt,
-	PurchaseBillLineRequest,
-	PurchaseBillRequest,
-	PurchaseBillPage,
-	PurchaseBillLine,
-	PurchaseBill,
-	PurchaseAllocation,
-	PurchasePaymentRequest,
-	PurchasePaymentPage,
-	PurchasePayment,
-	postApiv1purchasepaymentsPaymentIdallocations_Body,
-	PurchasePayableRow,
-	PurchasePayablePage,
-	PurchaseBucket,
-	PurchaseAgeing,
-	PurchaseDebitNoteLineRequest,
-	PurchaseDebitNoteRequest,
-	PurchaseDebitNotePage,
-	PurchaseDebitNoteLine,
-	PurchaseDebitNote,
-	PurchaseCreditNoteRequest,
-	PurchaseChallanLineRequest,
-	PurchaseChallanRequest,
-	PurchaseChallanPage,
-	PurchaseBalances,
-	PurchaseItc04,
-	PurchaseChallanLine,
-	PurchaseChallanReceiptLine,
-	PurchaseChallanReceipt,
-	PurchaseChallan,
-	PurchaseChallanReceiptRequest,
-	PurchaseSummary
-} from './contract/purchase';
-import {
-	RoleDto,
-	ListRolesResponse,
-	CreateRoleRequest,
-	UpdateRoleRequest,
-	SetRoleParentRequest,
-	ReplaceRolePermissionsRequest,
-	RolePermissionRequest
-} from './contract/roles';
-import { SearchPersonHit, SearchTenantHit, SearchResponse } from './contract/search';
-import {
-	SessionDto,
-	ListSessionsResponse,
-	RevokeAllSessionsRequest,
-	RevokeAllSessionsResponse
-} from './contract/sessions';
-import {
-	CreateWorkItemRequest,
-	CreateWorkItemResponse,
-	WorkItemDto,
-	ListWorkItemsResponse,
-	DashboardResponse,
-	TasksHandoverSummaryResponse,
-	BulkReassignWorkItemsRequest,
-	BulkReassignWorkItemsResponse,
-	WorkItemAssignmentDto,
-	ListWorkItemAssignmentsResponse,
-	CancelWorkItemRequest,
-	ReassignWorkItemRequest
-} from './contract/tasks';
-import {
-	ListTenantsResponse,
-	RegisterTenantRequest,
-	RegisterTenantResponse,
-	UpdateTenantProfileRequest,
-	UpdateTenantStatutoryRequest,
-	AdminAddressInput,
-	UpdateTenantAdminContactRequest,
-	UpdateTenantSettingsRequest,
-	UpdateTenantDisplayPreferencesRequest,
-	SuspendTenantRequest
-} from './contract/tenants';
-import {
-	ListUsersResponse,
-	CreateUserRequest,
-	CreateUserResponse,
-	MemberHitDto,
-	SearchMembersResponse,
-	MemberNamesResponse,
-	ReportingChangeDto,
-	ListReportingHistoryResponse,
-	UpdateUserProfileRequest,
-	HandoverPreviewDto,
-	HandoverRequestDto,
-	DeactivateUserRequest,
-	AssignUserRoleRequest,
-	ReplaceUserPermissionOverridesRequest,
-	AssignUserManagerRequest,
-	TransferReportsRequest,
-	TransferReportsResponse
-} from './contract/users';
+import { LoginRequest } from './contract/schema/LoginRequest';
+import { LoginResponse } from './contract/schema/LoginResponse';
+import { ErrorResponse } from './contract/schema/ErrorResponse';
+import { RefreshRequest } from './contract/schema/RefreshRequest';
+import { LogoutRequest } from './contract/schema/LogoutRequest';
+import { RequestPasswordResetRequest } from './contract/schema/RequestPasswordResetRequest';
+import { ResetPasswordRequest } from './contract/schema/ResetPasswordRequest';
+import { ChangePasswordRequest } from './contract/schema/ChangePasswordRequest';
+import { RequestEmailChangeRequest } from './contract/schema/RequestEmailChangeRequest';
+import { ConfirmEmailChangeRequest } from './contract/schema/ConfirmEmailChangeRequest';
+import { CapabilityRoleDto } from './contract/schema/CapabilityRoleDto';
+import { PasswordRulesDto } from './contract/schema/PasswordRulesDto';
+import { ImpersonationContextDto } from './contract/schema/ImpersonationContextDto';
+import { CapabilitiesDto } from './contract/schema/CapabilitiesDto';
+import { PreferencesRequest } from './contract/schema/PreferencesRequest';
+import { PreferencesDto } from './contract/schema/PreferencesDto';
+import { AuditEventDto } from './contract/schema/AuditEventDto';
+import { ListAuditEventsResponse } from './contract/schema/ListAuditEventsResponse';
+import { SessionDto } from './contract/schema/SessionDto';
+import { ListSessionsResponse } from './contract/schema/ListSessionsResponse';
+import { RevokeAllSessionsRequest } from './contract/schema/RevokeAllSessionsRequest';
+import { RevokeAllSessionsResponse } from './contract/schema/RevokeAllSessionsResponse';
+import { AdminAddressDto } from './contract/schema/AdminAddressDto';
+import { PasswordPolicyDto } from './contract/schema/PasswordPolicyDto';
+import { TenantDto } from './contract/schema/TenantDto';
+import { ListTenantsResponse } from './contract/schema/ListTenantsResponse';
+import { RegisterTenantRequest } from './contract/schema/RegisterTenantRequest';
+import { RegisterTenantResponse } from './contract/schema/RegisterTenantResponse';
+import { UpdateTenantProfileRequest } from './contract/schema/UpdateTenantProfileRequest';
+import { UpdateTenantStatutoryRequest } from './contract/schema/UpdateTenantStatutoryRequest';
+import { AdminAddressInput } from './contract/schema/AdminAddressInput';
+import { UpdateTenantAdminContactRequest } from './contract/schema/UpdateTenantAdminContactRequest';
+import { UpdateTenantSettingsRequest } from './contract/schema/UpdateTenantSettingsRequest';
+import { UpdateTenantDisplayPreferencesRequest } from './contract/schema/UpdateTenantDisplayPreferencesRequest';
+import { SuspendTenantRequest } from './contract/schema/SuspendTenantRequest';
+import { GrantedOverrideDto } from './contract/schema/GrantedOverrideDto';
+import { UserPermissionOverridesDto } from './contract/schema/UserPermissionOverridesDto';
+import { UserHandoverDto } from './contract/schema/UserHandoverDto';
+import { UserDto } from './contract/schema/UserDto';
+import { ListUsersResponse } from './contract/schema/ListUsersResponse';
+import { CreateUserRequest } from './contract/schema/CreateUserRequest';
+import { CreateUserResponse } from './contract/schema/CreateUserResponse';
+import { MemberHitDto } from './contract/schema/MemberHitDto';
+import { SearchMembersResponse } from './contract/schema/SearchMembersResponse';
+import { MemberNamesResponse } from './contract/schema/MemberNamesResponse';
+import { ReportingChangeDto } from './contract/schema/ReportingChangeDto';
+import { ListReportingHistoryResponse } from './contract/schema/ListReportingHistoryResponse';
+import { UpdateUserProfileRequest } from './contract/schema/UpdateUserProfileRequest';
+import { HandoverPreviewDto } from './contract/schema/HandoverPreviewDto';
+import { HandoverRequestDto } from './contract/schema/HandoverRequestDto';
+import { DeactivateUserRequest } from './contract/schema/DeactivateUserRequest';
+import { AssignUserRoleRequest } from './contract/schema/AssignUserRoleRequest';
+import { ReplaceUserPermissionOverridesRequest } from './contract/schema/ReplaceUserPermissionOverridesRequest';
+import { AssignUserManagerRequest } from './contract/schema/AssignUserManagerRequest';
+import { TransferReportsRequest } from './contract/schema/TransferReportsRequest';
+import { TransferReportsResponse } from './contract/schema/TransferReportsResponse';
+import { RoleDto } from './contract/schema/RoleDto';
+import { StatusCounts } from './contract/schema/StatusCounts';
+import { ListRolesResponse } from './contract/schema/ListRolesResponse';
+import { CreateRoleRequest } from './contract/schema/CreateRoleRequest';
+import { UpdateRoleRequest } from './contract/schema/UpdateRoleRequest';
+import { SetRoleParentRequest } from './contract/schema/SetRoleParentRequest';
+import { ReplaceRolePermissionsRequest } from './contract/schema/ReplaceRolePermissionsRequest';
+import { RolePermissionRequest } from './contract/schema/RolePermissionRequest';
+import { ListAllTenantsResponse } from './contract/schema/ListAllTenantsResponse';
+import { PersonDto } from './contract/schema/PersonDto';
+import { ListPersonMembershipsResponse } from './contract/schema/ListPersonMembershipsResponse';
+import { UpdatePersonProfileRequest } from './contract/schema/UpdatePersonProfileRequest';
+import { GlobalSuspendPersonRequest } from './contract/schema/GlobalSuspendPersonRequest';
+import { PlatformAccessDto } from './contract/schema/PlatformAccessDto';
+import { ListPlatformAccessResponse } from './contract/schema/ListPlatformAccessResponse';
+import { PlatformStatsDeltas } from './contract/schema/PlatformStatsDeltas';
+import { PlatformStatsResponse } from './contract/schema/PlatformStatsResponse';
+import { CreateImpersonationSessionRequest } from './contract/schema/CreateImpersonationSessionRequest';
+import { CreateImpersonationSessionResponse } from './contract/schema/CreateImpersonationSessionResponse';
+import { ImpersonationSessionDto } from './contract/schema/ImpersonationSessionDto';
+import { ListImpersonationSessionsResponse } from './contract/schema/ListImpersonationSessionsResponse';
+import { SearchPersonHit } from './contract/schema/SearchPersonHit';
+import { SearchTenantHit } from './contract/schema/SearchTenantHit';
+import { SearchResponse } from './contract/schema/SearchResponse';
+import { CreatePermissionRequestRequest } from './contract/schema/CreatePermissionRequestRequest';
+import { CreatePermissionRequestResponse } from './contract/schema/CreatePermissionRequestResponse';
+import { PermissionRequestDto } from './contract/schema/PermissionRequestDto';
+import { ListPermissionRequestsResponse } from './contract/schema/ListPermissionRequestsResponse';
+import { ApprovePermissionRequestRequest } from './contract/schema/ApprovePermissionRequestRequest';
+import { DenyPermissionRequestRequest } from './contract/schema/DenyPermissionRequestRequest';
+import { CreateUnverifiedContactRequest } from './contract/schema/CreateUnverifiedContactRequest';
+import { CreateUnverifiedContactResponse } from './contract/schema/CreateUnverifiedContactResponse';
+import { UnverifiedContactDto } from './contract/schema/UnverifiedContactDto';
+import { ListUnverifiedContactsResponse } from './contract/schema/ListUnverifiedContactsResponse';
+import { LogVerificationCallRequest } from './contract/schema/LogVerificationCallRequest';
+import { LogVerificationCallResponse } from './contract/schema/LogVerificationCallResponse';
+import { VerifyUnverifiedContactResponse } from './contract/schema/VerifyUnverifiedContactResponse';
+import { RejectUnverifiedContactRequest } from './contract/schema/RejectUnverifiedContactRequest';
+import { MarketplaceLeadDto } from './contract/schema/MarketplaceLeadDto';
+import { BrowseMarketplaceResponse } from './contract/schema/BrowseMarketplaceResponse';
+import { PurchaseLeadRequest } from './contract/schema/PurchaseLeadRequest';
+import { PurchaseLeadResponse } from './contract/schema/PurchaseLeadResponse';
+import { TopupLeadCreditsRequest } from './contract/schema/TopupLeadCreditsRequest';
+import { TopupLeadCreditsResponse } from './contract/schema/TopupLeadCreditsResponse';
+import { LeadCreditBalanceResponse } from './contract/schema/LeadCreditBalanceResponse';
+import { CreateProductRequest } from './contract/schema/CreateProductRequest';
+import { CreateProductResponse } from './contract/schema/CreateProductResponse';
+import { ProductDto } from './contract/schema/ProductDto';
+import { ListProductsResponse } from './contract/schema/ListProductsResponse';
+import { UpdateProductRequest } from './contract/schema/UpdateProductRequest';
+import { ProductCategoryDto } from './contract/schema/ProductCategoryDto';
+import { ListProductCategoriesResponse } from './contract/schema/ListProductCategoriesResponse';
+import { MovementDto } from './contract/schema/MovementDto';
+import { ProductMovementDto } from './contract/schema/ProductMovementDto';
+import { ListProductMovementsResponse } from './contract/schema/ListProductMovementsResponse';
+import { AddBatchRequest } from './contract/schema/AddBatchRequest';
+import { AddBatchResponse } from './contract/schema/AddBatchResponse';
+import { BatchDto } from './contract/schema/BatchDto';
+import { ListBatchesResponse } from './contract/schema/ListBatchesResponse';
+import { FefoBatchesResponse } from './contract/schema/FefoBatchesResponse';
+import { LogMovementRequest } from './contract/schema/LogMovementRequest';
+import { LogMovementResponse } from './contract/schema/LogMovementResponse';
+import { ListMovementsResponse } from './contract/schema/ListMovementsResponse';
+import { GstStateCode } from './contract/schema/GstStateCode';
+import { CreateLeadRequest } from './contract/schema/CreateLeadRequest';
+import { CreateLeadResponse } from './contract/schema/CreateLeadResponse';
+import { CrmLeadDto } from './contract/schema/CrmLeadDto';
+import { ListLeadsResponse } from './contract/schema/ListLeadsResponse';
+import { UpdateLeadRequest } from './contract/schema/UpdateLeadRequest';
+import { AssignLeadRequest } from './contract/schema/AssignLeadRequest';
+import { AssignLeadResponse } from './contract/schema/AssignLeadResponse';
+import { HandoverSummaryResponse } from './contract/schema/HandoverSummaryResponse';
+import { BulkAssignLeadsRequest } from './contract/schema/BulkAssignLeadsRequest';
+import { BulkAssignLeadsResponse } from './contract/schema/BulkAssignLeadsResponse';
+import { ChangeStageRequest } from './contract/schema/ChangeStageRequest';
+import { ChangeTemperatureRequest } from './contract/schema/ChangeTemperatureRequest';
+import { LeadAssignmentDto } from './contract/schema/LeadAssignmentDto';
+import { ListLeadAssignmentsResponse } from './contract/schema/ListLeadAssignmentsResponse';
+import { LeadReminderAssignmentDto } from './contract/schema/LeadReminderAssignmentDto';
+import { ListLeadReminderAssignmentsResponse } from './contract/schema/ListLeadReminderAssignmentsResponse';
+import { ReminderDto } from './contract/schema/ReminderDto';
+import { ListRemindersResponse } from './contract/schema/ListRemindersResponse';
+import { LeadCallDto } from './contract/schema/LeadCallDto';
+import { ListLeadCallsResponse } from './contract/schema/ListLeadCallsResponse';
+import { LogCallRequest } from './contract/schema/LogCallRequest';
+import { LogCallResponse } from './contract/schema/LogCallResponse';
+import { CreateWorkItemRequest } from './contract/schema/CreateWorkItemRequest';
+import { CreateWorkItemResponse } from './contract/schema/CreateWorkItemResponse';
+import { WorkItemDto } from './contract/schema/WorkItemDto';
+import { ListWorkItemsResponse } from './contract/schema/ListWorkItemsResponse';
+import { DashboardResponse } from './contract/schema/DashboardResponse';
+import { TasksHandoverSummaryResponse } from './contract/schema/TasksHandoverSummaryResponse';
+import { BulkReassignWorkItemsRequest } from './contract/schema/BulkReassignWorkItemsRequest';
+import { BulkReassignWorkItemsResponse } from './contract/schema/BulkReassignWorkItemsResponse';
+import { WorkItemAssignmentDto } from './contract/schema/WorkItemAssignmentDto';
+import { ListWorkItemAssignmentsResponse } from './contract/schema/ListWorkItemAssignmentsResponse';
+import { CancelWorkItemRequest } from './contract/schema/CancelWorkItemRequest';
+import { ReassignWorkItemRequest } from './contract/schema/ReassignWorkItemRequest';
+import { CreateConsignmentNoteRequest } from './contract/schema/CreateConsignmentNoteRequest';
+import { CreateConsignmentNoteResponse } from './contract/schema/CreateConsignmentNoteResponse';
+import { ConsignmentNoteDto } from './contract/schema/ConsignmentNoteDto';
+import { ListConsignmentNotesResponse } from './contract/schema/ListConsignmentNotesResponse';
+import { MarkDispatchedRequest } from './contract/schema/MarkDispatchedRequest';
+import { MarkFailedRequest } from './contract/schema/MarkFailedRequest';
+import { QuotationLineRequest } from './contract/schema/QuotationLineRequest';
+import { CreateQuotationRequest } from './contract/schema/CreateQuotationRequest';
+import { CreateQuotationResponse } from './contract/schema/CreateQuotationResponse';
+import { OrderLineItemDto } from './contract/schema/OrderLineItemDto';
+import { QuotationDiscount } from './contract/schema/QuotationDiscount';
+import { QuotationDto } from './contract/schema/QuotationDto';
+import { ListQuotationsResponse } from './contract/schema/ListQuotationsResponse';
+import { ReviseQuotationRequest } from './contract/schema/ReviseQuotationRequest';
+import { ApproveQuotationResponse } from './contract/schema/ApproveQuotationResponse';
+import { QuotationPricingRulesDto } from './contract/schema/QuotationPricingRulesDto';
+import { RequestDiscountApprovalRequest } from './contract/schema/RequestDiscountApprovalRequest';
+import { CreatedIdResponse } from './contract/schema/CreatedIdResponse';
+import { ApprovalDto } from './contract/schema/ApprovalDto';
+import { ListApprovalsResponse } from './contract/schema/ListApprovalsResponse';
+import { RejectApprovalRequest } from './contract/schema/RejectApprovalRequest';
+import { RejectQuotationRequest } from './contract/schema/RejectQuotationRequest';
+import { HomePeekRow } from './contract/schema/HomePeekRow';
+import { HomeSubject } from './contract/schema/HomeSubject';
+import { HomeRow } from './contract/schema/HomeRow';
+import { HomeChequeTotal } from './contract/schema/HomeChequeTotal';
+import { HomeSummary } from './contract/schema/HomeSummary';
+import { ReceivableDto } from './contract/schema/ReceivableDto';
+import { ListReceivablesResponse } from './contract/schema/ListReceivablesResponse';
+import { PaymentReminderDto } from './contract/schema/PaymentReminderDto';
+import { ReceivableDetailDto } from './contract/schema/ReceivableDetailDto';
+import { ChangeDueDateRequest } from './contract/schema/ChangeDueDateRequest';
+import { LogReminderRequest } from './contract/schema/LogReminderRequest';
+import { DepositSlipChequeDto } from './contract/schema/DepositSlipChequeDto';
+import { DepositSlipDto } from './contract/schema/DepositSlipDto';
+import { ListDepositSlipsResponse } from './contract/schema/ListDepositSlipsResponse';
+import { CreateDepositSlipRequest } from './contract/schema/CreateDepositSlipRequest';
+import { SetDepositSlipChequesRequest } from './contract/schema/SetDepositSlipChequesRequest';
+import { DepositSlipDayRequest } from './contract/schema/DepositSlipDayRequest';
+import { CustomerAccountRowDto } from './contract/schema/CustomerAccountRowDto';
+import { ListCustomerAccountsResponse } from './contract/schema/ListCustomerAccountsResponse';
+import { CustomerAccountDto } from './contract/schema/CustomerAccountDto';
+import { SetCustomerAccountRequest } from './contract/schema/SetCustomerAccountRequest';
+import { ChequeAllocationDto } from './contract/schema/ChequeAllocationDto';
+import { ChequeReturnDto } from './contract/schema/ChequeReturnDto';
+import { ChequeLegalDto } from './contract/schema/ChequeLegalDto';
+import { ChequeDto } from './contract/schema/ChequeDto';
+import { ListChequesResponse } from './contract/schema/ListChequesResponse';
+import { RecordChequeRequest } from './contract/schema/RecordChequeRequest';
+import { ChequeSeriesItem } from './contract/schema/ChequeSeriesItem';
+import { RecordChequeSeriesRequest } from './contract/schema/RecordChequeSeriesRequest';
+import { RecordChequeSeriesResponse } from './contract/schema/RecordChequeSeriesResponse';
+import { SetChequeAllocationsRequest } from './contract/schema/SetChequeAllocationsRequest';
+import { ChequeDayRequest } from './contract/schema/ChequeDayRequest';
+import { BounceChequeRequest } from './contract/schema/BounceChequeRequest';
+import { ReturnChequeRequest } from './contract/schema/ReturnChequeRequest';
+import { ChequeNoticeRequest } from './contract/schema/ChequeNoticeRequest';
+import { ChequeComplaintRequest } from './contract/schema/ChequeComplaintRequest';
+import { OrderReceivableDto } from './contract/schema/OrderReceivableDto';
+import { OrderDto } from './contract/schema/OrderDto';
+import { ListOrdersResponse } from './contract/schema/ListOrdersResponse';
+import { RecordTokenPaymentRequest } from './contract/schema/RecordTokenPaymentRequest';
+import { ConfirmOrderRequest } from './contract/schema/ConfirmOrderRequest';
+import { PackOrderRequest } from './contract/schema/PackOrderRequest';
+import { InvoiceTaxLineDto } from './contract/schema/InvoiceTaxLineDto';
+import { InvoiceDto } from './contract/schema/InvoiceDto';
+import { InvoiceOrderResponse } from './contract/schema/InvoiceOrderResponse';
+import { CancelOrderRequest } from './contract/schema/CancelOrderRequest';
+import { PaymentDto } from './contract/schema/PaymentDto';
+import { ListPaymentsResponse } from './contract/schema/ListPaymentsResponse';
+import { RecordPaymentRequest } from './contract/schema/RecordPaymentRequest';
+import { RecordPaymentResponse } from './contract/schema/RecordPaymentResponse';
+import { CreditNoteLineDto } from './contract/schema/CreditNoteLineDto';
+import { CreditNoteDto } from './contract/schema/CreditNoteDto';
+import { ListCreditNotesResponse } from './contract/schema/ListCreditNotesResponse';
+import { MintCreditNoteRequest } from './contract/schema/MintCreditNoteRequest';
+import { MintCreditNoteResponse } from './contract/schema/MintCreditNoteResponse';
+import { SalesTargetProduct } from './contract/schema/SalesTargetProduct';
+import { SalesTargetNode } from './contract/schema/SalesTargetNode';
+import { SalesTargetsResponse } from './contract/schema/SalesTargetsResponse';
+import { SetSalesTargetLine } from './contract/schema/SetSalesTargetLine';
+import { SetSalesTargetMonthPlan } from './contract/schema/SetSalesTargetMonthPlan';
+import { SetSalesTargetMonthsRequest } from './contract/schema/SetSalesTargetMonthsRequest';
+import { SetSalesTargetPlan } from './contract/schema/SetSalesTargetPlan';
+import { SetSalesTargetsRequest } from './contract/schema/SetSalesTargetsRequest';
+import { SalesTargetVersion } from './contract/schema/SalesTargetVersion';
+import { SalesTargetHistoryResponse } from './contract/schema/SalesTargetHistoryResponse';
+import { WriteOffDto } from './contract/schema/WriteOffDto';
+import { ListWriteOffsResponse } from './contract/schema/ListWriteOffsResponse';
+import { PostWriteOffRequest } from './contract/schema/PostWriteOffRequest';
+import { PostWriteOffResponse } from './contract/schema/PostWriteOffResponse';
+import { LoseLeadRequest } from './contract/schema/LoseLeadRequest';
+import { CreateReminderRequest } from './contract/schema/CreateReminderRequest';
+import { CreateReminderResponse } from './contract/schema/CreateReminderResponse';
+import { CancelReminderRequest } from './contract/schema/CancelReminderRequest';
+import { NotificationDto } from './contract/schema/NotificationDto';
+import { ListNotificationsResponse } from './contract/schema/ListNotificationsResponse';
+import { UnreadCountResponse } from './contract/schema/UnreadCountResponse';
+import { MarkAllReadResponse } from './contract/schema/MarkAllReadResponse';
+import { CompanyGstRateDto } from './contract/schema/CompanyGstRateDto';
+import { CompanyScheduleClassDto } from './contract/schema/CompanyScheduleClassDto';
+import { CompanyApprovalTierLimits } from './contract/schema/CompanyApprovalTierLimits';
+import { CompanyCommercePolicy } from './contract/schema/CompanyCommercePolicy';
+import { CompanySettingOption } from './contract/schema/CompanySettingOption';
+import { CompanySettingsDto } from './contract/schema/CompanySettingsDto';
+import { PatchCompanySettingsRequest } from './contract/schema/PatchCompanySettingsRequest';
+import { CompanySettingsHistoryEntry } from './contract/schema/CompanySettingsHistoryEntry';
+import { ListCompanySettingsHistoryResponse } from './contract/schema/ListCompanySettingsHistoryResponse';
+import { ListCompanyGstRatesResponse } from './contract/schema/ListCompanyGstRatesResponse';
+import { CreateCompanyGstRateRequest } from './contract/schema/CreateCompanyGstRateRequest';
+import { CompanyGstRateChangedDto } from './contract/schema/CompanyGstRateChangedDto';
+import { PatchCompanyGstRateRequest } from './contract/schema/PatchCompanyGstRateRequest';
+import { BankAccountDto } from './contract/schema/BankAccountDto';
+import { ListBankAccountsResponse } from './contract/schema/ListBankAccountsResponse';
+import { BankAccountRequest } from './contract/schema/BankAccountRequest';
+import { CompanyScheduleClassesDto } from './contract/schema/CompanyScheduleClassesDto';
+import { CreateCompanyScheduleClassRequest } from './contract/schema/CreateCompanyScheduleClassRequest';
+import { PatchCompanyScheduleClassRequest } from './contract/schema/PatchCompanyScheduleClassRequest';
+import { CompanyScheduleClassStatusRequest } from './contract/schema/CompanyScheduleClassStatusRequest';
+import { PurchaseSupplierRequest } from './contract/schema/PurchaseSupplierRequest';
+import { PurchaseCreatedResponse } from './contract/schema/PurchaseCreatedResponse';
+import { PurchaseSupplierRow } from './contract/schema/PurchaseSupplierRow';
+import { PurchaseSupplierPage } from './contract/schema/PurchaseSupplierPage';
+import { PurchaseSupplierOptions } from './contract/schema/PurchaseSupplierOptions';
+import { PurchaseSupplier } from './contract/schema/PurchaseSupplier';
+import { PurchaseLedgerPage } from './contract/schema/PurchaseLedgerPage';
+import { PurchaseMaterialRequest } from './contract/schema/PurchaseMaterialRequest';
+import { PurchaseMaterialPage } from './contract/schema/PurchaseMaterialPage';
+import { PurchaseMaterialOptions } from './contract/schema/PurchaseMaterialOptions';
+import { PurchaseMaterial } from './contract/schema/PurchaseMaterial';
+import { PurchaseMaterialAdjustRequest } from './contract/schema/PurchaseMaterialAdjustRequest';
+import { PurchaseMovementPage } from './contract/schema/PurchaseMovementPage';
+import { PurchaseOrderLineRequest } from './contract/schema/PurchaseOrderLineRequest';
+import { PurchaseOrderRequest } from './contract/schema/PurchaseOrderRequest';
+import { PurchaseOrderRow } from './contract/schema/PurchaseOrderRow';
+import { PurchaseOrderPage } from './contract/schema/PurchaseOrderPage';
+import { PurchaseOrderLine } from './contract/schema/PurchaseOrderLine';
+import { PurchaseLinkedDoc } from './contract/schema/PurchaseLinkedDoc';
+import { PurchaseOrder } from './contract/schema/PurchaseOrder';
+import { PurchaseReasonRequest } from './contract/schema/PurchaseReasonRequest';
+import { PurchaseReceiptLineRequest } from './contract/schema/PurchaseReceiptLineRequest';
+import { PurchaseGoodsReceiptRequest } from './contract/schema/PurchaseGoodsReceiptRequest';
+import { PurchaseGoodsReceiptPage } from './contract/schema/PurchaseGoodsReceiptPage';
+import { PurchaseReceiptLine } from './contract/schema/PurchaseReceiptLine';
+import { PurchaseGoodsReceipt } from './contract/schema/PurchaseGoodsReceipt';
+import { PurchaseBillLineRequest } from './contract/schema/PurchaseBillLineRequest';
+import { PurchaseBillRequest } from './contract/schema/PurchaseBillRequest';
+import { PurchaseBillPage } from './contract/schema/PurchaseBillPage';
+import { PurchaseBillLine } from './contract/schema/PurchaseBillLine';
+import { PurchaseBill } from './contract/schema/PurchaseBill';
+import { PurchaseAllocation } from './contract/schema/PurchaseAllocation';
+import { PurchasePaymentRequest } from './contract/schema/PurchasePaymentRequest';
+import { PurchasePaymentPage } from './contract/schema/PurchasePaymentPage';
+import { PurchasePayment } from './contract/schema/PurchasePayment';
+import { postApiv1purchasepaymentsPaymentIdallocations_Body } from './contract/schema/postApiv1purchasepaymentsPaymentIdallocations_Body';
+import { PurchasePayableRow } from './contract/schema/PurchasePayableRow';
+import { PurchasePayablePage } from './contract/schema/PurchasePayablePage';
+import { PurchaseBucket } from './contract/schema/PurchaseBucket';
+import { PurchaseAgeing } from './contract/schema/PurchaseAgeing';
+import { PurchaseDebitNoteLineRequest } from './contract/schema/PurchaseDebitNoteLineRequest';
+import { PurchaseDebitNoteRequest } from './contract/schema/PurchaseDebitNoteRequest';
+import { PurchaseDebitNotePage } from './contract/schema/PurchaseDebitNotePage';
+import { PurchaseDebitNoteLine } from './contract/schema/PurchaseDebitNoteLine';
+import { PurchaseDebitNote } from './contract/schema/PurchaseDebitNote';
+import { PurchaseCreditNoteRequest } from './contract/schema/PurchaseCreditNoteRequest';
+import { PurchaseChallanLineRequest } from './contract/schema/PurchaseChallanLineRequest';
+import { PurchaseChallanRequest } from './contract/schema/PurchaseChallanRequest';
+import { PurchaseChallanPage } from './contract/schema/PurchaseChallanPage';
+import { PurchaseBalances } from './contract/schema/PurchaseBalances';
+import { PurchaseItc04 } from './contract/schema/PurchaseItc04';
+import { PurchaseChallanLine } from './contract/schema/PurchaseChallanLine';
+import { PurchaseChallanReceiptLine } from './contract/schema/PurchaseChallanReceiptLine';
+import { PurchaseChallanReceipt } from './contract/schema/PurchaseChallanReceipt';
+import { PurchaseChallan } from './contract/schema/PurchaseChallan';
+import { PurchaseChallanReceiptRequest } from './contract/schema/PurchaseChallanReceiptRequest';
+import { PurchaseSummary } from './contract/schema/PurchaseSummary';
 
 export {
 	LoginRequest,

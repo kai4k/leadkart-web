@@ -2,21 +2,25 @@
  * The generated contract is ~330 schemas; a page uses a few. A `z.object(...)` call is not known to be free of side
  * effects, so without a marker the bundler keeps every schema whether a route reads it or not.
  * `scripts/strip-zodios.mjs` marks each schema's initialiser `/*#__PURE__*\/`, so an unused one (and the schemas only
- * it names) tree-shakes. `scripts/split-contract.mjs` then puts each schema in its tag's module (`contract/<tag>.ts`):
- * a bundler places a whole module in one chunk, so one module of every schema put every schema any app reads into the
- * chunk every app loads. This pins the committed output (`openapi:check` pins it to the scripts).
+ * it names) tree-shakes. `scripts/split-contract.mjs` then gives each schema a module of its own
+ * (`contract/schema/<Name>.ts`), and each OpenAPI tag a module that only re-exports the schemas its operations reach
+ * (`contract/<tag>.ts`): a bundler places a whole module in one chunk, so a module of many schemas put every one of
+ * them wherever any one was read. This pins the committed output (`openapi:check` pins it to the scripts).
  */
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const norm = (f: string) => f.replaceAll('\\', '/');
-const modules = Object.fromEntries(
-	globSync('src/lib/api/generated/contract/*.ts')
-		.map(norm)
-		.map((f) => [f, readFileSync(f, 'utf8')])
-);
+const read = (pattern: string) =>
+	Object.fromEntries(
+		globSync(pattern)
+			.map(norm)
+			.map((f) => [f, readFileSync(f, 'utf8')])
+	);
+const schemaModules = read('src/lib/api/generated/contract/schema/*.ts');
+const tagModules = read('src/lib/api/generated/contract/*.ts');
 const whole = readFileSync('src/lib/api/generated/openapi-zod.ts', 'utf8');
-const initialisers = Object.entries(modules).flatMap(([file, source]) =>
+const initialisers = Object.entries(schemaModules).flatMap(([file, source]) =>
 	[...source.matchAll(/^export const ([A-Za-z_]\w*) = (.*)$/gm)].map((m) => ({
 		file,
 		name: m[1]!,
@@ -28,10 +32,10 @@ const bag = [
 ].map((m) => m[0]);
 
 describe('the generated contract tree-shakes', () => {
-	it('has schemas to check, in a common module and one module per tag', () => {
+	it('has schemas to check, one module each, and a module per tag', () => {
 		expect(initialisers.length).toBeGreaterThan(200);
-		expect(Object.keys(modules)).toContain('src/lib/api/generated/contract/common.ts');
-		expect(Object.keys(modules).length).toBeGreaterThan(10);
+		expect(Object.keys(tagModules)).toContain('src/lib/api/generated/contract/common.ts');
+		expect(Object.keys(tagModules).length).toBeGreaterThan(10);
 	});
 
 	it('marks every schema built by a call as pure (a plain alias needs no mark)', () => {
@@ -48,20 +52,33 @@ describe('the generated contract tree-shakes', () => {
 		expect(whole).not.toMatch(/^export const (?!schemas = |endpoints: )/m);
 	});
 
-	it('declares each schema of the bag once, in one module', () => {
+	it('declares each schema of the bag once, alone in a module named after it', () => {
 		const declared = initialisers.map(({ name }) => name);
-		expect(new Set(declared).size).toBe(declared.length);
 		expect([...declared].sort()).toEqual([...bag].sort());
+		const misplaced = initialisers.filter(({ file, name }) => !file.endsWith(`/schema/${name}.ts`));
+		expect(misplaced).toEqual([]);
+		expect(initialisers.length).toBe(Object.keys(schemaModules).length);
 	});
 
-	it('lets a tag module read only zod and the common module, never another tag', () => {
-		const imports = Object.entries(modules).flatMap(([file, source]) =>
-			[...source.matchAll(/from '([^']+)'/g)]
-				.map((m) => m[1]!)
-				.filter((spec) => spec !== 'zod' && !(spec === './common' && !file.endsWith('/common.ts')))
-				.map((spec) => `${file}: ${spec}`)
+	it('lets a schema module read only zod and the schemas it names', () => {
+		const imports = Object.entries(schemaModules).flatMap(([file, source]) =>
+			[...source.matchAll(/^import \{ (\w+) \} from '([^']+)'/gm)]
+				.filter(([, name, spec]) => !(name === 'z' && spec === 'zod') && spec !== `./${name}`)
+				.map(([line]) => `${file}: ${line}`)
 		);
 		expect(imports).toEqual([]);
+	});
+
+	it('lets a tag module only re-export schema modules (it declares nothing, so it costs nothing)', () => {
+		const other = Object.entries(tagModules).flatMap(([file, source]) =>
+			source
+				.replace(/\/\*\*[\s\S]*?\*\/\n?/, '')
+				.split('\n')
+				.filter((line) => line.trim() !== '')
+				.filter((line) => !/^export \{ (\w+) \} from '\.\/schema\/\1';$/.test(line))
+				.map((line) => `${file}: ${line}`)
+		);
+		expect(other).toEqual([]);
 	});
 });
 

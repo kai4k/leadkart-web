@@ -1,18 +1,22 @@
 /**
- * Splits the stripped openapi-zod-client output into one module per OpenAPI tag, so a page loads only the schemas of
- * the operations its feature calls (owner, 2026-12-04: the shared diet). A bundler places a module in one chunk, so
- * the one ~330-schema module put every schema any app reads into the chunk every app loads.
+ * Splits the stripped openapi-zod-client output into one module per schema, so a page loads only the schemas it reads
+ * (owner, 2026-12-04: the shared diet). A bundler places a whole module in one chunk, so a module of many schemas put
+ * all of them wherever any one was read: the one ~330-schema module sat in the chunk every app loads, and a module per
+ * tag still put Purchase's whole contract on Home for its one summary.
  *
- *   src/lib/api/generated/contract/<tag>.ts  the schemas only that tag's operations reach (by $ref, transitively),
- *                                            and a re-export of every `common` schema they reach: a feature imports
- *                                            the whole of its operations' contract from its tag's module
- *   src/lib/api/generated/contract/common.ts the schemas two or more tags reach, and those no operation reaches
- *   src/lib/api/generated/openapi-zod.ts     every schema again (re-exported), the `schemas` bag and the
- *                                            `endpoints` table: the whole contract, for tests and tools
+ *   src/lib/api/generated/contract/schema/<Name>.ts  one schema, importing the schemas it names
+ *   src/lib/api/generated/contract/<tag>.ts          re-exports every schema the tag's operations reach (by $ref,
+ *                                                    transitively, or by name in the endpoints table): a feature
+ *                                                    imports its operations' contract here. It declares nothing, so
+ *                                                    a reader loads only the schemas it names.
+ *   src/lib/api/generated/contract/common.ts         re-exports the schemas two or more tags reach, or none does
+ *   src/lib/api/generated/openapi-zod.ts             every schema again, the `schemas` bag and the `endpoints`
+ *                                                    table: the whole contract, for tests and tools
  *
  * A tag's module name is the tag in lower case (`Platform` and `platform` are one module: a case-insensitive file
- * system cannot hold both). The output is deterministic (declaration order is the generator's, imports sorted) and
- * `contract/` is rewritten whole, so `openapi:check` sees an added, changed or removed module.
+ * system cannot hold both; two schema names that differ only in case fail for the same reason). The output is
+ * deterministic (the generator's order, imports sorted) and `contract/` is rewritten whole, so `openapi:check` sees an
+ * added, changed or removed module.
  *
  *   node scripts/split-contract.mjs <stripped openapi-zod.ts> <openapi.yaml>
  */
@@ -28,6 +32,7 @@ if (!file || !specFile) {
 }
 const CONTRACT_DIR = join(dirname(file), 'contract');
 const COMMON = 'common';
+const SCHEMA_DIR = 'schema';
 const METHODS = new Set(['get', 'post', 'put', 'patch', 'delete']);
 
 function fail(message) {
@@ -142,15 +147,16 @@ entryStarts.forEach((m, i) => {
 		stack.push(...deps.get(n));
 	}
 });
-const ownerOf = (n) => (reachedBy.get(n).size === 1 ? [...reachedBy.get(n)][0] : COMMON);
-
-const modules = new Map([[COMMON, []]]);
+// a tag's module lists every schema its operations reach; `common`, those two or more tags reach or none does
+const tags = new Map([[COMMON, []]]);
 for (const d of decls) {
-	const owner = ownerOf(d.name);
-	if (!modules.has(owner)) modules.set(owner, []);
-	modules.get(owner).push(d);
+	const reached = reachedBy.get(d.name);
+	for (const tag of reached.size === 1 ? reached : [...reached, COMMON]) {
+		if (!tags.has(tag)) tags.set(tag, []);
+		tags.get(tag).push(d.name);
+	}
 }
-const order = [COMMON, ...[...modules.keys()].filter((m) => m !== COMMON).sort()];
+const order = [COMMON, ...[...tags.keys()].filter((m) => m !== COMMON).sort()];
 
 const BANNER = (what) => `/**
  * AUTO-GENERATED — do not edit by hand. Regenerate with \`npm run openapi:codegen\`.
@@ -159,53 +165,42 @@ const BANNER = (what) => `/**
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 `;
-const sorted = (set) => [...set].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-
-rmSync(CONTRACT_DIR, { recursive: true, force: true });
-mkdirSync(CONTRACT_DIR, { recursive: true });
-for (const mod of order) {
-	const own = modules.get(mod);
-	const ownNames = new Set(own.map((d) => d.name));
-	const fromCommon = new Set();
-	const reexported = new Set();
-	if (mod !== COMMON) {
-		for (const d of own) for (const n of deps.get(d.name)) if (!ownNames.has(n)) fromCommon.add(n);
-		// every common schema an operation of this tag reaches: the tag's module is its feature's whole contract
-		for (const [n, tags] of reachedBy)
-			if (tags.has(mod) && ownerOf(n) === COMMON) reexported.add(n);
-	}
-	const what =
-		mod === COMMON
-			? 'The schemas two or more tags reach (and those no operation reaches).'
-			: `The schemas of the \`${mod}\` operations of leadkart-go/api/openapi.yaml.`;
-	const imports = [];
-	if (own.some((d) => /\bz\./.test(d.source))) imports.push(IMPORT_Z.trim());
-	const common = sorted(new Set([...fromCommon, ...reexported]));
-	if (common.length) imports.push(`import { ${common.join(', ')} } from "./${COMMON}";`);
-	const reexport = sorted(reexported);
-	const body = [
-		BANNER(what) + imports.join('\n'),
-		own.map((d) => d.source).join('\n'),
-		reexport.length ? `export { ${reexport.join(', ')} };` : ''
-	]
-		.filter(Boolean)
-		.join('\n\n');
-	writeFileSync(join(CONTRACT_DIR, `${mod}.ts`), `${body}\n`, 'utf8');
+const byFile = new Map();
+for (const { name } of decls) {
+	const clash = byFile.get(name.toLowerCase());
+	if (clash)
+		fail(`${clash} and ${name} differ only in case: a case-insensitive file system holds one file`);
+	byFile.set(name.toLowerCase(), name);
 }
 
-// the whole contract again: every schema by name, the bag and the table
-const allImports = order
-	.filter((mod) => modules.get(mod).length > 0)
-	.map(
-		(mod) =>
-			`import { ${modules
-				.get(mod)
-				.map((d) => d.name)
-				.join(', ')} } from "./contract/${mod}";`
-	)
+rmSync(CONTRACT_DIR, { recursive: true, force: true });
+mkdirSync(join(CONTRACT_DIR, SCHEMA_DIR), { recursive: true });
+for (const d of decls) {
+	const imports = [];
+	if (/\bz\./.test(d.source)) imports.push(IMPORT_Z.trim());
+	for (const n of deps
+		.get(d.name)
+		.filter((n) => n !== d.name)
+		.sort())
+		imports.push(`import { ${n} } from "./${n}";`);
+	const body = `${BANNER(`The \`${d.name}\` schema of leadkart-go/api/openapi.yaml.`)}${imports.join('\n')}\n\n${d.source}\n`;
+	writeFileSync(join(CONTRACT_DIR, SCHEMA_DIR, `${d.name}.ts`), body, 'utf8');
+}
+for (const tag of order) {
+	const what =
+		tag === COMMON
+			? 'The schemas two or more tags reach, and those no operation reaches.'
+			: `Every schema the \`${tag}\` operations of leadkart-go/api/openapi.yaml reach: a feature imports its contract here.`;
+	const lines = tags.get(tag).map((n) => `export { ${n} } from "./${SCHEMA_DIR}/${n}";`);
+	writeFileSync(join(CONTRACT_DIR, `${tag}.ts`), `${BANNER(what)}${lines.join('\n')}\n`, 'utf8');
+}
+
+// the whole contract again: every schema by name (in the generator's order: a namespace import lists them so), the
+// bag and the table
+const allImports = decls
+	.map((d) => `import { ${d.name} } from "./contract/${SCHEMA_DIR}/${d.name}";`)
 	.join('\n');
-// in the generator's order, as before the split (a namespace import lists them in this order)
 const allExports = `export { ${decls.map((d) => d.name).join(', ')} };`;
 writeFileSync(file, `${header}${IMPORT_Z}${allImports}\n\n${allExports}\n${bag}${table}`, 'utf8');
-const counts = order.map((m) => `${m} ${modules.get(m).length}`).join(', ');
-console.log(`[split-contract] ${decls.length} schemas into ${order.length} modules: ${counts}`);
+const counts = order.map((m) => `${m} ${tags.get(m).length}`).join(', ');
+console.log(`[split-contract] ${decls.length} schema modules; tag modules: ${counts}`);

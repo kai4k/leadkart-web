@@ -11,6 +11,15 @@
 import type { z } from 'zod';
 import { HomeSummary as GoHomeSummary } from '#lib/api/generated/contract/home.ts';
 import { ListRemindersResponse as GoListRemindersResponse } from '#lib/api/generated/contract/crm.ts';
+import { PurchaseSummary as GoPurchaseSummary } from '#lib/api/generated/contract/purchase.ts';
+
+/**
+ * `GET /purchase/summary`: what waits to be received, billed and paid (Home's Purchase card; only Home reads it). Read
+ * with the generated contract, not the Purchase feature's schemas, so the Home page loads neither the Purchase app
+ * nor the rest of its contract.
+ */
+export const purchaseSummarySchema = GoPurchaseSummary;
+export type PurchaseSummaryDto = z.output<typeof purchaseSummarySchema>;
 
 /** The reminders that remind the caller (`GET /crm/reminders?responsible=me`): the rep Home's card reads them itself. */
 export const myRemindersSchema = GoListRemindersResponse;

@@ -10,9 +10,9 @@
  *   - Named const exports for direct import per schema
  *   - paths/components/operations types from openapi-types
  *
- * App code imports a schema from its tag's module, `contract/<tag>.ts` (scripts/split-contract.mjs), never from here:
- * a bundler places a whole module in one chunk, and this one reaches every schema
- * (tests/unit/scripts/generated-pure.test.ts).
+ * App code imports a schema from its tag's module, `contract/<tag>.ts`, which re-exports one module per schema
+ * (scripts/split-contract.mjs), never from here: a bundler places a whole module in one chunk, and this one reaches
+ * every schema (tests/unit/scripts/generated-pure.test.ts).
  */
 
 export * from './openapi-zod';

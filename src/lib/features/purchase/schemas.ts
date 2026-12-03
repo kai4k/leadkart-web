@@ -6,7 +6,6 @@
 import { z } from 'zod';
 import {
 	PurchaseAgeing,
-	PurchaseSummary,
 	PurchaseBalances,
 	PurchaseBill,
 	PurchaseBillPage,
@@ -91,9 +90,7 @@ export type PayableRow = z.output<typeof PurchasePayablePage>['items'][number];
 export const ageingSchema = PurchaseAgeing;
 export type Ageing = z.output<typeof PurchaseAgeing>;
 
-/** `GET /purchase/summary`: what waits to be received, billed and paid (Home's Purchase card). */
-export const summarySchema = PurchaseSummary;
-export type PurchaseSummaryDto = z.output<typeof PurchaseSummary>;
+// `GET /purchase/summary` is Home's alone (`features/home/schemas.ts`): read here, every Home would load this module.
 
 /**
  * `GET /purchase/reorder-suggestions`: the products and packing materials under their reorder level, less what is
