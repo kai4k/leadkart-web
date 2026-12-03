@@ -177,14 +177,7 @@ export const bounceFormSchema = z.object({
 	charged_order_id: z.string().optional()
 });
 
-/** A customer's credit terms, limit and hold (a blank terms or limit is the company default). */
-export const customerAccountFormSchema = z.object({
-	terms_days: z.number().int().min(0).max(365).optional(),
-	limit_rupees: z.number().min(0).max(100_000_000).optional(),
-	hold: z.enum(['auto', 'on', 'off']),
-	hold_reason: z.string().max(300).optional(),
-	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(300)
-});
+// The credit account form is `customer-account-form.ts`: the Leads page opens it, and this module is loaded whole.
 
 /** A slip is never made empty: Go refuses to deposit one, and its number would be used up. */
 const slipCheques = z.array(z.string()).min(1, 'form.errors.pickCheque');
