@@ -718,9 +718,11 @@ describe('the optional parts of a document', () => {
 		hold(P.purchasePaymentsRecord);
 		root = mountIn(PaymentDetail, { id: ID });
 		button(root, 'Use money on account')!.click();
-		await settle(60);
-		expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-			'Use money on account'
+		// the dialog opens on a later tick: wait for it, not a fixed 60 ms a loaded CI runner can overrun
+		await vi.waitFor(() =>
+			expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+				'Use money on account'
+			)
 		);
 		cleanup();
 		world.data.payment = fakePurchasePayment({ on_account_paise: 0, allocations: [] });
