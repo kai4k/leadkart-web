@@ -466,11 +466,14 @@ describe('supplier', () => {
 			on_account_paise: 500,
 			kind: 'packing',
 			msme_category: 'small',
-			msme_udyam: 'UDYAM-1'
+			msme_udyam: 'UDYAM-1',
+			state_code: '27'
 		});
 		hold();
 		const root = mountIn(SupplierDetail, { id: ID });
 		expect(root.textContent).toContain('Alpha Labs');
+		// the state by name, as a lead's (the one GST state list, FWR-M9)
+		expect(root.textContent).toContain('Maharashtra (27)');
 		expect(root.querySelector('[data-testid="supplier-outstanding"]')?.textContent).toContain(
 			'1,234.00'
 		);

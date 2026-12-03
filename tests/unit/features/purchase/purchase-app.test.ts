@@ -51,7 +51,7 @@ import { P } from '#lib/features/auth/index.ts';
 import PurchaseApp from '#lib/features/purchase/components/PurchaseApp.svelte';
 import { fakePurchaseOrder, fakePurchaseSupplier, fake } from '../../../support/fake/vitest.ts';
 import { PurchaseAgeing } from '#lib/api/generated/index.ts';
-import { button, cleanup, fill, mountIn, resetWorld, settle, world } from './support.ts';
+import { button, choose, cleanup, fill, mountIn, resetWorld, settle, world } from './support.ts';
 
 // the mocked page of `reactive-page.svelte.ts`: its url is writable
 const page = kitPage as unknown as { url: URL };
@@ -184,7 +184,7 @@ describe('the create action', () => {
 		await settle(80);
 		expect(document.body.textContent).toContain('New supplier');
 		fill(document, 'name', 'Alpha Labs');
-		fill(document, 'state_code', '27');
+		choose(document, 'state_code', '27');
 		document.querySelector<HTMLFormElement>('#supplier-form')!.requestSubmit();
 		await settle(80);
 		expect(h.goto).toHaveBeenCalledWith('/purchase/suppliers/new-id');

@@ -17,6 +17,7 @@
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
+	import { stateText } from '#lib/utils/gst-states.ts';
 	import { setSupplierActiveMutation, supplierLedger, supplierQuery } from '../queries';
 	import type { Supplier } from '../schemas';
 	import { activeTone, KIND_LABEL, LEDGER_LABEL } from '../view-models';
@@ -42,7 +43,7 @@
 			{ label: 'Kind', value: KIND_LABEL[s.kind] ?? s.kind },
 			{ label: 'GSTIN', value: s.gstin, mono: true },
 			{ label: 'PAN', value: s.pan, mono: true },
-			{ label: 'State code', value: s.state_code, mono: true },
+			{ label: 'State', value: stateText(s.state_code) },
 			{ label: 'Phone', value: s.phone },
 			{ label: 'Email', value: s.email },
 			{

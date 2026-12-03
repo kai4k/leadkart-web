@@ -213,7 +213,7 @@ describe('supplier form', () => {
 	it('a new supplier is sent as typed, defaulting to a manufacturer on 30 days, and reports its id', async () => {
 		const { onCreated } = open(SupplierFormSheet);
 		fill(document, 'name', 'Alpha Labs');
-		fill(document, 'state_code', '27');
+		choose(document, 'state_code', '27');
 		await submit('supplier-form');
 		expect(sentTo('createSupplier')).toHaveLength(1);
 		expect(sentTo('createSupplier')[0]).toMatchObject({
@@ -254,7 +254,7 @@ describe('supplier form', () => {
 		world.rejects.createSupplier = new ValidationError({ gstin: 'invalid_gstin' }, 422);
 		const { onOpenChange } = open(SupplierFormSheet);
 		fill(document, 'name', 'Alpha Labs');
-		fill(document, 'state_code', '27');
+		choose(document, 'state_code', '27');
 		await submit('supplier-form');
 		expect(sentTo('createSupplier')).toHaveLength(1);
 		expect(invalid()).toBeGreaterThan(0);
@@ -962,12 +962,21 @@ describe('job-work receipt form', () => {
 });
 
 describe('what a form does with less than it asked for', () => {
+	it('a supplier’s state is picked by name from the one GST state list (FWR-M9)', () => {
+		open(SupplierFormSheet);
+		const select = document.querySelector<HTMLSelectElement>('select[name="state_code"]');
+		expect(select).not.toBeNull();
+		expect([...select!.options].find((o) => o.value === '27')?.textContent?.trim()).toBe(
+			'Maharashtra'
+		);
+	});
+
 	it('a supplier’s GSTIN fills a blank state code from its first two digits, never one already typed', () => {
 		open(SupplierFormSheet);
 		const state = () => (document.querySelector('[name="state_code"]') as HTMLInputElement).value;
 		fill(document, 'gstin', '27AAAAA0000A1Z5');
 		expect(state()).toBe('27');
-		fill(document, 'state_code', '29');
+		choose(document, 'state_code', '29');
 		fill(document, 'gstin', '24AAAAA0000A1Z5');
 		expect(state()).toBe('29');
 	});
@@ -976,7 +985,7 @@ describe('what a form does with less than it asked for', () => {
 		world.answers.createSupplier = null;
 		const { onCreated } = open(SupplierFormSheet);
 		fill(document, 'name', 'Alpha Labs');
-		fill(document, 'state_code', '27');
+		choose(document, 'state_code', '27');
 		fill(document, 'payment_terms_days', '');
 		await submit('supplier-form');
 		expect(sentTo('createSupplier')[0]).toMatchObject({ payment_terms_days: 0 });

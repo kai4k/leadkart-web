@@ -298,7 +298,7 @@ test.describe('Purchase', () => {
 		await page.getByRole('button', { name: 'New supplier' }).first().click();
 		await page.getByRole('textbox', { name: /^Name/ }).fill('Sun Pharma');
 		await page.getByLabel('GSTIN').fill('27aaapl1234c1z5');
-		await expect(page.getByLabel('State code')).toHaveValue('27');
+		await expect(page.getByLabel('State', { exact: true })).toHaveValue('27');
 		await page.getByRole('button', { name: 'Add supplier' }).click();
 		await expect(page).toHaveURL(new RegExp(`/purchase/suppliers/${SUPPLIER_ID}$`));
 		await expect(page.getByTestId('supplier-detail')).toBeVisible();

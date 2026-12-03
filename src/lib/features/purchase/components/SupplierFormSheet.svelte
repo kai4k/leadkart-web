@@ -1,6 +1,7 @@
 <script lang="ts">
 	/**
-	 * Add a supplier or manufacturer, or change one. The state code is the first two digits of the GSTIN: it decides
+	 * Add a supplier or manufacturer, or change one. The state is picked by name from the one GST state list (a lead's
+	 * too), and a GSTIN typed first fills it from its first two digits. It decides
 	 * whether a bill carries CGST + SGST or IGST. A micro or small supplier (MSME) must be paid within 45 days of the
 	 * bill (the MSMED Act), which Go applies to the due date whatever the agreed terms say.
 	 */
@@ -12,6 +13,7 @@
 		TextField
 	} from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { GST_STATE_OPTIONS } from '#lib/utils/gst-states.ts';
 	import { createSupplierMutation, updateSupplierMutation } from '../queries';
 	import { MSME_CATEGORIES, SUPPLIER_KINDS, supplierFormSchema, type Supplier } from '../schemas';
 	import { supplierFormInitial, toSupplierBody } from '../view-models';
@@ -80,11 +82,12 @@
 						form.values.state_code = form.values.gstin.slice(0, 2);
 				}}
 			/>
-			<TextField
-				label="State code"
+			<Select
+				label="State"
 				name="state_code"
-				hint="First two digits of the GSTIN"
-				maxlength={2}
+				hint="Filled from the GSTIN's first two digits"
+				placeholder="Choose the state"
+				options={GST_STATE_OPTIONS}
 				required
 				bind:value={form.values.state_code}
 				error={form.errors.state_code}
