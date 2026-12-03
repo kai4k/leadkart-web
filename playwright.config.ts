@@ -75,7 +75,10 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 			use: { ...devices['Desktop Chrome'] }
 		},
 		// Gecko and WebKit cost about twice Chromium's CPU per worker: at half the cores the axe scans and the heavy pages
-		// ran past their timeout (a 10 s scan took over 30 s), so locally these two take a quarter. CI keeps its 2 per shard.
+		// ran past their timeout (a 10 s scan took over 30 s), so locally these two take a quarter. CI keeps Firefox's 2 per
+		// shard. WebKit on Linux paints in software (one WebKit takes about three of a runner's four CPUs): two workers
+		// finished a shard no sooner than one (date-pickers + form-surfaces: 282 s against 281 s) and doubled each test's
+		// time, the date-picker tests reaching their 30 s timeout, so a CI WebKit shard runs one (2026-12-03).
 		{
 			name: 'firefox',
 			testDir: './tests/e2e',
@@ -87,7 +90,7 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 			name: 'webkit',
 			testDir: './tests/e2e',
 			testIgnore: /[.]perf[.]spec[.]ts$/,
-			workers: process.env.CI ? undefined : '25%',
+			workers: process.env.CI ? 1 : '25%',
 			use: { ...devices['Desktop Safari'] }
 		},
 		// ── a11y deep (axe-core on every route, chromium only) ───────
