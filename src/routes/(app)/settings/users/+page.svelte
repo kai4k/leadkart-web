@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { TeamApp } from '#lib/features/users/index.ts';
+	import { TeamApp } from '#lib/features/users/app.ts';
 	import { createListSearch } from '#lib/hooks/index.ts';
 	import MemberHandoverPanels from './MemberHandoverPanels.svelte';
 	import MemberHoldings from './MemberHoldings.svelte';

@@ -1,5 +1,7 @@
 /**
- * Users feature barrel — tenant user management surface.
+ * Users feature barrel — tenant user management surface: what other features and another app's pages use (names,
+ * pickers, the member reads, the view models). It carries no component: nine apps read it, and a Svelte component
+ * module is never tree-shaken, so each one here would load in all of them. The Team app and its pieces are `app.ts`.
  */
 export * from './api';
 export * from './schemas';
@@ -12,11 +14,3 @@ export * from './queries';
 export { createMemberPermissions } from './member-permissions.svelte.ts';
 export { createMemberPicker, type MemberPicker } from './member-picker.svelte.ts';
 export { createDirectoryPicker, type DirectoryPicker } from './directory-picker.svelte.ts';
-export { default as TeamApp } from './components/TeamApp.svelte';
-export { default as HandoverTray } from './components/HandoverTray.svelte';
-export { default as HierarchyApp } from './components/HierarchyApp.svelte';
-export { default as DeactivateUserDialog } from './components/DeactivateUserDialog.svelte';
-export { default as TransferReportsDialog } from './components/TransferReportsDialog.svelte';
-export { default as RoleAssignmentDrawer } from './components/RoleAssignmentDrawer.svelte';
-export { default as ManagerSelectorDrawer } from './components/ManagerSelectorDrawer.svelte';
-export { default as PermissionOverridesPanel } from './components/PermissionOverridesPanel.svelte';

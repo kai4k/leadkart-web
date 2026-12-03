@@ -1,5 +1,6 @@
-/** Company settings feature barrel: the company's business rules (the commerce policy, ADR 0070) and its bank accounts. */
-export { default as CompanySettingsPanel } from './components/CompanySettingsPanel.svelte';
-export { default as BankAccountsPanel } from './components/BankAccountsPanel.svelte';
+/**
+ * Company settings feature barrel: what other features use (a payment slip's bank account). The sections themselves
+ * (the commerce policy, ADR 0070, and the bank accounts) are `app.ts` (the settings pages).
+ */
 export { bankAccountsQuery } from './queries';
 export type { BankAccount } from './schemas';

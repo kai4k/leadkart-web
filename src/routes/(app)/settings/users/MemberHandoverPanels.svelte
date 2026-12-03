@@ -5,8 +5,8 @@
 	 * reassign it. Composed here, in the routes, because the leads and tasks features already depend on users: the
 	 * Team and hierarchy apps are handed these panels as the member's "Hand over work" tab.
 	 */
-	import { HandoverLeadsPanel } from '#lib/features/leads/index.ts';
-	import { TasksHandoverPanel } from '#lib/features/tasks/index.ts';
+	import { HandoverLeadsPanel } from '#lib/features/leads/leaver.ts';
+	import { TasksHandoverPanel } from '#lib/features/tasks/leaver.ts';
 	import type { MemberHandover } from '#lib/features/users/index.ts';
 
 	let { membershipId, name, leads, tasks }: MemberHandover = $props();

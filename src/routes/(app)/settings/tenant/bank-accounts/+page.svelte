@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { BankAccountsPanel } from '#lib/features/company-settings/index.ts';
+	import { BankAccountsPanel } from '#lib/features/company-settings/app.ts';
 	import { getShellContext } from '#lib/layouts/shell-context.svelte.ts';
 
 	// what this page tells the top bar: its crumb. Adding sits in the panel's own header, so no primary action here.

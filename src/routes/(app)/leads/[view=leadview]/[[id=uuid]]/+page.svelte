@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { LeadsApp } from '#lib/features/leads/index.ts';
+	import { LeadsApp } from '#lib/features/leads/app.ts';
 	import { CustomerAccountTray } from '#lib/features/payments/index.ts';
 	import type { PageProps } from './$types';
 

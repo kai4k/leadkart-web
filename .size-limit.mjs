@@ -37,18 +37,23 @@ const AREAS = [
 	['(dev)/', 'catalogue']
 ];
 
-/** gzip kB, measured 2026-11-30 on int/backlog and rounded up to the next 5. Only ratchet down. */
+/**
+ * gzip kB, measured 2026-11-30 on int/backlog and rounded up to the next 5. Only ratchet down. Re-measured 2026-12-03
+ * (the barrel split): the barrels other apps read no longer carry an app (`<feature>/app.ts`), so each app's own code
+ * left the shared chunks: shared 525 -> 485, and leads, orders, payments, stock and team took their own code back
+ * (the sum of the budgets is unchanged).
+ */
 const LIMITS = {
-	shared: '525 kB', // 524.30
+	shared: '485 kB', // 482.90 (was 525: 524.08)
 	home: '20 kB', // 15.58
-	leads: '5 kB', // 0.65: the Leads app is reached from Home and Orders through the leads barrel, so it counts as shared
-	orders: '5 kB', // 0.37: likewise (Home, Leads, Payments read the orders barrel)
-	payments: '5 kB', // 0.37: likewise
-	stock: '5 kB', // 0.59: likewise
+	leads: '10 kB', // 9.41 (was 5: the Payments app came with the credit tray, so the Leads app counted as shared)
+	orders: '15 kB', // 12.84 (was 5: Payments read the Orders app with the credit account)
+	payments: '20 kB', // 18.02 (was 5: the Leads page read the Payments app with the credit tray)
+	stock: '10 kB', // 8.99 (was 5: Orders, Purchase and Targets read the Stock app with the product picker)
 	dispatch: '10 kB', // 5.13
 	purchase: '40 kB', // 35.63
 	reports: '10 kB', // 8.52
-	team: '5 kB', // 2.87
+	team: '10 kB', // 5.89 (was 5: a leaver's leads and tasks panels were read by Leads, Orders and Payments)
 	companies: '15 kB', // 12.79
 	people: '5 kB', // 3.98
 	settings: '20 kB', // 16.41
