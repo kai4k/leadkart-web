@@ -61,6 +61,19 @@ const CODES = [
 	'invalid_filter',
 	// the credit-note mint: an invoice carries at most 50 (4t RG2-M11)
 	'credit_note_limit_reached',
+	// receivables: the credit gate at confirm, and the credit account of a customer
+	'credit_hold',
+	'credit_terms_need_manage',
+	'credit_override_denied',
+	'customer_account_not_found',
+	'version_conflict',
+	// receivables: the cheque register (Go cheques_http.go, deposit_slips_http.go, helpers.go)
+	'invalid_date',
+	'cheque_allocation_fixed',
+	'bounce_charge_needs_order',
+	'cheque_on_open_slip',
+	'cheque_payment_use_register',
+	'cheque_duplicate',
 	'quotation_not_found',
 	'order_not_found',
 	'consignment_note_not_found',
@@ -105,6 +118,27 @@ const CODES = [
 	'order_stock_expired',
 	'order_stock_not_held',
 	'order_stock_mismatch',
+	// Quotation prices come from the product master; discount and write-off approvals (orders/ports/errcodes.go)
+	'product_not_found',
+	'product_unpriced',
+	'discount_disabled',
+	'discount_over_company_cap',
+	'rate_override_not_allowed',
+	'discount_approval_required',
+	'within_limit',
+	'approval_pending',
+	'already_approved',
+	'self_decision',
+	'not_senior',
+	'over_your_limit',
+	'permission_required',
+	'impersonation_cannot_decide',
+	'not_requester',
+	'approval_invalid',
+	'exceeds_outstanding',
+	'no_invoice',
+	'write_off_limit_reached',
+	'write_off_outlived',
 	// Account and search
 	'incorrect_current_password',
 	// authn/session_policy.go: every route but change-password and capabilities while the flag is set
@@ -116,7 +150,33 @@ const CODES = [
 	'search_category_forbidden',
 	'invalid_search_include',
 	// LB-10 customer search on the orders and quotations lists
-	'customer_query_too_broad'
+	'customer_query_too_broad',
+	// Purchase (BFF 5g review fixes and 5i): a bill, a delivery, a return, a payment, the ITC-04 export, the search
+	'own_bill',
+	'invoice_total_mismatch',
+	'duplicate_receipt',
+	'batch_conflict',
+	'invalid_batch',
+	'batch_not_from_supplier',
+	'bill_line_required',
+	'credit_note_recorded',
+	'receipt_mismatch',
+	'period_too_large',
+	'exceeds_on_account',
+	'date_in_future',
+	'search_query_too_short',
+	'search_query_too_long',
+	'search_too_broad',
+	// GST 2.0: a rate is one of the slabs; a sale line needs its product's HSN
+	'not_a_gst_slab',
+	'product_hsn_missing',
+	// GST law (BFF 5k): the state of a lead from the one list; nothing is quoted without the state of the customer or
+	// the GSTIN of the company (one code for it on the sales and purchase sides); the lines of a credit note
+	'state_code_invalid',
+	'customer_state_missing',
+	'company_gstin_missing',
+	'credit_note_exceeds_invoice',
+	'credit_note_invalid'
 ] as const;
 
 export const GO_CODE_KEYS: ReadonlyMap<string, string> = new Map(
@@ -134,11 +194,14 @@ export function goCodeKey(code: string | undefined): string | undefined {
  * built-in line for the code or the status, which says what happened; a generic "something went
  * wrong" would hide a line the caller has.
  */
-export function codeCopy(code: string | undefined): string | undefined {
+export function codeCopy(
+	code: string | undefined,
+	values?: Record<string, string>
+): string | undefined {
 	const key = goCodeKey(code);
 	if (key === undefined) return undefined;
 	try {
-		const text = get(_)(key);
+		const text = get(_)(key, values ? { values } : undefined);
 		if (typeof text === 'string' && text !== key) return text;
 	} catch {
 		// no locale yet

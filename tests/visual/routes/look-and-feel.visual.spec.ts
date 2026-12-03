@@ -1,5 +1,6 @@
 import { expect, test } from '../../e2e/helpers/servers';
 import { signInForVisual } from '../fixtures/auth';
+import { tabBarMore } from '../../e2e/helpers/shell';
 import { SNAPSHOT_OPTIONS, setPreferencesCookie, stabilise } from '../fixtures/stability';
 
 /**
@@ -30,7 +31,8 @@ test('@visual look and feel open on a phone (390 x 844)', async ({ page }) => {
 	await page.goto('/home');
 	await page.waitForLoadState('networkidle');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-	await page.getByRole('button', { name: 'More' }).click();
+	// the tab bar's More, exactly: Home's Today card has its own "N more to do"
+	await tabBarMore(page).click();
 	await page.getByRole('button', { name: 'Look and feel…' }).click();
 	await expect(page.getByRole('dialog', { name: 'Look and feel' })).toBeVisible();
 	await stabilise(page);

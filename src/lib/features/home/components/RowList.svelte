@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
 	 * RowList: the rows of a Home list card (Today, approvals, alerts, follow-ups, reminders, orders, invoices,
-	 * activity). Each row is a `ListRow`: an app pebble or a monogram in front, the title and the sub-line, the chip
-	 * (a status in words, never colour alone) and the amount behind. A row of an app the caller may open is a link to
+	 * activity). Each row is a `ListRow`: an app pebble or a monogram in front, the title (two lines before it is cut)
+	 * and the sub-line led by the chip (a status in words, never colour alone), and the amount behind. A row of an app the caller may open is a link to
 	 * it (to its own record when it names one); otherwise it is plain. No row, no list: one quiet line says so.
 	 */
 	import ListRow from '#lib/components/data/ListRow.svelte';
@@ -38,7 +38,7 @@
 	<ul class="m-0 flex list-none flex-col p-0">
 		{#each rows as row (row.id)}
 			<li class="border-border border-b last:border-b-0">
-				<ListRow href={hrefOf(row)}>
+				<ListRow href={hrefOf(row)} wrap>
 					{#snippet leading()}
 						{#if row.person}
 							<Avatar initials={initials(row.person)} size="sm" />
@@ -47,11 +47,16 @@
 						{/if}
 					{/snippet}
 					{#snippet title()}{row.title}{/snippet}
-					{#snippet sub()}{row.sub ?? ''}{/snippet}
-					{#snippet meta()}
-						{#if row.meta}{row.meta}{/if}
-						{#if row.chip}<Badge variant={row.chip.tone}>{row.chip.label}</Badge>{/if}
+					<!-- the status leads the sub-line, so a narrow lane keeps the title's width for its key words and
+					     numbers and the status is never cut -->
+					{#snippet sub()}
+						{#if row.chip}<Badge
+								variant={row.chip.tone}
+								size="sm"
+								class="me-1.5 py-0 align-middle leading-none">{row.chip.label}</Badge
+							>{/if}{row.sub ?? ''}
 					{/snippet}
+					{#snippet meta()}{#if row.meta}{row.meta}{/if}{/snippet}
 					{#snippet amount()}{row.amount ?? ''}{/snippet}
 				</ListRow>
 			</li>

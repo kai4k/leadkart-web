@@ -26,6 +26,7 @@ import {
 	registerTenantMutation,
 	suspendTenantMutation
 } from '#lib/features/operator/tenants/queries.ts';
+import { fakeTenant } from '../../../../support/fake/vitest.ts';
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -61,9 +62,10 @@ describe('tenant mutations', () => {
 		// No query reads a tenant's detail key (the scope tree gets its tenant from a server load), so nothing is
 		// written or invalidated there: only the lists are re-read, and the answer is not cached under a dead key.
 		it('the tenant it answers is not cached under a detail key nobody reads; the lists are re-read', async () => {
-			gw.suspendTenant.mockResolvedValue({ id: 't1', status: 'suspended' });
-			await suspend().mutate({ id: 't1', reason: 'x' });
-			expect(h.qc.getQueryData(['tenants', 'detail', 't1'])).toBeUndefined();
+			const id = '3f6c2b1e-8a4d-4c55-9d1e-2b7a5c0e9f10';
+			gw.suspendTenant.mockResolvedValue(fakeTenant({ id, status: 'suspended' }));
+			await suspend().mutate({ id, reason: 'x' });
+			expect(h.qc.getQueryData(['tenants', 'detail', id])).toBeUndefined();
 			expect(invalidated).toEqual([['tenants', 'list']]);
 		});
 		it('a 204 (null) re-reads the lists only', async () => {

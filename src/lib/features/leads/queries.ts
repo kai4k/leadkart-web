@@ -30,11 +30,10 @@ export const leadsKeys = {
 	list: (params: ListLeadsParams) => [...leadsKeys.lists(), params] as const,
 	detail: (id: string) => [...leadsKeys.all, 'detail', id] as const,
 	calls: (id: string) => [...leadsKeys.all, 'calls', id] as const,
-	/** Every reminder read (one lead's pending or closed, or "mine"): one prefix to refresh after a reminder changes. */
+	/** Every reminder read (one lead's pending or closed, or Home's "mine"): one prefix to refresh after a reminder changes. */
 	remindersRoot: () => [...leadsKeys.all, 'reminders'] as const,
 	reminders: (id: string) => [...leadsKeys.remindersRoot(), 'lead', id] as const,
 	closedReminders: (id: string) => [...leadsKeys.remindersRoot(), 'closed', id] as const,
-	myReminders: (pageSize: number) => [...leadsKeys.remindersRoot(), 'mine', pageSize] as const,
 	tasks: (id: string) => [...leadsKeys.all, 'tasks', id] as const,
 	/** Who held the lead / who its reminders were moved between. */
 	history: (id: string) => [...leadsKeys.all, 'history', id] as const,
@@ -99,14 +98,6 @@ export function leadList<K extends LeadListKind>(
 		queryFn: ({ cursor, signal }) => read(getId(), { cursor }, signal),
 		enabled: () => active() && Boolean(getId())
 	});
-}
-
-/** The reminders that remind the caller (`?responsible=me`), the first `pageSize` of them (soonest first). */
-export function myRemindersQuery(pageSize: number) {
-	return createQuery(() => ({
-		queryKey: leadsKeys.myReminders(pageSize),
-		queryFn: ({ signal }) => api.listReminders({ responsible: 'me', page_size: pageSize }, signal)
-	}));
 }
 
 // ── Writes ──────────────────────────────────────────────────────────

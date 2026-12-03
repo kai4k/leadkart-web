@@ -21,6 +21,7 @@
 	import type { Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import * as Sheet from '#lib/components/ui/sheet/index.ts';
+	import { createScrollFocusStop } from '#lib/hooks/use-scroll-focus-stop.svelte.ts';
 	import { cn } from '#lib/utils/cn.ts';
 
 	type Props = {
@@ -46,6 +47,11 @@
 
 	// the detail only takes the screen when there is one to show
 	const showDetail = $derived(detail !== undefined && detailOpen);
+
+	// The detail pane scrolls when what stands in it is taller than the frame. A record's DetailPane is its own stop; an
+	// app's overview there (a summary with no control, e.g. Purchase's payables) is not, so the region is a named tab
+	// stop while it scrolls and holds nothing focusable (axe scrollable-region-focusable, WCAG 2.1.1).
+	const detailStop = createScrollFocusStop({ unlessFocusable: true, watchChildren: true });
 
 	// One pane is a container query in CSS (below 760 px), and the Sheet is a JavaScript surface, so the frame
 	// measures itself with the same number. An unmeasured frame (width 0, the server render) is not one pane.
@@ -111,9 +117,18 @@
 		</div>
 		{#if detail && !onePane}
 			<!-- before the frame is measured (the server render) the one-pane CSS keeps it out of sight -->
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex (a scroll region a keyboard user must be able to scroll) -->
 			<div
 				data-region="detail"
-				class={cn(pane, 'row-start-2 @min-[1100px]/app-frame:row-start-1', onePaneHidden)}
+				class={cn(
+					pane,
+					'focus-visible:ring-ring row-start-2 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @min-[1100px]/app-frame:row-start-1',
+					onePaneHidden
+				)}
+				role={detailStop.needed ? 'region' : undefined}
+				aria-label={detailStop.needed ? (detailTitle ?? $_('common.details')) : undefined}
+				tabindex={detailStop.needed ? 0 : undefined}
+				{@attach detailStop.attach}
 			>
 				{@render detail()}
 			</div>

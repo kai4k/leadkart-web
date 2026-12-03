@@ -1,0 +1,138 @@
+/**
+ * Bundle budgets for `npm run size` (after `npm run build`). The critical path (entry + its static imports) has its
+ * own gate, `npm run size:critical` (scripts/check-bundle-size.mjs, 120 KB gzip).
+ *
+ * The cacheable JS is budgeted PER APP (owner, 2026-11-30): each app's own route chunks (the chunks only that app's
+ * routes reach, statically or by a lazy import), one entry for the chunks two or more apps share (the shell, the
+ * design system, the contract, the libraries), and the sign-in pages and the dev catalogue as their own entries. A new
+ * app or a growing one moves its own number, not one shared total. Which app a route belongs to is its folder under
+ * `src/routes` (the dock's app, as `src/lib/config/nav.ts` groups them); which chunks a route reaches is Vite's
+ * manifest of the build.
+ *
+ * Every limit is the size measured when it was set, rounded up to the next 5 kB. ONLY RATCHET DOWN: a budget is
+ * lowered when its app shrinks, never raised to let a build through; an app that must grow says why in its own change.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+
+const MANIFEST = '.svelte-kit/output/client/.vite/manifest.json';
+const BUILT = 'build/client';
+
+/** The dock's apps by route folder (the longest prefix wins), plus the two non-app areas with entries of their own. */
+const AREAS = [
+	['(app)/home/', 'home'],
+	['(app)/leads/', 'leads'],
+	['(app)/orders/', 'orders'],
+	['(app)/payments/', 'payments'],
+	['(app)/inventory/', 'stock'],
+	['(app)/dispatch/', 'dispatch'],
+	['(app)/purchase/', 'purchase'],
+	['(app)/reports/', 'reports'],
+	['(app)/settings/users/', 'team'],
+	['(app)/settings/roles/', 'team'],
+	['(app)/operator/persons/', 'people'],
+	['(app)/operator/', 'companies'],
+	['(app)/approvals/', 'settings'],
+	['(app)/settings/', 'settings'],
+	['(auth)/', 'auth'],
+	['(dev)/', 'catalogue']
+];
+
+/**
+ * gzip kB, measured 2026-11-30 on int/backlog and rounded up to the next 5. Only ratchet down. Re-measured 2026-12-03
+ * (the barrel split): the barrels other apps read no longer carry an app (`<feature>/app.ts`), so each app's own code
+ * left the shared chunks: shared 525 -> 485, and leads, orders, payments, stock and team took their own code back
+ * (the sum of the budgets is unchanged).
+ */
+const LIMITS = {
+	shared: '485 kB', // 482.90 (was 525: 524.08)
+	home: '20 kB', // 15.58
+	leads: '10 kB', // 9.41 (was 5: the Payments app came with the credit tray, so the Leads app counted as shared)
+	orders: '15 kB', // 12.84 (was 5: Payments read the Orders app with the credit account)
+	payments: '20 kB', // 18.02 (was 5: the Leads page read the Payments app with the credit tray)
+	stock: '10 kB', // 8.99 (was 5: Orders, Purchase and Targets read the Stock app with the product picker)
+	dispatch: '10 kB', // 5.13
+	purchase: '40 kB', // 35.63
+	reports: '10 kB', // 8.52
+	team: '10 kB', // 5.89 (was 5: a leaver's leads and tasks panels were read by Leads, Orders and Payments)
+	companies: '15 kB', // 12.79
+	people: '5 kB', // 3.98
+	settings: '20 kB', // 16.41
+	auth: '10 kB', // 6.45
+	catalogue: '25 kB' // 24.83
+};
+
+const LABELS = {
+	shared: 'Shared chunks: shell, design system, contract, libraries',
+	auth: 'Sign-in pages',
+	catalogue: 'Catalogue (dev only)'
+};
+
+function areaOf(nodeSource) {
+	const route = /src\/routes\/([^"']+)/.exec(nodeSource)?.[1];
+	if (!route) return 'shared';
+	let best;
+	for (const [prefix, area] of AREAS) {
+		if (route.startsWith(prefix) && (!best || prefix.length > best[0].length))
+			best = [prefix, area];
+	}
+	return best ? best[1] : 'shared';
+}
+
+/** The JS files each area reaches, and the files no single app owns. */
+function plan() {
+	if (!existsSync(MANIFEST)) throw new Error(`${MANIFEST} not found: run \`npm run build\` first.`);
+	const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
+	const reachedBy = new Map();
+	// a route reaches what it imports and what it loads lazily; Kit's own entry loads every route lazily, so a walk
+	// never enters another route's node (else every route would read as shared)
+	const isNode = (key) => manifest[key]?.name?.startsWith('nodes/') ?? false;
+	const walk = (key, area, seen) => {
+		const entry = manifest[key];
+		if (!entry || seen.has(key)) return;
+		seen.add(key);
+		if (entry.file.endsWith('.js')) {
+			if (!reachedBy.has(entry.file)) reachedBy.set(entry.file, new Set());
+			reachedBy.get(entry.file).add(area);
+		}
+		for (const next of [...(entry.imports ?? []), ...(entry.dynamicImports ?? [])]) {
+			if (!isNode(next)) walk(next, area, seen);
+		}
+	};
+	for (const [key, entry] of Object.entries(manifest)) {
+		if (!entry.isEntry) continue;
+		const area = isNode(key) ? areaOf(readFileSync(entry.src ?? key, 'utf8')) : 'shared';
+		walk(key, area, new Set());
+	}
+	const files = new Map();
+	for (const [file, reached] of reachedBy) {
+		// the catalogue shows every app's pieces: what it shares with one app is that app's
+		const apps = [...reached].filter((a) => a !== 'catalogue');
+		const area = apps.length === 0 ? 'catalogue' : apps.length === 1 ? apps[0] : 'shared';
+		if (!files.has(area)) files.set(area, []);
+		files.get(area).push(`${BUILT}/${file}`);
+	}
+	return files;
+}
+
+const files = plan();
+const unknown = [...files.keys()].filter((area) => !(area in LIMITS));
+if (unknown.length) throw new Error(`no budget for: ${unknown.join(', ')} (add it to LIMITS)`);
+
+export default [
+	{
+		name: 'Total CSS bundle (gzip)',
+		path: `${BUILT}/_app/immutable/**/*.css`,
+		limit: '60 KB',
+		gzip: true,
+		running: false
+	},
+	...Object.keys(LIMITS)
+		.filter((area) => files.has(area))
+		.map((area) => ({
+			name: `JS: ${LABELS[area] ?? `${area} app, own route chunks`} (gzip)`,
+			path: files.get(area),
+			limit: LIMITS[area],
+			gzip: true,
+			running: false
+		}))
+];

@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getCompanySettings, patchCompanySettings } from '#lib/features/company-settings/api.ts';
+import {
+	addBankAccount,
+	getCompanySettings,
+	patchCompanySettings,
+	updateBankAccount
+} from '#lib/features/company-settings/api.ts';
 import { ConflictError } from '#lib/api/errors.ts';
 import { settingsFixture } from './fixtures.ts';
 
@@ -56,6 +61,35 @@ describe('company settings gateway', () => {
 			reason: 'New financial year series'
 		});
 		expect(JSON.parse(fetchMock.mock.calls[0]![1].body).reason).toBe('New financial year series');
+	});
+
+	it('an account added answers the account, or just its id when the caller may not read it back (RCV-I10)', async () => {
+		const id = '00000000-0000-4000-8000-000000000001';
+		const body = {
+			name: 'HDFC',
+			bank: 'HDFC Bank',
+			ifsc: 'HDFC0001234',
+			account_number: '123456789'
+		};
+		answer(201, { id });
+		await expect(addBankAccount(body)).resolves.toEqual({ id });
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+		await expect(addBankAccount(body)).resolves.toBeNull();
+	});
+
+	it('an account is changed with a PUT of the whole record, the number typed again (RCV-M17)', async () => {
+		const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+		vi.stubGlobal('fetch', fetchMock);
+		await updateBankAccount('00000000-0000-4000-8000-000000000001', {
+			name: 'HDFC',
+			bank: 'HDFC Bank',
+			ifsc: 'HDFC0001234',
+			account_number: '123456789'
+		});
+		expect(fetchMock.mock.calls[0]![0]).toBe(
+			'/api/v1/company/bank-accounts/00000000-0000-4000-8000-000000000001'
+		);
+		expect(fetchMock.mock.calls[0]![1].method).toBe('PUT');
 	});
 
 	it('a stale version is a conflict the caller can read', async () => {

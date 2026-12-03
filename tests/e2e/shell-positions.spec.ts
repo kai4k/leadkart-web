@@ -12,6 +12,7 @@ import {
 	screenOf,
 	signInForShell,
 	tabbarOf,
+	tabBarMore,
 	visit
 } from './helpers/shell';
 
@@ -149,7 +150,7 @@ test.describe('the phone: the tab bar replaces the dock', () => {
 			await visit(page, '/settings/users');
 			await expect(page.locator('[data-shell="dock"]')).toBeHidden();
 			await expect(tabbarOf(page)).toBeVisible();
-			const more = page.getByRole('button', { name: 'More' });
+			const more = tabBarMore(page);
 			await more.click();
 			const dialog = page.getByRole('dialog', { name: 'More apps' });
 			await expect(dialog).toBeVisible();
@@ -347,7 +348,7 @@ test.describe('a LeadKart operator inside a company', () => {
 		const apps = await nav
 			.locator('a[data-app]')
 			.evaluateAll((els) => els.map((e) => e.getAttribute('data-app')));
-		expect(apps).toEqual(['home', 'leads', 'orders', 'stock', 'companies']);
+		expect(apps).toEqual(['home', 'leads', 'orders', 'payments', 'stock', 'companies']);
 		await expect(nav.locator('a[aria-current="page"]')).toHaveAttribute('data-app', 'companies');
 		for (const gone of ['People', 'Team', 'Settings'])
 			await expect(nav.getByRole('link', { name: gone })).toHaveCount(0);

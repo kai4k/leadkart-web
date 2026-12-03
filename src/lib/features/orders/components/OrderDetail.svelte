@@ -10,11 +10,21 @@
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
+	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
-	import { Badge, Button, DescriptionList, Skeleton, Stepper } from '#lib/components/ui/index.ts';
+	import {
+		Alert,
+		Badge,
+		Button,
+		DescriptionList,
+		Skeleton,
+		Stepper
+	} from '#lib/components/ui/index.ts';
+	import { ApiError, ConflictError, describeError, type CreditHold } from '#lib/api/errors.ts';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
+	import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 	import {
 		cancelOrderMutation,
 		completeOrderMutation,
@@ -23,11 +33,20 @@
 		generateInvoiceMutation,
 		invoiceQuery,
 		orderQuery,
-		paymentsQuery
+		paymentsQuery,
+		writeOffsQuery
 	} from '../queries';
 	import type { OrderDto } from '../schemas';
 	import {
-		balanceDue,
+		amountDue,
+		chargesNote,
+		CREDIT_NOTE_COLUMNS,
+		creditNoteFooter,
+		creditNoteRows,
+		creditOverrideText,
+		LINE_TABLE_COLUMNS,
+		lineTableFooter,
+		lineTableRows,
 		nextOrderAction,
 		ORDER_STATE_LABEL,
 		orderActions,
@@ -35,12 +54,16 @@
 		orderStones,
 		paidTotal,
 		paymentKindLabel,
-		paymentMethodLabel,
+		placeOfSupplyText,
+		TAX_SUMMARY_COLUMNS,
+		taxSummaryRows,
 		recordTitle,
 		type OrderActionKey
 	} from '../view-models';
-	import CreditNoteDialog from './CreditNoteDialog.svelte';
-	import LineItemsTable from './LineItemsTable.svelte';
+	import { creditReasonLine } from '../credit-copy';
+	import CreditHoldTray from './CreditHoldTray.svelte';
+	import CreditNoteSheet from './CreditNoteSheet.svelte';
+	import OrderWriteOffs from './OrderWriteOffs.svelte';
 	import PackDialog from './PackDialog.svelte';
 	import PaymentDialog from './PaymentDialog.svelte';
 
@@ -67,14 +90,14 @@
 		() => id,
 		() => invoiced && canSeeInvoice
 	);
-	// What is due is known only from what was received and, once invoiced, every credit note (Go's receivables):
-	// while either is loading, failed or unreadable to this caller, the screen says nothing and pre-fills nothing.
-	const credited = $derived(invoiced ? (canSeeInvoice ? creditNotes.data : undefined) : []);
-	const due = $derived(
-		detail.data && payments.data && credited
-			? balanceDue(detail.data, payments.data, credited)
-			: undefined
+	const writeOffs = writeOffsQuery(
+		() => id,
+		() => invoiced && canSeeInvoice
 	);
+	// What is due is Go's receivable once invoiced (APR-I9); unknown to this caller, the screen says nothing and
+	// pre-fills nothing.
+	const due = $derived(detail.data ? amountDue(detail.data, invoiced, payments.data) : undefined);
+	const canWriteOff = $derived(session.canAny(P.ordersWriteOffsManage));
 
 	const confirm = confirmOrderMutation();
 	const complete = completeOrderMutation();
@@ -85,6 +108,29 @@
 	const close = (o: boolean) => {
 		if (!o) dialog = null;
 	};
+
+	// Go's 409 `credit_hold` on the confirm: the reasons and the position, shown as a tray with the override
+	// The hold stays on screen while the person overrides it: a refused override (`credit_override_denied`) is said on
+	// the reason field, under the tray, and the tray is gone only once the order is confirmed.
+	let creditHold = $state<CreditHold | undefined>();
+	$effect(() => {
+		const e = confirm.error;
+		if (e instanceof ConflictError && e.creditHold) creditHold = e.creditHold;
+		else if (confirm.isSuccess) creditHold = undefined;
+	});
+	const overrideDenied = $derived(
+		confirm.error instanceof ApiError && confirm.error.code === 'credit_override_denied'
+			? confirm.error.message
+			: undefined
+	);
+	const confirmFailure = $derived(
+		confirm.error &&
+			!(confirm.error instanceof ConflictError && confirm.error.creditHold) &&
+			!overrideDenied
+			? describeError(confirm.error)
+			: undefined
+	);
+	const canOverride = $derived(session.canAny(P.ordersCreditOverride));
 
 	function act(key: OrderActionKey) {
 		if (key === 'token') dialog = 'token';
@@ -103,6 +149,20 @@
 			{ label: 'Invoiced', value: o.invoiced_at ? formatDateTime(o.invoiced_at) : null },
 			{ label: 'Dispatched', value: o.dispatched_at ? formatDateTime(o.dispatched_at) : null },
 			{ label: 'Delivered', value: o.delivered_at ? formatDateTime(o.delivered_at) : null },
+			// what the order was confirmed under, and who let it past a credit hold (and why)
+			{
+				label: 'Credit terms',
+				value: o.credit_terms_days === undefined ? null : `${o.credit_terms_days} days`
+			},
+			{ label: 'Place of supply', value: placeOfSupplyText(o) },
+			{
+				label: 'Credit override',
+				value: o.credit_override
+					? creditOverrideText(o.credit_override, formatDateTime(o.credit_override.at))
+					: null,
+				span: 2 as const,
+				multiline: true
+			},
 			...(o.cancelled_at
 				? [
 						{ label: 'Cancelled', value: formatDateTime(o.cancelled_at) },
@@ -189,8 +249,32 @@
 				{/each}
 			</Stepper.Root>
 
+			{#if creditHold}
+				<CreditHoldTray
+					hold={creditHold}
+					{canOverride}
+					busy={confirm.isPending}
+					error={overrideDenied}
+					onOverride={(reason) => confirm.mutate({ id, override_reason: reason })}
+				/>
+			{:else if confirmFailure}
+				<Alert variant="destructive" data-testid="confirm-failure">{confirmFailure}</Alert>
+			{/if}
+			{#if order.credit_warnings?.length}
+				<Alert variant="tray" tone="warning" data-testid="credit-warning">
+					Confirmed with a credit warning: {creditReasonLine(order.credit_warnings)}.
+				</Alert>
+			{/if}
+
 			<DescriptionList items={facts(order)} />
-			<LineItemsTable items={order.items} caption="Lines of this order" totals={order} />
+			<LinesTable
+				heading="Lines of this order"
+				hideHeading
+				testId="line-items"
+				columns={LINE_TABLE_COLUMNS}
+				rows={lineTableRows(order.items)}
+				footer={lineTableFooter(order)}
+			/>
 
 			{#if canSeePayments}
 				<section class="stack stack-tight" aria-label="Payments" data-testid="order-payments">
@@ -200,7 +284,7 @@
 							<span class="text-muted-foreground text-meta" data-testid="order-paid">
 								Paid {formatMoney(paidTotal(payments.data))}{due === undefined
 									? ''
-									: ` · Due ${formatMoney(due)}`}
+									: ` · Due ${formatMoney(due)}${chargesNote(order.receivable)}`}
 							</span>
 						{/if}
 						{#if canRecord && more.balance && due !== undefined}
@@ -247,6 +331,13 @@
 									{#snippet sub()}Issued {formatDate(inv.issued_at)}{/snippet}
 									{#snippet amount()}{formatMoney(inv.grand_total_paise)}{/snippet}
 								</ListRow>
+								<!-- the GSTR-1 HSN summary, as Go stored it with the invoice: one row per HSN and rate -->
+								<LinesTable
+									heading="Tax by HSN"
+									testId="invoice-tax-lines"
+									columns={TAX_SUMMARY_COLUMNS}
+									rows={taxSummaryRows(inv.tax_lines)}
+								/>
 							{:else}
 								<p class="text-muted-foreground text-sm">Not issued yet.</p>
 							{/if}
@@ -260,9 +351,24 @@
 									{#snippet sub()}{note.reason}{/snippet}
 									{#snippet amount()}{formatMoney(note.amount_paise)}{/snippet}
 								</ListRow>
+								<!-- the note by line and head, as Go worked it out on the invoice's place of supply -->
+								<LinesTable
+									heading="Lines of credit note {note.number_display}"
+									hideHeading
+									testId="credit-note-lines"
+									columns={CREDIT_NOTE_COLUMNS}
+									rows={creditNoteRows(note, invoice.data?.items ?? [])}
+									footer={creditNoteFooter(note)}
+								/>
 							{/each}
 						{/snippet}
 					</QueryState>
+					<OrderWriteOffs
+						orderId={order.id}
+						query={writeOffs}
+						{due}
+						canWriteOff={canWriteOff && more.creditNote}
+					/>
 				</section>
 			{/if}
 
@@ -282,11 +388,20 @@
 			orderId={order.id}
 			kind={dialog === 'balance' ? 'full' : 'token'}
 			suggested={dialog === 'balance' ? due : undefined}
+			customer={canRecord
+				? { lead_id: order.customer_lead_id, name: order.customer_name }
+				: undefined}
 			open={dialog === 'token' || dialog === 'balance'}
 			onOpenChange={close}
 		/>
 		<PackDialog orderId={order.id} open={dialog === 'pack'} onOpenChange={close} />
-		<CreditNoteDialog orderId={order.id} open={dialog === 'credit'} onOpenChange={close} />
+		<CreditNoteSheet
+			orderId={order.id}
+			{invoice}
+			notes={creditNotes}
+			open={dialog === 'credit'}
+			onOpenChange={close}
+		/>
 		<ReasonConfirmDialog
 			open={dialog === 'cancel'}
 			onOpenChange={close}

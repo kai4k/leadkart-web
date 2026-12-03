@@ -247,7 +247,9 @@ test.describe('Reset password — confirm', () => {
 		await page.getByLabel(/confirm/i).fill('PasswordInHIBP.Long!');
 		await page.getByRole('button', { name: /reset password/i }).click();
 
-		await expect(page.getByText(/breach lists/i)).toBeVisible({ timeout: 5000 });
+		await expect(page.getByText(/too common or too easy to guess/i)).toBeVisible({
+			timeout: 5000
+		});
 	});
 
 	// No `password_same_as_current` case here: Go accepts a reset to the current password (204, the happy

@@ -7,20 +7,37 @@ import { resetMock, registerMocks } from '../e2e/helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';
 import { settleForScan } from '../e2e/helpers/settle';
 import { stockProduct } from '../e2e/helpers/stock-fixtures';
+import { ago, inboxPage, notice, unreadCount } from '../e2e/helpers/notification-fixtures';
 import { enterAcme } from '../e2e/helpers/enter-scope';
 import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
-import { SearchResponse } from '../../src/lib/api/generated/openapi-zod';
+import { calendarAt } from '../../src/lib/features/targets/view-models';
 import {
+	SalesTargetNode,
+	SalesTargetsResponse,
+	SearchResponse
+} from '../../src/lib/api/generated/openapi-zod';
+import {
+	FAKE_NOW,
 	fake,
+	fakeApproval,
+	fakeBankAccount,
+	fakeCheque,
+	fakeChequeLegal,
 	fakeConsignmentNote,
+	fakeCustomerAccount,
+	fakeCustomerAccountRow,
+	fakeDepositSlip,
 	fakeInvoice,
 	fakeLead,
 	fakeOrder,
 	fakeOrderLine,
 	fakePerson,
 	fakePlatformStats,
+	fakePurchaseBill,
+	fakePurchaseOrder,
 	fakeQuotation,
+	fakeReceivable,
 	fakeRole
 } from '../support/fake/playwright';
 
@@ -277,6 +294,19 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		test("tenant-admin Home with the Today list open in its sheet ('N more to do')", async ({
+			page
+		}) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['tenant.admin']
+			});
+			await page.goto('/home');
+			await page.getByRole('button', { name: /more to do/ }).click();
+			await expect(page.getByRole('dialog', { name: 'To do today' })).toBeVisible();
+			await expectClean(page, '[role="dialog"]');
+		});
+
 		test('tenant-user Home (the field rep)', async ({ page }) => {
 			await signInAsTier(page, {
 				tier: 'tenant-user',
@@ -315,6 +345,42 @@ function defineRoutes() {
 			await expect(page.locator('[data-shell="dock"] nav')).toBeVisible();
 			for (const scope of ['[data-shell="topbar"]', '[data-shell="dock"]'])
 				await expectNoBlocking(page, scope);
+		});
+
+		// the bell's glass overlay is portaled out of the top bar: scanned as itself, open, with unread and read notices
+		test('shell chrome: the inbox overlay, open', async ({ page }) => {
+			await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
+			await page.waitForLoadState('networkidle');
+			await registerMocks([
+				unreadCount(2),
+				inboxPage(
+					[
+						notice(1, { category: 'lead_assigned', title: 'A new lead was assigned to you' }),
+						notice(2, { category: 'stock_expiring', title: 'Expiry alert: PCM-500' }),
+						notice(3, { category: 'order_confirmed', title: 'Order confirmed', state: 'read' })
+					],
+					{ nextCursor: 'c2' }
+				),
+				inboxPage([notice(4, { title: 'An older notice', created_at: ago(72), state: 'read' })], {
+					cursor: 'c2'
+				})
+			]);
+			await page.goto('/home');
+			await settleForScan(page);
+			await page.getByRole('button', { name: /^Notifications/ }).click();
+			const overlay = page.getByRole('dialog', { name: 'Notifications' });
+			await expect(overlay.getByRole('listitem')).toHaveCount(4);
+			await settleForScan(page);
+			await expectNoBlocking(page, '[role="dialog"][aria-label="Notifications"]');
+		});
+
+		test('the inbox body in the catalogue: every state', async ({ page }) => {
+			for (const state of ['ready', 'more', 'empty', 'pending', 'error']) {
+				await page.goto(`/styleguide/shell?inbox=${state}`);
+				await settleForScan(page);
+				await expect(page.locator('[data-fixture="inbox"]')).toBeVisible();
+				await expectNoBlocking(page, '[data-fixture="inbox"]');
+			}
 		});
 	});
 
@@ -706,6 +772,256 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		test('payments — an overdue invoice open beside the Due list', async ({ page }) => {
+			const invoice = fakeReceivable(
+				{
+					invoice_id: '00000000-0000-4000-8000-000000000a01',
+					status: 'overdue',
+					days_past_due: 4,
+					due_on: '2026-12-10',
+					outstanding_paise: 50_000,
+					in_cheques_paise: 0,
+					last_reminded_at: null
+				},
+				{ seed: 'a11y-payments-due' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: [
+					'orders.payments.read',
+					'orders.payments.record',
+					'orders.credit.manage',
+					'orders.orders.read',
+					'crm.leads.read'
+				]
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/receivables',
+					status: 200,
+					body: { items: [invoice], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/receivables/${invoice.invoice_id}`,
+					status: 200,
+					body: { ...invoice, reminders: [] }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/customer-accounts/${invoice.customer_lead_id}`,
+					status: 200,
+					body: fakeCustomerAccount(
+						{ customer_lead_id: invoice.customer_lead_id, state: 'over_limit', hold: 'auto' },
+						{ seed: 'a11y-payments-account' }
+					)
+				}
+			]);
+			await page.goto(`/payments/due/${invoice.invoice_id}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('payments — a customer open beside the Customers list', async ({ page }) => {
+			const row = fakeCustomerAccountRow(
+				{ outstanding_paise: 150_000, overdue_paise: 50_000, oldest_due_on: '2026-12-01' },
+				{ seed: 'a11y-payments-customers' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['orders.payments.read', 'orders.credit.manage', 'crm.leads.read']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/customer-accounts',
+					status: 200,
+					body: { items: [row], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/customer-accounts/${row.customer_lead_id}`,
+					status: 200,
+					body: fakeCustomerAccount(
+						{ customer_lead_id: row.customer_lead_id, state: 'over_limit', hold: 'auto' },
+						{ seed: 'a11y-payments-customer-account' }
+					)
+				}
+			]);
+			await page.goto(`/payments/customers/${row.customer_lead_id}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('payments — a deposit slip open beside the slips', async ({ page }) => {
+			const slip = fakeDepositSlip(
+				{
+					id: '00000000-0000-4000-8000-000000000a03',
+					state: 'draft',
+					deposit_on: null,
+					cheque_count: 1,
+					cheques: [
+						{
+							cheque_id: '00000000-0000-4000-8000-000000000a02',
+							number: '400002',
+							drawee_bank: 'HDFC Bank',
+							drawer_name: 'Sharma Medicos',
+							cheque_date: '2026-12-08',
+							state: 'in_hand',
+							amount_paise: 50_000
+						}
+					]
+				},
+				{ seed: 'a11y-payments-slip' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['orders.payments.read', 'orders.cheques.reconcile']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/deposit-slips',
+					status: 200,
+					body: { items: [slip], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/orders/deposit-slips/${slip.id}`, status: 200, body: slip }
+			]);
+			await page.goto(`/payments/slips/${slip.id}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('settings — the company bank accounts', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['identity.tenants.view', 'company_settings.read', 'company_settings.manage']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+					status: 200,
+					body: fakeTenantDto()
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/company/bank-accounts',
+					status: 200,
+					body: {
+						items: [fakeBankAccount({ active: true }, { seed: 'a11y-bank-account' })],
+						has_more: false
+					}
+				}
+			]);
+			await page.goto('/settings/tenant/bank-accounts');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('payments — a deposited cheque open beside its list', async ({ page }) => {
+			const c = fakeCheque(
+				{
+					id: '00000000-0000-4000-8000-000000000a02',
+					state: 'deposited',
+					days_to_date: -2,
+					days_to_stale: 80,
+					legal: null,
+					returns: [],
+					allocations: []
+				},
+				{ seed: 'a11y-payments-cheque' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['orders.payments.read', 'orders.cheques.reconcile', 'crm.leads.read']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/cheques',
+					status: 200,
+					body: { items: [c], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/orders/cheques/${c.id}`, status: 200, body: c }
+			]);
+			await page.goto(`/payments/in-clearing/${c.id}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('payments — a bounced cheque with its Section 138 clock, and the sheets that change it', async ({
+			page
+		}) => {
+			const lead = '00000000-0000-4000-8000-000000000a40';
+			const c = fakeCheque(
+				{
+					id: '00000000-0000-4000-8000-000000000a05',
+					customer_lead_id: lead,
+					state: 'bounced',
+					amount_paise: 60_000,
+					unallocated_paise: 20_000,
+					days_to_date: -2,
+					days_to_stale: 60,
+					allocations: [
+						{
+							order_id: '00000000-0000-4000-8000-000000000a71',
+							amount_paise: 40_000,
+							order_number: 'SO-0071',
+							invoice_number: 'INV-0071'
+						}
+					],
+					returns: [],
+					legal: fakeChequeLegal(
+						{ stage: 'complaint_window', next_deadline_of: 'complaint', days_left: 12 },
+						{ seed: 'a11y-payments-legal' }
+					)
+				},
+				{ seed: 'a11y-payments-bounced' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: [
+					'orders.payments.read',
+					'orders.payments.record',
+					'orders.cheques.reconcile',
+					'orders.orders.read',
+					'crm.leads.read'
+				]
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/cheques',
+					status: 200,
+					body: { items: [c], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/orders/cheques/${c.id}`, status: 200, body: c },
+				{
+					method: 'GET',
+					path: '/api/v1/orders/receivables',
+					query: { customer_lead_id: lead },
+					status: 200,
+					body: { items: [], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/orders/orders',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto(`/payments/bounced/${c.id}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+			await page.getByRole('button', { name: 'Change what it pays' }).click();
+			await expect(page.getByRole('dialog', { name: 'Change what it pays' })).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await settleForScan(page);
+			await expectNoBlocking(page, '[role="dialog"]');
+		});
+
 		// RW2-M24: a record open in the detail pane, for each app of the area
 		const COMMERCE: SignInOpts = {
 			tier: 'tenant-admin',
@@ -772,6 +1088,12 @@ function defineRoutes() {
 					path: `/api/v1/orders/orders/${ORDER.id}/credit-notes`,
 					status: 200,
 					body: { credit_notes: [] }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${ORDER.id}/write-offs`,
+					status: 200,
+					body: { items: [], has_more: false }
 				}
 			]);
 			await page.goto(`/orders/orders/${ORDER.id}`);
@@ -835,6 +1157,169 @@ function defineRoutes() {
 			]);
 			await page.goto(`/dispatch/${NOTE.id}`);
 			await expect(page.getByTestId('consignment-note-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		// the Targets report: the tree with a member open, and the grid that sets a month
+		// the company's month, by the app's own business clock (never the browser's zone)
+		// the page's clock runs from FAKE_NOW (the fixedClock fixture), never the machine's
+		const TARGET_CAL = calendarAt(new Date(FAKE_NOW));
+		const TARGET_MONTH = TARGET_CAL.thisMonth;
+		const TARGET_MEMBER = RECORD(61);
+		const TARGETS = fake(
+			SalesTargetsResponse,
+			{
+				basis: 'billed',
+				from: TARGET_MONTH,
+				to: TARGET_MONTH,
+				current_period: TARGET_MONTH,
+				current_day: TARGET_CAL.day,
+				may_edit_past: true,
+				nodes: [
+					fake(
+						SalesTargetNode,
+						{
+							membership_id: TARGET_MEMBER,
+							name: 'Asha Rao',
+							active: true,
+							depth: 0,
+							target_paise: 65_000_000,
+							achieved_paise: 51_000_000,
+							team_target_paise: 65_000_000,
+							team_achieved_paise: 51_000_000,
+							version: 1,
+							products: [],
+							can_set: true
+						},
+						{ seed: 'a11y-target-node' }
+					)
+				]
+			},
+			{ seed: 'a11y-targets' }
+		);
+		const TARGET_MOCK = {
+			method: 'GET' as const,
+			path: '/api/v1/sales-targets',
+			status: 200,
+			body: TARGETS
+		};
+
+		test('reports — the targets of the month, a member open', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['orders.orders.read', 'orders.targets.manage']
+			});
+			await registerMocks([TARGET_MOCK]);
+			await page.goto('/reports/targets/month');
+			await page.getByTestId('targets-list').getByText('Asha Rao').click();
+			await expect(page.getByTestId('target-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('reports — set targets', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['orders.orders.read', 'orders.targets.manage']
+			});
+			await registerMocks([TARGET_MOCK]);
+			await page.goto('/reports/targets/set');
+			await expect(page.getByTestId('set-targets')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		// Purchase: every section's list, and a record open beside it (Payables and Job work show their summary)
+		const BUYER: SignInOpts = {
+			tier: 'tenant-admin',
+			permissions: [
+				'purchase.suppliers.read',
+				'purchase.orders.read',
+				'purchase.bills.read',
+				'purchase.payments.read',
+				'purchase.materials.read',
+				'purchase.jobwork.read'
+			]
+		};
+		const PURCHASE_SECTIONS: Array<[string, string]> = [
+			['orders', 'orders'],
+			['receipts', 'goods-receipts'],
+			['bills', 'bills'],
+			['payables', 'payables'],
+			['payments', 'payments'],
+			['returns', 'debit-notes'],
+			['suppliers', 'suppliers'],
+			['materials', 'materials'],
+			['reorder', 'reorder-suggestions'],
+			['job-work', 'job-work-challans']
+		];
+		for (const [section, endpoint] of PURCHASE_SECTIONS) {
+			test(`purchase ${section} — the list and its summary or empty pane`, async ({ page }) => {
+				await signInAsTier(page, BUYER);
+				const aux = [
+					{ path: '/api/v1/purchase/job-work-balances', body: { items: [] } },
+					{
+						path: '/api/v1/purchase/payables/ageing-buckets',
+						body: Object.fromEntries(
+							['not_due', 'days_1_15', 'days_16_30', 'days_31_60', 'over_60', 'due_soon'].map(
+								(k) => [k, { count: 0, amount_paise: 0 }]
+							)
+						)
+					}
+				];
+				await registerMocks([
+					{
+						method: 'GET',
+						path: `/api/v1/purchase/${endpoint}`,
+						status: 200,
+						body: { items: [], has_more: false }
+					},
+					...aux.map((a) => ({ method: 'GET' as const, path: a.path, status: 200, body: a.body }))
+				]);
+				await page.goto(`/purchase/${section}`);
+				await page.waitForLoadState('networkidle');
+				await expectClean(page, 'main');
+			});
+		}
+
+		test('purchase orders — an order open beside the list', async ({ page }) => {
+			await signInAsTier(page, BUYER);
+			const PO = fakePurchaseOrder({
+				id: RECORD(60),
+				number: 'PO-0001',
+				supplier_name: 'Sun Pharma',
+				state: 'placed'
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/purchase/orders',
+					status: 200,
+					body: { items: [PO], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/purchase/orders/${PO.id}`, status: 200, body: PO }
+			]);
+			await page.goto(`/purchase/orders/${PO.id}`);
+			await expect(page.getByTestId('purchase-order-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('purchase bills — a bill open beside the list', async ({ page }) => {
+			await signInAsTier(page, BUYER);
+			const BILL = fakePurchaseBill({ id: RECORD(61), number: 'PB-0001', review: 'needs_review' });
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/purchase/bills',
+					status: 200,
+					body: { items: [BILL], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/purchase/bills/${BILL.id}`, status: 200, body: BILL }
+			]);
+			await page.goto(`/purchase/bills/${BILL.id}`);
+			await expect(page.getByTestId('purchase-bill-detail')).toBeVisible();
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
@@ -920,7 +1405,30 @@ function defineRoutes() {
 					body: { error: 'not_found', message: 'Not found' }
 				}
 			]);
-			await page.goto(`/permission-requests/${ID}`);
+			await page.goto(`/approvals/${ID}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('approvals — a discount request to decide', async ({ page }) => {
+			await signInAsTier(page, TENANT_CRM);
+			const request = fakeApproval({
+				id: ID,
+				kind: 'discount',
+				state: 'pending',
+				can_decide: true,
+				can_withdraw: false
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/approvals',
+					status: 200,
+					body: { items: [request], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/orders/approvals/${ID}`, status: 200, body: request }
+			]);
+			await page.goto(`/approvals/queue/discounts/${ID}`);
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

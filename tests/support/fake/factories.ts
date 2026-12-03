@@ -9,16 +9,27 @@
 import type { z } from 'zod';
 import {
 	AuditEventDto,
+	BankAccountDto,
 	BatchDto,
+	ChequeDto,
+	ChequeLegalDto,
 	CompanyGstRateDto,
 	ConsignmentNoteDto,
+	ApprovalDto,
 	CreditNoteDto,
+	WriteOffDto,
 	CrmLeadDto,
+	CustomerAccountDto,
+	CustomerAccountRowDto,
+	InvoiceTaxLineDto,
+	DepositSlipDto,
+	HandoverPreviewDto,
 	HomeSummary,
 	ImpersonationSessionDto,
 	InvoiceDto,
 	MemberHitDto,
 	MovementDto,
+	NotificationDto,
 	OrderDto,
 	OrderLineItemDto,
 	PaymentDto,
@@ -27,12 +38,23 @@ import {
 	PlatformAccessDto,
 	PlatformStatsResponse,
 	ProductDto,
+	PurchaseBill,
+	PurchaseChallan,
+	PurchaseDebitNote,
+	PurchaseGoodsReceipt,
+	PurchaseMaterial,
+	PurchaseOrder,
+	PurchasePayableRow,
+	PurchasePayment,
+	PurchaseSupplier,
 	QuotationDto,
+	ReceivableDto,
 	ReminderDto,
 	RoleDto,
 	SearchPersonHit,
 	TenantDto,
 	UserDto,
+	UserHandoverDto,
 	WorkItemDto
 } from '../../../src/lib/api/generated/openapi-zod.ts';
 import { FAKE_NOW, later, pastInstant } from './clock.ts';
@@ -117,7 +139,11 @@ function lifecycle(spec: Lifecycle): Refine<Rec> {
 	};
 }
 
-/** A bill's money: subtotal is the lines, tax is each line's GST, the grand total is both. */
+/**
+ * A bill's money, by Go's rule (`common/gsttax`): subtotal is the lines; each line's tax is worked out by head, CGST and
+ * SGST each half the rate rounded half up (a supply within the state); the tax is the heads; the grand total is the
+ * subtotal, the tax and the round-off (none).
+ */
 const totals: Refine<Rec> = (v, c) => {
 	const lines = (v.items ?? []) as Array<{
 		quantity: number;
@@ -125,6 +151,8 @@ const totals: Refine<Rec> = (v, c) => {
 		gst_rate_bps: number;
 	}>;
 	const net = (l: (typeof lines)[number]) => l.quantity * l.unit_sale_paise;
+	const head = (l: (typeof lines)[number]) =>
+		Math.floor((net(l) * l.gst_rate_bps + 10_000) / 20_000);
 	set(
 		v,
 		c,
@@ -134,10 +162,14 @@ const totals: Refine<Rec> = (v, c) => {
 	set(
 		v,
 		c,
-		'tax_paise',
-		lines.reduce((sum, l) => sum + Math.round((net(l) * l.gst_rate_bps) / 10_000), 0)
+		'cgst_paise',
+		lines.reduce((sum, l) => sum + head(l), 0)
 	);
-	set(v, c, 'grand_total_paise', v.subtotal_paise + v.tax_paise);
+	set(v, c, 'sgst_paise', v.cgst_paise);
+	set(v, c, 'igst_paise', 0);
+	set(v, c, 'round_off_paise', 0);
+	set(v, c, 'tax_paise', v.cgst_paise + v.sgst_paise + v.igst_paise);
+	set(v, c, 'grand_total_paise', v.subtotal_paise + v.tax_paise + v.round_off_paise);
 };
 
 const both =
@@ -193,8 +225,17 @@ const DOC = (prefix: string): Hints => ({
 
 // ── the factories ───────────────────────────────────────────────────
 
+// a lead's state is a GST state code with its name beside it (BFF 5k): both from the lead's one place
 export const fakeLead = factory(CrmLeadDto, {
-	include: ['city', 'district', 'state', 'pincode', 'business_type', 'medicine_system'],
+	include: [
+		'city',
+		'district',
+		'state_code',
+		'state',
+		'pincode',
+		'business_type',
+		'medicine_system'
+	],
 	refine: lifecycle({
 		state: 'stage',
 		path: ['new', 'contacted', 'interested', 'negotiation', 'converted'],
@@ -258,6 +299,7 @@ export const fakeQuotation = factory(QuotationDto, {
 	hints: DOC('QT'),
 	refine: both(
 		linesMrp,
+		totals,
 		lifecycle({
 			state: 'state',
 			path: ['draft', 'approved'],
@@ -272,8 +314,88 @@ export const fakeInvoice = factory(InvoiceDto, {
 	hints: DOC('INV'),
 	refine: both(linesMrp, totals)
 });
-export const fakeCreditNote = factory(CreditNoteDto, { hints: DOC('CN') });
+/**
+ * A credit note's GST adds up as Go works it out (BFF 5k, GOR-I6): each credited line's heads are CGST and SGST, each
+ * half its rate rounded half up (a supply within the state, as the invoice's `totals`); the note's taxable value and
+ * heads are its lines'; the amount is those plus the round-off (none).
+ */
+const creditNoteMoney: Refine<Rec> = (v, c) => {
+	if (!c.isGiven('lines')) {
+		for (const l of v.lines as Rec[]) {
+			const head = Math.floor((l.taxable_value_paise * l.gst_rate_bps + 10_000) / 20_000);
+			Object.assign(l, { cgst_paise: head, sgst_paise: head, igst_paise: 0 });
+		}
+	}
+	const sum = (key: string) => (v.lines as Rec[]).reduce((s, l) => s + (l[key] as number), 0);
+	for (const key of ['taxable_value_paise', 'cgst_paise', 'sgst_paise', 'igst_paise'])
+		set(v, c, key, sum(key));
+	set(v, c, 'round_off_paise', 0);
+	set(
+		v,
+		c,
+		'amount_paise',
+		v.taxable_value_paise + v.cgst_paise + v.sgst_paise + v.igst_paise + v.round_off_paise
+	);
+};
+export const fakeCreditNote = factory(CreditNoteDto, {
+	hints: { ...DOC('CN'), kind: () => 'credit_note' },
+	refine: creditNoteMoney
+});
+export const fakeWriteOff = factory(WriteOffDto, { hints: DOC('WO') });
+
+/**
+ * A discount or write-off approval request: a discount names a quotation revision, a write-off an order's invoice; a
+ * pending one has no decision; a rejected one says why.
+ */
+export const fakeApproval = factory(ApprovalDto, {
+	include: ['requester_name'],
+	refine: (v, c) => {
+		if (v.kind === 'discount') {
+			for (const k of ['order_id', 'invoice_id', 'write_off_id']) drop(v, c, k);
+		} else {
+			for (const k of ['quotation_id', 'revision_number']) drop(v, c, k);
+		}
+		if (v.state === 'pending') {
+			for (const k of [
+				'decided_by_membership_id',
+				'decided_by_name',
+				'decided_at',
+				'decision_reason'
+			])
+				drop(v, c, k);
+		}
+		if (v.state === 'rejected') set(v, c, 'decision_reason', c.f.helpers.arrayElement(NOTES));
+	}
+});
 export const fakePayment = factory(PaymentDto);
+
+/** Go's receivable adds up (a database CHECK, BFF 5k GOR-M14): billed − received − credited − written off + charges. */
+const receivableAddsUp: Refine<Rec> = (v, c) =>
+	set(
+		v,
+		c,
+		'outstanding_paise',
+		v.billed_paise - v.received_paise - v.credited_paise - v.written_off_paise + v.charges_paise
+	);
+/** What a customer owes on one invoice: a due date as `YYYY-MM-DD` and a status that matches it is the test's to set. */
+export const fakeReceivable = factory(ReceivableDto, {
+	hints: DOC('INV'),
+	refine: receivableAddsUp
+});
+/** A cheque, dated as `YYYY-MM-DD`; its state, dates and days-to are the test's to set. */
+export const fakeCheque = factory(ChequeDto);
+/** The Section 138 clock of a bounced cheque. */
+export const fakeChequeLegal = factory(ChequeLegalDto);
+/** A customer's credit account: the state and the position are the test's to set. */
+export const fakeCustomerAccount = factory(CustomerAccountDto);
+/** A row of the Payments > Customers list (the account's terms, limit and hold, and what is owed and overdue). */
+export const fakeCustomerAccountRow = factory(CustomerAccountRowDto);
+/** One row of an invoice's HSN summary (GSTR-1): an HSN and rate with their taxable value and heads. */
+export const fakeInvoiceTaxLine = factory(InvoiceTaxLineDto);
+/** A bank deposit slip; `cheques` is on the one read. */
+export const fakeDepositSlip = factory(DepositSlipDto);
+/** One of the company's bank accounts (the number is masked). */
+export const fakeBankAccount = factory(BankAccountDto);
 
 /** A docket is the carrier's number for a note that has left: a pending note has none. */
 const docket: Refine<Rec> = (v, c) => {
@@ -296,6 +418,26 @@ export const fakeConsignmentNote = factory(ConsignmentNoteDto, {
 		})
 	)
 });
+
+// ── Purchase ────────────────────────────────────────────────────────
+
+/** A bill's money adds up: the total is the taxable value plus the tax, and what is owing is the total less what was settled. */
+const billMoney: Refine<Rec> = (v, c) => {
+	set(v, c, 'total_paise', v.taxable_paise + v.cgst_paise + v.sgst_paise + v.igst_paise);
+	set(v, c, 'outstanding_paise', Math.max(0, v.total_paise - v.paid_paise - v.debited_paise));
+};
+
+export const fakePurchaseSupplier = factory(PurchaseSupplier, {
+	include: ['gstin', 'pan', 'phone', 'payment_terms_days', 'msme_category']
+});
+export const fakePurchaseMaterial = factory(PurchaseMaterial, { include: ['hsn'] });
+export const fakePurchaseOrder = factory(PurchaseOrder, { include: ['expected_on'] });
+export const fakeGoodsReceipt = factory(PurchaseGoodsReceipt);
+export const fakePurchaseBill = factory(PurchaseBill, { refine: billMoney });
+export const fakePurchasePayment = factory(PurchasePayment);
+export const fakeDebitNote = factory(PurchaseDebitNote);
+export const fakeChallan = factory(PurchaseChallan, { include: ['purpose'] });
+export const fakePayable = factory(PurchasePayableRow);
 
 export const fakeTenant = factory(TenantDto, {
 	include: [
@@ -377,6 +519,12 @@ export const fakePermissionRequest = factory(PermissionRequestDto, {
 	refine: both(requestDecision, touched)
 });
 
+/** What deactivating a member would do (the dialog's counts, ADR 0077). */
+export const fakeHandoverPreview = factory(HandoverPreviewDto, { include: [] });
+
+/** What became of a deactivated member's work (ADR 0077): the tests say the statuses and the rows. */
+export const fakeUserHandover = factory(UserHandoverDto, { include: [] });
+
 /** An audit event that succeeded has no failure reason; one that failed says why. */
 export const fakeAuditEvent = factory(AuditEventDto, {
 	include: ['actor_name'],
@@ -418,6 +566,20 @@ export const fakeReminder = factory(ReminderDto, {
 			sent: { at: 'sent_at', after: 'pending' },
 			cancelled: { at: 'cancelled_at', reason: 'cancel_reason', after: 'pending' }
 		}
+	})
+});
+
+/**
+ * An inbox notice: unread by default; read has `read_at`, dismissed has `dismissed_at` (and no `read_at`), and the
+ * source record is named (a test sets `target` to the `{ kind, id }` a link needs).
+ */
+export const fakeNotification = factory(NotificationDto, {
+	include: ['body', 'source_module', 'source_entity_type', 'source_entity_id'],
+	refine: lifecycle({
+		state: 'state',
+		path: ['unread', 'read'],
+		stamps: { read: 'read_at' },
+		ends: { dismissed: { at: 'dismissed_at', after: 'unread' } }
 	})
 });
 

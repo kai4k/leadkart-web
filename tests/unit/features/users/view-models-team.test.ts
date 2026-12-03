@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { memberRow, roleNamesById, teamListParams } from '#lib/features/users/view-models-team.ts';
 import type { RoleDto, UserDto } from '#lib/features/users/types.ts';
-import { fakeMember } from '../../../support/fake/vitest.ts';
+import { fakeMember, fakeUserHandover } from '../../../support/fake/vitest.ts';
 
 const ROLE = '11111111-1111-4111-8111-111111111111';
 const MANAGER = '22222222-2222-4222-8222-222222222222';
@@ -65,8 +65,27 @@ describe('memberRow', () => {
 			id: '33333333-3333-4333-8333-333333333333',
 			title: 'Meera Iyer',
 			sub: 'Area Sales Manager · Sales',
-			roles: 'Sales Manager'
+			roles: 'Sales Manager',
+			workWaiting: false
 		});
+	});
+
+	it('flags a leaver whose work still waits for an owner, and no one else (ADR 0077)', () => {
+		const handover = (status: 'running' | 'done' | 'needs_owner' | 'needs_attention') =>
+			member({
+				status: 'inactive',
+				handover: fakeUserHandover({
+					id: '44444444-4444-4444-8444-444444444444',
+					status,
+					work: []
+				})
+			});
+		expect(memberRow(handover('needs_owner'), names).workWaiting).toBe(true);
+		// a module that never reported is work waiting too (LVR-I4)
+		expect(memberRow(handover('needs_attention'), names).workWaiting).toBe(true);
+		expect(memberRow(handover('running'), names).workWaiting).toBe(false);
+		expect(memberRow(handover('done'), names).workWaiting).toBe(false);
+		expect(memberRow(member(), names).workWaiting).toBe(false);
 	});
 
 	it('falls back to the email when no work line is known', () => {

@@ -2,7 +2,7 @@
  * The bar cards of Home as keyed config: ageing buckets, best sellers, the team against target, packing
  * progress. Each entry turns the data into a title, an optional headline number, the meters and a footer note. Pure.
  */
-import { formatMoneyShort, formatMonthLong } from '#lib/utils/format.ts';
+import { formatMoneyShort, formatPeriodLong, percentOf } from '#lib/utils/format.ts';
 import type { Meter } from './meter.ts';
 import type { HomeWidgets, WidgetKey } from './schemas.ts';
 import type { CardKey } from './home-layout.ts';
@@ -23,25 +23,30 @@ export const METER_WIDGET_KEYS = [
 	'payments_age',
 	'top_products',
 	'team_performance',
-	'packing_progress'
+	'packing_progress',
+	'sales_target',
+	'target'
 ] as const satisfies readonly WidgetKey[];
 type MeterWidgetKey = (typeof METER_WIDGET_KEYS)[number];
 
 type Data<K extends MeterWidgetKey> = NonNullable<HomeWidgets[K]>;
 
-/** "2026-11" as "November". */
-export function monthName(period: string): string {
-	const [year, month] = period.split('-').map(Number);
-	if (!year || !month) return period;
-	return formatMonthLong(new Date(year, month - 1, 1));
-}
+/** "2026-11" as "November" (the one period name of every feature, `formatPeriodLong`). */
+const monthName = formatPeriodLong;
 
-/** An ageing bucket: its locale key and how worried the colour is (past a month it is at risk). */
+/** A meter's "64%": what is sold of the target. */
+const percentLabel = (sold: number, target: number) => `${percentOf(sold, Math.max(1, target))}%`;
+
+/**
+ * An ageing bucket (days past the due date): its locale key and its colour. Red means overdue and nothing else, so
+ * "not due" is neutral and every past-due bucket is red, exactly the overdue set.
+ */
 const BUCKETS: Record<string, { key: string; tone: Tone }> = {
-	'0-15': { key: 'b0', tone: 'neutral' },
-	'16-30': { key: 'b16', tone: 'neutral' },
-	'31-60': { key: 'b31', tone: 'warning' },
-	'60+': { key: 'b60', tone: 'danger' }
+	not_due: { key: 'nd', tone: 'neutral' },
+	'1-30': { key: 'b1', tone: 'danger' },
+	'31-60': { key: 'b31', tone: 'danger' },
+	'61-90': { key: 'b61', tone: 'danger' },
+	'90+': { key: 'b90', tone: 'danger' }
 };
 
 /** A bar card is empty when it has no bar; packing (no bars by design) says so itself. */
@@ -66,7 +71,7 @@ const METER_WIDGETS: Builders = {
 						: undefined
 			},
 			meters: d.buckets.map((b) => {
-				const bucket = BUCKETS[b.id] ?? { key: 'b0', tone: 'neutral' as const };
+				const bucket = BUCKETS[b.id] ?? { key: 'nd', tone: 'neutral' as const };
 				return {
 					id: b.id,
 					label: t('home.paymentsAge.bucket', { bucket: bucket.key }),
@@ -98,7 +103,7 @@ const METER_WIDGETS: Builders = {
 			empty: t('home.topProducts.empty')
 		};
 	},
-	// Go stores no sales targets, so a member's bar is measured against the best seller of the month.
+	// A member's bar is measured against their target when one is set, else against the best seller of the month.
 	team_performance: (d, t) => {
 		const best = Math.max(1, ...d.items.map((i) => i.sold_paise));
 		return {
@@ -107,12 +112,81 @@ const METER_WIDGETS: Builders = {
 			meters: d.items.map((i) => ({
 				id: i.person_id,
 				label: i.name,
-				valueLabel: formatMoneyShort(i.sold_paise),
+				valueLabel:
+					i.target_paise === undefined
+						? formatMoneyShort(i.sold_paise)
+						: `${formatMoneyShort(i.sold_paise)} of ${formatMoneyShort(i.target_paise)}`,
 				value: i.sold_paise,
-				max: best,
+				max: i.target_paise !== undefined && i.target_paise > 0 ? i.target_paise : best,
 				person: true
 			})),
 			empty: t('home.team.empty')
+		};
+	},
+	// The owner's month against the sum of the targets in scope, and against last month at the same day.
+	sales_target: (d, t) => {
+		const base = {
+			title: t('home.salesTarget.title'),
+			meta: t('home.salesTarget.meta', { month: monthName(d.period), day: d.day, days: d.days })
+		};
+		const gap = d.sold_paise - d.previous_pace_paise;
+		const pace = t('home.salesTarget.pace', {
+			trend: gap > 0 ? 'ahead' : gap < 0 ? 'behind' : 'level',
+			amount: formatMoneyShort(Math.abs(gap))
+		});
+		if (d.goal_paise === undefined) {
+			return {
+				...base,
+				headline: { value: formatMoneyShort(d.sold_paise), label: t('home.salesTarget.sold') },
+				meters: [],
+				note: `${t('home.salesTarget.noGoal')} ${pace}`,
+				isEmpty: false,
+				empty: t('home.salesTarget.empty')
+			};
+		}
+		return {
+			...base,
+			headline: { value: formatMoneyShort(d.sold_paise), label: t('home.salesTarget.sold') },
+			meters: [
+				{
+					id: 'goal',
+					label: t('home.salesTarget.goal', { goal: formatMoneyShort(d.goal_paise) }),
+					valueLabel: percentLabel(d.sold_paise, d.goal_paise),
+					value: d.sold_paise,
+					max: Math.max(1, d.goal_paise)
+				}
+			],
+			note: `${t('home.salesTarget.toGo', { amount: formatMoneyShort(Math.max(0, d.goal_paise - d.sold_paise)) })}. ${pace}`,
+			isEmpty: false,
+			empty: t('home.salesTarget.empty')
+		};
+	},
+	// The rep's own month: what is sold of what is asked, and the pace the rest of the month has to hold.
+	target: (d, t) => {
+		const left = Math.max(0, d.target_paise - d.sold_paise);
+		return {
+			title: t('home.target.title'),
+			meta: t('home.target.meta', { month: monthName(d.period) }),
+			headline: { value: formatMoneyShort(d.sold_paise), label: t('home.target.sold') },
+			meters: [
+				{
+					id: 'target',
+					label: formatMoneyShort(d.target_paise),
+					valueLabel: percentLabel(d.sold_paise, d.target_paise),
+					value: d.sold_paise,
+					max: Math.max(1, d.target_paise)
+				}
+			],
+			note:
+				left === 0
+					? t('home.target.done')
+					: t('home.target.toGo', {
+							amount: formatMoneyShort(left),
+							days: d.days_left,
+							perDay: formatMoneyShort(d.days_left > 0 ? Math.ceil(left / d.days_left) : left)
+						}),
+			isEmpty: false,
+			empty: t('home.target.empty')
 		};
 	},
 	// An order is packed whole: Go sends the count and no per-order items, so the count is the card.

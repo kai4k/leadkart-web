@@ -6,14 +6,15 @@
 	import {
 		FormDialog,
 		NumberInput,
-		Select,
-		TextareaField,
-		TextField
+		PaymentFields,
+		TextareaField
 	} from '#lib/components/form/index.ts';
+	import { resolve } from '$app/paths';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { onField } from '#lib/api/on-field.ts';
+	import { openChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 	import { recordPaymentMutation, recordTokenPaymentMutation } from '../queries';
-	import { recordPaymentSchema } from '../schemas';
-	import { PAYMENT_METHOD_OPTIONS } from '../view-models';
+	import { PAYMENT_METHODS, recordPaymentSchema } from '../schemas';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 
 	type Props = {
@@ -21,14 +22,48 @@
 		kind: 'token' | 'full';
 		/** the amount to offer, in paise (what is due) */
 		suggested?: number;
+		/**
+		 * The customer of the order. A cheque is not money until it clears, so it is never recorded here: choosing
+		 * "Cheque" closes this dialog and opens the Payments app's Record cheque sheet for this customer, order and
+		 * amount. Without a customer there is no hand-off, and the method is not offered.
+		 */
+		customer?: { lead_id: string; name: string };
+		/** Where the hand-off opens the sheet: the address the person is on, when that is the Payments app. */
+		chequeAt?: string;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
 	};
-	let { orderId, kind, suggested, open = $bindable(false), onOpenChange }: Props = $props();
+	let {
+		orderId,
+		kind,
+		suggested,
+		customer,
+		chequeAt,
+		open = $bindable(false),
+		onOpenChange
+	}: Props = $props();
 
 	const token = recordTokenPaymentMutation();
 	const balance = recordPaymentMutation();
 	useResetOnChange(() => open, token, balance);
+
+	const methods = $derived(
+		customer ? PAYMENT_METHODS : PAYMENT_METHODS.filter((m) => m !== 'cheque')
+	);
+
+	function handOffCheque(amountRupees: number) {
+		if (!customer) return;
+		onOpenChange(false);
+		const paise = rupeesToPaise(amountRupees || 0);
+		const at =
+			chequeAt ?? resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'due' });
+		openChequeHandoff(at, {
+			customer_lead_id: customer.lead_id,
+			customer_name: customer.name,
+			order_id: orderId,
+			amount_paise: paise > 0 ? paise : suggested
+		});
+	}
 </script>
 
 <FormDialog
@@ -53,21 +88,18 @@
 			external_reference: v.external_reference || undefined,
 			notes: v.notes || undefined
 		};
-		if (kind === 'token') await token.mutateAsync({ id: orderId, req: body });
-		else await balance.mutateAsync({ id: orderId, req: { kind: 'full', ...body } });
+		try {
+			if (kind === 'token') await token.mutateAsync({ id: orderId, req: body });
+			else await balance.mutateAsync({ id: orderId, req: { kind: 'full', ...body } });
+		} catch (e) {
+			// a cheque is a register entry, not a receipt: said on the method
+			throw onField(e, { cheque_payment_use_register: 'method' });
+		}
 	}}
 	formId="payment-form"
 	validateOn="blur"
 >
 	{#snippet fields(form)}
-		<Select
-			label="Method"
-			name="method"
-			bind:value={form.values.method as string}
-			options={PAYMENT_METHOD_OPTIONS}
-			required
-			error={form.errors.method}
-		/>
 		<NumberInput
 			label="Amount"
 			name="amount_rupees"
@@ -80,14 +112,22 @@
 			required
 			error={form.errors.amount_rupees}
 		/>
-		<TextField
-			label="Reference (UTR, cheque number)"
-			name="external_reference"
-			maxlength={100}
-			bind:value={
+		<PaymentFields
+			{methods}
+			bind:method={() => form.values.method as string, (v) => (form.values.method = v as never)}
+			methodHint={customer
+				? 'A cheque is logged in the cheque register: it is money once it clears.'
+				: undefined}
+			onMethodChange={(m) => {
+				if (m === 'cheque') handOffCheque(form.values.amount_rupees);
+			}}
+			referenceLabel="Reference (UTR or transaction number)"
+			bind:reference={
 				() => form.values.external_reference ?? '', (v) => (form.values.external_reference = v)
 			}
-			error={form.errors.external_reference}
+			methodError={form.errors.method}
+			referenceError={form.errors.external_reference}
+			referenceName="external_reference"
 		/>
 		<TextareaField
 			label="Notes"

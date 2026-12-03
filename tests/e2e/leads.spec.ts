@@ -4,6 +4,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
+	fakeCustomerAccount,
 	fakeMemberHit,
 	fakeLead,
 	fakePage,
@@ -84,6 +85,52 @@ test.describe('Leads: the list', () => {
 		await expect(page.getByTestId('lead-name')).toHaveText('Sunita Jain 1');
 		// the list stays beside the lead
 		await expect(list.getByText('Rakesh Gupta 2')).toBeVisible();
+	});
+
+	test("an open lead shows the customer's credit account to a caller who may read payments, and no request without it (RCV-I12)", async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: leads(2) },
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}/calls`, status: 200, body: empty },
+			names,
+			{
+				method: 'GET',
+				path: `/api/v1/orders/customer-accounts/${U(1)}`,
+				status: 200,
+				body: fakeCustomerAccount({
+					customer_lead_id: U(1),
+					customer_name: 'Sunita Jain 1',
+					terms_days: null,
+					effective_terms_days: 45,
+					state: 'ok',
+					exposure_paise: 0,
+					overdue_paise: 0
+				})
+			}
+		]);
+		await open(page, `/leads/all/${U(1)}`, [...MANAGE, 'orders.payments.read']);
+		const tray = page.getByTestId('customer-account');
+		await expect(tray).toContainText('In good standing');
+		await expect(tray).toContainText('45-day terms');
+	});
+
+	test('without the payments permission the lead shows no credit tray and asks Go nothing about it (RCV-I12)', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: leads(2) },
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}/calls`, status: 200, body: empty },
+			names
+		]);
+		await open(page, `/leads/all/${U(1)}`, MANAGE);
+		await expect(page.getByTestId('lead-name')).toHaveText('Sunita Jain 1');
+		await expect(page.getByTestId('customer-account')).toHaveCount(0);
+		expect(
+			(await listMockCalls()).filter((c) => c.path.includes('/customer-accounts/'))
+		).toHaveLength(0);
 	});
 
 	test('a filter is in the URL and on the request; a view has its own Go parameter', async ({
@@ -300,6 +347,9 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 		]);
 		await open(page, '/leads/all');
 		await page.getByRole('button', { name: 'Add lead' }).click();
+		// the sheet is open before it is typed into: a form is reset as it opens, and a field filled before that is wiped
+		// (WebKit on a loaded runner), which left the submit refused for the empty name instead of answered by Go
+		await expect(page.getByText('It starts in New, held by you.')).toBeVisible();
 		await page.getByLabel('Contact name').fill('Kavita Rathore');
 		await page.getByLabel('Mobile').fill('+919876543212');
 		await page.getByLabel('PIN code').fill('452001');
@@ -308,6 +358,59 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 		await expect(
 			page.getByRole('link', { name: 'Open the lead with this number' })
 		).toHaveAttribute('href', `/leads/${U(2)}`);
+	});
+
+	test("a lead's state is picked from Go's one list and sent as its GST code; a lead without one says so (GOR-I1)", async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/crm/leads/${U(1)}`,
+				status: 200,
+				body: lead(1, { state_code: undefined, state: undefined })
+			},
+			{
+				method: 'PATCH',
+				path: `/api/v1/crm/leads/${U(1)}`,
+				status: 200,
+				body: lead(1, { state_code: '27', state: 'Maharashtra' })
+			}
+		]);
+		await open(page, `/leads/all/${U(1)}`);
+		await expect(page.getByTestId('lead-detail')).toContainText('State not set');
+		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.getByLabel('State').selectOption({ label: 'Maharashtra' });
+		await page.getByRole('button', { name: 'Save changes' }).click();
+		await expect(page.getByText('Lead updated')).toBeVisible();
+		await expect(page.getByTestId('lead-detail')).toContainText('Maharashtra (27)');
+		const sent = await sentTo('PATCH', `/crm/leads/${U(1)}`);
+		expect(JSON.parse(sent!.body)).toMatchObject({ state_code: '27' });
+	});
+
+	test('a state Go does not take is said on the state field (422 state_code_invalid)', async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'POST',
+				path: '/api/v1/crm/leads',
+				status: 422,
+				body: { error: 'state_code_invalid', message: 'raw' }
+			}
+		]);
+		await open(page, '/leads/all');
+		await page.getByRole('button', { name: 'Add lead' }).click();
+		await expect(page.getByText('It starts in New, held by you.')).toBeVisible();
+		await page.getByLabel('Contact name').fill('Kavita Rathore');
+		await page.getByLabel('Mobile').fill('+919876543299');
+		await page.getByLabel('PIN code').fill('452001');
+		await page.getByLabel('State').selectOption({ label: 'Gujarat' });
+		await page.getByRole('button', { name: 'Add lead' }).last().click();
+		await expect(page.getByLabel('State')).toHaveAttribute('aria-invalid', 'true');
+		await expect(page.getByText('Pick the state from the list.').first()).toBeVisible();
+		const sent = await sentTo('POST', '/api/v1/crm/leads');
+		expect(JSON.parse(sent!.body)).toMatchObject({ state_code: '24' });
 	});
 
 	test('edits a lead with PATCH and shows the answer', async ({ page }) => {

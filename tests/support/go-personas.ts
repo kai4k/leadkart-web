@@ -64,6 +64,8 @@ export const PLATFORM_EQUIVALENTS: Readonly<Record<string, readonly string[]>> =
 	[P.identityUsersView]: [P.platformUsersView, P.platformUsersManage],
 	[P.identityUsersCreate]: [P.platformUsersCreate, P.platformUsersManage],
 	[P.identityRolesView]: [P.platformRolesView, P.platformRolesManage],
+	// C5-2: an operator who may view a company may read its commerce policy (never write it)
+	[P.companySettingsRead]: [P.platformTenantsView, P.platformTenantsManage],
 	...Object.fromEntries(
 		[
 			P.identityUsersUpdate,
@@ -170,6 +172,8 @@ const ordersRead = [
 ];
 // Which orders a role SEES is its permissions (ADR 0075): none = its own leads', team = plus everyone under it, all = the company's.
 const ordersTeamScope = [P.ordersQuotationsReadTeam, P.ordersOrdersReadTeam];
+// The team-scope roles also set their reports' monthly sales targets (role_catalog.go `targetsSet`).
+const targetsSet = [P.ordersTargetsManage];
 // The accounts roles read and record payments on every order of the company.
 const accountsRead = [
 	P.ordersOrdersRead,
@@ -187,6 +191,64 @@ const crmLead = [...crmExec, P.crmLeadsReadTeam, P.crmLeadsAssign];
 // The managers read their team and the unassigned pool (V4, V5): no `crm.leads.read_all`.
 const crmManager = [...crmLead, P.crmLeadsReadUnassigned];
 const invRead = [P.inventoryCatalogRead, P.inventoryStockRead];
+// Purchase (role_catalog.go): the manager holds all of it, the godown books goods in, accounts bills and pays.
+const purchaseView = [
+	P.purchaseSuppliersRead,
+	P.purchaseOrdersRead,
+	P.purchaseBillsRead,
+	P.purchasePaymentsRead
+];
+const purchaseFull = [
+	P.purchaseSuppliersRead,
+	P.purchaseSuppliersManage,
+	P.purchaseOrdersRead,
+	P.purchaseOrdersManage,
+	P.purchaseReceiptsManage,
+	P.purchaseReceiptsDirect,
+	P.purchaseBillsRead,
+	P.purchaseBillsManage,
+	P.purchaseBillsAcceptVariance,
+	P.purchasePaymentsRead,
+	P.purchasePaymentsRecord,
+	P.purchaseMaterialsRead,
+	P.purchaseMaterialsManage,
+	P.purchaseJobworkRead,
+	P.purchaseJobworkManage
+];
+const purchaseExec = [
+	P.purchaseSuppliersRead,
+	P.purchaseOrdersRead,
+	P.purchaseOrdersManage,
+	P.purchaseReceiptsManage,
+	P.purchaseMaterialsRead,
+	P.purchaseMaterialsManage,
+	P.purchaseJobworkRead,
+	P.purchaseJobworkManage
+];
+// the godown picks the supplier on a receipt (suppliers.read shows no money)
+const purchaseGodown = [
+	P.purchaseSuppliersRead,
+	P.purchaseOrdersRead,
+	P.purchaseReceiptsManage,
+	P.purchaseMaterialsRead
+];
+// a return names the product and the batch, so accounts reads the catalogue and the stock
+const purchaseAccounts = [
+	...invRead,
+	P.purchaseSuppliersRead,
+	P.purchaseOrdersRead,
+	P.purchaseBillsRead,
+	P.purchaseBillsManage,
+	P.purchasePaymentsRead,
+	P.purchasePaymentsRecord,
+	P.purchaseJobworkRead
+];
+// the checker of a held bill (maker-checker: never the bill's own maker)
+const purchaseChecker = [P.purchaseBillsAcceptVariance];
+// Receivables: the accounts function moves due dates and reconciles cheques; the Accounts Executive reconciles but
+// does not move terms. The owner holds both.
+const accountsCredit = [P.ordersCreditManage, P.ordersCreditOverride, P.ordersChequesReconcile];
+const accountsReconcile = [P.ordersChequesReconcile];
 
 export interface SeededRole {
 	level: number;
@@ -196,7 +258,7 @@ export interface SeededRole {
 const SPECS: Record<string, SeededRole> = {
 	'Company Owner': {
 		level: 0,
-		grants: [TENANT_ADMIN, ...tasksTeam, ...dispatchOps, ...ordersFull]
+		grants: [TENANT_ADMIN, ...tasksTeam, ...dispatchOps, ...ordersFull, ...accountsCredit]
 	},
 	Administrator: { level: 10, grants: [TENANT_ADMIN] },
 	'Office Administrator': {
@@ -213,7 +275,11 @@ const SPECS: Record<string, SeededRole> = {
 			...invRead,
 			P.dispatchRead,
 			...ordersRead,
-			...ordersTeamScope
+			...ordersTeamScope,
+			...targetsSet,
+			P.ordersDiscountsApprove,
+			P.ordersQuotationsOverrideRate,
+			...purchaseView
 		]
 	},
 	'Sales Manager': {
@@ -223,14 +289,28 @@ const SPECS: Record<string, SeededRole> = {
 			...tasksTeam,
 			...ordersFull,
 			...ordersTeamScope,
+			...targetsSet,
 			...directory,
 			...approver,
-			...crmManager
+			...crmManager,
+			P.ordersDiscountsApprove,
+			P.ordersQuotationsOverrideRate
 		]
 	},
 	'Accounts Manager': {
 		level: 20,
-		grants: [...tasksTeam, ...directory, ...approver, ...accountsRead, P.ordersOrdersManage]
+		grants: [
+			...tasksTeam,
+			...directory,
+			...approver,
+			...accountsRead,
+			P.ordersOrdersManage,
+			P.ordersWriteOffsManage,
+			P.ordersWriteOffsApprove,
+			...accountsCredit,
+			...purchaseAccounts,
+			...purchaseChecker
+		]
 	},
 	'Purchase Manager': {
 		level: 20,
@@ -241,7 +321,8 @@ const SPECS: Record<string, SeededRole> = {
 			P.inventoryStockManage,
 			...tasksTeam,
 			...directory,
-			...approver
+			...approver,
+			...purchaseFull
 		]
 	},
 	'Dispatch Manager': {
@@ -253,7 +334,8 @@ const SPECS: Record<string, SeededRole> = {
 			...approver,
 			P.ordersOrdersRead,
 			P.ordersOrdersReadAll,
-			P.inventoryStockRead
+			P.inventoryStockRead,
+			...purchaseGodown
 		]
 	},
 	'HR Manager': {
@@ -262,16 +344,41 @@ const SPECS: Record<string, SeededRole> = {
 	},
 	'Team Lead': {
 		level: 30,
-		grants: [...tasksTeam, ...directory, ...approver, ...crmLead, ...ordersExec, ...ordersTeamScope]
+		grants: [
+			...tasksTeam,
+			...directory,
+			...approver,
+			...crmLead,
+			...ordersExec,
+			...ordersTeamScope,
+			...targetsSet,
+			P.ordersDiscountsApprove,
+			P.ordersQuotationsOverrideRate
+		]
 	},
 	'Office Executive': { level: 50, grants: tasksMember },
 	'Sales Executive': { level: 50, grants: [...tasksMember, ...ordersExec, ...crmExec] },
-	'Accounts Executive': { level: 50, grants: [...tasksMember, ...accountsRead] },
-	'Purchase Executive': { level: 50, grants: [...tasksMember, ...invRead] },
+	'Accounts Executive': {
+		level: 50,
+		grants: [
+			...tasksMember,
+			...accountsRead,
+			P.ordersWriteOffsManage,
+			...accountsReconcile,
+			...purchaseAccounts
+		]
+	},
+	'Purchase Executive': { level: 50, grants: [...tasksMember, ...invRead, ...purchaseExec] },
 	// the dispatch team packs and ships every order of the company
 	'Dispatch Executive': {
 		level: 50,
-		grants: [...tasksMember, ...dispatchOps, P.ordersOrdersRead, P.ordersOrdersReadAll]
+		grants: [
+			...tasksMember,
+			...dispatchOps,
+			P.ordersOrdersRead,
+			P.ordersOrdersReadAll,
+			...purchaseGodown
+		]
 	},
 	'HR Executive': { level: 50, grants: [...tasksMember, ...directory] }
 };

@@ -8,9 +8,10 @@
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { businessDay, businessInstant } from '#lib/utils/business-time.ts';
+import { formatMoney } from '#lib/utils/format.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import { SEARCH_MAX } from '#lib/utils/search-text.ts';
-import { parseExpiryMonth } from './expiry-month';
+import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 import type {
 	AddBatchBody,
 	AddBatchForm,
@@ -377,6 +378,25 @@ export function addBatchBody(v: AddBatchForm): AddBatchBody {
 		purchase_price_paise: rupeesToPaise(v.purchase_rupees),
 		...(v.initial_quantity !== undefined && { initial_quantity: v.initial_quantity })
 	};
+}
+
+/**
+ * The product typeahead's options: a product by name, then its SKU and pack, and (a SELLING document asks for it) its
+ * default sale rate. A buying document leaves the sale rate out.
+ */
+export function productOptions(
+	products: readonly Product[],
+	{ saleRate = false }: { saleRate?: boolean } = {}
+): { value: string; label: string; description: string }[] {
+	return products.map((p) => ({
+		value: p.id,
+		label: p.name,
+		description: [
+			p.sku,
+			p.pack_size,
+			...(saleRate ? [formatMoney(p.default_sale_rate_paise)] : [])
+		].join(' · ')
+	}));
 }
 
 export function logMovementBody(v: LogMovementForm): LogMovementBody {

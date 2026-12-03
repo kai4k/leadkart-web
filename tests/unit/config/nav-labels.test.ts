@@ -18,7 +18,7 @@ describe('visibleNav', () => {
 		);
 		expect(keys).not.toContain('team');
 		expect(keys).not.toContain('tenantSettings');
-		expect(keys).not.toContain('permissionRequests');
+		expect(keys).not.toContain('approvals');
 	});
 });
 

@@ -1,13 +1,7 @@
 import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';
-import {
-	cursorQuery,
-	fetchAllPages,
-	MAX_PAGE_SIZE,
-	toPage,
-	type CursorParams,
-	type Page
-} from '#lib/api/pagination.ts';
+import { codeOnField } from '#lib/api/errors.ts';
+import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import {
 	registerTenantResponseSchema,
 	listAllTenantsResponseSchema,
@@ -26,7 +20,10 @@ import type {
  *  internal/identity/ports RegisterTenantResponse); the seed-admin credentials are the caller's input
  *  and must be conveyed out-of-band (UI surfaces them post-201). */
 export function registerTenant(req: RegisterTenantRequest): Promise<RegisterTenantResponse> {
-	return api.postJson('/v1/tenants', req, registerTenantResponseSchema);
+	return api.postJson('/v1/tenants', req, registerTenantResponseSchema).catch((err: unknown) => {
+		// Go names no field on a breached or common temporary password: it is the first admin's
+		throw codeOnField(err, 'password_breached', 'admin_password');
+	});
 }
 
 /** A lifecycle write answers the tenant as GET returns it (ADR 0074), or `null`: 204, the caller cannot read it. */
@@ -65,20 +62,4 @@ export async function listTenantsPage(
 	const page = toPage<'tenants', TenantDto, TenantStatusCounts>(envelope, 'tenants');
 	if (envelope.status_counts) page.meta = envelope.status_counts;
 	return page;
-}
-
-/**
- * Every company, following the cursor to the last page in Go's biggest pages: for a lookup that names a company by
- * id (a person's memberships, the platform-access trail). `truncated`: the read stopped short (a repeated cursor or
- * the page cap), so a company missing from it may still exist; the caller says so. Go carrying the company's name
- * on those rows would make this read unnecessary (contract-requests.md, Fix wave).
- */
-export async function listTenants(
-	signal?: AbortSignal
-): Promise<Pick<ListAllTenantsResponse, 'tenants'> & { truncated: boolean }> {
-	const all = await fetchAllPages<TenantDto>(
-		(cursor) => listTenantsPage({ cursor, page_size: MAX_PAGE_SIZE }, signal),
-		{ signal }
-	);
-	return { tenants: all.items, truncated: all.truncated };
 }

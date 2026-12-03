@@ -9,15 +9,22 @@ import {
 	approveQuotation,
 	createQuotation,
 	generateInvoice,
+	getPricingRules,
+	listWriteOffs,
 	mintCreditNote,
 	packOrder,
+	postWriteOff,
 	recordPayment,
-	recordTokenPayment
+	recordTokenPayment,
+	requestDiscountApproval
 } from '#lib/features/orders/api.ts';
-import { fake } from '../../../support/fake/vitest.ts';
+import { fake, fakeWriteOff } from '../../../support/fake/vitest.ts';
 import {
+	CreatedIdResponse,
 	InvoiceOrderResponse,
-	MintCreditNoteResponse
+	MintCreditNoteResponse,
+	PostWriteOffResponse,
+	QuotationPricingRulesDto
 } from '../../../../src/lib/api/generated/openapi-zod.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -66,16 +73,19 @@ describe("an order's child writes (invoice, payment, credit note)", () => {
 		).resolves.toBeNull();
 	});
 
-	it('mints a credit note, and reads a 204 as committed (null)', async () => {
-		answer(fake(MintCreditNoteResponse, { credit_note_id: U(7), number_display: 'CN-0007' }), 201);
-		await expect(mintCreditNote(U(1), { reason: 'Return', amount_paise: 2_000 })).resolves.toEqual({
+	it('mints a credit note by invoice line and taxable value, and reads a 204 as committed (null)', async () => {
+		const req = { reason: 'Return', lines: [{ line: 1, taxable_value_paise: 2_000 }] };
+		const f = answer(
+			fake(MintCreditNoteResponse, { credit_note_id: U(7), number_display: 'CN-0007' }),
+			201
+		);
+		await expect(mintCreditNote(U(1), req)).resolves.toEqual({
 			credit_note_id: U(7),
 			number_display: 'CN-0007'
 		});
+		expect(bodyOf(f)).toEqual(req);
 		answer(null, 204);
-		await expect(
-			mintCreditNote(U(1), { reason: 'Return', amount_paise: 2_000 })
-		).resolves.toBeNull();
+		await expect(mintCreditNote(U(1), req)).resolves.toBeNull();
 	});
 });
 
@@ -99,5 +109,68 @@ describe('bodies are the generated requests', () => {
 		await expect(approveQuotation(U(8))).resolves.toEqual({ order_id: U(9) });
 		answer({ order_id: 'not-a-uuid' });
 		await expect(approveQuotation(U(8))).rejects.toThrow();
+	});
+});
+
+describe('discount approvals and write-offs', () => {
+	it('asks for a discount approval with the reason only', async () => {
+		const f = answer(fake(CreatedIdResponse, { id: U(20) }), 201);
+		await expect(requestDiscountApproval(U(8), 'A loyal customer')).resolves.toEqual({
+			id: U(20)
+		});
+		expect(urlOf(f)).toBe(`/api/v1/orders/quotations/${U(8)}/discount-approvals`);
+		expect(bodyOf(f)).toEqual({ reason: 'A loyal customer' });
+	});
+
+	it('posts a write-off as its amount and reason, and reads a 204 as committed (null)', async () => {
+		const f = answer(fake(PostWriteOffResponse, { id: U(21), status: 'posted' }), 201);
+		await expect(
+			postWriteOff(U(1), { amount_paise: 4_500, reason: 'Short payment' })
+		).resolves.toEqual({ id: U(21), status: 'posted' });
+		expect(urlOf(f)).toBe(`/api/v1/orders/orders/${U(1)}/write-offs`);
+		expect(bodyOf(f)).toEqual({ amount_paise: 4_500, reason: 'Short payment' });
+		answer(null, 204);
+		await expect(
+			postWriteOff(U(1), { amount_paise: 4_500, reason: 'Short payment' })
+		).resolves.toBeNull();
+	});
+
+	it("reads the caller's own pricing rules (APR-I8)", async () => {
+		const rules = fake(QuotationPricingRulesDto, {
+			limit_bps: 500,
+			discount_enabled: true,
+			cap_bps: 1500,
+			rate_override_allowed: false
+		});
+		const f = answer(rules);
+		await expect(getPricingRules()).resolves.toEqual(rules);
+		expect(urlOf(f)).toBe('/api/v1/orders/quotations/pricing-rules');
+	});
+
+	it("lists an order's write-offs, following every page Go says there is (APR-M11)", async () => {
+		const w1 = fakeWriteOff({ order_id: U(1), amount_paise: 4_500 });
+		const w2 = fakeWriteOff({ order_id: U(1), amount_paise: 500 });
+		const f = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(
+				new Response(JSON.stringify({ items: [w1], has_more: true, next_cursor: 'c2' }), {
+					status: 200,
+					headers: { 'content-type': 'application/json' }
+				})
+			)
+			.mockResolvedValueOnce(
+				new Response(JSON.stringify({ items: [w2], has_more: false }), {
+					status: 200,
+					headers: { 'content-type': 'application/json' }
+				})
+			);
+		vi.stubGlobal('fetch', f);
+		await expect(listWriteOffs(U(1))).resolves.toEqual([w1, w2]);
+		expect(String(f.mock.calls[0]![0])).toBe(
+			`/api/v1/orders/orders/${U(1)}/write-offs?page_size=200`
+		);
+		expect(String(f.mock.calls[1]![0])).toBe(
+			`/api/v1/orders/orders/${U(1)}/write-offs?cursor=c2&page_size=200`
+		);
 	});
 });

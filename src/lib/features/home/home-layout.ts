@@ -24,10 +24,33 @@ export function homeVariantOf(caps: Caps): HomeVariant {
 /**
  * The cards the web reads itself rather than from Go's summary: the rep's reminders are the leads gateway's
  * `GET /crm/reminders?responsible=me` (theirs, plus a leaver's they now answer for as the manager), which the summary's
- * follow-ups (the assignee's own, due today) do not hold.
+ * follow-ups (the assignee's own, due today) do not hold; the Purchase card is `GET /purchase/summary` (what waits to
+ * be received, billed and paid).
  */
-export type WebCardKey = 'my_reminders';
-export const WEB_CARDS: ReadonlySet<WebCardKey> = new Set<WebCardKey>(['my_reminders']);
+export type WebCardKey = 'my_reminders' | 'purchase';
+export const WEB_CARDS: ReadonlySet<WebCardKey> = new Set<WebCardKey>(['my_reminders', 'purchase']);
+
+/** Go opens `GET /purchase/summary` to any purchase read. */
+const PURCHASE_READS = [
+	P.purchaseSuppliersRead,
+	P.purchaseOrdersRead,
+	P.purchaseBillsRead,
+	P.purchasePaymentsRead,
+	P.purchaseMaterialsRead,
+	P.purchaseJobworkRead
+];
+
+/**
+ * The web cards this caller's own read answers for: Go gates its widgets in the summary, and a web card's read is
+ * gated by the route it calls, so the card is drawn only where that read is open (never an error card for a read the
+ * caller may not make). The rep's reminders stand on the rep Home, the Home of a lead reader.
+ */
+export function webCardsFor(caps: Caps): ReadonlySet<WebCardKey> {
+	return new Set<WebCardKey>([
+		'my_reminders',
+		...(canAny(caps, PURCHASE_READS) ? (['purchase'] as const) : [])
+	]);
+}
 
 /** Any card a Home can draw: one of Go's widgets, or one the web reads itself. */
 export type CardKey = WidgetKey | WebCardKey;
@@ -64,20 +87,19 @@ const slot = (key: CardKey, app: AppKey): WidgetSlot => ({ key, app });
 
 /**
  * Each Home, by importance (the reference's cards, ordered for the role's job; at 1920 x 945 every card of every
- * role fits with no scroll, pinned by the e2e fit test):
- * - owner: Today with the approvals, and the money (payments due), the month's orders and the activity, beside the
- *   campus; under it the best sellers and the team. Go sends the list cards at `HOME_LIST_ROWS` (2), the most the
- *   owner's seven cards hold at 1920 x 945: 2 on every list fits with these lanes (Today and approvals 346 + 217 px,
- *   payments, orders and activity 246 + 155 + 173 + 2 gaps of 13 = 600, the bars 203 and 230 under the world, against
- *   628 and 267 px of room), 3 leaves no arrangement that fits (measured, home-caps-report.md). The activity card
- *   is counted WITHOUT its footer: its "View all" leads to payments, which has no page yet, so it draws none. When a
- *   payments route enters `NAV_ROUTES` that footer appears (+44 px, 644 > 628) and the owner's FHD fit fails: re-plan
- *   the lanes or the budget in the same change. The reference's "sales against target" has no Go data (no targets).
- * - office (the dispatch desk): Today and the road beside the control room; packing and stock alerts under it.
- * - rep: the next visit (the route's next stop: Go has no route geometry) and the reminders first, then the
- *   follow-ups and the orders. The rep has no Today in the reference: their today list is "my reminders".
- * - accounts: what is owed (payments due by age, the overdue customers), then today and collections, then the
- *   invoices to raise.
+ * role but the owner's fits with no scroll at Go's caps, pinned by the e2e fit test; owner decision 2026-12-03: the
+ * owner's board scrolls at FHD, its first screen being the world and the key cards whole):
+ * - owner: Today (the five most urgent kinds, the rest in a sheet; the approval queues among them) with the approvals
+ *   card, and the money (payments due), sales against the month's target and the month's orders, beside the campus;
+ *   under it the Purchase card and the team, then the best sellers and the activity (the payments received) after
+ *   the first screen. Beside the world, Today 380 + approvals 218, payments 276 + target 156 + orders 155 (+ gaps of
+ *   13); the two lanes under it hold what the first screen has no room for, so the owner's page scrolls at FHD.
+ * - office (the dispatch desk, and the purchase and godown desks): Today and the Purchase card beside the control
+ *   room, then the road; packing and stock alerts under it.
+ * - rep: the next visit (the route's next stop: Go has no route geometry) and Today (the follow-ups to call, and a
+ *   team lead's targets to set), the reminders, then the follow-ups and the target, then the orders and the team.
+ * - accounts: what is owed (payments due by age, the cheque register), the overdue customers, then today and
+ *   collections, then the invoices to raise and the supplier side (the Purchase card).
  */
 export const HOME_BOARDS: Record<HomeKind, HomeBoard> = {
 	owner: {
@@ -86,18 +108,18 @@ export const HOME_BOARDS: Record<HomeKind, HomeBoard> = {
 			[slot('today', 'home'), slot('approvals', 'team')],
 			[
 				slot('payments_age', 'payments'),
-				slot('orders_month', 'orders'),
-				slot('recent_activity', 'home')
+				slot('sales_target', 'reports'),
+				slot('orders_month', 'orders')
 			],
-			[slot('top_products', 'stock')],
-			[slot('team_performance', 'team')]
+			[slot('purchase', 'purchase'), slot('top_products', 'reports')],
+			[slot('team_performance', 'team'), slot('recent_activity', 'payments')]
 		],
 		first: ['campus', 'today', 'payments_age']
 	},
 	office: {
 		world: slot('campus', 'home'),
 		lanes: [
-			[slot('today', 'home')],
+			[slot('today', 'home'), slot('purchase', 'purchase')],
 			[slot('on_the_road', 'dispatch')],
 			[slot('packing_progress', 'stock')],
 			[slot('stock_alerts', 'stock')]
@@ -106,19 +128,19 @@ export const HOME_BOARDS: Record<HomeKind, HomeBoard> = {
 	},
 	rep: {
 		lanes: [
-			[slot('next_visit', 'leads')],
+			[slot('next_visit', 'leads'), slot('today', 'home')],
 			[slot('my_reminders', 'leads')],
-			[slot('follow_ups', 'leads')],
-			[slot('my_orders', 'orders')]
+			[slot('follow_ups', 'leads'), slot('target', 'reports')],
+			[slot('my_orders', 'orders'), slot('team_performance', 'team')]
 		],
 		first: ['next_visit', 'my_reminders', 'follow_ups', 'my_orders']
 	},
 	accounts: {
 		lanes: [
-			[slot('payments_age', 'payments')],
+			[slot('payments_age', 'payments'), slot('cheques', 'payments')],
 			[slot('payment_reminders', 'payments')],
 			[slot('today', 'home'), slot('collections', 'payments')],
-			[slot('invoices_to_raise', 'orders')]
+			[slot('invoices_to_raise', 'orders'), slot('purchase', 'purchase')]
 		],
 		first: ['payments_age', 'payment_reminders', 'today', 'invoices_to_raise']
 	}
@@ -138,9 +160,15 @@ export interface VisibleBoard {
  * drift): an absent key is not drawn, and nothing is rendered locked. A web card's own read answers for its gate
  * (the rep Home is the Home of a lead reader, `homeVariantOf`). A lane left empty keeps its place.
  */
-export function visibleBoard(kind: HomeKind, widgets: HomeWidgets, withWorld = true): VisibleBoard {
+export function visibleBoard(
+	kind: HomeKind,
+	widgets: HomeWidgets,
+	withWorld = true,
+	webCards: ReadonlySet<WebCardKey> = WEB_CARDS
+): VisibleBoard {
 	const board = HOME_BOARDS[kind];
-	const shown = (s: WidgetSlot) => isWebCard(s.key) || widgets[s.key] !== undefined;
+	const shown = (s: WidgetSlot) =>
+		isWebCard(s.key) ? webCards.has(s.key) : widgets[s.key] !== undefined;
 	const mark = (s: WidgetSlot): WidgetSlot =>
 		board.first.includes(s.key) ? { ...s, firstScreen: true } : s;
 	const world = withWorld && board.world && shown(board.world) ? mark(board.world) : undefined;

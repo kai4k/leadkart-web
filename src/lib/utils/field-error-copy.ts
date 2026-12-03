@@ -37,8 +37,21 @@ const CODE_KEYS: Record<string, string> = {
 	gstin_pan_mismatch: 'form.errors.gstinPanMismatch',
 	// the whole-address fallback under `address`
 	invalid_address: 'form.errors.addressInvalid',
+	// a date after the business day (`errors.received_on`, `bill_date`, `paid_on`, a challan's date), and a GST rate
+	// outside the slabs (`errors.rate_bps`), and a quotation line whose product has no HSN
+	date_in_future: 'form.errors.dateInFuture',
+	not_a_gst_slab: 'form.errors.notAGstSlab',
+	product_hsn_missing: 'form.errors.productHsnMissing',
+	// GST law (BFF 5k): a quotation's customer with no state; a credit note's line past what it still stands for, or not
+	// a line of the invoice
+	customer_state_missing: 'form.errors.customerStateMissing',
+	credit_note_exceeds_invoice: 'form.errors.creditNoteExceedsLine',
+	credit_note_invalid: 'form.errors.creditNoteLineInvalid',
+	invalid_batch: 'form.errors.invalidBatch',
 	// `revoked` of the permission overrides: a name listed in both arrays
 	also_granted: 'form.errors.alsoGranted',
+	// a breached or common password (Go's field-less 422, put on the password field by its gateway: `codeOnField`)
+	password_breached: 'auth.resetPassword.errors.breached',
 	// the password rule codes of `password_policy_violation` (`errors.new_password: [min_length, ...]`)
 	min_length: 'form.passwordRule.min_length',
 	max_length: 'form.passwordRule.max_length',

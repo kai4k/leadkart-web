@@ -5,8 +5,7 @@
  */
 import type { AppKey } from '#lib/config/nav.ts';
 import type { HomeLinkKey } from './app-links.ts';
-import { stageLabel, type MyReminderRow } from '#lib/features/leads/index.ts';
-import { orderStateLabel } from '#lib/features/orders/index.ts';
+import { leadStageLabel, orderStateLabel } from '#lib/utils/wire-labels.ts';
 import {
 	formatClock,
 	formatDate,
@@ -16,6 +15,7 @@ import {
 	relativeTime
 } from '#lib/utils/format.ts';
 import type { HomeWidgets, Row, RowFlag, Subject } from './schemas.ts';
+import type { MyReminderRow } from './view-models.ts';
 
 export type Translate = (key: string, values?: Record<string, string | number>) => string;
 export type Tone = 'warning' | 'danger' | 'neutral';
@@ -98,15 +98,33 @@ const TODAY_APP: Record<string, AppKey> = {
 	overdue_to_collect: 'payments',
 	batch_expiring: 'stock',
 	permission_requests: 'team',
+	discount_requests: 'orders',
+	write_off_requests: 'payments',
 	late_deliveries: 'dispatch',
 	orders_wait_for_invoice: 'orders',
 	batches_held: 'stock',
 	invoices_to_raise: 'orders',
-	reminders_to_send: 'payments'
+	reminders_to_send: 'payments',
+	targets_to_set: 'reports',
+	cheques_to_deposit: 'payments',
+	cheque_notices_due: 'payments',
+	cheques_bounced: 'payments'
 };
 
-/** Where a "Today" line leads when it is not to its app's entry: a permission request is decided in the queue. */
-const TODAY_TO: Partial<Record<string, HomeLinkKey>> = { permission_requests: 'approvals' };
+/**
+ * Where a "Today" line leads when it is not to its app's entry: a request is decided in its section of the
+ * Approvals app's queue, one line per kind (each with its own count); a payments line opens its set of the
+ * Payments app.
+ */
+const TODAY_TO: Partial<Record<string, HomeLinkKey>> = {
+	permission_requests: 'approvals',
+	discount_requests: 'discountApprovals',
+	write_off_requests: 'writeOffApprovals',
+	overdue_to_collect: 'overdueInvoices',
+	cheques_to_deposit: 'chequesToDeposit',
+	cheque_notices_due: 'chequesBounced',
+	cheques_bounced: 'chequesBounced'
+};
 
 /** One "Today" line. A kind the web has no words for is dropped by the caller (`undefined`), never shown raw. */
 export function todayRow(row: Row, t: Translate): RowView | undefined {
@@ -146,16 +164,34 @@ export function stockAlertRow(row: Row, t: Translate): RowView | undefined {
 
 type Widget<K extends keyof HomeWidgets> = NonNullable<HomeWidgets[K]>;
 
+/** Where each kind of request is decided: its section of the Approvals app's queue. */
+const APPROVAL_TO: Record<string, HomeLinkKey> = {
+	permission: 'approvals',
+	discount_override: 'discountApprovals',
+	write_off: 'writeOffApprovals'
+};
+
+/**
+ * One request waiting for the caller: a permission request, a discount above the requester's limit (`8% asked,
+ * limit 5% · QT-0935`) or a write-off (`₹450 · SO-1042`). The row opens the request in its queue.
+ */
 export function approvalRow(item: Widget<'approvals'>['items'][number], t: Translate): RowView {
-	// Only permission requests exist today: Go has no discount or write-off approvals.
+	const values = {
+		name: item.requester_name,
+		kind: item.kind,
+		ref: item.ref ?? '',
+		detail: item.detail_pct === undefined ? '' : `${item.detail_pct.toLocaleString('en-IN')}%`,
+		limit: item.limit_pct === undefined ? '' : `${item.limit_pct.toLocaleString('en-IN')}%`,
+		amount: item.amount_paise === undefined ? '' : formatMoneyWhole(item.amount_paise)
+	};
 	return {
 		id: item.id,
 		person: item.requester_name,
-		// the request itself, in the approver's queue (a request id may stand in the URL)
-		to: 'approvals',
+		// the request itself, in the approver's queue of its kind (a request id may stand in the URL)
+		to: APPROVAL_TO[item.kind] ?? 'approvals',
 		path: item.id,
-		title: t('home.approvals.line.title', { name: item.requester_name }),
-		sub: t('home.approvals.line.sub')
+		title: t('home.approvals.line.title', values),
+		sub: t('home.approvals.line.sub', values)
 	};
 }
 
@@ -165,7 +201,7 @@ export function followUpRow(item: Widget<'follow_ups'>['items'][number], t: Tran
 		title: item.name,
 		sub: t('home.followUps.sub', {
 			when: formatClock(item.at),
-			stage: stageLabel(item.stage)
+			stage: leadStageLabel(item.stage)
 		}),
 		chip:
 			item.temperature === 'hot' ? { tone: 'danger', label: t('home.followUps.hot') } : undefined
@@ -240,7 +276,7 @@ export function activityRow(
 }
 
 /**
- * One of the reminders that remind me (the leads gateway's `?responsible=me`, worded by the leads view-model): its
+ * One of the reminders that remind me (Home's own read of `?responsible=me`, shaped by `myReminderRows`): its
  * kind and note, when it is due, and its lead (the row opens it). A leaver's reminder held for me as their manager
  * says so; an overdue one says so in words.
  */

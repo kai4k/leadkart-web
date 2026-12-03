@@ -4,6 +4,7 @@
 	 * to move it), the owner and temperature, the facts Go holds, the records linked to it and the tabs of what has
 	 * happened. The footer carries the lead's actions; the one primary is "Log call".
 	 */
+	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
@@ -33,6 +34,7 @@
 	import type { CrmLeadDto, LeadTemperature } from '../schemas';
 	import {
 		isTerminal,
+		leadStateText,
 		locationLabel,
 		phoneLabel,
 		profileLabels,
@@ -49,7 +51,7 @@
 	import ReassignDialog from './ReassignDialog.svelte';
 	import ReminderDialog from './ReminderDialog.svelte';
 
-	let { id }: { id: string } = $props();
+	let { id, credit }: { id: string; credit?: Snippet<[string]> } = $props();
 
 	const detail = leadDetailQuery(() => id);
 	const owner = memberNamesQuery(() =>
@@ -91,6 +93,8 @@
 			{ label: 'Mobile', value: phoneLabel(lead.phone_e164) },
 			{ label: 'Place', value: locationLabel(lead) },
 			{ label: 'District', value: lead.district },
+			// a quotation's GST is worked out from the state: a lead without one says so (GOR-I1)
+			{ label: 'GST state', value: leadStateText(lead) },
 			{ label: 'Business', value: profile.business },
 			{ label: 'Medicine system', value: profile.medicineSystem },
 			{ label: 'Expected order', value: profile.orderValue },
@@ -217,6 +221,7 @@
 			</div>
 
 			<DescriptionList items={facts(lead)} />
+			{@render credit?.(lead.id)}
 			<LinkedRecords label="Related records" items={related(lead)} />
 
 			<LeadActivity

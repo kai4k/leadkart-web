@@ -1,7 +1,8 @@
 import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock } from './helpers/mock';
-import { memberReads } from './helpers/member-reads';
+import { holdingsReads, memberReads } from './helpers/member-reads';
+import { fakeHandoverPreview } from '../support/fake/playwright';
 import {
 	fakeCreateUserResponse,
 	fakeUserDto,
@@ -110,6 +111,18 @@ test.describe('Tenant user management — positive', () => {
 				body: { users: [], has_more: false }
 			},
 			...memberReads(OTHER_USER.membership_id),
+			...holdingsReads(OTHER_USER.membership_id, { leads: 0, tasks: 0 }),
+			{
+				method: 'GET',
+				path: `/api/v1/users/${OTHER_USER.membership_id}/handover-previews`,
+				status: 200,
+				body: fakeHandoverPreview({
+					direct_reports: 0,
+					pending_requests_raised: 0,
+					requests_waiting_on_them: 0,
+					auto_candidates: 0
+				})
+			},
 			{
 				method: 'POST',
 				path: `/api/v1/users/${OTHER_USER.membership_id}/deactivate`,
@@ -123,13 +136,13 @@ test.describe('Tenant user management — positive', () => {
 		await expect(page.getByTestId('member-detail')).toBeVisible();
 		await page.getByRole('button', { name: /^deactivate$/i }).click();
 		await page.getByLabel(/reason/i).fill('Left the company');
-		// a confirmation is an alert dialog now (role alertdialog)
+		// the deactivation is a form dialog (it asks where their work goes)
 		await page
-			.getByRole('alertdialog')
+			.getByRole('dialog')
 			.getByRole('button', { name: /^deactivate$/i })
 			.click();
 		await expect(page.getByText(/member deactivated/i)).toBeVisible({ timeout: 5000 });
-		await expect(page.getByRole('alertdialog')).toHaveCount(0);
+		await expect(page.getByRole('dialog')).toHaveCount(0);
 	});
 
 	test('existing members render as rows: name and work line', async ({ page }) => {

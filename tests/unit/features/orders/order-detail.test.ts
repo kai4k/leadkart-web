@@ -38,6 +38,8 @@ const q = vi.hoisted(() => ({
 	payments: undefined as unknown,
 	invoice: undefined as unknown,
 	creditNotes: undefined as unknown,
+	// the order's write-offs (they count as settled in what is due)
+	writeOffs: undefined as unknown,
 	paymentsEnabled: [] as boolean[]
 }));
 const mutation = vi.hoisted(() => () => ({
@@ -55,6 +57,8 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	},
 	invoiceQuery: () => q.invoice,
 	creditNotesQuery: () => q.creditNotes,
+	writeOffsQuery: () => q.writeOffs,
+	postWriteOffMutation: mutation,
 	confirmOrderMutation: mutation,
 	completeOrderMutation: mutation,
 	generateInvoiceMutation: mutation,
@@ -66,25 +70,28 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 }));
 
 import OrderDetail from '#lib/features/orders/components/OrderDetail.svelte';
+import { CreditNoteLineDto, OrderReceivableDto } from '#lib/api/generated/openapi-zod.ts';
 import {
+	fake,
 	fakeCreditNote,
 	fakeInvoice,
 	fakeOrder,
 	fakeOrderLine,
-	fakePayment
+	fakePayment,
+	fakeWriteOff
 } from '../../../support/fake/vitest.ts';
 type OrderState = ReturnType<typeof fakeOrder>['state'];
 import { P } from '#lib/features/auth/permissions.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-// 10 packs at ₹125 and 12% GST: ₹1,400 in all (the bill's money is generated from its lines)
+// 10 packs at ₹125 and 18% GST: ₹1,475 in all (the bill's money is generated from its lines)
 const order = (state: OrderState) =>
 	fakeOrder({
 		id: U(10),
 		number_display: 'SO-0412',
 		customer_name: 'Gupta Pharma',
 		state,
-		items: [fakeOrderLine({ quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1200 })]
+		items: [fakeOrderLine({ quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1800 })]
 	});
 const payment = (amount: number) =>
 	fakePayment({ order_id: U(10), kind: 'token', method: 'card_offline', amount_paise: amount });
@@ -97,6 +104,7 @@ beforeEach(() => {
 	q.payments = ready([payment(50_000)]);
 	q.invoice = ready(fakeInvoice({ id: U(30), order_id: U(10), items: [] }));
 	q.creditNotes = ready([]);
+	q.writeOffs = ready([]);
 	q.paymentsEnabled = [];
 	target = document.body.appendChild(document.createElement('div'));
 });
@@ -145,36 +153,98 @@ describe('payments', () => {
 	});
 });
 
-describe('what is due', () => {
-	it('takes the credit notes off, as Go counts receivables', () => {
+describe('what is due (APR-I9: Go is the source of truth)', () => {
+	// ₹1,400 billed, ₹500 received, ₹200 credited or written off: Go says ₹700 is still owed
+	const receivable = fake(
+		OrderReceivableDto,
+		{
+			billed_paise: 140_000,
+			received_paise: 50_000,
+			credited_paise: 10_000,
+			written_off_paise: 10_000,
+			outstanding_paise: 70_000
+		},
+		{ seed: 'order-detail:receivable' }
+	);
+
+	it("is Go's receivable once invoiced, whatever the lists in hand would add up to", () => {
+		q.order = ready({ ...order('delivered'), receivable });
 		q.creditNotes = ready([
-			fakeCreditNote({ order_id: U(10), invoice_id: U(30), amount_paise: 20_000 })
+			fakeCreditNote({ order_id: U(10), invoice_id: U(30), amount_paise: 99_000 })
 		]);
+		q.writeOffs = ready([fakeWriteOff({ order_id: U(10), amount_paise: 99_000 })]);
 		render();
 		expect(target.querySelector('[data-testid="order-paid"]')?.textContent).toMatch(
 			/Due ₹700(\.00)?$/
 		);
 	});
 
-	it('is not said while the credit notes are still loading, and Record payment waits for it', () => {
-		held.set.add(P.ordersPaymentsRecord);
-		q.creditNotes = pending();
+	it("names the bounce charges inside it, as Go's receivable carries them (GOR-M14)", () => {
+		q.order = ready({
+			...order('delivered'),
+			receivable: { ...receivable, charges_paise: 50_000, outstanding_paise: 120_000 }
+		});
 		render();
+		expect(target.querySelector('[data-testid="order-paid"]')?.textContent).toMatch(
+			/Due ₹1,200\.00 \(incl\. ₹500\.00 bounce charges\)$/
+		);
+	});
+
+	it('is the total less what was received before the invoice', () => {
+		q.order = ready({ ...order('confirmed'), receivable: undefined });
+		render();
+		expect(target.querySelector('[data-testid="order-paid"]')?.textContent).toMatch(
+			/Due ₹975(\.00)?$/
+		);
+	});
+
+	it('is not said when Go sends no receivable (a caller who cannot read invoices), and Record payment waits for it', () => {
+		held.set = new Set([P.ordersOrdersRead, P.ordersPaymentsRead, P.ordersPaymentsRecord]);
+		q.order = ready({ ...order('delivered'), receivable: undefined });
+		render();
+		expect(text()).toContain('Paid');
 		expect(text()).not.toContain('Due');
 		expect(
 			[...target.querySelectorAll('button')].some((b) => /Record payment/.test(b.textContent ?? ''))
 		).toBe(false);
 	});
-
-	it('is not said to a caller who cannot read the credit notes of an invoiced order', () => {
-		held.set = new Set([P.ordersOrdersRead, P.ordersPaymentsRead]);
-		render();
-		expect(text()).toContain('Paid');
-		expect(text()).not.toContain('Due');
-	});
 });
 
 describe('the invoice and credit notes', () => {
+	it("print each credit note by line and head, as Go answered it, beside the invoice's own line", () => {
+		q.invoice = ready(
+			fakeInvoice({
+				id: U(30),
+				order_id: U(10),
+				items: [fakeOrderLine({ description: 'Amoxil 500', quantity: 10, unit_sale_paise: 12_500 })]
+			})
+		);
+		q.creditNotes = ready([
+			fakeCreditNote({
+				order_id: U(10),
+				invoice_id: U(30),
+				number_display: 'CN-0007',
+				lines: [
+					fake(CreditNoteLineDto, {
+						line: 0,
+						hsn_code: '30049099',
+						gst_rate_bps: 1800,
+						taxable_value_paise: 25_000,
+						cgst_paise: 2_250,
+						sgst_paise: 2_250,
+						igst_paise: 0
+					})
+				]
+			})
+		]);
+		render();
+		const lines = target.querySelector('[data-testid="credit-note-lines"]');
+		expect(lines?.textContent).toContain('Amoxil 500');
+		expect(lines?.textContent).toContain('HSN 30049099');
+		expect(lines?.textContent).toContain('₹22.50');
+		expect(lines?.textContent).toContain('Taxable value');
+	});
+
 	it('show their loading and failed states', () => {
 		q.invoice = pending();
 		q.creditNotes = failed();

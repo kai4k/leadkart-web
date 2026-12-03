@@ -5,6 +5,7 @@
  */
 import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';
+import { codeOnField } from '#lib/api/errors.ts';
 import {
 	cursorQuery,
 	fetchAllPages,
@@ -16,6 +17,7 @@ import {
 } from '#lib/api/pagination.ts';
 import {
 	listUsersResponseSchema,
+	handoverPreviewSchema,
 	createUserResponseSchema,
 	userDtoSchema,
 	searchMembersResponseSchema,
@@ -32,6 +34,7 @@ import type {
 	TransferReportsRequest,
 	TransferReportsResult,
 	DeactivateUserRequest,
+	HandoverPreview,
 	AssignUserRoleRequest,
 	ReplacePermissionOverridesRequest,
 	AssignManagerRequest,
@@ -124,18 +127,38 @@ export function createUser(req: CreateUserRequest): Promise<CreateUserResponse |
 	const body = manager_id
 		? { ...member, manager_id, ...(manager_reason ? { manager_reason } : {}) }
 		: member;
-	return api.postResource('/v1/users', body, createUserResponseSchema);
+	return api.postResource('/v1/users', body, createUserResponseSchema).catch((err: unknown) => {
+		// Go names no field on a breached or common temporary password: it is the initial password's
+		throw codeOnField(err, 'password_breached', 'password');
+	});
 }
 
 /**
  * Every member write below answers the member as GET returns it (ADR 0074), or `null`: 204, the caller
  * cannot read the member (the write committed; the caller re-reads).
  */
+export function getHandoverPreview(
+	membershipId: string,
+	signal?: AbortSignal
+): Promise<HandoverPreview> {
+	return api.get(`/v1/users/${seg(membershipId)}/handover-previews`, handoverPreviewSchema, {
+		signal
+	});
+}
+
 export function deactivateUser(
 	membershipId: string,
 	body: DeactivateUserRequest
 ): Promise<UserDto | null> {
 	return api.postResource(`/v1/users/${seg(membershipId)}/deactivate`, body, userDtoSchema);
+}
+
+/**
+ * Re-send a leaver's hand-over that needs attention (ADR 0077, `POST /users/{id}/handover-retries`): idempotent,
+ * the member as GET returns it (hand-over running again), or `null` on 204.
+ */
+export function retryHandover(membershipId: string): Promise<UserDto | null> {
+	return api.postResource(`/v1/users/${seg(membershipId)}/handover-retries`, {}, userDtoSchema);
 }
 
 export function reactivateUser(membershipId: string): Promise<UserDto | null> {

@@ -10,21 +10,17 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { isApiError } from '#lib/api/errors.ts';
-import { searchReady } from '#lib/utils/search-text.ts';
-import { listProducts } from '#lib/features/inventory/index.ts';
-import type { Product } from '#lib/features/inventory/schemas.ts';
 import * as api from './api';
 import type {
+	CustomerAccountRow,
 	ListOrdersParams,
 	ListQuotationsParams,
 	MintCreditNoteBody,
 	OrderDto,
 	QuotationDto,
-	RecordPaymentBody
+	RecordPaymentBody,
+	SetCustomerAccountBody
 } from './schemas';
-
-/** The typeahead shows the first few matches; the person narrows by typing more. */
-const PRODUCT_HITS = 20;
 
 /** Orders and quotations share a root so a quote approved into an order refreshes both lists. */
 const root = queryRoots.orders;
@@ -37,10 +33,14 @@ const ordersKeys = {
 	payments: (id: string) => [...root, 'payments', id] as const,
 	invoice: (id: string) => [...root, 'invoice', id] as const,
 	creditNotes: (id: string) => [...root, 'credit-notes', id] as const,
+	writeOffs: (id: string) => [...root, 'write-offs', id] as const,
 	quotationLists: () => [...root, 'quotation-list'] as const,
 	quotationList: (p: ListQuotationsParams) => [...ordersKeys.quotationLists(), p] as const,
 	quotation: (id: string) => [...root, 'quotation', id] as const,
-	products: (q: string) => [...root, 'products', q] as const
+	pricingRules: () => [...root, 'pricing-rules'] as const,
+	customerAccount: (leadId: string) => [...root, 'customer-account', leadId] as const,
+	// the Payments > Customers list: under the orders root, so every money move re-reads it
+	customerAccountList: () => [...root, 'customer-account-list'] as const
 };
 
 // ── Reads ───────────────────────────────────────────────────────────
@@ -68,11 +68,47 @@ export function quotationsList(
 	});
 }
 
-export function orderQuery(getId: () => string) {
+/** The customers who owe or have an account set, longest overdue first; `enabled` holds it back while another view is open. */
+export function customerAccountsList(
+	enabled: () => boolean = () => true
+): InfiniteList<CustomerAccountRow> {
+	return createInfiniteList<CustomerAccountRow>({
+		queryKey: () => ordersKeys.customerAccountList(),
+		queryFn: ({ cursor, signal }) => api.listCustomerAccounts({ cursor }, signal),
+		enabled
+	});
+}
+
+/** A customer's credit account; `enabled` holds it back from a caller who may not read payments (Go: 403). */
+export function customerAccountQuery(getLeadId: () => string, enabled: () => boolean = () => true) {
+	return createQuery(() => ({
+		queryKey: ordersKeys.customerAccount(getLeadId()),
+		queryFn: ({ signal }) => api.getCustomerAccount(getLeadId(), signal),
+		enabled: enabled() && Boolean(getLeadId())
+	}));
+}
+
+/**
+ * A customer's account change answers the account (or 204: re-read). The confirm gate reads it, so nothing else is
+ * cached from it; the tray shows the new position at once.
+ */
+export const setCustomerAccountMutation = () =>
+	createResourceMutation({
+		fn: (v: { leadId: string; req: SetCustomerAccountBody }) =>
+			api.setCustomerAccount(v.leadId, v.req),
+		writes: (v, account) => [[ordersKeys.customerAccount(v.leadId), account]],
+		// the customers list shows each account's terms, limit and hold
+		invalidate: () => [ordersKeys.customerAccountList()],
+		successToast: 'Credit account saved',
+		inlineErrors: true
+	});
+
+/** `enabled` holds the read back from a caller who may not read orders (Go: 403). */
+export function orderQuery(getId: () => string, enabled: () => boolean = () => true) {
 	return createQuery(() => ({
 		queryKey: ordersKeys.order(getId()),
 		queryFn: ({ signal }) => api.getOrder(getId(), signal),
-		enabled: Boolean(getId())
+		enabled: enabled() && Boolean(getId())
 	}));
 }
 
@@ -119,19 +155,28 @@ export function creditNotesQuery(getId: () => string, enabled: () => boolean) {
 	}));
 }
 
-/** The products a quote line can name, searched as the person types (two characters or more). */
-export function productSearchQuery(getSearch: () => string) {
+/** The write-offs of an order (beside its credit notes). */
+export function writeOffsQuery(getId: () => string, enabled: () => boolean) {
 	return createQuery(() => ({
-		queryKey: ordersKeys.products(getSearch().trim()),
-		queryFn: async ({ signal }) =>
-			(await listProducts({ search: getSearch().trim(), page_size: PRODUCT_HITS }, signal)).items,
-		enabled: searchReady(getSearch()),
-		staleTime: 30_000
+		queryKey: ordersKeys.writeOffs(getId()),
+		queryFn: ({ signal }) => api.listWriteOffs(getId(), signal),
+		enabled: enabled() && Boolean(getId()),
+		retry: false
 	}));
 }
 
-/** What a quote line's typeahead shows: a product row as the catalogue reads it. */
-export type ProductHit = Product;
+/**
+ * The caller's own pricing rules, read while the quote editor is open (APR-I8): the limit shows on a new quote too, and
+ * the Rate field only where a typed rate is taken.
+ */
+export function pricingRulesQuery(enabled: () => boolean) {
+	return createQuery(() => ({
+		queryKey: ordersKeys.pricingRules(),
+		queryFn: ({ signal }) => api.getPricingRules(signal),
+		enabled: enabled(),
+		staleTime: 60_000
+	}));
+}
 
 // ── Writes ──────────────────────────────────────────────────────────
 
@@ -162,10 +207,15 @@ export const recordTokenPaymentMutation = () =>
 
 export const confirmOrderMutation = () =>
 	orderWrite(
-		(v: { id: string }) => api.confirmOrder(v.id),
+		(v: { id: string; override_reason?: string }) =>
+			api.confirmOrder(
+				v.id,
+				v.override_reason ? { credit_override_reason: v.override_reason } : {}
+			),
 		'Order confirmed',
 		() => [],
-		false
+		// the credit hold is shown on the order itself (CreditHoldTray); any other failure is an inline alert there (`confirm-failure`)
+		true
 	);
 
 export const packOrderMutation = () =>
@@ -199,7 +249,10 @@ const orderRecords = (id: string) => [
 	ordersKeys.payments(id),
 	ordersKeys.invoice(id),
 	ordersKeys.creditNotes(id),
-	ordersKeys.orderLists()
+	ordersKeys.writeOffs(id),
+	ordersKeys.orderLists(),
+	// what customers owe (the Payments app's receivables) follows the invoices, payments, credit notes and write-offs
+	queryRoots.payments
 ];
 
 /** The toast of a write Go may answer with a number, or with nothing (204: committed, number not shown to this caller). */
@@ -229,6 +282,28 @@ export function mintCreditNoteMutation() {
 		fn: (v: { id: string; req: MintCreditNoteBody }) => api.mintCreditNote(v.id, v.req),
 		invalidate: (v) => orderRecords(v.id),
 		successToast: (_v, r) => issued('Credit note', r),
+		inlineErrors: true
+	});
+}
+
+/** A write-off: posted at once within the caller's limit, else sent for approval. Every order read refreshes. */
+export function postWriteOffMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; req: { amount_paise: number; reason: string } }) =>
+			api.postWriteOff(v.id, v.req),
+		invalidate: (v) => [...orderRecords(v.id), queryRoots.approvals],
+		successToast: (_v, r) =>
+			r?.status === 'pending_approval' ? 'Write-off sent for approval' : 'Write-off posted',
+		inlineErrors: true
+	});
+}
+
+/** Ask for the quotation's discount to be approved: the quotation (its approval state) and the boxes refresh. */
+export function requestDiscountApprovalMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; reason: string }) => api.requestDiscountApproval(v.id, v.reason),
+		invalidate: (v) => [ordersKeys.quotation(v.id), queryRoots.approvals],
+		successToast: 'Sent for approval',
 		inlineErrors: true
 	});
 }

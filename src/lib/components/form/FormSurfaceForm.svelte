@@ -24,10 +24,11 @@
 	} = $props();
 
 	// `validateOn: 'blur'`: a field is re-checked when it is left (after the first submit attempt), and its message
-	// goes the moment the text passes. One listener for every field, keyed by the control's `name`.
+	// goes the moment the text passes. One listener for every field, keyed by the `name` of the control or of the
+	// group it is in: the fields of a line and the adder of a list have none of their own, the list's fieldset has one.
 	const fieldName = (e: Event): string | null => {
 		const el = e.target;
-		return el instanceof HTMLElement ? el.getAttribute('name') : null;
+		return el instanceof HTMLElement ? (el.closest('[name]')?.getAttribute('name') ?? null) : null;
 	};
 	function onfocusout(e: FocusEvent) {
 		const name = fieldName(e);

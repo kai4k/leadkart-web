@@ -1,0 +1,66 @@
+/**
+ * A refusal Go answers with a code and no field list (`invalid_date`, `cheque_duplicate`, `bounce_charge_needs_order`,
+ * `credit_terms_need_manage`, ...) belongs on the field that caused it: the sheet or dialog throws it again as a field
+ * error, so it shows beside the input and the first invalid field takes focus. A field message is always a catalogue
+ * key, never a sentence (`field-error-copy.ts`), so each code that can land on a field has its line under
+ * `form.errors` here. Anything else passes through unchanged.
+ */
+import { lineKey } from '#lib/utils/line-errors.ts';
+import { ApiError, ValidationError } from './errors.ts';
+
+/** The form line of each code that can be said on a field. */
+const FIELD_KEYS: Readonly<Record<string, string>> = {
+	invalid_date: 'form.errors.invalidDate',
+	cheque_duplicate: 'form.errors.chequeDuplicate',
+	bounce_charge_needs_order: 'form.errors.bounceChargeNeedsOrder',
+	cheque_payment_use_register: 'form.errors.chequePaymentUseRegister',
+	credit_terms_need_manage: 'form.errors.creditTermsNeedManage',
+	invoice_total_mismatch: 'form.errors.invoiceTotalMismatch',
+	// Purchase (5g): the batch of a goods receipt or a return, the line of a short note, the payment's on-account money
+	invalid_batch: 'form.errors.invalidBatch',
+	batch_not_from_supplier: 'form.errors.batchNotFromSupplier',
+	bill_line_required: 'form.errors.billLineRequired',
+	credit_note_recorded: 'form.errors.creditNoteRecorded',
+	exceeds_on_account: 'form.errors.exceedsOnAccount',
+	exceeds_outstanding: 'form.errors.exceedsOutstanding',
+	date_in_future: 'form.errors.dateInFuture',
+	// GOR-I1: a lead's state is a code of Go's one list (a field-less 422 from CRM)
+	state_code_invalid: 'form.errors.stateCodeInvalid'
+};
+
+/**
+ * Go names a refused line of a list by its place in the request (`items[2].product_id`, a product without an HSN): each
+ * refused line's code is kept under that line (`items.2`, `line-errors.ts`) and the first under the list (`items`), so
+ * the line editor says it on the line. The form's lines must be sent in their order. Everything else (the other
+ * fields, an error that is not a field refusal) is kept as it is.
+ */
+export function onLines(err: unknown, list: string): unknown {
+	if (!(err instanceof ValidationError)) return err;
+	const at = new RegExp(`^${list}\\[(\\d+)\\]`);
+	const fields: Record<string, string> = {};
+	let first: string | undefined;
+	for (const [field, code] of Object.entries(err.fields)) {
+		const index = at.exec(field)?.[1];
+		if (index === undefined) {
+			fields[field] = code;
+			continue;
+		}
+		first ??= code;
+		fields[lineKey(list, Number(index))] ??= code;
+	}
+	if (first === undefined) return err;
+	fields[list] = first;
+	const wrapped = new ValidationError(fields, err.status, err.detail, err.traceId);
+	wrapped.code = err.code;
+	return wrapped;
+}
+
+/** `byCode` maps a Go error code to the form field it is about. */
+export function onField(err: unknown, byCode: Readonly<Record<string, string>>): unknown {
+	if (!(err instanceof ApiError) || err.code === undefined) return err;
+	if (!Object.hasOwn(byCode, err.code) || !Object.hasOwn(FIELD_KEYS, err.code)) return err;
+	if (err instanceof ValidationError && err.hasFieldErrors) return err;
+	const wrapped = new ValidationError({ [byCode[err.code]]: FIELD_KEYS[err.code] }, 422);
+	wrapped.code = err.code;
+	return wrapped;
+}

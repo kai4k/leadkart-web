@@ -10,7 +10,7 @@
  * default client timeout (the BFF bounds them); `timeoutMs` overrides, 0/Infinity = none.
  * ONE transport (`send`) serves both `api` and the deprecated `apiLegacy`.
  */
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
 	ApiError,
 	DownloadTooLargeError,
@@ -309,6 +309,35 @@ const resourceCall =
 		return data === undefined ? null : parseWith(schema, data, `${method} ${path}`);
 	};
 
+/** The create envelope Go falls back to when the caller may not read the new record (ADR 0074): `201 {"id"}`. */
+export interface CreatedId {
+	id: string;
+}
+const createdIdSchema = z.object({ id: z.string().uuid() }).strict();
+
+/**
+ * A create (ADR 0074): 201 with the GET-identical DTO, 201 `{ "id" }` when the caller may not read the record or the
+ * follow-up read failed after the commit, or 204. The id-only body is NOT parsed as the DTO (that would read as a
+ * failure and the person would press again, making a second record): it comes back as `{ id }`, and `null` is a 204.
+ * Any other body must match the schema, so a malformed DTO is still a SchemaError.
+ */
+const createCall =
+	(method: Method) =>
+	async <S extends z.ZodType>(
+		path: string,
+		body: unknown,
+		schema: S,
+		opts?: RequestOptions
+	): Promise<z.output<S> | CreatedId | null> => {
+		const data = await send(method, path, body, opts, 'optional');
+		if (data === undefined) return null;
+		const idOnly =
+			typeof data === 'object' && data !== null && Object.keys(data as object).join() === 'id';
+		return idOnly
+			? parseWith(createdIdSchema, data, `${method} ${path}`)
+			: parseWith(schema, data, `${method} ${path}`);
+	};
+
 export const api = {
 	get: async <S extends z.ZodType>(
 		path: string,
@@ -343,6 +372,7 @@ export const api = {
 	patchJson: jsonCall('PATCH'),
 	deleteJson: jsonCall('DELETE'),
 	postResource: resourceCall('POST'),
+	createResource: createCall('POST'),
 	putResource: resourceCall('PUT'),
 	patchResource: resourceCall('PATCH'),
 	deleteResource: resourceCall('DELETE')

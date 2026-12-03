@@ -151,46 +151,50 @@
 		class="material-bar flex"
 		onkeydown={onNavKeydown}
 	>
-		{#each apps as app, i (app.key)}
-			{@const count = countOf(app)}
-			{#if i === settingsAt && i > 0}
-				<span aria-hidden="true" class="mx-2 my-1 flex-[0_0_1px] self-stretch bg-border"></span>
-			{/if}
-			<a
-				href={href(app)}
-				data-app={app.key}
-				aria-label={nameOf(app)}
-				aria-current={app.key === current ? 'page' : undefined}
-				tabindex={i === stop ? 0 : -1}
-				onfocus={() => (lastFocused = i)}
-				class={cn(
-					'group relative flex w-(--dock-item-w) min-w-0 min-h-(--dock-item-h) flex-none flex-col items-center justify-center gap-(--dock-item-gap) rounded-(--dock-item-radius) border border-transparent p-(--dock-item-pd) outline-none',
-					'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-					'aria-[current=page]:material-trough',
-					FORCED_CURRENT_CUE
-				)}
-			>
-				<AppPebble
-					app={app.key}
-					icon={APP_ICONS[app.key]}
-					class="size-(--shell-dock-pebble) transition-transform duration-200 group-hover:-translate-y-0.5 group-active:scale-95"
-				/>
-				<span
-					class="max-w-full truncate text-xs leading-(--dock-label-line) font-semibold text-muted-foreground group-aria-[current=page]:text-foreground"
-					>{app.label}</span
-				>
-				{#if count}
-					<Badge
-						variant={count.urgent ? 'count-urgent' : 'count'}
-						size="sm"
-						aria-hidden="true"
-						class="pointer-events-none absolute top-0 end-[calc(50%-var(--shell-dock-pebble)/2-0.375rem)]"
-					>
-						{count.n > 99 ? '99+' : count.n}
-					</Badge>
+		<!-- The side rail's glass never scrolls: when the apps outrun a short rail this list scrolls inside it, so no
+		     filtered layer sits in a scroll container (the material budget). In the bottom dock it is no box at all. -->
+		<div data-dock-list tabindex="-1">
+			{#each apps as app, i (app.key)}
+				{@const count = countOf(app)}
+				{#if i === settingsAt && i > 0}
+					<span aria-hidden="true" class="mx-2 my-1 flex-[0_0_1px] self-stretch bg-border"></span>
 				{/if}
-			</a>
-		{/each}
+				<a
+					href={href(app)}
+					data-app={app.key}
+					aria-label={nameOf(app)}
+					aria-current={app.key === current ? 'page' : undefined}
+					tabindex={i === stop ? 0 : -1}
+					onfocus={() => (lastFocused = i)}
+					class={cn(
+						'group relative flex w-(--dock-item-w) min-w-0 min-h-(--dock-item-h) flex-none flex-col items-center justify-center gap-(--dock-item-gap) rounded-(--dock-item-radius) border border-transparent p-(--dock-item-pd) outline-none',
+						'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+						'aria-[current=page]:material-trough',
+						FORCED_CURRENT_CUE
+					)}
+				>
+					<AppPebble
+						app={app.key}
+						icon={APP_ICONS[app.key]}
+						class="size-(--shell-dock-pebble) transition-transform duration-200 group-hover:-translate-y-0.5 group-active:scale-95"
+					/>
+					<span
+						class="max-w-full truncate text-xs leading-(--dock-label-line) font-semibold text-muted-foreground group-aria-[current=page]:text-foreground"
+						>{app.label}</span
+					>
+					{#if count}
+						<Badge
+							variant={count.urgent ? 'count-urgent' : 'count'}
+							size="sm"
+							aria-hidden="true"
+							class="pointer-events-none absolute top-0 end-[calc(50%-var(--shell-dock-pebble)/2-0.375rem)]"
+						>
+							{count.n > 99 ? '99+' : count.n}
+						</Badge>
+					{/if}
+				</a>
+			{/each}
+		</div>
 	</nav>
 </div>
 

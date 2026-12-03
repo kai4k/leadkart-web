@@ -94,6 +94,52 @@ describe('mayChange', () => {
 	});
 });
 
+describe('the purchase tolerances (PUR-M4)', () => {
+	const purchase = settingGroups(OPTIONS).find((g) => g.id === 'purchase');
+
+	it('are a Purchase group of three settings, each said in its own unit', () => {
+		expect(purchase?.title).toBe('Purchase');
+		expect(purchase?.fields.map((f) => [f.option.key, f.unit, f.suffix ?? f.prefix])).toEqual([
+			['purchase.over_receipt_bps', 'bps', '%'],
+			['purchase.rate_tolerance_bps', 'bps', '%'],
+			['purchase.invoice_total_tolerance_paise', 'paise', '₹']
+		]);
+	});
+
+	it('read from the policy and change by their dotted keys', () => {
+		const draft = {
+			...draftOf(OPTIONS, policy),
+			'purchase.rate_tolerance_bps': 300,
+			'purchase.invoice_total_tolerance_paise': 500
+		};
+		expect(draftOf(OPTIONS, policy)['purchase.rate_tolerance_bps']).toBe(200);
+		expect(changesOf(OPTIONS, policy, draft).changes).toEqual({
+			purchase: { rate_tolerance_bps: 300, invoice_total_tolerance_paise: 500 }
+		});
+	});
+
+	it('are money controls: only a caller with tax.manage changes them, and saying why is asked (GOR-M13)', () => {
+		const held = { manage: true, taxManage: false };
+		for (const field of purchase?.fields ?? []) {
+			expect(mayChange(field.option, held)).toBe(false);
+			expect(mayChange(field.option, { ...held, taxManage: true })).toBe(true);
+		}
+		expect(reasonRequired(OPTIONS, ['purchase.rate_tolerance_bps'])).toBe(true);
+	});
+
+	it('are bounded where Go bounds them: goods in over the order at most 10%, a rate difference at most 20%', () => {
+		const draft = (key: string, bps: number) => ({ ...draftOf(OPTIONS, policy), [key]: bps });
+		expect(validateDraft(OPTIONS, draft('purchase.over_receipt_bps', 1000))).toEqual({});
+		expect(validateDraft(OPTIONS, draft('purchase.over_receipt_bps', 1001))).toEqual({
+			'purchase.over_receipt_bps': 'out_of_range'
+		});
+		expect(validateDraft(OPTIONS, draft('purchase.rate_tolerance_bps', 2000))).toEqual({});
+		expect(validateDraft(OPTIONS, draft('purchase.rate_tolerance_bps', 2001))).toEqual({
+			'purchase.rate_tolerance_bps': 'out_of_range'
+		});
+	});
+});
+
 describe('settingGroups', () => {
 	const groups = settingGroups(OPTIONS);
 	it('keeps Go order and titles each group', () => {
@@ -103,7 +149,8 @@ describe('settingGroups', () => {
 			'pricing',
 			'doc',
 			'payment',
-			'credit'
+			'credit',
+			'purchase'
 		]);
 		expect(groups.find((g) => g.id === 'doc')?.title).toBe('Documents');
 	});
@@ -111,6 +158,20 @@ describe('settingGroups', () => {
 		expect(groups.flatMap((g) => g.fields.map((f) => f.option.key))).not.toContain(
 			'tax.annual_return_filed'
 		);
+	});
+	it('hides a setting nothing reads yet, and never puts it in a draft (RCV-M15)', () => {
+		const stored = {
+			key: 'payment.cheque_in_hand_meets_gate',
+			kind: 'bool',
+			group: 'payment',
+			permission: 'manage',
+			default: false
+		} as (typeof OPTIONS)[number];
+		const withIt = [...OPTIONS, stored];
+		expect(settingGroups(withIt).flatMap((g) => g.fields.map((f) => f.option.key))).not.toContain(
+			'payment.cheque_in_hand_meets_gate'
+		);
+		expect(draftOf(withIt, policy)['payment.cheque_in_hand_meets_gate']).toBeUndefined();
 	});
 	it('labels a field and gives money and rates their unit', () => {
 		const fields = groups.flatMap((g) => g.fields);
@@ -124,6 +185,28 @@ describe('settingGroups', () => {
 			.flatMap((g) => g.fields)
 			.find((f) => f.option.key === 'fulfilment.shortage_default')!;
 		expect(field.choices.map((c) => c.label)).toContain('Part ship, back-order the rest');
+	});
+	// approvals design 2026-11-29: the per-tier limits render through the generic settings view-model
+	it('groups the approval limits as Limits, a discount in percent and a write-off in rupees', () => {
+		const option = (key: string, max: number) =>
+			({
+				key,
+				group: 'approvals',
+				kind: 'int',
+				min: 0,
+				max,
+				default: 0,
+				permission: 'manage'
+			}) as never;
+		const [limits] = settingGroups([
+			option('approvals.discount_limit_bps.team_lead', 10_000),
+			option('approvals.write_off_limit_paise.manager', 1_125_899_906_842_624)
+		]);
+		expect(limits.title).toBe('Limits');
+		expect(limits.fields.map((f) => [f.label, f.unit])).toEqual([
+			['Largest discount a team lead gives without approval', 'bps'],
+			['Largest write-off a manager posts without approval', 'paise']
+		]);
 	});
 });
 

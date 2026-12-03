@@ -2,18 +2,10 @@
 	/**
 	 * Styleguide "Overlays & feedback": the surfaces that stack, flash or highlight, so a human (and
 	 * the visual checks) can look at them without a signed-in app: a Dialog opened over a Sheet, one
-	 * toast of each type, table rows (hover vs selected), a list with a highlighted item, tabs.
-	 * Static demo content, no API calls.
+	 * toast of each type, table rows (hover vs selected), a list with a highlighted item. Tabs are drawn once, under
+	 * Navigation (Components.svelte). Static demo content, no API calls.
 	 */
-	import {
-		Button,
-		Command,
-		Dialog,
-		DropdownMenu,
-		Sheet,
-		Tabs,
-		toast
-	} from '#lib/components/ui/index.ts';
+	import { Button, Command, Dialog, DropdownMenu, Sheet, toast } from '#lib/components/ui/index.ts';
 	import * as Table from '#lib/components/ui/table/index.ts';
 	import { z } from 'zod';
 	import { DatePicker, FormDialog, FormSheet, TextField } from '#lib/components/form/index.ts';
@@ -185,12 +177,4 @@
 			</Command.List>
 		</Command.Root>
 	</div>
-
-	{@render row('Tabs', 'The active tab keeps a border against the list.')}
-	<Tabs.Root value="a">
-		<Tabs.List>
-			<Tabs.Trigger value="a">Overview</Tabs.Trigger>
-			<Tabs.Trigger value="b">Activity</Tabs.Trigger>
-		</Tabs.List>
-	</Tabs.Root>
 </CatalogueSection>

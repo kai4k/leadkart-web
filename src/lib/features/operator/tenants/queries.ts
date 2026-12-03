@@ -23,6 +23,7 @@ import { refreshAll } from '$app/navigation';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import { searchReady } from '#lib/utils/search-text.ts';
 import * as api from './api';
 import type { RegisterTenantRequest, TenantDto } from './types';
 
@@ -31,12 +32,21 @@ const tenantsKeys = {
 	list: () => [...tenantsKeys.all, 'list'] as const
 };
 
-export function tenantsListQuery() {
-	return createQuery(() => ({
-		queryKey: tenantsKeys.list(),
-		queryFn: ({ signal }) => api.listTenants(signal)
-	}));
+/** Companies whose slug, legal name or display name holds `q` (Go's search, one page of 20): the company typeahead. */
+export function companySearchQuery(getQuery: () => string) {
+	return createQuery(() => {
+		const q = getQuery().trim();
+		return {
+			// under `list()`: a lifecycle change re-reads it with the rest
+			queryKey: [...tenantsKeys.list(), 'search', q] as const,
+			queryFn: async ({ signal }: { signal: AbortSignal }) =>
+				(await api.listTenantsPage({ q, page_size: COMPANY_HITS }, signal)).items,
+			enabled: searchReady(q),
+			staleTime: 30_000
+		};
+	});
 }
+const COMPANY_HITS = 20;
 
 /**
  * The companies as the list pane reads them: Go's keyset page (C3-3) with its `status` and `q`, the platform company

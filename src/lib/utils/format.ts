@@ -179,6 +179,20 @@ export const formatLongDate = (date: Date): string => longDateFmt.format(date);
 export const formatMonthShort = (date: Date): string => monthShortFmt.format(date);
 /** "November". */
 export const formatMonthLong = (date: Date): string => monthLongFmt.format(date);
+/**
+ * A calendar month as the API speaks it (`2026-11`) to its long name, "November"; anything else is shown as given. The
+ * month is a calendar month, never an instant, so no zone can move it.
+ */
+export function formatPeriodLong(period: string): string {
+	const [year, month] = period.split('-').map(Number);
+	if (!year || !month) return period;
+	return formatMonthLong(new Date(year, month - 1, 1));
+}
+
+/** How much of `whole` is `part`, in whole percent (112 reads 112, never capped); `null` without a positive whole. */
+export function percentOf(part: number, whole: number | null | undefined): number | null {
+	return whole == null || whole <= 0 ? null : Math.round((part / whole) * 100);
+}
 /** "24 Nov". */
 export const formatDayMonth = (date: Date): string => dayMonthFmt.format(date);
 /** "Tue". */
@@ -194,4 +208,9 @@ const clockFmt = new Intl.DateTimeFormat(LOCALE, {
 export function formatClock(value: string | null | undefined): string {
 	const date = parseApiDate(value);
 	return date ? clockFmt.format(date) : EMPTY;
+}
+
+/** A count with its noun, singular or plural: "1 lead", "3 leads" (English only for now; a locale makes it ICU). */
+export function plural(n: number, one: string, many: string): string {
+	return `${n} ${n === 1 ? one : many}`;
 }

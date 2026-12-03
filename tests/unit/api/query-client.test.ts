@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { QueryObserver } from '@tanstack/svelte-query';
+import { flushSync } from 'svelte';
+import { MutationObserver, notifyManager, QueryObserver } from '@tanstack/svelte-query';
+import { mutationInRoot } from '../helpers/real-binding.svelte.ts';
 
 const goto = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const apiDelete = vi.hoisted(() => vi.fn(() => Promise.resolve({ scope_context: 'fp-none' })));
@@ -9,6 +11,7 @@ vi.mock('#lib/components/ui/index.ts', () => ({ toast: { error: vi.fn() } }));
 vi.mock('#lib/api/client.ts', () => ({ api: { deleteJson: apiDelete } }));
 
 import {
+	ConflictError,
 	NetworkError,
 	NotFoundError,
 	RateLimitError,
@@ -56,6 +59,50 @@ describe('renderQueryClient', () => {
 		const b = createQueryClient();
 		a.setQueryData(['me', 'capabilities'], { email: 'a@example.com' });
 		expect(b.getQueryData(['me', 'capabilities'])).toBeUndefined();
+	});
+});
+
+describe('notification order (the credit-hold hang)', () => {
+	// The Svelte adapter applies each observer result it is told about on the notify manager's schedule, as the
+	// snapshot taken when it happened. On timers (TanStack's default) a later snapshot can be applied first: a timer
+	// set during a click can come due after one set when the answer arrived (a test clock does that), and the
+	// stale `pending` then lands over the `error` for good: a confirm that stays busy with no request in flight.
+	it('delivers them in the order they happened, on microtasks, never on a timer', async () => {
+		// timers stand still: a notification on one would never arrive
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		try {
+			const applied: string[] = [];
+			const observer = new MutationObserver(createQueryClient(), {
+				mutationFn: () => Promise.reject(new ConflictError('credit_hold'))
+			});
+			const unsubscribe = observer.subscribe((r) =>
+				notifyManager.batchCalls(() => applied.push(r.status))()
+			);
+			await observer.mutate(undefined).catch(() => {});
+			for (let i = 0; i < 5; i++) await Promise.resolve();
+			expect(applied).toEqual(['pending', 'error']);
+			unsubscribe();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	// FWR-M1: the binding's own path. In svelte-query 6.1.33 only `createMutation` applies its result through
+	// `notifyManager.batchCalls`; re-check this at the next adapter upgrade.
+	it("the real createMutation lands on 'error' with timers standing still", async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const m = mutationInRoot(createQueryClient(), () =>
+			Promise.reject(new ConflictError('credit_hold'))
+		);
+		try {
+			m.mutate();
+			for (let i = 0; i < 10; i++) await Promise.resolve();
+			flushSync();
+			expect(m.status).toBe('error');
+		} finally {
+			m.dispose();
+			vi.useRealTimers();
+		}
 	});
 });
 

@@ -10,6 +10,7 @@
 	import { tasksWaiting } from '../view-models';
 	import type { WorkItem } from '../schemas';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
+	import { leaverSelection } from '#lib/components/data/handover-config.ts';
 	import { taskHandover } from '../config';
 	import TaskHistoryDialog from './TaskHistoryDialog.svelte';
 
@@ -73,9 +74,7 @@
 			{open}
 			{onOpenChange}
 			config={taskHandover}
-			fromMembershipId={membershipId}
-			fromName={name}
-			{ids}
+			selection={leaverSelection(membershipId, name, ids)}
 			rows={list.items}
 		/>
 	{/snippet}

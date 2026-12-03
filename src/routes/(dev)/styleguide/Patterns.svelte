@@ -17,16 +17,18 @@
 		ListToolbar,
 		PagedList,
 		Pagination,
-		SearchInput,
 		StatusChips,
 		type FilterBarField,
 		type PageFilterChip
 	} from '#lib/components/data/index.ts';
 	import { createUrlFilters, type InfiniteList } from '#lib/hooks/index.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import { OwnerField } from '#lib/components/form/index.ts';
 	import { ChangedElsewhere } from '#lib/components/feedback/index.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
+	import { HandoverTray } from '#lib/features/users/app.ts';
+	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import type { HandoverConfig } from '#lib/components/data/handover-config.ts';
 	import TransferResult from '#lib/components/data/TransferResult.svelte';
 	import IsoBox from '#lib/components/world/IsoBox.svelte';
@@ -115,6 +117,54 @@
 				}
 			}) as unknown as InfiniteList<DemoRow>
 	);
+	// OwnerField: a static picker (no search behind it) and a value
+	let ownerValue = $state('');
+	const ownerPicker = {
+		setQuery: () => {},
+		options: [
+			{ value: 'a', label: 'Asha Rao' },
+			{ value: 'b', label: 'Bilal Khan' }
+		],
+		loading: false,
+		failed: false,
+		emptyState: 'No team member matches'
+	};
+	// HandoverTray: the states worth seeing (running, needs an owner with names, needs attention with its retry)
+	const demoNames = (id: string | undefined) =>
+		id === 'm-receiver' ? 'Asha Rao' : id === 'm-lead' ? 'Dev Mehta' : '';
+	const handoverNeedsAttention = {
+		id: 'demo-needs-attention',
+		status: 'needs_attention' as const,
+		requests_cancelled: 0,
+		reports: { moved: 0, skipped: 0 },
+		work: [
+			{ kind: 'leads' as const, to: 'm-receiver', chosen: 'manager' as const, assigned: 9, left: 0 }
+		]
+	};
+	const handoverRunning = {
+		id: 'demo-running',
+		status: 'running' as const,
+		requests_cancelled: 1,
+		reports: { moved: 2, skipped: 0 },
+		work: [{ kind: 'leads' as const, chosen: 'auto' as const, assigned: 40, left: 0 }]
+	};
+	const handoverNeedsOwner = {
+		id: 'demo-needs-owner',
+		status: 'needs_owner' as const,
+		requests_cancelled: 0,
+		reports: { to: 'm-lead', moved: 1, skipped: 1 },
+		work: [
+			{
+				kind: 'leads' as const,
+				to: 'm-receiver',
+				chosen: 'manager' as const,
+				assigned: 12,
+				left: 0
+			},
+			{ kind: 'tasks' as const, chosen: 'fallback' as const, assigned: 0, left: 4 }
+		]
+	};
+
 	const related = [
 		{ href: '/styleguide?related=lead', label: 'Lead: Sharma Medical Hall', app: 'leads' as const },
 		{ href: '/styleguide?related=stock', label: 'Stock reservation', app: 'stock' as const }
@@ -242,7 +292,10 @@
 		<IdChip value="3f2c9d6e-1b7a-4c3d-9e51-0a8f6d2b7c41" label="Order id" />
 	</div>
 
-	{@render row('ListRow', 'Plain, a link and a button; a long title never pushes the amount out.')}
+	{@render row(
+		'ListRow',
+		'Plain, a link and a button; a long title never pushes the amount out, or (wrap) takes two lines.'
+	)}
 	<div class="stack stack-tight">
 		{#each [{ t: 'Sharma Medical Hall and Sons Distributors', s: 'Order 1042', a: '₹ 1,24,000.00' }, { t: 'Gupta Pharma', s: 'Order 1041', a: '₹ 8,250.00' }] as r, i (r.s)}
 			<ListRow
@@ -256,6 +309,11 @@
 				{#snippet amount()}{r.a}{/snippet}
 			</ListRow>
 		{/each}
+		<div class="max-w-xs">
+			<ListRow wrap>
+				{#snippet title()}Sharma Medical Hall and Sons Distributors{/snippet}
+			</ListRow>
+		</div>
 	</div>
 
 	{@render row(
@@ -278,6 +336,61 @@
 	<LinkedRecords items={related} label="Related records" />
 
 	{@render row(
+		'OwnerField',
+		'The "pick a member" field of every hand-over: a typeahead over the members Go would accept; one banner when the search failed.'
+	)}
+	<div class="flex max-w-md flex-col gap-3">
+		<OwnerField
+			label="New owner"
+			name="owner-demo"
+			picker={ownerPicker}
+			value={ownerValue}
+			onValueChange={(v) => (ownerValue = v)}
+			hint="Must be able to work leads and tasks."
+		/>
+		<OwnerField
+			label="New owner (search failed)"
+			name="owner-failed-demo"
+			picker={{ ...ownerPicker, failed: true }}
+			value=""
+			onValueChange={() => {}}
+		/>
+	</div>
+
+	{@render row(
+		'HandoverTray',
+		"What became of a deactivated member's work, per kind and by new owner: running, done, needs an owner, or needs attention with a retry (ADR 0077)."
+	)}
+	<div class="flex max-w-md flex-col gap-3">
+		<HandoverTray handover={handoverRunning} />
+		<HandoverTray handover={handoverNeedsOwner} nameOf={demoNames} />
+		<HandoverTray handover={handoverNeedsAttention} nameOf={demoNames} onRetry={() => {}} />
+	</div>
+
+	{@render row(
+		'LinesTable',
+		'The lines of a saved document, read-only: the item and its small line, figures at the end, the record’s own totals under.'
+	)}
+	<LinesTable
+		heading="Lines of this order"
+		columns={[
+			{ label: 'Item' },
+			{ label: 'Qty', figure: true },
+			{ label: 'Price', figure: true },
+			{ label: 'Amount', figure: true }
+		]}
+		rows={[
+			[{ text: 'Paracetamol 500 mg', sub: 'PCM-500' }, 100, '₹12.50', '₹1,250.00'],
+			[{ text: 'Amoxicillin 250 mg', sub: 'AMX-250' }, 40, '₹48.00', '₹1,920.00']
+		]}
+		footer={[
+			{ label: 'GST', value: '₹380.40' },
+			{ label: 'Total', value: '₹3,550.40', strong: true }
+		]}
+		testId="styleguide-lines-table"
+	/>
+
+	{@render row(
 		'ListToolbar',
 		"The list pane's toolbar in every app: search, the Filters toggle, the filter bar and the chips (a page-state chip like Owner too)."
 	)}
@@ -288,14 +401,9 @@
 		chips={ownerChip ? [ownerChip] : []}
 	/>
 
-	{@render row('SearchInput and StatusChips and Pagination')}
+	<!-- SearchInput is drawn once, inside the ListToolbar above -->
+	{@render row('StatusChips and Pagination')}
 	<div class="stack stack-tight">
-		<SearchInput
-			value={search}
-			onSearch={(q) => (search = q)}
-			label="Search orders"
-			placeholder="Search orders"
-		/>
 		<StatusChips
 			label="Order status"
 			options={chipOptions}
@@ -322,7 +430,7 @@
 
 	{@render row(
 		'WorldStage, WorldName, WorldVehicle (the living world)',
-		'A place named on an HTML clay tag at a fixed text size (it never scales with the drawing); a van and a field rep that drive their road, stop on the way, turn round and come back. Transform-only CSS motion, none under reduced motion, paused while the page is hidden or the scene is off-screen. Below: the sign-in scene (AuthArt) they build.'
+		'A place named on a clay tag at a fixed text size; a van and a field rep driving their road (transform-only, still under reduced motion). Below: the sign-in scene (AuthArt).'
 	)}
 	<WorldStage width={320} height={150} class="h-52 w-full max-w-md">
 		<polygon points={strip([60, 130], [260, 30], 10)} class="fill-muted" />
@@ -363,9 +471,7 @@
 		bind:open={handoverOpen}
 		onOpenChange={(next) => (handoverOpen = next)}
 		config={demoHandover}
-		fromMembershipId="m-leaver"
-		fromName="Karan Thakur"
-		ids={[]}
+		selection={{ kind: 'member', membershipId: 'm-leaver', name: 'Karan Thakur' }}
 		rows={[]}
 	/>
 

@@ -1,0 +1,229 @@
+<script lang="ts">
+	/**
+	 * The Purchase app: an AppFrame of section nav (Orders, Goods in, Bills, Payables, Payments, Returns, Suppliers,
+	 * Packing material, Job work: each only for a person who may read it), the newest-first list of the open section and
+	 * the record beside it. The route is `/purchase/{section}/{id?}`. Each section has one create action, shown only to a
+	 * person who may do it; a section with a summary (Payables, Job work) shows it in the record pane until a record is
+	 * opened. How a section's list and record work is its entry in `sections.ts`; this component is the frame over them.
+	 */
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
+	import type { ResolvedPathname } from '$app/types';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
+	import AppFrame from '#lib/components/layout/AppFrame.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
+	import { NAV_ROUTES, canSee } from '#lib/config/nav.ts';
+	import { session } from '#lib/features/auth/index.ts';
+	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
+	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
+	import { isUuid } from '#lib/utils/uuid.ts';
+	import { Icon, Plus, ShoppingBag } from '#lib/icons/index.ts';
+	import PageHeader from '#lib/layouts/PageHeader.svelte';
+	import SectionNav from '#lib/layouts/SectionNav.svelte';
+	import { sectionRows, supplierOptionsQuery } from '../queries';
+	import {
+		filterFields,
+		filtersToQuery,
+		NO_MATCH,
+		searchToQuery,
+		SECTION_FILTERS,
+		SECTION_SEARCH,
+		SECTIONS,
+		sectionMeta,
+		supplierFilterKeys,
+		type PurchaseRowVm,
+		type PurchaseSection
+	} from '../view-models';
+	import { SECTION_VIEWS } from './sections';
+
+	let { section, id }: { section: PurchaseSection; id?: string } = $props();
+
+	const meta = $derived(sectionMeta(section));
+	const view = $derived(SECTION_VIEWS[section]);
+	// a section this person may not read (a typed link) is the same answer as one that does not exist
+	const readable = $derived(
+		SECTIONS.filter((s) => canSee(session.capabilities, NAV_ROUTES[s.navKey]))
+	);
+	const available = $derived(readable.some((s) => s.id === section));
+	const mayCreate = $derived(Boolean(view.create && session.canAny(view.create.permission)));
+
+	// the list and its filters are built for the section the page opened on; each section is its own route, so they are
+	// rebuilt with the page. The filters live in the URL (Go's own query names), so a link keeps them.
+	// svelte-ignore state_referenced_locally
+	const filterDefs = SECTION_FILTERS[section];
+	// svelte-ignore state_referenced_locally
+	const supplierKeys = supplierFilterKeys(section);
+	const urlFilters = createUrlFilters<Record<string, string | undefined>>(
+		Object.fromEntries(filterDefs.map((d) => [d.key, { type: 'string' as const, label: d.label }])),
+		{
+			accept: {
+				...filterAccept(filterFields(section, [])),
+				...Object.fromEntries(supplierKeys.map((k) => [k, isUuid]))
+			}
+		}
+	);
+	// the supplier choices are read once the filter bar is opened
+	let filtersOpen = $state(false);
+	const suppliers = supplierOptionsQuery(() => filtersOpen && supplierKeys.length > 0);
+	const fields = $derived(filterFields(section, suppliers.data ?? []));
+	// the text searched for (a document number or the start of a supplier's name) is the page's, never the URL's: Go
+	// searches the six lists that have a `q`, from two characters
+	const search = createListSearch();
+	// svelte-ignore state_referenced_locally
+	const searchable = SECTION_SEARCH[section];
+	// svelte-ignore state_referenced_locally
+	const rows = sectionRows[section](() => ({
+		...filtersToQuery(section, urlFilters.filters),
+		...searchToQuery(section, search.value)
+	}));
+
+	const PATHS: Record<PurchaseSection, (recordId?: string) => string> = {
+		orders: (r) => resolve('/(app)/purchase/orders/[[id=uuid]]', { id: r }),
+		receipts: (r) => resolve('/(app)/purchase/receipts/[[id=uuid]]', { id: r }),
+		bills: (r) => resolve('/(app)/purchase/bills/[[id=uuid]]', { id: r }),
+		payables: (r) => resolve('/(app)/purchase/payables/[[id=uuid]]', { id: r }),
+		payments: (r) => resolve('/(app)/purchase/payments/[[id=uuid]]', { id: r }),
+		returns: (r) => resolve('/(app)/purchase/returns/[[id=uuid]]', { id: r }),
+		suppliers: (r) => resolve('/(app)/purchase/suppliers/[[id=uuid]]', { id: r }),
+		materials: (r) => resolve('/(app)/purchase/materials/[[id=uuid]]', { id: r }),
+		reorder: (r) => resolve('/(app)/purchase/reorder/[[id=uuid]]', { id: r }),
+		'job-work': (r) => resolve('/(app)/purchase/job-work/[[id=uuid]]', { id: r })
+	};
+
+	// the list's own filters travel with every path of this section's list and records (the open record's id does not)
+	function filterQuery(): string {
+		const q = new SvelteURLSearchParams();
+		for (const [key, value] of Object.entries(urlFilters.filters)) if (value) q.set(key, value);
+		const text = q.toString();
+		return text ? `?${text}` : '';
+	}
+	const recordPath = (recordId?: string) => `${PATHS[section](recordId)}${filterQuery()}`;
+
+	// the open record is the route's id; opening and closing it are history entries (Back closes it)
+	const selection = createPaneSelection('purchase-record', {
+		id: () => id,
+		path: (recordId) => recordPath(recordId)
+	});
+
+	// "New purchase order" from the New menu lands here with ?new=1
+	let creating = $state(page.url.searchParams.get('new') === '1');
+
+	/** The sheet opens and closes; the one-shot `?new=1` is dropped once it closes, so a reload does not reopen it. */
+	function setCreating(open: boolean) {
+		creating = open;
+		if (open || !page.url.searchParams.has('new')) return;
+		// not-a-guard: removes the one-shot ?new=1 from the address, on the same page
+		void goto(recordPath(id) as ResolvedPathname, { replace: true, reset: false });
+	}
+
+	function created(recordId: string) {
+		// not-a-guard: opens the record that was just made
+		void goto(PATHS[view.create?.opens ?? section](recordId) as ResolvedPathname);
+	}
+</script>
+
+<svelte:head><title>{meta.label} · Purchase · LeadKart</title></svelte:head>
+<PageHeader title="Purchase" />
+
+{#snippet newRecord()}
+	{#if mayCreate && view.create}
+		<Button size="sm" onclick={() => setCreating(true)}>
+			<Icon icon={Plus} size="xs" />
+			{view.create.label}
+		</Button>
+	{/if}
+{/snippet}
+
+{#snippet recordRow(r: PurchaseRowVm)}
+	<ListRow href={recordPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
+		{#snippet title()}{r.title}{/snippet}
+		{#snippet sub()}{r.sub}{/snippet}
+		{#snippet meta()}{r.meta}{/snippet}
+		{#snippet amount()}
+			<span class="flex flex-col items-end gap-0.5">
+				{#if r.amount}<span class="tabular-nums">{r.amount}</span>{/if}
+				<Badge variant={r.badge.variant} size="sm">{r.badge.label}</Badge>
+			</span>
+		{/snippet}
+	</ListRow>
+{/snippet}
+
+<div data-app-fit>
+	{#if !available}
+		<EmptyState
+			icon={ShoppingBag}
+			title="This list isn't available"
+			description="Pick another list of Purchase from the section menu."
+		/>
+	{:else}
+		<AppFrame bind:detailOpen={selection.detailOpen} detailTitle={meta.record}>
+			{#snippet nav()}
+				<SectionNav
+					items={readable.map((s) => ({ href: PATHS[s.id](), label: s.label }))}
+					label="Purchase sections"
+				/>
+			{/snippet}
+
+			{#snippet list()}
+				<ListPane
+					list={rows}
+					app="purchase"
+					title={meta.label}
+					noun={meta.noun}
+					testId="purchase-list"
+					rowKey={(r) => r.id}
+					action={newRecord}
+					empty={urlFilters.hasActive || search.value ? NO_MATCH : meta.empty}
+				>
+					{#snippet toolbar()}
+						{#if searchable || filterDefs.length > 0}
+							<ListToolbar
+								search={searchable
+									? {
+											value: search.value,
+											onSearch: (q) => (search.value = q),
+											label: searchable.label,
+											placeholder: searchable.label,
+											maxlength: SEARCH_MAX
+										}
+									: undefined}
+								{fields}
+								{urlFilters}
+								bind:filtersOpen
+							/>
+						{/if}
+					{/snippet}
+					{#snippet row(r)}{@render recordRow(r)}{/snippet}
+				</ListPane>
+			{/snippet}
+
+			{#snippet detail()}
+				{#if id}
+					{#key `${section}:${id}`}
+						<view.Detail {id} />
+					{/key}
+				{:else if view.Overview}
+					<view.Overview />
+				{:else}
+					<EmptyState
+						icon={ShoppingBag}
+						title={meta.pick.title}
+						description={meta.pick.description}
+					/>
+				{/if}
+			{/snippet}
+		</AppFrame>
+	{/if}
+</div>
+
+{#if view.create}
+	<!-- the sheet is fetched the first time it is opened -->
+	<LazyComponent
+		load={view.create.Sheet}
+		when={creating}
+		props={{ open: creating, onOpenChange: setCreating, onCreated: created }}
+	/>
+{/if}

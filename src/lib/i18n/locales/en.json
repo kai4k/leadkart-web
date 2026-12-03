@@ -36,6 +36,7 @@
 			"forgotPassword": "Forgot password?",
 			"notice": {
 				"sessionExpired": "Your session ended. Sign in again.",
+				"sessionReplaced": "You were signed out because you signed in on another device.",
 				"passwordChanged": "Your password was changed. Sign in with your new password."
 			}
 		},
@@ -81,7 +82,7 @@
 			"backToSignin": "Remembered it?",
 			"errors": {
 				"mismatch": "Passwords don't match.",
-				"breached": "This password appears in known breach lists — choose a different one.",
+				"breached": "This password is too common or too easy to guess (a known breached password, or one built on your own name or email) — choose a different one.",
 				"same": "New password must differ from the current one.",
 				"weak": "Password doesn't meet the strength requirements.",
 				"invalidToken": "This link can no longer be used. Request a new one.",
@@ -185,7 +186,8 @@
 			"submit": "Reassign",
 			"handover": {
 				"title": "Reassign {nouns}",
-				"description": "Give {scope, select, all {every {noun}} other {{count, plural, one {# selected {noun}} other {# selected {nouns}}}}} of {name} to a new owner. Each {noun} keeps its history, and the move is recorded."
+				"description": "Give {scope, select, all {every {noun}} other {{count, plural, one {# selected {noun}} other {# selected {nouns}}}}} of {name} to a new owner. Each {noun} keeps its history, and the move is recorded.",
+				"bookDescription": "Give every {noun} this hand-over moved to a new owner, whoever holds it now{holders, plural, =0 {} one {} other { (they are with # people now, and each moves)}}. Each {noun} keeps its history, and the move is recorded."
 			}
 		},
 		"cancel": "Cancel",
@@ -369,6 +371,44 @@
 			"copyright": "© {year} LeadKart · Pharma SaaS"
 		}
 	},
+	"notifications": {
+		"title": "Notifications",
+		"markAllRead": "Mark all read",
+		"today": "Today",
+		"yesterday": "Yesterday",
+		"unread": "Unread",
+		"dismiss": "Dismiss: {title}",
+		"dismissed": "Notification dismissed",
+		"allRead": "All notifications marked read",
+		"showOlder": "Show older",
+		"loading": "Loading notifications",
+		"couldntLoad": "Couldn't load your notifications",
+		"empty": {
+			"title": "You're all caught up",
+			"description": "New notices from your team and your stock show up here."
+		},
+		"category": {
+			"lead_assigned": "New lead",
+			"lead_converted": "Lead converted",
+			"order_confirmed": "Order confirmed",
+			"order_delivered": "Order delivered",
+			"work_item_assigned": "Task assigned",
+			"work_item_overdue": "Task overdue",
+			"stock_expiring": "Stock expiring",
+			"stock_below_reorder": "Below reorder level",
+			"reminder": "Reminder",
+			"member_handover": "Work handed over",
+			"target_set": "Target set",
+			"approval_requested": "Approval needed",
+			"approval_decided": "Approval decided",
+			"invoice_due_soon": "Invoice due soon",
+			"invoice_overdue": "Invoice overdue",
+			"cheque_bounced": "Cheque bounced",
+			"purchase_order_overdue": "Purchase order late",
+			"purchase_bill_due": "Supplier bill due",
+			"other": "Notice"
+		}
+	},
 	"orders": {
 		"quotation": {
 			"revisionLineSummary": "{lineCount, plural, one {# line} other {# lines}} · subtotal {subtotal} · GST {gstTotal}"
@@ -394,17 +434,32 @@
 			"scopeSettings": "Settings",
 			"tenantSettings": "Tenant Settings",
 			"tenantRules": "Business rules",
+			"tenantBankAccounts": "Bank accounts",
 			"team": "Team",
 			"roles": "Roles",
 			"leads": "Leads",
 			"orders": "Orders",
 			"inventory": "Inventory",
 			"dispatch": "Dispatch",
-			"permissionRequests": "Permission requests",
+			"purchase": "Purchase",
+			"purchaseOrders": "Orders",
+			"purchaseReceipts": "Goods in",
+			"purchaseBills": "Bills",
+			"purchasePayables": "Payables",
+			"purchasePayments": "Payments",
+			"purchaseReturns": "Returns",
+			"purchaseSuppliers": "Suppliers",
+			"purchaseMaterials": "Packing material",
+			"purchaseReorder": "Reorder",
+			"purchaseJobWork": "Job work",
+			"approvals": "Approvals",
 			"account": "Account",
 			"scope": "Tenant context",
 			"roleNew": "New role",
-			"quotations": "Quotations"
+			"quotations": "Quotations",
+			"reportsTargets": "Targets",
+			"reportsTargetsSet": "Set targets",
+			"payments": "Payments"
 		}
 	},
 	"errors": {
@@ -435,6 +490,28 @@
 			"role_hierarchy_self_reference": "A role can't report to itself.",
 			"role_hierarchy_edge_already_exists": "That reporting line already exists.",
 			"customer_query_too_broad": "That matches too many customers. Type more of the name.",
+			"own_bill": "You entered this bill, so someone else has to accept its rate difference.",
+			"invoice_total_mismatch": "The bill's lines and GST come to {computed}, which is more than {tolerance} away from the invoice total. Check the total and the rates.",
+			"duplicate_receipt": "This delivery is already booked as {number}.",
+			"batch_conflict": "Another goods receipt created this batch at the same moment. Save again.",
+			"invalid_batch": "Check the batch: the manufacture date can't be after today, and the expiry must come after it.",
+			"batch_not_from_supplier": "That batch did not come in from this supplier.",
+			"bill_line_required": "A short or rate-difference line must name the line of the bill it is about.",
+			"credit_note_recorded": "This return already has a supplier credit note, with another number.",
+			"receipt_mismatch": "That goods receipt is not one of this job worker's.",
+			"period_too_large": "That period has more than 10,000 rows. Pick a shorter one.",
+			"exceeds_on_account": "That is more than this payment holds on account.",
+			"date_in_future": "That date can't be after today.",
+			"search_query_too_short": "Type at least 2 characters to search.",
+			"search_query_too_long": "That search is too long. Use at most 100 characters.",
+			"search_too_broad": "That matches too many suppliers. Type more of the name.",
+			"not_a_gst_slab": "GST is 0%, 5%, 18% or 40%. Pick one of those.",
+			"product_hsn_missing": "This product has no HSN code. Set it in the product master first.",
+			"state_code_invalid": "Pick the state from the list.",
+			"customer_state_missing": "This customer has no state. Pick the state on the lead first: GST is worked out from it.",
+			"company_gstin_missing": "Your company has no GSTIN, so it can't charge or claim GST. Record the GSTIN in the company profile first.",
+			"credit_note_exceeds_invoice": "That is more than the invoice, or a line of it, still stands for. Lower the value credited.",
+			"credit_note_invalid": "Credit each line of the invoice once, with a value above zero.",
 			"invalid_email": "That email address is not valid. Check it and try again.",
 			"invalid_slug": "That address is not valid. Use 3 to 63 lowercase letters, digits and single dashes, starting and ending with a letter or digit.",
 			"email_already_taken": "That email address is already in use.",
@@ -477,6 +554,26 @@
 			"order_stock_expired": "Some of the stock held for this order is past its expiry date, so it can't be sold or dispatched.",
 			"order_stock_not_held": "No stock is held for this order, so there is nothing to dispatch.",
 			"order_stock_mismatch": "The stock held for this order doesn't match the quantities ordered, so it can't be dispatched.",
+			"product_not_found": "A product on this quote is not in your catalogue.",
+			"product_unpriced": "A product on this quote has no sale rate or MRP yet. Set its rate in Stock first.",
+			"discount_disabled": "Your company does not allow discounts. Quote at the list rate.",
+			"discount_over_company_cap": "A discount is above your company's highest allowed discount.",
+			"rate_override_not_allowed": "A typed rate is not allowed here. Give a discount off the list rate instead.",
+			"discount_approval_required": "This discount is above your limit. Ask for approval before making the order.",
+			"within_limit": "This is within your own limit, so there is nothing to approve.",
+			"approval_pending": "An approval is already waiting for this.",
+			"already_approved": "This discount is already approved for this revision.",
+			"self_decision": "You can't decide your own request.",
+			"not_senior": "Only someone senior to the person who asked can decide this.",
+			"over_your_limit": "This is above your own limit. Someone with a higher limit has to decide it.",
+			"permission_required": "You don't have permission to decide this kind of request.",
+			"impersonation_cannot_decide": "Approvals can't be decided during an impersonation session.",
+			"not_requester": "Only the person who asked can withdraw this request.",
+			"approval_invalid": "The request could not be accepted. Give a reason of at least 10 characters.",
+			"exceeds_outstanding": "That is more than the customer still owes on this order.",
+			"no_invoice": "This order has no invoice yet, so nothing is owed.",
+			"write_off_limit_reached": "This invoice already carries the most write-offs allowed.",
+			"write_off_outlived": "The customer has paid this balance since it was asked for, so nothing is written off. The request is closed.",
 			"last_owner_protected": "A company must keep at least one active owner.",
 			"owner_protected": "An owner's administrator access can't be removed.",
 			"person_memberships_changing": "This person's memberships are changing right now. Try again in a moment.",
@@ -496,6 +593,17 @@
 			"invalid_cursor": "This page of the list is out of date. Reload the list.",
 			"invalid_filter": "One of the filters isn't valid. Clear the filters and try again.",
 			"credit_note_limit_reached": "This invoice already has the most credit notes it can carry (50).",
+			"credit_hold": "This customer is on credit hold, so the order is not confirmed.",
+			"credit_terms_need_manage": "Longer credit terms than the customer's standard need the credit manager's permission.",
+			"credit_override_denied": "Confirming past a credit hold needs the credit override permission.",
+			"customer_account_not_found": "This customer isn't in your view any more. Refresh the list.",
+			"version_conflict": "Someone changed this just now. Reload it and try again.",
+			"invalid_date": "That date is not allowed. A cheque step cannot be dated after today.",
+			"cheque_allocation_fixed": "This cheque has cleared. The orders it already pays stay as they are: only what is left over can go to other orders.",
+			"bounce_charge_needs_order": "Pick the order that owes the bounce charge, or set the charge to 0 to waive it.",
+			"cheque_on_open_slip": "This cheque is on deposit slip {slip}, which is not deposited yet. Deposit or change that slip instead.",
+			"cheque_payment_use_register": "A cheque is not a payment until it clears. Log it in the cheque register.",
+			"cheque_duplicate": "A cheque with this number on this bank is already logged.",
 			"quotation_not_found": "This quotation isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"order_not_found": "This order isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
 			"consignment_note_not_found": "This consignment note isn't in your view any more. It may have been reassigned or removed. Refresh the list.",
@@ -523,11 +631,37 @@
 		"tooLong": "This is too long.",
 		"tooShort": "This is too short.",
 		"textTooLong": "Use at most {max, plural, one {# character} other {# characters}}.",
+		"lineItems": { "remove": "Remove {item}" },
 		"tooLarge": "This number is too large.",
 		"tooSmall": "This number is too small.",
 		"invalidCharacters": "Remove line breaks, tabs and invisible characters.",
 		"errors": {
 			"reasonRequired": "Reason is required.",
+			"chequeNumber": "The cheque number is 6 digits.",
+			"pickCheque": "Tick at least one cheque.",
+			"allocationOver": "The lines add up to more than the cheque.",
+			"chequeSetRunsOut": "The numbers would run past 999999. Use fewer cheques or a lower first number.",
+			"invalidDate": "That date is not allowed. A cheque step cannot be dated after today.",
+			"bounceChargeNeedsOrder": "Pick the order that owes the bounce charge, or set the charge to 0 to waive it.",
+			"chequePaymentUseRegister": "A cheque is not a payment until it clears. Log it in the cheque register.",
+			"chequeDuplicate": "A cheque with this number on this bank is already logged.",
+			"creditTermsNeedManage": "Longer credit terms than the customer's standard need the credit manager's permission.",
+			"invoiceTotalMismatch": "The lines and their GST must come within the allowed difference of the invoice total. Check the total and the rates.",
+			"invalidBatch": "Check the batch: the manufacture date can't be after today, and the expiry must come after it.",
+			"batchNotFromSupplier": "That batch did not come in from this supplier.",
+			"billLineRequired": "Pick the line of the bill each short or rate-difference line is about.",
+			"creditNoteRecorded": "A supplier credit note with another number is already recorded.",
+			"exceedsOnAccount": "That is more than this payment holds on account.",
+			"exceedsOutstanding": "That is more than the bill still owes.",
+			"dateInFuture": "That date can't be after today.",
+			"notAGstSlab": "GST is 0%, 5%, 18% or 40%. Pick one of those.",
+			"productHsnMissing": "This product has no HSN code. Set it in the product master first.",
+			"stateCodeInvalid": "Pick the state from the list.",
+			"customerStateMissing": "This customer has no state. Pick it on the lead first: GST is worked out from it.",
+			"creditNoteExceedsLine": "That is more than the line still stands for. Lower the value credited.",
+			"creditNoteLineInvalid": "Credit each line of the invoice once, with a value above zero.",
+			"ifsc": "IFSC looks like HDFC0001234.",
+			"accountNumber": "The account number is 6 to 20 digits.",
 			"passwordTooShort": "Password is too short.",
 			"legalNameRequired": "Legal name is required.",
 			"displayNameRequired": "Display name is required.",
@@ -561,13 +695,17 @@
 			"greaterThanZero": "Enter a number greater than 0.",
 			"ownerRequired": "Pick the new owner.",
 			"reasonTooShort": "Give a reason of at least 10 characters.",
+			"discountRange": "Enter a discount from 0 to 99.99%.",
 			"slugCharacters": "Use lowercase letters, digits and dashes only, starting and ending with a letter or digit.",
 			"slugDoubleHyphen": "Use single dashes only, never two in a row.",
 			"itemsRequired": "Add at least one line item.",
 			"selectOrder": "Select at least one order.",
 			"permissionNamesInvalid": "One or more permission names are invalid.",
 			"permissionNotGrantable": "Role-management permissions are set by LeadKart and can't be granted to a member.",
-			"permissionNotRevocable": "Role-management permissions are set by LeadKart and can't be added to a member's revocations."
+			"permissionNotRevocable": "Role-management permissions are set by LeadKart and can't be added to a member's revocations.",
+			"handoverMemberRequired": "Pick who takes their work.",
+			"handoverMemberLacksPermission": "This person can't work both leads and tasks. Pick someone who can.",
+			"handoverReportsToNotEligible": "This person can't manage their reports. They must be an active member more senior than each report."
 		},
 		"passwordRule": {
 			"min_length": "The password is too short.",
@@ -707,9 +845,11 @@
 			"title": "Today",
 			"meta": "{count, plural, one {# to do} other {# to do}}",
 			"empty": "Nothing is waiting for you today.",
+			"more": "{n} more to do",
+			"sheetTitle": "To do today",
 			"line": {
-				"title": "{kind, select, follow_ups_to_call {{n, plural, one {# follow-up} other {# follow-ups}} to call} orders_to_pack {{n, plural, one {# order} other {# orders}} to pack} parcels_need_note {{n, plural, one {# parcel needs} other {# parcels need}} a note} overdue_to_collect {{amount} overdue to collect} batch_expiring {{batch} expires in {month}} permission_requests {{n, plural, one {# permission request} other {# permission requests}}} late_deliveries {{n, plural, one {# delivery is} other {# deliveries are}} late} orders_wait_for_invoice {{n, plural, one {# order waits} other {# orders wait}} for an invoice} batches_held {{n, plural, one {# batch is} other {# batches are}} held back} invoices_to_raise {{n, plural, one {# invoice} other {# invoices}} to raise} reminders_to_send {{n, plural, one {# reminder} other {# reminders}} to send} other {}}",
-				"sub": "{kind, select, follow_ups_to_call {First: {name}, {place} at {time}} orders_to_pack {Oldest: {ref}, waiting {waited}} parcels_need_note {{carrier} pickup at {time}} overdue_to_collect {{name}, {days, plural, one {# day} other {# days}} late} batch_expiring {{product} · {boxes, number} boxes left} permission_requests {Latest from {name}} late_deliveries {Latest: {place}, {days, plural, one {# day} other {# days}} late} orders_wait_for_invoice {Over 24 hours · with Accounts} batches_held {{batch} · waiting for QC} invoices_to_raise {Oldest: {name}, {ref}} reminders_to_send {Oldest: {name}, {days, plural, one {# day} other {# days}}} other {}}"
+				"title": "{kind, select, follow_ups_to_call {{n, plural, one {# follow-up} other {# follow-ups}} to call} orders_to_pack {{n, plural, one {# order} other {# orders}} to pack} parcels_need_note {{n, plural, one {# parcel needs} other {# parcels need}} a note} overdue_to_collect {{amount} to collect} batch_expiring {{batch} expires in {month}} permission_requests {{n, plural, one {# permission request} other {# permission requests}}} discount_requests {{n, plural, one {# discount} other {# discounts}} to approve} write_off_requests {{n, plural, one {# write-off} other {# write-offs}} to approve} late_deliveries {{n, plural, one {# delivery is} other {# deliveries are}} late} orders_wait_for_invoice {{n, plural, one {# order awaits} other {# orders await}} an invoice} batches_held {{n, plural, one {# batch is} other {# batches are}} held back} invoices_to_raise {{n, plural, one {# invoice} other {# invoices}} to raise} reminders_to_send {{n, plural, one {# reminder} other {# reminders}} to send} cheques_to_deposit {{n, plural, one {# cheque} other {# cheques}} to deposit} cheque_notices_due {{n, plural, one {# demand notice} other {# demand notices}} to send} cheques_bounced {{n, plural, one {# bounced cheque is} other {# bounced cheques are}} open} targets_to_set {{n, plural, one {# member needs} other {# members need}} a target for next month} other {}}",
+				"sub": "{kind, select, follow_ups_to_call {First: {name}, {place} at {time}} orders_to_pack {Oldest: {ref}, waiting {waited}} parcels_need_note {{carrier} pickup at {time}} overdue_to_collect {{name}, {days, plural, one {# day} other {# days}} late} batch_expiring {{product} · {boxes, number} boxes left} permission_requests {Latest from {name}} discount_requests {Oldest: {name}, {ref}} write_off_requests {Oldest: {name}, {ref}} late_deliveries {Latest: {place}, {days, plural, one {# day} other {# days}} late} orders_wait_for_invoice {Over 24 hours · with Accounts} batches_held {{batch} · waiting for QC} invoices_to_raise {Oldest: {name}, {ref}} reminders_to_send {Oldest: {name}, {days, plural, one {# day} other {# days}}} cheques_to_deposit {{amount} · Oldest: {name}, {place} · {ref}} cheque_notices_due {Oldest: {name} · {ref}, {days, plural, =0 {last day to send it} one {# day left} other {# days left}}} cheques_bounced {{amount} · Latest: {name} · {ref}} targets_to_set {Set them under Reports} other {}}"
 			}
 		},
 		"approvals": {
@@ -718,8 +858,8 @@
 			"empty": "Nothing is waiting for your approval.",
 			"oldest": "Oldest: {when}",
 			"line": {
-				"title": "{name}: permission request",
-				"sub": "Waiting for you"
+				"title": "{kind, select, discount_override {{name}: discount override} write_off {{name}: write-off} other {{name}: permission request}}",
+				"sub": "{kind, select, discount_override {{detail} asked, limit {limit} · {ref}} write_off {{amount} · {ref}} other {Waiting for you}}"
 			}
 		},
 		"stock": {
@@ -763,6 +903,22 @@
 			"empty": "No overdue payments.",
 			"sub": "{ref} · was due {due}"
 		},
+		"purchase": {
+			"title": "Purchase",
+			"meta": "suppliers",
+			"empty": "Nothing waits on a supplier.",
+			"noun": "purchase summary",
+			"row": "{kind, select, orders_late {{n, plural, one {# purchase order is} other {# purchase orders are}} late} bills_held {{n, plural, one {# bill is} other {# bills are}} held for a rate difference} orders_due_today {{n, plural, one {# delivery is} other {# deliveries are}} due today} receipts_to_bill {{n, plural, one {# receipt} other {# receipts}} to bill} materials_below_reorder {{n, plural, one {# packing material is} other {# packing materials are}} low} other {}}"
+		},
+		"cheques": {
+			"title": "Cheques",
+			"meta": "the register",
+			"empty": "No cheque is in play.",
+			"row": {
+				"title": "{kind, select, to_deposit {{n, plural, one {# cheque} other {# cheques}} to deposit} post_dated_7d {{n, plural, one {# cheque} other {# cheques}} post-dated, next 7 days} in_clearing {{n, plural, one {# cheque} other {# cheques}} in clearing} bounced_open {{n, plural, one {# bounced cheque} other {# bounced cheques}} still open} other {}}",
+				"sub": "{amount}"
+			}
+		},
 		"onTheRoad": {
 			"title": "On the road",
 			"meta": "now",
@@ -779,13 +935,13 @@
 			}
 		},
 		"paymentsAge": {
-			"title": "Payments due by age",
+			"title": "Payments by days overdue",
 			"meta": "as of today",
 			"toCollect": "to collect",
 			"overdue": "{amount} overdue",
-			"over30": "{count, plural, one {# customer is} other {# customers are}} over 30 days",
+			"over30": "{count, plural, one {# customer is} other {# customers are}} more than 30 days overdue",
 			"empty": "Nothing to collect.",
-			"bucket": "{bucket, select, b0 {0–15 days} b16 {16–30 days} b31 {31–60 days} b60 {60+ days} other {}}"
+			"bucket": "{bucket, select, nd {Not due yet} b1 {1–30 days} b31 {31–60 days} b61 {61–90 days} b90 {Over 90 days} other {}}"
 		},
 		"topProducts": {
 			"title": "Top products",
@@ -796,6 +952,24 @@
 			"title": "Team performance",
 			"meta": "{month}, sold so far (before tax)",
 			"empty": "No one has sold anything this month."
+		},
+		"salesTarget": {
+			"title": "Sales against target",
+			"meta": "{month}, day {day} of {days}",
+			"sold": "sold so far (before tax)",
+			"goal": "Goal {goal}",
+			"toGo": "{amount} to go",
+			"noGoal": "No targets set. Set them under Reports.",
+			"pace": "{trend, select, ahead {{amount} ahead of last month at this day} behind {{amount} behind last month at this day} other {Level with last month at this day}}",
+			"empty": "Nothing sold yet this month."
+		},
+		"target": {
+			"title": "My target",
+			"meta": "{month}",
+			"sold": "sold so far (before tax)",
+			"toGo": "{amount} to go, {days, plural, one {# day} other {# days}} left, about {perDay} a day",
+			"done": "Target reached",
+			"empty": "No target set."
 		},
 		"packing": {
 			"title": "Packing progress",
@@ -861,6 +1035,17 @@
 			"members": { "label": "Active members", "hint": "Not deactivated" }
 		}
 	},
+	"purchase": {
+		"errors": {
+			"gstin": "A GSTIN has 15 characters.",
+			"pan": "A PAN has 10 characters.",
+			"stateCode": "Use the two-digit state code, as on the GSTIN.",
+			"batchLine": "Each medicine needs its batch number, manufacturing date, expiry month (MM/YYYY) and MRP.",
+			"returnLine": "Each returned line needs a batch and a quantity. A short or rate-difference note needs the bill line it is about; a rate-difference note also needs the difference per unit.",
+			"returnBill": "A short or rate-difference note is against a bill. Pick the bill.",
+			"allocateNothing": "Put an amount against at least one bill."
+		}
+	},
 	"statCard": {
 		"noData": "No data yet",
 		"up": "Up",
@@ -908,6 +1093,10 @@
 		},
 		"consignmentNote": {
 			"title": "Consignment note"
+		},
+		"purchase": {
+			"title": "Purchase",
+			"description": "Suppliers, purchase orders, goods in, bills, payments, packing material and job work."
 		},
 		"tenants": {
 			"title": "Tenants",
@@ -1001,6 +1190,7 @@
 				"statutory": "Statutory IDs",
 				"contact": "Contact",
 				"rules": "Business rules",
+				"bankAccounts": "Bank accounts",
 				"security": "Security",
 				"preferences": "Preferences",
 				"activity": "Activity"
@@ -1107,6 +1297,100 @@
 		"errors": {
 			"noteRequired": "Describe the reason.",
 			"characters": "Use plain letters, numbers and punctuation only."
+		}
+	},
+	"targets": {
+		"app": "Reports",
+		"pageTitle": "Targets · LeadKart",
+		"views": {
+			"label": "Targets views",
+			"view": "{view, select, month {This month} quarter {Quarter} set {Set targets} other {Targets}}"
+		},
+		"quarter": "Q{quarter} FY {start}-{end}",
+		"basis": "{basis, select, billed {Billed, net of returns} booked {Orders booked} other {{basis}}}",
+		"row": {
+			"ofTarget": "{achieved} of {target}",
+			"toGo": "{amount} to go",
+			"noTarget": "No target set",
+			"percent": "{percent}%"
+		},
+		"empty": {
+			"title": "No targets yet",
+			"description": "Targets of your team appear here once they are set."
+		},
+		"pick": {
+			"title": "Pick a member",
+			"description": "Their target, what they achieved and what is to go open here."
+		},
+		"detail": {
+			"title": "Target",
+			"thisQuarter": "This quarter",
+			"left": "Left the company",
+			"target": "Target",
+			"achieved": "Achieved",
+			"toGo": "To go",
+			"perDay": "Per day needed",
+			"daysLeft": "{days, plural, one {# day left} other {# days left}}",
+			"related": "Related",
+			"orders": "{span, select, month {Orders placed in {from}} other {Orders placed {from} to {to}}}",
+			"products": "Products",
+			"boxes": "{sold, number} of {target, number} boxes",
+			"versions": "Versions",
+			"version": "v{version}: {value}",
+			"support": "Support"
+		},
+		"set": {
+			"heading": "Targets for {month}",
+			"earlier": "Earlier month",
+			"copy": "Copy last month",
+			"spread": "Spread quarter",
+			"member": "Member",
+			"lastMonth": "Last month",
+			"target": "Target",
+			"products": "Products",
+			"none": "None",
+			"productCount": "{count, plural, one {# product} other {# products}}",
+			"productsOf": "Product targets of {name}",
+			"reason": "Reason for changing a past month",
+			"reasonHint": "Kept in the target's history. Required.",
+			"caption": "Targets of the members you set targets for",
+			"emptyTitle": "Nobody to set targets for",
+			"emptyDescription": "The members you set targets for appear here.",
+			"save": "Save targets",
+			"saved": "Targets saved",
+			"failed": "The targets could not be saved. Try again.",
+			"conflict": "A target changed since you opened this page. The numbers are reloaded and your changes are kept: save again to apply them over the new numbers.",
+			"productInactive": "A product line names a product that is no longer sold. Remove that line from the member's products, then save again.",
+			"discard": {
+				"title": "Discard your changes?",
+				"description": "{count, plural, one {# change is} other {# changes are}} not saved yet. Switching month discards {count, plural, one {it} other {them}}.",
+				"confirm": "Discard and switch",
+				"cancel": "Keep editing"
+			}
+		},
+		"spread": {
+			"title": "Spread a quarter",
+			"description": "{quarter}: the amount is split evenly over the {count, plural, one {# month} other {# months}} still open, saved together.",
+			"submit": "Spread",
+			"member": "Member",
+			"total": "Quarter target",
+			"saved": "Quarter spread over its months",
+			"conflict": "A target in one of these months changed since you opened this page. Nothing was saved; the months are reloaded, so spread again."
+		},
+		"lines": {
+			"title": "Product targets: {name}",
+			"description": "Boxes of each product to sell this month. A product that is no longer sold has to be removed before the lines can be saved.",
+			"submit": "Apply",
+			"add": "Add a product",
+			"search": "Search by name or SKU",
+			"searchFailed": "The product search could not be completed. Try again.",
+			"boxes": "Boxes"
+		},
+		"errors": {
+			"chooseMember": "Choose a member",
+			"enterTotal": "Enter the quarter target",
+			"boxesMin": "Boxes must be at least 1",
+			"linesMax": "At most 200 products"
 		}
 	}
 }

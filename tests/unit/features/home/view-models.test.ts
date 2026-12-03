@@ -3,8 +3,10 @@
  * choice; a card is drawn when Go sent it (Go leaves out what a role may not see).
  */
 import { describe, expect, it } from 'vitest';
+import { P } from '#lib/features/auth/permissions.ts';
 import {
 	ACCOUNTS_EXECUTIVE,
+	caps,
 	NO_PERMISSIONS,
 	OFFICE_EXECUTIVE,
 	OWNER,
@@ -19,7 +21,9 @@ import {
 	hasWorld,
 	homeVariantOf,
 	visibleBoard,
-	WEB_CARDS
+	WEB_CARDS,
+	webCardsFor,
+	type WebCardKey
 } from '#lib/features/home/home-layout.ts';
 import type { HomeKind, HomeWidgets } from '#lib/features/home/schemas.ts';
 import { dayPeriodOf, stoneCounts } from '#lib/features/home/view-models.ts';
@@ -58,21 +62,40 @@ describe('homeVariantOf', () => {
 	});
 });
 
-const keysOf = (kind: HomeKind, widgets: HomeWidgets, withWorld = true) =>
-	boardCards(visibleBoard(kind, widgets, withWorld)).map((s) => s.key);
+const keysOf = (
+	kind: HomeKind,
+	widgets: HomeWidgets,
+	withWorld = true,
+	web: ReadonlySet<WebCardKey> = WEB_CARDS
+) => boardCards(visibleBoard(kind, widgets, withWorld, web)).map((s) => s.key);
 
 describe('visibleBoard', () => {
-	it('draws every card Go sent: the world, then lane by lane', () => {
+	it('draws every card the board holds and Go sent, the web’s own too: the world, then lane by lane', () => {
 		expect(keysOf('owner', homeSummary('owner').widgets)).toEqual([
 			'campus',
 			'today',
 			'approvals',
 			'payments_age',
+			'sales_target',
 			'orders_month',
-			'recent_activity',
+			'purchase',
 			'top_products',
-			'team_performance'
+			'team_performance',
+			'recent_activity'
 		]);
+	});
+
+	it('draws a web card only where its own read is open (the Purchase card: any purchase read)', () => {
+		const owner = homeSummary('owner').widgets;
+		expect(
+			boardCards(visibleBoard('owner', owner, true, webCardsFor(caps([P.crmLeadsRead])))).map(
+				(s) => s.key
+			)
+		).not.toContain('purchase');
+		expect(webCardsFor(caps([P.purchaseBillsRead])).has('purchase')).toBe(true);
+		// tenant.admin implies every company read
+		expect(webCardsFor(OWNER).has('purchase')).toBe(true);
+		expect(webCardsFor(null).has('purchase')).toBe(false);
 	});
 
 	it('leaves a card out when Go did not send it (the role may not see it)', () => {
@@ -87,9 +110,9 @@ describe('visibleBoard', () => {
 		expect(board.world).toBeUndefined();
 		expect(board.lanes.map((lane) => lane.map((s) => s.key))).toEqual([
 			['today', 'approvals'],
-			['payments_age', 'orders_month', 'recent_activity'],
-			['top_products'],
-			['team_performance']
+			['payments_age', 'sales_target', 'orders_month'],
+			['purchase', 'top_products'],
+			['team_performance', 'recent_activity']
 		]);
 	});
 
@@ -100,36 +123,42 @@ describe('visibleBoard', () => {
 			'today',
 			'payments_age',
 			'approvals',
+			'sales_target',
 			'top_products',
 			'team_performance',
 			'orders_month',
 			'recent_activity'
 		]);
-		expect(keysOf('owner', summary.widgets)).toEqual(['campus']);
+		const dispatchOnly = webCardsFor(caps([P.dispatchRead]));
+		expect(keysOf('owner', summary.widgets, true, dispatchOnly)).toEqual(['campus']);
 	});
 
 	it('draws nothing when Go sent no widget (a member who may see none)', () => {
-		expect(keysOf('office', {})).toEqual([]);
+		expect(keysOf('office', {}, true, webCardsFor(caps([])))).toEqual([]);
 	});
 
 	it('draws the rep’s reminders whatever the summary holds: the web reads them itself (`?responsible=me`)', () => {
-		expect(keysOf('rep', {})).toEqual(['my_reminders']);
+		expect(keysOf('rep', {}, true, webCardsFor(caps([P.crmLeadsRead])))).toEqual(['my_reminders']);
 		expect(WEB_CARDS.has('my_reminders')).toBe(true);
 	});
 
 	it('puts the rep’s next stop and reminders first, and what accounts is owed first', () => {
 		expect(keysOf('rep', homeSummary('rep').widgets)).toEqual([
 			'next_visit',
+			'today',
 			'my_reminders',
 			'follow_ups',
+			'target',
 			'my_orders'
 		]);
 		expect(keysOf('accounts', homeSummary('accounts').widgets)).toEqual([
 			'payments_age',
+			'cheques',
 			'payment_reminders',
 			'today',
 			'collections',
-			'invoices_to_raise'
+			'invoices_to_raise',
+			'purchase'
 		]);
 	});
 

@@ -66,8 +66,42 @@ const GROUP_TITLES: Record<string, string> = {
 	eway: 'E-way bill',
 	payment: 'Payments',
 	credit: 'Credit',
-	drug_schedule: 'Drug schedule'
+	drug_schedule: 'Drug schedule',
+	purchase: 'Purchase',
+	approvals: 'Limits'
 };
+
+/** The rank tiers of the approval limits (Go `commercepolicy.TierLimits`), as a person names them. */
+const TIERS = {
+	default: 'an executive',
+	team_lead: 'a team lead',
+	manager: 'a manager',
+	senior_manager: 'a senior manager'
+} as const;
+
+/** The two limits per tier: a discount without approval, and a write-off without approval. */
+const LIMIT_COPY: Record<string, Copy> = Object.fromEntries(
+	Object.entries(TIERS).flatMap(([tier, who]) => [
+		[
+			`approvals.discount_limit_bps.${tier}`,
+			{
+				label: `Largest discount ${who} gives without approval`,
+				hint: 'Each tier at least the one below it. Above the largest discount, it counts as the largest discount.',
+				unit: 'bps' as const,
+				suffix: '%'
+			}
+		],
+		[
+			`approvals.write_off_limit_paise.${tier}`,
+			{
+				label: `Largest write-off ${who} posts without approval`,
+				hint: 'Each tier at least the one below it. Administrators have no limit.',
+				unit: 'paise' as const,
+				prefix: '₹'
+			}
+		]
+	])
+);
 
 const SETTING_COPY: Record<string, Copy> = {
 	'expiry.stop_months_before': {
@@ -172,11 +206,48 @@ const SETTING_COPY: Record<string, Copy> = {
 	'credit.default_terms_days': { label: 'Default payment terms', suffix: 'days' },
 	'credit.block_on_overdue': { label: 'Block a customer with an overdue invoice' },
 	'credit.overdue_grace_days': { label: 'Grace before overdue blocks', suffix: 'days' },
+	'credit.due_soon_days': {
+		label: 'Show "due soon" this many days before the due date',
+		suffix: 'days'
+	},
+	'payment.cheque_bounce_charge_paise': {
+		label: 'Charge the customer when their cheque bounces',
+		hint: 'Added to what they owe. 0 charges nothing; a charge can still be changed on each bounce.',
+		unit: 'paise',
+		prefix: '₹'
+	},
 	'drug_schedule.mode': {
 		label: 'Record the drug schedule on a product',
 		choices: { off: 'Off', optional: 'Optional', required: 'Required' }
 	}
 };
+
+/**
+ * The purchase tolerances (PUR-M4). Keyed by the bare setting name and joined to the group here, because a dotted
+ * string that starts with a namespace of `en.json` is read by the key gate as a message key (`purchase` is one).
+ */
+const PURCHASE_COPY: Record<string, Copy> = Object.fromEntries(
+	Object.entries({
+		over_receipt_bps: {
+			label: 'Goods in above the order allowed',
+			hint: '0 takes in no more than was ordered. A delivery over the order plus this is refused.',
+			unit: 'bps' as const,
+			suffix: '%'
+		},
+		rate_tolerance_bps: {
+			label: "Rate difference allowed on a supplier's bill",
+			hint: "A bill whose rate is further than this from the order's is held until someone accepts the difference.",
+			unit: 'bps' as const,
+			suffix: '%'
+		},
+		invoice_total_tolerance_paise: {
+			label: 'Invoice total difference allowed',
+			hint: "The bill's lines and GST may differ from the total printed on the supplier's invoice by this much; the rest is rounded off.",
+			unit: 'paise' as const,
+			prefix: '₹'
+		}
+	}).map(([name, copy]) => [['purchase', name].join('.'), copy])
+);
 
 /** `partial_backorder` read as words, for a value Go added before the table was told. */
 const humanise = (raw: string): string => {
@@ -187,8 +258,16 @@ const humanise = (raw: string): string => {
 /** Dates, one per financial year: shown, never edited from this form (Go: a date map). */
 const READ_ONLY_KINDS: ReadonlySet<CompanySettingOptionDto['kind']> = new Set(['date_map']);
 
+/**
+ * Settings Go stores that nothing reads yet: a switch that does nothing is not shown (it comes back with the dispatch
+ * gate that reads it). Go still lists them, so they are never sent either: the form holds no draft for them.
+ */
+const NOT_READ_YET: ReadonlySet<string> = new Set(['payment.cheque_in_hand_meets_gate']);
+const isEditable = (option: CompanySettingOptionDto): boolean =>
+	!READ_ONLY_KINDS.has(option.kind) && !NOT_READ_YET.has(option.key);
+
 const fieldOf = (option: CompanySettingOptionDto): SettingField => {
-	const copy = SETTING_COPY[option.key];
+	const copy = SETTING_COPY[option.key] ?? LIMIT_COPY[option.key] ?? PURCHASE_COPY[option.key];
 	const name = option.key.split('.').slice(1).join('.');
 	return {
 		option,
@@ -208,7 +287,7 @@ const fieldOf = (option: CompanySettingOptionDto): SettingField => {
 export function settingGroups(options: readonly CompanySettingOptionDto[]): SettingGroup[] {
 	const groups = new Map<string, SettingGroup>();
 	for (const option of options) {
-		if (READ_ONLY_KINDS.has(option.kind)) continue;
+		if (!isEditable(option)) continue;
 		const group = groups.get(option.group) ?? {
 			id: option.group,
 			title: GROUP_TITLES[option.group] ?? humanise(option.group),
@@ -236,7 +315,7 @@ const isList = (v: unknown): v is unknown[] => Array.isArray(v);
 export function draftOf(options: readonly CompanySettingOptionDto[], policy: CompanyPolicy): Draft {
 	const draft: Draft = {};
 	for (const option of options) {
-		if (READ_ONLY_KINDS.has(option.kind)) continue;
+		if (!isEditable(option)) continue;
 		const value = settingValue(policy, option.key);
 		if (value !== undefined) draft[option.key] = (isList(value) ? [...value] : value) as DraftValue;
 	}

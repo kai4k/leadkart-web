@@ -6,8 +6,11 @@ import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
 import { relativeTime } from '#lib/utils/format.ts';
+import { stateText } from '#lib/utils/gst-states.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
+import { LEAD_STAGE_LABEL, leadStageLabel } from '#lib/utils/wire-labels.ts';
 import {
 	leadStageSchema,
 	leadTemperatureSchema,
@@ -27,18 +30,10 @@ import {
 
 // ── Stage ───────────────────────────────────────────────────────────
 
-export const STAGE_LABEL: Record<LeadStage, string> = {
-	new: 'New',
-	contacted: 'Contacted',
-	interested: 'Interested',
-	negotiation: 'Negotiation',
-	converted: 'Converted',
-	lost: 'Lost'
-};
+export const STAGE_LABEL: Record<LeadStage, string> = LEAD_STAGE_LABEL;
 
-/** The label of a stage Go named, for a reader that only has the wire string (Home, the handover): an unknown stage shows as sent. */
-export const stageLabel = (stage: string): string =>
-	Object.hasOwn(STAGE_LABEL, stage) ? STAGE_LABEL[stage as LeadStage] : stage;
+/** The label of a stage Go named, for a reader that only has the wire string (the handover): an unknown stage shows as sent. */
+export const stageLabel = leadStageLabel;
 
 const STAGE_VARIANT: Record<LeadStage, BadgeVariant> = {
 	new: 'info',
@@ -135,6 +130,13 @@ export function locationLabel(lead: Pick<CrmLeadDto, 'city' | 'state' | 'pincode
 	return [place, lead.pincode].filter(Boolean).join(' · ');
 }
 
+/** What a lead without a state says: a quotation's GST needs the customer's state (GOR-I1), so it is named, not hidden. */
+export const STATE_NOT_SET = 'State not set';
+
+/** The lead's GST state as "Madhya Pradesh (23)", or that it is not set. */
+export const leadStateText = (lead: Pick<CrmLeadDto, 'state_code'>): string =>
+	lead.state_code ? stateText(lead.state_code) : STATE_NOT_SET;
+
 /** An Indian mobile in groups ("+91 98765 43210"); any other number as given. */
 export function phoneLabel(e164: string): string {
 	const m = /^\+91(\d{5})(\d{5})$/.exec(e164);
@@ -207,9 +209,29 @@ export interface LeadFilterValues {
 	temperature?: string;
 	source?: string;
 	city?: string;
+	/** the id of a handover or bulk call: "the book X left" (a UUID; anything else is read as absent) */
+	handover?: string;
 }
 
 const clean = (v: string | undefined): string | undefined => v?.trim() || undefined;
+
+/** A handover id Go accepts (a UUID, sent lower-case), else absent: a hand-edited link is never sent on. */
+export const validHandoverId = (v: string | undefined): string | undefined => {
+	const id = v?.trim().toLowerCase();
+	return id && isUuid(id) ? id : undefined;
+};
+
+/**
+ * The book a view shows ("the book X left", ADR 0077), the one rule for the query and the page (LVR-M14): a valid
+ * hand-over id, never in the pool (a batch names who held the lead, the pool is who holds none: Go refuses both).
+ */
+export const bookIdOf = (view: LeadView, handover: string | undefined): string | undefined =>
+	view === 'unassigned' ? undefined : validHandoverId(handover);
+
+/** How many people hold the book's leads on screen now: the "Assign the whole book" dialog says each loses theirs. */
+export function bookHolders(rows: ReadonlyArray<{ assignee_membership_id?: string }>): number {
+	return new Set(rows.map((r) => r.assignee_membership_id).filter(Boolean)).size;
+}
 
 /**
  * The owner filter needs the member search (`GET /users/search`), which Go opens to `crm.leads.assign`. My leads and
@@ -245,7 +267,8 @@ export function leadListParams(
 		assignee: offersOwnerFilter(view, true) ? clean(owner) : undefined,
 		source,
 		city: clean(f.city),
-		name: clean(name)
+		name: clean(name),
+		handover: bookIdOf(view, f.handover)
 	};
 	if (view === 'mine') params.assignee = myMembershipId;
 	if (view === 'handover') params.assignee_status = 'inactive';
@@ -364,37 +387,4 @@ export function reminderRow(
 					: '',
 		holder
 	};
-}
-
-export interface MyReminderRow {
-	id: string;
-	leadId: string;
-	kind: string;
-	notes?: string;
-	dueAt: string;
-	overdue: boolean;
-	/** The reminder is a leaver's, held for me as their manager (`responsible_membership_id`). */
-	standingIn: boolean;
-}
-
-/**
- * The reminders that remind me (`?responsible=me`), overdue ones flagged, in Go's order (`due_at` ascending, the
- * soonest first): the page is never re-sorted here.
- */
-export function myReminderRows(
-	reminders: ReadonlyArray<ReminderDto>,
-	myMembershipId: string | undefined,
-	now: Date = new Date()
-): MyReminderRow[] {
-	return reminders.map((r) => ({
-		id: r.id,
-		leadId: r.lead_id,
-		kind: REMINDER_KIND_LABEL[r.type],
-		notes: r.notes,
-		dueAt: r.due_at,
-		overdue: new Date(r.due_at).getTime() < now.getTime(),
-		standingIn:
-			r.responsible_membership_id === myMembershipId &&
-			r.assigned_to_membership_id !== myMembershipId
-	}));
 }

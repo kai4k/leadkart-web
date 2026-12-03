@@ -10,6 +10,7 @@ import { createQuery } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import { searchReady } from '#lib/utils/search-text.ts';
 import * as api from './api';
 import type {
 	AddBatchBody,
@@ -34,6 +35,7 @@ const keys = {
 	fefo: (id: string) => [...keys.product(id), 'fefo'] as const,
 	ledger: (id: string) => [...keys.product(id), 'ledger'] as const,
 	batchLedger: (batchId: string) => [...sharedKeys.batchLedgers(), batchId] as const,
+	search: (q: string) => [...root, 'product-search', q] as const,
 	categories: () => [...root, 'categories'] as const,
 	gstRates: () => [...root, 'gst-rates'] as const,
 	scheduleClasses: () => [...root, 'schedule-classes'] as const
@@ -50,6 +52,21 @@ export function productsList(getParams: () => ListProductsParams): InfiniteList<
 		queryKey: () => keys.list(getParams()),
 		queryFn: ({ cursor, signal }) => api.listProducts({ ...getParams(), cursor }, signal)
 	});
+}
+
+/** The typeahead shows the first few matches; the person narrows by typing more. */
+const PRODUCT_HITS = 20;
+
+/** The products a document line can name, searched as the person types (two characters or more). */
+export function productSearchQuery(getSearch: () => string) {
+	return createQuery(() => ({
+		queryKey: keys.search(getSearch().trim()),
+		queryFn: async ({ signal }) =>
+			(await api.listProducts({ search: getSearch().trim(), page_size: PRODUCT_HITS }, signal))
+				.items,
+		enabled: searchReady(getSearch()),
+		staleTime: 30_000
+	}));
 }
 
 export function productQuery(getId: () => string) {

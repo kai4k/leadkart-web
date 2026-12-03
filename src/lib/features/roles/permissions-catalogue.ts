@@ -207,6 +207,71 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'dispatch'
 	},
 
+	// --- Purchase ---
+	{
+		name: 'purchase.suppliers.read',
+		description: 'View suppliers and manufacturers',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.suppliers.manage',
+		description: 'Add and change suppliers and manufacturers',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.orders.read',
+		description: 'View purchase orders and goods in',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.orders.manage',
+		description: 'Make and place purchase orders',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.receipts.manage',
+		description: 'Book goods in against a purchase order',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.receipts.direct',
+		description: 'Book goods in without a purchase order',
+		group: 'purchase'
+	},
+	{ name: 'purchase.bills.read', description: 'View supplier bills', group: 'purchase' },
+	{
+		name: 'purchase.bills.manage',
+		description: 'Enter supplier bills and return goods to a supplier',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.bills.accept_variance',
+		description: 'Release a supplier bill held for a rate difference (not one you entered)',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.payments.read',
+		description: 'View supplier payments and what is payable',
+		group: 'purchase'
+	},
+	{ name: 'purchase.payments.record', description: 'Pay a supplier', group: 'purchase' },
+	{ name: 'purchase.materials.read', description: 'View packing material', group: 'purchase' },
+	{
+		name: 'purchase.materials.manage',
+		description: 'Add packing material and adjust its stock',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.jobwork.read',
+		description: 'View job-work challans, balances and the ITC-04 export',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.jobwork.manage',
+		description: 'Send material to a job worker and receive it back',
+		group: 'purchase'
+	},
+
 	// --- Orders ---
 	{ name: 'orders.quotations.read', description: 'View quotations', group: 'orders' },
 	{
@@ -243,6 +308,42 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{ name: 'orders.payments.read', description: 'View payments', group: 'orders' },
 	{ name: 'orders.payments.record', description: 'Record a payment receipt', group: 'orders' },
 	{ name: 'orders.invoices.read', description: 'View invoices and credit notes', group: 'orders' },
+	{
+		name: 'orders.targets.manage',
+		description: 'Set the monthly sales targets of the members in your team',
+		group: 'orders'
+	},
+	{
+		name: 'orders.discounts.approve',
+		description: 'Approve a quotation discount above the requester’s limit',
+		group: 'orders'
+	},
+	{ name: 'orders.write_offs.manage', description: 'Write off an unpaid balance', group: 'orders' },
+	{
+		name: 'orders.write_offs.approve',
+		description: 'Approve a write-off above the requester’s limit',
+		group: 'orders'
+	},
+	{
+		name: 'orders.quotations.override_rate',
+		description: 'Type a quotation line’s rate instead of a discount, where the company allows it',
+		group: 'orders'
+	},
+	{
+		name: 'orders.credit.manage',
+		description: "Move an invoice's due date and set a customer's credit terms",
+		group: 'orders'
+	},
+	{
+		name: 'orders.credit.override',
+		description: "Confirm an order past a customer's credit hold",
+		group: 'orders'
+	},
+	{
+		name: 'orders.cheques.reconcile',
+		description: 'Deposit, clear and bounce cheques',
+		group: 'orders'
+	},
 
 	// --- Company settings (ADR 0070: the company commerce policy) ---
 	{

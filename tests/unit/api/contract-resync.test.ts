@@ -96,9 +96,9 @@ describe('row 54: the company name comes from the server', () => {
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records the integration branch head, leadkart-go int/g5-fixwave decd2e2 (the G5 fix-wave integration with the per-(address, account) sign-in limit and its review minors merged), not a merged feature branch', () => {
+	it('SOURCE.json records leadkart-go int/backlog 41ef150 (the backlog with GST law, its final review and the lenient typed state; the contract is 1ae0e16 unchanged)', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
-		expect(pin.branch).toBe('int/g5-fixwave');
-		expect(pin.commit.startsWith('decd2e2')).toBe(true);
+		expect(pin.branch).toBe('int/backlog');
+		expect(pin.commit.startsWith('41ef150')).toBe(true);
 	});
 });

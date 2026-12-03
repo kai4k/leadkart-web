@@ -1,0 +1,167 @@
+/**
+ * What each notification category looks like and where it goes: ONE table, `CATEGORIES`, keyed by Go's category
+ * (the generated enum). A new category from Go is one entry here (its icon, its label key in `en.json`); `Record<
+ * KnownCategory, ...>` makes the compiler ask for it the moment the contract is regenerated.
+ *
+ * Where a notice opens is Go's structured `target` ({ kind, id? }, INB-C2), mapped to this app's route by
+ * `TARGET_LINKS`, the one table of kinds: Go never names this app's routes and the web never parses Go's source keys.
+ * A kind with a record carries its id (a UUID, validated: it comes from the wire and is written into a path); a page
+ * kind carries none. Never a person, member or company id (CLAUDE.md rule 10): Go sends none.
+ *
+ * A category this build has never heard of (Go ships one before the web does) is not an error: `categoryEntry`
+ * answers the generic entry, so the notice still reads, with no link. A target kind this build does not know opens
+ * nothing either.
+ */
+import { resolve } from '$app/paths';
+import {
+	AlarmClock,
+	ArrowLeftRight,
+	Ban,
+	Bell,
+	Boxes,
+	Calendar,
+	CircleCheck,
+	Clock,
+	FileText,
+	Inbox,
+	ListTodo,
+	PackageCheck,
+	Receipt,
+	ShoppingBag,
+	ShoppingCart,
+	TrendingUp,
+	TriangleAlert,
+	UserCheck,
+	UserPlus,
+	type LucideIcon
+} from '#lib/icons/index.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
+import type { KnownCategory, NotificationDto } from './schemas.ts';
+
+export interface CategoryEntry {
+	icon: LucideIcon;
+	/** i18n key of the category's short name ("New lead"). */
+	labelKey: string;
+	/** The page the notice opens, or null when this build has no page for it. */
+	href: (n: NotificationDto) => string | null;
+}
+
+type Target = NonNullable<NotificationDto['target']>;
+type TargetKind = Target['kind'];
+
+/** The record id of a target, only when it is a UUID: it is written into a path. */
+const recordId = (t: Target): string | undefined => (t.id && isUuid(t.id) ? t.id : undefined);
+
+const leadsView = (view: 'mine' | 'handover') =>
+	resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view });
+const stockView = (view: 'medicines' | 'expiring' | 'low', id?: string) =>
+	resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', { view, id });
+
+/**
+ * An approval request opens in the caller's box (`queue` for the approver, `mine` for the requester) and its kind.
+ * The target names the request, not its kind (discounts or write-offs); Go's `deep_link` for these names THIS app's
+ * route (`/approvals/{box}/{discounts|write-offs}/{id}`), so it is read for the kind only, never followed: only that
+ * exact shape is taken, its parts rebuilt into the path. Anything else opens the box's discounts.
+ * TODO(go-contract: INB-C3): the kind on the target itself; then `deep_link` is no longer read.
+ */
+const APPROVAL_LINK = /^\/approvals\/(queue|mine)\/(discounts|write-offs)\/([0-9a-f-]{36})$/;
+const approval = (t: Target, n: NotificationDto): string => {
+	const box = n.category === 'approval_requested' ? 'queue' : 'mine';
+	const [, linkBox, kind, id] = APPROVAL_LINK.exec(n.deep_link ?? '') ?? [];
+	const route = '/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]';
+	const own = recordId(t) ?? (id && isUuid(id) ? id : undefined);
+	if (linkBox === box && kind) {
+		return resolve(route, { box, kind: kind as 'discounts' | 'write-offs', id: own });
+	}
+	return resolve(route, { box, kind: 'discounts' });
+};
+
+/**
+ * Where each kind of target opens, the one table. A batch is listed by the expiring view (a batch already expired on
+ * hand is not: the expiring view holds sellable batches only, so that notice opens the whole catalogue, where its
+ * stock shows); a product opens in the low-stock view. Tasks have no page in this build.
+ */
+const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) => string | null>> =
+	{
+		lead: (t) => {
+			const id = recordId(t);
+			return id ? resolve('/(app)/leads/[id=uuid]', { id }) : null;
+		},
+		leads: () => leadsView('handover'),
+		lead_batch: () => leadsView('mine'),
+		lead_handover: (t) => {
+			const id = recordId(t);
+			return id ? `${leadsView('mine')}?handover=${id}` : leadsView('mine');
+		},
+		work_item: () => null,
+		tasks: () => null,
+		order: (t) =>
+			resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', { kind: 'orders', id: recordId(t) }),
+		// an invoice falling due, or overdue: its row in the Payments app's Due list
+		invoice: (t) =>
+			resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'due', id: recordId(t) }),
+		cheque: (t) =>
+			resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', {
+				view: 'bounced',
+				id: recordId(t)
+			}),
+		approval_request: approval,
+		targets: () => resolve('/(app)/reports/targets/[view=targetview]', { view: 'month' }),
+		batch: (_t, n) =>
+			stockView(n.source_entity_type === 'batch_expired' ? 'medicines' : 'expiring'),
+		product: (t) => stockView('low', recordId(t)),
+		purchase_order: (t) => resolve('/(app)/purchase/orders/[[id=uuid]]', { id: recordId(t) }),
+		purchase_bill: (t) => resolve('/(app)/purchase/bills/[[id=uuid]]', { id: recordId(t) }),
+		team: () => resolve('/(app)/settings/users'),
+		permission_requests: () =>
+			resolve('/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]', {
+				box: 'queue',
+				kind: 'permissions'
+			})
+	};
+
+/** The page a notice opens: its target's, or none when Go sent no target or a kind this build does not know. */
+const targetHref = (n: NotificationDto): string | null => {
+	const t = n.target;
+	if (!t || !Object.hasOwn(TARGET_LINKS, t.kind)) return null;
+	return TARGET_LINKS[t.kind](t, n);
+};
+
+/** Every category opens the page its target names; only the icon and the name differ. */
+const entry = (icon: LucideIcon, labelKey: string): CategoryEntry => ({
+	icon,
+	labelKey,
+	href: targetHref
+});
+
+export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
+	lead_assigned: entry(UserPlus, 'notifications.category.lead_assigned'),
+	lead_converted: entry(UserCheck, 'notifications.category.lead_converted'),
+	order_confirmed: entry(ShoppingCart, 'notifications.category.order_confirmed'),
+	order_delivered: entry(PackageCheck, 'notifications.category.order_delivered'),
+	work_item_assigned: entry(ListTodo, 'notifications.category.work_item_assigned'),
+	work_item_overdue: entry(Clock, 'notifications.category.work_item_overdue'),
+	stock_expiring: entry(TriangleAlert, 'notifications.category.stock_expiring'),
+	stock_below_reorder: entry(Boxes, 'notifications.category.stock_below_reorder'),
+	reminder: entry(AlarmClock, 'notifications.category.reminder'),
+	member_handover: entry(ArrowLeftRight, 'notifications.category.member_handover'),
+	target_set: entry(TrendingUp, 'notifications.category.target_set'),
+	approval_requested: entry(Inbox, 'notifications.category.approval_requested'),
+	approval_decided: entry(CircleCheck, 'notifications.category.approval_decided'),
+	invoice_due_soon: entry(Calendar, 'notifications.category.invoice_due_soon'),
+	invoice_overdue: entry(Receipt, 'notifications.category.invoice_overdue'),
+	cheque_bounced: entry(Ban, 'notifications.category.cheque_bounced'),
+	purchase_order_overdue: entry(ShoppingBag, 'notifications.category.purchase_order_overdue'),
+	purchase_bill_due: entry(FileText, 'notifications.category.purchase_bill_due')
+};
+
+/** A category this build does not know: a bell, a generic name, no link. */
+const GENERIC: CategoryEntry = {
+	icon: Bell,
+	labelKey: 'notifications.category.other',
+	href: () => null
+};
+
+export function categoryEntry(category: string): CategoryEntry {
+	return Object.hasOwn(CATEGORIES, category) ? CATEGORIES[category as KnownCategory] : GENERIC;
+}

@@ -3,6 +3,7 @@
 import type { Capabilities } from '#lib/features/auth/api.ts';
 import type { AppLocale } from '#lib/i18n/index.ts';
 import type { Preferences } from '#lib/features/preferences/schema.ts';
+import type { ChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 import type { PaneState } from '#lib/hooks/use-pane-selection.svelte.ts';
 
 declare global {
@@ -48,6 +49,12 @@ declare global {
 			 * rule 10).
 			 */
 			pane?: PaneState;
+			/**
+			 * The customer, order and amount a cheque is being logged for, handed over from a payment or an invoice
+			 * (`#lib/utils/cheque-handoff.ts`). In the state, never the URL: a customer's name and amount stay out of
+			 * the address bar (CLAUDE.md rule 10).
+			 */
+			chequeHandoff?: ChequeHandoff;
 		}
 		// interface Platform {}
 	}

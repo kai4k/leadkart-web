@@ -69,6 +69,14 @@ let body = raw.slice(0, endpointsStart).trim();
 // work alongside the bag-style `import { schemas }`.
 body = body.replace(/(^|\n)const ([A-Z][A-Za-z0-9]*) = /g, '$1export const $2 = ');
 
+// Each schema built by a call (`z.object(...)`, `Other.extend(...)`) is marked pure: the bundler cannot tell that a
+// Zod builder has no side effects, so without the mark every schema stays in the shared chunk whether a route reads it
+// or not. Marked, an unused schema (and the schemas only it names) tree-shakes. A plain alias needs no mark.
+body = body.replace(
+	/(^|\n)(export const [A-Z][A-Za-z0-9]* = )(?=z\.|[A-Z][A-Za-z0-9]*\.)/g,
+	'$1$2/*#__PURE__*/ '
+);
+
 // Zod 4 compat: z.record(V) → z.record(z.string(), V)
 body = body.replace(/z\.record\(((?:[^()]|\([^)]*\))*?)\)/g, (match, inner) => {
 	let depth = 0;

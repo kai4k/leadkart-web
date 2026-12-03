@@ -1,10 +1,7 @@
 /**
- * Leads feature barrel: the Leads app (list + lead), the reminders that remind me (Home's rep card draws them), the
- * handover panel the leaver screen uses, and the lead typeahead other apps (a quotation's customer) pick from.
+ * Leads feature barrel: what other features use from Leads: the lead typeahead (a quotation's or a cheque's
+ * customer). The app itself is `app.ts` (its own pages) and a leaver's leads are `leaver.ts` (the Team pages). Home
+ * reads its own reminders (`home/api.ts`) and imports nothing from here.
  * Everything else is imported by its path.
  */
-export { HandoverLeadsPanel } from './handover/index.ts';
 export { createLeadPicker } from './lead-picker.svelte.ts';
-export { myRemindersQuery } from './queries';
-export { myReminderRows, stageLabel, type MyReminderRow } from './view-models';
-export { default as LeadsApp } from './components/LeadsApp.svelte';

@@ -11,8 +11,10 @@ import {
 	GO_TODAY_ROWS,
 	homeSummary,
 	homeSummaryFor,
+	PURCHASE_SUMMARY,
 	REP_REMINDERS
 } from '../../../support/home-fixtures.ts';
+import { summarySchema } from '#lib/features/purchase/schemas.ts';
 import { homeSummarySchema } from '#lib/features/home/schemas.ts';
 import { listRemindersResponseSchema } from '#lib/features/leads/schemas.ts';
 
@@ -20,7 +22,7 @@ import { listRemindersResponseSchema } from '#lib/features/leads/schemas.ts';
 const capOf = (kind: keyof typeof GO_TODAY_ROWS, key: string, cap = 0) =>
 	key === 'today' ? GO_TODAY_ROWS[kind] : cap;
 
-const ABSENT_BY_GO = ['sales_target', 'target', 'route', 'cheques_to_deposit', 'leads_nearby'];
+const ABSENT_BY_GO = ['route', 'leads_nearby'];
 
 describe.each(['owner', 'office', 'rep', 'accounts'] as const)('the %s Home fixture', (kind) => {
 	it('parses with the generated Go contract', () => {
@@ -50,6 +52,13 @@ describe.each(['owner', 'office', 'rep', 'accounts'] as const)('the %s Home fixt
 	it('carries no widget Go leaves out by ruling', () => {
 		const keys = Object.keys(homeSummary(kind).widgets);
 		for (const absent of ABSENT_BY_GO) expect(keys).not.toContain(absent);
+	});
+});
+
+describe('the Purchase summary fixture (Go: GET /v1/purchase/summary)', () => {
+	it('parses with the generated Go contract', () => {
+		const parsed = summarySchema.safeParse(PURCHASE_SUMMARY);
+		expect(parsed.success, parsed.success ? '' : JSON.stringify(parsed.error.issues)).toBe(true);
 	});
 });
 

@@ -30,6 +30,7 @@ export type AppKey =
 	| 'orders'
 	| 'stock'
 	| 'dispatch'
+	| 'purchase'
 	| 'payments'
 	| 'reports'
 	| 'team'
@@ -157,6 +158,15 @@ export const NAV_ROUTES = {
 		access: anyOf(P.companySettingsRead),
 		hidden: true
 	},
+	// Go: GET /company/bank-accounts needs company_settings.read (or orders.cheques.reconcile, for the deposit slip picker).
+	tenantBankAccounts: {
+		href: '/settings/tenant/bank-accounts',
+		label: 'Bank accounts',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.companySettingsRead),
+		hidden: true
+	},
 	// Go: POST /roles needs identity.roles.create, which no company member holds (LeadKart platform
 	// authority, ADR 0073 addendum), so only an operator with platform.roles.manage under X-Tenant-Id
 	// reaches it: the one list is ACTION.roleCreate. The create form posts through the scope header.
@@ -208,6 +218,15 @@ export const NAV_ROUTES = {
 		access: anyOf(P.ordersQuotationsRead),
 		hidden: true
 	},
+	// Go: GET /orders/receivables and GET /orders/cheques need orders.payments.read; the orders scope tiers narrow
+	// WHICH rows (ADR 0075). The page is the Due list: cheques are another section of the same app.
+	payments: {
+		href: '/payments',
+		label: 'Payments',
+		section: 'crm',
+		context: 'both',
+		access: anyOf(P.ordersPaymentsRead)
+	},
 	// Go: the landing is the product list (catalogRead = catalog.read|manage). Stock
 	// permissions alone reach nothing — batches live under a product.
 	inventory: {
@@ -216,6 +235,25 @@ export const NAV_ROUTES = {
 		section: 'crm',
 		context: 'both',
 		access: anyOf(P.inventoryCatalogRead, P.inventoryCatalogManage)
+	},
+	// Reports. Go: GET /sales-targets needs orders.orders.read; its orders scope (own / team / all) decides which
+	// members the board lists, so a rep sees their own target and a manager their team's.
+	reportsTargets: {
+		href: '/reports/targets',
+		label: 'Targets',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.ordersOrdersRead)
+	},
+	// Go: both PUT /sales-targets saves need orders.targets.manage (the Owner and Admin tier hold it through
+	// tenant.admin); the "Set targets" view is guarded by it at the route, not only hidden in the section nav.
+	reportsTargetsSet: {
+		href: '/reports/targets/set',
+		label: 'Set targets',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.ordersTargetsManage),
+		hidden: true
 	},
 	// Go: GET /dispatch/consignment-notes/{id} needs dispatch.consignment_notes.read|manage; the orders scope
 	// (read_team / read_all) narrows WHICH notes (ADR 0076 N-9). Dispatch and accounts roles hold read_all.
@@ -227,16 +265,107 @@ export const NAV_ROUTES = {
 		context: 'own',
 		access: anyOf(P.dispatchRead, P.dispatchManage)
 	},
+	// Purchase: the supplier side. One route (`/purchase/[section]/[[id]]`), so the server guard resolves the app's
+	// root entry (any purchase read); each section below decides its own tab (and the page's own load refuses a
+	// section the caller may not read, with Go's gate behind it). Own company only, like Dispatch.
+	purchase: {
+		href: '/purchase',
+		label: 'Purchase',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(
+			P.purchaseSuppliersRead,
+			P.purchaseOrdersRead,
+			P.purchaseBillsRead,
+			P.purchasePaymentsRead,
+			P.purchaseMaterialsRead,
+			P.purchaseJobworkRead
+		),
+		hidden: true
+	},
+	purchaseOrders: {
+		href: '/purchase/orders',
+		label: 'Orders',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseOrdersRead)
+	},
+	purchaseReceipts: {
+		href: '/purchase/receipts',
+		label: 'Goods in',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseOrdersRead)
+	},
+	purchaseBills: {
+		href: '/purchase/bills',
+		label: 'Bills',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseBillsRead)
+	},
+	purchasePayables: {
+		href: '/purchase/payables',
+		label: 'Payables',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchasePaymentsRead)
+	},
+	purchasePayments: {
+		href: '/purchase/payments',
+		label: 'Payments',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchasePaymentsRead)
+	},
+	purchaseReturns: {
+		href: '/purchase/returns',
+		label: 'Returns',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseBillsRead)
+	},
+	purchaseSuppliers: {
+		href: '/purchase/suppliers',
+		label: 'Suppliers',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseSuppliersRead)
+	},
+	purchaseMaterials: {
+		href: '/purchase/materials',
+		label: 'Packing material',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseMaterialsRead)
+	},
+	// what is under its reorder level and not on order, with its last supplier (Go: `purchase.orders.read`)
+	purchaseReorder: {
+		href: '/purchase/reorder',
+		label: 'Reorder',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseOrdersRead)
+	},
+	purchaseJobWork: {
+		href: '/purchase/job-work',
+		label: 'Job work',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseJobworkRead)
+	},
 
-	// Go answers tenant_scope_not_supported on every /permission-requests route in tenant context.
-	// Submitting needs identity.meta.request_permission_elevation (gated on the button, ACTION.requestSubmit).
-	permissionRequests: {
-		href: '/permission-requests',
-		label: 'Permission requests',
+	// The Approvals app: permission requests (Identity) and quotation discounts and write-offs (Orders), one inbox.
+	// Go answers tenant_scope_not_supported on every permission-request and approvals route in tenant context.
+	// Submitting a permission request needs identity.meta.request_permission_elevation (ACTION.requestSubmit).
+	approvals: {
+		href: '/approvals',
+		label: 'Approvals',
 		section: 'account',
 		context: 'own',
-		// Go lets any signed-in member list and read requests, and an Administrator-tier member decide
-		// them without holding identity.roles.approve: the page is open to everyone, the buttons are not.
+		// Go lets any signed-in member list and read their own requests, and decides who may decide each one
+		// (the reporting chain, rank, the kind's permission, the limit): the page is open to everyone, the
+		// buttons are Go's answer.
 		access: AUTHENTICATED
 	},
 	account: {
@@ -380,8 +509,44 @@ export const APPS: readonly App[] = [
 		routes: ['orders', 'quotations'],
 		phonePriority: 80
 	},
+	{ key: 'payments', label: 'Payments', context: 'both', routes: ['payments'], phonePriority: 65 },
 	{ key: 'stock', label: 'Stock', context: 'both', routes: ['inventory'], phonePriority: 60 },
 	{ key: 'dispatch', label: 'Dispatch', context: 'own', routes: ['dispatch'], phonePriority: 55 },
+	{
+		key: 'purchase',
+		label: 'Purchase',
+		context: 'own',
+		routes: [
+			'purchase',
+			'purchaseOrders',
+			'purchaseReceipts',
+			'purchaseBills',
+			'purchasePayables',
+			'purchasePayments',
+			'purchaseReturns',
+			'purchaseSuppliers',
+			'purchaseMaterials',
+			'purchaseReorder',
+			'purchaseJobWork'
+		],
+		// above Reports: buying is daily work, the reports are read now and then
+		phonePriority: 47,
+		create: [
+			{
+				label: 'New purchase order',
+				href: '/purchase/orders?new=1',
+				access: anyOf(P.purchaseOrdersManage),
+				context: 'own'
+			}
+		]
+	},
+	{
+		key: 'reports',
+		label: 'Reports',
+		context: 'own',
+		routes: ['reportsTargets', 'reportsTargetsSet'],
+		phonePriority: 45
+	},
 	{
 		key: 'team',
 		label: 'Team',
@@ -391,8 +556,8 @@ export const APPS: readonly App[] = [
 		links: [
 			{
 				label: 'To approve',
-				href: NAV_ROUTES.permissionRequests.href,
-				access: anyOf(P.identityRolesApprove)
+				href: NAV_ROUTES.approvals.href,
+				access: anyOf(P.identityRolesApprove, P.ordersDiscountsApprove, P.ordersWriteOffsApprove)
 			}
 		],
 		create: [
@@ -427,7 +592,7 @@ export const APPS: readonly App[] = [
 		key: 'settings',
 		label: 'Settings',
 		context: 'own',
-		routes: ['tenantSettings', 'tenantRules', 'permissionRequests', 'account'],
+		routes: ['tenantSettings', 'tenantRules', 'tenantBankAccounts', 'approvals', 'account'],
 		phonePriority: 40
 	}
 ];

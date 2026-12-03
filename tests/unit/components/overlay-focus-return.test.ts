@@ -18,8 +18,6 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 describe.each(['dialog', 'sheet', 'alert-dialog'] as const)('%s focus return', (kind) => {
 	it('returns focus to a clicked trigger that was never focused', async () => {
 		target = document.body.appendChild(document.createElement('div'));
@@ -29,15 +27,21 @@ describe.each(['dialog', 'sheet', 'alert-dialog'] as const)('%s focus return', (
 		expect(document.activeElement).toBe(document.body);
 		invoker.click();
 		flushSync();
-		await wait(50);
-		expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).not.toBeNull();
+		// the overlay opens and closes through a chain of timers and frames: a fixed pause lost that race when the
+		// full run loaded the machine (each link fired late), so the test waits for what it asserts
+		// open = drawn AND holding focus (its open auto-focus ran, which is where the invoker is remembered)
+		await vi.waitFor(() => {
+			const surface = document.querySelector('[role="dialog"], [role="alertdialog"]');
+			expect(surface?.contains(document.activeElement)).toBe(true);
+		});
 
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		flushSync();
-		await wait(100);
-		flushSync();
-		expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull();
-		expect(document.activeElement).toBe(invoker);
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull();
+			expect(document.activeElement).toBe(invoker);
+		});
 	});
 });
 

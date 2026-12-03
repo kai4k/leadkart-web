@@ -6,9 +6,9 @@ import {
 	callEntry,
 	leadListParams,
 	leadRow,
+	leadStateText,
 	leadViews,
 	locationLabel,
-	myReminderRows,
 	offersOwnerFilter,
 	phoneLabel,
 	REMINDER_TIMES,
@@ -17,7 +17,8 @@ import {
 	stageLabel,
 	stageStones,
 	stageTargets,
-	stageVariant
+	stageVariant,
+	STATE_NOT_SET
 } from '#lib/features/leads/view-models.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -88,6 +89,12 @@ describe('display helpers', () => {
 		expect(locationLabel(lead({ city: undefined, state: undefined, pincode: undefined }))).toBe('');
 	});
 
+	it('names the GST state by name and code, or says it is not set (a quotation needs it, GOR-I1)', () => {
+		expect(leadStateText(lead({ state_code: '23' }))).toBe('Madhya Pradesh (23)');
+		expect(leadStateText(lead({ state_code: undefined, state: undefined }))).toBe(STATE_NOT_SET);
+		expect(STATE_NOT_SET).toBe('State not set');
+	});
+
 	it('writes an Indian mobile in groups, and leaves anything else as given', () => {
 		expect(phoneLabel('+919876543210')).toBe('+91 98765 43210');
 		expect(phoneLabel('+14155550123')).toBe('+14155550123');
@@ -147,6 +154,18 @@ describe('the list query', () => {
 			assignee_status: 'inactive',
 			assignee: U(4)
 		});
+	});
+
+	it('"the book X left" is a handover id Go accepts, sent lower-case, never to the pool (ADR 0077)', () => {
+		const id = '0191d8a0-7b3c-7e55-9c2a-5d1f3e4a6b70';
+		expect(leadListParams('all', { handover: id.toUpperCase() }, me)).toEqual({ handover: id });
+		expect(leadListParams('handover', { handover: id }, me)).toEqual({
+			assignee_status: 'inactive',
+			handover: id
+		});
+		// Go answers unassigned=true&handover= with 400 invalid_filter; a hand-edited link is read as absent
+		expect(leadListParams('unassigned', { handover: id }, me)).toEqual({ unassigned: true });
+		expect(leadListParams('all', { handover: 'not-an-id' }, me)).toEqual({});
 	});
 
 	it('neither the owner nor the name is a URL filter (a member id and a name stay out of the address bar)', () => {
@@ -238,36 +257,5 @@ describe('calls and reminders', () => {
 			now
 		);
 		expect(cancelled.outcome).toBe('Cancelled · Spoke today');
-	});
-
-	it('lists my reminders in the order Go sends (due_at ascending) and notes the ones I hold for a leaver', () => {
-		const rows = myReminderRows(
-			[
-				reminder({
-					id: U(22),
-					due_at: '2026-11-26T09:00:00Z',
-					assigned_to_membership_id: U(8),
-					responsible_membership_id: U(7)
-				}),
-				reminder({ id: U(21), due_at: '2026-11-28T09:00:00Z' })
-			],
-			U(7),
-			now
-		);
-		expect(rows.map((r) => r.id)).toEqual([U(22), U(21)]);
-		expect(rows[0]).toMatchObject({ standingIn: true, overdue: true });
-	});
-
-	it('never re-sorts by the text of the instant (RW2-M8): offsets differ, the instants do not', () => {
-		// 10:00 IST is 04:30Z, before 05:00Z; as text it sorts after
-		const rows = myReminderRows(
-			[
-				reminder({ id: U(31), due_at: '2026-11-28T10:00:00+05:30' }),
-				reminder({ id: U(32), due_at: '2026-11-28T05:00:00Z' })
-			],
-			U(7),
-			now
-		);
-		expect(rows.map((r) => r.id)).toEqual([U(31), U(32)]);
 	});
 });

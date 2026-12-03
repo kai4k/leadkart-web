@@ -3,27 +3,36 @@
  * no stores. Money is integer paise everywhere except the form fields, which a person types in rupees.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
-import type { Product } from '#lib/features/inventory/schemas.ts';
+import type {
+	TableCell,
+	TableColumn,
+	TableFooterRow
+} from '#lib/components/data/LinesTable.svelte';
 import { businessInstant } from '#lib/utils/business-time.ts';
-import { formatMoney } from '#lib/utils/format.ts';
+import { formatBps, formatMoney } from '#lib/utils/format.ts';
+import { stateText } from '#lib/utils/gst-states.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
-import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
+import { bpsToPercent, paiseToRupees, percentToBps, rupeesToPaise } from '#lib/utils/money.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
+import { ORDER_STATE_LABEL as SHARED_ORDER_STATE_LABEL } from '#lib/utils/wire-labels.ts';
 import {
 	CUSTOMER_SEARCH_MIN,
 	orderStateSchema,
-	PAYMENT_METHODS,
 	quotationStateSchema,
 	type CreditNote,
+	type CreditNoteForm,
+	type CreditNoteLineForm,
+	type Invoice,
 	type LineItem,
 	type ListOrdersParams,
 	type ListQuotationsParams,
+	type MintCreditNoteBody,
 	type OrderDto,
 	type OrderState,
 	type PackOrderForm,
 	type Payment,
-	type PaymentMethod,
+	type QuotationDiscount,
 	type QuotationDto,
 	type QuotationLineForm,
 	type QuotationState
@@ -38,47 +47,274 @@ export interface Totals {
 }
 
 /**
- * The editor's LIVE PREVIEW of a quote's totals, by Go's rule (ADR 0061): GST per line on the taxable value, integer
- * division, so the paisa is floored. Every saved quotation carries Go's own totals (`QuotationDto`), which the list and
- * the detail show; this sum is only for lines still being typed.
+ * The editor's LIVE PREVIEW of a quote's totals, by Go's rule (`common/gsttax`): each head per line on the taxable
+ * value, rounded half up. The preview cannot know the place of supply, so it works the heads of a supply within the
+ * state (CGST + SGST, each half the rate); an interstate quote differs by at most a paisa a line. Every saved
+ * quotation carries Go's own totals (`QuotationDto`), which the list and the detail show; this sum is only for lines
+ * still being typed.
  */
 export function lineTotals(
-	lines: ReadonlyArray<Pick<LineItem, 'quantity' | 'unit_sale_paise' | 'gst_rate_bps'>>
+	lines: ReadonlyArray<{ quantity: number; unit_sale_paise: number; gst_rate_bps: number }>
 ): Totals {
 	let subtotal = 0;
 	let tax = 0;
 	for (const l of lines) {
 		const taxable = l.quantity * l.unit_sale_paise;
 		subtotal += taxable;
-		// every factor is a non-negative integer, so floor is Go's truncating division
-		tax += Math.floor((taxable * l.gst_rate_bps) / 10_000);
+		// one head is taxable x rate / 2, half up; every factor is a non-negative integer
+		tax += 2 * Math.floor((taxable * l.gst_rate_bps + 10_000) / 20_000);
 	}
 	return { subtotal_paise: subtotal, tax_paise: tax, grand_total_paise: subtotal + tax };
 }
 
-/** A line as the editor holds it (rupees) to the line Go takes (paise). */
-export function lineFormToItem(l: QuotationLineForm): LineItem {
+/**
+ * Go's sale rate of a line: the list rate less the discount AMOUNT rounded DOWN to the paisa (the quotation's
+ * `PriceLine`, APR-M2), so the sale rate never implies more than the stated discount (199 paise at 5% sells at 190,
+ * never 189). The editor's preview only; the saved line carries Go's own figure.
+ */
+export function saleRatePaise(listRatePaise: number, discountBps: number): number {
+	return listRatePaise - Math.floor((listRatePaise * discountBps) / 10_000);
+}
+
+/** The typed rate of a line in paise, 0 when the line takes a discount instead. */
+const typedRatePaise = (l: Pick<QuotationLineForm, 'rate_rupees'>): number =>
+	l.rate_rupees > 0 ? rupeesToPaise(l.rate_rupees) : 0;
+
+/**
+ * A line's discount in basis points as Go will measure it: the typed percent, or for a typed rate the part of the
+ * list rate it leaves off, rounded UP to the basis point (Go's `PriceLine`), so a typed rate never reads smaller.
+ */
+export function lineDiscountBps(l: QuotationLineForm): number {
+	const rate = typedRatePaise(l);
+	if (rate === 0 || l.list_rate_paise <= 0) return percentToBps(l.discount_pct);
+	if (rate >= l.list_rate_paise) return 0;
+	return Math.ceil(((l.list_rate_paise - rate) * 10_000) / l.list_rate_paise);
+}
+
+/**
+ * The line Go takes: the product, how many, and the discount, or a typed rate in place of the discount (where the
+ * company allows it and the caller may type one). Every other price is the product master's.
+ */
+export function lineFormToRequest(l: QuotationLineForm): {
+	product_id: string;
+	quantity: number;
+	discount_bps?: number;
+	unit_rate_paise?: number;
+} {
+	const rate = typedRatePaise(l);
+	if (rate > 0) return { product_id: l.product_id, quantity: l.quantity, unit_rate_paise: rate };
+	const bps = percentToBps(l.discount_pct);
 	return {
 		product_id: l.product_id,
-		sku: l.sku,
-		description: l.description || undefined,
 		quantity: l.quantity,
-		unit_mrp_paise: l.unit_mrp_rupees === undefined ? undefined : rupeesToPaise(l.unit_mrp_rupees),
-		unit_sale_paise: rupeesToPaise(l.unit_sale_rupees),
+		...(bps > 0 ? { discount_bps: bps } : {})
+	};
+}
+
+/** A line being typed, priced the way Go will price it, for the live totals. */
+export function lineFormPreview(l: QuotationLineForm): {
+	quantity: number;
+	unit_sale_paise: number;
+	gst_rate_bps: number;
+} {
+	const rate = typedRatePaise(l);
+	return {
+		quantity: l.quantity,
+		unit_sale_paise:
+			rate > 0 ? rate : saleRatePaise(l.list_rate_paise, percentToBps(l.discount_pct)),
 		gst_rate_bps: l.gst_rate_bps
 	};
 }
 
-/** The quote typeahead's options: a product by name, then its SKU, pack and default sale rate. */
-export function productOptions(
-	products: readonly Product[]
-): { value: string; label: string; description: string }[] {
-	return products.map((p) => ({
-		value: p.id,
-		label: p.name,
-		description: `${p.sku} · ${p.pack_size} · ${formatMoney(p.default_sale_rate_paise)}`
-	}));
+/** The largest line discount of the lines being typed: what a quotation's discount is measured as. */
+export const maxDiscountBps = (lines: readonly QuotationLineForm[]): number =>
+	lines.reduce((most, l) => Math.max(most, lineDiscountBps(l)), 0);
+
+/** The lines table of an order, a quotation or an invoice: what, how many, at what price, the GST on it, the amount. */
+export const LINE_TABLE_COLUMNS: readonly TableColumn[] = [
+	{ label: 'Item' },
+	{ label: 'Qty', figure: true },
+	{ label: 'Price', figure: true },
+	{ label: 'GST', figure: true },
+	{ label: 'Amount', figure: true }
+];
+
+export const lineTableRows = (items: readonly LineItem[]): TableCell[][] =>
+	items.map((i) => [
+		// the product's HSN (stamped by Go when the line was priced) is on the line, as it is on the printed invoice
+		{ text: i.description ?? i.sku, sub: i.hsn ? `${i.sku} · HSN ${i.hsn}` : i.sku },
+		i.quantity,
+		formatMoney(i.unit_sale_paise),
+		formatBps(i.gst_rate_bps),
+		formatMoney(i.quantity * i.unit_sale_paise)
+	]);
+
+/** The tax heads of a record Go priced (quotation, order, invoice): CGST + SGST within the state, IGST between states. */
+export interface TaxHeads {
+	cgst_paise: number;
+	sgst_paise: number;
+	igst_paise: number;
+	round_off_paise: number;
 }
+
+/**
+ * `totals` are Go's own figures: the record carries them, so they are shown as sent and never re-added from the lines.
+ * A record with Go's heads names them (IGST for a supply between states, else CGST and SGST) and any round-off; the
+ * editor's preview has no heads and says GST.
+ */
+export const lineTableFooter = (totals: Totals & Partial<TaxHeads>): TableFooterRow[] => [
+	{ label: 'Subtotal', value: formatMoney(totals.subtotal_paise) },
+	...(totals.cgst_paise === undefined
+		? [{ label: 'GST', value: formatMoney(totals.tax_paise) }]
+		: headRows({ ...totals, cgst_paise: totals.cgst_paise })),
+	...roundOffRow(totals.round_off_paise),
+	{ label: 'Total', value: formatMoney(totals.grand_total_paise), strong: true }
+];
+
+/** Go's heads as it named them: IGST for a supply between states, else CGST and SGST. */
+const headRows = (h: Partial<TaxHeads> & Pick<TaxHeads, 'cgst_paise'>): TableFooterRow[] =>
+	(h.igst_paise ?? 0) > 0
+		? [{ label: 'IGST', value: formatMoney(h.igst_paise) }]
+		: [
+				{ label: 'CGST', value: formatMoney(h.cgst_paise) },
+				{ label: 'SGST', value: formatMoney(h.sgst_paise) }
+			];
+const roundOffRow = (paise: number | undefined): TableFooterRow[] =>
+	paise ? [{ label: 'Round off', value: formatMoney(paise) }] : [];
+
+/** Where the supply is made, from the record's place-of-supply code (Go always names it, BFF 5k): the state's name. */
+export const placeOfSupplyText = (record: { place_of_supply: string }): string =>
+	stateText(record.place_of_supply);
+
+/** Who let the order past a credit hold, why and when: "Asha Rao: a long-standing customer (12 Nov, 4:10 pm)". */
+export const creditOverrideText = (
+	o: NonNullable<OrderDto['credit_override']>,
+	when: string
+): string => `${o.by_name ? `${o.by_name}: ` : ''}${o.reason} (${when})`;
+
+/** The invoice's HSN summary (the GSTR-1 table 12), from the rows Go stored with it: UQC and quantity included. */
+export const TAX_SUMMARY_COLUMNS: readonly TableColumn[] = [
+	{ label: 'HSN' },
+	{ label: 'UQC' },
+	{ label: 'Qty', figure: true },
+	{ label: 'GST', figure: true },
+	{ label: 'Taxable', figure: true },
+	{ label: 'CGST', figure: true },
+	{ label: 'SGST', figure: true },
+	{ label: 'IGST', figure: true },
+	{ label: 'Tax', figure: true }
+];
+
+export const taxSummaryRows = (lines: Invoice['tax_lines']): TableCell[][] =>
+	lines.map((l) => [
+		l.hsn_code,
+		l.uqc,
+		l.quantity,
+		formatBps(l.gst_rate_bps),
+		formatMoney(l.taxable_value_paise),
+		formatMoney(l.cgst_paise),
+		formatMoney(l.sgst_paise),
+		formatMoney(l.igst_paise),
+		formatMoney(l.tax_amount_paise)
+	]);
+
+// ── Credit notes by line and head (GOR-I6) ──────────────────────────
+
+/** An invoice line a credit note may still credit: what it is, how many at what rate, and what it still stands for. */
+export interface CreditLineChoice {
+	value: string;
+	label: string;
+	line: number;
+	qty: number;
+	rate_paise: number;
+	open_paise: number;
+}
+
+const itemName = (i: Pick<LineItem, 'description' | 'sku'>): string => i.description || i.sku;
+
+/**
+ * The invoice's lines with what each still stands for in taxable value: the line less what the notes already issued
+ * credited on it. A line credited in full is not offered. Go stays the judge (a line past it is 422).
+ */
+export function creditLineChoices(
+	invoice: Pick<Invoice, 'items'>,
+	notes: ReadonlyArray<Pick<CreditNote, 'lines'>>
+): CreditLineChoice[] {
+	const credited = new Map<number, number>();
+	for (const l of notes.flatMap((n) => n.lines))
+		credited.set(l.line, (credited.get(l.line) ?? 0) + l.taxable_value_paise);
+	return invoice.items
+		.map((item, line) => ({
+			value: String(line),
+			label: `${itemName(item)} · ${item.quantity} × ${formatMoney(item.unit_sale_paise)}`,
+			line,
+			qty: item.quantity,
+			rate_paise: item.unit_sale_paise,
+			open_paise: item.quantity * item.unit_sale_paise - (credited.get(line) ?? 0)
+		}))
+		.filter((c) => c.open_paise > 0);
+}
+
+/** A picked line as the form holds it: nothing returned or credited yet. */
+export const creditLineForm = (c: CreditLineChoice): CreditNoteLineForm => ({
+	line: c.line,
+	label: c.label,
+	qty: c.qty,
+	rate_paise: c.rate_paise,
+	open_paise: c.open_paise,
+	packs: undefined,
+	value_rupees: 0
+});
+
+/** Go's body: the reason, and each line by its place on the invoice with its taxable value in paise. */
+export const toCreditNoteBody = (v: CreditNoteForm): MintCreditNoteBody => ({
+	reason: v.reason,
+	lines: v.lines.map((l) => ({ line: l.line, taxable_value_paise: rupeesToPaise(l.value_rupees) }))
+});
+
+/** A credit note's lines, printed as Go stamped them: the item and its HSN, the rate and each head. */
+export const CREDIT_NOTE_COLUMNS: readonly TableColumn[] = [
+	{ label: 'Item' },
+	{ label: 'GST', figure: true },
+	{ label: 'Taxable', figure: true },
+	{ label: 'CGST', figure: true },
+	{ label: 'SGST', figure: true },
+	{ label: 'IGST', figure: true }
+];
+
+export const creditNoteRows = (
+	note: Pick<CreditNote, 'lines'>,
+	items: ReadonlyArray<Pick<LineItem, 'description' | 'sku'>>
+): TableCell[][] =>
+	note.lines.map((l) => {
+		const item = items[l.line];
+		return [
+			{ text: item ? itemName(item) : `Line ${l.line + 1}`, sub: `HSN ${l.hsn_code}` },
+			formatBps(l.gst_rate_bps),
+			formatMoney(l.taxable_value_paise),
+			formatMoney(l.cgst_paise),
+			formatMoney(l.sgst_paise),
+			formatMoney(l.igst_paise)
+		];
+	});
+
+/** The note's own totals, as Go sent them: taxable value, its heads, the round-off it took, and what it credits. */
+export const creditNoteFooter = (
+	n: Pick<
+		CreditNote,
+		| 'taxable_value_paise'
+		| 'cgst_paise'
+		| 'sgst_paise'
+		| 'igst_paise'
+		| 'round_off_paise'
+		| 'amount_paise'
+	>
+): TableFooterRow[] => [
+	{ label: 'Taxable value', value: formatMoney(n.taxable_value_paise) },
+	...headRows(n),
+	...roundOffRow(n.round_off_paise),
+	{ label: 'Total', value: formatMoney(n.amount_paise), strong: true }
+];
 
 /** A saved line back into the editor (a revision starts from the quote as it stands). */
 export function itemToLineForm(i: LineItem): QuotationLineForm {
@@ -87,10 +323,73 @@ export function itemToLineForm(i: LineItem): QuotationLineForm {
 		sku: i.sku,
 		description: i.description,
 		quantity: i.quantity,
-		unit_sale_rupees: paiseToRupees(i.unit_sale_paise),
-		unit_mrp_rupees: i.unit_mrp_paise === undefined ? undefined : paiseToRupees(i.unit_mrp_paise),
-		gst_rate_bps: i.gst_rate_bps
+		// a typed rate comes back as the rate it was, not as the discount Go measured from it
+		discount_pct: i.rate_overridden ? 0 : bpsToPercent(i.discount_bps),
+		list_rate_paise: i.list_rate_paise ?? i.unit_sale_paise,
+		gst_rate_bps: i.gst_rate_bps,
+		rate_rupees: i.rate_overridden ? paiseToRupees(i.unit_sale_paise) : 0
 	};
+}
+
+// ── The discount against the caller's limit ─────────────────────────
+
+/** What the quotation detail says about its discount, and whether the rep may ask for approval. */
+export interface DiscountTrayVm {
+	/** the StatusTray tone (`Alert variant="tray"`) */
+	tone: 'warning' | 'info' | 'neutral' | 'danger';
+	title: string;
+	body: string;
+	/** "Ask for approval" (above the limit, nothing pending or approved for this revision) */
+	mayAsk: boolean;
+	/** the request to open in the Approvals app, when there is one */
+	requestId?: string;
+}
+
+/**
+ * The tray of a draft whose discount is above the caller's own limit, or `null` when the discount is within it.
+ * Go ties an approval to one revision: a revised quote needs its own.
+ */
+export function discountTray(
+	q: Pick<QuotationDto, 'state'> & { discount?: QuotationDiscount }
+): DiscountTrayVm | null {
+	const d = q.discount;
+	if (!d || q.state !== 'draft' || d.bps <= d.limit_bps) return null;
+	const over = `${formatBps(d.bps)} is above your ${formatBps(d.limit_bps)} limit.`;
+	switch (d.approval?.state) {
+		case 'pending':
+			return {
+				tone: 'info',
+				title: 'Waiting for approval',
+				body: `${over} Someone above you has been asked; the order can be made once they approve.`,
+				mayAsk: false,
+				requestId: d.approval.request_id
+			};
+		case 'approved':
+			return {
+				tone: 'neutral',
+				title: 'Discount approved',
+				body: `${formatBps(d.bps)} was approved for this revision. You can make the order.`,
+				mayAsk: false,
+				requestId: d.approval.request_id
+			};
+		case 'rejected':
+			return {
+				tone: 'danger',
+				title: 'Discount not approved',
+				body: d.approval.decision_reason
+					? `${over} Reason given: ${d.approval.decision_reason}`
+					: over,
+				mayAsk: true,
+				requestId: d.approval.request_id
+			};
+		default:
+			return {
+				tone: 'warning',
+				title: 'Needs approval',
+				body: `${over} Ask someone above you to approve it before the order is made.`,
+				mayAsk: true
+			};
+	}
 }
 
 /** What has been received on an order: token and balance in, refunds out. */
@@ -102,60 +401,42 @@ export function paidTotal(payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount
 }
 
 /**
- * What the customer still owes, as Go's receivables count it: the grand total less what was received and less every
- * credit note issued on the invoice, never below nothing.
+ * What the customer still owes, never below nothing (APR-I9). Once the order is invoiced it is Go's own figure, the
+ * order read's `receivable.outstanding_paise` (billed less what was received, credited and written off, plus any
+ * bounce charges): the web never re-computes Go's receivables. Before the invoice nothing can be credited or written
+ * off, so it is the order's total less what was received. `undefined` when the caller cannot know it (Go sends no
+ * receivable to a caller who may not read invoices; the payments are not read yet).
  */
-export function balanceDue(
-	order: Pick<OrderDto, 'grand_total_paise'>,
-	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>>,
-	creditNotes: ReadonlyArray<Pick<CreditNote, 'amount_paise'>>
-): number {
-	const credited = creditNotes.reduce((sum, n) => sum + n.amount_paise, 0);
-	return Math.max(0, order.grand_total_paise - paidTotal(payments) - credited);
+export function amountDue(
+	order: Pick<OrderDto, 'grand_total_paise' | 'receivable'>,
+	invoiced: boolean,
+	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>> | undefined
+): number | undefined {
+	if (invoiced) {
+		return order.receivable ? Math.max(0, order.receivable.outstanding_paise) : undefined;
+	}
+	return payments ? Math.max(0, order.grand_total_paise - paidTotal(payments)) : undefined;
 }
+
+/** The bounce charges inside what is due (GOR-M14), said beside it: Go's figure, never added here. */
+export const chargesNote = (
+	receivable: Pick<NonNullable<OrderDto['receivable']>, 'charges_paise'> | undefined
+): string =>
+	receivable && receivable.charges_paise > 0
+		? ` (incl. ${formatMoney(receivable.charges_paise)} bounce charges)`
+		: '';
 
 const PAYMENT_KIND_LABEL: Record<Payment['kind'], string> = {
 	token: 'Token',
 	full: 'Payment',
-	refund: 'Refund'
+	refund: 'Refund',
+	cheque_return: 'Cheque returned'
 };
 export const paymentKindLabel = (kind: Payment['kind']): string => PAYMENT_KIND_LABEL[kind];
 
-const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
-	upi: 'UPI',
-	neft: 'NEFT',
-	rtgs: 'RTGS',
-	imps: 'IMPS',
-	cheque: 'Cheque',
-	cash: 'Cash',
-	card_offline: 'Card (machine)'
-};
-export const paymentMethodLabel = (method: PaymentMethod): string => PAYMENT_METHOD_LABEL[method];
-
-/** The payment form's method picker, in Go's order. */
-export const PAYMENT_METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({
-	value,
-	label: PAYMENT_METHOD_LABEL[value]
-}));
-
 // ── Order state ─────────────────────────────────────────────────────
 
-export const ORDER_STATE_LABEL: Record<OrderState, string> = {
-	quotation_draft: 'Quote draft',
-	quotation_approved: 'Quote approved',
-	token_paid: 'Token paid',
-	confirmed: 'Confirmed',
-	packed: 'Packed',
-	invoiced: 'Invoiced',
-	dispatched: 'Dispatched',
-	delivered: 'Delivered',
-	complete: 'Complete',
-	cancelled: 'Cancelled'
-};
-
-/** The label of an order state Go named, for a reader that only has the wire string (Home): an unknown state shows as sent. */
-export const orderStateLabel = (state: string): string =>
-	Object.hasOwn(ORDER_STATE_LABEL, state) ? ORDER_STATE_LABEL[state as OrderState] : state;
+export const ORDER_STATE_LABEL: Record<OrderState, string> = SHARED_ORDER_STATE_LABEL;
 
 const ORDER_STATE_VARIANT: Record<OrderState, BadgeVariant> = {
 	quotation_draft: 'neutral',

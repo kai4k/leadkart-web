@@ -8,11 +8,25 @@
  */
 import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
-import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import {
+	cursorQuery,
+	fetchAllPages,
+	MAX_PAGE_SIZE,
+	toPage,
+	type CursorParams,
+	type Page
+} from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	approveQuotationResponseSchema,
+	createdIdResponseSchema,
 	createQuotationResponseSchema,
+	customerAccountSchema,
+	listCustomerAccountsSchema,
+	listWriteOffsSchema,
+	postWriteOffResponseSchema,
+	type PostWriteOffResult,
+	type WriteOff,
 	invoiceOrderResponseSchema,
 	invoiceSchema,
 	listCreditNotesSchema,
@@ -25,6 +39,8 @@ import {
 	recordPaymentResponseSchema,
 	type CreateQuotationBody,
 	type CreditNote,
+	type CustomerAccountDto,
+	type CustomerAccountRow,
 	type Invoice,
 	type ListOrdersParams,
 	type ListQuotationsParams,
@@ -32,10 +48,13 @@ import {
 	type OrderDto,
 	type PackOrderBody,
 	type Payment,
+	pricingRulesSchema,
+	type PricingRules,
 	type QuotationDto,
 	type RecordPaymentBody,
 	type RecordTokenPaymentBody,
-	type ReviseQuotationBody
+	type ReviseQuotationBody,
+	type SetCustomerAccountBody
 } from './schemas';
 
 type CreateQuotationResponse = z.output<typeof createQuotationResponseSchema>;
@@ -106,6 +125,37 @@ export async function listCreditNotes(
 
 // ── Quotation writes ────────────────────────────────────────────────
 
+/**
+ * The customers in the caller's lead scope who owe on an open invoice or whose account was set, longest overdue first
+ * (a keyset page). The credit state and the unbilled exposure are on the single read below.
+ */
+export async function listCustomerAccounts(
+	params: CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<CustomerAccountRow>> {
+	return toPage(
+		await api.get('/v1/orders/customer-accounts', listCustomerAccountsSchema, {
+			query: cursorQuery(params),
+			signal
+		}),
+		'items'
+	);
+}
+
+/** A customer in scope with no account yet answers every default at version 0; out of scope is 404. */
+export const getCustomerAccount = (
+	leadId: string,
+	signal?: AbortSignal
+): Promise<CustomerAccountDto> =>
+	api.get(`/v1/orders/customer-accounts/${seg(leadId)}`, customerAccountSchema, { signal });
+
+/** Replaces the whole setting against the version read (409 `version_conflict`); answers the account or null on a 204. */
+export const setCustomerAccount = (
+	leadId: string,
+	req: SetCustomerAccountBody
+): Promise<CustomerAccountDto | null> =>
+	api.putResource(`/v1/orders/customer-accounts/${seg(leadId)}`, req, customerAccountSchema);
+
 /** A quote on a lead in the caller's scope (404 `lead_not_found` outside it). 201 `{ quotation_id }`. */
 export function createQuotation(req: CreateQuotationBody): Promise<CreateQuotationResponse> {
 	return api.postJson('/v1/orders/quotations', req, createQuotationResponseSchema);
@@ -140,8 +190,15 @@ export const recordTokenPayment = (
 ): Promise<OrderDto | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/token-payment`, req, orderSchema);
 
-export const confirmOrder = (id: string): Promise<OrderDto | null> =>
-	api.postResource(`/v1/orders/orders/${seg(id)}/confirm`, {}, orderSchema);
+/**
+ * Confirms the order. A customer on credit hold stops it (409 `credit_hold`); a person who holds
+ * `orders.credit.override` sends the reason they confirm anyway under, and `credit_terms_days` asks for terms.
+ */
+export const confirmOrder = (
+	id: string,
+	req: { credit_override_reason?: string; credit_terms_days?: number } = {}
+): Promise<OrderDto | null> =>
+	api.postResource(`/v1/orders/orders/${seg(id)}/confirm`, req, orderSchema);
 
 export const packOrder = (id: string, req: PackOrderBody): Promise<OrderDto | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/pack`, req, orderSchema);
@@ -173,3 +230,53 @@ export const mintCreditNote = (
 	req: MintCreditNoteBody
 ): Promise<MintCreditNoteResponse | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/credit-notes`, req, mintCreditNoteResponseSchema);
+
+// ── Discount approvals and write-offs ───────────────────────────────
+
+/**
+ * Ask someone above you to approve the quotation's current discount (above your own limit): 201 `{ id }`. 409
+ * `within_limit` (nothing to ask), `approval_pending`, `already_approved`.
+ */
+export const requestDiscountApproval = (
+	quotationId: string,
+	reason: string
+): Promise<z.output<typeof createdIdResponseSchema>> =>
+	api.postJson(
+		`/v1/orders/quotations/${seg(quotationId)}/discount-approvals`,
+		{ reason },
+		createdIdResponseSchema
+	);
+
+/**
+ * Write off part or all of an order's unpaid balance: it posts at once within your own limit, else it goes to someone
+ * whose limit covers it (`status: pending_approval`). 204 when the caller may not read the order.
+ */
+export const postWriteOff = (
+	orderId: string,
+	req: { amount_paise: number; reason: string }
+): Promise<PostWriteOffResult | null> =>
+	api.postResource(`/v1/orders/orders/${seg(orderId)}/write-offs`, req, postWriteOffResponseSchema);
+
+/**
+ * The caller's own pricing rules for the quote editor: their discount limit, the company's discount switch and cap,
+ * and whether a typed rate is taken from them. Needs `orders.quotations.manage`.
+ */
+export function getPricingRules(signal?: AbortSignal): Promise<PricingRules> {
+	return api.get('/v1/orders/quotations/pricing-rules', pricingRulesSchema, { signal });
+}
+
+/**
+ * The write-offs of an order, oldest first: every keyset page, followed through `has_more` (APR-M11). An invoice
+ * carries few (Go caps them), but the web relies on no private limit of Go's: it reads until Go says there is no more.
+ */
+export async function listWriteOffs(orderId: string, signal?: AbortSignal): Promise<WriteOff[]> {
+	const all = await fetchAllPages(
+		(cursor) =>
+			api.get(`/v1/orders/orders/${seg(orderId)}/write-offs`, listWriteOffsSchema, {
+				query: cursorQuery({ cursor, page_size: MAX_PAGE_SIZE }),
+				signal
+			}),
+		{ signal }
+	);
+	return all.items;
+}

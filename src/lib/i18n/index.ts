@@ -21,8 +21,8 @@ export type AppLocale = (typeof KNOWN_LOCALES)[number];
  * The locales a visitor can GET. English only for now (owner decision 2026-11-21, plan L46): every
  * request renders English and `<html lang="en">` whatever `Accept-Language` says, the client never
  * loads `hi`, and the locale-parity gate enforces key parity among these only. `hi.json` stays in
- * the repo, frozen. To bring Hindi back, add 'hi' here (and translate the keys added since the
- * freeze; the gate lists them).
+ * the repo, frozen. To bring Hindi back, add 'hi' here and its browser loader below (and translate
+ * the keys added since the freeze; the gate lists them).
  */
 export const ENABLED_LOCALES: readonly AppLocale[] = ['en'];
 
@@ -76,12 +76,23 @@ export function readDocumentLocale(enabled: readonly AppLocale[] = ENABLED_LOCAL
 	return supported(document.documentElement.lang, enabled) ?? FALLBACK_LOCALE;
 }
 
+/**
+ * The browser's dictionary of each ENABLED locale, one lazy chunk each. A disabled locale has no loader at all: a
+ * dynamic import the code never takes is still a chunk the build ships (Hindi was 5 kB of it). To bring Hindi back,
+ * enable it above and add its loader (`locales/hi.json`) here.
+ */
+const CLIENT_DICTIONARIES: Partial<Record<AppLocale, () => Promise<object>>> = {
+	en: () => import('./locales/en.json')
+};
+
 export function initI18n(initialLocale: AppLocale = FALLBACK_LOCALE): void {
 	// The server has both dictionaries already (lib/server/i18n.ts); only the browser loads lazily.
 	if (typeof window !== 'undefined') {
 		// only enabled locales load: the client never fetches a disabled dictionary
-		if (ENABLED_LOCALES.includes('en')) register('en', () => import('./locales/en.json'));
-		if (ENABLED_LOCALES.includes('hi')) register('hi', () => import('./locales/hi.json'));
+		for (const locale of ENABLED_LOCALES) {
+			const load = CLIENT_DICTIONARIES[locale];
+			if (load) register(locale, load);
+		}
 	}
 
 	// svelte-i18n's `init()` returns a Promise (locale-load + dictionary ready). Components

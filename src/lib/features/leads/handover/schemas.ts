@@ -16,16 +16,29 @@ export const handoverPageSchema = ListLeadsResponse;
 
 /**
  * `POST /v1/crm/leads/bulk-assign`: either named leads (`lead_ids`, up to 500) or "everything of member A"
- * (`from_assignee_membership_id`, optionally narrowed by `stages`), to member B with a reason. Go refuses both
- * (`invalid_selection`); the type makes the caller choose one.
+ * (`from_assignee_membership_id`, optionally narrowed by `stages`), or "the whole book one handover moved"
+ * (`from_batch_id`, ADR 0077), to member B with a reason. Go refuses more than one (`invalid_selection`); the type
+ * makes the caller choose one.
  */
 type BulkAssignBody = z.input<typeof BulkAssignLeadsRequest>;
 export type BulkAssignRequest = Pick<BulkAssignBody, 'to_assignee_membership_id' | 'reason'> &
 	(
-		| { lead_ids: string[]; from_assignee_membership_id?: undefined; stages?: undefined }
+		| {
+				lead_ids: string[];
+				from_assignee_membership_id?: undefined;
+				from_batch_id?: undefined;
+				stages?: undefined;
+		  }
 		| {
 				lead_ids?: undefined;
 				from_assignee_membership_id: string;
+				from_batch_id?: undefined;
+				stages?: NonNullable<BulkAssignBody['stages']>;
+		  }
+		| {
+				lead_ids?: undefined;
+				from_assignee_membership_id?: undefined;
+				from_batch_id: string;
 				stages?: NonNullable<BulkAssignBody['stages']>;
 		  }
 	);

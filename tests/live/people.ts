@@ -67,8 +67,8 @@ export type Profile = keyof typeof STAFF_ROLES;
  *   - apps: the file is the Super Admin's dock, every app of the catalogue opened clean with the h1 the Super Admin
  *     reads. A staff role holding every app's permission would be the super user under another name, and the file
  *     would test that person instead.
- *   - scope: inside a company the Super Admin's dock is Home, Leads, Orders, Stock and Companies. Go refuses a company's
- *     CRM, orders and stock reads to a non-super operator (capabilities.ts `isBlockedInTenantContext`), so a staff
+ *   - scope: inside a company the Super Admin's dock is Home, Leads, Orders, Payments, Stock and Companies. Go refuses a
+ *     company's CRM, orders and stock reads to a non-super operator (capabilities.ts `isBlockedInTenantContext`), so a staff
  *     person's dock there is Home and Companies: the file's dock check passes only for a super user.
  * Both files run alone, minutes apart, so the Super Admin's allowance is refilled between them.
  */

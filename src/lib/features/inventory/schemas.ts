@@ -28,7 +28,7 @@ import {
 	type LogMovementRequest,
 	type UpdateProductRequest
 } from '#lib/api/generated/index.ts';
-import { parseExpiryMonth } from './expiry-month';
+import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 
 // ── Records ─────────────────────────────────────────────────────────
 

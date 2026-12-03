@@ -13,6 +13,7 @@ import {
 	CreateReminderResponse,
 	CreateLeadResponse,
 	CrmLeadDto,
+	GstStateCode,
 	type LeadAssignmentDto,
 	type LeadCallDto,
 	type LeadReminderAssignmentDto,
@@ -64,6 +65,8 @@ export interface ListLeadsParams {
 	medicine_system?: MedicineSystem;
 	/** Partial match on the contact's name (Go: `name`, pg_trgm). */
 	name?: string;
+	/** "The book X left": the leads one handover (or bulk call) moved, by its id (ADR 0077). Not with `unassigned`. */
+	handover?: string;
 }
 
 /** `purchased` from the marketplace, `manual` typed in by the company. */
@@ -89,7 +92,8 @@ const leadProfileFields = {
 	phone_e164: z.string().regex(PHONE_E164, 'form.errors.mobileInvalid'),
 	city: z.string().trim().max(120),
 	district: z.string().trim().max(120),
-	state: z.string().trim().max(120),
+	// GOR-I1: the state is picked from Go's one list, never typed; `''` is "not set" (left out on create, clears on edit)
+	state_code: z.union([GstStateCode, z.literal('')]),
 	pincode: z.string().regex(PIN_PATTERN, 'form.errors.pinInvalid'),
 	business_type: z.enum(['PCD', 'ThirdParty', '']),
 	medicine_system: z.enum(['Allopathic', 'Ayurvedic', ''])

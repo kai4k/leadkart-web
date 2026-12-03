@@ -76,6 +76,35 @@ describe('api client v2', () => {
 			await expect(call('/v1/x', {}, schema)).rejects.toBeInstanceOf(ConflictError);
 		});
 	});
+	// A create answers the DTO, `201 {"id"}` (the caller cannot read it) or 204 (ADR 0074)
+	describe('createResource', () => {
+		const ID = '8b0f5f64-7a52-4c1c-9d3a-0d0c9f2f6a11';
+		const dto = z.object({ id: z.string(), number: z.string() });
+		it('201 with the DTO: the parsed DTO', async () => {
+			fetchMock.mockResolvedValue(json(201, { id: ID, number: 'DS-1' }));
+			await expect(api.createResource('/v1/x', {}, dto)).resolves.toEqual({
+				id: ID,
+				number: 'DS-1'
+			});
+			expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe('POST');
+		});
+		it('201 {id}: the created id, never a parse error that makes the person press again', async () => {
+			fetchMock.mockResolvedValue(json(201, { id: ID }));
+			await expect(api.createResource('/v1/x', {}, dto)).resolves.toEqual({ id: ID });
+		});
+		it('204: null', async () => {
+			fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+			await expect(api.createResource('/v1/x', {}, dto)).resolves.toBeNull();
+		});
+		it('a DTO that does not match is still a SchemaError', async () => {
+			fetchMock.mockResolvedValue(json(201, { id: ID, number: 7 }));
+			await expect(api.createResource('/v1/x', {}, dto)).rejects.toBeInstanceOf(SchemaError);
+		});
+		it('an id that is not a uuid is a SchemaError', async () => {
+			fetchMock.mockResolvedValue(json(201, { id: 'nope' }));
+			await expect(api.createResource('/v1/x', {}, dto)).rejects.toBeInstanceOf(SchemaError);
+		});
+	});
 	it('throws the typed error on non-2xx', async () => {
 		fetchMock.mockResolvedValue(json(409, { error: 'lead_terminal' }));
 		await expect(api.post('/v1/x')).rejects.toBeInstanceOf(ConflictError);

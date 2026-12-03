@@ -2,48 +2,53 @@ import { describe, expect, it } from 'vitest';
 import {
 	CUSTOMER_SEARCH_MIN,
 	type OrderDto,
+	PAYMENT_METHODS,
 	type Payment,
 	type QuotationDto
 } from '#lib/features/orders/schemas.ts';
 import {
-	balanceDue,
-	lineFormToItem,
+	amountDue,
+	discountTray,
+	itemToLineForm,
+	lineFormPreview,
+	lineFormToRequest,
 	lineTotals,
+	maxDiscountBps,
+	lineDiscountBps,
+	saleRatePaise,
 	nextOrderAction,
 	orderActions,
 	orderListParams,
 	orderRow,
-	orderStateLabel,
 	quotationListParams,
 	orderStones,
 	packBody,
 	paidTotal,
-	PAYMENT_METHOD_OPTIONS,
 	paymentKindLabel,
-	paymentMethodLabel,
-	productOptions,
 	quotationRow,
 	recordTitle
 } from '#lib/features/orders/view-models.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
+import { paymentMethodLabel, paymentMethodOptions } from '#lib/utils/payment-method.ts';
+import { OrderReceivableDto } from '#lib/api/generated/openapi-zod.ts';
 import {
+	fake,
 	fakeOrder,
 	fakeOrderLine,
 	fakePayment,
-	fakeProduct,
 	fakeQuotation
 } from '../../../support/fake/vitest.ts';
 import { ORDER_FILTER_FIELDS } from '#lib/features/orders/filter-fields.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-// 10 packs at ₹125 and 12% GST: ₹1,400 in all (the order's money is generated from its lines)
+// 10 packs at ₹125 and 18% GST: ₹1,475 in all (the order's money is generated from its lines)
 const line = (over = {}) =>
 	fakeOrderLine({
 		product_id: U(50),
 		quantity: 10,
 		unit_sale_paise: 12_500,
-		gst_rate_bps: 1200,
+		gst_rate_bps: 1800,
 		...over
 	});
 
@@ -58,15 +63,6 @@ function order(over: Partial<OrderDto> = {}): OrderDto {
 	} as never);
 }
 
-describe('order state label from the wire string (Home)', () => {
-	it('names a known state, and shows an unknown one as Go sent it', () => {
-		expect(orderStateLabel('quotation_approved')).toBe('Quote approved');
-		expect(orderStateLabel('complete')).toBe('Complete');
-		expect(orderStateLabel('on_hold')).toBe('on_hold');
-		expect(orderStateLabel('constructor')).toBe('constructor');
-	});
-});
-
 describe('money', () => {
 	it('turns typed rupees into whole paise without float drift', () => {
 		expect(rupeesToPaise(125.5)).toBe(12_550);
@@ -74,33 +70,174 @@ describe('money', () => {
 		expect(rupeesToPaise(19.99)).toBe(1_999);
 	});
 
-	it("totals a quote as Go's computeTotals does: GST per line on the taxable value, the paisa floored", () => {
+	it("previews a quote's totals by Go's rule: each head (CGST, SGST) per line, rounded half up", () => {
 		const t = lineTotals([
 			line(),
-			// 3 x 99.99 at 5% is 1499.85 paise of tax: Go's integer division keeps 1499, the order it makes says so
+			// 3 x 99.99 at 5% is 1499.85 paise of tax: each head 749.925 rounds half up to 750, so 1500
 			line({ quantity: 3, unit_sale_paise: 9_999, gst_rate_bps: 500 })
 		]);
 		expect(t.subtotal_paise).toBe(125_000 + 29_997);
-		expect(t.tax_paise).toBe(15_000 + 1_499);
+		expect(t.tax_paise).toBe(22_500 + 1_500);
 		expect(t.grand_total_paise).toBe(t.subtotal_paise + t.tax_paise);
 	});
 
-	it('sends a typed line in paise and keeps the product it names', () => {
-		expect(
-			lineFormToItem({
-				product_id: U(50),
-				sku: 'AMX-500',
-				quantity: 2,
-				unit_sale_rupees: 125,
-				unit_mrp_rupees: 150,
-				gst_rate_bps: 1200
-			})
-		).toMatchObject({
+	// price integrity: Go prices every line from the product master, so a line carries no price at all
+	it('sends a typed line as its product, quantity and discount only, never a price', () => {
+		const FORM_LINE = {
+			product_id: U(50),
+			sku: 'AMX-500',
+			quantity: 2,
+			discount_pct: 8.5,
+			list_rate_paise: 12_500,
+			gst_rate_bps: 1200,
+			rate_rupees: 0
+		};
+		expect(lineFormToRequest(FORM_LINE)).toEqual({
 			product_id: U(50),
 			quantity: 2,
-			unit_sale_paise: 12_500,
-			unit_mrp_paise: 15_000
+			discount_bps: 850
 		});
+		expect(lineFormToRequest({ ...FORM_LINE, discount_pct: 0 })).toEqual({
+			product_id: U(50),
+			quantity: 2
+		});
+	});
+
+	// pricing.rate_override: a member who may type a rate sends it in place of the discount
+	it('sends a typed rate in paise in place of the discount, and measures its discount as Go does', () => {
+		const FORM_LINE = {
+			product_id: U(50),
+			sku: 'AMX-500',
+			quantity: 2,
+			discount_pct: 0,
+			list_rate_paise: 9_000,
+			gst_rate_bps: 1200,
+			rate_rupees: 82.8
+		};
+		expect(lineFormToRequest(FORM_LINE)).toEqual({
+			product_id: U(50),
+			quantity: 2,
+			unit_rate_paise: 8_280
+		});
+		expect(lineDiscountBps(FORM_LINE)).toBe(800);
+		// rounded UP to the basis point: 1 paisa off 8,000 is 1.25 bps, read as 2
+		expect(lineDiscountBps({ ...FORM_LINE, list_rate_paise: 8_000, rate_rupees: 79.99 })).toBe(2);
+		expect(lineFormPreview(FORM_LINE)).toEqual({
+			quantity: 2,
+			unit_sale_paise: 8_280,
+			gst_rate_bps: 1200
+		});
+		expect(maxDiscountBps([FORM_LINE, { ...FORM_LINE, rate_rupees: 0, discount_pct: 5 }])).toBe(
+			800
+		);
+	});
+
+	it('reads a typed line back as its rate, not as the discount Go measured', () => {
+		expect(
+			itemToLineForm(
+				line({
+					list_rate_paise: 9_000,
+					discount_bps: 800,
+					unit_sale_paise: 8_280,
+					rate_overridden: true
+				})
+			)
+		).toMatchObject({ rate_rupees: 82.8, discount_pct: 0 });
+	});
+
+	it("previews a line's sale rate as Go prices it: the list less the discount amount rounded down", () => {
+		expect(saleRatePaise(9_000, 800)).toBe(8_280);
+		expect(saleRatePaise(333, 150)).toBe(329);
+		expect(saleRatePaise(199, 500)).toBe(190);
+		expect(saleRatePaise(9_000, 0)).toBe(9_000);
+		expect(
+			lineFormPreview({
+				product_id: U(50),
+				sku: 'AMX-500',
+				quantity: 3,
+				discount_pct: 5,
+				list_rate_paise: 10_000,
+				gst_rate_bps: 1200,
+				rate_rupees: 0
+			})
+		).toEqual({ quantity: 3, unit_sale_paise: 9_500, gst_rate_bps: 1200 });
+	});
+
+	it("reads a saved line back into the editor with Go's list rate and discount", () => {
+		expect(
+			itemToLineForm(line({ list_rate_paise: 13_000, discount_bps: 385, unit_sale_paise: 12_500 }))
+		).toMatchObject({ discount_pct: 3.85, list_rate_paise: 13_000, quantity: 10 });
+	});
+});
+
+describe('the discount against the caller’s limit', () => {
+	const discount = (bps: number, limit: number, approval?: Record<string, unknown>) =>
+		({
+			state: 'draft',
+			discount: { bps, limit_bps: limit, ...(approval ? { approval } : {}) }
+		}) as never;
+
+	it('says nothing within the limit, or on a quotation that is closed', () => {
+		expect(discountTray(discount(500, 500))).toBeNull();
+		expect(
+			discountTray({ state: 'approved', discount: { bps: 800, limit_bps: 500 } } as never)
+		).toBeNull();
+	});
+
+	it('asks for approval above it, and follows the request', () => {
+		expect(discountTray(discount(800, 500))).toMatchObject({
+			tone: 'warning',
+			mayAsk: true,
+			body: expect.stringContaining('8% is above your 5% limit')
+		});
+		expect(discountTray(discount(800, 500, { state: 'pending', request_id: U(9) }))).toMatchObject({
+			tone: 'info',
+			mayAsk: false,
+			requestId: U(9)
+		});
+		expect(discountTray(discount(800, 500, { state: 'approved', request_id: U(9) }))).toMatchObject(
+			{
+				mayAsk: false
+			}
+		);
+		expect(
+			discountTray(
+				discount(800, 500, { state: 'rejected', request_id: U(9), decision_reason: 'Too thin' })
+			)
+		).toMatchObject({ tone: 'danger', mayAsk: true, body: expect.stringContaining('Too thin') });
+	});
+
+	it('reads the largest line discount as the quote’s', () => {
+		const FORM_LINE = {
+			product_id: U(1),
+			sku: 'S',
+			quantity: 1,
+			list_rate_paise: 100,
+			gst_rate_bps: 0,
+			rate_rupees: 0
+		};
+		expect(
+			maxDiscountBps([
+				{ ...FORM_LINE, discount_pct: 2 },
+				{ ...FORM_LINE, discount_pct: 8.5 }
+			])
+		).toBe(850);
+	});
+
+	it("reads what is due from Go's receivable once invoiced, write-offs and all", () => {
+		const receivable = fake(OrderReceivableDto, {
+			billed_paise: 100_800,
+			received_paise: 25_000,
+			credited_paise: 0,
+			written_off_paise: 4_500,
+			outstanding_paise: 71_300
+		});
+		// the payments in hand would say 75,800: Go's figure wins (it also counts what the web cannot see)
+		expect(
+			amountDue({ grand_total_paise: 100_800, receivable }, true, [
+				{ kind: 'token', amount_paise: 25_000 }
+			])
+		).toBe(71_300);
 	});
 });
 
@@ -162,20 +299,28 @@ describe('payments', () => {
 		);
 	});
 
-	it('says what is still due, and never less than nothing', () => {
-		expect(balanceDue(order(), [pay('token', 50_000)], [])).toBe(90_000);
-		expect(balanceDue(order(), [pay('full', 200_000)], [])).toBe(0);
+	it('before the invoice, says what is still due from the total and the receipts, never less than nothing', () => {
+		expect(amountDue(order(), false, [pay('token', 50_000)])).toBe(97_500);
+		expect(amountDue(order(), false, [pay('full', 200_000)])).toBe(0);
+		expect(amountDue(order(), false, undefined)).toBeUndefined();
 	});
 
-	it('takes the credit notes off what is due, as Go counts receivables', () => {
-		expect(balanceDue(order(), [pay('token', 50_000)], [{ amount_paise: 20_000 }])).toBe(70_000);
+	it("once invoiced, says Go's outstanding (never less than nothing), or nothing without a receivable", () => {
+		const receivable = (outstanding: number) =>
+			fake(OrderReceivableDto, {
+				billed_paise: 140_000,
+				received_paise: 50_000,
+				credited_paise: 20_000,
+				written_off_paise: 0,
+				outstanding_paise: outstanding
+			});
+		expect(amountDue({ ...order(), receivable: receivable(70_000) }, true, [])).toBe(70_000);
+		// a cheque that clears after a write-off drives Go's figure below zero: nothing is due
+		expect(amountDue({ ...order(), receivable: receivable(-500) }, true, [])).toBe(0);
+		// Go sends no receivable to a caller who may not read invoices: unknown, never re-computed
 		expect(
-			balanceDue(
-				order(),
-				[pay('token', 50_000)],
-				[{ amount_paise: 20_000 }, { amount_paise: 80_000 }]
-			)
-		).toBe(0);
+			amountDue({ ...order(), receivable: undefined }, true, [pay('token', 50_000)])
+		).toBeUndefined();
 	});
 
 	it('names a payment by its kind and its method as people say them', () => {
@@ -184,7 +329,7 @@ describe('payments', () => {
 		expect(paymentKindLabel('refund')).toBe('Refund');
 		expect(paymentMethodLabel('card_offline')).toBe('Card (machine)');
 		expect(paymentMethodLabel('neft')).toBe('NEFT');
-		expect(PAYMENT_METHOD_OPTIONS.map((o) => o.value)).toEqual([
+		expect(paymentMethodOptions(PAYMENT_METHODS).map((o) => o.value)).toEqual([
 			'upi',
 			'neft',
 			'rtgs',
@@ -287,7 +432,7 @@ describe('list rows', () => {
 		).toMatchObject({
 			title: 'Gupta Pharma, Indore',
 			sub: 'SO-1042',
-			amount_paise: 140_000,
+			amount_paise: 147_500,
 			stateLabel: 'Quote approved'
 		});
 	});
@@ -317,20 +462,5 @@ describe('list rows', () => {
 			sub: 'QT-0935 · Revision 2 · 1 line',
 			amount_paise: 140_000
 		});
-	});
-});
-
-describe('productOptions', () => {
-	it("reads a product hit as the quote typeahead's option: name, then SKU · pack · default sale rate", () => {
-		const p = fakeProduct({
-			id: U(9),
-			name: 'Paracetamol 650',
-			sku: 'PCM-650',
-			pack_size: '10x10',
-			default_sale_rate_paise: 12_550
-		});
-		expect(productOptions([p])).toEqual([
-			{ value: U(9), label: 'Paracetamol 650', description: 'PCM-650 · 10x10 · ₹125.50' }
-		]);
 	});
 });

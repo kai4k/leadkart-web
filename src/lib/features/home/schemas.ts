@@ -3,12 +3,21 @@
  * paise, instants are RFC 3339, and a widget the caller may not see, or that Go does not build, is ABSENT from
  * `widgets` (never null). No sentence comes from Go: every line is worded here from the structured fields.
  *
- * Absent by Go's ruling, so no screen draws them: the sales target and goal (`sales_target`, `target`, a team
- * member's target), the route and nearby leads (`route`), cheques to deposit, the discount and write-off approvals
- * (only `permission` requests exist), a dispatch pickup time and carrier, and the packing items.
+ * Absent by Go's ruling, so no screen draws them: the route and nearby leads (`route`), cheques to deposit, the
+ * discount and write-off approvals (only `permission` requests exist), a dispatch pickup time and carrier, and the
+ * packing items. The sales target and goal (`sales_target`, `target`, a team member's `target_paise`) are present
+ * once a target is set, and absent until then.
  */
 import type { z } from 'zod';
-import { HomeSummary as GoHomeSummary } from '#lib/api/generated/index.ts';
+import {
+	HomeSummary as GoHomeSummary,
+	ListRemindersResponse as GoListRemindersResponse
+} from '#lib/api/generated/index.ts';
+
+/** The reminders that remind the caller (`GET /crm/reminders?responsible=me`): the rep Home's card reads them itself. */
+export const myRemindersSchema = GoListRemindersResponse;
+export type MyReminders = z.output<typeof myRemindersSchema>;
+export type MyReminderDto = MyReminders['items'][number];
 
 export const homeSummarySchema = GoHomeSummary;
 export type HomeSummary = z.output<typeof homeSummarySchema>;

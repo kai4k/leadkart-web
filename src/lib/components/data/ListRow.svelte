@@ -23,6 +23,11 @@
 		onclick?: (event: MouseEvent) => void;
 		/** the record this row names is the one open beside the list (`aria-current`, a tinted row) */
 		current?: boolean;
+		/**
+		 * The title wraps to a second line before it is cut (a dashboard card in a narrow lane must show its key words
+		 * and numbers whole); off, it keeps one line and truncates.
+		 */
+		wrap?: boolean;
 		class?: string;
 	};
 	let {
@@ -35,6 +40,7 @@
 		href,
 		onclick,
 		current = false,
+		wrap = false,
 		class: className
 	}: Props = $props();
 
@@ -49,8 +55,12 @@
 {#snippet content()}
 	{#if leading}<span data-part="leading" class="shrink-0">{@render leading()}</span>{/if}
 	<span class="flex min-w-[8ch] flex-1 flex-col">
-		<span data-part="title" class="text-foreground min-w-[8ch] truncate text-sm font-medium"
-			>{@render title()}</span
+		<span
+			data-part="title"
+			class={cn(
+				'text-foreground min-w-[8ch] text-sm font-medium',
+				wrap ? 'line-clamp-2 break-words' : 'truncate'
+			)}>{@render title()}</span
 		>
 		{#if sub}
 			<span data-part="sub" class="text-muted-foreground text-meta truncate">{@render sub()}</span>

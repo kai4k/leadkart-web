@@ -127,6 +127,7 @@
 	--app-orders: oklch(0.5873 0.1709 260.35);
 	--app-stock: oklch(0.5805 0.1194 164.21);
 	--app-dispatch: oklch(0.579 0.0977 62.19);
+	--app-purchase: oklch(0.55 0.1 118);
 	--app-payments: oklch(0.5798 0.1964 294.49);
 	--app-reports: oklch(0.5865 0.1022 216.85);
 	--app-team: oklch(0.6107 0.1678 359.58);

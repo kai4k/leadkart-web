@@ -34,7 +34,7 @@ test('enter a company: scoped dock, banner, no slug or id in the address bar; le
 	// inside a company the dock is the company's work (Home, Leads, Orders, Stock) plus Companies: no Team, People or Settings
 	const scoped = await dockApps(page);
 	expect(scoped).not.toEqual(before);
-	expect(scoped).toEqual(['home', 'leads', 'orders', 'stock', 'companies']);
+	expect(scoped).toEqual(['home', 'leads', 'orders', 'payments', 'stock', 'companies']);
 
 	// the company is in an httpOnly cookie, not the URL: not on any of the scope's pages
 	const cookie = (await context.cookies()).find((c) => c.name === 'lk_op_tenant');

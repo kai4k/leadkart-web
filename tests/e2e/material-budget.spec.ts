@@ -1,5 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
-import { resetMock } from './helpers/mock';
+import { registerMocks, resetMock } from './helpers/mock';
+import { tabBarMore } from './helpers/shell';
+import { inboxPage, notice, unreadCount } from './helpers/notification-fixtures';
 import {
 	countFilteredLayers,
 	hasFixedDescendant,
@@ -67,6 +69,15 @@ const STATES = {
 		await page.getByRole('button', { name: 'User menu' }).click();
 		await page.getByRole('menuitem', { name: 'Look and feel…' }).click();
 		await expect(page.getByRole('dialog', { name: 'Look and feel' })).toBeVisible();
+	},
+	/** The bell's inbox: the first openable glass overlay on the bell (one of the three overlay glasses). */
+	async inbox(page: Page) {
+		await registerMocks([unreadCount(2), inboxPage([notice(1), notice(2)])]);
+		await page.getByRole('button', { name: /^Notifications/ }).click();
+		await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
+		await expect(
+			page.getByRole('dialog', { name: 'Notifications' }).getByRole('listitem').first()
+		).toBeVisible();
 	},
 	async command(page: Page) {
 		await page.keyboard.press('Control+k');
@@ -152,6 +163,30 @@ test.describe('filtered-layer budget, fine pointer 1280 x 800', () => {
 	});
 });
 
+test.describe('the bell inbox, fine pointer 1280 x 800', () => {
+	test.beforeEach(async () => {
+		await resetMock();
+	});
+
+	test('one overlay glass at a time: the palette opened over the inbox leaves one', async ({
+		page
+	}) => {
+		await leads(page, {});
+		await page.setViewportSize(FINE);
+		await STATES.inbox(page);
+		await page.keyboard.press('Control+k');
+		await page.waitForTimeout(300);
+		await expect(page.locator('[data-slot="dialog-content"]')).toBeVisible();
+		const c = await countFilteredLayers(page);
+		await note(page, 'inbox then command palette', c);
+		// the inbox closed under the palette: no popover glass is left, only the palette's own (as in the `command` state)
+		expect(await page.getByRole('dialog', { name: 'Notifications' }).count()).toBe(0);
+		expect(c.names).not.toContain('popover-content');
+		expect(c.total).toBeLessThanOrEqual(4);
+		expect(c.overScroll).toBeLessThanOrEqual(3);
+	});
+});
+
 test.describe('filtered-layer budget, coarse pointer 390 x 844', () => {
 	test.skip(
 		({ browserName }) => browserName === 'firefox',
@@ -196,11 +231,26 @@ test.describe('filtered-layer budget, coarse pointer 390 x 844', () => {
 		await expect(page.locator('[data-shell="tabbar"][data-occupant="bulk"]')).toBeVisible();
 	});
 
+	test('panes are opaque on touch: the inbox adds no layer', async ({ page }) => {
+		await openLeadsAt(page, true);
+		const rest = await countFilteredLayers(page);
+		await STATES.inbox(page);
+		await page.waitForTimeout(300);
+		const withInbox = await countFilteredLayers(page);
+		await note(page, 'touch inbox', withInbox);
+		expect(withInbox.total).toBe(rest.total);
+		expect(
+			await page
+				.getByRole('dialog', { name: 'Notifications' })
+				.evaluate((el) => getComputedStyle(el).backdropFilter)
+		).toBe('none');
+	});
+
 	test('panes are opaque on touch: Look and feel and a menu add no layer', async ({ page }) => {
 		await openLeadsAt(page, true);
 		const rest = await countFilteredLayers(page);
 		// the phone's account is in the tab bar's More sheet; its Look and feel is a milk dialog
-		await page.getByRole('button', { name: 'More' }).click();
+		await tabBarMore(page).click();
 		await page.getByRole('button', { name: 'Look and feel…' }).click();
 		await expect(page.getByRole('dialog', { name: 'Look and feel' })).toBeVisible();
 		await page.waitForTimeout(300);

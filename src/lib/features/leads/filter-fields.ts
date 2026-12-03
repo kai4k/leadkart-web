@@ -11,6 +11,8 @@ export type LeadUrlFilters = {
 	stage?: string;
 	temperature?: string;
 	source?: string;
+	/** a handover or bulk-call id ("the book X left", ADR 0077): a link, never a filter-bar field; shown as a chip */
+	handover?: string;
 };
 
 export const LEAD_FILTER_FIELDS: FilterBarField[] = [

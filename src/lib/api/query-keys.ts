@@ -12,13 +12,23 @@ export const queryRoots = {
 	companySettings: ['company-settings'],
 	crmLeads: ['crm-leads'],
 	orders: ['orders'],
+	/** Receivables (what customers owe) and the cheque register: a clearance writes payments on orders. */
+	payments: ['payments'],
 	tasks: ['tasks'],
 	dispatch: ['dispatch'],
+	/** The supplier side: every list and detail of every Purchase document, one root so a write can name a slice of it. */
+	purchase: ['purchase'],
 	/** Products, batches and the stock ledger: a batch movement changes the product's totals and every list of it. */
 	inventory: ['inventory'],
 	permissionRequests: ['permission-requests'],
+	/** The sales-target boards, by range of months, and the version history of a member-month. */
+	targets: ['targets'],
+	/** Orders' discount and write-off approval requests (the Approvals app's Discounts and Write-offs sections). */
+	approvals: ['approvals'],
 	mySessions: ['me', 'sessions'],
-	home: ['home']
+	home: ['home'],
+	/** The caller's inbox: the unread badge and the notice list. */
+	notifications: ['notifications']
 } as const;
 
 /**
@@ -38,5 +48,10 @@ export const sharedKeys = {
 	/** everything cached under any product: detail, batches, FEFO, ledger */
 	products: () => [...queryRoots.inventory, 'product'] as const,
 	/** every batch's own ledger */
-	batchLedgers: () => [...queryRoots.inventory, 'batch-ledger'] as const
+	batchLedgers: () => [...queryRoots.inventory, 'batch-ledger'] as const,
+	/** Purchase's summary (Home's Purchase card reads it): under Purchase's derived views, so every purchase write re-reads it */
+	purchaseSummary: () => [...queryRoots.purchase, 'derived', 'summary'] as const,
+	/** The rep Home's "reminders that remind me": under the Leads reminders, so every reminder write re-reads it */
+	myReminders: (pageSize: number) =>
+		[...queryRoots.crmLeads, 'reminders', 'mine', pageSize] as const
 };

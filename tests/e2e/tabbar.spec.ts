@@ -4,6 +4,7 @@ import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { countFilteredLayers, liveFilteredLayers, setPrefs } from './helpers/materials';
 import { settleForScan } from './helpers/settle';
+import { tabBarMore } from './helpers/shell';
 import { MORE_SHEET_APPS, TAB_BAR_KEYS } from './helpers/dock-apps';
 
 /**
@@ -43,7 +44,7 @@ const tabs = (page: Page) => tabNav(page).locator('a[data-app]');
 const keys = async (page: Page) =>
 	tabs(page).evaluateAll((els) => els.map((e) => e.getAttribute('data-app')));
 const newButton = (page: Page) => tabbar(page).getByRole('button', { name: 'New', exact: true });
-const moreButton = (page: Page) => tabbar(page).getByRole('button', { name: 'More' });
+const moreButton = tabBarMore;
 const screen = (page: Page) => page.locator('[data-shell="screen"]');
 
 test.describe('the phone tab bar', () => {

@@ -101,8 +101,8 @@ describe('Progress meter', () => {
 		expect(document.getElementById(parts[1]!.getAttribute('aria-labelledby')!)?.textContent).toBe(
 			'Paracip 500'
 		);
-		// a long name gives way (truncates, its full text on hover), never the bar or the number
-		expect(parts[0]!.className).toContain('truncate');
+		// a long name wraps to a second line (cut after it, its full text on hover), never the bar or the number
+		expect(parts[0]!.className).toContain('line-clamp-2');
 		expect(parts[0]!.getAttribute('title')).toBe('Paracip 500');
 		expect(parts[2]!.className).toContain('shrink-0');
 	});

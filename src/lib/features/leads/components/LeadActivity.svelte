@@ -56,7 +56,7 @@
 			...[...reminderTrail.items, ...assignments.items].flatMap((a) => [
 				a.previous_assignee_membership_id ?? '',
 				a.assignee_membership_id,
-				a.assigned_by_membership_id
+				a.assigned_by_membership_id ?? ''
 			])
 		].filter(Boolean)
 	);

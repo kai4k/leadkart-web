@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bulkAssign, handoverSummary, listLeadsOf } from '#lib/features/leads/handover/api.ts';
-import { bulkAssignAll } from '#lib/features/leads/handover/service.ts';
+import { bulkAssignAll, bulkAssignBook } from '#lib/features/leads/handover/service.ts';
 import {
 	bulkAssignSummary,
 	handoverCounts,
@@ -184,6 +184,32 @@ describe('bulkAssignAll: everything of one member, in the batches Go allows', ()
 				reason: 'Left'
 			})
 		).rejects.toMatchObject({ code: 'assignee_not_eligible', status: 422 });
+	});
+});
+
+describe('bulkAssignBook: the whole book one handover moved (ADR 0077)', () => {
+	it('names the batch (from_batch_id), repeats while Go says some remain, and adds the calls up', async () => {
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce(
+				json(fake(BulkAssignLeadsResponse, { assigned: 500, skipped: [], remaining: 40 }))
+			)
+			.mockResolvedValueOnce(
+				json(fake(BulkAssignLeadsResponse, { assigned: 40, skipped: [], remaining: 0 }))
+			);
+		vi.stubGlobal('fetch', fetchMock);
+		const out = await bulkAssignBook({
+			from_batch_id: U(9),
+			to_assignee_membership_id: U(2),
+			reason: 'Replacement hire'
+		});
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(JSON.parse(String((fetchMock.mock.calls[0]![1] as RequestInit).body))).toEqual({
+			from_batch_id: U(9),
+			to_assignee_membership_id: U(2),
+			reason: 'Replacement hire'
+		});
+		expect(out).toMatchObject({ assigned: 540, remaining: 0 });
 	});
 });
 

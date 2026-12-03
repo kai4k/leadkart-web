@@ -1,0 +1,856 @@
+/**
+ * The Purchase detail panes: each shows its document (facts, lines, linked records), offers only the steps its state and
+ * the caller's permissions allow, and sends the step it was asked for. The queries module is a stand-in; the panes are real.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NotFoundError } from '#lib/api/errors.ts';
+
+vi.mock('#lib/features/purchase/queries.ts', async (importOriginal) =>
+	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
+);
+vi.mock('#lib/features/purchase/queries', async (importOriginal) =>
+	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
+);
+vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	session: {
+		canAny: (...p: string[]) =>
+			p.some((x) => (globalThis as never as { __held: Set<string> }).__held.has(x)),
+		can: (x: string) => (globalThis as never as { __held: Set<string> }).__held.has(x),
+		get principal() {
+			return { membershipId: (globalThis as never as { __me: string }).__me };
+		}
+	}
+}));
+vi.mock('$app/paths', async () => ({
+	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
+}));
+vi.mock('$app/navigation', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	goto: vi.fn(() => Promise.resolve())
+}));
+
+import { P } from '#lib/features/auth/index.ts';
+import BillDetail from '#lib/features/purchase/components/BillDetail.svelte';
+import ChallanDetail from '#lib/features/purchase/components/ChallanDetail.svelte';
+import DebitNoteDetail from '#lib/features/purchase/components/DebitNoteDetail.svelte';
+import JobWorkOverview from '#lib/features/purchase/components/JobWorkOverview.svelte';
+import MaterialDetail from '#lib/features/purchase/components/MaterialDetail.svelte';
+import OrderDetail from '#lib/features/purchase/components/OrderDetail.svelte';
+import PayablesOverview from '#lib/features/purchase/components/PayablesOverview.svelte';
+import OrderPrint from '#lib/features/purchase/components/OrderPrint.svelte';
+import PaymentDetail from '#lib/features/purchase/components/PaymentDetail.svelte';
+import ReceiptDetail from '#lib/features/purchase/components/ReceiptDetail.svelte';
+import ReorderDetail from '#lib/features/purchase/components/ReorderDetail.svelte';
+import { reorderSchema } from '#lib/features/purchase/schemas.ts';
+import SupplierDetail from '#lib/features/purchase/components/SupplierDetail.svelte';
+import {
+	fake,
+	fakeChallan,
+	fakeDebitNote,
+	fakeGoodsReceipt,
+	fakePurchaseBill,
+	fakePurchaseMaterial,
+	fakePurchaseOrder,
+	fakePurchasePayment,
+	fakePurchaseSupplier
+} from '../../../support/fake/vitest.ts';
+import {
+	PurchaseAgeing,
+	PurchaseBalances,
+	PurchaseBillLine,
+	PurchaseChallanLine,
+	PurchaseChallanReceipt,
+	PurchaseItc04,
+	PurchaseLinkedDoc,
+	PurchaseOrderLine,
+	PurchaseReceiptLine
+} from '#lib/api/generated/index.ts';
+import { flushSync } from 'svelte';
+import {
+	button,
+	cleanup,
+	dateGroups,
+	enterDate,
+	fill,
+	mountIn,
+	resetWorld,
+	sentTo,
+	settle,
+	world
+} from './support.ts';
+
+const g = globalThis as never as { __held: Set<string>; __me: string };
+const hold = (...perms: string[]) => {
+	world.held = new Set(perms);
+	g.__held = world.held;
+};
+beforeEach(() => {
+	resetWorld();
+	g.__held = world.held;
+	g.__me = ME;
+});
+afterEach(cleanup);
+
+const ID = '00000000-0000-4000-8000-000000000001';
+const ME = '00000000-0000-4000-8000-0000000000ee';
+const OTHER = '00000000-0000-4000-8000-0000000000dd';
+const orderLine = (over: Record<string, unknown> = {}) => fake(PurchaseOrderLine, over as never);
+
+describe('purchase order', () => {
+	const order = (state: string) =>
+		fakePurchaseOrder({
+			state: state as never,
+			number: 'PO-9',
+			supplier_name: 'Alpha Labs',
+			lines: [
+				orderLine({
+					description: 'Syrup 100ml',
+					ordered_qty: 100,
+					received_qty: 40,
+					free_qty: 5,
+					rate_paise: 1250
+				})
+			],
+			receipts: []
+		});
+
+	it('shows the order, its lines with what is still open, and a read-only caller no step', () => {
+		world.data.order = order('placed');
+		hold();
+		const root = mountIn(OrderDetail, { id: ID });
+		expect(root.textContent).toContain('PO-9 · Alpha Labs');
+		expect(root.textContent).toContain('Placed');
+		const table = root.querySelector('[data-testid="order-lines-table"]')!;
+		expect(table.textContent).toContain('Syrup 100ml');
+		// ordered 100, received 40: 60 still open
+		expect(table.textContent).toContain('60');
+		for (const label of ['Place order', 'Change', 'Cancel order', 'Close short', 'Receive goods'])
+			expect(button(root, label), label).toBeUndefined();
+	});
+
+	it('a draft can be placed, changed or cancelled by whoever manages orders', () => {
+		world.data.order = order('draft');
+		hold(P.purchaseOrdersManage);
+		const root = mountIn(OrderDetail, { id: ID });
+		expect(button(root, 'Change')).toBeDefined();
+		expect(button(root, 'Cancel order')).toBeDefined();
+		expect(button(root, 'Close short')).toBeUndefined();
+		expect(button(root, 'Receive goods')).toBeUndefined();
+		button(root, 'Place order')!.click();
+		expect(sentTo('placeOrder')).toEqual([{ id: ID }]);
+	});
+
+	it('a placed order takes goods in only for someone who may receive, and closes short for the manager', () => {
+		world.data.order = order('placed');
+		hold(P.purchaseReceiptsManage);
+		let root = mountIn(OrderDetail, { id: ID });
+		expect(button(root, 'Receive goods')).toBeDefined();
+		expect(button(root, 'Close short')).toBeUndefined();
+		cleanup();
+		hold(P.purchaseOrdersManage);
+		root = mountIn(OrderDetail, { id: ID });
+		expect(button(root, 'Close short')).toBeDefined();
+		expect(button(root, 'Receive goods')).toBeUndefined();
+		expect(button(root, 'Place order')).toBeUndefined();
+	});
+
+	it('a cancelled order is not printable and offers nothing', () => {
+		world.data.order = order('cancelled');
+		hold(P.purchaseOrdersManage, P.purchaseReceiptsManage);
+		const root = mountIn(OrderDetail, { id: ID });
+		expect(button(root, 'Print')).toBeUndefined();
+		expect(document.querySelector('[data-testid="purchase-order-print"]')).toBeNull();
+		expect(button(root, 'Cancel order')).toBeUndefined();
+	});
+
+	it('a printable order prints through the browser', () => {
+		world.data.order = order('placed');
+		hold();
+		const print = vi.fn();
+		vi.stubGlobal('print', print);
+		const root = mountIn(OrderDetail, { id: ID });
+		expect(document.querySelector('[data-testid="purchase-order-print"]')).not.toBeNull();
+		button(root, 'Print')!.click();
+		expect(print).toHaveBeenCalledOnce();
+		vi.unstubAllGlobals();
+	});
+
+	it('the reason and notes are shown when Go sends them, and a missing date is left out', () => {
+		world.data.order = fakePurchaseOrder({
+			state: 'cancelled',
+			reason: 'Ordered twice',
+			notes: 'Call first',
+			expected_on: undefined,
+			lines: [],
+			receipts: []
+		});
+		hold();
+		const root = mountIn(OrderDetail, { id: ID });
+		expect(root.textContent).toContain('Ordered twice');
+		expect(root.textContent).toContain('Call first');
+	});
+
+	it('Close short asks for a reason, then sends it', async () => {
+		world.data.order = order('placed');
+		hold(P.purchaseOrdersManage);
+		const root = mountIn(OrderDetail, { id: ID });
+		button(root, 'Close short')!.click();
+		await settle();
+		const dialog = document.querySelector('[role="alertdialog"], [role="dialog"]')!;
+		expect(dialog.textContent).toContain('Close order short');
+		const reason = dialog.querySelector<HTMLTextAreaElement | HTMLInputElement>('textarea, input')!;
+		reason.value = 'Supplier stopped making it';
+		reason.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+		(button(dialog, 'Close order') ?? button(document.body, 'Close order'))!.click();
+		await settle();
+		expect(sentTo('shortCloseOrder')).toEqual([{ id: ID, reason: 'Supplier stopped making it' }]);
+	});
+
+	it('says plainly when the order is gone', () => {
+		world.errors.order = new NotFoundError('gone');
+		hold();
+		const root = mountIn(OrderDetail, { id: ID });
+		expect(root.textContent).toContain("doesn't exist or you don't have access");
+	});
+});
+
+describe('supplier bill', () => {
+	const bill = (over: Record<string, unknown> = {}) =>
+		fakePurchaseBill({
+			number: 'PB-4',
+			supplier_name: 'Alpha Labs',
+			review: 'ok',
+			outstanding_paise: 50000,
+			created_by_membership_id: OTHER,
+			lines: [],
+			...over
+		} as never);
+
+	it('shows what is owing and offers pay and return to the right people', () => {
+		world.data.bill = bill();
+		hold(P.purchasePaymentsRecord, P.purchaseBillsManage);
+		const root = mountIn(BillDetail, { id: ID });
+		expect(root.textContent).toContain('PB-4 · Alpha Labs');
+		expect(button(root, 'Pay this bill')).toBeDefined();
+		expect(button(root, 'Return goods')).toBeDefined();
+		expect(root.querySelector('[data-testid="bill-variance"]')).toBeNull();
+	});
+
+	it('a settled bill cannot be paid', () => {
+		world.data.bill = bill({ outstanding_paise: 0 });
+		hold(P.purchasePaymentsRecord);
+		const root = mountIn(BillDetail, { id: ID });
+		expect(button(root, 'Pay this bill')).toBeUndefined();
+	});
+
+	it('a bill held for its rate says why, cannot be paid, and is released by the checker', () => {
+		world.data.bill = bill({ review: 'needs_review' });
+		hold(P.purchasePaymentsRecord, P.purchaseBillsManage, P.purchaseBillsAcceptVariance);
+		const root = mountIn(BillDetail, { id: ID });
+		expect(root.querySelector('[data-testid="bill-variance"]')?.textContent).toContain(
+			'differs from the purchase order'
+		);
+		expect(button(root, 'Pay this bill')).toBeUndefined();
+		expect(button(root, 'Return goods')).toBeUndefined();
+		button(root, 'Accept the difference')!.click();
+		expect(sentTo('acceptVariance')).toEqual([{ id: ID }]);
+	});
+
+	it('never the member who entered the bill (Go answers 403 own_bill)', () => {
+		world.data.bill = bill({ review: 'needs_review', created_by_membership_id: ME });
+		hold(P.purchaseBillsAcceptVariance);
+		const root = mountIn(BillDetail, { id: ID });
+		expect(button(root, 'Accept the difference')).toBeUndefined();
+	});
+
+	it('shows IGST between states and CGST with SGST within', () => {
+		world.data.bill = bill({ igst_paise: 900, cgst_paise: 0, sgst_paise: 0 });
+		let root = mountIn(BillDetail, { id: ID });
+		expect(root.textContent).toContain('IGST');
+		expect(root.textContent).not.toContain('CGST');
+		cleanup();
+		world.data.bill = bill({ igst_paise: 0, cgst_paise: 450, sgst_paise: 450 });
+		root = mountIn(BillDetail, { id: ID });
+		expect(root.textContent).toContain('CGST');
+		expect(root.textContent).toContain('SGST');
+	});
+
+	it('links each goods receipt the bill covers once', () => {
+		const A = '00000000-0000-4000-8000-0000000000a1';
+		const B = '00000000-0000-4000-8000-0000000000b2';
+		world.data.bill = bill({
+			lines: [
+				fake(PurchaseBillLine, { grn_id: A, description: 'Syrup' }),
+				fake(PurchaseBillLine, { grn_id: A, description: 'Tablet' }),
+				fake(PurchaseBillLine, { grn_id: B, description: 'Cap' })
+			]
+		});
+		const root = mountIn(BillDetail, { id: ID });
+		const links = [...root.querySelectorAll<HTMLAnchorElement>('a[href*="/purchase/receipts/"]')];
+		expect(links.map((a) => a.getAttribute('href')?.split('/').pop())).toEqual([A, B]);
+		expect(root.querySelector('[data-testid="bill-lines-table"]')?.textContent).toContain('Tablet');
+	});
+});
+
+describe('goods receipt', () => {
+	it('offers the bill step only for someone who may bill, and only while something is unbilled', () => {
+		world.data.receipt = fakeGoodsReceipt({
+			billing: 'unbilled',
+			number: 'GRN-2',
+			supplier_name: 'Alpha',
+			lines: [],
+			bills: [],
+			purchase_order_id: undefined
+		});
+		hold(P.purchaseBillsManage);
+		let root = mountIn(ReceiptDetail, { id: ID });
+		expect(root.textContent).toContain('GRN-2 · Alpha');
+		expect(root.textContent).toContain('To bill');
+		expect(button(root, 'Enter the bill')).toBeDefined();
+		cleanup();
+		hold();
+		root = mountIn(ReceiptDetail, { id: ID });
+		expect(button(root, 'Enter the bill')).toBeUndefined();
+		cleanup();
+		world.data.receipt = fakeGoodsReceipt({ billing: 'billed', lines: [], bills: [] });
+		hold(P.purchaseBillsManage);
+		root = mountIn(ReceiptDetail, { id: ID });
+		expect(button(root, 'Enter the bill')).toBeUndefined();
+	});
+
+	it('links the order it came against and the bills made from it', () => {
+		world.data.receipt = fakeGoodsReceipt({
+			purchase_order_id: '00000000-0000-4000-8000-0000000000aa',
+			bills: [
+				fake(PurchaseLinkedDoc, {
+					id: '00000000-0000-4000-8000-0000000000bb',
+					number: 'PB-1',
+					kind: 'bill'
+				})
+			],
+			lines: []
+		});
+		const root = mountIn(ReceiptDetail, { id: ID });
+		expect(
+			root.querySelector('a[href*="/purchase/orders/00000000-0000-4000-8000-0000000000aa"]')
+		).not.toBeNull();
+		expect(
+			root.querySelector('a[href*="/purchase/bills/00000000-0000-4000-8000-0000000000bb"]')
+				?.textContent
+		).toContain('PB-1');
+	});
+});
+
+describe('supplier payment', () => {
+	it('says part on account or settled, and lists the bills it settled', () => {
+		world.data.payment = fakePurchasePayment({
+			number: 'SP-3',
+			on_account_paise: 2000,
+			allocations: [{ bill_id: '00000000-0000-4000-8000-0000000000bb', amount_paise: 8000 }]
+		});
+		let root = mountIn(PaymentDetail, { id: ID });
+		expect(root.textContent).toContain('Part on account');
+		expect(root.querySelector('[data-testid="payment-bills-table"]')?.textContent).toContain(
+			'80.00'
+		);
+		cleanup();
+		world.data.payment = fakePurchasePayment({ on_account_paise: 0, allocations: [] });
+		root = mountIn(PaymentDetail, { id: ID });
+		expect(root.textContent).toContain('Settled');
+		expect(root.querySelector('[data-testid="payment-bills-table"]')).toBeNull();
+	});
+});
+
+describe('return to supplier', () => {
+	it('awaiting credit: the manager records the supplier’s credit note', async () => {
+		world.data.debitNote = fakeDebitNote({
+			supplier_credit_ref: '',
+			number: 'DN-5',
+			lines: [],
+			bill_id: undefined
+		});
+		hold(P.purchaseBillsManage);
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		expect(root.textContent).toContain('Awaiting credit');
+		button(root, "Record supplier's credit note")!.click();
+		await settle();
+		const dialog = document.querySelector('[role="dialog"]')!;
+		const input = dialog.querySelector<HTMLInputElement>('input[name="supplier_credit_ref"]')!;
+		input.value = 'CN-77';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+		dialog.querySelector<HTMLFormElement>('form')!.requestSubmit();
+		await settle(60);
+		expect(sentTo('recordCreditNote')).toEqual([
+			{ id: ID, body: { supplier_credit_ref: 'CN-77' } }
+		]);
+	});
+
+	it('credited: the reference is shown and no step is offered; the bill it came on is linked', () => {
+		world.data.debitNote = fakeDebitNote({
+			supplier_credit_ref: 'CN-1',
+			lines: [],
+			bill_id: '00000000-0000-4000-8000-0000000000bb'
+		});
+		hold(P.purchaseBillsManage);
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		expect(root.textContent).toContain('Credited');
+		expect(root.textContent).toContain('CN-1');
+		expect(button(root, "Record supplier's credit note")).toBeUndefined();
+		expect(root.querySelector('a[href*="/purchase/bills/"]')).not.toBeNull();
+	});
+});
+
+describe('job-work challan', () => {
+	const lines = () => [
+		fake(PurchaseChallanLine, {
+			description: 'Foil',
+			uqc: 'KGS',
+			qty_sent: 10,
+			qty_returned: 2,
+			qty_consumed: 3,
+			balance: 5
+		})
+	];
+
+	it('an open challan can be received by someone who manages job work; what is still out is the sum', () => {
+		world.data.challan = fakeChallan({
+			state: 'open',
+			lines: lines(),
+			receipts: [],
+			number: 'JW-3'
+		});
+		hold(P.purchaseJobworkManage);
+		const root = mountIn(ChallanDetail, { id: ID });
+		expect(root.textContent).toContain('JW-3');
+		expect(root.querySelector('[data-testid="challan-lines-table"]')?.textContent).toContain(
+			'Foil (KGS)'
+		);
+		expect(button(root, 'Receive from job worker')).toBeDefined();
+		expect(root.querySelector('[data-testid="challan-receipts-table"]')).toBeNull();
+	});
+
+	it('a closed challan has no step, and shows what came back', () => {
+		world.data.challan = fakeChallan({
+			state: 'closed',
+			lines: lines(),
+			receipts: [
+				fake(PurchaseChallanReceipt, {
+					receipt_no: 1,
+					received_on: '2026-12-02',
+					challan_ref: 'W-1',
+					fg_description: 'Tablets',
+					fg_qty: 90,
+					lines: []
+				})
+			]
+		});
+		hold(P.purchaseJobworkManage);
+		const root = mountIn(ChallanDetail, { id: ID });
+		expect(root.textContent).toContain('Closed');
+		expect(button(root, 'Receive from job worker')).toBeUndefined();
+		expect(root.querySelector('[data-testid="challan-receipts-table"]')?.textContent).toContain(
+			'Tablets × 90'
+		);
+	});
+});
+
+describe('supplier', () => {
+	it('shows what you owe and what is held on account', () => {
+		world.data.supplier = fakePurchaseSupplier({
+			name: 'Alpha Labs',
+			is_active: true,
+			outstanding_paise: 123400,
+			on_account_paise: 500,
+			kind: 'packing',
+			msme_category: 'small',
+			msme_udyam: 'UDYAM-1',
+			state_code: '27'
+		});
+		hold();
+		const root = mountIn(SupplierDetail, { id: ID });
+		expect(root.textContent).toContain('Alpha Labs');
+		// the state by name, as a lead's (the one GST state list, FWR-M9)
+		expect(root.textContent).toContain('Maharashtra (27)');
+		expect(root.querySelector('[data-testid="supplier-outstanding"]')?.textContent).toContain(
+			'1,234.00'
+		);
+		expect(root.textContent).toContain('Packing supplier');
+		expect(root.textContent).toContain('small · UDYAM-1');
+		expect(button(root, 'Change')).toBeUndefined();
+	});
+
+	it('a manager switches it off; an inactive supplier cannot be paid', () => {
+		world.data.supplier = fakePurchaseSupplier({ is_active: true });
+		hold(P.purchaseSuppliersManage, P.purchasePaymentsRecord);
+		let root = mountIn(SupplierDetail, { id: ID });
+		expect(button(root, 'Pay supplier')).toBeDefined();
+		button(root, 'Make inactive')!.click();
+		expect(sentTo('setSupplierActive')).toEqual([{ id: ID, active: false }]);
+		cleanup();
+		world.data.supplier = fakePurchaseSupplier({ is_active: false, msme_category: undefined });
+		root = mountIn(SupplierDetail, { id: ID });
+		expect(root.textContent).toContain('Inactive');
+		expect(root.textContent).toContain('Not registered');
+		expect(button(root, 'Pay supplier')).toBeUndefined();
+		expect(button(root, 'Make active')).toBeDefined();
+	});
+
+	it('the ledger says when there is nothing yet, and lists entries newest first', () => {
+		world.data.supplier = fakePurchaseSupplier({});
+		hold(P.purchaseBillsRead);
+		let root = mountIn(SupplierDetail, { id: ID });
+		expect(root.textContent).toContain('Nothing yet');
+		cleanup();
+		world.data.ledger = [
+			{
+				kind: 'bill',
+				document_id: 'd1',
+				number: 'PB-1',
+				date: '2026-12-01',
+				debit_paise: 0,
+				credit_paise: 5000
+			},
+			{
+				kind: 'payment',
+				document_id: 'd2',
+				number: 'SP-1',
+				date: '2026-12-02',
+				debit_paise: 3000,
+				credit_paise: 0
+			}
+		];
+		root = mountIn(SupplierDetail, { id: ID });
+		expect(root.textContent).toContain('Bill PB-1');
+		expect(root.textContent).toContain('-');
+		expect(root.textContent).toContain('Payment SP-1');
+	});
+});
+
+describe('packing material', () => {
+	it('shows stock and reorder level; a manager changes, switches and adjusts', () => {
+		world.data.material = fakePurchaseMaterial({
+			is_active: true,
+			unit: 'pcs',
+			quantity_on_hand: 12000,
+			reorder_level: 0,
+			name: 'Carton'
+		});
+		hold(P.purchaseMaterialsManage);
+		const root = mountIn(MaterialDetail, { id: ID });
+		expect(root.textContent).toContain('12,000 pcs');
+		expect(root.textContent).toContain('Not set');
+		button(root, 'Make inactive')!.click();
+		expect(sentTo('setMaterialActive')).toEqual([{ id: ID, active: false }]);
+		expect(button(root, 'Adjust stock')).toBeDefined();
+		expect(button(root, 'Change')).toBeDefined();
+	});
+
+	it('a caller who may only read sees no step; movements are worded', () => {
+		world.data.material = fakePurchaseMaterial({ is_active: false, reorder_level: 50, unit: 'kg' });
+		world.data.movements = [
+			{
+				id: 'mv1',
+				kind: 'receipt',
+				reference: 'GRN-1',
+				occurred_at: '2026-12-01T10:00:00Z',
+				quantity: 5,
+				on_hand_after: 17
+			},
+			{
+				id: 'mv2',
+				kind: 'adjustment',
+				occurred_at: '2026-12-02T10:00:00Z',
+				quantity: -2,
+				on_hand_after: 15
+			}
+		];
+		hold();
+		const root = mountIn(MaterialDetail, { id: ID });
+		expect(button(root, 'Make active')).toBeUndefined();
+		expect(root.textContent).toContain('50 kg');
+		expect(root.textContent).toContain('Goods in · GRN-1');
+		expect(root.textContent).toContain('+5 → 17');
+		expect(root.textContent).toContain('-2 → 15');
+	});
+
+	it('Adjust stock sends the signed change and its reason', async () => {
+		world.data.material = fakePurchaseMaterial({ is_active: true });
+		hold(P.purchaseMaterialsManage);
+		const root = mountIn(MaterialDetail, { id: ID });
+		button(root, 'Adjust stock')!.click();
+		await settle();
+		const dialog = document.querySelector('[role="dialog"]')!;
+		fill(dialog, 'delta', '-3');
+		fill(dialog, 'reason', 'Recount');
+		await settle();
+		dialog.querySelector<HTMLFormElement>('form')!.requestSubmit();
+		await settle(60);
+		expect(sentTo('adjustMaterial')).toEqual([{ id: ID, body: { delta: -3, reason: 'Recount' } }]);
+	});
+});
+
+// the reorder list is an inline contract schema (no generated name): its item is built from the app's own schema,
+// which `contract/reorder-suggestions.test.ts` holds to the contract
+const REORDER_ITEM = reorderSchema.shape.items.element;
+
+describe('reorder suggestion', () => {
+	it('a medicine never bought yet: no last supplier, rate or date, and a reader is offered no order', () => {
+		world.data.reorder = fake(REORDER_ITEM, {
+			kind: 'product',
+			name: 'Azee 250',
+			suggested_qty: 40,
+			last_supplier_id: undefined,
+			last_supplier_name: undefined,
+			last_rate_paise: undefined,
+			last_received_on: undefined
+		});
+		const root = mountIn(ReorderDetail, { id: ID });
+		expect(root.textContent).toContain('Azee 250');
+		expect(root.textContent).toContain('Medicine');
+		expect(root.textContent).toContain('None yet');
+		expect(root.textContent).not.toContain('₹');
+		expect(button(root, 'Make an order')).toBeUndefined();
+	});
+
+	it('a material bought before names its supplier, rate and date; a manager is offered the order', () => {
+		world.data.reorder = fake(REORDER_ITEM, {
+			kind: 'material',
+			last_supplier_id: OTHER,
+			last_supplier_name: 'Alpha Labs',
+			last_rate_paise: 1250,
+			last_received_on: '2026-11-20'
+		});
+		world.data.supplierOptions = [];
+		hold(P.purchaseOrdersManage);
+		const root = mountIn(ReorderDetail, { id: ID });
+		expect(root.textContent).toContain('Packing material');
+		expect(root.textContent).toContain('Alpha Labs');
+		expect(root.textContent).toContain('12.50');
+		// the order form itself (started from the last supplier and rate) is the purchase order form's own test
+		expect(button(root, 'Make an order')).toBeDefined();
+	});
+
+	it('an item no longer under its level says so', () => {
+		world.data.reorder = null;
+		const root = mountIn(ReorderDetail, { id: ID });
+		expect(root.textContent).toContain('not under its reorder level any more');
+	});
+});
+
+describe('the printed order', () => {
+	it('names the wanted-by date and the notes only when the order has them', () => {
+		const lines = [orderLine({ description: 'Syrup', ordered_qty: 1, rate_paise: 100 })];
+		mountIn(OrderPrint, {
+			order: fakePurchaseOrder({
+				number: 'PO-1',
+				expected_on: '2026-12-20',
+				notes: 'Deliver to gate 2',
+				lines
+			})
+		});
+		const doc = () => document.querySelector('[data-testid="purchase-order-print"]')!;
+		expect(doc().textContent).toContain('Wanted by');
+		expect(doc().textContent).toContain('Deliver to gate 2');
+		cleanup();
+		mountIn(OrderPrint, {
+			order: fakePurchaseOrder({ expected_on: undefined, notes: undefined, lines })
+		});
+		expect(doc().textContent).not.toContain('Wanted by');
+		expect(doc().textContent).not.toContain('Notes');
+	});
+});
+
+describe('the optional parts of a document', () => {
+	it('a goods receipt shows its notes, and a line without batch, expiry or MRP leaves those blank', () => {
+		world.data.receipt = fakeGoodsReceipt({
+			notes: 'Two cartons dented',
+			bills: [],
+			lines: [
+				fake(PurchaseReceiptLine, {
+					description: 'Caps',
+					batch_number: undefined,
+					expiry_date: undefined,
+					mrp_paise: 0
+				}),
+				fake(PurchaseReceiptLine, {
+					description: 'Syrup',
+					batch_number: 'B-9',
+					expiry_date: '2027-06-30',
+					mrp_paise: 9900
+				})
+			]
+		});
+		const root = mountIn(ReceiptDetail, { id: ID });
+		expect(root.textContent).toContain('Two cartons dented');
+		expect(root.textContent).toContain('B-9');
+		expect(root.textContent).toContain('99.00');
+	});
+
+	it('a challan shows its purpose; a receipt that brought back no goods leaves the goods blank', () => {
+		world.data.challan = fakeChallan({
+			state: 'open',
+			purpose: 'Strip packing',
+			lines: [],
+			receipts: [
+				fake(PurchaseChallanReceipt, {
+					challan_ref: 'W-2',
+					fg_description: '',
+					lines: []
+				})
+			]
+		});
+		const root = mountIn(ChallanDetail, { id: ID });
+		expect(root.textContent).toContain('Strip packing');
+		const receipts = root.querySelector('[data-testid="challan-receipts-table"]')!;
+		expect(receipts.textContent).toContain('W-2');
+		expect(receipts.textContent).not.toContain('×');
+	});
+
+	it('a payment holding money on account offers it to whoever records payments, and only then', async () => {
+		world.data.payment = fakePurchasePayment({ on_account_paise: 5000, allocations: [] });
+		world.data.owingBills = [];
+		let root = mountIn(PaymentDetail, { id: ID });
+		expect(button(root, 'Use money on account')).toBeUndefined();
+		cleanup();
+		hold(P.purchasePaymentsRecord);
+		root = mountIn(PaymentDetail, { id: ID });
+		button(root, 'Use money on account')!.click();
+		await settle(60);
+		expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+			'Use money on account'
+		);
+		cleanup();
+		world.data.payment = fakePurchasePayment({ on_account_paise: 0, allocations: [] });
+		root = mountIn(PaymentDetail, { id: ID });
+		expect(button(root, 'Use money on account')).toBeUndefined();
+	});
+
+	it('a movement of a kind the screen has no word for shows Go’s kind; no change reads without a sign', () => {
+		world.data.material = fakePurchaseMaterial({ is_active: true });
+		world.data.movements = [
+			{
+				id: 'mv3',
+				kind: 'stocktake',
+				occurred_at: '2026-12-01T10:00:00Z',
+				quantity: 0,
+				on_hand_after: 7
+			}
+		];
+		const root = mountIn(MaterialDetail, { id: ID });
+		expect(root.textContent).toContain('stocktake');
+		expect(root.textContent).toContain('0 → 7');
+		expect(root.textContent).not.toContain('+0');
+	});
+});
+
+describe('payables overview', () => {
+	it('one tile per age band, counts singular at one, red only where bills are late', () => {
+		world.data.ageing = fake(PurchaseAgeing, {
+			not_due: { count: 3, amount_paise: 30000 },
+			due_soon: { count: 1, amount_paise: 10000 },
+			days_1_15: { count: 2, amount_paise: 4000 },
+			days_16_30: { count: 0, amount_paise: 0 },
+			days_31_60: { count: 0, amount_paise: 0 },
+			over_60: { count: 0, amount_paise: 0 }
+		});
+		const root = mountIn(PayablesOverview);
+		const text = root.textContent ?? '';
+		expect(text).toContain('Due later');
+		expect(text).toContain('Due within a week');
+		expect(text).toContain('Over 60 days late');
+		// not_due 3 less due_soon 1 = 2 bills, 200.00 left for "due later"
+		expect(text).toContain('2 bills');
+		expect(text).toContain('1 bill');
+		expect(text).toContain('200.00');
+	});
+});
+
+describe('job work overview', () => {
+	it('says when nothing is out with a worker', () => {
+		world.data.balances = [];
+		const root = mountIn(JobWorkOverview);
+		expect(root.textContent).toContain('Nothing is out with a job worker');
+	});
+
+	it('lists what each worker holds', () => {
+		world.data.balances = fake(PurchaseBalances, {
+			items: [
+				{
+					job_worker_id: ID,
+					job_worker_name: 'Beta Works',
+					material_id: ID,
+					description: 'Foil',
+					uqc: 'KGS',
+					qty_sent: 10,
+					qty_returned: 2,
+					qty_consumed: 3,
+					balance: 5,
+					oldest_challan_date: '2026-11-01'
+				}
+			]
+		}).items;
+		const root = mountIn(JobWorkOverview);
+		const table = root.querySelector('[data-testid="job-work-balances"]')!;
+		expect(table.textContent).toContain('Beta Works');
+		expect(table.textContent).toContain('Foil (KGS)');
+	});
+
+	it('the buttons wait for a whole period', () => {
+		world.data.balances = [];
+		const root = mountIn(JobWorkOverview);
+		expect(button(root, 'Show the return')!.disabled).toBe(true);
+		expect(button(root, 'Download table 4 (CSV)')!.disabled).toBe(true);
+		expect(button(root, 'Download table 5A (CSV)')!.disabled).toBe(true);
+	});
+
+	it('shows the ITC-04 tables once a period is chosen and the return asked for', () => {
+		world.data.balances = [];
+		const itc = fake(PurchaseItc04);
+		world.data.itc04 = itc;
+		const root = mountIn(JobWorkOverview);
+		const [start, end] = dateGroups(root);
+		enterDate(start!, '01042026');
+		enterDate(end!, '30062026');
+		expect(button(root, 'Show the return')!.disabled).toBe(false);
+		expect(root.querySelector('[data-testid="itc04-sent"]')).toBeNull();
+		button(root, 'Show the return')!.click();
+		flushSync();
+		expect(root.querySelector('[data-testid="itc04-sent"]')).not.toBeNull();
+		expect(root.querySelector('[data-testid="itc04-received"]')).not.toBeNull();
+		if (itc.sent[0])
+			expect(root.querySelector('[data-testid="itc04-sent"]')!.textContent).toContain(
+				itc.sent[0].challan_no
+			);
+	});
+
+	it('each table downloads the period as a file of its own', async () => {
+		world.data.balances = [];
+		const saved: string[] = [];
+		vi.stubGlobal(
+			'URL',
+			Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} })
+		);
+		const root = mountIn(JobWorkOverview);
+		const [start, end] = dateGroups(root);
+		enterDate(start!, '01042026');
+		enterDate(end!, '30062026');
+		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+			this: HTMLAnchorElement
+		) {
+			saved.push(this.download);
+		});
+		button(root, 'Download table 4 (CSV)')!.click();
+		await settle();
+		button(root, 'Download table 5A (CSV)')!.click();
+		await settle();
+		expect(saved).toEqual([
+			'itc-04-table-4-2026-04-01-to-2026-06-30.csv',
+			'itc-04-table-5A-2026-04-01-to-2026-06-30.csv'
+		]);
+		click.mockRestore();
+		vi.unstubAllGlobals();
+	});
+});

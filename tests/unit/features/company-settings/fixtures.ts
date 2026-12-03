@@ -68,7 +68,17 @@ export const OPTIONS: Option[] = [
 		max: 1125899906842624,
 		default: 0
 	}),
-	manage({ key: 'credit.default_terms_days', kind: 'int', min: 0, max: 365, default: 30 })
+	manage({ key: 'credit.default_terms_days', kind: 'int', min: 0, max: 365, default: 30 }),
+	// GOR-M13: the purchase tolerances are money controls (tax.manage), capped at 10% and 20%
+	tax({ key: 'purchase.over_receipt_bps', kind: 'int', min: 0, max: 1000, default: 0 }),
+	tax({ key: 'purchase.rate_tolerance_bps', kind: 'int', min: 0, max: 2000, default: 200 }),
+	tax({
+		key: 'purchase.invoice_total_tolerance_paise',
+		kind: 'int',
+		min: 0,
+		max: 10000,
+		default: 100
+	})
 ];
 
 export function settingsFixture(over: Partial<Settings> = {}): Settings {
@@ -106,7 +116,9 @@ export function settingsFixture(over: Partial<Settings> = {}): Settings {
 				part_payments: true,
 				overpayment: 'customer_credit',
 				dispatch_gate: 'none',
-				completion_rule: 'full_payment'
+				completion_rule: 'full_payment',
+				cheque_bounce_charge_paise: 0,
+				cheque_in_hand_meets_gate: false
 			},
 			credit: {
 				enabled: true,
@@ -114,9 +126,25 @@ export function settingsFixture(over: Partial<Settings> = {}): Settings {
 				default_limit_paise: 5_000_000,
 				default_terms_days: 30,
 				block_on_overdue: false,
-				overdue_grace_days: 7
+				overdue_grace_days: 7,
+				due_soon_days: 3
 			},
-			drug_schedule: { mode: 'optional', classes: [] }
+			drug_schedule: { mode: 'optional', classes: [] },
+			purchase: {
+				over_receipt_bps: 0,
+				rate_tolerance_bps: 200,
+				invoice_total_tolerance_paise: 100
+			},
+			targets: { basis: 'billed' },
+			approvals: {
+				discount_limit_bps: { default: 500, team_lead: 800, manager: 1200, senior_manager: 1500 },
+				write_off_limit_paise: {
+					default: 0,
+					team_lead: 0,
+					manager: 50_000,
+					senior_manager: 200_000
+				}
+			}
 		},
 		updated_at: '2026-11-20T09:15:00+05:30',
 		...over

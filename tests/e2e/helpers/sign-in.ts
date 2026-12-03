@@ -34,8 +34,13 @@ import {
 import { registerMocks } from './mock';
 import { preferencesMocks } from './preferences-mock';
 import { effectivePermissions, tierOfRank } from '../../support/go-personas';
-import { homeKindFor, homeSummaryFor, REP_REMINDERS } from '../../support/home-fixtures';
-import { fakePlatformStats } from '../../support/fake/playwright';
+import {
+	homeKindFor,
+	homeSummaryFor,
+	PURCHASE_SUMMARY,
+	REP_REMINDERS
+} from '../../support/home-fixtures';
+import { fakeCustomerAccount, fakePlatformStats } from '../../support/fake/playwright';
 
 /** The name of Home's `<h1>`: the greeting ("Hello, Asha" before the clock is read, "Good morning, Asha" after). */
 export const HOME_GREETING = /^(Hello|Good (morning|afternoon|evening)), /;
@@ -136,6 +141,30 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 						body: homeSummaryFor(capabilities, homeKind)
 					}
 				]),
+		// a customer's credit account (receivables): the lead page's tray and the quotation sheet's terms hint read it
+		// for any customer a spec opens; a spec about the account registers its own (last match wins)
+		...(homeKind === 'platform'
+			? []
+			: [
+					{
+						method: 'GET' as const,
+						// a prefix (the contract check reads `…/customer-accounts*` as GET customer-accounts/{leadId})
+						path: '/api/v1/orders/customer-accounts*',
+						status: 200,
+						body: fakeCustomerAccount({ effective_terms_days: 30 })
+					}
+				]),
+		// Home's Purchase card reads Go's purchase summary itself (drawn only for a caller who may read Purchase)
+		...(homeKind === 'platform'
+			? []
+			: [
+					{
+						method: 'GET' as const,
+						path: '/api/v1/purchase/summary',
+						status: 200,
+						body: PURCHASE_SUMMARY
+					}
+				]),
 		// the rep Home's "My reminders" reads the caller's own reminders from the leads gateway (not the summary)
 		...(homeKind === 'rep'
 			? [
@@ -150,6 +179,13 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 			: []),
 		// the signed-in shell reads (and, on a panel change, saves) the person's look
 		...(await preferencesMocks(page)),
+		// the bell's badge reads the unread count on every signed-in page; nothing waiting unless a spec says so
+		{
+			method: 'GET',
+			path: '/api/v1/notifications/unread-count',
+			status: 200,
+			body: { unread_count: 0 }
+		},
 		{ method: 'GET', path: `/api/v1/users/${membershipId}`, status: 200, body: user },
 		{ method: 'GET', path: '/api/v1/auth/sessions', status: 200, body: { sessions: [session] } },
 		{ method: 'GET', path: `/api/v1/tenants/${tenantId}`, status: 200, body: tenant },

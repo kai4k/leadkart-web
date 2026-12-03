@@ -40,11 +40,15 @@ const decisionCache = {
 
 /** Every page of the caller's requests, loaded as the list scrolls; `getRole` is read reactively. */
 export function permissionRequestsList(
-	getRole: () => ListRole = () => 'requester'
+	getRole: () => ListRole = () => 'requester',
+	/** holds the list back while another section of the Approvals app is the open one */
+	enabled: () => boolean = () => true
 ): InfiniteList<PermissionRequestDto> {
 	return createInfiniteList<PermissionRequestDto>({
 		queryKey: () => permissionRequestsKeys.list(getRole()),
-		queryFn: ({ cursor, signal }) => api.listPermissionRequests({ role: getRole(), cursor }, signal)
+		queryFn: ({ cursor, signal }) =>
+			api.listPermissionRequests({ role: getRole(), cursor }, signal),
+		enabled
 	});
 }
 

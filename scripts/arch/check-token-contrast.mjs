@@ -82,6 +82,7 @@ const APPS = [
 	'orders',
 	'stock',
 	'dispatch',
+	'purchase',
 	'payments',
 	'reports',
 	'team',

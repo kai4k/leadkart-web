@@ -37,12 +37,21 @@ export const tokenPairSchema = z.object({
 export type TokenPair = z.infer<typeof tokenPairSchema>;
 
 /**
- * The three ends of a session Go names on a rejected refresh (`reason` of 401 `refresh_rejected`:
- * leadkart-go internal/identity/ports/errcodes.go RefreshReason*, http.go handleRefresh). Every other
- * refusal (unknown, revoked, reused token, deleted company) carries none and must stay
- * indistinguishable, so anything that is not exactly one of these reads as `session_expired`.
+ * The four ends of a session Go names on a rejected refresh (`reason` of 401 `refresh_rejected`:
+ * leadkart-go internal/identity/ports/errcodes.go RefreshReason*, http.go handleRefresh).
+ * `session_replaced` is one device at a time (ADR 0068 D15): the person signed in on another device.
+ * An access token of that session is answered 401 `session_replaced` with the Bearer challenge, so
+ * the one refresh path (the hook, `goFetch`, the proxy) asks Go, which refuses with this reason, and
+ * the session ends with its notice. Every other refusal (unknown, revoked, reused token, deleted
+ * company) carries none and must stay indistinguishable, so anything that is not exactly one of
+ * these reads as `session_expired`.
  */
-const REFRESH_REJECTIONS = ['session_expired', 'tenant_suspended', 'tenant_not_active'] as const;
+const REFRESH_REJECTIONS = [
+	'session_expired',
+	'session_replaced',
+	'tenant_suspended',
+	'tenant_not_active'
+] as const;
 type RefreshRejection = (typeof REFRESH_REJECTIONS)[number];
 
 export type RefreshResult =
@@ -173,7 +182,7 @@ export type SessionRefresh =
 /**
  * Refresh using the request's cookies. A rejected refresh token ends the
  * session (all auth cookies and the operator scope are cleared, and the
- * sign-in notice says which of Go's three reasons it was); an
+ * sign-in notice says which of Go's four reasons it was); an
  * unreachable Go API leaves the cookies alone so the next request can try
  * again. Callers use `reason` to tell "sign the user out" from "try again";
  * why Go refused reaches the browser only as the notice cookie.

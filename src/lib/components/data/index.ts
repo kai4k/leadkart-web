@@ -12,6 +12,7 @@
  *   import { ResourceListPage, FilterBar } from '#lib/components/data/index.ts';
  */
 export { default as Toolbar } from './Toolbar.svelte';
+export { default as MoneyCell } from './MoneyCell.svelte';
 export { default as FilterBar, filterAccept } from './FilterBar.svelte';
 export type { FilterBarField, FilterBarFieldType, FilterBarOption } from './FilterBar.svelte';
 export { default as FilterChips, type PageFilterChip } from './FilterChips.svelte';

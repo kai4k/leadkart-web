@@ -5,6 +5,7 @@ import { savedLookMocks } from './helpers/preferences-mock';
 import { DEFAULT_PREFERENCES } from '../../src/lib/features/preferences/schema';
 import { signInAsTier } from './helpers/sign-in';
 import { openLookAndFeel } from './helpers/materials';
+import { tabBarMore } from './helpers/shell';
 
 /**
  * Look and feel (successor of customizer.spec.ts): the milk dialog the user menu opens. It writes the `lk_ui`
@@ -284,7 +285,8 @@ test.describe('Look and feel on a phone', () => {
 		page
 	}) => {
 		await signIn(page);
-		await page.getByRole('button', { name: 'More' }).click();
+		// the tab bar's More, exactly: Home's Today card has its own "N more to do"
+		await tabBarMore(page).click();
 		await page.getByRole('button', { name: 'Look and feel…' }).click();
 		const dialog = page.getByRole('dialog', { name: 'Look and feel' });
 		await expect(dialog).toBeVisible();

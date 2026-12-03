@@ -4,9 +4,12 @@ import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
+	FAKE_NOW,
 	fake,
 	fakeCreditNote,
+	fakeCustomerAccount,
 	fakeInvoice,
+	fakeInvoiceTaxLine,
 	fakeLead,
 	fakeOrder,
 	fakeOrderLine,
@@ -18,10 +21,13 @@ import {
 } from '../support/fake/playwright.ts';
 import type { z } from 'zod';
 import {
+	CreditNoteLineDto,
 	MintCreditNoteResponse,
 	type OrderDto,
+	OrderReceivableDto,
 	type PaymentDto,
-	type QuotationDto
+	type QuotationDto,
+	QuotationPricingRulesDto
 } from '../../src/lib/api/generated/openapi-zod.ts';
 
 /**
@@ -50,11 +56,20 @@ const PERMS = [
 ];
 
 /**
- * The one line every bill here carries: product 50, ten strips at ₹125 with 12% GST. So an order's money is
- * ₹1,250 + ₹150 = ₹1,400 (the generator totals the lines), which the balance test below counts down from.
+ * The one line every bill here carries: product 50, ten strips at ₹125 with 18% GST. So an order's money is
+ * ₹1,250 + ₹225 = ₹1,475 (the generator totals the lines, each head half up), which the balance test below counts
+ * down from.
  */
 const item = fakeOrderLine(
-	{ product_id: U(50), quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1200 },
+	{
+		product_id: U(50),
+		quantity: 10,
+		unit_sale_paise: 12_500,
+		list_rate_paise: 12_500,
+		discount_bps: 0,
+		rate_overridden: false,
+		gst_rate_bps: 1800
+	},
 	{ seed: 'orders.spec: the one line' }
 );
 /** Order `n` of the signed-in company in `state`, with the one line; the rest is generated from Go's contract. */
@@ -284,6 +299,12 @@ test.describe('Orders: one order', () => {
 			},
 			{
 				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/write-offs`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
+			{
+				method: 'GET',
 				path: `/api/v1/orders/orders/${U(1)}/invoice`,
 				status: 200,
 				body: invoice(U(1))
@@ -299,6 +320,72 @@ test.describe('Orders: one order', () => {
 		await expect(
 			page.getByRole('button', { name: /Pack order|Generate invoice|Confirm order/ })
 		).toHaveCount(0);
+	});
+
+	test('an invoiced order says where the supply is made, its tax by head, and the invoice its HSN summary', async ({
+		page
+	}) => {
+		// a supply between states: Go's heads are IGST, and the invoice's summary is stored with it
+		const igst = { place_of_supply: '27', igst_paise: 22_500, cgst_paise: 0 };
+		const line = { ...item, hsn: '30049099' };
+		const inv = fakeInvoice({
+			id: U(70),
+			order_id: U(1),
+			number_display: 'INV-2041',
+			items: [line],
+			...igst,
+			tax_lines: [
+				fakeInvoiceTaxLine({
+					hsn_code: '30049099',
+					quantity: 10,
+					cgst_paise: 0,
+					sgst_paise: 0,
+					igst_paise: 22_500,
+					tax_amount_paise: 22_500
+				})
+			]
+		});
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}`,
+				status: 200,
+				body: order(1, 'invoiced', { invoice_id: U(70), items: [line], ...igst })
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/orders/orders',
+				status: 200,
+				body: listOf(order(1, 'invoiced'))
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/credit-notes`,
+				status: 200,
+				body: { credit_notes: [] }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/write-offs`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
+			{ method: 'GET', path: `/api/v1/orders/orders/${U(1)}/invoice`, status: 200, body: inv }
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		const detail = page.getByTestId('order-detail');
+		await expect(detail).toContainText('Maharashtra (27)');
+		const lines = detail.getByTestId('line-items');
+		await expect(lines).toContainText('IGST');
+		await expect(lines).toContainText('HSN');
+		await expect(lines.getByText('CGST')).toHaveCount(0);
+		const summary = detail.getByTestId('invoice-tax-lines');
+		await expect(summary).toContainText('30049099');
+		await expect(summary).toContainText('₹225.00');
+		// GSTR-1 table 12 also wants the unit and the quantity (GOR-M7)
+		await expect(summary.getByRole('columnheader', { name: 'UQC' })).toBeVisible();
+		await expect(summary.getByRole('cell', { name: 'PAC' })).toBeVisible();
+		await expect(summary.getByRole('cell', { name: '10', exact: true })).toBeVisible();
 	});
 });
 
@@ -409,12 +496,43 @@ async function serveOrder(
 			path: `/api/v1/orders/orders/${id}/credit-notes`,
 			status: 200,
 			body: { credit_notes: extra.credit_notes ?? [] }
+		},
+		{
+			method: 'GET',
+			path: `/api/v1/orders/orders/${id}/write-offs`,
+			status: 200,
+			body: { items: [], has_more: false }
 		}
 	]);
 }
 /** What order 1 received: its kind and amount are what the balance counts. */
 const payment = (kind: z.output<typeof PaymentDto>['kind'], amount: number) =>
 	fakePayment({ id: U(80), order_id: U(1), kind, amount_paise: amount });
+/** The caller's own pricing rules (`GET /orders/quotations/pricing-rules`): a rep's 5% under a 15% cap by default. */
+const rules = (over: Partial<z.output<typeof QuotationPricingRulesDto>> = {}) =>
+	fake(QuotationPricingRulesDto, {
+		limit_bps: 500,
+		discount_enabled: true,
+		cap_bps: 1500,
+		rate_override_allowed: false,
+		...over
+	});
+/** The customer account of a quotation's customer (the quotation sheet's credit terms hint reads it). */
+const accountOf = (q: { customer_lead_id: string }) => ({
+	method: 'GET' as const,
+	path: `/api/v1/orders/customer-accounts/${q.customer_lead_id}`,
+	status: 200,
+	body: fakeCustomerAccount({ customer_lead_id: q.customer_lead_id, effective_terms_days: 30 })
+});
+/** Go's receivable of order 1's invoice (₹1,475 billed): what it still owes is Go's figure, never the web's sum. */
+const owing = (outstanding: number) =>
+	fake(OrderReceivableDto, {
+		billed_paise: 147_500,
+		received_paise: 50_000,
+		credited_paise: 147_500 - 50_000 - outstanding,
+		written_off_paise: 0,
+		outstanding_paise: outstanding
+	});
 /** A credit note against order 1's invoice, for `amount`. */
 const creditNote = (amount: number) =>
 	fakeCreditNote({ id: U(81), order_id: U(1), invoice_id: U(70), amount_paise: amount });
@@ -440,7 +558,7 @@ test.describe('Orders: the money writes', () => {
 		await open(page, `/orders/orders/${U(1)}`);
 		await page.getByRole('button', { name: 'Record token payment' }).click();
 		await page.getByLabel('Amount').fill('500');
-		await page.getByLabel('Reference (UTR, cheque number)').fill('UTR-1');
+		await page.getByLabel('Reference (UTR or transaction number)').fill('UTR-1');
 		await page.getByRole('button', { name: 'Record payment' }).click();
 		await expect(page.getByText('Token payment recorded')).toBeVisible();
 		expect(await sentTo('/token-payment')).toEqual({
@@ -449,6 +567,31 @@ test.describe('Orders: the money writes', () => {
 			external_reference: 'UTR-1'
 		});
 		await expect(page.getByRole('button', { name: 'Confirm order' })).toBeVisible();
+	});
+
+	test('choosing Cheque hands the customer to the cheque register, and neither the name nor the amount is in the address', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'quotation_approved', { customer_name: 'Gupta Pharma' }));
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/receivables', status: 200, body: listOf() },
+			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf() }
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Record token payment' }).click();
+		await page.getByLabel('Amount').fill('500');
+		await page.getByRole('heading', { name: 'Record token payment' }).click(); // leave the field: its amount is read
+		await page.getByRole('dialog').getByLabel('Method').selectOption('cheque');
+		const sheet = page.getByRole('dialog', { name: 'Log a cheque' });
+		await expect(sheet).toBeVisible();
+		await expect(page).toHaveURL(/\/payments\/due$/);
+		await expect(sheet.getByRole('combobox', { name: /Customer/ })).toContainText('Gupta Pharma');
+		await expect(sheet.getByLabel('Amount').first()).toHaveValue('500');
+		const url = decodeURIComponent(page.url());
+		expect(url).not.toContain('Gupta');
+		expect(url).not.toContain('cheque_');
+		expect(url).not.toContain(order(1, 'quotation_approved').customer_lead_id);
+		expect(new URL(page.url()).search).toBe('');
 	});
 
 	test('confirm is one press, and its answer moves the order on', async ({ page }) => {
@@ -465,6 +608,111 @@ test.describe('Orders: the money writes', () => {
 		await page.getByRole('button', { name: 'Confirm order' }).click();
 		await expect(page.getByText('Order confirmed')).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Pack order' })).toBeVisible();
+	});
+
+	test('a credit hold stops the confirm and says why; a person with the override confirms anyway with a reason', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'token_paid'));
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/confirm`,
+				status: 200,
+				body: {
+					...order(1, 'confirmed'),
+					credit_override: {
+						reason: 'owner agreed',
+						at: new Date(FAKE_NOW).toISOString(),
+						by_membership_id: U(90),
+						by_name: 'Asha Rao'
+					}
+				}
+			},
+			// registered after the success it falls back to: the hold answers the first press only
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/confirm`,
+				status: 409,
+				body: {
+					error: 'credit_hold',
+					reasons: ['over_limit', 'overdue'],
+					exposure_paise: 150_000,
+					limit_paise: 100_000
+				},
+				times: 1
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`, [...PERMS, 'orders.credit.override']);
+		await page.getByRole('button', { name: 'Confirm order' }).click();
+		const hold = page.getByTestId('credit-hold');
+		await expect(hold).toContainText('Over the credit limit, has an invoice overdue');
+		await expect(hold).toContainText('Owes ₹1,500.00 against a limit of ₹1,000.00');
+		await hold.getByLabel('Why confirm anyway?').fill('owner agreed');
+		await hold.getByRole('button', { name: 'Confirm anyway' }).click();
+		await expect(page.getByText('Order confirmed')).toBeVisible();
+		// who let it past the hold is named, from Go's own answer (no members lookup)
+		await expect(page.getByText(/Asha Rao: owner agreed/)).toBeVisible();
+		const presses = (await listMockCalls()).filter(
+			(c) => c.method === 'POST' && c.path.endsWith('/confirm')
+		);
+		expect(presses.map((c) => JSON.parse(c.body))).toEqual([
+			{},
+			{ credit_override_reason: 'owner agreed' }
+		]);
+	});
+
+	test('a refused override stays on the reason field and keeps the hold in view (credit_override_denied)', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'token_paid'));
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/confirm`,
+				status: 403,
+				body: { error: 'credit_override_denied' },
+				times: 1
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/confirm`,
+				status: 409,
+				body: { error: 'credit_hold', reasons: ['on_hold'], exposure_paise: 0, limit_paise: 0 },
+				times: 1
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`, [...PERMS, 'orders.credit.override']);
+		await page.getByRole('button', { name: 'Confirm order' }).click();
+		const hold = page.getByTestId('credit-hold');
+		// the hold is said before the reason is typed into it: a field typed into while the answer is still being drawn is
+		// drawn over (WebKit on a loaded runner), and the second press would carry no reason
+		await expect(hold).toContainText('On a manual hold');
+		await hold.getByLabel('Why confirm anyway?').fill('owner agreed');
+		await hold.getByRole('button', { name: 'Confirm anyway' }).click();
+		await expect(hold).toContainText('needs the credit override permission');
+		await expect(page.getByTestId('confirm-failure')).toHaveCount(0);
+		await expect(hold.getByLabel('Why confirm anyway?')).toHaveValue('owner agreed');
+	});
+
+	test('a person without the override is told to ask for it, and no way past the hold is offered', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'token_paid'));
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/confirm`,
+				status: 409,
+				body: { error: 'credit_hold', reasons: ['on_hold'], exposure_paise: 0, limit_paise: 0 }
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Confirm order' }).click();
+		const hold = page.getByTestId('credit-hold');
+		await expect(hold).toContainText('On a manual hold');
+		await expect(hold.getByRole('button', { name: 'Confirm anyway' })).toHaveCount(0);
+		await expect(hold).toContainText('Ask someone who can override a credit hold');
 	});
 
 	test('an invoice Go commits with a 204 is a success, and the order is read again (RW2-I1)', async ({
@@ -487,10 +735,10 @@ test.describe('Orders: the money writes', () => {
 			.toBeGreaterThan(1);
 	});
 
-	test('the balance is offered at what is due after the token and the credit notes (RW2-I3)', async ({
+	test("the balance is offered at what is due: Go's receivable (RW2-I3, APR-I9)", async ({
 		page
 	}) => {
-		await serveOrder(order(1, 'delivered'), {
+		await serveOrder(order(1, 'delivered', { receivable: owing(70_000) }), {
 			payments: [payment('token', 50_000)],
 			credit_notes: [creditNote(20_000)]
 		});
@@ -518,7 +766,9 @@ test.describe('Orders: the money writes', () => {
 	test('a payment Go commits with a 204 is a success, never "could not be recorded" (RW2-I1)', async ({
 		page
 	}) => {
-		await serveOrder(order(1, 'delivered'), { payments: [payment('token', 50_000)] });
+		await serveOrder(order(1, 'delivered', { receivable: owing(90_000) }), {
+			payments: [payment('token', 50_000)]
+		});
 		await registerMocks([
 			{ method: 'POST', path: `/api/v1/orders/orders/${U(1)}/payments`, status: 204 }
 		]);
@@ -529,7 +779,9 @@ test.describe('Orders: the money writes', () => {
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 	});
 
-	test('a credit note is minted in paise and named by the number Go answers', async ({ page }) => {
+	test('a credit note credits invoice lines by taxable value, packs at the sale rate, and is named by the number Go answers (GOR-I6)', async ({
+		page
+	}) => {
 		await serveOrder(order(1, 'invoiced', { invoice_id: U(70) }));
 		await registerMocks([
 			{
@@ -541,14 +793,75 @@ test.describe('Orders: the money writes', () => {
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
 		await page.getByRole('button', { name: 'Credit note' }).click();
-		await page.getByLabel('Amount').fill('200');
-		await page.getByLabel('Reason').fill('Two strips returned');
-		await page.getByRole('button', { name: 'Issue credit note' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Issue credit note' });
+		await sheet.getByLabel('Add a line of the invoice').selectOption({ index: 1 });
+		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+		const row = sheet.getByTestId('credit-lines-row');
+		// two packs back at the line's ₹125.00 sale rate: ₹250.00 before GST, Go works out the heads
+		await row.getByLabel('Packs returned').fill('2');
+		await row.getByLabel('Packs returned').press('Tab');
+		await expect(row.getByLabel('Value credited, before GST')).toHaveValue(/250/);
+		await sheet.getByLabel('Reason').fill('Two packs returned');
+		await sheet.getByRole('button', { name: 'Issue credit note' }).click();
 		await expect(page.getByText('Credit note CN-0007 issued')).toBeVisible();
 		expect(await sentTo('/credit-notes')).toEqual({
-			reason: 'Two strips returned',
-			amount_paise: 20_000
+			reason: 'Two packs returned',
+			lines: [{ line: 0, taxable_value_paise: 25_000 }]
 		});
+	});
+
+	test("a line credited past what it still stands for is said under the lines; the notes print Go's heads", async ({
+		page
+	}) => {
+		const issued = fakeCreditNote({
+			id: U(82),
+			order_id: U(1),
+			invoice_id: U(70),
+			number_display: 'CN-0006',
+			lines: [
+				fake(CreditNoteLineDto, {
+					line: 0,
+					hsn_code: '30049099',
+					gst_rate_bps: 1800,
+					taxable_value_paise: 25_000,
+					cgst_paise: 2_250,
+					sgst_paise: 2_250,
+					igst_paise: 0
+				})
+			]
+		});
+		await serveOrder(order(1, 'invoiced', { invoice_id: U(70) }), { credit_notes: [issued] });
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/credit-notes`,
+				status: 422,
+				body: {
+					error: 'credit_note_exceeds_invoice',
+					message: 'raw',
+					errors: { 'lines[0].taxable_value_paise': ['credit_note_exceeds_invoice'] }
+				}
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		const printed = page.getByTestId('credit-note-lines');
+		await expect(printed).toContainText('HSN 30049099');
+		await expect(printed).toContainText('₹22.50');
+		await page.getByRole('button', { name: 'Credit note' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Issue credit note' });
+		await sheet.getByLabel('Add a line of the invoice').selectOption({ index: 1 });
+		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+		// what the earlier note credited is no longer the line's to credit
+		await expect(sheet.getByTestId('credit-lines-row')).toContainText('₹1,000.00 left to credit');
+		await sheet
+			.getByTestId('credit-lines-row')
+			.getByLabel('Value credited, before GST')
+			.fill('900');
+		await sheet.getByLabel('Reason').fill('Rate corrected');
+		await sheet.getByRole('button', { name: 'Issue credit note' }).click();
+		await expect(sheet.getByTestId('credit-lines-row')).toContainText(
+			'That is more than the line still stands for.'
+		);
 	});
 
 	test('a caller without payments.read is never sent to Go for payments (RW2-I4)', async ({
@@ -577,7 +890,7 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		tenant_id: TEST_TENANT_ID,
 		name: 'Amoxil 500',
 		default_sale_rate_paise: 4500,
-		gst_rate_bps: 1200
+		gst_rate_bps: 1800
 	});
 
 	test('a new quotation names a lead and a product, and Go answers its id, which opens', async ({
@@ -585,6 +898,12 @@ test.describe('Quotations: the one create action, and a revision', () => {
 	}) => {
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/orders/quotations', status: 200, body: empty },
+			{
+				method: 'GET',
+				path: '/api/v1/orders/quotations/pricing-rules',
+				status: 200,
+				body: rules()
+			},
 			{
 				method: 'GET',
 				path: '/api/v1/crm/leads',
@@ -608,6 +927,13 @@ test.describe('Quotations: the one create action, and a revision', () => {
 				path: `/api/v1/orders/quotations/${U(9)}`,
 				status: 200,
 				body: quotation(9, 'draft', { revision_number: 1 })
+			},
+			// the customer's standard terms, the hint under the credit terms field
+			{
+				method: 'GET',
+				path: `/api/v1/orders/customer-accounts/${U(40)}`,
+				status: 200,
+				body: fakeCustomerAccount({ customer_lead_id: U(40), effective_terms_days: 30 })
 			}
 		]);
 		await open(page, '/orders/quotations');
@@ -619,19 +945,111 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		await page.getByRole('combobox', { name: 'Add a product' }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Amox', { delay: 30 });
 		await page.getByRole('option', { name: /Amoxil 500/ }).click();
+		// APR-I8: a new quote shows the caller's own limit, read from Go before anything is saved
+		await expect(page.getByText('Your limit is 5%')).toBeVisible();
 		await page.getByRole('button', { name: 'Create quotation' }).click();
 		await expect(page.getByText('Quotation created')).toBeVisible();
 		await expect(page).toHaveURL(new RegExp(`/orders/quotations/${U(9)}$`));
-		expect(await sentTo('/orders/quotations')).toMatchObject({
+		// price integrity: a line is its product and quantity only; Go prices it from the product master
+		expect(await sentTo('/orders/quotations')).toEqual({
 			customer_lead_id: U(40),
-			items: [{ product_id: U(50), quantity: 1, unit_sale_paise: 4500, gst_rate_bps: 1200 }]
+			items: [{ product_id: U(50), quantity: 1 }]
 		});
 	});
 
-	test("a draft's revision sends its lines in paise and the answer fills the page", async ({
+	test('a customer without a state is named before the quote and on Go’s refusal, each with the way to put it right (BFF 5k)', async ({
 		page
 	}) => {
+		const stateless = fakeLead({
+			id: U(40),
+			tenant_id: TEST_TENANT_ID,
+			stage: 'contacted',
+			contact_name: 'Gupta Pharma',
+			state_code: undefined,
+			state: undefined
+		});
 		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/quotations', status: 200, body: empty },
+			{
+				method: 'GET',
+				path: '/api/v1/orders/quotations/pricing-rules',
+				status: 200,
+				body: rules()
+			},
+			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: listOf(stateless) },
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: listOf(product) },
+			accountOf({ customer_lead_id: stateless.id }),
+			// the company's GSTIN is refused first (the later fixture, once), then the customer's state
+			{
+				method: 'POST',
+				path: '/api/v1/orders/quotations',
+				status: 422,
+				body: {
+					error: 'customer_state_missing',
+					message: 'raw',
+					errors: { customer_lead_id: ['customer_state_missing'] }
+				}
+			},
+			{
+				method: 'POST',
+				path: '/api/v1/orders/quotations',
+				status: 422,
+				body: { error: 'company_gstin_missing', message: 'raw' },
+				times: 1
+			}
+		]);
+		// a caller who may open the company profile is led there (FWR-M2: the link needs identity.tenants.view)
+		await open(page, '/orders/quotations', [...PERMS, 'identity.tenants.view']);
+		await page.getByRole('button', { name: 'New quotation' }).click();
+		await page.getByRole('combobox', { name: /Customer/ }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Gup', { delay: 30 });
+		// the picker says which lead cannot be quoted yet
+		await expect(page.getByRole('option', { name: /Gupta Pharma/ })).toContainText('State not set');
+		await page.getByRole('option', { name: /Gupta Pharma/ }).click();
+		const stateNote = page.getByTestId('customer-state-missing');
+		await expect(stateNote).toContainText('no state yet');
+		await expect(
+			stateNote.getByRole('link', { name: 'Open the lead to pick its state' })
+		).toHaveAttribute('href', `/leads/${U(40)}`);
+		await page.getByRole('combobox', { name: 'Add a product' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Amox', { delay: 30 });
+		await page.getByRole('option', { name: /Amoxil 500/ }).click();
+
+		await page.getByRole('button', { name: 'Create quotation' }).click();
+		await expect(page.getByText('Your company has no GSTIN')).toBeVisible();
+		await expect(
+			page.getByRole('link', { name: 'Record the GSTIN in the company profile' })
+		).toHaveAttribute('href', '/settings/tenant/statutory');
+
+		await page.getByRole('button', { name: 'Create quotation' }).click();
+		await expect(
+			page.getByText('This customer has no state. Pick it on the lead first')
+		).toBeVisible();
+		await expect(
+			stateNote.getByRole('link', { name: 'Open the lead to pick its state' })
+		).toBeVisible();
+	});
+
+	test("a draft's revision sends its lines as product, quantity and discount, and the answer fills the page", async ({
+		page
+	}) => {
+		const draft = quotation(1, 'draft');
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/orders/quotations/pricing-rules',
+				status: 200,
+				body: rules()
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/customer-accounts/${draft.customer_lead_id}`,
+				status: 200,
+				body: fakeCustomerAccount({
+					customer_lead_id: draft.customer_lead_id,
+					effective_terms_days: 30
+				})
+			},
 			{
 				method: 'GET',
 				path: '/api/v1/orders/quotations',
@@ -654,12 +1072,148 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		await open(page, `/orders/quotations/${U(1)}`);
 		await page.getByRole('button', { name: 'Revise' }).click();
 		await page.getByLabel('Quantity').fill('12');
+		await page.getByLabel('Discount').fill('4');
+		// the rep may quote terms of their own; blank is the customer's standard (RCV-I18)
+		await page.getByLabel('Credit terms (days, optional)').fill('60');
 		await page.getByRole('button', { name: 'Save revision' }).click();
 		await expect(page.getByText('Revision saved')).toBeVisible();
-		expect(await sentTo('/revise')).toMatchObject({
-			items: [{ product_id: U(50), quantity: 12, unit_sale_paise: 12_500 }]
+		expect(await sentTo('/revise')).toEqual({
+			items: [{ product_id: U(50), quantity: 12, discount_bps: 400 }],
+			credit_terms_days: 60
 		});
 		await expect(page.getByTestId('quotation-detail')).toContainText('Revision 3');
+	});
+
+	test('a member who may type a rate sends it in place of the discount; one who may not sees no Rate field', async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/orders/quotations/pricing-rules',
+				status: 200,
+				body: rules({ rate_override_allowed: true })
+			},
+			// the terms field's hint reads the customer's standard (receivables)
+			accountOf(quotation(1, 'draft')),
+			{
+				method: 'GET',
+				path: '/api/v1/orders/quotations',
+				status: 200,
+				body: listOf(quotation(1, 'draft'))
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/quotations/${U(1)}`,
+				status: 200,
+				body: quotation(1, 'draft')
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/orders/quotations/${U(1)}/revise`,
+				status: 200,
+				body: quotation(1, 'draft', { revision_number: 3 })
+			}
+		]);
+		await open(page, `/orders/quotations/${U(1)}`);
+		await page.getByRole('button', { name: 'Revise' }).click();
+		await expect(page.getByLabel('Discount')).toBeVisible();
+		await expect(page.getByLabel('Rate')).toHaveCount(0);
+		await page.keyboard.press('Escape');
+
+		await open(page, `/orders/quotations/${U(1)}`, [...PERMS, 'orders.quotations.override_rate']);
+		await page.getByRole('button', { name: 'Revise' }).click();
+		await page.getByLabel('Rate').fill('100');
+		await page.getByLabel('Rate').blur();
+		await expect(page.getByLabel('Discount')).toBeDisabled();
+		await page.getByRole('button', { name: 'Save revision' }).click();
+		await expect(page.getByText('Revision saved')).toBeVisible();
+		expect(await sentTo('/revise')).toEqual({
+			items: [{ product_id: U(50), quantity: 10, unit_rate_paise: 10_000 }]
+		});
+	});
+
+	// APR-I8: the Rate field follows Go's pricing rules, not the permission alone
+	test('where the company prices from the master only, even a member who may type a rate sees no Rate field', async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/orders/quotations/pricing-rules',
+				status: 200,
+				body: rules({ rate_override_allowed: false })
+			},
+			accountOf(quotation(1, 'draft')),
+			{
+				method: 'GET',
+				path: '/api/v1/orders/quotations',
+				status: 200,
+				body: listOf(quotation(1, 'draft'))
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/quotations/${U(1)}`,
+				status: 200,
+				body: quotation(1, 'draft')
+			}
+		]);
+		await open(page, `/orders/quotations/${U(1)}`, [...PERMS, 'orders.quotations.override_rate']);
+		await page.getByRole('button', { name: 'Revise' }).click();
+		await expect(page.getByLabel('Discount')).toBeVisible();
+		await expect(page.getByLabel('Rate')).toHaveCount(0);
+	});
+
+	test('a revision sends the terms the quotation already has (it is whole), and longer terms refused say so on the field', async ({
+		page
+	}) => {
+		const draft = quotation(1, 'draft', { credit_terms_days: 45 });
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/orders/quotations/pricing-rules',
+				status: 200,
+				body: rules()
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/customer-accounts/${draft.customer_lead_id}`,
+				status: 200,
+				body: fakeCustomerAccount({
+					customer_lead_id: draft.customer_lead_id,
+					effective_terms_days: 30
+				})
+			},
+			{ method: 'GET', path: '/api/v1/orders/quotations', status: 200, body: listOf(draft) },
+			{ method: 'GET', path: `/api/v1/orders/quotations/${U(1)}`, status: 200, body: draft },
+			{
+				method: 'POST',
+				path: `/api/v1/orders/quotations/${U(1)}/revise`,
+				status: 200,
+				body: quotation(1, 'draft', { revision_number: 3, credit_terms_days: 45 })
+			},
+			// registered after the success: the refusal answers the first press only
+			{
+				method: 'POST',
+				path: `/api/v1/orders/quotations/${U(1)}/revise`,
+				status: 403,
+				body: { error: 'credit_terms_need_manage' },
+				times: 1
+			}
+		]);
+		await open(page, `/orders/quotations/${U(1)}`);
+		await page.getByRole('button', { name: 'Revise' }).click();
+		const terms = page.getByLabel('Credit terms (days, optional)');
+		await expect(terms).toHaveValue('45');
+		await page.getByRole('button', { name: 'Save revision' }).click();
+		await expect(terms).toHaveAttribute('aria-invalid', 'true');
+		await expect(page.getByText("Longer credit terms than the customer's standard")).toBeVisible();
+		await page.getByRole('button', { name: 'Save revision' }).click();
+		await expect(page.getByText('Revision saved')).toBeVisible();
+		const presses = (await listMockCalls()).filter(
+			(c) => c.method === 'POST' && c.path.endsWith('/revise')
+		);
+		expect(presses.map((c) => JSON.parse(c.body).credit_terms_days)).toEqual([45, 45]);
 	});
 });
 

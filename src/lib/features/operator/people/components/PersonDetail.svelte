@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * One person, in the detail pane (LeadKart staff): who they are, the companies they belong to, and where they
+	 * One person, in the detail pane (LeadKart staff): who they are, the companies they belong to (each row names its company, RW3-1), and where they
 	 * stand globally. The footer carries the global lifecycle: suspend (a reason, audited) or lift, each by the one
 	 * Go permission (`platform.users.manage`). A membership opens its company through `createEnterScope`'s one
 	 * entry (a reason first, except for the operator's own company).
@@ -21,7 +21,6 @@
 	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/scope/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { ArrowRight, Pause, Play, Icon, Building2 } from '#lib/icons/index.ts';
-	import { tenantsListQuery } from '../../tenants';
 	import {
 		personDetailQuery,
 		personMembershipsQuery,
@@ -46,11 +45,7 @@
 	const query = personDetailQuery(() => personId);
 	// created once, asked only once the person exists (a 404 person has no memberships to fetch)
 	const membershipsQuery = personMembershipsQuery(() => (query.data ? personId : ''));
-	const tenantsQuery = tenantsListQuery();
 	const liftMutation = liftGlobalSuspensionMutation();
-
-	// rebuilt whole when the list changes: a plain Map is enough inside a derived
-	const tenantsById = $derived(new Map((tenantsQuery.data?.tenants ?? []).map((t) => [t.id, t])));
 
 	const memberships = $derived(membershipsQuery.data?.memberships ?? []);
 	const canManage = $derived(session.can(P.platformUsersManage));
@@ -107,31 +102,32 @@
 				{:else}
 					<ul class="m-0 flex list-none flex-col gap-1 p-0">
 						{#each memberships as m (m.membership_id)}
-							{@const t = tenantsById.get(m.tenant_id)}
+							{@const name = m.tenant_display_name}
+							{@const slug = m.tenant_slug}
 							{@const status = userStatus(m.status)}
 							<li class="flex items-center gap-3 py-1">
 								<div class="min-w-0 flex-1">
-									{#if t}
-										<p class="truncate text-sm font-medium">{t.display_name}</p>
+									{#if name}
+										<p class="truncate text-sm font-medium">{name}</p>
 									{:else}
-										<!-- a company the directory does not list: said, its id kept in a chip, never as a title -->
+										<!-- a company Go does not name: said, its id kept in a chip, never as a title -->
 										<p class="truncate text-sm font-medium">
 											Unknown company <IdChip value={m.tenant_id} label="company ID" />
 										</p>
 									{/if}
 									<p class="text-muted-foreground text-meta truncate">
-										{[t?.slug, m.designation, m.department].filter(Boolean).join(' · ')}
+										{[slug, m.designation, m.department].filter(Boolean).join(' · ')}
 									</p>
 								</div>
 								<Badge variant={status.variant} size="sm">{status.label}</Badge>
-								{#if t}
+								{#if name && slug}
 									<Button
 										variant="ghost"
 										size="sm"
-										loading={enter.entering?.slug === t.slug}
+										loading={enter.entering?.slug === slug}
 										focusableWhileLoading
-										onclick={() => enter.start(t)}
-										aria-label={`Open tenant ${t.display_name}`}
+										onclick={() => enter.start({ slug, display_name: name })}
+										aria-label={`Open tenant ${name}`}
 									>
 										<Icon icon={ArrowRight} size="sm" />
 									</Button>
@@ -139,11 +135,6 @@
 							</li>
 						{/each}
 					</ul>
-					{#if tenantsQuery.data?.truncated && memberships.some((m) => !tenantsById.has(m.tenant_id))}
-						<p class="text-muted-foreground text-meta" role="status">
-							Some companies could not be named: the list of companies was cut short.
-						</p>
-					{/if}
 				{/if}
 			</section>
 

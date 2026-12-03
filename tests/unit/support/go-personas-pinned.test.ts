@@ -60,6 +60,13 @@ function permissionPaths(src: string): Map<string, string> {
 	const stack: string[] = [];
 	for (const raw of src.slice(start + 2, end).split('\n')) {
 		const line = raw.trim();
+		// a group written on one line: `Credit: ordersCreditPermissions{Manage: "…", Override: "…"},`
+		const inline = /^(\w+):\s+\w+\{(.+)\},?$/.exec(line);
+		if (inline) {
+			for (const m of inline[2]!.matchAll(/(\w+):\s*"([^"]+)"/g))
+				out.set([...stack, inline[1]!, m[1]!].join('.'), m[2]!);
+			continue;
+		}
 		const open = /^(\w+): \w+\{$/.exec(line);
 		if (open) {
 			stack.push(open[1]!);
@@ -124,9 +131,10 @@ describe.skipIf(!haveGo)('the persona builder equals Go at the pinned commit', (
 		const body = src.slice(src.indexOf('func DefaultRoleCatalog'));
 
 		const bundles = new Map<string, string[]>();
-		// `x := []string{...}` and the one-line `x := slices.Concat(otherBundle, []string{...})`
+		// `x := []string{...}` and `x := slices.Concat(otherBundle, []string{...})`, on one line or several (no
+		// parenthesis can occur inside: the atoms are `p.A.B` paths and bundle names)
 		for (const m of body.matchAll(
-			/\b(\w+) := (?:\[\]string\{([^}]*)\}|slices\.Concat\(([^\n]*)\))/g
+			/\b(\w+) := (?:\[\]string\{([^}]*)\}|slices\.Concat\(([^)]*)\))/g
 		)) {
 			bundles.set(m[1]!, names((m[2] ?? m[3])!, paths, bundles));
 		}

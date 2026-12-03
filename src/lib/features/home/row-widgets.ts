@@ -4,12 +4,15 @@
  * caller passes.
  */
 import type { AppLinks, HomeLinkKey } from './app-links.ts';
-import { formatClock, formatDayMonth, parseApiDate } from '#lib/utils/format.ts';
-import type { HomeWidgets, WidgetKey } from './schemas.ts';
+import type { PurchaseSummaryDto } from '#lib/features/purchase/schemas.ts';
+import { formatClock, formatDayMonth, formatMoneyWhole, parseApiDate } from '#lib/utils/format.ts';
+import type { HomeWidgets, RowFlag, WidgetKey } from './schemas.ts';
 import type { CardKey } from './home-layout.ts';
+import { HOME_LIST_ROWS } from './list-rows.ts';
 import {
 	activityRow,
 	approvalRow,
+	flagChip,
 	followUpRow,
 	invoiceToRaiseRow,
 	myOrderRow,
@@ -27,6 +30,15 @@ export interface RowWidget {
 	readonly rows: readonly RowView[];
 	readonly empty: string;
 	readonly footer?: ViewAll;
+	/** The whole list in a sheet, when the card shows only its top rows (Today): nothing is hidden. */
+	readonly more?: MoreRows;
+}
+
+/** The sheet behind a card's "N more": the button's words, the sheet's title, every row of the list. */
+interface MoreRows {
+	readonly label: string;
+	readonly title: string;
+	readonly rows: readonly RowView[];
 }
 
 /**
@@ -82,6 +94,14 @@ export function shownFooter(footer: ViewAll | undefined, links: AppLinks): Shown
 	return footer.note || action ? { note: footer.note, action } : undefined;
 }
 
+/** The list of the Payments app each cheque counter of Home counts. */
+const CHEQUE_LIST_LINK = {
+	to_deposit: 'chequesToDeposit',
+	post_dated_7d: 'chequesPostDated',
+	in_clearing: 'chequesInClearing',
+	bounced_open: 'chequesBounced'
+} as const satisfies Record<string, HomeLinkKey>;
+
 /** The widget keys that are plain lists. */
 export const ROW_WIDGET_KEYS = [
 	'today',
@@ -91,6 +111,7 @@ export const ROW_WIDGET_KEYS = [
 	'my_orders',
 	'invoices_to_raise',
 	'payment_reminders',
+	'cheques',
 	'on_the_road',
 	'recent_activity'
 ] as const satisfies readonly WidgetKey[];
@@ -120,13 +141,35 @@ function sinceLabel(at: string | undefined, now: Date, t: Translate): string | u
 
 type Builders = { [K in RowWidgetKey]: (data: Data<K>, t: Translate, now: Date) => RowWidget };
 
+/**
+ * How many kinds the Today card shows. Go sends one row per kind with something to do, most urgent first (BFF 5j:
+ * overdue, at risk, money, the rest) and caps none: the owner's Home has up to seventeen kinds, more than a card beside
+ * the world holds. The card shows the first five; "N more to do" opens the whole list in a sheet (`more`), so nothing
+ * is hidden. Five: the owner's Today and its approvals card stand in one lane beside the world, and five rows and the
+ * button are what that lane holds on the first screen.
+ */
+export const TODAY_ROWS = 5;
+
 const ROW_WIDGETS: Builders = {
-	today: (d, t) => ({
-		title: t('home.today.title'),
-		meta: t('home.today.meta', { count: d.count }),
-		rows: compact(d.items.map((r) => todayRow(r, t))),
-		empty: t('home.today.empty')
-	}),
+	today: (d, t) => {
+		const rows = compact(d.items.map((r) => todayRow(r, t)));
+		const more = rows.length - TODAY_ROWS;
+		return {
+			title: t('home.today.title'),
+			meta: t('home.today.meta', { count: d.count }),
+			rows: rows.slice(0, TODAY_ROWS),
+			empty: t('home.today.empty'),
+			...(more > 0
+				? {
+						more: {
+							label: t('home.today.more', { n: more }),
+							title: t('home.today.sheetTitle'),
+							rows
+						}
+					}
+				: {})
+		};
+	},
 	approvals: (d, t, now) => ({
 		title: t('home.approvals.title'),
 		// Go counts the queue up to 100: past that `count` is a floor and `count_capped` says so ("100+")
@@ -183,8 +226,25 @@ const ROW_WIDGETS: Builders = {
 		meta: t('home.reminders.meta', { count: d.count }),
 		rows: d.items.map((i) => reminderRow(i, t)),
 		empty: t('home.reminders.empty'),
-		// no payments page lists the overdue invoices yet: plain "View all" until one shows that set
-		footer: { action: viewAll(t, 'payments', t('home.reminders.title')) }
+		// the Due list filtered to the overdue invoices: the invoices a reminder is for
+		footer: { action: viewAll(t, 'overdueInvoices', t('home.reminders.title')) }
+	}),
+	// The cheque register in four counters; a counter at zero is not a row. A count is neutral: nothing here is red.
+	cheques: (d, t) => ({
+		title: t('home.cheques.title'),
+		meta: t('home.cheques.meta'),
+		rows: (['to_deposit', 'post_dated_7d', 'in_clearing', 'bounced_open'] as const)
+			.filter((k) => d[k].count > 0)
+			.map((k) => ({
+				id: k,
+				app: 'payments' as const,
+				// each counter opens the list it counts
+				to: CHEQUE_LIST_LINK[k],
+				title: t('home.cheques.row.title', { kind: k, n: d[k].count }),
+				sub: t('home.cheques.row.sub', { amount: formatMoneyWhole(d[k].paise) })
+			})),
+		empty: t('home.cheques.empty'),
+		footer: { action: viewAll(t, 'payments', t('home.cheques.title')) }
 	}),
 	on_the_road: (d, t) => ({
 		title: t('home.onTheRoad.title'),
@@ -201,6 +261,48 @@ const ROW_WIDGETS: Builders = {
 		footer: { action: viewAll(t, 'payments', t('home.activity.title')) }
 	})
 };
+
+/**
+ * The Purchase counters, the most urgent first, and the section each opens. A late order is at risk (red); a held bill
+ * and a material under its reorder level need attention (amber); the rest are counts (neutral).
+ */
+const PURCHASE_COUNTERS = [
+	{ key: 'orders_late', to: 'purchaseOrders', flag: 'late' },
+	{ key: 'bills_held', to: 'purchaseBills', flag: 'held' },
+	{ key: 'orders_due_today', to: 'purchaseOrders' },
+	{ key: 'receipts_to_bill', to: 'purchaseReceipts' },
+	{ key: 'materials_below_reorder', to: 'purchaseMaterials', flag: 'low' }
+] as const satisfies ReadonlyArray<{
+	key: keyof PurchaseSummaryDto;
+	to: HomeLinkKey;
+	flag?: RowFlag;
+}>;
+
+/**
+ * Home's Purchase card (`GET /purchase/summary`, read by the card itself: it is not in Go's Home summary): the first
+ * `HOME_LIST_ROWS` counters that are not zero, each opening its section, and "View all" into the app. A section the
+ * caller may not read is absent from Go's answer, so it is never a row.
+ */
+export function purchaseWidget(d: PurchaseSummaryDto, t: Translate): RowWidget {
+	const rows = PURCHASE_COUNTERS.filter((c) => (d[c.key] ?? 0) > 0)
+		.slice(0, HOME_LIST_ROWS)
+		.map(
+			(c): RowView => ({
+				id: c.key,
+				app: 'purchase',
+				to: c.to,
+				title: t('home.purchase.row', { kind: c.key, n: d[c.key] ?? 0 }),
+				chip: 'flag' in c ? flagChip(c.flag, undefined, t) : undefined
+			})
+		);
+	return {
+		title: t('home.purchase.title'),
+		meta: t('home.purchase.meta'),
+		rows,
+		empty: t('home.purchase.empty'),
+		footer: { action: viewAll(t, 'purchase', t('home.purchase.title')) }
+	};
+}
 
 /** The card for `key`, or null when `key` is not a list card. */
 export function rowWidgetOf(

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, expectClean, signedInAsOwnPerson, test } from './helpers.ts';
+import { APPS } from './dock.ts';
 import { dockApps, dockNav, hydrated } from './flows.ts';
 
 /**
@@ -12,35 +13,6 @@ import { dockApps, dockNav, hydrated } from './flows.ts';
  * and a `test.fail()` that asks for zero 4xx (it goes red the day the gap is closed, telling us to delete both pins).
  * Every app is clean today (Go answers the Orders and Stock lookups now), so none lists any.
  */
-type AppUnderTest = {
-	key: string;
-	label: string;
-	href: string;
-	/** What the page's h1 reads for the Super Admin. */
-	h1: string | RegExp;
-	/** Go answers this app's page makes that are known and expected to fail today. */
-	gaps?: readonly string[];
-	/** The finding (task-live-report.md) that records those gaps. */
-	finding?: string;
-};
-
-const APPS: readonly AppUnderTest[] = [
-	// Home's h1 is the greeting ("Hello, Asha" until the clock is read, then "Good morning, Asha")
-	{
-		key: 'home',
-		label: 'Home',
-		href: '/home',
-		h1: /^(Hello|Good (morning|afternoon|evening)), /
-	},
-	{ key: 'leads', label: 'Leads', href: '/leads', h1: 'Leads' },
-	{ key: 'orders', label: 'Orders', href: '/orders', h1: 'Orders' },
-	{ key: 'stock', label: 'Stock', href: '/inventory', h1: 'Stock' },
-	{ key: 'dispatch', label: 'Dispatch', href: '/dispatch', h1: 'Dispatch' },
-	{ key: 'team', label: 'Team', href: '/settings/users', h1: 'Team' },
-	{ key: 'companies', label: 'Companies', href: '/operator/tenants', h1: 'Companies' },
-	{ key: 'people', label: 'People', href: '/operator/persons', h1: 'People' },
-	{ key: 'settings', label: 'Settings', href: '/settings/tenant', h1: 'Platform' }
-];
 
 /** The Orders app's Quotations list (`/orders/[kind=orderkind]`); Go answers GET /v1/orders/quotations (200, a list). */
 const QUOTATIONS = { href: '/orders/quotations', h1: 'Quotations' } as const;

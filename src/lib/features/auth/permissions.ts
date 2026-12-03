@@ -81,6 +81,18 @@ export const P = {
 	ordersInvoicesRead: 'orders.invoices.read',
 	ordersPaymentsRead: 'orders.payments.read',
 	ordersPaymentsRecord: 'orders.payments.record',
+	/** Sets the monthly sales targets of the members under the caller (never their own). */
+	ordersTargetsManage: 'orders.targets.manage',
+	// Discount and write-off approvals (Go: orders.approval_requests). The decide routes check the kind's approve
+	// permission themselves; the web shows the boxes by it.
+	ordersDiscountsApprove: 'orders.discounts.approve',
+	ordersWriteOffsManage: 'orders.write_offs.manage',
+	ordersWriteOffsApprove: 'orders.write_offs.approve',
+	// Type a quotation line's rate instead of a discount, where the company allows it (pricing.rate_override).
+	ordersQuotationsOverrideRate: 'orders.quotations.override_rate',
+	ordersCreditManage: 'orders.credit.manage',
+	ordersCreditOverride: 'orders.credit.override',
+	ordersChequesReconcile: 'orders.cheques.reconcile',
 
 	// Inventory.
 	inventoryCatalogRead: 'inventory.catalog.read',
@@ -91,6 +103,24 @@ export const P = {
 	// Dispatch.
 	dispatchRead: 'dispatch.consignment_notes.read',
 	dispatchManage: 'dispatch.consignment_notes.manage',
+
+	// Purchase (the supplier side: orders, goods in, bills, payments, packing material, job work).
+	purchaseSuppliersRead: 'purchase.suppliers.read',
+	purchaseSuppliersManage: 'purchase.suppliers.manage',
+	purchaseOrdersRead: 'purchase.orders.read',
+	purchaseOrdersManage: 'purchase.orders.manage',
+	purchaseReceiptsManage: 'purchase.receipts.manage',
+	purchaseReceiptsDirect: 'purchase.receipts.direct',
+	purchaseBillsRead: 'purchase.bills.read',
+	purchaseBillsManage: 'purchase.bills.manage',
+	/** Releases a bill held for a rate variance: the checker's step, never the member who entered the bill. */
+	purchaseBillsAcceptVariance: 'purchase.bills.accept_variance',
+	purchasePaymentsRead: 'purchase.payments.read',
+	purchasePaymentsRecord: 'purchase.payments.record',
+	purchaseMaterialsRead: 'purchase.materials.read',
+	purchaseMaterialsManage: 'purchase.materials.manage',
+	purchaseJobworkRead: 'purchase.jobwork.read',
+	purchaseJobworkManage: 'purchase.jobwork.manage',
 
 	// Tasks.
 	tasksRead: 'tasks.work_items.read',

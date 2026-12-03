@@ -1,0 +1,245 @@
+/**
+ * Gateway for Purchase (`/v1/purchase/...`). Components never call it: they go through `queries.ts`. Every answer is
+ * parsed against Go's generated contract. HTTP shape only: no business logic, no state.
+ *
+ * A create answers `201 { id, number?, warnings? }`. Any other write answers the record as `GET` returns it (200), or
+ * `204` (`null`) when the caller may write but not read it (ADR 0074). Lists are keyset pages, newest first.
+ */
+import type { z } from 'zod';
+import { api } from '#lib/api/client.ts';
+import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import { seg } from '#lib/utils/path-segment.ts';
+import {
+	ageingSchema,
+	balancesSchema,
+	billPageSchema,
+	billSchema,
+	challanPageSchema,
+	challanSchema,
+	createdSchema,
+	debitNotePageSchema,
+	debitNoteSchema,
+	itc04Schema,
+	ledgerPageSchema,
+	materialOptionsSchema,
+	materialPageSchema,
+	materialSchema,
+	movementPageSchema,
+	orderPageSchema,
+	orderSchema,
+	payablePageSchema,
+	paymentPageSchema,
+	paymentSchema,
+	receiptPageSchema,
+	receiptSchema,
+	reorderSchema,
+	supplierOptionsSchema,
+	supplierPageSchema,
+	supplierSchema,
+	type AdjustBody,
+	type AllocateBody,
+	type Ageing,
+	type Itc04Table,
+	type ReorderSuggestion,
+	type BillBody,
+	type BillRow,
+	type Challan,
+	type ChallanBody,
+	type ChallanReceiptBody,
+	type ChallanRow,
+	type Created,
+	type CreditNoteBody,
+	type DebitNote,
+	type DebitNoteBody,
+	type DebitNoteRow,
+	type GoodsReceipt,
+	type Itc04,
+	type JobWorkBalance,
+	type LedgerEntry,
+	type Material,
+	type MaterialBody,
+	type MaterialMovement,
+	type MaterialOption,
+	type MaterialRow,
+	type OrderBody,
+	type OrderRow,
+	type PayableRow,
+	type PaymentBody,
+	type PaymentRow,
+	type PurchaseBillDto,
+	type PurchaseOrderDto,
+	type ReceiptBody,
+	type ReceiptRow,
+	type Supplier,
+	type SupplierBody,
+	type SupplierOption,
+	type SupplierPayment,
+	type SupplierRow
+} from './schemas';
+
+type Params = CursorParams & Record<string, string | number | boolean | undefined>;
+type PageSchema = z.ZodType<{ items: unknown[]; has_more: boolean; next_cursor?: string }>;
+
+/** One keyset page of any Purchase list: the path, its filters and the cursor. */
+async function listPage<S extends PageSchema>(
+	path: string,
+	schema: S,
+	params: Params,
+	signal?: AbortSignal
+): Promise<Page<z.output<S>['items'][number]>> {
+	const { cursor, page_size, ...filters } = params;
+	return toPage(
+		await api.get(path, schema, {
+			query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+			signal
+		}),
+		'items'
+	) as Page<z.output<S>['items'][number]>;
+}
+
+// ── Suppliers ───────────────────────────────────────────────────────
+
+export const listSuppliers = (p: Params = {}, s?: AbortSignal): Promise<Page<SupplierRow>> =>
+	listPage('/v1/purchase/suppliers', supplierPageSchema, p, s);
+export const getSupplier = (id: string, signal?: AbortSignal): Promise<Supplier> =>
+	api.get(`/v1/purchase/suppliers/${seg(id)}`, supplierSchema, { signal });
+export const supplierOptions = async (signal?: AbortSignal): Promise<SupplierOption[]> =>
+	(await api.get('/v1/purchase/suppliers/options', supplierOptionsSchema, { signal })).items;
+export const createSupplier = (body: SupplierBody): Promise<Created | null> =>
+	api.postResource('/v1/purchase/suppliers', body, createdSchema);
+export const updateSupplier = (id: string, body: SupplierBody): Promise<Supplier | null> =>
+	api.patchResource(`/v1/purchase/suppliers/${seg(id)}`, body, supplierSchema);
+export const deactivateSupplier = (id: string): Promise<Supplier | null> =>
+	api.postResource(`/v1/purchase/suppliers/${seg(id)}/deactivate`, {}, supplierSchema);
+export const reactivateSupplier = (id: string): Promise<Supplier | null> =>
+	api.postResource(`/v1/purchase/suppliers/${seg(id)}/reactivate`, {}, supplierSchema);
+export const listSupplierLedger = (
+	id: string,
+	p: Params = {},
+	s?: AbortSignal
+): Promise<Page<LedgerEntry>> =>
+	listPage(`/v1/purchase/suppliers/${seg(id)}/ledger-entries`, ledgerPageSchema, p, s);
+
+// ── Packing material ────────────────────────────────────────────────
+
+export const listMaterials = (p: Params = {}, s?: AbortSignal): Promise<Page<MaterialRow>> =>
+	listPage('/v1/purchase/materials', materialPageSchema, p, s);
+export const getMaterial = (id: string, signal?: AbortSignal): Promise<Material> =>
+	api.get(`/v1/purchase/materials/${seg(id)}`, materialSchema, { signal });
+export const materialOptions = async (signal?: AbortSignal): Promise<MaterialOption[]> =>
+	(await api.get('/v1/purchase/materials/options', materialOptionsSchema, { signal })).items;
+export const createMaterial = (body: MaterialBody): Promise<Created | null> =>
+	api.postResource('/v1/purchase/materials', body, createdSchema);
+export const updateMaterial = (id: string, body: MaterialBody): Promise<Material | null> =>
+	api.patchResource(`/v1/purchase/materials/${seg(id)}`, body, materialSchema);
+export const deactivateMaterial = (id: string): Promise<Material | null> =>
+	api.postResource(`/v1/purchase/materials/${seg(id)}/deactivate`, {}, materialSchema);
+export const reactivateMaterial = (id: string): Promise<Material | null> =>
+	api.postResource(`/v1/purchase/materials/${seg(id)}/reactivate`, {}, materialSchema);
+export const adjustMaterial = (id: string, body: AdjustBody): Promise<Material | null> =>
+	api.postResource(`/v1/purchase/materials/${seg(id)}/adjustments`, body, materialSchema);
+export const listMaterialMovements = (
+	id: string,
+	p: Params = {},
+	s?: AbortSignal
+): Promise<Page<MaterialMovement>> =>
+	listPage(`/v1/purchase/materials/${seg(id)}/movements`, movementPageSchema, p, s);
+
+// ── Purchase orders ─────────────────────────────────────────────────
+
+export const listOrders = (p: Params = {}, s?: AbortSignal): Promise<Page<OrderRow>> =>
+	listPage('/v1/purchase/orders', orderPageSchema, p, s);
+export const getOrder = (id: string, signal?: AbortSignal): Promise<PurchaseOrderDto> =>
+	api.get(`/v1/purchase/orders/${seg(id)}`, orderSchema, { signal });
+export const createOrder = (body: OrderBody): Promise<Created | null> =>
+	api.postResource('/v1/purchase/orders', body, createdSchema);
+export const editOrder = (id: string, body: OrderBody): Promise<PurchaseOrderDto | null> =>
+	api.patchResource(`/v1/purchase/orders/${seg(id)}`, body, orderSchema);
+/** `draft` -> `placed`. There is no approval step: placing needs only `purchase.orders.manage`. */
+export const placeOrder = (id: string): Promise<PurchaseOrderDto | null> =>
+	api.postResource(`/v1/purchase/orders/${seg(id)}/placements`, {}, orderSchema);
+export const cancelOrder = (id: string, reason: string): Promise<PurchaseOrderDto | null> =>
+	api.postResource(`/v1/purchase/orders/${seg(id)}/cancel`, { reason }, orderSchema);
+export const shortCloseOrder = (id: string, reason: string): Promise<PurchaseOrderDto | null> =>
+	api.postResource(`/v1/purchase/orders/${seg(id)}/short-closures`, { reason }, orderSchema);
+
+// ── Goods in ────────────────────────────────────────────────────────
+
+export const listReceipts = (p: Params = {}, s?: AbortSignal): Promise<Page<ReceiptRow>> =>
+	listPage('/v1/purchase/goods-receipts', receiptPageSchema, p, s);
+export const getReceipt = (id: string, signal?: AbortSignal): Promise<GoodsReceipt> =>
+	api.get(`/v1/purchase/goods-receipts/${seg(id)}`, receiptSchema, { signal });
+/** Books the stock into the godown in the same transaction (the inventory inward path, ADR 0072). */
+export const postReceipt = (body: ReceiptBody): Promise<Created | null> =>
+	api.postResource('/v1/purchase/goods-receipts', body, createdSchema);
+
+// ── Bills ───────────────────────────────────────────────────────────
+
+export const listBills = (p: Params = {}, s?: AbortSignal): Promise<Page<BillRow>> =>
+	listPage('/v1/purchase/bills', billPageSchema, p, s);
+export const getBill = (id: string, signal?: AbortSignal): Promise<PurchaseBillDto> =>
+	api.get(`/v1/purchase/bills/${seg(id)}`, billSchema, { signal });
+export const postBill = (body: BillBody): Promise<Created | null> =>
+	api.postResource('/v1/purchase/bills', body, createdSchema);
+export const acceptVariance = (id: string): Promise<PurchaseBillDto | null> =>
+	api.postResource(`/v1/purchase/bills/${seg(id)}/variance-acceptances`, {}, billSchema);
+
+// ── Payments and payables ───────────────────────────────────────────
+
+export const listPayments = (p: Params = {}, s?: AbortSignal): Promise<Page<PaymentRow>> =>
+	listPage('/v1/purchase/payments', paymentPageSchema, p, s);
+export const getPayment = (id: string, signal?: AbortSignal): Promise<SupplierPayment> =>
+	api.get(`/v1/purchase/payments/${seg(id)}`, paymentSchema, { signal });
+export const recordPayment = (body: PaymentBody): Promise<Created | null> =>
+	api.postResource('/v1/purchase/payments', body, createdSchema);
+/** Sets money the payment holds on account against later bills of its supplier (answers the payment, or 204). */
+export const allocatePayment = (id: string, body: AllocateBody): Promise<SupplierPayment | null> =>
+	api.postResource(`/v1/purchase/payments/${seg(id)}/allocations`, body, paymentSchema);
+export const listPayables = (p: Params = {}, s?: AbortSignal): Promise<Page<PayableRow>> =>
+	listPage('/v1/purchase/payables', payablePageSchema, p, s);
+export const payablesAgeing = (signal?: AbortSignal): Promise<Ageing> =>
+	api.get('/v1/purchase/payables/ageing-buckets', ageingSchema, { signal });
+
+// ── Returns to supplier ─────────────────────────────────────────────
+
+export const listDebitNotes = (p: Params = {}, s?: AbortSignal): Promise<Page<DebitNoteRow>> =>
+	listPage('/v1/purchase/debit-notes', debitNotePageSchema, p, s);
+export const getDebitNote = (id: string, signal?: AbortSignal): Promise<DebitNote> =>
+	api.get(`/v1/purchase/debit-notes/${seg(id)}`, debitNoteSchema, { signal });
+/** Takes the stock out of the godown and lowers the supplier's payable in one transaction. */
+export const issueDebitNote = (body: DebitNoteBody): Promise<Created | null> =>
+	api.postResource('/v1/purchase/debit-notes', body, createdSchema);
+export const recordCreditNote = (id: string, body: CreditNoteBody): Promise<DebitNote | null> =>
+	api.postResource(`/v1/purchase/debit-notes/${seg(id)}/credit-notes`, body, debitNoteSchema);
+
+// ── Job work ────────────────────────────────────────────────────────
+
+export const listChallans = (p: Params = {}, s?: AbortSignal): Promise<Page<ChallanRow>> =>
+	listPage('/v1/purchase/job-work-challans', challanPageSchema, p, s);
+export const getChallan = (id: string, signal?: AbortSignal): Promise<Challan> =>
+	api.get(`/v1/purchase/job-work-challans/${seg(id)}`, challanSchema, { signal });
+export const sendChallan = (body: ChallanBody): Promise<Created | null> =>
+	api.postResource('/v1/purchase/job-work-challans', body, createdSchema);
+export const receiveChallan = (id: string, body: ChallanReceiptBody): Promise<Challan | null> =>
+	api.postResource(`/v1/purchase/job-work-challans/${seg(id)}/receipts`, body, challanSchema);
+export const jobWorkBalances = async (signal?: AbortSignal): Promise<JobWorkBalance[]> =>
+	(await api.get('/v1/purchase/job-work-balances', balancesSchema, { signal })).items;
+export const itc04 = (from: string, to: string, signal?: AbortSignal): Promise<Itc04> =>
+	api.get('/v1/purchase/job-work-returns', itc04Schema, { query: { from, to }, signal });
+/** One table of the return as the CSV file Go makes: Go writes one table per file, so the table is always named. */
+export const itc04Csv = (
+	from: string,
+	to: string,
+	table: Itc04Table,
+	signal?: AbortSignal
+): Promise<Blob> =>
+	api.getBlob('/v1/purchase/job-work-returns', 'text/csv', {
+		query: { format: 'csv', from, to, table },
+		signal
+	});
+
+// ── Buying again ────────────────────────────────────────────────────
+
+/** What is under its reorder level and not on order, with its last supplier (the lowest stock first, 100 of each kind). */
+export const reorderSuggestions = async (signal?: AbortSignal): Promise<ReorderSuggestion[]> =>
+	(await api.get('/v1/purchase/reorder-suggestions', reorderSchema, { signal })).items;
