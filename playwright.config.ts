@@ -52,7 +52,12 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 		// baseURL is each worker's own BFF, set by the fixture in tests/e2e/helpers/servers.ts
 		trace: 'on-first-retry',
 		screenshot: 'only-on-failure',
-		video: 'retain-on-failure'
+		video: 'retain-on-failure',
+		// The production service worker sits between a page and the network: with it, a `page.route` misses the requests
+		// of a controlled page in WebKit and, about 1 % of the time under load, a routed request is aborted in Chromium
+		// (web-ci-linux-report "Visual flake"; web-ci-e2e-report). Blocked for every test by default; the specs about
+		// the worker itself (private-caches.spec.ts) allow it again with `test.use({ serviceWorkers: 'allow' })`.
+		serviceWorkers: 'block'
 	},
 	projects: [
 		// ── e2e (behaviour, cross-browser) ────────────────────────────
