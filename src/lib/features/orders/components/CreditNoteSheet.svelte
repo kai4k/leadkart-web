@@ -3,7 +3,7 @@
 	 * Issue a credit note on an order's invoice (GOR-I6): the invoice lines it credits and, for each, the value before GST
 	 * (the packs returned at the line's sale rate, or a correction). Go works out each line's CGST, SGST or IGST on the
 	 * invoice's place of supply and stamps its HSN and rate; the browser never works out tax. A line past what it still
-	 * stands for, or named twice, is refused on the lines.
+	 * stands for, or named twice, is refused under the lines (the form's `lines` field) and on that line.
 	 */
 	import { ValidationError } from '#lib/api/errors.ts';
 	import { onLines } from '#lib/api/on-field.ts';
@@ -93,7 +93,7 @@
 		try {
 			await mutation.mutateAsync({ id: orderId, req: toCreditNoteBody(v) });
 		} catch (e) {
-			// a line past what it still stands for, or not a line of the invoice: said on that line, and in the banner
+			// a line past what it still stands for, or not a line of the invoice: said under the lines and on that line
 			if (e instanceof ValidationError) refused = refusedLines(e.fields, v.lines);
 			throw onLines(e, 'lines');
 		}
@@ -107,6 +107,7 @@
 			bind:lines={form.values.lines}
 			{columns}
 			label="Lines credited"
+			name="lines"
 			title={(l) => l.label}
 			sub={subOf}
 			error={form.errors.lines as string | undefined}
