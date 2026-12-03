@@ -22,12 +22,12 @@ export const slugOf = (name: string): string =>
 		.replace(/[^a-z0-9]+/g, '-')
 		.replace(/^-+|-+$/g, '');
 
-/** The id and status of the company named `name` (its display or legal name, exactly), read page after page; null when none. */
+/** The id of the company named `name` (its display or legal name, exactly) and whether it is active, read page after page; null when none. */
 async function findCompany(
 	api: Api,
 	name: string,
 	opts: Required<RetryOptions>
-): Promise<{ id: string; status: string } | null> {
+): Promise<{ id: string; active: boolean } | null> {
 	let cursor: string | undefined;
 	do {
 		const query = `q=${encodeURIComponent(name)}&page_size=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
@@ -41,7 +41,7 @@ async function findCompany(
 				typeof status === 'string' &&
 				(display === name || legal === name)
 			)
-				return { id, status };
+				return { id, active: status === 'active' };
 		}
 		cursor =
 			page.has_more === true && typeof page.next_cursor === 'string' ? page.next_cursor : undefined;
@@ -61,7 +61,7 @@ export async function ensureCompany(
 	const opts = retryOptions(options);
 	const found = await findCompany(api, name, opts);
 	if (found) {
-		if (found.status !== 'active')
+		if (!found.active)
 			await answered(api, 'POST', `/api/v1/tenants/${found.id}/activate`, undefined, opts);
 		return found.id;
 	}
