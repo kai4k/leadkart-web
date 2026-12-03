@@ -101,6 +101,7 @@
 	bind:lines
 	{columns}
 	label="Quotation lines"
+	name="items"
 	title={(l) => l.description ?? l.sku}
 	{sub}
 	{error}

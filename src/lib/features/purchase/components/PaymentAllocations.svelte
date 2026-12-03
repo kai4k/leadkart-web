@@ -2,8 +2,12 @@
 	/**
 	 * Which of a supplier's bills a payment settles. Every bill still owing is listed with the amount to put against it;
 	 * "Settle oldest first" fills them in due-date order from the amount being paid. Anything not put against a bill waits
-	 * on account and is applied to a later bill.
+	 * on account and is applied to a later bill. Until the bills are read it shows them loading (a failed read says so),
+	 * never that none is owing. The lines are the form's `allocations` field: Go's refusal of them (a code, or a line it
+	 * names) is said under the bills, and a line put beyond what its bill owes says so on its own amount.
 	 */
+	import { _ } from 'svelte-i18n';
+	import { QueryState, type QueryLike } from '#lib/components/feedback/index.ts';
 	import { LineItemsEditor, type LineColumn } from '#lib/components/form/index.ts';
 	import { Button } from '#lib/components/ui/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
@@ -13,12 +17,17 @@
 
 	type Allocation = PaymentForm['allocations'][number];
 	type Props = {
-		bills: readonly PayableRow[];
+		/** the supplier's bills still owing, as read */
+		owing: QueryLike<PayableRow[]>;
 		allocations: Allocation[];
 		/** the amount being paid, in rupees */
 		amountRupees: number;
+		/** the form's error on `allocations` */
+		error?: string;
 	};
-	let { bills, allocations = $bindable(), amountRupees }: Props = $props();
+	let { owing, allocations = $bindable(), amountRupees, error }: Props = $props();
+
+	const bills = $derived(owing.data ?? []);
 
 	// one line per bill that still owes, keeping what was already typed against it
 	$effect(() => {
@@ -33,9 +42,18 @@
 		allocations.reduce((s, a) => s + rupeesToPaise(a.amount_rupees), 0)
 	);
 	const onAccount = $derived(rupeesToPaise(amountRupees) - allocatedPaise);
+	const beyondOwed = (a: Allocation) =>
+		rupeesToPaise(a.amount_rupees) > (byId.get(a.bill_id)?.outstanding_paise ?? Infinity);
 
 	const COLUMNS: LineColumn<Allocation>[] = [
-		{ key: 'amount_rupees', label: 'Pay against this bill', kind: 'money', optional: true }
+		{
+			key: 'amount_rupees',
+			label: 'Pay against this bill',
+			kind: 'money',
+			optional: true,
+			// once the bills are refused, the line put beyond what its bill owes is the one that says so
+			error: (a) => (error && beyondOwed(a) ? $_('form.errors.exceedsOutstanding') : undefined)
+		}
 	];
 
 	function settle() {
@@ -47,7 +65,12 @@
 	}
 </script>
 
-{#if bills.length > 0}
+<QueryState query={owing} noun="the bills owing" isEmpty={(b) => b.length === 0}>
+	{#snippet empty()}
+		<p class="text-muted-foreground text-sm">
+			No bill is owing to this supplier. The payment will wait on account.
+		</p>
+	{/snippet}
 	<div class="stack stack-tight">
 		<div class="flex items-center justify-between gap-2">
 			<h3 class="h6">Bills to settle</h3>
@@ -57,6 +80,8 @@
 			bind:lines={allocations}
 			columns={COLUMNS}
 			label="Bills this payment settles"
+			name="allocations"
+			{error}
 			title={(a) =>
 				`${byId.get(a.bill_id)?.number ?? 'Bill'} · invoice ${byId.get(a.bill_id)?.invoice_no ?? ''}`}
 			sub={(a) => {
@@ -78,8 +103,4 @@
 			{/snippet}
 		</LineItemsEditor>
 	</div>
-{:else}
-	<p class="text-muted-foreground text-sm">
-		No bill is owing to this supplier. The payment will wait on account.
-	</p>
-{/if}
+</QueryState>

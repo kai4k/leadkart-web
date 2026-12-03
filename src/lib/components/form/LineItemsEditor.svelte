@@ -56,6 +56,11 @@
 		sub?: (line: L) => string | undefined;
 		/** names the group of lines for assistive technology ("Order lines") */
 		label: string;
+		/**
+		 * The form field the lines are (`lines`, `allocations`): a refusal of the list as a whole, Go's code or a line it
+		 * names, is then said here (`error`) and not only in the form's banner.
+		 */
+		name?: string;
 		error?: string | null;
 		/** what adds a line: a typeahead, a picker */
 		adder?: Snippet;
@@ -73,6 +78,7 @@
 		title,
 		sub,
 		label,
+		name,
 		error,
 		adder,
 		summary,
@@ -105,11 +111,19 @@
 		if (id === undefined) ids.set(line, (id = nextId++));
 		return id;
 	}
+
+	const errorId = $props.id();
 </script>
 
-<div class="stack" role="group" aria-label={label} data-testid={testId}>
+<fieldset
+	class="stack min-w-0"
+	{name}
+	aria-label={label}
+	aria-describedby={error ? errorId : undefined}
+	data-testid={testId}
+>
 	{#if adder}{@render adder()}{/if}
-	{#if error}<p class="text-destructive text-sm" role="alert">{error}</p>{/if}
+	{#if error}<p id={errorId} class="text-destructive text-sm" role="alert">{error}</p>{/if}
 
 	{#each lines as line, i (rowId(line))}
 		<div
@@ -178,4 +192,4 @@
 	{/each}
 
 	{#if summary}{@render summary()}{/if}
-</div>
+</fieldset>

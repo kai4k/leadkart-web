@@ -4,7 +4,7 @@
 	 * on account. Go warns when cash paid to one supplier in a day passes ₹10,000 (section 40A(3)): the payment is
 	 * recorded and the warning shown, because the money has already moved.
 	 */
-	import { onField } from '#lib/api/on-field.ts';
+	import { onField, onLines } from '#lib/api/on-field.ts';
 	import { DatePicker, FormSheet, NumberInput, PaymentFields } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { owingBillsQuery, recordPaymentMutation } from '../queries';
@@ -55,7 +55,10 @@
 			const made = await record.mutateAsync(toPaymentBody(v));
 			if (made) onCreated?.(made.id, made.warnings ?? []);
 		} catch (e) {
-			throw onField(e, { date_in_future: 'paid_on', exceeds_outstanding: 'allocations' });
+			throw onLines(
+				onField(e, { date_in_future: 'paid_on', exceeds_outstanding: 'allocations' }),
+				'allocations'
+			);
 		}
 	}}
 	formId="supplier-payment-form"
@@ -107,9 +110,10 @@
 		</div>
 		{#if form.values.supplier_id}
 			<PaymentAllocations
-				bills={owing.data ?? []}
+				{owing}
 				bind:allocations={form.values.allocations}
 				amountRupees={form.values.amount_rupees}
+				error={form.errors.allocations}
 			/>
 		{/if}
 	{/snippet}

@@ -1059,7 +1059,79 @@ describe('what a form does with less than it asked for', () => {
 		await submit('payment-allocate-form');
 		expect(sentTo('allocatePayment')).toHaveLength(1);
 		expect(again.onOpenChange).not.toHaveBeenCalledWith(false);
-		expect(document.body.textContent).toContain('more than this payment holds on account');
+		// under the bills it is about, not only in the form's banner
+		expect(document.querySelector('[data-testid="payment-allocations"]')?.textContent).toContain(
+			'more than this payment holds on account'
+		);
+		expect(document.querySelector('[data-form-error]')).toBeNull();
+	});
+
+	it('a bill Go says is paid beyond what it owes is the line that says so, under the bills', async () => {
+		world.data.owingBills = [
+			fakePayable({ id: '00000000-0000-4000-8000-0000000000b1', outstanding_paise: 30000 }),
+			fakePayable({ id: '00000000-0000-4000-8000-0000000000b2', outstanding_paise: 50000 })
+		];
+		world.rejects.allocatePayment = Object.assign(new ConflictError('x'), {
+			code: 'exceeds_outstanding'
+		});
+		open(AllocateOnAccountSheet, {
+			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 90000 })
+		});
+		await settle();
+		const [first, second] = lineRows('payment-allocations');
+		typeInto(fieldByLabel(first!, 'Pay against this bill'), '400');
+		typeInto(fieldByLabel(second!, 'Pay against this bill'), '100');
+		await settle();
+		await submit('payment-allocate-form');
+		expect(sentTo('allocatePayment')).toHaveLength(1);
+		expect(document.querySelector('[data-testid="payment-allocations"]')?.textContent).toContain(
+			'more than the bill still owes'
+		);
+		expect(fieldByLabel(first!, 'Pay against this bill').getAttribute('aria-invalid')).toBe('true');
+		expect(fieldByLabel(second!, 'Pay against this bill').getAttribute('aria-invalid')).not.toBe(
+			'true'
+		);
+		expect(document.querySelector('[data-form-error]')).toBeNull();
+	});
+
+	it('a refused line Go names in its fields is said under the bills', async () => {
+		world.data.owingBills = [
+			fakePayable({ id: '00000000-0000-4000-8000-0000000000b1', outstanding_paise: 30000 })
+		];
+		world.rejects.allocatePayment = new ValidationError(
+			{ 'allocations[0].amount_paise': 'form.errors.exceedsOutstanding' },
+			422
+		);
+		open(AllocateOnAccountSheet, {
+			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 20000 })
+		});
+		button(document.body, 'Settle oldest first')!.click();
+		await settle();
+		await submit('payment-allocate-form');
+		expect(document.querySelector('[data-testid="payment-allocations"]')?.textContent).toContain(
+			'more than the bill still owes'
+		);
+		expect(document.querySelector('[data-form-error]')).toBeNull();
+	});
+
+	it('a payment refused for a bill it pays beyond what it owes says so under the bills', async () => {
+		world.data.owingBills = [
+			fakePayable({ id: '00000000-0000-4000-8000-0000000000b1', outstanding_paise: 30000 })
+		];
+		world.rejects.recordPayment = Object.assign(new ConflictError('x'), {
+			code: 'exceeds_outstanding'
+		});
+		open(PaymentFormSheet, { supplierId: SUP });
+		fill(document, 'amount_rupees', '500');
+		await settle();
+		typeInto(fieldByLabel(document, 'Pay against this bill'), '400');
+		await settle();
+		await submit('supplier-payment-form');
+		expect(sentTo('recordPayment')).toHaveLength(1);
+		expect(document.querySelector('[data-testid="payment-allocations"]')?.textContent).toContain(
+			'more than the bill still owes'
+		);
+		expect(document.querySelector('[data-form-error]')).toBeNull();
 	});
 
 	it('nothing put against any bill is refused under the bills, before anything is sent', async () => {
@@ -1080,11 +1152,30 @@ describe('what a form does with less than it asked for', () => {
 		);
 	});
 
-	it('before the bills owing are read it offers no bill to put money against', () => {
+	it('before the bills owing are read it shows them loading, never that no bill is owing', () => {
 		world.data.owingBills = undefined;
-		open(AllocateOnAccountSheet, {
+		const { dialog } = open(AllocateOnAccountSheet, {
 			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 100 })
 		});
 		expect(lineRows('payment-allocations')).toHaveLength(0);
+		expect(dialog.querySelector('[role="status"]')?.textContent).toContain('Loading');
+		expect(dialog.textContent).not.toContain('No bill is owing');
+	});
+
+	it('a supplier with no bill owing is said once the bills are read', () => {
+		world.data.owingBills = [];
+		const { dialog } = open(AllocateOnAccountSheet, {
+			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 100 })
+		});
+		expect(dialog.textContent).toContain('No bill is owing to this supplier');
+	});
+
+	it('bills that could not be read say so with a retry, never that no bill is owing', () => {
+		world.errors.owingBills = new Error('network');
+		const { dialog } = open(AllocateOnAccountSheet, {
+			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 100 })
+		});
+		expect(dialog.textContent).not.toContain('No bill is owing');
+		expect(button(dialog, 'Try again')).toBeTruthy();
 	});
 });
