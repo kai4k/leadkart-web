@@ -13,9 +13,10 @@ import type { CrmLeadDto } from './schemas';
 
 /**
  * Go's `name=` filter takes any text (a contains match), so the typeahead's rule is the one every picker uses:
- * asked from two characters, counted as Go counts them, cut at 100 (`serverSearchText`).
+ * asked from two characters, counted as Go counts them, cut at 100 (`serverSearchText`). `withState`: an option says
+ * when its lead has no state (the quotation's customer, whose GST is worked out from it; not the cheque's).
  */
-export function createLeadPicker() {
+export function createLeadPicker(opts: { withState?: boolean } = {}) {
 	return createTypeahead(() => ({
 		search: (typed) =>
 			createQuery(() => {
@@ -37,7 +38,7 @@ export function createLeadPicker() {
 				description: [
 					phoneLabel(l.phone_e164),
 					locationLabel(l),
-					l.state_code ? undefined : STATE_NOT_SET
+					opts.withState && !l.state_code ? STATE_NOT_SET : undefined
 				]
 					.filter(Boolean)
 					.join(' · ')

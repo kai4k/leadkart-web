@@ -998,7 +998,8 @@ test.describe('Quotations: the one create action, and a revision', () => {
 				times: 1
 			}
 		]);
-		await open(page, '/orders/quotations');
+		// a caller who may open the company profile is led there (FWR-M2: the link needs identity.tenants.view)
+		await open(page, '/orders/quotations', [...PERMS, 'identity.tenants.view']);
 		await page.getByRole('button', { name: 'New quotation' }).click();
 		await page.getByRole('combobox', { name: /Customer/ }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Gup', { delay: 30 });
