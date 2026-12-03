@@ -4,7 +4,7 @@
  *
  * The cacheable JS is budgeted PER APP (owner, 2026-11-30): each app's own route chunks (the chunks only that app's
  * routes reach, statically or by a lazy import), one entry for the chunks two or more apps share (the shell, the
- * design system, the contract, the libraries), and the sign-in pages and the dev catalogue as their own entries. A new
+ * design system, the contract, the libraries), and the sign-in pages as their own entry (the dev catalogue has none: it never ships). A new
  * app or a growing one moves its own number, not one shared total. Which app a route belongs to is its folder under
  * `src/routes` (the dock's app, as `src/lib/config/nav.ts` groups them); which chunks a route reaches is Vite's
  * manifest of the build.
@@ -17,7 +17,7 @@ import { existsSync, readFileSync } from 'node:fs';
 const MANIFEST = '.svelte-kit/output/client/.vite/manifest.json';
 const BUILT = 'build/client';
 
-/** The dock's apps by route folder (the longest prefix wins), plus the two non-app areas with entries of their own. */
+/** The dock's apps by route folder (the longest prefix wins), plus the sign-in pages and the unbudgeted dev catalogue. */
 const AREAS = [
 	['(app)/home/', 'home'],
 	['(app)/leads/', 'leads'],
@@ -44,7 +44,7 @@ const AREAS = [
  * (the sum of the budgets is unchanged).
  */
 const LIMITS = {
-	shared: '485 kB', // 482.90 (was 525: 524.08)
+	shared: '485 kB', // 484.88 (was 525: 524.08)
 	home: '20 kB', // 15.58
 	leads: '10 kB', // 9.41 (was 5: the Payments app came with the credit tray, so the Leads app counted as shared)
 	orders: '15 kB', // 12.84 (was 5: Payments read the Orders app with the credit account)
@@ -57,14 +57,13 @@ const LIMITS = {
 	companies: '15 kB', // 12.79
 	people: '5 kB', // 3.98
 	settings: '20 kB', // 16.41
-	auth: '10 kB', // 6.45
-	catalogue: '25 kB' // 24.83
+	auth: '10 kB' // 6.45
+	// no catalogue entry: the dev-only style catalogue (/styleguide) answers 404 in production (owner, 2026-12-03)
 };
 
 const LABELS = {
 	shared: 'Shared chunks: shell, design system, contract, libraries',
-	auth: 'Sign-in pages',
-	catalogue: 'Catalogue (dev only)'
+	auth: 'Sign-in pages'
 };
 
 function areaOf(nodeSource) {
@@ -107,7 +106,10 @@ function plan() {
 	for (const [file, reached] of reachedBy) {
 		// the catalogue shows every app's pieces: what it shares with one app is that app's
 		const apps = [...reached].filter((a) => a !== 'catalogue');
-		const area = apps.length === 0 ? 'catalogue' : apps.length === 1 ? apps[0] : 'shared';
+		// the catalogue has no budget (dev-only, 404 in production, owner 2026-12-03): its own chunks are left out
+		// here, so they are not counted inside `shared` or any app
+		if (apps.length === 0) continue;
+		const area = apps.length === 1 ? apps[0] : 'shared';
 		if (!files.has(area)) files.set(area, []);
 		files.get(area).push(`${BUILT}/${file}`);
 	}
