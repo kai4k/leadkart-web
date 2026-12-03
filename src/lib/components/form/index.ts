@@ -1,3 +1,5 @@
+// A field only one app renders, or only the catalogue (FileDropZone), is imported by its own file: this barrel loads in
+// every app (tests/unit/contract/component-barrels-one-reader.test.ts).
 export { default as TextField } from './TextField.svelte';
 export { default as ScopeContextField } from './ScopeContextField.svelte';
 export { default as HiddenField } from './HiddenField.svelte';
@@ -6,7 +8,6 @@ export { default as PasswordField } from './PasswordField.svelte';
 export { default as Select, type SelectOption } from './Select.svelte';
 export { default as NumberInput } from './NumberInput.svelte';
 export { default as TagInput } from './TagInput.svelte';
-export { default as FileDropZone } from './FileDropZone.svelte';
 export { default as Switch } from './Switch.svelte';
 export { default as RadioGroup } from './RadioGroup.svelte';
 export { default as RadioItem } from './RadioItem.svelte';

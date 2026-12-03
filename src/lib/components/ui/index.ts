@@ -1,18 +1,14 @@
 /**
  * #lib/components/ui/index.ts — single import path for cross-feature primitives.
  * Phase B rebuild on bits-ui + Svelte Bits (per CLAUDE.md doctrine).
+ *
+ * The shell and nearly every app read this barrel, and a Svelte component module is never tree-shaken, so every
+ * primitive here loads in the chunks all apps share. A primitive only one app renders, or only the catalogue (Slider,
+ * Accordion, AvatarGroup, Breadcrumb), is imported by its own file instead
+ * (tests/unit/contract/component-barrels-one-reader.test.ts).
  */
 export { Alert, type AlertVariant, type AlertVariants, alertVariants } from './alert';
-export {
-	Avatar,
-	AvatarGroup,
-	type AvatarSize,
-	type AvatarVariants,
-	type AvatarGroupSize,
-	type AvatarGroupMember,
-	avatarVariants,
-	avatarGroupItemVariants
-} from './avatar';
+export { Avatar, type AvatarSize, type AvatarVariants, avatarVariants } from './avatar';
 export {
 	Badge,
 	type BadgeSize,
@@ -20,7 +16,6 @@ export {
 	type BadgeVariants,
 	badgeVariants
 } from './badge';
-export { Breadcrumb, Breadcrumbs, type BreadcrumbItem } from './breadcrumb';
 export {
 	Button,
 	type ButtonProps,
@@ -68,8 +63,6 @@ export * as Tooltip from './tooltip';
 export { Toaster, toast } from './sonner';
 export * as Tabs from './tabs';
 export type { TabsListVariant } from './tabs';
-export * as Accordion from './accordion';
 export * as Popover from './popover';
 export { Progress } from './progress';
 export type { ProgressVariants } from './progress';
-export { Slider } from './slider';

@@ -10,9 +10,13 @@
  *   import * as Data from '#lib/components/data/index.ts';
  *   // or named:
  *   import { ResourceListPage, FilterBar } from '#lib/components/data/index.ts';
+ *
+ * Nearly every app reads this barrel, and a Svelte component module is never tree-shaken, so every piece here loads
+ * in the chunks all apps share. A piece only one app renders, or only the catalogue, is imported by its own file
+ * (tests/unit/contract/component-barrels-one-reader.test.ts): RowActionsMenu (Stock), MoneyCell (the targets grid),
+ * WidgetGrid (Home), IdentityCell (the catalogue).
  */
 export { default as Toolbar } from './Toolbar.svelte';
-export { default as MoneyCell } from './MoneyCell.svelte';
 export { default as FilterBar, filterAccept } from './FilterBar.svelte';
 export type { FilterBarField, FilterBarFieldType, FilterBarOption } from './FilterBar.svelte';
 export { default as FilterChips, type PageFilterChip } from './FilterChips.svelte';
@@ -43,13 +47,9 @@ export type {
 	Density as DataTableDensity,
 	SortState as DataTableSortState
 } from './data-table/index.ts';
-export { default as IdentityCell } from './IdentityCell.svelte';
 export { default as IdChip } from './IdChip.svelte';
 export { default as BackLink } from './BackLink.svelte';
 export { default as ListRow } from './ListRow.svelte';
 export { default as ListPane } from './ListPane.svelte';
 export { default as PagedList } from './PagedList.svelte';
-export { default as WidgetGrid } from './WidgetGrid.svelte';
 export { default as LinkedRecords } from './LinkedRecords.svelte';
-export { default as RowActionsMenu } from './RowActionsMenu.svelte';
-export type { RowAction } from './RowActionsMenu.svelte';

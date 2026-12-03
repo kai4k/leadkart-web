@@ -11,7 +11,6 @@
 	import {
 		filterAccept,
 		IdChip,
-		IdentityCell,
 		LinkedRecords,
 		ListRow,
 		ListToolbar,
@@ -21,6 +20,7 @@
 		type FilterBarField,
 		type PageFilterChip
 	} from '#lib/components/data/index.ts';
+	import IdentityCell from '#lib/components/data/IdentityCell.svelte';
 	import { createUrlFilters, type InfiniteList } from '#lib/hooks/index.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { OwnerField } from '#lib/components/form/index.ts';
