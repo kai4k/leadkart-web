@@ -48,22 +48,28 @@ const AREAS = [
  * generated contract splits by OpenAPI tag (`contract/<tag>.ts`): shared 485 -> 470, while Settings (20 -> 25) and the
  * sign-in pages (10 -> 15) take their own code back. Every limit is re-set to its measurement rounded up to the next
  * 5; the sum of the budgets falls 680 -> 675.
+ *
+ * Re-measured 2026-12-04 (shared diet, wave 3): svelte 5.57.3 -> 5.59.2 adds its own client runtime to the shared
+ * chunks (+6.4 kB, every route loads it) and tailwind-merge 3.7.3 a little more; one module per generated schema, Home
+ * reading the purchase summary with the contract, and the credit account form out of payments/schemas.ts take
+ * 5.2 kB of app code out of them, so shared stays 470. Purchase (40 -> 45) and Payments (within 20) take their own
+ * code back. The sum of the JS budgets is 680 (Purchase's step).
  */
 const LIMITS = {
-	shared: '470 kB', // 467.61 (was 485: 484.35)
-	home: '20 kB', // 18.72 (its own Home contract)
+	shared: '470 kB', // 468.85 (svelte 5.59.2 +6.38; was 467.61 on svelte 5.57.3)
+	home: '20 kB', // 19.03
 	leads: '10 kB', // 9.54
-	orders: '15 kB', // 13.88
-	payments: '20 kB', // 18.06
-	stock: '10 kB', // 9.49
-	dispatch: '10 kB', // 5.35
-	purchase: '40 kB', // 39.25
-	reports: '10 kB', // 8.87
+	orders: '15 kB', // 13.93
+	payments: '20 kB', // 19.00 (its cheque and receivable schemas left the shared chunks)
+	stock: '10 kB', // 9.52
+	dispatch: '10 kB', // 5.36
+	purchase: '45 kB', // 41.69 (was 40: its schemas and contract left the shared chunks; Home read them for one summary)
+	reports: '10 kB', // 9.02
 	team: '10 kB', // 5.88
-	companies: '15 kB', // 13.57
-	people: '5 kB', // 3.99
-	settings: '25 kB', // 20.68 (was 20: the company profile sections and its own contract left the shared chunks)
-	auth: '15 kB' // 10.42 (was 10: the sign-in forms left the shared chunks)
+	companies: '15 kB', // 13.81
+	people: '5 kB', // 4.10
+	settings: '25 kB', // 20.96 (was 20: the company profile sections and its own contract left the shared chunks)
+	auth: '15 kB' // 10.43 (was 10: the sign-in forms left the shared chunks)
 	// no catalogue entry: the dev-only style catalogue (/styleguide) answers 404 in production (owner, 2026-12-03)
 };
 
@@ -130,7 +136,8 @@ export default [
 	{
 		name: 'Total CSS bundle (gzip)',
 		path: `${BUILT}/_app/immutable/**/*.css`,
-		limit: '60 KB',
+		// 37.53 measured 2026-12-04, rounded up to the next 5 (was 60, CLAUDE.md's ceiling: the budget ratchets under it)
+		limit: '40 KB',
 		gzip: true,
 		running: false
 	},
