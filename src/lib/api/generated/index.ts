@@ -1,7 +1,7 @@
 /**
  * Generated-code-of-record barrel.
  *
- * Source-of-record: leadkart-go/api/openapi.yaml.
+ * Source-of-record: leadkart-go/api/openapi.yaml, as the snapshot beside this file (openapi.yaml, pinned in SOURCE.json).
  * Regenerate via "npm run openapi:codegen". CI gate at "openapi:check"
  * ensures the spec and these files do not drift.
  *

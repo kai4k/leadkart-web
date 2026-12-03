@@ -6,23 +6,27 @@
  *
  *   src/lib/api/generated/contract/schema/<Name>.ts  one schema, importing the schemas it names
  *   src/lib/api/generated/contract/<tag>.ts          re-exports every schema the tag's operations reach (by $ref,
- *                                                    transitively, or by name in the endpoints table): a feature
- *                                                    imports its operations' contract here. It declares nothing, so
- *                                                    a reader loads only the schemas it names.
- *   src/lib/api/generated/contract/common.ts         re-exports the schemas two or more tags reach, or none does
- *   src/lib/api/generated/openapi-zod.ts             every schema again, the `schemas` bag and the `endpoints`
- *                                                    table: the whole contract, for tests and tools
+ *                                                    transitively, or by name in the endpoints table), the ones
+ *                                                    other tags reach too included: a feature imports its
+ *                                                    operations' contract here, and only here (eslint
+ *                                                    CONTRACT_PATTERNS). It declares nothing, so a reader loads
+ *                                                    only the schemas it names.
+ *   src/lib/api/generated/openapi-zod.ts             every schema again (those no operation reaches too), the
+ *                                                    `schemas` bag and the `endpoints` table: the whole contract,
+ *                                                    for tests and tools
  *
- * A tag's module name is the tag in lower case (`Platform` and `platform` are one module: a case-insensitive file
- * system cannot hold both; two schema names that differ only in case fail for the same reason). The output is
- * deterministic (the generator's order, imports sorted) and `contract/` is rewritten whole, so `openapi:check` sees an
- * added, changed or removed module.
+ * A tag's module name is the tag in kebab case (`Platform` and `platform` are one module: a case-insensitive file
+ * system cannot hold both; `Permission Requests` is `permission-requests`); two schema names that differ only in case
+ * fail for the same reason. Code is read with the TypeScript parser, so a string, template or regex literal never
+ * hides or invents a reference. The output is deterministic (the generator's order, imports sorted) and `contract/` is
+ * rewritten whole, so `openapi:check` sees an added, changed or removed module.
  *
  *   node scripts/split-contract.mjs <stripped openapi-zod.ts> <openapi.yaml>
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { argv } from 'node:process';
+import ts from 'typescript';
 import { parse } from 'yaml';
 
 const [file, specFile] = argv.slice(2);
@@ -31,7 +35,6 @@ if (!file || !specFile) {
 	process.exit(1);
 }
 const CONTRACT_DIR = join(dirname(file), 'contract');
-const COMMON = 'common';
 const SCHEMA_DIR = 'schema';
 const METHODS = new Set(['get', 'post', 'put', 'patch', 'delete']);
 
@@ -40,7 +43,7 @@ function fail(message) {
 	process.exit(1);
 }
 
-/** `start` up to (not including) the first `marker` after it; fails when the generator's shape changed. */
+/** The index of the first `marker` at or after `from`; fails when the generator's shape changed. */
 function indexOrFail(text, marker, from = 0) {
 	const i = text.indexOf(marker, from);
 	if (i === -1) fail(`expected ${JSON.stringify(marker.trim())}: generator output shape changed?`);
@@ -69,19 +72,38 @@ const decls = text
 	});
 const names = new Set(decls.map((d) => d.name));
 
-/** The schema names `code` mentions, string and template literal contents left out. */
-function mentioned(code) {
-	const bare = code
-		.replace(/`(?:[^`\\]|\\.)*`/g, '``')
-		.replace(/"(?:[^"\\]|\\.)*"/g, '""')
-		.replace(/'(?:[^'\\]|\\.)*'/g, "''");
-	return new Set(
-		[...bare.matchAll(/\b[A-Za-z_]\w*\b/g)].map((m) => m[0]).filter((n) => names.has(n))
-	);
+const parseTs = (code) =>
+	ts.createSourceFile('contract.ts', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+
+/** The schema names `node` refers to: an identifier in value position, not a property, key or declared name. */
+function mentioned(node, found = new Set()) {
+	if (ts.isIdentifier(node) && names.has(node.text)) {
+		const p = node.parent;
+		const declares =
+			((ts.isPropertyAccessExpression(p) ||
+				ts.isPropertyAssignment(p) ||
+				ts.isVariableDeclaration(p)) &&
+				p.name === node) ||
+			ts.isPropertySignature(p);
+		if (!declares) found.add(node.text);
+	}
+	ts.forEachChild(node, (child) => void mentioned(child, found));
+	return found;
 }
-const deps = new Map(
-	decls.map(({ name, source }) => [name, [...mentioned(source.slice(source.indexOf('=')))]])
-);
+const deps = new Map(decls.map(({ name, source }) => [name, [...mentioned(parseTs(source))]]));
+
+/** A tag as a module name: kebab case (`Permission Requests` -> `permission-requests`). */
+function moduleOf(tag) {
+	const name = String(tag)
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+	if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name))
+		fail(`tag ${JSON.stringify(tag)} makes no module name`);
+	if (name === SCHEMA_DIR)
+		fail(`tag ${JSON.stringify(tag)} would collide with contract/${SCHEMA_DIR}/`);
+	return name;
+}
 
 // each operation's tag, by `method path` (the table writes `{id}` as `:id`)
 const spec = parse(readFileSync(specFile, 'utf8'));
@@ -119,7 +141,7 @@ for (const [path, ops] of Object.entries(spec.paths ?? {})) {
 		if (tags.length !== 1)
 			fail(`${method} ${path} has ${tags.length} tags; one module per operation needs one`);
 		const key = `${method} ${path.replace(/\{(\w+)\}/g, ':$1')}`;
-		tagOf.set(key, String(tags[0]).toLowerCase());
+		tagOf.set(key, moduleOf(tags[0]));
 		refsByOp.set(
 			key,
 			[...refsOf(op), ...refsOf(ops.parameters ?? [])].filter((n) => names.has(n))
@@ -128,35 +150,66 @@ for (const [path, ops] of Object.entries(spec.paths ?? {})) {
 }
 if (tagOf.size === 0) fail('the spec has no operations');
 
+/** The endpoints table's entries (`{ method, path, … }`), parsed. */
+function tableEntries() {
+	let list;
+	const find = (node) => {
+		if (
+			ts.isVariableDeclaration(node) &&
+			ts.isIdentifier(node.name) &&
+			node.name.text === 'endpoints' &&
+			node.initializer &&
+			ts.isArrayLiteralExpression(node.initializer)
+		)
+			list = node.initializer;
+		else ts.forEachChild(node, find);
+	};
+	find(parseTs(table));
+	if (!list) fail('no `endpoints` table: generator output shape changed?');
+	return list.elements.map((entry) => {
+		const prop = (key) => {
+			const p = ts.isObjectLiteralExpression(entry)
+				? entry.properties.find(
+						(q) => ts.isPropertyAssignment(q) && ts.isIdentifier(q.name) && q.name.text === key
+					)
+				: undefined;
+			return p && ts.isStringLiteral(p.initializer) ? p.initializer.text : undefined;
+		};
+		const method = prop('method');
+		const path = prop('path');
+		if (!method || !path)
+			fail(`an endpoints entry has no method or path: ${entry.getText().slice(0, 80)}`);
+		return { key: `${method} ${path}`, node: entry };
+	});
+}
+
 // the tags that reach each schema: an operation's own schemas, then what they name
 const reachedBy = new Map([...names].map((n) => [n, new Set()]));
-const entryStarts = [...table.matchAll(/\n\t\{\n\t\tmethod: "(\w+)",\n\t\tpath: "([^"]+)",/g)];
-if (entryStarts.length !== tagOf.size) {
-	fail(`the endpoints table has ${entryStarts.length} operations, the spec ${tagOf.size}`);
+const entries = tableEntries();
+if (entries.length !== tagOf.size) {
+	fail(`the endpoints table has ${entries.length} operations, the spec ${tagOf.size}`);
 }
-entryStarts.forEach((m, i) => {
-	const key = `${m[1]} ${m[2]}`;
+for (const { key, node } of entries) {
 	const tag = tagOf.get(key);
 	if (!tag) fail(`no tag for ${key}`);
-	const entry = table.slice(m.index, entryStarts[i + 1]?.index ?? table.length);
-	const stack = [...mentioned(entry), ...refsByOp.get(key)];
+	const stack = [...mentioned(node), ...refsByOp.get(key)];
 	while (stack.length) {
 		const n = stack.pop();
 		if (reachedBy.get(n).has(tag)) continue;
 		reachedBy.get(n).add(tag);
 		stack.push(...deps.get(n));
 	}
-});
-// a tag's module lists every schema its operations reach; `common`, those two or more tags reach or none does
-const tags = new Map([[COMMON, []]]);
+}
+// a tag's module lists every schema its operations reach (a schema two tags reach is in both); a schema no operation
+// reaches is in openapi-zod.ts only
+const tags = new Map();
 for (const d of decls) {
-	const reached = reachedBy.get(d.name);
-	for (const tag of reached.size === 1 ? reached : [...reached, COMMON]) {
+	for (const tag of reachedBy.get(d.name)) {
 		if (!tags.has(tag)) tags.set(tag, []);
 		tags.get(tag).push(d.name);
 	}
 }
-const order = [COMMON, ...[...tags.keys()].filter((m) => m !== COMMON).sort()];
+const order = [...tags.keys()].sort();
 
 const BANNER = (what) => `/**
  * AUTO-GENERATED — do not edit by hand. Regenerate with \`npm run openapi:codegen\`.
@@ -187,10 +240,7 @@ for (const d of decls) {
 	writeFileSync(join(CONTRACT_DIR, SCHEMA_DIR, `${d.name}.ts`), body, 'utf8');
 }
 for (const tag of order) {
-	const what =
-		tag === COMMON
-			? 'The schemas two or more tags reach, and those no operation reaches.'
-			: `Every schema the \`${tag}\` operations of leadkart-go/api/openapi.yaml reach: a feature imports its contract here.`;
+	const what = `Every schema the \`${tag}\` operations of leadkart-go/api/openapi.yaml reach: a feature imports its contract here.`;
 	const lines = tags.get(tag).map((n) => `export { ${n} } from "./${SCHEMA_DIR}/${n}";`);
 	writeFileSync(join(CONTRACT_DIR, `${tag}.ts`), `${BANNER(what)}${lines.join('\n')}\n`, 'utf8');
 }
@@ -202,5 +252,8 @@ const allImports = decls
 	.join('\n');
 const allExports = `export { ${decls.map((d) => d.name).join(', ')} };`;
 writeFileSync(file, `${header}${IMPORT_Z}${allImports}\n\n${allExports}\n${bag}${table}`, 'utf8');
+const unreached = decls.filter((d) => reachedBy.get(d.name).size === 0).length;
 const counts = order.map((m) => `${m} ${tags.get(m).length}`).join(', ');
-console.log(`[split-contract] ${decls.length} schema modules; tag modules: ${counts}`);
+console.log(
+	`[split-contract] ${decls.length} schema modules (${unreached} no operation reaches); tag modules: ${counts}`
+);

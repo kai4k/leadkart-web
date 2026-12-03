@@ -67,7 +67,7 @@ let body = raw.slice(0, endpointsStart).trim();
 // schemas by name. The bottom-of-file `export const schemas = { ... }`
 // already exists; this lets `import { TenantDto } from '#lib/api/generated/openapi-zod.ts'`
 // work alongside the bag-style `import { schemas }`. An inline body the generator names after its operation
-// (`postApiv1…_Body`) starts in lower case and is exported too: split-contract.mjs moves it to its tag's module.
+// (`postApiv1…_Body`) starts in lower case and is exported too: split-contract.mjs gives it a schema module of its own.
 body = body.replace(/(^|\n)const ([A-Za-z_]\w*) = /g, '$1export const $2 = ');
 
 // Each schema built by a call (`z.object(...)`, `Other.extend(...)`) is marked pure: the bundler cannot tell that a
