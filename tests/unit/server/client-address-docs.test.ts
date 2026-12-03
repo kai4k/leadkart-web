@@ -7,7 +7,8 @@
  * it the other way round.
  */
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const read = (...p: string[]) => readFileSync(join(process.cwd(), ...p), 'utf8');
@@ -15,8 +16,15 @@ const readme = read('README.md');
 const section = readme.slice(readme.indexOf('### Client address'), readme.indexOf('### Cookies'));
 const envExample = read('.env.example');
 const handler = read('node_modules/@sveltejs/adapter-node/src/handler.js');
-// adapter-node 6.0.6 moved the header parsing into the shared server-adapter runtime
-const runtime = read('node_modules/@sveltejs/adapter-server/runtime.js');
+// adapter-node 6.0.6 moved the header parsing into the shared server-adapter runtime: read the copy adapter-node itself
+// resolves (a nested one, should npm ever nest it, before the hoisted one)
+const fromAdapterNode = createRequire(
+	join(process.cwd(), 'node_modules/@sveltejs/adapter-node/package.json')
+);
+const runtime = readFileSync(
+	join(dirname(fromAdapterNode.resolve('@sveltejs/adapter-server/package.json')), 'runtime.js'),
+	'utf8'
+);
 
 describe('adapter-node reads the hop XFF_DEPTH places from the right', () => {
 	it('the handler source says so (the line the docs quote)', () => {
