@@ -96,9 +96,9 @@ describe('row 54: the company name comes from the server', () => {
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records leadkart-go int/backlog 1ae0e16 (the backlog with GST law and its final review, BFF 5k)', () => {
+	it('SOURCE.json records leadkart-go int/backlog 41ef150 (the backlog with GST law, its final review and the lenient typed state; the contract is 1ae0e16 unchanged)', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
 		expect(pin.branch).toBe('int/backlog');
-		expect(pin.commit.startsWith('1ae0e16')).toBe(true);
+		expect(pin.commit.startsWith('41ef150')).toBe(true);
 	});
 });
