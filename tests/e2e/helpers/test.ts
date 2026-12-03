@@ -23,25 +23,44 @@ export async function assertNoUnregisteredCalls(testTitle?: string): Promise<voi
 	).toEqual([]);
 }
 
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The requests the context's pages have sent and not yet seen answered (or failed), counted from the call on. */
+function trackInFlight(context: BrowserContext): () => number {
+	let open = 0;
+	context.on('request', () => open++);
+	const done = () => (open = Math.max(0, open - 1));
+	context.on('requestfinished', done);
+	context.on('requestfailed', done);
+	return () => open;
+}
+
 /**
  * Let everything the test started finish BEFORE its calls are judged and BEFORE its page closes:
- * pages idle, then the mock's call count unchanged across two samples. A server load still in
- * flight at teardown would otherwise reach the mock after the NEXT test's reset and fail that
+ * pages idle, no request of theirs still open, then the mock's call count unchanged across two intervals. A server
+ * load still in flight at teardown would otherwise reach the mock after the NEXT test's reset and fail that
  * test instead. After this, a call the check sees belongs to the test that is ending. A test that resets the mock
  * part-way (one case after another in one test) settles first, for the same reason.
+ *
+ * The network-idle wait alone misses a client-side navigation (the page's load state was reached long before), so
+ * the requests still open are counted too when the context's tracker is given (the shared fixture gives it).
  */
-export async function settle(context: BrowserContext): Promise<void> {
+export async function settle(context: BrowserContext, inFlight?: () => number): Promise<void> {
 	await Promise.all(
 		context
 			.pages()
 			.map((p) => p.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {}))
 	);
+	// a request a test holds open on purpose (a route it never fulfils) ends with the page: wait 5 s at most
+	for (let i = 0; inFlight && inFlight() > 0 && i < 50; i++) await pause(100);
 	let last = -1;
-	for (let i = 0; i < 20; i++) {
+	let still = 0;
+	for (let i = 0; i < 30; i++) {
 		const n = (await listMockCalls()).length;
-		if (n === last) return;
+		still = n === last ? still + 1 : 0;
+		if (still === 2) return;
 		last = n;
-		await new Promise((r) => setTimeout(r, 150));
+		await pause(150);
 	}
 }
 
@@ -185,12 +204,15 @@ export const test = base.extend<{
 		},
 		{ auto: true }
 	],
-	// Depends on `context` so its teardown (the check) runs while the pages are still open.
+	// Depends on `context` so its teardown (the check) runs while the pages are still open. Every test settles
+	// before the final reset, the ones that allow unregistered calls too: a call of theirs still in flight would
+	// otherwise reach the next test's mock.
 	noUnregisteredCalls: [
 		async ({ allowUnregistered, context, freshMock: _fresh }, use, testInfo) => {
+			const inFlight = trackInFlight(context);
 			await use();
+			await settle(context, inFlight);
 			if (allowUnregistered) return;
-			await settle(context);
 			await assertNoUnregisteredCalls(testInfo.titlePath.join(' > '));
 		},
 		{ auto: true }

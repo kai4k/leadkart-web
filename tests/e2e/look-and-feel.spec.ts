@@ -263,11 +263,23 @@ test.describe('Look and feel', () => {
 	test('the open dialog has no serious or critical axe violation, in light and dark', async ({
 		page
 	}) => {
-		await open(page);
+		// the dialog over a light page: the Home's world paints slowly in WebKit on Linux (its first frame took 8.8 s),
+		// and a scan of the dialog has nothing to learn from it
+		await signInAsTier(page, {
+			tier: 'tenant-admin',
+			permissions: ['tenant.admin', 'identity.users.view', 'identity.roles.view']
+		});
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+		]);
+		await page.goto('/settings/users');
+		await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
+		await openLookAndFeel(page);
 		for (const mode of ['Light', 'Dark']) {
 			await pick(page, 'Mode', mode);
 			// colours transition when the mode flips: measure the settled page
-			await page.waitForTimeout(600);
+			await animationsEnded(page);
 			const result = await new AxeBuilder({ page })
 				.include('[role="dialog"]')
 				.withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])

@@ -55,8 +55,9 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 		video: 'retain-on-failure',
 		// The production service worker sits between a page and the network: with it, a `page.route` misses the requests
 		// of a controlled page in WebKit and, about 1 % of the time under load, a routed request is aborted in Chromium
-		// (web-ci-linux-report "Visual flake"; web-ci-e2e-report). Blocked for every test by default; the specs about
-		// the worker itself (private-caches.spec.ts) allow it again with `test.use({ serviceWorkers: 'allow' })`.
+		// (web-ci-linux-report "Visual flake"; web-ci-e2e-report). Blocked for every project by default (e2e, a11y, perf
+		// and visual all inherit it; visual may also say so itself); the specs about the worker itself
+		// (private-caches.spec.ts) allow it again with `test.use({ serviceWorkers: 'allow' })`.
 		serviceWorkers: 'block'
 	},
 	projects: [

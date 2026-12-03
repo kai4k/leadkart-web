@@ -500,9 +500,6 @@ test.describe('Operator scope flow', () => {
 		// SPA rule: a real client-side refetch inside the scope tree bounces to the list.
 		await page.getByRole('link', { name: 'Activity' }).click();
 		await page.waitForURL(/\/operator\/tenants$/);
-		// the list it returned to has loaded: its reads end inside this test (a client-side navigation leaves the
-		// teardown's network-idle wait nothing to wait for, so in WebKit they reached the mock after the next test's reset)
-		await expect(page.getByText('Acme Pharma').first()).toBeVisible();
 		const activityCalls = (await listMockCalls()).filter((c) => c.path.endsWith('/audit/events'));
 		expect(activityCalls).toHaveLength(0);
 	});

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './helpers/test';
+import { expect, settle, test } from './helpers/test';
 import { listMockCalls, registerMock, registerMocks, registerOutOfContract } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { FIT_SCREENS } from './helpers/screens';
@@ -105,7 +105,8 @@ test.describe('the bell', () => {
 		// and a second one straight after finds it fresh: no read
 		await page.locator('[data-shell="dock"]').getByRole('link', { name: /^Home/ }).click();
 		await page.waitForURL(/\/home/);
-		await page.waitForTimeout(500);
+		// the navigation's calls have all reached the mock (its call count stopped moving): a read would be one of them
+		await settle(page.context());
 		expect(await countReads()).toBe(reads + 1);
 	});
 

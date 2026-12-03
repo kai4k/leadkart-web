@@ -124,7 +124,7 @@ test.describe('filtered-layer budget, fine pointer 1280 x 800', () => {
 			await leads(page, {});
 			await page.setViewportSize(FINE);
 			await fn(page);
-			await page.waitForTimeout(300);
+			await animationsEnded(page);
 			const c = await countFilteredLayers(page);
 			await note(page, name, c);
 			expect(c.total).toBeLessThanOrEqual(4);
@@ -156,7 +156,7 @@ test.describe('filtered-layer budget, fine pointer 1280 x 800', () => {
 		await leads(page, { dock: 'side' });
 		await page.setViewportSize(FINE);
 		await STATES.command(page);
-		await page.waitForTimeout(300);
+		await animationsEnded(page);
 		const c = await countFilteredLayers(page);
 		await note(page, 'side dock + command palette', c);
 		expect(c.total).toBeLessThanOrEqual(4);
@@ -225,20 +225,20 @@ test.describe('filtered-layer budget, coarse pointer 390 x 844', () => {
 	}) => {
 		await openLeadsAt(page, true);
 		await STATES.bulk(page);
-		await page.waitForTimeout(300);
+		await expect(page.locator('[data-shell="tabbar"][data-occupant="bulk"]')).toBeVisible();
+		await animationsEnded(page);
 		const c = await countFilteredLayers(page);
 		await note(page, 'touch selecting', c);
 		expect(c.overScroll).toBeLessThanOrEqual(2);
 		expect(c.total).toBeLessThanOrEqual(4);
 		expect((await liveFilteredLayers(page)).sort()).toEqual(['tabbar', 'topbar']);
-		await expect(page.locator('[data-shell="tabbar"][data-occupant="bulk"]')).toBeVisible();
 	});
 
 	test('panes are opaque on touch: the inbox adds no layer', async ({ page }) => {
 		await openLeadsAt(page, true);
 		const rest = await countFilteredLayers(page);
 		await STATES.inbox(page);
-		await page.waitForTimeout(300);
+		await animationsEnded(page);
 		const withInbox = await countFilteredLayers(page);
 		await note(page, 'touch inbox', withInbox);
 		expect(withInbox.total).toBe(rest.total);
@@ -256,7 +256,7 @@ test.describe('filtered-layer budget, coarse pointer 390 x 844', () => {
 		await tabBarMore(page).click();
 		await page.getByRole('button', { name: 'Look and feel…' }).click();
 		await expect(page.getByRole('dialog', { name: 'Look and feel' })).toBeVisible();
-		await page.waitForTimeout(300);
+		await animationsEnded(page);
 		const withDialog = await countFilteredLayers(page);
 		await note(page, 'touch look and feel', withDialog);
 		expect(withDialog.total).toBe(rest.total);
@@ -267,12 +267,14 @@ test.describe('filtered-layer budget, coarse pointer 390 x 844', () => {
 		).toBe('none');
 		expect(withDialog.total).toBeLessThanOrEqual(4);
 		await page.keyboard.press('Escape');
-		await page.waitForTimeout(300);
+		await expect(page.getByRole('dialog', { name: 'Look and feel' })).toHaveCount(0);
+		await animationsEnded(page);
 		// New is a menu: milk, no layer
 		const newButton = page.getByRole('button', { name: 'New' });
 		if (await newButton.count()) {
 			await newButton.tap();
-			await page.waitForTimeout(300);
+			await expect(page.locator('[data-slot="dropdown-menu-content"]')).toBeVisible();
+			await animationsEnded(page);
 			const withMenu = await countFilteredLayers(page);
 			await note(page, 'touch menu', withMenu);
 			expect(withMenu.total).toBe(rest.total);
