@@ -42,22 +42,28 @@ const AREAS = [
  * (the barrel split): the barrels other apps read no longer carry an app (`<feature>/app.ts`), so each app's own code
  * left the shared chunks: shared 525 -> 485, and leads, orders, payments, stock and team took their own code back
  * (the sum of the budgets is unchanged).
+ *
+ * Re-measured 2026-12-04 (the shared diet): the component barrels drop their one-reader pieces, the sign-in forms
+ * (`auth/app.ts`) and the company profile sections (`tenant/app.ts`) leave the barrels the shell reads, and the
+ * generated contract splits by OpenAPI tag (`contract/<tag>.ts`): shared 485 -> 470, while Settings (20 -> 25) and the
+ * sign-in pages (10 -> 15) take their own code back. Every limit is re-set to its measurement rounded up to the next
+ * 5; the sum of the budgets falls 680 -> 675.
  */
 const LIMITS = {
-	shared: '485 kB', // 484.88 (was 525: 524.08)
-	home: '20 kB', // 15.58
-	leads: '10 kB', // 9.41 (was 5: the Payments app came with the credit tray, so the Leads app counted as shared)
-	orders: '15 kB', // 12.84 (was 5: Payments read the Orders app with the credit account)
-	payments: '20 kB', // 18.02 (was 5: the Leads page read the Payments app with the credit tray)
-	stock: '10 kB', // 8.99 (was 5: Orders, Purchase and Targets read the Stock app with the product picker)
-	dispatch: '10 kB', // 5.13
-	purchase: '40 kB', // 35.63
-	reports: '10 kB', // 8.52
-	team: '10 kB', // 5.89 (was 5: a leaver's leads and tasks panels were read by Leads, Orders and Payments)
-	companies: '15 kB', // 12.79
-	people: '5 kB', // 3.98
-	settings: '20 kB', // 16.41
-	auth: '10 kB' // 6.45
+	shared: '470 kB', // 467.61 (was 485: 484.35)
+	home: '20 kB', // 18.72 (its own Home contract)
+	leads: '10 kB', // 9.54
+	orders: '15 kB', // 13.88
+	payments: '20 kB', // 18.06
+	stock: '10 kB', // 9.49
+	dispatch: '10 kB', // 5.35
+	purchase: '40 kB', // 39.25
+	reports: '10 kB', // 8.87
+	team: '10 kB', // 5.88
+	companies: '15 kB', // 13.57
+	people: '5 kB', // 3.99
+	settings: '25 kB', // 20.68 (was 20: the company profile sections and its own contract left the shared chunks)
+	auth: '15 kB' // 10.42 (was 10: the sign-in forms left the shared chunks)
 	// no catalogue entry: the dev-only style catalogue (/styleguide) answers 404 in production (owner, 2026-12-03)
 };
 
