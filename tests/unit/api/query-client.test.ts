@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync } from 'svelte';
 import { MutationObserver, notifyManager, QueryObserver } from '@tanstack/svelte-query';
+import { mutationInRoot } from '../helpers/real-binding.svelte.ts';
 
 const goto = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const apiDelete = vi.hoisted(() => vi.fn(() => Promise.resolve({ scope_context: 'fp-none' })));
@@ -81,6 +83,24 @@ describe('notification order (the credit-hold hang)', () => {
 			expect(applied).toEqual(['pending', 'error']);
 			unsubscribe();
 		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	// FWR-M1: the binding's own path. In svelte-query 6.1.33 only `createMutation` applies its result through
+	// `notifyManager.batchCalls`; re-check this at the next adapter upgrade.
+	it("the real createMutation lands on 'error' with timers standing still", async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const m = mutationInRoot(createQueryClient(), () =>
+			Promise.reject(new ConflictError('credit_hold'))
+		);
+		try {
+			m.mutate();
+			for (let i = 0; i < 10; i++) await Promise.resolve();
+			flushSync();
+			expect(m.status).toBe('error');
+		} finally {
+			m.dispose();
 			vi.useRealTimers();
 		}
 	});
