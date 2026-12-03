@@ -1,5 +1,6 @@
 /**
- * The documented XFF_DEPTH rule is pinned to adapter-node's own handler: the address it reads is
+ * The documented XFF_DEPTH rule is pinned to adapter-node's own handler (and the adapter-server runtime it calls since
+ * adapter-node 6.0.6): the address it reads is
  * `addresses[addresses.length - XFF_DEPTH]` (the hop counted FROM THE RIGHT, which is the end the
  * proxies append to). Too small reads a proxy's own hop (shared bucket, not spoofable); too large
  * reads further left into hops the client wrote (spoofable). The README and .env.example once said
@@ -14,11 +15,15 @@ const readme = read('README.md');
 const section = readme.slice(readme.indexOf('### Client address'), readme.indexOf('### Cookies'));
 const envExample = read('.env.example');
 const handler = read('node_modules/@sveltejs/adapter-node/src/handler.js');
+// adapter-node 6.0.6 moved the header parsing into the shared server-adapter runtime
+const runtime = read('node_modules/@sveltejs/adapter-server/runtime.js');
 
 describe('adapter-node reads the hop XFF_DEPTH places from the right', () => {
 	it('the handler source says so (the line the docs quote)', () => {
-		expect(handler).toContain('addresses[addresses.length - xff_depth]');
-		expect(handler).toContain('xff_depth > addresses.length'); // too large errors only when the client sent fewer
+		expect(handler).toContain("const xff_depth = parseInt(env('XFF_DEPTH', '1'));");
+		expect(handler).toMatch(/forwardedAddress\(\{[^;]*depth: xff_depth/);
+		expect(runtime).toContain('addresses[addresses.length - depth]');
+		expect(runtime).toContain('depth > addresses.length'); // too large errors only when the client sent fewer
 	});
 });
 
