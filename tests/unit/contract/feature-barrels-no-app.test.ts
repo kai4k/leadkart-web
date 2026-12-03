@@ -170,7 +170,7 @@ describe('a feature barrel loads no component its importer does not render', () 
 		const L = 'src/lib/features/leads/index.ts';
 		expect(
 			unrendered(
-				{ [L]: `${barrel  }\nexport { createLeadPicker } from './lead-picker.svelte.ts';` },
+				{ [L]: `${barrel}\nexport { createLeadPicker } from './lead-picker.svelte.ts';` },
 				{ 'orders/x.svelte': "import { createLeadPicker } from '#lib/features/leads/index.ts';" }
 			).problems
 		).toEqual(['orders/x.svelte: leads barrel loads HandoverLeadsPanel']);
