@@ -115,7 +115,7 @@ test.describe('glass degrades to opaque', () => {
 			style: cs.outlineStyle,
 			width: parseFloat(cs.outlineWidth),
 			colour: cs.outlineColor,
-			size: `${r.width}x${r.height}`
+			box: { width: r.width, height: r.height }
 		};
 	};
 
@@ -136,7 +136,10 @@ test.describe('glass degrades to opaque', () => {
 		expect(cue.colour, 'the cue is Highlight').toBe(await highlight(page));
 		expect(rest.style, 'a non-current app has no outline').toBe('none');
 		// the item does not change size to show it: the dock keeps one shape
-		expect(cue.size).toBe(rest.size);
+		// (to a hundredth of a pixel: Firefox lays out in 1/60 px and two items of one width can differ by a float
+		// ulp; a cue that really resized the item, a border or more, differs by a whole pixel)
+		expect(cue.box.width).toBeCloseTo(rest.box.width, 2);
+		expect(cue.box.height).toBeCloseTo(rest.box.height, 2);
 	});
 
 	test.describe('on a phone', () => {
