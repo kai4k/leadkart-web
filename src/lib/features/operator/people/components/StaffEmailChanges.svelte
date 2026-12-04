@@ -4,12 +4,15 @@
 	 * `/operator/email-change-requests/{id?}` (Go's notification links land here). Staff may decide any pending request:
 	 * the queue lists them all and narrows to the ones only staff may decide (a company owner's, a super-admin member's)
 	 * or to the rest. The open request is the route's `[[id]]` (a request is a business record, never a person id), so a
-	 * link and Back work; there is no read by id for staff, so the pane is fed from the list and, once decided, from the
-	 * answer.
+	 * link and Back work. The pane is fed from the queue; a request it has not loaded (a new one sits on the last page)
+	 * is read by id, and once decided the pane shows the answer.
 	 */
 	import { resolve } from '$app/paths';
 	import { ListPane, StatusChips, StatusListRow } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
+	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import { detailSkeleton } from '#lib/components/layout/DetailPane.svelte';
+	import { NotFoundError, ValidationError } from '#lib/api/errors.ts';
 	import { EmptyState } from '#lib/components/ui/index.ts';
 	import { Inbox } from '#lib/icons/index.ts';
 	import { createPaneSelection } from '#lib/hooks/index.ts';
@@ -23,7 +26,8 @@
 	import {
 		approveStaffEmailChangeMutation,
 		denyStaffEmailChangeMutation,
-		staffEmailChangeList
+		staffEmailChangeList,
+		staffEmailChangeQuery
 	} from '../queries';
 	import { session } from '#lib/features/auth/index.ts';
 	import { appViews } from '#lib/config/nav.ts';
@@ -48,16 +52,40 @@
 	const deny = denyStaffEmailChangeMutation();
 	// the request just decided: the queue drops it, the pane keeps showing how it ended
 	let decided = $state<EmailChangeRequest | null>(null);
-	const open = $derived(
-		id === undefined
-			? null
-			: decided?.id === id
-				? decided
-				: (requests.items.find((r) => r.id === id) ?? null)
+	const inQueue = $derived(id === undefined ? null : requests.items.find((r) => r.id === id));
+	// a request asked for by link may sit past the queue's first page (the queue is oldest first, a new request is on
+	// its last): Go reads it by id, in any state, once the queue has answered without it
+	const byId = staffEmailChangeQuery(
+		() => id ?? '',
+		() => requests.state !== 'pending' && !inQueue && decided?.id !== id
 	);
-	// a request asked for by link may sit past the first page, or be decided already
-	const looking = $derived(requests.state === 'pending' || requests.hasNextPage);
+	const open = $derived(
+		id === undefined ? null : decided?.id === id ? decided : (inQueue ?? byId.data ?? null)
+	);
+	// 404 (unknown) and 400 (not an id) both say it is not waiting
+	const gone = $derived(
+		byId.error instanceof NotFoundError ||
+			(byId.error instanceof ValidationError && byId.error.status === 400)
+	);
 </script>
+
+{#snippet pane(request: EmailChangeRequest)}
+	{#key request.id}
+		<EmailChangeDetail
+			{request}
+			onGone={selection.close}
+			staffDecisions={{
+				approve,
+				deny,
+				onDecided: (answer) => {
+					decided = answer;
+					// a 204: the caller can no longer read it, nothing left to show
+					if (!answer) selection.close();
+				}
+			}}
+		/>
+	{/key}
+{/snippet}
 
 <PageHeader title="People" />
 
@@ -101,29 +129,23 @@
 
 		{#snippet detail()}
 			{#if open}
-				{#key open.id}
-					<EmailChangeDetail
-						request={open}
-						onGone={selection.close}
-						staffDecisions={{
-							approve,
-							deny,
-							onDecided: (answer) => {
-								decided = answer;
-								// a 204: the caller can no longer read it, nothing left to show
-								if (!answer) selection.close();
-							}
-						}}
-					/>
-				{/key}
-			{:else if id}
+				{@render pane(open)}
+			{:else if gone}
 				<EmptyState
 					icon={Inbox}
-					title={looking ? 'Looking for the request' : 'Not waiting any more'}
-					description={looking
-						? 'It opens here when the queue has loaded it.'
-						: 'It was decided or withdrawn, so it has left the queue.'}
+					title="Not waiting any more"
+					description="LeadKart has no such request on record."
 				/>
+			{:else if id && requests.state === 'pending'}
+				<EmptyState
+					icon={Inbox}
+					title="Looking for the request"
+					description="It opens here when the queue has loaded."
+				/>
+			{:else if id}
+				<QueryState query={byId} noun="email change request" skeleton={detailSkeleton}>
+					{#snippet children(found)}{@render pane(found)}{/snippet}
+				</QueryState>
 			{:else}
 				<EmptyState
 					icon={Inbox}

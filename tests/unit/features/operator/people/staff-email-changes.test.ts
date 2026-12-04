@@ -3,6 +3,7 @@ import { fakeEmailChangeRequest } from '../../../../support/fake/vitest.ts';
 import {
 	approveStaffEmailChange,
 	denyStaffEmailChange,
+	getStaffEmailChangeRequest,
 	listStaffEmailChangeRequests
 } from '#lib/features/operator/people/api.ts';
 
@@ -62,6 +63,14 @@ describe('LeadKart staff email-change queue gateway', () => {
 		expect(fetchMock.mock.calls[0]![0]).toBe(path);
 		expect(fetchMock.mock.calls[0]![1].method).toBe('POST');
 		await expect(call()).resolves.toBeNull();
+	});
+
+	it('reads one request by its id, any state', async () => {
+		const request = fakeEmailChangeRequest({ state: 'approved' });
+		const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json(request)));
+		vi.stubGlobal('fetch', fetchMock);
+		await expect(getStaffEmailChangeRequest('r1')).resolves.toMatchObject({ id: request.id });
+		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/platform/email-change-requests/r1');
 	});
 
 	it('deny sends the reason', async () => {

@@ -120,6 +120,18 @@ export function staffEmailChangeList(
 	});
 }
 
+/**
+ * One request by id, for a link to one the queue has not loaded (the queue is oldest first, a new request is on its
+ * last page). Under the staff root, so a decision re-reads it. 404 and 400 are answers: nothing to retry.
+ */
+export function staffEmailChangeQuery(getId: () => string, enabled: () => boolean) {
+	return createQuery(() => ({
+		queryKey: [...peopleKeys.emailChanges(), 'detail', getId()] as const,
+		queryFn: ({ signal }) => api.getStaffEmailChangeRequest(getId(), signal),
+		enabled: Boolean(getId()) && enabled()
+	}));
+}
+
 /** A decision answers the decided request; the queue lists pending ones only, so it re-reads, and so do the members. */
 function staffDecision<V extends { id: string }>(
 	fn: (v: V) => Promise<EmailChangeRequest | null>,

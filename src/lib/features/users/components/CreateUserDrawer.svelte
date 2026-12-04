@@ -108,7 +108,8 @@
 			error={form.errors.password}
 		/>
 		<p class="caption text-muted-foreground">
-			The user will be prompted to change this on first sign-in.
+			The user will be prompted to change this on first sign-in. If this email already has a
+			LeadKart account, this password replaces the old one.
 		</p>
 		<!-- ADR 0076 G4d: placed under that manager by the rules of "Reports to"; a refusal adds nobody.
 			A creator who may not search the directory (403) gets no field, not a silent "No manager" list. -->

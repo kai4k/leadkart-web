@@ -125,6 +125,10 @@
 			hint={passwordPolicyHint(null, $_)}
 			error={form.errors.admin_password}
 		/>
+		<p class="caption text-muted-foreground">
+			If this email already has a LeadKart account, this password replaces the old one and must be
+			changed at first sign-in.
+		</p>
 	{/snippet}
 </FormSheet>
 

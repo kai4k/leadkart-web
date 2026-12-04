@@ -123,6 +123,13 @@ export async function listStaffEmailChangeRequests(
 	);
 }
 
+/** One request of any company, in any state (the one a staff notice links to). 404 / 400: it is not one. */
+export const getStaffEmailChangeRequest = (
+	id: string,
+	signal?: AbortSignal
+): Promise<EmailChangeRequest> =>
+	api.get(`/v1/platform/email-change-requests/${seg(id)}`, emailChangeRequestSchema, { signal });
+
 export const approveStaffEmailChange = (id: string): Promise<EmailChangeRequest | null> =>
 	api.postResource(
 		`/v1/platform/email-change-requests/${seg(id)}/approve`,

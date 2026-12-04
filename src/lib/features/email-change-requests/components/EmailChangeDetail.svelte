@@ -2,7 +2,7 @@
 	/**
 	 * One email-change request in a detail pane. In the Approvals app it is read by its id (the route's `[[id]]`): Go
 	 * answers it to its requester or to someone who may decide it, everyone else gets the not-found state. In LeadKart
-	 * staff's queue (People app) the request is already in hand (the queue lists it; there is no read by id for staff):
+	 * staff's queue (People app) the request is already in hand (the People app reads it, from the queue or by id):
 	 * pass it with `staffDecisions`.
 	 */
 	import QueryState from '#lib/components/feedback/QueryState.svelte';

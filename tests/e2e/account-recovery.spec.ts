@@ -616,7 +616,48 @@ test.describe('People (LeadKart staff)', () => {
 
 		test('a link to a request that is no longer waiting says so', async ({ page }) => {
 			await signInStaff(page);
-			await registerMocks([listOf([])]);
+			await registerMocks([
+				listOf([]),
+				{
+					method: 'GET',
+					path: `/api/v1/platform/email-change-requests/${REQUEST_ID}`,
+					status: 404,
+					body: { error: 'email_change_request_not_found' }
+				}
+			]);
+			await open(page, `/operator/email-change-requests/${REQUEST_ID}`);
+			await expect(page.getByText('Not waiting any more')).toBeVisible();
+		});
+
+		test('a link to a request past the first page opens it by its id', async ({ page }) => {
+			await signInStaff(page);
+			// the queue (oldest first) does not hold it; Go reads it by id
+			await registerMocks([
+				listOf([]),
+				{
+					method: 'GET',
+					path: `/api/v1/platform/email-change-requests/${REQUEST_ID}`,
+					status: 200,
+					body: waiting()
+				}
+			]);
+			await open(page, `/operator/email-change-requests/${REQUEST_ID}`);
+			await expect(page.getByTestId('email-change-detail')).toContainText('owner@acme.example');
+		});
+
+		test('a link Go refuses as malformed (400) says it is not waiting any more', async ({
+			page
+		}) => {
+			await signInStaff(page);
+			await registerMocks([
+				listOf([]),
+				{
+					method: 'GET',
+					path: `/api/v1/platform/email-change-requests/${REQUEST_ID}`,
+					status: 400,
+					body: { error: 'invalid_email_change_request_id' }
+				}
+			]);
 			await open(page, `/operator/email-change-requests/${REQUEST_ID}`);
 			await expect(page.getByText('Not waiting any more')).toBeVisible();
 		});

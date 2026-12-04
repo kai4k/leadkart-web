@@ -10,7 +10,9 @@ const h = vi.hoisted(() => ({
 	items: [] as unknown[],
 	state: 'ready' as string,
 	hasNextPage: false,
-	approverAsked: [] as Array<string | undefined>
+	approverAsked: [] as Array<string | undefined>,
+	byId: { data: undefined as unknown, error: null as unknown, isPending: true, isError: false },
+	byIdEnabled: (() => false) as () => boolean
 }));
 
 vi.mock('#lib/features/operator/people/queries.ts', () => ({
@@ -32,6 +34,21 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 		rootRef: null,
 		error: null,
 		truncated: false
+	}),
+	staffEmailChangeQuery: (_id: () => string, enabled: () => boolean) => ({
+		get data() {
+			h.byIdEnabled = enabled;
+			return h.byId.data;
+		},
+		get error() {
+			return h.byId.error;
+		},
+		get isPending() {
+			return h.byId.isPending;
+		},
+		get isError() {
+			return h.byId.isError;
+		}
 	}),
 	approveStaffEmailChangeMutation: () => ({ isPending: false, error: null }),
 	denyStaffEmailChangeMutation: () => ({ isPending: false, error: null })
@@ -55,6 +72,7 @@ vi.mock('$app/state', async () => {
 	};
 });
 
+import { NotFoundError, ValidationError } from '#lib/api/errors.ts';
 import StaffEmailChanges from '#lib/features/operator/people/components/StaffEmailChanges.svelte';
 import { fakeEmailChangeRequest } from '../../support/fake/vitest.ts';
 
@@ -66,6 +84,8 @@ beforeEach(() => {
 	h.state = 'ready';
 	h.hasNextPage = false;
 	h.approverAsked = [];
+	h.byId = { data: undefined, error: null, isPending: true, isError: false };
+	h.byIdEnabled = () => false;
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -104,9 +124,45 @@ describe('StaffEmailChanges', () => {
 		expect(link.getAttribute('href')).toBe(`/operator/email-change-requests/${ID}`);
 	});
 
-	it('a request asked for by link that has left the queue says it is not waiting any more', () => {
+	it('a request asked for by link that Go does not know (404) says it is not waiting any more', () => {
+		h.byId = { data: undefined, error: new NotFoundError('/x'), isPending: false, isError: true };
 		open(ID);
 		expect(target.textContent).toContain('Not waiting any more');
+	});
+
+	it('a link that is not an id (400) says the same', () => {
+		h.byId = {
+			data: undefined,
+			error: new ValidationError({}, 400),
+			isPending: false,
+			isError: true
+		};
+		open(ID);
+		expect(target.textContent).toContain('Not waiting any more');
+	});
+
+	it('a request beyond the first page opens from the read by id', () => {
+		h.hasNextPage = true;
+		h.byId = {
+			data: fakeEmailChangeRequest({ id: ID, new_email: 'late@sunrise.in' }),
+			error: null,
+			isPending: false,
+			isError: false
+		};
+		open(ID);
+		// the detail (a stub here) fills the pane: none of the empty states
+		expect(target.textContent).not.toContain('Not waiting any more');
+		expect(target.textContent).not.toContain('Looking for the request');
+		expect(target.textContent).not.toContain('Pick a request');
+	});
+
+	it('asks Go by id only once the queue answered without the request', () => {
+		open(ID);
+		expect(h.byIdEnabled()).toBe(true);
+		h.state = 'pending';
+		unmount(component!);
+		open(ID);
+		expect(h.byIdEnabled()).toBe(false);
 	});
 
 	it('while the queue still loads, it says it is looking', () => {
