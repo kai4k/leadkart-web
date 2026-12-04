@@ -302,8 +302,8 @@
    in Tailwind's preflight, with no fade). Hidden by its own press (`data-held`), it keeps its hit area for the hold:
    a quick second press lands on it and moves nothing, never on the item the arrow covered (controller and review M1,
    2026-12-04); hidden any other way, a press there reaches the item at once. The hold is a delay, which reduced
-   motion keeps (it zeroes durations only); its `visibility` change also takes the fade's length, since WebKit starts
-   no transition of zero duration, delay or not. Shown again, it is there at once. */
+   motion keeps (it zeroes durations only); its `visibility` change also takes the fade's length: observed in WebKit
+   (the dock spec with motion on), a zero-duration visibility transition with a delay did not hold. Shown again, it is there at once. */
 [data-scroll-cue][data-hidden] {
 	opacity: 0;
 	visibility: hidden;

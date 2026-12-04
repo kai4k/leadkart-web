@@ -82,6 +82,8 @@ describe('layouts.css: one structure, one placement', () => {
 	// plus its size, two lengths snapped apart (shell-reflow 768 x 1024 side, 1280 x 573 and 1000 x 590 bottom).
 	it("the dock's edge next to the screen comes from the screen's own length, pulled back by the dock's size", () => {
 		const root = /:root \{[^}]*--dock-start:[^}]*\}/.exec(code)![0];
+		// the bottom dock is centred by its auto margins and its own width: no inset at either end
+		expect(root).toMatch(/--dock-start:\s*0rem;/);
 		expect(root).toMatch(/--dock-bottom:\s*var\(--shell-dock-band-full\);/);
 		expect(root).toMatch(/--dock-margin-block:\s*0rem calc\(-1 \* var\(--dock-h\)\);/);
 		const side = /:root\[data-dock='side'\] \{[^}]*\}/.exec(code)![0];

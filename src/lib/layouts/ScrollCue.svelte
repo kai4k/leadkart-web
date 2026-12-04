@@ -44,7 +44,7 @@
 	aria-controls={controls}
 	aria-label={label}
 	data-hidden={scroll[side] ? undefined : ''}
-	data-held={scroll.held ? '' : undefined}
+	data-held={scroll.held === side ? '' : undefined}
 	onmousedown={(e) => e.preventDefault()}
 	onclick={(e) => scroll.page(side === 'back' ? -1 : 1, holdOf(e.currentTarget))}
 >
