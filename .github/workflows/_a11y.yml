@@ -11,6 +11,12 @@ name: _a11y
 #
 # Chromium-only — axe is rendering-engine-independent. Cross-browser
 # wouldn't add a11y signal, just runtime.
+#
+# Sharded like _e2e.yml (every worker has its own mock + BFF, so the scans share no state). Measured 2026-12-03 in
+# this image (4 CPUs, CI=true, 2 workers, a shared host): 449 scans took 11.4 min on one runner, past the 12-minute
+# job timeout once setup is added. At 3 shards one shard alone took 4.0-5.7 min; at 4 shards (~112 scans) 3.3-5.3 min
+# with two shards sharing the host: with ~2 min of setup, under half of the 15-minute timeout. The suite grows with
+# every route (seven schemes a route): if a shard nears 7 min, raise `total` (one number, below).
 
 on:
   workflow_call:
@@ -22,12 +28,17 @@ on:
 
 jobs:
   a11y:
-    name: A11y (WCAG 2.2 AA)
+    name: A11y (WCAG 2.2 AA, shard ${{ matrix.shard }}/${{ matrix.total }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     container:
       image: ${{ inputs.playwright-image }}
       options: --user 1001
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+        total: [4]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -37,8 +48,8 @@ jobs:
           name: build-${{ github.sha }}
           path: build/
 
-      - name: Run a11y suite
-        run: npx playwright test --project=a11y
+      - name: Run a11y suite — shard ${{ matrix.shard }}/${{ matrix.total }}
+        run: npx playwright test --project=a11y --shard=${{ matrix.shard }}/${{ matrix.total }}
         env:
           CI: 'true'
 
@@ -46,6 +57,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: a11y-playwright-report
+          name: a11y-playwright-report-shard-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 14

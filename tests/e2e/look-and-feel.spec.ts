@@ -6,6 +6,7 @@ import { DEFAULT_PREFERENCES } from '../../src/lib/features/preferences/schema';
 import { signInAsTier } from './helpers/sign-in';
 import { openLookAndFeel } from './helpers/materials';
 import { tabBarMore } from './helpers/shell';
+import { animationsEnded } from './helpers/settle';
 
 /**
  * Look and feel (successor of customizer.spec.ts): the milk dialog the user menu opens. It writes the `lk_ui`
@@ -105,6 +106,9 @@ test.describe('Look and feel', () => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		const dock = page.locator('[data-shell="dock"] nav');
 		await pick(page, 'Dock position', 'Side');
+		// the shell has moved the dock before the panel is closed: in WebKit on Linux (software paint) the frames of that
+		// re-layout took seconds, and the panel's closing waits for frames
+		await animationsEnded(page);
 		await page.keyboard.press('Escape');
 		await expect(page.getByRole('dialog', { name: 'Look and feel' })).toBeHidden();
 		let b = (await dock.boundingBox())!;
@@ -112,6 +116,7 @@ test.describe('Look and feel', () => {
 		expect(b.height, 'a rail: taller than wide').toBeGreaterThan(b.width);
 		await openLookAndFeel(page);
 		await pick(page, 'Dock position', 'Bottom');
+		await animationsEnded(page);
 		await page.keyboard.press('Escape');
 		await expect(page.getByRole('dialog', { name: 'Look and feel' })).toBeHidden();
 		b = (await dock.boundingBox())!;
@@ -258,11 +263,23 @@ test.describe('Look and feel', () => {
 	test('the open dialog has no serious or critical axe violation, in light and dark', async ({
 		page
 	}) => {
-		await open(page);
+		// the dialog over a light page: the Home's world paints slowly in WebKit on Linux (its first frame took 8.8 s),
+		// and a scan of the dialog has nothing to learn from it
+		await signInAsTier(page, {
+			tier: 'tenant-admin',
+			permissions: ['tenant.admin', 'identity.users.view', 'identity.roles.view']
+		});
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+		]);
+		await page.goto('/settings/users');
+		await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
+		await openLookAndFeel(page);
 		for (const mode of ['Light', 'Dark']) {
 			await pick(page, 'Mode', mode);
 			// colours transition when the mode flips: measure the settled page
-			await page.waitForTimeout(600);
+			await animationsEnded(page);
 			const result = await new AxeBuilder({ page })
 				.include('[role="dialog"]')
 				.withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])

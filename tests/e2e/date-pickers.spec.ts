@@ -10,10 +10,13 @@ import { animationsEnded } from './helpers/settle';
  * is the same calendar date in every browser time zone, and axe finds nothing serious in any state.
  */
 
+/** The catalogue's Fields and Overlays only (`?only=`, the styleguide page says why): the pickers and the sheet that holds one. */
+const PICKERS = '/styleguide?only=fields,overlays';
+
 async function guide(page: Page, extra: Record<string, string> = {}) {
 	await setPrefs(page, { transparency: 'glass', ...extra });
 	await page.setViewportSize({ width: 1280, height: 900 });
-	await page.goto('/styleguide');
+	await page.goto(PICKERS);
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 }
 async function openSheetPicker(page: Page) {
@@ -425,12 +428,9 @@ test.describe('Android: typed entry through the input method', () => {
 		const context = await browser.newContext({ ...devices['Pixel 7'] });
 		const page = await context.newPage();
 		await setPrefs(page, { transparency: 'glass' });
-		await page.goto('/styleguide');
+		await page.goto(PICKERS);
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await page.getByRole('button', { name: 'Open sheet' }).click();
-		const sheet = page.locator('[data-slot="sheet-content"]');
-		await expect(sheet).toBeVisible();
-		await page.waitForTimeout(400);
+		const sheet = await openSheetPicker(page);
 		const first = segs(sheet).first();
 		await first.tap();
 		await page.keyboard.insertText('15032026');

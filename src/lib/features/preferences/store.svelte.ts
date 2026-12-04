@@ -12,6 +12,8 @@ export interface PreferencesStore extends Readonly<Preferences> {
 	/** Validates each key against the enum, then updates state, storage and the `<html>` attributes. */
 	set(patch: Partial<Preferences>): void;
 	reset(): void;
+	/** The look the device holds now (the cookie): another tab may have written it since this store last did. */
+	stored(): Preferences;
 }
 
 /**
@@ -56,6 +58,9 @@ export function createPreferences(
 		},
 		reset() {
 			apply({ ...DEFAULT_PREFERENCES });
+		},
+		stored() {
+			return { ...storage.read() };
 		}
 	} as PreferencesStore;
 

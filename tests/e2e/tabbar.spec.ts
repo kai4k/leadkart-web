@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { countFilteredLayers, liveFilteredLayers, setPrefs } from './helpers/materials';
-import { settleForScan } from './helpers/settle';
+import { scrollSettled, settleForScan } from './helpers/settle';
 import { tabBarMore } from './helpers/shell';
 import { MORE_SHEET_APPS, TAB_BAR_KEYS } from './helpers/dock-apps';
 
@@ -263,6 +263,60 @@ test.describe('the phone tab bar', () => {
 		await tabs(page).nth(2).click();
 		await expect(page.locator('[data-screen="orders"]')).toBeVisible();
 		await expect(tabs(page).nth(2)).toHaveAttribute('aria-current', 'page');
+	});
+
+	// the dock's cue, the same everywhere (owner, 2026-12-04): under 360 px the cells outrun the bar
+	test('at 320 px the bar scrolls inside itself with the dock cue, and the arrow reaches More', async ({
+		page
+	}) => {
+		// at once, not smooth (headless Firefox moves a smooth scroll in bursts: three still frames are not rest)
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await open(page, '?apps=all', { width: 320, height: 480 });
+		const cue = (side: 'back' | 'forward') => tabbar(page).locator(`[data-scroll-cue="${side}"]`);
+		// whether the cells outrun 320 px depends on the engine's font metrics (WebKit fits them): a longer name makes
+		// sure, and shows the cue follows a name that grows (the row watches its track)
+		await tabs(page)
+			.first()
+			.locator(':scope > span:not([data-app-pebble])')
+			.evaluate((e) => (e.textContent = `${e.textContent} and everything`));
+		await expect
+			.poll(() => tabNav(page).evaluate((e) => e.scrollWidth - e.clientWidth))
+			.toBeGreaterThan(1);
+		expect(
+			await tabNav(page).evaluate((e) => e.scrollWidth - e.clientWidth),
+			'the cells outrun the bar'
+		).toBeGreaterThan(1);
+		await expect(cue('forward')).toBeVisible();
+		await expect(cue('back')).toBeHidden();
+		await expect(cue('forward')).toHaveAccessibleName('Show more apps');
+		await expect(tabbar(page)).toHaveAttribute('data-scroll-forward', 'true');
+		expect(await tabNav(page).evaluate((e) => getComputedStyle(e).maskImage)).toContain('gradient');
+		const at = () => tabNav(page).evaluate((e) => e.scrollLeft);
+		// (shown: its `data-hidden`, not its paint, which fades out after its edge is reached)
+		const shown = (side: 'back' | 'forward') =>
+			cue(side).evaluate((b) => !b.hasAttribute('data-hidden'));
+		for (let press = 0; press < 6 && (await shown('forward')); press++) {
+			const from = await at();
+			await cue('forward').click();
+			// the bar moves (smoothly), then comes to rest
+			await expect.poll(at).not.toBe(from);
+			await scrollSettled(page, '[data-shell="tabbar"] nav');
+		}
+		await expect(cue('forward')).toBeHidden();
+		await expect(cue('back')).toBeVisible();
+		// More is whole in view, clear of the back arrow, and opens its sheet
+		await expect
+			.poll(() =>
+				moreButton(page).evaluate((more) => {
+					const r = more.getBoundingClientRect();
+					const row = more.closest('nav')!.getBoundingClientRect();
+					const back = document.querySelector('[data-shell="tabbar"] [data-scroll-cue="back"]')!;
+					return r.right <= row.right + 0.5 && r.left >= back.getBoundingClientRect().right - 0.5;
+				})
+			)
+			.toBe(true);
+		await moreButton(page).click();
+		await expect(page.getByRole('dialog', { name: 'More apps' })).toBeVisible();
 	});
 });
 

@@ -41,6 +41,9 @@ async function browse(page: Page): Promise<void> {
 }
 
 test.describe('what the service worker stores', () => {
+	// the worker is what this spec is about: allowed here, blocked for every other test (playwright.config.ts)
+	test.use({ serviceWorkers: 'allow' });
+
 	test.beforeEach(async () => {
 		await resetMock();
 	});

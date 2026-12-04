@@ -1,8 +1,11 @@
+import AxeBuilder from '@axe-core/playwright';
 import type { Locator } from '@playwright/test';
 import { expect, test, type Page } from './helpers/test';
 import { resetMock } from './helpers/mock';
 import { countFilteredLayers, setPrefs } from './helpers/materials';
 import { DOCK_APP_KEYS } from './helpers/dock-apps';
+import { animationsEnded, pointerOffDock, scrollSettled } from './helpers/settle';
+import { useWidestFace, WIDEST_NAME_EM } from './helpers/fonts';
 
 /**
  * The dock on the catalogue fixture `/styleguide/shell` (the dock is mounted in AppShell by Task 18; the same
@@ -35,6 +38,51 @@ async function open(
 
 const dockNav = (page: Page) => page.getByRole('navigation', { name: 'Apps' });
 const items = (page: Page) => dockNav(page).locator('a[data-app]');
+const dockList = (page: Page) => dockNav(page).locator('[data-dock-list]');
+const arrow = (page: Page, side: 'back' | 'forward') =>
+	dockNav(page).locator(`[data-scroll-cue="${side}"]`);
+/** the arrow is shown (its `data-hidden`, not its paint, which fades out after its edge is reached) */
+const shown = (page: Page, side: 'back' | 'forward') =>
+	arrow(page, side).evaluate((b) => !b.hasAttribute('data-hidden'));
+
+const scrolledTo = (page: Page) => dockList(page).evaluate((e) => e.scrollLeft);
+
+/** the list's fade (its mask; WebKit may answer under the prefixed name) */
+const maskOf = (page: Page) =>
+	dockList(page).evaluate((e) => {
+		const cs = getComputedStyle(e) as CSSStyleDeclaration & { webkitMaskImage?: string };
+		return cs.maskImage || cs.webkitMaskImage || 'none';
+	});
+
+/**
+ * The app is reachable where it stands: wholly inside the list's visible box, clear of both arrows, and the point a
+ * click lands on (its centre) is the app itself.
+ */
+function inReach(page: Page, key: string) {
+	return dockNav(page)
+		.locator(`a[data-app="${key}"]`)
+		.evaluate((a) => {
+			const list = a.closest('[data-dock-list]')!.getBoundingClientRect();
+			const r = a.getBoundingClientRect();
+			const clear = [...a.closest('nav')!.querySelectorAll('[data-scroll-cue]:not([data-hidden])')]
+				.map((b) => b.getBoundingClientRect())
+				.every((b) => r.right <= b.left + 0.5 || r.left >= b.right - 0.5);
+			// (past an arrow that has just hidden: it keeps its hit area a moment, then clicks reach the app)
+			const hit =
+				document
+					.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+					.find((e) => !e.closest('[data-scroll-cue][data-hidden]')) ?? null;
+			return (
+				r.left >= list.left - 0.5 &&
+				r.right <= list.right + 0.5 &&
+				clear &&
+				hit !== null &&
+				a.contains(hit)
+			);
+		});
+}
+/** Each dock item's name (not its pebble or its count) */
+const DOCK_NAMES = 'a[data-app] > span:not([data-app-pebble]):not([data-slot])';
 const box = async (l: Locator): Promise<Box> => {
 	const b = await l.boundingBox();
 	if (!b) throw new Error('not rendered');
@@ -67,8 +115,7 @@ async function tabIntoDock(page: Page) {
  * away from the dock first (a hovered pebble lifts, which is not a shape) and the transitions settled.
  */
 async function shape(page: Page) {
-	await page.mouse.move(700, 300);
-	await page.waitForTimeout(350);
+	await pointerOffDock(page, 700, 300);
 	const nav = await box(dockNav(page));
 	const widths = await items(page).evaluateAll((els) => {
 		const rect = (e: Element | null) => {
@@ -141,7 +188,7 @@ test.describe('dock', () => {
 
 			const last = page.getByTestId('last-control');
 			await last.focus();
-			await page.waitForTimeout(400);
+			await scrollSettled(page);
 			const covered = await last.evaluate((el) => {
 				const r = el.getBoundingClientRect();
 				const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
@@ -161,7 +208,9 @@ test.describe('dock', () => {
 				[page.getByTestId('last-control'), ['start', 'end', 'bottom']]
 			] as const) {
 				await control.focus();
-				await page.waitForTimeout(300);
+				// the focus brings it into view, and its ring transitions in
+				await scrollSettled(page);
+				await animationsEnded(page);
 				const m = await control.evaluate((el) => {
 					const sc = el.closest('[data-shell="screen"]')!;
 					const cs = getComputedStyle(el);
@@ -210,7 +259,9 @@ test.describe('dock', () => {
 			await handle.click();
 			await page.mouse.move(5, 5);
 			await expect(handle).toHaveAttribute('aria-pressed', 'true');
-			await page.waitForTimeout(500);
+			// hidden: the band is only the handle's; pinned: the screen gives the dock its room, then settles
+			await expect.poll(async () => (await box(screen)).height).toBeLessThan(small.height);
+			await animationsEnded(page);
 			const pinned = await box(screen);
 			const nav = await box(dockNav(page));
 			// hidden: the band is only the handle's; pinned: the screen ends above the dock itself
@@ -402,10 +453,9 @@ test.describe('dock', () => {
 		// 360 px is the phone shell now (the tab bar replaces the dock); the narrowest desk that keeps the dock is 641 px
 		await open(page, '?apps=all', { size: { width: 641, height: 700 } });
 		await expect(items(page)).toHaveCount(DOCK_APP_KEYS.length);
-		const m = await dockNav(page).evaluate((e) => ({
-			overflowX: getComputedStyle(e).overflowX
-		}));
-		expect(m.overflowX).toBe('auto');
+		// the glass never scrolls: its list does, sideways
+		expect(await dockList(page).evaluate((e) => getComputedStyle(e).overflowX)).toBe('auto');
+		expect(await dockNav(page).evaluate((e) => getComputedStyle(e).overflowX)).toBe('hidden');
 		const nav = await box(dockNav(page));
 		expect(nav.x).toBeGreaterThanOrEqual(0);
 		expect(nav.x + nav.width).toBeLessThanOrEqual(641);
@@ -419,13 +469,325 @@ test.describe('dock', () => {
 		}
 	});
 
+	// owner, 2026-12-04: when the names do not fit, they stay whole and the bar scrolls sideways, with a fade and an
+	// arrow at each edge that has more apps; a mouse wheel scrolls it too; every app is reachable
+	for (const width of [641, 800, 940]) {
+		const keysOf = (page: Page) =>
+			items(page).evaluateAll((els) => els.map((e) => e.getAttribute('data-app')!));
+		const atStart = async (page: Page) => {
+			await open(page, '?apps=all', { size: { width, height: 800 } });
+			await expect(arrow(page, 'forward')).toBeVisible();
+			await expect(arrow(page, 'back')).toBeHidden();
+		};
+
+		test(`${width} px: the names stay whole, the page never scrolls sideways, and the cue shows only at an edge with more`, async ({
+			page
+		}) => {
+			await atStart(page);
+			expect(
+				await page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth)
+			).toBe(true);
+			const cut = await dockNav(page)
+				.locator(DOCK_NAMES)
+				.evaluateAll((els) =>
+					els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)
+				);
+			expect(cut).toEqual([]);
+			// the fade is on the list (a mask), at the end only
+			await expect(dockNav(page)).toHaveAttribute('data-scroll-forward', 'true');
+			await expect(dockNav(page)).not.toHaveAttribute('data-scroll-back');
+			expect(await maskOf(page)).toContain('gradient');
+			// the arrows are named buttons
+			await expect(arrow(page, 'forward')).toHaveAccessibleName('Show more apps');
+			await dockList(page).evaluate((e) => e.scrollTo({ left: e.scrollWidth }));
+			await expect(arrow(page, 'forward')).toBeHidden();
+			await expect(arrow(page, 'back')).toBeVisible();
+			await expect(arrow(page, 'back')).toHaveAccessibleName('Show earlier apps');
+		});
+
+		test(`${width} px: the arrows bring every app within reach of a click, both ways`, async ({
+			page
+		}) => {
+			await atStart(page);
+			// at once, not smooth: headless Firefox moves a smooth scroll in bursts, so three still frames are not rest,
+			// and a press while the list still moves lands on an arrow that hides as the list reaches its edge
+			await page.emulateMedia({ reducedMotion: 'reduce' });
+			const keys = await keysOf(page);
+			for (const [side, order] of [
+				['forward', keys],
+				['back', [...keys].reverse()]
+			] as const)
+				for (const key of order) {
+					for (let press = 0; press < keys.length && !(await inReach(page, key)); press++) {
+						const from = await scrolledTo(page);
+						await arrow(page, side).click();
+						// the list moves (smoothly), then comes to rest
+						await expect.poll(() => scrolledTo(page)).not.toBe(from);
+						await scrollSettled(page, '[data-dock-list]');
+					}
+					expect(await inReach(page, key), `${key} is within reach (${side})`).toBe(true);
+					await dockNav(page).locator(`a[data-app="${key}"]`).click({ trial: true });
+				}
+			await expect(arrow(page, 'back')).toBeHidden();
+		});
+
+		test(`${width} px: the arrow keys bring every app into view, clear of the arrows`, async ({
+			page
+		}) => {
+			await atStart(page);
+			const keys = await keysOf(page);
+			await items(page).first().focus();
+			for (const [key, order] of [
+				['ArrowRight', keys],
+				['ArrowLeft', [...keys].reverse()]
+			] as const)
+				for (const [i, app] of order.entries()) {
+					if (i > 0) await page.keyboard.press(key);
+					await expect(page.locator(':focus')).toHaveAttribute('data-app', app);
+					// the focused app comes into view (the list scrolls smoothly, when it must)
+					await expect.poll(() => inReach(page, app), `${app} is in view (${key})`).toBe(true);
+				}
+		});
+
+		test(`${width} px: a mouse wheel scrolls the bar sideways, to either end`, async ({ page }) => {
+			await atStart(page);
+			const keys = await keysOf(page);
+			const b = await box(dockList(page));
+			await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+			for (let turn = 0; turn < 40 && (await shown(page, 'forward')); turn++)
+				await page.mouse.wheel(0, 120);
+			await expect(arrow(page, 'forward')).toBeHidden();
+			await scrollSettled(page, '[data-dock-list]');
+			expect(await inReach(page, keys.at(-1)!)).toBe(true);
+			for (let turn = 0; turn < 40 && (await shown(page, 'back')); turn++)
+				await page.mouse.wheel(0, -120);
+			await expect(arrow(page, 'back')).toBeHidden();
+			await scrollSettled(page, '[data-dock-list]');
+			expect(await inReach(page, keys[0])).toBe(true);
+		});
+
+		// review I1: a pointer press focuses the app (Chromium, Firefox); were it brought into view then, it would move
+		// away under the press, and the release on another app loses the click
+		test(`${width} px: a real press, held, on an app where it shows under the fade opens that app`, async ({
+			page
+		}) => {
+			await atStart(page);
+			const at = await dockList(page).evaluate((list) => {
+				const cue = list.parentElement!.querySelector('[data-scroll-cue="forward"]')!;
+				const arrowAt = cue.getBoundingClientRect().left;
+				const clearTo =
+					list.getBoundingClientRect().right -
+					parseFloat(getComputedStyle(list).scrollPaddingInlineStart);
+				for (const a of list.querySelectorAll<HTMLElement>('a[data-app]')) {
+					const r = a.getBoundingClientRect();
+					// the app the fade covers part of: pressed at its far shown end, just short of the arrow (the part a
+					// reveal would move furthest from under the pointer)
+					if (r.left < clearTo && r.right > clearTo) {
+						const x = Math.min(r.right, arrowAt) - 3;
+						const y = r.top + r.height / 2;
+						const hit = document.elementFromPoint(x, y);
+						if (hit && a.contains(hit)) return { key: a.dataset.app!, x, y };
+					}
+				}
+				return null;
+			});
+			expect(at, 'an app straddles the fade').not.toBeNull();
+			// a person's press lasts a few frames: long enough for a smooth scroll to move the app away
+			await page.mouse.click(at!.x, at!.y, { delay: 150 });
+			await expect(page).toHaveURL(new RegExp(`[?&]app=${at!.key}(&|$)`));
+		});
+	}
+
+	// review M3: the current app is brought into view when the bar narrows past its apps, not only when it opens
+	test('the current app comes into view when the window narrows and the bar starts to scroll', async ({
+		page
+	}) => {
+		const last = DOCK_APP_KEYS.at(-1)!;
+		await open(page, `?apps=all&app=${last}`, { size: { width: 1440, height: 900 } });
+		await expect(arrow(page, 'forward')).toBeHidden();
+		await page.setViewportSize({ width: 800, height: 900 });
+		await expect(arrow(page, 'back')).toBeVisible();
+		await expect.poll(() => inReach(page, last), `${last} is in view`).toBe(true);
+	});
+
+	// review M1: a wheel the list cannot take (it is at the end the wheel points past) is not swallowed
+	test('a wheel at the end it points past goes on to the page; towards the other end the bar takes it', async ({
+		page
+	}) => {
+		await open(page, '?apps=all', { size: { width: 800, height: 800 } });
+		await dockList(page).evaluate((e) => e.scrollTo({ left: e.scrollWidth, behavior: 'instant' }));
+		await expect(arrow(page, 'forward')).toBeHidden();
+		await page.evaluate(() => {
+			const seen: boolean[] = [];
+			(window as unknown as { wheelPrevented: boolean[] }).wheelPrevented = seen;
+			document.addEventListener('wheel', (e) => seen.push(e.defaultPrevented), { passive: true });
+		});
+		const prevented = () =>
+			page.evaluate(() => (window as unknown as { wheelPrevented: boolean[] }).wheelPrevented);
+		const b = await box(dockList(page));
+		await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+		await page.mouse.wheel(0, 120);
+		await expect.poll(prevented).toEqual([false]);
+		await page.mouse.wheel(0, -120);
+		await expect.poll(prevented).toEqual([false, true]);
+	});
+
+	// controller, 2026-12-04: the arrow hides when its edge is reached; a quick second press on it must not open the app
+	// it covered (it keeps its hit area while it fades), and once it has gone a press there opens that app
+	test('two quick presses on an arrow at the edge never open the app under it', async ({
+		page
+	}) => {
+		await open(page, '?apps=all', { size: { width: 800, height: 800 } });
+		// at once: the first press reaches the edge before the second
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await dockList(page).evaluate((e) => {
+			e.scrollLeft = e.scrollWidth - e.clientWidth - 24;
+		});
+		await expect(arrow(page, 'forward')).toBeVisible();
+		const b = await box(arrow(page, 'forward'));
+		const x = b.x + b.width / 2;
+		const y = b.y + b.height / 2;
+		// every click an app receives (its event is dispatched before the press resolves)
+		await page.evaluate(() => {
+			const got: string[] = [];
+			(window as unknown as { appClicks: string[] }).appClicks = got;
+			document.addEventListener(
+				'click',
+				(e) => {
+					const app = (e.target as Element).closest('a[data-app]');
+					if (app) got.push(app.getAttribute('data-app')!);
+				},
+				{ capture: true }
+			);
+		});
+		const appClicks = () =>
+			page.evaluate(() => (window as unknown as { appClicks: string[] }).appClicks);
+		await page.mouse.click(x, y);
+		await expect(arrow(page, 'forward')).toHaveAttribute('data-hidden', '');
+		await page.mouse.click(x, y);
+		expect(await appClicks(), 'no app took either press').toEqual([]);
+		await expect(arrow(page, 'forward')).toBeHidden();
+		// an app lies under the arrow's place, and a press there now opens it
+		const under = await page.evaluate(
+			([px, py]) =>
+				document.elementFromPoint(px, py)?.closest('a[data-app]')?.getAttribute('data-app'),
+			[x, y]
+		);
+		expect(under, 'an app lies under the arrow').toBeTruthy();
+		await page.mouse.click(x, y);
+		await expect(page).toHaveURL(new RegExp(`[?&]app=${under}(&|$)`));
+	});
+
+	// review M2: the rail never scrolls sideways; a name too long for its room is cut there, with no cue and no
+	// sideways wheel
+	test('side: a name that outgrows the rail is cut, and the rail shows no arrow, no fade, no sideways wheel', async ({
+		page
+	}) => {
+		await open(page, '?apps=all', { prefs: { dock: 'side' }, size: { width: 1440, height: 900 } });
+		const label = dockNav(page).locator('a[data-app="companies"] [data-dock-label]');
+		await label.evaluate((e) => (e.textContent = 'Companies and their distributors'));
+		await expect
+			.poll(() =>
+				label.evaluate((e) => {
+					const own = e.closest('a')!.getBoundingClientRect();
+					const r = e.getBoundingClientRect();
+					return getComputedStyle(e).textOverflow === 'ellipsis' && r.right <= own.right + 0.5;
+				})
+			)
+			.toBe(true);
+		await expect(dockNav(page)).not.toHaveAttribute('data-scroll-forward');
+		await expect(arrow(page, 'forward')).toBeHidden();
+		expect(await maskOf(page)).toBe('none');
+		expect(await scrolledTo(page)).toBe(0);
+		const b = await box(dockList(page));
+		await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+		await page.mouse.wheel(0, 120);
+		expect(await scrolledTo(page)).toBe(0);
+	});
+
+	// review M7: on a short screen the rail's list scrolls up and down; the arrow keys bring each app into view there
+	test('side, short screen: the arrow keys, Home and End bring every app into view', async ({
+		page
+	}) => {
+		await open(page, '?apps=all', { prefs: { dock: 'side' }, size: { width: 1280, height: 480 } });
+		const scrolls = await dockList(page).evaluate((e) => e.scrollHeight - e.clientHeight);
+		expect(scrolls, 'the rail is shorter than its apps').toBeGreaterThan(1);
+		const inView = (key: string) =>
+			dockNav(page)
+				.locator(`a[data-app="${key}"]`)
+				.evaluate((a) => {
+					const list = a.closest('[data-dock-list]')!.getBoundingClientRect();
+					const r = a.getBoundingClientRect();
+					// (1 px: the list's scroll range is whole pixels, its items' boxes are not)
+					return r.top >= list.top - 1 && r.bottom <= list.bottom + 1;
+				});
+		const keys = await items(page).evaluateAll((els) =>
+			els.map((e) => e.getAttribute('data-app')!)
+		);
+		await tabIntoDock(page);
+		await page.keyboard.press('End');
+		await expect(page.locator(':focus')).toHaveAttribute('data-app', keys.at(-1)!);
+		await expect.poll(() => inView(keys.at(-1)!)).toBe(true);
+		for (const key of [...keys].reverse().slice(1)) {
+			await page.keyboard.press('ArrowUp');
+			await expect(page.locator(':focus')).toHaveAttribute('data-app', key);
+			await expect.poll(() => inView(key), `${key} is in view`).toBe(true);
+		}
+		await page.keyboard.press('End');
+		await page.keyboard.press('Home');
+		await expect.poll(() => inView(keys[0])).toBe(true);
+	});
+
+	for (const mode of ['light', 'dark'] as const)
+		test(`the dock with both arrows shown has no serious or critical axe violation (${mode})`, async ({
+			page
+		}) => {
+			await setPrefs(page, { transparency: 'glass', mode });
+			await page.setViewportSize({ width: 800, height: 800 });
+			await page.goto('/styleguide/shell?apps=all');
+			await dockList(page).evaluate((e) =>
+				e.scrollTo({ left: (e.scrollWidth - e.clientWidth) / 2 })
+			);
+			await expect(arrow(page, 'back')).toBeVisible();
+			await expect(arrow(page, 'forward')).toBeVisible();
+			await page.emulateMedia({ reducedMotion: 'reduce' });
+			await animationsEnded(page);
+			const result = await new AxeBuilder({ page })
+				.include('[data-shell="dock"]')
+				.withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+				.analyze();
+			const bad = result.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''));
+			expect(
+				bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
+			).toEqual([]);
+		});
+
+	test('every app fits at 1440 px: no arrow, no fade', async ({ page }) => {
+		await open(page, '?apps=all', { size: { width: 1440, height: 900 } });
+		await expect(arrow(page, 'back')).toBeHidden();
+		await expect(arrow(page, 'forward')).toBeHidden();
+		await expect(dockNav(page)).not.toHaveAttribute('data-scroll-forward');
+		expect(await maskOf(page)).toBe('none');
+	});
+
+	test('the cue follows a resize: it comes when the bar narrows past its apps and goes when it widens', async ({
+		page
+	}) => {
+		await open(page, '?apps=all', { size: { width: 1440, height: 900 } });
+		await expect(arrow(page, 'forward')).toBeHidden();
+		await page.setViewportSize({ width: 800, height: 900 });
+		await expect(arrow(page, 'forward')).toBeVisible();
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await expect(arrow(page, 'forward')).toBeHidden();
+	});
+
 	for (const position of ['bottom', 'side'] as const) {
 		test(`${position}: every app keeps its whole name (nothing is cut off) at 1440 px`, async ({
 			page
 		}) => {
 			await open(page, '?apps=all&counts=1', { prefs: { dock: position } });
 			const cut = await dockNav(page)
-				.locator('a[data-app] > span:not([data-app-pebble]):not([data-slot])')
+				.locator(DOCK_NAMES)
 				.evaluateAll((els) =>
 					els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)
 				);
@@ -446,7 +808,48 @@ test.describe('dock', () => {
 			expect(badges.length).toBe(2);
 			expect(badges.every(Boolean)).toBe(true);
 		});
+
+		// the names' room follows the name, never the window: in Arial's metrics (the widest face the CI image has), no
+		// name is cut at any width either dock shows (the side rail was 2 px short at 1440 and 16 px at 1024 before,
+		// 2026-12-04)
+		for (const width of [800, 1024, 1280, 1440, 1920])
+			test(`${position}: in Arial's metrics every name is whole at ${width} px`, async ({
+				page
+			}) => {
+				await open(page, '?apps=all', { prefs: { dock: position }, size: { width, height: 900 } });
+				await useWidestFace(page);
+				await expect(dockNav(page).getByText('Companies', { exact: true })).toHaveCSS(
+					'font-family',
+					/^Arial/
+				);
+				const cut = await dockNav(page)
+					.locator(DOCK_NAMES)
+					.evaluateAll((els) =>
+						els
+							.filter((e) => e.scrollWidth > e.clientWidth)
+							.map((e) => `${e.textContent} ${e.scrollWidth}/${e.clientWidth}`)
+					);
+				expect(cut).toEqual([]);
+			});
 	}
+
+	// the rail's name room holds "Companies" in DejaVu Sans (Linux's system-ui), the widest face measured: the CI
+	// image has no DejaVu, so the room is checked against its measured width
+	for (const width of [1024, 1920])
+		test(`side: the rail's name room holds the widest measured face at ${width} px`, async ({
+			page
+		}) => {
+			await open(page, '?apps=all', { prefs: { dock: 'side' }, size: { width, height: 900 } });
+			const label = dockNav(page).getByText('Companies', { exact: true });
+			const room = await label.evaluate((e) => {
+				const own = e.closest('a')!;
+				const pad = getComputedStyle(own);
+				const inner =
+					own.clientWidth - parseFloat(pad.paddingInlineStart) - parseFloat(pad.paddingInlineEnd);
+				return inner / parseFloat(getComputedStyle(e).fontSize);
+			});
+			expect(room).toBeGreaterThanOrEqual(WIDEST_NAME_EM);
+		});
 
 	test('six apps at 768 px fit, and the page does not overflow', async ({ page }) => {
 		await open(page, '?apps=six', { size: { width: 768, height: 800 } });
@@ -471,7 +874,9 @@ test.describe('dock', () => {
 			if (name === 'tucked then opened') await page.keyboard.press('Tab');
 			const focused = page.locator('[data-shell="dock"] a[data-app]:focus-visible');
 			await expect(focused).toBeFocused();
-			await page.waitForTimeout(400);
+			// read where the dock rests: a tucked dock's reveal has ended (a pause guessed at it; WebKit starts the slide
+			// at its next rendering update, late on a loaded runner)
+			await animationsEnded(page);
 			const covered = await focused.evaluate((el) => {
 				const r = el.getBoundingClientRect();
 				const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);

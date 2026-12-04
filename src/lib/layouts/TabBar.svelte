@@ -31,6 +31,8 @@
 	import { ACCOUNT_ENTRIES, isLinkEntry, type ActionEntry } from './account-entries.ts';
 	import { FORCED_CURRENT_CUE } from './current-cue.ts';
 	import NewMenu from './NewMenu.svelte';
+	import { createOverflowScroll } from './overflow-scroll.svelte.ts';
+	import ScrollCue from './ScrollCue.svelte';
 	import { tabLayout } from './tab-bar.ts';
 
 	let {
@@ -64,6 +66,9 @@
 	let root = $state<HTMLElement | null>(null);
 	let moreButton = $state<HTMLElement | null>(null);
 	let moreOpen = $state(false);
+	const rowId = $props.id();
+	// below 360 px the cells outrun the bar: the current tab stays in view
+	const scroll = createOverflowScroll({ current: () => current, sidewaysWheel: true });
 
 	// CSS decides whether this is a phone (the bar is `display: none` otherwise); the slot learns it from the box
 	$effect(() => {
@@ -123,46 +128,55 @@
 	data-shell="tabbar"
 	data-occupant={bulk ? 'bulk' : 'tabs'}
 	class="material-bar"
+	data-scroll-back={scroll.back || undefined}
+	data-scroll-forward={scroll.forward || undefined}
 >
 	{#if bulk && slot?.content}
 		<!-- the bulk bar's own count, actions and clear, in the tab bar's place -->
 		{@render slot.content()}
 	{:else}
-		<!-- below 360 px the cells no longer fit: the bar scrolls inside itself like the dock, every name whole -->
+		<!-- below 360 px the cells no longer fit: the bar scrolls inside itself like the dock, every name whole, with
+		     the dock's cue (a fade and an arrow at each edge that has more) -->
+		<ScrollCue {scroll} side="back" controls={rowId} label={$_('shell.dock.scrollBack')} />
 		<nav
+			id={rowId}
 			data-scroll-inside
 			aria-label={$_('shell.dock.apps')}
-			class="flex size-full items-center gap-0.5 overflow-x-auto overflow-y-hidden px-1 py-(--tabbar-pad)"
+			class="size-full overflow-x-auto overflow-y-hidden px-1 py-(--tabbar-pad)"
+			{@attach scroll.attach}
 		>
-			{#each layout.before as app (app.key)}
-				{@render tab(app)}
-			{/each}
+			<div data-scroll-track class="flex h-full w-max min-w-full items-center gap-0.5">
+				{#each layout.before as app (app.key)}
+					{@render tab(app)}
+				{/each}
 
-			<NewMenu {creates} form="tab" />
+				<NewMenu {creates} form="tab" />
 
-			{#each layout.after as app (app.key)}
-				{@render tab(app)}
-			{/each}
+				{#each layout.after as app (app.key)}
+					{@render tab(app)}
+				{/each}
 
-			<!-- always there on a phone: the account, Look and feel and Sign out live in it (the top bar has none) -->
-			<button
-				bind:this={moreButton}
-				type="button"
-				data-more
-				data-on={moreCurrent}
-				aria-haspopup="dialog"
-				aria-expanded={moreOpen}
-				class="group {ITEM}"
-				onclick={() => (moreOpen = true)}
-			>
-				<span
-					class="material-clay-sm inline-grid size-(--tabbar-pebble) place-items-center rounded-full"
+				<!-- always there on a phone: the account, Look and feel and Sign out live in it (the top bar has none) -->
+				<button
+					bind:this={moreButton}
+					type="button"
+					data-more
+					data-on={moreCurrent}
+					aria-haspopup="dialog"
+					aria-expanded={moreOpen}
+					class="group {ITEM}"
+					onclick={() => (moreOpen = true)}
 				>
-					<Icon icon={MoreHorizontal} size="sm" />
-				</span>
-				<span class="{LABEL} group-data-[on=true]:text-foreground">{$_('shell.tabs.more')}</span>
-			</button>
+					<span
+						class="material-clay-sm inline-grid size-(--tabbar-pebble) place-items-center rounded-full"
+					>
+						<Icon icon={MoreHorizontal} size="sm" />
+					</span>
+					<span class="{LABEL} group-data-[on=true]:text-foreground">{$_('shell.tabs.more')}</span>
+				</button>
+			</div>
 		</nav>
+		<ScrollCue {scroll} side="forward" controls={rowId} label={$_('shell.dock.scrollForward')} />
 	{/if}
 </div>
 

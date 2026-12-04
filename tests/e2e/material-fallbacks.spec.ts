@@ -4,6 +4,7 @@ import { registerMocks, resetMock } from './helpers/mock';
 import { tabBarMore } from './helpers/shell';
 import { signInAsTier } from './helpers/sign-in';
 import { expectNoMotion } from './helpers/motion';
+import { animationsEnded } from './helpers/settle';
 import { leads, opaque, overlay, paint, setPrefs } from './helpers/materials';
 
 /**
@@ -227,7 +228,7 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 async function axeClean(page: Page, label: string) {
 	await page.emulateMedia({ reducedMotion: 'reduce' }); // axe reads painted colours: settle every animation first
-	await page.waitForTimeout(400);
+	await animationsEnded(page);
 	const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
 	const blocking = results.violations.filter(
 		(v) => v.impact === 'serious' || v.impact === 'critical'
@@ -272,15 +273,19 @@ test.describe('axe on glass and solid, light and dark', () => {
 			});
 	for (const mode of ['light', 'dark'])
 		for (const transparency of ['glass', 'off']) {
-			test(`/home: at rest, with Look and feel open, then with a dialog open (${mode}, ${transparency})`, async ({
+			// two tests, as /settings/users has: three scans of the Home in one test, with Look and feel closed between
+			// them, outgrew the test's 30 s in WebKit on Linux (it paints in software: the Home's first frame alone took
+			// seconds there, 2026-12-03)
+			test(`/home: at rest and with Look and feel open (${mode}, ${transparency})`, async ({
 				page
 			}) => {
 				await shell(page, { mode, transparency }, '/home');
 				await axeClean(page, `/home ${mode}/${transparency} at rest`);
 				await overlay(page, 'look');
 				await axeClean(page, `/home ${mode}/${transparency} look and feel`);
-				await page.keyboard.press('Escape');
-				await page.waitForTimeout(300);
+			});
+			test(`/home: with a dialog open (${mode}, ${transparency})`, async ({ page }) => {
+				await shell(page, { mode, transparency }, '/home');
 				await overlay(page, 'dialog');
 				await axeClean(page, `/home ${mode}/${transparency} dialog`);
 			});

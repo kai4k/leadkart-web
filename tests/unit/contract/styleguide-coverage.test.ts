@@ -18,7 +18,9 @@ describe('the styleguide draws the shared pieces of the page rebuild', () => {
 		'SectionFrame',
 		'ChangedElsewhere',
 		// FWR-I4: the one "add a line of the other document"
-		'LineAdder'
+		'LineAdder',
+		// the dock's scroll cue, shared by the section nav and the tab bar (2026-12-04)
+		'ScrollCue'
 	])('%s', (name) => {
 		expect(catalogue).toMatch(new RegExp(`<${name}\\b`));
 	});

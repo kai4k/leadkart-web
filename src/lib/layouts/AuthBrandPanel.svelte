@@ -26,7 +26,7 @@
 	</div>
 
 	<p
-		class="text-foreground max-w-[22ch] text-(length:--text-fit-headline) leading-tight font-bold tracking-tight"
+		class="text-foreground max-w-(--size-auth-headline) text-(length:--text-fit-headline) leading-tight font-bold tracking-tight"
 	>
 		{$_('auth.brand.headline')}
 	</p>

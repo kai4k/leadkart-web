@@ -3,6 +3,7 @@ import { signInAsTier } from './sign-in';
 import { registerMock } from './mock';
 import { fakeLead } from '../../support/fake/playwright';
 import { appOrigin } from './worker-ports';
+import { animationsEnded } from './settle';
 
 /**
  * Filtered layers of the page (plan section 5): every element whose computed `backdrop-filter` is not `none`, whatever
@@ -289,9 +290,14 @@ export async function overlay(page: Page, kind: 'menu' | 'dialog' | 'look') {
 	return page.getByRole('dialog', { name: 'Look and feel' });
 }
 
-/** The user menu's "Look and feel…" entry (the phone's is in the tab bar's More sheet). */
+/**
+ * The user menu's "Look and feel…" entry (the phone's is in the tab bar's More sheet), open and at rest: its zoom-in
+ * has ended, so a click inside is not held back waiting for a moving target and Escape closes a panel that is open
+ * (in WebKit on Linux, which paints in software, the opening frames of the Home took seconds).
+ */
 export async function openLookAndFeel(page: Page) {
 	await page.getByRole('button', { name: 'User menu' }).click();
 	await page.getByRole('menuitem', { name: 'Look and feel…' }).click();
 	await expect(page.getByRole('dialog', { name: 'Look and feel' })).toBeVisible();
+	await animationsEnded(page);
 }

@@ -11,6 +11,7 @@ import {
 import { E2E_SCOPE_REASON, giveScopeReason, openCompany, pickCompany } from './helpers/enter-scope';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { mockOrigin } from './helpers/worker-ports';
+import { animationsEnded } from './helpers/settle';
 
 /**
  * ADR 0076 P3: LeadKart staff give a reason before acting inside a company. Go refuses a foreign X-Tenant-Id
@@ -381,6 +382,8 @@ test.describe('Entering a company asks for a reason (ADR 0076 P3)', () => {
 		await operator(page);
 		await openCompany(page, 'Acme Pharma');
 		await expect(reasonDialog(page)).toBeVisible();
+		// axe reads colours as painted: a dialog still fading in measures its text against itself (1.04:1)
+		await animationsEnded(page);
 		const results = await new AxeBuilder({ page })
 			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
 			.include('[role="dialog"]')

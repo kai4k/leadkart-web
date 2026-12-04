@@ -7,6 +7,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APPS, type AppKey } from '#lib/config/nav.ts';
 import { caps } from '../../support/go-personas.ts';
+import { fakeScrollRow, lefts } from '../helpers/scroll-row.ts';
 import { openDialog, quiet } from '../helpers/wait.ts';
 
 const nav = vi.hoisted(() => ({ goto: vi.fn() }));
@@ -236,5 +237,170 @@ describe('shortcut sheet', () => {
 		press('?', { shiftKey: true }, input);
 		await quiet();
 		expect(document.querySelector('[role="dialog"]')).toBeNull();
+	});
+});
+
+describe('sideways scroll (the apps outrun the bar)', () => {
+	const list = () => target.querySelector<HTMLElement>('[data-dock-list]')!;
+	const arrow = (side: 'back' | 'forward') =>
+		target.querySelector<HTMLButtonElement>(`[data-scroll-cue="${side}"]`)!;
+	let row: ReturnType<typeof fakeScrollRow>;
+	beforeEach(() => {
+		row = fakeScrollRow(list);
+	});
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
+	const lay = (content: number, visible: number, at = 0) => row.lay(content, visible, at);
+	const wheel = (init: WheelEventInit) => row.wheel(init);
+	const spyScrollBy = () => row.spyScrollBy();
+	const placeAt = (el: Element, left: number, width: number) => row.placeAt(el, left, width);
+
+	it('shows no arrow while every app fits', async () => {
+		await render();
+		lay(600, 600);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(true);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
+		expect(target.querySelector('nav')!.hasAttribute('data-scroll-forward')).toBe(false);
+	});
+
+	it('shows an arrow (and marks its edge for the fade) only at an edge with more apps', async () => {
+		await render();
+		lay(900, 600, 0);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(true);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(false);
+		expect(target.querySelector('nav')!.hasAttribute('data-scroll-forward')).toBe(true);
+		lay(900, 600, 150);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(false);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(false);
+		lay(900, 600, 300);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(false);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
+	});
+
+	it('the arrows are named buttons, out of the tab order (the arrow keys bring each app into view)', async () => {
+		await render();
+		lay(900, 600, 150);
+		for (const [side, name] of [
+			['back', 'Show earlier apps'],
+			['forward', 'Show more apps']
+		] as const) {
+			expect(arrow(side).getAttribute('type')).toBe('button');
+			expect(arrow(side).getAttribute('aria-label')).toBe(name);
+			expect(arrow(side).getAttribute('aria-controls')).toBe(list().id);
+			expect(arrow(side).tabIndex).toBe(-1);
+		}
+	});
+
+	it('an arrow pages by the span clear of both fades, towards its edge (no app jumps from fade to fade)', async () => {
+		await render();
+		row.style.scrollPaddingInlineStart = '50px';
+		const scrollBy = spyScrollBy();
+		lay(900, 600, 150);
+		// (the current app's own reveal, as the list became scrollable)
+		scrollBy.mockClear();
+		arrow('forward').click();
+		arrow('back').click();
+		expect(lefts(scrollBy)).toEqual([500, -500]);
+		expect(scrollBy.mock.calls.map(([o]) => (o as ScrollToOptions).behavior)).toEqual([
+			'smooth',
+			'smooth'
+		]);
+	});
+
+	it('a press on an arrow keeps focus where it was (the arrow may hide under it)', async () => {
+		await render();
+		lay(900, 600, 150);
+		const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+		arrow('forward').dispatchEvent(down);
+		expect(down.defaultPrevented).toBe(true);
+	});
+
+	it('under reduced motion an arrow and a reveal move at once (instant, whatever CSS says)', async () => {
+		row.motion.reduced = true;
+		await render({ current: 'settings' });
+		lay(600, 600, 0);
+		const scrollBy = spyScrollBy();
+		placeAt(list(), 0, 600);
+		placeAt(items().at(-1)!, 650, 80);
+		lay(900, 600, 0);
+		arrow('forward').click();
+		expect(scrollBy.mock.calls.map(([o]) => (o as ScrollToOptions).behavior)).toEqual([
+			'instant',
+			'instant'
+		]);
+	});
+
+	it('a vertical wheel scrolls the list sideways; a sideways one is left to the browser', async () => {
+		await render();
+		lay(900, 600, 0);
+		const down = wheel({ deltaY: 100 });
+		expect(list().scrollLeft).toBe(100);
+		expect(down.defaultPrevented).toBe(true);
+		const sideways = wheel({ deltaX: 80, deltaY: 10 });
+		expect(list().scrollLeft).toBe(100);
+		expect(sideways.defaultPrevented).toBe(false);
+	});
+
+	it('a wheel in lines or pages moves by a line (16 px) or by the visible width', async () => {
+		await render();
+		lay(2000, 600, 0);
+		expect(wheel({ deltaY: 3, deltaMode: WheelEvent.DOM_DELTA_LINE }).defaultPrevented).toBe(true);
+		expect(list().scrollLeft).toBe(48);
+		lay(2000, 600, 48);
+		wheel({ deltaY: 1, deltaMode: WheelEvent.DOM_DELTA_PAGE });
+		expect(list().scrollLeft).toBe(648);
+	});
+
+	it('a wheel at the end it points past is left to the page (no input trapped at an edge)', async () => {
+		await render();
+		lay(900, 600, 300);
+		expect(wheel({ deltaY: 100 }).defaultPrevented).toBe(false);
+		expect(wheel({ deltaY: -100 }).defaultPrevented).toBe(true);
+		lay(900, 600, 0);
+		expect(wheel({ deltaY: -100 }).defaultPrevented).toBe(false);
+	});
+
+	it('right to left: the wheel scrolls towards the end (negative scrollLeft) and stops at it', async () => {
+		row.style.direction = 'rtl';
+		await render();
+		lay(900, 600, 0);
+		expect(wheel({ deltaY: 100 }).defaultPrevented).toBe(true);
+		expect(list().scrollLeft).toBe(-100);
+		lay(900, 600, -300);
+		expect(wheel({ deltaY: 100 }).defaultPrevented).toBe(false);
+	});
+
+	it('a wheel over a list that fits is left alone', async () => {
+		await render();
+		lay(600, 600, 0);
+		expect(wheel({ deltaY: 100 }).defaultPrevented).toBe(false);
+	});
+
+	it('a list that cannot scroll sideways (the side rail) shows no cue and leaves the wheel alone, even when a name outgrows it', async () => {
+		Object.assign(row.style, { overflowX: 'hidden', overflowY: 'auto' });
+		await render();
+		lay(900, 600, 0);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(true);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
+		expect(target.querySelector('nav')!.hasAttribute('data-scroll-forward')).toBe(false);
+		expect(wheel({ deltaY: 100 }).defaultPrevented).toBe(false);
+		expect(list().scrollLeft).toBe(0);
+	});
+
+	it('the current app comes into view when the list becomes scrollable after the dock opened', async () => {
+		await render({ current: 'settings' });
+		lay(600, 600, 0);
+		const scrollBy = spyScrollBy();
+		placeAt(list(), 0, 600);
+		placeAt(items().at(-1)!, 650, 80);
+		expect(scrollBy).not.toHaveBeenCalled();
+		// the window narrows: the apps now outrun the bar, and Settings sits past the end
+		lay(900, 600, 0);
+		expect(lefts(scrollBy)).toEqual([130]);
+		// the person's own scrolling never brings it back
+		lay(900, 600, 200);
+		expect(scrollBy).toHaveBeenCalledTimes(1);
 	});
 });

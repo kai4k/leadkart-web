@@ -52,7 +52,13 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 		// baseURL is each worker's own BFF, set by the fixture in tests/e2e/helpers/servers.ts
 		trace: 'on-first-retry',
 		screenshot: 'only-on-failure',
-		video: 'retain-on-failure'
+		video: 'retain-on-failure',
+		// The production service worker sits between a page and the network: with it, a `page.route` misses the requests
+		// of a controlled page in WebKit and, about 1 % of the time under load, a routed request is aborted in Chromium
+		// (web-ci-linux-report "Visual flake"; web-ci-e2e-report). Blocked for every project by default (e2e, a11y, perf
+		// and visual all inherit it; visual may also say so itself); the specs about the worker itself
+		// (private-caches.spec.ts) allow it again with `test.use({ serviceWorkers: 'allow' })`.
+		serviceWorkers: 'block'
 	},
 	projects: [
 		// ── e2e (behaviour, cross-browser) ────────────────────────────
@@ -75,7 +81,10 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 			use: { ...devices['Desktop Chrome'] }
 		},
 		// Gecko and WebKit cost about twice Chromium's CPU per worker: at half the cores the axe scans and the heavy pages
-		// ran past their timeout (a 10 s scan took over 30 s), so locally these two take a quarter. CI keeps its 2 per shard.
+		// ran past their timeout (a 10 s scan took over 30 s), so locally these two take a quarter. CI keeps Firefox's 2 per
+		// shard. WebKit on Linux paints in software (one WebKit takes about three of a runner's four CPUs): two workers
+		// finished a shard no sooner than one (date-pickers + form-surfaces: 282 s against 281 s) and doubled each test's
+		// time, the date-picker tests reaching their 30 s timeout, so a CI WebKit shard runs one (2026-12-03).
 		{
 			name: 'firefox',
 			testDir: './tests/e2e',
@@ -87,7 +96,7 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 			name: 'webkit',
 			testDir: './tests/e2e',
 			testIgnore: /[.]perf[.]spec[.]ts$/,
-			workers: process.env.CI ? undefined : '25%',
+			workers: process.env.CI ? 1 : '25%',
 			use: { ...devices['Desktop Safari'] }
 		},
 		// ── a11y deep (axe-core on every route, chromium only) ───────

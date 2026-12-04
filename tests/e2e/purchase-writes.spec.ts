@@ -981,39 +981,42 @@ test.describe('Purchase summaries: fit and the sheets under axe', () => {
 		});
 	}
 
-	test('the sheets have no critical or serious accessibility violations', async ({ page }) => {
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await registerMocks([
-			supplierOptions,
-			{ method: 'GET', path: `${P}/materials/options`, status: 200, body: { items: [] } },
-			{ method: 'GET', path: `${P}/orders`, status: 200, body: page0 },
-			{ method: 'GET', path: `${P}/goods-receipts`, status: 200, body: page0 },
-			{ method: 'GET', path: `${P}/debit-notes`, status: 200, body: page0 },
-			{ method: 'GET', path: `${P}/job-work-challans`, status: 200, body: page0 },
-			{ method: 'GET', path: `${P}/job-work-balances`, status: 200, body: { items: [] } },
-			{ method: 'GET', path: `${P}/payables`, status: 200, body: page0 },
-			{
-				method: 'GET',
-				path: `${P}/payables/ageing-buckets`,
-				status: 200,
-				body: {
-					not_due: { count: 0, amount_paise: 0 },
-					due_soon: { count: 0, amount_paise: 0 },
-					days_1_15: { count: 0, amount_paise: 0 },
-					days_16_30: { count: 0, amount_paise: 0 },
-					days_31_60: { count: 0, amount_paise: 0 },
-					over_60: { count: 0, amount_paise: 0 }
+	const sheets: Array<[string, string, RegExp]> = [
+		['/purchase/orders', 'New order', /order/i],
+		['/purchase/receipts', 'Book goods in', /Book goods in/],
+		['/purchase/returns', 'Return goods', /Return goods/],
+		['/purchase/job-work', 'Send to job worker', /Send to job worker/],
+		['/purchase/payables', 'Pay supplier', /Pay supplier/]
+	];
+	// one test a sheet: the five pages opened and scanned in one test outgrew its 30 s in WebKit on Linux (2026-12-03)
+	for (const [path, button, name] of sheets)
+		test(`${path}: the sheet has no critical or serious accessibility violations`, async ({
+			page
+		}) => {
+			await page.emulateMedia({ reducedMotion: 'reduce' });
+			await registerMocks([
+				supplierOptions,
+				{ method: 'GET', path: `${P}/materials/options`, status: 200, body: { items: [] } },
+				{ method: 'GET', path: `${P}/orders`, status: 200, body: page0 },
+				{ method: 'GET', path: `${P}/goods-receipts`, status: 200, body: page0 },
+				{ method: 'GET', path: `${P}/debit-notes`, status: 200, body: page0 },
+				{ method: 'GET', path: `${P}/job-work-challans`, status: 200, body: page0 },
+				{ method: 'GET', path: `${P}/job-work-balances`, status: 200, body: { items: [] } },
+				{ method: 'GET', path: `${P}/payables`, status: 200, body: page0 },
+				{
+					method: 'GET',
+					path: `${P}/payables/ageing-buckets`,
+					status: 200,
+					body: {
+						not_due: { count: 0, amount_paise: 0 },
+						due_soon: { count: 0, amount_paise: 0 },
+						days_1_15: { count: 0, amount_paise: 0 },
+						days_16_30: { count: 0, amount_paise: 0 },
+						days_31_60: { count: 0, amount_paise: 0 },
+						over_60: { count: 0, amount_paise: 0 }
+					}
 				}
-			}
-		]);
-		const sheets: Array<[string, string, RegExp]> = [
-			['/purchase/orders', 'New order', /order/i],
-			['/purchase/receipts', 'Book goods in', /Book goods in/],
-			['/purchase/returns', 'Return goods', /Return goods/],
-			['/purchase/job-work', 'Send to job worker', /Send to job worker/],
-			['/purchase/payables', 'Pay supplier', /Pay supplier/]
-		];
-		for (const [path, button, name] of sheets) {
+			]);
 			await page.goto(path);
 			await page.getByRole('button', { name: button }).first().click();
 			const sheet = page.getByRole('dialog', { name });
@@ -1029,6 +1032,5 @@ test.describe('Purchase summaries: fit and the sheets under axe', () => {
 			expect(blocking, `${path}: ${JSON.stringify(blocking, null, 2)}`).toEqual([]);
 			await page.keyboard.press('Escape');
 			await expect(sheet).toBeHidden();
-		}
-	});
+		});
 });
