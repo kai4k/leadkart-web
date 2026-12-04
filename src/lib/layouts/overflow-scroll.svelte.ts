@@ -13,7 +13,8 @@ import type { Attachment } from 'svelte/attachments';
  * What it does follows the scroller's own axis (its computed `overflow`), never a guess from its size: a row that
  * scrolls sideways gets the cue; a column (the side rail on a short screen) only keeps its items in view. A row
  * outside the page's scroller (the dock, the tab bar) may also turn a vertical wheel sideways (`sidewaysWheel`), until
- * the edge it points past, then the page takes it; a row inside the page (SectionNav) leaves that wheel to the page.
+ * the edge it points past, then it leaves the wheel alone; a row inside the page (SectionNav) leaves that wheel to the
+ * page.
  *
  * It keeps in view, by moving only the scroller (never the page or the glass around it, which `scrollIntoView` may
  * also scroll; WebKit's ignores scroll padding too): the `current` item (`[aria-current="page"]`) when it changes and
@@ -25,17 +26,23 @@ export type OverflowScroll = {
 	readonly back: boolean;
 	/** items lie past the end edge (a sideways row only) */
 	readonly forward: boolean;
+	/**
+	 * an arrow was pressed and the row it moved is moving, or stopped less than one hold ago: an arrow that hides
+	 * now keeps its hit area for that hold (`ScrollCue`), so a quick second press lands on it
+	 */
+	readonly held: boolean;
 	readonly attach: Attachment<HTMLElement>;
-	/** scroll one step: -1 towards the start, 1 towards the end */
-	page(direction: -1 | 1): void;
+	/** scroll one step: -1 towards the start, 1 towards the end; held for `hold` ms after the row stops */
+	page(direction: -1 | 1, hold?: number): void;
 };
 
 export type OverflowScrollOptions = {
 	/** what is current (read in an effect): when it changes, its item is brought into view */
 	current?: () => unknown;
 	/**
-	 * a vertical wheel over the row scrolls it sideways: only for a row outside the page's scroller, where that
-	 * wheel has nothing else to move (inside the page it is the page's; a sideways gesture always scrolls the row)
+	 * a vertical wheel over the row scrolls it sideways (a diagonal swipe keeps its sideways part): only for a row
+	 * outside the page's scroller, where that wheel has nothing else to move (inside the page it is the page's; a
+	 * sideways gesture always scrolls the row)
 	 */
 	sidewaysWheel?: boolean;
 };
@@ -55,6 +62,7 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 	let back = $state(false);
 	let forward = $state(false);
 	let scrollable = $state(false);
+	let held = $state(false);
 	let list: HTMLElement | null = null;
 	/** 'x' a sideways row, 'y' a column, null neither */
 	let axis: 'x' | 'y' | null = null;
@@ -102,19 +110,43 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 		}
 	}
 
+	/** the hold an arrow's press asked for (ms), 0 when none; read where `held` is written, so it is not state */
+	let holdFor = 0;
+	let release: ReturnType<typeof setTimeout> | undefined;
+	/** held from now until one hold after the last move */
+	function keep(): void {
+		held = true;
+		clearTimeout(release);
+		release = setTimeout(() => {
+			held = false;
+			holdFor = 0;
+		}, holdFor);
+	}
+	function onScroll(): void {
+		if (holdFor) keep();
+		measure();
+	}
+
 	function onWheel(e: WheelEvent): void {
 		// a sideways gesture scrolls the row by itself; ctrl + wheel zooms the page
-		if (!list || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-		// at the edge the wheel points past (or a row that fits) the page takes it
-		if (e.deltaY > 0 ? !forward : !back) return;
-		const px =
+		if (!list || axis !== 'x' || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+		const pagePx = list.clientWidth;
+		const px = (delta: number) =>
 			e.deltaMode === WheelEvent.DOM_DELTA_LINE
-				? e.deltaY * LINE_PX
+				? delta * LINE_PX
 				: e.deltaMode === WheelEvent.DOM_DELTA_PAGE
-					? e.deltaY * list.clientWidth
-					: e.deltaY;
+					? delta * pagePx
+					: delta;
+		const s = sign(list);
+		// physical px: the vertical part turned towards the end, the sideways part as it is (deltaX is physical)
+		const by = px(e.deltaY) * s + px(e.deltaX);
+		// where the row is now, not where its last scroll event left it (two wheel events may come in one frame): at
+		// the edge the wheel points past, or in a row that fits, it is left alone
+		const room = list.scrollWidth - list.clientWidth;
+		const at = Math.abs(list.scrollLeft);
+		if (room <= EDGE_PX || (by * s > 0 ? at >= room - EDGE_PX : at <= EDGE_PX)) return;
 		e.preventDefault();
-		list.scrollLeft += px * sign(list);
+		list.scrollLeft += by;
 	}
 
 	function onFocusIn(e: FocusEvent): void {
@@ -144,7 +176,7 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 
 	const attach: Attachment<HTMLElement> = (el) => {
 		list = el;
-		el.addEventListener('scroll', measure, { passive: true });
+		el.addEventListener('scroll', onScroll, { passive: true });
 		// not passive: a vertical wheel turned sideways is not the page's too
 		if (options.sidewaysWheel) el.addEventListener('wheel', onWheel, { passive: false });
 		el.addEventListener('focusin', onFocusIn);
@@ -155,12 +187,14 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 		if (track) resize?.observe(track);
 		measure();
 		return () => {
-			el.removeEventListener('scroll', measure);
+			el.removeEventListener('scroll', onScroll);
 			el.removeEventListener('wheel', onWheel);
 			el.removeEventListener('focusin', onFocusIn);
 			resize?.disconnect();
+			clearTimeout(release);
+			holdFor = 0;
 			list = null;
-			back = forward = scrollable = false;
+			back = forward = scrollable = held = false;
 		};
 	};
 
@@ -171,9 +205,16 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 		get forward() {
 			return forward;
 		},
+		get held() {
+			return held;
+		},
 		attach,
-		page(direction) {
+		page(direction, hold = 0) {
 			if (!list) return;
+			if (hold > 0) {
+				holdFor = hold;
+				keep();
+			}
 			list.scrollBy({
 				left: direction * sign(list) * Math.max(list.clientWidth - 2 * fade(list), EDGE_PX),
 				behavior: behavior('follow')

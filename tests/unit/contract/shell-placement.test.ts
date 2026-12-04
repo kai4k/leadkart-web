@@ -76,6 +76,25 @@ describe('layouts.css: one structure, one placement', () => {
 		expect(code).toMatch(/block-size:\s*var\(--dock-block-size\)/);
 	});
 
+	// Firefox only shows a regression here (it rounds to 1/60 px; Chromium and WebKit truncate and agree), and Firefox
+	// runs on main only: this pin is the guard a pull request runs. The dock is placed at the length the screen's
+	// edge reads and pulled back by its own size, so both edges are one snapped length; never at its gutter or inset
+	// plus its size, two lengths snapped apart (shell-reflow 768 x 1024 side, 1280 x 573 and 1000 x 590 bottom).
+	it("the dock's edge next to the screen comes from the screen's own length, pulled back by the dock's size", () => {
+		const root = /:root \{[^}]*--dock-start:[^}]*\}/.exec(code)![0];
+		expect(root).toMatch(/--dock-bottom:\s*var\(--shell-dock-band-full\);/);
+		expect(root).toMatch(/--dock-margin-block:\s*0rem calc\(-1 \* var\(--dock-h\)\);/);
+		const side = /:root\[data-dock='side'\] \{[^}]*\}/.exec(code)![0];
+		expect(side).toMatch(/--dock-start:\s*var\(--shell-dock-lead-full\);/);
+		expect(side).toMatch(/--dock-margin-inline:\s*calc\(-1 \* var\(--shell-rail\)\) 0rem;/);
+		expect(side).toMatch(/--dock-margin-block:\s*0rem;/);
+		const dock = /\[data-shell='dock'\] \{[^}]*\}/.exec(code)![0];
+		expect(dock).toMatch(/inset-inline:\s*var\(--dock-start\) var\(--dock-end\);/);
+		expect(dock).toMatch(/inset-block:\s*var\(--dock-top\) var\(--dock-bottom\);/);
+		expect(dock).toMatch(/margin-inline:\s*var\(--dock-margin-inline\);/);
+		expect(dock).toMatch(/margin-block:\s*var\(--dock-margin-block\);/);
+	});
+
 	it("the tab bar's height is derived from its cell's own tokens: no hand-added length, and the bar reads the same tokens", () => {
 		const tabH = /--tabbar-h:\s*calc\(([^;]*)\);/.exec(code)![1];
 		for (const part of [

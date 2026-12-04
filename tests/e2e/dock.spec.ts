@@ -55,8 +55,10 @@ const maskOf = (page: Page) =>
 	});
 
 /**
- * The app is reachable where it stands: wholly inside the list's visible box, clear of both arrows, and the point a
- * click lands on (its centre) is the app itself.
+ * The app is reachable where it stands: wholly inside the list's visible box, clear of both shown arrows, and its
+ * centre is the app itself once any arrow that has just hidden has gone. An arrow hidden by its own press keeps its
+ * hit area for a moment (`--scroll-cue-hold`), so this can be true while a click would still land on that arrow: a
+ * real click after it waits for the hit target (`click({ trial: true })`).
  */
 function inReach(page: Page, key: string) {
 	return dockNav(page)
@@ -632,22 +634,8 @@ test.describe('dock', () => {
 		await expect.poll(prevented).toEqual([false, true]);
 	});
 
-	// controller, 2026-12-04: the arrow hides when its edge is reached; a quick second press on it must not open the app
-	// it covered (it keeps its hit area while it fades), and once it has gone a press there opens that app
-	test('two quick presses on an arrow at the edge never open the app under it', async ({
-		page
-	}) => {
-		await open(page, '?apps=all', { size: { width: 800, height: 800 } });
-		// at once: the first press reaches the edge before the second
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await dockList(page).evaluate((e) => {
-			e.scrollLeft = e.scrollWidth - e.clientWidth - 24;
-		});
-		await expect(arrow(page, 'forward')).toBeVisible();
-		const b = await box(arrow(page, 'forward'));
-		const x = b.x + b.width / 2;
-		const y = b.y + b.height / 2;
-		// every click an app receives (its event is dispatched before the press resolves)
+	/** every click an app receives, from now on (its event is dispatched before the press resolves) */
+	async function recordAppClicks(page: Page) {
 		await page.evaluate(() => {
 			const got: string[] = [];
 			(window as unknown as { appClicks: string[] }).appClicks = got;
@@ -660,21 +648,71 @@ test.describe('dock', () => {
 				{ capture: true }
 			);
 		});
-		const appClicks = () =>
-			page.evaluate(() => (window as unknown as { appClicks: string[] }).appClicks);
-		await page.mouse.click(x, y);
-		await expect(arrow(page, 'forward')).toHaveAttribute('data-hidden', '');
-		await page.mouse.click(x, y);
-		expect(await appClicks(), 'no app took either press').toEqual([]);
-		await expect(arrow(page, 'forward')).toBeHidden();
-		// an app lies under the arrow's place, and a press there now opens it
-		const under = await page.evaluate(
+		return () => page.evaluate(() => (window as unknown as { appClicks: string[] }).appClicks);
+	}
+	/** the forward arrow's centre, with the list one short step from its end */
+	async function nearTheEnd(page: Page) {
+		await open(page, '?apps=all', { size: { width: 800, height: 800 } });
+		await dockList(page).evaluate((e) => {
+			e.scrollTo({ left: e.scrollWidth - e.clientWidth - 24, behavior: 'instant' });
+		});
+		await expect(arrow(page, 'forward')).toBeVisible();
+		await scrollSettled(page, '[data-dock-list]');
+		const b = await box(arrow(page, 'forward'));
+		return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+	}
+	/** the app laid out under a point (under any arrow there, shown or held) */
+	const appAt = (page: Page, x: number, y: number) =>
+		page.evaluate(
 			([px, py]) =>
-				document.elementFromPoint(px, py)?.closest('a[data-app]')?.getAttribute('data-app'),
+				document
+					.elementsFromPoint(px, py)
+					.find((e) => !e.closest('[data-scroll-cue]'))
+					?.closest('a[data-app]')
+					?.getAttribute('data-app'),
 			[x, y]
 		);
+
+	// controller and review M5, 2026-12-04: the arrow hides when its edge is reached; a quick second press on it moves
+	// nothing and opens no app (it keeps its hit area while it fades), and once it has gone a press there opens the app
+	// it covered. With motion and without: the hold is a delay, which reduced motion keeps.
+	for (const motion of ['no-preference', 'reduce'] as const)
+		test(`two quick presses on an arrow at the edge never open the app under it (motion: ${motion})`, async ({
+			page
+		}) => {
+			await page.emulateMedia({ reducedMotion: motion });
+			const { x, y } = await nearTheEnd(page);
+			const appClicks = await recordAppClicks(page);
+			await page.mouse.click(x, y);
+			// the list reached its end: its edge has nothing more (the fade's mark, whatever the arrow's own state)
+			await expect(dockNav(page)).not.toHaveAttribute('data-scroll-forward');
+			const at = await scrolledTo(page);
+			await page.mouse.click(x, y);
+			expect(await appClicks(), 'no app took either press').toEqual([]);
+			expect(await scrolledTo(page), 'the second press moved nothing').toBe(at);
+			await expect(arrow(page, 'forward')).toBeHidden();
+			// an app lies under the arrow's place, and a press there now opens it
+			const under = await appAt(page, x, y);
+			expect(under, 'an app lies under the arrow').toBeTruthy();
+			await page.mouse.click(x, y);
+			await expect(page).toHaveURL(new RegExp(`[?&]app=${under}(&|$)`));
+		});
+
+	// review M1: only a press on the arrow holds it; reached by a wheel, the end's app takes a click at once
+	test('wheeled to its end, the app the arrow covered opens on the first click', async ({
+		page
+	}) => {
+		const { x, y } = await nearTheEnd(page);
+		const appClicks = await recordAppClicks(page);
+		const b = await box(dockList(page));
+		await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+		await page.mouse.wheel(0, 120);
+		await expect(dockNav(page)).not.toHaveAttribute('data-scroll-forward');
+		await scrollSettled(page, '[data-dock-list]');
+		const under = await appAt(page, x, y);
 		expect(under, 'an app lies under the arrow').toBeTruthy();
 		await page.mouse.click(x, y);
+		expect(await appClicks()).toEqual([under]);
 		await expect(page).toHaveURL(new RegExp(`[?&]app=${under}(&|$)`));
 	});
 

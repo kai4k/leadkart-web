@@ -309,6 +309,42 @@ describe('sideways scroll (the apps outrun the bar)', () => {
 		]);
 	});
 
+	// review M1: only a press on an arrow holds it (its hit area outlasts its hide, `layouts.css`): while the list it
+	// moved is moving, and one hold (`--scroll-cue-hold`) after it stops
+	it('a press on an arrow holds the arrows while the list moves and for one hold after', async () => {
+		await render();
+		lay(900, 600, 150);
+		spyScrollBy();
+		arrow('forward').style.setProperty('--scroll-cue-hold', '480ms');
+		vi.useFakeTimers();
+		try {
+			arrow('forward').click();
+			flushSync();
+			expect(arrow('forward').hasAttribute('data-held')).toBe(true);
+			vi.advanceTimersByTime(400);
+			// the list is still moving: the hold counts from its last move
+			lay(900, 600, 300);
+			vi.advanceTimersByTime(400);
+			flushSync();
+			expect(arrow('forward').hasAttribute('data-held')).toBe(true);
+			expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
+			vi.advanceTimersByTime(80);
+			flushSync();
+			expect(arrow('forward').hasAttribute('data-held')).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('an arrow hidden by anything but its press (a wheel, a reveal) is not held', async () => {
+		await render();
+		lay(900, 600, 250);
+		wheel({ deltaY: 100 });
+		lay(900, 600, 300);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
+		expect(arrow('forward').hasAttribute('data-held')).toBe(false);
+	});
+
 	it('a press on an arrow keeps focus where it was (the arrow may hide under it)', async () => {
 		await render();
 		lay(900, 600, 150);
@@ -360,6 +396,33 @@ describe('sideways scroll (the apps outrun the bar)', () => {
 		expect(wheel({ deltaY: -100 }).defaultPrevented).toBe(true);
 		lay(900, 600, 0);
 		expect(wheel({ deltaY: -100 }).defaultPrevented).toBe(false);
+	});
+
+	// review M3: a diagonal trackpad swipe keeps its sideways part (deltaX is physical already)
+	it('a diagonal swipe scrolls by its vertical part turned sideways plus its sideways part', async () => {
+		await render();
+		lay(900, 600, 0);
+		expect(wheel({ deltaY: 100, deltaX: 30 }).defaultPrevented).toBe(true);
+		expect(list().scrollLeft).toBe(130);
+	});
+
+	it('right to left, a diagonal swipe turns its vertical part towards the end and keeps its sideways part', async () => {
+		row.style.direction = 'rtl';
+		await render();
+		lay(900, 600, -100);
+		wheel({ deltaY: 100, deltaX: 30 });
+		expect(list().scrollLeft).toBe(-170);
+	});
+
+	// review M3: the edge is read where the list is now, not where its last scroll event left it (two wheel events in
+	// one frame)
+	it('a wheel is left to the page at the edge the list has just reached, before its scroll event', async () => {
+		await render();
+		lay(900, 600, 280);
+		list().scrollLeft = 300;
+		const down = wheel({ deltaY: 100 });
+		expect(down.defaultPrevented).toBe(false);
+		expect(list().scrollLeft).toBe(300);
 	});
 
 	it('right to left: the wheel scrolls towards the end (negative scrollLeft) and stops at it', async () => {
