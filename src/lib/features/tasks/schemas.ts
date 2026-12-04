@@ -11,7 +11,7 @@ import {
 	TasksHandoverSummaryResponse,
 	type WorkItemAssignmentDto,
 	type WorkItemDto
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/tasks.ts';
 
 export type WorkItem = z.output<typeof WorkItemDto>;
 export const listWorkItemsResponseSchema = ListWorkItemsResponse;

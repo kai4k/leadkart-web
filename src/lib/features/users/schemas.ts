@@ -23,7 +23,7 @@ import {
 	SearchMembersResponse,
 	TransferReportsRequest,
 	TransferReportsResponse
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/users.ts';
 import {
 	formEmailField,
 	newPasswordField,

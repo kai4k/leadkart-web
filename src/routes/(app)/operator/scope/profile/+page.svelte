@@ -4,7 +4,7 @@
 	import { Badge, Button, Card, DescriptionList } from '#lib/components/ui/index.ts';
 	import { IdChip } from '#lib/components/data/index.ts';
 	import { Eye, Icon } from '#lib/icons/index.ts';
-	import { ImpersonateModal } from '#lib/features/operator/impersonation/index.ts';
+	import { ImpersonateModal } from '#lib/features/operator/impersonation/app.ts';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import ScopeSection from '../ScopeSection.svelte';

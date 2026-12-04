@@ -9,12 +9,12 @@
  * re-export it here as `tenantDtoSchema` to match the operator module's
  * naming convention (dto suffix makes the gateway-boundary role explicit).
  */
+import { ListAllTenantsResponse } from '#lib/api/generated/contract/platform.ts';
 import {
-	ListAllTenantsResponse,
 	RegisterTenantRequest,
 	SuspendTenantRequest,
 	RegisterTenantResponse
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/tenants.ts';
 import {
 	companyNameField,
 	formEmailField,

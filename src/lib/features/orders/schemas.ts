@@ -38,7 +38,7 @@ import {
 	type QuotationDiscount,
 	QuotationPricingRulesDto,
 	type WriteOffDto
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/orders.ts';
 
 // ── Records ─────────────────────────────────────────────────────────
 

@@ -14,7 +14,7 @@ import {
 	GlobalSuspendPersonRequest,
 	ListPersonMembershipsResponse,
 	PersonDto
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/platform.ts';
 import { reasonField } from '#lib/api/request-schema.ts';
 import { userDtoSchema } from '#lib/features/auth/schemas.ts';
 

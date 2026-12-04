@@ -7,3660 +7,669 @@
  * we use TanStack Query, not Zodios.
  */
 import { z } from 'zod';
+import { LoginRequest } from './contract/schema/LoginRequest';
+import { LoginResponse } from './contract/schema/LoginResponse';
+import { ErrorResponse } from './contract/schema/ErrorResponse';
+import { RefreshRequest } from './contract/schema/RefreshRequest';
+import { LogoutRequest } from './contract/schema/LogoutRequest';
+import { RequestPasswordResetRequest } from './contract/schema/RequestPasswordResetRequest';
+import { ResetPasswordRequest } from './contract/schema/ResetPasswordRequest';
+import { ChangePasswordRequest } from './contract/schema/ChangePasswordRequest';
+import { RequestEmailChangeRequest } from './contract/schema/RequestEmailChangeRequest';
+import { ConfirmEmailChangeRequest } from './contract/schema/ConfirmEmailChangeRequest';
+import { CapabilityRoleDto } from './contract/schema/CapabilityRoleDto';
+import { PasswordRulesDto } from './contract/schema/PasswordRulesDto';
+import { ImpersonationContextDto } from './contract/schema/ImpersonationContextDto';
+import { CapabilitiesDto } from './contract/schema/CapabilitiesDto';
+import { PreferencesRequest } from './contract/schema/PreferencesRequest';
+import { PreferencesDto } from './contract/schema/PreferencesDto';
+import { AuditEventDto } from './contract/schema/AuditEventDto';
+import { ListAuditEventsResponse } from './contract/schema/ListAuditEventsResponse';
+import { SessionDto } from './contract/schema/SessionDto';
+import { ListSessionsResponse } from './contract/schema/ListSessionsResponse';
+import { RevokeAllSessionsRequest } from './contract/schema/RevokeAllSessionsRequest';
+import { RevokeAllSessionsResponse } from './contract/schema/RevokeAllSessionsResponse';
+import { AdminAddressDto } from './contract/schema/AdminAddressDto';
+import { PasswordPolicyDto } from './contract/schema/PasswordPolicyDto';
+import { TenantDto } from './contract/schema/TenantDto';
+import { ListTenantsResponse } from './contract/schema/ListTenantsResponse';
+import { RegisterTenantRequest } from './contract/schema/RegisterTenantRequest';
+import { RegisterTenantResponse } from './contract/schema/RegisterTenantResponse';
+import { UpdateTenantProfileRequest } from './contract/schema/UpdateTenantProfileRequest';
+import { UpdateTenantStatutoryRequest } from './contract/schema/UpdateTenantStatutoryRequest';
+import { AdminAddressInput } from './contract/schema/AdminAddressInput';
+import { UpdateTenantAdminContactRequest } from './contract/schema/UpdateTenantAdminContactRequest';
+import { UpdateTenantSettingsRequest } from './contract/schema/UpdateTenantSettingsRequest';
+import { UpdateTenantDisplayPreferencesRequest } from './contract/schema/UpdateTenantDisplayPreferencesRequest';
+import { SuspendTenantRequest } from './contract/schema/SuspendTenantRequest';
+import { GrantedOverrideDto } from './contract/schema/GrantedOverrideDto';
+import { UserPermissionOverridesDto } from './contract/schema/UserPermissionOverridesDto';
+import { UserHandoverDto } from './contract/schema/UserHandoverDto';
+import { UserDto } from './contract/schema/UserDto';
+import { ListUsersResponse } from './contract/schema/ListUsersResponse';
+import { CreateUserRequest } from './contract/schema/CreateUserRequest';
+import { CreateUserResponse } from './contract/schema/CreateUserResponse';
+import { MemberHitDto } from './contract/schema/MemberHitDto';
+import { SearchMembersResponse } from './contract/schema/SearchMembersResponse';
+import { MemberNamesResponse } from './contract/schema/MemberNamesResponse';
+import { ReportingChangeDto } from './contract/schema/ReportingChangeDto';
+import { ListReportingHistoryResponse } from './contract/schema/ListReportingHistoryResponse';
+import { UpdateUserProfileRequest } from './contract/schema/UpdateUserProfileRequest';
+import { HandoverPreviewDto } from './contract/schema/HandoverPreviewDto';
+import { HandoverRequestDto } from './contract/schema/HandoverRequestDto';
+import { DeactivateUserRequest } from './contract/schema/DeactivateUserRequest';
+import { AssignUserRoleRequest } from './contract/schema/AssignUserRoleRequest';
+import { ReplaceUserPermissionOverridesRequest } from './contract/schema/ReplaceUserPermissionOverridesRequest';
+import { AssignUserManagerRequest } from './contract/schema/AssignUserManagerRequest';
+import { TransferReportsRequest } from './contract/schema/TransferReportsRequest';
+import { TransferReportsResponse } from './contract/schema/TransferReportsResponse';
+import { RoleDto } from './contract/schema/RoleDto';
+import { StatusCounts } from './contract/schema/StatusCounts';
+import { ListRolesResponse } from './contract/schema/ListRolesResponse';
+import { CreateRoleRequest } from './contract/schema/CreateRoleRequest';
+import { UpdateRoleRequest } from './contract/schema/UpdateRoleRequest';
+import { SetRoleParentRequest } from './contract/schema/SetRoleParentRequest';
+import { ReplaceRolePermissionsRequest } from './contract/schema/ReplaceRolePermissionsRequest';
+import { RolePermissionRequest } from './contract/schema/RolePermissionRequest';
+import { ListAllTenantsResponse } from './contract/schema/ListAllTenantsResponse';
+import { PersonDto } from './contract/schema/PersonDto';
+import { ListPersonMembershipsResponse } from './contract/schema/ListPersonMembershipsResponse';
+import { UpdatePersonProfileRequest } from './contract/schema/UpdatePersonProfileRequest';
+import { GlobalSuspendPersonRequest } from './contract/schema/GlobalSuspendPersonRequest';
+import { PlatformAccessDto } from './contract/schema/PlatformAccessDto';
+import { ListPlatformAccessResponse } from './contract/schema/ListPlatformAccessResponse';
+import { PlatformStatsDeltas } from './contract/schema/PlatformStatsDeltas';
+import { PlatformStatsResponse } from './contract/schema/PlatformStatsResponse';
+import { CreateImpersonationSessionRequest } from './contract/schema/CreateImpersonationSessionRequest';
+import { CreateImpersonationSessionResponse } from './contract/schema/CreateImpersonationSessionResponse';
+import { ImpersonationSessionDto } from './contract/schema/ImpersonationSessionDto';
+import { ListImpersonationSessionsResponse } from './contract/schema/ListImpersonationSessionsResponse';
+import { SearchPersonHit } from './contract/schema/SearchPersonHit';
+import { SearchTenantHit } from './contract/schema/SearchTenantHit';
+import { SearchResponse } from './contract/schema/SearchResponse';
+import { CreatePermissionRequestRequest } from './contract/schema/CreatePermissionRequestRequest';
+import { CreatePermissionRequestResponse } from './contract/schema/CreatePermissionRequestResponse';
+import { PermissionRequestDto } from './contract/schema/PermissionRequestDto';
+import { ListPermissionRequestsResponse } from './contract/schema/ListPermissionRequestsResponse';
+import { ApprovePermissionRequestRequest } from './contract/schema/ApprovePermissionRequestRequest';
+import { DenyPermissionRequestRequest } from './contract/schema/DenyPermissionRequestRequest';
+import { CreateUnverifiedContactRequest } from './contract/schema/CreateUnverifiedContactRequest';
+import { CreateUnverifiedContactResponse } from './contract/schema/CreateUnverifiedContactResponse';
+import { UnverifiedContactDto } from './contract/schema/UnverifiedContactDto';
+import { ListUnverifiedContactsResponse } from './contract/schema/ListUnverifiedContactsResponse';
+import { LogVerificationCallRequest } from './contract/schema/LogVerificationCallRequest';
+import { LogVerificationCallResponse } from './contract/schema/LogVerificationCallResponse';
+import { VerifyUnverifiedContactResponse } from './contract/schema/VerifyUnverifiedContactResponse';
+import { RejectUnverifiedContactRequest } from './contract/schema/RejectUnverifiedContactRequest';
+import { MarketplaceLeadDto } from './contract/schema/MarketplaceLeadDto';
+import { BrowseMarketplaceResponse } from './contract/schema/BrowseMarketplaceResponse';
+import { PurchaseLeadRequest } from './contract/schema/PurchaseLeadRequest';
+import { PurchaseLeadResponse } from './contract/schema/PurchaseLeadResponse';
+import { TopupLeadCreditsRequest } from './contract/schema/TopupLeadCreditsRequest';
+import { TopupLeadCreditsResponse } from './contract/schema/TopupLeadCreditsResponse';
+import { LeadCreditBalanceResponse } from './contract/schema/LeadCreditBalanceResponse';
+import { CreateProductRequest } from './contract/schema/CreateProductRequest';
+import { CreateProductResponse } from './contract/schema/CreateProductResponse';
+import { ProductDto } from './contract/schema/ProductDto';
+import { ListProductsResponse } from './contract/schema/ListProductsResponse';
+import { UpdateProductRequest } from './contract/schema/UpdateProductRequest';
+import { ProductCategoryDto } from './contract/schema/ProductCategoryDto';
+import { ListProductCategoriesResponse } from './contract/schema/ListProductCategoriesResponse';
+import { MovementDto } from './contract/schema/MovementDto';
+import { ProductMovementDto } from './contract/schema/ProductMovementDto';
+import { ListProductMovementsResponse } from './contract/schema/ListProductMovementsResponse';
+import { AddBatchRequest } from './contract/schema/AddBatchRequest';
+import { AddBatchResponse } from './contract/schema/AddBatchResponse';
+import { BatchDto } from './contract/schema/BatchDto';
+import { ListBatchesResponse } from './contract/schema/ListBatchesResponse';
+import { FefoBatchesResponse } from './contract/schema/FefoBatchesResponse';
+import { LogMovementRequest } from './contract/schema/LogMovementRequest';
+import { LogMovementResponse } from './contract/schema/LogMovementResponse';
+import { ListMovementsResponse } from './contract/schema/ListMovementsResponse';
+import { GstStateCode } from './contract/schema/GstStateCode';
+import { CreateLeadRequest } from './contract/schema/CreateLeadRequest';
+import { CreateLeadResponse } from './contract/schema/CreateLeadResponse';
+import { CrmLeadDto } from './contract/schema/CrmLeadDto';
+import { ListLeadsResponse } from './contract/schema/ListLeadsResponse';
+import { UpdateLeadRequest } from './contract/schema/UpdateLeadRequest';
+import { AssignLeadRequest } from './contract/schema/AssignLeadRequest';
+import { AssignLeadResponse } from './contract/schema/AssignLeadResponse';
+import { HandoverSummaryResponse } from './contract/schema/HandoverSummaryResponse';
+import { BulkAssignLeadsRequest } from './contract/schema/BulkAssignLeadsRequest';
+import { BulkAssignLeadsResponse } from './contract/schema/BulkAssignLeadsResponse';
+import { ChangeStageRequest } from './contract/schema/ChangeStageRequest';
+import { ChangeTemperatureRequest } from './contract/schema/ChangeTemperatureRequest';
+import { LeadAssignmentDto } from './contract/schema/LeadAssignmentDto';
+import { ListLeadAssignmentsResponse } from './contract/schema/ListLeadAssignmentsResponse';
+import { LeadReminderAssignmentDto } from './contract/schema/LeadReminderAssignmentDto';
+import { ListLeadReminderAssignmentsResponse } from './contract/schema/ListLeadReminderAssignmentsResponse';
+import { ReminderDto } from './contract/schema/ReminderDto';
+import { ListRemindersResponse } from './contract/schema/ListRemindersResponse';
+import { LeadCallDto } from './contract/schema/LeadCallDto';
+import { ListLeadCallsResponse } from './contract/schema/ListLeadCallsResponse';
+import { LogCallRequest } from './contract/schema/LogCallRequest';
+import { LogCallResponse } from './contract/schema/LogCallResponse';
+import { CreateWorkItemRequest } from './contract/schema/CreateWorkItemRequest';
+import { CreateWorkItemResponse } from './contract/schema/CreateWorkItemResponse';
+import { WorkItemDto } from './contract/schema/WorkItemDto';
+import { ListWorkItemsResponse } from './contract/schema/ListWorkItemsResponse';
+import { DashboardResponse } from './contract/schema/DashboardResponse';
+import { TasksHandoverSummaryResponse } from './contract/schema/TasksHandoverSummaryResponse';
+import { BulkReassignWorkItemsRequest } from './contract/schema/BulkReassignWorkItemsRequest';
+import { BulkReassignWorkItemsResponse } from './contract/schema/BulkReassignWorkItemsResponse';
+import { WorkItemAssignmentDto } from './contract/schema/WorkItemAssignmentDto';
+import { ListWorkItemAssignmentsResponse } from './contract/schema/ListWorkItemAssignmentsResponse';
+import { CancelWorkItemRequest } from './contract/schema/CancelWorkItemRequest';
+import { ReassignWorkItemRequest } from './contract/schema/ReassignWorkItemRequest';
+import { CreateConsignmentNoteRequest } from './contract/schema/CreateConsignmentNoteRequest';
+import { CreateConsignmentNoteResponse } from './contract/schema/CreateConsignmentNoteResponse';
+import { ConsignmentNoteDto } from './contract/schema/ConsignmentNoteDto';
+import { ListConsignmentNotesResponse } from './contract/schema/ListConsignmentNotesResponse';
+import { MarkDispatchedRequest } from './contract/schema/MarkDispatchedRequest';
+import { MarkFailedRequest } from './contract/schema/MarkFailedRequest';
+import { QuotationLineRequest } from './contract/schema/QuotationLineRequest';
+import { CreateQuotationRequest } from './contract/schema/CreateQuotationRequest';
+import { CreateQuotationResponse } from './contract/schema/CreateQuotationResponse';
+import { OrderLineItemDto } from './contract/schema/OrderLineItemDto';
+import { QuotationDiscount } from './contract/schema/QuotationDiscount';
+import { QuotationDto } from './contract/schema/QuotationDto';
+import { ListQuotationsResponse } from './contract/schema/ListQuotationsResponse';
+import { ReviseQuotationRequest } from './contract/schema/ReviseQuotationRequest';
+import { ApproveQuotationResponse } from './contract/schema/ApproveQuotationResponse';
+import { QuotationPricingRulesDto } from './contract/schema/QuotationPricingRulesDto';
+import { RequestDiscountApprovalRequest } from './contract/schema/RequestDiscountApprovalRequest';
+import { CreatedIdResponse } from './contract/schema/CreatedIdResponse';
+import { ApprovalDto } from './contract/schema/ApprovalDto';
+import { ListApprovalsResponse } from './contract/schema/ListApprovalsResponse';
+import { RejectApprovalRequest } from './contract/schema/RejectApprovalRequest';
+import { RejectQuotationRequest } from './contract/schema/RejectQuotationRequest';
+import { HomePeekRow } from './contract/schema/HomePeekRow';
+import { HomeSubject } from './contract/schema/HomeSubject';
+import { HomeRow } from './contract/schema/HomeRow';
+import { HomeChequeTotal } from './contract/schema/HomeChequeTotal';
+import { HomeSummary } from './contract/schema/HomeSummary';
+import { ReceivableDto } from './contract/schema/ReceivableDto';
+import { ListReceivablesResponse } from './contract/schema/ListReceivablesResponse';
+import { PaymentReminderDto } from './contract/schema/PaymentReminderDto';
+import { ReceivableDetailDto } from './contract/schema/ReceivableDetailDto';
+import { ChangeDueDateRequest } from './contract/schema/ChangeDueDateRequest';
+import { LogReminderRequest } from './contract/schema/LogReminderRequest';
+import { DepositSlipChequeDto } from './contract/schema/DepositSlipChequeDto';
+import { DepositSlipDto } from './contract/schema/DepositSlipDto';
+import { ListDepositSlipsResponse } from './contract/schema/ListDepositSlipsResponse';
+import { CreateDepositSlipRequest } from './contract/schema/CreateDepositSlipRequest';
+import { SetDepositSlipChequesRequest } from './contract/schema/SetDepositSlipChequesRequest';
+import { DepositSlipDayRequest } from './contract/schema/DepositSlipDayRequest';
+import { CustomerAccountRowDto } from './contract/schema/CustomerAccountRowDto';
+import { ListCustomerAccountsResponse } from './contract/schema/ListCustomerAccountsResponse';
+import { CustomerAccountDto } from './contract/schema/CustomerAccountDto';
+import { SetCustomerAccountRequest } from './contract/schema/SetCustomerAccountRequest';
+import { ChequeAllocationDto } from './contract/schema/ChequeAllocationDto';
+import { ChequeReturnDto } from './contract/schema/ChequeReturnDto';
+import { ChequeLegalDto } from './contract/schema/ChequeLegalDto';
+import { ChequeDto } from './contract/schema/ChequeDto';
+import { ListChequesResponse } from './contract/schema/ListChequesResponse';
+import { RecordChequeRequest } from './contract/schema/RecordChequeRequest';
+import { ChequeSeriesItem } from './contract/schema/ChequeSeriesItem';
+import { RecordChequeSeriesRequest } from './contract/schema/RecordChequeSeriesRequest';
+import { RecordChequeSeriesResponse } from './contract/schema/RecordChequeSeriesResponse';
+import { SetChequeAllocationsRequest } from './contract/schema/SetChequeAllocationsRequest';
+import { ChequeDayRequest } from './contract/schema/ChequeDayRequest';
+import { BounceChequeRequest } from './contract/schema/BounceChequeRequest';
+import { ReturnChequeRequest } from './contract/schema/ReturnChequeRequest';
+import { ChequeNoticeRequest } from './contract/schema/ChequeNoticeRequest';
+import { ChequeComplaintRequest } from './contract/schema/ChequeComplaintRequest';
+import { OrderReceivableDto } from './contract/schema/OrderReceivableDto';
+import { OrderDto } from './contract/schema/OrderDto';
+import { ListOrdersResponse } from './contract/schema/ListOrdersResponse';
+import { RecordTokenPaymentRequest } from './contract/schema/RecordTokenPaymentRequest';
+import { ConfirmOrderRequest } from './contract/schema/ConfirmOrderRequest';
+import { PackOrderRequest } from './contract/schema/PackOrderRequest';
+import { InvoiceTaxLineDto } from './contract/schema/InvoiceTaxLineDto';
+import { InvoiceDto } from './contract/schema/InvoiceDto';
+import { InvoiceOrderResponse } from './contract/schema/InvoiceOrderResponse';
+import { CancelOrderRequest } from './contract/schema/CancelOrderRequest';
+import { PaymentDto } from './contract/schema/PaymentDto';
+import { ListPaymentsResponse } from './contract/schema/ListPaymentsResponse';
+import { RecordPaymentRequest } from './contract/schema/RecordPaymentRequest';
+import { RecordPaymentResponse } from './contract/schema/RecordPaymentResponse';
+import { CreditNoteLineDto } from './contract/schema/CreditNoteLineDto';
+import { CreditNoteDto } from './contract/schema/CreditNoteDto';
+import { ListCreditNotesResponse } from './contract/schema/ListCreditNotesResponse';
+import { MintCreditNoteRequest } from './contract/schema/MintCreditNoteRequest';
+import { MintCreditNoteResponse } from './contract/schema/MintCreditNoteResponse';
+import { SalesTargetProduct } from './contract/schema/SalesTargetProduct';
+import { SalesTargetNode } from './contract/schema/SalesTargetNode';
+import { SalesTargetsResponse } from './contract/schema/SalesTargetsResponse';
+import { SetSalesTargetLine } from './contract/schema/SetSalesTargetLine';
+import { SetSalesTargetMonthPlan } from './contract/schema/SetSalesTargetMonthPlan';
+import { SetSalesTargetMonthsRequest } from './contract/schema/SetSalesTargetMonthsRequest';
+import { SetSalesTargetPlan } from './contract/schema/SetSalesTargetPlan';
+import { SetSalesTargetsRequest } from './contract/schema/SetSalesTargetsRequest';
+import { SalesTargetVersion } from './contract/schema/SalesTargetVersion';
+import { SalesTargetHistoryResponse } from './contract/schema/SalesTargetHistoryResponse';
+import { WriteOffDto } from './contract/schema/WriteOffDto';
+import { ListWriteOffsResponse } from './contract/schema/ListWriteOffsResponse';
+import { PostWriteOffRequest } from './contract/schema/PostWriteOffRequest';
+import { PostWriteOffResponse } from './contract/schema/PostWriteOffResponse';
+import { LoseLeadRequest } from './contract/schema/LoseLeadRequest';
+import { CreateReminderRequest } from './contract/schema/CreateReminderRequest';
+import { CreateReminderResponse } from './contract/schema/CreateReminderResponse';
+import { CancelReminderRequest } from './contract/schema/CancelReminderRequest';
+import { NotificationDto } from './contract/schema/NotificationDto';
+import { ListNotificationsResponse } from './contract/schema/ListNotificationsResponse';
+import { UnreadCountResponse } from './contract/schema/UnreadCountResponse';
+import { MarkAllReadResponse } from './contract/schema/MarkAllReadResponse';
+import { CompanyGstRateDto } from './contract/schema/CompanyGstRateDto';
+import { CompanyScheduleClassDto } from './contract/schema/CompanyScheduleClassDto';
+import { CompanyApprovalTierLimits } from './contract/schema/CompanyApprovalTierLimits';
+import { CompanyCommercePolicy } from './contract/schema/CompanyCommercePolicy';
+import { CompanySettingOption } from './contract/schema/CompanySettingOption';
+import { CompanySettingsDto } from './contract/schema/CompanySettingsDto';
+import { PatchCompanySettingsRequest } from './contract/schema/PatchCompanySettingsRequest';
+import { CompanySettingsHistoryEntry } from './contract/schema/CompanySettingsHistoryEntry';
+import { ListCompanySettingsHistoryResponse } from './contract/schema/ListCompanySettingsHistoryResponse';
+import { ListCompanyGstRatesResponse } from './contract/schema/ListCompanyGstRatesResponse';
+import { CreateCompanyGstRateRequest } from './contract/schema/CreateCompanyGstRateRequest';
+import { CompanyGstRateChangedDto } from './contract/schema/CompanyGstRateChangedDto';
+import { PatchCompanyGstRateRequest } from './contract/schema/PatchCompanyGstRateRequest';
+import { BankAccountDto } from './contract/schema/BankAccountDto';
+import { ListBankAccountsResponse } from './contract/schema/ListBankAccountsResponse';
+import { BankAccountRequest } from './contract/schema/BankAccountRequest';
+import { CompanyScheduleClassesDto } from './contract/schema/CompanyScheduleClassesDto';
+import { CreateCompanyScheduleClassRequest } from './contract/schema/CreateCompanyScheduleClassRequest';
+import { PatchCompanyScheduleClassRequest } from './contract/schema/PatchCompanyScheduleClassRequest';
+import { CompanyScheduleClassStatusRequest } from './contract/schema/CompanyScheduleClassStatusRequest';
+import { PurchaseSupplierRequest } from './contract/schema/PurchaseSupplierRequest';
+import { PurchaseCreatedResponse } from './contract/schema/PurchaseCreatedResponse';
+import { PurchaseSupplierRow } from './contract/schema/PurchaseSupplierRow';
+import { PurchaseSupplierPage } from './contract/schema/PurchaseSupplierPage';
+import { PurchaseSupplierOptions } from './contract/schema/PurchaseSupplierOptions';
+import { PurchaseSupplier } from './contract/schema/PurchaseSupplier';
+import { PurchaseLedgerPage } from './contract/schema/PurchaseLedgerPage';
+import { PurchaseMaterialRequest } from './contract/schema/PurchaseMaterialRequest';
+import { PurchaseMaterialPage } from './contract/schema/PurchaseMaterialPage';
+import { PurchaseMaterialOptions } from './contract/schema/PurchaseMaterialOptions';
+import { PurchaseMaterial } from './contract/schema/PurchaseMaterial';
+import { PurchaseMaterialAdjustRequest } from './contract/schema/PurchaseMaterialAdjustRequest';
+import { PurchaseMovementPage } from './contract/schema/PurchaseMovementPage';
+import { PurchaseOrderLineRequest } from './contract/schema/PurchaseOrderLineRequest';
+import { PurchaseOrderRequest } from './contract/schema/PurchaseOrderRequest';
+import { PurchaseOrderRow } from './contract/schema/PurchaseOrderRow';
+import { PurchaseOrderPage } from './contract/schema/PurchaseOrderPage';
+import { PurchaseOrderLine } from './contract/schema/PurchaseOrderLine';
+import { PurchaseLinkedDoc } from './contract/schema/PurchaseLinkedDoc';
+import { PurchaseOrder } from './contract/schema/PurchaseOrder';
+import { PurchaseReasonRequest } from './contract/schema/PurchaseReasonRequest';
+import { PurchaseReceiptLineRequest } from './contract/schema/PurchaseReceiptLineRequest';
+import { PurchaseGoodsReceiptRequest } from './contract/schema/PurchaseGoodsReceiptRequest';
+import { PurchaseGoodsReceiptPage } from './contract/schema/PurchaseGoodsReceiptPage';
+import { PurchaseReceiptLine } from './contract/schema/PurchaseReceiptLine';
+import { PurchaseGoodsReceipt } from './contract/schema/PurchaseGoodsReceipt';
+import { PurchaseBillLineRequest } from './contract/schema/PurchaseBillLineRequest';
+import { PurchaseBillRequest } from './contract/schema/PurchaseBillRequest';
+import { PurchaseBillPage } from './contract/schema/PurchaseBillPage';
+import { PurchaseBillLine } from './contract/schema/PurchaseBillLine';
+import { PurchaseBill } from './contract/schema/PurchaseBill';
+import { PurchaseAllocation } from './contract/schema/PurchaseAllocation';
+import { PurchasePaymentRequest } from './contract/schema/PurchasePaymentRequest';
+import { PurchasePaymentPage } from './contract/schema/PurchasePaymentPage';
+import { PurchasePayment } from './contract/schema/PurchasePayment';
+import { postApiv1purchasepaymentsPaymentIdallocations_Body } from './contract/schema/postApiv1purchasepaymentsPaymentIdallocations_Body';
+import { PurchasePayableRow } from './contract/schema/PurchasePayableRow';
+import { PurchasePayablePage } from './contract/schema/PurchasePayablePage';
+import { PurchaseBucket } from './contract/schema/PurchaseBucket';
+import { PurchaseAgeing } from './contract/schema/PurchaseAgeing';
+import { PurchaseDebitNoteLineRequest } from './contract/schema/PurchaseDebitNoteLineRequest';
+import { PurchaseDebitNoteRequest } from './contract/schema/PurchaseDebitNoteRequest';
+import { PurchaseDebitNotePage } from './contract/schema/PurchaseDebitNotePage';
+import { PurchaseDebitNoteLine } from './contract/schema/PurchaseDebitNoteLine';
+import { PurchaseDebitNote } from './contract/schema/PurchaseDebitNote';
+import { PurchaseCreditNoteRequest } from './contract/schema/PurchaseCreditNoteRequest';
+import { PurchaseChallanLineRequest } from './contract/schema/PurchaseChallanLineRequest';
+import { PurchaseChallanRequest } from './contract/schema/PurchaseChallanRequest';
+import { PurchaseChallanPage } from './contract/schema/PurchaseChallanPage';
+import { PurchaseBalances } from './contract/schema/PurchaseBalances';
+import { PurchaseItc04 } from './contract/schema/PurchaseItc04';
+import { PurchaseChallanLine } from './contract/schema/PurchaseChallanLine';
+import { PurchaseChallanReceiptLine } from './contract/schema/PurchaseChallanReceiptLine';
+import { PurchaseChallanReceipt } from './contract/schema/PurchaseChallanReceipt';
+import { PurchaseChallan } from './contract/schema/PurchaseChallan';
+import { PurchaseChallanReceiptRequest } from './contract/schema/PurchaseChallanReceiptRequest';
+import { PurchaseSummary } from './contract/schema/PurchaseSummary';
 
-export const LoginRequest = /*#__PURE__*/ z
-	.object({ email: z.string().email(), password: z.string(), device_label: z.string().optional() })
-	.passthrough();
-export const LoginResponse = /*#__PURE__*/ z
-	.object({
-		access_token: z.string(),
-		refresh_token: z.string(),
-		access_token_expires_at: z.string().datetime({ offset: true }),
-		token_type: z.literal('Bearer'),
-		must_change_password: z.boolean()
-	})
-	.passthrough();
-export const ErrorResponse = /*#__PURE__*/ z
-	.object({
-		type: z.string().optional(),
-		title: z.string().optional(),
-		status: z.number().int().optional(),
-		detail: z.string().optional(),
-		error: z.string(),
-		message: z.string().optional(),
-		existing_lead_id: z.string().uuid().optional(),
-		holders: z.number().int().gte(0).optional(),
-		holder_names: z.array(z.string()).max(5).optional(),
-		attempts_left: z.number().int().gte(0).optional(),
-		reason: z.string().optional(),
-		current_version: z.number().int().optional(),
-		membership_id: z.string().uuid().optional(),
-		period: z.string().optional(),
-		product_id: z.string().uuid().optional(),
-		errors: z.record(z.string(), z.array(z.string())).optional()
-	})
-	.passthrough();
-export const RefreshRequest = /*#__PURE__*/ z.object({ refresh_token: z.string() }).passthrough();
-export const LogoutRequest = /*#__PURE__*/ z
-	.object({ refresh_token: z.string(), reason: z.string().optional() })
-	.passthrough();
-export const RequestPasswordResetRequest = /*#__PURE__*/ z
-	.object({ email: z.string().email() })
-	.passthrough();
-export const ResetPasswordRequest = /*#__PURE__*/ z
-	.object({ token: z.string(), new_password: z.string().min(8) })
-	.passthrough();
-export const ChangePasswordRequest = /*#__PURE__*/ z
-	.object({ current_password: z.string(), new_password: z.string().min(8) })
-	.passthrough();
-export const RequestEmailChangeRequest = /*#__PURE__*/ z
-	.object({ new_email: z.string().email() })
-	.passthrough();
-export const ConfirmEmailChangeRequest = /*#__PURE__*/ z
-	.object({ token: z.string() })
-	.passthrough();
-export const CapabilityRoleDto = /*#__PURE__*/ z
-	.object({ id: z.string().uuid(), name: z.string(), is_super_admin: z.boolean() })
-	.passthrough();
-export const PasswordRulesDto = /*#__PURE__*/ z
-	.object({
-		min_length: z.number().int().gte(8).lte(128),
-		max_length: z.number().int(),
-		requires_uppercase: z.boolean(),
-		requires_lowercase: z.boolean(),
-		requires_digit: z.boolean(),
-		requires_symbol: z.boolean()
-	})
-	.passthrough();
-export const ImpersonationContextDto = /*#__PURE__*/ z
-	.object({ session_id: z.string().uuid(), tenant_display_name: z.string() })
-	.passthrough();
-export const CapabilitiesDto = /*#__PURE__*/ z
-	.object({
-		person_id: z.string().uuid(),
-		membership_id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		tenant_slug: z.string(),
-		email: z.string().optional(),
-		first_name: z.string().optional(),
-		last_name: z.string().optional(),
-		is_platform: z.boolean(),
-		is_super_user: z.boolean(),
-		must_change_password: z.boolean(),
-		permissions: z.array(z.string()),
-		effective_permissions: z.array(z.string()),
-		roles: z.array(CapabilityRoleDto),
-		rank: z.number().int().gte(0).lte(99),
-		tier: z.enum(['owner', 'admin', 'manager', 'team_lead', 'user']),
-		password_policy: PasswordRulesDto,
-		impersonation: ImpersonationContextDto.optional()
-	})
-	.passthrough();
-export const PreferencesRequest = /*#__PURE__*/ z
-	.object({
-		palette: z.enum(['iris', 'ocean', 'coral', 'emerald']),
-		mode: z.enum(['light', 'dark', 'auto']),
-		dock: z.enum(['bottom', 'side']),
-		auto_hide_dock: z.boolean(),
-		density: z.enum(['comfortable', 'compact']),
-		transparency: z.enum(['glass', 'reduced', 'off'])
-	})
-	.passthrough();
-export const PreferencesDto = /*#__PURE__*/ PreferencesRequest.and(
-	z.object({ updated_at: z.string().datetime({ offset: true }).nullable() }).passthrough()
-);
-export const AuditEventDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		action: z.string(),
-		actor_id: z.string().uuid().optional(),
-		actor_membership_id: z.string().uuid().optional(),
-		actor_name: z.string().optional(),
-		changed_by_support: z.boolean().optional(),
-		tenant_id: z.string().uuid().optional(),
-		correlation_id: z.string().uuid().optional(),
-		occurred_at: z.string().datetime({ offset: true }),
-		duration_ms: z.number().int(),
-		succeeded: z.boolean(),
-		failure_reason: z.string().optional(),
-		payload: z.object({}).partial().passthrough().optional()
-	})
-	.passthrough();
-export const ListAuditEventsResponse = /*#__PURE__*/ z
-	.object({
-		events: z.array(AuditEventDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const SessionDto = /*#__PURE__*/ z
-	.object({
-		family_id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		device_label: z.string(),
-		created_at: z.string().datetime({ offset: true }),
-		last_used_at: z.string().datetime({ offset: true }),
-		is_current: z.boolean()
-	})
-	.passthrough();
-export const ListSessionsResponse = /*#__PURE__*/ z
-	.object({ sessions: z.array(SessionDto) })
-	.passthrough();
-export const RevokeAllSessionsRequest = /*#__PURE__*/ z
-	.object({ except_current: z.boolean(), reason: z.string() })
-	.partial()
-	.passthrough();
-export const RevokeAllSessionsResponse = /*#__PURE__*/ z
-	.object({ revoked_count: z.number().int() })
-	.passthrough();
-export const AdminAddressDto = /*#__PURE__*/ z
-	.object({
-		street: z.string(),
-		city: z.string(),
-		district: z.string(),
-		state: z.string(),
-		state_code: z.string(),
-		pincode: z.string()
-	})
-	.partial()
-	.passthrough();
-export const PasswordPolicyDto = /*#__PURE__*/ z
-	.object({
-		min_length: z.number().int().gte(8).lte(128),
-		require_uppercase: z.boolean(),
-		require_lowercase: z.boolean(),
-		require_digit: z.boolean(),
-		require_symbol: z.boolean(),
-		max_failed_attempts: z.number().int().gte(3).lte(50),
-		lockout_minutes: z.number().int().gte(0).lte(1440)
-	})
-	.passthrough();
-export const TenantDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		version: z.number().int().gte(0),
-		slug: z.string(),
-		legal_name: z.string(),
-		display_name: z.string(),
-		status: z.enum(['pending', 'active', 'suspended']),
-		created_at: z.string().datetime({ offset: true }),
-		activated_at: z.string().datetime({ offset: true }).optional(),
-		suspended_at: z.string().datetime({ offset: true }).optional(),
-		gst_number: z.string().optional(),
-		pan_number: z.string().optional(),
-		drug_licence_number: z.string().optional(),
-		admin_phone: z.string().optional(),
-		admin_address: AdminAddressDto,
-		password_policy: PasswordPolicyDto,
-		locale: z.string().optional(),
-		time_zone: z.string().optional(),
-		date_format: z.string().optional(),
-		currency: z.string().optional()
-	})
-	.passthrough();
-export const ListTenantsResponse = /*#__PURE__*/ z
-	.object({ tenants: z.array(TenantDto) })
-	.passthrough();
-export const RegisterTenantRequest = /*#__PURE__*/ z
-	.object({
-		slug: z
-			.string()
-			.min(3)
-			.max(63)
-			.regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/),
-		legal_name: z.string().max(200),
-		display_name: z.string().max(200),
-		admin_email: z.string().email(),
-		admin_password: z.string().min(8),
-		admin_first_name: z.string(),
-		admin_last_name: z.string()
-	})
-	.passthrough();
-export const RegisterTenantResponse = /*#__PURE__*/ z
-	.object({
-		tenant_id: z.string().uuid(),
-		person_id: z.string().uuid(),
-		membership_id: z.string().uuid()
-	})
-	.passthrough();
-export const UpdateTenantProfileRequest = /*#__PURE__*/ z
-	.object({
-		legal_name: z.string().max(200),
-		display_name: z.string().max(200),
-		expected_version: z.number().int().gte(0).optional()
-	})
-	.passthrough();
-export const UpdateTenantStatutoryRequest = /*#__PURE__*/ z
-	.object({
-		gst_number: z.string(),
-		pan_number: z.string(),
-		drug_licence_number: z.string(),
-		expected_version: z.number().int().gte(0).optional()
-	})
-	.passthrough();
-export const AdminAddressInput = /*#__PURE__*/ z
-	.object({
-		street: z.string(),
-		city: z.string(),
-		district: z.string(),
-		state: z.string(),
-		state_code: z.string(),
-		pincode: z.string()
-	})
-	.passthrough();
-export const UpdateTenantAdminContactRequest = /*#__PURE__*/ z
-	.object({
-		phone: z.string(),
-		address: AdminAddressInput,
-		expected_version: z.number().int().gte(0).optional()
-	})
-	.passthrough();
-export const UpdateTenantSettingsRequest = /*#__PURE__*/ z
-	.object({
-		password_policy: PasswordPolicyDto,
-		expected_version: z.number().int().gte(0).optional()
-	})
-	.passthrough();
-export const UpdateTenantDisplayPreferencesRequest = /*#__PURE__*/ z
-	.object({
-		locale: z.string(),
-		time_zone: z.string(),
-		date_format: z.string(),
-		currency: z.string(),
-		expected_version: z.number().int().gte(0).optional()
-	})
-	.passthrough();
-export const SuspendTenantRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(1) })
-	.passthrough();
-export const GrantedOverrideDto = /*#__PURE__*/ z
-	.object({ name: z.string(), expires_at: z.string().datetime({ offset: true }).optional() })
-	.passthrough();
-export const UserPermissionOverridesDto = /*#__PURE__*/ z
-	.object({ granted: z.array(GrantedOverrideDto), revoked: z.array(z.string()) })
-	.passthrough();
-export const UserHandoverDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		status: z.enum(['running', 'done', 'needs_owner', 'needs_attention']),
-		requests_cancelled: z.number().int(),
-		reports: z
-			.object({
-				to: z.string().uuid().optional(),
-				moved: z.number().int(),
-				skipped: z.number().int()
-			})
-			.passthrough(),
-		work: z.array(
-			z
-				.object({
-					kind: z.enum(['leads', 'tasks']),
-					to: z.string().uuid().optional(),
-					chosen: z.enum(['manager', 'member', 'auto', 'fallback']),
-					assigned: z.number().int(),
-					left: z.number().int()
-				})
-				.passthrough()
-		)
-	})
-	.passthrough();
-export const UserDto = /*#__PURE__*/ z
-	.object({
-		membership_id: z.string().uuid(),
-		person_id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		email: z.string(),
-		first_name: z.string(),
-		last_name: z.string(),
-		status: z.enum(['active', 'inactive']),
-		designation: z.string().optional(),
-		department: z.string().optional(),
-		status_message: z.string().optional(),
-		joined_at: z.string().datetime({ offset: true }).optional(),
-		left_at: z.string().datetime({ offset: true }).optional(),
-		reports_to: z.string().uuid().optional(),
-		role_ids: z.array(z.string().uuid()),
-		tenant_display_name: z.string().optional(),
-		tenant_slug: z.string().optional(),
-		permission_overrides: UserPermissionOverridesDto.optional(),
-		overrides_version: z.string().optional(),
-		handover: UserHandoverDto.optional()
-	})
-	.passthrough();
-export const ListUsersResponse = /*#__PURE__*/ z
-	.object({
-		users: z.array(UserDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional(),
-		status_counts: z
-			.object({ active: z.number().int(), inactive: z.number().int() })
-			.passthrough()
-			.optional()
-	})
-	.passthrough();
-export const CreateUserRequest = /*#__PURE__*/ z
-	.object({
-		email: z.string().email(),
-		password: z.string().min(8),
-		first_name: z.string(),
-		last_name: z.string(),
-		manager_id: z.string().uuid().optional(),
-		manager_reason: z.string().max(500).optional()
-	})
-	.passthrough();
-export const CreateUserResponse = /*#__PURE__*/ UserDto.and(
-	z.object({ person_existed: z.boolean() }).passthrough()
-);
-export const MemberHitDto = /*#__PURE__*/ z
-	.object({
-		membership_id: z.string().uuid(),
-		display_name: z.string(),
-		designation: z.string().optional()
-	})
-	.passthrough();
-export const SearchMembersResponse = /*#__PURE__*/ z
-	.object({ members: z.array(MemberHitDto) })
-	.passthrough();
-export const MemberNamesResponse = /*#__PURE__*/ z
-	.object({
-		names: z.array(
-			z
-				.object({ id: z.string().uuid(), display_name: z.string(), is_active: z.boolean() })
-				.passthrough()
-		)
-	})
-	.passthrough();
-export const ReportingChangeDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		previous_manager_id: z.string().uuid().optional(),
-		manager_id: z.string().uuid().optional(),
-		changed_by: z.string().uuid().optional(),
-		by_support: z.boolean(),
-		reason: z.string().optional(),
-		batch_id: z.string().uuid().optional(),
-		changed_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ListReportingHistoryResponse = /*#__PURE__*/ z
-	.object({
-		changes: z.array(ReportingChangeDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const UpdateUserProfileRequest = /*#__PURE__*/ z
-	.object({
-		designation: z.string().max(120),
-		department: z.string().max(120),
-		status_message: z.string().max(280)
-	})
-	.passthrough();
-export const HandoverPreviewDto = /*#__PURE__*/ z
-	.object({
-		effective_manager: z.string().uuid().optional(),
-		work_manager: z.string().uuid().optional(),
-		direct_reports: z.number().int(),
-		pending_requests_raised: z.number().int(),
-		requests_waiting_on_them: z.number().int(),
-		auto_candidates: z.number().int()
-	})
-	.passthrough();
-export const HandoverRequestDto = /*#__PURE__*/ z
-	.object({
-		work: z
-			.object({ to: z.enum(['manager', 'member', 'auto']), membership_id: z.string().uuid() })
-			.partial()
-			.passthrough(),
-		reports_to_membership_id: z.string().uuid().optional()
-	})
-	.passthrough();
-export const DeactivateUserRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(1).max(500), handover: HandoverRequestDto.optional() })
-	.passthrough();
-export const AssignUserRoleRequest = /*#__PURE__*/ z
-	.object({ role_id: z.string().uuid() })
-	.passthrough();
-export const ReplaceUserPermissionOverridesRequest = /*#__PURE__*/ z
-	.object({
-		granted: z.array(z.string()),
-		revoked: z.array(z.string()),
-		overrides_version: z.string().min(1)
-	})
-	.passthrough();
-export const AssignUserManagerRequest = /*#__PURE__*/ z
-	.object({ manager_id: z.string().uuid(), reason: z.string().max(500).optional() })
-	.passthrough();
-export const TransferReportsRequest = /*#__PURE__*/ z
-	.object({ manager_id: z.string().uuid().optional(), reason: z.string().min(1) })
-	.passthrough();
-export const TransferReportsResponse = /*#__PURE__*/ z
-	.object({
-		moved: z.array(z.string().uuid()),
-		skipped: z.array(
-			z
-				.object({
-					user_id: z.string().uuid(),
-					code: z.enum(['manager_not_eligible', 'insufficient_rank', 'forbidden'])
-				})
-				.passthrough()
-		)
-	})
-	.passthrough();
-export const RoleDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		name: z.string(),
-		is_active: z.boolean(),
-		is_system_default: z.boolean(),
-		is_super_admin: z.boolean(),
-		hierarchy_level: z.number().int(),
-		permissions: z.array(z.string()),
-		created_at: z.string().datetime({ offset: true }),
-		member_count: z.number().int().gte(0).optional(),
-		parent_role_id: z.string().uuid().optional()
-	})
-	.passthrough();
-export const StatusCounts = /*#__PURE__*/ z
-	.object({ active: z.number().int(), inactive: z.number().int() })
-	.passthrough();
-export const ListRolesResponse = /*#__PURE__*/ z
-	.object({ roles: z.array(RoleDto), status_counts: StatusCounts.optional() })
-	.passthrough();
-export const CreateRoleRequest = /*#__PURE__*/ z
-	.object({
-		name: z.string().min(2).max(100),
-		hierarchy_level: z.number().int().gte(1).lte(99),
-		parent_role_id: z.string().uuid().optional()
-	})
-	.passthrough();
-export const UpdateRoleRequest = /*#__PURE__*/ z
-	.object({
-		name: z.string().min(2).max(100),
-		hierarchy_level: z.number().int().gte(1).lte(99).nullable()
-	})
-	.partial()
-	.passthrough();
-export const SetRoleParentRequest = /*#__PURE__*/ z
-	.object({
-		parent_role_id: z.string().uuid().nullable(),
-		reason: z.string().min(10).max(1024).optional()
-	})
-	.passthrough();
-export const ReplaceRolePermissionsRequest = /*#__PURE__*/ z
-	.object({ permissions: z.array(z.string()) })
-	.passthrough();
-export const RolePermissionRequest = /*#__PURE__*/ z
-	.object({ permission: z.string() })
-	.passthrough();
-export const ListAllTenantsResponse = /*#__PURE__*/ z
-	.object({
-		tenants: z.array(TenantDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional(),
-		status_counts: z
-			.object({ active: z.number().int(), suspended: z.number().int(), pending: z.number().int() })
-			.passthrough()
-			.optional()
-	})
-	.passthrough();
-export const PersonDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		email: z.string(),
-		first_name: z.string(),
-		last_name: z.string(),
-		is_active: z.boolean(),
-		is_globally_suspended: z.boolean(),
-		global_suspension_reason: z.string().optional(),
-		globally_suspended_at: z.string().datetime({ offset: true }).optional(),
-		created_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ListPersonMembershipsResponse = /*#__PURE__*/ z
-	.object({ memberships: z.array(UserDto) })
-	.passthrough();
-export const UpdatePersonProfileRequest = /*#__PURE__*/ z
-	.object({ first_name: z.string(), last_name: z.string() })
-	.partial()
-	.passthrough();
-export const GlobalSuspendPersonRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(1) })
-	.passthrough();
-export const PlatformAccessDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		kind: z.enum(['read', 'write']),
-		operator_person_id: z.string().uuid(),
-		operator_name: z.string().optional(),
-		tenant_id: z.string().uuid(),
-		tenant_display_name: z.string().optional(),
-		method: z.string(),
-		route: z.string(),
-		path_ids: z.record(z.string(), z.string()).optional(),
-		status: z.number().int(),
-		reason: z.string(),
-		occurred_at: z.string().datetime({ offset: true }),
-		duration_ms: z.number().int()
-	})
-	.passthrough();
-export const ListPlatformAccessResponse = /*#__PURE__*/ z
-	.object({
-		entries: z.array(PlatformAccessDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PlatformStatsDeltas = /*#__PURE__*/ z
-	.object({
-		window: z.enum(['24h', '7d', '30d']),
-		tenants_total: z.number().int(),
-		tenants_active: z.number().int(),
-		persons_total: z.number().int(),
-		memberships_active: z.number().int()
-	})
-	.passthrough();
-export const PlatformStatsResponse = /*#__PURE__*/ z
-	.object({
-		tenants_total: z.number().int(),
-		tenants_active: z.number().int(),
-		tenants_suspended: z.number().int(),
-		persons_total: z.number().int(),
-		memberships_active: z.number().int(),
-		deltas: PlatformStatsDeltas.optional()
-	})
-	.passthrough();
-export const CreateImpersonationSessionRequest = /*#__PURE__*/ z
-	.object({
-		target_tenant_id: z.string().uuid(),
-		reason: z.string().min(10),
-		duration_minutes: z.number().int().gte(1).lte(240).optional().default(30)
-	})
-	.passthrough();
-export const CreateImpersonationSessionResponse = /*#__PURE__*/ z
-	.object({
-		session_id: z.string().uuid(),
-		tenant_display_name: z.string(),
-		expires_at_utc: z.string().datetime({ offset: true }),
-		access_token: z.string(),
-		access_token_expires_at_utc: z.string().datetime({ offset: true }),
-		token_type: z.literal('Bearer')
-	})
-	.passthrough();
-export const ImpersonationSessionDto = /*#__PURE__*/ z
-	.object({
-		session_id: z.string().uuid(),
-		operator_id: z.string().uuid(),
-		target_tenant_id: z.string().uuid(),
-		tenant_display_name: z.string(),
-		reason: z.string(),
-		created_at: z.string().datetime({ offset: true }),
-		expires_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ListImpersonationSessionsResponse = /*#__PURE__*/ z
-	.object({ sessions: z.array(ImpersonationSessionDto) })
-	.passthrough();
-export const SearchPersonHit = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		email: z.string(),
-		first_name: z.string(),
-		last_name: z.string(),
-		created_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const SearchTenantHit = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		slug: z.string(),
-		legal_name: z.string(),
-		display_name: z.string(),
-		status: z.string(),
-		created_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const SearchResponse = /*#__PURE__*/ z
-	.object({
-		persons: z.array(SearchPersonHit),
-		tenants: z.array(SearchTenantHit),
-		has_partial: z.boolean()
-	})
-	.passthrough();
-export const CreatePermissionRequestRequest = /*#__PURE__*/ z
-	.object({
-		permission: z.string(),
-		duration_days: z.number().int().gte(1).lte(90).optional(),
-		reason: z.string().min(10).max(1024)
-	})
-	.passthrough();
-export const CreatePermissionRequestResponse = /*#__PURE__*/ z
-	.object({
-		request_id: z.string().uuid(),
-		approver_membership_id: z.string().uuid().optional(),
-		status: z.literal('pending')
-	})
-	.passthrough();
-export const PermissionRequestDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		requester_membership_id: z.string().uuid(),
-		permission: z.string(),
-		duration_days: z.number().int(),
-		reason: z.string(),
-		state: z.enum(['pending', 'approved', 'denied', 'cancelled']),
-		approver_membership_id: z.string().uuid().optional(),
-		decided_at: z.string().datetime({ offset: true }).optional(),
-		decision_reason: z.string().optional(),
-		cancel_cause: z.literal('requester_left').optional(),
-		expires_at: z.string().datetime({ offset: true }).optional(),
-		created_at: z.string().datetime({ offset: true }),
-		updated_at: z.string().datetime({ offset: true }),
-		can_approve: z.boolean().optional()
-	})
-	.passthrough();
-export const ListPermissionRequestsResponse = /*#__PURE__*/ z
-	.object({
-		requests: z.array(PermissionRequestDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const ApprovePermissionRequestRequest = /*#__PURE__*/ z
-	.object({ decision_reason: z.string().max(1024) })
-	.partial()
-	.passthrough();
-export const DenyPermissionRequestRequest = /*#__PURE__*/ z
-	.object({ decision_reason: z.string().min(1).max(1024) })
-	.passthrough();
-export const CreateUnverifiedContactRequest = /*#__PURE__*/ z
-	.object({
-		contact_name: z.string().min(2).max(200),
-		mobile_e164: z.string().regex(/^\+91[0-9]{10}$/),
-		email: z.string().optional(),
-		pincode: z.string().regex(/^[0-9]{6}$/),
-		city: z.string(),
-		district: z.string(),
-		state: z.string(),
-		street: z.string().optional(),
-		has_drug_licence: z.boolean(),
-		has_gst: z.boolean(),
-		gst_number: z.string().optional(),
-		has_pan: z.boolean(),
-		pan_number: z.string().optional(),
-		business_type: z.enum(['PCD', 'ThirdParty']),
-		medicine_system: z.enum(['Allopathic', 'Ayurvedic']),
-		product_ranges: z.array(z.string()).optional(),
-		dosage_forms: z.array(z.string()).optional(),
-		order_value: z.enum(['Below5000', 'Upto25000', 'Upto50000', 'Above50000']),
-		buy_timeline: z.enum(['WithinWeek', 'Within15Days', 'WithinMonth'])
-	})
-	.passthrough();
-export const CreateUnverifiedContactResponse = /*#__PURE__*/ z
-	.object({ contact_id: z.string().uuid() })
-	.passthrough();
-export const UnverifiedContactDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		state: z.enum(['new', 'in_call', 'verified', 'rejected', 'busy']),
-		contact_name: z.string(),
-		mobile_e164: z.string(),
-		city: z.string().optional(),
-		state_geo: z.string().optional(),
-		created_at: z.string().datetime({ offset: true }),
-		created_by_membership_id: z.string().uuid()
-	})
-	.passthrough();
-export const ListUnverifiedContactsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(UnverifiedContactDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const LogVerificationCallRequest = /*#__PURE__*/ z
-	.object({
-		outcome: z.enum(['verified', 'rejected', 'busy', 'no_answer', 'wrong_number']),
-		notes: z.string().optional(),
-		callback_window_start_at: z.string().datetime({ offset: true }).optional(),
-		callback_window_end_at: z.string().datetime({ offset: true }).optional()
-	})
-	.passthrough();
-export const LogVerificationCallResponse = /*#__PURE__*/ z
-	.object({ call_id: z.string().uuid() })
-	.passthrough();
-export const VerifyUnverifiedContactResponse = /*#__PURE__*/ z
-	.object({ platform_lead_id: z.string().uuid() })
-	.passthrough();
-export const RejectUnverifiedContactRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(1) })
-	.passthrough();
-export const MarketplaceLeadDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		contact_name: z.string(),
-		city: z.string(),
-		district: z.string(),
-		state: z.string(),
-		pincode: z.string(),
-		has_drug_licence: z.boolean(),
-		has_gst: z.boolean(),
-		gst_verified: z.boolean(),
-		has_pan: z.boolean(),
-		business_type: z.string(),
-		medicine_system: z.string(),
-		product_ranges: z.array(z.string()).optional(),
-		dosage_forms: z.array(z.string()).optional(),
-		order_value: z.string(),
-		buy_timeline: z.string(),
-		verified_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const BrowseMarketplaceResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(MarketplaceLeadDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PurchaseLeadRequest = /*#__PURE__*/ z
-	.object({ amount_paisa: z.number().int().gte(1) })
-	.passthrough();
-export const PurchaseLeadResponse = /*#__PURE__*/ z
-	.object({ purchase_id: z.string().uuid(), platform_lead_id: z.string().uuid() })
-	.passthrough();
-export const TopupLeadCreditsRequest = /*#__PURE__*/ z
-	.object({
-		tenant_id: z.string().uuid(),
-		delta: z.number().int().gte(1),
-		reason: z.string().min(1)
-	})
-	.passthrough();
-export const TopupLeadCreditsResponse = /*#__PURE__*/ z
-	.object({ tenant_id: z.string().uuid(), new_balance: z.number().int() })
-	.passthrough();
-export const LeadCreditBalanceResponse = /*#__PURE__*/ z
-	.object({ tenant_id: z.string().uuid(), balance: z.number().int() })
-	.passthrough();
-export const CreateProductRequest = /*#__PURE__*/ z
-	.object({
-		sku: z.string().min(1).max(64),
-		name: z.string().min(1).max(200),
-		dosage_form: z.string().min(1).max(50),
-		pack_size: z.string().min(1).max(100),
-		hsn_code: z
-			.string()
-			.min(4)
-			.max(8)
-			.regex(/^([0-9]{4}|[0-9]{6}|[0-9]{8})$/),
-		gst_rate_id: z.string().uuid(),
-		manufacturer: z.string().max(200).optional(),
-		generic_name: z.string().max(200).optional(),
-		composition: z.string().max(1000).optional(),
-		storage_condition: z.string().max(200).optional(),
-		default_sale_rate_paise: z.number().int().gte(0).optional(),
-		drug_schedule: z.string().uuid().optional(),
-		product_category: z.string().max(64).optional(),
-		reorder_level: z.number().int().gte(0).lte(2147483647).optional().default(0),
-		expiry_alert_threshold_days: z.number().int().gte(0).lte(36500).optional().default(90)
-	})
-	.passthrough();
-export const CreateProductResponse = /*#__PURE__*/ z
-	.object({ product_id: z.string().uuid() })
-	.passthrough();
-export const ProductDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		sku: z.string().min(1).max(64),
-		name: z.string().min(1).max(200),
-		dosage_form: z.string().min(1).max(50),
-		pack_size: z.string().min(1).max(100),
-		hsn_code: z.string().min(4).max(10),
-		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
-		manufacturer: z.string().max(200).optional(),
-		is_active: z.boolean(),
-		created_at: z.string().datetime({ offset: true }),
-		updated_at: z.string().datetime({ offset: true }),
-		product_category: z.string().min(1).max(64),
-		reorder_level: z.number().int().gte(0).lte(2147483647),
-		expiry_alert_threshold_days: z.number().int().gte(0).lte(36500),
-		stock_on_hand: z.number().int().gte(0),
-		stock_reserved: z.number().int().gte(0),
-		stock_available: z.number().int().gte(0),
-		stock_unsellable: z.number().int().gte(0),
-		stock_quarantined: z.number().int().gte(0),
-		gst_rate_id: z.string().uuid().optional(),
-		gst_rate_label: z.string().optional(),
-		default_sale_rate_paise: z.number().int().gte(0),
-		generic_name: z.string().optional(),
-		composition: z.string().optional(),
-		storage_condition: z.string().optional(),
-		drug_schedule: z.string().uuid().optional(),
-		drug_schedule_label: z.string().optional(),
-		earliest_expiry: z.string().datetime({ offset: true }).optional()
-	})
-	.passthrough();
-export const ListProductsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(ProductDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional(),
-		status_counts: StatusCounts.optional()
-	})
-	.passthrough();
-export const UpdateProductRequest = /*#__PURE__*/ z
-	.object({
-		name: z.string().min(1).max(200),
-		gst_rate_id: z.string().uuid(),
-		manufacturer: z.string().max(200),
-		generic_name: z.string().max(200),
-		composition: z.string().max(1000),
-		storage_condition: z.string().max(200),
-		default_sale_rate_paise: z.number().int().gte(0),
-		drug_schedule: z.string(),
-		product_category: z.string().max(64),
-		reorder_level: z.number().int().gte(0).lte(2147483647),
-		expiry_alert_threshold_days: z.number().int().gte(0).lte(36500)
-	})
-	.partial()
-	.passthrough();
-export const ProductCategoryDto = /*#__PURE__*/ z
-	.object({ category: z.string().min(1).max(64) })
-	.passthrough();
-export const ListProductCategoriesResponse = /*#__PURE__*/ z
-	.object({ items: z.array(ProductCategoryDto) })
-	.passthrough();
-export const MovementDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		batch_id: z.string().uuid(),
-		product_id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		type: z.enum([
-			'inbound',
-			'outbound',
-			'adjustment',
-			'reservation',
-			'release',
-			'quarantine',
-			'release_quarantine',
-			'write_off',
-			'return_to_maker'
-		]),
-		quantity: z.number().int(),
-		quantity_on_hand_after: z.number().int().gte(0),
-		reason: z.string().min(1).max(500),
-		actor_membership_id: z.string().uuid(),
-		source_reference: z.string().max(200).optional(),
-		occurred_at: z.string().datetime({ offset: true }),
-		direction: z.enum(['up', 'down']).optional()
-	})
-	.passthrough();
-export const ProductMovementDto = /*#__PURE__*/ MovementDto.and(
-	z.object({ batch_number: z.string() }).passthrough()
-);
-export const ListProductMovementsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(ProductMovementDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const AddBatchRequest = /*#__PURE__*/ z
-	.object({
-		batch_number: z.string().min(1).max(100),
-		manufacture_date: z.string().datetime({ offset: true }),
-		expiry_month: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
-		manufacturer_name: z.string().min(1).max(200),
-		manufacturing_licence_number: z.string().min(1).max(100),
-		mrp_paise: z.number().int().gte(0),
-		purchase_price_paise: z.number().int().gte(0),
-		initial_quantity: z.number().int().gte(0).optional()
-	})
-	.passthrough();
-export const AddBatchResponse = /*#__PURE__*/ z
-	.object({ batch_id: z.string().uuid(), warnings: z.array(z.literal('past_sellable_cutoff')) })
-	.passthrough();
-export const BatchDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		product_id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		batch_number: z.string().min(1).max(100),
-		manufacture_date: z.string().datetime({ offset: true }),
-		expiry_month: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
-		expiry_date: z.string().datetime({ offset: true }),
-		manufacturer_name: z.string().min(1).max(200),
-		manufacturing_licence_number: z.string().min(1).max(100),
-		mrp_paise: z.number().int().gte(0),
-		purchase_price_paise: z.number().int().gte(0),
-		quantity_on_hand: z.number().int().gte(0),
-		quantity_reserved: z.number().int().gte(0),
-		quantity_quarantined: z.number().int().gte(0),
-		quantity_available: z.number().int().gte(0),
-		quantity_unsellable: z.number().int().gte(0),
-		sellable: z.boolean(),
-		last_sellable_day: z.string(),
-		past_printed_expiry: z.boolean(),
-		version: z.number().int(),
-		created_at: z.string().datetime({ offset: true }),
-		updated_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ListBatchesResponse = /*#__PURE__*/ z
-	.object({ items: z.array(BatchDto), has_more: z.boolean(), next_cursor: z.string().optional() })
-	.passthrough();
-export const FefoBatchesResponse = /*#__PURE__*/ z
-	.object({ items: z.array(BatchDto) })
-	.passthrough();
-export const LogMovementRequest = /*#__PURE__*/ z
-	.object({
-		type: z.enum([
-			'inbound',
-			'outbound',
-			'adjustment',
-			'quarantine',
-			'release_quarantine',
-			'write_off',
-			'return_to_maker'
-		]),
-		quantity: z.number().int().gte(1),
-		direction: z.enum(['up', 'down']).optional(),
-		reason: z.string().min(1).max(500),
-		source_reference: z.string().max(200).optional()
-	})
-	.passthrough();
-export const LogMovementResponse = /*#__PURE__*/ z
-	.object({
-		movement_id: z.string().uuid(),
-		quantity_on_hand_after: z.number().int().gte(0),
-		quantity_quarantined_after: z.number().int().gte(0),
-		warnings: z.array(z.literal('past_sellable_cutoff'))
-	})
-	.passthrough();
-export const ListMovementsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(MovementDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const GstStateCode = /*#__PURE__*/ z.enum([
-	'01',
-	'02',
-	'03',
-	'04',
-	'05',
-	'06',
-	'07',
-	'08',
-	'09',
-	'10',
-	'11',
-	'12',
-	'13',
-	'14',
-	'15',
-	'16',
-	'17',
-	'18',
-	'19',
-	'20',
-	'21',
-	'22',
-	'23',
-	'24',
-	'26',
-	'27',
-	'29',
-	'30',
-	'31',
-	'32',
-	'33',
-	'34',
-	'35',
-	'36',
-	'37',
-	'38',
-	'97'
-]);
-export const CreateLeadRequest = /*#__PURE__*/ z.object({
-	contact_name: z.string().max(200),
-	phone_e164: z.string(),
-	city: z.string().optional(),
-	district: z.string().optional(),
-	state_code: GstStateCode.optional(),
-	pincode: z.string(),
-	business_type: z.enum(['PCD', 'ThirdParty']).optional(),
-	medicine_system: z.enum(['Allopathic', 'Ayurvedic']).optional(),
-	assignee_membership_id: z.string().uuid().optional()
-});
-export const CreateLeadResponse = /*#__PURE__*/ z.object({ id: z.string().uuid() }).passthrough();
-export const CrmLeadDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		source: z.enum(['purchased', 'manual']),
-		stage: z.enum(['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost']),
-		temperature: z.enum(['hot', 'warm', 'cold', 'dead']),
-		contact_name: z.string(),
-		phone_e164: z.string(),
-		city: z.string().optional(),
-		district: z.string().optional(),
-		state_code: GstStateCode.optional(),
-		state: z.string().optional(),
-		pincode: z.string().optional(),
-		business_type: z.enum(['', 'PCD', 'ThirdParty']).optional(),
-		medicine_system: z.enum(['', 'Allopathic', 'Ayurvedic']).optional(),
-		order_value: z.enum(['', 'Below5000', 'Upto25000', 'Upto50000', 'Above50000']).optional(),
-		buy_timeline: z.enum(['', 'WithinWeek', 'Within15Days', 'WithinMonth']).optional(),
-		has_drug_licence: z.boolean(),
-		has_gst: z.boolean(),
-		gst_verified: z.boolean(),
-		product_ranges: z.array(z.string()).optional(),
-		dosage_forms: z.array(z.string()).optional(),
-		extra_profile: z.object({}).partial().passthrough().optional(),
-		assignee_membership_id: z.string().uuid().optional(),
-		assigned_at: z.string().datetime({ offset: true }).optional(),
-		source_purchase_id: z.string().uuid().optional(),
-		source_platform_lead_id: z.string().uuid().optional(),
-		converted_at: z.string().datetime({ offset: true }).optional(),
-		converted_by_membership_id: z.string().uuid().optional(),
-		lost_at: z.string().datetime({ offset: true }).optional(),
-		lost_by_membership_id: z.string().uuid().optional(),
-		lost_reason: z.string().optional(),
-		created_at: z.string().datetime({ offset: true }),
-		created_by_membership_id: z.string().uuid().optional(),
-		profile_updated_at: z.string().datetime({ offset: true }).optional(),
-		profile_updated_by_membership_id: z.string().uuid().optional()
-	})
-	.passthrough();
-export const ListLeadsResponse = /*#__PURE__*/ z
-	.object({ items: z.array(CrmLeadDto), has_more: z.boolean(), next_cursor: z.string().optional() })
-	.passthrough();
-export const UpdateLeadRequest = /*#__PURE__*/ z
-	.object({
-		contact_name: z.string().max(200),
-		phone_e164: z.string(),
-		city: z.string(),
-		district: z.string(),
-		state_code: z.union([GstStateCode, z.string()]),
-		pincode: z.string(),
-		business_type: z.enum(['', 'PCD', 'ThirdParty']),
-		medicine_system: z.enum(['', 'Allopathic', 'Ayurvedic'])
-	})
-	.partial();
-export const AssignLeadRequest = /*#__PURE__*/ z
-	.object({ assignee_membership_id: z.string().uuid(), reason: z.string().optional() })
-	.passthrough();
-export const AssignLeadResponse = /*#__PURE__*/ z
-	.object({
-		assignment_id: z.string().uuid().optional(),
-		assignee_membership_id: z.string().uuid()
-	})
-	.passthrough();
-export const HandoverSummaryResponse = /*#__PURE__*/ z
-	.object({
-		assignee_membership_id: z.string().uuid(),
-		leads_by_stage: z.record(z.string(), z.number().int()),
-		pending_reminders: z.number().int()
-	})
-	.passthrough();
-export const BulkAssignLeadsRequest = /*#__PURE__*/ z
-	.object({
-		to_assignee_membership_id: z.string().uuid(),
-		reason: z.string().max(1000),
-		lead_ids: z.array(z.string().uuid()).max(500).optional(),
-		from_assignee_membership_id: z.string().uuid().optional(),
-		from_batch_id: z.string().uuid().optional(),
-		stages: z
-			.array(z.enum(['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost']))
-			.optional()
-	})
-	.passthrough();
-export const BulkAssignLeadsResponse = /*#__PURE__*/ z
-	.object({
-		batch_id: z.string().uuid(),
-		assigned: z.number().int(),
-		skipped: z.array(
-			z
-				.object({ lead_id: z.string().uuid(), code: z.enum(['lead_not_found', 'lead_moved']) })
-				.passthrough()
-		),
-		remaining: z.number().int()
-	})
-	.passthrough();
-export const ChangeStageRequest = /*#__PURE__*/ z
-	.object({
-		new_stage: z.enum(['new', 'contacted', 'interested', 'negotiation']),
-		reason: z.string().optional()
-	})
-	.passthrough();
-export const ChangeTemperatureRequest = /*#__PURE__*/ z
-	.object({ new_temperature: z.enum(['hot', 'warm', 'cold', 'dead']) })
-	.passthrough();
-export const LeadAssignmentDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		lead_id: z.string().uuid(),
-		previous_assignee_membership_id: z.string().uuid().optional(),
-		assignee_membership_id: z.string().uuid(),
-		assigned_by_membership_id: z.string().uuid().optional(),
-		by_support: z.boolean().optional(),
-		reason: z.string().optional(),
-		batch_id: z.string().uuid().optional(),
-		assigned_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ListLeadAssignmentsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(LeadAssignmentDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const LeadReminderAssignmentDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		reminder_id: z.string().uuid(),
-		lead_id: z.string().uuid(),
-		previous_assignee_membership_id: z.string().uuid(),
-		assignee_membership_id: z.string().uuid(),
-		assigned_by_membership_id: z.string().uuid().optional(),
-		by_support: z.boolean().optional(),
-		reason: z.string().optional(),
-		batch_id: z.string().uuid().optional(),
-		assigned_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ListLeadReminderAssignmentsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(LeadReminderAssignmentDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const ReminderDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		lead_id: z.string().uuid(),
-		assigned_to_membership_id: z.string().uuid(),
-		responsible_membership_id: z.string().uuid().optional(),
-		created_by_membership_id: z.string().uuid().optional(),
-		source_call_log_id: z.string().uuid().optional(),
-		type: z.enum(['callback', 'mature_lead', 'manual']),
-		state: z.enum(['pending', 'sent', 'cancelled']),
-		due_at: z.string().datetime({ offset: true }),
-		notes: z.string().optional(),
-		sent_at: z.string().datetime({ offset: true }).optional(),
-		marked_sent_by_membership_id: z.string().uuid().optional(),
-		cancelled_at: z.string().datetime({ offset: true }).optional(),
-		cancelled_by_membership_id: z.string().uuid().optional(),
-		cancel_reason: z.string().optional(),
-		created_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ListRemindersResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(ReminderDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const LeadCallDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		lead_id: z.string().uuid(),
-		outcome: z.string(),
-		notes: z.string().optional(),
-		logged_by_membership_id: z.string().uuid(),
-		logged_at: z.string().datetime({ offset: true }),
-		callback_window_start_at: z.string().datetime({ offset: true }).optional(),
-		callback_window_end_at: z.string().datetime({ offset: true }).optional()
-	})
-	.passthrough();
-export const ListLeadCallsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(LeadCallDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const LogCallRequest = /*#__PURE__*/ z
-	.object({
-		outcome: z.enum([
-			'connected',
-			'no_answer',
-			'busy',
-			'wrong_number',
-			'not_interested',
-			'interested',
-			'callback_requested',
-			'converted',
-			'other'
-		]),
-		notes: z.string().optional()
-	})
-	.passthrough();
-export const LogCallResponse = /*#__PURE__*/ z.object({ call_id: z.string().uuid() }).passthrough();
-export const CreateWorkItemRequest = /*#__PURE__*/ z
-	.object({
-		type: z.enum(['manual', 'callback_reminder', 'reorder_reminder', 'follow_up', 'custom']),
-		priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(),
-		title: z.string().min(1).max(200),
-		description: z.string().optional(),
-		assigned_to_membership_id: z.string().uuid(),
-		batch_id: z.string().uuid().optional(),
-		due_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const CreateWorkItemResponse = /*#__PURE__*/ z
-	.object({ work_item_id: z.string().uuid() })
-	.passthrough();
-export const WorkItemDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		type: z.enum(['manual', 'callback_reminder', 'reorder_reminder', 'follow_up', 'custom']),
-		priority: z.enum(['low', 'medium', 'high', 'urgent']),
-		state: z.enum(['pending', 'in_progress', 'completed', 'overdue', 'cancelled']),
-		title: z.string(),
-		description: z.string().optional(),
-		assigned_to_membership_id: z.string().uuid(),
-		assigned_by_membership_id: z.string().uuid(),
-		due_at: z.string().datetime({ offset: true }),
-		completed_at: z.string().datetime({ offset: true }).optional(),
-		cancelled_at: z.string().datetime({ offset: true }).optional(),
-		cancellation_reason: z.string().optional(),
-		batch_id: z.string().uuid().optional(),
-		lead_id: z.string().uuid().optional(),
-		source_module: z.string().optional(),
-		source_entity_type: z.string().optional(),
-		source_entity_id: z.string().optional(),
-		created_at: z.string().datetime({ offset: true }),
-		created_by_membership_id: z.string().uuid()
-	})
-	.passthrough();
-export const ListWorkItemsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(WorkItemDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const DashboardResponse = /*#__PURE__*/ z
-	.object({
-		today: z.number().int().gte(0),
-		upcoming: z.number().int().gte(0),
-		overdue: z.number().int().gte(0),
-		completed_today: z.number().int().gte(0),
-		total_pending: z.number().int().gte(0)
-	})
-	.passthrough();
-export const TasksHandoverSummaryResponse = /*#__PURE__*/ z
-	.object({
-		assignee_membership_id: z.string().uuid(),
-		open: z.number().int(),
-		open_by_state: z
-			.object({
-				pending: z.number().int(),
-				in_progress: z.number().int(),
-				overdue: z.number().int()
-			})
-			.passthrough()
-	})
-	.passthrough();
-export const BulkReassignWorkItemsRequest = /*#__PURE__*/ z
-	.object({
-		to_assignee_membership_id: z.string().uuid(),
-		reason: z.string().max(1000),
-		work_item_ids: z.array(z.string().uuid()).max(500).optional(),
-		from_assignee_membership_id: z.string().uuid().optional()
-	})
-	.passthrough();
-export const BulkReassignWorkItemsResponse = /*#__PURE__*/ z
-	.object({
-		batch_id: z.string().uuid(),
-		assigned: z.number().int(),
-		skipped: z.array(
-			z
-				.object({
-					work_item_id: z.string().uuid(),
-					code: z.enum(['work_item_not_found', 'work_item_terminal', 'work_item_moved'])
-				})
-				.passthrough()
-		),
-		remaining: z.number().int()
-	})
-	.passthrough();
-export const WorkItemAssignmentDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		work_item_id: z.string().uuid(),
-		previous_assignee_membership_id: z.string().uuid().optional(),
-		assignee_membership_id: z.string().uuid(),
-		assigned_by_membership_id: z.string().uuid().optional(),
-		by_support: z.boolean().optional(),
-		reason: z.string().optional(),
-		batch_id: z.string().uuid().optional(),
-		assigned_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ListWorkItemAssignmentsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(WorkItemAssignmentDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const CancelWorkItemRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(1).max(1000) })
-	.passthrough();
-export const ReassignWorkItemRequest = /*#__PURE__*/ z
-	.object({ new_assignee_membership_id: z.string().uuid(), reason: z.string().optional() })
-	.passthrough();
-export const CreateConsignmentNoteRequest = /*#__PURE__*/ z
-	.object({
-		order_id: z.string().uuid(),
-		carrier_name: z.string().min(1).max(200),
-		box_count: z.number().int().gte(1),
-		weight_grams: z.number().int().gte(1),
-		expected_delivery_at: z.string().datetime({ offset: true }).optional()
-	})
-	.passthrough();
-export const CreateConsignmentNoteResponse = /*#__PURE__*/ z
-	.object({ consignment_note_id: z.string().uuid(), already_existed: z.boolean() })
-	.passthrough();
-export const ConsignmentNoteDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		order_id: z.string().uuid(),
-		order_number_display: z.string(),
-		customer_name: z.string(),
-		status: z.enum(['pending', 'dispatched', 'in_transit', 'delivered', 'failed']),
-		carrier_name: z.string(),
-		docket_number: z.string().optional(),
-		box_count: z.number().int().gte(1),
-		weight_grams: z.number().int().gte(1),
-		expected_delivery_at: z.string().datetime({ offset: true }).optional(),
-		dispatched_at: z.string().datetime({ offset: true }).optional(),
-		in_transit_at: z.string().datetime({ offset: true }).optional(),
-		delivered_at: z.string().datetime({ offset: true }).optional(),
-		failed_at: z.string().datetime({ offset: true }).optional(),
-		failure_reason: z.string().optional(),
-		created_at: z.string().datetime({ offset: true }),
-		created_by_membership_id: z.string().uuid()
-	})
-	.passthrough();
-export const ListConsignmentNotesResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(ConsignmentNoteDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const MarkDispatchedRequest = /*#__PURE__*/ z
-	.object({ docket_number: z.string().min(1) })
-	.passthrough();
-export const MarkFailedRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(1) })
-	.passthrough();
-export const QuotationLineRequest = /*#__PURE__*/ z.object({
-	product_id: z.string().uuid(),
-	quantity: z.number().int().gte(1),
-	discount_bps: z.number().int().gte(0).lte(9999).optional(),
-	unit_rate_paise: z.number().int().gte(1).optional()
-});
-export const CreateQuotationRequest = /*#__PURE__*/ z.object({
-	customer_lead_id: z.string().uuid(),
-	items: z.array(QuotationLineRequest).max(200),
-	note: z.string().optional(),
-	credit_terms_days: z.number().int().gte(0).lte(365).optional()
-});
-export const CreateQuotationResponse = /*#__PURE__*/ z
-	.object({ quotation_id: z.string().uuid() })
-	.passthrough();
-export const OrderLineItemDto = /*#__PURE__*/ z
-	.object({
-		product_id: z.string().uuid(),
-		sku: z.string(),
-		description: z.string().optional(),
-		quantity: z.number().int().gte(1),
-		unit_mrp_paise: z.number().int().gte(0).optional(),
-		list_rate_paise: z.number().int().gte(0).optional(),
-		discount_bps: z.number().int().gte(0).lte(9999),
-		unit_sale_paise: z.number().int().gte(1),
-		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
-		hsn: z.string().optional(),
-		rate_overridden: z.boolean().optional()
-	})
-	.passthrough();
-export const QuotationDiscount = /*#__PURE__*/ z
-	.object({
-		bps: z.number().int(),
-		limit_bps: z.number().int(),
-		approval: z
-			.object({
-				request_id: z.string().uuid(),
-				state: z.enum(['pending', 'approved', 'rejected', 'withdrawn', 'superseded']),
-				decision_reason: z.string().optional()
-			})
-			.passthrough()
-			.optional()
-	})
-	.passthrough();
-export const QuotationDto = /*#__PURE__*/ z
-	.object({
-		subtotal_paise: z.number().int(),
-		tax_paise: z.number().int(),
-		grand_total_paise: z.number().int(),
-		place_of_supply: z.string().regex(/^[0-9]{2}$/),
-		company_state_code: z.string().regex(/^[0-9]{2}$/),
-		cgst_paise: z.number().int().gte(0),
-		sgst_paise: z.number().int().gte(0),
-		igst_paise: z.number().int().gte(0),
-		round_off_paise: z.number().int().gte(-50).lte(50),
-		id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		number_display: z.string(),
-		customer_lead_id: z.string().uuid(),
-		customer_name: z.string(),
-		customer_phone_e164: z.string().optional(),
-		state: z.enum(['draft', 'approved', 'rejected']),
-		revision_number: z.number().int(),
-		items: z.array(OrderLineItemDto),
-		rejection_reason: z.string().optional(),
-		created_at: z.string().datetime({ offset: true }),
-		discount: QuotationDiscount.optional(),
-		credit_terms_days: z.number().int().gte(0).lte(365).optional()
-	})
-	.passthrough();
-export const ListQuotationsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(QuotationDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const ReviseQuotationRequest = /*#__PURE__*/ z.object({
-	items: z.array(QuotationLineRequest).max(200),
-	note: z.string().optional(),
-	credit_terms_days: z.number().int().gte(0).lte(365).optional()
-});
-export const ApproveQuotationResponse = /*#__PURE__*/ z
-	.object({ order_id: z.string().uuid() })
-	.passthrough();
-export const QuotationPricingRulesDto = /*#__PURE__*/ z
-	.object({
-		limit_bps: z.number().int(),
-		discount_enabled: z.boolean(),
-		cap_bps: z.number().int(),
-		rate_override_allowed: z.boolean()
-	})
-	.passthrough();
-export const RequestDiscountApprovalRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(10).max(1000) })
-	.passthrough();
-export const CreatedIdResponse = /*#__PURE__*/ z.object({ id: z.string().uuid() }).passthrough();
-export const ApprovalDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		kind: z.enum(['discount', 'write_off']),
-		state: z.enum(['pending', 'approved', 'rejected', 'withdrawn', 'superseded']),
-		ref: z.string(),
-		quotation_id: z.string().uuid().optional(),
-		revision_number: z.number().int().optional(),
-		order_id: z.string().uuid().optional(),
-		invoice_id: z.string().uuid().optional(),
-		customer_lead_id: z.string().uuid(),
-		customer_name: z.string(),
-		value: z.number().int(),
-		limit: z.number().int(),
-		requester_membership_id: z.string().uuid(),
-		requester_name: z.string(),
-		reason: z.string(),
-		decided_by_membership_id: z.string().uuid().optional(),
-		decided_by_name: z.string().optional(),
-		decided_at: z.string().datetime({ offset: true }).optional(),
-		decision_reason: z.string().optional(),
-		write_off_id: z.string().uuid().optional(),
-		created_at: z.string().datetime({ offset: true }),
-		can_decide: z.boolean(),
-		can_withdraw: z.boolean()
-	})
-	.passthrough();
-export const ListApprovalsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(ApprovalDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const RejectApprovalRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(1).max(1000) })
-	.passthrough();
-export const RejectQuotationRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(1) })
-	.passthrough();
-export const HomePeekRow = /*#__PURE__*/ z
-	.object({
-		id: z.string(),
-		name: z.string(),
-		ref: z.string().optional(),
-		place: z.string().optional(),
-		days: z.number().int().optional(),
-		items: z.number().int().optional(),
-		amount_paise: z.number().int().optional()
-	})
-	.passthrough();
-export const HomeSubject = /*#__PURE__*/ z
-	.object({
-		name: z.string(),
-		ref: z.string(),
-		place: z.string(),
-		at: z.string().datetime({ offset: true }),
-		minutes: z.number().int(),
-		days: z.number().int(),
-		product: z.string(),
-		batch: z.string(),
-		boxes: z.number().int(),
-		carrier: z.string(),
-		items: z.number().int(),
-		stage: z.string()
-	})
-	.partial()
-	.passthrough();
-export const HomeRow = /*#__PURE__*/ z
-	.object({
-		id: z.string(),
-		kind: z.string(),
-		flag: z.union([
-			z.enum(['overdue', 'expiring', 'expired', 'late', 'over_24h', 'held', 'low']),
-			z.null()
-		]),
-		subject: HomeSubject,
-		amount_paise: z.union([z.number(), z.null()])
-	})
-	.passthrough();
-export const HomeChequeTotal = /*#__PURE__*/ z
-	.object({ count: z.number().int(), paise: z.number().int() })
-	.passthrough();
-export const HomeSummary = /*#__PURE__*/ z
-	.object({
-		kind: z.enum(['owner', 'office', 'rep', 'accounts']),
-		as_of: z.string().datetime({ offset: true }),
-		company_name: z.string(),
-		scope: z.enum(['own', 'team', 'all']),
-		widgets: z
-			.object({
-				orders_month: z
-					.object({
-						period: z.string(),
-						total: z.number().int(),
-						by_state: z.array(
-							z.object({ state: z.string(), count: z.number().int().gte(1) }).passthrough()
-						),
-						open: z.number().int(),
-						waiting_over_24h_for_invoice: z.number().int()
-					})
-					.passthrough(),
-				my_orders: z
-					.object({
-						items: z
-							.array(
-								z
-									.object({
-										id: z.string().uuid(),
-										ref: z.string(),
-										name: z.string(),
-										total_paise: z.number().int(),
-										state: z.string()
-									})
-									.passthrough()
-							)
-							.max(2)
-					})
-					.passthrough(),
-				invoices_to_raise: z
-					.object({
-						count: z.number().int(),
-						items: z
-							.array(
-								z
-									.object({
-										id: z.string().uuid(),
-										ref: z.string(),
-										name: z.string(),
-										place: z.string(),
-										items: z.number().int(),
-										flag: z.union([z.literal('over_24h'), z.null()]),
-										amount_paise: z.number().int()
-									})
-									.passthrough()
-							)
-							.max(2)
-					})
-					.passthrough(),
-				campus: z
-					.object({
-						stations: z.array(
-							z
-								.object({
-									key: z.enum(['leads', 'orders', 'stock', 'dispatch', 'team', 'payments']),
-									count: z.number().int(),
-									attention: z.number().int(),
-									amount_paise: z.number().int().optional(),
-									queue: z
-										.object({
-											waiting: z.number().int(),
-											over_24h: z.number().int(),
-											late: z.number().int()
-										})
-										.passthrough()
-								})
-								.passthrough()
-						),
-						vans: z
-							.array(
-								z
-									.object({
-										id: z.string().uuid(),
-										ref: z.string().optional(),
-										city: z.string(),
-										late_days: z.number().int()
-									})
-									.passthrough()
-							)
-							.max(8)
-							.optional(),
-						orders_in_today: z.number().int().optional(),
-						peeks: z
-							.object({
-								payments: z
-									.object({
-										amount_paise: z.number().int(),
-										overdue_paise: z.number().int(),
-										overdue_customers: z.number().int(),
-										came_in_today_paise: z.number().int(),
-										rows: z.array(HomePeekRow).max(3)
-									})
-									.passthrough(),
-								dispatch: z
-									.object({
-										to_send: z.number().int(),
-										late: z.number().int(),
-										rows: z.array(HomePeekRow).max(3)
-									})
-									.passthrough()
-							})
-							.partial()
-							.passthrough()
-							.optional()
-					})
-					.passthrough(),
-				today: z.object({ items: z.array(HomeRow), count: z.number().int() }).passthrough(),
-				payments_age: z
-					.object({
-						to_collect_paise: z.number().int(),
-						overdue_paise: z.number().int(),
-						buckets: z.array(
-							z
-								.object({
-									id: z.enum(['not_due', '1-30', '31-60', '61-90', '90+']),
-									paise: z.number().int()
-								})
-								.passthrough()
-						),
-						customers_over_30: z.number().int()
-					})
-					.passthrough(),
-				approvals: z
-					.object({
-						count: z.number().int(),
-						count_capped: z.boolean().optional(),
-						oldest_at: z.string().datetime({ offset: true }).optional(),
-						items: z
-							.array(
-								z
-									.object({
-										id: z.string().uuid(),
-										kind: z.enum(['permission', 'discount_override', 'write_off']),
-										requester_name: z.string(),
-										ref: z.string().optional(),
-										detail_pct: z.number().optional(),
-										limit_pct: z.number().optional(),
-										amount_paise: z.number().int().optional()
-									})
-									.passthrough()
-							)
-							.max(2)
-					})
-					.passthrough(),
-				top_products: z
-					.object({
-						period: z.string(),
-						items: z
-							.array(
-								z
-									.object({
-										id: z.string().uuid(),
-										label: z.string(),
-										value_paise: z.number().int(),
-										of_paise: z.union([z.number(), z.null()])
-									})
-									.passthrough()
-							)
-							.max(5)
-					})
-					.passthrough(),
-				team_performance: z
-					.object({
-						period: z.string(),
-						items: z
-							.array(
-								z
-									.object({
-										person_id: z.string().uuid(),
-										name: z.string(),
-										sold_paise: z.number().int(),
-										target_paise: z.number().int().optional()
-									})
-									.passthrough()
-							)
-							.max(5)
-					})
-					.passthrough(),
-				sales_target: z
-					.object({
-						period: z.string(),
-						day: z.number().int(),
-						days: z.number().int(),
-						sold_paise: z.number().int(),
-						goal_paise: z.number().int().optional(),
-						previous_pace_paise: z.number().int(),
-						series: z.array(z.number().int())
-					})
-					.passthrough(),
-				target: z
-					.object({
-						period: z.string(),
-						sold_paise: z.number().int(),
-						target_paise: z.number().int(),
-						days_left: z.number().int()
-					})
-					.passthrough(),
-				recent_activity: z
-					.object({
-						items: z
-							.array(
-								z
-									.object({
-										id: z.string().uuid(),
-										kind: z.literal('payment_received'),
-										at: z.string().datetime({ offset: true }),
-										subject: HomeSubject,
-										amount_paise: z.union([z.number(), z.null()])
-									})
-									.passthrough()
-							)
-							.max(2)
-					})
-					.passthrough(),
-				packing_progress: z
-					.object({
-						packed: z.number().int(),
-						total: z.number().int(),
-						items: z.array(
-							z
-								.object({
-									id: z.string(),
-									name: z.string(),
-									packed: z.number().int(),
-									of: z.number().int()
-								})
-								.passthrough()
-						)
-					})
-					.passthrough(),
-				stock_alerts: z.object({ items: z.array(HomeRow).max(2) }).passthrough(),
-				on_the_road: z
-					.object({
-						items: z
-							.array(
-								z
-									.object({
-										id: z.string().uuid(),
-										ref: z.string().optional(),
-										name: z.string(),
-										city: z.string(),
-										late_days: z.number().int(),
-										eta: z.string().optional()
-									})
-									.passthrough()
-							)
-							.max(2)
-					})
-					.passthrough(),
-				next_visit: z
-					.object({
-						id: z.string().uuid(),
-						name: z.string(),
-						area: z.string().optional(),
-						city: z.string().optional(),
-						at: z.string().datetime({ offset: true }),
-						note: z.string().optional(),
-						lead_id: z.string().uuid()
-					})
-					.passthrough(),
-				follow_ups: z
-					.object({
-						count: z.number().int(),
-						items: z
-							.array(
-								z
-									.object({
-										id: z.string().uuid(),
-										name: z.string(),
-										at: z.string().datetime({ offset: true }),
-										stage: z.string(),
-										temperature: z.string()
-									})
-									.passthrough()
-							)
-							.max(2)
-					})
-					.passthrough(),
-				collections: z
-					.object({
-						today_paise: z.number().int(),
-						week_paise: z.number().int(),
-						days: z
-							.array(z.object({ date: z.string(), paise: z.number().int() }).passthrough())
-							.min(7)
-							.max(7)
-					})
-					.passthrough(),
-				cheques: z
-					.object({
-						to_deposit: HomeChequeTotal,
-						post_dated_7d: HomeChequeTotal,
-						in_clearing: HomeChequeTotal,
-						bounced_open: HomeChequeTotal
-					})
-					.passthrough(),
-				payment_reminders: z
-					.object({
-						count: z.number().int(),
-						items: z
-							.array(
-								z
-									.object({
-										id: z.string().uuid(),
-										ref: z.string(),
-										name: z.string(),
-										due: z.string(),
-										days: z.number().int(),
-										amount_paise: z.number().int()
-									})
-									.passthrough()
-							)
-							.max(2)
-					})
-					.passthrough()
-			})
-			.partial()
-			.passthrough()
-	})
-	.passthrough();
-export const ReceivableDto = /*#__PURE__*/ z
-	.object({
-		invoice_id: z.string().uuid(),
-		order_id: z.string().uuid(),
-		customer_lead_id: z.string().uuid(),
-		customer_name: z.string(),
-		customer_phone_e164: z.string(),
-		invoice_number: z.string(),
-		issued_at: z.string().datetime({ offset: true }),
-		due_on: z.string(),
-		status: z.enum(['paid', 'not_due', 'due_soon', 'due_today', 'overdue']),
-		days_past_due: z.number().int().gte(0),
-		bucket: z.enum(['not_due', '1-30', '31-60', '61-90', '90+']),
-		billed_paise: z.number().int(),
-		received_paise: z.number().int(),
-		credited_paise: z.number().int(),
-		written_off_paise: z.number().int(),
-		charges_paise: z.number().int().gte(0),
-		outstanding_paise: z.number().int(),
-		in_cheques_paise: z.number().int(),
-		last_reminded_at: z.union([z.string(), z.null()])
-	})
-	.passthrough();
-export const ListReceivablesResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(ReceivableDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PaymentReminderDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		channel: z.enum(['whatsapp', 'call', 'email', 'visit', 'other']),
-		note: z.string(),
-		reminded_by: z.string().uuid(),
-		reminded_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ReceivableDetailDto = /*#__PURE__*/ ReceivableDto.and(
-	z.object({ reminders: z.array(PaymentReminderDto) }).passthrough()
-);
-export const ChangeDueDateRequest = /*#__PURE__*/ z
-	.object({ due_on: z.string(), reason: z.string().min(1).max(500) })
-	.passthrough();
-export const LogReminderRequest = /*#__PURE__*/ z
-	.object({
-		channel: z.enum(['whatsapp', 'call', 'email', 'visit', 'other']),
-		note: z.string().max(500).optional()
-	})
-	.passthrough();
-export const DepositSlipChequeDto = /*#__PURE__*/ z
-	.object({
-		cheque_id: z.string().uuid(),
-		number: z.string(),
-		drawee_bank: z.string(),
-		drawer_name: z.string(),
-		cheque_date: z.string(),
-		state: z.enum(['in_hand', 'deposited', 'cleared', 'bounced', 'returned', 'settled']),
-		amount_paise: z.number().int()
-	})
-	.passthrough();
-export const DepositSlipDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		number_display: z.string(),
-		bank_account_id: z.string().uuid(),
-		bank_label: z.string(),
-		state: z.enum(['draft', 'deposited']),
-		deposit_on: z.string().nullable(),
-		cheque_count: z.number().int(),
-		total_paise: z.number().int(),
-		created_at: z.string().datetime({ offset: true }),
-		updated_at: z.string().datetime({ offset: true }),
-		cheques: z.array(DepositSlipChequeDto).optional()
-	})
-	.passthrough();
-export const ListDepositSlipsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(DepositSlipDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const CreateDepositSlipRequest = /*#__PURE__*/ z
-	.object({ bank_account_id: z.string().uuid(), cheque_ids: z.array(z.string().uuid()).min(1) })
-	.passthrough();
-export const SetDepositSlipChequesRequest = /*#__PURE__*/ z
-	.object({ cheque_ids: z.array(z.string().uuid()).min(1) })
-	.passthrough();
-export const DepositSlipDayRequest = /*#__PURE__*/ z
-	.object({
-		deposit_on: z.string(),
-		cleared_on: z.string(),
-		except_cheque_ids: z.array(z.string().uuid())
-	})
-	.partial()
-	.passthrough();
-export const CustomerAccountRowDto = /*#__PURE__*/ z
-	.object({
-		customer_lead_id: z.string().uuid(),
-		customer_name: z.string(),
-		outstanding_paise: z.number().int().gte(0),
-		overdue_paise: z.number().int().gte(0),
-		oldest_due_on: z.union([z.string(), z.null()]),
-		terms_days: z.union([z.number(), z.null()]),
-		effective_terms_days: z.number().int().gte(0).lte(365),
-		limit_paise: z.union([z.number(), z.null()]),
-		effective_limit_paise: z.number().int().gte(0),
-		hold: z.enum(['auto', 'on', 'off']),
-		hold_reason: z.string(),
-		version: z.number().int().gte(0)
-	})
-	.passthrough();
-export const ListCustomerAccountsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(CustomerAccountRowDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const CustomerAccountDto = /*#__PURE__*/ z
-	.object({
-		customer_lead_id: z.string().uuid(),
-		customer_name: z.string(),
-		terms_days: z.number().int().gte(0).lte(365).nullable(),
-		effective_terms_days: z.number().int(),
-		limit_paise: z.number().int().gte(0).nullable(),
-		effective_limit_paise: z.number().int(),
-		default_terms_days: z.number().int(),
-		default_limit_paise: z.number().int(),
-		hold: z.enum(['auto', 'on', 'off']),
-		hold_reason: z.string(),
-		version: z.number().int(),
-		exposure_paise: z.number().int(),
-		overdue_paise: z.number().int(),
-		oldest_due_on: z.string().nullable(),
-		state: z.enum(['ok', 'over_limit', 'overdue', 'on_hold'])
-	})
-	.passthrough();
-export const SetCustomerAccountRequest = /*#__PURE__*/ z
-	.object({
-		terms_days: z.number().int().gte(0).lte(365).nullish(),
-		limit_paise: z.number().int().gte(0).nullish(),
-		hold: z.enum(['auto', 'on', 'off']),
-		hold_reason: z.string().max(300).optional(),
-		reason: z.string().min(1).max(300),
-		expected_version: z.number().int()
-	})
-	.passthrough();
-export const ChequeAllocationDto = /*#__PURE__*/ z
-	.object({
-		order_id: z.string().uuid(),
-		amount_paise: z.number().int().gte(1),
-		order_number: z.string().optional(),
-		invoice_number: z.string().optional()
-	})
-	.passthrough();
-export const ChequeReturnDto = /*#__PURE__*/ z
-	.object({
-		presentation: z.number().int().gte(1),
-		reason: z.enum([
-			'insufficient_funds',
-			'exceeds_arrangement',
-			'payment_stopped',
-			'account_closed',
-			'signature_mismatch',
-			'technical'
-		]),
-		s138_eligible: z.boolean(),
-		memo_received_on: z.string(),
-		bank_charge_paise: z.number().int(),
-		customer_charge_paise: z.number().int(),
-		charged_order_id: z.union([z.string(), z.null()]),
-		notice_sent_on: z.union([z.string(), z.null()]),
-		notice_served_on: z.union([z.string(), z.null()]),
-		settled_on: z.union([z.string(), z.null()]),
-		complaint_filed_on: z.union([z.string(), z.null()])
-	})
-	.passthrough();
-export const ChequeLegalDto = /*#__PURE__*/ z
-	.object({
-		stage: z.enum([
-			'not_eligible',
-			'notice_pending',
-			'awaiting_service',
-			'payment_window',
-			'complaint_window',
-			'complaint_filed',
-			'settled',
-			'lapsed'
-		]),
-		notice_due_by: z.union([z.string(), z.null()]),
-		payment_due_by: z.union([z.string(), z.null()]),
-		complaint_from: z.union([z.string(), z.null()]),
-		complaint_by: z.union([z.string(), z.null()]),
-		next_deadline: z.union([z.string(), z.null()]),
-		next_deadline_of: z.enum(['', 'notice', 'payment', 'complaint']),
-		days_left: z.union([z.number(), z.null()])
-	})
-	.passthrough();
-export const ChequeDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		customer_lead_id: z.string().uuid(),
-		customer_name: z.string(),
-		number: z.string().regex(/^[0-9]{6}$/),
-		drawee_bank: z.string(),
-		drawee_ifsc: z.string(),
-		drawee_micr: z.string(),
-		drawer_name: z.string(),
-		amount_paise: z.number().int(),
-		cheque_date: z.string(),
-		received_on: z.string(),
-		state: z.enum(['in_hand', 'deposited', 'cleared', 'bounced', 'returned', 'settled']),
-		presentations: z.number().int().gte(1),
-		post_dated: z.boolean(),
-		stale_on: z.string(),
-		days_to_date: z.number().int(),
-		days_to_stale: z.number().int(),
-		deposited_on: z.union([z.string(), z.null()]),
-		cleared_on: z.union([z.string(), z.null()]),
-		bounced_on: z.union([z.string(), z.null()]),
-		returned_on: z.union([z.string(), z.null()]),
-		returned_reason: z.string(),
-		notes: z.string(),
-		unallocated_paise: z.number().int(),
-		allocations: z.array(ChequeAllocationDto),
-		returns: z.array(ChequeReturnDto),
-		legal: z.union([ChequeLegalDto, z.null()])
-	})
-	.passthrough();
-export const ListChequesResponse = /*#__PURE__*/ z
-	.object({ items: z.array(ChequeDto), has_more: z.boolean(), next_cursor: z.string().optional() })
-	.passthrough();
-export const RecordChequeRequest = /*#__PURE__*/ z
-	.object({
-		customer_lead_id: z.string().uuid(),
-		number: z.string().regex(/^[0-9]{6}$/),
-		drawee_bank: z.string().max(100),
-		drawee_ifsc: z
-			.string()
-			.regex(/^([A-Z]{4}0[A-Z0-9]{6})?$/)
-			.optional(),
-		drawee_micr: z
-			.string()
-			.regex(/^([0-9]{9})?$/)
-			.optional(),
-		drawer_name: z.string().max(150),
-		amount_paise: z.number().int().gte(1),
-		cheque_date: z.string(),
-		received_on: z.string().optional(),
-		notes: z.string().max(500).optional(),
-		allocations: z.array(ChequeAllocationDto).optional()
-	})
-	.passthrough();
-export const ChequeSeriesItem = /*#__PURE__*/ z
-	.object({
-		number: z.string().regex(/^[0-9]{6}$/),
-		cheque_date: z.string(),
-		amount_paise: z.number().int().gte(1),
-		allocations: z.array(ChequeAllocationDto).optional()
-	})
-	.passthrough();
-export const RecordChequeSeriesRequest = /*#__PURE__*/ z
-	.object({
-		customer_lead_id: z.string().uuid(),
-		drawee_bank: z.string().max(100),
-		drawee_ifsc: z
-			.string()
-			.regex(/^([A-Z]{4}0[A-Z0-9]{6})?$/)
-			.optional(),
-		drawee_micr: z
-			.string()
-			.regex(/^([0-9]{9})?$/)
-			.optional(),
-		drawer_name: z.string().max(150),
-		received_on: z.string().optional(),
-		notes: z.string().max(500).optional(),
-		cheques: z.array(ChequeSeriesItem).min(1).max(24)
-	})
-	.passthrough();
-export const RecordChequeSeriesResponse = /*#__PURE__*/ z
-	.object({ ids: z.array(z.string().uuid()) })
-	.passthrough();
-export const SetChequeAllocationsRequest = /*#__PURE__*/ z
-	.object({ allocations: z.array(ChequeAllocationDto) })
-	.passthrough();
-export const ChequeDayRequest = /*#__PURE__*/ z.object({ on: z.string() }).partial().passthrough();
-export const BounceChequeRequest = /*#__PURE__*/ z
-	.object({
-		on: z.string().optional(),
-		reason: z.enum([
-			'insufficient_funds',
-			'exceeds_arrangement',
-			'payment_stopped',
-			'account_closed',
-			'signature_mismatch',
-			'technical'
-		]),
-		memo_received_on: z.string().optional(),
-		bank_charge_paise: z.number().int().gte(0).optional(),
-		customer_charge_paise: z.number().int().gte(0).optional(),
-		charged_order_id: z.string().uuid().optional()
-	})
-	.passthrough();
-export const ReturnChequeRequest = /*#__PURE__*/ z
-	.object({ on: z.string().optional(), reason: z.string().min(1).max(300) })
-	.passthrough();
-export const ChequeNoticeRequest = /*#__PURE__*/ z
-	.object({ sent_on: z.string(), served_on: z.string() })
-	.partial()
-	.passthrough();
-export const ChequeComplaintRequest = /*#__PURE__*/ z
-	.object({ filed_on: z.string() })
-	.partial()
-	.passthrough();
-export const OrderReceivableDto = /*#__PURE__*/ z
-	.object({
-		billed_paise: z.number().int(),
-		received_paise: z.number().int(),
-		credited_paise: z.number().int(),
-		written_off_paise: z.number().int(),
-		charges_paise: z.number().int().gte(0),
-		outstanding_paise: z.number().int()
-	})
-	.passthrough();
-export const OrderDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		number_display: z.string(),
-		approved_quotation_id: z.string().uuid(),
-		customer_lead_id: z.string().uuid(),
-		customer_name: z.string(),
-		customer_phone_e164: z.string().optional(),
-		state: z.enum([
-			'quotation_draft',
-			'quotation_approved',
-			'token_paid',
-			'confirmed',
-			'packed',
-			'invoiced',
-			'dispatched',
-			'delivered',
-			'complete',
-			'cancelled'
-		]),
-		items: z.array(OrderLineItemDto),
-		subtotal_paise: z.number().int(),
-		tax_paise: z.number().int(),
-		grand_total_paise: z.number().int(),
-		place_of_supply: z.string().regex(/^[0-9]{2}$/),
-		company_state_code: z.string().regex(/^[0-9]{2}$/),
-		cgst_paise: z.number().int().gte(0),
-		sgst_paise: z.number().int().gte(0),
-		igst_paise: z.number().int().gte(0),
-		round_off_paise: z.number().int().gte(-50).lte(50),
-		invoice_id: z.string().uuid().optional(),
-		consignment_note_id: z.string().uuid().optional(),
-		confirmed_at: z.string().datetime({ offset: true }).optional(),
-		packed_at: z.string().datetime({ offset: true }).optional(),
-		invoiced_at: z.string().datetime({ offset: true }).optional(),
-		dispatched_at: z.string().datetime({ offset: true }).optional(),
-		delivered_at: z.string().datetime({ offset: true }).optional(),
-		completed_at: z.string().datetime({ offset: true }).optional(),
-		cancelled_at: z.string().datetime({ offset: true }).optional(),
-		cancellation_reason: z.string().optional(),
-		created_at: z.string().datetime({ offset: true }),
-		receivable: OrderReceivableDto.optional(),
-		credit_terms_days: z.number().int().gte(0).lte(365).optional(),
-		credit_override: z
-			.object({
-				by_membership_id: z.string().uuid(),
-				by_name: z.string(),
-				reason: z.string(),
-				at: z.string().datetime({ offset: true })
-			})
-			.passthrough()
-			.optional(),
-		credit_warnings: z.array(z.enum(['over_limit', 'overdue', 'on_hold'])).optional()
-	})
-	.passthrough();
-export const ListOrdersResponse = /*#__PURE__*/ z
-	.object({ items: z.array(OrderDto), has_more: z.boolean(), next_cursor: z.string().optional() })
-	.passthrough();
-export const RecordTokenPaymentRequest = /*#__PURE__*/ z
-	.object({
-		method: z.enum(['upi', 'neft', 'rtgs', 'imps', 'cheque', 'cash', 'card_offline']),
-		amount_paise: z.number().int().gte(1),
-		external_reference: z.string().optional(),
-		notes: z.string().optional()
-	})
-	.passthrough();
-export const ConfirmOrderRequest = /*#__PURE__*/ z
-	.object({
-		credit_override_reason: z.string().min(1).max(300),
-		credit_terms_days: z.number().int().gte(0).lte(365)
-	})
-	.partial()
-	.passthrough();
-export const PackOrderRequest = /*#__PURE__*/ z
-	.object({
-		carrier_name: z.string().min(1),
-		box_count: z.number().int().gte(1),
-		weight_grams: z.number().int().gte(1),
-		expected_delivery_at: z.string().datetime({ offset: true }).optional()
-	})
-	.passthrough();
-export const InvoiceTaxLineDto = /*#__PURE__*/ z
-	.object({
-		hsn_code: z.string().min(4),
-		uqc: z.literal('PAC'),
-		quantity: z.number().int().gte(1),
-		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
-		taxable_value_paise: z.number().int().gte(0),
-		cgst_paise: z.number().int().gte(0),
-		sgst_paise: z.number().int().gte(0),
-		igst_paise: z.number().int().gte(0),
-		tax_amount_paise: z.number().int().gte(0)
-	})
-	.passthrough();
-export const InvoiceDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		order_id: z.string().uuid(),
-		number_display: z.string(),
-		items: z.array(OrderLineItemDto),
-		subtotal_paise: z.number().int(),
-		tax_paise: z.number().int(),
-		grand_total_paise: z.number().int(),
-		place_of_supply: z.string().regex(/^[0-9]{2}$/),
-		company_state_code: z.string().regex(/^[0-9]{2}$/),
-		cgst_paise: z.number().int().gte(0),
-		sgst_paise: z.number().int().gte(0),
-		igst_paise: z.number().int().gte(0),
-		round_off_paise: z.number().int().gte(-50).lte(50),
-		tax_lines: z.array(InvoiceTaxLineDto),
-		issued_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const InvoiceOrderResponse = /*#__PURE__*/ z
-	.object({ invoice_id: z.string().uuid(), number_display: z.string() })
-	.passthrough();
-export const CancelOrderRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(1) })
-	.passthrough();
-export const PaymentDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		order_id: z.string().uuid(),
-		kind: z.enum(['token', 'full', 'refund', 'cheque_return']),
-		method: z.enum(['upi', 'neft', 'rtgs', 'imps', 'cheque', 'cash', 'card_offline']),
-		amount_paise: z.number().int(),
-		external_reference: z.string().optional(),
-		received_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ListPaymentsResponse = /*#__PURE__*/ z
-	.object({ payments: z.array(PaymentDto) })
-	.passthrough();
-export const RecordPaymentRequest = /*#__PURE__*/ z
-	.object({
-		kind: z.enum(['token', 'full', 'refund']),
-		method: z.enum(['upi', 'neft', 'rtgs', 'imps', 'cheque', 'cash', 'card_offline']),
-		amount_paise: z.number().int().gte(1),
-		external_reference: z.string().optional(),
-		notes: z.string().optional(),
-		received_at: z.string().datetime({ offset: true }).optional()
-	})
-	.passthrough();
-export const RecordPaymentResponse = /*#__PURE__*/ z
-	.object({ payment_id: z.string().uuid() })
-	.passthrough();
-export const CreditNoteLineDto = /*#__PURE__*/ z
-	.object({
-		line: z.number().int().gte(0),
-		product_id: z.string().uuid(),
-		hsn_code: z.string().min(4),
-		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
-		taxable_value_paise: z.number().int().gte(1),
-		cgst_paise: z.number().int().gte(0),
-		sgst_paise: z.number().int().gte(0),
-		igst_paise: z.number().int().gte(0)
-	})
-	.passthrough();
-export const CreditNoteDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		order_id: z.string().uuid(),
-		invoice_id: z.string().uuid(),
-		number_display: z.string(),
-		kind: z.enum(['credit_note', 'cancellation_note']),
-		reason: z.string(),
-		taxable_value_paise: z.number().int().gte(1),
-		cgst_paise: z.number().int().gte(0),
-		sgst_paise: z.number().int().gte(0),
-		igst_paise: z.number().int().gte(0),
-		round_off_paise: z.number().int().gte(-50).lte(50),
-		amount_paise: z.number().int(),
-		lines: z.array(CreditNoteLineDto).min(1),
-		issued_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ListCreditNotesResponse = /*#__PURE__*/ z
-	.object({ credit_notes: z.array(CreditNoteDto) })
-	.passthrough();
-export const MintCreditNoteRequest = /*#__PURE__*/ z
-	.object({
-		reason: z.string().min(1),
-		lines: z
-			.array(
-				z
-					.object({ line: z.number().int().gte(0), taxable_value_paise: z.number().int().gte(1) })
-					.passthrough()
-			)
-			.min(1)
-	})
-	.passthrough();
-export const MintCreditNoteResponse = /*#__PURE__*/ z
-	.object({ credit_note_id: z.string().uuid(), number_display: z.string() })
-	.passthrough();
-export const SalesTargetProduct = /*#__PURE__*/ z
-	.object({
-		product_id: z.string().uuid(),
-		name: z.string().optional(),
-		target_qty: z.number().int(),
-		sold_qty: z.number().int()
-	})
-	.passthrough();
-export const SalesTargetNode = /*#__PURE__*/ z
-	.object({
-		membership_id: z.string().uuid(),
-		person_id: z.string().uuid(),
-		name: z.string(),
-		active: z.boolean(),
-		reports_to: z.string().uuid().optional(),
-		depth: z.number().int(),
-		target_paise: z.union([z.number(), z.null()]),
-		achieved_paise: z.number().int(),
-		team_target_paise: z.union([z.number(), z.null()]),
-		team_achieved_paise: z.number().int(),
-		version: z.number().int(),
-		products: z.array(SalesTargetProduct),
-		can_set: z.boolean()
-	})
-	.passthrough();
-export const SalesTargetsResponse = /*#__PURE__*/ z
-	.object({
-		basis: z.enum(['billed', 'booked']),
-		from: z.string(),
-		to: z.string(),
-		as_of: z.string().datetime({ offset: true }),
-		current_period: z.string(),
-		current_day: z.number().int().gte(1).lte(31),
-		may_edit_past: z.boolean(),
-		nodes: z.array(SalesTargetNode)
-	})
-	.passthrough();
-export const SetSalesTargetLine = /*#__PURE__*/ z
-	.object({ product_id: z.string().uuid(), quantity: z.number().int().gte(1) })
-	.passthrough();
-export const SetSalesTargetMonthPlan = /*#__PURE__*/ z
-	.object({
-		period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
-		membership_id: z.string().uuid(),
-		value_paise: z.union([z.number(), z.null()]).optional(),
-		lines: z.array(SetSalesTargetLine).max(200).optional(),
-		expected_version: z.number().int().gte(0)
-	})
-	.passthrough();
-export const SetSalesTargetMonthsRequest = /*#__PURE__*/ z
-	.object({
-		reason: z.string().max(500).optional(),
-		plans: z.array(SetSalesTargetMonthPlan).max(500)
-	})
-	.passthrough();
-export const SetSalesTargetPlan = /*#__PURE__*/ z
-	.object({
-		membership_id: z.string().uuid(),
-		value_paise: z.union([z.number(), z.null()]).optional(),
-		lines: z.array(SetSalesTargetLine).max(200).optional(),
-		expected_version: z.number().int().gte(0)
-	})
-	.passthrough();
-export const SetSalesTargetsRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().max(500).optional(), plans: z.array(SetSalesTargetPlan).max(500) })
-	.passthrough();
-export const SalesTargetVersion = /*#__PURE__*/ z
-	.object({
-		version: z.number().int(),
-		value_paise: z.union([z.number(), z.null()]),
-		products: z.array(SalesTargetProduct),
-		changed_by: z.string().uuid().optional(),
-		changed_by_name: z.string().optional(),
-		reason: z.string().optional(),
-		changed_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const SalesTargetHistoryResponse = /*#__PURE__*/ z
-	.object({
-		membership_id: z.string().uuid(),
-		period: z.string(),
-		versions: z.array(SalesTargetVersion)
-	})
-	.passthrough();
-export const WriteOffDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		order_id: z.string().uuid(),
-		invoice_id: z.string().uuid(),
-		number_display: z.string(),
-		amount_paise: z.number().int(),
-		reason: z.string(),
-		approval_request_id: z.string().uuid().optional(),
-		issued_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ListWriteOffsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(WriteOffDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PostWriteOffRequest = /*#__PURE__*/ z
-	.object({ amount_paise: z.number().int().gte(1), reason: z.string().min(10).max(1000) })
-	.passthrough();
-export const PostWriteOffResponse = /*#__PURE__*/ z
-	.object({ id: z.string().uuid(), status: z.enum(['posted', 'pending_approval']) })
-	.passthrough();
-export const LoseLeadRequest = /*#__PURE__*/ z.object({ reason: z.string() }).passthrough();
-export const CreateReminderRequest = /*#__PURE__*/ z
-	.object({
-		assigned_to_membership_id: z.string().uuid(),
-		due_at: z.string().datetime({ offset: true }),
-		notes: z.string().optional()
-	})
-	.passthrough();
-export const CreateReminderResponse = /*#__PURE__*/ z
-	.object({ reminder_id: z.string().uuid() })
-	.passthrough();
-export const CancelReminderRequest = /*#__PURE__*/ z.object({ reason: z.string() }).passthrough();
-export const NotificationDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		category: z.enum([
-			'lead_assigned',
-			'lead_converted',
-			'order_confirmed',
-			'order_delivered',
-			'work_item_assigned',
-			'work_item_overdue',
-			'stock_expiring',
-			'stock_below_reorder',
-			'reminder',
-			'member_handover',
-			'target_set',
-			'approval_requested',
-			'approval_decided',
-			'invoice_due_soon',
-			'invoice_overdue',
-			'cheque_bounced',
-			'purchase_order_overdue',
-			'purchase_bill_due'
-		]),
-		title: z.string(),
-		body: z.string().optional(),
-		state: z.enum(['unread', 'read', 'dismissed']),
-		source_module: z.string().optional(),
-		source_entity_type: z.string().optional(),
-		source_entity_id: z.string().optional(),
-		deep_link: z.string().optional(),
-		target: z
-			.object({
-				kind: z.enum([
-					'lead',
-					'leads',
-					'lead_batch',
-					'lead_handover',
-					'work_item',
-					'tasks',
-					'order',
-					'invoice',
-					'cheque',
-					'approval_request',
-					'targets',
-					'batch',
-					'product',
-					'purchase_order',
-					'purchase_bill',
-					'team',
-					'permission_requests'
-				]),
-				id: z.string().uuid().optional()
-			})
-			.passthrough()
-			.optional(),
-		created_at: z.string().datetime({ offset: true }),
-		read_at: z.string().datetime({ offset: true }).optional(),
-		dismissed_at: z.string().datetime({ offset: true }).optional()
-	})
-	.passthrough();
-export const ListNotificationsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(NotificationDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const UnreadCountResponse = /*#__PURE__*/ z
-	.object({ unread_count: z.number().int() })
-	.passthrough();
-export const MarkAllReadResponse = /*#__PURE__*/ z
-	.object({ marked_read: z.number().int() })
-	.passthrough();
-export const CompanyGstRateDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
-		label: z.string().max(40),
-		confirmed_by: z.string().max(120),
-		confirmed_on: z.string(),
-		active: z.boolean()
-	})
-	.passthrough();
-export const CompanyScheduleClassDto = /*#__PURE__*/ z
-	.object({ id: z.string().uuid(), label: z.string().max(40), active: z.boolean() })
-	.passthrough();
-export const CompanyApprovalTierLimits = /*#__PURE__*/ z
-	.object({
-		default: z.number().int().gte(0),
-		team_lead: z.number().int().gte(0),
-		manager: z.number().int().gte(0),
-		senior_manager: z.number().int().gte(0)
-	})
-	.passthrough();
-export const CompanyCommercePolicy = /*#__PURE__*/ z
-	.object({
-		expiry: z
-			.object({
-				business_day_utc_offset_minutes: z.number().int().gte(-720).lte(840),
-				stop_months_before: z.number().int().gte(0).lte(24),
-				warning_days: z.array(z.number().int().gte(1).lte(730)).max(4)
-			})
-			.passthrough(),
-		fulfilment: z
-			.object({
-				shortage_allowed: z
-					.array(z.enum(['hold', 'refuse', 'partial_backorder', 'partial_reduce']))
-					.min(1),
-				shortage_default: z.enum(['hold', 'refuse', 'partial_backorder', 'partial_reduce']),
-				hold_keeps_available: z.boolean(),
-				invoice_timing: z.enum(['at_pack', 'at_dispatch'])
-			})
-			.passthrough(),
-		pricing: z
-			.object({
-				rate_override: z.boolean(),
-				discount_enabled: z.boolean(),
-				discount_max_bps: z.number().int().gte(0).lte(10000),
-				scheme_enabled: z.boolean(),
-				scheme_valuation: z.enum(['free_quantity', 'discount_equivalent'])
-			})
-			.passthrough(),
-		invoice: z.object({ round_off: z.enum(['none', 'nearest_rupee']) }).passthrough(),
-		tax: z
-			.object({
-				gst_rates: z.array(CompanyGstRateDto),
-				credit_note_split: z.enum(['pro_rata', 'manual_by_rate']),
-				annual_return_filed: z.record(z.string(), z.string())
-			})
-			.passthrough(),
-		doc: z
-			.object({
-				invoice_prefix: z.string().regex(/^[A-Z0-9]{1,4}$/),
-				credit_note_prefix: z.string().regex(/^[A-Z0-9]{1,4}$/)
-			})
-			.passthrough(),
-		einvoice: z.object({ mode: z.enum(['off', 'manual_irn']) }).passthrough(),
-		eway: z.object({ enforcement: z.enum(['warn', 'block']) }).passthrough(),
-		payment: z
-			.object({
-				cheque_bounce_charge_paise: z.number().int().gte(0),
-				cheque_in_hand_meets_gate: z.boolean(),
-				advance_mode: z.enum(['none', 'any_amount', 'percent', 'fixed']),
-				advance_value: z.number().int().gte(0),
-				part_payments: z.boolean(),
-				overpayment: z.enum(['refuse', 'customer_credit', 'refund_due']),
-				dispatch_gate: z.enum(['none', 'advance_met', 'full_payment']),
-				completion_rule: z.enum(['full_payment', 'on_delivery'])
-			})
-			.passthrough(),
-		credit: z
-			.object({
-				enabled: z.boolean(),
-				enforcement: z.enum(['warn', 'block']),
-				default_limit_paise: z.number().int().gte(0),
-				default_terms_days: z.number().int().gte(0).lte(365),
-				block_on_overdue: z.boolean(),
-				overdue_grace_days: z.number().int().gte(0).lte(365),
-				due_soon_days: z.number().int().gte(0).lte(30)
-			})
-			.passthrough(),
-		drug_schedule: z
-			.object({
-				mode: z.enum(['off', 'optional', 'required']),
-				classes: z.array(CompanyScheduleClassDto).max(30)
-			})
-			.passthrough(),
-		targets: z.object({ basis: z.enum(['billed', 'booked']) }).passthrough(),
-		approvals: z
-			.object({
-				discount_limit_bps: CompanyApprovalTierLimits,
-				write_off_limit_paise: CompanyApprovalTierLimits
-			})
-			.passthrough(),
-		purchase: z
-			.object({
-				over_receipt_bps: z.number().int().gte(0).lte(1000),
-				rate_tolerance_bps: z.number().int().gte(0).lte(2000),
-				invoice_total_tolerance_paise: z.number().int().gte(0).lte(10000)
-			})
-			.passthrough()
-	})
-	.passthrough();
-export const CompanySettingOption = /*#__PURE__*/ z
-	.object({
-		key: z.string(),
-		group: z.string(),
-		kind: z.enum(['int', 'bool', 'enum', 'enum_set', 'int_list', 'code', 'date_map']),
-		options: z.array(z.string()).optional(),
-		min: z.number().int().optional(),
-		max: z.number().int().optional(),
-		max_items: z.number().int().optional(),
-		default: z.unknown(),
-		permission: z.enum(['manage', 'tax.manage'])
-	})
-	.passthrough();
-export const CompanySettingsDto = /*#__PURE__*/ z
-	.object({
-		tenant_id: z.string().uuid(),
-		version: z.number().int(),
-		policy: CompanyCommercePolicy,
-		options: z.array(CompanySettingOption),
-		updated_at: z.string().datetime({ offset: true }).optional(),
-		updated_by_membership_id: z.string().uuid().optional()
-	})
-	.passthrough();
-export const PatchCompanySettingsRequest = /*#__PURE__*/ z
-	.object({
-		expected_version: z.number().int().gte(0),
-		reason: z.string().max(500).optional(),
-		changes: z.record(z.string(), z.object({}).partial().passthrough())
-	})
-	.passthrough();
-export const CompanySettingsHistoryEntry = /*#__PURE__*/ z
-	.object({
-		version: z.number().int(),
-		policy: CompanyCommercePolicy,
-		changed_keys: z.array(z.string()),
-		reason: z.string(),
-		actor_membership_id: z.string().uuid().optional(),
-		changed_by_support: z.boolean().optional(),
-		changed_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ListCompanySettingsHistoryResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(CompanySettingsHistoryEntry),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const ListCompanyGstRatesResponse = /*#__PURE__*/ z
-	.object({ policy_version: z.number().int(), items: z.array(CompanyGstRateDto) })
-	.passthrough();
-export const CreateCompanyGstRateRequest = /*#__PURE__*/ z
-	.object({
-		rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
-		label: z.string().max(40),
-		confirmed_by: z.string().max(120),
-		confirmed_on: z.string(),
-		reason: z.string().max(500)
-	})
-	.passthrough();
-export const CompanyGstRateChangedDto = /*#__PURE__*/ CompanyGstRateDto.and(
-	z.object({ policy_version: z.number().int() }).passthrough()
-);
-export const PatchCompanyGstRateRequest = /*#__PURE__*/ z
-	.object({
-		label: z.string().max(40).optional(),
-		confirmed_by: z.string().max(120).optional(),
-		confirmed_on: z.string().optional(),
-		active: z.boolean().optional(),
-		reason: z.string().max(500)
-	})
-	.passthrough();
-export const BankAccountDto = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		name: z.string(),
-		bank: z.string(),
-		branch: z.string(),
-		ifsc: z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/),
-		account_number_masked: z.string(),
-		active: z.boolean(),
-		label: z.string(),
-		created_at: z.string().datetime({ offset: true }),
-		updated_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const ListBankAccountsResponse = /*#__PURE__*/ z
-	.object({
-		items: z.array(BankAccountDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const BankAccountRequest = /*#__PURE__*/ z
-	.object({
-		name: z.string().min(1).max(100),
-		bank: z.string().min(1).max(100),
-		branch: z.string().max(100).optional(),
-		ifsc: z.string().regex(/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/),
-		account_number: z.string().regex(/^[0-9]{6,20}$/)
-	})
-	.passthrough();
-export const CompanyScheduleClassesDto = /*#__PURE__*/ z
-	.object({
-		policy_version: z.number().int(),
-		mode: z.enum(['off', 'optional', 'required']).optional(),
-		items: z.array(CompanyScheduleClassDto),
-		class: CompanyScheduleClassDto.optional(),
-		status_counts: StatusCounts.optional()
-	})
-	.passthrough();
-export const CreateCompanyScheduleClassRequest = /*#__PURE__*/ z
-	.object({ label: z.string().max(40), reason: z.string().max(500) })
-	.passthrough();
-export const PatchCompanyScheduleClassRequest = /*#__PURE__*/ z
-	.object({ label: z.string().max(40), reason: z.string().max(500) })
-	.passthrough();
-export const CompanyScheduleClassStatusRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().max(500) })
-	.passthrough();
-export const PurchaseSupplierRequest = /*#__PURE__*/ z
-	.object({
-		name: z.string().max(200),
-		kind: z.enum(['manufacturer', 'packing', 'other']),
-		gstin: z.string().min(15).max(15),
-		pan: z.string().min(10).max(10),
-		state_code: z.string().min(2).max(2),
-		address: z.string().max(500),
-		phone: z.string().max(30),
-		email: z.string().max(200),
-		payment_terms_days: z.number().int().gte(0).lte(365),
-		msme_udyam: z.string().max(30),
-		msme_category: z.enum(['', 'micro', 'small', 'medium']),
-		drug_licence: z.string().max(100),
-		mfg_licence: z.string().max(100)
-	})
-	.partial()
-	.passthrough();
-export const PurchaseCreatedResponse = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		number: z.string().optional(),
-		warnings: z.array(z.enum(['past_sellable_cutoff', 'cash_over_limit'])).optional()
-	})
-	.passthrough();
-export const PurchaseSupplierRow = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		name: z.string(),
-		kind: z.string(),
-		gstin: z.string().optional(),
-		state_code: z.string(),
-		phone: z.string().optional(),
-		payment_terms_days: z.number().int().optional(),
-		msme_category: z.string().optional(),
-		is_active: z.boolean(),
-		created_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const PurchaseSupplierPage = /*#__PURE__*/ z
-	.object({
-		items: z.array(PurchaseSupplierRow),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PurchaseSupplierOptions = /*#__PURE__*/ z
-	.object({
-		items: z.array(
-			z
-				.object({
-					id: z.string().uuid(),
-					name: z.string(),
-					kind: z.string(),
-					state_code: z.string(),
-					is_active: z.boolean()
-				})
-				.passthrough()
-		)
-	})
-	.passthrough();
-export const PurchaseSupplier = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		name: z.string(),
-		kind: z.enum(['manufacturer', 'packing', 'other']),
-		gstin: z.string().optional(),
-		pan: z.string().optional(),
-		state_code: z.string(),
-		address: z.string().optional(),
-		phone: z.string().optional(),
-		email: z.string().optional(),
-		payment_terms_days: z.number().int().optional(),
-		msme_udyam: z.string().optional(),
-		msme_category: z.enum(['', 'micro', 'small', 'medium']).optional(),
-		drug_licence: z.string().optional(),
-		mfg_licence: z.string().optional(),
-		is_active: z.boolean(),
-		outstanding_paise: z.number().int().optional(),
-		on_account_paise: z.number().int().optional(),
-		version: z.number().int(),
-		created_at: z.string().datetime({ offset: true }),
-		updated_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const PurchaseLedgerPage = /*#__PURE__*/ z
-	.object({
-		items: z.array(
-			z
-				.object({
-					kind: z.enum(['bill', 'payment', 'debit_note']),
-					document_id: z.string().uuid(),
-					number: z.string(),
-					date: z.string(),
-					debit_paise: z.number().int(),
-					credit_paise: z.number().int(),
-					created_at: z.string().datetime({ offset: true })
-				})
-				.passthrough()
-		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PurchaseMaterialRequest = /*#__PURE__*/ z
-	.object({
-		name: z.string().max(200),
-		unit: z.string().max(20),
-		hsn: z.string().max(8),
-		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
-		reorder_level: z.number().int().gte(0)
-	})
-	.partial()
-	.passthrough();
-export const PurchaseMaterialPage = /*#__PURE__*/ z
-	.object({
-		items: z.array(
-			z
-				.object({
-					id: z.string().uuid(),
-					name: z.string(),
-					unit: z.string(),
-					hsn: z.string().optional(),
-					gst_rate_bps: z.number().int(),
-					reorder_level: z.number().int(),
-					quantity_on_hand: z.number().int(),
-					is_active: z.boolean(),
-					created_at: z.string().datetime({ offset: true })
-				})
-				.passthrough()
-		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PurchaseMaterialOptions = /*#__PURE__*/ z
-	.object({
-		items: z.array(
-			z
-				.object({
-					id: z.string().uuid(),
-					name: z.string(),
-					unit: z.string(),
-					hsn: z.string().optional(),
-					gst_rate_bps: z.number().int(),
-					quantity_on_hand: z.number().int(),
-					is_active: z.boolean()
-				})
-				.passthrough()
-		)
-	})
-	.passthrough();
-export const PurchaseMaterial = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		name: z.string(),
-		unit: z.string(),
-		hsn: z.string().optional(),
-		gst_rate_bps: z.number().int(),
-		reorder_level: z.number().int(),
-		quantity_on_hand: z.number().int(),
-		is_active: z.boolean(),
-		version: z.number().int(),
-		created_at: z.string().datetime({ offset: true }),
-		updated_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const PurchaseMaterialAdjustRequest = /*#__PURE__*/ z
-	.object({ delta: z.number().int(), reason: z.string().max(200).optional() })
-	.passthrough();
-export const PurchaseMovementPage = /*#__PURE__*/ z
-	.object({
-		items: z.array(
-			z
-				.object({
-					id: z.string().uuid(),
-					kind: z.enum(['receipt', 'job_work_out', 'job_work_in', 'adjustment']),
-					quantity: z.number().int(),
-					on_hand_after: z.number().int(),
-					reference: z.string(),
-					occurred_at: z.string().datetime({ offset: true })
-				})
-				.passthrough()
-		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PurchaseOrderLineRequest = /*#__PURE__*/ z
-	.object({
-		kind: z.enum(['product', 'material']),
-		item_id: z.string().uuid(),
-		ordered_qty: z.number().int().gte(1),
-		free_qty: z.number().int().gte(0).optional(),
-		rate_paise: z.number().int().gte(0)
-	})
-	.passthrough();
-export const PurchaseOrderRequest = /*#__PURE__*/ z
-	.object({
-		supplier_id: z.string().uuid(),
-		expected_on: z.string().optional(),
-		notes: z.string().max(1000).optional(),
-		lines: z.array(PurchaseOrderLineRequest).min(1).max(200)
-	})
-	.passthrough();
-export const PurchaseOrderRow = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		number: z.string(),
-		supplier_id: z.string().uuid(),
-		supplier_name: z.string(),
-		state: z.string(),
-		expected_on: z.string().optional(),
-		total_paise: z.number().int(),
-		created_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const PurchaseOrderPage = /*#__PURE__*/ z
-	.object({
-		items: z.array(PurchaseOrderRow),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PurchaseOrderLine = /*#__PURE__*/ z
-	.object({
-		line_no: z.number().int(),
-		kind: z.enum(['product', 'material']),
-		item_id: z.string().uuid(),
-		description: z.string(),
-		hsn: z.string().optional(),
-		gst_rate_bps: z.number().int(),
-		ordered_qty: z.number().int(),
-		free_qty: z.number().int(),
-		rate_paise: z.number().int(),
-		received_qty: z.number().int(),
-		received_free_qty: z.number().int()
-	})
-	.passthrough();
-export const PurchaseLinkedDoc = /*#__PURE__*/ z
-	.object({
-		kind: z.enum(['goods_receipt', 'bill']),
-		id: z.string().uuid(),
-		number: z.string(),
-		label: z.string().optional()
-	})
-	.passthrough();
-export const PurchaseOrder = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		number: z.string(),
-		supplier_id: z.string().uuid(),
-		supplier_name: z.string(),
-		state: z.enum(['draft', 'placed', 'part_received', 'received', 'short_closed', 'cancelled']),
-		expected_on: z.string().optional(),
-		notes: z.string().optional(),
-		reason: z.string().optional(),
-		lines: z.array(PurchaseOrderLine),
-		total_paise: z.number().int(),
-		receipts: z.array(PurchaseLinkedDoc),
-		version: z.number().int(),
-		created_at: z.string().datetime({ offset: true }),
-		updated_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const PurchaseReasonRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().max(500) })
-	.passthrough();
-export const PurchaseReceiptLineRequest = /*#__PURE__*/ z
-	.object({
-		kind: z.enum(['product', 'material']),
-		item_id: z.string().uuid(),
-		po_line_no: z.number().int().optional(),
-		batch_number: z.string().max(100).optional(),
-		mfg_date: z.string().optional(),
-		expiry_date: z.string().optional(),
-		mrp_paise: z.number().int().optional(),
-		rate_paise: z.number().int().optional(),
-		received_qty: z.number().int().optional(),
-		free_qty: z.number().int().optional(),
-		rejected_qty: z.number().int().optional()
-	})
-	.passthrough();
-export const PurchaseGoodsReceiptRequest = /*#__PURE__*/ z
-	.object({
-		supplier_id: z.string().uuid(),
-		purchase_order_id: z.string().uuid().optional(),
-		supplier_ref: z.string().max(100),
-		received_on: z.string(),
-		notes: z.string().max(1000).optional(),
-		lines: z.array(PurchaseReceiptLineRequest).min(1).max(200)
-	})
-	.passthrough();
-export const PurchaseGoodsReceiptPage = /*#__PURE__*/ z
-	.object({
-		items: z.array(
-			z
-				.object({
-					id: z.string().uuid(),
-					number: z.string(),
-					supplier_id: z.string().uuid(),
-					supplier_name: z.string(),
-					purchase_order_id: z.string().uuid().optional(),
-					supplier_ref: z.string(),
-					received_on: z.string(),
-					billing: z.enum(['unbilled', 'part_billed', 'billed', 'nothing_to_bill']),
-					created_at: z.string().datetime({ offset: true })
-				})
-				.passthrough()
-		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PurchaseReceiptLine = /*#__PURE__*/ z
-	.object({
-		line_no: z.number().int(),
-		kind: z.enum(['product', 'material']),
-		item_id: z.string().uuid(),
-		description: z.string(),
-		po_line_no: z.number().int(),
-		hsn: z.string().optional(),
-		gst_rate_bps: z.number().int(),
-		batch_number: z.string().optional(),
-		mfg_date: z.string().optional(),
-		expiry_date: z.string().optional(),
-		mrp_paise: z.number().int(),
-		rate_paise: z.number().int(),
-		received_qty: z.number().int(),
-		free_qty: z.number().int(),
-		rejected_qty: z.number().int(),
-		batch_id: z.string().uuid().optional(),
-		billed_qty: z.number().int()
-	})
-	.passthrough();
-export const PurchaseGoodsReceipt = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		number: z.string(),
-		supplier_id: z.string().uuid(),
-		supplier_name: z.string(),
-		purchase_order_id: z.string().uuid().optional(),
-		supplier_ref: z.string(),
-		received_on: z.string(),
-		billing: z.enum(['unbilled', 'part_billed', 'billed', 'nothing_to_bill']),
-		notes: z.string().optional(),
-		lines: z.array(PurchaseReceiptLine),
-		bills: z.array(PurchaseLinkedDoc),
-		version: z.number().int(),
-		created_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const PurchaseBillLineRequest = /*#__PURE__*/ z
-	.object({
-		grn_id: z.string().uuid(),
-		grn_line_no: z.number().int().gte(1),
-		qty: z.number().int().gte(1),
-		rate_paise: z.number().int().gte(0).optional()
-	})
-	.passthrough();
-export const PurchaseBillRequest = /*#__PURE__*/ z
-	.object({
-		supplier_id: z.string().uuid(),
-		invoice_no: z.string().max(100),
-		bill_date: z.string(),
-		itc_eligible: z.boolean().optional().default(true),
-		invoice_total_paise: z.number().int().gte(0),
-		lines: z.array(PurchaseBillLineRequest).min(1).max(200)
-	})
-	.passthrough();
-export const PurchaseBillPage = /*#__PURE__*/ z
-	.object({
-		items: z.array(
-			z
-				.object({
-					id: z.string().uuid(),
-					number: z.string(),
-					supplier_id: z.string().uuid(),
-					supplier_name: z.string(),
-					invoice_no: z.string(),
-					bill_date: z.string(),
-					due_on: z.string(),
-					review: z.enum(['ok', 'needs_review']),
-					total_paise: z.number().int(),
-					outstanding_paise: z.number().int(),
-					created_at: z.string().datetime({ offset: true })
-				})
-				.passthrough()
-		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PurchaseBillLine = /*#__PURE__*/ z
-	.object({
-		grn_id: z.string().uuid(),
-		grn_line_no: z.number().int(),
-		kind: z.string(),
-		item_id: z.string().uuid(),
-		description: z.string(),
-		hsn: z.string().optional(),
-		gst_rate_bps: z.number().int(),
-		qty: z.number().int(),
-		rate_paise: z.number().int(),
-		taxable_paise: z.number().int(),
-		cgst_paise: z.number().int(),
-		sgst_paise: z.number().int(),
-		igst_paise: z.number().int()
-	})
-	.passthrough();
-export const PurchaseBill = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		number: z.string(),
-		supplier_id: z.string().uuid(),
-		supplier_name: z.string(),
-		invoice_no: z.string(),
-		fiscal_year: z.string(),
-		bill_date: z.string(),
-		due_on: z.string(),
-		review: z.enum(['ok', 'needs_review']),
-		itc_eligible: z.boolean(),
-		supplier_state: z.string().optional(),
-		company_state: z.string().optional(),
-		lines: z.array(PurchaseBillLine),
-		taxable_paise: z.number().int(),
-		cgst_paise: z.number().int(),
-		sgst_paise: z.number().int(),
-		igst_paise: z.number().int(),
-		round_off_paise: z.number().int().gte(-100).lte(100).optional(),
-		total_paise: z.number().int(),
-		paid_paise: z.number().int(),
-		debited_paise: z.number().int(),
-		outstanding_paise: z.number().int(),
-		created_by_membership_id: z.string().uuid().optional(),
-		variance_accepted_by_membership_id: z.string().uuid().optional(),
-		variance_accepted_at: z.string().datetime({ offset: true }).optional(),
-		version: z.number().int(),
-		created_at: z.string().datetime({ offset: true }),
-		updated_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const PurchaseAllocation = /*#__PURE__*/ z
-	.object({ bill_id: z.string().uuid(), amount_paise: z.number().int().gte(1) })
-	.passthrough();
-export const PurchasePaymentRequest = /*#__PURE__*/ z
-	.object({
-		supplier_id: z.string().uuid(),
-		amount_paise: z.number().int().gte(1),
-		method: z.enum(['neft', 'rtgs', 'upi', 'cheque', 'cash']),
-		reference: z.string().max(100).optional(),
-		paid_on: z.string(),
-		allocations: z.array(PurchaseAllocation).max(100).optional()
-	})
-	.passthrough();
-export const PurchasePaymentPage = /*#__PURE__*/ z
-	.object({
-		items: z.array(
-			z
-				.object({
-					id: z.string().uuid(),
-					number: z.string(),
-					supplier_id: z.string().uuid(),
-					supplier_name: z.string(),
-					amount_paise: z.number().int(),
-					method: z.string(),
-					reference: z.string(),
-					paid_on: z.string(),
-					on_account_paise: z.number().int(),
-					created_at: z.string().datetime({ offset: true })
-				})
-				.passthrough()
-		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PurchasePayment = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		number: z.string(),
-		supplier_id: z.string().uuid(),
-		supplier_name: z.string(),
-		amount_paise: z.number().int(),
-		method: z.string(),
-		reference: z.string(),
-		paid_on: z.string(),
-		allocations: z.array(PurchaseAllocation),
-		on_account_paise: z.number().int(),
-		created_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-const postApiv1purchasepaymentsPaymentIdallocations_Body = z
-	.object({ allocations: z.array(PurchaseAllocation).min(1).max(100) })
-	.passthrough();
-export const PurchasePayableRow = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		number: z.string(),
-		supplier_id: z.string().uuid(),
-		supplier_name: z.string(),
-		invoice_no: z.string(),
-		bill_date: z.string(),
-		due_on: z.string(),
-		review: z.enum(['ok', 'needs_review']),
-		total_paise: z.number().int(),
-		outstanding_paise: z.number().int(),
-		days_past_due: z.number().int()
-	})
-	.passthrough();
-export const PurchasePayablePage = /*#__PURE__*/ z
-	.object({
-		items: z.array(PurchasePayableRow),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PurchaseBucket = /*#__PURE__*/ z
-	.object({ count: z.number().int(), amount_paise: z.number().int() })
-	.passthrough();
-export const PurchaseAgeing = /*#__PURE__*/ z
-	.object({
-		not_due: PurchaseBucket,
-		days_1_15: PurchaseBucket,
-		days_16_30: PurchaseBucket,
-		days_31_60: PurchaseBucket,
-		over_60: PurchaseBucket,
-		due_soon: PurchaseBucket
-	})
-	.passthrough();
-export const PurchaseDebitNoteLineRequest = /*#__PURE__*/ z
-	.object({
-		batch_id: z.string().uuid().optional(),
-		product_id: z.string().uuid().optional(),
-		bill_line_no: z.number().int().gte(1).optional(),
-		description: z.string().max(200).optional(),
-		qty: z.number().int().gte(1),
-		rate_paise: z.number().int().gte(1).optional()
-	})
-	.passthrough();
-export const PurchaseDebitNoteRequest = /*#__PURE__*/ z
-	.object({
-		supplier_id: z.string().uuid(),
-		bill_id: z.string().uuid().optional(),
-		reason: z.enum(['expired', 'damaged', 'short', 'rate_difference']),
-		lines: z.array(PurchaseDebitNoteLineRequest).min(1).max(100)
-	})
-	.passthrough();
-export const PurchaseDebitNotePage = /*#__PURE__*/ z
-	.object({
-		items: z.array(
-			z
-				.object({
-					id: z.string().uuid(),
-					number: z.string(),
-					supplier_id: z.string().uuid(),
-					supplier_name: z.string(),
-					bill_id: z.string().uuid().optional(),
-					reason: z.string(),
-					supplier_credit_ref: z.string(),
-					amount_paise: z.number().int(),
-					created_at: z.string().datetime({ offset: true })
-				})
-				.passthrough()
-		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PurchaseDebitNoteLine = /*#__PURE__*/ z
-	.object({
-		line_no: z.number().int(),
-		product_id: z.string().uuid().optional(),
-		batch_id: z.string().uuid().optional(),
-		grn_id: z.string().uuid().optional(),
-		grn_line_no: z.number().int().optional(),
-		bill_line_no: z.number().int().optional(),
-		description: z.string().max(200),
-		hsn: z.string().optional(),
-		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
-		qty: z.number().int().gte(1),
-		rate_paise: z.number().int().gte(1),
-		cgst_paise: z.number().int(),
-		sgst_paise: z.number().int(),
-		igst_paise: z.number().int()
-	})
-	.passthrough();
-export const PurchaseDebitNote = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		number: z.string(),
-		supplier_id: z.string().uuid(),
-		supplier_name: z.string(),
-		bill_id: z.string().uuid().optional(),
-		reason: z.enum(['expired', 'damaged', 'short', 'rate_difference']),
-		supplier_credit_ref: z.string(),
-		lines: z.array(PurchaseDebitNoteLine),
-		taxable_paise: z.number().int().optional(),
-		cgst_paise: z.number().int().optional(),
-		sgst_paise: z.number().int().optional(),
-		igst_paise: z.number().int().optional(),
-		amount_paise: z.number().int(),
-		version: z.number().int().optional(),
-		created_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const PurchaseCreditNoteRequest = /*#__PURE__*/ z
-	.object({ supplier_credit_ref: z.string().max(100) })
-	.passthrough();
-export const PurchaseChallanLineRequest = /*#__PURE__*/ z
-	.object({
-		material_id: z.string().uuid(),
-		qty_sent: z.number().int().gte(1),
-		value_paise: z.number().int().gte(0).optional()
-	})
-	.passthrough();
-export const PurchaseChallanRequest = /*#__PURE__*/ z
-	.object({
-		job_worker_id: z.string().uuid(),
-		challan_date: z.string(),
-		purpose: z.string().max(500).optional(),
-		lines: z.array(PurchaseChallanLineRequest).min(1).max(100)
-	})
-	.passthrough();
-export const PurchaseChallanPage = /*#__PURE__*/ z
-	.object({
-		items: z.array(
-			z
-				.object({
-					id: z.string().uuid(),
-					number: z.string(),
-					job_worker_id: z.string().uuid(),
-					job_worker_name: z.string(),
-					challan_date: z.string(),
-					state: z.enum(['open', 'closed']),
-					value_paise: z.number().int(),
-					created_at: z.string().datetime({ offset: true })
-				})
-				.passthrough()
-		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
-	})
-	.passthrough();
-export const PurchaseBalances = /*#__PURE__*/ z
-	.object({
-		items: z.array(
-			z
-				.object({
-					job_worker_id: z.string().uuid(),
-					job_worker_name: z.string(),
-					material_id: z.string().uuid(),
-					description: z.string(),
-					uqc: z.string(),
-					qty_sent: z.number().int(),
-					qty_returned: z.number().int(),
-					qty_consumed: z.number().int(),
-					balance: z.number().int(),
-					oldest_challan_date: z.string().optional()
-				})
-				.passthrough()
-		)
-	})
-	.passthrough();
-export const PurchaseItc04 = /*#__PURE__*/ z
-	.object({
-		from: z.string(),
-		to: z.string(),
-		sent: z.array(
-			z
-				.object({
-					challan_no: z.string(),
-					challan_date: z.string(),
-					job_worker_gstin: z.string(),
-					job_worker_state_code: z.string(),
-					job_worker: z.string(),
-					line_no: z.number().int(),
-					description: z.string(),
-					hsn: z.string().optional(),
-					uqc: z.string(),
-					qty: z.number().int(),
-					value_paise: z.number().int(),
-					gst_rate_bps: z.number().int().optional(),
-					goods_type: z.enum(['inputs', 'capital_goods']).optional(),
-					igst_rate_bps: z.number().int().optional(),
-					cgst_rate_bps: z.number().int().optional(),
-					sgst_rate_bps: z.number().int().optional(),
-					cess_rate_bps: z.number().int().optional()
-				})
-				.passthrough()
-		),
-		received: z.array(
-			z
-				.object({
-					challan_no: z.string(),
-					challan_date: z.string(),
-					job_worker_gstin: z.string(),
-					job_worker_state_code: z.string(),
-					job_worker: z.string(),
-					receipt_no: z.number().int(),
-					received_on: z.string(),
-					receipt_ref: z.string(),
-					job_worker_challan_date: z.string().optional(),
-					nature_of_job_work: z.string().optional(),
-					line_no: z.number().int(),
-					description: z.string(),
-					hsn: z.string().optional(),
-					uqc: z.string(),
-					qty_returned: z.number().int(),
-					qty_consumed: z.number().int(),
-					qty_lost: z.number().int().optional()
-				})
-				.passthrough()
-		)
-	})
-	.passthrough();
-export const PurchaseChallanLine = /*#__PURE__*/ z
-	.object({
-		line_no: z.number().int(),
-		material_id: z.string().uuid(),
-		description: z.string(),
-		hsn: z.string().optional(),
-		uqc: z.string(),
-		gst_rate_bps: z.number().int().optional(),
-		goods_type: z.enum(['inputs', 'capital_goods']).optional(),
-		qty_sent: z.number().int(),
-		value_paise: z.number().int(),
-		qty_returned: z.number().int(),
-		qty_consumed: z.number().int(),
-		qty_lost: z.number().int().optional(),
-		balance: z.number().int()
-	})
-	.passthrough();
-export const PurchaseChallanReceiptLine = /*#__PURE__*/ z
-	.object({
-		line_no: z.number().int().gte(1),
-		qty_returned: z.number().int().gte(0).optional(),
-		qty_consumed: z.number().int().gte(0).optional(),
-		qty_lost: z.number().int().gte(0).optional()
-	})
-	.passthrough();
-export const PurchaseChallanReceipt = /*#__PURE__*/ z
-	.object({
-		receipt_no: z.number().int(),
-		received_on: z.string(),
-		challan_ref: z.string(),
-		challan_date: z.string(),
-		nature_of_job_work: z.string(),
-		lines: z.array(PurchaseChallanReceiptLine),
-		fg_description: z.string(),
-		fg_qty: z.number().int(),
-		grn_id: z.string().uuid().optional()
-	})
-	.passthrough();
-export const PurchaseChallan = /*#__PURE__*/ z
-	.object({
-		id: z.string().uuid(),
-		number: z.string(),
-		job_worker_id: z.string().uuid(),
-		job_worker_name: z.string(),
-		challan_date: z.string(),
-		return_due_on: z.string(),
-		purpose: z.string().optional(),
-		state: z.enum(['open', 'closed']),
-		lines: z.array(PurchaseChallanLine),
-		receipts: z.array(PurchaseChallanReceipt),
-		total_value_paise: z.number().int(),
-		version: z.number().int(),
-		created_at: z.string().datetime({ offset: true }),
-		updated_at: z.string().datetime({ offset: true })
-	})
-	.passthrough();
-export const PurchaseChallanReceiptRequest = /*#__PURE__*/ z
-	.object({
-		received_on: z.string(),
-		challan_ref: z.string().max(100).optional(),
-		challan_date: z.string().optional(),
-		nature_of_job_work: z.string().max(200).optional(),
-		lines: z.array(PurchaseChallanReceiptLine).min(1),
-		fg_description: z.string().max(200).optional(),
-		fg_qty: z.number().int().gte(0).optional(),
-		grn_id: z.string().uuid().optional()
-	})
-	.passthrough();
-export const PurchaseSummary = /*#__PURE__*/ z
-	.object({
-		orders_awaiting: z.number().int(),
-		orders_late: z.number().int(),
-		orders_due_today: z.number().int(),
-		receipts_to_bill: z.number().int(),
-		bills_held: z.number().int(),
-		materials_below_reorder: z.number().int(),
-		ageing: PurchaseAgeing,
-		awaiting: z.array(PurchaseOrderRow),
-		due: z.array(PurchasePayableRow)
-	})
-	.partial()
-	.passthrough();
+export {
+	LoginRequest,
+	LoginResponse,
+	ErrorResponse,
+	RefreshRequest,
+	LogoutRequest,
+	RequestPasswordResetRequest,
+	ResetPasswordRequest,
+	ChangePasswordRequest,
+	RequestEmailChangeRequest,
+	ConfirmEmailChangeRequest,
+	CapabilityRoleDto,
+	PasswordRulesDto,
+	ImpersonationContextDto,
+	CapabilitiesDto,
+	PreferencesRequest,
+	PreferencesDto,
+	AuditEventDto,
+	ListAuditEventsResponse,
+	SessionDto,
+	ListSessionsResponse,
+	RevokeAllSessionsRequest,
+	RevokeAllSessionsResponse,
+	AdminAddressDto,
+	PasswordPolicyDto,
+	TenantDto,
+	ListTenantsResponse,
+	RegisterTenantRequest,
+	RegisterTenantResponse,
+	UpdateTenantProfileRequest,
+	UpdateTenantStatutoryRequest,
+	AdminAddressInput,
+	UpdateTenantAdminContactRequest,
+	UpdateTenantSettingsRequest,
+	UpdateTenantDisplayPreferencesRequest,
+	SuspendTenantRequest,
+	GrantedOverrideDto,
+	UserPermissionOverridesDto,
+	UserHandoverDto,
+	UserDto,
+	ListUsersResponse,
+	CreateUserRequest,
+	CreateUserResponse,
+	MemberHitDto,
+	SearchMembersResponse,
+	MemberNamesResponse,
+	ReportingChangeDto,
+	ListReportingHistoryResponse,
+	UpdateUserProfileRequest,
+	HandoverPreviewDto,
+	HandoverRequestDto,
+	DeactivateUserRequest,
+	AssignUserRoleRequest,
+	ReplaceUserPermissionOverridesRequest,
+	AssignUserManagerRequest,
+	TransferReportsRequest,
+	TransferReportsResponse,
+	RoleDto,
+	StatusCounts,
+	ListRolesResponse,
+	CreateRoleRequest,
+	UpdateRoleRequest,
+	SetRoleParentRequest,
+	ReplaceRolePermissionsRequest,
+	RolePermissionRequest,
+	ListAllTenantsResponse,
+	PersonDto,
+	ListPersonMembershipsResponse,
+	UpdatePersonProfileRequest,
+	GlobalSuspendPersonRequest,
+	PlatformAccessDto,
+	ListPlatformAccessResponse,
+	PlatformStatsDeltas,
+	PlatformStatsResponse,
+	CreateImpersonationSessionRequest,
+	CreateImpersonationSessionResponse,
+	ImpersonationSessionDto,
+	ListImpersonationSessionsResponse,
+	SearchPersonHit,
+	SearchTenantHit,
+	SearchResponse,
+	CreatePermissionRequestRequest,
+	CreatePermissionRequestResponse,
+	PermissionRequestDto,
+	ListPermissionRequestsResponse,
+	ApprovePermissionRequestRequest,
+	DenyPermissionRequestRequest,
+	CreateUnverifiedContactRequest,
+	CreateUnverifiedContactResponse,
+	UnverifiedContactDto,
+	ListUnverifiedContactsResponse,
+	LogVerificationCallRequest,
+	LogVerificationCallResponse,
+	VerifyUnverifiedContactResponse,
+	RejectUnverifiedContactRequest,
+	MarketplaceLeadDto,
+	BrowseMarketplaceResponse,
+	PurchaseLeadRequest,
+	PurchaseLeadResponse,
+	TopupLeadCreditsRequest,
+	TopupLeadCreditsResponse,
+	LeadCreditBalanceResponse,
+	CreateProductRequest,
+	CreateProductResponse,
+	ProductDto,
+	ListProductsResponse,
+	UpdateProductRequest,
+	ProductCategoryDto,
+	ListProductCategoriesResponse,
+	MovementDto,
+	ProductMovementDto,
+	ListProductMovementsResponse,
+	AddBatchRequest,
+	AddBatchResponse,
+	BatchDto,
+	ListBatchesResponse,
+	FefoBatchesResponse,
+	LogMovementRequest,
+	LogMovementResponse,
+	ListMovementsResponse,
+	GstStateCode,
+	CreateLeadRequest,
+	CreateLeadResponse,
+	CrmLeadDto,
+	ListLeadsResponse,
+	UpdateLeadRequest,
+	AssignLeadRequest,
+	AssignLeadResponse,
+	HandoverSummaryResponse,
+	BulkAssignLeadsRequest,
+	BulkAssignLeadsResponse,
+	ChangeStageRequest,
+	ChangeTemperatureRequest,
+	LeadAssignmentDto,
+	ListLeadAssignmentsResponse,
+	LeadReminderAssignmentDto,
+	ListLeadReminderAssignmentsResponse,
+	ReminderDto,
+	ListRemindersResponse,
+	LeadCallDto,
+	ListLeadCallsResponse,
+	LogCallRequest,
+	LogCallResponse,
+	CreateWorkItemRequest,
+	CreateWorkItemResponse,
+	WorkItemDto,
+	ListWorkItemsResponse,
+	DashboardResponse,
+	TasksHandoverSummaryResponse,
+	BulkReassignWorkItemsRequest,
+	BulkReassignWorkItemsResponse,
+	WorkItemAssignmentDto,
+	ListWorkItemAssignmentsResponse,
+	CancelWorkItemRequest,
+	ReassignWorkItemRequest,
+	CreateConsignmentNoteRequest,
+	CreateConsignmentNoteResponse,
+	ConsignmentNoteDto,
+	ListConsignmentNotesResponse,
+	MarkDispatchedRequest,
+	MarkFailedRequest,
+	QuotationLineRequest,
+	CreateQuotationRequest,
+	CreateQuotationResponse,
+	OrderLineItemDto,
+	QuotationDiscount,
+	QuotationDto,
+	ListQuotationsResponse,
+	ReviseQuotationRequest,
+	ApproveQuotationResponse,
+	QuotationPricingRulesDto,
+	RequestDiscountApprovalRequest,
+	CreatedIdResponse,
+	ApprovalDto,
+	ListApprovalsResponse,
+	RejectApprovalRequest,
+	RejectQuotationRequest,
+	HomePeekRow,
+	HomeSubject,
+	HomeRow,
+	HomeChequeTotal,
+	HomeSummary,
+	ReceivableDto,
+	ListReceivablesResponse,
+	PaymentReminderDto,
+	ReceivableDetailDto,
+	ChangeDueDateRequest,
+	LogReminderRequest,
+	DepositSlipChequeDto,
+	DepositSlipDto,
+	ListDepositSlipsResponse,
+	CreateDepositSlipRequest,
+	SetDepositSlipChequesRequest,
+	DepositSlipDayRequest,
+	CustomerAccountRowDto,
+	ListCustomerAccountsResponse,
+	CustomerAccountDto,
+	SetCustomerAccountRequest,
+	ChequeAllocationDto,
+	ChequeReturnDto,
+	ChequeLegalDto,
+	ChequeDto,
+	ListChequesResponse,
+	RecordChequeRequest,
+	ChequeSeriesItem,
+	RecordChequeSeriesRequest,
+	RecordChequeSeriesResponse,
+	SetChequeAllocationsRequest,
+	ChequeDayRequest,
+	BounceChequeRequest,
+	ReturnChequeRequest,
+	ChequeNoticeRequest,
+	ChequeComplaintRequest,
+	OrderReceivableDto,
+	OrderDto,
+	ListOrdersResponse,
+	RecordTokenPaymentRequest,
+	ConfirmOrderRequest,
+	PackOrderRequest,
+	InvoiceTaxLineDto,
+	InvoiceDto,
+	InvoiceOrderResponse,
+	CancelOrderRequest,
+	PaymentDto,
+	ListPaymentsResponse,
+	RecordPaymentRequest,
+	RecordPaymentResponse,
+	CreditNoteLineDto,
+	CreditNoteDto,
+	ListCreditNotesResponse,
+	MintCreditNoteRequest,
+	MintCreditNoteResponse,
+	SalesTargetProduct,
+	SalesTargetNode,
+	SalesTargetsResponse,
+	SetSalesTargetLine,
+	SetSalesTargetMonthPlan,
+	SetSalesTargetMonthsRequest,
+	SetSalesTargetPlan,
+	SetSalesTargetsRequest,
+	SalesTargetVersion,
+	SalesTargetHistoryResponse,
+	WriteOffDto,
+	ListWriteOffsResponse,
+	PostWriteOffRequest,
+	PostWriteOffResponse,
+	LoseLeadRequest,
+	CreateReminderRequest,
+	CreateReminderResponse,
+	CancelReminderRequest,
+	NotificationDto,
+	ListNotificationsResponse,
+	UnreadCountResponse,
+	MarkAllReadResponse,
+	CompanyGstRateDto,
+	CompanyScheduleClassDto,
+	CompanyApprovalTierLimits,
+	CompanyCommercePolicy,
+	CompanySettingOption,
+	CompanySettingsDto,
+	PatchCompanySettingsRequest,
+	CompanySettingsHistoryEntry,
+	ListCompanySettingsHistoryResponse,
+	ListCompanyGstRatesResponse,
+	CreateCompanyGstRateRequest,
+	CompanyGstRateChangedDto,
+	PatchCompanyGstRateRequest,
+	BankAccountDto,
+	ListBankAccountsResponse,
+	BankAccountRequest,
+	CompanyScheduleClassesDto,
+	CreateCompanyScheduleClassRequest,
+	PatchCompanyScheduleClassRequest,
+	CompanyScheduleClassStatusRequest,
+	PurchaseSupplierRequest,
+	PurchaseCreatedResponse,
+	PurchaseSupplierRow,
+	PurchaseSupplierPage,
+	PurchaseSupplierOptions,
+	PurchaseSupplier,
+	PurchaseLedgerPage,
+	PurchaseMaterialRequest,
+	PurchaseMaterialPage,
+	PurchaseMaterialOptions,
+	PurchaseMaterial,
+	PurchaseMaterialAdjustRequest,
+	PurchaseMovementPage,
+	PurchaseOrderLineRequest,
+	PurchaseOrderRequest,
+	PurchaseOrderRow,
+	PurchaseOrderPage,
+	PurchaseOrderLine,
+	PurchaseLinkedDoc,
+	PurchaseOrder,
+	PurchaseReasonRequest,
+	PurchaseReceiptLineRequest,
+	PurchaseGoodsReceiptRequest,
+	PurchaseGoodsReceiptPage,
+	PurchaseReceiptLine,
+	PurchaseGoodsReceipt,
+	PurchaseBillLineRequest,
+	PurchaseBillRequest,
+	PurchaseBillPage,
+	PurchaseBillLine,
+	PurchaseBill,
+	PurchaseAllocation,
+	PurchasePaymentRequest,
+	PurchasePaymentPage,
+	PurchasePayment,
+	postApiv1purchasepaymentsPaymentIdallocations_Body,
+	PurchasePayableRow,
+	PurchasePayablePage,
+	PurchaseBucket,
+	PurchaseAgeing,
+	PurchaseDebitNoteLineRequest,
+	PurchaseDebitNoteRequest,
+	PurchaseDebitNotePage,
+	PurchaseDebitNoteLine,
+	PurchaseDebitNote,
+	PurchaseCreditNoteRequest,
+	PurchaseChallanLineRequest,
+	PurchaseChallanRequest,
+	PurchaseChallanPage,
+	PurchaseBalances,
+	PurchaseItc04,
+	PurchaseChallanLine,
+	PurchaseChallanReceiptLine,
+	PurchaseChallanReceipt,
+	PurchaseChallan,
+	PurchaseChallanReceiptRequest,
+	PurchaseSummary
+};
 
 export const schemas = {
 	LoginRequest,

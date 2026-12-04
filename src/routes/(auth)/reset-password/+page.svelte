@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { ResetPasswordForm } from '#lib/features/auth/index.ts';
+	import { ResetPasswordForm } from '#lib/features/auth/app.ts';
 	import type { ActionData } from './$types';
 
 	let { form }: { form: ActionData } = $props();

@@ -4,7 +4,7 @@
  * balance above it. `value` and `limit` are basis points for a discount and paise for a write-off.
  */
 import type { z } from 'zod';
-import { ApprovalDto, ListApprovalsResponse } from '#lib/api/generated/index.ts';
+import { ApprovalDto, ListApprovalsResponse } from '#lib/api/generated/contract/orders.ts';
 
 export const approvalSchema = ApprovalDto;
 export type Approval = z.output<typeof approvalSchema>;

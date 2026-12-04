@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { ListAuditEventsResponse } from '#lib/api/generated/index.ts';
+import { ListAuditEventsResponse } from '#lib/api/generated/contract/audit.ts';
 
 /**
  * Go's audit page, from the generated contract (leadkart-go/api/openapi.yaml, `ListAuditEventsResponse`):

@@ -25,7 +25,7 @@ import {
 	LogCallRequest as GoLogCallRequest,
 	LogCallResponse,
 	type ReminderDto as GoReminderDto
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/crm.ts';
 import { PIN_PATTERN } from '#lib/utils/indian-formats.ts';
 
 // ── The lead ────────────────────────────────────────────────────────

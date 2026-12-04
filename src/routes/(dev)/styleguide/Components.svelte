@@ -6,25 +6,26 @@
 	 * Tab to it. Static demo content, no API calls; English like the rest of the styleguide.
 	 */
 	import {
-		Accordion,
 		Alert,
 		Avatar,
-		AvatarGroup,
 		Badge,
-		Breadcrumb,
 		Button,
 		Card,
 		CopyButton,
 		Progress,
 		Separator,
 		Skeleton,
-		Slider,
 		Spinner,
 		Stepper,
 		Tabs,
 		Timeline,
 		Tooltip
 	} from '#lib/components/ui/index.ts';
+	// one-reader primitives: imported by their files, not the barrel (component-barrels-one-reader.test.ts)
+	import * as Accordion from '#lib/components/ui/accordion/index.ts';
+	import AvatarGroup from '#lib/components/ui/avatar/avatar-group.svelte';
+	import { Breadcrumb } from '#lib/components/ui/breadcrumb/index.ts';
+	import { Slider } from '#lib/components/ui/slider/index.ts';
 	import { AlertTriangle, Check, FileText, Icon, Plus, Truck } from '#lib/icons/index.ts';
 	import CatalogueSection, { row } from './CatalogueSection.svelte';
 

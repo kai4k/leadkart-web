@@ -1,0 +1,64 @@
+/**
+ * AUTO-GENERATED — do not edit by hand. Regenerate with `npm run openapi:codegen`.
+ *
+ * Every schema the `purchase` operations of leadkart-go/api/openapi.yaml reach: a feature imports its contract here.
+ * Split from openapi-zod.ts by scripts/split-contract.mjs.
+ */
+export { ErrorResponse } from './schema/ErrorResponse';
+export { PurchaseSupplierRequest } from './schema/PurchaseSupplierRequest';
+export { PurchaseCreatedResponse } from './schema/PurchaseCreatedResponse';
+export { PurchaseSupplierRow } from './schema/PurchaseSupplierRow';
+export { PurchaseSupplierPage } from './schema/PurchaseSupplierPage';
+export { PurchaseSupplierOptions } from './schema/PurchaseSupplierOptions';
+export { PurchaseSupplier } from './schema/PurchaseSupplier';
+export { PurchaseLedgerPage } from './schema/PurchaseLedgerPage';
+export { PurchaseMaterialRequest } from './schema/PurchaseMaterialRequest';
+export { PurchaseMaterialPage } from './schema/PurchaseMaterialPage';
+export { PurchaseMaterialOptions } from './schema/PurchaseMaterialOptions';
+export { PurchaseMaterial } from './schema/PurchaseMaterial';
+export { PurchaseMaterialAdjustRequest } from './schema/PurchaseMaterialAdjustRequest';
+export { PurchaseMovementPage } from './schema/PurchaseMovementPage';
+export { PurchaseOrderLineRequest } from './schema/PurchaseOrderLineRequest';
+export { PurchaseOrderRequest } from './schema/PurchaseOrderRequest';
+export { PurchaseOrderRow } from './schema/PurchaseOrderRow';
+export { PurchaseOrderPage } from './schema/PurchaseOrderPage';
+export { PurchaseOrderLine } from './schema/PurchaseOrderLine';
+export { PurchaseLinkedDoc } from './schema/PurchaseLinkedDoc';
+export { PurchaseOrder } from './schema/PurchaseOrder';
+export { PurchaseReasonRequest } from './schema/PurchaseReasonRequest';
+export { PurchaseReceiptLineRequest } from './schema/PurchaseReceiptLineRequest';
+export { PurchaseGoodsReceiptRequest } from './schema/PurchaseGoodsReceiptRequest';
+export { PurchaseGoodsReceiptPage } from './schema/PurchaseGoodsReceiptPage';
+export { PurchaseReceiptLine } from './schema/PurchaseReceiptLine';
+export { PurchaseGoodsReceipt } from './schema/PurchaseGoodsReceipt';
+export { PurchaseBillLineRequest } from './schema/PurchaseBillLineRequest';
+export { PurchaseBillRequest } from './schema/PurchaseBillRequest';
+export { PurchaseBillPage } from './schema/PurchaseBillPage';
+export { PurchaseBillLine } from './schema/PurchaseBillLine';
+export { PurchaseBill } from './schema/PurchaseBill';
+export { PurchaseAllocation } from './schema/PurchaseAllocation';
+export { PurchasePaymentRequest } from './schema/PurchasePaymentRequest';
+export { PurchasePaymentPage } from './schema/PurchasePaymentPage';
+export { PurchasePayment } from './schema/PurchasePayment';
+export { postApiv1purchasepaymentsPaymentIdallocations_Body } from './schema/postApiv1purchasepaymentsPaymentIdallocations_Body';
+export { PurchasePayableRow } from './schema/PurchasePayableRow';
+export { PurchasePayablePage } from './schema/PurchasePayablePage';
+export { PurchaseBucket } from './schema/PurchaseBucket';
+export { PurchaseAgeing } from './schema/PurchaseAgeing';
+export { PurchaseDebitNoteLineRequest } from './schema/PurchaseDebitNoteLineRequest';
+export { PurchaseDebitNoteRequest } from './schema/PurchaseDebitNoteRequest';
+export { PurchaseDebitNotePage } from './schema/PurchaseDebitNotePage';
+export { PurchaseDebitNoteLine } from './schema/PurchaseDebitNoteLine';
+export { PurchaseDebitNote } from './schema/PurchaseDebitNote';
+export { PurchaseCreditNoteRequest } from './schema/PurchaseCreditNoteRequest';
+export { PurchaseChallanLineRequest } from './schema/PurchaseChallanLineRequest';
+export { PurchaseChallanRequest } from './schema/PurchaseChallanRequest';
+export { PurchaseChallanPage } from './schema/PurchaseChallanPage';
+export { PurchaseBalances } from './schema/PurchaseBalances';
+export { PurchaseItc04 } from './schema/PurchaseItc04';
+export { PurchaseChallanLine } from './schema/PurchaseChallanLine';
+export { PurchaseChallanReceiptLine } from './schema/PurchaseChallanReceiptLine';
+export { PurchaseChallanReceipt } from './schema/PurchaseChallanReceipt';
+export { PurchaseChallan } from './schema/PurchaseChallan';
+export { PurchaseChallanReceiptRequest } from './schema/PurchaseChallanReceiptRequest';
+export { PurchaseSummary } from './schema/PurchaseSummary';

@@ -9,7 +9,7 @@ import {
 	SalesTargetsResponse,
 	type SetSalesTargetMonthsRequest,
 	type SetSalesTargetsRequest
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/orders.ts';
 
 export const targetsBoardSchema = SalesTargetsResponse;
 export type TargetsBoard = z.output<typeof targetsBoardSchema>;

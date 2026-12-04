@@ -37,8 +37,10 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 	}),
 	liftGlobalSuspensionMutation: () => ({ isPending: false, mutate: vi.fn() })
 }));
-vi.mock('#lib/features/operator/scope/index.ts', async () => ({
-	createEnterScope: () => ({ entering: null, start: () => true, dialog: { open: false } }),
+vi.mock('#lib/features/operator/scope/index.ts', () => ({
+	createEnterScope: () => ({ entering: null, start: () => true, dialog: { open: false } })
+}));
+vi.mock('#lib/features/operator/scope/app.ts', async () => ({
 	EnterScopeDialog: (await import('../stubs/Empty.svelte')).default
 }));
 vi.mock('#lib/features/operator/people/components/GlobalSuspendDialog.svelte', async () => ({

@@ -18,7 +18,8 @@
 	import { IdChip } from '#lib/components/data/index.ts';
 	import DetailPane, { detailSkeleton } from '#lib/components/layout/DetailPane.svelte';
 	import { initials } from '#lib/utils/person-name.ts';
-	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/scope/index.ts';
+	import { createEnterScope } from '#lib/features/operator/scope/index.ts';
+	import { EnterScopeDialog } from '#lib/features/operator/scope/app.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { ArrowRight, Pause, Play, Icon, Building2 } from '#lib/icons/index.ts';
 	import {

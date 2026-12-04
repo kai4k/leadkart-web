@@ -9,7 +9,7 @@ import {
 	type CrmLeadDto,
 	HandoverSummaryResponse,
 	ListLeadsResponse
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/crm.ts';
 
 export type HandoverLead = z.output<typeof CrmLeadDto>;
 export const handoverPageSchema = ListLeadsResponse;

@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import {
 	ListPlatformAccessResponse,
 	PlatformAccessDto as GeneratedPlatformAccessDto
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/platform.ts';
 
 export const platformAccessSchema = GeneratedPlatformAccessDto;
 export type PlatformAccessDto = z.output<typeof platformAccessSchema>;

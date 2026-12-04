@@ -13,7 +13,8 @@
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
-	import { IdentityCell, type DataTableColumn } from '#lib/components/data/index.ts';
+	import type { DataTableColumn } from '#lib/components/data/index.ts';
+	import IdentityCell from '#lib/components/data/IdentityCell.svelte';
 	import { createBulkSelection, createKeyboardListNav } from '#lib/hooks/index.ts';
 	import { getPreferences, PREFERENCE_VALUES } from '#lib/features/preferences/index.ts';
 

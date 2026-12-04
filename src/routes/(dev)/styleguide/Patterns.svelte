@@ -11,7 +11,6 @@
 	import {
 		filterAccept,
 		IdChip,
-		IdentityCell,
 		LinkedRecords,
 		ListRow,
 		ListToolbar,
@@ -21,6 +20,7 @@
 		type FilterBarField,
 		type PageFilterChip
 	} from '#lib/components/data/index.ts';
+	import IdentityCell from '#lib/components/data/IdentityCell.svelte';
 	import { createUrlFilters, type InfiniteList } from '#lib/hooks/index.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { OwnerField } from '#lib/components/form/index.ts';
@@ -548,9 +548,12 @@
 			>
 				<div data-scroll-track class="flex w-max min-w-full gap-1">
 					{#each ['All orders', 'Open', 'Done', 'On hold', 'Returned', 'Cancelled'] as view (view)}
-						<button type="button" class={cn(segmentedItem, 'px-3 py-1.5 text-sm whitespace-nowrap')}
-							>{view}</button
+						<button
+							type="button"
+							class={cn(segmentedItem, 'px-3 py-1.5 text-sm whitespace-nowrap')}
 						>
+							{view}
+						</button>
 					{/each}
 				</div>
 			</div>

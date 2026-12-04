@@ -4,9 +4,8 @@
  * caller passes.
  */
 import type { AppLinks, HomeLinkKey } from './app-links.ts';
-import type { PurchaseSummaryDto } from '#lib/features/purchase/schemas.ts';
 import { formatClock, formatDayMonth, formatMoneyWhole, parseApiDate } from '#lib/utils/format.ts';
-import type { HomeWidgets, RowFlag, WidgetKey } from './schemas.ts';
+import type { HomeWidgets, PurchaseSummaryDto, RowFlag, WidgetKey } from './schemas.ts';
 import type { CardKey } from './home-layout.ts';
 import { HOME_LIST_ROWS } from './list-rows.ts';
 import {
