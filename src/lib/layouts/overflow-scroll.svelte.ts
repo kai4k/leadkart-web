@@ -27,10 +27,10 @@ export type OverflowScroll = {
 	/** items lie past the end edge (a sideways row only) */
 	readonly forward: boolean;
 	/**
-	 * an arrow was pressed and the row it moved is moving, or stopped less than one hold ago: an arrow that hides
-	 * now keeps its hit area for that hold (`ScrollCue`), so a quick second press lands on it
+	 * the arrow that was pressed, while the row it moved is moving or stopped less than one hold ago, else null: that
+	 * arrow, if it hides now, keeps its hit area for that hold (`ScrollCue`), so a quick second press lands on it
 	 */
-	readonly held: boolean;
+	readonly held: 'back' | 'forward' | null;
 	readonly attach: Attachment<HTMLElement>;
 	/** scroll one step: -1 towards the start, 1 towards the end; held for `hold` ms after the row stops */
 	page(direction: -1 | 1, hold?: number): void;
@@ -62,7 +62,7 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 	let back = $state(false);
 	let forward = $state(false);
 	let scrollable = $state(false);
-	let held = $state(false);
+	let held = $state<'back' | 'forward' | null>(null);
 	let list: HTMLElement | null = null;
 	/** 'x' a sideways row, 'y' a column, null neither */
 	let axis: 'x' | 'y' | null = null;
@@ -113,17 +113,17 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 	/** the hold an arrow's press asked for (ms), 0 when none; read where `held` is written, so it is not state */
 	let holdFor = 0;
 	let release: ReturnType<typeof setTimeout> | undefined;
-	/** held from now until one hold after the last move */
-	function keep(): void {
-		held = true;
+	/** the pressed arrow held from now until one hold after the last move */
+	function keep(side: 'back' | 'forward'): void {
+		held = side;
 		clearTimeout(release);
 		release = setTimeout(() => {
-			held = false;
+			held = null;
 			holdFor = 0;
 		}, holdFor);
 	}
 	function onScroll(): void {
-		if (holdFor) keep();
+		if (holdFor && held) keep(held);
 		measure();
 	}
 
@@ -140,6 +140,7 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 		const s = sign(list);
 		// physical px: the vertical part turned towards the end, the sideways part as it is (deltaX is physical)
 		const by = px(e.deltaY) * s + px(e.deltaX);
+		if (by === 0) return;
 		// where the row is now, not where its last scroll event left it (two wheel events may come in one frame): at
 		// the edge the wheel points past, or in a row that fits, it is left alone
 		const room = list.scrollWidth - list.clientWidth;
@@ -194,7 +195,8 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 			clearTimeout(release);
 			holdFor = 0;
 			list = null;
-			back = forward = scrollable = held = false;
+			back = forward = scrollable = false;
+			held = null;
 		};
 	};
 
@@ -211,9 +213,14 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 		attach,
 		page(direction, hold = 0) {
 			if (!list) return;
-			if (hold > 0) {
+			// the hold is armed by a press that moves the row, and only the press that hid the arrow: one that moves
+			// nothing (a second press at the edge) leaves the running hold to run out
+			const room = list.scrollWidth - list.clientWidth;
+			const at = Math.abs(list.scrollLeft);
+			const moves = direction * sign(list) > 0 ? at < room - EDGE_PX : at > EDGE_PX;
+			if (hold > 0 && moves) {
 				holdFor = hold;
-				keep();
+				keep(direction < 0 ? 'back' : 'forward');
 			}
 			list.scrollBy({
 				left: direction * sign(list) * Math.max(list.clientWidth - 2 * fade(list), EDGE_PX),

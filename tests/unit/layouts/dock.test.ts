@@ -345,6 +345,45 @@ describe('sideways scroll (the apps outrun the bar)', () => {
 		expect(arrow('forward').hasAttribute('data-held')).toBe(false);
 	});
 
+	// review (last round) 1: the hold belongs to the arrow that was pressed
+	it('a press on the forward arrow never holds the start arrow, hidden by a wheel back to the start', async () => {
+		await render();
+		lay(900, 600, 150);
+		spyScrollBy();
+		arrow('forward').style.setProperty('--scroll-cue-hold', '480ms');
+		vi.useFakeTimers();
+		try {
+			arrow('forward').click();
+			lay(900, 600, 0);
+			flushSync();
+			expect(arrow('back').hasAttribute('data-hidden')).toBe(true);
+			expect(arrow('back').hasAttribute('data-held')).toBe(false);
+			expect(arrow('forward').hasAttribute('data-held')).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	// review (last round) 4: the hold runs from the press that hid the arrow; a press that moves nothing is not one
+	it('a press that moves nothing does not extend the hold', async () => {
+		await render();
+		lay(900, 600, 150);
+		spyScrollBy();
+		arrow('forward').style.setProperty('--scroll-cue-hold', '480ms');
+		vi.useFakeTimers();
+		try {
+			arrow('forward').click();
+			lay(900, 600, 300);
+			vi.advanceTimersByTime(300);
+			arrow('forward').click();
+			vi.advanceTimersByTime(200);
+			flushSync();
+			expect(arrow('forward').hasAttribute('data-held')).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('a press on an arrow keeps focus where it was (the arrow may hide under it)', async () => {
 		await render();
 		lay(900, 600, 150);
