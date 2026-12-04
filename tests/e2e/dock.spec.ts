@@ -41,6 +41,9 @@ const items = (page: Page) => dockNav(page).locator('a[data-app]');
 const dockList = (page: Page) => dockNav(page).locator('[data-dock-list]');
 const arrow = (page: Page, side: 'back' | 'forward') =>
 	dockNav(page).locator(`[data-scroll-cue="${side}"]`);
+/** the arrow is shown (its `data-hidden`, not its paint, which fades out after its edge is reached) */
+const shown = (page: Page, side: 'back' | 'forward') =>
+	arrow(page, side).evaluate((b) => !b.hasAttribute('data-hidden'));
 
 const scrolledTo = (page: Page) => dockList(page).evaluate((e) => e.scrollLeft);
 
@@ -61,10 +64,14 @@ function inReach(page: Page, key: string) {
 		.evaluate((a) => {
 			const list = a.closest('[data-dock-list]')!.getBoundingClientRect();
 			const r = a.getBoundingClientRect();
-			const clear = [...a.closest('nav')!.querySelectorAll('[data-scroll-cue]:not([hidden])')]
+			const clear = [...a.closest('nav')!.querySelectorAll('[data-scroll-cue]:not([data-hidden])')]
 				.map((b) => b.getBoundingClientRect())
 				.every((b) => r.right <= b.left + 0.5 || r.left >= b.right - 0.5);
-			const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+			// (past an arrow that has just hidden: it keeps its hit area a moment, then clicks reach the app)
+			const hit =
+				document
+					.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+					.find((e) => !e.closest('[data-scroll-cue][data-hidden]')) ?? null;
 			return (
 				r.left >= list.left - 0.5 &&
 				r.right <= list.right + 0.5 &&
@@ -547,12 +554,12 @@ test.describe('dock', () => {
 			const keys = await keysOf(page);
 			const b = await box(dockList(page));
 			await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-			for (let turn = 0; turn < 40 && (await arrow(page, 'forward').isVisible()); turn++)
+			for (let turn = 0; turn < 40 && (await shown(page, 'forward')); turn++)
 				await page.mouse.wheel(0, 120);
 			await expect(arrow(page, 'forward')).toBeHidden();
 			await scrollSettled(page, '[data-dock-list]');
 			expect(await inReach(page, keys.at(-1)!)).toBe(true);
-			for (let turn = 0; turn < 40 && (await arrow(page, 'back').isVisible()); turn++)
+			for (let turn = 0; turn < 40 && (await shown(page, 'back')); turn++)
 				await page.mouse.wheel(0, -120);
 			await expect(arrow(page, 'back')).toBeHidden();
 			await scrollSettled(page, '[data-dock-list]');
@@ -623,6 +630,52 @@ test.describe('dock', () => {
 		await expect.poll(prevented).toEqual([false]);
 		await page.mouse.wheel(0, -120);
 		await expect.poll(prevented).toEqual([false, true]);
+	});
+
+	// controller, 2026-12-04: the arrow hides when its edge is reached; a quick second press on it must not open the app
+	// it covered (it keeps its hit area while it fades), and once it has gone a press there opens that app
+	test('two quick presses on an arrow at the edge never open the app under it', async ({
+		page
+	}) => {
+		await open(page, '?apps=all', { size: { width: 800, height: 800 } });
+		// at once: the first press reaches the edge before the second
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await dockList(page).evaluate((e) => {
+			e.scrollLeft = e.scrollWidth - e.clientWidth - 24;
+		});
+		await expect(arrow(page, 'forward')).toBeVisible();
+		const b = await box(arrow(page, 'forward'));
+		const x = b.x + b.width / 2;
+		const y = b.y + b.height / 2;
+		// every click an app receives (its event is dispatched before the press resolves)
+		await page.evaluate(() => {
+			const got: string[] = [];
+			(window as unknown as { appClicks: string[] }).appClicks = got;
+			document.addEventListener(
+				'click',
+				(e) => {
+					const app = (e.target as Element).closest('a[data-app]');
+					if (app) got.push(app.getAttribute('data-app')!);
+				},
+				{ capture: true }
+			);
+		});
+		const appClicks = () =>
+			page.evaluate(() => (window as unknown as { appClicks: string[] }).appClicks);
+		await page.mouse.click(x, y);
+		await expect(arrow(page, 'forward')).toHaveAttribute('data-hidden', '');
+		await page.mouse.click(x, y);
+		expect(await appClicks(), 'no app took either press').toEqual([]);
+		await expect(arrow(page, 'forward')).toBeHidden();
+		// an app lies under the arrow's place, and a press there now opens it
+		const under = await page.evaluate(
+			([px, py]) =>
+				document.elementFromPoint(px, py)?.closest('a[data-app]')?.getAttribute('data-app'),
+			[x, y]
+		);
+		expect(under, 'an app lies under the arrow').toBeTruthy();
+		await page.mouse.click(x, y);
+		await expect(page).toHaveURL(new RegExp(`[?&]app=${under}(&|$)`));
 	});
 
 	// review M2: the rail never scrolls sideways; a name too long for its room is cut there, with no cue and no

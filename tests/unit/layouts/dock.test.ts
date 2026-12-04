@@ -263,23 +263,23 @@ describe('sideways scroll (the apps outrun the bar)', () => {
 	it('shows no arrow while every app fits', async () => {
 		await render();
 		lay(600, 600);
-		expect(arrow('back').hidden).toBe(true);
-		expect(arrow('forward').hidden).toBe(true);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(true);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
 		expect(target.querySelector('nav')!.hasAttribute('data-scroll-forward')).toBe(false);
 	});
 
 	it('shows an arrow (and marks its edge for the fade) only at an edge with more apps', async () => {
 		await render();
 		lay(900, 600, 0);
-		expect(arrow('back').hidden).toBe(true);
-		expect(arrow('forward').hidden).toBe(false);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(true);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(false);
 		expect(target.querySelector('nav')!.hasAttribute('data-scroll-forward')).toBe(true);
 		lay(900, 600, 150);
-		expect(arrow('back').hidden).toBe(false);
-		expect(arrow('forward').hidden).toBe(false);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(false);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(false);
 		lay(900, 600, 300);
-		expect(arrow('back').hidden).toBe(false);
-		expect(arrow('forward').hidden).toBe(true);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(false);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
 	});
 
 	it('the arrows are named buttons, out of the tab order (the arrow keys bring each app into view)', async () => {
@@ -385,8 +385,8 @@ describe('sideways scroll (the apps outrun the bar)', () => {
 		Object.assign(row.style, { overflowX: 'hidden', overflowY: 'auto' });
 		await render();
 		lay(900, 600, 0);
-		expect(arrow('back').hidden).toBe(true);
-		expect(arrow('forward').hidden).toBe(true);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(true);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
 		expect(target.querySelector('nav')!.hasAttribute('data-scroll-forward')).toBe(false);
 		expect(wheel({ deltaY: 100 }).defaultPrevented).toBe(false);
 		expect(list().scrollLeft).toBe(0);

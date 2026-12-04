@@ -11,8 +11,9 @@ import type { Attachment } from 'svelte/attachments';
  *   page      one arrow's step: the span clear of both fades, so no item jumps from under one fade to the other
  *
  * What it does follows the scroller's own axis (its computed `overflow`), never a guess from its size: a row that
- * scrolls sideways gets the cue and turns a vertical wheel sideways (until the edge it points past, then the page
- * takes it); a column (the side rail on a short screen) only keeps its items in view.
+ * scrolls sideways gets the cue; a column (the side rail on a short screen) only keeps its items in view. A row
+ * outside the page's scroller (the dock, the tab bar) may also turn a vertical wheel sideways (`sidewaysWheel`), until
+ * the edge it points past, then the page takes it; a row inside the page (SectionNav) leaves that wheel to the page.
  *
  * It keeps in view, by moving only the scroller (never the page or the glass around it, which `scrollIntoView` may
  * also scroll; WebKit's ignores scroll padding too): the `current` item (`[aria-current="page"]`) when it changes and
@@ -32,6 +33,11 @@ export type OverflowScroll = {
 export type OverflowScrollOptions = {
 	/** what is current (read in an effect): when it changes, its item is brought into view */
 	current?: () => unknown;
+	/**
+	 * a vertical wheel over the row scrolls it sideways: only for a row outside the page's scroller, where that
+	 * wheel has nothing else to move (inside the page it is the page's; a sideways gesture always scrolls the row)
+	 */
+	sidewaysWheel?: boolean;
 };
 
 /** a wheel line in px (the `deltaMode` Firefox reports for a notched wheel) */
@@ -140,7 +146,7 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 		list = el;
 		el.addEventListener('scroll', measure, { passive: true });
 		// not passive: a vertical wheel turned sideways is not the page's too
-		el.addEventListener('wheel', onWheel, { passive: false });
+		if (options.sidewaysWheel) el.addEventListener('wheel', onWheel, { passive: false });
 		el.addEventListener('focusin', onFocusIn);
 		// the row's own box and its track (items added, a name or a count that grows): one observer, two boxes
 		const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);

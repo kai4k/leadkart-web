@@ -60,7 +60,7 @@
 	let nav = $state<HTMLElement | null>(null);
 	const listId = $props.id();
 	// the current app is in view when the dock opens, when it changes and when the bar narrows past its apps
-	const scroll = createOverflowScroll({ current: () => current });
+	const scroll = createOverflowScroll({ current: () => current, sidewaysWheel: true });
 	let sheetOpen = $state(false);
 	let pinned = $state(false);
 	let lastFocused = $state<number | null>(null);

@@ -68,7 +68,7 @@
 	let moreOpen = $state(false);
 	const rowId = $props.id();
 	// below 360 px the cells outrun the bar: the current tab stays in view
-	const scroll = createOverflowScroll({ current: () => current });
+	const scroll = createOverflowScroll({ current: () => current, sidewaysWheel: true });
 
 	// CSS decides whether this is a phone (the bar is `display: none` otherwise); the slot learns it from the box
 	$effect(() => {

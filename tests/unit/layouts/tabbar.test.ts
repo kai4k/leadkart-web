@@ -460,14 +460,14 @@ describe('a tab bar that outruns its room', () => {
 	it('shows a named arrow, out of the tab order, only at an edge with more tabs; none while they fit', () => {
 		render();
 		row.lay(360, 360);
-		expect(arrow('back')!.hidden).toBe(true);
-		expect(arrow('forward')!.hidden).toBe(true);
+		expect(arrow('back')!.hasAttribute('data-hidden')).toBe(true);
+		expect(arrow('forward')!.hasAttribute('data-hidden')).toBe(true);
 		row.lay(400, 320, 0);
-		expect(arrow('forward')!.hidden).toBe(false);
+		expect(arrow('forward')!.hasAttribute('data-hidden')).toBe(false);
 		expect(bar().hasAttribute('data-scroll-forward')).toBe(true);
 		row.lay(400, 320, 80);
-		expect(arrow('back')!.hidden).toBe(false);
-		expect(arrow('forward')!.hidden).toBe(true);
+		expect(arrow('back')!.hasAttribute('data-hidden')).toBe(false);
+		expect(arrow('forward')!.hasAttribute('data-hidden')).toBe(true);
 		expect(arrow('back')!.getAttribute('aria-label')).toBe('Show earlier apps');
 		expect(arrow('forward')!.getAttribute('aria-label')).toBe('Show more apps');
 		expect(arrow('forward')!.getAttribute('aria-controls')).toBe(scroller()!.id);
@@ -481,5 +481,16 @@ describe('a tab bar that outruns its room', () => {
 		row.placeAt(bar().querySelector('[aria-current="page"]')!, 330, 60);
 		row.lay(400, 320, 0);
 		expect(lefts(scrollBy)).toEqual([70]);
+	});
+
+	// it sits outside the page's scroller, like the dock: a vertical wheel over it has nothing else to scroll
+	it('turns a vertical wheel sideways until the edge it points past', () => {
+		render();
+		row.lay(400, 320, 0);
+		const down = row.wheel({ deltaY: 50 });
+		expect(down.defaultPrevented).toBe(true);
+		expect(scroller()!.scrollLeft).toBe(50);
+		row.lay(400, 320, 80);
+		expect(row.wheel({ deltaY: 50 }).defaultPrevented).toBe(false);
 	});
 });

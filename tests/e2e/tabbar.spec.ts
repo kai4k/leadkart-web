@@ -292,7 +292,10 @@ test.describe('the phone tab bar', () => {
 		await expect(tabbar(page)).toHaveAttribute('data-scroll-forward', 'true');
 		expect(await tabNav(page).evaluate((e) => getComputedStyle(e).maskImage)).toContain('gradient');
 		const at = () => tabNav(page).evaluate((e) => e.scrollLeft);
-		for (let press = 0; press < 6 && (await cue('forward').isVisible()); press++) {
+		// (shown: its `data-hidden`, not its paint, which fades out after its edge is reached)
+		const shown = (side: 'back' | 'forward') =>
+			cue(side).evaluate((b) => !b.hasAttribute('data-hidden'));
+		for (let press = 0; press < 6 && (await shown('forward')); press++) {
 			const from = await at();
 			await cue('forward').click();
 			// the bar moves (smoothly), then comes to rest

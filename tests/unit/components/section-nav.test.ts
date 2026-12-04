@@ -192,15 +192,15 @@ describe('SectionNav: a row that outruns its room', () => {
 	it('shows a named arrow, out of the tab order, only at an edge with more items; none while it fits', () => {
 		render();
 		row.lay(300, 300);
-		expect(arrow('back').hidden).toBe(true);
-		expect(arrow('forward').hidden).toBe(true);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(true);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
 		row.lay(500, 300, 0);
-		expect(arrow('back').hidden).toBe(true);
-		expect(arrow('forward').hidden).toBe(false);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(true);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(false);
 		expect(scroller().parentElement!.hasAttribute('data-scroll-forward')).toBe(true);
 		row.lay(500, 300, 200);
-		expect(arrow('back').hidden).toBe(false);
-		expect(arrow('forward').hidden).toBe(true);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(false);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
 		for (const [side, name] of [
 			['back', 'Show earlier sections'],
 			['forward', 'Show more sections']
@@ -218,6 +218,15 @@ describe('SectionNav: a row that outruns its room', () => {
 		arrow('forward').click();
 		arrow('back').click();
 		expect(lefts(scrollBy)).toEqual([300, -300]);
+	});
+
+	// controller, 2026-12-04: the row sits inside the page's scroller, so a vertical wheel over it is the page's
+	it('leaves a vertical wheel to the page, even over a row with more to show', () => {
+		render();
+		row.lay(800, 300, 100);
+		const down = row.wheel({ deltaY: 100 });
+		expect(down.defaultPrevented).toBe(false);
+		expect(scroller().scrollLeft).toBe(100);
 	});
 
 	it('keeps the current item in view by scrolling only the row (never the page around it)', () => {

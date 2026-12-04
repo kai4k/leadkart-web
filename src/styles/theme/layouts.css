@@ -154,9 +154,14 @@
 	--shell-dock-lead-pinned: calc(
 		var(--shell-dock-lead-full) + var(--shell-gut) + var(--dock-handle-w)
 	);
-	--dock-start: var(--shell-pad);
+	/* the rail ends where the screen starts: placed at the screen's start (`--shell-dock-lead-full`, the one inset
+	   both read) and pulled back by its own width, never placed at its inset plus its width. An engine snaps each
+	   length to its layout unit (Firefox rounds to 1/60 px, Chromium and WebKit cut to 1/64): the inset and the width
+	   snapped apart may sum a unit past the snapped whole, and the rail overlapped the screen's clip (Firefox, 768 px
+	   wide); a width and the same width negated snap to the same size, so here the end is the screen's start exactly */
+	--dock-start: var(--shell-dock-lead-full);
 	--dock-end: auto;
-	--dock-margin-inline: 0rem;
+	--dock-margin-inline: calc(-1 * var(--shell-rail)) 0rem;
 	--dock-top: calc(var(--shell-bar-band) + var(--shell-gut-v));
 	--dock-bottom: var(--shell-pad);
 	--dock-inline-size: var(--shell-rail);
@@ -274,12 +279,24 @@
 	margin-block: auto;
 	border-radius: 9999px;
 	cursor: pointer;
+	transition:
+		scale 150ms var(--ease-out),
+		opacity 150ms var(--ease-out),
+		visibility 0s;
 }
 [data-scroll-cue='forward'] {
 	inset-inline: auto var(--scroll-cue-inset);
 }
-[data-scroll-cue][hidden] {
-	display: none;
+/* At its edge the arrow fades out (150 ms) but keeps its hit area for a double press's span: a quick second press
+   lands on it and moves nothing, never on the item the arrow covered (controller, 2026-12-04). The hold is a delay,
+   which reduced motion keeps (it zeroes durations only); shown again, it is there at once. (`data-hidden`: the
+   `hidden` attribute is `display: none !important` in Tailwind's preflight, gone at once.) */
+[data-scroll-cue][data-hidden] {
+	--scroll-cue-hold: 0.5s;
+	opacity: 0;
+	visibility: hidden;
+	cursor: default;
+	transition-delay: 0s, 0s, var(--scroll-cue-hold);
 }
 
 /* the dock's list: one row in the bottom dock, scrolling sideways inside the bar when the apps outrun it, one column

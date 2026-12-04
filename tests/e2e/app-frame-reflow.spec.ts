@@ -245,7 +245,10 @@ test.describe('SectionNav never wraps: segmented when it fits, a popover when it
 		await expect(tray).toHaveAttribute('data-scroll-forward', 'true');
 		expect(await row.evaluate((e) => getComputedStyle(e).maskImage)).toContain('gradient');
 		const at = () => row.evaluate((e) => e.scrollLeft);
-		for (let press = 0; press < 6 && (await cue('forward').isVisible()); press++) {
+		// (shown: its `data-hidden`, not its paint, which fades out after its edge is reached)
+		const shown = (side: 'back' | 'forward') =>
+			cue(side).evaluate((b) => !b.hasAttribute('data-hidden'));
+		for (let press = 0; press < 6 && (await shown('forward')); press++) {
 			const from = await at();
 			await cue('forward').click();
 			await expect.poll(at).not.toBe(from);
@@ -268,6 +271,35 @@ test.describe('SectionNav never wraps: segmented when it fits, a popover when it
 			});
 		expect(clear).toBe(true);
 		await expectNoSidewaysScroll(page, 'segmented 300 with the cue');
+	});
+
+	// controller, 2026-12-04: the row lies inside the page's scroller, so a vertical wheel over it scrolls the page
+	test('a vertical wheel over a row with more to show scrolls the page, not the row', async ({
+		page
+	}) => {
+		await open(page, '?width=300&views=4', { width: 360, height: 420 });
+		const row = nav(page).locator('[data-section-nav-row] > [data-scroll-inside]');
+		await expect(nav(page).locator('[data-scroll-cue="forward"]')).toBeVisible();
+		// the page's scroller: the row's nearest ancestor that scrolls up and down, or the document
+		const scrollerTop = () =>
+			row.evaluate((e) => {
+				let el: Element | null = e.parentElement;
+				while (
+					el &&
+					!(
+						['auto', 'scroll'].includes(getComputedStyle(el).overflowY) &&
+						el.scrollHeight > el.clientHeight
+					)
+				)
+					el = el.parentElement;
+				return (el ?? document.scrollingElement!).scrollTop;
+			});
+		const b = await box(row);
+		await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+		const from = await scrollerTop();
+		await page.mouse.wheel(0, 100);
+		await expect.poll(scrollerTop).toBeGreaterThan(from);
+		expect(await row.evaluate((e) => e.scrollLeft)).toBe(0);
 	});
 
 	test('six items at 500 px: a popover trigger naming the current item, the list opens on click', async ({
