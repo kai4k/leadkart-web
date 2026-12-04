@@ -95,7 +95,13 @@
 	--dock-end: 0rem;
 	--dock-margin-inline: auto;
 	--dock-top: auto;
-	--dock-bottom: var(--shell-gut-v);
+	/* the dock's top edge is where the screen ends: placed at the screen's end (`--shell-dock-band-full`, the one
+	   inset both read) and pulled back by its own height, never placed at its gutter plus its height. An engine snaps
+	   each length to its layout unit (Firefox rounds to 1/60 px, Chromium and WebKit cut to 1/64): the two snapped
+	   apart may sum a unit past the snapped whole, and the dock overlapped the screen's clip (Firefox, 1280 x 573);
+	   a height and the same height negated snap to the same size. The side rail does the same inline (below). */
+	--dock-bottom: var(--shell-dock-band-full);
+	--dock-margin-block: 0rem calc(-1 * var(--dock-h));
 	--dock-inline-size: max-content;
 	--dock-hide: translateY(calc(100% + var(--shell-gut-v)));
 	/* how long a pointer must rest on the hidden dock (its handle) before it slides in */
@@ -162,6 +168,7 @@
 	--dock-start: var(--shell-dock-lead-full);
 	--dock-end: auto;
 	--dock-margin-inline: calc(-1 * var(--shell-rail)) 0rem;
+	--dock-margin-block: 0rem;
 	--dock-top: calc(var(--shell-bar-band) + var(--shell-gut-v));
 	--dock-bottom: var(--shell-pad);
 	--dock-inline-size: var(--shell-rail);
@@ -202,6 +209,7 @@
 	inset-inline: var(--dock-start) var(--dock-end);
 	inset-block: var(--dock-top) var(--dock-bottom);
 	margin-inline: var(--dock-margin-inline);
+	margin-block: var(--dock-margin-block);
 	inline-size: var(--dock-inline-size);
 	max-inline-size: calc(100% - 2 * var(--shell-pad));
 	display: flex;

@@ -33,6 +33,10 @@ const SIZES = [
 	{ name: '360 x 780', width: 360, height: 780, scale: 1 },
 	{ name: '768 x 1024', width: 768, height: 1024, scale: 1 },
 	{ name: '1093 x 614', width: 1093, height: 614, scale: 1 },
+	// heights where the bottom dock, placed by its inset plus its height (each snapped apart), overlapped the screen's
+	// end by Firefox's 1/60 px (probe of every height 560-1080, 2026-12-04)
+	{ name: '1280 x 573', width: 1280, height: 573, scale: 1 },
+	{ name: '1000 x 590', width: 1000, height: 590, scale: 1 },
 	{ name: '1280 x 720 at 200% zoom', width: 640, height: 360, scale: 2 },
 	{ name: '1440 x 900', width: 1440, height: 900, scale: 1 }
 ] as const;
