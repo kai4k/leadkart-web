@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { shown, until } from '../helpers/wait.ts';
 import StackedHost from '../stubs/StackedHost.svelte';
 import SiblingModalsHost from '../stubs/SiblingModalsHost.svelte';
 import { assertOverlayName } from '#lib/components/ui/overlay-name.ts';
@@ -28,13 +29,10 @@ async function open() {
 	target = document.body.appendChild(document.createElement('div'));
 	props = reactiveProps({ sheetOpen: true, dialogOpen: false });
 	component = mount(StackedHost, { target, props });
-	flushSync();
-	await new Promise((resolve) => setTimeout(resolve, 30));
+	await shown('[data-slot="sheet-content"]');
 	// the second modal opens while the first is already open
 	props.dialogOpen = true;
-	flushSync();
-	await new Promise((resolve) => setTimeout(resolve, 30));
-	flushSync();
+	await shown('[data-slot="dialog-content"]');
 }
 
 describe('stacked modals', () => {
@@ -76,9 +74,7 @@ describe('stacked modals', () => {
 		scrim.dispatchEvent(new PointerEvent('pointerdown', init));
 		scrim.dispatchEvent(new PointerEvent('pointerup', init));
 		scrim.dispatchEvent(new MouseEvent('click', init));
-		await new Promise((resolve) => setTimeout(resolve, 40));
-		flushSync();
-		expect(props.dialogOpen).toBe(false);
+		await until(() => expect(props.dialogOpen).toBe(false));
 		expect(props.sheetOpen).toBe(true);
 	});
 });
@@ -90,14 +86,9 @@ describe('a page-level dialog opened over a sheet (HP: "Enter company" under the
 		component = mount(SiblingModalsHost, { target, props: p });
 		flushSync();
 		p.sheetOpen = true;
-		flushSync();
-		await new Promise((resolve) => setTimeout(resolve, 30));
+		const sheet = await shown('[data-slot="sheet-content"]');
 		p.dialogOpen = true;
-		flushSync();
-		await new Promise((resolve) => setTimeout(resolve, 30));
-		flushSync();
-		const sheet = slot('sheet-content')!;
-		const scrim = slot('dialog-overlay')!;
+		const scrim = await shown('[data-slot="dialog-overlay"]');
 		expect(sheet.compareDocumentPosition(scrim) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 });

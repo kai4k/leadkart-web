@@ -211,9 +211,9 @@
 				<Button variant="ghost" onclick={() => (dialog = 'return')}>Hand back</Button>
 			{/if}
 			{#if steps.bounce}
-				<Button variant="ghost" onclick={() => (dialog = 'bounce')}
-					>{c.state === 'cleared' ? 'Returned after clearing' : 'Bounced'}</Button
-				>
+				<Button variant="ghost" onclick={() => (dialog = 'bounce')}>
+					{c.state === 'cleared' ? 'Returned after clearing' : 'Bounced'}
+				</Button>
 			{/if}
 			{#if steps.notice}
 				<Button variant="secondary" onclick={() => (dialog = 'notice')}>Record notice</Button>
@@ -222,14 +222,14 @@
 				<Button variant="secondary" onclick={() => (dialog = 'complaint')}>Record complaint</Button>
 			{/if}
 			{#if steps.settle}
-				<Button variant="secondary" loading={busy} onclick={() => settle.mutate({ id })}
-					>Mark settled</Button
-				>
+				<Button variant="secondary" loading={busy} onclick={() => settle.mutate({ id })}>
+					Mark settled
+				</Button>
 			{/if}
 			{#if steps.represent}
-				<Button variant="secondary" loading={busy} onclick={() => represent.mutate({ id })}
-					>Present again</Button
-				>
+				<Button variant="secondary" loading={busy} onclick={() => represent.mutate({ id })}>
+					Present again
+				</Button>
 			{/if}
 			{#if steps.deposit}
 				<Button loading={busy} onclick={() => deposit.mutate({ id })}>Deposit</Button>

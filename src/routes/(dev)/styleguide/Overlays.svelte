@@ -49,17 +49,17 @@
 				<p class="body-base">Opened over the sheet.</p>
 				<div class="cluster">
 					<DropdownMenu.Root>
-						<DropdownMenu.Trigger variant="secondary"
-							>Open a menu in the dialog</DropdownMenu.Trigger
-						>
+						<DropdownMenu.Trigger variant="secondary">
+							Open a menu in the dialog
+						</DropdownMenu.Trigger>
 						<DropdownMenu.Content>
 							<DropdownMenu.Item>First choice</DropdownMenu.Item>
 							<DropdownMenu.Item>Second choice</DropdownMenu.Item>
 						</DropdownMenu.Content>
 					</DropdownMenu.Root>
-					<Button variant="secondary" onclick={() => toast('Saved to drafts.')}
-						>Toast from the dialog</Button
-					>
+					<Button variant="secondary" onclick={() => toast('Saved to drafts.')}>
+						Toast from the dialog
+					</Button>
 				</div>
 			</Dialog.Body>
 			<Dialog.Footer>
@@ -140,12 +140,12 @@
 	<div class="cluster">
 		<Button variant="secondary" onclick={() => toast('Saved to drafts.')}>Default</Button>
 		<Button variant="secondary" onclick={() => toast.success('Saved the demo.')}>Success</Button>
-		<Button variant="secondary" onclick={() => toast.error('Could not save the demo.')}
-			>Error</Button
-		>
-		<Button variant="secondary" onclick={() => toast.warning('This demo is almost full.')}
-			>Warning</Button
-		>
+		<Button variant="secondary" onclick={() => toast.error('Could not save the demo.')}>
+			Error
+		</Button>
+		<Button variant="secondary" onclick={() => toast.warning('This demo is almost full.')}>
+			Warning
+		</Button>
 		<Button variant="secondary" onclick={() => toast.info('A new demo is available.')}>Info</Button>
 	</div>
 
@@ -168,7 +168,7 @@
 	</Table.Root>
 
 	{@render row('Highlighted list item', 'The first item is the active one.')}
-	<div class="max-w-xs rounded-lg border border-border bg-popover p-1">
+	<div class="border-border bg-popover max-w-xs rounded-lg border p-1">
 		<Command.Root>
 			<Command.List aria-label="Demo list">
 				<Command.Item value="one">First item</Command.Item>

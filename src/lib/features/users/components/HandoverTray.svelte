@@ -47,9 +47,9 @@
 	</ul>
 	{#if attention && onRetry}
 		<div class="flex items-center justify-between gap-2 pt-2">
-			<span class="text-muted-foreground text-sm"
-				>It did not finish. Sending it again moves only what is still with them.</span
-			>
+			<span class="text-muted-foreground text-sm">
+				It did not finish. Sending it again moves only what is still with them.
+			</span>
 			<Button
 				size="sm"
 				variant="secondary"

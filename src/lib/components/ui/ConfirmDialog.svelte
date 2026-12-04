@@ -114,9 +114,9 @@
 				<div class="stack stack-tight">
 					<AlertDialog.Title>{title}</AlertDialog.Title>
 					{#if description}
-						<AlertDialog.Description class="body-sm text-muted-foreground"
-							>{description}</AlertDialog.Description
-						>
+						<AlertDialog.Description class="body-sm text-muted-foreground">
+							{description}
+						</AlertDialog.Description>
 					{/if}
 				</div>
 			</div>
@@ -125,7 +125,7 @@
 			<!-- p-1 / -m-1: the scroll region would clip the focus ring of a full-width field; the padding is the ring's room -->
 			<div
 				{@attach bodyStop.attach}
-				class="stack stack-relaxed -m-1 min-h-0 flex-1 overflow-y-auto p-1 focus-visible:ring-2 focus-visible:ring-ring"
+				class="stack stack-relaxed focus-visible:ring-ring -m-1 min-h-0 flex-1 overflow-y-auto p-1 focus-visible:ring-2"
 				tabindex={bodyStop.needed ? 0 : undefined}
 				role={bodyStop.needed ? 'region' : undefined}
 				aria-label={bodyStop.needed ? title : undefined}

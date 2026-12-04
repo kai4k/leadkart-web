@@ -286,8 +286,7 @@ Commit `feat(operator/impersonation): store with localStorage persistence`.
 						minlength={10}
 						maxlength={500}
 						rows={3}
-						class="glass-input w-full rounded-md px-3 py-2 text-sm"
-					></textarea>
+						class="glass-input w-full rounded-md px-3 py-2 text-sm"></textarea>
 				</label>
 				<label class="stack stack-tight">
 					<span class="label">Duration (minutes — max 240)</span>
@@ -347,9 +346,9 @@ Commit `feat(operator/impersonation): ImpersonateModal`.
 		<div class="cluster cluster-tight">
 			<Icon icon={Eye} size="sm" />
 			<span class="label-small">
-				Impersonating tenant <code class="rounded bg-black/10 px-1"
-					>{impersonation.active.target_tenant_id}</code
-				>
+				Impersonating tenant <code class="rounded bg-black/10 px-1">
+					{impersonation.active.target_tenant_id}
+				</code>
 				· Reason: {impersonation.active.reason}
 				· Expires {new Date(impersonation.active.expires_at).toLocaleTimeString()}
 			</span>

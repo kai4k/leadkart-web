@@ -326,7 +326,7 @@
 	<fieldset
 		disabled={!allowed}
 		aria-describedby={!allowed && disallowedReason ? `${id}-readonly` : undefined}
-		class="m-0 min-w-0 border-0 p-0 contents"
+		class="m-0 contents min-w-0 border-0 p-0"
 	>
 		{@render children({ submitting, fieldError, value })}
 	</fieldset>
@@ -342,8 +342,10 @@
 				loading={submitting}
 				disabled={submitDisabled}
 				class={wide ? 'w-full' : undefined}
-				size={wide ? 'lg' : 'md'}>{submitLabel}</Button
+				size={wide ? 'lg' : 'md'}
 			>
+				{submitLabel}
+			</Button>
 		{:else if disallowedReason}
 			<p id="{id}-readonly" class="caption text-muted-foreground">{disallowedReason}</p>
 		{/if}

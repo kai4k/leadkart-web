@@ -215,10 +215,7 @@ export interface Analysis {
 }
 
 type FnLike =
-	| ts.FunctionDeclaration
-	| ts.FunctionExpression
-	| ts.ArrowFunction
-	| ts.MethodDeclaration;
+	ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction | ts.MethodDeclaration;
 const isFnLike = (n: ts.Node): n is FnLike =>
 	ts.isFunctionDeclaration(n) ||
 	ts.isFunctionExpression(n) ||
@@ -725,9 +722,11 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 				if (!ts.isPropertyAssignment(p)) {
 					return `a ${ts.SyntaxKind[p.kind]} (${short(p)}) can run code when the values are read; ${shapes}`;
 				}
-				if (
-					!(ts.isIdentifier(p.name) || ts.isStringLiteral(p.name) || ts.isNumericLiteral(p.name))
-				) {
+				if (!(
+					ts.isIdentifier(p.name) ||
+					ts.isStringLiteral(p.name) ||
+					ts.isNumericLiteral(p.name)
+				)) {
 					return `a computed property name (${short(p)}) can run code when the values are read; ${shapes}`;
 				}
 				if (!propertyValueOk(p.initializer)) {
@@ -1174,7 +1173,7 @@ export function createAnalysis(files: string[], overlay: Record<string, string> 
 		const guardLoad = (candidate: string): boolean =>
 			!!program.getSourceFile(candidate) && isSharedGuard(candidate);
 		if (guardLoad(f)) return [];
-		for (let dir = f.slice(0, f.lastIndexOf('/')); dir.length > appDir.length; ) {
+		for (let dir = f.slice(0, f.lastIndexOf('/')); dir.length > appDir.length;) {
 			const layout = `${dir}/+layout.server.ts`;
 			if (layout !== f && guardLoad(layout)) return [];
 			dir = dir.slice(0, dir.lastIndexOf('/'));

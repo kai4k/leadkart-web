@@ -13,7 +13,7 @@
 
 <span class="text-muted-foreground text-meta min-w-0">{footer.note ?? ''}</span>
 {#if footer.action}
-	<Button variant="secondary" size="sm" href={footer.action.href} aria-label={footer.action.name}
-		>{footer.action.label}</Button
-	>
+	<Button variant="secondary" size="sm" href={footer.action.href} aria-label={footer.action.name}>
+		{footer.action.label}
+	</Button>
 {/if}

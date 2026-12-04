@@ -78,7 +78,7 @@
 	bind:this={frame}
 	data-slot="app-frame"
 	class={cn(
-		'@container/app-frame material-sheet rounded-sheet size-full min-h-0 overflow-hidden',
+		'material-sheet rounded-sheet @container/app-frame size-full min-h-0 overflow-hidden',
 		className
 	)}
 >

@@ -163,9 +163,9 @@
 		</p>
 		<div class="cluster mt-4">
 			<Button variant="ghost" onclick={again}>Register another</Button>
-			<a href={resolve('operator/tenants')} class="label text-primary-text hover:underline"
-				>View tenant →</a
-			>
+			<a href={resolve('operator/tenants')} class="label text-primary-text hover:underline">
+				View tenant →
+			</a>
 			<Button onclick={() => onOpenChange(false)}>Done</Button>
 		</div>
 	{/if}

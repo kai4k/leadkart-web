@@ -53,8 +53,10 @@
 						{#if row.chip}<Badge
 								variant={row.chip.tone}
 								size="sm"
-								class="me-1.5 py-0 align-middle leading-none">{row.chip.label}</Badge
-							>{/if}{row.sub ?? ''}
+								class="me-1.5 py-0 align-middle leading-none"
+							>
+								{row.chip.label}
+							</Badge>{/if}{row.sub ?? ''}
 					{/snippet}
 					{#snippet meta()}{#if row.meta}{row.meta}{/if}{/snippet}
 					{#snippet amount()}{row.amount ?? ''}{/snippet}

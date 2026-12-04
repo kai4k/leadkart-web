@@ -27,8 +27,9 @@
 {#snippet keys(list: string[])}
 	<span class="inline-flex items-center gap-1">
 		{#each list as k, i (i)}
-			{#if i > 0}<span class="text-xs text-muted-foreground">{$_('shell.shortcuts.then')}</span
-				>{/if}
+			{#if i > 0}<span class="text-muted-foreground text-xs">
+					{$_('shell.shortcuts.then')}
+				</span>{/if}
 			<kbd class={KEY}>{k}</kbd>
 		{/each}
 	</span>
@@ -61,8 +62,10 @@
 						<span>{$_('shell.shortcuts.dockMove')}</span>
 						<span class="inline-flex items-center gap-1">
 							<kbd class={KEY}>←</kbd><kbd class={KEY}>→</kbd><kbd class={KEY}>↑</kbd><kbd
-								class={KEY}>↓</kbd
+								class={KEY}
 							>
+								↓
+							</kbd>
 						</span>
 					</li>
 					<li class="flex items-center justify-between gap-4 text-sm">

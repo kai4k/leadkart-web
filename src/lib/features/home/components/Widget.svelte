@@ -36,17 +36,17 @@
 		     hover), so a narrow card never wraps its title to make room for a quiet phrase -->
 		<div class="flex min-w-0 items-baseline gap-2">
 			<Card.Title class="max-w-full shrink-0">{title}</Card.Title>
-			{#if meta}<span title={meta} class="text-meta text-muted-foreground ms-auto min-w-0 truncate"
-					>{meta}</span
-				>{/if}
+			{#if meta}<span title={meta} class="text-meta text-muted-foreground ms-auto min-w-0 truncate">
+					{meta}
+				</span>{/if}
 		</div>
 	</Card.Header>
 	<div data-part="widget-body" class={cn('flex flex-col gap-(--space-fit-sm)', bodyClass)}>
 		{@render children()}
 	</div>
 	{#if footer}
-		<Card.Footer class="mt-auto justify-between gap-3 pt-0 pb-(--space-fit-sm)"
-			>{@render footer()}</Card.Footer
-		>
+		<Card.Footer class="mt-auto justify-between gap-3 pt-0 pb-(--space-fit-sm)">
+			{@render footer()}
+		</Card.Footer>
 	{/if}
 </Card.Root>

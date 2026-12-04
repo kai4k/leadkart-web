@@ -42,14 +42,7 @@ import {
 
 /** The documents of the app, each with its own detail cache. */
 export type DocKind =
-	| 'supplier'
-	| 'material'
-	| 'order'
-	| 'receipt'
-	| 'bill'
-	| 'payment'
-	| 'debitNote'
-	| 'challan';
+	'supplier' | 'material' | 'order' | 'receipt' | 'bill' | 'payment' | 'debitNote' | 'challan';
 
 export const purchaseKeys = {
 	all: queryRoots.purchase,

@@ -27,6 +27,7 @@ vi.mock('#lib/features/orders/api.ts', async (importOriginal) => ({
 }));
 
 import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
+import { quiet } from '../../helpers/wait.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import WriteOffSheet from '#lib/features/orders/components/WriteOffSheet.svelte';
 import DiscountApprovalSheet from '#lib/features/orders/components/DiscountApprovalSheet.svelte';
@@ -97,7 +98,7 @@ describe('Write off balance', () => {
 		open();
 		reason('short');
 		submit('write-off-form');
-		await new Promise((r) => setTimeout(r, 20));
+		await quiet();
 		expect(gw.postWriteOff).not.toHaveBeenCalled();
 	});
 });

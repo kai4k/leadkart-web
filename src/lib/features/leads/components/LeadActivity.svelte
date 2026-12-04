@@ -82,8 +82,10 @@
 						size="sm"
 						variant="ghost"
 						loading={reminderAction.isPending && reminderAction.variables?.id === row.id}
-						onclick={() => reminderAction.mutate({ id: row.id })}>Mark sent</Button
+						onclick={() => reminderAction.mutate({ id: row.id })}
 					>
+						Mark sent
+					</Button>
 					<Button size="sm" variant="ghost" onclick={() => (cancelling = row)}>Cancel</Button>
 				</span>
 			{/if}
@@ -103,9 +105,9 @@
 		<div class="stack">
 			{#if canLogCall}
 				<div>
-					<Button size="sm" variant="secondary" onclick={onLogCall}
-						><Icon icon={Plus} size="xs" /> Log call</Button
-					>
+					<Button size="sm" variant="secondary" onclick={onLogCall}>
+						<Icon icon={Plus} size="xs" /> Log call
+					</Button>
 				</div>
 			{/if}
 			<PagedTimeline
@@ -124,9 +126,9 @@
 		<div class="stack">
 			{#if canManage}
 				<div>
-					<Button size="sm" variant="secondary" onclick={onSetReminder}
-						><Icon icon={Plus} size="xs" /> Set reminder</Button
-					>
+					<Button size="sm" variant="secondary" onclick={onSetReminder}>
+						<Icon icon={Plus} size="xs" /> Set reminder
+					</Button>
 				</div>
 			{/if}
 			<div data-testid="pending-reminders">
@@ -192,9 +194,9 @@
 								t.due_at
 							)}{/snippet}
 						{#snippet meta()}
-							<Badge variant={t.state === 'overdue' ? 'danger' : 'neutral'}
-								>{taskStateLabel(t.state)}</Badge
-							>
+							<Badge variant={t.state === 'overdue' ? 'danger' : 'neutral'}>
+								{taskStateLabel(t.state)}
+							</Badge>
 						{/snippet}
 					</ListRow>
 				{/snippet}

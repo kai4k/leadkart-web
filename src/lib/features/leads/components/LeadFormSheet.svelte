@@ -101,9 +101,9 @@
 		/>
 		{#if holderOfPhone}
 			<p class="body-sm">
-				<a class="link" href={resolve('/(app)/leads/[id=uuid]', { id: holderOfPhone })}
-					>Open the lead with this number</a
-				>
+				<a class="link" href={resolve('/(app)/leads/[id=uuid]', { id: holderOfPhone })}>
+					Open the lead with this number
+				</a>
 			</p>
 		{/if}
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -128,8 +128,10 @@
 				<Button
 					variant="ghost"
 					loading={reactivate.isPending}
-					onclick={() => reactivate.mutate({ id })}>Make active again</Button
+					onclick={() => reactivate.mutate({ id })}
 				>
+					Make active again
+				</Button>
 			{/if}
 			<div class="flex items-center gap-2">
 				{#if canEdit}

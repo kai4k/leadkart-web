@@ -20,6 +20,7 @@ import {
 	type Impersonation
 } from '#lib/features/operator/impersonation/stores/impersonation.svelte.ts';
 import { fakeImpersonationSession } from '../../../../support/fake/vitest.ts';
+import { quiet, until } from '../../../helpers/wait.ts';
 
 const dto = (id: string) =>
 	fakeImpersonationSession(
@@ -31,7 +32,6 @@ const dto = (id: string) =>
 		{ seed: `session:${id}`, lenient: true }
 	);
 const START = { target_tenant_id: 't', reason: 'a reason that is long enough' } as never;
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function deferred<T>() {
 	let resolve!: (v: T) => void;
 	const promise = new Promise<T>((res) => (resolve = res));
@@ -74,17 +74,18 @@ describe('a start that lands after its deadline', () => {
 		expect(store.active).toBeNull();
 		expect(store.unknown).toBe(true); // when in doubt it is shown as such
 		// the server commits AFTER the deadline (and after the first follow-up read)
-		await wait(25);
+		await until(() => expect(api.listImpersonationSessions).toHaveBeenCalled());
 		api.listImpersonationSessions.mockResolvedValue({ sessions: [dto('LATE')] });
-		await wait(120);
-		expect(store.active?.session_id).toBe('LATE');
-		expect(store.checking).toBe(false);
+		await until(() => {
+			expect(store.active?.session_id).toBe('LATE');
+			expect(store.checking).toBe(false);
+		});
 		post.resolve({
 			session_id: 'LATE',
 			tenant_display_name: 'Late',
 			expires_at_utc: '2099-01-01T00:00:00Z'
 		}); // the late answer changes nothing
-		await wait(10);
+		await quiet();
 		expect(store.active?.session_id).toBe('LATE');
 	});
 
@@ -111,9 +112,10 @@ describe('a start that lands after its deadline', () => {
 		await expect(store.end('S1')).rejects.toBeTruthy();
 		expect(store.active?.session_id).toBe('S1'); // still shown while unknown
 		api.listImpersonationSessions.mockResolvedValue({ sessions: [] }); // the server did delete it
-		await wait(120);
-		expect(store.active).toBeNull();
-		expect(store.checking).toBe(false);
+		await until(() => {
+			expect(store.active).toBeNull();
+			expect(store.checking).toBe(false);
+		});
 	});
 });
 
@@ -145,7 +147,7 @@ describe('person boundary, each mutant by name', () => {
 	it("forget abandons the old person queue: A's hung start does not block B", async () => {
 		api.startImpersonation.mockReturnValueOnce(new Promise(() => {}));
 		void store.start(START).catch(() => {});
-		await wait(5);
+		await until(() => expect(api.startImpersonation).toHaveBeenCalledTimes(1));
 		store.forget();
 		person = 'B';
 		api.startImpersonation.mockResolvedValueOnce({

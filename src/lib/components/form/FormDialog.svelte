@@ -58,7 +58,7 @@
 	{onOpenChange}
 >
 	<Dialog.Content {size}>
-		<Dialog.Header class="border-b border-border pe-14">
+		<Dialog.Header class="border-border border-b pe-14">
 			<Dialog.Title>{title}</Dialog.Title>
 			{#if description}<Dialog.Description>{description}</Dialog.Description>{/if}
 		</Dialog.Header>
@@ -76,18 +76,18 @@
 			{/if}
 		</Dialog.Body>
 		{#if !(done && surface.result)}
-			<Dialog.Footer class="border-t border-border">
+			<Dialog.Footer class="border-border border-t">
 				<ActionFooter stack="column-reverse">
 					<Dialog.Close>
 						{#snippet child({ props })}
-							<Button {...props} variant="secondary" disabled={form.isSubmitting}
-								>{$_('common.cancel')}</Button
-							>
+							<Button {...props} variant="secondary" disabled={form.isSubmitting}>
+								{$_('common.cancel')}
+							</Button>
 						{/snippet}
 					</Dialog.Close>
-					<Button type="submit" form={formId} variant={submitVariant} loading={form.isSubmitting}
-						>{submitLabel}</Button
-					>
+					<Button type="submit" form={formId} variant={submitVariant} loading={form.isSubmitting}>
+						{submitLabel}
+					</Button>
 				</ActionFooter>
 			</Dialog.Footer>
 		{/if}

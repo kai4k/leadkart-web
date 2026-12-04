@@ -286,15 +286,13 @@ const PURCHASE_COUNTERS = [
 export function purchaseWidget(d: PurchaseSummaryDto, t: Translate): RowWidget {
 	const rows = PURCHASE_COUNTERS.filter((c) => (d[c.key] ?? 0) > 0)
 		.slice(0, HOME_LIST_ROWS)
-		.map(
-			(c): RowView => ({
-				id: c.key,
-				app: 'purchase',
-				to: c.to,
-				title: t('home.purchase.row', { kind: c.key, n: d[c.key] ?? 0 }),
-				chip: 'flag' in c ? flagChip(c.flag, undefined, t) : undefined
-			})
-		);
+		.map((c): RowView => ({
+			id: c.key,
+			app: 'purchase',
+			to: c.to,
+			title: t('home.purchase.row', { kind: c.key, n: d[c.key] ?? 0 }),
+			chip: 'flag' in c ? flagChip(c.flag, undefined, t) : undefined
+		}));
 	return {
 		title: t('home.purchase.title'),
 		meta: t('home.purchase.meta'),

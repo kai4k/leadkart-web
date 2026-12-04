@@ -54,8 +54,9 @@
 	<div class="flex flex-col gap-0.5">
 		<span class="flex flex-wrap items-center gap-1">
 			<Badge variant={line.variant} size="sm">{line.label}</Badge>
-			{#if showBatch && line.batchNumber}<span class="font-mono text-xs">{line.batchNumber}</span
-				>{/if}
+			{#if showBatch && line.batchNumber}<span class="font-mono text-xs">
+					{line.batchNumber}
+				</span>{/if}
 		</span>
 		<span class="text-muted-foreground text-meta">{line.reason} · {line.by}</span>
 	</div>

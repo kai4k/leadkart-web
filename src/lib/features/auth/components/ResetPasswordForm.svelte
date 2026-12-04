@@ -89,15 +89,17 @@
 				bind:this={requestNew}
 				href={resolve('forgot-password')}
 				class="text-primary-text underline underline-offset-2 hover:no-underline"
-				>{$_('auth.resetPassword.requestNew')}</a
 			>
+				{$_('auth.resetPassword.requestNew')}
+			</a>
 		{:else if !success}
 			{$_('auth.resetPassword.backToSignin')}
 			<a
 				href={resolve('signin')}
 				class="text-primary-text underline underline-offset-2 hover:no-underline"
-				>{$_('auth.signin.title')}</a
 			>
+				{$_('auth.signin.title')}
+			</a>
 		{/if}
 	{/snippet}
 </AuthCard>

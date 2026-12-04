@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { ConflictError, ValidationError } from '#lib/api/errors.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { quiet, shown } from '../helpers/wait.ts';
 import Host from '../stubs/ReasonHost.svelte';
 
 type HostProps = {
@@ -20,9 +21,7 @@ const onConfirm = vi.fn<(reason: string) => Promise<void>>();
 async function open(over: Partial<HostProps> = {}) {
 	props = reactiveProps<HostProps>({ open: true, onConfirm, onOpenChange, ...over });
 	component = mount(Host, { target, props });
-	flushSync();
-	await new Promise((r) => setTimeout(r, 30));
-	flushSync();
+	await shown('[data-slot="alert-dialog-footer"] button', 'Suspend');
 }
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -151,9 +150,7 @@ describe('ReasonConfirmDialog', () => {
 		props.open = false;
 		flushSync();
 		props.open = true;
-		flushSync();
-		await new Promise((r) => setTimeout(r, 30));
-		flushSync();
+		await shown('[data-slot="alert-dialog-footer"] button', 'Suspend');
 		expect(reasonBox().value).toBe('');
 		expect(typedBox().value).toBe('');
 		expect(document.querySelector('[data-slot="alert"]')).toBeNull();
@@ -187,7 +184,7 @@ describe('ReasonConfirmDialog', () => {
 		flushSync();
 		onOpenChange.mockClear();
 		resolve();
-		await new Promise((r) => setTimeout(r, 30));
+		await quiet();
 		expect(onOpenChange).not.toHaveBeenCalled();
 	});
 });

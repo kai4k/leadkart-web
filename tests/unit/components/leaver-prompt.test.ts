@@ -35,6 +35,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 import { ApiError } from '#lib/api/errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import DeactivateUserDialog from '#lib/features/users/components/DeactivateUserDialog.svelte';
+import { quiet, shown, until } from '../helpers/wait.ts';
 import type { UserDto } from '#lib/features/users/types.ts';
 
 const LEAVER = { membership_id: 'm-leaver', first_name: 'Leaver', status: 'active' } as UserDto;
@@ -61,10 +62,7 @@ async function deactivate() {
 		target,
 		props: { open: true, user: LEAVER, onOpenChange: vi.fn(), onDeactivated }
 	});
-	flushSync();
-	await new Promise((r) => setTimeout(r, 30));
-	flushSync();
-	const box = document.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!;
+	const box = await shown<HTMLTextAreaElement>('textarea[name="reason"]');
 	box.value = 'Resigned';
 	box.dispatchEvent(new Event('input', { bubbles: true }));
 	flushSync();
@@ -111,7 +109,8 @@ describe('DeactivateUserDialog -> the leaver prompt', () => {
 			ApiError.fromResponse(new Response(null, { status: 403 }), { error: 'insufficient_rank' })
 		);
 		await deactivate();
-		await new Promise((r) => setTimeout(r, 50));
+		await until(() => expect(gw.deactivateUser).toHaveBeenCalledTimes(1));
+		await quiet();
 		expect(onDeactivated).not.toHaveBeenCalled();
 	});
 });

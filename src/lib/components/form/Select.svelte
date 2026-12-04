@@ -100,7 +100,7 @@
 		</select>
 
 		<span
-			class="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3 text-muted-foreground"
+			class="text-muted-foreground pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3"
 			aria-hidden="true"
 		>
 			<Icon icon={ChevronDown} size="sm" />

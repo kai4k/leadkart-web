@@ -1661,8 +1661,7 @@ backend endpoint). EmptyState is the standard zero-data Card."
 				minlength={1}
 				maxlength={500}
 				rows={3}
-				class="glass-input w-full rounded-md px-3 py-2 text-sm"
-			></textarea>
+				class="glass-input w-full rounded-md px-3 py-2 text-sm"></textarea>
 		</label>
 		{#if error}<Alert variant="danger">{error}</Alert>{/if}
 	{/snippet}
@@ -1757,8 +1756,10 @@ These three carry the more complex flows. Each follows the same shape: open draw
 				<button
 					type="button"
 					class="rounded-md p-1.5 hover:bg-[var(--color-bg-muted)]"
-					aria-label="Close">×</button
+					aria-label="Close"
 				>
+					×
+				</button>
 			</Drawer.Close>
 		</Drawer.Header>
 		<Drawer.Body>
@@ -1774,9 +1775,9 @@ These three carry the more complex flows. Each follows the same shape: open draw
 							>
 								<div class="stack stack-tight">
 									<span class="label">{role.name}</span>
-									{#if role.is_system_default}<Badge variant="info" style="soft" size="sm"
-											>System</Badge
-										>{/if}
+									{#if role.is_system_default}<Badge variant="info" style="soft" size="sm">
+											System
+										</Badge>{/if}
 								</div>
 								{#if canRevokeRole(role)}
 									<Button variant="ghost" size="sm" onclick={() => onRevoke(role.id)}>
@@ -1882,8 +1883,10 @@ These three carry the more complex flows. Each follows the same shape: open draw
 				<button
 					type="button"
 					class="rounded-md p-1.5 hover:bg-[var(--color-bg-muted)]"
-					aria-label="Close">×</button
+					aria-label="Close"
 				>
+					×
+				</button>
 			</Drawer.Close>
 		</Drawer.Header>
 		<Drawer.Body>
@@ -1988,8 +1991,10 @@ These three carry the more complex flows. Each follows the same shape: open draw
 				<button
 					type="button"
 					class="rounded-md p-1.5 hover:bg-[var(--color-bg-muted)]"
-					aria-label="Close">×</button
+					aria-label="Close"
 				>
+					×
+				</button>
 			</Drawer.Close>
 		</Drawer.Header>
 		<Drawer.Body>
@@ -2007,8 +2012,8 @@ These three carry the more complex flows. Each follows the same shape: open draw
 					<ul class="cluster" aria-label="Granted permissions">
 						{#each granted as p (p)}
 							<li>
-								<Badge variant="success" style="soft" size="sm"
-									>{p}
+								<Badge variant="success" style="soft" size="sm">
+									{p}
 									<button class="ml-1" onclick={() => removeGrant(p)} aria-label="Remove">×</button>
 								</Badge>
 							</li>
@@ -2030,10 +2035,11 @@ These three carry the more complex flows. Each follows the same shape: open draw
 					<ul class="cluster" aria-label="Revoked permissions">
 						{#each revoked as p (p)}
 							<li>
-								<Badge variant="danger" style="soft" size="sm"
-									>{p}
-									<button class="ml-1" onclick={() => removeRevoke(p)} aria-label="Remove">×</button
-									>
+								<Badge variant="danger" style="soft" size="sm">
+									{p}
+									<button class="ml-1" onclick={() => removeRevoke(p)} aria-label="Remove">
+										×
+									</button>
 								</Badge>
 							</li>
 						{/each}

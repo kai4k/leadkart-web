@@ -33,7 +33,7 @@ function freePort(): Promise<number> {
 
 /** Polls `check` every 100 ms until it holds or `ms` passes. */
 async function eventually(check: () => Promise<boolean>, ms: number): Promise<boolean> {
-	for (const end = Date.now() + ms; Date.now() < end; ) {
+	for (const end = Date.now() + ms; Date.now() < end;) {
 		if (await check()) return true;
 		await new Promise((r) => setTimeout(r, 100));
 	}

@@ -27,8 +27,7 @@ const SCOPE_CHANGED_KEY = 'auth.errors.scopeChanged';
 const SCOPE_INVALID_KEY = goCodeKey('scope_invalid') ?? 'auth.errors.unexpected';
 
 export type GoActionCall =
-	| { ok: true; resp: Response }
-	| { ok: false; status: number; key: string };
+	{ ok: true; resp: Response } | { ok: false; status: number; key: string };
 
 /**
  * The status of a real upstream failure, or null for anything else. Only these are outages: a

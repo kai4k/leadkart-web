@@ -185,5 +185,3 @@ async function networkOnlyNavigate(req: Request): Promise<Response> {
 		return offline ?? Response.error();
 	}
 }
-
-export {};

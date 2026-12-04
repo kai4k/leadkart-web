@@ -69,7 +69,7 @@ export function portBound(port: number): Promise<boolean> {
  * (its watchdog). Still taken after that, something else owns it, and the message says how to move away from it.
  */
 export async function waitForFreePort(port: number, ms = 10_000): Promise<void> {
-	for (const end = Date.now() + ms; Date.now() < end; ) {
+	for (const end = Date.now() + ms; Date.now() < end;) {
 		if (!(await portBound(port))) return;
 		await new Promise((r) => setTimeout(r, 200));
 	}
@@ -81,7 +81,7 @@ export async function waitForFreePort(port: number, ms = 10_000): Promise<void> 
 
 /** Waits until `url` answers 2xx; fails with the server's output if it dies first or does not come up. */
 export async function waitUntilUp(run: ChildServer, url: string, ms = 30_000): Promise<void> {
-	for (const end = Date.now() + ms; Date.now() < end; ) {
+	for (const end = Date.now() + ms; Date.now() < end;) {
 		if (run.hasExited())
 			throw new Error(`server exited early (code ${await run.exited}):\n${run.output()}`);
 		try {

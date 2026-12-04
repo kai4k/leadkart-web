@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { mount, unmount } from 'svelte';
 import Host from '../stubs/ConfirmBodyHost.svelte';
+import { shown } from '../helpers/wait.ts';
 
 /**
  * The alert dialog's scroll body: it must not clip the focus ring of a full-width field, and when its content is text
@@ -29,12 +30,7 @@ afterEach(() => {
 
 async function render(withField = false) {
 	component = mount(Host, { target, props: { withField } });
-	flushSync();
-	await new Promise((r) => setTimeout(r, 30));
-	flushSync();
-	return document.querySelector<HTMLElement>(
-		'[data-slot="alert-dialog-content"] .overflow-y-auto'
-	)!;
+	return shown('[data-slot="alert-dialog-content"] .overflow-y-auto');
 }
 
 describe('ConfirmDialog body', () => {

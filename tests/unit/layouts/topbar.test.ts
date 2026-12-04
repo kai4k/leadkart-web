@@ -8,6 +8,7 @@ import { get } from 'svelte/store';
 import { _ } from 'svelte-i18n';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installMatchMedia } from '../helpers/match-media.ts';
+import { openDialog, shown, until } from '../helpers/wait.ts';
 import { caps, OWNER, SALES_EXECUTIVE } from '../../support/go-personas.ts';
 import type { Capabilities } from '#lib/features/auth/capabilities.ts';
 import { createShellContext } from '#lib/layouts/shell-context.svelte.ts';
@@ -147,12 +148,11 @@ describe('New', () => {
 		const trigger = newButton();
 		expect(trigger).toBeDefined();
 		trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-		await new Promise((r) => setTimeout(r, 30));
-		flushSync();
-		const items = [...document.querySelectorAll('[role="menuitem"]')].map((i) =>
-			i.textContent?.trim()
+		await until(() =>
+			expect(
+				[...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim())
+			).toEqual(['New role'])
 		);
-		expect(items).toEqual(['New role']);
 	});
 
 	it('still offers New role inside a company (where role creation actually works)', async () => {
@@ -286,17 +286,13 @@ describe('search, bell and user', () => {
 		expect(trough).not.toBeNull();
 		expect(document.querySelector('[role="dialog"]')).toBeNull();
 		trough.click();
-		await new Promise((r) => setTimeout(r, 30));
-		flushSync();
-		expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+		await openDialog();
 	});
 
 	it('Ctrl+K opens the palette', async () => {
 		await render();
 		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
-		await new Promise((r) => setTimeout(r, 30));
-		flushSync();
-		expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+		await openDialog();
 	});
 
 	it('the bell is named, and shows no badge when the count is 0', async () => {
@@ -371,36 +367,29 @@ describe('search, bell and user', () => {
 	it('opens the inbox overlay, named, on glass', async () => {
 		await render();
 		target.querySelector<HTMLElement>('[data-slot="bell"]')!.click();
-		await new Promise((r) => setTimeout(r, 30));
-		flushSync();
-		const overlay = document.querySelector('[role="dialog"][aria-label="Notifications"]');
-		expect(overlay).not.toBeNull();
-		expect(overlay?.classList.contains('material-glass')).toBe(true);
+		const overlay = await shown('[role="dialog"][aria-label="Notifications"]');
+		expect(overlay.classList.contains('material-glass')).toBe(true);
 	});
 
 	it('closes the inbox when the command palette opens: one overlay glass at a time', async () => {
 		await render();
 		target.querySelector<HTMLElement>('[data-slot="bell"]')!.click();
-		await new Promise((r) => setTimeout(r, 30));
-		flushSync();
-		expect(document.querySelector('[role="dialog"][aria-label="Notifications"]')).not.toBeNull();
+		await shown('[role="dialog"][aria-label="Notifications"]');
 		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
-		await new Promise((r) => setTimeout(r, 30));
-		flushSync();
-		expect(document.querySelector('[role="dialog"][aria-label="Notifications"]')).toBeNull();
-		expect(document.querySelector('[data-slot="dialog-content"]')).not.toBeNull();
+		await until(() => {
+			expect(document.querySelector('[role="dialog"][aria-label="Notifications"]')).toBeNull();
+			expect(document.querySelector('[data-slot="dialog-content"]')).not.toBeNull();
+		});
 	});
 
 	it('closes the overlay when a navigation has finished', async () => {
 		await render();
 		target.querySelector<HTMLElement>('[data-slot="bell"]')!.click();
-		await new Promise((r) => setTimeout(r, 30));
-		flushSync();
-		expect(document.querySelector('[role="dialog"][aria-label="Notifications"]')).not.toBeNull();
+		await shown('[role="dialog"][aria-label="Notifications"]');
 		nav.after!();
-		await new Promise((r) => setTimeout(r, 30));
-		flushSync();
-		expect(document.querySelector('[role="dialog"][aria-label="Notifications"]')).toBeNull();
+		await until(() =>
+			expect(document.querySelector('[role="dialog"][aria-label="Notifications"]')).toBeNull()
+		);
 	});
 
 	it('the user pill carries the name and is a labelled menu trigger', async () => {

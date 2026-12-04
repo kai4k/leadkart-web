@@ -77,11 +77,9 @@
 						>
 							<AppPebble app={pin.key} icon={APP_ICONS[pin.key]} size="xs" />
 							<b class="pin-name">{name(pin.key)}</b>
-							<span class="pin-count tabular-nums"
-								>{pin.amountPaise !== undefined
-									? formatMoneyShort(pin.amountPaise)
-									: pin.count}</span
-							>
+							<span class="pin-count tabular-nums">
+								{pin.amountPaise !== undefined ? formatMoneyShort(pin.amountPaise) : pin.count}
+							</span>
 							{#if pin.attention}
 								<span class="pin-chip {pin.attention.tone}">
 									<span class="pin-chip-text">{attention(pin.key, pin.attention.count)}</span>
@@ -98,9 +96,9 @@
 							<Icon icon={Truck} size="xs" />
 							<b>{van.city}</b>
 							{#if van.lateDays > 0}
-								<span class="van-late"
-									>{$_('home.flag.lateDays', { values: { days: van.lateDays } })}</span
-								>
+								<span class="van-late">
+									{$_('home.flag.lateDays', { values: { days: van.lateDays } })}
+								</span>
 							{/if}
 						</span>
 					{/each}
@@ -132,15 +130,18 @@
 							size="icon-sm"
 							href={link(station.key)}
 							aria-label={$_('home.campus.peek.open', { values: { app: name(station.key) } })}
-							><Icon icon={ArrowRight} size="sm" /></Button
 						>
+							<Icon icon={ArrowRight} size="sm" />
+						</Button>
 					{/if}
 					<Button
 						variant="ghost"
 						size="icon-sm"
 						aria-label={$_('home.campus.peek.close')}
-						onclick={() => (selected = null)}><Icon icon={X} size="sm" /></Button
+						onclick={() => (selected = null)}
 					>
+						<Icon icon={X} size="sm" />
+					</Button>
 				</header>
 
 				{#if station.key === 'payments' && data.peeks?.payments}
@@ -155,11 +156,11 @@
 							<li>
 								<span class="peek-row">
 									<b class="truncate">{row.name}</b>
-									<span class="text-muted-foreground text-meta"
-										>{$_('home.campus.peek.payments.row', {
+									<span class="text-muted-foreground text-meta">
+										{$_('home.campus.peek.payments.row', {
 											values: { days: row.days ?? 0, amount: formatMoneyWhole(row.amount_paise) }
-										})}</span
-									>
+										})}
+									</span>
 								</span>
 							</li>
 						{/each}
@@ -181,11 +182,11 @@
 							<li>
 								<span class="peek-row">
 									<b class="truncate">{row.name}</b>
-									<span class="text-muted-foreground text-meta"
-										>{$_('home.campus.peek.dispatch.row', {
+									<span class="text-muted-foreground text-meta">
+										{$_('home.campus.peek.dispatch.row', {
 											values: { ref: row.ref ?? '', place: row.place ?? '', n: row.items ?? 0 }
-										})}</span
-									>
+										})}
+									</span>
 								</span>
 							</li>
 						{/each}

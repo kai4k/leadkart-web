@@ -24,9 +24,9 @@
 	<div class="stack stack-tight">
 		<p>{$_('common.changedElsewhere.body')}</p>
 		<div>
-			<Button variant="secondary" size="sm" onclick={onReload}
-				>{$_('common.changedElsewhere.reload')}</Button
-			>
+			<Button variant="secondary" size="sm" onclick={onReload}>
+				{$_('common.changedElsewhere.reload')}
+			</Button>
 		</div>
 	</div>
 </Alert>

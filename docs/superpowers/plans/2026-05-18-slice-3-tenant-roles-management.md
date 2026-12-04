@@ -854,8 +854,10 @@ GitHub org permissions screen, Auth0 RBAC matrix."
 				<button
 					type="button"
 					class="rounded-md p-1.5 hover:bg-[var(--color-bg-muted)]"
-					aria-label="Close">×</button
+					aria-label="Close"
 				>
+					×
+				</button>
 			</Drawer.Close>
 		</Drawer.Header>
 		<Drawer.Body>
@@ -936,9 +938,9 @@ GitHub org permissions screen, Auth0 RBAC matrix."
 >
 	{#snippet body()}
 		<label class="stack stack-tight">
-			<span class="label"
-				>Type <code class="rounded bg-[var(--color-bg-muted)] px-1">{role?.name ?? ''}</code> to confirm</span
-			>
+			<span class="label">
+				Type <code class="rounded bg-[var(--color-bg-muted)] px-1">{role?.name ?? ''}</code> to confirm
+			</span>
 			<input bind:value={confirmName} class="glass-input rounded-md px-3 py-2 text-sm" />
 		</label>
 		{#if error}<Alert variant="danger">{error}</Alert>{/if}
@@ -1037,8 +1039,10 @@ Single full-width Card row per role (per spec §5.3 — list, not grid). Each ro
 								<div class="cluster cluster-tight">
 									<a
 										href="/settings/roles/{role.id}"
-										class="h5 text-[var(--color-fg)] hover:underline">{role.name}</a
+										class="h5 text-[var(--color-fg)] hover:underline"
 									>
+										{role.name}
+									</a>
 									<Badge variant={badge.variant} style="soft" size="sm">{badge.label}</Badge>
 								</div>
 								<p class="caption text-[var(--color-fg-muted)]">
@@ -1200,15 +1204,17 @@ export const load: PageLoad = ({ params }) => {
 <div class="stack stack-relaxed">
 	<a
 		href="/settings/roles"
-		class="caption text-[var(--color-fg-muted)] hover:text-[var(--color-fg)]">← All roles</a
+		class="caption text-[var(--color-fg-muted)] hover:text-[var(--color-fg)]"
 	>
+		← All roles
+	</a>
 
 	{#if roles.status === 'loading'}
 		<div class="flex justify-center py-16"><Spinner size={32} /></div>
 	{:else if !role}
-		<Alert variant="warning" title="Role not found"
-			>This role doesn't exist or you don't have access.</Alert
-		>
+		<Alert variant="warning" title="Role not found">
+			This role doesn't exist or you don't have access.
+		</Alert>
 	{:else}
 		{@const badge = roleBadgeVariant(role)}
 		<header class="cluster cluster-spread">
@@ -1222,9 +1228,9 @@ export const load: PageLoad = ({ params }) => {
 		</header>
 
 		{#if protectedRole}
-			<Alert variant="info"
-				>This role is protected by the system. Properties and permissions can't be edited.</Alert
-			>
+			<Alert variant="info">
+				This role is protected by the system. Properties and permissions can't be edited.
+			</Alert>
 		{/if}
 		{#if error}<Alert variant="danger">{error}</Alert>{/if}
 		{#if saved}<Alert variant="success">Saved.</Alert>{/if}
@@ -1258,8 +1264,10 @@ export const load: PageLoad = ({ params }) => {
 				<Button
 					disabled={!canUpdate || !metaDirty || isMutating}
 					loading={isMutating}
-					onclick={saveMeta}>Save properties</Button
+					onclick={saveMeta}
 				>
+					Save properties
+				</Button>
 			</Card.Footer>
 		</Card.Root>
 
@@ -1281,8 +1289,10 @@ export const load: PageLoad = ({ params }) => {
 				<Button
 					disabled={!canUpdate || !permsDirty || isMutating}
 					loading={isMutating}
-					onclick={savePerms}>Save permissions</Button
+					onclick={savePerms}
 				>
+					Save permissions
+				</Button>
 			</Card.Footer>
 		</Card.Root>
 	{/if}

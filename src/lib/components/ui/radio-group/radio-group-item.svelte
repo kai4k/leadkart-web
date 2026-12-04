@@ -14,7 +14,7 @@
 	bind:ref
 	data-slot="radio-group-item"
 	class={cn(
-		'material-trough data-checked:shadow-none data-checked:bg-primary-indicator data-checked:text-primary-indicator-foreground data-checked:border-primary-indicator aria-invalid:aria-checked:border-primary-indicator aria-invalid:border-destructive focus-visible:border-focus focus-visible:ring-focus flex size-4 rounded-full focus-visible:ring-3 group-has-[:focus-visible]/field-label:ring-0 group-has-[:focus-visible]/field-label:data-checked:border-primary-indicator group/radio-group-item peer relative aspect-square shrink-0 outline-none after:absolute after:-inset-x-3 after:-inset-y-2 disabled:cursor-not-allowed disabled:opacity-50',
+		'material-trough data-checked:bg-primary-indicator data-checked:text-primary-indicator-foreground data-checked:border-primary-indicator aria-invalid:aria-checked:border-primary-indicator aria-invalid:border-destructive focus-visible:border-focus focus-visible:ring-focus group-has-[:focus-visible]/field-label:data-checked:border-primary-indicator group/radio-group-item peer relative flex aspect-square size-4 shrink-0 rounded-full outline-none group-has-[:focus-visible]/field-label:ring-0 after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 data-checked:shadow-none',
 		className
 	)}
 	{...restProps}

@@ -79,20 +79,26 @@
 			<Button
 				variant="secondary"
 				disabled={!ready}
-				onclick={() => (range = { from: period.start, to: period.end })}>Show the return</Button
+				onclick={() => (range = { from: period.start, to: period.end })}
 			>
+				Show the return
+			</Button>
 			<Button
 				variant="secondary"
 				disabled={!ready}
 				loading={downloading === '4'}
-				onclick={() => download('4')}>Download table 4 (CSV)</Button
+				onclick={() => download('4')}
 			>
+				Download table 4 (CSV)
+			</Button>
 			<Button
 				variant="secondary"
 				disabled={!ready}
 				loading={downloading === '5A'}
-				onclick={() => download('5A')}>Download table 5A (CSV)</Button
+				onclick={() => download('5A')}
 			>
+				Download table 5A (CSV)
+			</Button>
 		</div>
 		{#if range}
 			<QueryState query={itc} noun="ITC-04 return">

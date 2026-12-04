@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { quiet, shown } from '../helpers/wait.ts';
 import Host from '../stubs/ConfirmHost.svelte';
 
 /**
@@ -33,9 +34,7 @@ async function open(over: Partial<HostProps> = {}) {
 		...over
 	});
 	component = mount(Host, { target, props });
-	flushSync();
-	await new Promise((r) => setTimeout(r, 30));
-	flushSync();
+	await shown('[data-slot="alert-dialog-footer"] button');
 }
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -115,8 +114,7 @@ describe('ConfirmDialog on the alert-dialog primitive', () => {
 		document.body.dispatchEvent(new PointerEvent('pointerdown', init));
 		document.body.dispatchEvent(new PointerEvent('pointerup', init));
 		document.body.dispatchEvent(new MouseEvent('click', init));
-		await new Promise((r) => setTimeout(r, 40));
-		flushSync();
+		await quiet();
 		expect(onOpenChange).not.toHaveBeenCalledWith(false);
 		expect(content()).not.toBeNull();
 	});

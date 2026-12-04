@@ -7,6 +7,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APPS, type AppKey } from '#lib/config/nav.ts';
 import { caps } from '../../support/go-personas.ts';
+import { openDialog, quiet } from '../helpers/wait.ts';
 
 const nav = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto: nav.goto }));
@@ -196,7 +197,7 @@ describe('g chords', () => {
 			press('t', {}, inner);
 			press('?', { shiftKey: true }, inner);
 		}
-		await new Promise((r) => setTimeout(r, 30));
+		await quiet();
 		expect(nav.goto).not.toHaveBeenCalled();
 		expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
 	});
@@ -223,11 +224,7 @@ describe('shortcut sheet', () => {
 		await render({ apps: pick('home', 'leads', 'settings') });
 		expect(document.querySelector('[role="dialog"]')).toBeNull();
 		press('?', { shiftKey: true });
-		await new Promise((r) => setTimeout(r, 30));
-		flushSync();
-		const dialog = document.querySelector('[role="dialog"]')!;
-		expect(dialog).not.toBeNull();
-		expect(dialog.textContent).toContain('Keyboard shortcuts');
+		const dialog = await openDialog('Keyboard shortcuts');
 		expect(dialog.textContent).toContain('Leads');
 		expect(dialog.textContent).not.toContain('Team');
 	});
@@ -237,7 +234,7 @@ describe('shortcut sheet', () => {
 		const input = document.body.appendChild(document.createElement('input'));
 		input.focus();
 		press('?', { shiftKey: true }, input);
-		await new Promise((r) => setTimeout(r, 30));
+		await quiet();
 		expect(document.querySelector('[role="dialog"]')).toBeNull();
 	});
 });

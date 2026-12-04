@@ -60,39 +60,44 @@
 			class={cn(
 				'text-foreground min-w-[8ch] text-sm font-medium',
 				wrap ? 'line-clamp-2 break-words' : 'truncate'
-			)}>{@render title()}</span
+			)}
 		>
+			{@render title()}
+		</span>
 		{#if sub}
 			<span data-part="sub" class="text-muted-foreground text-meta truncate">{@render sub()}</span>
 		{/if}
 	</span>
 	{#if meta}
-		<span data-part="meta" class="text-muted-foreground text-meta max-w-[40%] min-w-0 truncate"
-			>{@render meta()}</span
-		>
+		<span data-part="meta" class="text-muted-foreground text-meta max-w-[40%] min-w-0 truncate">
+			{@render meta()}
+		</span>
 	{/if}
 	{#if amount}
 		<span
 			data-part="amount"
 			class="text-foreground shrink-0 text-sm font-medium whitespace-nowrap tabular-nums"
-			>{@render amount()}</span
 		>
+			{@render amount()}
+		</span>
 	{/if}
 {/snippet}
 
 <div data-slot="list-row" class={cn('flex items-center', current && 'bg-muted', className)}>
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller passes a resolved path -->
 	{#if href}
-		<a {href} {onclick} aria-current={current ? 'true' : undefined} class={cn(body, interactive)}
-			>{@render content()}</a
-		>
+		<a {href} {onclick} aria-current={current ? 'true' : undefined} class={cn(body, interactive)}>
+			{@render content()}
+		</a>
 	{:else if onclick}
 		<button
 			type="button"
 			{onclick}
 			aria-current={current ? 'true' : undefined}
-			class={cn(body, interactive)}>{@render content()}</button
+			class={cn(body, interactive)}
 		>
+			{@render content()}
+		</button>
 	{:else}
 		<div class={body}>{@render content()}</div>
 	{/if}

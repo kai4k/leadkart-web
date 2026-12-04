@@ -24,15 +24,16 @@
 	<Widget {slot} title={card.title} meta={card.meta} footer={card.note ? note : undefined}>
 		{#if card.headline}
 			<p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-				<span class="text-foreground text-2xl font-semibold tabular-nums"
-					>{card.headline.value}</span
-				>
+				<span class="text-foreground text-2xl font-semibold tabular-nums">
+					{card.headline.value}
+				</span>
 				{#if card.headline.label}
 					<span class="text-muted-foreground text-meta">{card.headline.label}</span>
 				{/if}
 				{#if card.headline.chip}
-					<Badge variant={card.headline.chip.tone} class="ms-auto">{card.headline.chip.label}</Badge
-					>
+					<Badge variant={card.headline.chip.tone} class="ms-auto">
+						{card.headline.chip.label}
+					</Badge>
 				{/if}
 			</p>
 		{/if}

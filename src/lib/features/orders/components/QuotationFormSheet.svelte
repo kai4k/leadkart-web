@@ -138,9 +138,9 @@
 		{#if gstinMissing}
 			<p class="body-sm">
 				{#if mayRecordGstin}
-					<a class="link" href={resolve('/(app)/settings/tenant/statutory')}
-						>Record the GSTIN in the company profile</a
-					>
+					<a class="link" href={resolve('/(app)/settings/tenant/statutory')}>
+						Record the GSTIN in the company profile
+					</a>
 				{:else}
 					Ask an administrator to record the GSTIN in the company profile.
 				{/if}
@@ -169,9 +169,9 @@
 		{#if customerLeadId && (stateRefused || (!quotation && pickedWithoutState))}
 			<p class="body-sm" data-testid="customer-state-missing">
 				{#if !stateRefused}This lead has no state yet, and GST is worked out from it.{/if}
-				<a class="link" href={resolve('/(app)/leads/[id=uuid]', { id: customerLeadId })}
-					>Open the lead to pick its state</a
-				>
+				<a class="link" href={resolve('/(app)/leads/[id=uuid]', { id: customerLeadId })}>
+					Open the lead to pick its state
+				</a>
 			</p>
 		{/if}
 		<QuoteLinesEditor

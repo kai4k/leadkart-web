@@ -14,6 +14,7 @@ vi.mock('#lib/api/client.ts', () => ({ api: { delete: vi.fn() } }));
 import { createQueryClient } from '#lib/api/query-client.ts';
 import { ApiError } from '#lib/api/errors.ts';
 import { resourceMutationOptions } from '#lib/api/mutations.ts';
+import { quiet } from '../helpers/wait.ts';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -27,7 +28,7 @@ describe('refreshesCapabilities', () => {
 	const run = async (refreshesCapabilities: boolean) => {
 		const qc = new QueryClient();
 		const opts = resourceMutationOptions(qc, {
-			fn: (_: { id: string }) => Promise.resolve(undefined),
+			fn: (_vars: { id: string }) => Promise.resolve(undefined),
 			invalidate: () => [['users', 'list']],
 			refreshesCapabilities
 		});
@@ -51,7 +52,7 @@ describe('resourceMutationOptions', () => {
 		const qc = new QueryClient();
 		const spy = vi.spyOn(qc, 'invalidateQueries');
 		const opts = resourceMutationOptions(qc, {
-			fn: (_: { id: string }) => Promise.resolve(undefined),
+			fn: (_vars: { id: string }) => Promise.resolve(undefined),
 			invalidate: ({ id }) => [
 				['leads', 'detail', id],
 				['leads', 'list']
@@ -70,7 +71,7 @@ describe('resourceMutationOptions', () => {
 			const set = vi.spyOn(qc, 'setQueryData');
 			const inv = vi.spyOn(qc, 'invalidateQueries');
 			const opts = resourceMutationOptions(qc, {
-				fn: (_: { id: string }) => Promise.resolve(data),
+				fn: (_vars: { id: string }) => Promise.resolve(data),
 				invalidate: () => [['roles', 'list']],
 				writes: ({ id }, d) => [[['roles', 'detail', id], d]]
 			});
@@ -117,7 +118,7 @@ describe('resourceMutationOptions', () => {
 		vi.spyOn(qc, 'invalidateQueries').mockReturnValue(gate.promise);
 		const onSuccess = vi.fn();
 		const opts = resourceMutationOptions(qc, {
-			fn: (_: string) => Promise.resolve({ id: 'x' }),
+			fn: (_vars: string) => Promise.resolve({ id: 'x' }),
 			invalidate: () => [['a']],
 			successToast: (vars, data) => `${vars}:${data.id}`,
 			onSuccess
@@ -138,7 +139,7 @@ describe('resourceMutationOptions', () => {
 	it('wires an Undo action into the success toast', async () => {
 		const undo = vi.fn();
 		const opts = resourceMutationOptions(new QueryClient(), {
-			fn: (_: string) => Promise.resolve(1),
+			fn: (_vars: string) => Promise.resolve(1),
 			invalidate: () => [],
 			successToast: 'Done',
 			undo,
@@ -160,7 +161,7 @@ describe('resourceMutationOptions', () => {
 		process.on('unhandledRejection', unhandled);
 		const qc = createQueryClient();
 		const opts = resourceMutationOptions(qc, {
-			fn: (_: string) => Promise.resolve(1),
+			fn: (_vars: string) => Promise.resolve(1),
 			invalidate: () => [],
 			successToast: 'Done',
 			undo: () => Promise.reject(new ApiError(500))
@@ -173,7 +174,7 @@ describe('resourceMutationOptions', () => {
 		toastOpts.action.onClick();
 		await vi.waitFor(() => expect(toastMock.error).toHaveBeenCalledTimes(1));
 		expect(toastMock.error).toHaveBeenCalledWith('An unexpected error occurred.');
-		await new Promise((r) => setTimeout(r, 10));
+		await quiet();
 		process.off('unhandledRejection', unhandled);
 		expect(unhandled).not.toHaveBeenCalled();
 	});
@@ -181,7 +182,7 @@ describe('resourceMutationOptions', () => {
 	it('a 401 during undo goes through the session guard (sign-in redirect), not a generic toast', async () => {
 		const qc = createQueryClient();
 		const opts = resourceMutationOptions(qc, {
-			fn: (_: string) => Promise.resolve(1),
+			fn: (_vars: string) => Promise.resolve(1),
 			invalidate: () => [],
 			successToast: 'Done',
 			undo: () =>
@@ -202,7 +203,7 @@ describe('resourceMutationOptions', () => {
 
 	it('the warning variant is used when successToastVariant says so', async () => {
 		const opts = resourceMutationOptions(new QueryClient(), {
-			fn: (_: string) => Promise.resolve({ failed: 1 }),
+			fn: (_vars: string) => Promise.resolve({ failed: 1 }),
 			invalidate: () => [],
 			successToast: () => '2 done, 1 failed',
 			successToastVariant: (_v, d) => (d.failed > 0 ? 'warning' : 'success')

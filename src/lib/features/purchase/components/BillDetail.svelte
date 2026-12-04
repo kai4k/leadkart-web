@@ -125,9 +125,13 @@
 
 		{#snippet billFooter()}
 			{#if canAccept}
-				<Button variant="secondary" loading={accept.isPending} onclick={() => accept.mutate({ id })}
-					>Accept the difference</Button
+				<Button
+					variant="secondary"
+					loading={accept.isPending}
+					onclick={() => accept.mutate({ id })}
 				>
+					Accept the difference
+				</Button>
 			{:else if mayManage && b.review !== 'needs_review'}
 				<Button variant="ghost" onclick={() => giveBack.show()}>Return goods</Button>
 			{/if}

@@ -103,9 +103,9 @@
 			{#snippet summary()}
 				<p class="text-muted-foreground flex justify-between text-sm">
 					<span>{onAccount >= 0 ? 'Kept on account' : 'Allocated beyond the amount'}</span>
-					<span class="tabular-nums" data-testid="on-account"
-						>{formatMoney(Math.abs(onAccount))}</span
-					>
+					<span class="tabular-nums" data-testid="on-account">
+						{formatMoney(Math.abs(onAccount))}
+					</span>
 				</p>
 			{/snippet}
 		</LineItemsEditor>

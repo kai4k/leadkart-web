@@ -124,6 +124,10 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 				viewport: { width: 1280, height: 800 },
 				// the `auto` mode shots emulate dark explicitly; everything else starts light
 				colorScheme: 'light',
+				// the freeze stylesheet is a page.route, and routes and service workers do not mix (Playwright docs): with the
+				// app's worker in control, a routed request was now and then aborted before any response (`addStyleTag:
+				// Event`). No shot depends on the worker; its behaviour is the e2e suite's (tests/visual/fixtures/stability.spec.ts)
+				serviceWorkers: 'block',
 				// the greeting, today's date and what is overdue read the browser's clock: pinned for good, so a baseline
 				// recorded on one day matches the next
 				fixedClock: 'frozen'

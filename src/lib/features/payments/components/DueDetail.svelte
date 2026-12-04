@@ -54,8 +54,9 @@
 		{@const open = r.outstanding_paise > 0}
 		{@const chat = whatsappReminderLink(r)}
 		<DetailPane testId="due-detail" footer={canRecord && open ? dueFooter : undefined}>
-			{#snippet title()}<span data-testid="due-title">{r.customer_name || 'Customer'}</span
-				>{/snippet}
+			{#snippet title()}<span data-testid="due-title">
+					{r.customer_name || 'Customer'}
+				</span>{/snippet}
 			{#snippet meta()}<p>{r.invoice_number} · issued {formatDate(r.issued_at)}</p>{/snippet}
 			{#snippet badge()}<Badge variant={status.variant}>{status.label}</Badge>{/snippet}
 

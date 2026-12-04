@@ -1,12 +1,14 @@
 /**
- * The documented XFF_DEPTH rule is pinned to adapter-node's own handler: the address it reads is
+ * The documented XFF_DEPTH rule is pinned to adapter-node's own handler (and the adapter-server runtime it calls since
+ * adapter-node 6.0.6): the address it reads is
  * `addresses[addresses.length - XFF_DEPTH]` (the hop counted FROM THE RIGHT, which is the end the
  * proxies append to). Too small reads a proxy's own hop (shared bucket, not spoofable); too large
  * reads further left into hops the client wrote (spoofable). The README and .env.example once said
  * it the other way round.
  */
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const read = (...p: string[]) => readFileSync(join(process.cwd(), ...p), 'utf8');
@@ -14,11 +16,22 @@ const readme = read('README.md');
 const section = readme.slice(readme.indexOf('### Client address'), readme.indexOf('### Cookies'));
 const envExample = read('.env.example');
 const handler = read('node_modules/@sveltejs/adapter-node/src/handler.js');
+// adapter-node 6.0.6 moved the header parsing into the shared server-adapter runtime: read the copy adapter-node itself
+// resolves (a nested one, should npm ever nest it, before the hoisted one)
+const fromAdapterNode = createRequire(
+	join(process.cwd(), 'node_modules/@sveltejs/adapter-node/package.json')
+);
+const runtime = readFileSync(
+	join(dirname(fromAdapterNode.resolve('@sveltejs/adapter-server/package.json')), 'runtime.js'),
+	'utf8'
+);
 
 describe('adapter-node reads the hop XFF_DEPTH places from the right', () => {
 	it('the handler source says so (the line the docs quote)', () => {
-		expect(handler).toContain('addresses[addresses.length - xff_depth]');
-		expect(handler).toContain('xff_depth > addresses.length'); // too large errors only when the client sent fewer
+		expect(handler).toContain("const xff_depth = parseInt(env('XFF_DEPTH', '1'));");
+		expect(handler).toMatch(/forwardedAddress\(\{[^;]*depth: xff_depth/);
+		expect(runtime).toContain('addresses[addresses.length - depth]');
+		expect(runtime).toContain('depth > addresses.length'); // too large errors only when the client sent fewer
 	});
 });
 

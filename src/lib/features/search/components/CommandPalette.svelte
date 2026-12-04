@@ -127,9 +127,9 @@
 								<Icon icon={Building2} size="sm" class="text-muted-foreground" />
 								<span class="flex min-w-0 flex-1 flex-col">
 									<span class="truncate font-medium">{t.display_name}</span>
-									<span class="caption text-muted-foreground truncate"
-										>{t.slug} · {t.legal_name}</span
-									>
+									<span class="caption text-muted-foreground truncate">
+										{t.slug} · {t.legal_name}
+									</span>
 								</span>
 							</Command.Item>
 						{/each}

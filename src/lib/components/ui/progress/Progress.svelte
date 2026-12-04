@@ -113,12 +113,13 @@
 			id={labelId}
 			title={label}
 			class="text-foreground line-clamp-2 w-[38%] max-w-[12rem] min-w-0 shrink-0 font-medium break-words"
-			>{label}</span
 		>
+			{label}
+		</span>
 		{@render meterBar('min-w-8 flex-1')}
-		<span class="text-muted-foreground shrink-0 tabular-nums"
-			>{valueLabel ?? `${Math.round(fill)}%`}</span
-		>
+		<span class="text-muted-foreground shrink-0 tabular-nums">
+			{valueLabel ?? `${Math.round(fill)}%`}
+		</span>
 	</div>
 {:else if variant === 'meter'}
 	<div data-meter-layout="stacked" class={cn('stack stack-tight w-full', className)}>

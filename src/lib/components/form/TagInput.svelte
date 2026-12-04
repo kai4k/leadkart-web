@@ -227,7 +227,7 @@
 					<span>{tag}</span>
 					<button
 						type="button"
-						class="inline-flex size-4 items-center justify-center rounded-full hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+						class="hover:bg-primary hover:text-primary-foreground focus-visible:ring-ring inline-flex size-4 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
 						aria-label={$_('form.tags.remove', { values: { tag } })}
 						onclick={(e) => {
 							e.stopPropagation();
@@ -274,7 +274,7 @@
 				id={listboxId}
 				role="listbox"
 				aria-label={label}
-				class="absolute inset-x-0 top-full z-(--z-dropdown) mt-1 max-h-60 overflow-auto rounded-md bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-border"
+				class="bg-popover text-popover-foreground ring-border absolute inset-x-0 top-full z-(--z-dropdown) mt-1 max-h-60 overflow-auto rounded-md p-1 shadow-md ring-1"
 			>
 				{#each filteredSuggestions as suggestion, i (suggestion)}
 					<li

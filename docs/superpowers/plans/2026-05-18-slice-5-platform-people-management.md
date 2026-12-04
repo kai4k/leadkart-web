@@ -365,9 +365,9 @@ Write at least 5 view-model tests. Commit: `feat(operator/people): view-models +
 			<strong>This cannot be undone.</strong> Type the email below to confirm.
 		</Alert>
 		<label class="stack stack-tight mt-4">
-			<span class="label"
-				>Type <code class="rounded bg-[var(--color-bg-muted)] px-1">{person?.email ?? ''}</code> to confirm</span
-			>
+			<span class="label">
+				Type <code class="rounded bg-[var(--color-bg-muted)] px-1">{person?.email ?? ''}</code> to confirm
+			</span>
 			<input bind:value={typedEmail} class="glass-input rounded-md px-3 py-2 text-sm" />
 		</label>
 		<label class="stack stack-tight mt-4">
@@ -378,8 +378,7 @@ Write at least 5 view-model tests. Commit: `feat(operator/people): view-models +
 				minlength={1}
 				maxlength={500}
 				rows={3}
-				class="glass-input w-full rounded-md px-3 py-2 text-sm"
-			></textarea>
+				class="glass-input w-full rounded-md px-3 py-2 text-sm"></textarea>
 		</label>
 		{#if error}<Alert class="mt-4" variant="danger">{error}</Alert>{/if}
 	{/snippet}
