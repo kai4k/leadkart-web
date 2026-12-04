@@ -17,6 +17,7 @@ import { caps, NEW_TENANT_ADMIN, OWNER, persona } from '../../support/go-persona
 import type { Capabilities } from '#lib/features/auth/capabilities.ts';
 import { signOut } from '#lib/layouts/sign-out.ts';
 import TabBarHost from '../stubs/TabBarHost.svelte';
+import { fakeScrollRow, lefts } from '../helpers/scroll-row.ts';
 
 vi.mock('#lib/layouts/sign-out.ts', () => ({ signOut: vi.fn() }));
 // the More sheet names the signed-in person; the real session reads the router's page state
@@ -142,7 +143,7 @@ describe('the tabs', () => {
 
 	it('New sits in the middle of the tabs', () => {
 		render();
-		const row = [...bar().querySelectorAll('nav > a, nav > button')];
+		const row = [...bar().querySelectorAll('nav [data-scroll-track] > :is(a, button)')];
 		const at = row.findIndex((e) => e.getAttribute('aria-label') === 'New');
 		expect(at).toBe(2);
 	});
@@ -392,6 +393,18 @@ describe('the bulk bar takes the tab bar’s place', () => {
 		expect(target.querySelectorAll('.material-bar')).toHaveLength(1);
 	});
 
+	it('the bulk bar in the tabs place shows neither arrow nor fade, even when the tabs had more past an edge', () => {
+		const { selection } = withSelection(true);
+		const row = fakeScrollRow(() => bar().querySelector<HTMLElement>('nav[data-scroll-inside]'));
+		row.lay(400, 320, 0);
+		expect(bar().hasAttribute('data-scroll-forward')).toBe(true);
+		selection.toggle('a');
+		flushSync();
+		expect(bar().querySelector('[data-scroll-cue]')).toBeNull();
+		expect(bar().hasAttribute('data-scroll-forward')).toBe(false);
+		vi.unstubAllGlobals();
+	});
+
 	it('clearing the selection gives the tabs back', () => {
 		const { selection, slot } = withSelection(true);
 		selection.toggle('a');
@@ -427,5 +440,46 @@ describe('the bulk bar takes the tab bar’s place', () => {
 		expect(bar().textContent).not.toContain('selected');
 		expect(text()).toContain('1');
 		expect(text()).toContain('selected');
+	});
+});
+
+// the dock's cue, the same everywhere (owner, 2026-12-04): below 360 px the cells outrun the bar
+describe('a tab bar that outruns its room', () => {
+	const scroller = () => bar()?.querySelector<HTMLElement>('nav[data-scroll-inside]');
+	const arrow = (side: 'back' | 'forward') =>
+		bar().querySelector<HTMLButtonElement>(`[data-scroll-cue="${side}"]`);
+	let row: ReturnType<typeof fakeScrollRow>;
+	beforeEach(() => {
+		row = fakeScrollRow(scroller);
+	});
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
+
+	it('shows a named arrow, out of the tab order, only at an edge with more tabs; none while they fit', () => {
+		render();
+		row.lay(360, 360);
+		expect(arrow('back')!.hidden).toBe(true);
+		expect(arrow('forward')!.hidden).toBe(true);
+		row.lay(400, 320, 0);
+		expect(arrow('forward')!.hidden).toBe(false);
+		expect(bar().hasAttribute('data-scroll-forward')).toBe(true);
+		row.lay(400, 320, 80);
+		expect(arrow('back')!.hidden).toBe(false);
+		expect(arrow('forward')!.hidden).toBe(true);
+		expect(arrow('back')!.getAttribute('aria-label')).toBe('Show earlier apps');
+		expect(arrow('forward')!.getAttribute('aria-label')).toBe('Show more apps');
+		expect(arrow('forward')!.getAttribute('aria-controls')).toBe(scroller()!.id);
+		expect(arrow('forward')!.tabIndex).toBe(-1);
+	});
+
+	it('keeps the current tab in view', () => {
+		render({ current: 'companies' });
+		const scrollBy = row.spyScrollBy();
+		row.placeAt(scroller()!, 0, 320);
+		row.placeAt(bar().querySelector('[aria-current="page"]')!, 330, 60);
+		row.lay(400, 320, 0);
+		expect(lefts(scrollBy)).toEqual([70]);
 	});
 });

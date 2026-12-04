@@ -112,10 +112,6 @@
 	   has more (owner, 2026-12-04) */
 	--dock-item-w: max-content;
 	--dock-item-min-w: calc(5.5 * var(--text-xs) + 2 * var(--border-thin));
-	/* the arrow's pebble at an edge with more apps, and the fade under it (the arrow, and the bar's padding twice) */
-	--dock-scroll-cue: 1.75rem;
-	--dock-fade: calc(var(--dock-scroll-cue) + 2 * var(--dock-bar-pad-inline));
-	--dock-fade-to: to right;
 	--dock-item-h: 0rem;
 	--dock-item-gap: 0.25rem;
 	--dock-item-pad-top: 0.3125rem;
@@ -178,9 +174,6 @@
 	/* the rail runs the room it has below the bar */
 	--dock-block-size: auto;
 }
-:root[dir='rtl'] {
-	--dock-fade-to: to left;
-}
 :root[dir='rtl'][data-dock='side'] {
 	--dock-hide: translateX(calc(100% + var(--shell-pad)));
 	--dock-handle-rotate: -90deg;
@@ -225,30 +218,86 @@
 	border-radius: var(--dock-radius);
 	/* the glass never scrolls (a filtered layer in a scroll container repaints on every scroll): its list does */
 	overflow: hidden;
-	/* the arrows sit on its edges */
+	/* the arrows sit on its edges, in from them by the bar's padding */
 	position: relative;
+	--scroll-cue-inset: var(--dock-bar-pad-inline);
 }
-/* a bar that scrolls inside itself when its names no longer fit, with no scrollbar drawn: the dock's list, the
-   section nav, and the tab bar on a desk under 360 px (every name stays whole; the page never scrolls sideways) */
+
+/* A row that scrolls inside itself when its names no longer fit (`createOverflowScroll`), with no scrollbar drawn:
+   the dock's list, the section nav, and the tab bar on a desk under 360 px. Every name stays whole and the page never
+   scrolls sideways. Past an edge with more, the host (the row's parent) is marked `data-scroll-back` /
+   `data-scroll-forward`: the names fade out under a clay arrow (`ScrollCue`). The fade is the row's mask, so whatever
+   is behind it (glass, tray) stays; it is the arrow, and its inset twice, wide, and the row's scroll padding, so a
+   focused item comes into view clear of it. Only a sideways row is ever marked. */
+:root {
+	--scroll-cue: 1.75rem;
+	--scroll-cue-inset: var(--spacing-1);
+	--scroll-fade-to: to right;
+}
+:root[dir='rtl'] {
+	--scroll-fade-to: to left;
+}
 [data-scroll-inside] {
+	--scroll-fade: calc(var(--scroll-cue) + 2 * var(--scroll-cue-inset));
+	scroll-padding-inline: var(--scroll-fade);
+	/* the row keeps a sideways scroll to itself; up and down, and a wheel at an edge, go on to the page */
+	overscroll-behavior-inline: contain;
 	scrollbar-width: none;
 }
 [data-scroll-inside]::-webkit-scrollbar {
 	display: none;
 }
-/* the dock's list: one row in the bottom dock, scrolling sideways inside the bar when the apps outrun it (a focused
-   app comes into view clear of the arrow), one column in the side rail, scrolling up and down when it is short */
+[data-scroll-back] > [data-scroll-inside] {
+	--scroll-fade-start: var(--scroll-fade);
+}
+[data-scroll-forward] > [data-scroll-inside] {
+	--scroll-fade-end: var(--scroll-fade);
+}
+:is([data-scroll-back], [data-scroll-forward]) > [data-scroll-inside] {
+	mask-image: linear-gradient(
+		var(--scroll-fade-to),
+		transparent,
+		#000 var(--scroll-fade-start, 0%),
+		#000 calc(100% - var(--scroll-fade-end, 0%)),
+		transparent
+	);
+}
+[data-scroll-cue] {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: var(--scroll-cue-inset);
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	inline-size: var(--scroll-cue);
+	block-size: var(--scroll-cue);
+	margin-block: auto;
+	border-radius: 9999px;
+	cursor: pointer;
+}
+[data-scroll-cue='forward'] {
+	inset-inline: auto var(--scroll-cue-inset);
+}
+[data-scroll-cue][hidden] {
+	display: none;
+}
+
+/* the dock's list: one row in the bottom dock, scrolling sideways inside the bar when the apps outrun it, one column
+   in the side rail, scrolling up and down when it is short. Its one track holds the apps (and fills the list) */
 [data-dock-list] {
 	display: flex;
 	flex: 1 1 auto;
 	min-inline-size: 0;
 	min-block-size: 0;
 	flex-direction: var(--dock-direction);
+	overflow: auto hidden;
+}
+[data-dock-list] > [data-scroll-track] {
+	display: flex;
+	flex: 1 0 auto;
+	flex-direction: var(--dock-direction);
 	align-items: stretch;
 	gap: 0.125rem;
-	overflow: auto hidden;
-	overscroll-behavior: contain;
-	scroll-padding-inline: var(--dock-fade);
 }
 :root[data-dock='side'] [data-dock-items] {
 	flex-basis: 100%;
@@ -257,41 +306,12 @@
 	overflow: hidden auto;
 	scroll-padding-inline: 0;
 }
-/* past an edge with more apps: the names fade out under an arrow (the fade is the list's mask: the glass behind stays) */
-[data-dock-items][data-scroll-back] [data-dock-list] {
-	--dock-fade-start: var(--dock-fade);
-}
-[data-dock-items][data-scroll-forward] [data-dock-list] {
-	--dock-fade-end: var(--dock-fade);
-}
-[data-dock-items]:is([data-scroll-back], [data-scroll-forward]) [data-dock-list] {
-	mask-image: linear-gradient(
-		var(--dock-fade-to),
-		transparent,
-		#000 var(--dock-fade-start, 0%),
-		#000 calc(100% - var(--dock-fade-end, 0%)),
-		transparent
-	);
-}
-[data-dock-scroll] {
-	position: absolute;
-	inset-block: 0;
-	inset-inline-start: var(--dock-bar-pad-inline);
-	z-index: 1;
-	display: grid;
-	place-items: center;
-	inline-size: var(--dock-scroll-cue);
-	block-size: var(--dock-scroll-cue);
-	margin-block: auto;
-	border-radius: 9999px;
-	cursor: pointer;
-}
-[data-dock-scroll='forward'] {
-	inset-inline: auto var(--dock-bar-pad-inline);
-}
-[data-dock-scroll][hidden],
-:root[data-dock='side'] [data-dock-scroll] {
-	display: none;
+/* the rail's room is fixed and it never scrolls sideways: a name too long for it (a face or a zoom it was not sized
+   for) is cut, never pushed past the rail */
+:root[data-dock='side'] [data-dock-label] {
+	max-inline-size: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 /* the handle: shown only while the dock can slide away; presses keep it in view */

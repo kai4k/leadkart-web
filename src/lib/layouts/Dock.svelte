@@ -17,19 +17,19 @@
 	 * Counts are neutral (`count`), red only for `urgent` (overdue or at risk); the number is in the
 	 * accessible name ("Orders, 7"). A count of 0 or none shows no badge.
 	 */
-	import { untrack } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { goto } from '$app/navigation';
 	import type { ResolvedPathname } from '$app/types';
 	import { AppPebble, Badge } from '#lib/components/ui/index.ts';
-	import { ChevronLeft, ChevronRight, ChevronUp, Icon } from '#lib/icons/index.ts';
+	import { ChevronUp, Icon } from '#lib/icons/index.ts';
 	import { appHref, type App, type AppKey } from '#lib/config/nav.ts';
 	import type { Capabilities } from '#lib/features/auth/capabilities.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import { cn } from '#lib/utils/cn.ts';
 	import { dockChord, inOverlay, isTypingTarget, nextIndex, ROVING_KEYS } from './dock-keys.ts';
 	import { FORCED_CURRENT_CUE } from './current-cue.ts';
-	import { createDockScroll } from './dock-scroll.svelte.ts';
+	import { createOverflowScroll } from './overflow-scroll.svelte.ts';
+	import ScrollCue from './ScrollCue.svelte';
 	import ShortcutSheet from './ShortcutSheet.svelte';
 
 	type Counts = Partial<Record<AppKey, { n: number; urgent: boolean }>>;
@@ -59,7 +59,8 @@
 
 	let nav = $state<HTMLElement | null>(null);
 	const listId = $props.id();
-	const scroll = createDockScroll();
+	// the current app is in view when the dock opens, when it changes and when the bar narrows past its apps
+	const scroll = createOverflowScroll({ current: () => current });
 	let sheetOpen = $state(false);
 	let pinned = $state(false);
 	let lastFocused = $state<number | null>(null);
@@ -87,13 +88,6 @@
 		});
 	}
 
-	// the current app is in view when the dock opens or the app changes (never while the person scrolls the list)
-	$effect(() => {
-		void current;
-		const el = nav?.querySelector<HTMLElement>('a[aria-current="page"]');
-		if (el && untrack(() => scroll.back || scroll.forward)) scroll.reveal(el, 'at once');
-	});
-
 	function onNavKeydown(e: KeyboardEvent) {
 		if (!ROVING_KEYS.includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
 		const links = [...(nav?.querySelectorAll<HTMLElement>('a[data-app]') ?? [])];
@@ -108,8 +102,8 @@
 			vertical ? 'vertical' : 'horizontal'
 		);
 		e.preventDefault();
-		// the dock brings the app into view itself, clear of the arrows (`onfocus`): the browser's own focus scroll
-		// would stop short under an arrow, and in WebKit cancels a smooth scroll already under way
+		// the list brings the app into view itself, clear of the arrows (`createOverflowScroll`): the browser's own focus
+		// scroll would stop short under an arrow, and in WebKit cancels a smooth scroll already under way
 		if (to !== at) links[to]?.focus({ preventScroll: true });
 	}
 
@@ -168,71 +162,55 @@
 		<!-- The glass never scrolls: when the apps outrun the bar (or a short rail) this list scrolls inside it, so no
 		     filtered layer sits in a scroll container (the material budget). Past an edge, a fade and an arrow say so:
 		     the arrows are for a pointer (the keyboard's arrow keys bring each app into view), so no tab stop. -->
-		{@render scroller('back', ChevronLeft, -1)}
+		<ScrollCue {scroll} side="back" controls={listId} label={$_('shell.dock.scrollBack')} />
 		<div id={listId} data-dock-list data-scroll-inside tabindex="-1" {@attach scroll.attach}>
-			{#each apps as app, i (app.key)}
-				{@const count = countOf(app)}
-				{#if i === settingsAt && i > 0}
-					<span aria-hidden="true" class="mx-2 my-1 flex-[0_0_1px] self-stretch bg-border"></span>
-				{/if}
-				<a
-					href={href(app)}
-					data-app={app.key}
-					aria-label={nameOf(app)}
-					aria-current={app.key === current ? 'page' : undefined}
-					tabindex={i === stop ? 0 : -1}
-					onfocus={(e) => {
-						lastFocused = i;
-						// after the browser's own focus scroll (a Tab in), which would cancel a smooth one started now
-						const app = e.currentTarget;
-						requestAnimationFrame(() => scroll.reveal(app));
-					}}
-					class={cn(
-						'group relative flex w-(--dock-item-w) min-w-(--dock-item-min-w) min-h-(--dock-item-h) flex-none flex-col items-center justify-center gap-(--dock-item-gap) rounded-(--dock-item-radius) border border-transparent p-(--dock-item-pd) outline-none',
-						'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-						'aria-[current=page]:material-trough',
-						FORCED_CURRENT_CUE
-					)}
-				>
-					<AppPebble
-						app={app.key}
-						icon={APP_ICONS[app.key]}
-						class="size-(--shell-dock-pebble) transition-transform duration-200 group-hover:-translate-y-0.5 group-active:scale-95"
-					/>
-					<span
-						class="whitespace-nowrap text-xs leading-(--dock-label-line) font-semibold text-muted-foreground group-aria-[current=page]:text-foreground"
-						>{app.label}</span
-					>
-					{#if count}
-						<Badge
-							variant={count.urgent ? 'count-urgent' : 'count'}
-							size="sm"
-							aria-hidden="true"
-							class="pointer-events-none absolute top-0 end-[calc(50%-var(--shell-dock-pebble)/2-0.375rem)]"
-						>
-							{count.n > 99 ? '99+' : count.n}
-						</Badge>
+			<div data-scroll-track>
+				{#each apps as app, i (app.key)}
+					{@const count = countOf(app)}
+					{#if i === settingsAt && i > 0}
+						<span aria-hidden="true" class="mx-2 my-1 flex-[0_0_1px] self-stretch bg-border"></span>
 					{/if}
-				</a>
-			{/each}
+					<a
+						href={href(app)}
+						data-app={app.key}
+						aria-label={nameOf(app)}
+						aria-current={app.key === current ? 'page' : undefined}
+						tabindex={i === stop ? 0 : -1}
+						onfocus={() => (lastFocused = i)}
+						class={cn(
+							'group relative flex w-(--dock-item-w) min-w-(--dock-item-min-w) min-h-(--dock-item-h) flex-none flex-col items-center justify-center gap-(--dock-item-gap) rounded-(--dock-item-radius) border border-transparent p-(--dock-item-pd) outline-none',
+							'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+							'aria-[current=page]:material-trough',
+							FORCED_CURRENT_CUE
+						)}
+					>
+						<AppPebble
+							app={app.key}
+							icon={APP_ICONS[app.key]}
+							class="size-(--shell-dock-pebble) transition-transform duration-200 group-hover:-translate-y-0.5 group-active:scale-95"
+						/>
+						<!-- whole in the bottom dock (it scrolls); the rail's room is fixed, so there a name too long is cut -->
+						<span
+							data-dock-label
+							class="whitespace-nowrap text-xs leading-(--dock-label-line) font-semibold text-muted-foreground group-aria-[current=page]:text-foreground"
+							>{app.label}</span
+						>
+						{#if count}
+							<Badge
+								variant={count.urgent ? 'count-urgent' : 'count'}
+								size="sm"
+								aria-hidden="true"
+								class="pointer-events-none absolute top-0 end-[calc(50%-var(--shell-dock-pebble)/2-0.375rem)]"
+							>
+								{count.n > 99 ? '99+' : count.n}
+							</Badge>
+						{/if}
+					</a>
+				{/each}
+			</div>
 		</div>
-		{@render scroller('forward', ChevronRight, 1)}
+		<ScrollCue {scroll} side="forward" controls={listId} label={$_('shell.dock.scrollForward')} />
 	</nav>
 </div>
-
-{#snippet scroller(side: 'back' | 'forward', glyph: typeof ChevronLeft, direction: -1 | 1)}
-	<button
-		type="button"
-		data-dock-scroll={side}
-		class="material-clay-sm text-muted-foreground transition-transform outline-none hover:text-foreground active:scale-95 focus-visible:ring-2 focus-visible:ring-ring"
-		tabindex="-1"
-		aria-controls={listId}
-		aria-label={$_(side === 'back' ? 'shell.dock.scrollBack' : 'shell.dock.scrollForward')}
-		hidden={!scroll[side]}
-		onclick={() => scroll.page(direction)}
-	>
-		<Icon icon={glyph} size="sm" class="rtl:-scale-x-100" />
-	</button>
-{/snippet}
 
 <ShortcutSheet bind:open={sheetOpen} {apps} />

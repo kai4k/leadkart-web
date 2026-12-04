@@ -2,6 +2,7 @@ import type { Locator } from '@playwright/test';
 import { expect, test, type Page } from './helpers/test';
 import { FIT_SCREENS } from './helpers/screens';
 import { LAYOUT_UNIT } from './helpers/shell';
+import { scrollSettled } from './helpers/settle';
 
 /**
  * The layout patterns on the catalogue fixture `/styleguide/layout` (Pebble World, spec 7.2 and 9 "Reflow"):
@@ -219,8 +220,54 @@ test.describe('SectionNav never wraps: segmented when it fits, a popover when it
 		);
 		expect(cut, 'labels truncated or clipped').toEqual([]);
 		// the bar scrolls inside itself when the names do not fit, so the page does not
-		await expect(nav(page).locator('ul').first()).toHaveAttribute('data-scroll-inside', '');
+		await expect(nav(page).locator('ul').first().locator('xpath=..')).toHaveAttribute(
+			'data-scroll-inside',
+			''
+		);
 		await expectNoSidewaysScroll(page, 'segmented 320');
+	});
+
+	// the dock's cue, the same everywhere (owner, 2026-12-04): a fade and an arrow at each edge that has more
+	test('four items in a 300 px box: the row scrolls inside its tray with the cue, and the arrows reach every item', async ({
+		page
+	}) => {
+		await open(page, '?width=300&views=4', { width: 360, height: 780 });
+		const tray = nav(page).locator('[data-section-nav-row]');
+		const row = tray.locator('[data-scroll-inside]');
+		const cue = (side: 'back' | 'forward') => tray.locator(`[data-scroll-cue="${side}"]`);
+		expect(
+			await row.evaluate((e) => e.scrollWidth - e.clientWidth),
+			'the row overflows'
+		).toBeGreaterThan(1);
+		await expect(cue('forward')).toBeVisible();
+		await expect(cue('back')).toBeHidden();
+		await expect(cue('forward')).toHaveAccessibleName('Show more sections');
+		await expect(tray).toHaveAttribute('data-scroll-forward', 'true');
+		expect(await row.evaluate((e) => getComputedStyle(e).maskImage)).toContain('gradient');
+		const at = () => row.evaluate((e) => e.scrollLeft);
+		for (let press = 0; press < 6 && (await cue('forward').isVisible()); press++) {
+			const from = await at();
+			await cue('forward').click();
+			await expect.poll(at).not.toBe(from);
+			await scrollSettled(page, '[data-section-nav-row] > [data-scroll-inside]');
+		}
+		await expect(cue('forward')).toBeHidden();
+		await expect(cue('back')).toBeVisible();
+		await expect(cue('back')).toHaveAccessibleName('Show earlier sections');
+		// the last item is whole in view, clear of the back arrow
+		const clear = await nav(page)
+			.locator('ul > li > a')
+			.last()
+			.evaluate((a) => {
+				const r = a.getBoundingClientRect();
+				const list = a.closest('[data-scroll-inside]')!.getBoundingClientRect();
+				const back = a
+					.closest('[data-section-nav-row]')!
+					.querySelector('[data-scroll-cue="back"]')!;
+				return r.right <= list.right + 0.5 && r.left >= back.getBoundingClientRect().right - 0.5;
+			});
+		expect(clear).toBe(true);
+		await expectNoSidewaysScroll(page, 'segmented 300 with the cue');
 	});
 
 	test('six items at 500 px: a popover trigger naming the current item, the list opens on click', async ({

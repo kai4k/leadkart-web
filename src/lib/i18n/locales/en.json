@@ -315,6 +315,10 @@
 			"withCount": "{app}, {count}",
 			"withUrgentCount": "{app}, {count}, urgent"
 		},
+		"sectionNav": {
+			"scrollBack": "Show earlier sections",
+			"scrollForward": "Show more sections"
+		},
 		"tabs": {
 			"more": "More",
 			"moreTitle": "More apps"

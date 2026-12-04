@@ -5,6 +5,7 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Building2 } from '#lib/icons/index.ts';
+import { fakeScrollRow, lefts } from '../helpers/scroll-row.ts';
 
 const pageUrl = vi.hoisted(() => ({ value: new URL('http://localhost/settings/tenant/profile') }));
 vi.mock('$app/state', () => ({
@@ -48,7 +49,8 @@ describe('SectionNav', () => {
 		expect(nav[0]!.getAttribute('aria-label')).toBe('Tenant sections');
 		const links = [...nav[0]!.querySelectorAll('a')];
 		expect(links.map((a) => a.getAttribute('href'))).toEqual(items.map((t) => t.href));
-		expect(nav[0]!.querySelector('button')).toBeNull();
+		// (the row's scroll arrows are its only buttons)
+		expect(nav[0]!.querySelector('button:not([data-scroll-cue])')).toBeNull();
 	});
 
 	it('marks the current tab aria-current="page" and no other', () => {
@@ -112,9 +114,9 @@ describe('SectionNav: narrow', () => {
 	it('names always show (I-L3): no label truncates, the row scrolls inside itself, the vertical list wraps', () => {
 		renderMany(many.slice(0, 4));
 		expect(document.querySelectorAll('.truncate')).toHaveLength(0);
-		const list = document.querySelector('ul')!;
-		expect(list.hasAttribute('data-scroll-inside')).toBe(true);
-		expect(list.className).toContain('overflow-x-auto');
+		const scroller = document.querySelector('ul')!.parentElement!;
+		expect(scroller.hasAttribute('data-scroll-inside')).toBe(true);
+		expect(scroller.className).toContain('overflow-x-auto');
 		const label = document.querySelector('li > a > span')!;
 		expect(label.className).toContain('whitespace-nowrap');
 		expect(label.className).toContain('@min-[1100px]/app-frame:whitespace-normal');
@@ -147,11 +149,11 @@ describe('SectionNav: narrow', () => {
 
 	it('more than four: the segmented list shows from 640 px of nav width, and as the vertical list in a 3-pane frame', () => {
 		renderMany(many);
-		const list = document.querySelector('ul')!;
-		expect(list.classList.contains('hidden')).toBe(true);
-		expect(list.className).toContain('@min-[640px]/section-nav:flex');
-		expect(list.className).toContain('@min-[1100px]/app-frame:flex');
-		expect(list.classList.contains('flex-wrap')).toBe(false);
+		const tray = document.querySelector('[data-section-nav-row]')!;
+		expect(tray.classList.contains('hidden')).toBe(true);
+		expect(tray.className).toContain('@min-[640px]/section-nav:flex');
+		expect(tray.className).toContain('@min-[1100px]/app-frame:flex');
+		expect(document.querySelector('ul')!.classList.contains('flex-wrap')).toBe(false);
 	});
 
 	it('more than four: the trigger is hidden in a 3-pane frame, where the list is vertical', () => {
@@ -170,5 +172,64 @@ describe('SectionNav: narrow', () => {
 		const links = [...content.querySelectorAll('a')];
 		expect(links.map((a) => a.getAttribute('href'))).toEqual(many.map((i) => i.href));
 		expect(content.querySelector('[aria-current="page"]')!.textContent?.trim()).toBe('Two');
+	});
+});
+
+// the dock's cue, the same everywhere (owner, 2026-12-04): a fade and an arrow at each edge that has more
+describe('SectionNav: a row that outruns its room', () => {
+	const scroller = () => document.querySelector<HTMLElement>('[data-scroll-inside]')!;
+	const arrow = (side: 'back' | 'forward') =>
+		document.querySelector<HTMLButtonElement>(`[data-scroll-cue="${side}"]`)!;
+	let row: ReturnType<typeof fakeScrollRow>;
+	beforeEach(() => {
+		row = fakeScrollRow(scroller);
+	});
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
+
+	it('shows a named arrow, out of the tab order, only at an edge with more items; none while it fits', () => {
+		render();
+		row.lay(300, 300);
+		expect(arrow('back').hidden).toBe(true);
+		expect(arrow('forward').hidden).toBe(true);
+		row.lay(500, 300, 0);
+		expect(arrow('back').hidden).toBe(true);
+		expect(arrow('forward').hidden).toBe(false);
+		expect(scroller().parentElement!.hasAttribute('data-scroll-forward')).toBe(true);
+		row.lay(500, 300, 200);
+		expect(arrow('back').hidden).toBe(false);
+		expect(arrow('forward').hidden).toBe(true);
+		for (const [side, name] of [
+			['back', 'Show earlier sections'],
+			['forward', 'Show more sections']
+		] as const) {
+			expect(arrow(side).getAttribute('aria-label')).toBe(name);
+			expect(arrow(side).getAttribute('aria-controls')).toBe(scroller().id);
+			expect(arrow(side).tabIndex).toBe(-1);
+		}
+	});
+
+	it('an arrow pages the row towards its edge', () => {
+		render();
+		row.lay(800, 300, 100);
+		const scrollBy = row.spyScrollBy();
+		arrow('forward').click();
+		arrow('back').click();
+		expect(lefts(scrollBy)).toEqual([300, -300]);
+	});
+
+	it('keeps the current item in view by scrolling only the row (never the page around it)', () => {
+		pageUrl.value = new URL('http://localhost/settings/tenant/activity');
+		const scrollIntoView = vi.fn();
+		Element.prototype.scrollIntoView = scrollIntoView;
+		render();
+		const scrollBy = row.spyScrollBy();
+		row.placeAt(scroller(), 0, 300);
+		row.placeAt(document.querySelector('[aria-current="page"]')!, 420, 60);
+		row.lay(500, 300, 0);
+		expect(lefts(scrollBy)).toEqual([180]);
+		expect(scrollIntoView).not.toHaveBeenCalled();
 	});
 });
