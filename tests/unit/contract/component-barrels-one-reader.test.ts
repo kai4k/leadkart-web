@@ -41,7 +41,7 @@ export function carriersOf(
 	piece: string
 ): Set<string> {
 	const carriers = new Set([piece]);
-	for (let grew = true; grew; ) {
+	for (let grew = true; grew;) {
 		grew = false;
 		for (const m of modules) {
 			if (carriers.has(m)) continue;

@@ -168,7 +168,7 @@
 				{#each apps as app, i (app.key)}
 					{@const count = countOf(app)}
 					{#if i === settingsAt && i > 0}
-						<span aria-hidden="true" class="mx-2 my-1 flex-[0_0_1px] self-stretch bg-border"></span>
+						<span aria-hidden="true" class="bg-border mx-2 my-1 flex-[0_0_1px] self-stretch"></span>
 					{/if}
 					<a
 						href={href(app)}
@@ -178,8 +178,8 @@
 						tabindex={i === stop ? 0 : -1}
 						onfocus={() => (lastFocused = i)}
 						class={cn(
-							'group relative flex w-(--dock-item-w) min-w-(--dock-item-min-w) min-h-(--dock-item-h) flex-none flex-col items-center justify-center gap-(--dock-item-gap) rounded-(--dock-item-radius) border border-transparent p-(--dock-item-pd) outline-none',
-							'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+							'group relative flex min-h-(--dock-item-h) w-(--dock-item-w) min-w-(--dock-item-min-w) flex-none flex-col items-center justify-center gap-(--dock-item-gap) rounded-(--dock-item-radius) border border-transparent p-(--dock-item-pd) outline-none',
+							'focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-inset',
 							'aria-[current=page]:material-trough',
 							FORCED_CURRENT_CUE
 						)}
@@ -192,15 +192,16 @@
 						<!-- whole in the bottom dock (it scrolls); the rail's room is fixed, so there a name too long is cut -->
 						<span
 							data-dock-label
-							class="whitespace-nowrap text-xs leading-(--dock-label-line) font-semibold text-muted-foreground group-aria-[current=page]:text-foreground"
-							>{app.label}</span
+							class="text-muted-foreground group-aria-[current=page]:text-foreground text-xs leading-(--dock-label-line) font-semibold whitespace-nowrap"
 						>
+							{app.label}
+						</span>
 						{#if count}
 							<Badge
 								variant={count.urgent ? 'count-urgent' : 'count'}
 								size="sm"
 								aria-hidden="true"
-								class="pointer-events-none absolute top-0 end-[calc(50%-var(--shell-dock-pebble)/2-0.375rem)]"
+								class="pointer-events-none absolute end-[calc(50%-var(--shell-dock-pebble)/2-0.375rem)] top-0"
 							>
 								{count.n > 99 ? '99+' : count.n}
 							</Badge>

@@ -30,7 +30,7 @@
 <button
 	type="button"
 	data-scroll-cue={side}
-	class="material-clay-sm text-muted-foreground outline-none hover:text-foreground active:scale-95 focus-visible:ring-2 focus-visible:ring-ring"
+	class="material-clay-sm text-muted-foreground hover:text-foreground focus-visible:ring-ring outline-none focus-visible:ring-2 active:scale-95"
 	tabindex="-1"
 	aria-controls={controls}
 	aria-label={label}

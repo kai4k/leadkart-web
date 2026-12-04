@@ -59,13 +59,13 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- hrefs come from the nav config or the section layout, already resolved -->
 {#snippet entry(item: Item, wraps: boolean)}
 	{#if item.icon}<Icon icon={item.icon} size="xs" />{/if}
-	<span class={wraps ? 'min-w-0' : 'whitespace-nowrap @min-[1100px]/app-frame:whitespace-normal'}
-		>{item.label}</span
-	>
+	<span class={wraps ? 'min-w-0' : 'whitespace-nowrap @min-[1100px]/app-frame:whitespace-normal'}>
+		{item.label}
+	</span>
 	{#if item.count !== undefined}
-		<span data-count aria-hidden="true" class="text-muted-foreground text-xs tabular-nums"
-			>{item.count}</span
-		>
+		<span data-count aria-hidden="true" class="text-muted-foreground text-xs tabular-nums">
+			{item.count}
+		</span>
 		<span class="sr-only">{$_('common.itemCount', { values: { count: item.count } })}</span>
 	{/if}
 {/snippet}
@@ -114,7 +114,7 @@
 		data-scroll-forward={scroll.forward || undefined}
 		class={cn(
 			segmentedTrack,
-			'relative w-full @min-[1100px]/app-frame:rounded-control',
+			'@min-[1100px]/app-frame:rounded-control relative w-full',
 			collapses && 'hidden @min-[640px]/section-nav:flex @min-[1100px]/app-frame:flex'
 		)}
 	>
