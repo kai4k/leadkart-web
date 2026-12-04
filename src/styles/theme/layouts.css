@@ -246,6 +246,9 @@
 	--scroll-cue: 1.75rem;
 	--scroll-cue-inset: var(--spacing-1);
 	--scroll-fade-to: to right;
+	/* how long an arrow hidden by its own press keeps its hit area: a double press's span. ScrollCue reads it too, so
+	   the row stays held that long after it stops */
+	--scroll-cue-hold: var(--duration-slower);
 }
 :root[dir='rtl'] {
 	--scroll-fade-to: to left;
@@ -288,23 +291,27 @@
 	border-radius: 9999px;
 	cursor: pointer;
 	transition:
-		scale 150ms var(--ease-out),
-		opacity 150ms var(--ease-out),
-		visibility 0s;
+		scale var(--duration-app) var(--ease-out),
+		opacity var(--duration-app) var(--ease-out),
+		visibility var(--duration-instant);
 }
 [data-scroll-cue='forward'] {
 	inset-inline: auto var(--scroll-cue-inset);
 }
-/* At its edge the arrow fades out (150 ms) but keeps its hit area for a double press's span: a quick second press
-   lands on it and moves nothing, never on the item the arrow covered (controller, 2026-12-04). The hold is a delay,
-   which reduced motion keeps (it zeroes durations only); shown again, it is there at once. (`data-hidden`: the
-   `hidden` attribute is `display: none !important` in Tailwind's preflight, gone at once.) */
+/* At its edge the arrow fades out and is gone (`data-hidden`: the `hidden` attribute is `display: none !important`
+   in Tailwind's preflight, with no fade). Hidden by its own press (`data-held`), it keeps its hit area for the hold:
+   a quick second press lands on it and moves nothing, never on the item the arrow covered (controller and review M1,
+   2026-12-04); hidden any other way, a press there reaches the item at once. The hold is a delay, which reduced
+   motion keeps (it zeroes durations only); its `visibility` change also takes the fade's length, since WebKit starts
+   no transition of zero duration, delay or not. Shown again, it is there at once. */
 [data-scroll-cue][data-hidden] {
-	--scroll-cue-hold: 0.5s;
 	opacity: 0;
 	visibility: hidden;
 	cursor: default;
-	transition-delay: 0s, 0s, var(--scroll-cue-hold);
+}
+[data-scroll-cue][data-hidden][data-held] {
+	transition-duration: var(--duration-app);
+	transition-delay: var(--duration-instant), var(--duration-instant), var(--scroll-cue-hold);
 }
 
 /* the dock's list: one row in the bottom dock, scrolling sideways inside the bar when the apps outrun it, one column
