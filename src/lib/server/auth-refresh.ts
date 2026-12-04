@@ -50,7 +50,9 @@ const REFRESH_REJECTIONS = [
 	'session_expired',
 	'session_replaced',
 	'tenant_suspended',
-	'tenant_not_active'
+	'tenant_not_active',
+	// ADR 0078: a must-change session never outlives its temporary password (24 h); the sign-in page says so
+	'temporary_password_expired'
 ] as const;
 type RefreshRejection = (typeof REFRESH_REJECTIONS)[number];
 

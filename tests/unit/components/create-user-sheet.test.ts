@@ -48,7 +48,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 }));
 
 import en from '#lib/i18n/locales/en.json';
-import { ValidationError } from '#lib/api/errors.ts';
+import { ApiError, ValidationError } from '#lib/api/errors.ts';
 import { holdersIn, reachablePath } from '../helpers/reachable.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
@@ -246,6 +246,38 @@ describe('Add user: the typed password does not outlive the request', () => {
 			expect(() => holders[0]!.take(), 'reading the holder again yields nothing').toThrow();
 		}
 		expect(document.body.textContent).not.toContain(PASSWORD);
+	});
+
+	it('says the initial password works for 24 hours (re-review 2 RR2-M6)', () => {
+		mountDrawer();
+		expect(document.body.textContent).toContain('works for 24 hours');
+	});
+
+	// re-review 2 (BFF 5l): the answers POST /users gained; each keyed on Go's code, none shows Go's text
+	it.each([
+		[409, 'user_already_member', undefined, 'Reactivate them from the member list'],
+		[409, 'person_memberships_changing', undefined, 'Try again in a moment'],
+		[403, 'impersonation_not_allowed', undefined, 'Not available during an impersonation session'],
+		[429, 'rate_limited', '30', 'Try again in 30 seconds']
+	])('%i %s is said in the sheet', async (status, code, retryAfter, line) => {
+		gw.createUser.mockRejectedValue(
+			ApiError.fromResponse(
+				new Response(null, {
+					status,
+					headers: retryAfter ? { 'retry-after': retryAfter } : undefined
+				}),
+				{ error: code, message: 'GO TEXT' }
+			)
+		);
+		mountDrawer();
+		fill('email', 'new@example.com');
+		fill('first_name', 'Aman');
+		fill('last_name', 'Verma');
+		fill('password', 'Aman@2026x');
+		document.querySelector<HTMLFormElement>('#create-user-form')!.requestSubmit();
+		flushSync();
+		await vi.waitFor(() => expect(document.body.textContent).toContain(line));
+		expect(document.body.textContent).not.toContain('GO TEXT');
 	});
 
 	// review PSR-M6: the gateway puts Go's field-less password_breached on `password` (codeOnField); the sheet shows

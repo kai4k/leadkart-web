@@ -242,6 +242,56 @@ test.describe('Approvals: Email changes', () => {
 		await expect.poll(listReads).toBeGreaterThan(before);
 	});
 
+	// re-review 2 RR2-M5: a request moves to `approver: platform` when its requester is made an owner or a super-admin;
+	// the company's deciders then get 404 on every route, the open pane included (Deny here, Approve above)
+	test('a request moved to LeadKart staff: the company decider’s Deny is a 404, the pane closes calmly', async ({
+		page
+	}) => {
+		const waiting = queue();
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/email-change-requests',
+				status: 200,
+				body: { requests: [waiting], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/email-change-requests/${REQUEST_ID}`,
+				status: 200,
+				body: waiting
+			},
+			{
+				method: 'POST',
+				path: `/api/v1/email-change-requests/${REQUEST_ID}/deny`,
+				status: 404,
+				body: { error: 'email_change_request_not_found' }
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/users/names',
+				status: 200,
+				body: { names: [{ id: U(7), display_name: 'Ravi Kumar', is_active: true }] }
+			}
+		]);
+		await open(page, `/approvals/queue/email-changes/${REQUEST_ID}`);
+		await expect(page.getByTestId('email-change-detail')).toBeVisible();
+		// the queue now answers without it (the company no longer decides it)
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/email-change-requests',
+				status: 200,
+				body: { requests: [], has_more: false }
+			}
+		]);
+		await page.getByRole('button', { name: 'Deny' }).click();
+		await page.getByLabel('Why is it denied?').fill('Use your work address');
+		await page.getByRole('button', { name: 'Deny', exact: true }).last().click();
+		await expect(page.getByText('That request is no longer in your queue.')).toBeVisible();
+		await expect(page.getByTestId('email-change-detail')).toHaveCount(0);
+	});
+
 	test('Deny asks for a reason and sends it', async ({ page }) => {
 		const waiting = queue();
 		await registerMocks([
@@ -378,7 +428,7 @@ test.describe('Team: an admin recovers a member’s account', () => {
 		test.describe.configure({ mode: 'parallel' });
 		for (const [status, code, said] of [
 			[403, 'admin_tier_required', 'Only the Company Owner and Administrators'],
-			[403, 'staff_authority_required', 'Only LeadKart staff can change this person'],
+			[403, 'staff_authority_required', 'Only LeadKart staff can do this for this person'],
 			[403, 'not_allowed_cross_company', 'active in another company too'],
 			[409, 'person_memberships_changing', 'Try again in a moment'],
 			[409, 'member_roles_inconsistent', 'Try again in a moment']
@@ -451,6 +501,155 @@ test.describe('Team: an admin recovers a member’s account', () => {
 		await page.getByRole('dialog').getByRole('button', { name: 'Change email' }).click();
 		await expect(page.getByRole('dialog').getByRole('alert')).toContainText('already in use');
 	});
+});
+
+// Re-review 2 (BFF 5l): reactivation issues a fresh temporary password, shown in the reset's dialog
+test.describe('Team: an admin brings a leaver back', () => {
+	test.describe.configure({ mode: 'parallel' });
+	const leaver = fakeUserDto({
+		membership_id: U(20),
+		person_id: U(61),
+		tenant_id: TEST_TENANT_ID,
+		email: 'dev@sunrisepharma.in',
+		first_name: 'Dev',
+		last_name: 'Nair',
+		status: 'inactive'
+	});
+	const REACTIVATE = `/api/v1/users/${leaver.membership_id}/reactivate`;
+
+	async function openLeaver(page: Page, permissions: string[]) {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions });
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } },
+			NO_LEAVER_REPORTS,
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				status: 200,
+				body: { users: [leaver], has_more: false, status_counts: { active: 0, inactive: 1 } }
+			},
+			{ method: 'GET', path: `/api/v1/users/${leaver.membership_id}`, status: 200, body: leaver },
+			...memberReads(leaver.membership_id),
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				query: { reports_to: leaver.membership_id },
+				status: 200,
+				body: { users: [], has_more: false }
+			}
+		]);
+		await open(page, '/settings/users?status=inactive');
+		await page.getByRole('button', { name: /Dev Nair/ }).click();
+		await expect(page.getByTestId('member-detail')).toBeVisible();
+	}
+	const ADMIN = [
+		'tenant.admin',
+		'identity.users.view',
+		'identity.users.update',
+		'identity.users.reactivate',
+		'identity.roles.view'
+	];
+
+	test('shows the temporary password once, re-reads the member and says nothing in a toast', async ({
+		page
+	}) => {
+		await openLeaver(page, ADMIN);
+		await registerMocks([
+			{
+				method: 'POST',
+				path: REACTIVATE,
+				status: 201,
+				body: fake(TemporaryPasswordResponse, { temporary_password: 'Calm-Otter-Quartz-7305' }),
+				headers: { 'cache-control': 'no-store' }
+			},
+			// from now on Go reads the member as active
+			{
+				method: 'GET',
+				path: `/api/v1/users/${leaver.membership_id}`,
+				status: 200,
+				body: { ...leaver, status: 'active' }
+			}
+		]);
+		await page.getByTestId('member-detail').getByRole('button', { name: 'Reactivate' }).click();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog).toContainText('Reactivate Dev Nair');
+		await dialog.getByRole('button', { name: 'Reactivate' }).click();
+		await expect(page.getByTestId('temporary-password')).toHaveText('Calm-Otter-Quartz-7305');
+		await expect(dialog).toContainText('by phone');
+		await expect(dialog).toContainText('24 hours');
+		// the member behind the dialog is read again (active), the password stays until Done
+		await expect(
+			page.getByTestId('member-detail').getByText('Active', { exact: true })
+		).toBeVisible();
+		await expect(page.getByTestId('temporary-password')).toBeVisible();
+		await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+		expect(page.url()).not.toContain(leaver.membership_id);
+		const stored = await page.evaluate(() =>
+			JSON.stringify({ ...localStorage, ...sessionStorage, cookie: document.cookie })
+		);
+		expect(stored).not.toContain('Calm-Otter-Quartz-7305');
+		await page.getByRole('button', { name: 'Done' }).click();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.getByText('Calm-Otter-Quartz-7305')).toHaveCount(0);
+		// the call is the plain POST: no body, and no command id is sent
+		const call = (await listMockCalls()).filter(
+			(c) => c.method === 'POST' && c.path === REACTIVATE
+		);
+		expect(call).toHaveLength(1);
+		expect(JSON.stringify(call[0])).not.toMatch(/command-id/i);
+	});
+
+	for (const [status, code, said, retryAfter] of [
+		[409, 'person_active_elsewhere', 'active in another company', undefined],
+		[409, 'person_memberships_changing', 'Try again in a moment', undefined],
+		[403, 'staff_authority_required', 'Only LeadKart staff can do this for this person', undefined],
+		[403, 'admin_tier_required', 'Only the Company Owner and Administrators', undefined],
+		[403, 'impersonation_not_allowed', 'Not available during an impersonation session', undefined],
+		[429, 'rate_limited', 'Try again in 240 seconds', '240'],
+		[503, 'service_busy', 'The service is busy', undefined]
+	] as const) {
+		test(`${status} ${code} is said in the dialog`, async ({ page }) => {
+			await openLeaver(page, ADMIN);
+			await registerMocks([
+				{
+					method: 'POST',
+					path: REACTIVATE,
+					status,
+					body: { error: code },
+					...(retryAfter && { headers: { 'retry-after': retryAfter } })
+				}
+			]);
+			await page.getByTestId('member-detail').getByRole('button', { name: 'Reactivate' }).click();
+			await page.getByRole('dialog').getByRole('button', { name: 'Reactivate' }).click();
+			await expect(page.getByRole('dialog').getByRole('alert')).toContainText(said);
+			await expect(page.getByTestId('temporary-password')).toHaveCount(0);
+		});
+	}
+
+	test('409 user_already_active re-reads the member, closes the dialog and says so calmly', async ({
+		page
+	}) => {
+		await openLeaver(page, ADMIN);
+		await registerMocks([
+			{ method: 'POST', path: REACTIVATE, status: 409, body: { error: 'user_already_active' } },
+			{
+				method: 'GET',
+				path: `/api/v1/users/${leaver.membership_id}`,
+				status: 200,
+				body: { ...leaver, status: 'active' }
+			}
+		]);
+		await page.getByTestId('member-detail').getByRole('button', { name: 'Reactivate' }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Reactivate' }).click();
+		await expect(page.getByText('This member is already active.')).toBeVisible();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(
+			page.getByTestId('member-detail').getByText('Active', { exact: true })
+		).toBeVisible();
+	});
+
+	// the gate itself (users.update, the Administrator tier, rank, owners) is unit-tested in member-detail.test.ts: the
+	// tenant-admin tier here already carries `tenant.admin`, which satisfies every company permission
 });
 
 test.describe('People (LeadKart staff)', () => {

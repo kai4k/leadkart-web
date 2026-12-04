@@ -166,7 +166,7 @@ export interface paths {
 		/**
 		 * Rotate refresh token + reissue access token
 		 * @description Rotates the refresh token and reissues the access token. Re-presenting a just-rotated token within the grace window (default 30 s, at most 120 s, `Refresh.GraceWindow`) returns the SAME successor (a deterministic derivation: no new token row is written), so two tabs or a retried request after a lost response do not end the session. That holds ONLY for the client that rotated the token (the client address the rate limiters use: behind the BFF its `X-Forwarded-For`; only a keyed hash of it is stored) and for at most 3 replays per token. A replay from another client, a 4th replay, a token whose consumer was not recorded, a replay outside the window, a token two or more generations old, or one whose successor has been used is token reuse: the whole family is revoked and the answer is `401 refresh_rejected`. A client whose address changes inside the window (a phone switching networks) between a lost response and its retry is therefore signed out. A revoked family never answers a replay, whatever the window says (logout, password change and reset revoke every family of the person). The answer to a replay is indistinguishable from the first answer, apart from the access token's own issue time.
-		 *     A session ends `Refresh.AbsoluteTTL` (default 14 days, `LEADKART_REFRESH__ABSOLUTE_TTL`) after the login that opened it, however often it was refreshed: the first refresh after that answers `401 refresh_rejected` with `reason: session_expired` (sign in again) and the family is revoked (`absolute_ttl`). A session also ends when it sits IDLE: each refresh token lives `Refresh.SlidingTTL` (default 24 hours, `LEADKART_REFRESH__SLIDING_TTL`; a session unused for 24 hours ends) from its issue, never past the absolute deadline, and every rotation renews it (a grace replay does not). The first refresh after the token ran out answers the same `401 refresh_rejected` with `reason: session_expired` and the family is revoked (`idle_timeout`). A globally suspended person is refused (the family is revoked), and so is a member of a SUSPENDED company: `401 refresh_rejected` with `reason: tenant_suspended` (the family is revoked as `tenant_suspended`; a reactivated company's members sign in again, the old session does not return). A member of a company that is `pending` is refused the same way with `reason: tenant_not_active` (the family is revoked as `tenant_not_active`; an activated company's members sign in again). Suspending a company also revokes its members' families (outbox subscriber), but an access token already issued stays valid until its own expiry (600 s).
+		 *     A session ends `Refresh.AbsoluteTTL` (default 14 days, `LEADKART_REFRESH__ABSOLUTE_TTL`) after the login that opened it, however often it was refreshed: the first refresh after that answers `401 refresh_rejected` with `reason: session_expired` (sign in again) and the family is revoked (`absolute_ttl`). A session also ends when it sits IDLE: each refresh token lives `Refresh.SlidingTTL` (default 24 hours, `LEADKART_REFRESH__SLIDING_TTL`; a session unused for 24 hours ends) from its issue, never past the absolute deadline, and every rotation renews it (a grace replay does not). The first refresh after the token ran out answers the same `401 refresh_rejected` with `reason: session_expired` and the family is revoked (`idle_timeout`). A globally suspended person is refused (the family is revoked), and so is a member of a SUSPENDED company: `401 refresh_rejected` with `reason: tenant_suspended` (the family is revoked as `tenant_suspended`; a reactivated company's members sign in again, the old session does not return). A member of a company that is `pending` is refused the same way with `reason: tenant_not_active` (the family is revoked as `tenant_not_active`; an activated company's members sign in again). Suspending a company also revokes its members' families (outbox subscriber), but an access token already issued stays valid until its own expiry (600 s). A session that must change a temporary password (`must_change_password`) never outlives it: once the temporary password is past `identity.temporary_password_ttl` the refresh answers `401 refresh_rejected` with `reason: temporary_password_expired` and the family is revoked (`temporary_password_expired`; ADR 0078, re-review 2 RR2-M7).
 		 *     Refresh is limited per SESSION (the family the presented token belongs to), never per network address: 30 a minute, burst 20 (`LEADKART_RATE_LIMIT__REFRESH__*`). Over it the answer is `429 rate_limited` with `Retry-After` and nothing is rotated: keep the session and retry. A token that names no session spends nothing.
 		 */
 		post: {
@@ -198,7 +198,8 @@ export interface paths {
 				 *     `reason: session_expired`; for a session a sign-in on another device ended (one
 				 *     device at a time) `reason: session_replaced`; for a member of a suspended company
 				 *     `reason: tenant_suspended`; for a member of a pending
-				 *     company `reason: tenant_not_active`.
+				 *     company `reason: tenant_not_active`; for a must-change session whose temporary
+				 *     password expired `reason: temporary_password_expired` (ask an admin to reset it).
 				 */
 				401: {
 					headers: {
@@ -315,7 +316,21 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				403: components['responses']['ImpersonationNotAllowed'];
+				/**
+				 * @description `impersonation_not_allowed` (see ImpersonationNotAllowed), or
+				 *     `temporary_password_expired`: the current password is a temporary one an admin set
+				 *     that outlived `identity.temporary_password_ttl`; the forced change cannot be completed
+				 *     after its lifetime, even from a live session (ADR 0078, re-review 2 RR2-M7). Ask an
+				 *     admin to reset it again.
+				 */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				/**
 				 * @description `password_policy_violation` (see PasswordPolicyViolation; field `errors.new_password`),
 				 *     `password_breached`, or `password_same_as_current`.
@@ -746,7 +761,9 @@ export interface paths {
 		 *     OOS-1), as `POST /api/v1/users` does for a returning person: must change it at the next
 		 *     sign-in, it expires after `identity.temporary_password_ttl`, any pending temporary password
 		 *     is void, the stamp rotates, every refresh session ends; audited
-		 *     (`identity.person_initial_password_issued.v1`, no password).
+		 *     (`identity.person_initial_password_issued.v1`, naming the operator who registered it; no
+		 *     password). A brand-new owner's `admin_password` must be changed at the first sign-in and
+		 *     expires after the same lifetime (re-review 2 RR2-M6).
 		 *
 		 *     Text a person types that other people read is refused when it holds control characters (including CR, LF and TAB), Unicode direction overrides, or invisible or line-breaking characters (zero-width space, soft hyphen, word joiner and invisible operators, Hangul fillers, line and paragraph separators, annotation, object-replacement and tag characters, BOM; a zero-width joiner or non-joiner is accepted only INSIDE a word, between two letters or marks): 422 `tenant_invalid (company names) / person_invalid (admin names)` with `errors{<field>: ["invalid_characters"]}` (or `["required"]` / `["too_long"]` for a blank or over-long name) for `legal_name`, `display_name`, `admin_first_name`, `admin_last_name`, and nothing is written.
 		 */
@@ -791,7 +808,7 @@ export interface paths {
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
-				/** @description Email already has an active membership in another tenant */
+				/** @description `email_has_active_membership` — the email already has an active membership in another tenant; `person_memberships_changing` — the owner's memberships changed while the company was registered (retry); nothing was created */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -2251,7 +2268,21 @@ export interface paths {
 		 *     (24 hours by default; then `403 temporary_password_expired`), any pending temporary password
 		 *     is void, the security stamp rotates and every refresh session of the person ends. Audited
 		 *     (`identity.person_initial_password_issued.v1`; the event carries no password). No password
-		 *     set under another company's authority signs in here.
+		 *     set under another company's authority signs in here. Replacing a returning person's
+		 *     credential is refused to an impersonation session (`403 impersonation_not_allowed`;
+		 *     re-review 2 RR2-M1); adding a brand-new person is not.
+		 *
+		 *     Every initial password, a brand-new person's too, must be changed at the first sign-in and
+		 *     expires after `identity.temporary_password_ttl` (24 hours by default; then
+		 *     `403 temporary_password_expired`, and an admin resets it; re-review 2 RR2-M6).
+		 *
+		 *     A person who was a member of THIS company before (an inactive membership) is not added
+		 *     again: `409 user_already_member`, reactivate them (`POST /users/{userId}/reactivate`)
+		 *     instead (re-review 2 OOS-A).
+		 *
+		 *     Limited per ACTING person (`rate_limit.create_user`, 2 a minute, burst 20, by default):
+		 *     `429` with `Retry-After` (re-review 2 OOS-C), spent after the authority check and before the
+		 *     email is looked up.
 		 *
 		 *     Text a person types that other people read is refused when it holds control characters (including CR, LF and TAB), Unicode direction overrides, or invisible or line-breaking characters (zero-width space, soft hyphen, word joiner and invisible operators, Hangul fillers, line and paragraph separators, annotation, object-replacement and tag characters, BOM; a zero-width joiner or non-joiner is accepted only INSIDE a word, between two letters or marks): 422 `user_invalid` with `errors{<field>: ["invalid_characters"]}` for `first_name`, `last_name`, and nothing is written.
 		 */
@@ -2363,7 +2394,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `forbidden` (the caller lacks `identity.users.create`, including every member below the Administrator tier), `admin_tier_required` (the caller's stored rank is below the Administrator tier), `insufficient_rank` (with `manager_id`: the caller may not appoint a manager more senior than themself; nothing is created), or `tenant_scope_forbidden` (see TenantScopeForbidden) */
+				/** @description `forbidden` (the caller lacks `identity.users.create`, including every member below the Administrator tier), `admin_tier_required` (the caller's stored rank is below the Administrator tier), `insufficient_rank` (with `manager_id`: the caller may not appoint a manager more senior than themself; nothing is created), `impersonation_not_allowed` (the email is a returning person's, whose credential an impersonation session may not replace; nothing is created), or `tenant_scope_forbidden` (see TenantScopeForbidden) */
 				403: {
 					headers: {
 						[name: string]: unknown;
@@ -2372,7 +2403,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `email_has_active_membership` — the email already has an active membership in another tenant */
+				/** @description `email_has_active_membership` — the email already has an active membership in another tenant; `user_already_member` — the person is an inactive member of this company: reactivate them; `person_memberships_changing` — the person's memberships changed while being added (retry); nothing was created */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -3418,8 +3449,30 @@ export interface paths {
 		get?: never;
 		put?: never;
 		/**
-		 * Reactivate a deactivated user
-		 * @description Requires `identity.users.reactivate` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). Self-target forbidden (`self_modification_forbidden`). The caller must strictly outrank the target member (`insufficient_rank`; owners may act on owners; super users and exempt platform operators are exempt), decided inside the transaction that holds the tenant's authority lock (ADR 0069). Reactivating an OWNER from outside the tenant (a platform operator under `X-Tenant-Id`) needs `platform.tenants.ownership` (`ownership_authority_required`), like deactivating one.
+		 * Reactivate a deactivated user (fresh temporary password, shown once)
+		 * @description ADR 0078, re-review 2 RR2-C1. Accounts are admin-managed: a person who regains access to a
+		 *     company gets a credential freshly issued by the admin side. Reactivation answers a random
+		 *     temporary password ONCE, exactly like `POST /users/{userId}/password-resets`
+		 *     (`Cache-Control: no-store`, never stored in clear, logged or replayed; `X-Command-Id` is
+		 *     ignored on this route): the person must change it at the next sign-in, it expires after
+		 *     `identity.temporary_password_ttl` (24 hours by default), the security stamp rotates and every
+		 *     refresh session of the person ends in the same transaction. No password the person held
+		 *     before (their own, or one any company issued) signs in again. Audited without the password
+		 *     (`identity.person_initial_password_issued.v1`, naming the company, the membership and the
+		 *     person who issued it).
+		 *
+		 *     Decided like the reset, before the member is read, an attempt spent or a password hashed,
+		 *     and again inside the transaction that holds the tenant's authority lock: from inside the
+		 *     company the caller is of the Administrator tier (`admin_tier_required`) holding
+		 *     `identity.users.update` as well as `identity.users.reactivate`, is not the target
+		 *     (`self_modification_forbidden`) and strictly outranks it (`insufficient_rank`). A company
+		 *     owner's or a super-admin member's reactivation is LeadKart staff's
+		 *     (`staff_authority_required`): a platform operator under `X-Tenant-Id` holding
+		 *     `platform.users.manage` (an owner also needs `platform.tenants.ownership`,
+		 *     `ownership_authority_required`), and only a super user for a member of the platform
+		 *     tenant. An impersonation session is refused (`impersonation_not_allowed`). Limited on the
+		 *     reset's budget per ACTING person (1 every 5 minutes, burst 5, by default): `429` with
+		 *     `Retry-After`.
 		 */
 		post: {
 			parameters: {
@@ -3509,19 +3562,33 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description The updated user (now active), as `GET /users/{userId}` returns it to this caller */
-				200: {
+				/** @description The temporary password, shown once (`Cache-Control: no-store`); the member is active again */
+				201: {
+					headers: {
+						/** @description Always `no-store`. */
+						'Cache-Control'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['TemporaryPasswordResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				/**
+				 * @description `forbidden`, `admin_tier_required`, `insufficient_rank`, `self_modification_forbidden`,
+				 *     `staff_authority_required` (an owner's or a super-admin member's reactivation),
+				 *     `ownership_authority_required`, or `impersonation_not_allowed`.
+				 */
+				403: {
 					headers: {
 						[name: string]: unknown;
 					};
 					content: {
-						'application/json': components['schemas']['UserDto'];
+						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				400: components['responses']['BadRequest'];
-				403: components['responses']['AuthorityForbidden'];
 				404: components['responses']['NotFound'];
-				/** @description `person_active_elsewhere` — the person already has an active membership in another company (a person is active in at most one); nothing was changed; `member_roles_inconsistent` — the member's assigned roles cannot be loaded as this tenant's roles, so its rank cannot be decided; nothing was changed */
+				/** @description `user_already_active` — the member is active; nothing was issued; `person_active_elsewhere` — the person already has an active membership in another company (a person is active in at most one); `person_memberships_changing` or `member_roles_inconsistent` (retry); nothing was changed */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -3532,6 +3599,7 @@ export interface paths {
 				};
 				422: components['responses']['Unprocessable'];
 				429: components['responses']['TooManyRequests'];
+				503: components['responses']['ServiceBusy'];
 			};
 		};
 		delete?: never;
@@ -3551,7 +3619,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Assign a role to a user
-		 * @description Requires `identity.roles.assign` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). Self-target forbidden (`self_modification_forbidden`). The caller must strictly outrank the target member (`insufficient_rank`; owners may act on owners; super users and exempt platform operators are exempt), decided inside the transaction that holds the tenant's authority lock (ADR 0069). Conferring a permission the caller does not hold is rejected with `grant_exceeds_authority`. `identity.roles.create`, `identity.roles.update` and `identity.roles.manage` exist only in the platform tenant: nobody may put them on a company role or member (`grant_exceeds_authority`; that includes putting one on a company member's revoked list), while removing one from a company role or member is never refused by the grant ceiling (that includes taking a stale one off the revoked list). Inside the platform tenant removing one still needs the caller to hold it. Only a super user may assign a super-admin role. The role's level must be below the caller's rank (owners: any tenant role). A deleted or unknown role is `role_not_found`.
+		 * @description Requires `identity.roles.assign` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). Self-target forbidden (`self_modification_forbidden`). The caller must strictly outrank the target member (`insufficient_rank`; owners may act on owners; super users and exempt platform operators are exempt), decided inside the transaction that holds the tenant's authority lock (ADR 0069). Conferring a permission the caller does not hold is rejected with `grant_exceeds_authority`. `identity.roles.create`, `identity.roles.update` and `identity.roles.manage` exist only in the platform tenant: nobody may put them on a company role or member (`grant_exceeds_authority`; that includes putting one on a company member's revoked list), while removing one from a company role or member is never refused by the grant ceiling (that includes taking a stale one off the revoked list). Inside the platform tenant removing one still needs the caller to hold it. Only a super user may assign a super-admin role. The role's level must be below the caller's rank (owners: any tenant role). A deleted or unknown role is `role_not_found`. Assigning the Company Owner role or a super-admin role moves the member's pending email-change request, if their company decides it, to LeadKart staff in the same transaction (`approver: platform`; staff are told; ADR 0078, re-review 2 RR2-M5).
 		 */
 		post: {
 			parameters: {
@@ -6716,8 +6784,11 @@ export interface paths {
 		 * The email-change requests LeadKart staff decide (every company)
 		 * @description ADR 0078. Every company's pending requests (staff may decide any), oldest first,
 		 *     keyset-paginated. `approver=platform` keeps the ones only staff may decide (a company
-		 *     owner's, a super-admin member's); `approver=company` the rest (for example one whose
-		 *     requester's company has nobody left to decide it). Requires `platform.users.manage`.
+		 *     owner's, a super-admin member's, and a company request whose requester was made one
+		 *     since: it moves to staff on that role assignment, and staff are told; re-review 2
+		 *     RR2-M5); `approver=company` the rest (for example one whose requester's company has
+		 *     nobody left to decide it). `GET /platform/stats` `email_change_requests_pending` counts
+		 *     the `approver=platform` view. Requires `platform.users.manage`.
 		 */
 		get: {
 			parameters: {
@@ -32513,7 +32584,8 @@ export interface components {
 			 *     `session_replaced` (the person signed in on another device, which ended this
 			 *     session; one device at a time) or
 			 *     `tenant_suspended` (the person's company is suspended) or `tenant_not_active` (it is
-			 *     pending). Absent everywhere else.
+			 *     pending) or `temporary_password_expired` (a must-change session whose temporary
+			 *     password outlived its lifetime). Absent everywhere else.
 			 */
 			reason?: string;
 			/**
@@ -33650,7 +33722,7 @@ export interface components {
 			tenants_suspended: number;
 			persons_total: number;
 			memberships_active: number;
-			/** @description Every pending email-change request, the ones the staff queue (`GET /api/v1/platform/email-change-requests`) lists by default: staff may decide any (ADR 0078, re-review RR-M1); cached like the rest. */
+			/** @description The pending email-change requests only staff decide, exactly what the staff queue lists with `?approver=platform` (`GET /api/v1/platform/email-change-requests`): a company request moves there when its requester is made a company owner or a super-admin member (ADR 0078, re-review 2 RR2-M5); cached like the rest. */
 			email_change_requests_pending: number;
 			deltas?: components['schemas']['PlatformStatsDeltas'];
 		};

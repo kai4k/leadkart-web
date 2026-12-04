@@ -107,6 +107,11 @@ const CODES = [
 	'not_allowed_cross_company',
 	// the sign-in of a company owner or a super-admin member is LeadKart staff work (the company routes refuse it)
 	'staff_authority_required',
+	// re-review 2: reactivation answers a temporary password (409 an active member), a returning member is reactivated,
+	// and an admin-set password past its 24 hours cannot be changed from a live session either (403)
+	'user_already_active',
+	'user_already_member',
+	'temporary_password_expired',
 	// the platform person routes: no such person
 	'person_not_found',
 	// the company routes: no such member (or one of another company)

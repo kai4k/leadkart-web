@@ -39,7 +39,11 @@
 	// the "you were signed out" screen stays what the card is until the person signs in
 	const expired = first === 'session_expired';
 	// the notices said as a line above the ordinary form
-	const LINE_NOTICES: ReadonlySet<SigninNotice> = new Set(['password_changed', 'session_replaced']);
+	const LINE_NOTICES: ReadonlySet<SigninNotice> = new Set([
+		'password_changed',
+		'session_replaced',
+		'temporary_password_expired'
+	]);
 	let dismissed = $state(false);
 
 	// the action's answer, typed with the extras it may carry (`failForm`'s third argument): no cast to read them

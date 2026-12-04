@@ -134,7 +134,9 @@ describe('refreshTokens status mapping and caching', () => {
 		['session_replaced', 'session_replaced'],
 		['tenant_suspended', 'tenant_suspended'],
 		['tenant_not_active', 'tenant_not_active'],
-		// everything Go does not name, and everything that is not one of its four names
+		// a must-change session whose temporary password expired (ADR 0078): the session ends like any refused refresh
+		['temporary_password_expired', 'temporary_password_expired'],
+		// everything Go does not name, and everything that is not one of its names
 		[undefined, 'session_expired'],
 		['', 'session_expired'],
 		['idle_timeout', 'session_expired'],
@@ -229,6 +231,7 @@ describe('refreshSession', () => {
 		['session_replaced', 'session_replaced'],
 		['tenant_suspended', 'tenant_suspended'],
 		['tenant_not_active', 'tenant_not_active'],
+		['temporary_password_expired', 'temporary_password_expired'],
 		[undefined, 'session_expired'],
 		['reuse_detected', 'session_expired'],
 		['eyJhbGciOiJIUzI1NiJ9.e30.sig', 'session_expired']

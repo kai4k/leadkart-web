@@ -9,6 +9,7 @@
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
 	import { Icon, KeyRound, Mail } from '#lib/icons/index.ts';
+	import { loadResetPasswordDialog } from '../lazy';
 	import { changeEmailMutation, resetPasswordMutation } from '../queries';
 	import type { RecoveryTarget } from '../types';
 
@@ -55,7 +56,7 @@
 	}}
 />
 <LazyComponent
-	load={() => import('./ResetPasswordDialog.svelte')}
+	load={loadResetPasswordDialog}
 	when={resettingPassword}
 	props={{
 		open: resettingPassword,

@@ -524,6 +524,53 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 		});
 	}
 
+	// re-review 2 RR2-M7 (ADR 0078): a must-change session never outlives its temporary password's 24 hours. Go refuses
+	// the refresh with this reason; the BFF ends the session like any refused refresh and the existing notice cookie
+	// (no new carrier) tells the sign-in page, as a line above the ordinary form, in the server's own HTML (no JS)
+	test('temporary_password_expired: a line above the form, said once, in the server-rendered page', async ({
+		page,
+		context
+	}) => {
+		const SENTENCE =
+			'This temporary password has expired. Ask your admin or LeadKart support to reset it again.';
+		await signInAsTier(page, { tier: 'tenant-admin' });
+		await rejectRefresh('temporary_password_expired');
+		await dropAccessCookie(context);
+
+		// the answer that ends the session carries the notice; the session cookies are cleared
+		const ended = await page.request.get('/home', { maxRedirects: 0 });
+		expect(ended.headers().location).toBe('/signin?next=%2Fhome');
+		const header = ended
+			.headersArray()
+			.filter((h) => h.name.toLowerCase() === 'set-cookie')
+			.map((h) => h.value)
+			.find((v) => v.startsWith('lk_signin_notice='));
+		expect(header).toMatch(/^lk_signin_notice=temporary_password_expired;/);
+		await expectCookiesGone(context, ['lk_refresh', 'lk_access', 'lk_csrf']);
+
+		// the HTML itself says it (what a browser without JS gets), once
+		const first = await (await page.request.get('/signin')).text();
+		expect(first).toContain(SENTENCE);
+		expect(first).not.toContain('You were signed out');
+		expect(await (await page.request.get('/signin')).text()).not.toContain(SENTENCE);
+	});
+
+	test('temporary_password_expired: the sign-in page shows the line above the ordinary form', async ({
+		page,
+		context
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-admin' });
+		await rejectRefresh('temporary_password_expired');
+		await dropAccessCookie(context);
+		await page.goto('/home');
+		await expect(page).toHaveURL(/\/signin\?next=%2Fhome$/);
+		await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+		await expect(page.getByRole('status')).toContainText('This temporary password has expired');
+		await page.reload();
+		await hydrated(page);
+		await expect(page.getByText('This temporary password has expired')).toHaveCount(0);
+	});
+
 	test('the notice cookie: the name only, on /signin, two minutes, SameSite=Lax, httpOnly (the server is the only reader)', async ({
 		page,
 		context

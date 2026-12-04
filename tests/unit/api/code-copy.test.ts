@@ -88,9 +88,20 @@ describe('the code table', () => {
 		);
 	});
 
+	it('re-review 2: reactivation, a returning member and an expired temporary password', () => {
+		expect(codeCopy('user_already_active')).toBe('This member is already active.');
+		expect(codeCopy('user_already_member')).toBe(
+			'This person was a member of your company before. Reactivate them from the member list instead.'
+		);
+		expect(codeCopy('temporary_password_expired')).toBe(
+			'This temporary password has expired. Ask your company admin for a new one.'
+		);
+	});
+
 	it('the account-recovery fix wave: who may change a sign-in, and the retry-later answers', () => {
+		// one line for every credential act on an owner or a super-admin (change email, reset password, reactivate)
 		expect(codeCopy('staff_authority_required')).toBe(
-			"Only LeadKart staff can change this person's sign-in."
+			'Only LeadKart staff can do this for this person. Ask LeadKart support.'
 		);
 		expect(codeCopy('not_allowed_cross_company')).toBe(
 			'This person is active in another company too, so LeadKart support makes this change.'

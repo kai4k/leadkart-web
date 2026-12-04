@@ -7,7 +7,6 @@ import {
 	deactivateUser,
 	listAllUsers,
 	listUsersPage,
-	reactivateUser,
 	removeManager,
 	replacePermissionOverrides,
 	revokeRole,
@@ -190,7 +189,6 @@ describe('users gateway', () => {
 	// ADR 0074: every member write answers the member as GET returns it, or 204 when the caller cannot read it
 	describe.each([
 		['deactivateUser', () => deactivateUser('m1', { reason: 'left' })],
-		['reactivateUser', () => reactivateUser('m1')],
 		['assignRole', () => assignRole('m1', { role_id: uuid(7) })],
 		['revokeRole', () => revokeRole('m1', uuid(7))],
 		[

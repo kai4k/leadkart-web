@@ -126,8 +126,8 @@
 			error={form.errors.admin_password}
 		/>
 		<p class="caption text-muted-foreground">
-			If this email already has a LeadKart account, this password replaces the old one and must be
-			changed at first sign-in.
+			It must be changed at first sign-in and works for 24 hours; after that it is reset again. If
+			this email already has a LeadKart account, this password replaces the old one.
 		</p>
 	{/snippet}
 </FormSheet>
@@ -158,7 +158,8 @@
 		</Card.Root>
 		<div class="mt-4">
 			<OneTimeSecret value={credentials.password} copyLabel="Copy password" label="Password">
-				This password forces a change on first sign-in. Share via a secure channel only.
+				This password forces a change on first sign-in and works for 24 hours. Share via a secure
+				channel only.
 			</OneTimeSecret>
 		</div>
 		<div class="cluster mt-4">

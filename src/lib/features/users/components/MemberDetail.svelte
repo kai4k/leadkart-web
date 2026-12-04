@@ -24,7 +24,11 @@
 	} from '#lib/components/ui/index.ts';
 	import { Edit, Icon, Inbox, Lock, Shield, UserPlus, Users } from '#lib/icons/index.ts';
 	import { displayName, session, userStatus } from '#lib/features/auth/index.ts';
-	import { AccountRecoveryActions } from '#lib/features/account-recovery/index.ts';
+	import {
+		AccountRecoveryActions,
+		loadResetPasswordDialog
+	} from '#lib/features/account-recovery/index.ts';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { initials } from '#lib/utils/person-name.ts';
@@ -100,7 +104,34 @@
 			mayRecover(user, roles, session.capabilities?.rank ?? Number.POSITIVE_INFINITY)
 	);
 
+	/**
+	 * a leaver the caller may bring back (ADR 0078, re-review 2: reactivation issues a fresh temporary password, so it is
+	 * the reset's authority): the Administrator tier with `users.update` as well as `users.reactivate`, strictly above the
+	 * member and never an owner or super-admin, who are LeadKart staff's. LeadKart staff inside a company's scope are the
+	 * exception: they act on anyone with `platform.users.manage`, and Go says the rest (`ownership_authority_required`).
+	 */
+	const canReactivate = $derived(
+		user?.status === 'inactive' &&
+			may.reactivate &&
+			(scope === 'operator' ||
+				(may.recoverAccounts &&
+					mayRecover(user, roles, session.capabilities?.rank ?? Number.POSITIVE_INFINITY)))
+	);
+
 	let deactivating = $state(false);
+	let reactivating = $state(false);
+	// The dialog's props are built from primitives, once: a refetch hands the pane a new member object, and a props
+	// object rebuilt from it would reset the dialog's surface and drop the password it is showing.
+	const memberId = $derived(user?.membership_id ?? '');
+	const memberName = $derived(user ? displayName(user) : '');
+	const reactivateDialog = $derived({
+		open: reactivating,
+		onOpenChange: (o: boolean) => (reactivating = o),
+		id: memberId,
+		name: memberName,
+		mode: 'reactivate' as const,
+		mutation: reactivate
+	});
 	let rolesOpen = $state(false);
 	let managerOpen = $state(false);
 	let overridesOpen = $state(false);
@@ -148,7 +179,7 @@
 	function hasActions(member: NonNullable<typeof user>): boolean {
 		return member.status === 'active'
 			? may.deactivate || canRecover
-			: canHandOver || canMoveReports || may.reactivate;
+			: canHandOver || canMoveReports || canReactivate;
 	}
 </script>
 
@@ -352,18 +383,16 @@
 						{/if}
 					</span>
 				{/if}
-				{#if may.reactivate}
-					<Button
-						loading={reactivate.isPending}
-						disabled={reactivate.isPending}
-						onclick={() => reactivate.mutate(member.membership_id)}
-					>
+				{#if canReactivate}
+					<Button onclick={() => (reactivating = true)}>
 						<Icon icon={UserPlus} size="sm" /> Reactivate
 					</Button>
 				{/if}
 			{/if}
 		{/snippet}
 
+		<!-- outside the footer: the member turns active the moment it is read again, and the shown password stays -->
+		<LazyComponent load={loadResetPasswordDialog} when={reactivating} props={reactivateDialog} />
 		<DeactivateUserDialog
 			bind:open={deactivating}
 			user={member}

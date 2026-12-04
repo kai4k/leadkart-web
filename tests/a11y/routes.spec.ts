@@ -601,6 +601,56 @@ function defineRoutes() {
 			await expectClean(page);
 		});
 
+		// re-review 2: a leaver's Reactivate opens the same dialog, which then shows the fresh temporary password
+		test('users — a leaver open, the reactivate dialog and the shown password', async ({
+			page
+		}) => {
+			const leaver = { ...ALICE, status: 'inactive' as const };
+			await signInAsTier(page, {
+				...TENANT_ADMIN,
+				permissions: [
+					...(TENANT_ADMIN.permissions ?? []),
+					'identity.users.update',
+					'identity.users.reactivate'
+				]
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					status: 200,
+					body: { users: [leaver], has_more: false, status_counts: { active: 0, inactive: 1 } }
+				},
+				{ method: 'GET', path: `/api/v1/users/${leaver.membership_id}`, status: 200, body: leaver },
+				{
+					method: 'GET',
+					path: `/api/v1/users/${leaver.membership_id}/reporting-history`,
+					status: 200,
+					body: { changes: [], has_more: false }
+				},
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
+				{
+					method: 'POST',
+					path: `/api/v1/users/${leaver.membership_id}/reactivate`,
+					status: 201,
+					body: fake(TemporaryPasswordResponse, { temporary_password: 'Calm-Otter-Quartz-7305' }),
+					headers: { 'cache-control': 'no-store' }
+				}
+			]);
+			await page.goto('/settings/users?status=inactive');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await page.getByRole('button', { name: /Alice Anderson/ }).click();
+			const detail = page.getByTestId('member-detail');
+			await expect(detail).toBeVisible();
+
+			await detail.getByRole('button', { name: 'Reactivate' }).click();
+			await expect(page.getByRole('dialog')).toBeVisible();
+			await expectClean(page);
+			await page.getByRole('dialog').getByRole('button', { name: 'Reactivate' }).click();
+			await expect(page.getByTestId('temporary-password')).toHaveText('Calm-Otter-Quartz-7305');
+			await expectClean(page);
+		});
+
 		test('roles — a role open, the permission grid', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await registerMocks([

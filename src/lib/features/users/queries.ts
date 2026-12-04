@@ -17,6 +17,7 @@ import {
 	type QueryClient
 } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
+import { ApiError } from '#lib/api/errors.ts';
 import { searchReady } from '#lib/utils/search-text.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
@@ -340,17 +341,28 @@ export const memberRecovery: RecoveryTarget<UserDto> = {
 	lists: () => [usersKeys.list(), usersKeys.membershipSearches(), usersKeys.names()]
 };
 
+/**
+ * Bring a leaver back (ADR 0078, re-review 2). The answer is a one-time temporary password, not the member, so nothing
+ * is written into the cache (no `writes`): the member's detail is read again with the lists. The reset dialog shows the
+ * password; no toast says it, and the mutation's answer is dropped the moment the dialog lets go (`gcTime: 0`).
+ */
 export function reactivateUserMutation() {
+	const reread = (id: string) => [
+		usersKeys.list(),
+		usersKeys.membershipSearches(),
+		usersKeys.names(),
+		usersKeys.leaverReports(),
+		usersKeys.detail(id)
+	];
 	return createResourceMutation({
 		fn: (id: string) => api.reactivateUser(id),
-		writes: (id, member) => [[usersKeys.detail(id), member]],
-		invalidate: () => [
-			usersKeys.list(),
-			usersKeys.membershipSearches(),
-			usersKeys.names(),
-			usersKeys.leaverReports()
-		],
-		successToast: 'Member reactivated'
+		invalidate: reread,
+		// 409 user_already_active: nothing was issued, the member was already brought back: read it again
+		invalidateOnError: (id, error) =>
+			error instanceof ApiError && error.code === 'user_already_active' ? reread(id) : [],
+		successToast: '',
+		inlineErrors: true,
+		gcTime: 0
 	});
 }
 

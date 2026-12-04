@@ -13,7 +13,12 @@ import { releaseLeaveGuards } from '#lib/hooks/use-leave-guard.svelte.ts';
 import ResetPasswordDialog from '#lib/features/account-recovery/components/ResetPasswordDialog.svelte';
 import ChangeEmailDialog from '#lib/features/account-recovery/components/ChangeEmailDialog.svelte';
 
+const h = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn() }));
+vi.mock('#lib/components/ui/index.ts', async (original) => ({
+	...(await original<Record<string, unknown>>()),
+	toast: Object.assign(h.toast, { success: vi.fn(), error: vi.fn(), info: h.toast })
+}));
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -116,6 +121,106 @@ describe('ResetPasswordDialog', () => {
 		flushSync();
 		submit('reset-password-form');
 		await until(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+		expect(secret()).toBeNull();
+	});
+});
+
+// re-review 2 RR2-C1: reactivation issues a temporary password like the reset: the SAME dialog, another mode
+describe('ResetPasswordDialog in reactivate mode', () => {
+	function setup(mutateAsync = vi.fn().mockResolvedValue(fake(TemporaryPasswordResponse))) {
+		const mutation = { mutateAsync, reset: vi.fn() };
+		const props = reactiveProps({
+			open: true,
+			onOpenChange,
+			id: 'm-1',
+			name: 'Ravi Kumar',
+			mode: 'reactivate' as const,
+			mutation
+		});
+		component = mount(ResetPasswordDialog, { target, props });
+		flushSync();
+		return { mutation, props };
+	}
+
+	it('asks first in its own words, then shows the temporary password once, with 24 hours and the phone line', async () => {
+		const answer = fake(TemporaryPasswordResponse);
+		const { mutation } = setup(vi.fn().mockResolvedValue(answer));
+		expect(text()).toContain('Reactivate Ravi Kumar');
+		expect(text()).not.toContain('Reset Ravi Kumar');
+		expect(text()).toContain('24 hours');
+		expect(document.querySelector('#reactivate-member-form')).not.toBeNull();
+		expect(button('Reactivate')).toBeDefined();
+		expect(text()).not.toContain(answer.temporary_password);
+		submit('reactivate-member-form');
+		await until(() => expect(secret()).not.toBeNull());
+		expect(mutation.mutateAsync).toHaveBeenCalledExactlyOnceWith('m-1');
+		expect(secret()?.textContent).toBe(answer.temporary_password);
+		expect(secret()?.closest('[role="status"]')).not.toBeNull();
+		expect(text()).toContain('by phone');
+		expect(text()).toContain('24 hours');
+		expect(text()).toContain('It cannot be shown again');
+		// never in storage, the address or a toast
+		expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(
+			answer.temporary_password
+		);
+		expect(location.href).not.toContain(answer.temporary_password);
+		expect(h.toast).not.toHaveBeenCalled();
+	});
+
+	it('drops the password when the dialog closes and opens again', async () => {
+		const answer = fake(TemporaryPasswordResponse);
+		const { props } = setup(vi.fn().mockResolvedValue(answer));
+		submit('reactivate-member-form');
+		await until(() => expect(text()).toContain(answer.temporary_password));
+		props.open = false;
+		flushSync();
+		props.open = true;
+		flushSync();
+		expect(text()).not.toContain(answer.temporary_password);
+	});
+
+	// Go's refusals, each said in its own line from the code (never Go's text); the dialog stays open and shows no password
+	it.each([
+		[409, 'person_active_elsewhere', undefined, 'active in another company'],
+		[409, 'person_memberships_changing', undefined, 'Try again in a moment'],
+		[403, 'staff_authority_required', undefined, 'Only LeadKart staff can do this for this person'],
+		[403, 'admin_tier_required', undefined, 'Only the Company Owner and Administrators'],
+		[403, 'impersonation_not_allowed', undefined, 'Not available during an impersonation session'],
+		[429, 'rate_limited', '120', 'Try again in 120 seconds'],
+		[503, 'service_busy', undefined, 'The service is busy']
+	])('%i %s is said in the dialog', async (status, code, retryAfter, line) => {
+		setup(
+			vi.fn().mockRejectedValue(
+				ApiError.fromResponse(
+					new Response(null, {
+						status,
+						headers: retryAfter ? { 'retry-after': retryAfter } : undefined
+					}),
+					{ error: code, message: 'GO TEXT' }
+				)
+			)
+		);
+		submit('reactivate-member-form');
+		await until(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+		expect(text()).toContain(line);
+		expect(text()).not.toContain('GO TEXT');
+		expect(secret()).toBeNull();
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	// the member was brought back meanwhile: nothing was issued; the lists are re-read by the mutation, the dialog closes
+	it('409 user_already_active closes the dialog with a neutral toast, never an error', async () => {
+		setup(
+			vi.fn().mockRejectedValue(
+				ApiError.fromResponse(new Response(null, { status: 409 }), {
+					error: 'user_already_active'
+				})
+			)
+		);
+		submit('reactivate-member-form');
+		await until(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(h.toast).toHaveBeenCalledExactlyOnceWith('This member is already active.');
+		expect(document.querySelector('[role="alert"]')).toBeNull();
 		expect(secret()).toBeNull();
 	});
 });

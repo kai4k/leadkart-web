@@ -1,6 +1,6 @@
 /**
  * Shared mutation helper. A mutation that answers 204 (or an id-only body) invalidates and
- * refetches. One that answers the updated DTO (ADR 0038; deactivate, reactivate) writes it into
+ * refetches. One that answers the updated DTO (ADR 0038; deactivate) writes it into
  * the cache from `onSuccess` and invalidates nothing: the response IS the refetch.
  *
  * ONE vocabulary (also used by `useOptimisticMutation`, which is built on

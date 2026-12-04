@@ -165,8 +165,13 @@ export function retryHandover(membershipId: string): Promise<UserDto | null> {
 	return api.postResource(`/v1/users/${seg(membershipId)}/handover-retries`, {}, userDtoSchema);
 }
 
-export function reactivateUser(membershipId: string): Promise<UserDto | null> {
-	return api.postResource(`/v1/users/${seg(membershipId)}/reactivate`, {}, userDtoSchema);
+/**
+ * A company admin brings a leaver back (ADR 0078, re-review 2): the credential is issued afresh, so Go answers the
+ * temporary password ONCE (`201`, `Cache-Control: no-store`), exactly like a reset, not the member. No command id (Go
+ * ignores one on this route). The member is read again by the caller; the password is never stored, logged or replayed.
+ */
+export function reactivateUser(membershipId: string): Promise<TemporaryPassword> {
+	return api.postJson(`/v1/users/${seg(membershipId)}/reactivate`, {}, temporaryPasswordSchema);
 }
 
 export function assignRole(

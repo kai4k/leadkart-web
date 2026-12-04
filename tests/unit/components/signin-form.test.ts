@@ -359,6 +359,13 @@ describe('the sign-in notice (why the person is here again)', () => {
 		expect(target.querySelector('form')).not.toBeNull();
 	});
 
+	it('temporary_password_expired: the sentence above the ordinary form, as a status (no JS needed: the load took the cookie)', () => {
+		remountWith('temporary_password_expired');
+		expect(said()).toBe(en.auth.errors.temporaryPasswordExpired);
+		expect(target.querySelector('h1')?.textContent).toBe(en.auth.signin.title);
+		expect(target.querySelector('form')).not.toBeNull();
+	});
+
 	it('session_expired: its own screen ("You were signed out"), the same form, no status line', () => {
 		remountWith('session_expired');
 		expect(target.querySelector('h1')?.textContent).toBe(en.auth.signin.expired.title);

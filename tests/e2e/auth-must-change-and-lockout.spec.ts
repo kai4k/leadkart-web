@@ -226,6 +226,48 @@ test.describe('Auth — must_change_password', () => {
 		expect(JSON.parse(logins.at(-1)!.body)).toMatchObject({ password: 'MyFreshOne.Strong!' });
 	});
 
+	// re-review 2 RR2-M7 (ADR 0078): an admin-set temporary password that outlived its 24 hours cannot be changed even from
+	// a live session: 403 temporary_password_expired. The form says to ask the company admin for a new one (no field is
+	// blamed, nothing is retried, the person stays on the forced-change page)
+	test('403 temporary_password_expired: the form says to ask the company admin for a new one', async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'POST',
+				path: '/api/v1/auth/login',
+				status: 200,
+				body: { ...baseLoginBody, must_change_password: true }
+			},
+			{
+				method: 'POST',
+				path: '/api/v1/auth/change-password',
+				status: 403,
+				body: { error: 'temporary_password_expired' }
+			},
+			...baseAuthMocks
+		]);
+
+		await page.goto('/signin');
+		await page.getByRole('textbox', { name: /email/i }).fill('test@example.com');
+		await page.getByRole('textbox', { name: /password/i }).fill('TempPassFromAdmin!');
+		await page.getByRole('button', { name: /sign in/i }).click();
+		await page.waitForURL(/\/must-change-password/);
+
+		await page.getByLabel(/current password/i).fill('TempPassFromAdmin!');
+		await page
+			.getByLabel(/new password/i)
+			.first()
+			.fill('MyFreshOne.Strong!');
+		await page.getByLabel(/confirm/i).fill('MyFreshOne.Strong!');
+		await page.getByRole('button', { name: /set password & continue/i }).click();
+
+		await expect(page.getByRole('alert')).toContainText(
+			'This temporary password has expired. Ask your company admin for a new one.'
+		);
+		await expect(page).toHaveURL(/\/must-change-password/);
+	});
+
 	test('where the person was going survives the forced change and the sign-in', async ({
 		page
 	}) => {

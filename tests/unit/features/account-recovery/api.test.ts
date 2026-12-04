@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fake, fakeMember, fakePerson } from '../../../support/fake/vitest.ts';
 import { TemporaryPasswordResponse } from '../../../../src/lib/api/generated/openapi-zod.ts';
-import { changeMemberEmail, resetMemberPassword } from '#lib/features/users/api.ts';
+import { changeMemberEmail, reactivateUser, resetMemberPassword } from '#lib/features/users/api.ts';
 import { changePersonEmail, resetPersonPassword } from '#lib/features/operator/people/api.ts';
 import { changeEmailSchema } from '#lib/features/account-recovery/schemas.ts';
 
@@ -60,6 +60,30 @@ describe('an admin resets a password', () => {
 		);
 		await expect(resetMemberPassword('m1')).rejects.toThrow();
 		await expect(resetPersonPassword('p1')).rejects.toThrow();
+	});
+});
+
+// re-review 2 RR2-C1: reactivation answers 201 {temporary_password, must_change_password}, not the member
+describe('an admin reactivates a member', () => {
+	it('POSTs an empty body (no command id: Go ignores one) and answers the temporary password', async () => {
+		const answer = fake(TemporaryPasswordResponse);
+		const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json(answer, 201)));
+		vi.stubGlobal('fetch', fetchMock);
+		await expect(reactivateUser('m1')).resolves.toMatchObject(answer);
+		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/users/m1/reactivate');
+		expect(fetchMock.mock.calls[0]![1].method).toBe('POST');
+		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({});
+		expect(JSON.stringify(fetchMock.mock.calls[0]![1].headers ?? {}).toLowerCase()).not.toContain(
+			'command-id'
+		);
+	});
+
+	it('refuses an answer that is a member, not a temporary password', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockImplementation(() => Promise.resolve(json(fakeMember(), 200)))
+		);
+		await expect(reactivateUser('m1')).rejects.toThrow();
 	});
 });
 

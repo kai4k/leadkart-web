@@ -6,3 +6,4 @@
 export type { TemporaryPassword } from './schemas';
 export type { RecoveryTarget } from './types';
 export { default as AccountRecoveryActions } from './components/AccountRecoveryActions.svelte';
+export { loadResetPasswordDialog } from './lazy';
