@@ -310,6 +310,8 @@
 		"dock": {
 			"apps": "Apps",
 			"keepInView": "Keep the dock in view",
+			"scrollBack": "Show earlier apps",
+			"scrollForward": "Show more apps",
 			"withCount": "{app}, {count}",
 			"withUrgentCount": "{app}, {count}, urgent"
 		},

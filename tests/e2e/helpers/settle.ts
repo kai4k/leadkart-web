@@ -15,20 +15,21 @@ export async function animationsEnded(page: Page): Promise<void> {
 }
 
 /**
- * The shell's scroller has stopped moving (a focus brings its control into view, smoothly where the page asks for it):
- * its scroll position is the same across three frames in a row.
+ * A scroller has stopped moving (a focus brings its control into view, smoothly where the page asks for it): its
+ * scroll position is the same across three frames in a row. The shell's screen unless another is named.
  */
-export async function scrollSettled(page: Page): Promise<void> {
+export async function scrollSettled(page: Page, scroller = '[data-shell="screen"]'): Promise<void> {
 	await page.waitForFunction(
-		() =>
+		(selector) =>
 			new Promise<boolean>((done) => {
-				const sc = document.querySelector('[data-shell="screen"]');
+				const sc = document.querySelector(selector);
 				const at = () => `${sc?.scrollTop},${sc?.scrollLeft}`;
 				const first = at();
 				requestAnimationFrame(() =>
 					requestAnimationFrame(() => requestAnimationFrame(() => done(at() === first)))
 				);
-			})
+			}),
+		scroller
 	);
 }
 

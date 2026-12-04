@@ -241,3 +241,85 @@ describe('shortcut sheet', () => {
 		expect(document.querySelector('[role="dialog"]')).toBeNull();
 	});
 });
+
+describe('sideways scroll (the apps outrun the bar)', () => {
+	const list = () => target.querySelector<HTMLElement>('[data-dock-list]')!;
+	const arrow = (side: 'back' | 'forward') =>
+		target.querySelector<HTMLButtonElement>(`[data-dock-scroll="${side}"]`)!;
+	/** jsdom lays nothing out: give the list a content width, a visible width and a scroll position */
+	function lay(content: number, visible: number, at = 0) {
+		const el = list();
+		Object.defineProperty(el, 'scrollWidth', { configurable: true, value: content });
+		Object.defineProperty(el, 'clientWidth', { configurable: true, value: visible });
+		el.scrollLeft = at;
+		el.dispatchEvent(new Event('scroll'));
+		flushSync();
+	}
+
+	it('shows no arrow while every app fits', async () => {
+		await render();
+		lay(600, 600);
+		expect(arrow('back').hidden).toBe(true);
+		expect(arrow('forward').hidden).toBe(true);
+		expect(target.querySelector('nav')!.hasAttribute('data-scroll-forward')).toBe(false);
+	});
+
+	it('shows an arrow (and marks its edge for the fade) only at an edge with more apps', async () => {
+		await render();
+		lay(900, 600, 0);
+		expect(arrow('back').hidden).toBe(true);
+		expect(arrow('forward').hidden).toBe(false);
+		expect(target.querySelector('nav')!.hasAttribute('data-scroll-forward')).toBe(true);
+		lay(900, 600, 150);
+		expect(arrow('back').hidden).toBe(false);
+		expect(arrow('forward').hidden).toBe(false);
+		lay(900, 600, 300);
+		expect(arrow('back').hidden).toBe(false);
+		expect(arrow('forward').hidden).toBe(true);
+	});
+
+	it('the arrows are named buttons, out of the tab order (the arrow keys bring each app into view)', async () => {
+		await render();
+		lay(900, 600, 150);
+		for (const [side, name] of [
+			['back', 'Show earlier apps'],
+			['forward', 'Show more apps']
+		] as const) {
+			expect(arrow(side).getAttribute('type')).toBe('button');
+			expect(arrow(side).getAttribute('aria-label')).toBe(name);
+			expect(arrow(side).getAttribute('aria-controls')).toBe(list().id);
+			expect(arrow(side).tabIndex).toBe(-1);
+		}
+	});
+
+	it('an arrow scrolls the list by most of its width, towards its edge', async () => {
+		await render();
+		lay(900, 600, 150);
+		const scrollBy = vi.fn();
+		list().scrollBy = scrollBy as unknown as HTMLElement['scrollBy'];
+		arrow('forward').click();
+		arrow('back').click();
+		expect(scrollBy.mock.calls.map(([o]) => (o as ScrollToOptions).left)).toEqual([480, -480]);
+	});
+
+	it('a vertical wheel scrolls the list sideways; a sideways one is left to the browser', async () => {
+		await render();
+		lay(900, 600, 0);
+		const down = new WheelEvent('wheel', { deltaY: 100, cancelable: true });
+		list().dispatchEvent(down);
+		expect(list().scrollLeft).toBe(100);
+		expect(down.defaultPrevented).toBe(true);
+		const sideways = new WheelEvent('wheel', { deltaX: 80, deltaY: 10, cancelable: true });
+		list().dispatchEvent(sideways);
+		expect(list().scrollLeft).toBe(100);
+		expect(sideways.defaultPrevented).toBe(false);
+	});
+
+	it('a wheel over a list that fits is left alone', async () => {
+		await render();
+		lay(600, 600, 0);
+		const down = new WheelEvent('wheel', { deltaY: 100, cancelable: true });
+		list().dispatchEvent(down);
+		expect(down.defaultPrevented).toBe(false);
+	});
+});
