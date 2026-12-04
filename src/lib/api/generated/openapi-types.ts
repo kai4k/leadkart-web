@@ -741,6 +741,13 @@ export interface paths {
 		 *     set consults, ADR 0068 D13 addendum: `Welcome@123`, `Pharma@123`, `P@ssw0rd1!`, a run
 		 *     such as `Abcdefg1!`) is `422 password_breached`. Nothing is created on either.
 		 *
+		 *     When `admin_email` belongs to an existing person active in no company, that person
+		 *     becomes the owner and `admin_password` REPLACES their credential (ADR 0078, re-review
+		 *     OOS-1), as `POST /api/v1/users` does for a returning person: must change it at the next
+		 *     sign-in, it expires after `identity.temporary_password_ttl`, any pending temporary password
+		 *     is void, the stamp rotates, every refresh session ends; audited
+		 *     (`identity.person_initial_password_issued.v1`, no password).
+		 *
 		 *     Text a person types that other people read is refused when it holds control characters (including CR, LF and TAB), Unicode direction overrides, or invisible or line-breaking characters (zero-width space, soft hyphen, word joiner and invisible operators, Hangul fillers, line and paragraph separators, annotation, object-replacement and tag characters, BOM; a zero-width joiner or non-joiner is accepted only INSIDE a word, between two letters or marks): 422 `tenant_invalid (company names) / person_invalid (admin names)` with `errors{<field>: ["invalid_characters"]}` (or `["required"]` / `["too_long"]` for a blank or over-long name) for `legal_name`, `display_name`, `admin_first_name`, `admin_last_name`, and nothing is written.
 		 */
 		post: {
@@ -2236,6 +2243,15 @@ export interface paths {
 		 *     (the effective tenant: the caller's own, or the one an operator acts in through
 		 *     `X-Tenant-Id`): `422 password_policy_violation` with `errors.password`. Nothing is
 		 *     created on a violation.
+		 *
+		 *     **A returning person (ADR 0078, re-review RR-C1):** when the email belongs to an existing
+		 *     person active in no company, the new membership attaches that person and the password in
+		 *     this request REPLACES their credential, in the same transaction: they must change it at the
+		 *     next sign-in (`must_change_password`), it expires after `identity.temporary_password_ttl`
+		 *     (24 hours by default; then `403 temporary_password_expired`), any pending temporary password
+		 *     is void, the security stamp rotates and every refresh session of the person ends. Audited
+		 *     (`identity.person_initial_password_issued.v1`; the event carries no password). No password
+		 *     set under another company's authority signs in here.
 		 *
 		 *     Text a person types that other people read is refused when it holds control characters (including CR, LF and TAB), Unicode direction overrides, or invisible or line-breaking characters (zero-width space, soft hyphen, word joiner and invisible operators, Hangul fillers, line and paragraph separators, annotation, object-replacement and tag characters, BOM; a zero-width joiner or non-joiner is accepted only INSIDE a word, between two letters or marks): 422 `user_invalid` with `errors{<field>: ["invalid_characters"]}` for `first_name`, `last_name`, and nothing is written.
 		 */
@@ -4205,7 +4221,9 @@ export interface paths {
 		 *     (`identity.person_password_reset_by_admin.v1`; the event carries no password). The temporary
 		 *     password expires after `identity.temporary_password_ttl` (24 hours by default): after that
 		 *     the sign-in answers `403 temporary_password_expired` and an admin resets again. Deactivating
-		 *     the member, or adding the person to another company, voids a pending temporary password.
+		 *     the member voids a pending temporary password; adding the person to another company (or
+		 *     registering a company they own) replaces the whole credential with that company's initial
+		 *     password, so no password an earlier admin issued or chose signs in there.
 		 *
 		 *     Decided by the credential policy before the target is looked at, an attempt spent or a
 		 *     password hashed, and again inside the transaction that holds the company's authority lock:
@@ -6727,6 +6745,56 @@ export interface paths {
 				};
 				400: components['responses']['BadRequest'];
 				403: components['responses']['Forbidden'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/platform/email-change-requests/{requestId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * One email-change request of any company (LeadKart staff)
+		 * @description ADR 0078, re-review RR-M2. The request a staff notice links to
+		 *     (`/operator/email-change-requests/{id}`), as the staff queue lists it: any company's, in
+		 *     any state. Same authorization as the queue: requires `platform.users.manage`. An unknown
+		 *     id is `404 email_change_request_not_found`; a malformed one `400
+		 *     invalid_email_change_request_id`.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path: {
+					/** @description The email-change request (ADR 0078); a value that is not a UUID is 400 `invalid_email_change_request_id`. */
+					requestId: components['parameters']['EmailChangeRequestId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The request */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['EmailChangeRequestDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				403: components['responses']['Forbidden'];
+				404: components['responses']['NotFound'];
 				429: components['responses']['TooManyRequests'];
 			};
 		};
@@ -33582,7 +33650,7 @@ export interface components {
 			tenants_suspended: number;
 			persons_total: number;
 			memberships_active: number;
-			/** @description Pending email-change requests only LeadKart staff decide (`approver: platform`, ADR 0078); cached like the rest. */
+			/** @description Every pending email-change request, the ones the staff queue (`GET /api/v1/platform/email-change-requests`) lists by default: staff may decide any (ADR 0078, re-review RR-M1); cached like the rest. */
 			email_change_requests_pending: number;
 			deltas?: components['schemas']['PlatformStatsDeltas'];
 		};

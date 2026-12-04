@@ -15933,6 +15933,65 @@ ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
 		]
 	},
 	{
+		method: 'get',
+		path: '/api/v1/platform/email-change-requests/:requestId',
+		alias: 'getApiv1platformemailChangeRequestsRequestId',
+		description: `ADR 0078, re-review RR-M2. The request a staff notice links to
+(&#x60;/operator/email-change-requests/{id}&#x60;), as the staff queue lists it: any company&#x27;s, in
+any state. Same authorization as the queue: requires &#x60;platform.users.manage&#x60;. An unknown
+id is &#x60;404 email_change_request_not_found&#x60;; a malformed one &#x60;400
+invalid_email_change_request_id&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'requestId',
+				type: 'Path',
+				schema: z.string().uuid()
+			}
+		],
+		response: EmailChangeRequestDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
+runs in front of the whole API, and its key map is capped (a new client is refused while
+the cap is full). The bucket is the client address (the end client the BFF forwards in
+&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+registration also carries its own tighter per-client limit. The two anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON and
+refresh per SESSION, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'post',
 		path: '/api/v1/platform/email-change-requests/:requestId/approve',
 		alias: 'postApiv1platformemailChangeRequestsRequestIdapprove',
@@ -23924,6 +23983,13 @@ upper-case letter, a lower-case letter, a digit and a symbol): &#x60;422 passwor
 set consults, ADR 0068 D13 addendum: &#x60;Welcome@123&#x60;, &#x60;Pharma@123&#x60;, &#x60;P@ssw0rd1!&#x60;, a run
 such as &#x60;Abcdefg1!&#x60;) is &#x60;422 password_breached&#x60;. Nothing is created on either.
 
+When &#x60;admin_email&#x60; belongs to an existing person active in no company, that person
+becomes the owner and &#x60;admin_password&#x60; REPLACES their credential (ADR 0078, re-review
+OOS-1), as &#x60;POST /api/v1/users&#x60; does for a returning person: must change it at the next
+sign-in, it expires after &#x60;identity.temporary_password_ttl&#x60;, any pending temporary password
+is void, the stamp rotates, every refresh session ends; audited
+(&#x60;identity.person_initial_password_issued.v1&#x60;, no password).
+
 Text a person types that other people read is refused when it holds control characters (including CR, LF and TAB), Unicode direction overrides, or invisible or line-breaking characters (zero-width space, soft hyphen, word joiner and invisible operators, Hangul fillers, line and paragraph separators, annotation, object-replacement and tag characters, BOM; a zero-width joiner or non-joiner is accepted only INSIDE a word, between two letters or marks): 422 &#x60;tenant_invalid (company names) / person_invalid (admin names)&#x60; with &#x60;errors{&lt;field&gt;: [&quot;invalid_characters&quot;]}&#x60; (or &#x60;[&quot;required&quot;]&#x60; / &#x60;[&quot;too_long&quot;]&#x60; for a blank or over-long name) for &#x60;legal_name&#x60;, &#x60;display_name&#x60;, &#x60;admin_first_name&#x60;, &#x60;admin_last_name&#x60;, and nothing is written.
 `,
 		requestFormat: 'json',
@@ -24884,6 +24950,15 @@ The temporary password is checked against the password policy of the TARGET tena
 &#x60;X-Tenant-Id&#x60;): &#x60;422 password_policy_violation&#x60; with &#x60;errors.password&#x60;. Nothing is
 created on a violation.
 
+**A returning person (ADR 0078, re-review RR-C1):** when the email belongs to an existing
+person active in no company, the new membership attaches that person and the password in
+this request REPLACES their credential, in the same transaction: they must change it at the
+next sign-in (&#x60;must_change_password&#x60;), it expires after &#x60;identity.temporary_password_ttl&#x60;
+(24 hours by default; then &#x60;403 temporary_password_expired&#x60;), any pending temporary password
+is void, the security stamp rotates and every refresh session of the person ends. Audited
+(&#x60;identity.person_initial_password_issued.v1&#x60;; the event carries no password). No password
+set under another company&#x27;s authority signs in here.
+
 Text a person types that other people read is refused when it holds control characters (including CR, LF and TAB), Unicode direction overrides, or invisible or line-breaking characters (zero-width space, soft hyphen, word joiner and invisible operators, Hangul fillers, line and paragraph separators, annotation, object-replacement and tag characters, BOM; a zero-width joiner or non-joiner is accepted only INSIDE a word, between two letters or marks): 422 &#x60;user_invalid&#x60; with &#x60;errors{&lt;field&gt;: [&quot;invalid_characters&quot;]}&#x60; for &#x60;first_name&#x60;, &#x60;last_name&#x60;, and nothing is written.
 `,
 		requestFormat: 'json',
@@ -25548,7 +25623,9 @@ person ends in the same transaction, and a login lockout of the person is cleare
 (&#x60;identity.person_password_reset_by_admin.v1&#x60;; the event carries no password). The temporary
 password expires after &#x60;identity.temporary_password_ttl&#x60; (24 hours by default): after that
 the sign-in answers &#x60;403 temporary_password_expired&#x60; and an admin resets again. Deactivating
-the member, or adding the person to another company, voids a pending temporary password.
+the member voids a pending temporary password; adding the person to another company (or
+registering a company they own) replaces the whole credential with that company&#x27;s initial
+password, so no password an earlier admin issued or chose signs in there.
 
 Decided by the credential policy before the target is looked at, an attempt spent or a
 password hashed, and again inside the transaction that holds the company&#x27;s authority lock:
