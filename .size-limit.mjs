@@ -54,7 +54,7 @@ const AREAS = [
  */
 const LIMITS = {
 	// measured 2026-12-04 on Linux (node:22, as CI) and Windows alike, after the operator app.ts entries
-	shared: '470 kB', // 468.93 (svelte 5.59.2 +6.38)
+	shared: '475 kB', // measured 471.24 kB: the dock and section-nav scroll cue (overflow-scroll, ScrollCue) is shell code every app loads; still 10 kB under main's 485 (468.93 before it: svelte 5.59.2 +6.38)
 	home: '20 kB', // 19.07
 	leads: '10 kB', // 9.54
 	orders: '15 kB', // 13.93
