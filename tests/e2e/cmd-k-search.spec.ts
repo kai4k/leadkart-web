@@ -24,7 +24,7 @@ test.describe('Cmd+K search palette — visibility gate', () => {
 			permissions: ['platform.tenants.view', 'platform.users.view']
 		});
 		await page.goto('/home');
-		await expect(page.locator('button[aria-label="Search (Cmd+K)"]')).toBeVisible();
+		await expect(page.locator('button[aria-label="Search ⌘K"]')).toBeVisible();
 	});
 
 	test('palette is available to a tenant user: Pages only, no directory search', async ({
@@ -41,7 +41,7 @@ test.describe('Cmd+K search palette — visibility gate', () => {
 			body: { requests: [], has_more: false }
 		});
 		await page.goto('/home');
-		await page.locator('button[aria-label="Search (Cmd+K)"]').click();
+		await page.locator('button[aria-label="Search ⌘K"]').click();
 		const dialog = page.getByRole('dialog');
 		await expect(dialog.getByPlaceholder('Search pages…')).toBeVisible();
 		await expect(dialog.getByRole('option', { name: 'Leads' })).toBeVisible();
@@ -71,7 +71,7 @@ test.describe('Cmd+K palette under forced colours', () => {
 		await signInAsTier(page, { tier: 'tenant-user', permissions: ['crm.leads.read'] });
 		await page.emulateMedia({ forcedColors: 'active' });
 		await page.goto('/home');
-		await page.locator('button[aria-label="Search (Cmd+K)"]').click();
+		await page.locator('button[aria-label="Search ⌘K"]').click();
 		const items = page.getByRole('dialog').locator('[data-slot="command-item"]');
 		await expect(items.first()).toBeVisible();
 		expect(await items.count()).toBeGreaterThan(1);

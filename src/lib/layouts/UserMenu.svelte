@@ -42,6 +42,12 @@
 	const monogram = $derived(initials(local.split(/[._-]+/).join(' ')));
 	/** What the pill says: the first name-ish word, capitalised. */
 	const firstName = $derived(emailFirstName(session.principal?.email));
+	/** The pill's name starts with what it shows, the monogram and the first name (WCAG 2.5.3, label in name). */
+	const pillLabel = $derived(
+		$_('shell.userMenu.trigger', {
+			values: { who: [monogram, firstName].filter(Boolean).join(' ') }
+		})
+	);
 </script>
 
 {#snippet account(entry: AccountEntry)}
@@ -68,7 +74,7 @@
 	<Dropdown.Trigger
 		bind:ref={pill}
 		class="material-clay-sm text-foreground focus-visible:ring-ring inline-flex h-11 items-center gap-2 rounded-full ps-1 pe-1 text-sm font-semibold outline-none focus-visible:ring-2 @min-[1000px]/bar:pe-4"
-		aria-label={$_('shell.userMenu.label')}
+		aria-label={pillLabel}
 	>
 		<Avatar initials={monogram} size="sm" class="size-9" />
 		<span class="hidden @min-[1000px]/bar:inline">{firstName}</span>

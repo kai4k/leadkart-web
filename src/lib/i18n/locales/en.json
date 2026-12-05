@@ -254,7 +254,7 @@
 	"shell": {
 		"brandHome": "LeadKart home",
 		"searchPlaceholder": "Search…",
-		"searchLabel": "Search (Cmd+K)",
+		"searchLabel": "Search ⌘K",
 		"searchTitle": "Search · Cmd+K",
 		"crumbLabel": "You are here",
 		"dock": {
@@ -289,6 +289,7 @@
 		"notificationsUrgent": "Notifications, {count} new, some urgent",
 		"userMenu": {
 			"label": "User menu",
+			"trigger": "{who}, user menu",
 			"signedInAs": "Signed in as",
 			"account": "Account & Security",
 			"lookAndFeel": "Look and feel…",
@@ -975,6 +976,7 @@
 			"meta": "{kind, select, office {your part of the campus · live} other {the whole company · live}}",
 			"name": "{key, select, leads {Leads} orders {Orders} stock {Stock} dispatch {Dispatch} team {Team} payments {Payments} other {}}",
 			"unit": "{key, select, leads {{count, plural, one {# call today} other {# calls today}}} orders {{count} to invoice} stock {{count} to pack} dispatch {{count} to send} team {{count, plural, one {# request for you} other {# requests for you}}} payments {{count, plural, one {# customer owes} other {# customers owe}}} other {{count}}}",
+			"detail": "{key, select, leads {{count, plural, one {call today} other {calls today}}} orders {to invoice} stock {to pack} dispatch {to send} team {{count, plural, one {request for you} other {requests for you}}} payments {{count, plural, one {# customer owes} other {# customers owe}}} other {}}",
 			"attention": "{key, select, orders {{count} over 24 h} stock {{count} held back} dispatch {{count} late} payments {{count} overdue} other {{count}}}",
 			"legend": {
 				"waiting": "waiting",
@@ -1322,7 +1324,7 @@
 			"products": "Products",
 			"none": "None",
 			"productCount": "{count, plural, one {# product} other {# products}}",
-			"productsOf": "Product targets of {name}",
+			"productsOf": "{products} for {name}",
 			"reason": "Reason for changing a past month",
 			"reasonHint": "Kept in the target's history. Required.",
 			"caption": "Targets of the members you set targets for",

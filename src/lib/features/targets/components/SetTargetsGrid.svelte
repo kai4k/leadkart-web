@@ -155,13 +155,15 @@
 {/snippet}
 
 {#snippet productsCell(node: TargetNode)}
+	{@const products = $_('targets.set.productCount', { values: { count: linesOf(node).length } })}
+	<!-- the name starts with what the button shows (WCAG 2.5.3), then whose they are -->
 	<Button
 		size="sm"
 		variant="secondary"
-		aria-label={$_('targets.set.productsOf', { values: { name: node.name } })}
+		aria-label={$_('targets.set.productsOf', { values: { products, name: node.name } })}
 		onclick={() => linesSheet.show(node)}
 	>
-		{$_('targets.set.productCount', { values: { count: linesOf(node).length } })}
+		{products}
 	</Button>
 {/snippet}
 

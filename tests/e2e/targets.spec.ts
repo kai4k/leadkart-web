@@ -254,7 +254,7 @@ test.describe('Targets', () => {
 		]);
 		await page.goto('/reports/targets/set');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await page.getByRole('button', { name: 'Product targets of Asha Rao' }).click();
+		await page.getByRole('button', { name: '1 product for Asha Rao' }).click();
 		const sheet = page.getByRole('dialog', { name: /Product targets: Asha Rao/ });
 		await expect(sheet.getByText('Azee 250')).toBeVisible();
 		await sheet.getByRole('spinbutton', { name: 'Boxes' }).fill('80');

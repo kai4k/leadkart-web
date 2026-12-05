@@ -20,7 +20,7 @@
 	import { formatClock, formatMoneyShort, formatMoneyWhole } from '#lib/utils/format.ts';
 	import { useAppLinks } from '../app-links.ts';
 	import { SCENE, viewRectOf } from '../campus-layout.ts';
-	import { initialStation, pinsOf, vanPinsOf } from '../campus-pins.ts';
+	import { initialStation, pinsOf, vanPinsOf, type Pin } from '../campus-pins.ts';
 	import type { HomeKind, StationKey } from '../schemas.ts';
 	import type { WidgetProps } from '../widget-props.ts';
 	import CampusArt from './CampusArt.svelte';
@@ -46,6 +46,16 @@
 		$_('home.campus.unit', { values: { key, count } });
 	const attention = (key: StationKey, count: number) =>
 		$_('home.campus.attention', { values: { key, count } });
+	/** The figure a pin shows: the amount where the station has one, else its count. */
+	const shown = (pin: Pin) =>
+		pin.amountPaise !== undefined ? formatMoneyShort(pin.amountPaise) : String(pin.count);
+	/**
+	 * A pin's name reads its visible words in their order, station, figure, chip (WCAG 2.5.3, label in name), with
+	 * what the figure means in parentheses after it: "Orders, 11 (to invoice), 3 over 24 h".
+	 */
+	const pinLabel = (pin: Pin) =>
+		`${name(pin.key)}, ${shown(pin)} (${$_('home.campus.detail', { values: { key: pin.key, count: pin.count } })})${ 
+		pin.attention ? `, ${attention(pin.key, pin.attention.count)}` : ''}`;
 </script>
 
 <Widget
@@ -70,16 +80,12 @@
 							style:left="{pin.left}%"
 							style:top="{pin.top}%"
 							aria-pressed={open === pin.key}
-							aria-label="{name(pin.key)}, {unit(pin.key, pin.count)}{pin.attention
-								? `, ${attention(pin.key, pin.attention.count)}`
-								: ''}"
+							aria-label={pinLabel(pin)}
 							onclick={() => (selected = open === pin.key ? null : pin.key)}
 						>
 							<AppPebble app={pin.key} icon={APP_ICONS[pin.key]} size="xs" />
 							<b class="pin-name">{name(pin.key)}</b>
-							<span class="pin-count tabular-nums">
-								{pin.amountPaise !== undefined ? formatMoneyShort(pin.amountPaise) : pin.count}
-							</span>
+							<span class="pin-count tabular-nums">{shown(pin)}</span>
 							{#if pin.attention}
 								<span class="pin-chip {pin.attention.tone}">
 									<span class="pin-chip-text">{attention(pin.key, pin.attention.count)}</span>

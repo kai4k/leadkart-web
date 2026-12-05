@@ -166,9 +166,12 @@ describe('New', () => {
 	});
 });
 
+/** The user pill: its name starts with what it shows, the monogram and the first name (WCAG 2.5.3). */
+const USER_MENU = '[aria-label="AR Asha, user menu"]';
+
 /** Opens the user menu and waits for its items (no fixed sleep). */
 async function openUserMenu(): Promise<void> {
-	const trigger = target.querySelector<HTMLElement>('[aria-label="User menu"]')!;
+	const trigger = target.querySelector<HTMLElement>(USER_MENU)!;
 	trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 	await vi.waitFor(() => expect(document.querySelector('[role="menuitem"]')).not.toBeNull());
 	flushSync();
@@ -205,7 +208,7 @@ describe('the phone bar', () => {
 			target.querySelector('nav[aria-label="You are here"]'),
 			target.querySelector('a[aria-label="LeadKart home"]'),
 			// the user pill's wrapper: the account lives in the tab bar's More sheet on a phone
-			target.querySelector('button[aria-label="User menu"]')!.parentElement
+			target.querySelector(`button${USER_MENU}`)!.parentElement
 		];
 		for (const el of gone) expect(el!.className).toContain('phone:hidden');
 		// New is the tab bar's on a phone
@@ -282,7 +285,8 @@ describe('the breadcrumb', () => {
 describe('search, bell and user', () => {
 	it('the search trough opens the command palette (click and Ctrl+K)', async () => {
 		await render();
-		const trough = target.querySelector<HTMLButtonElement>('button[aria-label*="Search"]')!;
+		// its name is what it shows, the placeholder word and the shortcut key (WCAG 2.5.3)
+		const trough = target.querySelector<HTMLButtonElement>('button[aria-label="Search ⌘K"]')!;
 		expect(trough).not.toBeNull();
 		expect(document.querySelector('[role="dialog"]')).toBeNull();
 		trough.click();
@@ -394,7 +398,7 @@ describe('search, bell and user', () => {
 
 	it('the user pill carries the name and is a labelled menu trigger', async () => {
 		await render();
-		const trigger = target.querySelector<HTMLElement>('[aria-label="User menu"]')!;
+		const trigger = target.querySelector<HTMLElement>(USER_MENU)!;
 		expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
 		expect(trigger.textContent).toContain('Asha');
 	});

@@ -129,6 +129,8 @@ describe('the rows', () => {
 		expect(cell('Ravi Kumar').value).toBe('');
 		expect(button('2 products')).toBeDefined();
 		expect(button('0 products')).toBeDefined();
+		// its name starts with what it shows (WCAG 2.5.3), then whose products they are
+		expect(button('2 products')!.getAttribute('aria-label')).toBe('2 products for Ravi Kumar');
 	});
 
 	it('shows last month beside it once that month is read', () => {

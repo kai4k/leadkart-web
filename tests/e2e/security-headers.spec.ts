@@ -243,7 +243,7 @@ test.describe('security headers + CSP', () => {
 		// The trigger is server-rendered, so seeing it proves nothing about hydration;
 		// the Ctrl+K handler attaches only once the page has hydrated.
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
-		await expect(page.getByRole('button', { name: 'Search (Cmd+K)', exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Search ⌘K', exact: true })).toBeVisible();
 		await page.keyboard.press('Control+k');
 		await expect(page.getByRole('dialog')).toBeVisible();
 		await assertClean('command palette');

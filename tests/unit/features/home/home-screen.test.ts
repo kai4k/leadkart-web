@@ -177,11 +177,14 @@ describe('Home for the owner', () => {
 		expect(target.querySelector('.peek')).toBeNull();
 	});
 
+	// WCAG 2.5.3 (axe label-content-name-mismatch): the name reads the pin's visible words in their order (station,
+	// figure, chip); what the figure means rides in parentheses between them
 	it('gives each pin a full accessible name: the station, its number and what needs attention', async () => {
 		await render(OWNER, homeSummary('owner'));
 		const names = [...target.querySelectorAll('.pin')].map((b) => b.getAttribute('aria-label'));
-		expect(names).toContain('Orders, 11 to invoice, 3 over 24 h');
-		expect(names).toContain('Payments, 3 customers owe, 3 overdue');
+		expect(names).toContain('Leads, 12 (calls today)');
+		expect(names).toContain('Orders, 11 (to invoice), 3 over 24 h');
+		expect(names).toContain('Payments, ₹6.2L (3 customers owe), 3 overdue');
 	});
 
 	it('switches to widgets only: the campus goes and the cards keep their order', async () => {
