@@ -38,8 +38,9 @@
 			<a
 				{href}
 				class="text-primary-text focus-visible:ring-ring block truncate rounded font-medium outline-none hover:underline focus-visible:ring-2"
-				>{name}</a
 			>
+				{name}
+			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{:else}
 			<p class="truncate font-medium">{name}</p>

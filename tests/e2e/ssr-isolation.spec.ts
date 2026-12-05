@@ -56,8 +56,8 @@ test.describe('SSR isolation between users', () => {
 		const tab = await page.context().newPage();
 		const capabilityFetches: string[] = [];
 		tab.on('request', (r) => {
-			// Page fetches only (the service worker re-issues each one).
-			if (r.url().endsWith('/api/v1/auth/me/capabilities') && r.serviceWorker() === null) {
+			// the page's own fetches: the service worker is blocked for every test (playwright.config.ts)
+			if (r.url().endsWith('/api/v1/auth/me/capabilities')) {
 				capabilityFetches.push(r.url());
 			}
 		});

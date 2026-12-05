@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { AdminAddressDto, PasswordPolicyDto, TenantDto } from '#lib/api/generated/index.ts';
+import {
+	AdminAddressDto,
+	PasswordPolicyDto,
+	TenantDto
+} from '#lib/api/generated/contract/tenants.ts';
 import { requiredText } from '#lib/api/request-schema.ts';
 
 /**

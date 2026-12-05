@@ -70,7 +70,7 @@
 		class={cn(
 			'material-clay-sm block size-5 rounded-full',
 			'transition-transform duration-[var(--duration-fast)]',
-			'focus-visible:ring-focus focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none',
+			'focus-visible:ring-focus focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
 			'hover:scale-110 active:scale-95',
 			'data-[disabled]:pointer-events-none data-[disabled]:opacity-50'
 		)}

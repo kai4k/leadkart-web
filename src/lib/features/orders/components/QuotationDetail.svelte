@@ -86,9 +86,9 @@
 					{#if (tray.mayAsk && canManage) || tray.requestId}
 						<p class="mt-2 flex flex-wrap gap-2">
 							{#if tray.mayAsk && canManage}
-								<Button size="sm" variant="secondary" onclick={() => (asking = true)}
-									>Ask for approval</Button
-								>
+								<Button size="sm" variant="secondary" onclick={() => (asking = true)}>
+									Ask for approval
+								</Button>
 							{/if}
 							{#if tray.requestId}
 								<Button
@@ -101,8 +101,10 @@
 											kind: 'discounts',
 											id: tray.requestId
 										}
-									)}>Open the request</Button
+									)}
 								>
+									Open the request
+								</Button>
 							{/if}
 						</p>
 					{/if}

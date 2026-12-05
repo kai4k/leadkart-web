@@ -8,8 +8,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 
 const h = vi.hoisted(() => ({
 	submit: undefined as
-		| ((i: { formElement: HTMLFormElement; cancel: () => void }) => unknown)
-		| undefined
+		((i: { formElement: HTMLFormElement; cancel: () => void }) => unknown) | undefined
 }));
 vi.mock('$app/forms', () => ({
 	enhance: (_f: HTMLFormElement, submit?: typeof h.submit) => {

@@ -112,7 +112,7 @@
 	{#if select && stepKey !== undefined}
 		<button
 			type="button"
-			class="group/stone focus-visible:ring-ring flex max-w-full flex-col items-center rounded-control outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+			class="group/stone focus-visible:ring-ring rounded-control focus-visible:ring-offset-background flex max-w-full flex-col items-center outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
 			aria-current={state === 'current' ? 'step' : undefined}
 			aria-pressed={selected}
 			onclick={() => select(stepKey)}

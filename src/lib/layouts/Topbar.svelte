@@ -64,7 +64,7 @@
 
 <header
 	data-shell="topbar"
-	class="@container/bar material-bar text-foreground flex items-center gap-1 px-2 @min-[560px]/bar:gap-2"
+	class="material-bar text-foreground @container/bar flex items-center gap-1 px-2 @min-[560px]/bar:gap-2"
 >
 	<a
 		href={resolve('home')}
@@ -77,7 +77,7 @@
 	<!-- the phone's bar: the page's title where the pebble and the crumb were -->
 	<p
 		data-phone-title
-		class="hidden phone:block min-w-0 flex-1 truncate ps-1 text-base font-semibold"
+		class="phone:block hidden min-w-0 flex-1 truncate ps-1 text-base font-semibold"
 	>
 		{phoneTitle}
 	</p>
@@ -112,14 +112,16 @@
 					<Icon icon={ChevronRight} size="sm" class="text-muted-foreground rtl:rotate-180" />
 					{#if crumb.href && i < shell.crumbs.length - 1}
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the page resolved it when it set the crumb -->
-						<a href={crumb.href} class="{crumbItem} text-primary-text hover:bg-primary-soft"
-							>{crumb.label}</a
-						>
+						<a href={crumb.href} class="{crumbItem} text-primary-text hover:bg-primary-soft">
+							{crumb.label}
+						</a>
 					{:else}
 						<span
 							class={crumbItem}
-							aria-current={i === shell.crumbs.length - 1 ? 'page' : undefined}>{crumb.label}</span
+							aria-current={i === shell.crumbs.length - 1 ? 'page' : undefined}
 						>
+							{crumb.label}
+						</span>
 					{/if}
 				</span>
 			{/each}
@@ -140,9 +142,9 @@
 			onclick={() => (paletteOpen = true)}
 		>
 			<Icon icon={Search} size="sm" class="shrink-0" />
-			<span class="min-w-0 flex-1 truncate text-start @max-[699px]/bar:hidden"
-				>{$_('shell.searchPlaceholder')}</span
-			>
+			<span class="min-w-0 flex-1 truncate text-start @max-[699px]/bar:hidden">
+				{$_('shell.searchPlaceholder')}
+			</span>
 			<kbd
 				class="border-border text-muted-foreground inline-flex items-center gap-0.5 rounded-sm border px-1.5 font-mono text-xs @max-[699px]/bar:hidden"
 			>

@@ -249,8 +249,10 @@
 								<button
 									type="button"
 									class="text-primary-text hover:underline"
-									onclick={() => fileInput?.click()}>browse</button
+									onclick={() => fileInput?.click()}
 								>
+									browse
+								</button>
 							</p>
 							<p class="caption text-subtle-foreground">{accept}</p>
 							<input
@@ -289,7 +291,7 @@
 							<span class="label">Upsert mode</span>
 							<select
 								bind:value={upsertBy}
-								class="bg-card border border-border rounded-md body-sm text-foreground rounded-md px-3 py-2"
+								class="bg-card border-border body-sm text-foreground rounded-md border px-3 py-2"
 							>
 								{#each upsertOptions as opt (opt.value)}
 									<option value={opt.value}>{opt.label}</option>

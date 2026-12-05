@@ -47,7 +47,7 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 		}
 	};
 });
-vi.mock('#lib/features/operator/scope/index.ts', async () => ({
+vi.mock('#lib/features/operator/scope/index.ts', () => ({
 	createEnterScope: () => ({
 		dialog: { open: false },
 		entering: null,
@@ -55,18 +55,18 @@ vi.mock('#lib/features/operator/scope/index.ts', async () => ({
 			h.started.push(args);
 			return true;
 		}
-	}),
+	})
+}));
+vi.mock('#lib/features/operator/scope/app.ts', async () => ({
 	EnterScopeDialog: (await import('../stubs/Empty.svelte')).default
 }));
 vi.mock('#lib/features/operator/tenants/components/CreateTenantDrawer.svelte', async () => ({
 	default: (await import('../stubs/Empty.svelte')).default
 }));
-vi.mock('#lib/features/operator/impersonation/index.ts', async () => ({
-	ImpersonateModal: (await import('../stubs/Empty.svelte')).default,
-	impersonation: { active: null, status: 'idle' }
+vi.mock('#lib/features/operator/impersonation/app.ts', async () => ({
+	ImpersonateModal: (await import('../stubs/Empty.svelte')).default
 }));
-vi.mock('#lib/features/operator/impersonation', async () => ({
-	ImpersonateModal: (await import('../stubs/Empty.svelte')).default,
+vi.mock('#lib/features/operator/impersonation/stores/impersonation.svelte.ts', () => ({
 	impersonation: { active: null, status: 'idle' }
 }));
 const nav = vi.hoisted(() => ({

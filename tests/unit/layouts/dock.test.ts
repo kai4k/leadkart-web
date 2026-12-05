@@ -7,6 +7,8 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APPS, type AppKey } from '#lib/config/nav.ts';
 import { caps } from '../../support/go-personas.ts';
+import { fakeScrollRow, lefts } from '../helpers/scroll-row.ts';
+import { openDialog, quiet } from '../helpers/wait.ts';
 
 const nav = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto: nav.goto }));
@@ -196,7 +198,7 @@ describe('g chords', () => {
 			press('t', {}, inner);
 			press('?', { shiftKey: true }, inner);
 		}
-		await new Promise((r) => setTimeout(r, 30));
+		await quiet();
 		expect(nav.goto).not.toHaveBeenCalled();
 		expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
 	});
@@ -223,11 +225,7 @@ describe('shortcut sheet', () => {
 		await render({ apps: pick('home', 'leads', 'settings') });
 		expect(document.querySelector('[role="dialog"]')).toBeNull();
 		press('?', { shiftKey: true });
-		await new Promise((r) => setTimeout(r, 30));
-		flushSync();
-		const dialog = document.querySelector('[role="dialog"]')!;
-		expect(dialog).not.toBeNull();
-		expect(dialog.textContent).toContain('Keyboard shortcuts');
+		const dialog = await openDialog('Keyboard shortcuts');
 		expect(dialog.textContent).toContain('Leads');
 		expect(dialog.textContent).not.toContain('Team');
 	});
@@ -237,7 +235,274 @@ describe('shortcut sheet', () => {
 		const input = document.body.appendChild(document.createElement('input'));
 		input.focus();
 		press('?', { shiftKey: true }, input);
-		await new Promise((r) => setTimeout(r, 30));
+		await quiet();
 		expect(document.querySelector('[role="dialog"]')).toBeNull();
+	});
+});
+
+describe('sideways scroll (the apps outrun the bar)', () => {
+	const list = () => target.querySelector<HTMLElement>('[data-dock-list]')!;
+	const arrow = (side: 'back' | 'forward') =>
+		target.querySelector<HTMLButtonElement>(`[data-scroll-cue="${side}"]`)!;
+	let row: ReturnType<typeof fakeScrollRow>;
+	beforeEach(() => {
+		row = fakeScrollRow(list);
+	});
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
+	const lay = (content: number, visible: number, at = 0) => row.lay(content, visible, at);
+	const wheel = (init: WheelEventInit) => row.wheel(init);
+	const spyScrollBy = () => row.spyScrollBy();
+	const placeAt = (el: Element, left: number, width: number) => row.placeAt(el, left, width);
+
+	it('shows no arrow while every app fits', async () => {
+		await render();
+		lay(600, 600);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(true);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
+		expect(target.querySelector('nav')!.hasAttribute('data-scroll-forward')).toBe(false);
+	});
+
+	it('shows an arrow (and marks its edge for the fade) only at an edge with more apps', async () => {
+		await render();
+		lay(900, 600, 0);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(true);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(false);
+		expect(target.querySelector('nav')!.hasAttribute('data-scroll-forward')).toBe(true);
+		lay(900, 600, 150);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(false);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(false);
+		lay(900, 600, 300);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(false);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
+	});
+
+	it('the arrows are named buttons, out of the tab order (the arrow keys bring each app into view)', async () => {
+		await render();
+		lay(900, 600, 150);
+		for (const [side, name] of [
+			['back', 'Show earlier apps'],
+			['forward', 'Show more apps']
+		] as const) {
+			expect(arrow(side).getAttribute('type')).toBe('button');
+			expect(arrow(side).getAttribute('aria-label')).toBe(name);
+			expect(arrow(side).getAttribute('aria-controls')).toBe(list().id);
+			expect(arrow(side).tabIndex).toBe(-1);
+		}
+	});
+
+	it('an arrow pages by the span clear of both fades, towards its edge (no app jumps from fade to fade)', async () => {
+		await render();
+		row.style.scrollPaddingInlineStart = '50px';
+		const scrollBy = spyScrollBy();
+		lay(900, 600, 150);
+		// (the current app's own reveal, as the list became scrollable)
+		scrollBy.mockClear();
+		arrow('forward').click();
+		arrow('back').click();
+		expect(lefts(scrollBy)).toEqual([500, -500]);
+		expect(scrollBy.mock.calls.map(([o]) => (o as ScrollToOptions).behavior)).toEqual([
+			'smooth',
+			'smooth'
+		]);
+	});
+
+	// review M1: only a press on an arrow holds it (its hit area outlasts its hide, `layouts.css`): while the list it
+	// moved is moving, and one hold (`--scroll-cue-hold`) after it stops
+	it('a press on an arrow holds the arrows while the list moves and for one hold after', async () => {
+		await render();
+		lay(900, 600, 150);
+		spyScrollBy();
+		arrow('forward').style.setProperty('--scroll-cue-hold', '480ms');
+		vi.useFakeTimers();
+		try {
+			arrow('forward').click();
+			flushSync();
+			expect(arrow('forward').hasAttribute('data-held')).toBe(true);
+			vi.advanceTimersByTime(400);
+			// the list is still moving: the hold counts from its last move
+			lay(900, 600, 300);
+			vi.advanceTimersByTime(400);
+			flushSync();
+			expect(arrow('forward').hasAttribute('data-held')).toBe(true);
+			expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
+			vi.advanceTimersByTime(80);
+			flushSync();
+			expect(arrow('forward').hasAttribute('data-held')).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('an arrow hidden by anything but its press (a wheel, a reveal) is not held', async () => {
+		await render();
+		lay(900, 600, 250);
+		wheel({ deltaY: 100 });
+		lay(900, 600, 300);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
+		expect(arrow('forward').hasAttribute('data-held')).toBe(false);
+	});
+
+	// review (last round) 1: the hold belongs to the arrow that was pressed
+	it('a press on the forward arrow never holds the start arrow, hidden by a wheel back to the start', async () => {
+		await render();
+		lay(900, 600, 150);
+		spyScrollBy();
+		arrow('forward').style.setProperty('--scroll-cue-hold', '480ms');
+		vi.useFakeTimers();
+		try {
+			arrow('forward').click();
+			lay(900, 600, 0);
+			flushSync();
+			expect(arrow('back').hasAttribute('data-hidden')).toBe(true);
+			expect(arrow('back').hasAttribute('data-held')).toBe(false);
+			expect(arrow('forward').hasAttribute('data-held')).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	// review (last round) 4: the hold runs from the press that hid the arrow; a press that moves nothing is not one
+	it('a press that moves nothing does not extend the hold', async () => {
+		await render();
+		lay(900, 600, 150);
+		spyScrollBy();
+		arrow('forward').style.setProperty('--scroll-cue-hold', '480ms');
+		vi.useFakeTimers();
+		try {
+			arrow('forward').click();
+			lay(900, 600, 300);
+			vi.advanceTimersByTime(300);
+			arrow('forward').click();
+			vi.advanceTimersByTime(200);
+			flushSync();
+			expect(arrow('forward').hasAttribute('data-held')).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('a press on an arrow keeps focus where it was (the arrow may hide under it)', async () => {
+		await render();
+		lay(900, 600, 150);
+		const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+		arrow('forward').dispatchEvent(down);
+		expect(down.defaultPrevented).toBe(true);
+	});
+
+	it('under reduced motion an arrow and a reveal move at once (instant, whatever CSS says)', async () => {
+		row.motion.reduced = true;
+		await render({ current: 'settings' });
+		lay(600, 600, 0);
+		const scrollBy = spyScrollBy();
+		placeAt(list(), 0, 600);
+		placeAt(items().at(-1)!, 650, 80);
+		lay(900, 600, 0);
+		arrow('forward').click();
+		expect(scrollBy.mock.calls.map(([o]) => (o as ScrollToOptions).behavior)).toEqual([
+			'instant',
+			'instant'
+		]);
+	});
+
+	it('a vertical wheel scrolls the list sideways; a sideways one is left to the browser', async () => {
+		await render();
+		lay(900, 600, 0);
+		const down = wheel({ deltaY: 100 });
+		expect(list().scrollLeft).toBe(100);
+		expect(down.defaultPrevented).toBe(true);
+		const sideways = wheel({ deltaX: 80, deltaY: 10 });
+		expect(list().scrollLeft).toBe(100);
+		expect(sideways.defaultPrevented).toBe(false);
+	});
+
+	it('a wheel in lines or pages moves by a line (16 px) or by the visible width', async () => {
+		await render();
+		lay(2000, 600, 0);
+		expect(wheel({ deltaY: 3, deltaMode: WheelEvent.DOM_DELTA_LINE }).defaultPrevented).toBe(true);
+		expect(list().scrollLeft).toBe(48);
+		lay(2000, 600, 48);
+		wheel({ deltaY: 1, deltaMode: WheelEvent.DOM_DELTA_PAGE });
+		expect(list().scrollLeft).toBe(648);
+	});
+
+	it('a wheel at the end it points past is left to the page (no input trapped at an edge)', async () => {
+		await render();
+		lay(900, 600, 300);
+		expect(wheel({ deltaY: 100 }).defaultPrevented).toBe(false);
+		expect(wheel({ deltaY: -100 }).defaultPrevented).toBe(true);
+		lay(900, 600, 0);
+		expect(wheel({ deltaY: -100 }).defaultPrevented).toBe(false);
+	});
+
+	// review M3: a diagonal trackpad swipe keeps its sideways part (deltaX is physical already)
+	it('a diagonal swipe scrolls by its vertical part turned sideways plus its sideways part', async () => {
+		await render();
+		lay(900, 600, 0);
+		expect(wheel({ deltaY: 100, deltaX: 30 }).defaultPrevented).toBe(true);
+		expect(list().scrollLeft).toBe(130);
+	});
+
+	it('right to left, a diagonal swipe turns its vertical part towards the end and keeps its sideways part', async () => {
+		row.style.direction = 'rtl';
+		await render();
+		lay(900, 600, -100);
+		wheel({ deltaY: 100, deltaX: 30 });
+		expect(list().scrollLeft).toBe(-170);
+	});
+
+	// review M3: the edge is read where the list is now, not where its last scroll event left it (two wheel events in
+	// one frame)
+	it('a wheel is left to the page at the edge the list has just reached, before its scroll event', async () => {
+		await render();
+		lay(900, 600, 280);
+		list().scrollLeft = 300;
+		const down = wheel({ deltaY: 100 });
+		expect(down.defaultPrevented).toBe(false);
+		expect(list().scrollLeft).toBe(300);
+	});
+
+	it('right to left: the wheel scrolls towards the end (negative scrollLeft) and stops at it', async () => {
+		row.style.direction = 'rtl';
+		await render();
+		lay(900, 600, 0);
+		expect(wheel({ deltaY: 100 }).defaultPrevented).toBe(true);
+		expect(list().scrollLeft).toBe(-100);
+		lay(900, 600, -300);
+		expect(wheel({ deltaY: 100 }).defaultPrevented).toBe(false);
+	});
+
+	it('a wheel over a list that fits is left alone', async () => {
+		await render();
+		lay(600, 600, 0);
+		expect(wheel({ deltaY: 100 }).defaultPrevented).toBe(false);
+	});
+
+	it('a list that cannot scroll sideways (the side rail) shows no cue and leaves the wheel alone, even when a name outgrows it', async () => {
+		Object.assign(row.style, { overflowX: 'hidden', overflowY: 'auto' });
+		await render();
+		lay(900, 600, 0);
+		expect(arrow('back').hasAttribute('data-hidden')).toBe(true);
+		expect(arrow('forward').hasAttribute('data-hidden')).toBe(true);
+		expect(target.querySelector('nav')!.hasAttribute('data-scroll-forward')).toBe(false);
+		expect(wheel({ deltaY: 100 }).defaultPrevented).toBe(false);
+		expect(list().scrollLeft).toBe(0);
+	});
+
+	it('the current app comes into view when the list becomes scrollable after the dock opened', async () => {
+		await render({ current: 'settings' });
+		lay(600, 600, 0);
+		const scrollBy = spyScrollBy();
+		placeAt(list(), 0, 600);
+		placeAt(items().at(-1)!, 650, 80);
+		expect(scrollBy).not.toHaveBeenCalled();
+		// the window narrows: the apps now outrun the bar, and Settings sits past the end
+		lay(900, 600, 0);
+		expect(lefts(scrollBy)).toEqual([130]);
+		// the person's own scrolling never brings it back
+		lay(900, 600, 200);
+		expect(scrollBy).toHaveBeenCalledTimes(1);
 	});
 });

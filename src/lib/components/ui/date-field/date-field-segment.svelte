@@ -28,9 +28,11 @@
 	<span
 		data-slot="date-field-segment"
 		data-segment="literal"
-		class={cn('inline-flex items-center px-1 text-muted-foreground select-none', className)}
-		aria-hidden="true">{@render children?.()}</span
+		class={cn('text-muted-foreground inline-flex items-center px-1 select-none', className)}
+		aria-hidden="true"
 	>
+		{@render children?.()}
+	</span>
 {:else}
 	<!-- `focus:bg-primary-soft` (not `focus-visible:`) is deliberate: the soft fill marks the ACTIVE segment, which
 	     pointer users need as much as keyboard users. The ring stays `focus-visible:`. -->
@@ -43,7 +45,7 @@
 		data-segment={part}
 		{value}
 		class={cn(
-			'inline-block min-h-6 min-w-6 rounded-sm bg-transparent p-0 text-center tabular-nums outline-none placeholder:text-muted-foreground focus:bg-primary-soft focus:text-foreground focus-visible:ring-2 focus-visible:ring-focus',
+			'placeholder:text-muted-foreground focus:bg-primary-soft focus:text-foreground focus-visible:ring-focus inline-block min-h-6 min-w-6 rounded-sm bg-transparent p-0 text-center tabular-nums outline-none focus-visible:ring-2',
 			part === 'year' ? 'w-[5ch]' : 'w-[3ch]',
 			className
 		)}

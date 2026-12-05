@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { expectNoMotion } from './helpers/motion';
 import { FIT_SCREENS } from './helpers/screens';
+import { useWidestFace } from './helpers/fonts';
 
 // The reduced-motion count waits for two painted frames; the fixed clock's `requestAnimationFrame` is a timer, so this file runs on real frames.
 test.use({ fixedClock: 'off' });
@@ -119,57 +120,64 @@ const NAME_SCREENS = [
 	{ name: '1093x525', width: 1093, height: 525 }
 ];
 
-for (const screen of NAME_SCREENS) {
-	test(`${screen.name}: every name is 12 px or more, inside the art's box, and no two names overlap`, async ({
-		page
-	}) => {
-		await page.setViewportSize({ width: screen.width, height: screen.height });
-		await open(page, 'reduce');
-		const m = await page.evaluate((scene) => {
-			const art = document.querySelector(scene)!.closest('.stage')!.getBoundingClientRect();
-			return [...document.querySelectorAll('aside [data-world-name]')].map((el) => {
-				const r = el.getBoundingClientRect();
-				const range = document.createRange();
-				range.selectNodeContents(el);
-				const w = range.getBoundingClientRect();
-				return {
-					word: el.textContent,
-					// the words lie inside their tag on every edge, the bottom too
-					wordsInTag:
-						w.left >= r.left - 1 &&
-						w.right <= r.right + 1 &&
-						w.top >= r.top - 1 &&
-						w.bottom <= r.bottom + 1,
-					px: parseFloat(getComputedStyle(el).fontSize),
-					shown: r.width > 0,
-					inside:
-						r.left >= art.left - 0.5 &&
-						r.right <= art.right + 0.5 &&
-						r.top >= art.top - 0.5 &&
-						r.bottom <= art.bottom + 0.5,
-					rect: { left: r.left, right: r.right, top: r.top, bottom: r.bottom }
-				};
-			});
-		}, SCENE);
-		expect(m.length).toBe(PLACES.length + 1);
-		for (const l of m) {
-			expect(l.shown, `${l.word} is shown`).toBe(true);
-			expect(l.wordsInTag, `${l.word} lies inside its tag`).toBe(true);
-			expect(l.px, `${l.word} on screen`).toBeGreaterThanOrEqual(12);
-			expect(l.inside, `${l.word} is inside the art box`).toBe(true);
-		}
-		for (const [i, p] of m.entries()) {
-			for (const q of m.slice(i + 1)) {
-				const apart =
-					p.rect.right <= q.rect.left ||
-					q.rect.right <= p.rect.left ||
-					p.rect.bottom <= q.rect.top ||
-					q.rect.bottom <= p.rect.top;
-				expect(apart, `${p.word} and ${q.word}`).toBe(true);
+// in the system face, and in Arial's metrics, the widest face the CI image has (its headline wraps more and leaves
+// the drawing less room: at 1093 x 525 a 22ch headline took five lines and the names were left out, 2026-12-04)
+for (const screen of NAME_SCREENS)
+	for (const face of ['system', 'widest'] as const) {
+		test(`${screen.name}${face === 'widest' ? ", Arial's metrics" : ''}: every name is 12 px or more, inside the art's box, and no two names overlap`, async ({
+			page
+		}) => {
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await open(page, 'reduce');
+			if (face === 'widest') {
+				await useWidestFace(page);
+				await expect(page.locator('aside p').first()).toHaveCSS('font-family', /^Arial/);
 			}
-		}
-	});
-}
+			const m = await page.evaluate((scene) => {
+				const art = document.querySelector(scene)!.closest('.stage')!.getBoundingClientRect();
+				return [...document.querySelectorAll('aside [data-world-name]')].map((el) => {
+					const r = el.getBoundingClientRect();
+					const range = document.createRange();
+					range.selectNodeContents(el);
+					const w = range.getBoundingClientRect();
+					return {
+						word: el.textContent,
+						// the words lie inside their tag on every edge, the bottom too
+						wordsInTag:
+							w.left >= r.left - 1 &&
+							w.right <= r.right + 1 &&
+							w.top >= r.top - 1 &&
+							w.bottom <= r.bottom + 1,
+						px: parseFloat(getComputedStyle(el).fontSize),
+						shown: r.width > 0,
+						inside:
+							r.left >= art.left - 0.5 &&
+							r.right <= art.right + 0.5 &&
+							r.top >= art.top - 0.5 &&
+							r.bottom <= art.bottom + 0.5,
+						rect: { left: r.left, right: r.right, top: r.top, bottom: r.bottom }
+					};
+				});
+			}, SCENE);
+			expect(m.length).toBe(PLACES.length + 1);
+			for (const l of m) {
+				expect(l.shown, `${l.word} is shown`).toBe(true);
+				expect(l.wordsInTag, `${l.word} lies inside its tag`).toBe(true);
+				expect(l.px, `${l.word} on screen`).toBeGreaterThanOrEqual(12);
+				expect(l.inside, `${l.word} is inside the art box`).toBe(true);
+			}
+			for (const [i, p] of m.entries()) {
+				for (const q of m.slice(i + 1)) {
+					const apart =
+						p.rect.right <= q.rect.left ||
+						q.rect.right <= p.rect.left ||
+						p.rect.bottom <= q.rect.top ||
+						q.rect.bottom <= p.rect.top;
+					expect(apart, `${p.word} and ${q.word}`).toBe(true);
+				}
+			}
+		});
+	}
 
 test("the rep's name rides with the bike: the same offset to it while the bike drives", async ({
 	page

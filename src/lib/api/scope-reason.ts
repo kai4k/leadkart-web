@@ -21,8 +21,7 @@ export const SCOPE_REASON_REQUIRED_CODE = 'tenant_scope_reason_required';
 export type ScopeReasonProblem = 'required' | 'too_long' | 'invalid_characters';
 
 export type ScopeReasonCheck =
-	| { ok: true; reason: string }
-	| { ok: false; problem: ScopeReasonProblem };
+	{ ok: true; reason: string } | { ok: false; problem: ScopeReasonProblem };
 
 /** Printable ASCII: space to tilde. Excludes every control character (C0, DEL, C1) and all of Unicode. */
 const PRINTABLE_ASCII = /^[\x20-\x7E]+$/;

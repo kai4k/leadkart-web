@@ -24,13 +24,13 @@
 </script>
 
 <div
-	class="pointer-events-none fixed start-1/2 -translate-x-1/2 z-[var(--z-banner)] flex flex-col items-center gap-2 px-4"
+	class="pointer-events-none fixed start-1/2 z-[var(--z-banner)] flex -translate-x-1/2 flex-col items-center gap-2 px-4"
 	style="inset-block-start: var(--safe-top);"
 	aria-live="polite"
 >
 	{#if pwa.updateReady}
 		<div
-			class="bg-card border-border border-s-primary-indicator pointer-events-auto rounded-xl border flex max-w-3xl items-center gap-3 border-s-4 px-4 py-3 shadow-md"
+			class="bg-card border-border border-s-primary-indicator pointer-events-auto flex max-w-3xl items-center gap-3 rounded-xl border border-s-4 px-4 py-3 shadow-md"
 			role="status"
 		>
 			<Icon icon={RefreshCw} size="sm" class="text-primary-text" />
@@ -44,7 +44,7 @@
 
 	{#if !pwa.isOnline}
 		<div
-			class="bg-card border-border border-s-warning-indicator pointer-events-auto rounded-xl border flex max-w-3xl items-center gap-3 border-s-4 px-4 py-3 shadow-md"
+			class="bg-card border-border border-s-warning-indicator pointer-events-auto flex max-w-3xl items-center gap-3 rounded-xl border border-s-4 px-4 py-3 shadow-md"
 			role="status"
 		>
 			<Icon icon={CloudOff} size="sm" class="text-warning" />
@@ -57,7 +57,7 @@
 
 	{#if pwa.isInstallable && pwa.isOnline && !pwa.updateReady}
 		<div
-			class="bg-card border-border pointer-events-auto rounded-xl border flex max-w-3xl items-center gap-3 px-4 py-3 shadow-md"
+			class="bg-card border-border pointer-events-auto flex max-w-3xl items-center gap-3 rounded-xl border px-4 py-3 shadow-md"
 			role="status"
 		>
 			<Icon icon={Download} size="sm" class="text-muted-foreground" />
@@ -65,9 +65,9 @@
 				<p class="label text-foreground font-semibold">{$_('common.pwa.installTitle')}</p>
 				<p class="caption text-muted-foreground">{$_('common.pwa.installBody')}</p>
 			</div>
-			<Button size="sm" variant="tonal" onclick={() => pwa.install()}
-				>{$_('common.pwa.install')}</Button
-			>
+			<Button size="sm" variant="tonal" onclick={() => pwa.install()}>
+				{$_('common.pwa.install')}
+			</Button>
 		</div>
 	{/if}
 </div>

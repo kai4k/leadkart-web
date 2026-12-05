@@ -53,6 +53,38 @@ describe('no-restricted-imports layering patterns', () => {
 		expect(found).toEqual([]);
 	});
 
+	it('an operator sub-feature app entry (#lib/features/operator/<area>/app.ts) is legal', async () => {
+		const found = await messages(
+			'src/lib/components/ui/__probe-operator-app.ts',
+			"import { ImpersonateModal } from '#lib/features/operator/impersonation/app.ts';\nexport const x = ImpersonateModal;\n"
+		);
+		expect(found).toEqual([]);
+	});
+
+	// M8 (shared diet review): one import path per generated schema, so an editor's auto-import fails at once
+	it.each([
+		"import { TenantDto } from '#lib/api/generated/openapi-zod.ts';",
+		"import { TenantDto } from '../../api/generated/openapi-zod';",
+		"import { TenantDto } from '#lib/api/generated/contract/schema/TenantDto.ts';",
+		"import { schemas } from '#lib/api/generated/index.ts';",
+		"import { schemas } from '#lib/api/generated';",
+		"export { TenantDto } from '#lib/api/generated/openapi-zod.ts';"
+	])('a schema read past its tag module is flagged: %s', async (line) => {
+		const found = await messages(
+			'src/lib/components/ui/__probe-contract.ts',
+			`${line}\nexport {};\n`
+		);
+		expect(found.map((m) => m.message).join('\n')).toContain('its tag module');
+	});
+
+	it('a schema read from its tag module, or a type from the whole contract, is legal', async () => {
+		const found = await messages(
+			'src/lib/components/ui/__probe-contract-ok.ts',
+			"import { TenantDto } from '#lib/api/generated/contract/tenants.ts';\nimport type { components } from '#lib/api/generated/index.ts';\nexport const x: components | undefined = TenantDto ? undefined : undefined;\n"
+		);
+		expect(found).toEqual([]);
+	});
+
 	it('a feature barrel import is legal', async () => {
 		const found = await messages(
 			'src/lib/components/ui/__probe-barrel.ts',

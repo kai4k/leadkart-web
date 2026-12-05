@@ -10,8 +10,7 @@ type After = (o: {
 type Nav = { cancel: () => void; willUnload: boolean; type: string; to: null };
 const h = vi.hoisted(() => ({
 	submit: undefined as
-		| ((i: { formElement: HTMLFormElement; cancel: () => void }) => unknown)
-		| undefined,
+		((i: { formElement: HTMLFormElement; cancel: () => void }) => unknown) | undefined,
 	nav: undefined as ((nav: Nav) => void) | undefined
 }));
 vi.mock('$app/forms', () => ({

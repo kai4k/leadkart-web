@@ -56,9 +56,9 @@
 			<p>{message}</p>
 			{#if canRetry}
 				<div>
-					<Button variant="ghost" size="sm" onclick={() => query.refetch?.()}
-						>{$_('common.query.tryAgain')}</Button
-					>
+					<Button variant="ghost" size="sm" onclick={() => query.refetch?.()}>
+						{$_('common.query.tryAgain')}
+					</Button>
 				</div>
 			{/if}
 		</div>

@@ -192,9 +192,9 @@
 		bind:this={frame}
 		class={cn(
 			fieldControlClass,
-			'gap-1 py-0 pe-1 has-[[data-segment]:focus-visible]:border-ring has-[[data-segment]:focus-visible]:ring-3 has-[[data-segment]:focus-visible]:ring-ring',
+			'has-[[data-segment]:focus-visible]:border-ring has-[[data-segment]:focus-visible]:ring-ring gap-1 py-0 pe-1 has-[[data-segment]:focus-visible]:ring-3',
 			'data-invalid:border-destructive',
-			disabled && 'cursor-not-allowed bg-muted opacity-50'
+			disabled && 'bg-muted cursor-not-allowed opacity-50'
 		)}
 		data-invalid={shownError ? '' : undefined}
 		onfocusout={handleFocusOut}

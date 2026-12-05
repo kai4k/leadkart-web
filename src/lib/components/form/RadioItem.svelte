@@ -49,8 +49,8 @@
 		{@render children()}
 	{:else if label}
 		<span class="flex min-w-0 flex-col">
-			<span class="text-sm text-foreground">{label}</span>
-			{#if hint}<span class="text-sm text-muted-foreground">{hint}</span>{/if}
+			<span class="text-foreground text-sm">{label}</span>
+			{#if hint}<span class="text-muted-foreground text-sm">{hint}</span>{/if}
 		</span>
 	{/if}
 </label>

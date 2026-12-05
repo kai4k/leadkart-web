@@ -11,7 +11,6 @@
 	import {
 		filterAccept,
 		IdChip,
-		IdentityCell,
 		LinkedRecords,
 		ListRow,
 		ListToolbar,
@@ -23,6 +22,7 @@
 		type FilterBarField,
 		type PageFilterChip
 	} from '#lib/components/data/index.ts';
+	import IdentityCell from '#lib/components/data/IdentityCell.svelte';
 	import { createUrlFilters, type InfiniteList } from '#lib/hooks/index.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { OwnerField } from '#lib/components/form/index.ts';
@@ -39,6 +39,10 @@
 	import WorldVehicle from '#lib/components/world/WorldVehicle.svelte';
 	import { boxAt, strip } from '#lib/components/world/iso.ts';
 	import AuthArt from '#lib/layouts/AuthArt.svelte';
+	import ScrollCue from '#lib/layouts/ScrollCue.svelte';
+	import { createOverflowScroll } from '#lib/layouts/overflow-scroll.svelte.ts';
+	import { segmentedItem, segmentedTrack } from '#lib/components/ui/segmented/segmented.ts';
+	import { cn } from '#lib/utils/cn.ts';
 	import {
 		AppPebble,
 		Button,
@@ -55,6 +59,9 @@
 	let status = $state<string | null>('open');
 	let page = $state(2);
 	let pillValue = $state('pending');
+	// a row of views too long for its box: the scroll cue
+	const cueDemo = createOverflowScroll();
+	const cueRowId = $props.id();
 
 	const statuses = ['active', 'pending', 'overdue', 'closed', 'new'] as const;
 	const pillOptions = [
@@ -560,6 +567,38 @@
 				<p class="text-muted-foreground text-sm">One action: it sits at the end edge.</p>
 				{#snippet footer()}<Button variant="ghost">Deactivate</Button>{/snippet}
 			</DetailPane>
+		</div>
+	</div>
+
+	{@render row(
+		'ScrollCue',
+		'A row that scrolls inside itself (createOverflowScroll: the dock, the section nav, the tab bar): every name whole; past an edge with more, the names fade under a clay arrow, and only there.'
+	)}
+	<div class="max-w-xs">
+		<div
+			class={cn(segmentedTrack, 'relative w-full')}
+			data-scroll-back={cueDemo.back || undefined}
+			data-scroll-forward={cueDemo.forward || undefined}
+		>
+			<ScrollCue scroll={cueDemo} side="back" controls={cueRowId} label="Show earlier views" />
+			<div
+				id={cueRowId}
+				data-scroll-inside
+				class="min-w-0 flex-1 overflow-x-auto"
+				{@attach cueDemo.attach}
+			>
+				<div data-scroll-track class="flex w-max min-w-full gap-1">
+					{#each ['All orders', 'Open', 'Done', 'On hold', 'Returned', 'Cancelled'] as view (view)}
+						<button
+							type="button"
+							class={cn(segmentedItem, 'px-3 py-1.5 text-sm whitespace-nowrap')}
+						>
+							{view}
+						</button>
+					{/each}
+				</div>
+			</div>
+			<ScrollCue scroll={cueDemo} side="forward" controls={cueRowId} label="Show more views" />
 		</div>
 	</div>
 </CatalogueSection>

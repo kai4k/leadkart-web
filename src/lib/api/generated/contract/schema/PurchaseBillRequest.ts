@@ -1,0 +1,19 @@
+/**
+ * AUTO-GENERATED — do not edit by hand. Regenerate with `npm run openapi:codegen`.
+ *
+ * The `PurchaseBillRequest` schema of leadkart-go/api/openapi.yaml.
+ * Split from openapi-zod.ts by scripts/split-contract.mjs.
+ */
+import { z } from 'zod';
+import { PurchaseBillLineRequest } from './PurchaseBillLineRequest';
+
+export const PurchaseBillRequest = /*#__PURE__*/ z
+	.object({
+		supplier_id: z.string().uuid(),
+		invoice_no: z.string().max(100),
+		bill_date: z.string(),
+		itc_eligible: z.boolean().optional().default(true),
+		invoice_total_paise: z.number().int().gte(0),
+		lines: z.array(PurchaseBillLineRequest).min(1).max(200)
+	})
+	.passthrough();

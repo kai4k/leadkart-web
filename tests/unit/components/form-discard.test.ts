@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { quiet, until } from '../helpers/wait.ts';
 import Host from '../stubs/FormSurfaceHost.svelte';
 import en from '../../../src/lib/i18n/locales/en.json';
 import { releaseLeaveGuards } from '#lib/hooks/use-leave-guard.svelte.ts';
@@ -78,7 +79,6 @@ const escape = () => {
 	document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 	flushSync();
 };
-const settle = () => new Promise((r) => setTimeout(r, 30));
 
 describe.each(['sheet', 'dialog'] as const)('Discard changes: %s', (surface) => {
 	it.each(['Cancel', 'the X', 'Escape'])(
@@ -153,9 +153,7 @@ describe.each(['sheet', 'dialog'] as const)('Discard changes: %s', (surface) => 
 		await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
 		await vi.waitFor(() => expect(question()).toBeNull());
 		props.open = true;
-		flushSync();
-		await settle();
-		expect(input().value).toBe('Asha');
+		await until(() => expect(input().value).toBe('Asha'));
 		expect(question()).toBeNull();
 	});
 
@@ -207,11 +205,12 @@ describe.each(['sheet', 'dialog'] as const)('Discard changes: %s', (surface) => 
 		flushSync();
 		await vi.waitFor(() => expect(onSubmit).toHaveBeenCalled());
 		escape();
-		await settle();
+		await quiet();
 		expect(onOpenChange).not.toHaveBeenCalled();
 		expect(question()).toBeNull();
 		release();
-		await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false)); // the save closes it itself
+		await until(() => expect(onOpenChange).toHaveBeenCalledWith(false)); // the save closes it itself
+		expect(onOpenChange).toHaveBeenCalledTimes(1);
 	});
 
 	it('a save that succeeds closes without asking, though the form was dirty', async () => {

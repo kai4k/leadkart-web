@@ -134,6 +134,10 @@
 	--space-fluid-card: clamp(1.25rem, 3.5vw, 2.5rem);
 	/* the auth card's measure: one column of fields, never wider than its space */
 	--size-auth-card: 26rem;
+	/* the brand panel headline's measure: four lines on a short screen, so the drawing under it keeps the room its
+	   names need (1366 x 768 at 125 %, 1093 x 525: 22ch wrapped to five in Arial). Measured 2026-12-04 in Chromium:
+	   at 1093 x 525 DejaVu Sans, Noto Sans and Arial / Liberation Sans all take four lines, the frame 427 px (>= 388) */
+	--size-auth-headline: 26ch;
 
 	/* ═══ FIT SPACING — vertical rhythm that follows the available BLOCK size
 	 * A frame that has to fit the screen (the auth pages: no document scroll from 1280 x 585 up) takes its gaps,

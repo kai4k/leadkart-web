@@ -54,6 +54,7 @@ vi.mock('#lib/features/roles/api', async (importOriginal) => ({
 	...gw
 }));
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { until } from '../helpers/wait.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import { ServerError, ValidationError } from '#lib/api/errors.ts';
 import RoleDetail from '#lib/features/roles/components/RoleDetail.svelte';
@@ -114,9 +115,8 @@ describe('roles/[id]: the properties are checked before anything is sent', () =>
 		gw.updateRole.mockResolvedValue(undefined);
 		typeInto('name', '   ');
 		save();
-		await new Promise((r) => setTimeout(r, 20));
+		await until(() => expect(field('name').getAttribute('aria-invalid')).toBe('true'));
 		expect(gw.updateRole).not.toHaveBeenCalled();
-		expect(field('name').getAttribute('aria-invalid')).toBe('true');
 		expect(errorOf('name')).toBe('Role name is too short.');
 		expect(document.body.textContent).not.toContain('Saved.');
 	});
@@ -125,9 +125,8 @@ describe('roles/[id]: the properties are checked before anything is sent', () =>
 		gw.updateRole.mockResolvedValue(undefined);
 		typeInto('hierarchy_level', '');
 		save();
-		await new Promise((r) => setTimeout(r, 20));
+		await until(() => expect(field('hierarchy_level').getAttribute('aria-invalid')).toBe('true'));
 		expect(gw.updateRole).not.toHaveBeenCalled();
-		expect(field('hierarchy_level').getAttribute('aria-invalid')).toBe('true');
 		expect(document.body.textContent).not.toContain('Saved.');
 	});
 

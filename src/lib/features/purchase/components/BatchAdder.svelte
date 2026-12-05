@@ -86,8 +86,10 @@
 					href={resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', {
 						view: 'medicines',
 						id: product.id
-					})}>Hold the units back in Stock</a
-				>, then return them here.
+					})}
+				>
+					Hold the units back in Stock
+				</a>, then return them here.
 			</Alert>
 		{/if}
 	{/if}

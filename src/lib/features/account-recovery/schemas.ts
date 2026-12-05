@@ -5,7 +5,10 @@
  * (`/v1/platform/persons/{id}/...`), so the shapes live here once.
  */
 import type { z } from 'zod';
-import { ChangeUserEmailRequest, TemporaryPasswordResponse } from '#lib/api/generated/index.ts';
+import {
+	ChangeUserEmailRequest,
+	TemporaryPasswordResponse
+} from '#lib/api/generated/contract/users.ts';
 import { formEmailField } from '#lib/api/request-schema.ts';
 
 /** The answer of a reset: the temporary password, once; the person must change it at the next sign-in. */

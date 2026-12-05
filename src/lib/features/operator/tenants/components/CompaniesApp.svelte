@@ -20,8 +20,9 @@
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
-	import { createEnterScope, EnterScopeDialog } from '#lib/features/operator/scope/index.ts';
-	import { ImpersonateModal } from '../../impersonation';
+	import { createEnterScope } from '#lib/features/operator/scope/index.ts';
+	import { EnterScopeDialog } from '#lib/features/operator/scope/app.ts';
+	import { ImpersonateModal } from '../../impersonation/app.ts';
 	import { companiesList } from '../queries';
 	import type { TenantDto } from '../types';
 	import { COMPANY_STATUSES, companyStatusOf, type CompanyStatus } from '../view-models';
@@ -126,8 +127,9 @@
 						{#snippet sub()}{company.legal_name}{/snippet}
 						{#snippet amount()}
 							<span class="inline-flex items-center gap-1">
-								{#if isPlatformTenant(company)}<Badge variant="brand" size="sm">Platform</Badge
-									>{/if}
+								{#if isPlatformTenant(company)}<Badge variant="brand" size="sm">
+										Platform
+									</Badge>{/if}
 								<Badge variant={s.variant} size="sm">{s.label}</Badge>
 							</span>
 						{/snippet}

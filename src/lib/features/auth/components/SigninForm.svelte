@@ -111,9 +111,9 @@
 		<!-- The region is in the page before its text (one inserted together with its text is often not announced); it
 	     takes no room of its own, so an empty one leaves no gap in the card. -->
 		<div role="status" class="contents">
-			{#if said && LINE_NOTICES.has(said)}<Alert variant="info" role="none"
-					>{$_(SIGNIN_NOTICE_KEYS[said])}</Alert
-				>{/if}
+			{#if said && LINE_NOTICES.has(said)}<Alert variant="info" role="none">
+					{$_(SIGNIN_NOTICE_KEYS[said])}
+				</Alert>{/if}
 		</div>
 		<ActionForm
 			id="signin-form"

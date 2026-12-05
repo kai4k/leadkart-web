@@ -83,13 +83,15 @@
 				{:else if placeholder}
 					<span
 						class="text-subtle-foreground text-2xl font-semibold tabular-nums"
-						aria-hidden="true">{value}</span
+						aria-hidden="true"
 					>
+						{value}
+					</span>
 					<span class="sr-only">{$_('statCard.noData')}</span>
 				{:else}
-					<span class="text-foreground text-2xl font-semibold tabular-nums break-words"
-						>{value}</span
-					>
+					<span class="text-foreground text-2xl font-semibold break-words tabular-nums">
+						{value}
+					</span>
 				{/if}
 			</dd>
 			<dd class="caption m-0" data-slot="stat-timeframe">
@@ -117,13 +119,13 @@
 						{:else if trend === 'down'}
 							<ArrowDown size={iconSize('xs')} aria-hidden="true" />
 						{/if}
-						<span class="sr-only"
-							>{trend === 'up'
+						<span class="sr-only">
+							{trend === 'up'
 								? $_('statCard.up')
 								: trend === 'down'
 									? $_('statCard.down')
-									: $_('statCard.flat')}</span
-						>
+									: $_('statCard.flat')}
+						</span>
 						<span class="tabular-nums">{deltaFormatted}</span>
 						<span class="text-muted-foreground">{delta.period}</span>
 					</span>

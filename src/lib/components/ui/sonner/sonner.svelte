@@ -40,15 +40,15 @@
 		<Loader2 class="size-4 animate-spin" />
 	{/snippet}
 	{#snippet successIcon()}
-		<CircleCheck class="size-4 text-success" />
+		<CircleCheck class="text-success size-4" />
 	{/snippet}
 	{#snippet errorIcon()}
-		<OctagonX class="size-4 text-destructive" />
+		<OctagonX class="text-destructive size-4" />
 	{/snippet}
 	{#snippet infoIcon()}
-		<Info class="size-4 text-info" />
+		<Info class="text-info size-4" />
 	{/snippet}
 	{#snippet warningIcon()}
-		<TriangleAlert class="size-4 text-warning" />
+		<TriangleAlert class="text-warning size-4" />
 	{/snippet}
 </Sonner>

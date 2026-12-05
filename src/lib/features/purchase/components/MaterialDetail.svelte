@@ -74,15 +74,15 @@
 				>
 					{#snippet row(x)}
 						<div class="flex items-baseline justify-between gap-3 py-2 text-sm">
-							<span class="min-w-0 truncate"
-								>{MOVEMENT_LABEL[x.kind] ?? x.kind}{x.reference ? ` · ${x.reference}` : ''}</span
-							>
-							<span class="text-muted-foreground text-meta shrink-0"
-								>{formatDateTime(x.occurred_at)}</span
-							>
-							<span class="shrink-0 tabular-nums"
-								>{x.quantity > 0 ? '+' : ''}{x.quantity} → {x.on_hand_after}</span
-							>
+							<span class="min-w-0 truncate">
+								{MOVEMENT_LABEL[x.kind] ?? x.kind}{x.reference ? ` · ${x.reference}` : ''}
+							</span>
+							<span class="text-muted-foreground text-meta shrink-0">
+								{formatDateTime(x.occurred_at)}
+							</span>
+							<span class="shrink-0 tabular-nums">
+								{x.quantity > 0 ? '+' : ''}{x.quantity} → {x.on_hand_after}
+							</span>
 						</div>
 					{/snippet}
 				</PagedList>

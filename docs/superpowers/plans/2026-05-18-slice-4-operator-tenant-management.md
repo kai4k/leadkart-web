@@ -474,8 +474,10 @@ ships GET /v1/tenants list endpoint) + register + lifecycle mutations."
 				<button
 					type="button"
 					class="rounded-md p-1.5 hover:bg-[var(--color-bg-muted)]"
-					aria-label="Close">×</button
+					aria-label="Close"
 				>
+					×
+				</button>
 			</Drawer.Close>
 		</Drawer.Header>
 		<Drawer.Body>
@@ -585,9 +587,9 @@ ships GET /v1/tenants list endpoint) + register + lifecycle mutations."
 				<Drawer.Close>
 					<Button variant="ghost" disabled={isPending}>Cancel</Button>
 				</Drawer.Close>
-				<Button type="submit" form="register-tenant-form" loading={isPending}
-					>Register tenant</Button
-				>
+				<Button type="submit" form="register-tenant-form" loading={isPending}>
+					Register tenant
+				</Button>
 			</Drawer.Footer>
 		{/if}
 	</Drawer.Content>
@@ -660,8 +662,7 @@ flow on first admin sign-in (server-controlled)."
 				minlength={1}
 				maxlength={500}
 				rows={3}
-				class="glass-input w-full rounded-md px-3 py-2 text-sm"
-			></textarea>
+				class="glass-input w-full rounded-md px-3 py-2 text-sm"></textarea>
 		</label>
 		{#if error}<Alert variant="danger">{error}</Alert>{/if}
 	{/snippet}
@@ -715,8 +716,7 @@ flow on first admin sign-in (server-controlled)."
 				minlength={1}
 				maxlength={500}
 				rows={3}
-				class="glass-input w-full rounded-md px-3 py-2 text-sm"
-			></textarea>
+				class="glass-input w-full rounded-md px-3 py-2 text-sm"></textarea>
 		</label>
 		<Alert variant="warning">Reversible for 30 days via Restore.</Alert>
 		{#if error}<Alert variant="danger">{error}</Alert>{/if}
@@ -785,11 +785,11 @@ matching the backend contract."
 <Card.Root>
 	<Card.Header>
 		<Card.Title>Lifecycle</Card.Title>
-		<Card.Description
-			>{canManage
+		<Card.Description>
+			{canManage
 				? 'Operator-tier mutations on this tenant.'
-				: 'Read-only — you lack platform.tenants.manage.'}</Card.Description
-		>
+				: 'Read-only — you lack platform.tenants.manage.'}
+		</Card.Description>
 	</Card.Header>
 	<Card.Content class="cluster">
 		{#if canManage && canSuspend(tenant)}
@@ -891,8 +891,10 @@ Ensure `Pause`, `Play`, `RotateCcw` icons in registry.
 								<div class="cluster cluster-tight">
 									<a
 										href="/operator/tenants/{t.id}"
-										class="h5 text-[var(--color-fg)] hover:underline">{t.display_name}</a
+										class="h5 text-[var(--color-fg)] hover:underline"
 									>
+										{t.display_name}
+									</a>
 									<Badge variant={badge.variant} style="soft" size="sm">{badge.label}</Badge>
 								</div>
 								<p class="caption text-[var(--color-fg-muted)]">
@@ -901,8 +903,10 @@ Ensure `Pause`, `Play`, `RotateCcw` icons in registry.
 							</div>
 							<a
 								href="/operator/tenants/{t.id}"
-								class="label text-[var(--color-primary)] hover:underline">Open →</a
+								class="label text-[var(--color-primary)] hover:underline"
 							>
+								Open →
+							</a>
 						</Card.Content>
 					</Card.Root>
 				</li>
@@ -1011,22 +1015,24 @@ export const load: PageLoad = ({ params }) => {
 	}
 </script>
 
-<svelte:head
-	><title>{operatorTenants.current?.display_name ?? 'Tenant'} · LeadKart</title></svelte:head
->
+<svelte:head>
+	<title>{operatorTenants.current?.display_name ?? 'Tenant'} · LeadKart</title>
+</svelte:head>
 
 <div class="stack stack-relaxed">
 	<a
 		href="/operator/tenants"
-		class="caption text-[var(--color-fg-muted)] hover:text-[var(--color-fg)]">← All tenants</a
+		class="caption text-[var(--color-fg-muted)] hover:text-[var(--color-fg)]"
 	>
+		← All tenants
+	</a>
 
 	{#if operatorTenants.status === 'loading'}
 		<div class="flex justify-center py-16"><Spinner size={32} /></div>
 	{:else if !operatorTenants.current}
-		<Alert variant="warning" title="Tenant not found"
-			>No tenant with that ID, or you don't have access.</Alert
-		>
+		<Alert variant="warning" title="Tenant not found">
+			No tenant with that ID, or you don't have access.
+		</Alert>
 	{:else}
 		{@const t = operatorTenants.current}
 		{@const badge = tenantLifecycleBadge(t)}

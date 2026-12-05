@@ -1,0 +1,12 @@
+/**
+ * AUTO-GENERATED — do not edit by hand. Regenerate with `npm run openapi:codegen`.
+ *
+ * Every schema the `home` operations of leadkart-go/api/openapi.yaml reach: a feature imports its contract here.
+ * Split from openapi-zod.ts by scripts/split-contract.mjs.
+ */
+export { ErrorResponse } from './schema/ErrorResponse';
+export { HomePeekRow } from './schema/HomePeekRow';
+export { HomeSubject } from './schema/HomeSubject';
+export { HomeRow } from './schema/HomeRow';
+export { HomeChequeTotal } from './schema/HomeChequeTotal';
+export { HomeSummary } from './schema/HomeSummary';

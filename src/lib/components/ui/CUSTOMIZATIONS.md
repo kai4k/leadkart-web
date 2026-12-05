@@ -172,6 +172,10 @@ rounded-lg px-2.5 py-1`, both branches.
 - `textarea/textarea.svelte`: `rounded-md px-4 py-2`; `field-sizing-content` removed (it ignores `rows`).
 - `field/field.svelte`: no `role="group"` (a nameless group on every field is noise; RadioGroup is
   its own group). `field-separator.svelte`: `Boolean(children)` (eslint no-implicit-coercion).
+- `field/field-title.svelte`: no `leading-snug`. The generated string put it before `text-sm`, so
+  tailwind-merge dropped it and the title took `text-sm`'s own line height. Once
+  prettier-plugin-tailwindcss 0.8 sorted it after `text-sm`, it won and moved the catalogue by 2 px.
+  The title keeps the `text-sm` line height it has always rendered with.
 - `radio-group/radio-group-item.svelte`: the dot is centred with `absolute inset-0 m-auto` (the
   generated `left-1/2 -translate-x-1/2` is a physical direction, `check-rtl-safety`).
 - `select/*` is generated and unused by any field (the form `Select` is native, plan L36).

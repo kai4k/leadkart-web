@@ -51,7 +51,8 @@ import { P } from '#lib/features/auth/index.ts';
 import PurchaseApp from '#lib/features/purchase/components/PurchaseApp.svelte';
 import { fakePurchaseOrder, fakePurchaseSupplier, fake } from '../../../support/fake/vitest.ts';
 import { PurchaseAgeing } from '#lib/api/generated/index.ts';
-import { button, choose, cleanup, fill, mountIn, resetWorld, settle, world } from './support.ts';
+import { button, choose, cleanup, fill, mountIn, resetWorld, world } from './support.ts';
+import { shown, until } from '../../helpers/wait.ts';
 
 // the mocked page of `reactive-page.svelte.ts`: its url is writable
 const page = kitPage as unknown as { url: URL };
@@ -181,13 +182,11 @@ describe('the create action', () => {
 		(page as { url: URL }).url = new URL('http://localhost/purchase/suppliers');
 		const root = mountIn(PurchaseApp, { section: 'suppliers' });
 		button(root, 'New supplier')!.click();
-		await settle(80);
-		expect(document.body.textContent).toContain('New supplier');
+		const form = await shown<HTMLFormElement>('[role="dialog"] #supplier-form');
 		fill(document, 'name', 'Alpha Labs');
 		choose(document, 'state_code', '27');
-		document.querySelector<HTMLFormElement>('#supplier-form')!.requestSubmit();
-		await settle(80);
-		expect(h.goto).toHaveBeenCalledWith('/purchase/suppliers/new-id');
+		form.requestSubmit();
+		await until(() => expect(h.goto).toHaveBeenCalledWith('/purchase/suppliers/new-id'));
 	});
 
 	it('?new=1 (from the New menu) opens the sheet at once, and closing it drops the one-shot from the address', async () => {
@@ -200,8 +199,9 @@ describe('the create action', () => {
 			(b) => /close|cancel/i.test(`${b.getAttribute('aria-label') ?? ''} ${b.textContent}`)
 		)!;
 		close.click();
-		await settle(80);
-		expect(h.goto).toHaveBeenCalledWith('/purchase/materials', { replace: true, reset: false });
+		await until(() =>
+			expect(h.goto).toHaveBeenCalledWith('/purchase/materials', { replace: true, reset: false })
+		);
 	});
 
 	it('paying from Payables is the section’s action, shown beside the summary', () => {

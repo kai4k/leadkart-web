@@ -18,7 +18,7 @@
 </script>
 
 {#snippet Fallback()}
-	<ChevronRightIcon class={cn('rtl:rotate-180 size-4', className)} />
+	<ChevronRightIcon class={cn('size-4 rtl:rotate-180', className)} />
 {/snippet}
 
 <CalendarPrimitive.NextButton

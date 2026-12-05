@@ -1,8 +1,8 @@
 name: _lint
 # Reusable workflow — full lint pipeline. Called by ci.yml.
 #
-# Contains 5 sub-steps (prettier+eslint, stylelint, dep-cruiser, arch:check,
-# knip) running serially within a single job. ESLint with typescript-eslint
+# Contains 6 sub-steps (prettier+eslint, stylelint, dep-cruiser, arch:check,
+# knip, openapi:check) running serially within a single job. ESLint with typescript-eslint
 # dominates the wall-clock (~3 min cold, ~30s warm), so parallelising the
 # sub-steps via matrix would just add setup overhead without saving time.
 #
@@ -20,12 +20,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup
 
       - name: Restore ESLint + Stylelint cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             .eslintcache
@@ -64,3 +64,9 @@ jobs:
       - name: Knip — dead code + unused exports
         # A hard gate: an unused export, file or unlisted dependency fails the job.
         run: npm run lint:dead
+
+      - name: Generated contract — openapi:check
+        # Regenerates src/lib/api/generated from the committed spec snapshot (generated/openapi.yaml, pinned in
+        # SOURCE.json; no Go checkout needed) and fails when the tree differs: a hand edit of a generated module, or
+        # a generator change whose output was not committed. Last: it rewrites the generated files in place.
+        run: npm run openapi:check

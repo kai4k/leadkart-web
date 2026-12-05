@@ -25,12 +25,7 @@ vi.mock('$app/state', () => ({
 }));
 
 type Kind =
-	| 'calls'
-	| 'reminders'
-	| 'closedReminders'
-	| 'reminderAssignments'
-	| 'tasks'
-	| 'assignments';
+	'calls' | 'reminders' | 'closedReminders' | 'reminderAssignments' | 'tasks' | 'assignments';
 const lists = vi.hoisted(() => ({
 	state: {} as Record<string, 'pending' | 'error' | 'empty' | 'ready'>,
 	active: {} as Record<string, () => boolean>,

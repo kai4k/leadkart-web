@@ -14,7 +14,7 @@
 </script>
 
 {#snippet Fallback()}
-	<ChevronLeftIcon class={cn('rtl:rotate-180 size-4', className)} />
+	<ChevronLeftIcon class={cn('size-4 rtl:rotate-180', className)} />
 	<span>{$_('common.pagination.previous')}</span>
 {/snippet}
 

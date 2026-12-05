@@ -86,7 +86,7 @@
 				collisionPadding={8}
 				role="dialog"
 				aria-label={$_('notifications.title')}
-				class="material-glass w-(--inbox-inline) max-w-(--bits-popover-content-available-width) max-h-[min(var(--inbox-block),var(--bits-popover-content-available-height))]"
+				class="material-glass max-h-[min(var(--inbox-block),var(--bits-popover-content-available-height))] w-(--inbox-inline) max-w-(--bits-popover-content-available-width)"
 			>
 				{@render children()}
 			</Popover.Content>

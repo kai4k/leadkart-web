@@ -31,7 +31,9 @@ export type {
 } from './types';
 
 export { session } from './stores/session.svelte';
+// The sign-in pages' forms are `app.ts`, not here (the shell reads this barrel). The account sections stay: SessionsList
+// renders a DataTable, and out of the shell's chunk TanStack Table splits into chunks of its own that cost the shared
+// total more than the sections save (measured 2026-12-04: shared +1.7 kB, Settings +3.0 kB).
 export { default as ProfileForm } from './components/ProfileForm.svelte';
 export { default as ChangePasswordForm } from './components/ChangePasswordForm.svelte';
 export { default as SessionsList } from './components/SessionsList.svelte';
-export { default as SigninForm } from './components/SigninForm.svelte';

@@ -190,12 +190,12 @@
 				<span class={cn('truncate', !triggerLabel && 'text-muted-foreground', showClear && 'me-7')}>
 					{triggerLabel || (placeholder ?? $_('form.combobox.select'))}
 				</span>
-				<Icon icon={ChevronDown} size="sm" class="shrink-0 text-muted-foreground" />
+				<Icon icon={ChevronDown} size="sm" class="text-muted-foreground shrink-0" />
 			</Popover.Trigger>
 			{#if showClear}
 				<button
 					type="button"
-					class="absolute inset-y-0 end-9 my-auto flex size-6 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring"
+					class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 end-9 my-auto flex size-6 items-center justify-center rounded-sm outline-none focus-visible:ring-3"
 					aria-label={$_('form.combobox.clear')}
 					onclick={clear}
 				>
@@ -220,7 +220,7 @@
 					/>
 					<Command.List id={listId} aria-label={label}>
 						{#if loading}
-							<div class="px-3 py-2 text-sm text-muted-foreground">{$_('common.loading')}</div>
+							<div class="text-muted-foreground px-3 py-2 text-sm">{$_('common.loading')}</div>
 						{:else}
 							<Command.Empty>{emptyState ?? $_('form.combobox.empty')}</Command.Empty>
 							{#each options as opt (opt.value)}
@@ -239,7 +239,7 @@
 											<span class="sr-only">{$_('form.combobox.selected')}</span>
 										{/if}
 										{#if opt.description}
-											<span class="text-xs text-muted-foreground">{opt.description}</span>
+											<span class="text-muted-foreground text-xs">{opt.description}</span>
 										{/if}
 									</span>
 								</Command.Item>

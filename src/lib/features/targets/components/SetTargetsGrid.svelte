@@ -13,7 +13,7 @@
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { Select, TextField } from '#lib/components/form/index.ts';
 	import { DataTable, type DataTableColumn } from '#lib/components/data/data-table/index.ts';
-	import { MoneyCell } from '#lib/components/data/index.ts';
+	import MoneyCell from '#lib/components/data/MoneyCell.svelte';
 	import { Alert, AppPebble, Button, ConfirmDialog, EmptyState } from '#lib/components/ui/index.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import { ApiError, ConflictError, describeError } from '#lib/api/errors.ts';

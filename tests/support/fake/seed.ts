@@ -16,8 +16,7 @@ export type Seed = string | number;
 
 /** Reads the running test's title parts, its retry and its `--repeat-each` index, or undefined when no test of that runner is running. */
 export type TitleSource = () =>
-	| { title: readonly string[]; attempt?: number; repeat?: number }
-	| undefined;
+	{ title: readonly string[]; attempt?: number; repeat?: number } | undefined;
 
 const sources: TitleSource[] = [];
 const counters = new Map<string, number>();

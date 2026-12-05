@@ -77,9 +77,9 @@
 				})}
 			</Button>
 			<!-- named by the work it moves: the leads and the tasks panels sit on one tab -->
-			<Button variant="secondary" onclick={() => reassign([])}
-				>{$_('common.transfer.reassignAll', { values: { nouns: noun } })}</Button
-			>
+			<Button variant="secondary" onclick={() => reassign([])}>
+				{$_('common.transfer.reassignAll', { values: { nouns: noun } })}
+			</Button>
 		</div>
 	{/if}
 

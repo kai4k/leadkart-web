@@ -4,9 +4,8 @@
  * caller passes.
  */
 import type { AppLinks, HomeLinkKey } from './app-links.ts';
-import type { PurchaseSummaryDto } from '#lib/features/purchase/schemas.ts';
 import { formatClock, formatDayMonth, formatMoneyWhole, parseApiDate } from '#lib/utils/format.ts';
-import type { HomeWidgets, RowFlag, WidgetKey } from './schemas.ts';
+import type { HomeWidgets, PurchaseSummaryDto, RowFlag, WidgetKey } from './schemas.ts';
 import type { CardKey } from './home-layout.ts';
 import { HOME_LIST_ROWS } from './list-rows.ts';
 import {
@@ -286,15 +285,13 @@ const PURCHASE_COUNTERS = [
 export function purchaseWidget(d: PurchaseSummaryDto, t: Translate): RowWidget {
 	const rows = PURCHASE_COUNTERS.filter((c) => (d[c.key] ?? 0) > 0)
 		.slice(0, HOME_LIST_ROWS)
-		.map(
-			(c): RowView => ({
-				id: c.key,
-				app: 'purchase',
-				to: c.to,
-				title: t('home.purchase.row', { kind: c.key, n: d[c.key] ?? 0 }),
-				chip: 'flag' in c ? flagChip(c.flag, undefined, t) : undefined
-			})
-		);
+		.map((c): RowView => ({
+			id: c.key,
+			app: 'purchase',
+			to: c.to,
+			title: t('home.purchase.row', { kind: c.key, n: d[c.key] ?? 0 }),
+			chip: 'flag' in c ? flagChip(c.flag, undefined, t) : undefined
+		}));
 	return {
 		title: t('home.purchase.title'),
 		meta: t('home.purchase.meta'),

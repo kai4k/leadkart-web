@@ -17,7 +17,7 @@
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import type { EnterScope } from '#lib/features/operator/scope/index.ts';
-	import { impersonation } from '../../impersonation';
+	import { impersonation } from '../../impersonation/stores/impersonation.svelte.ts';
 	import type { TenantDto } from '../types';
 	import { canActivate, canSuspend } from '../view-models';
 	import { formatDate } from '#lib/utils/format.ts';

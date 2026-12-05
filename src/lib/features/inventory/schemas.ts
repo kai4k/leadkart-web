@@ -11,10 +11,8 @@ import { requiredText } from '#lib/api/request-schema.ts';
 import type { CursorParams } from '#lib/api/pagination.ts';
 import {
 	BatchDto,
-	CompanyScheduleClassesDto,
 	FefoBatchesResponse,
 	ListBatchesResponse,
-	ListCompanyGstRatesResponse,
 	ListMovementsResponse,
 	ListProductCategoriesResponse,
 	ListProductMovementsResponse,
@@ -23,11 +21,15 @@ import {
 	ProductDto,
 	type ProductMovementDto,
 	type AddBatchRequest,
-	type CompanyGstRateDto,
 	type CreateProductRequest,
 	type LogMovementRequest,
 	type UpdateProductRequest
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/inventory.ts';
+import {
+	CompanyScheduleClassesDto,
+	ListCompanyGstRatesResponse,
+	type CompanyGstRateDto
+} from '#lib/api/generated/contract/company.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 
 // ── Records ─────────────────────────────────────────────────────────

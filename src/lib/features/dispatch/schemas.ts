@@ -9,7 +9,7 @@ import {
 	ListConsignmentNotesResponse,
 	MarkDispatchedRequest,
 	MarkFailedRequest
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/dispatch.ts';
 
 export const consignmentNoteSchema = ConsignmentNoteDto;
 export type ConsignmentNote = z.output<typeof consignmentNoteSchema>;

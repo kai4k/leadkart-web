@@ -1,28 +1,32 @@
 /**
- * Regenerates src/lib/api/generated/* from the Go OpenAPI spec (the source of truth),
- * reproducibly: the spec is read from a PINNED commit of the Go repo, recorded in
- * src/lib/api/generated/SOURCE.json, never from the Go working tree.
+ * Regenerates src/lib/api/generated/* from the Go OpenAPI spec (the source of truth), reproducibly: the spec is a
+ * snapshot committed beside the output (`generated/openapi.yaml`), taken at a PINNED commit of the Go repo that
+ * src/lib/api/generated/SOURCE.json records, never the Go working tree. So the generator needs no Go checkout, and CI
+ * runs `openapi:check` on every change: a hand edit of a generated module fails it.
  *
- *   npm run openapi:codegen              regenerate from the pinned commit
- *   npm run openapi:codegen -- --update  re-pin to the Go repo's current HEAD commit, regenerate
- *   npm run openapi:check                regenerate from the pinned commit, fail if the working
- *                                        tree under generated/ changed (incl. untracked files)
+ *   npm run openapi:codegen              regenerate from the snapshot
+ *   npm run openapi:codegen -- --update  re-pin to the Go repo's current HEAD commit: refresh the snapshot from it,
+ *                                        regenerate
+ *   npm run openapi:check                regenerate from the snapshot, fail if the working tree under generated/
+ *                                        changed (incl. untracked files)
  *
- * Go repo: $LEADKART_GO_DIR, default ../leadkart-go. In --check mode a missing Go checkout is a
- * skip (exit 0 with a notice; CI wiring is a later task); a missing pinned commit fails.
+ * Go repo ($LEADKART_GO_DIR, default ../leadkart-go): needed by --update only. Where a checkout holds the pinned commit,
+ * every run also checks that the snapshot is that commit's spec byte for byte (a snapshot edited by hand fails).
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 const OUT = 'src/lib/api/generated';
 const SOURCE_FILE = `${OUT}/SOURCE.json`;
+/** The pinned spec; .prettierignore leaves it alone, so its bytes stay Go's. */
+const SNAPSHOT = `${OUT}/openapi.yaml`;
 /** `git show` of the full spec; spawnSync's 1 MB default would reject a large one. */
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 const SPEC_PATH_IN_REPO = 'api/openapi.yaml';
 const goDir = resolve(process.env.LEADKART_GO_DIR ?? '../leadkart-go');
+const hasGo = existsSync(join(goDir, '.git'));
 const args = new Set(process.argv.slice(2));
 const update = args.has('--update');
 const check = args.has('--check');
@@ -66,16 +70,9 @@ function runPackageBin(pkg, binArgs) {
 	if (r.status !== 0) fail(`${pkg} exited with ${r.status}`);
 }
 
-if (!existsSync(join(goDir, '.git'))) {
-	if (check) {
-		console.log(`openapi:check skipped — leadkart-go checkout not found at ${goDir}`);
-		process.exit(0);
-	}
-	fail(`leadkart-go checkout not found at ${goDir}; set LEADKART_GO_DIR`);
-}
-
 let source;
 if (update) {
+	if (!hasGo) fail(`leadkart-go checkout not found at ${goDir}; set LEADKART_GO_DIR`);
 	const commit = git('rev-parse', 'HEAD');
 	if (commit.status !== 0) fail(`cannot read HEAD of ${goDir}: ${commit.stderr.trim()}`);
 	const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
@@ -85,33 +82,46 @@ if (update) {
 		branch: branch.stdout.trim(),
 		spec: SPEC_PATH_IN_REPO
 	};
+	const show = git('show', `${source.commit}:${source.spec}`);
+	if (show.status !== 0)
+		fail(`cannot read ${source.spec} at ${source.commit}: ${show.stderr.trim()}`);
+	writeFileSync(SNAPSHOT, show.stdout);
 } else {
 	if (!existsSync(SOURCE_FILE)) fail(`${SOURCE_FILE} not found; run with --update to pin a commit`);
+	if (!existsSync(SNAPSHOT)) fail(`${SNAPSHOT} not found; run with --update to take it`);
 	source = JSON.parse(readFileSync(SOURCE_FILE, 'utf8'));
+	if (hasGo) {
+		const show = git('show', `${source.commit}:${source.spec}`);
+		if (show.status !== 0) {
+			console.log(
+				`[openapi] ${goDir} does not hold ${source.commit.slice(0, 12)}: the snapshot is not compared`
+			);
+		} else if (show.stdout !== readFileSync(SNAPSHOT, 'utf8')) {
+			fail(
+				`${SNAPSHOT} is not ${source.spec} at ${source.commit.slice(0, 12)}. ` +
+					`Restore it (git checkout -- ${SNAPSHOT}) or re-pin with: npm run openapi:codegen -- --update`
+			);
+		}
+	}
 }
 
-const show = git('show', `${source.commit}:${source.spec}`);
-if (show.status !== 0) {
-	fail(
-		`cannot read ${source.spec} at commit ${source.commit} in ${goDir} (${show.stderr.trim()}). ` +
-			`Fetch that commit or re-pin with: npm run openapi:codegen -- --update`
-	);
-}
-
-const tmp = mkdtempSync(join(tmpdir(), 'lk-openapi-'));
-try {
-	const spec = join(tmp, 'openapi.yaml');
-	writeFileSync(spec, show.stdout);
-	runPackageBin('openapi-typescript', [spec, '-o', `${OUT}/openapi-types.ts`]);
-	runPackageBin('openapi-zod-client', [spec, '-o', `${OUT}/openapi-zod.ts`, '--export-schemas']);
-} finally {
-	rmSync(tmp, { recursive: true, force: true });
-}
+runPackageBin('openapi-typescript', [SNAPSHOT, '-o', `${OUT}/openapi-types.ts`]);
+runPackageBin('openapi-zod-client', [SNAPSHOT, '-o', `${OUT}/openapi-zod.ts`, '--export-schemas']);
 const strip = run(process.execPath, ['scripts/strip-zodios.mjs', `${OUT}/openapi-zod.ts`], {
 	stdio: 'inherit',
 	encoding: undefined
 });
 if (strip.status !== 0) fail('strip-zodios failed');
+// one module per schema and a re-export module per tag (contract/), so a page loads only the schemas it reads
+const split = run(
+	process.execPath,
+	['scripts/split-contract.mjs', `${OUT}/openapi-zod.ts`, SNAPSHOT],
+	{
+		stdio: 'inherit',
+		encoding: undefined
+	}
+);
+if (split.status !== 0) fail('split-contract failed');
 
 // Deterministic: no timestamps.
 writeFileSync(SOURCE_FILE, `${JSON.stringify(source, null, '\t')}\n`);
@@ -125,8 +135,10 @@ if (check) {
 	if (status.status !== 0) fail(`git status failed: ${status.stderr.trim()}`);
 	if (status.stdout.trim() !== '') {
 		console.error(status.stdout);
+		const diff = run('git', ['diff', '--stat', '--', OUT]);
+		console.error(diff.stdout);
 		fail(
-			`${OUT} is out of date with ${source.commit.slice(0, 12)}. ` +
+			`${OUT} is out of date with its snapshot (${source.commit.slice(0, 12)}). ` +
 				`Run: npm run openapi:codegen, review and commit the result.`
 		);
 	}

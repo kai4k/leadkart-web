@@ -207,13 +207,13 @@
 		{/each}
 		<div
 			data-material="glass"
-			class="material-bar text-foreground body-sm grid min-h-16 min-w-32 place-items-center rounded-card p-4"
+			class="material-bar text-foreground body-sm rounded-card grid min-h-16 min-w-32 place-items-center p-4"
 		>
 			glass
 		</div>
 		<div
 			data-material="milk"
-			class="material-milk text-foreground body-sm grid min-h-16 min-w-32 place-items-center rounded-card p-4"
+			class="material-milk text-foreground body-sm rounded-card grid min-h-16 min-w-32 place-items-center p-4"
 		>
 			milk
 		</div>
@@ -261,7 +261,7 @@
 				<span class="{labelClass} w-32 text-start">{label}</span>
 				<span class="bg-primary-tonal block h-3 flex-1 overflow-hidden rounded-full">
 					<span
-						class="bg-primary-indicator motion-reduce:group-hover:translate-x-0 motion-reduce:group-focus-visible:translate-x-0 block h-full w-1/4 rounded-full group-hover:translate-x-[300%] group-focus-visible:translate-x-[300%]"
+						class="bg-primary-indicator block h-full w-1/4 rounded-full group-hover:translate-x-[300%] group-focus-visible:translate-x-[300%] motion-reduce:group-hover:translate-x-0 motion-reduce:group-focus-visible:translate-x-0"
 						style="transition: transform var(--duration-{duration}) var(--ease-{ease});"
 					></span>
 				</span>

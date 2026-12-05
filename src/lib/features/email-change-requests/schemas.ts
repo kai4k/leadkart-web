@@ -11,7 +11,7 @@ import {
 	CreateEmailChangeRequestRequest,
 	EmailChangeRequestDto,
 	ListEmailChangeRequestsResponse
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/email-change-requests.ts';
 import { formEmailField, reasonField } from '#lib/api/request-schema.ts';
 
 export const emailChangeRequestSchema = EmailChangeRequestDto;

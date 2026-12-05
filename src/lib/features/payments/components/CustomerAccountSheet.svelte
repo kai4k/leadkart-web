@@ -15,7 +15,7 @@
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 	import { setCustomerAccountMutation } from '#lib/features/orders/index.ts';
 	import type { CustomerAccountDto } from '#lib/features/orders/schemas.ts';
-	import { customerAccountFormSchema } from '../schemas';
+	import { customerAccountFormSchema } from '../customer-account-form';
 
 	type Props = {
 		account: CustomerAccountDto;

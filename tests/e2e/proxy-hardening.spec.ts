@@ -108,9 +108,8 @@ test.describe('proxy redirects on writes', () => {
 test.describe('server-side Go calls never follow redirects', () => {
 	// The old "two identical tenant GETs 10 ms apart" was ONE request listed twice by Playwright (a service-worker
 	// controlled navigation shows up as two network events), not a second server hit: the server saw one document request
-	// and made one Go call (proved in round B1). The service worker is blocked here only so the test's request list is
-	// unambiguous; the product's call count is the same with it on.
-	test.use({ serviceWorkers: 'block' });
+	// and made one Go call (proved in round B1). The worker is blocked for every test (playwright.config.ts), so the
+	// request list is unambiguous; the product's call count is the same with it on.
 
 	test.beforeEach(async () => {
 		await resetMock();

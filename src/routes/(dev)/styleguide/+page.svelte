@@ -16,12 +16,20 @@
 	 * dedicated styleguide route. shadcn examples site, Material 3 catalogue,
 	 * Polaris (Shopify), Carbon (IBM), Primer (GitHub). Without a styleguide,
 	 * variant a11y silently rots whenever a new variant ships under-tested.
+	 *
+	 * `?only=fields,overlays` shows just those parts (any of the five below): a spec about one demo opens it without
+	 * the rest of the catalogue, whose first paint costs a software-rendering engine seconds (WebKit on a Linux runner
+	 * painted its first frames 1 to 4 s apart, and a popover's exit outlasted the spec's wait). No `only`: everything.
 	 */
+	import { page } from '$app/state';
 	import Components from './Components.svelte';
 	import Fields from './Fields.svelte';
 	import Foundations from './Foundations.svelte';
 	import Overlays from './Overlays.svelte';
 	import Patterns from './Patterns.svelte';
+
+	const only = $derived(page.url.searchParams.get('only')?.split(','));
+	const shows = (part: string): boolean => !only || only.includes(part);
 </script>
 
 <svelte:head>
@@ -40,17 +48,17 @@
 	</header>
 
 	<!-- ═══ COMPONENTS (buttons, cards, alerts, badges, progress, navigation, small controls) ═══ -->
-	<Components />
+	{#if shows('components')}<Components />{/if}
 
 	<!-- ═══ FIELDS ═══════════════════════════════════════════════════════ -->
-	<Fields />
+	{#if shows('fields')}<Fields />{/if}
 
 	<!-- ═══ OVERLAYS & FEEDBACK ══════════════════════════════════════════ -->
-	<Overlays />
+	{#if shows('overlays')}<Overlays />{/if}
 
 	<!-- ═══ PATTERNS (composed pieces) ═══════════════════════════════════ -->
-	<Patterns />
+	{#if shows('patterns')}<Patterns />{/if}
 
 	<!-- ═══ FOUNDATIONS (palette x mode, roles, type, space, radius, materials, motion) ═══ -->
-	<Foundations />
+	{#if shows('foundations')}<Foundations />{/if}
 </main>

@@ -12,7 +12,8 @@
 	 *   ?paneFooter=1            a form footer INSIDE the list pane (the stack follows the pane, not the viewport)
 	 */
 	import { page } from '$app/state';
-	import { ListPane, ListRow, LinkedRecords, WidgetGrid } from '#lib/components/data/index.ts';
+	import { ListPane, ListRow, LinkedRecords } from '#lib/components/data/index.ts';
+	import WidgetGrid from '#lib/components/data/WidgetGrid.svelte';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';

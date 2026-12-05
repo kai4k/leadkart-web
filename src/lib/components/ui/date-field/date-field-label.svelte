@@ -15,5 +15,7 @@
 		'flex w-fit items-center gap-2 text-sm leading-snug font-medium select-none',
 		className
 	)}
-	{...restProps}>{@render children?.()}</span
+	{...restProps}
 >
+	{@render children?.()}
+</span>

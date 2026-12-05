@@ -54,9 +54,9 @@
 					{#snippet title()}{a.name}{/snippet}
 					{#snippet sub()}{a.bank}{a.branch ? `, ${a.branch}` : ''} · {a.ifsc} · {a.account_number_masked}{/snippet}
 					{#snippet meta()}
-						<Badge variant={a.active ? 'success' : 'neutral'} size="sm"
-							>{a.active ? 'Active' : 'Inactive'}</Badge
-						>
+						<Badge variant={a.active ? 'success' : 'neutral'} size="sm">
+							{a.active ? 'Active' : 'Inactive'}
+						</Badge>
 					{/snippet}
 					{#snippet amount()}
 						{#if canManage}

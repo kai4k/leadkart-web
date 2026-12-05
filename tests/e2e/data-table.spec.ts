@@ -311,14 +311,20 @@ test('with locked widths a cell clips what does not fit instead of drawing over 
 	await open(page);
 	await expect(page.locator('table')).toHaveClass(/table-fixed/);
 	await scroller(page).evaluate((el) => el.scrollTo(0, 6000));
-	const cells = await page.locator('tbody tr[data-row-id] td').evaluateAll((tds) =>
-		tds.map((td) => {
-			const style = getComputedStyle(td);
-			return `${style.overflowX} ${style.textOverflow}`;
-		})
-	);
-	expect(cells.length).toBeGreaterThan(0);
-	expect([...new Set(cells)]).toEqual(['clip ellipsis']);
+	// the window re-renders its rows after the scroll: read the cells once the rows there are mounted and styled
+	// (read straight after the scroll, a row being swapped in answered an empty style)
+	await expect
+		.poll(() =>
+			page.locator('tbody tr[data-row-id] td').evaluateAll((tds) => [
+				...new Set(
+					tds.map((td) => {
+						const style = getComputedStyle(td);
+						return `${style.overflowX} ${style.textOverflow}`;
+					})
+				)
+			])
+		)
+		.toEqual(['clip ellipsis']);
 });
 
 for (const [query, focus, neighbour, label] of [

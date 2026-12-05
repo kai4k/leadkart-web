@@ -60,9 +60,9 @@
 <DetailPane testId="target-detail">
 	{#snippet title()}{node.name}{/snippet}
 	{#snippet meta()}{timeframe}{/snippet}
-	{#snippet badge()}{#if !node.active}<Badge size="sm" variant="neutral"
-				>{$_('targets.detail.left')}</Badge
-			>{/if}{/snippet}
+	{#snippet badge()}{#if !node.active}<Badge size="sm" variant="neutral">
+				{$_('targets.detail.left')}
+			</Badge>{/if}{/snippet}
 
 	<div class="stack p-4">
 		<div class="grid gap-3 @md:grid-cols-2">

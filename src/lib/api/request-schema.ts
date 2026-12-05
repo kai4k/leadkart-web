@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ChangePasswordRequest } from '#lib/api/generated/index.ts';
+import { ChangePasswordRequest } from '#lib/api/generated/contract/auth.ts';
 
 /**
  * Field rules several request (form) schemas share: what a user's input must meet before it is sent.

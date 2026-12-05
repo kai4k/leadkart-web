@@ -26,6 +26,12 @@ module.exports = {
 		'.svelte-kit/**'
 	],
 	plugins: ['stylelint-declaration-strict-value', 'stylelint-plugin-logical-css'],
+	// Stylelint 18 parses `@apply` as the CSS Mixins at-rule (a dashed-ident mixin name), so it rejects Tailwind's
+	// `@apply <utility classes>` prelude. Here `@apply` is Tailwind's (allow-listed in at-rule-no-unknown below):
+	// its prelude is a class list no CSS grammar describes, as Stylelint 17 treated it.
+	languageOptions: {
+		syntax: { atRules: { apply: { prelude: '<any-value>' } } }
+	},
 	overrides: [
 		{
 			files: ['**/*.svelte'],

@@ -76,9 +76,9 @@ import {
 	mountIn,
 	resetWorld,
 	sentTo,
-	settle,
 	world
 } from './support.ts';
+import { openDialog, until } from '../../helpers/wait.ts';
 
 const g = globalThis as never as { __held: Set<string>; __me: string };
 const hold = (...perms: string[]) => {
@@ -196,16 +196,15 @@ describe('purchase order', () => {
 		hold(P.purchaseOrdersManage);
 		const root = mountIn(OrderDetail, { id: ID });
 		button(root, 'Close short')!.click();
-		await settle();
-		const dialog = document.querySelector('[role="alertdialog"], [role="dialog"]')!;
-		expect(dialog.textContent).toContain('Close order short');
+		const dialog = await openDialog('Close order short');
 		const reason = dialog.querySelector<HTMLTextAreaElement | HTMLInputElement>('textarea, input')!;
 		reason.value = 'Supplier stopped making it';
 		reason.dispatchEvent(new Event('input', { bubbles: true }));
-		await settle();
+		flushSync();
 		(button(dialog, 'Close order') ?? button(document.body, 'Close order'))!.click();
-		await settle();
-		expect(sentTo('shortCloseOrder')).toEqual([{ id: ID, reason: 'Supplier stopped making it' }]);
+		await until(() =>
+			expect(sentTo('shortCloseOrder')).toEqual([{ id: ID, reason: 'Supplier stopped making it' }])
+		);
 	});
 
 	it('says plainly when the order is gone', () => {
@@ -375,17 +374,17 @@ describe('return to supplier', () => {
 		const root = mountIn(DebitNoteDetail, { id: ID });
 		expect(root.textContent).toContain('Awaiting credit');
 		button(root, "Record supplier's credit note")!.click();
-		await settle();
-		const dialog = document.querySelector('[role="dialog"]')!;
+		const dialog = await openDialog();
 		const input = dialog.querySelector<HTMLInputElement>('input[name="supplier_credit_ref"]')!;
 		input.value = 'CN-77';
 		input.dispatchEvent(new Event('input', { bubbles: true }));
-		await settle();
+		flushSync();
 		dialog.querySelector<HTMLFormElement>('form')!.requestSubmit();
-		await settle(60);
-		expect(sentTo('recordCreditNote')).toEqual([
-			{ id: ID, body: { supplier_credit_ref: 'CN-77' } }
-		]);
+		await until(() =>
+			expect(sentTo('recordCreditNote')).toEqual([
+				{ id: ID, body: { supplier_credit_ref: 'CN-77' } }
+			])
+		);
 	});
 
 	it('credited: the reference is shown and no step is offered; the bill it came on is linked', () => {
@@ -581,14 +580,13 @@ describe('packing material', () => {
 		hold(P.purchaseMaterialsManage);
 		const root = mountIn(MaterialDetail, { id: ID });
 		button(root, 'Adjust stock')!.click();
-		await settle();
-		const dialog = document.querySelector('[role="dialog"]')!;
+		const dialog = await openDialog();
 		fill(dialog, 'delta', '-3');
 		fill(dialog, 'reason', 'Recount');
-		await settle();
 		dialog.querySelector<HTMLFormElement>('form')!.requestSubmit();
-		await settle(60);
-		expect(sentTo('adjustMaterial')).toEqual([{ id: ID, body: { delta: -3, reason: 'Recount' } }]);
+		await until(() =>
+			expect(sentTo('adjustMaterial')).toEqual([{ id: ID, body: { delta: -3, reason: 'Recount' } }])
+		);
 	});
 });
 
@@ -718,10 +716,7 @@ describe('the optional parts of a document', () => {
 		hold(P.purchasePaymentsRecord);
 		root = mountIn(PaymentDetail, { id: ID });
 		button(root, 'Use money on account')!.click();
-		await settle(60);
-		expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-			'Use money on account'
-		);
+		await openDialog('Use money on account');
 		cleanup();
 		world.data.payment = fakePurchasePayment({ on_account_paise: 0, allocations: [] });
 		root = mountIn(PaymentDetail, { id: ID });
@@ -843,13 +838,14 @@ describe('job work overview', () => {
 			saved.push(this.download);
 		});
 		button(root, 'Download table 4 (CSV)')!.click();
-		await settle();
+		await until(() => expect(saved).toHaveLength(1));
 		button(root, 'Download table 5A (CSV)')!.click();
-		await settle();
-		expect(saved).toEqual([
-			'itc-04-table-4-2026-04-01-to-2026-06-30.csv',
-			'itc-04-table-5A-2026-04-01-to-2026-06-30.csv'
-		]);
+		await until(() =>
+			expect(saved).toEqual([
+				'itc-04-table-4-2026-04-01-to-2026-06-30.csv',
+				'itc-04-table-5A-2026-04-01-to-2026-06-30.csv'
+			])
+		);
 		click.mockRestore();
 		vi.unstubAllGlobals();
 	});

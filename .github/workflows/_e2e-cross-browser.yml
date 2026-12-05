@@ -4,11 +4,14 @@ name: _e2e-cross-browser
 #
 # Same Playwright image, same build artifact, same sharding pattern as _e2e.yml.
 #
-# Sizing (written for `workers: 1`; each shard now runs 2 workers, each with its own servers): 842 tests, ~3 s a test on Chromium; Firefox and WebKit run ~1.5x slower. 6 shards per
-# browser = ~140 tests a shard = ~6-8 min of tests + ~1.5 min of setup, well under the 15-minute job timeout.
-# 12 jobs run in parallel, so the expected wall-clock for the whole tier is ~9-10 min (the slowest shard), run
-# alongside the Chromium shards, not after them. These are estimates until the first push to main reports real
-# numbers; if a shard nears 12 min, raise `total` (one number, below).
+# Sizing, measured 2026-12-03 in this image (4 CPUs, CI=true, a shared host): 1107 tests. WebKit paints in software on
+# Linux and runs ~2.7x Chromium; one worker a shard (playwright.config.ts says why). At 6 shards the WebKit shards took
+# 8-21 min of tests (the first push to main cancelled two at the 15-minute timeout). At 16 shards (~70 tests) they took
+# 3.0-11.2 min with three shards sharing the host, and the heaviest (11/16) 8.0 min on its own: with ~2 min of setup,
+# at most half of the 20-minute timeout. Firefox runs two workers a shard and passed at 6 shards (~185 tests each), so
+# it keeps its own 6: 22 jobs, not 32 (each job costs ~2 min of setup and one of the free tier's 20 concurrent jobs).
+# Each browser lists its own shards below, every shard of its total (a missing one would silently drop tests). If a
+# WebKit shard nears 10 min, add shards to WebKit's list and raise its total; Firefox's likewise past 12 min.
 
 on:
   workflow_call:
@@ -22,23 +25,43 @@ jobs:
   e2e:
     name: E2E ${{ matrix.browser }} (shard ${{ matrix.shard }}/${{ matrix.total }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     container:
       image: ${{ inputs.playwright-image }}
       options: --user 1001
     strategy:
       fail-fast: false
       matrix:
-        browser: [firefox, webkit]
-        shard: [1, 2, 3, 4, 5, 6]
-        total: [6]
+        include:
+          - { browser: firefox, shard: 1, total: 6 }
+          - { browser: firefox, shard: 2, total: 6 }
+          - { browser: firefox, shard: 3, total: 6 }
+          - { browser: firefox, shard: 4, total: 6 }
+          - { browser: firefox, shard: 5, total: 6 }
+          - { browser: firefox, shard: 6, total: 6 }
+          - { browser: webkit, shard: 1, total: 16 }
+          - { browser: webkit, shard: 2, total: 16 }
+          - { browser: webkit, shard: 3, total: 16 }
+          - { browser: webkit, shard: 4, total: 16 }
+          - { browser: webkit, shard: 5, total: 16 }
+          - { browser: webkit, shard: 6, total: 16 }
+          - { browser: webkit, shard: 7, total: 16 }
+          - { browser: webkit, shard: 8, total: 16 }
+          - { browser: webkit, shard: 9, total: 16 }
+          - { browser: webkit, shard: 10, total: 16 }
+          - { browser: webkit, shard: 11, total: 16 }
+          - { browser: webkit, shard: 12, total: 16 }
+          - { browser: webkit, shard: 13, total: 16 }
+          - { browser: webkit, shard: 14, total: 16 }
+          - { browser: webkit, shard: 15, total: 16 }
+          - { browser: webkit, shard: 16, total: 16 }
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup
 
       - name: Download build artifact
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: build-${{ github.sha }}
           path: build/

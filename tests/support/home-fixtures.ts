@@ -12,11 +12,11 @@ import type {
 	HomeKind,
 	HomeSummary,
 	HomeWidgets,
+	PurchaseSummaryDto,
 	Row,
 	Subject
 } from '../../src/lib/features/home/schemas.ts';
 import type { ListRemindersResponse } from '../../src/lib/features/leads/schemas.ts';
-import type { PurchaseSummaryDto } from '../../src/lib/features/purchase/schemas.ts';
 
 const rupees = (n: number): number => n * 100;
 /** A UUID of the shape Go sends, from a small number. */

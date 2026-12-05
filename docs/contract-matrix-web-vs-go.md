@@ -93,12 +93,12 @@ Legend: DTO = web expects a body parsed by Zod; void = web ignores body. Go stat
 
 ### tenant (own tenant)
 
-| #     | Web call                                                 | Path                                                                                  | Go                                            | Class                                                                                                                                         |
+| # | Web call | Path | Go | Class |
 | ----- | -------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| T1    | tenant/api.ts:46 getTenant                               | GET /v1/tenants/{id} -> tenantSchema                                                  | http.go:98 tenant_http.go:174 [200] TenantDto | OK (status is z.string; admin_address/password_policy always present).                                                                        |
-| T2-T6 | tenant/api.ts:54/61/68/75/82                             | PATCH /v1/tenants/{id}/{profile,statutory,admin-contact,settings,display-preferences} | void                                          | http.go:100-108, tenant_http.go:196-295 [204]                                                                                                 | OK. Request bodies match Go DTOs (legal_name/display_name; gst/pan/drug_licence; phone+address; password_policy; locale/time_zone/date_format/currency). |
-| T7    | routes/(app)/settings/tenant/+layout.server.ts:22        | GET /v1/tenants/{jwtTenantId}                                                         | http.go:98 [200]                              | OK.                                                                                                                                           |
-| T8    | routes/(app)/settings/tenant/\_actions.ts:40 patchTenant | PATCH /v1/tenants/{id}/{suffix}                                                       | [204]                                         | OK (accepts 204). 422 tenant_invalid has no `errors` map, so `flattenGoErrors` gives {} and field errors are not shown; banner uses `detail`. |
+| T1 | tenant/api.ts:46 getTenant | GET /v1/tenants/{id} -> tenantSchema | http.go:98 tenant_http.go:174 [200] TenantDto | OK (status is z.string; admin_address/password_policy always present). |
+| T2-T6 | tenant/api.ts:54/61/68/75/82 | PATCH /v1/tenants/{id}/{profile,statutory,admin-contact,settings,display-preferences} | void | http.go:100-108, tenant_http.go:196-295 [204] | OK. Request bodies match Go DTOs (legal_name/display_name; gst/pan/drug_licence; phone+address; password_policy; locale/time_zone/date_format/currency). |
+| T7 | routes/(app)/settings/tenant/+layout.server.ts:22 | GET /v1/tenants/{jwtTenantId} | http.go:98 [200] | OK. |
+| T8 | routes/(app)/settings/tenant/\_actions.ts:40 patchTenant | PATCH /v1/tenants/{id}/{suffix} | [204] | OK (accepts 204). 422 tenant_invalid has no `errors` map, so `flattenGoErrors` gives {} and field errors are not shown; banner uses `detail`. |
 
 ### permission-requests
 

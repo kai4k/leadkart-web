@@ -13,8 +13,9 @@
 	export const snapshot = search.snapshot;
 </script>
 
-<svelte:head><title>Members · {plainTitle(data.tenant.display_name)} · LeadKart</title></svelte:head
->
+<svelte:head>
+	<title>Members · {plainTitle(data.tenant.display_name)} · LeadKart</title>
+</svelte:head>
 
 <!-- the password typed in Add user is for THIS company: its policy, not the operator's own -->
 <TeamApp

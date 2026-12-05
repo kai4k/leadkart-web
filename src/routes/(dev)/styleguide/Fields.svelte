@@ -9,7 +9,6 @@
 		Combobox,
 		DatePicker,
 		DateRangePicker,
-		FileDropZone,
 		LineAdder,
 		LineItemsEditor,
 		NumberInput,
@@ -26,7 +25,9 @@
 		type DateRange,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
-	import { MoneyCell } from '#lib/components/data/index.ts';
+	// one-reader pieces: imported by their files, not the barrel (component-barrels-one-reader.test.ts)
+	import FileDropZone from '#lib/components/form/FileDropZone.svelte';
+	import MoneyCell from '#lib/components/data/MoneyCell.svelte';
 	import * as Field from '#lib/components/ui/field/index.ts';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.ts';

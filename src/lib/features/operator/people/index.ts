@@ -1,8 +1,6 @@
 /**
- * Barrel - public surface of this feature module.
+ * Barrel - public surface of this feature module. Its components are `app.ts`, for the People app's pages only.
  */
-export { default as PeopleApp } from './components/PeopleApp.svelte';
-export { default as StaffEmailChanges } from './components/StaffEmailChanges.svelte';
 export {
 	personDtoSchema,
 	listPersonMembershipsResponseSchema,

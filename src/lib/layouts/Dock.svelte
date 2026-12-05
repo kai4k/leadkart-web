@@ -28,6 +28,8 @@
 	import { cn } from '#lib/utils/cn.ts';
 	import { dockChord, inOverlay, isTypingTarget, nextIndex, ROVING_KEYS } from './dock-keys.ts';
 	import { FORCED_CURRENT_CUE } from './current-cue.ts';
+	import { createOverflowScroll } from './overflow-scroll.svelte.ts';
+	import ScrollCue from './ScrollCue.svelte';
 	import ShortcutSheet from './ShortcutSheet.svelte';
 
 	type Counts = Partial<Record<AppKey, { n: number; urgent: boolean }>>;
@@ -56,6 +58,9 @@
 	const CHORD_MS = 1500;
 
 	let nav = $state<HTMLElement | null>(null);
+	const listId = $props.id();
+	// the current app is in view when the dock opens, when it changes and when the bar narrows past its apps
+	const scroll = createOverflowScroll({ current: () => current, sidewaysWheel: true });
 	let sheetOpen = $state(false);
 	let pinned = $state(false);
 	let lastFocused = $state<number | null>(null);
@@ -97,7 +102,9 @@
 			vertical ? 'vertical' : 'horizontal'
 		);
 		e.preventDefault();
-		if (to !== at) links[to]?.focus();
+		// the list brings the app into view itself, clear of the arrows (`createOverflowScroll`): the browser's own focus
+		// scroll would stop short under an arrow, and in WebKit cancels a smooth scroll already under way
+		if (to !== at) links[to]?.focus({ preventScroll: true });
 	}
 
 	/** `g` then a letter opens an app; `?` opens the sheet. Both stay out of the way of typing. */
@@ -145,56 +152,65 @@
 	<nav
 		bind:this={nav}
 		data-dock-items
-		data-scroll-inside
 		tabindex="-1"
 		aria-label={$_('shell.dock.apps')}
 		class="material-bar flex"
+		data-scroll-back={scroll.back || undefined}
+		data-scroll-forward={scroll.forward || undefined}
 		onkeydown={onNavKeydown}
 	>
-		<!-- The side rail's glass never scrolls: when the apps outrun a short rail this list scrolls inside it, so no
-		     filtered layer sits in a scroll container (the material budget). In the bottom dock it is no box at all. -->
-		<div data-dock-list tabindex="-1">
-			{#each apps as app, i (app.key)}
-				{@const count = countOf(app)}
-				{#if i === settingsAt && i > 0}
-					<span aria-hidden="true" class="mx-2 my-1 flex-[0_0_1px] self-stretch bg-border"></span>
-				{/if}
-				<a
-					href={href(app)}
-					data-app={app.key}
-					aria-label={nameOf(app)}
-					aria-current={app.key === current ? 'page' : undefined}
-					tabindex={i === stop ? 0 : -1}
-					onfocus={() => (lastFocused = i)}
-					class={cn(
-						'group relative flex w-(--dock-item-w) min-w-0 min-h-(--dock-item-h) flex-none flex-col items-center justify-center gap-(--dock-item-gap) rounded-(--dock-item-radius) border border-transparent p-(--dock-item-pd) outline-none',
-						'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-						'aria-[current=page]:material-trough',
-						FORCED_CURRENT_CUE
-					)}
-				>
-					<AppPebble
-						app={app.key}
-						icon={APP_ICONS[app.key]}
-						class="size-(--shell-dock-pebble) transition-transform duration-200 group-hover:-translate-y-0.5 group-active:scale-95"
-					/>
-					<span
-						class="max-w-full truncate text-xs leading-(--dock-label-line) font-semibold text-muted-foreground group-aria-[current=page]:text-foreground"
-						>{app.label}</span
-					>
-					{#if count}
-						<Badge
-							variant={count.urgent ? 'count-urgent' : 'count'}
-							size="sm"
-							aria-hidden="true"
-							class="pointer-events-none absolute top-0 end-[calc(50%-var(--shell-dock-pebble)/2-0.375rem)]"
-						>
-							{count.n > 99 ? '99+' : count.n}
-						</Badge>
+		<!-- The glass never scrolls: when the apps outrun the bar (or a short rail) this list scrolls inside it, so no
+		     filtered layer sits in a scroll container (the material budget). Past an edge, a fade and an arrow say so:
+		     the arrows are for a pointer (the keyboard's arrow keys bring each app into view), so no tab stop. -->
+		<ScrollCue {scroll} side="back" controls={listId} label={$_('shell.dock.scrollBack')} />
+		<div id={listId} data-dock-list data-scroll-inside tabindex="-1" {@attach scroll.attach}>
+			<div data-scroll-track>
+				{#each apps as app, i (app.key)}
+					{@const count = countOf(app)}
+					{#if i === settingsAt && i > 0}
+						<span aria-hidden="true" class="bg-border mx-2 my-1 flex-[0_0_1px] self-stretch"></span>
 					{/if}
-				</a>
-			{/each}
+					<a
+						href={href(app)}
+						data-app={app.key}
+						aria-label={nameOf(app)}
+						aria-current={app.key === current ? 'page' : undefined}
+						tabindex={i === stop ? 0 : -1}
+						onfocus={() => (lastFocused = i)}
+						class={cn(
+							'group relative flex min-h-(--dock-item-h) w-(--dock-item-w) min-w-(--dock-item-min-w) flex-none flex-col items-center justify-center gap-(--dock-item-gap) rounded-(--dock-item-radius) border border-transparent p-(--dock-item-pd) outline-none',
+							'focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-inset',
+							'aria-[current=page]:material-trough',
+							FORCED_CURRENT_CUE
+						)}
+					>
+						<AppPebble
+							app={app.key}
+							icon={APP_ICONS[app.key]}
+							class="size-(--shell-dock-pebble) transition-transform duration-200 group-hover:-translate-y-0.5 group-active:scale-95"
+						/>
+						<!-- whole in the bottom dock (it scrolls); the rail's room is fixed, so there a name too long is cut -->
+						<span
+							data-dock-label
+							class="text-muted-foreground group-aria-[current=page]:text-foreground text-xs leading-(--dock-label-line) font-semibold whitespace-nowrap"
+						>
+							{app.label}
+						</span>
+						{#if count}
+							<Badge
+								variant={count.urgent ? 'count-urgent' : 'count'}
+								size="sm"
+								aria-hidden="true"
+								class="pointer-events-none absolute end-[calc(50%-var(--shell-dock-pebble)/2-0.375rem)] top-0"
+							>
+								{count.n > 99 ? '99+' : count.n}
+							</Badge>
+						{/if}
+					</a>
+				{/each}
+			</div>
 		</div>
+		<ScrollCue {scroll} side="forward" controls={listId} label={$_('shell.dock.scrollForward')} />
 	</nav>
 </div>
 

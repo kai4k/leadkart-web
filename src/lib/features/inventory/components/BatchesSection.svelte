@@ -5,7 +5,8 @@
 	 * row's menu changes that batch's stock or opens its ledger. Quantities are Go's; nothing is summed here.
 	 */
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
-	import { RowActionsMenu, type DataTableColumn } from '#lib/components/data/index.ts';
+	import type { DataTableColumn } from '#lib/components/data/index.ts';
+	import RowActionsMenu from '#lib/components/data/RowActionsMenu.svelte';
 	import { Badge, EmptyState } from '#lib/components/ui/index.ts';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { Label } from '#lib/components/ui/label/index.ts';

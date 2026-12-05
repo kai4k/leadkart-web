@@ -66,14 +66,15 @@ let body = raw.slice(0, endpointsStart).trim();
 // Export every `const Foo = z....` so feature modules can re-import the
 // schemas by name. The bottom-of-file `export const schemas = { ... }`
 // already exists; this lets `import { TenantDto } from '#lib/api/generated/openapi-zod.ts'`
-// work alongside the bag-style `import { schemas }`.
-body = body.replace(/(^|\n)const ([A-Z][A-Za-z0-9]*) = /g, '$1export const $2 = ');
+// work alongside the bag-style `import { schemas }`. An inline body the generator names after its operation
+// (`postApiv1…_Body`) starts in lower case and is exported too: split-contract.mjs gives it a schema module of its own.
+body = body.replace(/(^|\n)const ([A-Za-z_]\w*) = /g, '$1export const $2 = ');
 
 // Each schema built by a call (`z.object(...)`, `Other.extend(...)`) is marked pure: the bundler cannot tell that a
 // Zod builder has no side effects, so without the mark every schema stays in the shared chunk whether a route reads it
 // or not. Marked, an unused schema (and the schemas only it names) tree-shakes. A plain alias needs no mark.
 body = body.replace(
-	/(^|\n)(export const [A-Z][A-Za-z0-9]* = )(?=z\.|[A-Z][A-Za-z0-9]*\.)/g,
+	/(^|\n)(export const (?!schemas = )[A-Za-z_]\w* = )(?=z\.|[A-Za-z_]\w*\.)/g,
 	'$1$2/*#__PURE__*/ '
 );
 

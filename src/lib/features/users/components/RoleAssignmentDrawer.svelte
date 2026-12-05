@@ -93,7 +93,7 @@
 <!-- Assignments are immediate (no form to submit): the sheet is the primitive, not a FormSheet. -->
 <Sheet.Root bind:open {busy} {onOpenChange}>
 	<Sheet.Content size="md">
-		<Sheet.Header class="border-b border-border pe-14">
+		<Sheet.Header class="border-border border-b pe-14">
 			<Sheet.Title>Roles for {user ? displayName(user) : 'user'}</Sheet.Title>
 			<Sheet.Description>
 				Assignments are immediate. Each role contributes its default permissions; user-level
@@ -160,7 +160,7 @@
 			</section>
 			{#if bannerError}<Alert class="mt-4" variant="destructive">{bannerError}</Alert>{/if}
 		</Sheet.Body>
-		<Sheet.Footer class="flex-row justify-end border-t border-border">
+		<Sheet.Footer class="border-border flex-row justify-end border-t">
 			<Sheet.Close>
 				{#snippet child({ props })}
 					<Button {...props} variant="secondary">Done</Button>

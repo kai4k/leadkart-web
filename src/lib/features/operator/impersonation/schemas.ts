@@ -13,7 +13,7 @@ import {
 	CreateImpersonationSessionResponse,
 	ImpersonationSessionDto,
 	ListImpersonationSessionsResponse
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/platform.ts';
 
 export const createImpersonationSessionRequestSchema = z
 	.object({

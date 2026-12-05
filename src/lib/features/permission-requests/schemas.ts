@@ -11,7 +11,7 @@ import {
 	CreatePermissionRequestResponse as CreatePermissionRequestResponseContract,
 	ListPermissionRequestsResponse as ListPermissionRequestsResponseContract,
 	PermissionRequestDto as PermissionRequestDtoContract
-} from '#lib/api/generated/index.ts';
+} from '#lib/api/generated/contract/permission-requests.ts';
 
 export const permissionRequestDtoSchema = PermissionRequestDtoContract;
 export type PermissionRequestDto = z.output<typeof permissionRequestDtoSchema>;

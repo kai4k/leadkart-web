@@ -1,9 +1,8 @@
 /**
- * Barrel - public surface of this feature module.
+ * Barrel - public surface of this feature module: schemas, view-models, the company picker and types. The Companies
+ * app's components are reached by its own pages through `app.ts`: other operator pieces read this barrel for the
+ * picker, and a Svelte component module is never tree-shaken, so a component here would load wherever it is read.
  */
-export { default as TenantActionPanel } from './components/TenantActionPanel.svelte';
-export { default as SuspendDialog } from './components/SuspendDialog.svelte';
-export { default as CompaniesApp } from './components/CompaniesApp.svelte';
 export {
 	registerTenantRequestSchema,
 	registerTenantResponseSchema,

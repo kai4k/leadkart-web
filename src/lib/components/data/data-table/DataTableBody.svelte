@@ -361,9 +361,9 @@
 {/snippet}
 
 {#snippet spacer(height: number)}
-	<tr aria-hidden="true" style="height: {height}px"
-		><td colspan={span} class="border-0 p-0"></td></tr
-	>
+	<tr aria-hidden="true" style="height: {height}px">
+		<td colspan={span} class="border-0 p-0"></td>
+	</tr>
 {/snippet}
 
 {#snippet tableRow(row: T, index: number)}
@@ -391,7 +391,7 @@
 		}}
 	>
 		{#if selection}
-			<Table.Cell class="py-(--density-cell-py) w-10 px-3">
+			<Table.Cell class="w-10 px-3 py-(--density-cell-py)">
 				<Checkbox
 					class="size-6"
 					data-row-select
@@ -404,7 +404,7 @@
 		{#each columns as col (col.id)}
 			<Table.Cell
 				class={cn(
-					'py-(--density-cell-py) px-3',
+					'px-3 py-(--density-cell-py)',
 					col.align === 'end' && 'text-end',
 					hideBelowClass(col),
 					col.class
@@ -415,8 +415,9 @@
 					<a
 						href={rowHref(row)}
 						class="text-primary-text focus-visible:ring-ring block w-fit max-w-full rounded font-medium outline-none hover:underline focus-visible:ring-2"
-						>{@render content(col, row)}</a
 					>
+						{@render content(col, row)}
+					</a>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{:else}
 					{@render content(col, row)}
@@ -424,7 +425,7 @@
 			</Table.Cell>
 		{/each}
 		{#if rowActions}
-			<Table.Cell class="py-(--density-cell-py) w-10 px-3 text-end">
+			<Table.Cell class="w-10 px-3 py-(--density-cell-py) text-end">
 				{@render rowActions(row)}
 			</Table.Cell>
 		{/if}

@@ -311,8 +311,9 @@
 											<ListRow onclick={() => onOpen(report.membership_id)}>
 												{#snippet title()}{displayName(report)}{/snippet}
 												{#snippet sub()}{report.designation || report.email}{/snippet}
-												{#snippet amount()}<Badge variant={rs.variant} size="sm">{rs.label}</Badge
-													>{/snippet}
+												{#snippet amount()}<Badge variant={rs.variant} size="sm">
+														{rs.label}
+													</Badge>{/snippet}
 											</ListRow>
 										</li>
 									{/each}

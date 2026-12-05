@@ -1,14 +1,12 @@
 import { z } from 'zod';
+import { CapabilitiesDto } from '#lib/api/generated/contract/capabilities.ts';
+import { ChangePasswordRequest, LoginRequest } from '#lib/api/generated/contract/auth.ts';
 import {
-	CapabilitiesDto,
-	ChangePasswordRequest,
 	ListSessionsResponse,
-	LoginRequest,
 	RevokeAllSessionsResponse,
-	SessionDto,
-	UpdateUserProfileRequest,
-	UserDto
-} from '#lib/api/generated/index.ts';
+	SessionDto
+} from '#lib/api/generated/contract/sessions.ts';
+import { UpdateUserProfileRequest, UserDto } from '#lib/api/generated/contract/users.ts';
 import {
 	currentPasswordField,
 	lookupEmailField,

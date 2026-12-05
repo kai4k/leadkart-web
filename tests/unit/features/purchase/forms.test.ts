@@ -127,9 +127,10 @@ import {
 	typeInto,
 	resetWorld,
 	sentTo,
-	settle,
 	world
 } from './support.ts';
+import { shown, until } from '../../helpers/wait.ts';
+import { flushSync } from 'svelte';
 
 const g = globalThis as never as {
 	__held: Set<string>;
@@ -182,39 +183,39 @@ const open = (C: unknown, props: Record<string, unknown> = {}) => {
 		dialog: document.querySelector('[role="dialog"]')! as HTMLElement
 	};
 };
-const submit = async (formId: string) => {
+/** Submits the form and waits until `outcome` holds (what was sent, what is marked), never for a fixed time. */
+const submit = async (formId: string, outcome: () => void) => {
 	document.querySelector<HTMLFormElement>(`#${formId}`)!.requestSubmit();
-	await settle(60);
+	await until(outcome);
 };
 const invalid = () => document.querySelectorAll('[aria-invalid="true"], [role="alert"]').length;
 /** Picks the option whose text starts with `prefix` (an option may carry a second line, like stock on hand). */
 async function pickStarting(prefix: string): Promise<void> {
-	await vi.waitFor(() =>
-		expect(
-			[...document.querySelectorAll('[role="option"]')].some((o) =>
-				(o.textContent ?? '').trim().startsWith(prefix)
-			)
-		).toBe(true)
-	);
-	[...document.querySelectorAll<HTMLElement>('[role="option"]')]
-		.find((o) => (o.textContent ?? '').trim().startsWith(prefix))!
-		.click();
-	await settle();
+	const option = await until(() => {
+		const found = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) =>
+			(o.textContent ?? '').trim().startsWith(prefix)
+		);
+		if (!found) throw new Error(`no option starts with ${prefix}`);
+		return found;
+	});
+	option.click();
+	flushSync();
 }
 
 describe('supplier form', () => {
 	it('a new supplier needs a name and a two-digit state code before anything is sent', async () => {
 		open(SupplierFormSheet);
-		await submit('supplier-form');
-		expect(sentTo('createSupplier')).toEqual([]);
-		expect(invalid()).toBeGreaterThan(0);
+		await submit('supplier-form', () => {
+			expect(invalid()).toBeGreaterThan(0);
+			expect(sentTo('createSupplier')).toEqual([]);
+		});
 	});
 
 	it('a new supplier is sent as typed, defaulting to a manufacturer on 30 days, and reports its id', async () => {
 		const { onCreated } = open(SupplierFormSheet);
 		fill(document, 'name', 'Alpha Labs');
 		choose(document, 'state_code', '27');
-		await submit('supplier-form');
+		await submit('supplier-form', () => expect(onCreated).toHaveBeenCalledWith('new-id'));
 		expect(sentTo('createSupplier')).toHaveLength(1);
 		expect(sentTo('createSupplier')[0]).toMatchObject({
 			name: 'Alpha Labs',
@@ -222,7 +223,6 @@ describe('supplier form', () => {
 			kind: 'manufacturer',
 			payment_terms_days: 30
 		});
-		expect(onCreated).toHaveBeenCalledWith('new-id');
 	});
 
 	it('changing a supplier starts from what is saved and sends the change to that supplier', async () => {
@@ -243,10 +243,11 @@ describe('supplier form', () => {
 		open(SupplierFormSheet, { supplier: s });
 		expect((document.querySelector('[name="name"]') as HTMLInputElement).value).toBe('Old Name');
 		fill(document, 'name', 'New Name');
-		await submit('supplier-form');
-		expect(sentTo('updateSupplier')).toEqual([
-			{ id: s.id, body: expect.objectContaining({ name: 'New Name', state_code: '29' }) }
-		]);
+		await submit('supplier-form', () =>
+			expect(sentTo('updateSupplier')).toEqual([
+				{ id: s.id, body: expect.objectContaining({ name: 'New Name', state_code: '29' }) }
+			])
+		);
 		expect(sentTo('createSupplier')).toEqual([]);
 	});
 
@@ -255,9 +256,10 @@ describe('supplier form', () => {
 		const { onOpenChange } = open(SupplierFormSheet);
 		fill(document, 'name', 'Alpha Labs');
 		choose(document, 'state_code', '27');
-		await submit('supplier-form');
-		expect(sentTo('createSupplier')).toHaveLength(1);
-		expect(invalid()).toBeGreaterThan(0);
+		await submit('supplier-form', () => {
+			expect(sentTo('createSupplier')).toHaveLength(1);
+			expect(invalid()).toBeGreaterThan(0);
+		});
 		expect(onOpenChange).not.toHaveBeenCalledWith(false);
 	});
 });
@@ -266,7 +268,7 @@ describe('packing material form', () => {
 	it('a new material defaults to pieces at 18% and sends the rate in basis points', async () => {
 		const { onCreated } = open(MaterialFormSheet);
 		fill(document, 'name', 'Carton 5ply');
-		await submit('material-form');
+		await submit('material-form', () => expect(onCreated).toHaveBeenCalledWith('new-id'));
 		expect(sentTo('createMaterial')[0]).toEqual({
 			name: 'Carton 5ply',
 			unit: 'pcs',
@@ -274,14 +276,14 @@ describe('packing material form', () => {
 			gst_rate_bps: 1800,
 			reorder_level: 0
 		});
-		expect(onCreated).toHaveBeenCalledWith('new-id');
 	});
 
 	it('a name is needed', async () => {
 		open(MaterialFormSheet);
-		await submit('material-form');
-		expect(sentTo('createMaterial')).toEqual([]);
-		expect(invalid()).toBeGreaterThan(0);
+		await submit('material-form', () => {
+			expect(invalid()).toBeGreaterThan(0);
+			expect(sentTo('createMaterial')).toEqual([]);
+		});
 	});
 
 	it('changing a material sends only an update, with the picked GST slab as basis points', async () => {
@@ -294,18 +296,19 @@ describe('packing material form', () => {
 		});
 		open(MaterialFormSheet, { material: m });
 		choose(document, 'gst_rate_slab', '500');
-		await submit('material-form');
-		expect(sentTo('updateMaterial')).toEqual([
-			{
-				id: m.id,
-				body: expect.objectContaining({
-					name: 'Foil',
-					unit: 'kg',
-					gst_rate_bps: 500,
-					reorder_level: 10
-				})
-			}
-		]);
+		await submit('material-form', () =>
+			expect(sentTo('updateMaterial')).toEqual([
+				{
+					id: m.id,
+					body: expect.objectContaining({
+						name: 'Foil',
+						unit: 'kg',
+						gst_rate_bps: 500,
+						reorder_level: 10
+					})
+				}
+			])
+		);
 		expect(sentTo('createMaterial')).toEqual([]);
 	});
 });
@@ -318,26 +321,27 @@ describe('purchase order form', () => {
 
 	it('needs a supplier and at least one line', async () => {
 		open(OrderFormSheet);
-		await submit('purchase-order-form');
-		expect(sentTo('createOrder')).toEqual([]);
-		expect(invalid()).toBeGreaterThan(0);
+		await submit('purchase-order-form', () => {
+			expect(invalid()).toBeGreaterThan(0);
+			expect(sentTo('createOrder')).toEqual([]);
+		});
 	});
 
 	it('adds a medicine line once, and sends the order with the rate in paise', async () => {
 		const { onCreated } = open(OrderFormSheet);
 		choose(document, 'supplier_id', SUP);
 		await addCartonViaSearch();
-		const lines = document.querySelector('[data-testid="order-lines"]')!;
-		expect(lines.textContent).toContain('Cough Syrup 100ml');
+		const lines = await shown('[data-testid="order-lines"]', 'Cough Syrup 100ml');
 		// picking the same item again adds nothing
 		await addCartonViaSearch();
 		expect(lineRows('order-lines').length).toBe(1);
 		typeInto(fieldByLabel(lines, 'Rate per unit'), '12.50');
 		typeInto(fieldByLabel(lines, 'Quantity'), '8');
-		await settle();
-		expect(document.body.textContent).toContain('Order value before GST');
-		expect(document.body.textContent).toContain('100.00');
-		await submit('purchase-order-form');
+		await until(() => {
+			expect(document.body.textContent).toContain('Order value before GST');
+			expect(document.body.textContent).toContain('100.00');
+		});
+		await submit('purchase-order-form', () => expect(onCreated).toHaveBeenCalledWith('new-id'));
 		const body = sentTo('createOrder')[0] as {
 			supplier_id: string;
 			lines: Array<Record<string, unknown>>;
@@ -351,7 +355,6 @@ describe('purchase order form', () => {
 			free_qty: 0,
 			rate_paise: 1250
 		});
-		expect(onCreated).toHaveBeenCalledWith('new-id');
 	});
 
 	it('changing a draft keeps its supplier (it cannot be switched) and sends an edit', async () => {
@@ -376,16 +379,17 @@ describe('purchase order form', () => {
 		expect(
 			(document.querySelector('select[name="supplier_id"]') as HTMLSelectElement).disabled
 		).toBe(true);
-		await submit('purchase-order-form');
-		expect(sentTo('editOrder')).toEqual([
-			{
-				id: order.id,
-				body: expect.objectContaining({
-					supplier_id: SUP,
-					lines: [expect.objectContaining({ item_id: ITEM, ordered_qty: 10, rate_paise: 250 })]
-				})
-			}
-		]);
+		await submit('purchase-order-form', () =>
+			expect(sentTo('editOrder')).toEqual([
+				{
+					id: order.id,
+					body: expect.objectContaining({
+						supplier_id: SUP,
+						lines: [expect.objectContaining({ item_id: ITEM, ordered_qty: 10, rate_paise: 250 })]
+					})
+				}
+			])
+		);
 	});
 
 	it('Go saying the order moved on is said on the sheet', async () => {
@@ -402,8 +406,9 @@ describe('purchase order form', () => {
 			]
 		});
 		open(OrderFormSheet, { order });
-		await submit('purchase-order-form');
-		expect(document.body.textContent).toContain('This order can no longer be changed.');
+		await submit('purchase-order-form', () =>
+			expect(document.body.textContent).toContain('This order can no longer be changed.')
+		);
 	});
 });
 
@@ -432,7 +437,7 @@ describe('goods in form', () => {
 		);
 		expect(document.body.textContent).toContain('Order line 1');
 		fill(document, 'supplier_ref', 'DC-9');
-		await submit('goods-receipt-form');
+		await submit('goods-receipt-form', () => expect(onCreated).toHaveBeenCalledWith('new-id'));
 		const body = sentTo('postReceipt')[0] as {
 			purchase_order_id: string;
 			supplier_ref: string;
@@ -445,14 +450,14 @@ describe('goods in form', () => {
 			received_qty: 60,
 			rate_paise: 200
 		});
-		expect(onCreated).toHaveBeenCalledWith('new-id');
 	});
 
 	it('needs the supplier’s reference', async () => {
 		open(ReceiptFormSheet, { order: order() });
-		await submit('goods-receipt-form');
-		expect(sentTo('postReceipt')).toEqual([]);
-		expect(invalid()).toBeGreaterThan(0);
+		await submit('goods-receipt-form', () => {
+			expect(invalid()).toBeGreaterThan(0);
+			expect(sentTo('postReceipt')).toEqual([]);
+		});
 	});
 
 	it('without an order, choosing a supplier offers its open orders; picking one fills the lines from it', async () => {
@@ -462,18 +467,16 @@ describe('goods in form', () => {
 		open(ReceiptFormSheet);
 		expect(document.querySelector('select[name="purchase_order_id"]')).toBeNull();
 		choose(document, 'supplier_id', SUP);
-		await settle();
-		const labels = [...document.querySelectorAll('option')].map((x) => x.textContent?.trim());
-		expect(labels.some((t) => t?.includes('PO-5 · 2026-12-10'))).toBe(true);
+		await until(() => {
+			const labels = [...document.querySelectorAll('option')].map((x) => x.textContent?.trim());
+			expect(labels.some((t) => t?.includes('PO-5 · 2026-12-10'))).toBe(true);
+		});
 		const pick = [...document.querySelectorAll<HTMLSelectElement>('select')].find((s) =>
 			[...s.options].some((x) => x.value === o.id)
 		)!;
 		pick.value = o.id;
 		pick.dispatchEvent(new Event('change', { bubbles: true }));
-		await settle();
-		expect(document.querySelector('[data-testid="receipt-lines"]')!.textContent).toContain(
-			'Carton 5ply'
-		);
+		await shown('[data-testid="receipt-lines"]', 'Carton 5ply');
 	});
 
 	it('a medicine line needs its batch, both dates and the MRP before it can be booked', async () => {
@@ -493,8 +496,10 @@ describe('goods in form', () => {
 		});
 		open(ReceiptFormSheet, { order: o });
 		fill(document, 'supplier_ref', 'DC-1');
-		await submit('goods-receipt-form');
-		expect(sentTo('postReceipt')).toEqual([]);
+		await submit('goods-receipt-form', () => {
+			expect(invalid()).toBeGreaterThan(0);
+			expect(sentTo('postReceipt')).toEqual([]);
+		});
 		expect(document.body.textContent).toMatch(/batch/i);
 	});
 
@@ -502,13 +507,12 @@ describe('goods in form', () => {
 		hold(P.purchaseReceiptsDirect);
 		open(ReceiptFormSheet);
 		choose(document, 'supplier_id', SUP);
-		await settle();
-		expect(document.body.textContent).toContain('Leave empty to book goods in without an order');
+		await until(() =>
+			expect(document.body.textContent).toContain('Leave empty to book goods in without an order')
+		);
 		await searchCombobox(comboboxTrigger('Add an item'), 'Cart');
 		await pickStarting('Cough Syrup 100ml');
-		expect(document.querySelector('[data-testid="receipt-lines"]')!.textContent).toContain(
-			'Not on an order'
-		);
+		await shown('[data-testid="receipt-lines"]', 'Not on an order');
 	});
 });
 
@@ -537,7 +541,7 @@ describe('supplier bill form', () => {
 		);
 		fill(document, 'invoice_no', 'INV-42');
 		fill(document, 'invoice_total_rupees', '33.60');
-		await submit('purchase-bill-form');
+		await submit('purchase-bill-form', () => expect(onCreated).toHaveBeenCalledWith('new-id'));
 		const body = sentTo('postBill')[0] as Record<string, unknown>;
 		expect(body).toMatchObject({
 			supplier_id: SUP,
@@ -546,14 +550,14 @@ describe('supplier bill form', () => {
 			invoice_total_paise: 3360
 		});
 		expect(body.lines).toEqual([{ grn_id: r.id, grn_line_no: 2, qty: 6, rate_paise: 500 }]);
-		expect(onCreated).toHaveBeenCalledWith('new-id');
 	});
 
 	it('the invoice number and total are needed', async () => {
 		open(BillFormSheet, { receipt: receipt() });
-		await submit('purchase-bill-form');
-		expect(sentTo('postBill')).toEqual([]);
-		expect(invalid()).toBeGreaterThan(0);
+		await submit('purchase-bill-form', () => {
+			expect(invalid()).toBeGreaterThan(0);
+			expect(sentTo('postBill')).toEqual([]);
+		});
 	});
 
 	it('a total that does not match the lines is said on the total field', async () => {
@@ -563,8 +567,12 @@ describe('supplier bill form', () => {
 		open(BillFormSheet, { receipt: receipt() });
 		fill(document, 'invoice_no', 'INV-43');
 		fill(document, 'invoice_total_rupees', '1');
-		await submit('purchase-bill-form');
-		expect(sentTo('postBill')).toHaveLength(1);
+		await submit('purchase-bill-form', () => {
+			expect(sentTo('postBill')).toHaveLength(1);
+			expect(
+				document.querySelector('[name="invoice_total_rupees"]')!.getAttribute('aria-invalid')
+			).toBe('true');
+		});
 		expect(document.body.textContent).not.toContain('Enter the bill');
 	});
 
@@ -574,17 +582,19 @@ describe('supplier bill form', () => {
 		world.data.unbilledReceipts = [{ id: r.id, number: 'GRN-8', supplier_ref: 'DC-1' }];
 		open(BillFormSheet);
 		choose(document, 'supplier_id', SUP);
-		await settle();
-		const pick = [...document.querySelectorAll<HTMLSelectElement>('select')].find((s) =>
-			[...s.options].some((x) => x.value === r.id)
-		)!;
+		const pick = await until(() => {
+			const found = [...document.querySelectorAll<HTMLSelectElement>('select')].find((s) =>
+				[...s.options].some((x) => x.value === r.id)
+			);
+			if (!found) throw new Error('GRN-8 is not offered yet');
+			return found;
+		});
 		pick.value = r.id;
 		pick.dispatchEvent(new Event('change', { bubbles: true }));
-		await settle();
-		expect(lineRows('bill-lines').length).toBe(1);
+		await until(() => expect(lineRows('bill-lines').length).toBe(1));
 		pick.value = r.id;
 		pick.dispatchEvent(new Event('change', { bubbles: true }));
-		await settle();
+		flushSync();
 		expect(lineRows('bill-lines').length).toBe(1);
 	});
 });
@@ -609,28 +619,30 @@ describe('payment form', () => {
 		expect((document.querySelector('[name="amount_rupees"]') as HTMLInputElement).value).toBe(
 			'1250'
 		);
-		await submit('supplier-payment-form');
+		await submit('supplier-payment-form', () =>
+			expect(onCreated).toHaveBeenCalledWith('new-id', [])
+		);
 		const body = sentTo('recordPayment')[0] as Record<string, unknown>;
 		expect(body).toMatchObject({ supplier_id: SUP, amount_paise: 125000, method: 'neft' });
 		expect(body.allocations).toEqual([{ bill_id: b.id, amount_paise: 125000 }]);
-		expect(onCreated).toHaveBeenCalledWith('new-id', []);
 	});
 
 	it("paying a bill whose supplier's bills are not read yet keeps the amount against that bill once they arrive (FWR-C1)", async () => {
 		const b = bill();
 		// the bill's detail never reads the supplier's payables: the read starts cold, as it does in the app
 		world.data = reactiveProps<Record<string, unknown>>({});
-		open(PaymentFormSheet, { bill: b });
-		await settle();
+		const { dialog } = open(PaymentFormSheet, { bill: b });
+		expect(dialog.querySelector('[role="status"]')?.textContent).toContain('Loading');
 		world.data.owingBills = [
 			fakePayable({ id: b.id, number: 'PB-2', outstanding_paise: 125000 }),
 			fakePayable({ id: '00000000-0000-4000-8000-0000000000b9', outstanding_paise: 9000 })
 		];
-		await settle();
-		const [first, second] = lineRows('payment-allocations');
-		expect(fieldByLabel(first!, 'Pay against this bill').value).toBe('1250');
-		expect(fieldByLabel(second!, 'Pay against this bill').value).toBe('0');
-		await submit('supplier-payment-form');
+		await until(() => {
+			const [first, second] = lineRows('payment-allocations');
+			expect(fieldByLabel(first!, 'Pay against this bill').value).toBe('1250');
+			expect(fieldByLabel(second!, 'Pay against this bill').value).toBe('0');
+		});
+		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(1));
 		const body = sentTo('recordPayment')[0] as Record<string, unknown>;
 		expect(body.allocations).toEqual([{ bill_id: b.id, amount_paise: 125000 }]);
 	});
@@ -638,14 +650,17 @@ describe('payment form', () => {
 	it('a pre-filled bill that no longer owes, once the bills are read, drops its line (FWR-C1)', async () => {
 		const b = bill();
 		world.data = reactiveProps<Record<string, unknown>>({});
-		open(PaymentFormSheet, { bill: b });
-		await settle();
+		const { dialog } = open(PaymentFormSheet, { bill: b });
+		expect(dialog.querySelector('[role="status"]')?.textContent).toContain('Loading');
 		world.data.owingBills = [
 			fakePayable({ id: '00000000-0000-4000-8000-0000000000b9', outstanding_paise: 9000 })
 		];
-		await settle();
-		expect(lineRows('payment-allocations')).toHaveLength(1);
-		await submit('supplier-payment-form');
+		await until(() => {
+			const [only, ...rest] = lineRows('payment-allocations');
+			expect(rest).toHaveLength(0);
+			expect(fieldByLabel(only!, 'Pay against this bill').value).toBe('0');
+		});
+		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(1));
 		const body = sentTo('recordPayment')[0] as Record<string, unknown>;
 		expect(body.allocations).toEqual([]);
 	});
@@ -655,9 +670,10 @@ describe('payment form', () => {
 		expect(
 			(document.querySelector('select[name="supplier_id"]') as HTMLSelectElement).disabled
 		).toBe(true);
-		await submit('supplier-payment-form');
-		expect(sentTo('recordPayment')).toEqual([]);
-		expect(invalid()).toBeGreaterThan(0);
+		await submit('supplier-payment-form', () => {
+			expect(invalid()).toBeGreaterThan(0);
+			expect(sentTo('recordPayment')).toEqual([]);
+		});
 	});
 
 	it('"Settle oldest first" fills the amount against the earliest bills, the rest stays on account', async () => {
@@ -679,13 +695,13 @@ describe('payment form', () => {
 		];
 		open(PaymentFormSheet, { supplierId: SUP });
 		fill(document, 'amount_rupees', '250');
-		await settle();
 		button(document.body, 'Settle oldest first')!.click();
-		await settle();
-		expect(document.body.textContent).toContain('PB-0');
-		// 250 against 200 (earlier) then 50 against 300: nothing is left over
-		expect(document.querySelector('[data-testid="on-account"]')!.textContent).toContain('0.00');
-		await submit('supplier-payment-form');
+		await until(() => {
+			expect(document.body.textContent).toContain('PB-0');
+			// 250 against 200 (earlier) then 50 against 300: nothing is left over
+			expect(document.querySelector('[data-testid="on-account"]')!.textContent).toContain('0.00');
+		});
+		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(1));
 		const body = sentTo('recordPayment')[0] as {
 			allocations: Array<{ bill_id: string; amount_paise: number }>;
 		};
@@ -706,8 +722,9 @@ describe('payment form', () => {
 		const onCreated = vi.fn();
 		open(PaymentFormSheet, { supplierId: SUP, onCreated });
 		fill(document, 'amount_rupees', '500');
-		await submit('supplier-payment-form');
-		expect(onCreated).toHaveBeenCalledWith('p9', ['cash_over_limit']);
+		await submit('supplier-payment-form', () =>
+			expect(onCreated).toHaveBeenCalledWith('p9', ['cash_over_limit'])
+		);
 	});
 });
 
@@ -716,9 +733,10 @@ describe('return to supplier form', () => {
 
 	it('a return of stock needs a batch held back, so it cannot be sent empty', async () => {
 		open(DebitNoteFormSheet, { bill: bill() });
-		await submit('debit-note-form');
-		expect(sentTo('issueDebitNote')).toEqual([]);
-		expect(invalid()).toBeGreaterThan(0);
+		await submit('debit-note-form', () => {
+			expect(invalid()).toBeGreaterThan(0);
+			expect(sentTo('issueDebitNote')).toEqual([]);
+		});
 	});
 
 	it('a stock return takes a medicine from a batch with units held back, and sends only its product, batch and quantity (Go stamps the rest)', async () => {
@@ -732,26 +750,25 @@ describe('return to supplier form', () => {
 		await searchCombobox(comboboxTrigger('Medicine to return'), 'Cough');
 		await pickStarting('Cough Syrup 100ml');
 		// only the batch with units held back is offered
-		const offered = [...document.querySelectorAll('option')].map(
-			(o) => o.textContent?.trim() ?? ''
-		);
-		expect(offered.some((t) => t.startsWith('B-77') && t.includes('6 held back'))).toBe(true);
-		expect(offered.some((t) => t.includes('B-OK'))).toBe(false);
+		await until(() => {
+			const offered = [...document.querySelectorAll('option')].map(
+				(o) => o.textContent?.trim() ?? ''
+			);
+			expect(offered.some((t) => t.startsWith('B-77') && t.includes('6 held back'))).toBe(true);
+			expect(offered.some((t) => t.includes('B-OK'))).toBe(false);
+		});
 		chooseOffered(BATCH);
-		await settle();
-		const lines = document.querySelector('[data-testid="return-lines"]')!;
-		expect(lines.textContent).toContain('Cough Syrup 100ml · batch B-77');
+		const lines = await shown('[data-testid="return-lines"]', 'Cough Syrup 100ml · batch B-77');
 		expect(lines.textContent).toContain('6 held back');
 		// the same batch again adds nothing
 		expect(lineRows('return-lines').length).toBe(1);
-		await submit('debit-note-form');
+		await submit('debit-note-form', () => expect(onCreated).toHaveBeenCalledWith('new-id'));
 		const body = sentTo('issueDebitNote')[0] as {
 			reason: string;
 			lines: Array<Record<string, unknown>>;
 		};
 		expect(body.reason).toBe('expired');
 		expect(body.lines).toEqual([{ product_id: ITEM, batch_id: BATCH, qty: 1 }]);
-		expect(onCreated).toHaveBeenCalledWith('new-id');
 	});
 
 	it('more than the batch holds back cannot be returned', async () => {
@@ -760,14 +777,13 @@ describe('return to supplier form', () => {
 		open(DebitNoteFormSheet, { bill: bill() });
 		await searchCombobox(comboboxTrigger('Medicine to return'), 'Cough');
 		await pickStarting('Cough Syrup 100ml');
-		chooseOffered(BATCH);
-		await settle();
-		typeInto(
-			fieldByLabel(document.querySelector('[data-testid="return-lines"]')!, 'Quantity returned'),
-			'9'
-		);
-		await submit('debit-note-form');
-		expect(sentTo('issueDebitNote')).toEqual([]);
+		await until(() => chooseOffered(BATCH));
+		const lines = await shown('[data-testid="return-lines"]', 'batch B-77');
+		typeInto(fieldByLabel(lines, 'Quantity returned'), '9');
+		await submit('debit-note-form', () => {
+			expect(invalid()).toBeGreaterThan(0);
+			expect(sentTo('issueDebitNote')).toEqual([]);
+		});
 	});
 
 	it('while a medicine’s batches load it says so, and says nothing about units held back yet', async () => {
@@ -776,7 +792,7 @@ describe('return to supplier form', () => {
 		open(DebitNoteFormSheet, { bill: bill() });
 		await searchCombobox(comboboxTrigger('Medicine to return'), 'Cough');
 		await pickStarting('Cough Syrup 100ml');
-		expect(document.body.textContent).toContain('Loading batches');
+		await until(() => expect(document.body.textContent).toContain('Loading batches'));
 		expect(document.body.textContent).not.toContain('Only units held back');
 	});
 
@@ -785,8 +801,10 @@ describe('return to supplier form', () => {
 		open(DebitNoteFormSheet, { bill: bill() });
 		await searchCombobox(comboboxTrigger('Medicine to return'), 'Cough');
 		await pickStarting('Cough Syrup 100ml');
-		expect(document.body.textContent).toContain('Only units held back in Stock can be sent back');
-		expect(document.querySelector('a[href*="/inventory/medicines/"]')).not.toBeNull();
+		await until(() => {
+			expect(document.body.textContent).toContain('Only units held back in Stock can be sent back');
+			expect(document.querySelector('a[href*="/inventory/medicines/"]')).not.toBeNull();
+		});
 	});
 
 	const billWithLines = () => {
@@ -806,14 +824,11 @@ describe('return to supplier form', () => {
 		const b = billWithLines();
 		const { onCreated } = open(DebitNoteFormSheet, { bill: b });
 		choose(document, 'reason', 'short');
-		await settle();
-		addOffered('2');
-		await settle();
-		const lines = document.querySelector('[data-testid="return-lines"]')!;
-		expect(lines.textContent).toContain('Line 2 · Syrup');
+		await until(() => addOffered('2'));
+		const lines = await shown('[data-testid="return-lines"]', 'Line 2 · Syrup');
 		expect(lines.textContent).toContain('5 billed');
 		typeInto(fieldByLabel(lines, 'Quantity short'), '3');
-		await submit('debit-note-form');
+		await submit('debit-note-form', () => expect(onCreated).toHaveBeenCalledWith('new-id'));
 		const body = sentTo('issueDebitNote')[0] as {
 			reason: string;
 			bill_id: string;
@@ -821,23 +836,21 @@ describe('return to supplier form', () => {
 		};
 		expect(body).toMatchObject({ supplier_id: SUP, bill_id: b.id, reason: 'short' });
 		expect(body.lines).toEqual([{ bill_line_no: 2, qty: 3 }]);
-		expect(onCreated).toHaveBeenCalledWith('new-id');
 	});
 
 	it('a rate-difference line needs the difference per unit, sent in paise', async () => {
 		billWithLines();
 		open(DebitNoteFormSheet, { bill: world.data.bill });
 		choose(document, 'reason', 'rate_difference');
-		await settle();
-		addOffered('1');
-		await settle();
-		const lines = document.querySelector('[data-testid="return-lines"]')!;
-		await submit('debit-note-form');
-		expect(sentTo('issueDebitNote')).toEqual([]);
+		await until(() => addOffered('1'));
+		const lines = await shown('[data-testid="return-lines"]', 'Line 1');
+		await submit('debit-note-form', () => {
+			expect(invalid()).toBeGreaterThan(0);
+			expect(sentTo('issueDebitNote')).toEqual([]);
+		});
 		typeInto(fieldByLabel(lines, 'Difference per unit'), '2.5');
-		await settle();
-		expect(document.body.textContent).toContain('Difference before GST');
-		await submit('debit-note-form');
+		await until(() => expect(document.body.textContent).toContain('Difference before GST'));
+		await submit('debit-note-form', () => expect(sentTo('issueDebitNote')).toHaveLength(1));
 		const body = sentTo('issueDebitNote')[0] as { lines: Array<Record<string, unknown>> };
 		expect(body.lines).toEqual([{ bill_line_no: 1, qty: 1, rate_paise: 250 }]);
 	});
@@ -846,20 +859,16 @@ describe('return to supplier form', () => {
 		billWithLines();
 		open(DebitNoteFormSheet, { bill: world.data.bill });
 		choose(document, 'reason', 'short');
-		await settle();
-		addOffered('1');
-		await settle();
-		expect(lineRows('return-lines').length).toBe(1);
+		await until(() => addOffered('1'));
+		await until(() => expect(lineRows('return-lines').length).toBe(1));
 		choose(document, 'reason', 'damaged');
-		await settle();
-		expect(lineRows('return-lines').length).toBe(0);
+		await until(() => expect(lineRows('return-lines').length).toBe(0));
 		// short -> rate difference both name bill lines: nothing is lost
 		choose(document, 'reason', 'short');
-		await settle();
-		addOffered('1');
-		await settle();
+		await until(() => addOffered('1'));
+		await until(() => expect(lineRows('return-lines').length).toBe(1));
 		choose(document, 'reason', 'rate_difference');
-		await settle();
+		flushSync();
 		expect(lineRows('return-lines').length).toBe(1);
 	});
 
@@ -870,21 +879,23 @@ describe('return to supplier form', () => {
 		open(DebitNoteFormSheet);
 		expect(document.querySelector('select[name="supplier_id"]')).not.toBeNull();
 		choose(document, 'supplier_id', SUP);
-		await settle();
-		expect(
-			[...document.querySelectorAll('option')].some((o) =>
-				o.textContent?.includes('PB-7 · invoice INV-7')
-			)
-		).toBe(true);
+		await until(() =>
+			expect(
+				[...document.querySelectorAll('option')].some((o) =>
+					o.textContent?.includes('PB-7 · invoice INV-7')
+				)
+			).toBe(true)
+		);
 	});
 });
 
 describe('job-work challan form', () => {
 	it('needs a job worker and at least one line of material', async () => {
 		open(ChallanFormSheet);
-		await submit('job-work-challan-form');
-		expect(sentTo('sendChallan')).toEqual([]);
-		expect(invalid()).toBeGreaterThan(0);
+		await submit('job-work-challan-form', () => {
+			expect(invalid()).toBeGreaterThan(0);
+			expect(sentTo('sendChallan')).toEqual([]);
+		});
 	});
 
 	it('sends a packing material to the worker with its value in paise', async () => {
@@ -892,18 +903,16 @@ describe('job-work challan form', () => {
 		choose(document, 'supplier_id', SUP);
 		await searchCombobox(comboboxTrigger(), 'Cart');
 		await pickStarting('Carton 5ply');
-		const lines = document.querySelector('[data-testid="challan-lines"]')!;
-		expect(lines.textContent).toContain('Carton 5ply');
+		const lines = await shown('[data-testid="challan-lines"]', 'Carton 5ply');
 		typeInto(fieldByLabel(lines, 'Quantity sent'), '20');
 		typeInto(fieldByLabel(lines, 'Value of the goods'), '1500.50');
-		await submit('job-work-challan-form');
+		await submit('job-work-challan-form', () => expect(onCreated).toHaveBeenCalledWith('new-id'));
 		const body = sentTo('sendChallan')[0] as {
 			job_worker_id: string;
 			lines: Array<Record<string, unknown>>;
 		};
 		expect(body.job_worker_id).toBe(SUP);
 		expect(body.lines).toEqual([{ material_id: ITEM, qty_sent: 20, value_paise: 150050 }]);
-		expect(onCreated).toHaveBeenCalledWith('new-id');
 	});
 
 	it('more material than is in stock is said when Go refuses', async () => {
@@ -912,9 +921,11 @@ describe('job-work challan form', () => {
 		choose(document, 'supplier_id', SUP);
 		await searchCombobox(comboboxTrigger(), 'Cart');
 		await pickStarting('Carton 5ply');
-		await submit('job-work-challan-form');
-		expect(document.body.textContent).toContain(
-			'More material is being sent than you hold in stock.'
+		await shown('[data-testid="challan-lines"]', 'Carton 5ply');
+		await submit('job-work-challan-form', () =>
+			expect(document.body.textContent).toContain(
+				'More material is being sent than you hold in stock.'
+			)
 		);
 	});
 });
@@ -933,17 +944,18 @@ describe('job-work receipt form', () => {
 		expect(rows[0]!.textContent).toContain('Foil');
 		fill(document, 'fg_description', 'Tablets');
 		fill(document, 'fg_qty', '90');
-		await submit('job-work-receipt-form');
-		expect(sentTo('receiveChallan')).toEqual([
-			{
-				id: c.id,
-				body: expect.objectContaining({
-					fg_description: 'Tablets',
-					fg_qty: 90,
-					lines: [{ line_no: 1, qty_returned: 4, qty_consumed: 0 }]
-				})
-			}
-		]);
+		await submit('job-work-receipt-form', () =>
+			expect(sentTo('receiveChallan')).toEqual([
+				{
+					id: c.id,
+					body: expect.objectContaining({
+						fg_description: 'Tablets',
+						fg_qty: 90,
+						lines: [{ line_no: 1, qty_returned: 4, qty_consumed: 0 }]
+					})
+				}
+			])
+		);
 	});
 
 	it('a cleared quantity of goods back is sent as none', async () => {
@@ -954,10 +966,11 @@ describe('job-work receipt form', () => {
 		fill(document, 'challan_ref', 'W-3');
 		fill(document, 'fg_qty', '90');
 		fill(document, 'fg_qty', '');
-		await submit('job-work-receipt-form');
-		expect(sentTo('receiveChallan')).toEqual([
-			{ id: c.id, body: expect.objectContaining({ fg_qty: 0 }) }
-		]);
+		await submit('job-work-receipt-form', () =>
+			expect(sentTo('receiveChallan')).toEqual([
+				{ id: c.id, body: expect.objectContaining({ fg_qty: 0 }) }
+			])
+		);
 	});
 });
 
@@ -983,35 +996,36 @@ describe('what a form does with less than it asked for', () => {
 
 	it('a supplier saved by someone who may not read it back (204) opens nothing; cleared terms are none', async () => {
 		world.answers.createSupplier = null;
-		const { onCreated } = open(SupplierFormSheet);
+		const { onCreated, onOpenChange } = open(SupplierFormSheet);
 		fill(document, 'name', 'Alpha Labs');
 		choose(document, 'state_code', '27');
 		fill(document, 'payment_terms_days', '');
-		await submit('supplier-form');
+		await submit('supplier-form', () => expect(onOpenChange).toHaveBeenCalledWith(false));
 		expect(sentTo('createSupplier')[0]).toMatchObject({ payment_terms_days: 0 });
 		expect(onCreated).not.toHaveBeenCalled();
 	});
 
 	it('a material saved without a read back opens nothing; a cleared reorder level is none', async () => {
 		world.answers.createMaterial = null;
-		const { onCreated } = open(MaterialFormSheet);
+		const { onCreated, onOpenChange } = open(MaterialFormSheet);
 		fill(document, 'name', 'Foil');
 		fill(document, 'reorder_level', '');
-		await submit('material-form');
+		await submit('material-form', () => expect(onOpenChange).toHaveBeenCalledWith(false));
 		expect(sentTo('createMaterial')[0]).toMatchObject({ reorder_level: 0 });
 		expect(onCreated).not.toHaveBeenCalled();
 	});
 
 	it('a challan takes a material once, and one sent without a read back opens nothing', async () => {
 		world.answers.sendChallan = null;
-		const { onCreated } = open(ChallanFormSheet);
+		const { onCreated, onOpenChange } = open(ChallanFormSheet);
 		choose(document, 'supplier_id', SUP);
 		await searchCombobox(comboboxTrigger(), 'Cart');
 		await pickStarting('Carton 5ply');
+		await shown('[data-testid="challan-lines"]', 'Carton 5ply');
 		await searchCombobox(comboboxTrigger(), 'Cart');
 		await pickStarting('Carton 5ply');
 		expect(lineRows('challan-lines').length).toBe(1);
-		await submit('job-work-challan-form');
+		await submit('job-work-challan-form', () => expect(onOpenChange).toHaveBeenCalledWith(false));
 		expect(sentTo('sendChallan')).toHaveLength(1);
 		expect(onCreated).not.toHaveBeenCalled();
 	});
@@ -1057,11 +1071,11 @@ describe('what a form does with less than it asked for', () => {
 		];
 		open(PaymentFormSheet, { supplierId: SUP });
 		fill(document, 'amount_rupees', '100');
-		await settle();
 		typeInto(fieldByLabel(document, 'Pay against this bill'), '250');
-		await settle();
-		expect(document.body.textContent).toContain('Allocated beyond the amount');
-		expect(document.querySelector('[data-testid="on-account"]')!.textContent).toContain('150.00');
+		await until(() => {
+			expect(document.body.textContent).toContain('Allocated beyond the amount');
+			expect(document.querySelector('[data-testid="on-account"]')!.textContent).toContain('150.00');
+		});
 	});
 
 	it('money on account goes against later bills of the supplier, and a refusal is said on the bills', async () => {
@@ -1082,8 +1096,8 @@ describe('what a form does with less than it asked for', () => {
 		const { onOpenChange } = open(AllocateOnAccountSheet, { payment });
 		expect(document.body.textContent).toContain('SP-4 holds');
 		button(document.body, 'Settle oldest first')!.click();
-		await settle();
-		await submit('payment-allocate-form');
+		flushSync();
+		await submit('payment-allocate-form', () => expect(onOpenChange).toHaveBeenCalledWith(false));
 		expect(sentTo('allocatePayment')).toEqual([
 			{
 				id: payment.id,
@@ -1092,7 +1106,6 @@ describe('what a form does with less than it asked for', () => {
 				}
 			}
 		]);
-		expect(onOpenChange).toHaveBeenCalledWith(false);
 		cleanup();
 		world.sent = [];
 		world.rejects.allocatePayment = Object.assign(new ConflictError('x'), {
@@ -1100,14 +1113,15 @@ describe('what a form does with less than it asked for', () => {
 		});
 		const again = open(AllocateOnAccountSheet, { payment });
 		button(document.body, 'Settle oldest first')!.click();
-		await settle();
-		await submit('payment-allocate-form');
+		flushSync();
+		// under the bills it is about, not only in the form's banner
+		await submit('payment-allocate-form', () =>
+			expect(document.querySelector('[data-testid="payment-allocations"]')?.textContent).toContain(
+				'more than this payment holds on account'
+			)
+		);
 		expect(sentTo('allocatePayment')).toHaveLength(1);
 		expect(again.onOpenChange).not.toHaveBeenCalledWith(false);
-		// under the bills it is about, not only in the form's banner
-		expect(document.querySelector('[data-testid="payment-allocations"]')?.textContent).toContain(
-			'more than this payment holds on account'
-		);
 		expect(document.querySelector('[data-form-error]')).toBeNull();
 	});
 
@@ -1122,16 +1136,19 @@ describe('what a form does with less than it asked for', () => {
 		open(AllocateOnAccountSheet, {
 			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 90000 })
 		});
-		await settle();
-		const [first, second] = lineRows('payment-allocations');
+		const [first, second] = await until(() => {
+			const rows = lineRows('payment-allocations');
+			expect(rows).toHaveLength(2);
+			return rows;
+		});
 		typeInto(fieldByLabel(first!, 'Pay against this bill'), '400');
 		typeInto(fieldByLabel(second!, 'Pay against this bill'), '100');
-		await settle();
-		await submit('payment-allocate-form');
-		expect(sentTo('allocatePayment')).toHaveLength(1);
-		expect(document.querySelector('[data-testid="payment-allocations"]')?.textContent).toContain(
-			'more than the bill still owes'
+		await submit('payment-allocate-form', () =>
+			expect(document.querySelector('[data-testid="payment-allocations"]')?.textContent).toContain(
+				'more than the bill still owes'
+			)
 		);
+		expect(sentTo('allocatePayment')).toHaveLength(1);
 		expect(fieldByLabel(first!, 'Pay against this bill').getAttribute('aria-invalid')).toBe('true');
 		expect(fieldByLabel(second!, 'Pay against this bill').getAttribute('aria-invalid')).not.toBe(
 			'true'
@@ -1151,14 +1168,13 @@ describe('what a form does with less than it asked for', () => {
 		});
 		open(PaymentFormSheet, { supplierId: SUP });
 		fill(document, 'amount_rupees', '500');
-		await settle();
 		typeInto(fieldByLabel(document, 'Pay against this bill'), '400');
-		await settle();
-		await submit('supplier-payment-form');
-		expect(sentTo('recordPayment')).toHaveLength(1);
-		expect(document.querySelector('[data-testid="payment-allocations"]')?.textContent).toContain(
-			'more than the bill still owes'
+		await submit('supplier-payment-form', () =>
+			expect(document.querySelector('[data-testid="payment-allocations"]')?.textContent).toContain(
+				'more than the bill still owes'
+			)
 		);
+		expect(sentTo('recordPayment')).toHaveLength(1);
 		expect(document.querySelector('[data-form-error]')).toBeNull();
 	});
 
@@ -1173,11 +1189,12 @@ describe('what a form does with less than it asked for', () => {
 		open(AllocateOnAccountSheet, {
 			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 20000 })
 		});
-		await submit('payment-allocate-form');
-		expect(sentTo('allocatePayment')).toEqual([]);
-		expect(document.querySelector('p[role="alert"]')?.textContent).toContain(
-			'Put an amount against at least one bill'
+		await submit('payment-allocate-form', () =>
+			expect(document.querySelector('p[role="alert"]')?.textContent).toContain(
+				'Put an amount against at least one bill'
+			)
 		);
+		expect(sentTo('allocatePayment')).toEqual([]);
 	});
 
 	it('before the bills owing are read it shows them loading, never that no bill is owing', () => {

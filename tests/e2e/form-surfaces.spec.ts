@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './helpers/servers';
 import { milk, opaque, paint, setPrefs } from './helpers/materials';
+import { animationsEnded } from './helpers/settle';
 
 /**
  * The REAL FormSheet and the REAL ReasonConfirmDialog (the styleguide's "Form sheet and reason confirm" demo, not a
@@ -13,7 +14,8 @@ import { milk, opaque, paint, setPrefs } from './helpers/materials';
 async function guide(page: Page, extra: Record<string, string> = {}) {
 	await setPrefs(page, { transparency: 'glass', ...extra });
 	await page.setViewportSize({ width: 1280, height: 900 });
-	await page.goto('/styleguide');
+	// the catalogue's Overlays only (`?only=`, the styleguide page says why): the form sheet and dialog demos
+	await page.goto('/styleguide?only=overlays');
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 }
 
@@ -21,11 +23,11 @@ async function openReasonOverSheet(page: Page) {
 	await page.getByRole('button', { name: 'Open form sheet' }).click();
 	const sheet = page.locator('[data-slot="sheet-content"]');
 	await expect(sheet).toBeVisible();
-	await page.waitForTimeout(400);
+	await animationsEnded(page);
 	await sheet.getByRole('button', { name: 'Delete the demo' }).click();
 	const confirm = page.locator('[data-slot="alert-dialog-content"]');
 	await expect(confirm).toBeVisible();
-	await page.waitForTimeout(300);
+	await animationsEnded(page);
 	return { sheet, confirm };
 }
 
@@ -37,7 +39,7 @@ test.describe('a reason confirm over a form sheet', () => {
 		await page.getByRole('button', { name: 'Open form sheet' }).click();
 		const sheet = page.locator('[data-slot="sheet-content"]');
 		await expect(sheet).toBeVisible();
-		await page.waitForTimeout(400);
+		await animationsEnded(page);
 		milk(await paint(sheet), 'form sheet at rest');
 		// the form's own parts add no material of their own
 		for (const part of ['sheet-header', 'sheet-body', 'sheet-footer'])
@@ -45,7 +47,7 @@ test.describe('a reason confirm over a form sheet', () => {
 		await sheet.getByRole('button', { name: 'Delete the demo' }).click();
 		const confirm = page.locator('[data-slot="alert-dialog-content"]');
 		await expect(confirm).toBeVisible();
-		await page.waitForTimeout(300);
+		await animationsEnded(page);
 		expect((await paint(confirm)).filter, 'confirm over the sheet: computed backdrop-filter').toBe(
 			'none'
 		);
@@ -86,7 +88,7 @@ test.describe('a reason confirm over a form sheet', () => {
 		await expect(sheet).toBeVisible();
 		await sheet.getByRole('button', { name: 'Delete the demo' }).click();
 		await expect(confirm).toBeVisible();
-		await page.waitForTimeout(300);
+		await animationsEnded(page);
 		await confirm.getByRole('textbox', { name: 'Reason' }).fill('a demonstration');
 		await confirm.getByRole('textbox', { name: /Type acme to confirm/ }).fill('acme');
 		await confirm.locator('[data-slot="alert-dialog-footer"] button').nth(1).click();
@@ -137,7 +139,7 @@ test.describe('a form with unsaved input asks before it closes', () => {
 		await page.getByRole('button', { name: 'Open form sheet' }).click();
 		const sheet = page.locator('[data-slot="sheet-content"]');
 		await expect(sheet).toBeVisible();
-		await page.waitForTimeout(400);
+		await animationsEnded(page);
 		await sheet.getByRole('textbox', { name: 'Demo name' }).fill('Half typed');
 		return sheet;
 	}
@@ -148,7 +150,7 @@ test.describe('a form with unsaved input asks before it closes', () => {
 		await page.getByRole('button', { name: 'Open form sheet' }).click();
 		const sheet = page.locator('[data-slot="sheet-content"]');
 		await expect(sheet).toBeVisible();
-		await page.waitForTimeout(400);
+		await animationsEnded(page);
 		await page.keyboard.press('Escape');
 		await expect(sheet).toBeHidden();
 		await expect(question(page)).toHaveCount(0);
@@ -162,7 +164,7 @@ test.describe('a form with unsaved input asks before it closes', () => {
 		const q = question(page);
 		await expect(q).toBeVisible();
 		await expect(q.getByRole('heading', { name: 'Discard changes?' })).toBeVisible();
-		await page.waitForTimeout(300);
+		await animationsEnded(page);
 		await expect(q.getByRole('button', { name: 'Keep editing' })).toBeFocused();
 		expect((await paint(q)).filter, 'the question over the sheet: backdrop-filter').toBe('none');
 		opaque(await paint(q), 'the discard question over the sheet');

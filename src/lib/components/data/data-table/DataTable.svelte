@@ -314,7 +314,7 @@
 					<Table.Row class="hover:bg-transparent">
 						{#if selection}<Table.Cell class="px-3"><Skeleton class="size-4" /></Table.Cell>{/if}
 						{#each visibleColumns as col (col.id)}
-							<Table.Cell class={cn('py-(--density-cell-py) px-3', hideBelowClass(col))}>
+							<Table.Cell class={cn('px-3 py-(--density-cell-py)', hideBelowClass(col))}>
 								<Skeleton class="h-4 w-full max-w-40" />
 							</Table.Cell>
 						{/each}
@@ -354,7 +354,7 @@
 			bind:this={scroller}
 			{@attach win.attach}
 			{@attach watchWidth}
-			class="material-sheet rounded-sheet focus-visible:ring-ring max-h-(--data-table-max-height) overflow-auto [overflow-anchor:none] outline-none focus-visible:ring-2 print:max-h-none print:overflow-visible [&_[data-slot=table-container]]:overflow-visible"
+			class="material-sheet rounded-sheet focus-visible:ring-ring max-h-(--data-table-max-height) overflow-auto outline-none [overflow-anchor:none] focus-visible:ring-2 print:max-h-none print:overflow-visible [&_[data-slot=table-container]]:overflow-visible"
 		>
 			<!-- Locked widths come from the first window: a longer value further down is clipped, never drawn over the next column. -->
 			<Table.Root

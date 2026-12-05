@@ -67,8 +67,9 @@
 						{#snippet title()}{r.title}{/snippet}
 						{#snippet sub()}{r.sub}{/snippet}
 						{#snippet meta()}{formatDate(r.createdAt)}{/snippet}
-						{#snippet amount()}<Badge variant={r.statusVariant} size="sm">{r.statusLabel}</Badge
-							>{/snippet}
+						{#snippet amount()}<Badge variant={r.statusVariant} size="sm">
+								{r.statusLabel}
+							</Badge>{/snippet}
 					</ListRow>
 				{/snippet}
 			</ListPane>

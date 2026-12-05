@@ -102,18 +102,18 @@
 			testId="approval-detail"
 			footer={a.can_decide || a.can_withdraw ? actions : undefined}
 		>
-			{#snippet title()}<span data-testid="approval-title"
-					>{a.kind === 'discount' ? 'Discount' : 'Write-off'} · {a.ref}</span
-				>{/snippet}
+			{#snippet title()}<span data-testid="approval-title">
+					{a.kind === 'discount' ? 'Discount' : 'Write-off'} · {a.ref}
+				</span>{/snippet}
 			{#snippet meta()}<p>
 					{a.requester_name || 'Someone'} · {formatDateTime(a.created_at)}
 				</p>{/snippet}
 			{#snippet badge()}<Badge variant={state.variant}>{state.label}</Badge>{/snippet}
 
 			{#if decisionFailure}
-				<Alert variant="tray" tone="danger" data-testid="approval-decision-error"
-					>{decisionFailure}</Alert
-				>
+				<Alert variant="tray" tone="danger" data-testid="approval-decision-error">
+					{decisionFailure}
+				</Alert>
 			{/if}
 			<Progress
 				variant="meter"
@@ -141,15 +141,17 @@
 				<Button
 					variant="ghost"
 					loading={withdraw.isPending}
-					onclick={() => withdraw.mutate({ id: a.id })}>Withdraw</Button
+					onclick={() => withdraw.mutate({ id: a.id })}
 				>
+					Withdraw
+				</Button>
 			{/if}
 			{#if a.can_decide}
 				<span class="flex gap-2">
 					<Button variant="secondary" onclick={() => (rejecting = true)}>Reject</Button>
-					<Button loading={approve.isPending} onclick={() => approve.mutate({ id: a.id })}
-						>Approve</Button
-					>
+					<Button loading={approve.isPending} onclick={() => approve.mutate({ id: a.id })}>
+						Approve
+					</Button>
 				</span>
 			{/if}
 		{/snippet}

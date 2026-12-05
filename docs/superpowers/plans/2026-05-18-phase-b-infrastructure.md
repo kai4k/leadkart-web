@@ -1058,16 +1058,16 @@ The current component uses `operatorTenants` store. Replace with `tenantsListQue
 		{#if err instanceof NetworkError}
 			<Alert variant="warning" title="Connection problem">
 				We couldn't reach the server. Check your network.
-				<Button variant="ghost" size="sm" onclick={() => $query.refetch()} class="mt-2"
-					>Retry</Button
-				>
+				<Button variant="ghost" size="sm" onclick={() => $query.refetch()} class="mt-2">
+					Retry
+				</Button>
 			</Alert>
 		{:else}
 			<Alert variant="danger" title="Failed to load tenants">
 				{err.message}
-				<Button variant="ghost" size="sm" onclick={() => $query.refetch()} class="mt-2"
-					>Retry</Button
-				>
+				<Button variant="ghost" size="sm" onclick={() => $query.refetch()} class="mt-2">
+					Retry
+				</Button>
 			</Alert>
 		{/if}
 	{:else if ($query.data?.tenants ?? []).length === 0}
@@ -1097,8 +1097,10 @@ The current component uses `operatorTenants` store. Replace with `tenantsListQue
 									{/if}
 									<a
 										href="/operator/tenants/{t.id}"
-										class="h5 text-[var(--color-fg)] hover:underline">{t.display_name}</a
+										class="h5 text-[var(--color-fg)] hover:underline"
 									>
+										{t.display_name}
+									</a>
 									{#if isPlatform}
 										<Badge variant="brand" style="soft" size="sm">Platform</Badge>
 									{/if}
@@ -1121,8 +1123,10 @@ The current component uses `operatorTenants` store. Replace with `tenantsListQue
 								{/if}
 								<a
 									href="/operator/tenants/{t.id}"
-									class="label text-[var(--color-primary)] hover:underline">Open →</a
+									class="label text-[var(--color-primary)] hover:underline"
 								>
+									Open →
+								</a>
 							</div>
 						</Card.Content>
 					</Card.Root>
@@ -1283,8 +1287,10 @@ The current component uses `operatorTenants` store. Replace with `tenantsListQue
 				<button
 					type="button"
 					class="rounded-md p-1.5 hover:bg-[var(--color-bg-muted)]"
-					aria-label="Close">×</button
+					aria-label="Close"
 				>
+					×
+				</button>
 			</Drawer.Close>
 		</Drawer.Header>
 		<Drawer.Body>
@@ -1346,8 +1352,10 @@ The current component uses `operatorTenants` store. Replace with `tenantsListQue
 					<Button variant="ghost" onclick={reset}>Register another</Button>
 					<a
 						href="/operator/tenants/{credentials.tenantId}"
-						class="label text-[var(--color-primary)] hover:underline">View tenant →</a
+						class="label text-[var(--color-primary)] hover:underline"
 					>
+						View tenant →
+					</a>
 					<Button onclick={() => handleClose(false)}>Done</Button>
 				</div>
 			{:else}
@@ -1412,9 +1420,9 @@ The current component uses `operatorTenants` store. Replace with `tenantsListQue
 				<Drawer.Close>
 					<Button variant="ghost" disabled={isPending}>Cancel</Button>
 				</Drawer.Close>
-				<Button type="submit" form="register-tenant-form" loading={isPending}
-					>Register tenant</Button
-				>
+				<Button type="submit" form="register-tenant-form" loading={isPending}>
+					Register tenant
+				</Button>
 			</Drawer.Footer>
 		{/if}
 	</Drawer.Content>
@@ -1485,8 +1493,7 @@ The current component uses `operatorTenants` store. Replace with `tenantsListQue
 				minlength={1}
 				maxlength={500}
 				rows={3}
-				class="glass-input w-full rounded-md px-3 py-2 text-sm"
-			></textarea>
+				class="glass-input w-full rounded-md px-3 py-2 text-sm"></textarea>
 		</label>
 		{#if formError}<Alert variant="danger">{formError}</Alert>{/if}
 	{/snippet}
@@ -1557,8 +1564,7 @@ The current component uses `operatorTenants` store. Replace with `tenantsListQue
 				minlength={1}
 				maxlength={500}
 				rows={3}
-				class="glass-input w-full rounded-md px-3 py-2 text-sm"
-			></textarea>
+				class="glass-input w-full rounded-md px-3 py-2 text-sm"></textarea>
 		</label>
 		<Alert variant="warning">Reversible for 30 days via Restore.</Alert>
 		{#if formError}<Alert variant="danger">{formError}</Alert>{/if}

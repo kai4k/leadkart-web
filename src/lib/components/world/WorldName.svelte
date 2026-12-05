@@ -50,8 +50,10 @@
 	style:--world-mx={ride ? units(ride.via[0] - ride.from[0]) : undefined}
 	style:--world-my={ride ? units(ride.via[1] - ride.from[1]) : undefined}
 	style:--world-cycle={ride ? `${ride.duration}s` : undefined}
-	style:--world-delay={ride ? `${-ride.delay}s` : undefined}>{text}</span
+	style:--world-delay={ride ? `${-ride.delay}s` : undefined}
 >
+	{text}
+</span>
 
 <style>
 	.world-name-ride {

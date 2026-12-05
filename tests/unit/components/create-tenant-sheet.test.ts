@@ -24,6 +24,7 @@ vi.mock('#lib/features/operator/tenants/api.ts', async (importOriginal) => ({
 
 import { holdersIn, reachablePath } from '../helpers/reachable.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { quiet, shown } from '../helpers/wait.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
 import CreateTenantDrawer from '#lib/features/operator/tenants/components/CreateTenantDrawer.svelte';
 
@@ -174,14 +175,13 @@ describe('a result that arrives after the sheet was closed never reappears (one-
 		props.open = false;
 		flushSync();
 		resolveCall({ tenant_id: 't-late' });
-		await new Promise((r) => setTimeout(r, 20));
+		// the late answer gets its chance to land on the closed sheet
+		await quiet();
 		props.open = true;
-		flushSync();
-		await new Promise((r) => setTimeout(r, 20));
+		const slug = await shown<HTMLInputElement>('#register-tenant-form input[name="slug"]');
+		expect(slug.value).toBe('');
 		expect(document.body.textContent).not.toContain('Str0ng-Passw0rd!');
 		expect(document.body.textContent).not.toContain('one-time view');
-		expect(document.querySelector('#register-tenant-form')).not.toBeNull();
-		expect(document.querySelector<HTMLInputElement>('input[name="slug"]')!.value).toBe('');
 	});
 
 	it('what was typed (a password included) is dropped when the sheet closes', () => {

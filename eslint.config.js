@@ -80,10 +80,37 @@ const RESTRICTED_PATHS = [
 
 const RESTRICTED_PATTERNS = [
 	{
-		// `#` opens a gitignore comment, so it is escaped; the operator sub-barrels are legal (operator/<area>/index.ts)
-		group: ['\\#lib/features/*/*/*', '!\\#lib/features/operator/*/index.ts'],
+		// `#` opens a gitignore comment, so it is escaped; the operator sub-features' doors are legal: the barrel
+		// (operator/<area>/index.ts) and the app entry its own pages read (operator/<area>/app.ts, as `<feature>/app.ts`)
+		group: [
+			'\\#lib/features/*/*/*',
+			'!\\#lib/features/operator/*/index.ts',
+			'!\\#lib/features/operator/*/app.ts'
+		],
 		message:
 			'Deep imports into feature internals are forbidden — import from the feature barrel (#lib/features/<name>/index.ts) only.'
+	}
+];
+
+/**
+ * One import path per generated schema in src (shared diet review, M8): a gateway imports its schemas from its tag's
+ * module (`#lib/api/generated/contract/<tag>.ts`). The whole contract (`openapi-zod.ts`, `generated/index.ts`) would put
+ * every schema in the chunk every app loads, and a schema's own module (`contract/schema/<Name>.ts`) is the generator's
+ * layout, not an API; an editor's auto-import picks either, so lint fails it at once (`generated-pure.test.ts` pins the
+ * same property for every spelling). Types are free: `import type` from `generated/index.ts` stays legal. Tests and tools
+ * read the whole contract on purpose, so this joins only the src blocks.
+ */
+const CONTRACT_PATTERNS = [
+	{
+		regex: '(^|/)generated/(openapi-zod|contract/schema/)',
+		message:
+			'Import a generated schema from its tag module (#lib/api/generated/contract/<tag>.ts), not the whole contract or a schema module.'
+	},
+	{
+		regex: '(^|/)generated(/index(\\.ts)?)?$',
+		allowTypeImports: true,
+		message:
+			'Import a generated schema from its tag module (#lib/api/generated/contract/<tag>.ts); generated/index.ts is for types only.'
 	}
 ];
 
@@ -464,7 +491,7 @@ export default ts.config(
 								"Import icons from '#lib/icons/index.ts' (the registry) instead. Add new icons to src/lib/icons/index.ts."
 						}
 					],
-					patterns: RESTRICTED_PATTERNS
+					patterns: [...RESTRICTED_PATTERNS, ...CONTRACT_PATTERNS]
 				}
 			]
 		}
@@ -506,6 +533,7 @@ export default ts.config(
 					],
 					patterns: [
 						...RESTRICTED_PATTERNS,
+						...CONTRACT_PATTERNS,
 						{
 							group: ['\\#lib/api/client*'],
 							message:

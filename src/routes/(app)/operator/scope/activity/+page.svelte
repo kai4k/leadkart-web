@@ -7,9 +7,9 @@
 	let { data }: { data: LayoutData } = $props();
 </script>
 
-<svelte:head
-	><title>Activity · {plainTitle(data.tenant.display_name)} · LeadKart</title></svelte:head
->
+<svelte:head>
+	<title>Activity · {plainTitle(data.tenant.display_name)} · LeadKart</title>
+</svelte:head>
 
 <ScopeSection>
 	<ActivityFeed tenantId={data.tenant.id} />

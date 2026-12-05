@@ -32,8 +32,10 @@
 			size="sm"
 			href={directions}
 			target="_blank"
-			rel="noopener noreferrer">{$_('home.nextVisit.directions')}</Button
+			rel="noopener noreferrer"
 		>
+			{$_('home.nextVisit.directions')}
+		</Button>
 		{#if leadHref}<Button size="sm" href={leadHref}>{$_('home.nextVisit.openLead')}</Button>{/if}
 	{/snippet}
 </Widget>

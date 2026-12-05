@@ -611,12 +611,7 @@ import { isOperatorScopePath, SCOPE_REQUIRED_HEADER } from './scope-header.ts';
 
 export const DEFAULT_TIMEOUT_MS = 15_000;
 export type QueryValue =
-	| string
-	| number
-	| boolean
-	| null
-	| undefined
-	| readonly (string | number)[];
+	string | number | boolean | null | undefined | readonly (string | number)[];
 export type QueryParams = Readonly<Record<string, QueryValue>>;
 export interface RequestOptions {
 	query?: QueryParams;
@@ -1622,11 +1617,7 @@ import type { Capabilities } from './schemas.ts';
 import { P } from './permissions.ts';
 export type { Capabilities };
 export type PrincipalTier =
-	| 'platform-super'
-	| 'platform-staff'
-	| 'tenant-admin'
-	| 'tenant-user'
-	| 'unknown';
+	'platform-super' | 'platform-staff' | 'tenant-admin' | 'tenant-user' | 'unknown';
 type Caps = Capabilities | null | undefined;
 
 export const PLATFORM_TENANT_SLUG = 'platform';
@@ -3756,37 +3747,37 @@ Run `npm run test:coverage`. For every file `coverage/coverage-summary.json` rep
 
 ## Features that disappear until the backend adds an endpoint
 
-| Area           | Hidden feature                                                                                                                 | Missing Go endpoint (checklist #10 unless noted)         |
+| Area | Hidden feature | Missing Go endpoint (checklist #10 unless noted) |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | --------------------------------- |
-| Leads          | Create lead                                                                                                                    | `POST /crm/leads`                                        |
-| Leads          | Edit lead (notes, email, street, compliance, product ranges, timeline, value band)                                             | `PATCH /crm/leads/{id}`                                  |
-| Leads          | Bulk reassign, bulk stage, bulk temperature                                                                                    | `POST /crm/leads/bulk-action`                            |
-| Leads          | CSV bulk upload (preview + commit)                                                                                             | `/crm/leads/bulk-upload/*`                               |
-| Leads          | CSV export                                                                                                                     | `GET /crm/leads/export`                                  |
-| Leads          | Call history list (Activity tab)                                                                                               | `GET /crm/leads/{id}/calls`                              |
-| Leads          | Assignment history tab                                                                                                         | `GET /crm/leads/{id}/history`                            |
-| Leads          | Reminder snooze                                                                                                                | none in Go's reminder model                              |
-| Leads          | Call callback time/window fields; outcomes `switched_off`, `do_not_call`                                                       | not in `LogCallRequest` / outcome enum                   |
-| Leads          | Filters: state, order value band, buy timeline, has drug licence, has GST, created range, sort, multi-select stage/temperature | not read by `parseListFilter`                            |
-| Leads          | "Overdue follow-up" saved view, "stale" indicator, "last contacted" column                                                     | no `last_contacted_at` / `next_followup_at` in `LeadDto` |
-| Leads          | Server-side member search in the assign picker (client-side filter of the team list instead)                                   | `GET /v1/users?q=` (matrix U11)                          |
-| Orders         | Orders list and quotations list (with saved views and filters)                                                                 | `GET /orders/orders`, `GET /orders/quotations`           |
-| Orders         | Order number and customer name                                                                                                 | not in `OrderDto`                                        |
-| Orders         | Quotation revision timeline                                                                                                    | no revisions read model                                  |
-| Orders         | Credit notes list and detail                                                                                                   | `GET /orders/orders/{id}/credit-notes[/{cnId}]`          |
-| Orders         | Edit or delete a draft order; bulk cancel / delete drafts                                                                      | `PATCH                                                   | DELETE /orders/{id}`, bulk-action |
-| Orders         | Price-band warning and discount % per line                                                                                     | not in `LineItemDto`                                     |
-| Inventory      | Brand/generic names, product category, product type, drug schedule, shelf life, product-level MRP/purchase/sale rates          | not in `ProductDto`                                      |
-| Inventory      | Categories, types, GST defaults and computed prices (Pricing tab)                                                              | reference-data endpoints                                 |
-| Inventory      | Batch write-off and quarantine (an outbound movement is the substitute)                                                        | `POST /inventory/batches/{id}/write-off                  | quarantine`                       |
-| Inventory      | Product bulk actions, CSV upload, CSV export                                                                                   | `/inventory/products/bulk-*`, `/export`                  |
-| Inventory      | Low-stock and expiring filters; stock-level column on the product list                                                         | stock aggregates on `ProductDto`                         |
-| Inventory      | Product-level stock movement timeline (now per batch)                                                                          | `GET /inventory/products/{id}/movements`                 |
-| Operator       | Persons list and search (now an exact email lookup)                                                                            | `GET /platform/persons?q=&cursor=` (matrix OP1)          |
-| Operator       | Person activity tab (operator person and team member detail)                                                                   | `GET /platform/persons/{id}/activity` (matrix AU2)       |
-| Operator scope | Members and Roles tabs                                                                                                         | Go reading `X-Tenant-Id` (checklist #2)                  |
-| Dashboards     | Lead credits, team active, leads this week, conversion, open orders, pending dispatches, inventory alerts                      | dashboard aggregate endpoints                            |
-| Users          | Listing deactivated members (Go lists active only; reactivate stays reachable from the member detail page)                     | `GET /v1/users?status=inactive`                          |
+| Leads | Create lead | `POST /crm/leads` |
+| Leads | Edit lead (notes, email, street, compliance, product ranges, timeline, value band) | `PATCH /crm/leads/{id}` |
+| Leads | Bulk reassign, bulk stage, bulk temperature | `POST /crm/leads/bulk-action` |
+| Leads | CSV bulk upload (preview + commit) | `/crm/leads/bulk-upload/*` |
+| Leads | CSV export | `GET /crm/leads/export` |
+| Leads | Call history list (Activity tab) | `GET /crm/leads/{id}/calls` |
+| Leads | Assignment history tab | `GET /crm/leads/{id}/history` |
+| Leads | Reminder snooze | none in Go's reminder model |
+| Leads | Call callback time/window fields; outcomes `switched_off`, `do_not_call` | not in `LogCallRequest` / outcome enum |
+| Leads | Filters: state, order value band, buy timeline, has drug licence, has GST, created range, sort, multi-select stage/temperature | not read by `parseListFilter` |
+| Leads | "Overdue follow-up" saved view, "stale" indicator, "last contacted" column | no `last_contacted_at` / `next_followup_at` in `LeadDto` |
+| Leads | Server-side member search in the assign picker (client-side filter of the team list instead) | `GET /v1/users?q=` (matrix U11) |
+| Orders | Orders list and quotations list (with saved views and filters) | `GET /orders/orders`, `GET /orders/quotations` |
+| Orders | Order number and customer name | not in `OrderDto` |
+| Orders | Quotation revision timeline | no revisions read model |
+| Orders | Credit notes list and detail | `GET /orders/orders/{id}/credit-notes[/{cnId}]` |
+| Orders | Edit or delete a draft order; bulk cancel / delete drafts | `PATCH                                                   | DELETE /orders/{id}`, bulk-action |
+| Orders | Price-band warning and discount % per line | not in `LineItemDto` |
+| Inventory | Brand/generic names, product category, product type, drug schedule, shelf life, product-level MRP/purchase/sale rates | not in `ProductDto` |
+| Inventory | Categories, types, GST defaults and computed prices (Pricing tab) | reference-data endpoints |
+| Inventory | Batch write-off and quarantine (an outbound movement is the substitute) | `POST /inventory/batches/{id}/write-off                  | quarantine` |
+| Inventory | Product bulk actions, CSV upload, CSV export | `/inventory/products/bulk-*`, `/export` |
+| Inventory | Low-stock and expiring filters; stock-level column on the product list | stock aggregates on `ProductDto` |
+| Inventory | Product-level stock movement timeline (now per batch) | `GET /inventory/products/{id}/movements` |
+| Operator | Persons list and search (now an exact email lookup) | `GET /platform/persons?q=&cursor=` (matrix OP1) |
+| Operator | Person activity tab (operator person and team member detail) | `GET /platform/persons/{id}/activity` (matrix AU2) |
+| Operator scope | Members and Roles tabs | Go reading `X-Tenant-Id` (checklist #2) |
+| Dashboards | Lead credits, team active, leads this week, conversion, open orders, pending dispatches, inventory alerts | dashboard aggregate endpoints |
+| Users | Listing deactivated members (Go lists active only; reactivate stays reachable from the member detail page) | `GET /v1/users?status=inactive` |
 
 ## Open questions (with recommended defaults)
 

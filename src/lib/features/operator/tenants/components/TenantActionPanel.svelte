@@ -34,11 +34,11 @@
 <Card.Root>
 	<Card.Header>
 		<Card.Title>Lifecycle</Card.Title>
-		<Card.Description
-			>{canManage
+		<Card.Description>
+			{canManage
 				? 'Operator-tier mutations on this tenant.'
-				: "Read-only — you cannot change this tenant's lifecycle."}</Card.Description
-		>
+				: "Read-only — you cannot change this tenant's lifecycle."}
+		</Card.Description>
 	</Card.Header>
 	<Card.Content class="cluster">
 		{#if platformTenant}

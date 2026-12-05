@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import en from '../../../src/lib/i18n/locales/en.json';
+import { shown, until } from '../helpers/wait.ts';
 
 vi.mock('$app/navigation', () => ({ beforeNavigate: vi.fn() }));
 const store = vi.hoisted(() => ({ answer: 'unknown' as string, start: vi.fn() }));
@@ -33,7 +34,8 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-async function submit() {
+/** Opens the modal, starts with a reason, and waits until `outcome` holds. */
+async function submit(outcome: () => void) {
 	component = mount(ImpersonateModal, {
 		target,
 		props: {
@@ -42,27 +44,26 @@ async function submit() {
 			onOpenChange: vi.fn()
 		}
 	});
-	flushSync();
-	await new Promise((r) => setTimeout(r, 30));
-	const reason = document.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!;
+	const reason = await shown<HTMLTextAreaElement>('textarea[name="reason"]');
 	reason.value = 'a reason that is long enough';
 	reason.dispatchEvent(new Event('input', { bubbles: true }));
 	flushSync();
 	document.querySelector<HTMLFormElement>('#impersonate-form')!.requestSubmit();
-	await new Promise((r) => setTimeout(r, 60));
-	flushSync();
+	await until(outcome);
 }
 
 describe('the modal after a start whose outcome was unknown', () => {
 	it('unknown: "We could not confirm whether the session started."', async () => {
 		store.answer = 'unknown';
-		await submit();
-		expect(document.body.textContent).toContain(en.shell.impersonation.outcomeUnknown);
+		await submit(() =>
+			expect(document.body.textContent).toContain(en.shell.impersonation.outcomeUnknown)
+		);
 		expect(document.body.textContent).not.toContain(en.shell.impersonation.notStarted);
 	});
 	it('not-started (a read answered and did not list it): "The session did not start."', async () => {
 		store.answer = 'not-started';
-		await submit();
-		expect(document.body.textContent).toContain(en.shell.impersonation.notStarted);
+		await submit(() =>
+			expect(document.body.textContent).toContain(en.shell.impersonation.notStarted)
+		);
 	});
 });

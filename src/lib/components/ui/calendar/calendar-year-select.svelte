@@ -17,7 +17,7 @@
 <span class={cn(fieldFrame, 'relative flex', className)}>
 	<CalendarPrimitive.YearSelect
 		bind:ref
-		class="absolute inset-0 opacity-0 dark:bg-popover dark:text-popover-foreground"
+		class="dark:bg-popover dark:text-popover-foreground absolute inset-0 opacity-0"
 		aria-label={ariaLabel ?? $_('form.calendar.year')}
 		{...restProps}
 	>
@@ -35,7 +35,7 @@
 				{/each}
 			</select>
 			<span
-				class="flex h-(--cell-size) items-center gap-1 rounded-md ps-2 pe-1 text-sm font-medium select-none [&>svg]:size-3.5 [&>svg]:text-muted-foreground"
+				class="[&>svg]:text-muted-foreground flex h-(--cell-size) items-center gap-1 rounded-md ps-2 pe-1 text-sm font-medium select-none [&>svg]:size-3.5"
 				aria-hidden="true"
 			>
 				{yearItems.find((item) => item.value === value)?.label || selectedYearItem?.label || value}
