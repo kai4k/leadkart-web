@@ -13,9 +13,11 @@ name: visual-refresh
 #   GitHub → Actions → visual-refresh → Run workflow → pick the branch.
 #
 # After it commits: the bot's commit-back does not start CI (GITHUB_TOKEN
-# pushes never do), so the new baselines are first compared on the next
-# push. That push must change a file: CI's push trigger has
-# `paths-ignore`, and an empty commit changes no paths, so it skips CI.
+# pushes never do), so the `dispatch` job starts ci.yml on the same branch
+# through workflow_dispatch (which GITHUB_TOKEN may do). That run is a full
+# main-grade run and compares the new baselines. When no baseline changed,
+# nothing is pushed and nothing is dispatched. On a [regen-visuals] push,
+# ci.yml skips its visual job; this workflow and the dispatched run cover it.
 #
 # Industry canon (Vercel Argos / Stripe Visual / Chromatic): visual
 # refresh is a deliberate human-triggered step, not an auto-pass on
@@ -56,6 +58,8 @@ jobs:
     needs: image
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      pushed: ${{ steps.commit.outputs.pushed }}
     # Same image as the CI visual job, so baselines and comparisons render alike.
     container:
       image: ${{ needs.image.outputs.name }}
@@ -82,6 +86,7 @@ jobs:
           CI: 'true'
 
       - name: Commit baselines back
+        id: commit
         env:
           ACTOR: ${{ github.actor }}
           EVENT: ${{ github.event_name }}
@@ -104,3 +109,22 @@ jobs:
           } > /tmp/commit-msg.txt
           git commit -F /tmp/commit-msg.txt
           git push origin "HEAD:$TARGET_REF"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+  # A GITHUB_TOKEN push starts no workflow run, so the pushed baselines would go unchecked. Dispatch ci.yml
+  # on that branch; workflow_dispatch is the one trigger GITHUB_TOKEN may start. Not run when nothing was pushed.
+  dispatch:
+    name: Run CI on the new baselines
+    needs: refresh
+    if: needs.refresh.outputs.pushed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch ci.yml
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_REF: ${{ github.ref_name }}
+        run: gh workflow run ci.yml --ref "$TARGET_REF"

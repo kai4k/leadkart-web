@@ -20,8 +20,11 @@ name: _visual
 #   1. Fixes the regression, OR
 #   2. Regenerates the baselines as a deliberate visual change: push a
 #      commit whose message contains `[regen-visuals]`, or run the
-#      visual-refresh workflow by hand. Baselines made on Windows or macOS
-#      are `-win32` / `-darwin` files that CI never compares against.
+#      visual-refresh workflow by hand. On such a push ci.yml skips this
+#      job (the old baselines cannot judge it); visual-refresh regenerates
+#      and pushes the baselines, then dispatches ci.yml, and that run
+#      compares against the new baselines. Baselines made on Windows or
+#      macOS are `-win32` / `-darwin` files that CI never compares against.
 #
 # This is the standard canon for visual-regression-in-CI (Vercel,
 # Stripe, Linear all ship this pattern).
