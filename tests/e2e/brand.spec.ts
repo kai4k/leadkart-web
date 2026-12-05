@@ -47,7 +47,7 @@ test.describe('brand wiring', () => {
 	test('the sign-in shell and server-rendered pages carry an absolute og:image and twitter:image and no og:url', async ({
 		page
 	}) => {
-		for (const path of ['/signin', '/forgot-password', '/no-such-page-xyz']) {
+		for (const path of ['/signin', '/no-such-page-xyz']) {
 			const html = await (await page.request.get(path)).text();
 			// the worker's server runs with PUBLIC_SITE_URL = its own origin (helpers/servers.ts)
 			expect(html, path).toContain(

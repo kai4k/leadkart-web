@@ -14,6 +14,7 @@ export const PlatformStatsResponse = /*#__PURE__*/ z
 		tenants_suspended: z.number().int(),
 		persons_total: z.number().int(),
 		memberships_active: z.number().int(),
+		email_change_requests_pending: z.number().int(),
 		deltas: PlatformStatsDeltas.optional()
 	})
 	.passthrough();

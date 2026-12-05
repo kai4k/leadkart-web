@@ -1,6 +1,6 @@
 {
 	"repo": "leadkart-go",
-	"commit": "41ef1507c3e317f78f9086e0526646ca3dd7db20",
-	"branch": "int/backlog",
+	"commit": "d7a2e011facdd518e2186d2fffc6b5e865e29552",
+	"branch": "feat/account-recovery",
 	"spec": "api/openapi.yaml"
 }

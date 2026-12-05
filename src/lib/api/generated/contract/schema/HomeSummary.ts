@@ -149,7 +149,7 @@ export const HomeSummary = /*#__PURE__*/ z
 								z
 									.object({
 										id: z.string().uuid(),
-										kind: z.enum(['permission', 'discount_override', 'write_off']),
+										kind: z.enum(['permission', 'discount_override', 'write_off', 'email_change']),
 										requester_name: z.string(),
 										ref: z.string().optional(),
 										detail_pct: z.number().optional(),

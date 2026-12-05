@@ -2,7 +2,7 @@
  * Pure view-model helpers for Orders' discount and write-off approval requests: DTO in, render-ready shape out.
  * A discount's value and limit are basis points (shown in percent); a write-off's are paise (shown in rupees).
  */
-import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import type { StatusRow } from '#lib/components/data/status-row.ts';
 import { formatBps, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
 import type { Approval, ApprovalState } from './schemas';
@@ -11,8 +11,8 @@ import type { Approval, ApprovalState } from './schemas';
 export type ApprovalsBox = 'queue' | 'mine';
 
 /**
- * The three kinds of the Approvals app, by the name in its path: permission requests (Identity), and quotation
- * discounts and write-offs (Orders), each with the label of its two boxes.
+ * The kinds of the Approvals app, by the name in its path: permission requests and email changes (Identity), and
+ * quotation discounts and write-offs (Orders), each with the label of its two boxes.
  */
 export const APPROVAL_KINDS = {
 	permissions: {
@@ -26,6 +26,10 @@ export const APPROVAL_KINDS = {
 	'write-offs': {
 		boxLabel: { queue: 'Write-offs to decide', mine: 'My write-off requests' },
 		emptyMine: 'A write-off above your limit asks for approval from its order.'
+	},
+	'email-changes': {
+		boxLabel: { queue: 'Email changes to decide', mine: 'My email changes' },
+		emptyMine: 'Ask for a different sign-in email from Account, under Security.'
 	}
 } as const satisfies Record<string, { boxLabel: Record<ApprovalsBox, string>; emptyMine: string }>;
 export type ApprovalKindPath = keyof typeof APPROVAL_KINDS;
@@ -61,19 +65,8 @@ export function approvalAmount(a: Pick<Approval, 'kind'>, value: number): string
 	return a.kind === 'discount' ? formatBps(value) : formatMoney(value);
 }
 
-export interface ApprovalRowVm {
-	id: string;
-	/** the document and the customer: `QT-0935 · Gupta Medical` */
-	title: string;
-	/** who asked and what against which limit */
-	sub: string;
-	meta: string;
-	stateLabel: string;
-	stateVariant: BadgeVariant;
-}
-
-/** One row of a box. */
-export function approvalRow(a: Approval): ApprovalRowVm {
+/** One row of a box: the title is the document and the customer (`QT-0935 · Gupta Medical`), the sub who asked and what against which limit. */
+export function approvalRow(a: Approval): StatusRow {
 	const state = approvalState(a.state);
 	const what =
 		a.kind === 'discount'

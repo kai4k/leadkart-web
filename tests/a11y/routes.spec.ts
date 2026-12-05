@@ -15,12 +15,14 @@ import { calendarAt } from '../../src/lib/features/targets/view-models';
 import {
 	SalesTargetNode,
 	SalesTargetsResponse,
-	SearchResponse
+	SearchResponse,
+	TemporaryPasswordResponse
 } from '../../src/lib/api/generated/openapi-zod';
 import {
 	FAKE_NOW,
 	fake,
 	fakeApproval,
+	fakeEmailChangeRequest,
 	fakeBankAccount,
 	fakeCheque,
 	fakeChequeLegal,
@@ -229,24 +231,9 @@ function defineRoutes() {
 			await expectClean(page);
 		});
 
-		test('forgot-password', async ({ page }) => {
-			await page.goto('/forgot-password');
-			await expectClean(page);
-		});
-
 		// the whole catalogue in one scan; a finding names the catalogue section it is in
 		test('styleguide', async ({ page }) => {
 			await page.goto('/styleguide');
-			await expectClean(page);
-		});
-
-		test('reset-password — with token', async ({ page }) => {
-			await page.goto('/reset-password?token=mock');
-			await expectClean(page);
-		});
-
-		test('reset-password — missing token', async ({ page }) => {
-			await page.goto('/reset-password');
 			await expectClean(page);
 		});
 
@@ -411,6 +398,27 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		// ADR 0078: the waiting request, then the sheet that asks for a change
+		test('account/security — an email change request waits and the request sheet opens', async ({
+			page
+		}) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/email-change-requests',
+					status: 200,
+					body: { requests: [fakeEmailChangeRequest({ state: 'pending' })], has_more: false }
+				}
+			]);
+			await page.goto('/settings/account/security');
+			await expect(page.getByTestId('email-change-pending')).toBeVisible();
+			await expectClean(page, 'main');
+			await page.getByRole('button', { name: 'Replace request' }).click();
+			await expect(page.getByRole('dialog')).toBeVisible();
+			await expectClean(page);
+		});
+
 		test('account/sessions', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await page.goto('/settings/account/sessions');
@@ -542,6 +550,107 @@ function defineRoutes() {
 			}
 		});
 
+		// ADR 0078: the two credential dialogs of a member, and the one-time password once it replaces the form
+		test('users — a member open, change email, reset password and the shown password', async ({
+			page
+		}) => {
+			await signInAsTier(page, {
+				...TENANT_ADMIN,
+				permissions: [...(TENANT_ADMIN.permissions ?? []), 'identity.users.update']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					status: 200,
+					body: { users: [ALICE], has_more: false, status_counts: { active: 1, inactive: 0 } }
+				},
+				{ method: 'GET', path: `/api/v1/users/${ALICE.membership_id}`, status: 200, body: ALICE },
+				{
+					method: 'GET',
+					path: `/api/v1/users/${ALICE.membership_id}/reporting-history`,
+					status: 200,
+					body: { changes: [], has_more: false }
+				},
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
+				{
+					method: 'POST',
+					path: `/api/v1/users/${ALICE.membership_id}/password-resets`,
+					status: 201,
+					body: fake(TemporaryPasswordResponse, { temporary_password: 'Brisk-Maple-Quartz-4821' }),
+					headers: { 'cache-control': 'no-store' }
+				}
+			]);
+			await page.goto('/settings/users');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await page.getByRole('button', { name: /Alice Anderson/ }).click();
+			const detail = page.getByTestId('member-detail');
+			await expect(detail).toBeVisible();
+
+			await detail.getByRole('button', { name: 'Change email' }).click();
+			await expect(page.getByRole('dialog')).toBeVisible();
+			await expectClean(page);
+			await page.keyboard.press('Escape');
+			await expect(page.getByRole('dialog')).toHaveCount(0);
+
+			await detail.getByRole('button', { name: 'Reset password' }).click();
+			await expect(page.getByRole('dialog')).toBeVisible();
+			await expectClean(page);
+			await page.getByRole('dialog').getByRole('button', { name: 'Reset password' }).click();
+			await expect(page.getByTestId('temporary-password')).toHaveText('Brisk-Maple-Quartz-4821');
+			await expectClean(page);
+		});
+
+		// re-review 2: a leaver's Reactivate opens the same dialog, which then shows the fresh temporary password
+		test('users — a leaver open, the reactivate dialog and the shown password', async ({
+			page
+		}) => {
+			const leaver = { ...ALICE, status: 'inactive' as const };
+			await signInAsTier(page, {
+				...TENANT_ADMIN,
+				permissions: [
+					...(TENANT_ADMIN.permissions ?? []),
+					'identity.users.update',
+					'identity.users.reactivate'
+				]
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/users',
+					status: 200,
+					body: { users: [leaver], has_more: false, status_counts: { active: 0, inactive: 1 } }
+				},
+				{ method: 'GET', path: `/api/v1/users/${leaver.membership_id}`, status: 200, body: leaver },
+				{
+					method: 'GET',
+					path: `/api/v1/users/${leaver.membership_id}/reporting-history`,
+					status: 200,
+					body: { changes: [], has_more: false }
+				},
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
+				{
+					method: 'POST',
+					path: `/api/v1/users/${leaver.membership_id}/reactivate`,
+					status: 201,
+					body: fake(TemporaryPasswordResponse, { temporary_password: 'Calm-Otter-Quartz-7305' }),
+					headers: { 'cache-control': 'no-store' }
+				}
+			]);
+			await page.goto('/settings/users?status=inactive');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await page.getByRole('button', { name: /Alice Anderson/ }).click();
+			const detail = page.getByTestId('member-detail');
+			await expect(detail).toBeVisible();
+
+			await detail.getByRole('button', { name: 'Reactivate' }).click();
+			await expect(page.getByRole('dialog')).toBeVisible();
+			await expectClean(page);
+			await page.getByRole('dialog').getByRole('button', { name: 'Reactivate' }).click();
+			await expect(page.getByTestId('temporary-password')).toHaveText('Calm-Otter-Quartz-7305');
+			await expectClean(page);
+		});
+
 		test('roles — a role open, the permission grid', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await registerMocks([
@@ -658,6 +767,54 @@ function defineRoutes() {
 			await page.getByRole('button', { name: /Asha Rao/ }).click();
 			await expect(page.getByTestId('person-detail')).toBeVisible();
 			await expectClean(page, 'main');
+		});
+
+		test('persons directory — the staff email-change queue and the reset-password dialog', async ({
+			page
+		}) => {
+			await signInAsTier(page, {
+				tier: 'platform-super',
+				is_super_user: true,
+				permissions: ['platform.users.view', 'platform.users.manage']
+			});
+			const request = fakeEmailChangeRequest({ state: 'pending', approver: 'platform' });
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/platform/email-change-requests',
+					status: 200,
+					body: { requests: [request], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/search',
+					status: 200,
+					body: fake(SearchResponse, { persons: [PERSON], tenants: [], has_partial: false })
+				},
+				{ method: 'GET', path: `/api/v1/platform/persons/${PERSON.id}`, status: 200, body: PERSON },
+				{
+					method: 'GET',
+					path: `/api/v1/platform/persons/${PERSON.id}/memberships`,
+					status: 200,
+					body: { memberships: [] }
+				}
+			]);
+			await page.goto('/operator/persons');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			const views = page.getByRole('navigation', { name: 'People views' });
+			await views.getByRole('link', { name: 'Email changes' }).click();
+			await expect(page.getByTestId('staff-email-changes-list')).toContainText(request.new_email);
+			// a string name matches as text, so the address's dots are not wildcards
+			await page.getByRole('link', { name: request.new_email }).click();
+			await expect(page.getByTestId('email-change-detail')).toBeVisible();
+			await expectClean(page, 'main');
+			await views.getByRole('link', { name: 'People' }).click();
+			await page.waitForURL(/\/operator\/persons$/);
+			await page.getByRole('searchbox', { name: /search people/i }).fill('asha');
+			await page.getByRole('button', { name: /Asha Rao/ }).click();
+			await page.getByRole('button', { name: 'Reset password' }).click();
+			await expect(page.getByRole('dialog')).toBeVisible();
+			await expectClean(page);
 		});
 
 		// the scope tree's header is the tenant-context banner (the company's name is its <h1>), so the scan takes
@@ -1406,6 +1563,28 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/approvals/${ID}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('approvals — an email change to decide', async ({ page }) => {
+			await signInAsTier(page, TENANT_CRM);
+			const request = fakeEmailChangeRequest({ id: ID, state: 'pending' });
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/email-change-requests',
+					status: 200,
+					body: { requests: [request], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/email-change-requests/${ID}`,
+					status: 200,
+					body: request
+				}
+			]);
+			await page.goto(`/approvals/queue/email-changes/${ID}`);
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

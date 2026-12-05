@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, type MutationObserver } from '@tanstack/svelte-query';
+import { ApiError } from '#lib/api/errors.ts';
+import { fake } from '../../../support/fake/vitest.ts';
+import { TemporaryPasswordResponse } from '../../../../src/lib/api/generated/openapi-zod.ts';
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
 // Real mutation machinery against a real QueryClient; only the context lookup and the Svelte
@@ -77,7 +80,6 @@ describe('member writes: the answer is the refetch (ADR 0074), 204 re-reads', ()
 
 	it.each([
 		['deactivate', () => deactivateUserMutation(), gw.deactivateUser, { id: 'm1', reason: 'x' }],
-		['reactivate', () => reactivateUserMutation(), gw.reactivateUser, 'm1'],
 		['assignRole', () => assignRoleMutation(), gw.assignRole, { id: 'm1', roleId: 'r1' }],
 		['revokeRole', () => revokeRoleMutation(), gw.revokeRole, { id: 'm1', roleId: 'r1' }],
 		[
@@ -188,9 +190,12 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 				.every((x) => x.meta?.skipErrorToast === true)
 		).toBe(true);
 	});
-	it('reactivate: detail + list', async () => {
-		gw.reactivateUser.mockResolvedValue(null);
-		const m = reactivateUserMutation() as unknown as MutationObserver<void, Error, string>;
+	// re-review 2 RR2-C1: Go answers a one-time temporary password, not the member: the member is read again, and the
+	// answer is written nowhere (not as the member, not under any key)
+	it('reactivate: the member is refetched, the password answer is not the member and sits in no cache', async () => {
+		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'Tmp-Secret-Value-123' });
+		gw.reactivateUser.mockResolvedValue(answer);
+		const m = reactivateUserMutation() as unknown as MutationObserver<unknown, Error, string>;
 		await m.mutate('m1');
 		expect(invalidated).toEqual([
 			['users', 'list'],
@@ -199,6 +204,37 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 			['users', 'leaver-reports'],
 			['users', 'detail', 'm1']
 		]);
+		expect(h.qc.getQueryData(['users', 'detail', 'm1'])).toBeUndefined();
+		expect(
+			JSON.stringify(
+				h.qc
+					.getQueryCache()
+					.getAll()
+					.map((q) => q.state.data)
+			)
+		).not.toContain(answer.temporary_password);
+	});
+
+	// 409 user_already_active: nothing was issued, the member was already brought back: read it (and the lists) again
+	it('reactivate: an already-active answer re-reads the member; any other refusal re-reads nothing', async () => {
+		const refusal = (status: number, code: string) =>
+			ApiError.fromResponse(new Response(null, { status }), { error: code });
+		const m = reactivateUserMutation() as unknown as MutationObserver<unknown, Error, string>;
+		gw.reactivateUser.mockRejectedValue(refusal(403, 'staff_authority_required'));
+		await m.mutate('m1').catch(() => {});
+		expect(invalidated).toEqual([]);
+		gw.reactivateUser.mockRejectedValue(refusal(409, 'user_already_active'));
+		await m.mutate('m1').catch(() => {});
+		expect(invalidated).toContainEqual(['users', 'detail', 'm1']);
+		expect(invalidated).toContainEqual(['users', 'list']);
+	});
+
+	it('reactivate: no toast says the password, the failure is the dialog’s, and the answer is not kept', () => {
+		const m = reactivateUserMutation() as unknown as {
+			options: { meta?: { skipErrorToast?: boolean }; gcTime?: number };
+		};
+		expect(m.options.meta?.skipErrorToast).toBe(true);
+		expect(m.options.gcTime).toBe(0);
 	});
 });
 
@@ -312,7 +348,7 @@ describe('m1: hooks whose consumer renders the error itself skip the global toas
 		['assignManager', () => assignManagerMutation(), true],
 		['removeManager (drawer)', () => removeManagerMutation({ inlineErrors: true }), true],
 		['removeManager (detail tab shows nothing)', () => removeManagerMutation(), false],
-		['reactivate (row action shows nothing)', () => reactivateUserMutation(), false],
+		['reactivate (the dialog shows the refusals)', () => reactivateUserMutation(), true],
 		['updateRole', () => updateRoleMutation(), true],
 		['replaceRolePermissions', () => replaceRolePermissionsMutation(), true],
 		['setRoleParent', () => setRoleParentMutation(), true],

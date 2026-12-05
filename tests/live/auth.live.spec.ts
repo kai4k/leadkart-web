@@ -114,6 +114,17 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 	expectClean(diag);
 });
 
+// Account recovery has no email (Go ADR 0078): a locked-out person asks their company admin. The admin's side (Change
+// email, Reset password) is offered in a company's own Team app; this file's person works in a foreign company's
+// operator scope, where those buttons are hidden by design, so that flow is covered by the e2e mock and Go's tests.
+test('sign-in tells a person who forgot their password to ask their admin, with no reset link', async ({
+	page
+}) => {
+	await page.goto('/signin');
+	await expect(page.getByText('Ask your company admin to reset your password.')).toBeVisible();
+	await expect(page.getByRole('link', { name: /forgot/i })).toHaveCount(0);
+});
+
 test('a wrong password shows the inline error and no server error', async ({ page, diag }) => {
 	await page.goto('/signin');
 	await hydrated(page);

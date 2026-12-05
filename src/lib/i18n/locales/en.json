@@ -25,7 +25,7 @@
 			"lockedLater": "Too many attempts. Try again later.",
 			"title": "Sign in",
 			"subtitle": "Use your work email and password.",
-			"note": "Trouble signing in? Ask your company's admin.",
+			"note": "Ask your company admin to reset your password.",
 			"expired": {
 				"title": "You were signed out",
 				"subtitle": "You were away for a while, so LeadKart locked itself. Sign in to carry on."
@@ -33,27 +33,11 @@
 			"email": "Email",
 			"password": "Password",
 			"submit": "Sign in",
-			"forgotPassword": "Forgot password?",
 			"notice": {
 				"sessionExpired": "Your session ended. Sign in again.",
 				"sessionReplaced": "You were signed out because you signed in on another device.",
 				"passwordChanged": "Your password was changed. Sign in with your new password."
 			}
-		},
-		"forgotPassword": {
-			"title": "Forgot your password?",
-			"subtitle": "Enter your work email and we'll send a link to set a new one.",
-			"email": "Email",
-			"submit": "Send the link",
-			"knowIt": "Remembered it?",
-			"backToSignin": "Back to sign in"
-		},
-		"checkEmail": {
-			"title": "Check your email",
-			"body": "If {email} has a LeadKart account, a link is on its way. It works for 1 hour.",
-			"wait": "Nothing yet? You can send it again in {seconds, plural, one {# second} other {# seconds}}.",
-			"nothing": "Nothing yet?",
-			"again": "Send it again"
 		},
 		"suspended": {
 			"back": "Back to sign in",
@@ -70,48 +54,6 @@
 				"body": "Nobody at this company can sign in yet. Nothing has been deleted. Ask your administrator or contact LeadKart."
 			}
 		},
-		"resetPassword": {
-			"title": "Set a new password",
-			"subtitle": "Set the password you'll use to sign in.",
-			"newPassword": "New password",
-			"newPasswordHint": "The new password does not meet the password rules.",
-			"confirmPassword": "Confirm new password",
-			"submit": "Reset password",
-			"success": "Password reset. Redirecting you to sign in…",
-			"requestNew": "Request a new reset link",
-			"backToSignin": "Remembered it?",
-			"errors": {
-				"mismatch": "Passwords don't match.",
-				"breached": "This password is too common or too easy to guess (a known breached password, or one built on your own name or email) — choose a different one.",
-				"same": "New password must differ from the current one.",
-				"weak": "Password doesn't meet the strength requirements.",
-				"invalidToken": "This link can no longer be used. Request a new one.",
-				"missingToken": "This page expects a reset token in the URL. Use the link from your email."
-			}
-		},
-		"changeEmail": {
-			"title": "Change email",
-			"subtitle": "Confirm your new email by clicking the link we send.",
-			"newEmail": "New email",
-			"submit": "Send confirmation link",
-			"successCopy": "Check your new inbox for a confirmation link. The change isn't applied until you click it.",
-			"errors": {
-				"invalid": "Invalid email format.",
-				"sameAsCurrent": "That is already your email address. Enter a different one."
-			},
-			"confirm": {
-				"title": "Confirm your new email",
-				"subtitle": "We're verifying the token in your link…",
-				"prompt": "Confirm that you want to use this email address to sign in from now on.",
-				"submit": "Confirm new email",
-				"success": "Email updated. Use the new one to sign in.",
-				"missingToken": "This page expects a confirmation token in the URL. Use the link from your email.",
-				"invalidToken": "This confirmation link is invalid or has expired.",
-				"unreachable": "The service is not reachable right now. Your link is still valid, so try again in a moment.",
-				"rateLimited": "Too many attempts. Your link is still valid, so wait a moment and try again.",
-				"retry": "Try again"
-			}
-		},
 		"errors": {
 			"invalidCredentials": "Email or password is incorrect.",
 			"invalidCredentialsLeft": "Email or password is incorrect. {attempts, plural, one {# attempt left} other {# attempts left}} before this sign-in is locked for a while.",
@@ -120,6 +62,7 @@
 			"tenantSuspended": "Your company's account is suspended. Contact your administrator or LeadKart support.",
 			"tenantNotActive": "Your company's account is not active. Contact your administrator or LeadKart support.",
 			"accountSuspended": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted. Contact LeadKart support to have it turned back on.",
+			"temporaryPasswordExpired": "This temporary password has expired. Ask whoever gave you the temporary password for a new one.",
 			"unexpected": "Something went wrong. Please try again.",
 			"rateLimited": "Too many attempts. Wait a moment and try again.",
 			"rateLimitedWait": "Too many requests. Try again in {seconds, plural, one {# second} other {# seconds}}.",
@@ -158,10 +101,17 @@
 				"submit": "Update password",
 				"errors": {
 					"incorrectCurrent": "That doesn't match your current password.",
+					"breached": "This password is too common or too easy to guess (a known breached password, or one built on your own name or email) — choose a different one.",
+					"same": "New password must differ from the current one.",
+					"weak": "Password doesn't meet the strength requirements.",
 					"mismatch": "Passwords don't match.",
 					"generic": "Couldn't update your password. Please try again."
 				},
 				"differs": "It must differ from your current password."
+			},
+			"email": {
+				"title": "Sign-in email",
+				"description": "LeadKart sends no email, so an address changes only when an admin approves your request or edits it for you."
 			}
 		}
 	},
@@ -412,6 +362,7 @@
 			"cheque_bounced": "Cheque bounced",
 			"purchase_order_overdue": "Purchase order late",
 			"purchase_bill_due": "Supplier bill due",
+			"email_change": "Sign-in email",
 			"other": "Notice"
 		}
 	},
@@ -432,6 +383,7 @@
 			"home": "Home",
 			"tenants": "Tenants",
 			"persons": "People",
+			"staffEmailChanges": "Email changes",
 			"platformAudit": "Platform access",
 			"scopeProfile": "Profile",
 			"scopeMembers": "Members",
@@ -529,6 +481,20 @@
 			"permission_request_pending_exists": "You already have a pending request for this permission.",
 			"permission_request_not_pending": "This request has already been decided or withdrawn.",
 			"permission_request_invalid": "The request could not be accepted. Check the reason and try again.",
+			"not_allowed_cross_company": "This person is active in another company too, so LeadKart support makes this change.",
+			"staff_authority_required": "Only LeadKart staff can do this for this person. Ask LeadKart support.",
+			"user_already_active": "This member is already active.",
+			"user_already_member": "This person is already a member of this company, but inactive, so they cannot be added again.",
+			"person_not_found": "This person is no longer available.",
+			"user_not_found": "This member is no longer available to you.",
+			"user_inactive": "This member is no longer active. Reactivate them first.",
+			"email_taken": "That email address is already in use.",
+			"email_same": "That is already the sign-in email. Enter a different one.",
+			"email_change_pending": "An email-change request of yours is already waiting in another company. Wait for its decision, or withdraw it there.",
+			"email_change_request_invalid": "The request could not be accepted. Check the reason and try again.",
+			"email_change_request_not_pending": "This request has already been decided or withdrawn.",
+			"email_change_request_not_found": "This request is no longer available to you.",
+			"invalid_email_change_request_id": "This request link is not valid. Open the request from the list.",
 			"tenant_scope_not_supported": "Not available while acting in a tenant. Exit the tenant context first.",
 			"tenant_scope_read_only": "Read-only while acting in a tenant. Exit the tenant context to make this change.",
 			"tenant_scope_forbidden": "You don't have permission to act in another tenant.",
@@ -583,7 +549,7 @@
 			"last_owner_protected": "A company must keep at least one active owner.",
 			"owner_protected": "An owner's administrator access can't be removed.",
 			"person_memberships_changing": "This person's memberships are changing right now. Try again in a moment.",
-			"member_roles_inconsistent": "This member's roles need attention from support before they can be changed.",
+			"member_roles_inconsistent": "This member's roles are being updated right now. Try again in a moment.",
 			"manager_not_eligible": "This person can't be set as the manager. They must be an active, more senior member, and a reporting line can be at most 64 levels deep.",
 			"assignee_not_eligible": "That person can't take this work. They must be an active member within your team.",
 			"reason_too_long": "The reason is too long. Keep it to 500 characters.",
@@ -864,8 +830,8 @@
 			"empty": "Nothing is waiting for your approval.",
 			"oldest": "Oldest: {when}",
 			"line": {
-				"title": "{kind, select, discount_override {{name}: discount override} write_off {{name}: write-off} other {{name}: permission request}}",
-				"sub": "{kind, select, discount_override {{detail} asked, limit {limit} · {ref}} write_off {{amount} · {ref}} other {Waiting for you}}"
+				"title": "{kind, select, discount_override {{name}: discount override} write_off {{name}: write-off} email_change {{name}: email change} other {{name}: permission request}}",
+				"sub": "{kind, select, discount_override {{detail} asked, limit {limit} · {ref}} write_off {{amount} · {ref}} email_change {Wants a different sign-in email} other {Waiting for you}}"
 			}
 		},
 		"stock": {

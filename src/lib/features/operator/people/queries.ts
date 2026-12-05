@@ -4,17 +4,28 @@
 import { createQuery } from '@tanstack/svelte-query';
 import * as api from './api';
 import { createResourceMutation } from '#lib/api/mutations.ts';
+import type { RecoveryTarget } from '#lib/features/account-recovery/types.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import { queryRoots } from '#lib/api/query-keys.ts';
+import type {
+	EmailChangeApprover,
+	EmailChangeRequest
+} from '#lib/features/email-change-requests/schemas.ts';
 import { searchReady } from '#lib/utils/search-text.ts';
+import type { PersonDto } from './types';
 import type { SearchPersonHit } from '#lib/features/search/schemas.ts';
 
 // ── Query key factory ──────────────────────────────────────────────
 
 const peopleKeys = {
 	all: ['persons'] as const,
+	searches: () => [...peopleKeys.all, 'search'] as const,
 	search: (q: string) => [...peopleKeys.all, 'search', q] as const,
 	detail: (id: string) => [...peopleKeys.all, 'detail', id] as const,
-	memberships: (id: string) => [...peopleKeys.all, 'memberships', id] as const
+	memberships: (id: string) => [...peopleKeys.all, 'memberships', id] as const,
+	// LeadKart staff's queue of email-change requests: under the requests' own root, so a member's decision reaches it
+	emailChanges: (approver?: EmailChangeApprover) =>
+		[...queryRoots.emailChangeRequests, 'staff', ...(approver ? [approver] : [])] as const
 };
 
 // ── Query hooks ────────────────────────────────────────────────────
@@ -77,3 +88,69 @@ export function liftGlobalSuspensionMutation() {
 		successToast: 'Suspension lifted'
 	});
 }
+
+// ── LeadKart staff's credential actions on a person (ADR 0078) ──
+
+/**
+ * LeadKart staff's account recovery on a person: the gateway's two calls and the keys a change refreshes (the search
+ * hits show the address). The shared actions make the mutations from it.
+ */
+export const personRecovery: RecoveryTarget<PersonDto> = {
+	change: (id, email) => api.changePersonEmail(id, email),
+	reset: (id) => api.resetPersonPassword(id),
+	detail: peopleKeys.detail,
+	lists: () => [peopleKeys.searches()]
+};
+
+// ── LeadKart staff's queue of email-change requests (ADR 0078) ──
+
+/**
+ * Every company's pending requests, oldest first (staff may decide any); `getApprover` narrows them to the ones only
+ * staff may decide (`platform`) or the rest (`company`), none for all.
+ */
+export function staffEmailChangeList(
+	enabled: () => boolean = () => true,
+	getApprover: () => EmailChangeApprover | undefined = () => undefined
+): InfiniteList<EmailChangeRequest> {
+	return createInfiniteList<EmailChangeRequest>({
+		queryKey: () => peopleKeys.emailChanges(getApprover()),
+		queryFn: ({ cursor, signal }) =>
+			api.listStaffEmailChangeRequests({ cursor, approver: getApprover() }, signal),
+		enabled
+	});
+}
+
+/**
+ * One request by id, for a link to one the queue has not loaded (the queue is oldest first, a new request is on its
+ * last page). Under the staff root, so a decision re-reads it. 404 and 400 are answers: nothing to retry.
+ */
+export function staffEmailChangeQuery(getId: () => string, enabled: () => boolean) {
+	return createQuery(() => ({
+		queryKey: [...peopleKeys.emailChanges(), 'detail', getId()] as const,
+		queryFn: ({ signal }) => api.getStaffEmailChangeRequest(getId(), signal),
+		enabled: Boolean(getId()) && enabled()
+	}));
+}
+
+/** A decision answers the decided request; the queue lists pending ones only, so it re-reads, and so do the members. */
+function staffDecision<V extends { id: string }>(
+	fn: (v: V) => Promise<EmailChangeRequest | null>,
+	successToast: string
+) {
+	return createResourceMutation({
+		fn,
+		invalidate: () => [peopleKeys.emailChanges(), queryRoots.users, peopleKeys.all],
+		invalidateOnError: () => [peopleKeys.emailChanges()],
+		successToast,
+		inlineErrors: true
+	});
+}
+
+export const approveStaffEmailChangeMutation = () =>
+	staffDecision((v: { id: string }) => api.approveStaffEmailChange(v.id), 'Email change approved');
+
+export const denyStaffEmailChangeMutation = () =>
+	staffDecision(
+		(v: { id: string; reason: string }) => api.denyStaffEmailChange(v.id, v.reason),
+		'Email change denied'
+	);

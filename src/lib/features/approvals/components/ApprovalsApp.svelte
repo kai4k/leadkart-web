@@ -1,9 +1,10 @@
 <script lang="ts">
 	/**
 	 * The Approvals app: one inbox for every decision that goes up the reporting chain. An AppFrame of section nav
-	 * (Permissions, Discounts, Write-offs; to decide and mine), the keyset list of the open box and the request beside
-	 * it. The route is `/approvals/{box}/{kind}/{id?}`. Discount and write-off requests are Orders' (this feature);
-	 * permission requests are Identity's (`features/permission-requests`). Go sends a request only to its requester or
+	 * (Permissions, Discounts, Write-offs, Email changes; to decide and mine), the keyset list of the open box and the
+	 * request beside it. The route is `/approvals/{box}/{kind}/{id?}`. Discount and write-off requests are Orders'
+	 * (this feature); permission requests and email changes (a member's request for a different sign-in email, ADR
+	 * 0078) are Identity's (`features/permission-requests`, `features/email-change-requests`). Go sends a request only to its requester or
 	 * to someone who may decide it, so a request outside the caller's reach is the not-found state; what may be decided
 	 * is Go's answer. One list pane serves every kind: each kind brings its list and its row view-model.
 	 */
@@ -11,15 +12,19 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
-	import { ListPane, ListRow } from '#lib/components/data/index.ts';
+	import { ListPane, StatusListRow, type StatusRow } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
-	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
+	import { Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Inbox, Plus } from '#lib/icons/index.ts';
 	import { createDialogState, createPaneSelection, type InfiniteList } from '#lib/hooks/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
-	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
+	import {
+		attributionName,
+		createMemberPermissions,
+		memberNamesQuery
+	} from '#lib/features/users/index.ts';
 	import { permissionDescription } from '#lib/features/roles/index.ts';
 	import {
 		CreatePermissionRequestSheet,
@@ -30,6 +35,13 @@
 		permissionRequestsList,
 		type PermissionRequestDto
 	} from '#lib/features/permission-requests/index.ts';
+	import {
+		EMAIL_CHANGE_BOXES,
+		EmailChangeDetail,
+		emailChangeList,
+		emailChangeRow,
+		type EmailChangeRequest
+	} from '#lib/features/email-change-requests/index.ts';
 	import { approvalsList } from '../queries';
 	import { ORDER_APPROVAL_KINDS, type Approval } from '../schemas';
 	import {
@@ -37,7 +49,6 @@
 		approvalRow,
 		approvalSections,
 		type ApprovalKindPath,
-		type ApprovalRowVm,
 		type ApprovalsBox
 	} from '../view-models';
 	import ApprovalDetail from './ApprovalDetail.svelte';
@@ -46,17 +57,29 @@
 
 	const route = '/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]' as const;
 	const isPermissions = $derived(kind === 'permissions');
+	const isEmailChanges = $derived(kind === 'email-changes');
 
 	// ── permission requests (Identity) ──
 	const requests = permissionRequestsList(
 		() => PERMISSION_REQUEST_BOXES[box].role,
 		() => isPermissions
 	);
+	// ── email-change requests (Identity) ──
+	const emailChanges = emailChangeList(
+		() => EMAIL_CHANGE_BOXES[box].role,
+		() => isEmailChanges
+	);
 	// who asked, for the approver's box: one names read for the page (a member who left still resolves)
 	const names = memberNamesQuery(
 		() =>
-			isPermissions && box === 'queue' ? requests.items.map((r) => r.requester_membership_id) : [],
-		() => isPermissions && box === 'queue'
+			box !== 'queue'
+				? []
+				: isPermissions
+					? requests.items.map((r) => r.requester_membership_id)
+					: isEmailChanges
+						? emailChanges.items.map((r) => r.requester_membership_id)
+						: [],
+		() => (isPermissions || isEmailChanges) && box === 'queue'
 	);
 	const requesterOf = (membershipId: string) =>
 		box === 'queue' ? attributionName(names.data ?? new Map(), membershipId) : undefined;
@@ -88,45 +111,63 @@
 	const maySubmit = $derived(session.canAny(...ACTION.requestSubmit));
 
 	// ── discount and write-off requests (Orders) ──
-	const orderKind = $derived(kind === 'permissions' ? 'discount' : ORDER_APPROVAL_KINDS[kind]);
+	const orderKind = $derived(
+		kind === 'discounts' || kind === 'write-offs' ? ORDER_APPROVAL_KINDS[kind] : 'discount'
+	);
 	const orderRequests = approvalsList(
 		() => (box === 'queue' ? 'to_decide' : 'mine'),
 		() => orderKind,
-		() => !isPermissions
+		() => !isPermissions && !isEmailChanges
 	);
 
 	// ── one list pane, whatever the kind ──
-	type Request = PermissionRequestDto | Approval;
+	type Request = PermissionRequestDto | Approval | EmailChangeRequest;
 	const pane = $derived(
-		isPermissions
+		isEmailChanges
 			? {
-					list: requests as InfiniteList<Request>,
-					noun: 'permission requests',
-					testId: 'permission-requests-list',
-					row: (r: Request): ApprovalRowVm => {
-						const req = r as PermissionRequestDto;
-						return permissionRequestRow(
-							req,
-							permissionDescription(req.permission),
-							requesterOf(req.requester_membership_id)
-						);
+					list: emailChanges as InfiniteList<Request>,
+					noun: 'email change requests',
+					testId: 'email-changes-list',
+					row: (r: Request): StatusRow => {
+						const req = r as EmailChangeRequest;
+						return emailChangeRow(req, requesterOf(req.requester_membership_id));
 					}
 				}
-			: {
-					list: orderRequests as InfiniteList<Request>,
-					noun: 'requests',
-					testId: 'approvals-list',
-					row: (r: Request): ApprovalRowVm => approvalRow(r as Approval)
-				}
+			: isPermissions
+				? {
+						list: requests as InfiniteList<Request>,
+						noun: 'permission requests',
+						testId: 'permission-requests-list',
+						row: (r: Request): StatusRow => {
+							const req = r as PermissionRequestDto;
+							return permissionRequestRow(
+								req,
+								permissionDescription(req.permission),
+								requesterOf(req.requester_membership_id)
+							);
+						}
+					}
+				: {
+						list: orderRequests as InfiniteList<Request>,
+						noun: 'requests',
+						testId: 'approvals-list',
+						row: (r: Request): StatusRow => approvalRow(r as Approval)
+					}
 	);
 
 	// a "to decide" box shows only to a caller who may decide its kind (Go's approving permission)
-	const DECIDES: Record<Exclude<ApprovalKindPath, 'permissions'>, string> = {
+	const DECIDES: Record<'discounts' | 'write-offs', string> = {
 		discounts: P.ordersDiscountsApprove,
 		'write-offs': P.ordersWriteOffsApprove
 	};
+	// Go's gate for acting on a member's sign-in is the Administrator tier holding `identity.users.update` (never in an
+	// impersonation): a lower tier's box would stay empty forever. Rank and company stay Go's answer, per request.
+	const may = createMemberPermissions();
+	const mayDecide = (k: ApprovalKindPath): boolean =>
+		k === 'permissions' ||
+		(k === 'email-changes' ? may.recoverAccounts : session.canAny(DECIDES[k]));
 	const sections = $derived(
-		approvalSections((k) => k === 'permissions' || session.canAny(DECIDES[k])).map((s) => ({
+		approvalSections(mayDecide).map((s) => ({
 			href: resolve(route, { box: s.box, kind: s.kind }),
 			label: s.label
 		}))
@@ -170,14 +211,12 @@
 			>
 				{#snippet row(request)}
 					{@const r = pane.row(request)}
-					<ListRow href={openPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
-						{#snippet title()}{r.title}{/snippet}
-						{#snippet sub()}{r.sub}{/snippet}
-						{#snippet meta()}{r.meta}{/snippet}
-						{#snippet amount()}<Badge variant={r.stateVariant} size="sm">
-								{r.stateLabel}
-							</Badge>{/snippet}
-					</ListRow>
+					<StatusListRow
+						row={r}
+						href={openPath(r.id)}
+						onclick={selection.linkClick(r.id)}
+						current={r.id === id}
+					/>
 				{/snippet}
 			</ListPane>
 		{/snippet}
@@ -185,6 +224,8 @@
 		{#snippet detail()}
 			{#if id && isPermissions}
 				{#key id}<PermissionRequestDetail {id} />{/key}
+			{:else if id && isEmailChanges}
+				{#key id}<EmailChangeDetail {id} onGone={selection.close} />{/key}
 			{:else if id}
 				{#key id}<ApprovalDetail {id} />{/key}
 			{:else}

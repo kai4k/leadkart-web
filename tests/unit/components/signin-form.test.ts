@@ -275,6 +275,16 @@ describe('too many requests and a busy service count down like the lockout, in t
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
+	it('an expired temporary password is a line on the form that says to ask whoever gave the password', () => {
+		remount(failure('auth.errors.temporaryPasswordExpired'));
+		expect(target.querySelector('form')).not.toBeNull();
+		const text = target.textContent ?? '';
+		expect(text).toContain(en.auth.errors.temporaryPasswordExpired);
+		expect(en.auth.errors.temporaryPasswordExpired).toMatch(/expired/);
+		// a member's temporary password came from their admin, an owner's from LeadKart: the line names neither
+		expect(en.auth.errors.temporaryPasswordExpired).toMatch(/whoever gave you/);
+	});
+
 	it('a suspended account is sent to LeadKart support, who can lift it, not to the company admin', () => {
 		// Go answers account_suspended only for a person LeadKart paused (inactive or globally suspended,
 		// person.MaySignIn); a company admin has no control that lifts it.
@@ -350,6 +360,13 @@ describe('the sign-in notice (why the person is here again)', () => {
 		expect(target.querySelector('form')).not.toBeNull();
 	});
 
+	it('temporary_password_expired: the sentence above the ordinary form, as a status (no JS needed: the load took the cookie)', () => {
+		remountWith('temporary_password_expired');
+		expect(said()).toBe(en.auth.errors.temporaryPasswordExpired);
+		expect(target.querySelector('h1')?.textContent).toBe(en.auth.signin.title);
+		expect(target.querySelector('form')).not.toBeNull();
+	});
+
 	it('session_expired: its own screen ("You were signed out"), the same form, no status line', () => {
 		remountWith('session_expired');
 		expect(target.querySelector('h1')?.textContent).toBe(en.auth.signin.expired.title);
@@ -414,10 +431,6 @@ describe('the password policy text states the server policy, not 12', () => {
 		expect(hint).toContain('8 characters');
 		expect(hint).not.toContain('12');
 		for (const part of ['uppercase', 'lowercase', 'digit', 'symbol']) expect(hint).toContain(part);
-		for (const generic of [
-			en.auth.resetPassword.newPasswordHint,
-			en.account.security.changePassword.newPasswordHint
-		])
-			expect(generic).not.toMatch(/\d/);
+		expect(en.account.security.changePassword.newPasswordHint).not.toMatch(/\d/);
 	});
 });

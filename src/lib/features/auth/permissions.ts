@@ -159,9 +159,10 @@ export type Permission = (typeof P)[keyof typeof P];
  *     are left alone.
  * A permission blocked here is not usable in tenant context even when the operator holds it.
  *
- * `isSuperUser` is the ONE place the web looks at that flag, because it is Go's literal rule for
- * those reads (the `is_super_user` of the caller's own capabilities); nowhere else is it an
- * authorisation input.
+ * `isSuperUser` is one of the TWO places the web looks at that flag, because it is Go's literal rule for
+ * those reads (the `is_super_user` of the caller's own capabilities); the other is Go's rule that only a
+ * super user acts on a super-admin member from outside the company (`users/member-permissions`
+ * `superUser`). Nowhere else is it an authorisation input.
  */
 const SCOPE_MODULES: ReadonlySet<string> = new Set([
 	'crm',
@@ -214,6 +215,10 @@ export const ACTION = {
 	userUpdate: [P.identityUsersUpdate, P.platformUsersManage],
 	userDeactivate: [P.identityUsersDeactivate, P.platformUsersManage],
 	userReactivate: [P.identityUsersReactivate, P.platformUsersManage],
+	/** Bringing a member back as LeadKart staff inside a company (an operator scope): the company's own permission is not enough. */
+	userReactivateAsStaff: [P.platformUsersManage],
+	/** Changing who owns a company from outside it (Go: `ownership_authority_required`): reactivating an owner included. */
+	tenantOwnership: [P.platformTenantsOwnership],
 	userOverrides: [P.identityUsersUpdatePermissions, P.platformUsersManage],
 	roleAssign: [P.identityRolesAssign, P.platformRolesManage],
 	roleRevoke: [P.identityRolesRevoke, P.platformRolesManage],

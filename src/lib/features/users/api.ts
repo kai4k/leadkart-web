@@ -7,6 +7,10 @@ import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';
 import { codeOnField } from '#lib/api/errors.ts';
 import {
+	temporaryPasswordSchema,
+	type TemporaryPassword
+} from '#lib/features/account-recovery/schemas.ts';
+import {
 	cursorQuery,
 	fetchAllPages,
 	MAX_PAGE_SIZE,
@@ -161,8 +165,13 @@ export function retryHandover(membershipId: string): Promise<UserDto | null> {
 	return api.postResource(`/v1/users/${seg(membershipId)}/handover-retries`, {}, userDtoSchema);
 }
 
-export function reactivateUser(membershipId: string): Promise<UserDto | null> {
-	return api.postResource(`/v1/users/${seg(membershipId)}/reactivate`, {}, userDtoSchema);
+/**
+ * A company admin brings a leaver back (ADR 0078, re-review 2): the credential is issued afresh, so Go answers the
+ * temporary password ONCE (`201`, `Cache-Control: no-store`), exactly like a reset, not the member. No command id (Go
+ * ignores one on this route). The member is read again by the caller; the password is never stored, logged or replayed.
+ */
+export function reactivateUser(membershipId: string): Promise<TemporaryPassword> {
+	return api.postJson(`/v1/users/${seg(membershipId)}/reactivate`, {}, temporaryPasswordSchema);
 }
 
 export function assignRole(
@@ -188,6 +197,26 @@ export function replacePermissionOverrides(
 		`/v1/users/${seg(membershipId)}/permission-overrides`,
 		body,
 		userDtoSchema
+	);
+}
+
+/**
+ * A company admin changes a member's sign-in email (ADR 0078): the member as `GET` returns it, or `null` on 204 (the
+ * caller may not read it).
+ */
+export function changeMemberEmail(membershipId: string, email: string): Promise<UserDto | null> {
+	return api.putResource(`/v1/users/${seg(membershipId)}/email`, { email }, userDtoSchema);
+}
+
+/**
+ * A company admin resets a member's password (ADR 0078): the temporary password, answered ONCE (Go sends
+ * `Cache-Control: no-store`, the BFF keeps it so). Never replayed by the web, never logged.
+ */
+export function resetMemberPassword(membershipId: string): Promise<TemporaryPassword> {
+	return api.postJson(
+		`/v1/users/${seg(membershipId)}/password-resets`,
+		{},
+		temporaryPasswordSchema
 	);
 }
 

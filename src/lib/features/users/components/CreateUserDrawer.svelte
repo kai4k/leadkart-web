@@ -5,6 +5,7 @@
 	import { oneShot } from '#lib/utils/one-shot.ts';
 	import { _ } from 'svelte-i18n';
 	import type { z } from 'zod';
+	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import {
@@ -28,9 +29,16 @@
 		 * caller's own company.
 		 */
 		passwordPolicy?: PolicyRules;
+		/**
+		 * Offered only to a caller who may bring a member back: when the person is an inactive member already (409
+		 * `user_already_member`, which names no member) the sheet says so and this takes them to the inactive members,
+		 * searched by the email typed, where the member pane's own Reactivate lives (one flow; the pane says why when this
+		 * caller may not bring that member back). Absent: the refusal promises no action.
+		 */
+		onReturning?: (email: string) => void;
 	};
 
-	let { open = $bindable(false), onOpenChange, passwordPolicy }: Props = $props();
+	let { open = $bindable(false), onOpenChange, passwordPolicy, onReturning }: Props = $props();
 
 	/** Held by the form surface: dropped on close, on open, and when stale. */
 	type Added = ReturnType<typeof createUserOutcome>;
@@ -46,6 +54,11 @@
 	);
 	// The component outlives the surface: detach the observer(s) when it opens or closes, so a late failure toasts.
 	useResetOnChange(() => open, mutation);
+
+	// the banner on screen says "this person is an inactive member already": read from the line shown now, never from a
+	// flag an earlier refusal left behind
+	const saysReturning = (banner: string | null) =>
+		banner !== null && banner === codeCopy('user_already_member');
 
 	async function onSubmit(values: z.output<typeof createUserRequestSchema>): Promise<Added> {
 		return createUserOutcome(await mutation.mutateAsync(oneShot(values)));
@@ -74,6 +87,13 @@
 	validateOn="blur"
 >
 	{#snippet fields(form)}
+		{#if onReturning && saysReturning(form.bannerError)}
+			<div class="cluster">
+				<Button type="button" variant="secondary" onclick={() => onReturning(form.values.email)}>
+					Show inactive members
+				</Button>
+			</div>
+		{/if}
 		<TextField
 			label="Email"
 			name="email"
@@ -108,7 +128,8 @@
 			error={form.errors.password}
 		/>
 		<p class="caption text-muted-foreground">
-			The user will be prompted to change this on first sign-in.
+			The user must change this at first sign-in, and it works for 24 hours; after that you reset
+			it. If this email already has a LeadKart account, this password replaces the old one.
 		</p>
 		<!-- ADR 0076 G4d: placed under that manager by the rules of "Reports to"; a refusal adds nobody.
 			A creator who may not search the directory (403) gets no field, not a silent "No manager" list. -->

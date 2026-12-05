@@ -9,8 +9,4 @@ export { LoginResponse } from './schema/LoginResponse';
 export { ErrorResponse } from './schema/ErrorResponse';
 export { RefreshRequest } from './schema/RefreshRequest';
 export { LogoutRequest } from './schema/LogoutRequest';
-export { RequestPasswordResetRequest } from './schema/RequestPasswordResetRequest';
-export { ResetPasswordRequest } from './schema/ResetPasswordRequest';
 export { ChangePasswordRequest } from './schema/ChangePasswordRequest';
-export { RequestEmailChangeRequest } from './schema/RequestEmailChangeRequest';
-export { ConfirmEmailChangeRequest } from './schema/ConfirmEmailChangeRequest';

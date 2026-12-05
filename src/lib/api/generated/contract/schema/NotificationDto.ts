@@ -27,7 +27,8 @@ export const NotificationDto = /*#__PURE__*/ z
 			'invoice_overdue',
 			'cheque_bounced',
 			'purchase_order_overdue',
-			'purchase_bill_due'
+			'purchase_bill_due',
+			'email_change'
 		]),
 		title: z.string(),
 		body: z.string().optional(),
@@ -55,7 +56,10 @@ export const NotificationDto = /*#__PURE__*/ z
 					'purchase_order',
 					'purchase_bill',
 					'team',
-					'permission_requests'
+					'permission_requests',
+					'account',
+					'email_change_request',
+					'staff_email_change_request'
 				]),
 				id: z.string().uuid().optional()
 			})

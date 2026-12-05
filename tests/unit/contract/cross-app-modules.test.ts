@@ -25,6 +25,18 @@ const CROSS_APP: ReadonlyArray<{
 			'src/lib/features/payments/components/{CustomerAccountTray,CustomerAccountSheet}.svelte',
 		forbidden: /^src\/lib\/features\/payments\/schemas\.ts$/,
 		why: 'the Leads page renders the credit tray and opens its sheet: payments/schemas.ts carries every cheque and receivable schema'
+	},
+	{
+		readers: 'src/lib/features/email-change-requests/staff.ts',
+		forbidden:
+			/^src\/lib\/features\/email-change-requests\/(api\.ts|queries\.ts|index\.ts|components\/(CompanyEmailChange|EmailChangeDetail)\.svelte)$/,
+		why: "LeadKart staff's queue (People app) decides through staff's own routes: the company reads and decisions are the Approvals app's"
+	},
+	{
+		readers: 'src/lib/features/operator/people/**/*.{ts,svelte}',
+		forbidden:
+			/^src\/lib\/features\/email-change-requests\/(api\.ts|queries\.ts|index\.ts|components\/(CompanyEmailChange|EmailChangeDetail)\.svelte)$/,
+		why: "the People app reads the email-change schemas only (its staff gateway): the company reads and decisions are the Approvals app's"
 	}
 ];
 

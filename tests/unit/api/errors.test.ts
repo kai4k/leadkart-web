@@ -384,11 +384,20 @@ describe('NotFoundError copy', () => {
 	});
 	it("keeps Go's text in `detail`, shows the fixed line", () => {
 		const err = ApiError.fromResponse(res(404), {
-			error: 'user_not_found',
-			message: 'User not found'
+			error: 'some_unlisted_not_found',
+			message: 'Thing not found'
 		}) as NotFoundError;
 		expect(err.message).toBe('This item is no longer available.');
-		expect(err.detail).toBe('User not found');
+		expect(err.detail).toBe('Thing not found');
+	});
+	it('a code with copy is said in its own words (user_not_found, invalid_email_change_request_id)', () => {
+		expect(
+			ApiError.fromResponse(res(404), { error: 'user_not_found', message: 'User not found' })
+				.message
+		).toBe('This member is no longer available to you.');
+		expect(
+			ApiError.fromResponse(res(400), { error: 'invalid_email_change_request_id' }).message
+		).toBe('This request link is not valid. Open the request from the list.');
 	});
 });
 

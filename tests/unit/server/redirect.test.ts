@@ -60,7 +60,6 @@ describe('safeRedirectPath', () => {
 		['the proxy with a query', '/api?x=1'],
 		['the operator-scope endpoint', '/api/operator/scope'],
 		['sign-out', '/auth/logout'],
-		['the email-change endpoint', '/auth/confirm-email-change?token=t'],
 		['the auth prefix alone', '/auth'],
 		['another letter case', '/API/v1/users'],
 		['another letter case (auth)', '/Auth/logout'],

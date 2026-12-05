@@ -1,4 +1,4 @@
-import { ACTION, session } from '#lib/features/auth/index.ts';
+import { ACTION, isBelowAdminTier, session } from '#lib/features/auth/index.ts';
 
 /**
  * What the caller may do to a team member, by the permission each Go route needs
@@ -50,6 +50,20 @@ export function createMemberPermissions() {
 		get handover() {
 			return this.handoverLeads || this.handoverTasks;
 		},
+		/**
+		 * Change a member's sign-in email or reset their password (ADR 0078): `identity.users.update` at the Administrator
+		 * tier or above, and never in an impersonation session. Whose account (not the caller's own, an active member, a
+		 * lower rank, not an owner's) is Go's call per target, said by the dialog that asked.
+		 */
+		get recoverAccounts() {
+			const caps = session.capabilities;
+			return (
+				may(ACTION.userUpdate) &&
+				caps !== null &&
+				caps.impersonation === undefined &&
+				!isBelowAdminTier(caps.rank)
+			);
+		},
 		get deactivate() {
 			return may(ACTION.userDeactivate);
 		},
@@ -63,6 +77,28 @@ export function createMemberPermissions() {
 		},
 		get reactivate() {
 			return may(ACTION.userReactivate);
+		},
+		/**
+		 * The part of bringing a leaver back that needs no target (ADR 0078, re-review 2: it issues a temporary password, so it
+		 * is the reset's authority): from inside the company `users.reactivate` with the Administrator tier and `users.update`;
+		 * as LeadKart staff in a company's scope (Go: `MayReturnMembersIn`) `platform.users.manage`; the company's own
+		 * permission is not enough there. Whose account is the target's rule (rank, owner), Go's last.
+		 */
+		mayReactivateIn(scope: 'own' | 'operator'): boolean {
+			return scope === 'operator'
+				? may(ACTION.userReactivateAsStaff)
+				: may(ACTION.userReactivate) && this.recoverAccounts;
+		},
+		/** Reactivating an owner from outside the company also needs `platform.tenants.ownership`. */
+		get ownership() {
+			return may(ACTION.tenantOwnership);
+		},
+		/**
+		 * Go's super-user flag: from outside the company a super-admin member is a super user's only (Go `MayActOn`), and no
+		 * permission says so. Like `isBlockedInTenantContext`, a literal Go rule that names the flag, not a shortcut.
+		 */
+		get superUser() {
+			return session.capabilities?.is_super_user === true;
 		}
 	};
 }

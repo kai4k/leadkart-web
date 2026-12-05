@@ -108,10 +108,6 @@ test.describe('security headers + CSP', () => {
 		expect(csp).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
 		await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible();
 		await assertClean('/signin');
-
-		await page.goto('/forgot-password');
-		await expect(page.locator('form')).toBeVisible();
-		await assertClean('/forgot-password');
 	});
 
 	test('a signed-out request is redirected with the security headers on the 303', async ({

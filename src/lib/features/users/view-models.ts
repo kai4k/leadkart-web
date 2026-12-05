@@ -55,6 +55,69 @@ export function isEligibleManager(
 	};
 }
 
+function holdsRole(
+	user: UserDto,
+	roles: ReadonlyArray<RoleDto>,
+	test: (role: RoleDto) => boolean
+): boolean {
+	return roles.some((r) => user.role_ids.includes(r.id) && test(r));
+}
+
+/** An owner or a super-admin: nobody inside the company is above them, so their sign-in is LeadKart staff's. */
+function holdsOwnerRole(user: UserDto, roles: ReadonlyArray<RoleDto>): boolean {
+	return holdsRole(user, roles, (r) => r.is_super_admin || r.hierarchy_level <= 0);
+}
+
+/** Go's refusal of a reactivation, by its code (the copy table words it). */
+export type ReactivateRefusal =
+	'staff_authority_required' | 'insufficient_rank' | 'ownership_authority_required';
+
+/**
+ * The code Go would answer a reactivation of leaver `user` with, or null when nothing the web can see is in the way
+ * (Go stays the authority: a person active in another company, for one). For a caller who may reactivate in this
+ * company at all (`mayReactivateIn`), Go `MayReturnMember`:
+ * - from inside the company (`MayManageCredentials`): never an owner or a super-admin (`staff_authority_required`),
+ *   and only a member the caller strictly outranks (`insufficient_rank`; an unknown rank stays offered);
+ * - as LeadKart staff (`MayReactivate`): a super-admin member only by a super user, whatever platform permission is
+ *   held (`insufficient_rank`); an owner also needs `platform.tenants.ownership` (`ownership_authority_required`);
+ *   rank does not apply.
+ */
+export function reactivateRefusal(
+	user: UserDto,
+	roles: ReadonlyArray<RoleDto>,
+	caller: {
+		scope: 'own' | 'operator';
+		callerRank: number;
+		ownership: boolean;
+		superUser: boolean;
+	}
+): ReactivateRefusal | null {
+	if (caller.scope === 'own') {
+		if (holdsOwnerRole(user, roles)) return 'staff_authority_required';
+		return mayRecover(user, roles, caller.callerRank) ? null : 'insufficient_rank';
+	}
+	if (caller.superUser) return null;
+	if (holdsRole(user, roles, (r) => r.is_super_admin)) return 'insufficient_rank';
+	if (holdsOwnerRole(user, roles) && !caller.ownership) return 'ownership_authority_required';
+	return null;
+}
+
+/**
+ * May the caller be offered a credential action (change email, reset password) on `user`? Go refuses an owner's and a
+ * super-admin's (LeadKart staff's to act on) and any member the caller does not STRICTLY outrank (`staff_authority_required`,
+ * `insufficient_rank`). An unknown rank (a role missing from the list) stays offered and Go decides, as in
+ * `isEligibleManager`.
+ */
+export function mayRecover(
+	user: UserDto,
+	roles: ReadonlyArray<RoleDto>,
+	callerRank: number
+): boolean {
+	if (holdsOwnerRole(user, roles)) return false;
+	const rank = memberRank(user, roles);
+	return rank === null || callerRank < rank;
+}
+
 /** The picker's rows: the value POSTed is the membership id, never the name. */
 export function memberSearchOptions(
 	members: ReadonlyArray<{ membership_id: string; display_name: string; designation?: string }>

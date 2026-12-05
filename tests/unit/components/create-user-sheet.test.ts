@@ -48,7 +48,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 }));
 
 import en from '#lib/i18n/locales/en.json';
-import { ValidationError } from '#lib/api/errors.ts';
+import { ApiError, ValidationError } from '#lib/api/errors.ts';
 import { holdersIn, reachablePath } from '../helpers/reachable.ts';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
@@ -248,6 +248,142 @@ describe('Add user: the typed password does not outlive the request', () => {
 		expect(document.body.textContent).not.toContain(PASSWORD);
 	});
 
+	it('says the initial password works for 24 hours (re-review 2 RR2-M6)', () => {
+		mountDrawer();
+		expect(document.body.textContent).toContain('works for 24 hours');
+	});
+
+	// re-review 2 (BFF 5l): the answers POST /users gained; each keyed on Go's code, none shows Go's text
+	it.each([
+		[409, 'user_already_member', undefined, 'cannot be added again'],
+		[409, 'person_memberships_changing', undefined, 'Try again in a moment'],
+		[403, 'impersonation_not_allowed', undefined, 'Not available during an impersonation session'],
+		[429, 'rate_limited', '30', 'Try again in 30 seconds']
+	])('%i %s is said in the sheet', async (status, code, retryAfter, line) => {
+		gw.createUser.mockRejectedValue(
+			ApiError.fromResponse(
+				new Response(null, {
+					status,
+					headers: retryAfter ? { 'retry-after': retryAfter } : undefined
+				}),
+				{ error: code, message: 'GO TEXT' }
+			)
+		);
+		mountDrawer();
+		fill('email', 'new@example.com');
+		fill('first_name', 'Aman');
+		fill('last_name', 'Verma');
+		fill('password', 'Aman@2026x');
+		document.querySelector<HTMLFormElement>('#create-user-form')!.requestSubmit();
+		flushSync();
+		await vi.waitFor(() => expect(document.body.textContent).toContain(line));
+		expect(document.body.textContent).not.toContain('GO TEXT');
+	});
+
+	// review M7 (BFF 5l: "offer Reactivate on that member"): the drawer hands the caller to the inactive list, where the
+	// member pane's own Reactivate lives; only a caller the page says may bring a member back is offered it
+	describe('409 user_already_member', () => {
+		const submit = () => {
+			document.querySelector<HTMLFormElement>('#create-user-form')!.requestSubmit();
+			flushSync();
+		};
+		const returning = async (extra: Partial<ComponentProps<typeof CreateUserDrawer>> = {}) => {
+			gw.createUser.mockRejectedValue(
+				ApiError.fromResponse(new Response(null, { status: 409 }), { error: 'user_already_member' })
+			);
+			mountDrawer(extra);
+			fill('email', 'new@example.com');
+			fill('first_name', 'Aman');
+			fill('last_name', 'Verma');
+			fill('password', 'Aman@2026x');
+			submit();
+			await vi.waitFor(() => {
+				flushSync();
+				expect(document.querySelector('[role="alert"]')).not.toBeNull();
+			});
+		};
+		const show = () =>
+			[...document.querySelectorAll('button')].find(
+				(b) => b.textContent?.trim() === 'Show inactive members'
+			);
+
+		it('offers the inactive list to a caller who may reactivate, with the email typed (the page searches by it)', async () => {
+			const onReturning = vi.fn();
+			await returning({ onReturning });
+			show()!.click();
+			expect(onReturning).toHaveBeenCalledExactlyOnceWith('new@example.com');
+		});
+
+		// review N1: the offer follows the error on screen, never a flag left from an earlier refusal
+		it('is gone once a later, different line replaces that refusal in the banner', async () => {
+			h.roster = [
+				{
+					membership_id: '00000000-0000-4000-8000-0000000000b0',
+					first_name: 'Boss',
+					last_name: 'Person',
+					email: 'b@x.test',
+					status: 'active'
+				}
+			];
+			Element.prototype.scrollIntoView = vi.fn();
+			await returning({ onReturning: vi.fn() });
+			expect(show()).toBeDefined();
+			const refusal = document.querySelector('[role="alert"]')!.textContent;
+			// a reason too long for a field the form no longer shows (its manager was cleared): the client check says it in
+			// the banner, and no request is made
+			document.querySelector<HTMLButtonElement>('button[role="combobox"]')!.click();
+			flushSync();
+			await vi.waitFor(() => expect(document.querySelector('[role="option"]')).not.toBeNull());
+			document.querySelector<HTMLElement>('[role="option"]')!.click();
+			flushSync();
+			const reason = document.querySelector<HTMLTextAreaElement>(
+				'textarea[name="manager_reason"]'
+			)!;
+			reason.value = 'x'.repeat(501);
+			reason.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+			document
+				.querySelector<HTMLButtonElement>(`button[aria-label="${en.form.combobox.clear}"]`)!
+				.click();
+			flushSync();
+			expect(document.querySelector('[name="manager_reason"]')).toBeNull();
+			submit();
+			await vi.waitFor(() => {
+				flushSync();
+				const banner = document.querySelector('[role="alert"]');
+				expect(banner).not.toBeNull();
+				expect(banner!.textContent).not.toBe(refusal);
+			});
+			expect(gw.createUser).toHaveBeenCalledOnce();
+			expect(show()).toBeUndefined();
+		});
+
+		it('promises no action to a caller who may not', async () => {
+			await returning();
+			expect(show()).toBeUndefined();
+			expect(document.body.textContent).not.toContain('Reactivate');
+		});
+
+		it('offers nothing for any other refusal', async () => {
+			gw.createUser.mockRejectedValue(
+				ApiError.fromResponse(new Response(null, { status: 409 }), {
+					error: 'person_memberships_changing'
+				})
+			);
+			mountDrawer({ onReturning: vi.fn() });
+			fill('email', 'new@example.com');
+			fill('first_name', 'Aman');
+			fill('last_name', 'Verma');
+			fill('password', 'Aman@2026x');
+			submit();
+			await vi.waitFor(() => {
+				flushSync();
+				expect(document.querySelector('[role="alert"]')).not.toBeNull();
+			});
+			expect(show()).toBeUndefined();
+		});
+	});
+
 	// review PSR-M6: the gateway puts Go's field-less password_breached on `password` (codeOnField); the sheet shows
 	// the breached line under the initial-password field, not a generic banner
 	it('a breached or common temporary password is that field’s message', async () => {
@@ -260,7 +396,9 @@ describe('Add user: the typed password does not outlive the request', () => {
 		document.querySelector<HTMLFormElement>('#create-user-form')!.requestSubmit();
 		flushSync();
 		await vi.waitFor(() =>
-			expect(document.body.textContent).toContain(en.auth.resetPassword.errors.breached)
+			expect(document.body.textContent).toContain(
+				en.account.security.changePassword.errors.breached
+			)
 		);
 		const input = document.querySelector<HTMLInputElement>('input[name="password"]')!;
 		expect(input.getAttribute('aria-invalid')).toBe('true');

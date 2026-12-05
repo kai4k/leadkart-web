@@ -1,5 +1,16 @@
 import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';
+import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import {
+	temporaryPasswordSchema,
+	type TemporaryPassword
+} from '#lib/features/account-recovery/schemas.ts';
+import {
+	emailChangeRequestSchema,
+	listEmailChangeRequestsSchema,
+	type EmailChangeApprover,
+	type EmailChangeRequest
+} from '#lib/features/email-change-requests/schemas.ts';
 import { omniSearch, type SearchPersonHit } from '#lib/features/search/index.ts';
 import { personDtoSchema, listPersonMembershipsResponseSchema } from './schemas';
 import type { PersonDto, ListPersonMembershipsResponse, GlobalSuspendRequest } from './types';
@@ -72,3 +83,66 @@ export function liftGlobalSuspension(personId: string): Promise<PersonDto | null
 		personDtoSchema
 	);
 }
+
+/**
+ * LeadKart staff change a person's sign-in email (ADR 0078, `platform.users.manage`): the person as `GET` returns it,
+ * or `null` on 204 (the caller may not read it).
+ */
+export function changePersonEmail(personId: string, email: string): Promise<PersonDto | null> {
+	return api.putResource(`/v1/platform/persons/${seg(personId)}/email`, { email }, personDtoSchema);
+}
+
+/**
+ * LeadKart staff reset a person's password (ADR 0078): the temporary password, answered ONCE (Go sends
+ * `Cache-Control: no-store`, the BFF keeps it so). Never replayed by the web, never logged.
+ */
+export function resetPersonPassword(personId: string): Promise<TemporaryPassword> {
+	return api.postJson(
+		`/v1/platform/persons/${seg(personId)}/password-resets`,
+		{},
+		temporaryPasswordSchema
+	);
+}
+
+// ── LeadKart staff's queue of email-change requests (ADR 0078) ──
+
+/**
+ * LeadKart staff (`platform.users.manage`): every company's pending requests, oldest first (staff may decide any).
+ * `approver` narrows the queue to the ones only staff may decide (`platform`) or the rest (`company`).
+ */
+export async function listStaffEmailChangeRequests(
+	params: CursorParams & { approver?: EmailChangeApprover } = {},
+	signal?: AbortSignal
+): Promise<Page<EmailChangeRequest>> {
+	return toPage(
+		await api.get('/v1/platform/email-change-requests', listEmailChangeRequestsSchema, {
+			query: { ...cursorQuery(params), approver: params.approver },
+			signal
+		}),
+		'requests'
+	);
+}
+
+/** One request of any company, in any state (the one a staff notice links to). 404 / 400: it is not one. */
+export const getStaffEmailChangeRequest = (
+	id: string,
+	signal?: AbortSignal
+): Promise<EmailChangeRequest> =>
+	api.get(`/v1/platform/email-change-requests/${seg(id)}`, emailChangeRequestSchema, { signal });
+
+export const approveStaffEmailChange = (id: string): Promise<EmailChangeRequest | null> =>
+	api.postResource(
+		`/v1/platform/email-change-requests/${seg(id)}/approve`,
+		{},
+		emailChangeRequestSchema
+	);
+
+export const denyStaffEmailChange = (
+	id: string,
+	decision_reason: string
+): Promise<EmailChangeRequest | null> =>
+	api.postResource(
+		`/v1/platform/email-change-requests/${seg(id)}/deny`,
+		{ decision_reason },
+		emailChangeRequestSchema
+	);

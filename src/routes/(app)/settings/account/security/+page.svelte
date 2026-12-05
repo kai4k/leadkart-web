@@ -1,15 +1,20 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { Card } from '#lib/components/ui/index.ts';
-	import { ChangePasswordForm, ChangeEmailForm } from '#lib/features/auth/index.ts';
+	import { ChangePasswordForm, session } from '#lib/features/auth/index.ts';
+	import { EmailChangePanel } from '#lib/features/email-change-requests/panel.ts';
 	import type { ActionData } from './$types';
 
 	/**
-	 * /settings/account/security — two form actions (changePassword,
-	 * changeEmail). Each form filters by `form.which` so it only renders
-	 * the result for its own action.
+	 * /settings/account/security — the password form action (changePassword) and the member's own email change request.
+	 * An impersonation session and an operator inside a company cannot ask for either change (Go refuses it), so the
+	 * email card is not drawn there.
 	 */
 	let { form }: { form: ActionData } = $props();
+
+	const mayRequestEmail = $derived(
+		session.capabilities?.impersonation === undefined && !session.inTenantContext
+	);
 </script>
 
 <svelte:head>
@@ -32,13 +37,15 @@
 		</Card.Content>
 	</Card.Root>
 
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>{$_('auth.changeEmail.title')}</Card.Title>
-			<Card.Description>{$_('auth.changeEmail.subtitle')}</Card.Description>
-		</Card.Header>
-		<Card.Content>
-			<ChangeEmailForm form={form ?? undefined} />
-		</Card.Content>
-	</Card.Root>
+	{#if mayRequestEmail}
+		<Card.Root>
+			<Card.Header>
+				<Card.Title>{$_('account.security.email.title')}</Card.Title>
+				<Card.Description>{$_('account.security.email.description')}</Card.Description>
+			</Card.Header>
+			<Card.Content>
+				<EmailChangePanel />
+			</Card.Content>
+		</Card.Root>
+	{/if}
 </div>

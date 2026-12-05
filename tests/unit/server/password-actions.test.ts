@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { actions as resetActions } from '../../../src/routes/(auth)/reset-password/+page.server.ts';
 import { actions as mustChangeActions } from '../../../src/routes/(app)/must-change-password/+page.server.ts';
 import { actions as securityActions } from '../../../src/routes/(app)/settings/account/security/+page.server.ts';
 import { fieldText, readFailure } from '#lib/utils/form-failure.ts';
@@ -76,94 +75,6 @@ const RULES: Array<[string, string]> = [
 	['requires_symbol', 'Add a symbol (a space is not a symbol).']
 ];
 
-describe('reset-password action: Go codes -> messages', () => {
-	const run = (status: number, code: string, errors?: Record<string, string[]>) => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(() => goError(status, code, errors))
-		);
-		return call(resetActions.default, {
-			request: form({ new_password: NEW_PW, confirm: NEW_PW }),
-			url: new URL('http://x/reset-password?token=t')
-		}).then(asFail);
-	};
-
-	// http.go:896: expired, unknown, used, a suspended person's, and (after the 5th refused password,
-	// BFF_API_CHANGES row 29) a spent token all answer this one code.
-	it('reset_token_invalid (400) -> "This link can no longer be used. Request a new one."', async () => {
-		const r = await run(400, 'reset_token_invalid');
-		expect(r.status).toBe(400);
-		expect(r.data.formErrorKey).toBe('auth.resetPassword.errors.invalidToken');
-		expect(at('auth.resetPassword.errors.invalidToken')).toBe(
-			'This link can no longer be used. Request a new one.'
-		);
-	});
-
-	it.each([
-		[422, 'password_breached', 'auth.resetPassword.errors.breached'],
-		[400, 'invalid_password', 'auth.resetPassword.errors.weak']
-	])('%i %s -> new_password field', async (status, code, key) => {
-		const r = await run(status, code);
-		expect(r.status).toBe(status);
-		expect(r.data.fieldKeys).toEqual({ new_password: key });
-	});
-
-	// http.go:408 writePasswordPolicyError: the reset screen names the unmet rule like change-password does
-	it.each(RULES)(
-		'422 password_policy_violation [%s] -> "%s" under the new password',
-		async (rule, sentence) => {
-			const r = await run(422, 'password_policy_violation', { new_password: [rule] });
-			expect(r.status).toBe(422);
-			expect(r.data.fieldMessages).toEqual({ new_password: rule });
-			expect(r.data.fieldKeys).toEqual({});
-			expect(r.data.formErrorKey).toBeNull();
-			expect(shown(r, 'new_password')).toBe(sentence);
-		}
-	);
-
-	it('several unmet rules: the first one Go names is the message', async () => {
-		const r = await run(422, 'password_policy_violation', {
-			new_password: ['min_length', 'requires_symbol']
-		});
-		expect(r.data.fieldMessages).toEqual({ new_password: 'min_length' });
-		expect(shown(r, 'new_password')).toBe('The password is too short.');
-	});
-
-	it('a policy violation that names no rule still says the rules are not met', async () => {
-		const r = await run(422, 'password_policy_violation');
-		expect(r.status).toBe(422);
-		expect(r.data.fieldMessages).toEqual({});
-		expect(shown(r, 'new_password')).toBe('The new password does not meet the password rules.');
-	});
-
-	// http.go:438 writePasswordWorkRefusal: the typed password is kept and the line is calm
-	it('503 service_busy -> a calm banner, no field blamed', async () => {
-		const r = await run(503, 'service_busy');
-		expect(r.status).toBe(503);
-		expect(r.data.formErrorKey).toBe('errors.code.service_busy');
-		expect(r.data.fieldKeys).toEqual({});
-	});
-
-	it('429 -> the rate-limit line', async () => {
-		const r = await run(429, 'rate_limited');
-		expect(r.data.formErrorKey).toBe('auth.errors.rateLimited');
-	});
-
-	// Row 29: "Resetting to the current password is now accepted (`password_same_as_current` is
-	// change-password only). Remove any handling from the reset screen."
-	it('password_same_as_current is not a reset answer: no field is blamed for it', async () => {
-		const r = await run(422, 'password_same_as_current');
-		expect(r.data.fieldKeys).toEqual({});
-		expect(r.data.fieldMessages).toEqual({});
-	});
-
-	it('invalid_body -> generic error, no field', async () => {
-		const r = await run(400, 'invalid_body');
-		expect(r.data.formErrorKey).toBe('auth.errors.unexpected');
-		expect(r.data.fieldKeys).toEqual({});
-	});
-});
-
 describe.each([
 	[
 		'must-change-password',
@@ -198,9 +109,9 @@ describe.each([
 			'incorrect_current_password',
 			{ current: 'account.security.changePassword.errors.incorrectCurrent' }
 		],
-		[422, 'password_breached', { new: 'auth.resetPassword.errors.breached' }],
-		[422, 'password_same_as_current', { new: 'auth.resetPassword.errors.same' }],
-		[400, 'invalid_password', { new: 'auth.resetPassword.errors.weak' }]
+		[422, 'password_breached', { new: 'account.security.changePassword.errors.breached' }],
+		[422, 'password_same_as_current', { new: 'account.security.changePassword.errors.same' }],
+		[400, 'invalid_password', { new: 'account.security.changePassword.errors.weak' }]
 	])('%i %s -> field message', async (status, code, fieldKeys) => {
 		const r = await run(status, code);
 		expect(r.status).toBe(status);
@@ -253,6 +164,17 @@ describe.each([
 	it('403 impersonation_not_allowed -> its own line, not "no permission"', async () => {
 		const r = await run(403, 'impersonation_not_allowed');
 		expect([r.status, r.data.formErrorKey]).toEqual([403, 'errors.code.impersonation_not_allowed']);
+	});
+
+	// re-review 2 RR2-M7: the forced change cannot be completed after the temporary password's 24 hours
+	it('403 temporary_password_expired -> ask whoever gave the temporary password for a new one, no field blamed', async () => {
+		const r = await run(403, 'temporary_password_expired');
+		// the sign-in form's own key: one sentence, one key (review N4)
+		expect([r.status, r.data.formErrorKey]).toEqual([403, 'auth.errors.temporaryPasswordExpired']);
+		expect(at('auth.errors.temporaryPasswordExpired')).toBe(
+			'This temporary password has expired. Ask whoever gave you the temporary password for a new one.'
+		);
+		expect(r.data.fieldKeys).toEqual({});
 	});
 
 	it('invalid_body -> generic error', async () => {

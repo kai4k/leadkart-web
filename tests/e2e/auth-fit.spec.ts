@@ -11,12 +11,7 @@ import { FIT_SCREENS } from './helpers/screens';
  * the app shell, not this frame.) The animations are off so the card is measured where it rests.
  */
 
-const ROUTES = [
-	{ name: 'signin', path: '/signin' },
-	{ name: 'forgot-password', path: '/forgot-password' },
-	{ name: 'reset-password', path: '/reset-password?token=dummy-token' },
-	{ name: 'confirm-email-change', path: '/confirm-email-change?token=dummy-token' }
-] as const;
+const ROUTES = [{ name: 'signin', path: '/signin' }] as const;
 
 /** Below the promise: widths and heights the frame still has to survive, with vertical scroll allowed. */
 const BELOW = [

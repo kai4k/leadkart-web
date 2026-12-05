@@ -25,7 +25,7 @@ describe('formEmailField', () => {
 	});
 });
 
-describe('lookupEmailField (sign-in, forgot-password)', () => {
+describe('lookupEmailField (sign-in)', () => {
 	it('trims and requires non-empty, nothing more: Go answers a malformed address like an unknown one', () => {
 		expect(lookupEmailField.parse(' not-an-email ')).toBe('not-an-email');
 		expect(lookupEmailField.safeParse('').success).toBe(false);

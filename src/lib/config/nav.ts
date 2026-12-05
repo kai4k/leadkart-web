@@ -82,6 +82,15 @@ export const NAV_ROUTES = {
 		context: 'both',
 		access: anyOf(P.platformUsersView)
 	},
+	// LeadKart staff's queue of email-change requests (ADR 0078), the People app's other view; Go's notification link
+	// is /operator/email-change-requests/{id}. Go: GET and the decisions need platform.users.manage.
+	staffEmailChanges: {
+		href: '/operator/email-change-requests',
+		label: 'Email changes',
+		section: 'operator',
+		context: 'own',
+		access: anyOf(P.platformUsersManage)
+	},
 	// Go: GET /platform/audit/access needs platform.audit.view (platform-reserved: tenant.admin never implies it).
 	// Platform-wide, so it exists in LeadKart's own context, not inside a company.
 	platformAudit: {
@@ -586,7 +595,13 @@ export const APPS: readonly App[] = [
 		phonePriority: 70
 	},
 	// own: inside a company the dock is Home, Companies, Leads, Orders, Stock (spec 6.5), not People
-	{ key: 'people', label: 'People', context: 'own', routes: ['persons'], phonePriority: 30 },
+	{
+		key: 'people',
+		label: 'People',
+		context: 'own',
+		routes: ['persons', 'staffEmailChanges'],
+		phonePriority: 30
+	},
 	// Settings is last in every dock: the rule before it separates "the work" from "me and my account"
 	{
 		key: 'settings',
@@ -644,6 +659,16 @@ export function appHref(app: App, caps?: Caps, inTenantContext = false): Resolve
 		appSections(app, caps, inTenantContext)[0]?.href ??
 		NAV_ROUTES[app.routes[0] as NavRouteKey].href
 	);
+}
+
+/** The section nav of the app `key` (the apps' own views read the one list, never repeat an access rule). */
+export function appViews(
+	key: AppKey,
+	caps: Caps,
+	inTenantContext = false
+): Array<{ label: string; href: ResolvedPathname }> {
+	const app = APPS.find((a) => a.key === key);
+	return app ? appSections(app, caps, inTenantContext) : [];
 }
 
 /** An app's section nav for the caller: its visible, listed routes, then its filtered links. */

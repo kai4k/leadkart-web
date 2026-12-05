@@ -14,9 +14,11 @@
 		LinkedRecords,
 		ListRow,
 		ListToolbar,
+		OneTimeSecret,
 		PagedList,
 		Pagination,
 		StatusChips,
+		StatusListRow,
 		type FilterBarField,
 		type PageFilterChip
 	} from '#lib/components/data/index.ts';
@@ -321,6 +323,45 @@
 				{#snippet title()}Sharma Medical Hall and Sons Distributors{/snippet}
 			</ListRow>
 		</div>
+	</div>
+
+	{@render row(
+		'StatusListRow',
+		'One request as a row: the title, why and when, and a status badge (every kind of approval, staff queues).'
+	)}
+	<div class="stack stack-tight">
+		<StatusListRow
+			row={{
+				id: 'r1',
+				title: 'QT-0935 · Gupta Medical',
+				sub: 'Asha Verma: 8% off, limit 5%',
+				meta: '12 Nov 2026, 10:30 am',
+				stateLabel: 'Pending',
+				stateVariant: 'warning'
+			}}
+		/>
+		<StatusListRow
+			row={{
+				id: 'r2',
+				title: 'asha.verma@example.in',
+				sub: 'Changed my work email',
+				meta: '11 Nov 2026, 4:05 pm',
+				stateLabel: 'Approved',
+				stateVariant: 'success'
+			}}
+			current
+		/>
+	</div>
+
+	{@render row(
+		'OneTimeSecret',
+		'A credential shown once (a reset password, a new company admin): a hand-over tray, the value in a trough and a copy button, announced when it appears.'
+	)}
+	<div class="max-w-md">
+		<OneTimeSecret value="Calm-Otter-Basil-9027" copyLabel="Copy temporary password">
+			Shown only now. Give it to Asha Verma by phone, then close this. It cannot be shown again, and
+			it works for 24 hours.
+		</OneTimeSecret>
 	</div>
 
 	{@render row(

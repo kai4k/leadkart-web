@@ -19,7 +19,7 @@
  * writes of several modules and the permission-request routes
  * (`tenant_scope_read_only` / `tenant_scope_not_supported`), and refuses those modules' reads to
  * a non-super operator. `inTenantContext` applies exactly that, in this one place (see
- * `isBlockedInTenantContext`, the one use of `is_super_user`).
+ * `isBlockedInTenantContext`, one of the two uses of `is_super_user`; `auth/permissions.ts` names both).
  */
 import type { Capabilities } from './api';
 import { isBlockedInTenantContext } from './permissions.ts';

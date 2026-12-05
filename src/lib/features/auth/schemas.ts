@@ -10,8 +10,7 @@ import { UpdateUserProfileRequest, UserDto } from '#lib/api/generated/contract/u
 import {
 	currentPasswordField,
 	lookupEmailField,
-	newPasswordField,
-	tokenField
+	newPasswordField
 } from '#lib/api/request-schema.ts';
 
 /**
@@ -28,17 +27,14 @@ export const capabilitiesSchema = CapabilitiesDto;
  * `.extend`ed only where the web needs a default. Used for both client-side
  * form validation AND runtime API response validation.
  *
- * Self-serve registration + email-link reset + email-change remain
- * disabled — see api.ts header.
+ * Accounts are admin-managed (ADR 0078): no self-serve registration, no email-link reset or
+ * email change.
  */
 
 export const loginRequestSchema = LoginRequest.pick({ email: true, password: true }).extend({
 	email: lookupEmailField,
 	password: currentPasswordField()
 });
-
-/** The confirm-email-change BFF body: just the emailed token, bounded. */
-export const confirmEmailChangeBodySchema = z.object({ token: tokenField }).strict();
 
 /**
  * Change password (authenticated). Length floor mirrors the generated

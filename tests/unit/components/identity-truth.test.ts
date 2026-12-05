@@ -1,7 +1,6 @@
 /**
  * The identity screens say only what is true today:
  *   - "Sign out other devices" (Go keeps the session of the access token, `except_current`); a table of devices;
- *   - changing email to the address the account already has is a field error, before anything is sent;
  *   - the permission-overrides action follows the route permission (the panel reads the member's set first).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -69,10 +68,8 @@ vi.mock('#lib/features/auth/queries.ts', () => ({
 }));
 
 import SessionsList from '#lib/features/auth/components/SessionsList.svelte';
-import ChangeEmailForm from '#lib/features/auth/components/ChangeEmailForm.svelte';
 import { createMemberPermissions } from '#lib/features/users/member-permissions.svelte.ts';
 import { ACTION } from '#lib/features/auth/permissions.ts';
-import en from '#lib/i18n/locales/en.json';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -114,37 +111,6 @@ describe('SessionsList', () => {
 		expect(target.querySelectorAll('tbody tr')[0]!.textContent).toContain('This device');
 		expect(target.querySelectorAll('tbody tr')[1]!.textContent).not.toContain('This device');
 		expect(target.querySelector('button[aria-label="Revoke session Phone"]')).not.toBeNull();
-	});
-});
-
-describe('ChangeEmailForm', () => {
-	const input = () => target.querySelector<HTMLInputElement>('input[name="new_email"]')!;
-	const submitWith = (email: string) => {
-		input().value = email;
-		input().dispatchEvent(new Event('input', { bubbles: true }));
-		flushSync();
-		const cancel = vi.fn();
-		h.submit?.({ formElement: target.querySelector('form')!, cancel });
-		flushSync();
-		return cancel;
-	};
-	beforeEach(() => {
-		component = mount(ChangeEmailForm, { target });
-		flushSync();
-	});
-
-	it('the address the account already has is a field error and nothing is sent (Go would answer "sent" and send nothing)', () => {
-		// compared as Go compares: trimmed, lower-case
-		const cancel = submitWith('  asha@acme.TEST ');
-		expect(cancel).toHaveBeenCalled();
-		expect(input().getAttribute('aria-invalid')).toBe('true');
-		expect(target.textContent).toContain(en.auth.changeEmail.errors.sameAsCurrent);
-	});
-
-	it('another address goes through', () => {
-		const cancel = submitWith('asha.k@acme.test');
-		expect(cancel).not.toHaveBeenCalled();
-		expect(input().getAttribute('aria-invalid')).toBeNull();
 	});
 });
 

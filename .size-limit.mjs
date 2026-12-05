@@ -30,6 +30,7 @@ const AREAS = [
 	['(app)/settings/users/', 'team'],
 	['(app)/settings/roles/', 'team'],
 	['(app)/operator/persons/', 'people'],
+	['(app)/operator/email-change-requests/', 'people'],
 	['(app)/operator/', 'companies'],
 	['(app)/approvals/', 'settings'],
 	['(app)/settings/', 'settings'],

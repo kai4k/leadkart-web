@@ -99,6 +99,16 @@ describe('CreateTenantDrawer is a FormSheet', () => {
 		expect(document.querySelector('[data-slot="sheet-footer"]')).toBeNull();
 	});
 
+	// re-review 2 RR2-M6: a new owner's initial password lives 24 hours too, said before and after it is shown
+	it('says the initial password works for 24 hours, in the form and beside the one-time password', async () => {
+		expect(document.body.textContent).toContain('works for 24 hours');
+		gw.registerTenant.mockResolvedValue({ tenant_id: 't-1' });
+		fillAll();
+		submit();
+		await vi.waitFor(() => expect(document.body.textContent).toContain('one-time view'));
+		expect(document.body.textContent).toContain('works for 24 hours');
+	});
+
 	it('after the save settles and the sheet closes, the mutation cache holds nothing equal to the typed password', async () => {
 		gw.registerTenant.mockResolvedValue({ tenant_id: 't-1' });
 		fillAll();

@@ -4,7 +4,9 @@ import {
 	userRoleBadges,
 	managerLabel,
 	canRevokeRole,
-	isEligibleManager
+	isEligibleManager,
+	mayRecover,
+	reactivateRefusal
 } from '#lib/features/users/view-models.ts';
 import type { UserDto, RoleDto } from '#lib/features/users/types.ts';
 import { fakeMember, fakeRole } from '../../../support/fake/vitest.ts';
@@ -37,6 +39,76 @@ describe('managerLabel', () => {
 		const mgr: UserDto = { ...u, membership_id: 'm2', first_name: 'Bob', last_name: 'M' };
 		const subordinate: UserDto = { ...u, reports_to: 'm2' };
 		expect(managerLabel(subordinate, [mgr])).toBe('Bob M');
+	});
+});
+
+describe('mayRecover (what Go requires of a credential action on a member)', () => {
+	const roles: RoleDto[] = [
+		{ ...role, id: 'owner', hierarchy_level: 0, is_super_admin: false },
+		{ ...role, id: 'super', hierarchy_level: 1, is_super_admin: true },
+		{ ...role, id: 'admin', hierarchy_level: 5, is_super_admin: false },
+		{ ...role, id: 'user', hierarchy_level: 50, is_super_admin: false }
+	];
+	const who = (role_ids: string[]): UserDto => ({ ...u, role_ids });
+
+	it('never for an owner or a super-admin, whatever the caller outranks', () => {
+		expect(mayRecover(who(['owner']), roles, 0)).toBe(false);
+		expect(mayRecover(who(['super']), roles, 0)).toBe(false);
+		expect(mayRecover(who(['user', 'super']), roles, 2)).toBe(false);
+	});
+
+	it('only for a member the caller strictly outranks (a lower level number)', () => {
+		expect(mayRecover(who(['user']), roles, 5)).toBe(true);
+		expect(mayRecover(who(['admin']), roles, 5)).toBe(false); // a peer
+		expect(mayRecover(who(['admin']), roles, 10)).toBe(false); // above the caller
+		expect(mayRecover(who(['user', 'admin']), roles, 5)).toBe(false); // the most senior role is the rank
+	});
+
+	it('an unknown rank (a role missing from the list) stays offered: Go decides', () => {
+		expect(mayRecover(who(['not-loaded']), roles, 5)).toBe(true);
+	});
+});
+
+// Go: MayReturnMember = MayReturnMembersIn (the caller may reactivate in this company at all), then from inside the
+// company MayManageCredentials (staff_authority_required for an owner or a super-admin, insufficient_rank unless
+// strictly above), as staff MayReactivate (MayActOn: a super-admin member only by a super user, insufficient_rank;
+// an owner needs platform.tenants.ownership, ownership_authority_required). Null: nothing in the way the web can see.
+describe('reactivateRefusal (the code Go would answer a reactivation of this leaver with)', () => {
+	const roles: RoleDto[] = [
+		{ ...role, id: 'owner', hierarchy_level: 0, is_super_admin: false },
+		{ ...role, id: 'super', hierarchy_level: 1, is_super_admin: true },
+		{ ...role, id: 'admin', hierarchy_level: 5, is_super_admin: false },
+		{ ...role, id: 'user', hierarchy_level: 50, is_super_admin: false }
+	];
+	const who = (role_ids: string[]): UserDto => ({ ...u, role_ids });
+	const own = { scope: 'own' as const, callerRank: 5, ownership: false, superUser: false };
+	const staff = { scope: 'operator' as const, callerRank: 99, ownership: false, superUser: false };
+
+	it('from inside the company: never an owner or a super-admin, and only strictly below the caller', () => {
+		expect(reactivateRefusal(who(['owner']), roles, own)).toBe('staff_authority_required');
+		expect(reactivateRefusal(who(['super']), roles, own)).toBe('staff_authority_required');
+		expect(reactivateRefusal(who(['admin']), roles, own)).toBe('insufficient_rank');
+		expect(reactivateRefusal(who(['user']), roles, own)).toBeNull();
+		expect(reactivateRefusal(who(['not-loaded']), roles, own)).toBeNull();
+	});
+
+	it('as staff: an owner needs platform.tenants.ownership, rank does not matter', () => {
+		expect(reactivateRefusal(who(['owner']), roles, staff)).toBe('ownership_authority_required');
+		expect(reactivateRefusal(who(['owner']), roles, { ...staff, ownership: true })).toBeNull();
+		expect(reactivateRefusal(who(['admin']), roles, staff)).toBeNull();
+	});
+
+	it('as staff: a super-admin member only by a super user; platform.tenants.ownership does not lift it', () => {
+		expect(reactivateRefusal(who(['super']), roles, { ...staff, ownership: true })).toBe(
+			'insufficient_rank'
+		);
+		expect(reactivateRefusal(who(['owner', 'super']), roles, { ...staff, ownership: true })).toBe(
+			'insufficient_rank'
+		);
+		expect(reactivateRefusal(who(['super']), roles, { ...staff, superUser: true })).toBeNull();
+		expect(
+			reactivateRefusal(who(['owner', 'super']), roles, { ...staff, superUser: true })
+		).toBeNull();
 	});
 });
 

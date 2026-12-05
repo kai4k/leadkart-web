@@ -25,11 +25,13 @@ export const SIGNIN_NOTICES = [
 	'session_replaced',
 	'tenant_suspended',
 	'tenant_not_active',
-	'password_changed'
+	'password_changed',
+	// ADR 0078: a must-change session whose admin-set temporary password outlived its 24 hours (401 refresh_rejected)
+	'temporary_password_expired'
 ] as const;
 export type SigninNotice = (typeof SIGNIN_NOTICES)[number];
 
-/** The notice a value names, or null for anything that is not exactly one of the five. */
+/** The notice a value names, or null for anything that is not exactly one of the list. */
 export function signinNoticeOf(value: unknown): SigninNotice | null {
 	return SIGNIN_NOTICES.find((n) => n === value) ?? null;
 }
@@ -40,5 +42,7 @@ export const SIGNIN_NOTICE_KEYS: Record<SigninNotice, string> = {
 	session_replaced: 'auth.signin.notice.sessionReplaced',
 	tenant_suspended: 'auth.errors.tenantSuspended',
 	tenant_not_active: 'auth.errors.tenantNotActive',
-	password_changed: 'auth.signin.notice.passwordChanged'
+	password_changed: 'auth.signin.notice.passwordChanged',
+	// the line the sign-in form itself says for Go's 403 temporary_password_expired
+	temporary_password_expired: 'auth.errors.temporaryPasswordExpired'
 };

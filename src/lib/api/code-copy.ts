@@ -103,6 +103,26 @@ const CODES = [
 	'permission_request_pending_exists',
 	'permission_request_not_pending',
 	'permission_request_invalid',
+	// Account recovery without email (ADR 0078): an admin resets or edits a sign-in; a member asks for an email change
+	'not_allowed_cross_company',
+	// the sign-in of a company owner or a super-admin member is LeadKart staff work (the company routes refuse it)
+	'staff_authority_required',
+	// re-review 2: reactivation answers a temporary password (409 an active member), a returning member is reactivated
+	// (an admin-set password past its 24 hours, 403 temporary_password_expired, is in SHARED_KEYS below)
+	'user_already_active',
+	'user_already_member',
+	// the platform person routes: no such person
+	'person_not_found',
+	// the company routes: no such member (or one of another company)
+	'user_not_found',
+	'user_inactive',
+	'email_taken',
+	'email_same',
+	'email_change_pending',
+	'email_change_request_invalid',
+	'email_change_request_not_pending',
+	'email_change_request_not_found',
+	'invalid_email_change_request_id',
 	// Inventory (inventory/ports/dto.go: ErrCodeInsufficientStock, ErrCodeBatchExpired, ErrCodeProductHasStock)
 	'already_exists',
 	'product_sku_taken_by_inactive',
@@ -179,9 +199,20 @@ const CODES = [
 	'credit_note_invalid'
 ] as const;
 
-export const GO_CODE_KEYS: ReadonlyMap<string, string> = new Map(
-	CODES.map((code) => [code, `errors.code.${code}`])
-);
+/**
+ * A code whose one sentence lives under another key, because a server-rendered page says it too: the sign-in form and
+ * its notice say the expired temporary password with `auth.errors.temporaryPasswordExpired`, so the change-password
+ * forms read that same key (one sentence, one key).
+ */
+const SHARED_KEYS: ReadonlyArray<readonly [string, string]> = [
+	// an admin-set password past its 24 hours cannot be changed from a live session either (403)
+	['temporary_password_expired', 'auth.errors.temporaryPasswordExpired']
+];
+
+export const GO_CODE_KEYS: ReadonlyMap<string, string> = new Map([
+	...CODES.map((code): [string, string] => [code, `errors.code.${code}`]),
+	...SHARED_KEYS
+]);
 
 /** The i18n key for a code, or undefined when the table does not know it. */
 export function goCodeKey(code: string | undefined): string | undefined {

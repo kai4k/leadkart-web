@@ -53,7 +53,10 @@ export const load: PageServerLoad = ({ cookies }) => ({ notice: takeSigninNotice
 const COMPANY_REFUSAL_KEYS: ReadonlyMap<string, string> = new Map([
 	['tenant_suspended', 'auth.errors.tenantSuspended'],
 	['tenant_not_active', 'auth.errors.tenantNotActive'],
-	['account_suspended', 'auth.errors.accountSuspended']
+	['account_suspended', 'auth.errors.accountSuspended'],
+	// ADR 0078: the right password, but a temporary one an admin set that outlived its 24 hours. A line on the
+	// form (ask the admin to reset it again), not a suspended screen (SigninForm shows only the three above as one).
+	['temporary_password_expired', 'auth.errors.temporaryPasswordExpired']
 ]);
 
 /**

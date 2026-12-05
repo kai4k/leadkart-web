@@ -11,7 +11,7 @@ import { quiet } from '../helpers/wait.ts';
 import { NetworkError, ValidationError } from '#lib/api/errors.ts';
 
 const testSchema = z.object({
-	email: z.string().email('auth.changeEmail.errors.invalid'),
+	email: z.string().email('form.errors.emailInvalid'),
 	name: z.string().min(2, 'form.errors.roleNameTooShort')
 });
 
@@ -40,7 +40,7 @@ describe('Form.submit — client-side Zod validation', () => {
 		await form.submit(makeEvent(), submitFn);
 
 		expect(submitFn).not.toHaveBeenCalled();
-		expect(form.errors.email).toBe(en.auth.changeEmail.errors.invalid);
+		expect(form.errors.email).toBe(en.form.errors.emailInvalid);
 		expect(form.errors.name).toBe(en.form.errors.roleNameTooShort);
 		expect(form.isSubmitting).toBe(false);
 	});
@@ -164,7 +164,7 @@ describe('Form.validateField — blur validation', () => {
 		form.clearErrors();
 		// Now blur on email with still-invalid value
 		form.validateField('email');
-		expect(form.errors.email).toBe(en.auth.changeEmail.errors.invalid);
+		expect(form.errors.email).toBe(en.form.errors.emailInvalid);
 	});
 
 	it('clears field error when value becomes valid on blur', async () => {

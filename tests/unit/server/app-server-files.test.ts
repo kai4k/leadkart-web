@@ -63,15 +63,10 @@ const UNGUARDED: Record<string, string> = {
 		'The root of the guard chain: it loads the capabilities every section guard reads through parent(), and sends a signed-out user to /signin.',
 	'(auth)/signin/+page.server.ts':
 		'Sign-in: runs before a session exists; Go enforces credentials.',
-	'(auth)/forgot-password/+page.server.ts':
-		'Password reset request: before a session; Go answers the same for any address.',
-	'(auth)/reset-password/+page.server.ts': 'Password reset with a token: before a session.',
 	'(dev)/+layout.server.ts':
 		'The developer pages (styleguide, table bench): no session and no data to guard; its one statement answers 404 unless vite dev or the e2e build (NODE_ENV=test), so a production server serves none of them.',
 	'auth/logout/+server.ts':
 		'Sign-out: allowed with or without a live session; it only ends it (CSRF-checked).',
-	'auth/confirm-email-change/+server.ts':
-		"Confirms an email change from the emailed token: the token is the credential; it is not CSRF-checked (Kit's origin check covers form content types).",
 	'api/[...path]/+server.ts':
 		'The BFF proxy: its own ordered checks (session ended, CSRF, scope fingerprint) run before the call to Go, proven by proxy*.test.ts and proxy-hardening.spec.ts.',
 	'api/operator/scope/+server.ts':
@@ -124,28 +119,6 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/form-action.ts#failOutage': 'Form failure helper.',
 		'src/lib/server/redirect.ts#safeRedirectPath': 'Validates the `next` redirect target.'
 	},
-	'(auth)/forgot-password/+page.server.ts': {
-		'src/lib/server/proxy.ts#goAuthFetch':
-			'The reset-request call: the only call this page makes to Go.',
-		'src/lib/server/auth-errors.ts#fieldValidationKeys': 'Maps Go field errors to form keys.',
-		'src/lib/server/form-action.ts#callGoForAction': 'Runs the Go call with outage handling.',
-		'src/lib/server/form-action.ts#failForm': 'Form failure helper.',
-		'src/lib/server/form-action.ts#failFromStatus': 'Form failure helper.',
-		'src/lib/server/form-action.ts#failOutage': 'Form failure helper.'
-	},
-	'(auth)/reset-password/+page.server.ts': {
-		'src/lib/server/proxy.ts#goAuthFetch':
-			'The reset call with the emailed token: the only call this page makes to Go.',
-		'src/lib/server/go.ts#readGoFailure':
-			'Reads the status, code and per-field rule codes of a refused reset.',
-		'src/lib/server/auth-errors.ts#RESET_TOKEN_INVALID': 'The code for a dead token.',
-		'src/lib/server/auth-errors.ts#passwordErrorKey': 'Maps a password refusal to a form key.',
-		'src/lib/server/form-action.ts#callGoForAction': 'Runs the Go call with outage handling.',
-		'src/lib/server/form-action.ts#failForm': 'Form failure helper.',
-		'src/lib/server/form-action.ts#failOutage': 'Form failure helper.',
-		'src/lib/server/form-action.ts#goFailureKey':
-			'The banner key of a refusal no field owns (a calm line for 503 service_busy).'
-	},
 	// No server function at all: the gate reads Kit's `dev` and NODE_ENV, nothing else.
 	'(dev)/+layout.server.ts': {},
 	'auth/logout/+server.ts': {
@@ -155,13 +128,6 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/cookies.ts#clearAuthCookies': 'Ends the session in the browser.',
 		'src/lib/server/csrf.ts#assertCsrf': 'CSRF check.',
 		'src/lib/server/scope.ts#clearOperatorScope': 'Sign-out ends any operator context.'
-	},
-	'auth/confirm-email-change/+server.ts': {
-		'src/lib/server/proxy.ts#goAuthFetch':
-			'Confirms the emailed token at Go: the only call it makes.',
-		'src/lib/server/go.ts#goErrorStatus': 'Maps a refused confirmation to a page status.',
-		'src/lib/server/http.ts#jsonError': 'JSON error answer.',
-		'src/lib/server/http.ts#upstreamJsonError': 'JSON error answer for an outage.'
 	},
 	'api/[...path]/+server.ts': {
 		'src/lib/server/auth-refresh.ts#isAuthExpired':
@@ -228,17 +194,6 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
 		'src/lib/api/errors.ts': 'Error code constants and classes: no I/O.',
 		'src/lib/features/auth/schemas.ts': 'Zod schemas of the login form and answer: no I/O.'
 	},
-	'(auth)/forgot-password/+page.server.ts': {
-		'src/lib/api/errors.ts':
-			'Only parseRetryAfter (a pure header parse with its 24 h ceiling): no I/O.',
-		'src/lib/api/request-schema.ts': 'Zod request schemas: no I/O.'
-	},
-	'(auth)/reset-password/+page.server.ts': {
-		'src/lib/api/request-schema.ts': 'Zod request schemas: no I/O.'
-	},
-	'auth/confirm-email-change/+server.ts': {
-		'src/lib/features/auth/schemas.ts': 'Zod schemas of the confirmation answer: no I/O.'
-	},
 	'api/[...path]/+server.ts': {
 		'src/lib/api/errors.ts': 'Error code constants: no I/O.',
 		'src/lib/api/scope-header.ts':
@@ -287,23 +242,20 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// it for every address, so it tells nothing Go did not; nothing logged). Go call unchanged (the one
 	// login via goAuthFetch); cookies unchanged (establishSession on success, takeSigninNotice in the
 	// load); no new import. Re-read in full.
-	'(auth)/signin/+page.server.ts': '00c6fe182e86d7ac147b865e',
-	// Go answers review (2026-11-27, BFF_API_CHANGES 4p A-4): a 429 passes Go's Retry-After as
-	// retryAfterSeconds (parseRetryAfter from src/lib/api/errors.ts, new pinned local import, pure; 24 h
-	// ceiling; no usable number is no key); 5xx unchanged, still the same 204 answer for every address.
-	// Go call unchanged (the one reset request via goAuthFetch); no cookie read or set; nothing logged.
-	// Re-read in full.
-	// Page-review fix (2026-11-27, RW1-M2 / RW4-M4): a 429 with Go's number answers
-	// auth.errors.rateLimitedWait + retryAfterSeconds through failForm (already pinned), without one
-	// failFromStatus as before; the success answer echoes the address AS TYPED (`values`, never anything
-	// Go knows; the same for every address, so no enumeration) so the no-JS "Check your email" names it.
-	// Go call unchanged (the one reset request via goAuthFetch); no cookie read or set; no new import or
-	// callee; nothing logged. Re-read in full; hash computed from the file (sha256, CRLF normalised).
-	'(auth)/forgot-password/+page.server.ts': '62a9a62029aa45b88f5175f1',
-	'(auth)/reset-password/+page.server.ts': '7dc42171f7e675b737865207',
+	// Account recovery fix wave (2026-12-04, BFF_API_CHANGES 5l): 403 temporary_password_expired joins the
+	// after-the-password refusals as its own form line (auth.errors.temporaryPasswordExpired: ask the admin for a
+	// new reset), never the suspended screen. Go answers it only after the password verified, so it says nothing
+	// about an account to a stranger. Go call unchanged (the one login via goAuthFetch); cookies unchanged
+	// (establishSession on success, takeSigninNotice in the load); no new import, nothing logged. Re-read in full.
+	'(auth)/signin/+page.server.ts': 'c59be2492924c0b99ba6383d',
+	// Account recovery without email (ADR 0078, 2026-12-03): the three email-link files are REMOVED, their
+	// pins with them. Each was read in full before it went: forgot-password made one Go call
+	// (goAuthFetch POST /v1/auth/request-password-reset), reset-password one (goAuthFetch POST
+	// /v1/auth/reset-password with the URL token), and the auth/confirm-email-change endpoint one
+	// (goAuthFetch POST /v1/auth/confirm-email-change); none read or set a cookie, none logged a token.
+	// Go removed all three routes, so no call, cookie or import of theirs remains.
 	'(dev)/+layout.server.ts': '27bb3985dd4fd968ce81e3f9',
 	'auth/logout/+server.ts': 'bcd677fad56c1d16ab658be0',
-	'auth/confirm-email-change/+server.ts': '846e35f3375c57fb6dcc02e6',
 	// Own-company review (2026-11-26, w5a): x-tenant-scope-reason is now set only when the verified
 	// cookie carries one (null = the caller's own company, which Go asks no reason for); headers still
 	// built from scratch, so a browser value never reaches Go. No new import, call or cookie. Re-read in full.
@@ -343,9 +295,7 @@ const SELF_SERVICE_ACTIONS: Record<string, string> = {
 	'(app)/settings/account/profile/+page.server.ts#default':
 		"Edits the caller's own profile (their membership, scoped:false).",
 	'(app)/settings/account/security/+page.server.ts#changePassword':
-		"Changes the caller's own password (scoped:false).",
-	'(app)/settings/account/security/+page.server.ts#changeEmail':
-		"Requests the caller's own email change (scoped:false)."
+		"Changes the caller's own password (scoped:false)."
 };
 
 const SERVER_FILE = /(\+(page|layout)\.server\.ts|\+server\.ts)$/;

@@ -12,7 +12,11 @@ const h = vi.hoisted(() => ({
 	member: undefined as unknown as Record<string, unknown>,
 	reports: [] as unknown[],
 	held: [] as string[],
-	rosterAsked: false
+	roles: [] as unknown[],
+	rosterAsked: false,
+	reactivate: vi.fn(),
+	// the caller: their own membership, rank, (when impersonating) the impersonation context, and Go's super-user flag
+	me: { membershipId: '', rank: 5, impersonating: false, superUser: false }
 }));
 
 vi.mock('#lib/features/users/queries.ts', () => ({
@@ -32,25 +36,63 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 		isSuccess: true
 	}),
 	memberNamesQuery: () => ({ data: new Map() }),
+	usersKeys: {
+		detail: (id: string) => ['users', 'detail', id],
+		list: () => ['users', 'list'],
+		membershipSearches: () => ['users', 'ms'],
+		names: () => ['users', 'names']
+	},
 	usersListQuery: () => {
 		h.rosterAsked = true;
 		return { data: [] };
 	},
-	reactivateUserMutation: () => ({ isPending: false, mutate: vi.fn() }),
+	memberRecovery: {
+		change: vi.fn(),
+		reset: vi.fn(),
+		detail: (id: string) => ['users', 'detail', id],
+		lists: () => []
+	},
+	reactivateUserMutation: () => ({
+		isPending: false,
+		mutate: vi.fn(),
+		mutateAsync: h.reactivate,
+		reset: vi.fn()
+	}),
 	removeManagerMutation: () => ({ isPending: false, mutate: vi.fn() }),
 	retryHandoverMutation: () => ({ isPending: false, mutate: vi.fn() })
 }));
+vi.mock('#lib/features/account-recovery/queries.ts', () => ({
+	changeEmailMutation: () => ({ isPending: false, mutateAsync: vi.fn(), reset: vi.fn() }),
+	resetPasswordMutation: () => ({ isPending: false, mutateAsync: vi.fn(), reset: vi.fn() })
+}));
 vi.mock('#lib/features/roles/index.ts', () => ({
-	rolesListQuery: () => ({ data: { roles: [] } })
+	rolesListQuery: () => ({
+		get data() {
+			return { roles: h.roles };
+		}
+	})
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
 	const { userStatus, displayName } = await import('#lib/features/auth/view-models.ts');
-	const { ACTION } = await import('#lib/features/auth/permissions.ts');
+	const { ACTION, isBelowAdminTier } = await import('#lib/features/auth/permissions.ts');
 	return {
 		userStatus,
 		displayName,
 		ACTION,
-		session: { canAny: (...perms: string[]) => perms.some((p) => h.held.includes(p)) }
+		isBelowAdminTier,
+		session: {
+			canAny: (...perms: string[]) => perms.some((p) => h.held.includes(p)),
+			get principal() {
+				return { membershipId: h.me.membershipId };
+			},
+			get capabilities() {
+				return {
+					rank: h.me.rank,
+					is_super_user: h.me.superUser,
+					...(h.me.impersonating && { impersonation: {} })
+				};
+			}
+		}
 	};
 });
 const empty = vi.hoisted(() => async () => ({
@@ -63,9 +105,11 @@ vi.mock('#lib/features/users/components/ReportingHistory.svelte', empty);
 vi.mock('#lib/features/users/components/RoleAssignmentDrawer.svelte', empty);
 vi.mock('#lib/features/users/components/TransferReportsDialog.svelte', empty);
 
+import en from '#lib/i18n/locales/en.json';
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import MemberDetail from '#lib/features/users/components/MemberDetail.svelte';
-import { fakeMember, fakeUserHandover } from '../../support/fake/vitest.ts';
+import { fake, fakeMember, fakeRole, fakeUserHandover } from '../../support/fake/vitest.ts';
+import { TemporaryPasswordResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const member = (over: Record<string, unknown> = {}) =>
@@ -107,7 +151,9 @@ beforeEach(() => {
 	h.member = member();
 	h.reports = [];
 	h.held = [];
+	h.roles = [];
 	h.rosterAsked = false;
+	h.me = { membershipId: U(99), rank: 5, impersonating: false, superUser: false };
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -147,11 +193,230 @@ describe('MemberDetail', () => {
 		expect(buttons()).toContain('Deactivate');
 	});
 
-	it('offers Reactivate for a leaver only with its permission', async () => {
-		h.member = member({ status: 'inactive' });
-		h.held = [...ACTION.userReactivate];
-		await open();
-		expect(buttons()).toContain('Reactivate');
+	// ADR 0078: an admin changes a sign-in email or resets a password; Go decides rank and company per target
+	describe('account recovery', () => {
+		const offered = () => buttons().filter((b) => b === 'Change email' || b === 'Reset password');
+
+		it('is offered for an active member to an Administrator-tier caller who may update', async () => {
+			h.held = [...ACTION.userUpdate];
+			await open();
+			expect(offered()).toEqual(['Change email', 'Reset password']);
+		});
+
+		it('is not offered without the permission, below the Administrator tier, to oneself, or for a leaver', async () => {
+			await open();
+			expect(offered()).toEqual([]);
+			h.held = [...ACTION.userUpdate];
+			h.me.rank = 15;
+			await open();
+			expect(offered()).toEqual([]);
+			h.me.rank = 5;
+			h.me.membershipId = U(1);
+			await open();
+			expect(offered()).toEqual([]);
+			h.me.membershipId = U(99);
+			h.member = member({ status: 'inactive' });
+			await open();
+			expect(offered()).toEqual([]);
+		});
+
+		// what Go requires (staff_authority_required, insufficient_rank): not an owner or a super-admin, strictly below the caller
+		it('is not offered for an owner, a super-admin or a member the caller does not outrank', async () => {
+			const role = (id: string, over: Record<string, unknown>) =>
+				fakeRole({ id, is_super_admin: false, ...over });
+			const U2 = (n: number) => `00000000-0000-4000-8000-00000000010${n}`;
+			h.held = [...ACTION.userUpdate];
+			h.roles = [
+				role(U2(1), { hierarchy_level: 0 }),
+				role(U2(2), { is_super_admin: true, hierarchy_level: 1 }),
+				role(U2(3), { hierarchy_level: 5 }),
+				role(U2(4), { hierarchy_level: 20 })
+			];
+			for (const roleId of [U2(1), U2(2), U2(3)]) {
+				h.member = member({ role_ids: [roleId] });
+				await open();
+				expect(offered(), roleId).toEqual([]);
+			}
+			// caller rank 5 outranks level 20
+			h.member = member({ role_ids: [U2(4)] });
+			await open();
+			expect(offered()).toEqual(['Change email', 'Reset password']);
+		});
+
+		it('is not offered in an impersonation session, nor to an operator inside a company', async () => {
+			h.held = [...ACTION.userUpdate];
+			h.me.impersonating = true;
+			await open();
+			expect(offered()).toEqual([]);
+			h.me.impersonating = false;
+			await open({ scope: 'operator' });
+			expect(offered()).toEqual([]);
+		});
+	});
+
+	// ADR 0078, re-review 2: reactivation issues a temporary password, so it is the reset's authority (Administrator
+	// tier, `users.update`, strictly above the member, never an owner or super-admin) plus `users.reactivate`
+	describe('reactivation', () => {
+		const leaver = (over: Record<string, unknown> = {}) =>
+			(h.member = member({ status: 'inactive', ...over }));
+		const role = (id: string, over: Record<string, unknown>) =>
+			fakeRole({ id, is_super_admin: false, ...over });
+		const R = (n: number) => `00000000-0000-4000-8000-00000000020${n}`;
+
+		it('is offered for a leaver to an Administrator-tier caller holding both permissions', async () => {
+			leaver();
+			h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
+			await open();
+			expect(buttons()).toContain('Reactivate');
+		});
+
+		it('is not offered without users.update, below the Administrator tier, or in an impersonation session', async () => {
+			leaver();
+			// the company's own permission only (the platform one would also satisfy users.update)
+			h.held = ['identity.users.reactivate'];
+			await open();
+			expect(buttons()).not.toContain('Reactivate');
+			h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
+			h.me.rank = 15;
+			await open();
+			expect(buttons()).not.toContain('Reactivate');
+			h.me.rank = 5;
+			h.me.impersonating = true;
+			await open();
+			expect(buttons()).not.toContain('Reactivate');
+		});
+
+		it('is not offered for an owner, a super-admin or a member the caller does not outrank', async () => {
+			h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
+			h.roles = [
+				role(R(1), { hierarchy_level: 0 }),
+				role(R(2), { is_super_admin: true, hierarchy_level: 1 }),
+				role(R(3), { hierarchy_level: 5 }),
+				role(R(4), { hierarchy_level: 20 })
+			];
+			for (const roleId of [R(1), R(2), R(3)]) {
+				leaver({ role_ids: [roleId] });
+				await open();
+				expect(buttons(), roleId).not.toContain('Reactivate');
+			}
+			leaver({ role_ids: [R(4)] });
+			await open();
+			expect(buttons()).toContain('Reactivate');
+		});
+
+		// Go (MayReturnMembersIn + MayReactivate): staff act under platform.users.manage; an owner also needs ownership
+		describe('LeadKart staff inside a company', () => {
+			const asStaff = async (held: string[], target: Record<string, unknown>) => {
+				h.roles = [
+					role(R(1), { hierarchy_level: 0 }),
+					role(R(2), { is_super_admin: true, hierarchy_level: 1 }),
+					role(R(4), { hierarchy_level: 20 })
+				];
+				leaver(target);
+				h.held = held;
+				await open({ scope: 'operator' });
+				return buttons();
+			};
+
+			it('need platform.users.manage; the company permission alone is not enough', async () => {
+				expect(await asStaff(['platform.users.manage'], { role_ids: [R(4)] })).toContain(
+					'Reactivate'
+				);
+				expect(await asStaff(['identity.users.reactivate'], { role_ids: [R(4)] })).not.toContain(
+					'Reactivate'
+				);
+			});
+
+			it('need platform.tenants.ownership as well for an owner', async () => {
+				expect(await asStaff(['platform.users.manage'], { role_ids: [R(1)] })).not.toContain(
+					'Reactivate'
+				);
+				expect(
+					await asStaff(['platform.users.manage', 'platform.tenants.ownership'], {
+						role_ids: [R(1)]
+					})
+				).toContain('Reactivate');
+			});
+
+			// Go MayActOn: "only a super user may change a super-admin member"; no platform permission lifts it
+			it('a super-admin member is a super user’s only, whatever platform permissions are held', async () => {
+				const both = ['platform.users.manage', 'platform.tenants.ownership'];
+				expect(await asStaff(both, { role_ids: [R(2)] })).not.toContain('Reactivate');
+				h.me.superUser = true;
+				expect(await asStaff(both, { role_ids: [R(2)] })).toContain('Reactivate');
+			});
+		});
+
+		// review N2: "Show inactive members" lands here for a person this caller may not bring back; the pane says why
+		// with the line Go's refusal would have said, and nothing when Reactivate is offered or not the caller's at all
+		describe('why Reactivate is not offered', () => {
+			const why = () =>
+				document.querySelector('[data-testid="reactivate-refusal"]')?.textContent?.trim();
+
+			it('says the refusal Go would answer, from inside the company and as staff', async () => {
+				h.roles = [
+					role(R(1), { hierarchy_level: 0 }),
+					role(R(2), { is_super_admin: true, hierarchy_level: 1 }),
+					role(R(3), { hierarchy_level: 5 })
+				];
+				h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
+				leaver({ role_ids: [R(1)] });
+				await open();
+				expect(why()).toBe(en.errors.code.staff_authority_required);
+				leaver({ role_ids: [R(3)] });
+				await open();
+				expect(why()).toBe(en.errors.code.insufficient_rank);
+				h.held = ['platform.users.manage'];
+				leaver({ role_ids: [R(1)] });
+				await open({ scope: 'operator' });
+				expect(why()).toBe(en.errors.code.ownership_authority_required);
+				h.held = ['platform.users.manage', 'platform.tenants.ownership'];
+				leaver({ role_ids: [R(2)] });
+				await open({ scope: 'operator' });
+				expect(why()).toBe(en.errors.code.insufficient_rank);
+			});
+
+			it('says nothing when Reactivate is offered, for an active member, or to a caller who may not reactivate here', async () => {
+				h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
+				leaver();
+				await open();
+				expect(buttons()).toContain('Reactivate');
+				expect(why()).toBeUndefined();
+				h.member = member({ status: 'active', role_ids: [] });
+				await open();
+				expect(why()).toBeUndefined();
+				h.held = [];
+				h.roles = [role(R(1), { hierarchy_level: 0 })];
+				leaver({ role_ids: [R(1)] });
+				await open();
+				expect(why()).toBeUndefined();
+			});
+		});
+
+		it('opens the reset dialog in its reactivate mode and shows the password once', async () => {
+			leaver();
+			h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
+			h.reactivate.mockResolvedValue(
+				fake(TemporaryPasswordResponse, { temporary_password: 'Tmp-Secret-Value-123' })
+			);
+			await open();
+			[...document.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Reactivate')!
+				.click();
+			await vi.waitFor(() => {
+				flushSync();
+				expect(document.body.textContent).toContain('Reactivate Ravi Kumar');
+			});
+			expect(document.body.textContent).not.toContain('Tmp-Secret-Value-123');
+			document.querySelector<HTMLFormElement>('#reactivate-member-form')!.requestSubmit();
+			await vi.waitFor(() => {
+				flushSync();
+				expect(document.querySelector('[data-testid="temporary-password"]')?.textContent).toBe(
+					'Tmp-Secret-Value-123'
+				);
+			});
+			expect(h.reactivate).toHaveBeenCalledExactlyOnceWith(U(1));
+		});
 	});
 
 	it('the Hand over tab: a leaver, in the own app, for a caller who may hand work over', async () => {

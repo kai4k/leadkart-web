@@ -23,13 +23,19 @@
 		type DescriptionItem
 	} from '#lib/components/ui/index.ts';
 	import { Edit, Icon, Inbox, Lock, Shield, UserPlus, Users } from '#lib/icons/index.ts';
-	import { displayName, userStatus } from '#lib/features/auth/index.ts';
+	import { displayName, session, userStatus } from '#lib/features/auth/index.ts';
+	import {
+		AccountRecoveryActions,
+		loadResetPasswordDialog
+	} from '#lib/features/account-recovery/index.ts';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { initials } from '#lib/utils/person-name.ts';
 	import {
 		directReportsQuery,
 		memberNamesQuery,
+		memberRecovery,
 		reactivateUserMutation,
 		removeManagerMutation,
 		retryHandoverMutation,
@@ -39,7 +45,8 @@
 	import HandoverTray from './HandoverTray.svelte';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import type { MemberHandover } from '../types';
-	import { userRoleBadges } from '../view-models';
+	import { mayRecover, reactivateRefusal, userRoleBadges } from '../view-models';
+	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { attributionName } from '../view-models-lifecycle';
 	import DeactivateUserDialog from './DeactivateUserDialog.svelte';
 	import ManagerSelectorDrawer from './ManagerSelectorDrawer.svelte';
@@ -85,7 +92,40 @@
 	const reports = directReportsQuery(() => id);
 	const reportList = $derived(reports.data ?? []);
 
+	// the admin's credential actions (ADR 0078): an operator inside a company is refused (`tenant_scope_not_supported`)
+	/**
+	 * an active member who is not the caller, not an owner or super-admin, and strictly below the caller's rank (what
+	 * Go requires; it stays the authority and answers a refusal for anything else, such as a multi-company member)
+	 */
+	const canRecover = $derived(
+		scope === 'own' &&
+			may.recoverAccounts &&
+			user?.status === 'active' &&
+			user.membership_id !== session.principal?.membershipId &&
+			mayRecover(user, roles, session.capabilities?.rank ?? Number.POSITIVE_INFINITY)
+	);
+
+	/**
+	 * a leaver the caller may bring back (ADR 0078, re-review 2: reactivation issues a fresh temporary password, so it is
+	 * the reset's authority). `mayReactivateIn` is who may reactivate in this company at all; `reactivateRefusal` is
+	 * Go's per-target rule (`MayReturnMember`): undefined = not this caller's to do, null = offered, a code = what Go
+	 * would refuse with, said in the pane (the Add member sheet's "Show inactive members" can land here).
+	 */
+	const reactivation = $derived(
+		user?.status === 'inactive' && may.mayReactivateIn(scope)
+			? reactivateRefusal(user, roles, {
+					scope,
+					callerRank: session.capabilities?.rank ?? Number.POSITIVE_INFINITY,
+					ownership: may.ownership,
+					superUser: may.superUser
+				})
+			: undefined
+	);
+	const canReactivate = $derived(reactivation === null);
+	const reactivateRefusalLine = $derived(reactivation ? codeCopy(reactivation) : undefined);
+
 	let deactivating = $state(false);
+	let reactivating = $state(false);
 	let rolesOpen = $state(false);
 	let managerOpen = $state(false);
 	let overridesOpen = $state(false);
@@ -132,8 +172,8 @@
 	/** the footer is drawn only when it offers something (a caller who may only read gets no empty bar) */
 	function hasActions(member: NonNullable<typeof user>): boolean {
 		return member.status === 'active'
-			? may.deactivate
-			: canHandOver || canMoveReports || may.reactivate;
+			? may.deactivate || canRecover
+			: canHandOver || canMoveReports || canReactivate;
 	}
 </script>
 
@@ -161,6 +201,11 @@
 
 				<Tabs.Content value="profile">
 					<div class="flex flex-col gap-4 pt-4">
+						{#if reactivateRefusalLine}
+							<p class="text-muted-foreground text-sm" data-testid="reactivate-refusal">
+								{reactivateRefusalLine}
+							</p>
+						{/if}
 						<DescriptionList items={facts(member)} />
 
 						{#if member.handover}
@@ -312,7 +357,17 @@
 
 		{#snippet actions()}
 			{#if member.status === 'active'}
-				<Button variant="ghost" onclick={() => (deactivating = true)}>Deactivate</Button>
+				{#if canRecover}
+					<AccountRecoveryActions
+						id={member.membership_id}
+						name={displayName(member)}
+						email={member.email}
+						target={memberRecovery}
+					/>
+				{/if}
+				{#if may.deactivate}
+					<Button variant="ghost" onclick={() => (deactivating = true)}>Deactivate</Button>
+				{/if}
 			{:else}
 				{#if canHandOver || canMoveReports}
 					<span class="flex flex-wrap gap-2">
@@ -328,18 +383,27 @@
 						{/if}
 					</span>
 				{/if}
-				{#if may.reactivate}
-					<Button
-						loading={reactivate.isPending}
-						disabled={reactivate.isPending}
-						onclick={() => reactivate.mutate(member.membership_id)}
-					>
+				{#if canReactivate}
+					<Button onclick={() => (reactivating = true)}>
 						<Icon icon={UserPlus} size="sm" /> Reactivate
 					</Button>
 				{/if}
 			{/if}
 		{/snippet}
 
+		<!-- outside the footer: the member turns active the moment it is read again, and the shown password stays -->
+		<LazyComponent
+			load={loadResetPasswordDialog}
+			when={reactivating}
+			props={{
+				open: reactivating,
+				onOpenChange: (o: boolean) => (reactivating = o),
+				id,
+				name: displayName(member),
+				mode: 'reactivate',
+				mutation: reactivate
+			}}
+		/>
 		<DeactivateUserDialog
 			bind:open={deactivating}
 			user={member}

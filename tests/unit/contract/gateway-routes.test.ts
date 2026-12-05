@@ -116,15 +116,18 @@ describe('every web call targets a route in leadkart-go api/openapi.yaml', () =>
 		const files = new Set(calls.map((c) => c.file));
 		expect(files.has('src/lib/features/users/api.ts')).toBe(true);
 		expect(files.has('src/lib/server/capabilities.ts')).toBe(true);
-		expect(files.has('src/routes/auth/confirm-email-change/+server.ts')).toBe(true);
 		expect(files.has('src/lib/features/tenant/server.ts')).toBe(true);
 	});
 
-	it('the raw-echo BFF auth routes are gone (sign-in and reset are form actions)', () => {
-		for (const route of ['login', 'request-password-reset', 'reset-password']) {
+	it('the raw-echo BFF auth routes are gone (sign-in is a form action; email-link flows are removed)', () => {
+		for (const route of [
+			'login',
+			'request-password-reset',
+			'reset-password',
+			'confirm-email-change'
+		]) {
 			expect(existsSync(`src/routes/auth/${route}/+server.ts`), route).toBe(false);
 		}
-		expect(existsSync('src/routes/auth/confirm-email-change/+server.ts')).toBe(true);
 		expect(existsSync('src/routes/auth/logout/+server.ts')).toBe(true);
 	});
 

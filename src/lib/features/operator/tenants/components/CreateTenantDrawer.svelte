@@ -4,6 +4,7 @@
 	import { SLUG_MAX } from '#lib/api/request-schema.ts';
 	import { _ } from 'svelte-i18n';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { OneTimeSecret } from '#lib/components/data/index.ts';
 	import { Alert, Button, Card, CopyButton } from '#lib/components/ui/index.ts';
 	import { FormSheet, TextField, PasswordField } from '#lib/components/form/index.ts';
 	import { registerTenantMutation } from '../queries';
@@ -124,6 +125,10 @@
 			hint={passwordPolicyHint(null, $_)}
 			error={form.errors.admin_password}
 		/>
+		<p class="caption text-muted-foreground">
+			It must be changed at first sign-in and works for 24 hours; after that it is reset again. If
+			this email already has a LeadKart account, this password replaces the old one.
+		</p>
 	{/snippet}
 </FormSheet>
 
@@ -149,18 +154,14 @@
 						<CopyButton value={credentials.email} label="Copy email" />
 					</div>
 				</div>
-				<div class="cluster cluster-spread">
-					<span class="caption text-muted-foreground">Password</span>
-					<div class="cluster cluster-tight">
-						<code class="label">{credentials.password}</code>
-						<CopyButton value={credentials.password} label="Copy password" />
-					</div>
-				</div>
 			</Card.Content>
 		</Card.Root>
-		<p class="caption text-warning mt-4">
-			This password forces a change on first sign-in. Share via a secure channel only.
-		</p>
+		<div class="mt-4">
+			<OneTimeSecret value={credentials.password} copyLabel="Copy password" label="Password">
+				This password forces a change on first sign-in and works for 24 hours. Share via a secure
+				channel only.
+			</OneTimeSecret>
+		</div>
 		<div class="cluster mt-4">
 			<Button variant="ghost" onclick={again}>Register another</Button>
 			<a href={resolve('operator/tenants')} class="label text-primary-text hover:underline">

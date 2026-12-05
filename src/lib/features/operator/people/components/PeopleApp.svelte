@@ -5,6 +5,7 @@
 	 * (a person's email or name does not belong in the URL bar; Back restores it). A search Go gave up on is
 	 * said so, never read as "nobody matches". The open person is page state, never the URL (a person's identifier
 	 * stays out of the address bar, CLAUDE.md rule 10). One pane on a phone: the person opens as the milk sheet.
+	 * LeadKart staff's queue of email-change requests is this app's other view (`StaffEmailChanges`, its own route).
 	 */
 	import { _ } from 'svelte-i18n';
 	import { ListPane, ListRow, SearchInput } from '#lib/components/data/index.ts';
@@ -18,12 +19,19 @@
 	import { SEARCH_MAX, searchReady } from '#lib/utils/search-text.ts';
 	import { PERSON_PANE, personDisplayName } from '../view-models';
 	import PersonDetail from './PersonDetail.svelte';
+	import { session } from '#lib/features/auth/index.ts';
+	import { appViews } from '#lib/config/nav.ts';
+	import SectionNav from '#lib/layouts/SectionNav.svelte';
 
 	let { search }: { search: ListSearch } = $props();
 
 	// The open person is a history entry (Back closes it), never an id in the URL. The command palette opens the
 	// app with `paneEntryState('person', id)`, a row picked here goes through the same selection.
 	const selection = createPaneSelection(PERSON_PANE);
+
+	// the app's views (the queue of email-change requests is offered by its own nav entry's access rule); one view
+	// needs no nav
+	const views = $derived(appViews('people', session.capabilities));
 
 	const text = $derived(search.value.trim());
 	const asked = $derived(searchReady(text));
@@ -48,8 +56,14 @@
 
 <PageHeader title="People" />
 
+{#snippet navPane()}<SectionNav items={views} label="People views" />{/snippet}
+
 <div data-app-fit>
-	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Person">
+	<AppFrame
+		bind:detailOpen={selection.detailOpen}
+		detailTitle="Person"
+		nav={views.length > 1 ? navPane : undefined}
+	>
 		{#snippet list()}
 			<ListPane
 				list={people}

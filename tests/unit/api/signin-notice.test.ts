@@ -17,13 +17,15 @@ const at = (key: string): unknown =>
 	key.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown> | undefined)?.[k], en);
 
 describe('the allow-list', () => {
-	it('is exactly the five names, on the sign-in path', () => {
+	it('is exactly the six names, on the sign-in path', () => {
 		expect([...SIGNIN_NOTICES]).toEqual([
 			'session_expired',
 			'session_replaced',
 			'tenant_suspended',
 			'tenant_not_active',
-			'password_changed'
+			'password_changed',
+			// ADR 0078 (re-review 2): a must-change session whose temporary password outlived its 24 hours
+			'temporary_password_expired'
 		]);
 		expect(SIGNIN_NOTICE_COOKIE).toBe('lk_signin_notice');
 		expect(SIGNIN_NOTICE_PATH).toBe('/signin');
@@ -56,7 +58,8 @@ describe('the allow-list', () => {
 			session_replaced: at(SIGNIN_NOTICE_KEYS.session_replaced),
 			tenant_suspended: at(SIGNIN_NOTICE_KEYS.tenant_suspended),
 			tenant_not_active: at(SIGNIN_NOTICE_KEYS.tenant_not_active),
-			password_changed: at(SIGNIN_NOTICE_KEYS.password_changed)
+			password_changed: at(SIGNIN_NOTICE_KEYS.password_changed),
+			temporary_password_expired: at(SIGNIN_NOTICE_KEYS.temporary_password_expired)
 		}).toEqual({
 			session_expired: 'Your session ended. Sign in again.',
 			// one device at a time (owner decision 2026-11-29)
@@ -65,7 +68,10 @@ describe('the allow-list', () => {
 				"Your company's account is suspended. Contact your administrator or LeadKart support.",
 			tenant_not_active:
 				"Your company's account is not active. Contact your administrator or LeadKart support.",
-			password_changed: 'Your password was changed. Sign in with your new password.'
+			password_changed: 'Your password was changed. Sign in with your new password.',
+			// the line sign-in's own 403 temporary_password_expired already says
+			temporary_password_expired:
+				'This temporary password has expired. Ask whoever gave you the temporary password for a new one.'
 		});
 	});
 

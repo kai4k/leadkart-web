@@ -11,11 +11,13 @@ const h = vi.hoisted(() => ({
 	requests: [] as unknown[],
 	maySubmit: true,
 	mayDecide: true,
+	mayRecover: true,
 	open: undefined as unknown,
 	namesAsked: [] as string[][],
 	goto: undefined as unknown as Mock,
 	orderAsked: [] as string[],
-	orderRequests: [] as unknown[]
+	orderRequests: [] as unknown[],
+	emailRolesAsked: [] as string[]
 }));
 
 vi.mock('$app/state', async () => {
@@ -58,6 +60,12 @@ vi.mock('$app/navigation', async (importOriginal) => {
 	return { ...(await importOriginal<Record<string, unknown>>()), goto: h.goto };
 });
 vi.mock('#lib/features/users/index.ts', () => ({
+	// the Administrator-tier rule for acting on a sign-in (identity.users.update, not below the tier, no impersonation)
+	createMemberPermissions: () => ({
+		get recoverAccounts() {
+			return h.mayRecover;
+		}
+	}),
 	memberNamesQuery: (getIds: () => string[]) => {
 		h.namesAsked.push(getIds());
 		return {
@@ -92,6 +100,29 @@ vi.mock('#lib/features/permission-requests/index.ts', async () => {
 				get state() {
 					return h.requests.length === 0 ? 'empty' : 'ready';
 				},
+				query: { isPending: false, isError: false, error: null },
+				hasNextPage: false,
+				isFetchingNextPage: false,
+				sentinelRef: null,
+				rootRef: null,
+				error: null,
+				loadMore: vi.fn()
+			};
+		}
+	};
+});
+vi.mock('#lib/features/email-change-requests/index.ts', async () => {
+	const vm = await import('#lib/features/email-change-requests/view-models.ts');
+	const Empty = (await import('../stubs/Empty.svelte')).default;
+	return {
+		EMAIL_CHANGE_BOXES: vm.EMAIL_CHANGE_BOXES,
+		emailChangeRow: vm.emailChangeRow,
+		EmailChangeDetail: Empty,
+		emailChangeList: (getRole: () => string, enabled: () => boolean) => {
+			if (enabled()) h.emailRolesAsked.push(getRole());
+			return {
+				items: [],
+				state: 'empty',
 				query: { isPending: false, isError: false, error: null },
 				hasNextPage: false,
 				isFetchingNextPage: false,
@@ -138,10 +169,12 @@ beforeEach(() => {
 	h.requests = [];
 	h.maySubmit = true;
 	h.mayDecide = true;
+	h.mayRecover = true;
 	h.open = undefined;
 	h.namesAsked = [];
 	h.orderAsked = [];
 	h.orderRequests = [];
+	h.emailRolesAsked = [];
 	h.goto?.mockClear();
 	target = document.body.appendChild(document.createElement('div'));
 });
@@ -153,7 +186,7 @@ afterEach(() => {
 });
 const open = (props: {
 	box: 'mine' | 'queue';
-	kind?: 'permissions' | 'discounts' | 'write-offs';
+	kind?: 'permissions' | 'discounts' | 'write-offs' | 'email-changes';
 	id?: string;
 }) => {
 	component = mount(ApprovalsApp, { target, props: { kind: 'permissions', ...props } });
@@ -200,14 +233,38 @@ describe('discounts and write-offs (Orders)', () => {
 			'/approvals/queue/permissions',
 			'/approvals/queue/discounts',
 			'/approvals/queue/write-offs',
+			'/approvals/queue/email-changes',
 			'/approvals/mine/permissions',
 			'/approvals/mine/discounts',
-			'/approvals/mine/write-offs'
+			'/approvals/mine/write-offs',
+			'/approvals/mine/email-changes'
 		]);
+	});
+
+	it('Email changes: each box asks for its own role and the Orders requests are not read', () => {
+		open({ box: 'queue', kind: 'email-changes' });
+		expect(h.emailRolesAsked.at(-1)).toBe('approver');
+		expect(h.orderAsked).toEqual([]);
+		unmount(component!);
+		open({ box: 'mine', kind: 'email-changes' });
+		expect(h.emailRolesAsked.at(-1)).toBe('requester');
+		expect(target.textContent).toContain('No requests yet');
+	});
+
+	it('a Manager-tier holder of identity.users.update gets no "Email changes to decide" box (Go keeps it empty)', () => {
+		h.mayRecover = false;
+		open({ box: 'queue' });
+		const hrefs = [...document.querySelectorAll('nav[aria-label="Approval boxes"] a')].map((a) =>
+			a.getAttribute('href')
+		);
+		expect(hrefs).not.toContain('/approvals/queue/email-changes');
+		// their own requests are still theirs to read
+		expect(hrefs).toContain('/approvals/mine/email-changes');
 	});
 
 	it('a member who may decide neither kind is offered neither to-decide box (APR-M10)', () => {
 		h.mayDecide = false;
+		h.mayRecover = false;
 		open({ box: 'queue' });
 		const hrefs = [
 			...target.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Approval boxes"] a')
@@ -216,7 +273,8 @@ describe('discounts and write-offs (Orders)', () => {
 			'/approvals/queue/permissions',
 			'/approvals/mine/permissions',
 			'/approvals/mine/discounts',
-			'/approvals/mine/write-offs'
+			'/approvals/mine/write-offs',
+			'/approvals/mine/email-changes'
 		]);
 	});
 });

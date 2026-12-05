@@ -28,7 +28,6 @@ const KEPT: Readonly<Record<string, string>> = {
 	// total GREW 1.7 kB while Settings grew 3.0 kB; they stay until that split costs less
 	'auth:ProfileForm': 'measured: moving them grows the shared chunks (see above)',
 	'auth:ChangePasswordForm': 'measured: moving them grows the shared chunks (see above)',
-	'auth:ChangeEmailForm': 'measured: moving them grows the shared chunks (see above)',
 	'auth:SessionsList': 'measured: moving them grows the shared chunks (see above)',
 	// the shell mounts these on every page, so whoever else reads their barrel loads nothing the shell did not
 	'preferences:PreferencesSync': 'the shell (root layout)',
