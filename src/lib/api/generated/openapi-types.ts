@@ -3597,7 +3597,6 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				422: components['responses']['Unprocessable'];
 				429: components['responses']['TooManyRequests'];
 				503: components['responses']['ServiceBusy'];
 			};

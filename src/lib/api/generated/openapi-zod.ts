@@ -26000,11 +26000,6 @@ reset&#x27;s budget per ACTING person (1 every 5 minutes, burst 5, by default): 
 				schema: ErrorResponse
 			},
 			{
-				status: 422,
-				description: `Validation failure (RFC 9457 with field-level errors map)`,
-				schema: ErrorResponse
-			},
-			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
 EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
