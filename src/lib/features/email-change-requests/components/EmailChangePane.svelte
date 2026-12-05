@@ -133,15 +133,16 @@
 </script>
 
 <DetailPane testId="email-change-detail" footer={mayWithdraw || mayDecide ? actions : undefined}>
-	{#snippet title()}<span data-testid="email-change-title">Email change · {request.new_email}</span
-		>{/snippet}
+	{#snippet title()}<span data-testid="email-change-title">
+			Email change · {request.new_email}
+		</span>{/snippet}
 	{#snippet meta()}<p>{formatDateTime(request.created_at)}</p>{/snippet}
 	{#snippet badge()}<Badge variant={status.variant}>{status.label}</Badge>{/snippet}
 
 	{#if decisionFailure}
-		<Alert variant="tray" tone="danger" data-testid="email-change-decision-error"
-			>{decisionFailure}</Alert
-		>
+		<Alert variant="tray" tone="danger" data-testid="email-change-decision-error">
+			{decisionFailure}
+		</Alert>
 	{/if}
 	<DescriptionList items={facts} />
 	{#if decided}

@@ -29,7 +29,7 @@
 	<div class="stack stack-tight">
 		{#if label}<span class="caption text-muted-foreground">{label}</span>{/if}
 		<div class="cluster material-trough rounded-md px-3 py-2">
-			<code class="font-mono body-lg select-all break-all" data-testid={testId}>{value}</code>
+			<code class="body-lg font-mono break-all select-all" data-testid={testId}>{value}</code>
 			<CopyButton {value} label={copyLabel} />
 		</div>
 	</div>

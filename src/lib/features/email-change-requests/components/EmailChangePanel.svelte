@@ -39,24 +39,28 @@
 			</p>
 		</Alert>
 		{#if withdrawFailure}
-			<Alert variant="tray" tone="danger" data-testid="email-change-withdraw-error"
-				>{withdrawFailure}</Alert
-			>
+			<Alert variant="tray" tone="danger" data-testid="email-change-withdraw-error">
+				{withdrawFailure}
+			</Alert>
 		{/if}
 		<div class="cluster">
 			<Button
 				variant="ghost"
 				loading={withdraw.isPending}
-				onclick={() => withdraw.mutate({ id: waiting.id })}>Withdraw request</Button
+				onclick={() => withdraw.mutate({ id: waiting.id })}
 			>
+				Withdraw request
+			</Button>
 			<Button
 				variant="secondary"
 				href={resolve('/(app)/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]', {
 					box: 'mine',
 					kind: 'email-changes',
 					id: waiting.id
-				})}>See request</Button
+				})}
 			>
+				See request
+			</Button>
 			<Button variant="secondary" onclick={() => sheet.show()}>Replace request</Button>
 		</div>
 	{:else}
