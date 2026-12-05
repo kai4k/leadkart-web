@@ -198,7 +198,8 @@ test.describe('a form with unsaved input asks before it closes', () => {
 
 /**
  * The footer's stacking is one rule in layout.css (`data-stack`), not a utility on the call site: a utility on the
- * same element would beat the layer at every width. Computed style, so a cascade defect shows.
+ * same element would beat the layer at every width. Computed style, so a cascade defect shows. The row aligns with
+ * the Box Alignment `end`, which every engine computes as written (Chromium 159 computes `flex-end` as `flow-end`).
  */
 test.describe('the form footers stack by their data-stack rule', () => {
 	const footerFlex = (loc: ReturnType<Page['locator']>) =>
@@ -212,7 +213,7 @@ test.describe('the form footers stack by their data-stack rule', () => {
 		await page.getByRole('button', { name: 'Open form dialog' }).click();
 		const dialog = page.locator('[data-slot="dialog-content"]');
 		await expect(dialog).toBeVisible();
-		expect(await footerFlex(dialog)).toEqual({ direction: 'row', justify: 'flex-end' });
+		expect(await footerFlex(dialog)).toEqual({ direction: 'row', justify: 'end' });
 	});
 
 	test('a phone dialog stacks Save above Cancel, full width', async ({ page }) => {
@@ -242,7 +243,7 @@ test.describe('the form footers stack by their data-stack rule', () => {
 		expect(frame.type).toBe('inline-size');
 		expect(600 / frame.rem, 'the viewport is under 40rem').toBeLessThan(40);
 		expect(frame.width / frame.rem, 'the footer is at least 21rem wide').toBeGreaterThanOrEqual(21);
-		expect(await footerFlex(dialog)).toEqual({ direction: 'row', justify: 'flex-end' });
+		expect(await footerFlex(dialog)).toEqual({ direction: 'row', justify: 'end' });
 	});
 
 	test('a phone sheet keeps one end-aligned row', async ({ page }) => {
@@ -251,6 +252,6 @@ test.describe('the form footers stack by their data-stack rule', () => {
 		await page.getByRole('button', { name: 'Open form sheet' }).click();
 		const sheet = page.locator('[data-slot="sheet-content"]');
 		await expect(sheet).toBeVisible();
-		expect(await footerFlex(sheet)).toEqual({ direction: 'row', justify: 'flex-end' });
+		expect(await footerFlex(sheet)).toEqual({ direction: 'row', justify: 'end' });
 	});
 });

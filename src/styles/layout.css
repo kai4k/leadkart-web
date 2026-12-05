@@ -91,7 +91,9 @@
 	 *   column-reverse  primary above secondary, stacked below 21rem of its container (a dialog: its footer is the dialog
 	 *                   less 2.5rem of padding, so the smallest dialog, sm:max-w-sm, gives 21.5rem and a row; a 390px
 	 *                   phone's gives about 19.9rem and a stack)
-	 *   none            one end-aligned row at every width                              (a sheet) */
+	 *   none            one end-aligned row at every width                              (a sheet)
+	 * A row aligns with the Box Alignment `end` (the inline end in a row; the same place as `flex-end`), which every
+	 * engine computes as written. */
 	.form-footer-frame {
 		container-type: inline-size;
 		inline-size: 100%;
@@ -107,7 +109,7 @@
 	@container (min-width: 40rem) {
 		.form-footer[data-stack='column'] {
 			flex-direction: row;
-			justify-content: flex-end;
+			justify-content: end;
 		}
 		.form-footer[data-stack='column'][data-align='between'] {
 			justify-content: space-between;
@@ -116,7 +118,7 @@
 	@container (min-width: 21rem) {
 		.form-footer[data-stack='column-reverse'] {
 			flex-direction: row;
-			justify-content: flex-end;
+			justify-content: end;
 		}
 		.form-footer[data-stack='column-reverse'][data-align='between'] {
 			justify-content: space-between;
@@ -124,7 +126,7 @@
 	}
 	.form-footer[data-stack='none'] {
 		flex-direction: row;
-		justify-content: flex-end;
+		justify-content: end;
 	}
 	.form-footer[data-stack='none'][data-align='between'] {
 		justify-content: space-between;
