@@ -37,11 +37,13 @@
 	} from '#lib/features/permission-requests/index.ts';
 	import {
 		EMAIL_CHANGE_BOXES,
-		EmailChangeDetail,
-		emailChangeList,
 		emailChangeRow,
 		type EmailChangeRequest
 	} from '#lib/features/email-change-requests/index.ts';
+	import {
+		EmailChangeDetail,
+		emailChangeList
+	} from '#lib/features/email-change-requests/company.ts';
 	import { approvalsList } from '../queries';
 	import { ORDER_APPROVAL_KINDS, type Approval } from '../schemas';
 	import {

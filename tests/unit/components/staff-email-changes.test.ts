@@ -55,7 +55,7 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 }));
 // the app's views come from nav.ts by the caller's capabilities; this suite reads the queue
 vi.mock('#lib/features/auth/index.ts', () => ({ session: { capabilities: null } }));
-vi.mock('#lib/features/email-change-requests/components/EmailChangeDetail.svelte', async () => ({
+vi.mock('#lib/features/email-change-requests/components/EmailChangePane.svelte', async () => ({
 	default: (await import('../stubs/Empty.svelte')).default
 }));
 vi.mock('$app/paths', async () => ({

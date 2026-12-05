@@ -13,17 +13,9 @@ export interface EmailChangeDecisions {
 	deny: Decision<{ id: string; reason: string }>;
 	/** the requester withdraws their own pending request (never staff's queue) */
 	withdraw?: Decision<{ id: string }>;
-	/** staff's queue keeps the decided request to show how it ended */
+	/**
+	 * staff's queue (the People app, its own routes) keeps the decided request to show how it ended after the queue,
+	 * which lists pending requests only, drops it; null is a 204: the caller can no longer read it
+	 */
 	onDecided?: (decided: EmailChangeRequest | null) => void;
-}
-
-/**
- * LeadKart staff decide a request through their own routes (the People app owns them, `features/operator/people`): the
- * People app hands the pane its decisions, and the decided request, so the pane can show how it ended after the
- * queue (which lists pending requests only) drops it. A null answer is a 204: the caller can no longer read it.
- */
-export interface StaffDecisions {
-	approve: Decision<{ id: string }>;
-	deny: Decision<{ id: string; reason: string }>;
-	onDecided: (decided: EmailChangeRequest | null) => void;
 }

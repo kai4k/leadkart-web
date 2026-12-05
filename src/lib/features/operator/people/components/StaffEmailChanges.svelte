@@ -18,11 +18,11 @@
 	import { createPaneSelection } from '#lib/hooks/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import {
-		EmailChangeDetail,
 		emailChangeRow,
 		type EmailChangeApprover,
 		type EmailChangeRequest
 	} from '#lib/features/email-change-requests/index.ts';
+	import { EmailChangePane } from '#lib/features/email-change-requests/staff.ts';
 	import {
 		approveStaffEmailChangeMutation,
 		denyStaffEmailChangeMutation,
@@ -71,10 +71,11 @@
 
 {#snippet pane(request: EmailChangeRequest)}
 	{#key request.id}
-		<EmailChangeDetail
+		<EmailChangePane
 			{request}
+			staff
 			onGone={selection.close}
-			staffDecisions={{
+			decisions={{
 				approve,
 				deny,
 				onDecided: (answer) => {

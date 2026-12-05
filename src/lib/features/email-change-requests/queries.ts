@@ -35,11 +35,11 @@ export function emailChangeList(
 	});
 }
 
-export function emailChangeDetailQuery(getId: () => string, enabled: () => boolean = () => true) {
+export function emailChangeDetailQuery(getId: () => string) {
 	return createQuery(() => ({
 		queryKey: emailChangeKeys.detail(getId()),
 		queryFn: ({ signal }) => api.getEmailChangeRequest(getId(), signal),
-		enabled: Boolean(getId()) && enabled()
+		enabled: Boolean(getId())
 	}));
 }
 
