@@ -96,9 +96,9 @@ describe('row 54: the company name comes from the server', () => {
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records leadkart-go feat/account-recovery 645dcbd (admin-managed account recovery, ADR 0078, §5l, its fix waves, Go main merged)', () => {
+	it('SOURCE.json records leadkart-go feat/account-recovery d7a2e01 (admin-managed account recovery, ADR 0078, §5l, its fix waves, Go main merged)', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
 		expect(pin.branch).toBe('feat/account-recovery');
-		expect(pin.commit.startsWith('645dcbd')).toBe(true);
+		expect(pin.commit.startsWith('d7a2e01')).toBe(true);
 	});
 });
