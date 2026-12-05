@@ -53,9 +53,11 @@
 	 * A pin's name reads its visible words in their order, station, figure, chip (WCAG 2.5.3, label in name), with
 	 * what the figure means in parentheses after it: "Orders, 11 (to invoice), 3 over 24 h".
 	 */
-	const pinLabel = (pin: Pin) =>
-		`${name(pin.key)}, ${shown(pin)} (${$_('home.campus.detail', { values: { key: pin.key, count: pin.count } })})${ 
-		pin.attention ? `, ${attention(pin.key, pin.attention.count)}` : ''}`;
+	const pinLabel = (pin: Pin) => {
+		const detail = $_('home.campus.detail', { values: { key: pin.key, count: pin.count } });
+		const chip = pin.attention ? `, ${attention(pin.key, pin.attention.count)}` : '';
+		return `${name(pin.key)}, ${shown(pin)} (${detail})${chip}`;
+	};
 </script>
 
 <Widget
