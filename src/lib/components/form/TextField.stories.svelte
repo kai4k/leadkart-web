@@ -1,5 +1,5 @@
 <script context="module" lang="ts">
-	import { defineMeta } from '@storybook/addon-svelte-csf';
+	import { defineMeta } from '@storybook/sveltekit';
 	import { Inbox, Search, Icon } from '#lib/icons/index.ts';
 	import TextField from './TextField.svelte';
 

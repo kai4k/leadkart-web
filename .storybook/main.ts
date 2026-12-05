@@ -1,17 +1,19 @@
 import type { StorybookConfig } from '@storybook/sveltekit';
 
 /**
- * Storybook 10 — Svelte 5 + SvelteKit 2 + Vite 8 + Tailwind 4.
+ * Storybook 11 — Svelte 5 + SvelteKit 3 + Vite 8 + Tailwind 4.
  *
  * Stories live next to the primitives they document
  * (src/lib/components/**\/*.stories.ts). Adding a primitive without a
  * companion story is caught at PR review for now; the
  * scripts/arch/check-component-inventory.mjs gate covers presence.
+ * Svelte CSF (`defineMeta`) is built into the framework package since
+ * Storybook 11, so stories import it from `@storybook/sveltekit`.
  *
- * Visual-regression Wave-3 wiring: run `npx storybook build` →
- * `npx test-storybook` (Playwright-driven snapshots committed to the
- * repo) once a meaningful proportion of primitives has stories. Until
- * then, snapshots aren't reliable enough to gate CI.
+ * Visual-regression Wave-3 wiring: `npx storybook build` plus the
+ * Storybook Vitest addon (Storybook 11 dropped `test-storybook`) once a
+ * meaningful proportion of primitives has stories. Until then,
+ * snapshots aren't reliable enough to gate CI.
  */
 const config: StorybookConfig = {
 	framework: '@storybook/sveltekit',
@@ -19,7 +21,7 @@ const config: StorybookConfig = {
 		'../src/lib/components/**/*.stories.@(ts|svelte)',
 		'../src/lib/features/**/*.stories.@(ts|svelte)'
 	],
-	addons: ['@storybook/addon-a11y', '@storybook/addon-svelte-csf'],
+	addons: ['@storybook/addon-a11y'],
 	staticDirs: ['../static'],
 	core: {
 		disableTelemetry: true,
@@ -27,7 +29,10 @@ const config: StorybookConfig = {
 	},
 	docs: {
 		autodocs: 'tag'
-	}
+	},
+	storySorts: [
+		{ order: ['Foundations', 'UI', 'Form', 'Data', 'Feedback', 'Overlay', 'Navigation'] }
+	]
 };
 
 export default config;

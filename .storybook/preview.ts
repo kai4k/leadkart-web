@@ -41,11 +41,6 @@ const preview: Preview = {
 					{ id: 'region', enabled: false }
 				]
 			}
-		},
-		options: {
-			storySort: {
-				order: ['Foundations', 'UI', 'Form', 'Data', 'Feedback', 'Overlay', 'Navigation']
-			}
 		}
 	}
 };

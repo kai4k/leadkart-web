@@ -1,5 +1,5 @@
 <script context="module" lang="ts">
-	import { defineMeta } from '@storybook/addon-svelte-csf';
+	import { defineMeta } from '@storybook/sveltekit';
 	import * as Timeline from '#lib/components/ui/timeline/index.ts';
 	import TimelineRoot from './Timeline.svelte';
 	import { Check, Truck, Info, AlertTriangle, FileText } from '#lib/icons/index.ts';

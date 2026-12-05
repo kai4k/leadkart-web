@@ -1,5 +1,5 @@
 <script context="module" lang="ts">
-	import { defineMeta } from '@storybook/addon-svelte-csf';
+	import { defineMeta } from '@storybook/sveltekit';
 	import * as Stepper from '#lib/components/ui/stepper/index.ts';
 	import StepperRoot from './Stepper.svelte';
 
