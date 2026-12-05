@@ -89,6 +89,16 @@ export async function stabilise(page: Page): Promise<void> {
 	await waitForFonts(page);
 	await freezeAnimations(page);
 	await pinFooterYear(page);
+	await parkPointer(page);
+}
+
+/**
+ * Move the pointer to the page's corner. Signing in clicks the submit button and the pointer stays where it was, so
+ * after `goto()` it hovers whatever the next page draws at that spot: the shot would carry a hover that moves whenever
+ * the sign-in layout does.
+ */
+async function parkPointer(page: Page): Promise<void> {
+	await page.mouse.move(0, 0);
 }
 
 /** The year the baselines were taken in. The footer prints the server's current year; a shot must not change on 1 January. */
