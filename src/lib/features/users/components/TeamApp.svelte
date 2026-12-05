@@ -230,9 +230,12 @@
 	onOpenChange={createDialog.onOpenChange}
 	{passwordPolicy}
 	onReturning={may.mayReactivateIn(scope)
-		? () => {
+		? (email: string) => {
+				// Go names no member: the inactive members, searched by the email typed, with no role or reporting-line
+				// filter left to hide them (one navigation); the member pane says why when Reactivate is not this caller's
 				createDialog.close();
-				setStatus('inactive');
+				filters.setMany({ status: 'inactive' }, { clearOthers: true });
+				search.value = email;
 			}
 		: undefined}
 />

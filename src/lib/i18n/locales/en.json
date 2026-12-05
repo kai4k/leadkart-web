@@ -485,7 +485,6 @@
 			"staff_authority_required": "Only LeadKart staff can do this for this person. Ask LeadKart support.",
 			"user_already_active": "This member is already active.",
 			"user_already_member": "This person is already a member of this company, but inactive, so they cannot be added again.",
-			"temporary_password_expired": "This temporary password has expired. Ask whoever gave you the temporary password for a new one.",
 			"person_not_found": "This person is no longer available.",
 			"user_not_found": "This member is no longer available to you.",
 			"user_inactive": "This member is no longer active. Reactivate them first.",

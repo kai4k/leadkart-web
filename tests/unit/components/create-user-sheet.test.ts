@@ -307,11 +307,55 @@ describe('Add user: the typed password does not outlive the request', () => {
 				(b) => b.textContent?.trim() === 'Show inactive members'
 			);
 
-		it('offers the inactive list to a caller who may reactivate, and closes the drawer on it', async () => {
+		it('offers the inactive list to a caller who may reactivate, with the email typed (the page searches by it)', async () => {
 			const onReturning = vi.fn();
 			await returning({ onReturning });
 			show()!.click();
-			expect(onReturning).toHaveBeenCalledOnce();
+			expect(onReturning).toHaveBeenCalledExactlyOnceWith('new@example.com');
+		});
+
+		// review N1: the offer follows the error on screen, never a flag left from an earlier refusal
+		it('is gone once a later, different line replaces that refusal in the banner', async () => {
+			h.roster = [
+				{
+					membership_id: '00000000-0000-4000-8000-0000000000b0',
+					first_name: 'Boss',
+					last_name: 'Person',
+					email: 'b@x.test',
+					status: 'active'
+				}
+			];
+			Element.prototype.scrollIntoView = vi.fn();
+			await returning({ onReturning: vi.fn() });
+			expect(show()).toBeDefined();
+			const refusal = document.querySelector('[role="alert"]')!.textContent;
+			// a reason too long for a field the form no longer shows (its manager was cleared): the client check says it in
+			// the banner, and no request is made
+			document.querySelector<HTMLButtonElement>('button[role="combobox"]')!.click();
+			flushSync();
+			await vi.waitFor(() => expect(document.querySelector('[role="option"]')).not.toBeNull());
+			document.querySelector<HTMLElement>('[role="option"]')!.click();
+			flushSync();
+			const reason = document.querySelector<HTMLTextAreaElement>(
+				'textarea[name="manager_reason"]'
+			)!;
+			reason.value = 'x'.repeat(501);
+			reason.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+			document
+				.querySelector<HTMLButtonElement>(`button[aria-label="${en.form.combobox.clear}"]`)!
+				.click();
+			flushSync();
+			expect(document.querySelector('[name="manager_reason"]')).toBeNull();
+			submit();
+			await vi.waitFor(() => {
+				flushSync();
+				const banner = document.querySelector('[role="alert"]');
+				expect(banner).not.toBeNull();
+				expect(banner!.textContent).not.toBe(refusal);
+			});
+			expect(gw.createUser).toHaveBeenCalledOnce();
+			expect(show()).toBeUndefined();
 		});
 
 		it('promises no action to a caller who may not', async () => {

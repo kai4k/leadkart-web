@@ -5,7 +5,7 @@
 	import { oneShot } from '#lib/utils/one-shot.ts';
 	import { _ } from 'svelte-i18n';
 	import type { z } from 'zod';
-	import { ConflictError } from '#lib/api/errors.ts';
+	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import {
@@ -31,10 +31,11 @@
 		passwordPolicy?: PolicyRules;
 		/**
 		 * Offered only to a caller who may bring a member back: when the person is an inactive member already (409
-		 * `user_already_member`) the sheet says so and this takes them to the inactive members, where the member pane's own
-		 * Reactivate lives (one flow). Absent: the refusal promises no action.
+		 * `user_already_member`, which names no member) the sheet says so and this takes them to the inactive members,
+		 * searched by the email typed, where the member pane's own Reactivate lives (one flow; the pane says why when this
+		 * caller may not bring that member back). Absent: the refusal promises no action.
 		 */
-		onReturning?: () => void;
+		onReturning?: (email: string) => void;
 	};
 
 	let { open = $bindable(false), onOpenChange, passwordPolicy, onReturning }: Props = $props();
@@ -54,17 +55,13 @@
 	// The component outlives the surface: detach the observer(s) when it opens or closes, so a late failure toasts.
 	useResetOnChange(() => open, mutation);
 
-	// the last refusal was "this person is an inactive member already"
-	let returning = $state(false);
+	// the banner on screen says "this person is an inactive member already": read from the line shown now, never from a
+	// flag an earlier refusal left behind
+	const saysReturning = (banner: string | null) =>
+		banner !== null && banner === codeCopy('user_already_member');
 
 	async function onSubmit(values: z.output<typeof createUserRequestSchema>): Promise<Added> {
-		returning = false;
-		try {
-			return createUserOutcome(await mutation.mutateAsync(oneShot(values)));
-		} catch (err) {
-			returning = err instanceof ConflictError && err.code === 'user_already_member';
-			throw err;
-		}
+		return createUserOutcome(await mutation.mutateAsync(oneShot(values)));
 	}
 </script>
 
@@ -90,11 +87,11 @@
 	validateOn="blur"
 >
 	{#snippet fields(form)}
-		{#if returning && form.bannerError && onReturning}
+		{#if onReturning && saysReturning(form.bannerError)}
 			<div class="cluster">
-				<Button type="button" variant="secondary" onclick={onReturning}
-					>Show inactive members</Button
-				>
+				<Button type="button" variant="secondary" onclick={() => onReturning(form.values.email)}>
+					Show inactive members
+				</Button>
 			</div>
 		{/if}
 		<TextField

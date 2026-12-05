@@ -45,7 +45,8 @@
 	import HandoverTray from './HandoverTray.svelte';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import type { MemberHandover } from '../types';
-	import { holdsOwnerRole, mayRecover, userRoleBadges } from '../view-models';
+	import { mayRecover, reactivateRefusal, userRoleBadges } from '../view-models';
+	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { attributionName } from '../view-models-lifecycle';
 	import DeactivateUserDialog from './DeactivateUserDialog.svelte';
 	import ManagerSelectorDrawer from './ManagerSelectorDrawer.svelte';
@@ -106,18 +107,22 @@
 
 	/**
 	 * a leaver the caller may bring back (ADR 0078, re-review 2: reactivation issues a fresh temporary password, so it is
-	 * the reset's authority): the Administrator tier with `users.update` as well as `users.reactivate`, strictly above the
-	 * member and never an owner or super-admin, who are LeadKart staff's. LeadKart staff inside a company's scope are the
-	 * exception: `platform.users.manage` (the company's own permission is not enough), and for an owner or super-admin
-	 * `platform.tenants.ownership` as well (Go: `MayReturnMembersIn`, `MayReactivate`); Go says the rest.
+	 * the reset's authority). `mayReactivateIn` is who may reactivate in this company at all; `reactivateRefusal` is
+	 * Go's per-target rule (`MayReturnMember`): undefined = not this caller's to do, null = offered, a code = what Go
+	 * would refuse with, said in the pane (the Add member sheet's "Show inactive members" can land here).
 	 */
-	const canReactivate = $derived(
-		user?.status === 'inactive' &&
-			may.mayReactivateIn(scope) &&
-			(scope === 'operator'
-				? may.ownership || !holdsOwnerRole(user, roles)
-				: mayRecover(user, roles, session.capabilities?.rank ?? Number.POSITIVE_INFINITY))
+	const reactivation = $derived(
+		user?.status === 'inactive' && may.mayReactivateIn(scope)
+			? reactivateRefusal(user, roles, {
+					scope,
+					callerRank: session.capabilities?.rank ?? Number.POSITIVE_INFINITY,
+					ownership: may.ownership,
+					superUser: may.superUser
+				})
+			: undefined
 	);
+	const canReactivate = $derived(reactivation === null);
+	const reactivateRefusalLine = $derived(reactivation ? codeCopy(reactivation) : undefined);
 
 	let deactivating = $state(false);
 	let reactivating = $state(false);
@@ -196,6 +201,11 @@
 
 				<Tabs.Content value="profile">
 					<div class="flex flex-col gap-4 pt-4">
+						{#if reactivateRefusalLine}
+							<p class="text-muted-foreground text-sm" data-testid="reactivate-refusal">
+								{reactivateRefusalLine}
+							</p>
+						{/if}
 						<DescriptionList items={facts(member)} />
 
 						{#if member.handover}

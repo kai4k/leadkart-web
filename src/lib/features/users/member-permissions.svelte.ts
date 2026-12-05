@@ -92,6 +92,13 @@ export function createMemberPermissions() {
 		/** Reactivating an owner from outside the company also needs `platform.tenants.ownership`. */
 		get ownership() {
 			return may(ACTION.tenantOwnership);
+		},
+		/**
+		 * Go's super-user flag: from outside the company a super-admin member is a super user's only (Go `MayActOn`), and no
+		 * permission says so. Like `isBlockedInTenantContext`, a literal Go rule that names the flag, not a shortcut.
+		 */
+		get superUser() {
+			return session.capabilities?.is_super_user === true;
 		}
 	};
 }

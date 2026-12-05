@@ -15,8 +15,8 @@ const h = vi.hoisted(() => ({
 	roles: [] as unknown[],
 	rosterAsked: false,
 	reactivate: vi.fn(),
-	// the caller: their own membership, rank and (when impersonating) the impersonation context
-	me: { membershipId: '', rank: 5, impersonating: false }
+	// the caller: their own membership, rank, (when impersonating) the impersonation context, and Go's super-user flag
+	me: { membershipId: '', rank: 5, impersonating: false, superUser: false }
 }));
 
 vi.mock('#lib/features/users/queries.ts', () => ({
@@ -86,7 +86,11 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 				return { membershipId: h.me.membershipId };
 			},
 			get capabilities() {
-				return { rank: h.me.rank, ...(h.me.impersonating && { impersonation: {} }) };
+				return {
+					rank: h.me.rank,
+					is_super_user: h.me.superUser,
+					...(h.me.impersonating && { impersonation: {} })
+				};
 			}
 		}
 	};
@@ -101,6 +105,7 @@ vi.mock('#lib/features/users/components/ReportingHistory.svelte', empty);
 vi.mock('#lib/features/users/components/RoleAssignmentDrawer.svelte', empty);
 vi.mock('#lib/features/users/components/TransferReportsDialog.svelte', empty);
 
+import en from '#lib/i18n/locales/en.json';
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import MemberDetail from '#lib/features/users/components/MemberDetail.svelte';
 import { fake, fakeMember, fakeRole, fakeUserHandover } from '../../support/fake/vitest.ts';
@@ -148,7 +153,7 @@ beforeEach(() => {
 	h.held = [];
 	h.roles = [];
 	h.rosterAsked = false;
-	h.me = { membershipId: U(99), rank: 5, impersonating: false };
+	h.me = { membershipId: U(99), rank: 5, impersonating: false, superUser: false };
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -322,19 +327,69 @@ describe('MemberDetail', () => {
 				);
 			});
 
-			it('need platform.tenants.ownership as well for an owner or a super-admin', async () => {
-				for (const roleId of [R(1), R(2)]) {
-					expect(
-						await asStaff(['platform.users.manage'], { role_ids: [roleId] }),
-						roleId
-					).not.toContain('Reactivate');
-					expect(
-						await asStaff(['platform.users.manage', 'platform.tenants.ownership'], {
-							role_ids: [roleId]
-						}),
-						roleId
-					).toContain('Reactivate');
-				}
+			it('need platform.tenants.ownership as well for an owner', async () => {
+				expect(await asStaff(['platform.users.manage'], { role_ids: [R(1)] })).not.toContain(
+					'Reactivate'
+				);
+				expect(
+					await asStaff(['platform.users.manage', 'platform.tenants.ownership'], {
+						role_ids: [R(1)]
+					})
+				).toContain('Reactivate');
+			});
+
+			// Go MayActOn: "only a super user may change a super-admin member"; no platform permission lifts it
+			it('a super-admin member is a super user’s only, whatever platform permissions are held', async () => {
+				const both = ['platform.users.manage', 'platform.tenants.ownership'];
+				expect(await asStaff(both, { role_ids: [R(2)] })).not.toContain('Reactivate');
+				h.me.superUser = true;
+				expect(await asStaff(both, { role_ids: [R(2)] })).toContain('Reactivate');
+			});
+		});
+
+		// review N2: "Show inactive members" lands here for a person this caller may not bring back; the pane says why
+		// with the line Go's refusal would have said, and nothing when Reactivate is offered or not the caller's at all
+		describe('why Reactivate is not offered', () => {
+			const why = () =>
+				document.querySelector('[data-testid="reactivate-refusal"]')?.textContent?.trim();
+
+			it('says the refusal Go would answer, from inside the company and as staff', async () => {
+				h.roles = [
+					role(R(1), { hierarchy_level: 0 }),
+					role(R(2), { is_super_admin: true, hierarchy_level: 1 }),
+					role(R(3), { hierarchy_level: 5 })
+				];
+				h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
+				leaver({ role_ids: [R(1)] });
+				await open();
+				expect(why()).toBe(en.errors.code.staff_authority_required);
+				leaver({ role_ids: [R(3)] });
+				await open();
+				expect(why()).toBe(en.errors.code.insufficient_rank);
+				h.held = ['platform.users.manage'];
+				leaver({ role_ids: [R(1)] });
+				await open({ scope: 'operator' });
+				expect(why()).toBe(en.errors.code.ownership_authority_required);
+				h.held = ['platform.users.manage', 'platform.tenants.ownership'];
+				leaver({ role_ids: [R(2)] });
+				await open({ scope: 'operator' });
+				expect(why()).toBe(en.errors.code.insufficient_rank);
+			});
+
+			it('says nothing when Reactivate is offered, for an active member, or to a caller who may not reactivate here', async () => {
+				h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
+				leaver();
+				await open();
+				expect(buttons()).toContain('Reactivate');
+				expect(why()).toBeUndefined();
+				h.member = member({ status: 'active', role_ids: [] });
+				await open();
+				expect(why()).toBeUndefined();
+				h.held = [];
+				h.roles = [role(R(1), { hierarchy_level: 0 })];
+				leaver({ role_ids: [R(1)] });
+				await open();
+				expect(why()).toBeUndefined();
 			});
 		});
 

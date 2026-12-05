@@ -96,10 +96,10 @@ describe('the code table', () => {
 		expect(codeCopy('temporary_password_expired')).toBe(
 			'This temporary password has expired. Ask whoever gave you the temporary password for a new one.'
 		);
-		// one sentence for the sign-in line, the notice and the change-password form (a member's came from their admin, an owner's from LeadKart)
-		expect(dig(en, 'errors.code.temporary_password_expired')).toBe(
-			dig(en, 'auth.errors.temporaryPasswordExpired')
-		);
+		// one key for the sign-in line, the notice and the change-password form (a member's came from their admin, an
+		// owner's from LeadKart): the code's copy IS the sign-in key, no second line to keep equal (review N4)
+		expect(goCodeKey('temporary_password_expired')).toBe('auth.errors.temporaryPasswordExpired');
+		expect(dig(en, 'errors.code.temporary_password_expired')).toBeUndefined();
 	});
 
 	it('the account-recovery fix wave: who may change a sign-in, and the retry-later answers', () => {
