@@ -55,7 +55,7 @@ const AREAS = [
  */
 const LIMITS = {
 	// measured 2026-12-04 on Linux (node:22, as CI) and Windows alike, after the operator app.ts entries
-	shared: '475 kB', // measured 471.24 kB: the dock and section-nav scroll cue (overflow-scroll, ScrollCue) is shell code every app loads; still 10 kB under main's 485 (468.93 before it: svelte 5.59.2 +6.38)
+	shared: '480 kB', // 478.94 (2026-12-05, account recovery: the recovery actions and their two lazy dialogs are read by Team, People and Companies, the email-change pane by People and Approvals, +3.7); 471.24 before it (the dock and section-nav scroll cue is shell code every app loads); still 5 kB under 2026-12-03's 485
 	home: '20 kB', // 19.07
 	leads: '10 kB', // 9.54
 	orders: '15 kB', // 13.93
@@ -66,9 +66,9 @@ const LIMITS = {
 	reports: '10 kB', // 9.04
 	team: '10 kB', // 5.89
 	companies: '15 kB', // 14.63 (13.81 before its pages read app.ts entries: a page loads less, the app sums more chunks)
-	people: '5 kB', // 4.13
+	people: '10 kB', // 6.18 (was 5 at 4.13: its own staff queue of email-change requests and the staff gateway calls)
 	settings: '25 kB', // 20.98 (was 20: the company profile sections and its own contract left the shared chunks)
-	auth: '15 kB' // 10.43 (was 10: the sign-in forms left the shared chunks)
+	auth: '10 kB' // 7.18 (was 15 at 10.43: the email-link pages are gone, account recovery is admin-managed)
 	// no catalogue entry: the dev-only style catalogue (/styleguide) answers 404 in production (owner, 2026-12-03)
 };
 
