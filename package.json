@@ -50,7 +50,7 @@
 		"@storybook/addon-a11y": "^10.6.8",
 		"@storybook/addon-svelte-csf": "^5.1.2",
 		"@storybook/svelte": "^10.6.8",
-		"@storybook/sveltekit": "^10.6.8",
+		"@storybook/sveltekit": "^11.0.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.2",
 		"@tailwindcss/vite": "^4.0.0",
 		"@testing-library/jest-dom": "^6.6.3",
