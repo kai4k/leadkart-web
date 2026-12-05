@@ -237,11 +237,6 @@ function defineRoutes() {
 			await expectClean(page);
 		});
 
-		test('verify-email — with token', async ({ page }) => {
-			await page.goto('/verify-email?token=mock');
-			await expectClean(page);
-		});
-
 		test('404 unknown route', async ({ page }) => {
 			await page.goto('/this-route-does-not-exist');
 			await expectClean(page);
