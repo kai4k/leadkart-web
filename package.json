@@ -41,11 +41,11 @@
 		"prepare": "svelte-kit sync && husky"
 	},
 	"devDependencies": {
-		"@axe-core/playwright": "^4.11.3",
+		"@axe-core/playwright": "^4.14.1",
 		"@eslint/compat": "^2.1.1",
 		"@eslint/js": "^10.0.1",
 		"@faker-js/faker": "10.6.0",
-		"@playwright/test": "^1.49.0",
+		"@playwright/test": "^1.65.2",
 		"@size-limit/preset-app": "^12.1.0",
 		"@storybook/addon-a11y": "^11.0.0",
 		"@storybook/svelte": "^11.0.0",
