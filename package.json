@@ -90,7 +90,7 @@
 	},
 	"dependencies": {
 		"@internationalized/date": "^3.12.4",
-		"@lucide/svelte": "^1.81.0",
+		"@lucide/svelte": "^1.85.0",
 		"@sveltejs/adapter-node": "^6.0.6",
 		"@sveltejs/kit": "^3.4.1",
 		"@tanstack/svelte-query": "^6.1.29",
