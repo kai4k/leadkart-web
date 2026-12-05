@@ -146,25 +146,19 @@ test.describe('Look and feel', () => {
 		page
 	}) => {
 		await open(page);
-		const names = await page
-			.getByRole('dialog', { name: 'Look and feel' })
-			.getByRole('radiogroup')
-			.evaluateAll((els) =>
-				els.map((el) =>
-					(el.getAttribute('aria-labelledby') ?? '')
-						.split(' ')
-						.map((id) => document.getElementById(id)?.textContent?.trim())
-						.join(' ')
-				)
-			);
-		expect(names).toEqual([
+		const names = [
 			'Colour palette',
 			'Mode',
 			'Dock position',
 			'Hide the dock',
 			'Density',
 			'Transparency'
-		]);
+		];
+		// each group's accessible name, in order, as the browser computes it (its heading, by aria-labelledby). Not an
+		// `evaluateAll` over the named dialog: under Playwright 1.65 that crashes the Firefox 159 page every time
+		const groups = page.getByRole('dialog', { name: 'Look and feel' }).getByRole('radiogroup');
+		await expect(groups).toHaveCount(names.length);
+		for (const [i, name] of names.entries()) await expect(groups.nth(i)).toHaveAccessibleName(name);
 	});
 
 	test('Transparency: Solid updates <html> with no reload, the next server render has it, and the hint is on screen', async ({
